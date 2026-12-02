@@ -24,6 +24,7 @@ const mocks = vi.hoisted(() => ({
   devLinksCreate: vi.fn(),
   reconcilePullRequest: vi.fn(),
   getStoredPullRequest: vi.fn(),
+  listPullRequestFiles: vi.fn(),
   checkUnits: vi.fn(),
   withRunTransaction: vi.fn(),
   withRunCompletionWrite: vi.fn(),
@@ -112,6 +113,7 @@ vi.mock('../../development-links/development-links.service.js', () => ({
 vi.mock('../../code/code.service.js', () => ({
   reconcilePullRequest: mocks.reconcilePullRequest,
   getStoredPullRequest: mocks.getStoredPullRequest,
+  listPullRequestFiles: mocks.listPullRequestFiles,
 }))
 
 vi.mock('../../docs/docs.units.js', () => ({
@@ -237,6 +239,10 @@ describe('delivery.run-finalize', () => {
     mocks.getStoredPullRequest.mockResolvedValue({
       data: null,
       error: getError('projects/github-pull-request-not-found'),
+    })
+    mocks.listPullRequestFiles.mockResolvedValue({
+      data: { files: [] },
+      error: null,
     })
     mocks.checkUnits.mockResolvedValue({
       data: { requirements: [], rejected: [] },
@@ -1053,5 +1059,106 @@ describe('delivery.run-finalize', () => {
       completionSummary: 'Missing actor.',
     })
     expect(unattributed.error?.code).toBe('projects/execution-required')
+  })
+
+  it('resolves any linked repository from prUrl and records squash-merge commit and PR changed paths when input.commits is empty', async () => {
+    mocks.listRunChangedPaths.mockResolvedValue([])
+    // Existing link on a DIFFERENT repo must not hijack input.prUrl's repository resolution
+    mocks.findRunPullRequest.mockResolvedValue({
+      url: 'https://github.com/876-workspace/876-projects/pull/12',
+      repositoryId: 'repo_projects',
+      state: 'open',
+    })
+    mocks.resolveChangeRepository.mockResolvedValue({ id: 'repo_876' })
+    mocks.reconcilePullRequest.mockResolvedValue({
+      data: {
+        state: 'merged',
+        mergeCommitSha: '3b19b1ef81234567890abcdef1234567890abcde',
+        mergedAt: 1700001234,
+      },
+      error: null,
+    })
+    mocks.listPullRequestFiles.mockResolvedValue({
+      data: {
+        files: [
+          {
+            filename: 'apps/core/src/handler.ts',
+            status: 'modified',
+            additions: 12,
+            deletions: 4,
+            previousFilename: null,
+          },
+          {
+            filename: 'apps/core/src/new-helper.ts',
+            status: 'added',
+            additions: 30,
+            deletions: 0,
+            previousFilename: null,
+          },
+          {
+            filename: 'apps/core/src/old.ts',
+            status: 'removed',
+            additions: 0,
+            deletions: 10,
+            previousFilename: null,
+          },
+        ],
+      },
+      error: null,
+    })
+
+    const result = await finalizeRun(ORG_ID, RUN_ID, {
+      prUrl: 'https://github.com/876-workspace/876/pull/1093',
+    })
+
+    expect(result.error).toBeNull()
+    expect(mocks.resolveChangeRepository).toHaveBeenCalledWith(
+      TENANT_ID,
+      PROJECT_ID,
+      { remoteUrl: 'https://github.com/876-workspace/876' }
+    )
+    expect(mocks.devLinksCreate).toHaveBeenCalledWith(ORG_ID, ISSUE_ID, {
+      kind: 'pull-request',
+      url: 'https://github.com/876-workspace/876/pull/1093',
+      runId: RUN_ID,
+      repositoryId: 'repo_876',
+    })
+    expect(mocks.reconcilePullRequest).toHaveBeenCalledWith(
+      ORG_ID,
+      'repo_876',
+      1093
+    )
+    expect(mocks.listPullRequestFiles).toHaveBeenCalledWith(
+      ORG_ID,
+      'repo_876',
+      1093
+    )
+    expect(mocks.recordCommit).toHaveBeenCalledWith(ORG_ID, RUN_ID, {
+      repositoryId: 'repo_876',
+      sha: '3b19b1ef81234567890abcdef1234567890abcde',
+      parentSha: null,
+      committedAt: 1700001234,
+      paths: [
+        { path: 'apps/core/src/handler.ts', status: 'modified' },
+        { path: 'apps/core/src/new-helper.ts', status: 'added' },
+        { path: 'apps/core/src/old.ts', status: 'deleted' },
+      ],
+    })
+    expect(result.data?.prState).toBe('merged')
+    expect(
+      result.data?.steps.find((s) => s.name === 'links')?.detail
+    ).toContain('Commits linked: 1; PR state: merged (reconciled)')
+    expect(mocks.checkUnits).toHaveBeenCalledWith(
+      ORG_ID,
+      PROJECT_ID,
+      expect.objectContaining({
+        repositoryId: 'repo_876',
+        paths: [
+          { path: 'apps/core/src/handler.ts' },
+          { path: 'apps/core/src/new-helper.ts' },
+          { path: 'apps/core/src/old.ts', status: 'deleted' },
+        ],
+      })
+    )
   })
 })

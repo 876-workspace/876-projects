@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   normalizeRemoteUrl,
+  resolveChangeRepository,
   recordExecutionChange,
   recordCommit,
   getAttribution,
@@ -11,6 +12,7 @@ type RepoRow = {
   tenantId: string
   name: string
   url: string | null
+  githubConnection?: { fullName: string; enabled?: boolean } | null
 }
 
 type ProjectRepoRow = {
@@ -677,6 +679,44 @@ describe('attribution API', () => {
       expect(data.commits).toHaveLength(1)
       expect(data.commits[0].sha).toBe(commitSha)
       expect(data.commits[0].committedAt).toBe(commitTime)
+    })
+  })
+
+  describe('resolveChangeRepository', () => {
+    it('matches any linked tenant repository via githubConnection.fullName even when url is null and repo is outside project', async () => {
+      store.repositories.push(
+        {
+          id: 'repo_876_disabled',
+          tenantId,
+          name: '876',
+          url: null,
+          githubConnection: { fullName: '876-workspace/876', enabled: false },
+        },
+        {
+          id: 'repo_876_active',
+          tenantId,
+          name: '876',
+          url: null,
+          githubConnection: { fullName: '876-workspace/876', enabled: true },
+        }
+      )
+
+      const matched = await resolveChangeRepository(tenantId, projectId, {
+        remoteUrl: 'https://github.com/876-Workspace/876',
+      })
+      expect(matched?.id).toBe('repo_876_active')
+
+      const bySlug = await resolveChangeRepository(tenantId, projectId, {
+        remoteUrl: '876-workspace/876',
+      })
+      expect(bySlug?.id).toBe('repo_876_active')
+    })
+
+    it('returns null instead of binding to the project default repo when explicit remoteUrl does not match', async () => {
+      const unmatched = await resolveChangeRepository(tenantId, projectId, {
+        remoteUrl: 'https://github.com/other-org/unlinked-repo',
+      })
+      expect(unmatched).toBeNull()
     })
   })
 })

@@ -343,6 +343,40 @@ describe('the shared board in launch admission', () => {
     await engine.cancel('exe_first')
     await engine.cancel('exe_second')
   })
+
+  it('forwards observed external process memory to board admission and counts it locally (PROJ-256)', async () => {
+    const { board, calls } = fakeBoard(() => ({
+      exe_ext: {
+        kind: 'wait',
+        code: 'INSUFFICIENT_MEMORY',
+        detail:
+          '1100 MB available (700 MB used by observed external processes), 1500 MB required',
+      },
+    }))
+    const engine = await createEngine({
+      admission: board,
+      readMeminfo: async () => `MemAvailable: ${1800 * 1024} kB\n`,
+      observedExternalMemoryMb: async () => 700,
+    })
+
+    const queued = await engine.launch(worker('exe_ext', { minMemoryMb: 1500 }))
+    expect(queued.state).toBe('queued')
+    expect(calls.rounds).toHaveLength(1)
+    expect(calls.rounds[0]!.capacity.observedMemoryMb).toBe(700)
+
+    const localEngine = await createEngine({
+      readMeminfo: async () => `MemAvailable: ${1800 * 1024} kB\n`,
+      observedExternalMemoryMb: async () => 700,
+    })
+    const localQueued = await localEngine.launch(
+      worker('exe_ext_local', { minMemoryMb: 1500 })
+    )
+    expect(localQueued.state).toBe('queued')
+    const waited = await localEngine.waitAdmitted('exe_ext_local', 10)
+    expect(waited.reason).toContain(
+      '700 MB used by observed external processes'
+    )
+  })
 })
 
 describe('board plumbing', () => {

@@ -126,6 +126,63 @@ describe('eight76 fleet board', () => {
     const parsed = JSON.parse(lines.join('\n')) as ExecutionBoard
     expect(parsed.machines[0]!.orchestrators).toHaveLength(2)
   })
+
+  it('lists observed external processes per machine with memory, age and cwd (PROJ-256)', () => {
+    const withObserved: ExecutionBoard = {
+      machines: [
+        {
+          machineId: 'hz-main',
+          label: 'hz-main',
+          online: true,
+          orchestrators: [],
+          observedProcesses: [
+            {
+              pid: 412,
+              harness: 'claude',
+              cwd: '/root/projects/876',
+              memoryMb: 430,
+              ageSeconds: 720,
+              account: '~/.claude',
+              executionId: null,
+              protected: true,
+              protectedReason: 'attached terminal session',
+            },
+            {
+              pid: 518,
+              harness: 'mcp',
+              cwd: '/root/wt/orphan',
+              memoryMb: 180,
+              ageSeconds: 3600,
+              account: null,
+              executionId: null,
+              protected: false,
+              protectedReason: null,
+            },
+          ],
+          requests: [
+            request({
+              key: 'q1',
+              state: 'queued',
+              reasonCode: 'INSUFFICIENT_MEMORY',
+              reasonDetail:
+                '900 MB available (610 MB used by observed external processes), 1500 MB required',
+            }),
+          ],
+        },
+      ],
+    }
+
+    const text = formatExecutionBoard(withObserved)
+    expect(text).toContain(
+      'hz-main (online): 0 running, 1 waiting, 2 observed (610 MB)'
+    )
+    expect(text).toMatch(
+      /observed\s+claude\s+pid 412\s+430 MB\s+12m\s+\/root\/projects\/876/
+    )
+    expect(text).toMatch(
+      /observed\s+mcp\s+pid 518\s+180 MB\s+60m\s+\/root\/wt\/orphan/
+    )
+  })
 })
 
 describe('--max-wait', () => {

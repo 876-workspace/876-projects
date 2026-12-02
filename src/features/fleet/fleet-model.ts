@@ -150,6 +150,7 @@ export type BucketView = {
   resetsIn: number | null
   resetCountdown: string | null
   provenance: string
+  observedAt: number
   stale: boolean
 }
 
@@ -188,6 +189,7 @@ export function bucketView(
     resetsIn: showReset ? resetsIn : null,
     resetCountdown: showReset ? formatResetDuration(resetsIn!) : null,
     provenance: inferred ? 'inferred' : reading.provenance,
+    observedAt: reading.observedAt,
     stale: now - reading.observedAt > STALE_READING_SECONDS,
   }
 }

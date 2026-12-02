@@ -41,8 +41,50 @@ function now() {
 function parsePrNumberFromUrl(url: string): number | null {
   const canonical = developmentLinks.canonicalExternalId('pull-request', url)
   if (canonical && /^\d+$/.test(canonical)) return Number(canonical)
-  const match = /\/pull\/(\d+)/.exec(url)
-  return match?.[1] ? Number(match[1]) : null
+  const match = /\/pulls?\/(\d+)(?:[/?#]|$)/.exec(url)
+  if (match?.[1]) return Number(match[1])
+  const shortRef = /^[a-zA-Z0-9._-]+\/[a-zA-Z0-9._-]+(?:\s+)?#(\d+)$/.exec(
+    url.trim()
+  )
+  return shortRef?.[1] ? Number(shortRef[1]) : null
+}
+
+function stripPrUrlToRepo(url: string): string | null {
+  const trimmed = url.trim()
+  if (!trimmed) return null
+  const shortRef = /^([a-zA-Z0-9._-]+\/[a-zA-Z0-9._-]+)(?:\s+)?#\d+$/.exec(
+    trimmed
+  )
+  if (shortRef?.[1]) return shortRef[1]
+  const stripped = trimmed.replace(/\/pulls?\/\d+(?:[/?#].*)?$/, '')
+  return stripped !== trimmed && stripped.length > 0 ? stripped : null
+}
+
+function normalizePrUrlInput(url: string): string {
+  const trimmed = url.trim()
+  const shortRef = /^([a-zA-Z0-9._-]+\/[a-zA-Z0-9._-]+)(?:\s+)?#(\d+)$/.exec(
+    trimmed
+  )
+  if (shortRef?.[1] && shortRef?.[2]) {
+    return `https://github.com/${shortRef[1]}/pull/${shortRef[2]}`
+  }
+  const ghPull =
+    /^(https?:\/\/github\.com\/[a-zA-Z0-9._-]+\/[a-zA-Z0-9._-]+)\/pulls?\/(\d+)(?:[/?#].*)?$/i.exec(
+      trimmed
+    )
+  if (ghPull?.[1] && ghPull?.[2]) {
+    return `${ghPull[1]}/pull/${ghPull[2]}`
+  }
+  return trimmed
+}
+
+function mapPrFileStatus(
+  status: string
+): 'added' | 'modified' | 'deleted' | 'renamed' {
+  if (status === 'added' || status === 'copied') return 'added'
+  if (status === 'removed' || status === 'deleted') return 'deleted'
+  if (status === 'renamed') return 'renamed'
+  return 'modified'
 }
 
 function normalizePrState(
@@ -319,53 +361,59 @@ export async function finalizeRun(
   let linkedCommits = 0
   let linksFailed: string | null = null
   let reconcileNote: string | null = null
-  if (input.commits && input.commits.length > 0) {
-    if (dryRun) {
-      linkedCommits = input.commits.length
-    } else {
-      for (const commit of input.commits) {
-        const res = await attribution.recordCommit(
-          organizationId,
-          run.id,
-          commit
-        )
-        if (res.error) {
-          linksFailed = res.error.message
-          break
-        }
-        linkedCommits++
-      }
-    }
-  }
+  const recordedShas = new Set<string>()
+  const normalizedInputPrUrl = input.prUrl
+    ? normalizePrUrlInput(input.prUrl)
+    : null
 
   let prState: 'open' | 'merged' | 'closed' | null = null
   let prStateFromReconcile = false
+  let prDetail: {
+    state: string
+    mergeCommitSha?: string | null
+    mergedAt?: number | null
+  } | null = null
   const existingRunPr = await developmentLinks.findRunPullRequest(
     tenantId,
     run.id,
     input.repositoryId ?? undefined
   )
-  let linkedPrUrl: string | null = input.prUrl ?? existingRunPr?.url ?? null
-  let linkedRepoId: string | null =
-    input.repositoryId ?? existingRunPr?.repositoryId ?? null
+  let linkedPrUrl: string | null =
+    normalizedInputPrUrl ?? existingRunPr?.url ?? null
+  let linkedRepoId: string | null = input.repositoryId ?? null
+
+  if (normalizedInputPrUrl) {
+    if (
+      existingRunPr &&
+      normalizePrUrlInput(existingRunPr.url).toLowerCase() ===
+        normalizedInputPrUrl.toLowerCase()
+    ) {
+      linkedRepoId = linkedRepoId ?? existingRunPr.repositoryId ?? null
+      prState = normalizePrState(existingRunPr.state)
+    }
+  } else if (existingRunPr) {
+    linkedRepoId = linkedRepoId ?? existingRunPr.repositoryId ?? null
+    prState = normalizePrState(existingRunPr.state)
+  }
 
   if (!linkedPrUrl) {
     const issueLinks = await developmentLinks.list(organizationId, run.issueId)
-    const prLink = issueLinks.data?.find(
+    const runPrLinks = (issueLinks.data ?? []).filter(
       (link) => link.kind === 'pull-request' && link.runId === run.id
     )
+    const prLink =
+      runPrLinks.find((link) => normalizePrState(link.state) === 'merged') ??
+      runPrLinks[runPrLinks.length - 1]
     if (prLink) {
       linkedPrUrl = prLink.url
       linkedRepoId = linkedRepoId ?? prLink.repositoryId ?? null
       prState = normalizePrState(prLink.state)
     }
-  } else if (existingRunPr) {
-    prState = normalizePrState(existingRunPr.state)
   }
 
   if (!linkedRepoId) {
     const remoteCandidate =
-      linkedPrUrl?.replace(/\/pull\/\d+.*$/, '') ??
+      (linkedPrUrl ? stripPrUrlToRepo(linkedPrUrl) : null) ??
       input.commits?.find((c) => c.remoteUrl)?.remoteUrl
     const repo = await attribution.resolveChangeRepository(
       tenantId,
@@ -375,10 +423,51 @@ export async function finalizeRun(
     if (repo) linkedRepoId = repo.id
   }
 
-  if (!linksFailed && input.prUrl && !dryRun) {
+  if (normalizedInputPrUrl && !linkedRepoId) {
+    const issueLinks = await developmentLinks.list(organizationId, run.issueId)
+    const matchingLink = (issueLinks.data ?? []).find(
+      (link) =>
+        link.kind === 'pull-request' &&
+        normalizePrUrlInput(link.url).toLowerCase() ===
+          normalizedInputPrUrl.toLowerCase()
+    )
+    if (matchingLink) {
+      linkedRepoId = matchingLink.repositoryId ?? null
+      prState = prState ?? normalizePrState(matchingLink.state)
+    }
+  }
+
+  if (input.commits && input.commits.length > 0) {
+    if (dryRun) {
+      linkedCommits = input.commits.length
+      for (const commit of input.commits) {
+        recordedShas.add(commit.sha.toLowerCase())
+      }
+    } else {
+      for (const commit of input.commits) {
+        const commitBody =
+          !commit.repositoryId && !commit.remoteUrl && linkedRepoId
+            ? { ...commit, repositoryId: linkedRepoId }
+            : commit
+        const res = await attribution.recordCommit(
+          organizationId,
+          run.id,
+          commitBody
+        )
+        if (res.error) {
+          linksFailed = res.error.message
+          break
+        }
+        linkedCommits++
+        recordedShas.add(commit.sha.toLowerCase())
+      }
+    }
+  }
+
+  if (!linksFailed && normalizedInputPrUrl && !dryRun) {
     const linkRes = await developmentLinks.create(organizationId, run.issueId, {
       kind: 'pull-request',
-      url: input.prUrl,
+      url: normalizedInputPrUrl,
       runId: run.id,
       ...(linkedRepoId ? { repositoryId: linkedRepoId } : {}),
     })
@@ -400,6 +489,7 @@ export async function finalizeRun(
         effectivePrNumber
       )
       if (!reconciled.error && reconciled.data) {
+        prDetail = reconciled.data
         prState = normalizePrState(reconciled.data.state)
         prStateFromReconcile = true
       } else {
@@ -409,6 +499,7 @@ export async function finalizeRun(
           effectivePrNumber
         )
         if (!stored.error && stored.data) {
+          prDetail = stored.data
           prState = normalizePrState(stored.data.state)
           reconcileNote = `stored PR state used (${reconciled.error?.code ?? 'reconcile failed'})`
         } else if (
@@ -429,13 +520,82 @@ export async function finalizeRun(
         effectivePrNumber
       )
       if (!stored.error && stored.data) {
+        prDetail = stored.data
         prState = normalizePrState(stored.data.state)
       }
     }
   }
 
-  // Step 4 prep (also tells Step 3 whether commits were already recorded on the Run)
+  // Step 4 prep (also tells Step 3 whether commits/paths were already recorded on the Run)
   const storedPaths = await repository.listRunChangedPaths(tenantId, run.id)
+  let prChangedPaths: Array<{
+    path: string
+    oldPath?: string | null
+    status: 'added' | 'modified' | 'deleted' | 'renamed'
+  }> = []
+
+  if (
+    !dryRun &&
+    !linksFailed &&
+    prState === 'merged' &&
+    prStateFromReconcile &&
+    linkedRepoId &&
+    effectivePrNumber !== null
+  ) {
+    const mergeCommitSha =
+      typeof prDetail?.mergeCommitSha === 'string' &&
+      /^[0-9a-fA-F]{7,64}$/.test(prDetail.mergeCommitSha)
+        ? prDetail.mergeCommitSha
+        : null
+    const needsMergeCommit = Boolean(
+      mergeCommitSha && !recordedShas.has(mergeCommitSha.toLowerCase())
+    )
+    const hasRecordedPaths =
+      storedPaths.length > 0 ||
+      (input.commits ?? []).some((c) => c.paths.length > 0) ||
+      (input.changedPaths?.length ?? 0) > 0
+
+    if (
+      (needsMergeCommit || !hasRecordedPaths) &&
+      typeof codeService.listPullRequestFiles === 'function'
+    ) {
+      const filesRes = await codeService.listPullRequestFiles(
+        organizationId,
+        linkedRepoId,
+        effectivePrNumber
+      )
+      if (filesRes && !filesRes.error && filesRes.data) {
+        prChangedPaths = filesRes.data.files.map((file) => ({
+          path: file.filename,
+          ...(file.previousFilename ? { oldPath: file.previousFilename } : {}),
+          status: mapPrFileStatus(file.status),
+        }))
+      }
+    }
+
+    if (needsMergeCommit && mergeCommitSha) {
+      const mergeCommitRes = await attribution.recordCommit(
+        organizationId,
+        run.id,
+        {
+          repositoryId: linkedRepoId,
+          sha: mergeCommitSha,
+          parentSha: null,
+          committedAt:
+            typeof prDetail?.mergedAt === 'number'
+              ? prDetail.mergedAt
+              : nowUnixSeconds(),
+          paths: prChangedPaths,
+        }
+      )
+      if (mergeCommitRes.error) {
+        linksFailed = mergeCommitRes.error.message
+      } else {
+        linkedCommits++
+        recordedShas.add(mergeCommitSha.toLowerCase())
+      }
+    }
+  }
 
   if (linksFailed) {
     steps.push({
@@ -447,7 +607,8 @@ export async function finalizeRun(
     linkedCommits > 0 ||
     linkedPrUrl !== null ||
     effectivePrNumber !== null ||
-    storedPaths.length > 0
+    storedPaths.length > 0 ||
+    prChangedPaths.length > 0
   ) {
     const prStateLabel = prState
       ? `${prState} (${prStateFromReconcile ? 'reconciled' : 'stored, not reconciled'})`
@@ -475,6 +636,9 @@ export async function finalizeRun(
     }
   >()
   for (const item of storedPaths) {
+    pathMap.set(item.path, { path: item.path, status: item.status })
+  }
+  for (const item of prChangedPaths) {
     pathMap.set(item.path, { path: item.path, status: item.status })
   }
   for (const commit of input.commits ?? []) {

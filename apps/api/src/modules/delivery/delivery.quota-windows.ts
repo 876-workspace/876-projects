@@ -148,6 +148,7 @@ type AccountSummaryGroup = {
   label: string
   providerKey: string
   kind: AccountKind
+  planLabel: string | null
   status: AccountStatus
   machines: string[]
   tightestWindow: UsageLimitReading | null
@@ -316,6 +317,7 @@ function buildGroupedAccounts(params: {
       label,
       providerKey,
       kind,
+      planLabel: account?.planLabel ?? null,
       status,
       machines,
       tightestWindow: windows[0] ?? null,

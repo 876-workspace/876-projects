@@ -4,6 +4,7 @@ import type {
   ClaimExecutionRequest,
   ClaimResult,
   ExecutionBoard,
+  ExecutionBoardObservedProcess,
   ExecutionBoardOrchestrator,
   ExecutionRequest,
   FinishExecutionRequest,
@@ -58,6 +59,90 @@ function latestOf(
   let best: bigint | null = null
   for (const value of values) best = latestTimestamp(best, value)
   return best
+}
+
+type ParsedObservedProcess = {
+  pid: number
+  startTime: string
+  harness: string
+  cwd: string | null
+  rssBytes: number | null
+  startedAt: number | null
+  account: string | null
+  executionId: string | null
+  protected: boolean
+  protectedReason: string | null
+}
+
+function parseObservedProcessEntries(raw: unknown): ParsedObservedProcess[] {
+  if (!Array.isArray(raw)) return []
+  const entries: ParsedObservedProcess[] = []
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue
+    const rec = item as Record<string, unknown>
+    if (
+      typeof rec.pid !== 'number' ||
+      !Number.isInteger(rec.pid) ||
+      rec.pid <= 0
+    )
+      continue
+    const rssBytes =
+      typeof rec.rssBytes === 'number' &&
+      Number.isFinite(rec.rssBytes) &&
+      rec.rssBytes >= 0
+        ? rec.rssBytes
+        : null
+    const startedAt =
+      typeof rec.startedAt === 'number' &&
+      Number.isFinite(rec.startedAt) &&
+      rec.startedAt >= 0
+        ? Math.floor(rec.startedAt)
+        : null
+    entries.push({
+      pid: rec.pid,
+      startTime: typeof rec.startTime === 'string' ? rec.startTime : '',
+      harness:
+        typeof rec.harness === 'string' && rec.harness.trim()
+          ? rec.harness.trim()
+          : 'unknown',
+      cwd: typeof rec.cwd === 'string' && rec.cwd ? rec.cwd : null,
+      rssBytes,
+      startedAt,
+      account:
+        typeof rec.account === 'string' && rec.account ? rec.account : null,
+      executionId:
+        typeof rec.executionId === 'string' && rec.executionId.trim()
+          ? rec.executionId.trim()
+          : null,
+      protected: rec.protected === true,
+      protectedReason:
+        typeof rec.protectedReason === 'string' && rec.protectedReason
+          ? rec.protectedReason
+          : null,
+    })
+  }
+  return entries
+}
+
+function bytesToMemoryMb(rssBytes: number | null): number | null {
+  if (rssBytes === null || !Number.isFinite(rssBytes) || rssBytes < 0)
+    return null
+  return Math.round(rssBytes / (1024 * 1024))
+}
+
+function sumExternalObservedMemoryMb(
+  observedProcesses: unknown,
+  managedKeys: ReadonlySet<string>,
+  managedPids: ReadonlySet<number>
+): number {
+  let bytes = 0
+  for (const proc of parseObservedProcessEntries(observedProcesses)) {
+    if (proc.rssBytes === null || proc.rssBytes <= 0) continue
+    if (proc.executionId && managedKeys.has(proc.executionId)) continue
+    if (managedPids.has(proc.pid)) continue
+    bytes += proc.rssBytes
+  }
+  return Math.round(bytes / (1024 * 1024))
 }
 
 type Item = RunDispatchItem
@@ -336,6 +421,32 @@ export async function claimExecutionRequest(
           gate: hold ?? (await serverGate(tx, tenantId, row)),
         })
       }
+      let observedMb = 0
+      if (input.capacity.observedMemoryMb !== undefined) {
+        observedMb = Math.max(0, Math.round(input.capacity.observedMemoryMb))
+      } else if (waitingRows.length > 0) {
+        const machineRows = await tx.machine.findMany({
+          where: { tenantId, id: machineId },
+          select: { id: true, observedProcesses: true },
+        })
+        const machineRow = machineRows[0]
+        if (machineRow?.observedProcesses) {
+          const managedKeys = new Set<string>([
+            ...live.keys(),
+            ...holding.map((row) => row.taskId),
+          ])
+          const managedPids = new Set<number>()
+          for (const entry of live.values()) {
+            if (typeof entry.pid === 'number' && entry.pid > 0)
+              managedPids.add(entry.pid)
+          }
+          observedMb = sumExternalObservedMemoryMb(
+            machineRow.observedProcesses,
+            managedKeys,
+            managedPids
+          )
+        }
+      }
       const decision = decideClaim({
         waiting,
         occupancy: {
@@ -343,6 +454,7 @@ export async function claimExecutionRequest(
           unstartedMb: holding
             .filter((row) => row.state === 'reserved' || row.state === 'starting')
             .reduce((sum, row) => sum + (row.memoryMb ?? 0), 0),
+          observedMb,
         },
         capacity: input.capacity,
         now,
@@ -1020,8 +1132,15 @@ export async function executionBoard(
     string,
     { executionIds: Set<string>; pids: Set<number> }
   >()
+  const observedEntriesByMachine = new Map<string, ParsedObservedProcess[]>()
   const observedMachineByExecution = new Map<string, string>()
-  for (const machine of visibleMachines) {
+  const canonicalFirstMachines = [...visibleMachines].sort((a, b) => {
+    const aCanon = canonicalIdOf(a.id) === a.id ? 0 : 1
+    const bCanon = canonicalIdOf(b.id) === b.id ? 0 : 1
+    return aCanon - bCanon
+  })
+  const seenObservedKeysByMachine = new Map<string, Set<string>>()
+  for (const machine of canonicalFirstMachines) {
     const canonicalId = canonicalIdOf(machine.id)
     if (!online.has(canonicalId)) continue
     const parsed = observedProcessIds(machine.observedProcesses)
@@ -1036,6 +1155,18 @@ export async function executionBoard(
     }
     for (const pid of parsed.pids) bucket.pids.add(pid)
     observedByMachine.set(canonicalId, bucket)
+
+    const seenKeys =
+      seenObservedKeysByMachine.get(canonicalId) ?? new Set<string>()
+    const entries = observedEntriesByMachine.get(canonicalId) ?? []
+    for (const proc of parseObservedProcessEntries(machine.observedProcesses)) {
+      const procKey = `${proc.pid}:${proc.startTime}`
+      if (seenKeys.has(procKey)) continue
+      seenKeys.add(procKey)
+      entries.push(proc)
+    }
+    seenObservedKeysByMachine.set(canonicalId, seenKeys)
+    observedEntriesByMachine.set(canonicalId, entries)
   }
 
   const onlineOpenItems = items.filter(
@@ -1043,6 +1174,7 @@ export async function executionBoard(
       item.machineId !== null && online.has(canonicalIdOf(item.machineId))
   )
   const aliveExecutionKeys = new Set<string>()
+  const requestPidsByMachine = new Map<string, Set<number>>()
   if (onlineOpenItems.length > 0) {
     const freshCutoff = BigInt(now - RUNNING_LEASE_SECONDS)
     const bindings = await prisma.executionRuntimeBinding.findMany({
@@ -1063,11 +1195,20 @@ export async function executionBoard(
     for (const item of onlineOpenItems) {
       const canonicalId = canonicalIdOf(item.machineId!)
       const observed = observedByMachine.get(canonicalId)
+      const binding = bindingByExec.get(item.taskId)
+      if (
+        binding?.pid != null &&
+        (binding.machineId === null ||
+          canonicalIdOf(binding.machineId) === canonicalId)
+      ) {
+        const pidSet = requestPidsByMachine.get(canonicalId) ?? new Set<number>()
+        pidSet.add(binding.pid)
+        requestPidsByMachine.set(canonicalId, pidSet)
+      }
       if (observed?.executionIds.has(item.taskId)) {
         aliveExecutionKeys.add(item.taskId)
         continue
       }
-      const binding = bindingByExec.get(item.taskId)
       if (!binding) continue
       if (
         binding.machineId !== null &&
@@ -1097,6 +1238,7 @@ export async function executionBoard(
   // machines, together with its Issue and running worker count, so
   // orchestrators see each other before launching.
   const orchestratorsByMachine = new Map<string, ExecutionBoardOrchestrator[]>()
+  const orchestratorPidsByMachine = new Map<string, Set<number>>()
   if (visibleMachines.length > 0) {
     const topLevelExecutions = await prisma.execution.findMany({
       where: {
@@ -1341,6 +1483,21 @@ export async function executionBoard(
           const issueIdentifier =
             exec.assignedIssue?.identifier ?? exec.run.issue?.identifier ?? null
           const startedAt = Number(exec.startedAt ?? exec.createdAt)
+          const machineObserved = observedEntriesByMachine.get(machineId) ?? []
+          const matchedObserved = machineObserved.find(
+            (proc) =>
+              proc.executionId === exec.id ||
+              (binding?.pid != null && proc.pid === binding.pid)
+          )
+          if (binding?.pid != null) {
+            const pidSet =
+              orchestratorPidsByMachine.get(machineId) ?? new Set<number>()
+            pidSet.add(binding.pid)
+            orchestratorPidsByMachine.set(machineId, pidSet)
+          }
+          const memoryMb = matchedObserved
+            ? bytesToMemoryMb(matchedObserved.rssBytes)
+            : null
           const list = orchestratorsByMachine.get(machineId) ?? []
           list.push({
             executionId: exec.id,
@@ -1351,6 +1508,7 @@ export async function executionBoard(
             title: exec.sessionTitle ?? null,
             runningWorkers,
             ageSeconds: Math.max(0, now - startedAt),
+            ...(memoryMb !== null ? { memoryMb } : {}),
           })
           orchestratorsByMachine.set(machineId, list)
         }
@@ -1359,12 +1517,53 @@ export async function executionBoard(
   }
 
   return {
-    machines: machines.map((machine) => ({
-      machineId: machine.id,
-      label: machine.label,
-      online: online.has(machine.id),
-      orchestrators: orchestratorsByMachine.get(machine.id) ?? [],
-      requests: requests.filter((request) => request.machineId === machine.id),
-    })),
+    machines: machines.map((machine) => {
+      const machineRequests = requests.filter(
+        (request) => request.machineId === machine.id
+      )
+      const machineOrchestrators = orchestratorsByMachine.get(machine.id) ?? []
+      const representedExecIds = new Set<string>([
+        ...machineRequests.map((request) => request.key),
+        ...machineOrchestrators.map((orch) => orch.executionId),
+      ])
+      const representedPids = new Set<number>([
+        ...(requestPidsByMachine.get(machine.id) ?? []),
+        ...(orchestratorPidsByMachine.get(machine.id) ?? []),
+      ])
+      const observedProcesses: ExecutionBoardObservedProcess[] = online.has(
+        machine.id
+      )
+        ? (observedEntriesByMachine.get(machine.id) ?? [])
+            .filter(
+              (proc) =>
+                !(proc.executionId && representedExecIds.has(proc.executionId)) &&
+                !representedPids.has(proc.pid)
+            )
+            .map((proc) => ({
+              pid: proc.pid,
+              harness: proc.harness,
+              cwd: proc.cwd,
+              memoryMb: bytesToMemoryMb(proc.rssBytes),
+              ageSeconds:
+                proc.startedAt !== null ? Math.max(0, now - proc.startedAt) : null,
+              account: proc.account,
+              executionId: proc.executionId,
+              protected: proc.protected,
+              protectedReason: proc.protectedReason,
+            }))
+            .sort(
+              (a, b) =>
+                (b.memoryMb ?? -1) - (a.memoryMb ?? -1) || a.pid - b.pid
+            )
+        : []
+      return {
+        machineId: machine.id,
+        label: machine.label,
+        online: online.has(machine.id),
+        orchestrators: machineOrchestrators,
+        observedProcesses,
+        requests: machineRequests,
+      }
+    }),
   }
 }

@@ -60,6 +60,8 @@ export function decideAdmission(input: {
   isTerminal: (executionId: string) => boolean
   /** Memory already promised to workers that started moments ago. */
   reservedMb?: number
+  /** Memory held by observed external AI/MCP processes started outside eight76. */
+  observedMb?: number
   /** The machine's worker limit and how many managed workers run now. */
   workers?: { running: number; max: number }
   /** Memory pressure (PSI `some avg10`, percent); swapping machines report it before MemAvailable drops. */
@@ -78,11 +80,18 @@ export function decideAdmission(input: {
       admit: false,
       reason: `${input.workers.running} workers running, this machine allows ${input.workers.max}`,
     }
-  const availableMb = input.availableMb - (input.reservedMb ?? 0)
+  const observedMb = Math.max(0, input.observedMb ?? 0)
+  const availableMb = Math.max(
+    0,
+    input.availableMb - (input.reservedMb ?? 0) - observedMb
+  )
   if (availableMb < input.minMemoryMb)
     return {
       admit: false,
-      reason: `${availableMb} MB available, ${input.minMemoryMb} MB required`,
+      reason:
+        observedMb > 0
+          ? `${availableMb} MB available (${observedMb} MB used by observed external processes), ${input.minMemoryMb} MB required`
+          : `${availableMb} MB available, ${input.minMemoryMb} MB required`,
     }
   return { admit: true }
 }

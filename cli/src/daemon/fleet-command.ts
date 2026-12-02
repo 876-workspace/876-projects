@@ -92,12 +92,13 @@ function formatAge(seconds: number): string {
   return `${Math.round(seconds / 3600)}h`
 }
 
-/** Every live orchestrator and open request by machine: Issue, worker count, state, age and wait reason. */
+/** Every live orchestrator, open request, and observed external process by machine. */
 export function formatExecutionBoard(board: ExecutionBoard): string {
   if (board.machines.length === 0) return 'No machines.'
   const lines: string[] = []
   for (const machine of board.machines) {
     const orchestrators = machine.orchestrators ?? []
+    const observed = machine.observedProcesses ?? []
     const running = machine.requests.filter((request) =>
       ['reserved', 'starting', 'running', 'recovering'].includes(request.state)
     ).length
@@ -106,14 +107,23 @@ export function formatExecutionBoard(board: ExecutionBoard): string {
       orchestrators.length > 0
         ? `, ${orchestrators.length} orchestrator${orchestrators.length === 1 ? '' : 's'}`
         : ''
+    const observedMemoryMb = observed.reduce(
+      (sum, proc) => sum + (proc.memoryMb ?? 0),
+      0
+    )
+    const observedSummary =
+      observed.length > 0
+        ? `, ${observed.length} observed${observedMemoryMb > 0 ? ` (${observedMemoryMb} MB)` : ''}`
+        : ''
     lines.push(
-      `${machine.label} (${machine.online ? 'online' : 'offline'}): ${running} running, ${waiting} waiting${orchSummary}`
+      `${machine.label} (${machine.online ? 'online' : 'offline'}): ${running} running, ${waiting} waiting${orchSummary}${observedSummary}`
     )
     for (const orch of orchestrators) {
       const workers = `${orch.runningWorkers} running worker${orch.runningWorkers === 1 ? '' : 's'}`
       const harness = orch.harness ? `  [${orch.harness}]` : ''
+      const mem = orch.memoryMb != null ? `  ${orch.memoryMb} MB` : ''
       lines.push(
-        `  orchestrator ${(orch.issueIdentifier ?? orch.issueId).padEnd(10)} ${orch.executionId} ${formatAge(orch.ageSeconds)}  ${workers}${harness}`
+        `  orchestrator ${(orch.issueIdentifier ?? orch.issueId).padEnd(10)} ${orch.executionId} ${formatAge(orch.ageSeconds)}  ${workers}${harness}${mem}`
       )
     }
     for (const request of machine.requests) {
@@ -122,6 +132,14 @@ export function formatExecutionBoard(board: ExecutionBoard): string {
         : ''
       lines.push(
         `  ${request.state.padEnd(10)} ${(request.issueIdentifier ?? request.issueId).padEnd(10)} ${request.orchestratorId} ${formatAge(request.ageSeconds)}${reason}`
+      )
+    }
+    for (const proc of observed) {
+      const mem = proc.memoryMb != null ? `  ${proc.memoryMb} MB` : ''
+      const age = proc.ageSeconds != null ? `  ${formatAge(proc.ageSeconds)}` : ''
+      const cwd = proc.cwd ? `  ${proc.cwd}` : ''
+      lines.push(
+        `  observed   ${proc.harness.padEnd(10)} pid ${proc.pid}${mem}${age}${cwd}`
       )
     }
   }

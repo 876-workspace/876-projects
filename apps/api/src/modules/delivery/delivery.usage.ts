@@ -8,7 +8,11 @@ import { resolveForProject } from '../preferences/index.js'
 import { produceBudgetWarningNotice } from './delivery.notice-service.js'
 import { listAccounts } from './delivery.accounts-repository.js'
 import { buildUsageAccountLimits } from './delivery.quota-windows.js'
-import { canSee, visibleAccountRefs, type FleetViewer } from './delivery.fleet-access.js'
+import {
+  canSee,
+  hiddenAccountRefs,
+  type FleetViewer,
+} from './delivery.fleet-access.js'
 import { recordReadingIfChanged } from './delivery.usage-history.js'
 import * as repository from './delivery.repository.js'
 import { resolveEnabledTenant, type ServiceResult } from './delivery.service.js'
@@ -748,10 +752,11 @@ export async function usageSummary(
 
   // Another user's private account and its usage are not part of this viewer's summary.
   const visibleAccounts = accounts.filter((account) => canSee(viewer, account))
-  const visibleRefs = visibleAccountRefs(viewer, accounts)
-  const visibleSnapshots = visibleRefs
-    ? snapshots.filter((row) => visibleRefs.has(row.accountRef))
-    : snapshots
+  const hiddenRefs = hiddenAccountRefs(viewer, accounts)
+  const visibleSnapshots =
+    hiddenRefs.size > 0
+      ? snapshots.filter((row) => !hiddenRefs.has(row.accountRef))
+      : snapshots
 
   const groups = [...aggregated.entries()].map(([key, g]) => {
     // A cost that leaves out unpriced observations would read as complete: report none.

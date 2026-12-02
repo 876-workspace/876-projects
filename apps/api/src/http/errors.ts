@@ -512,6 +512,11 @@ export const PROJECTS_ERRORS = {
       'This phase already has a Brief. Edit it instead; each edit is kept as a revision.',
     httpStatus: 409 as HttpStatusCode,
   },
+  'projects/brief-key-conflict': {
+    message:
+      'A Brief with key {briefKey} already exists in this Run. Use a different key or edit the existing Brief.',
+    httpStatus: 409 as HttpStatusCode,
+  },
   'projects/brief-structure-locked': {
     message:
       'A worker is running on Brief {briefKey}, so its {fields} cannot change now. Edit the text instead, or wait for the worker to stop.',

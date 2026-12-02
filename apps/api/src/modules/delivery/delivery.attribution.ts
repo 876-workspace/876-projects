@@ -35,6 +35,22 @@ export function normalizeRemoteUrl(url: string): string {
   return [host!.toLowerCase(), ...rest].join('/')
 }
 
+export function extractOwnerRepo(urlOrSlug: string): string | null {
+  const trimmed = urlOrSlug
+    .trim()
+    .replace(/\.git$/i, '')
+    .replace(/\/+$/, '')
+  if (!trimmed) return null
+  const bare = /^([a-zA-Z0-9._-]+)\/([a-zA-Z0-9._-]+)$/.exec(trimmed)
+  if (bare) return `${bare[1]}/${bare[2]}`.toLowerCase()
+  const normalized = normalizeRemoteUrl(trimmed)
+  const parts = normalized.split('/').filter(Boolean)
+  if (parts.length >= 3) {
+    return `${parts[1]}/${parts[2]}`.toLowerCase()
+  }
+  return null
+}
+
 export async function resolveChangeRepository(
   tenantId: string,
   projectId: string | null | undefined,
@@ -48,14 +64,30 @@ export async function resolveChangeRepository(
   }
 
   if (input.remoteUrl) {
-    const normalizedInput = normalizeRemoteUrl(input.remoteUrl)
+    const normalizedInput = normalizeRemoteUrl(input.remoteUrl).toLowerCase()
+    const ownerRepo = extractOwnerRepo(input.remoteUrl)
     const repos = await prisma.repository.findMany({
-      where: { tenantId, url: { not: null } },
+      where: { tenantId },
+      include: { githubConnection: { select: { fullName: true, enabled: true } } },
     })
-    const match = repos.find(
-      (r) => r.url && normalizeRemoteUrl(r.url) === normalizedInput
-    )
+    const matches = repos.filter((r) => {
+      if (r.url && normalizeRemoteUrl(r.url).toLowerCase() === normalizedInput)
+        return true
+      if (ownerRepo) {
+        if (r.githubConnection?.fullName?.toLowerCase() === ownerRepo)
+          return true
+        if (r.url && extractOwnerRepo(r.url) === ownerRepo) return true
+        if (r.name.toLowerCase() === ownerRepo) return true
+      }
+      return false
+    })
+    const match =
+      matches.find((r) => r.githubConnection?.enabled) ??
+      matches.find((r) => Boolean(r.githubConnection)) ??
+      matches[0]
     if (match) return match
+    // Explicit remoteUrl named a specific repository; never silently bind to a different project repo.
+    return null
   }
 
   if (projectId) {

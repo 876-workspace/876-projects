@@ -1,6 +1,8 @@
+import { execFile } from 'node:child_process'
 import fs from 'node:fs'
 import { lstat, readdir, realpath, rm, unlink } from 'node:fs/promises'
 import path from 'node:path'
+import { promisify } from 'node:util'
 
 import {
   type CleanupReceipt,
@@ -132,6 +134,9 @@ export type RunFinalizeCommandDeps = {
       workingBranch?: string | null
       baseRevision?: string | null
     } | null
+  ) => Promise<RunFinalizeCommit[]> | RunFinalizeCommit[]
+  collectPrCommit?: (
+    prUrl: string
   ) => Promise<RunFinalizeCommit[]> | RunFinalizeCommit[]
   cancelAndWaitChild?: (
     runId: string,
@@ -649,6 +654,173 @@ export function resolveRunPlanFolderFromDisk(
   }
 }
 
+const execFileAsync = promisify(execFile)
+
+export type ParsedGitHubPrUrl = {
+  owner: string
+  repo: string
+  fullName: string
+  number: number
+  remoteUrl: string
+  canonicalUrl: string
+}
+
+export function parseGitHubPrUrl(url: string): ParsedGitHubPrUrl | null {
+  const trimmed = url.trim()
+  if (!trimmed) return null
+  const ghMatch =
+    /^https?:\/\/github\.com\/([a-zA-Z0-9._-]+)\/([a-zA-Z0-9._-]+)\/pulls?\/(\d+)(?:[/?#].*)?$/i.exec(
+      trimmed
+    )
+  if (ghMatch?.[1] && ghMatch[2] && ghMatch[3]) {
+    const owner = ghMatch[1]
+    const repo = ghMatch[2]
+    const number = Number(ghMatch[3])
+    return {
+      owner,
+      repo,
+      fullName: `${owner}/${repo}`,
+      number,
+      remoteUrl: `https://github.com/${owner}/${repo}`,
+      canonicalUrl: `https://github.com/${owner}/${repo}/pull/${number}`,
+    }
+  }
+  const shortMatch =
+    /^([a-zA-Z0-9._-]+)\/([a-zA-Z0-9._-]+)(?:\s+)?#(\d+)$/.exec(trimmed)
+  if (shortMatch?.[1] && shortMatch[2] && shortMatch[3]) {
+    const owner = shortMatch[1]
+    const repo = shortMatch[2]
+    const number = Number(shortMatch[3])
+    return {
+      owner,
+      repo,
+      fullName: `${owner}/${repo}`,
+      number,
+      remoteUrl: `https://github.com/${owner}/${repo}`,
+      canonicalUrl: `https://github.com/${owner}/${repo}/pull/${number}`,
+    }
+  }
+  return null
+}
+
+export function extractGitHubRepoSlug(remoteUrl: string): string | null {
+  const trimmed = remoteUrl
+    .trim()
+    .replace(/\.git$/i, '')
+    .replace(/\/+$/, '')
+  if (!trimmed) return null
+  const ssh = /^[\w.-]+@github\.com:([a-zA-Z0-9._-]+)\/([a-zA-Z0-9._-]+)$/i.exec(
+    trimmed
+  )
+  if (ssh?.[1] && ssh[2]) return `${ssh[1]}/${ssh[2]}`.toLowerCase()
+  const https =
+    /^(?:https?|ssh):\/\/(?:[^@/]+@)?github\.com\/([a-zA-Z0-9._-]+)\/([a-zA-Z0-9._-]+)$/i.exec(
+      trimmed
+    )
+  if (https?.[1] && https[2]) return `${https[1]}/${https[2]}`.toLowerCase()
+  const bare = /^([a-zA-Z0-9._-]+)\/([a-zA-Z0-9._-]+)$/.exec(trimmed)
+  if (bare?.[1] && bare[2]) return `${bare[1]}/${bare[2]}`.toLowerCase()
+  return null
+}
+
+function parseGitShowCommit(
+  stdout: string,
+  remoteUrl?: string
+): RunFinalizeCommit | null {
+  const lines = stdout.split(/\r?\n/)
+  const fullSha = lines[0]?.trim()
+  if (!fullSha || !/^[0-9a-fA-F]{7,64}$/.test(fullSha)) return null
+  const rawParent = lines[1]?.trim() ?? ''
+  const parentSha =
+    rawParent.length > 0 ? (rawParent.split(/\s+/)[0] ?? null) : null
+  const committedAt =
+    Number.parseInt(lines[2]?.trim() ?? '', 10) || Math.floor(Date.now() / 1000)
+
+  const paths: RunFinalizeCommit['paths'] = []
+  for (let i = 3; i < lines.length; i++) {
+    const line = lines[i]?.trim()
+    if (!line) continue
+    const tabIndex = line.indexOf('\t')
+    if (tabIndex === -1) continue
+    const code = line.slice(0, tabIndex).trim()
+    const rest = line.slice(tabIndex + 1).trim()
+    const parts = rest.split('\t')
+    let status: 'added' | 'modified' | 'deleted' | 'renamed' = 'modified'
+    let filePath = rest
+    let oldPath: string | null | undefined
+    if (code.startsWith('A')) status = 'added'
+    else if (code.startsWith('D')) status = 'deleted'
+    else if (code.startsWith('R')) {
+      status = 'renamed'
+      if (parts.length >= 2) {
+        oldPath = parts[0]!.replace(/^"|"$/g, '').trim()
+        filePath = parts[1]!.replace(/^"|"$/g, '').trim()
+      }
+    }
+    filePath = filePath.replace(/^"|"$/g, '')
+    paths.push({
+      path: filePath,
+      ...(oldPath !== undefined ? { oldPath } : {}),
+      status,
+    })
+  }
+
+  return {
+    sha: fullSha,
+    parentSha,
+    committedAt,
+    ...(remoteUrl ? { remoteUrl } : {}),
+    paths,
+  }
+}
+
+async function collectSquashOrMergeCommitForPr(
+  cwd: string,
+  prInfo: ParsedGitHubPrUrl,
+  baseCandidates: readonly string[],
+  remoteUrl: string | undefined,
+  git: Git
+): Promise<RunFinalizeCommit[]> {
+  const refsToSearch = [...new Set(['HEAD', ...baseCandidates])]
+  const prSubjectPattern = new RegExp(
+    `\\(#${prInfo.number}\\)\\s*$|^Merge pull request #${prInfo.number}\\b`
+  )
+  for (const ref of refsToSearch) {
+    const logRes = await git(cwd, [
+      'log',
+      '--first-parent',
+      '-n',
+      '100',
+      '--format=%H\t%s',
+      ref,
+    ])
+    if (logRes.code !== 0 || !logRes.stdout) continue
+    for (const line of logRes.stdout.split(/\r?\n/)) {
+      const tabIdx = line.indexOf('\t')
+      if (tabIdx === -1) continue
+      const sha = line.slice(0, tabIdx).trim()
+      const subject = line.slice(tabIdx + 1).trim()
+      if (!sha || !prSubjectPattern.test(subject)) continue
+      const showRes = await git(cwd, [
+        'show',
+        '-m',
+        '--first-parent',
+        '--name-status',
+        '--format=%H%n%P%n%ct',
+        '--no-renames',
+        sha,
+      ])
+      if (showRes.code !== 0 || !showRes.stdout) continue
+      const parsedCommit = parseGitShowCommit(
+        showRes.stdout,
+        remoteUrl ?? prInfo.remoteUrl
+      )
+      if (parsedCommit) return [parsedCommit]
+    }
+  }
+  return []
+}
+
 export async function collectBranchCommitsFromGit(
   cwd: string,
   runMeta: {
@@ -656,20 +828,21 @@ export async function collectBranchCommitsFromGit(
     workingBranch?: string | null
     baseRevision?: string | null
   } | null,
-  git: Git = runGit
+  git: Git = runGit,
+  options: { prUrl?: string | null } = {}
 ): Promise<RunFinalizeCommit[]> {
-  const branchRes = await git(cwd, ['rev-parse', '--abbrev-ref', 'HEAD'])
-  if (branchRes.code !== 0 || !branchRes.stdout) return []
-  const currentBranch = branchRes.stdout.trim()
+  const remoteUrlRes = await git(cwd, ['remote', 'get-url', 'origin'])
+  const remoteUrl =
+    remoteUrlRes.code === 0 && remoteUrlRes.stdout
+      ? remoteUrlRes.stdout.trim()
+      : undefined
 
-  if (runMeta?.workingBranch) {
-    if (currentBranch !== runMeta.workingBranch) return []
-  } else if (
-    currentBranch === 'main' ||
-    currentBranch === 'master' ||
-    currentBranch === 'HEAD'
-  ) {
-    return []
+  const prInfo = options.prUrl ? parseGitHubPrUrl(options.prUrl) : null
+  if (prInfo && remoteUrl) {
+    const localSlug = extractGitHubRepoSlug(remoteUrl)
+    if (localSlug && localSlug !== prInfo.fullName.toLowerCase()) {
+      return []
+    }
   }
 
   const baseCandidates: string[] = []
@@ -688,94 +861,159 @@ export async function collectBranchCommitsFromGit(
   }
   baseCandidates.push('origin/main', 'main', 'origin/master', 'master')
 
-  let mergeBase: string | null = null
-  for (const candidate of baseCandidates) {
-    const res = await git(cwd, ['merge-base', candidate, 'HEAD'])
-    if (res.code === 0 && res.stdout) {
-      mergeBase = res.stdout.trim()
-      break
-    }
-  }
-  if (!mergeBase) return []
+  const branchRes = await git(cwd, ['rev-parse', '--abbrev-ref', 'HEAD'])
+  const currentBranch =
+    branchRes.code === 0 && branchRes.stdout ? branchRes.stdout.trim() : null
 
-  const revList = await git(cwd, [
-    'rev-list',
-    '--no-merges',
-    '--reverse',
-    '--max-count=200',
-    `${mergeBase}..HEAD`,
-  ])
-  if (revList.code !== 0 || !revList.stdout) return []
+  const onFeatureBranch =
+    currentBranch !== null &&
+    (runMeta?.workingBranch
+      ? currentBranch === runMeta.workingBranch
+      : currentBranch !== 'main' &&
+        currentBranch !== 'master' &&
+        currentBranch !== 'HEAD')
 
-  const remoteUrlRes = await git(cwd, ['remote', 'get-url', 'origin'])
-  const remoteUrl =
-    remoteUrlRes.code === 0 && remoteUrlRes.stdout
-      ? remoteUrlRes.stdout.trim()
-      : undefined
-
-  const shas = revList.stdout
-    .split(/\r?\n/)
-    .map((s) => s.trim())
-    .filter(Boolean)
-  const commits: RunFinalizeCommit[] = []
-  for (const sha of shas) {
-    const showRes = await git(cwd, [
-      'show',
-      '--name-status',
-      '--format=%H%n%P%n%ct',
-      '--no-renames',
-      sha,
-    ])
-    if (showRes.code !== 0 || !showRes.stdout) continue
-    const lines = showRes.stdout.split(/\r?\n/)
-    const fullSha = lines[0]?.trim()
-    if (!fullSha) continue
-    const rawParent = lines[1]?.trim() ?? ''
-    const parentSha =
-      rawParent.length > 0 ? (rawParent.split(/\s+/)[0] ?? null) : null
-    const committedAt =
-      Number.parseInt(lines[2]?.trim() ?? '', 10) ||
-      Math.floor(Date.now() / 1000)
-
-    const paths: RunFinalizeCommit['paths'] = []
-    for (let i = 3; i < lines.length; i++) {
-      const line = lines[i]?.trim()
-      if (!line) continue
-      const tabIndex = line.indexOf('\t')
-      if (tabIndex === -1) continue
-      const code = line.slice(0, tabIndex).trim()
-      const rest = line.slice(tabIndex + 1).trim()
-      const parts = rest.split('\t')
-      let status: 'added' | 'modified' | 'deleted' | 'renamed' = 'modified'
-      let filePath = rest
-      let oldPath: string | null | undefined
-      if (code.startsWith('A')) status = 'added'
-      else if (code.startsWith('D')) status = 'deleted'
-      else if (code.startsWith('R')) {
-        status = 'renamed'
-        if (parts.length >= 2) {
-          oldPath = parts[0]!.replace(/^"|"$/g, '').trim()
-          filePath = parts[1]!.replace(/^"|"$/g, '').trim()
-        }
+  if (onFeatureBranch) {
+    let mergeBase: string | null = null
+    for (const candidate of baseCandidates) {
+      const res = await git(cwd, ['merge-base', candidate, 'HEAD'])
+      if (res.code === 0 && res.stdout) {
+        mergeBase = res.stdout.trim()
+        break
       }
-      filePath = filePath.replace(/^"|"$/g, '')
-      paths.push({
-        path: filePath,
-        ...(oldPath !== undefined ? { oldPath } : {}),
-        status,
-      })
     }
-
-    commits.push({
-      sha: fullSha,
-      parentSha,
-      committedAt,
-      ...(remoteUrl ? { remoteUrl } : {}),
-      paths,
-    })
+    if (mergeBase) {
+      const revList = await git(cwd, [
+        'rev-list',
+        '--no-merges',
+        '--reverse',
+        '--max-count=200',
+        `${mergeBase}..HEAD`,
+      ])
+      if (revList.code === 0 && revList.stdout) {
+        const shas = revList.stdout
+          .split(/\r?\n/)
+          .map((s) => s.trim())
+          .filter(Boolean)
+        const commits: RunFinalizeCommit[] = []
+        for (const sha of shas) {
+          const showRes = await git(cwd, [
+            'show',
+            '--name-status',
+            '--format=%H%n%P%n%ct',
+            '--no-renames',
+            sha,
+          ])
+          if (showRes.code !== 0 || !showRes.stdout) continue
+          const commit = parseGitShowCommit(showRes.stdout, remoteUrl)
+          if (commit) commits.push(commit)
+        }
+        if (commits.length > 0) return commits
+      }
+    }
   }
 
-  return commits
+  if (prInfo) {
+    return collectSquashOrMergeCommitForPr(
+      cwd,
+      prInfo,
+      baseCandidates,
+      remoteUrl,
+      git
+    )
+  }
+
+  return []
+}
+
+type GhRunner = (
+  args: string[]
+) => Promise<{ code: number; stdout: string }>
+
+async function defaultRunGh(
+  args: string[]
+): Promise<{ code: number; stdout: string }> {
+  try {
+    const { stdout } = await execFileAsync('gh', args, {
+      timeout: 10_000,
+      maxBuffer: 2 * 1024 * 1024,
+    })
+    return { code: 0, stdout }
+  } catch {
+    return { code: 1, stdout: '' }
+  }
+}
+
+export async function collectPrCommitFromGitHub(
+  prUrl: string,
+  runGh: GhRunner = defaultRunGh
+): Promise<RunFinalizeCommit[]> {
+  const prInfo = parseGitHubPrUrl(prUrl)
+  if (!prInfo) return []
+  const res = await runGh([
+    'pr',
+    'view',
+    String(prInfo.number),
+    '--repo',
+    prInfo.fullName,
+    '--json',
+    'state,mergeCommit,mergedAt,files',
+  ])
+  if (res.code !== 0 || !res.stdout) return []
+  let parsed: {
+    state?: unknown
+    mergeCommit?: { oid?: unknown } | null
+    mergedAt?: unknown
+    files?: Array<{ path?: unknown; changeType?: unknown }> | null
+  }
+  try {
+    parsed = JSON.parse(res.stdout) as typeof parsed
+  } catch {
+    return []
+  }
+  if (
+    typeof parsed.state !== 'string' ||
+    parsed.state.toUpperCase() !== 'MERGED'
+  ) {
+    return []
+  }
+  const sha =
+    typeof parsed.mergeCommit?.oid === 'string'
+      ? parsed.mergeCommit.oid.trim()
+      : ''
+  if (!/^[0-9a-fA-F]{7,64}$/.test(sha)) return []
+
+  const mergedMs =
+    typeof parsed.mergedAt === 'string' ? Date.parse(parsed.mergedAt) : Number.NaN
+  const committedAt = Number.isFinite(mergedMs)
+    ? Math.floor(mergedMs / 1000)
+    : Math.floor(Date.now() / 1000)
+
+  const paths: RunFinalizeCommit['paths'] = []
+  for (const file of parsed.files ?? []) {
+    if (typeof file?.path !== 'string' || !file.path.trim()) continue
+    const rawType =
+      typeof file.changeType === 'string' ? file.changeType.toUpperCase() : ''
+    const status: 'added' | 'modified' | 'deleted' | 'renamed' =
+      rawType === 'ADDED' || rawType === 'COPIED'
+        ? 'added'
+        : rawType === 'DELETED' || rawType === 'REMOVED'
+          ? 'deleted'
+          : rawType === 'RENAMED'
+            ? 'renamed'
+            : 'modified'
+    paths.push({ path: file.path.trim(), status })
+  }
+
+  return [
+    {
+      sha,
+      parentSha: null,
+      committedAt,
+      remoteUrl: prInfo.remoteUrl,
+      paths,
+    },
+  ]
 }
 
 /**
@@ -1174,9 +1412,22 @@ export async function runFinalizeCommand(
     }
   }
 
-  const commits = deps.collectBranchCommits
+  const normalizedPrUrl = parsed.prUrl
+    ? (parseGitHubPrUrl(parsed.prUrl)?.canonicalUrl ?? parsed.prUrl)
+    : undefined
+
+  let commits = deps.collectBranchCommits
     ? await deps.collectBranchCommits(parsed.runId, runMeta)
-    : await collectBranchCommitsFromGit(repoRoot, runMeta)
+    : await collectBranchCommitsFromGit(repoRoot, runMeta, runGit, {
+        prUrl: normalizedPrUrl,
+      })
+  if (commits.length === 0 && normalizedPrUrl) {
+    commits = deps.collectPrCommit
+      ? await deps.collectPrCommit(normalizedPrUrl)
+      : deps.collectBranchCommits
+        ? []
+        : await collectPrCommitFromGitHub(normalizedPrUrl)
+  }
 
   const initialInput: RunFinalizeInput = {
     ...(plan
@@ -1195,7 +1446,7 @@ export async function runFinalizeCommand(
         : parsed.planFolder
           ? { planFolder: parsed.planFolder }
           : {}),
-    ...(parsed.prUrl ? { prUrl: parsed.prUrl } : {}),
+    ...(normalizedPrUrl ? { prUrl: normalizedPrUrl } : {}),
     ...(commits.length > 0 ? { commits } : {}),
     removePlanFolder: parsed.removePlanFolder,
     dryRun: parsed.dryRun,

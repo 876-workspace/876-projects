@@ -230,6 +230,8 @@ export const observedProcessSchema = z
     cwd: z.string().max(2000).nullable(),
     cpuPercent: z.number().min(0).max(100000).nullable(),
     rssBytes: bytes.nullable(),
+    /** Process start timestamp (unix seconds), when the platform reports age/start time. */
+    startedAt: z.number().int().nonnegative().nullable().optional(),
     /** Config directory of the account the process runs under; Linux only. */
     account: z.string().max(500).nullable(),
     executionId: z.string().max(200).nullable(),
@@ -501,6 +503,7 @@ export const fleetAccountSchema = z.object({
   label: z.string(),
   providerKey: z.string(),
   kind: accountKindSchema,
+  planLabel: z.string().nullable().optional(),
   status: accountStatusSchema,
   machines: z.array(z.string()),
   tightestWindow: usageLimitReadingSchema.nullable(),

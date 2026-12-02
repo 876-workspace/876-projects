@@ -16,7 +16,6 @@ import {
 } from '@876/projects/ai-execution-runtime'
 import type { Prisma } from '../../db/generated/prisma/client.js'
 import { claimIssue, claimRefusal } from '../issue-claims/index.js'
-import { executionConfigurationSchema } from '@876/projects/ai-runtime'
 import {
   assertSemanticGateProvenance,
   isExternalProvenance,
@@ -86,6 +85,8 @@ import {
 } from './delivery.lifecycle.js'
 import * as plans from '../plans/index.js'
 import {
+  extractRuntimeConfiguration,
+  normalizeExecutionStatus,
   serializeBrief,
   serializeExecution,
   type BriefRow,
@@ -153,9 +154,7 @@ async function applyUsage(
 }
 
 function previousRuntime(execution: ExecutionRow): RuntimeSelectionInput {
-  const snapshot = execution.runtimeConfiguration
-    ? executionConfigurationSchema.parse(execution.runtimeConfiguration)
-    : null
+  const snapshot = extractRuntimeConfiguration(execution.runtimeConfiguration)
   return { ...execution, options: runtimeSelectionsFromSnapshot(snapshot) }
 }
 
@@ -877,11 +876,14 @@ export async function updateExecution(
   const run = await resolveRun(tenantId, existing.runId)
   if (run.error !== null) return run
   const immutable = assertRunMutable(run.data)
-  const status = body.status ?? executionStatusSchema.parse(existing.status)
+  const existingStatus = executionStatusSchema.parse(
+    normalizeExecutionStatus(existing.status)
+  )
+  const status = body.status ?? existingStatus
   if (
     immutable &&
     existing.parentExecutionId === null &&
-    existing.status === 'completed' &&
+    existingStatus === 'completed' &&
     status === 'completed' &&
     Object.keys(body).every((key) =>
       ['status', 'expectedUpdatedAt', 'finishedAt'].includes(key)
@@ -891,19 +893,14 @@ export async function updateExecution(
   const isFinalizerCompletion =
     immutable !== null &&
     existing.parentExecutionId === null &&
-    existing.status === 'running' &&
+    existingStatus === 'running' &&
     status === 'completed' &&
     Object.keys(body).every((key) =>
       ['status', 'expectedUpdatedAt'].includes(key)
     )
   if (immutable !== null && !isFinalizerCompletion)
     return { data: null, error: immutable }
-  if (
-    !canTransitionExecution(
-      executionStatusSchema.parse(existing.status),
-      status
-    )
-  )
+  if (!canTransitionExecution(existingStatus, status))
     return {
       data: null,
       error: getError('projects/invalid-execution-transition'),
@@ -1036,11 +1033,9 @@ export async function updateExecution(
               actorType: 'system',
               occurredAt: timestamp,
               metadata: {
-                before: existing.runtimeConfiguration
-                  ? executionConfigurationSchema.parse(
-                      existing.runtimeConfiguration
-                    )
-                  : null,
+                before: extractRuntimeConfiguration(
+                  existing.runtimeConfiguration
+                ),
                 after: reattribution.runtimeConfiguration,
               },
             },
@@ -1085,6 +1080,9 @@ export async function submitExecutionReport(
   if (run.error !== null) return run
   const immutable = assertRunMutable(run.data)
   if (immutable !== null) return { data: null, error: immutable }
+  const before = executionStatusSchema.parse(
+    normalizeExecutionStatus(existing.status)
+  )
   const status =
     body.status ??
     (body.reportResult === 'completed'
@@ -1093,8 +1091,7 @@ export async function submitExecutionReport(
         ? 'failed'
         : body.reportResult === 'partial'
           ? 'running'
-          : existing.status)
-  const before = executionStatusSchema.parse(existing.status)
+          : before)
   // The existing report convenience operation implicitly starts queued work.
   // Keep that compatibility path while granular status updates remain strict.
   const implicitStart =

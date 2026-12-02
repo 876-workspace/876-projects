@@ -647,7 +647,13 @@ describe('delivery.machine enrollment and fleet routes', () => {
     delete snapshotWithoutHeavy.heavy
     repository.listMachines.mockResolvedValue([
       { ...row, snapshot: heavySnapshot },
-      { ...row, id: 'machine_2', label: 'worker-2', snapshot: snapshotWithoutHeavy },
+      {
+        ...row,
+        id: 'machine_2',
+        label: 'worker-2',
+        osFingerprint: 'fp-machine-2',
+        snapshot: snapshotWithoutHeavy,
+      },
     ])
     const fleetResponse = await request(app())
       .get(`${base}/fleet`)
@@ -1112,5 +1118,165 @@ describe('delivery.machine enrollment and fleet routes', () => {
         pid: 901,
       }),
     ])
+  })
+
+  it('shows unowned org machines, accounts with planLabel, and unregistered quota snapshots to signed-in web users while hiding another user private account', async () => {
+    const now = 5000
+    repository.listMachines.mockResolvedValueOnce([
+      {
+        ...row,
+        id: 'mch_org_daemon',
+        label: 'hz-main',
+        ownerUserId: null,
+        visibility: 'private',
+        sampledAt: 4980n,
+        lastHeartbeatAt: 4980n,
+        enrollments: [{ revokedAt: null }],
+      },
+      {
+        ...row,
+        id: 'mch_other_private',
+        label: 'other-laptop',
+        osFingerprint: 'other-fp',
+        ownerUserId: 'usr_other',
+        visibility: 'private',
+        sampledAt: 4980n,
+        lastHeartbeatAt: 4980n,
+        enrollments: [{ revokedAt: null }],
+      },
+    ])
+    accountsRepo.listAccounts.mockResolvedValueOnce([
+      {
+        id: 'acct_org',
+        tenantId: 'tenant',
+        accountRef: 'ref_org_claude',
+        ownerUserId: null,
+        visibility: 'private',
+        providerKey: 'anthropic',
+        label: 'claude-team',
+        kind: 'subscription',
+        planId: 'plan_max',
+        planLabel: 'Max 20x',
+        status: 'active',
+        renewsAt: null,
+        renew: null,
+        notes: null,
+        createdAt: 1000n,
+        updatedAt: 1000n,
+        instances: [
+          {
+            id: 'inst_1',
+            tenantId: 'tenant',
+            accountId: 'acct_org',
+            machineId: 'mch_org_daemon',
+            harnessKey: 'claude',
+            configLocation: '~/.claude',
+            createdAt: 1000n,
+            updatedAt: 1000n,
+          },
+        ],
+      },
+      {
+        id: 'acct_other_private',
+        tenantId: 'tenant',
+        accountRef: 'ref_other_private',
+        ownerUserId: 'usr_other',
+        visibility: 'private',
+        providerKey: 'anthropic',
+        label: 'other-personal',
+        kind: 'subscription',
+        planId: null,
+        planLabel: 'Pro',
+        status: 'active',
+        renewsAt: null,
+        renew: null,
+        notes: null,
+        createdAt: 1000n,
+        updatedAt: 1000n,
+        instances: [],
+      },
+    ])
+    repository.listLimitSnapshots.mockResolvedValueOnce([
+      {
+        harnessKey: 'claude',
+        accountRef: 'ref_org_claude',
+        bucket: 'claude',
+        windowKind: 'five_hour',
+        windowMinutes: 300,
+        scope: 'account',
+        rawId: null,
+        scopeModel: null,
+        unit: 'percent',
+        used: null,
+        limit: null,
+        usedPercent: 40,
+        state: 'available',
+        cleared: false,
+        provenance: 'reported',
+        confidence: 'high',
+        resetsAt: 7000n,
+        observedAt: 4940n,
+        observedOnMachineId: 'mch_org_daemon',
+      },
+      {
+        harnessKey: 'agy',
+        accountRef: 'ref_unregistered_agy',
+        bucket: 'gemini-pro',
+        windowKind: 'five_hour',
+        windowMinutes: 300,
+        scope: 'account',
+        rawId: null,
+        scopeModel: null,
+        unit: 'percent',
+        used: null,
+        limit: null,
+        usedPercent: 15,
+        state: 'available',
+        cleared: false,
+        provenance: 'reported',
+        confidence: 'high',
+        resetsAt: 7000n,
+        observedAt: 4950n,
+        observedOnMachineId: 'mch_org_daemon',
+      },
+      {
+        harnessKey: 'claude',
+        accountRef: 'ref_other_private',
+        bucket: 'claude',
+        windowKind: 'five_hour',
+        windowMinutes: 300,
+        scope: 'account',
+        rawId: null,
+        scopeModel: null,
+        unit: 'percent',
+        used: null,
+        limit: null,
+        usedPercent: 90,
+        state: 'available',
+        cleared: false,
+        provenance: 'reported',
+        confidence: 'high',
+        resetsAt: 7000n,
+        observedAt: 4960n,
+        observedOnMachineId: 'mch_other_private',
+      },
+    ])
+
+    const fleet = await fleetStatus('org_1', undefined, now, {
+      userId: 'usr_web_member',
+    })
+    expect(fleet.error).toBeNull()
+    expect(fleet.data?.machines.map((m) => m.id)).toEqual(['mch_org_daemon'])
+    expect(fleet.data?.accounts.map((a) => a.accountRef)).toEqual([
+      'ref_org_claude',
+      'ref_unregistered_agy',
+    ])
+    expect(fleet.data?.accounts[0]).toMatchObject({
+      accountRef: 'ref_org_claude',
+      label: 'claude-team',
+      planLabel: 'Max 20x',
+    })
+    expect(fleet.data?.accounts[0]?.windows).toHaveLength(1)
+    expect(fleet.data?.accounts[1]?.windows).toHaveLength(1)
   })
 })

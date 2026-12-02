@@ -94,6 +94,8 @@ export type Occupancy = {
   holding: number
   /** Memory promised to requests that have not started yet. */
   unstartedMb: number
+  /** Memory held by observed external AI/MCP processes started outside eight76. */
+  observedMb?: number
 }
 
 export type Wait = { code: ReasonCode; detail: string }
@@ -146,7 +148,11 @@ export function decideClaim(input: {
     return { winnerId: null, waits }
   }
 
-  const freeMb = capacity.availableMb - occupancy.unstartedMb
+  const observedMb = Math.max(0, occupancy.observedMb ?? 0)
+  const freeMb = Math.max(
+    0,
+    capacity.availableMb - occupancy.unstartedMb - observedMb
+  )
   // No head-of-line blocking: a later request that fits runs. Once a request
   // has aged past the limit and does not fit, later ones may start only if
   // that request would still fit afterwards, so it cannot starve.
@@ -168,7 +174,10 @@ export function decideClaim(input: {
     if (!fits) {
       waits.set(request.id, {
         code: 'INSUFFICIENT_MEMORY',
-        detail: `${freeMb} MB available, ${request.memoryMb} MB required`,
+        detail:
+          observedMb > 0
+            ? `${freeMb} MB available (${observedMb} MB used by observed external processes), ${request.memoryMb} MB required`
+            : `${freeMb} MB available, ${request.memoryMb} MB required`,
       })
       if (!barrier && now - request.createdAt >= AGING_SECONDS)
         barrier = request
