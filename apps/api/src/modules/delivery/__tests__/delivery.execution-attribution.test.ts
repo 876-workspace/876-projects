@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   retrieveRun: vi.fn(),
   listExecutionsByRun: vi.fn(),
   retrieveExecution: vi.fn(),
+  updateExecutionIfStatus: vi.fn(),
   listModels: vi.fn(),
   listHarnesses: vi.fn(),
 }))
@@ -19,6 +20,7 @@ vi.mock('../delivery.repository.js', () => ({
   retrieveRun: mocks.retrieveRun,
   listExecutionsByRun: mocks.listExecutionsByRun,
   retrieveExecution: mocks.retrieveExecution,
+  updateExecutionIfStatus: mocks.updateExecutionIfStatus,
 }))
 vi.mock('../../ai-catalog/index.js', async (importOriginal) => {
   const actual =
@@ -203,5 +205,31 @@ describe('listRunAssignedIssueIds (PROJ-132)', () => {
 
     const result = await service.listRunAssignedIssueIds('org_1', 'imprun_1')
     expect(result).toEqual({ data: ['iss_ok', 'iss_bad'], error: null })
+  })
+})
+
+describe('updates over stored executions', () => {
+  it('updates an execution stored as cancelled with its changed paths', async () => {
+    const stored = executionRow({
+      status: 'cancelled',
+      finishedAt: CREATED_AT,
+      runtimeConfiguration: { changedPaths: ['src/a.ts'] },
+    })
+    mocks.retrieveExecution.mockResolvedValue(stored)
+    mocks.retrieveRun.mockResolvedValue({
+      id: 'imprun_1',
+      status: 'implementing',
+    })
+    mocks.updateExecutionIfStatus.mockResolvedValue(stored)
+
+    const result = await service.updateExecution('org_1', 'agex_1', {
+      terminationReason: 'Stopped by the operator.',
+    })
+
+    expect(result.error).toBeNull()
+    expect(result.data).toMatchObject({
+      status: 'canceled',
+      runtimeConfiguration: null,
+    })
   })
 })

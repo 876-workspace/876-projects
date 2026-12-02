@@ -41,7 +41,7 @@ describe('root sandbox setting', () => {
     expect(headlessProfileEnv({ ...claude, rootSandbox: true }, false)).toEqual({})
     expect(headlessProfileEnv(claude, true)).toEqual({})
     expect(
-      headlessProfileEnv({ harness: 'codex', model: 'm', rootSandbox: true }, true)
+      headlessProfileEnv({ harness: 'codex', rootSandbox: true }, true)
     ).toEqual({})
   })
 

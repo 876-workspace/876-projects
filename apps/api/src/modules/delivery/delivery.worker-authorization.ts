@@ -175,10 +175,10 @@ async function authorizeGrantedWorkerRequest(
   // A credential holding a capability beyond its role set reaches every
   // project its launcher can reach, capped by the launcher's live authority.
   // Plain workers keep the Run project.
-  const crossProject =
-    [...capabilities].some(
-      (capability) => !roleCapabilities.includes(capability)
-    ) && Boolean(grant.launchedByUserId)
+  const beyondRole = [...capabilities].some(
+    (capability) => !roleCapabilities.includes(capability)
+  )
+  const crossProject = beyondRole && Boolean(grant.launchedByUserId)
   const reachCache = new Map<string, Promise<boolean>>()
   const reach: ProjectReach = (projectRef, access) => {
     if (!crossProject) return Promise.resolve(false)
@@ -984,6 +984,18 @@ async function authorizeGrantedWorkerRequest(
         projectAccess
       )
     )
+  if (route === 'POST /goals')
+    return (
+      allowed('goal.manage') &&
+      input.body.actorUserId == null &&
+      matchesGrantedProject(
+        input.organizationId,
+        grant,
+        input.body.projectId,
+        reach,
+        'write'
+      )
+    )
   if (route === 'GET /goals/:id' || route === 'PATCH /goals/:id')
     return input.method === 'GET'
       ? allowed('projects.read')
@@ -1044,7 +1056,7 @@ async function authorizeGrantedWorkerRequest(
         input.body.actorUserId == null &&
         input.body.actor == null &&
         (input.body.status === undefined || allowed('issue.transition')) &&
-        scope.canReadIssue(input.params.issueRef)
+        scope.canWriteIssue(input.params.issueRef)
       )
     if (typeof input.body.status !== 'string') return false
     if (allowed('issue.transition'))
@@ -1065,14 +1077,22 @@ async function authorizeGrantedWorkerRequest(
       typeof input.params.issueRef === 'string' &&
       scope.canWriteIssue(input.params.issueRef)
     )
-  if (orchestrator && route === 'POST /issues')
+  if (orchestrator && route === 'POST /issues' && !crossProject)
     return (
       allowed('issue.create') &&
-      input.body.projectId === grant.projectId &&
-      typeof input.body.parentIssueId === 'string' &&
-      scope.canWriteIssue(input.body.parentIssueId)
+      input.body.actorUserId == null &&
+      (await matchesGrantedProject(
+        input.organizationId,
+        grant,
+        input.body.projectId,
+        reach,
+        'write'
+      )) &&
+      (input.body.parentIssueId == null ||
+        (typeof input.body.parentIssueId === 'string' &&
+          (await scope.canWriteIssue(input.body.parentIssueId))))
     )
-  if (crossProject && route === 'POST /issues')
+  if (beyondRole && route === 'POST /issues')
     return (
       allowed('issue.create') &&
       input.body.actorUserId == null &&

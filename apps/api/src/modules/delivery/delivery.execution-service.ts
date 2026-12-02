@@ -1745,7 +1745,9 @@ export async function joinBriefAttempt(
     tx: Prisma.TransactionClient,
     executionId: string,
     parentExecutionId: string | null = caller?.parentExecutionId ?? null,
-    harnessKey: string | null = body.identity?.harness ?? caller?.harnessKey ?? null
+    harnessKey: string | null = body.identity?.harness ??
+      caller?.harnessKey ??
+      null
   ) =>
     claimIssue(tx, {
       organizationId,

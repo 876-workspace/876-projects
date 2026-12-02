@@ -4927,7 +4927,9 @@ export const runSchema = z.object({
         issueId: z.string(),
         executionId: z.string(),
         number: z.number().int().positive(),
-        outcome: z.enum(['partial', 'completed', 'failed']).nullable(),
+        outcome: z
+          .enum(['partial', 'completed', 'failed', 'canceled'])
+          .nullable(),
         briefId: z.string().nullable(),
         briefRevision: z.number().int().nullable(),
       })

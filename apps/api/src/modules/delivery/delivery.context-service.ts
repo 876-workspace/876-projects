@@ -117,6 +117,21 @@ import {
   type RunOpenDecision,
 } from './delivery.status-cascade.js'
 
+/**
+ * Parses a payload this server built. A mismatch is a server fault, not a bad
+ * request, so it must not surface as a validation error answered with 400.
+ */
+function parseBuiltPayload<T extends z.ZodType>(
+  schema: T,
+  value: unknown
+): z.infer<T> {
+  const parsed = schema.safeParse(value)
+  if (parsed.success) return parsed.data
+  throw new Error('The context built for this Run does not match its schema', {
+    cause: parsed.error,
+  })
+}
+
 export type RunContextPayload = {
   object: 'projects.run-context'
   externalWorkItems: ExternalTrackingReference[]
@@ -406,7 +421,7 @@ export async function getCompactRunContext(
   }))
 
   return {
-    data: compactRunContextSchema.parse({
+    data: parseBuiltPayload(compactRunContextSchema, {
       object: 'projects.compact-run-context',
       issue: {
         id: issue.id,
@@ -903,8 +918,7 @@ function formatResumePathList(
 ): string {
   const shown = paths.slice(0, 8)
   const hiddenCount = paths.length - shown.length
-  const suffix =
-    hiddenCount > 0 ? ` (+${hiddenCount} more; see detail)` : ''
+  const suffix = hiddenCount > 0 ? ` (+${hiddenCount} more; see detail)` : ''
   const full = `${label}: ${shown.join(', ')}${suffix}`
   if (full.length <= max) return full
   const fitted: string[] = []
@@ -990,7 +1004,11 @@ function buildBriefResumeMarkdown(params: {
   }
   if (brief.scopePaths.length > 0) {
     briefHeaderLines.push(
-      formatResumePathList('Scope', brief.scopePaths, RESUME_SECTION_LIMITS.pathList)
+      formatResumePathList(
+        'Scope',
+        brief.scopePaths,
+        RESUME_SECTION_LIMITS.pathList
+      )
     )
   }
   if (brief.forbiddenPaths.length > 0) {
@@ -1454,13 +1472,12 @@ export async function getBriefContext(
       : currentAttemptIndex === -1
         ? attempts.at(-1)
         : undefined
-  const previousAttemptReport =
-    previousAttempt
-      ? await repository.retrieveLatestReport(
-          tenant.id,
-          previousAttempt.executionId
-        )
-      : null
+  const previousAttemptReport = previousAttempt
+    ? await repository.retrieveLatestReport(
+        tenant.id,
+        previousAttempt.executionId
+      )
+    : null
 
   let changedSinceLastAttempt: BriefResumeContext['changedSinceLastAttempt'] =
     null
@@ -1837,11 +1854,10 @@ export async function getBriefContext(
       displayId: dec.displayId ?? pin.displayId ?? null,
       title: pinnedRevision?.title ?? dec.title,
       revision: pin.revision,
-      text: (
-        pinnedRevision?.bodyMarkdown ??
-        dec.bodyMarkdown ??
-        ''
-      ).slice(0, 1000),
+      text: (pinnedRevision?.bodyMarkdown ?? dec.bodyMarkdown ?? '').slice(
+        0,
+        1000
+      ),
       supersededBy,
     })
   }

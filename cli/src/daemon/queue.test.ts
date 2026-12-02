@@ -904,3 +904,15 @@ describe('in-flight verification sharing', () => {
     await queue.stop()
   })
 })
+
+describe('heavy wait reason memory (PROJ-249)', () => {
+  it('never reports less than zero MB available', () => {
+    expect(
+      decideHeavyAdmission(
+        { availableMb: 859, totalMb: 16_000, cores: 8, pressure: 0 },
+        2560,
+        0
+      )
+    ).toEqual({ admit: false, reason: '0 MB available, 2560 MB required' })
+  })
+})

@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { TrackingHealthResult } from '@876/projects/contracts'
+import {
+  EXECUTION_STATUSES,
+  type TrackingHealthResult,
+} from '@876/projects/contracts'
+import type { Request, Response } from 'express'
+
+import { errorHandler } from '../../http/error-handler.js'
 
 const mocks = vi.hoisted(() => ({
   tenants: { resolveTenant: vi.fn() },
@@ -418,5 +424,108 @@ describe('compact run context', () => {
     })
     expect(result.data?.verification).not.toHaveProperty('canComplete')
     expect(result.data?.verification).not.toHaveProperty('blockers')
+  })
+})
+
+describe('compact run context over stored executions', () => {
+  async function useRealSerializer() {
+    const actual = await vi.importActual<
+      typeof import('./delivery.serializers.js')
+    >('./delivery.serializers.js')
+    mocks.serializers.serializeExecution.mockImplementation((row) =>
+      actual.serializeExecution(
+        row as Parameters<typeof actual.serializeExecution>[0]
+      )
+    )
+  }
+
+  function storedExecution(id: string, overrides: Record<string, unknown>) {
+    return {
+      id,
+      tenantId: 'ten_1',
+      runId: 'imprun_1',
+      stepId: null,
+      briefId: null,
+      parentExecutionId: null,
+      sourceRef: null,
+      harnessSessionId: null,
+      modelProviderKey: null,
+      gatewayProviderKey: null,
+      role: 'implementer',
+      harnessKey: 'codex-cli',
+      harnessVersion: null,
+      routeKey: null,
+      rawProfile: null,
+      modelKey: null,
+      rawModelIdentifier: null,
+      reasoningEffort: null,
+      rawReasoningEffort: null,
+      status: 'running',
+      startedAt: 100n,
+      finishedAt: null,
+      exitCode: null,
+      terminationReason: null,
+      reportMarkdown: null,
+      reportSummary: null,
+      reportResult: null,
+      accepted: false,
+      acceptedAt: null,
+      acceptedByUserId: null,
+      acceptedByExecutionId: null,
+      createdAt: 100n,
+      updatedAt: 100n,
+      ...overrides,
+    }
+  }
+
+  it('loads a Run whose executions hold every stored status', async () => {
+    await useRealSerializer()
+    const stored = [...EXECUTION_STATUSES, 'cancelled']
+    mocks.repository.listExecutionsByRun.mockResolvedValue(
+      stored.map((status, index) =>
+        storedExecution(`agex_${index}`, { status })
+      )
+    )
+
+    const result = await getCompactRunContext('org_1', 'imprun_1')
+
+    expect(result.data?.executions.map((row) => row.status)).toEqual([
+      ...EXECUTION_STATUSES,
+      'canceled',
+    ])
+  })
+
+  it('loads a Run whose execution stored its changed paths', async () => {
+    await useRealSerializer()
+    mocks.repository.listExecutionsByRun.mockResolvedValue([
+      storedExecution('agex_1', {
+        runtimeConfiguration: { changedPaths: ['src/a.ts'] },
+      }),
+    ])
+
+    const result = await getCompactRunContext('org_1', 'imprun_1')
+
+    expect(result.data?.executions).toMatchObject([{ id: 'agex_1' }])
+  })
+
+  it('answers 500 when the built payload fails its own schema', async () => {
+    mocks.delivery.resolveRun.mockResolvedValue({
+      data: { ...run, status: 'not-a-status' },
+      error: null,
+    })
+    const response = { status: vi.fn().mockReturnThis(), json: vi.fn() }
+
+    const thrown = await getCompactRunContext('org_1', 'imprun_1').then(
+      () => null,
+      (error: unknown) => error
+    )
+    errorHandler(
+      thrown,
+      { path: '/compact' } as Request,
+      response as unknown as Response,
+      vi.fn()
+    )
+
+    expect(response.status).toHaveBeenCalledWith(500)
   })
 })

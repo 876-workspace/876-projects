@@ -90,8 +90,8 @@ export function decideAdmission(input: {
       admit: false,
       reason:
         observedMb > 0
-          ? `${availableMb} MB available (${observedMb} MB used by observed external processes), ${input.minMemoryMb} MB required`
-          : `${availableMb} MB available, ${input.minMemoryMb} MB required`,
+          ? `${Math.max(0, availableMb)} MB available (${observedMb} MB used by observed external processes), ${input.minMemoryMb} MB required`
+          : `${Math.max(0, availableMb)} MB available, ${input.minMemoryMb} MB required`,
     }
   return { admit: true }
 }

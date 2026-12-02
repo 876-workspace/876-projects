@@ -1358,3 +1358,63 @@ describe('heavy --verify', () => {
     expect(run).toHaveBeenCalledOnce()
   })
 })
+
+describe('heavy queue on other machines (PROJ-249)', () => {
+  const gb = 1024 ** 3
+  const machine = (id: string, label: string, over: Record<string, unknown> = {}, availableGb = 12) => ({
+    id,
+    label,
+    online: true,
+    draining: false,
+    snapshot: {
+      availableMemoryBytes: availableGb * gb,
+      totalMemoryBytes: 16 * gb,
+      memoryPressure: 0,
+      heavy: { entries: [], waiters: [] },
+    },
+    ...over,
+  })
+  const queued = { id: 'job', key: 'web:typecheck', jobClass: 'check', provenance: 'queued', position: 1, costMb: 2560, who: 'worker', waitedMs: 5000, reason: '0 MB available, 2560 MB required' }
+  const check = { machine: 'box-a', memAvailableMb: 859, admitted: [], observed: [], holders: [], queued: [queued] } as unknown as HeavyCheckResult
+  const httpFor = (machines: unknown[]) =>
+    ({ get: vi.fn(async () => ({ data: { machines }, error: null })) }) as unknown as DaemonHttpApi
+  const client = { call: vi.fn(async (method: string) => (method === 'heavy.check' ? check : {})) } as unknown as DaemonClient
+
+  it('names the other machines that could run a queued job now', async () => {
+    const out = { log: vi.fn() }
+    const http = httpFor([
+      machine('own', 'box-a'),
+      machine('b', 'box-b'),
+      machine('c', 'box-offline', { online: false }),
+      machine('d', 'box-draining', { draining: true }),
+      machine('e', 'box-full', {}, 2),
+      machine('f', 'box-busy', { snapshot: { availableMemoryBytes: 12 * gb, totalMemoryBytes: 16 * gb, memoryPressure: 0, heavy: { entries: [{}], waiters: [] } } }),
+    ])
+    expect(await commandHeavy(env, out, ['queue'], { client, http, machineId: async () => 'own' })).toBe(0)
+    expect(out.log.mock.calls[0]![0]).toContain('0 MB available, 2560 MB required; could run now on box-b')
+    expect(out.log.mock.calls[0]![0]).not.toMatch(/box-(offline|draining|full|busy)/)
+  })
+
+  it('says when no other machine can take it', async () => {
+    const out = { log: vi.fn() }
+    await commandHeavy(env, out, ['queue'], { client, http: httpFor([machine('own', 'box-a')]), machineId: async () => 'own' })
+    expect(out.log.mock.calls[0]![0]).toContain('no other machine can take it now')
+  })
+
+  it('tells a waiting command which machine could run it now', async () => {
+    let polls = 0
+    const call = vi.fn(async (method: string) => {
+      if (method === 'heavy.enqueue') return { id: 'job', state: 'queued', reason: 'waiting' }
+      if (method === 'heavy.check') return check
+      if (method === 'heavy.status') return ++polls < 2 ? { id: 'job', state: 'queued', reason: 'waiting' } : { id: 'job', state: 'admitted' }
+      if (method === 'heavy.started') return { accepted: true }
+      return {}
+    })
+    const out = { log: vi.fn() }
+    const run = vi.fn(async () => 0)
+    await commandHeavy(env, out, ['--class', 'check', '--key', 'web:typecheck', '--', 'node'], {
+      client: { call } as unknown as DaemonClient, run, http: httpFor([machine('b', 'box-b')]), machineId: async () => 'own',
+    })
+    expect(out.log).toHaveBeenCalledWith('web:typecheck could run now on box-b')
+  })
+})

@@ -17,6 +17,7 @@ import {
   type ExecutionReport,
   type ExecutionReportSummary,
 } from '@876/projects/contracts'
+import { ZodError } from 'zod'
 import {
   executionConfigurationSchema,
   type ExecutionConfiguration,
@@ -537,7 +538,13 @@ export type SerializedDecision = {
   number: number | null
   displayId: string | null
   planKey: string | null
-  category: 'architecture' | 'domain' | 'product' | 'operations' | 'implementation' | null
+  category:
+    | 'architecture'
+    | 'domain'
+    | 'product'
+    | 'operations'
+    | 'implementation'
+    | null
   alternatives: { option: string; reason: string }[]
   consequencesMarkdown: string
   decidedAt: number | null
@@ -794,7 +801,10 @@ export function serializeDecision(row: DecisionRow): SerializedDecision {
     displayId:
       row.number == null ? null : formatProjectDecisionNumber(row.number),
     planKey: row.plan?.key ?? null,
-    category: decisionCategorySchema.nullable().catch(null).parse(row.category ?? null),
+    category: decisionCategorySchema
+      .nullable()
+      .catch(null)
+      .parse(row.category ?? null),
     alternatives: decisionAlternativesSchema.catch([]).parse(row.alternatives),
     consequencesMarkdown: row.consequencesMarkdown ?? '',
     decidedAt:
@@ -814,10 +824,7 @@ export function serializeDecision(row: DecisionRow): SerializedDecision {
                 path: row.knowledgeSource.path,
                 commit: row.knowledgeSource.commit,
                 state: row.knowledgeSource.state as
-                  | 'current'
-                  | 'changed'
-                  | 'missing'
-                  | 'conflict',
+                  'current' | 'changed' | 'missing' | 'conflict',
               }
             : null,
         }
@@ -925,19 +932,30 @@ export function serializeExecution(row: ExecutionRow): SerializedExecution {
       : row.briefRevision && typeof row.briefRevision === 'object'
         ? row.briefRevision.revision
         : null
-  return executionSchema.parse({
-    ...row,
-    status: normalizeExecutionStatus(row.status),
-    runtimeConfiguration: extractRuntimeConfiguration(row.runtimeConfiguration),
-    briefRevisionId: row.briefRevisionId ?? null,
-    briefRevision,
-    object: 'projects.execution',
-    startedAt: nullableFromDbUnixSeconds(row.startedAt),
-    finishedAt: nullableFromDbUnixSeconds(row.finishedAt),
-    acceptedAt: nullableFromDbUnixSeconds(row.acceptedAt),
-    createdAt: fromDbUnixSeconds(row.createdAt),
-    updatedAt: fromDbUnixSeconds(row.updatedAt),
-  })
+  try {
+    return executionSchema.parse({
+      ...row,
+      status: normalizeExecutionStatus(row.status),
+      runtimeConfiguration: extractRuntimeConfiguration(
+        row.runtimeConfiguration
+      ),
+      briefRevisionId: row.briefRevisionId ?? null,
+      briefRevision,
+      object: 'projects.execution',
+      startedAt: nullableFromDbUnixSeconds(row.startedAt),
+      finishedAt: nullableFromDbUnixSeconds(row.finishedAt),
+      acceptedAt: nullableFromDbUnixSeconds(row.acceptedAt),
+      createdAt: fromDbUnixSeconds(row.createdAt),
+      updatedAt: fromDbUnixSeconds(row.updatedAt),
+    })
+  } catch (error) {
+    // A stored row that cannot be read is a server fault, not a bad request.
+    if (error instanceof ZodError)
+      throw new Error(`Stored execution ${row.id} is unreadable`, {
+        cause: error,
+      })
+    throw error
+  }
 }
 
 export function serializeVerification(

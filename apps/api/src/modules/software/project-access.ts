@@ -1,4 +1,5 @@
 import type { NextFunction, Request, RequestHandler, Response } from 'express'
+import { ROLE_CAPABILITIES } from '@876/projects/agent-authority'
 import type { HumanPrincipal } from '@876/projects/teams'
 
 import { prisma } from '../../db/index.js'
@@ -69,6 +70,13 @@ export type KnowledgeActor = {
   executionId: string | null
   /** The project a delegated worker credential is limited to. */
   delegatedProjectId: string | null
+  /**
+   * True for a delegated worker holding a capability beyond its role set
+   * (a `--grant` launch): it reaches every project its launcher can reach,
+   * never more, and acts with the launcher's Team access. It still never
+   * reaches shared organization scope.
+   */
+  reachesLauncherProjects?: boolean
   /** Organization ID used to resolve Core directory identity when not already on the actor. */
   organizationId?: string | null
   /** Core membership ID when known. */
@@ -139,7 +147,8 @@ export function effectiveTeamPrincipal(
 ): HumanPrincipal | null {
   if (!actor) return null
   if (actor.teamPrincipal) return actor.teamPrincipal
-  return actor.kind === 'agent' && !actor.delegatedProjectId
+  return actor.kind === 'agent' &&
+    (!actor.delegatedProjectId || actor.reachesLauncherProjects)
     ? (actor.launcher?.teamPrincipal ?? null)
     : null
 }
@@ -198,13 +207,7 @@ export type ProjectAccessDecision =
   | {
       allowed: true
       canWrite: boolean
-      source:
-        | 'service'
-        | 'admin'
-        | 'roster'
-        | 'team'
-        | 'organization'
-        | 'agent'
+      source: 'service' | 'admin' | 'roster' | 'team' | 'organization' | 'agent'
     }
   | {
       allowed: false
@@ -281,8 +284,7 @@ function sessionToDirectIdentity(
     return null
   const memberType = session.memberType
   const isAdmin =
-    memberType === 'member' &&
-    isOrganizationAdminRole(session.organizationRole)
+    memberType === 'member' && isOrganizationAdminRole(session.organizationRole)
   if (!isAdmin && session.membershipId === undefined) return null
   return {
     membershipId: session.membershipId ?? null,
@@ -337,6 +339,8 @@ export function actorFromRequest(
           projectId?: string | null
           runId?: string | null
           launchedByUserId?: string | null
+          scopeRole?: string | null
+          capabilities?: string[] | null
         }
       }
     | undefined
@@ -391,9 +395,9 @@ export function actorFromRequest(
   }
   const agent = isAgentRequest(req, res)
   const executionId = agent
-    ? (req.header('x-issue-actor-id')?.trim() ||
-        req.header('x-876-agent-session')?.trim() ||
-        null)
+    ? req.header('x-issue-actor-id')?.trim() ||
+      req.header('x-876-agent-session')?.trim() ||
+      null
     : null
   const headerMembershipId = req.header('x-actor-membership-id')?.trim() || null
   const headerUserId =
@@ -532,7 +536,10 @@ export async function resolveProjectActor(
 ): Promise<KnowledgeActor> {
   const locals = res.locals as Record<string, unknown>
   const cached = locals[RESOLVED_PROJECT_ACTOR] as KnowledgeActor | undefined
-  if (cached && (!resolvedTenantId || cached.teamPrincipal || !cached.membershipId)) {
+  if (
+    cached &&
+    (!resolvedTenantId || cached.teamPrincipal || !cached.membershipId)
+  ) {
     return cached
   }
 
@@ -583,6 +590,13 @@ export async function resolveProjectActor(
       if (!delegatedProjectId) delegatedProjectId = inherited.delegatedProjectId
       if (!launcher) launcher = inherited.launcher
     }
+    const grantedCapabilities = delegation.claims?.capabilities
+    const roleCapabilities: readonly string[] =
+      ROLE_CAPABILITIES[
+        delegation.claims?.scopeRole === 'orchestrator'
+          ? 'orchestrator'
+          : 'worker'
+      ]
     const actor: KnowledgeActor = {
       kind: 'agent',
       userId: null,
@@ -590,6 +604,15 @@ export async function resolveProjectActor(
       delegatedProjectId,
       organizationId,
       launcher,
+      ...(launcher &&
+      !launcher.denied &&
+      delegation.claims?.launchedByUserId &&
+      Array.isArray(grantedCapabilities) &&
+      grantedCapabilities.some(
+        (capability) => !roleCapabilities.includes(capability)
+      )
+        ? { reachesLauncherProjects: true }
+        : {}),
     }
     locals[RESOLVED_PROJECT_ACTOR] = actor
     return actor
@@ -784,16 +807,18 @@ async function ensureDirectoryIdentity(
   if (!orgId) {
     return { ...actor, isAdmin: false, memberType: 'unknown', denied: true }
   }
-  const { person } = await resolvePersonFromDirectory(
-    orgId,
-    tenantId,
-    {
-      userId: actor.userId ?? actor.attestedUserId,
-      membershipId: actor.membershipId,
-    }
-  )
+  const { person } = await resolvePersonFromDirectory(orgId, tenantId, {
+    userId: actor.userId ?? actor.attestedUserId,
+    membershipId: actor.membershipId,
+  })
   if (!person) {
-    return { ...actor, organizationId: orgId, isAdmin: false, memberType: 'unknown', denied: true }
+    return {
+      ...actor,
+      organizationId: orgId,
+      isAdmin: false,
+      memberType: 'unknown',
+      denied: true,
+    }
   }
   return {
     ...actor,
@@ -842,7 +867,9 @@ async function evaluateResolvedProjectAccess(
     computeCanWrite?: boolean
   } = {}
 ): Promise<ProjectAccessDecision> {
-  const notFound = getError(options.notFoundCode ?? 'projects/project-not-found')
+  const notFound = getError(
+    options.notFoundCode ?? 'projects/project-not-found'
+  )
   const forbidden = getError('projects/forbidden')
 
   if (actor.denied) {
@@ -852,7 +879,16 @@ async function evaluateResolvedProjectAccess(
   // A delegated worker is bound to its project and never exceeds its launcher.
   if (actor.delegatedProjectId) {
     if (actor.delegatedProjectId !== project.id) {
-      return { allowed: false, reason: 'not-found', error: notFound }
+      if (!actor.reachesLauncherProjects || !actor.launcher)
+        return { allowed: false, reason: 'not-found', error: notFound }
+      const ceiling = await evaluateProjectAccess(
+        project,
+        actor.launcher,
+        access,
+        options
+      )
+      if (!ceiling.allowed) return ceiling
+      return { allowed: true, canWrite: ceiling.canWrite, source: 'agent' }
     }
     if (actor.launcher) {
       const ceiling = await evaluateProjectAccess(
@@ -1060,7 +1096,8 @@ export async function evaluateLauncherProjectCeiling(
   if (!project) {
     return { allowed: false, reason: 'not-found', error: notFound }
   }
-  if ('kind' in launcher) return evaluateProjectAccess(project, launcher, access)
+  if ('kind' in launcher)
+    return evaluateProjectAccess(project, launcher, access)
   const inherited = await resolveAgentLauncher(organizationId, tenantId, {
     launcherUserId: launcher.userId,
   })
@@ -1442,7 +1479,6 @@ export function getRequestProjectAccessScope(
 ): AccessibleProjectScope | null {
   return (
     ((res.locals as Record<string, unknown>)[PROJECT_ACCESS_SCOPE] as
-      | AccessibleProjectScope
-      | undefined) ?? null
+      AccessibleProjectScope | undefined) ?? null
   )
 }

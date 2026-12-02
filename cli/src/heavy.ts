@@ -34,6 +34,7 @@ import { machineConfig, machineId } from './daemon/machine.js'
 import { managedCommand, terminateGroup, settleManagedGroup } from './daemon/processes.js'
 import { isHolderAlive, readLocalHeavyCheck } from './daemon/proc-scan.js'
 import { OperationLease, resolveLockHttp } from './daemon/operation-lock.js'
+import { MEMORY_PRESSURE_LIMIT, memoryReserveMb } from './daemon/queue.js'
 import {
   HEAVY_KEY_PATTERN,
   inspectLocalRepoCommit,
@@ -552,7 +553,10 @@ async function gitToplevel(cwd: string): Promise<string | null> {
   })
 }
 
-export function formatHeavyQueue(result: HeavyCheckResult): string {
+export function formatHeavyQueue(
+  result: HeavyCheckResult,
+  elsewhere: ReadonlyMap<string, string> = new Map()
+): string {
   const activeCount = result.admitted.length + result.observed.length
   const lines = [
     `${result.machine}: ${activeCount} heavy running, ${result.queued.length} queued, ${Math.round(result.memAvailableMb)} MB available`,
@@ -562,7 +566,7 @@ export function formatHeavyQueue(result: HeavyCheckResult): string {
   if (result.queued.length === 0) lines.push('queue is empty')
   for (const waiter of result.queued)
     lines.push(
-      `#${waiter.position} ${waiter.key} (${waiter.jobClass}, ${waiter.who}, waited ${formatElapsedAge(waiter.waitedMs)}): ${waiter.reason ?? 'waiting'}`
+      `#${waiter.position} ${waiter.key} (${waiter.jobClass}, ${waiter.who}, waited ${formatElapsedAge(waiter.waitedMs)}): ${waiter.reason ?? 'waiting'}${elsewhere.has(waiter.id) ? `; ${elsewhere.get(waiter.id)}` : ''}`
     )
   return lines.join('\n')
 }
@@ -840,6 +844,53 @@ async function commandHeavyCheck(
   return result.busy ? 75 : 0
 }
 
+/** Which other machines could start a queued job now, or null for classes that cannot run remotely. */
+function describeOtherMachines(
+  fleet: FleetStatus,
+  job: { jobClass: HeavyClass; costMb: number },
+  own: { id: string | null; label: string }
+): string | null {
+  if (!REMOTE_CLASSES.includes(job.jobClass as RemoteHeavyJobClass)) return null
+  const free = fleet.machines.flatMap((machine) => {
+    const snapshot = machine.snapshot
+    if (machine.id === own.id || machine.label === own.label) return []
+    if (!machine.online || machine.draining || !snapshot?.heavy) return []
+    if (snapshot.heavy.entries.length > 0 || snapshot.heavy.waiters.length > 0) return []
+    if ((snapshot.memoryPressure ?? 0) >= MEMORY_PRESSURE_LIMIT) return []
+    const spareMb =
+      snapshot.availableMemoryBytes / 1024 ** 2 -
+      memoryReserveMb(snapshot.totalMemoryBytes / 1024 ** 2)
+    return spareMb >= job.costMb ? [{ label: machine.label, spareMb }] : []
+  })
+  if (free.length === 0) return 'no other machine can take it now'
+  return `could run now on ${free.sort((a, b) => b.spareMb - a.spareMb).map((m) => m.label).join(', ')}`
+}
+
+/** Notes by queued job id; empty without credentials or a reachable fleet. */
+async function otherMachineNotes(
+  env: HostEnvironment,
+  result: HeavyCheckResult,
+  dependencies: HeavyDependencies
+): Promise<Map<string, string>> {
+  const notes = new Map<string, string>()
+  if (!result.queued.some((job) => REMOTE_CLASSES.includes(job.jobClass as RemoteHeavyJobClass)))
+    return notes
+  try {
+    const http = dependencies.http ?? (await resolveLockHttp(env.homeDir))
+    if (!http) return notes
+    const fleet = await http.get<FleetStatus>('/delivery/fleet', AbortSignal.timeout(5_000))
+    if (fleet.error || !fleet.data) return notes
+    const id = await (dependencies.machineId ?? machineId)(env.homeDir).catch(() => null)
+    for (const job of result.queued) {
+      const note = describeOtherMachines(fleet.data, job, { id, label: result.machine })
+      if (note) notes.set(job.id, note)
+    }
+  } catch {
+    /* The suggestion is advice; the queue works without it. */
+  }
+  return notes
+}
+
 async function commandHeavyQueue(
   env: HostEnvironment,
   out: CliOutput,
@@ -859,7 +910,11 @@ async function commandHeavyQueue(
     out.log('Daemon unavailable; the heavy queue lives in the daemon.')
     return 1
   }
-  out.log(parsed.json ? JSON.stringify(result, null, 2) : formatHeavyQueue(result))
+  out.log(
+    parsed.json
+      ? JSON.stringify(result, null, 2)
+      : formatHeavyQueue(result, await otherMachineNotes(env, result, dependencies))
+  )
   return 0
 }
 
@@ -1168,6 +1223,21 @@ export async function commandHeavy(env: HostEnvironment, out: CliOutput, args: s
     )
   }
 
+  let stillQueued = false
+  // Not awaited: a slow fleet read must never delay admission.
+  const reportOtherMachines = async () => {
+    if (!REMOTE_CLASSES.includes(parsed.jobClass as RemoteHeavyJobClass)) return
+    const http = dependencies.http ?? (await resolveLockHttp(env.homeDir))
+    if (!http) return
+    const check = await client.call('heavy.check', {})
+    const note = (await otherMachineNotes(env, check, { ...dependencies, http })).get(id!)
+    if (note && stillQueued) out.log(`${parsed.key} ${note}`)
+  }
+  const noteOtherMachines = () => {
+    stillQueued = true
+    void reportOtherMachines().catch(() => undefined)
+  }
+
   try {
     let status = await client.call('heavy.enqueue', {
       jobClass: parsed.jobClass,
@@ -1200,6 +1270,7 @@ export async function commandHeavy(env: HostEnvironment, out: CliOutput, args: s
         )
       } else {
         out.log(`Queued ${parsed.key}: ${status.reason}`)
+        noteOtherMachines()
       }
     }
     const deadline = waitStartedAt + parsed.maxWaitMs
@@ -1223,6 +1294,7 @@ export async function commandHeavy(env: HostEnvironment, out: CliOutput, args: s
             out.log(
               `Still queued ${parsed.key} (${formatElapsedAge(Math.max(0, at - waitStartedAt))}, #${status.position ?? 1}): ${status.reason ?? 'waiting'}`
             )
+            noteOtherMachines()
           }
         }
       } catch (error) {
@@ -1234,6 +1306,7 @@ export async function commandHeavy(env: HostEnvironment, out: CliOutput, args: s
         lastStatusError = message
       }
     }
+    stillQueued = false
     if (lastStatusError && status.state === 'queued') {
       throw new Error(
         `--max-wait elapsed while ${parsed.key} was queued and the daemon status check kept failing (${lastStatusError}); not run: ${parsed.command.join(' ')}`

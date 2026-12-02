@@ -13,11 +13,39 @@ const worker = (extra: Partial<Evidence[number]> = {}): Evidence[number] => ({
   briefId: 'brief',
   createdAt: 10n,
   briefRevision: null,
+  status: 'completed',
+  startedAt: 10n,
   reports: [],
   ...extra,
 })
 
 describe('Run issue attempts', () => {
+  it('reports a launch cancelled before it started as canceled', () => {
+    const report = [{ sequence: 1, result: 'failed' }]
+    const outcomes = deriveRunAttempts(
+      ['run'],
+      [
+        worker({ status: 'canceled', startedAt: null, reports: report }),
+        worker({
+          id: 'unreported',
+          createdAt: 20n,
+          status: 'canceled',
+          startedAt: null,
+        }),
+        worker({
+          id: 'stopped',
+          createdAt: 30n,
+          status: 'canceled',
+          startedAt: 31n,
+          reports: report,
+        }),
+      ]
+    )
+      .get('run')
+      ?.map((attempt) => attempt.outcome)
+    expect(outcomes).toEqual(['canceled', 'canceled', 'failed'])
+  })
+
   it('numbers each issue independently and records the Brief revision and report outcomes', () => {
     const rows = [
       worker({
