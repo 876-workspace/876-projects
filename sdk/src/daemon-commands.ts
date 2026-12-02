@@ -179,6 +179,43 @@ export const submitHeavyJobSchema = z
 export type SubmitHeavyJobInput = z.input<typeof submitHeavyJobSchema>
 export type ParsedSubmitHeavyJob = z.output<typeof submitHeavyJobSchema>
 
+export const submitDelegateStartSchema = z
+  .object({
+    kind: z.literal('delegate_start'),
+    machine: z.string().trim().min(1).max(160),
+    executionId: z.string().trim().min(1).max(200),
+    runId: z.string().trim().min(1).max(200).optional(),
+    cwd: z.string().trim().min(1).max(2000),
+    install: z.boolean().optional(),
+    worktree: z.boolean().optional(),
+    maxRuntimeMs: z.number().int().positive().max(86_400_000).optional(),
+    reportPath: z.string().trim().min(1).max(1000).optional(),
+    grants: z.array(z.string().trim().min(1).max(120)).max(50).optional(),
+    capabilities: z.array(z.string().trim().min(1).max(120)).max(50).optional(),
+    requestedByExecutionId: z.string().trim().min(1).max(200).optional(),
+  })
+  .strict()
+
+export type SubmitDelegateStartInput = z.input<typeof submitDelegateStartSchema>
+export type ParsedSubmitDelegateStart = z.output<
+  typeof submitDelegateStartSchema
+>
+
+export const delegateStartPayloadSchema = z
+  .object({
+    executionId: z.string().min(1).max(200),
+    cwd: z.string().min(1).max(2000),
+    install: z.boolean().optional(),
+    worktree: z.boolean().optional(),
+    maxRuntimeMs: z.number().int().positive().max(86_400_000).optional(),
+    reportPath: z.string().min(1).max(1000).optional(),
+    grants: z.array(z.string().min(1).max(120)).max(50).optional(),
+    capabilities: z.array(z.string().min(1).max(120)).max(50).optional(),
+  })
+  .strict()
+
+export type DelegateStartPayload = z.infer<typeof delegateStartPayloadSchema>
+
 export const heavyJobPayloadSchema = z
   .object({
     repositoryId: z.string().nullable(),
@@ -202,6 +239,7 @@ export const daemonCommandResultSchema = z
     outputTail: z.string().max(MAX_DAEMON_OUTPUT_TAIL_CHARS).nullable(),
     worktreeRemoved: z.boolean().nullable(),
     error: z.string().max(1_000).nullable(),
+    delegation: z.record(z.string(), z.unknown()).nullable().optional(),
   })
   .strict()
 
@@ -237,9 +275,22 @@ export const heavyJobDaemonCommandSchema = daemonCommandBaseSchema.extend({
 
 export type HeavyJobDaemonCommand = z.infer<typeof heavyJobDaemonCommandSchema>
 
+export const delegateStartDaemonCommandSchema = daemonCommandBaseSchema.extend({
+  kind: z.literal('delegate_start'),
+  executionId: z.string(),
+  runId: z.string().nullable(),
+  payload: delegateStartPayloadSchema,
+  result: daemonCommandResultSchema.nullable(),
+})
+
+export type DelegateStartDaemonCommand = z.infer<
+  typeof delegateStartDaemonCommandSchema
+>
+
 export const daemonCommandSchema = z.discriminatedUnion('kind', [
   resumeDaemonCommandSchema,
   heavyJobDaemonCommandSchema,
+  delegateStartDaemonCommandSchema,
 ])
 
 export type DaemonCommand = z.infer<typeof daemonCommandSchema>
@@ -288,6 +339,7 @@ export const reportDaemonCommandResultSchema = z
     outputTail: z.string().max(MAX_DAEMON_OUTPUT_TAIL_CHARS).nullable().optional(),
     worktreeRemoved: z.boolean().nullable().optional(),
     error: z.string().trim().max(1_000).nullable().optional(),
+    delegation: z.record(z.string(), z.unknown()).nullable().optional(),
   })
   .strict()
   .superRefine((value, ctx) => {

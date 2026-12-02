@@ -190,4 +190,73 @@ describe('daemon command-channel', () => {
       channel.stop()
     }
   })
+
+  it('executes delegate_start commands and reports structured delegation result (PROJ-247)', async () => {
+    const delegateCmd = {
+      object: 'daemon-command' as const,
+      id: 'dcmd_del_1',
+      kind: 'delegate_start' as const,
+      machineId: 'machine-uuid',
+      machineLabel: 'foxy-boxy',
+      status: 'pending' as const,
+      executionId: 'agex_remote_1',
+      runId: 'imprun_1',
+      requestedByExecutionId: 'agex_parent',
+      payload: {
+        executionId: 'agex_remote_1',
+        cwd: '/root/projects/remote',
+        worktree: true,
+      },
+      result: null,
+      createdAt: 100,
+      acknowledgedAt: null,
+      startedAt: null,
+      finishedAt: null,
+      expiresAt: 400,
+    }
+    const ackCommand = vi.fn().mockResolvedValue(true)
+    const reportCommandResult = vi.fn().mockResolvedValue(true)
+    const startDelegation = vi.fn().mockResolvedValue({
+      ok: true,
+      executionId: 'agex_remote_1',
+      profile: 'codex',
+      state: 'queued',
+      queuedReason: 'INSUFFICIENT_MEMORY: 400 MB available, 1024 MB required',
+      admission: {
+        decision: 'queued',
+        reasonCode: 'INSUFFICIENT_MEMORY',
+        reason: '400 MB available, 1024 MB required',
+      },
+    })
+    const channel = startCommandChannel({
+      machineId: 'machine-uuid',
+      api: () =>
+        ({
+          commands: vi.fn().mockResolvedValue([delegateCmd]),
+          ackCommand,
+          reportCommandResult,
+        }) as unknown as DaemonApi,
+      launchResume: vi.fn(),
+      startDelegation,
+      log: vi.fn(),
+    })
+    try {
+      await channel.tick()
+      expect(ackCommand).toHaveBeenCalledWith('dcmd_del_1')
+      expect(startDelegation).toHaveBeenCalledWith(delegateCmd)
+      expect(reportCommandResult).toHaveBeenCalledWith('dcmd_del_1', {
+        machineId: 'machine-uuid',
+        status: 'succeeded',
+        exitCode: 0,
+        busy: true,
+        delegation: expect.objectContaining({
+          ok: true,
+          executionId: 'agex_remote_1',
+          state: 'queued',
+        }),
+      })
+    } finally {
+      channel.stop()
+    }
+  })
 })

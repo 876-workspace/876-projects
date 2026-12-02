@@ -1,3 +1,6 @@
+import { existsSync, realpathSync } from 'node:fs'
+import { hostname } from 'node:os'
+import { fileURLToPath } from 'node:url'
 import {
   nativeSessionIdFromEnv,
   readState,
@@ -49,15 +52,40 @@ import {
   type LaunchProfileEntry,
 } from './daemon/profiles.js'
 import {
+  createDaemonClient,
+  daemonPaths,
   DELEGATION_START_TIMEOUT_MS,
   ensureDaemon,
   formatLaunchRoute,
+  type DelegationStartResult,
+  type LaunchAdmission,
 } from '@876/projects/agent-daemon'
 import {
   isProjectsApiUnavailable,
+  isTerminalDaemonCommandStatus,
   quotaCheckIn,
   delegationRoleSchema,
+  type ExecutionBoard,
+  type FleetStatus,
+  type Machine,
 } from '@876/projects'
+import {
+  evaluateMachineAdmission,
+  formatAdmissionHold,
+  formatDryRunPreview,
+  formatSuggestedMachines,
+  normalizeQueuedAdmission,
+  resolveDelegateTargetMachine,
+  suggestMachinesWithRoom,
+} from './daemon/delegate-admission.js'
+import { machineConfig, readMachineId } from './daemon/machine.js'
+import {
+  DEFAULT_MIN_MEMORY_MB,
+  MEMORY_PRESSURE_LIMIT,
+  decideAdmission,
+  defaultWorkerCap,
+  readCapacity,
+} from './daemon/queue.js'
 import { commandRun } from './daemon/run-command.js'
 import { describeApiError } from './api-error.js'
 import { claimContext, claimRefusalLine } from './claim-context.js'
@@ -462,7 +490,7 @@ function usage(out: CliOutput): number {
   out.log('       eight76 mcp <discover|status|doctor|sync|ensure>')
   out.log('       eight76 daemon <run|start|stop|status|install|uninstall>')
   out.log(
-    '       eight76 heavy [--class check|test|build|deploy|migrate] [--key <key>] [--max-wait 20m] [--lock <scope>] [--on <machine>] [--commit <sha>] [--verify <name> [--kind <kind>] [--level <level>]] -- command…'
+    '       eight76 heavy [--class check|test|build|deploy|migrate] [--memory <size>] [--key <key>] [--max-wait 20m] [--lock <scope>] [--on <machine>] [--commit <sha>] [--verify <name> [--kind <kind>] [--level <level>]] -- command…'
   )
   out.log('       eight76 heavy queue [--json]')
   out.log('       eight76 wait <executionId> | --any | --issue <key> | --fleet [--on claim|execution|account|machine] [--timeout <ms>] [--inactivity-timeout <ms>] [--json]')
@@ -478,7 +506,7 @@ function usage(out: CliOutput): number {
     '       eight76 t3 connect --url <environment url> --pairing-code <code>'
   )
   out.log(
-    '       eight76 delegate --task <text>|--brief <id> [--issue <key>] [--parent <id>] [--role <role>] [--grant <cap,cap>] [--profile|--harness --model --effort] [--cwd] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--join] [--max-runtime <ms>] [--max-wait <duration>] [--wait [--timeout <ms>]] [--install] [--json]'
+    '       eight76 delegate --task <text>|--brief <id> [--issue <key>] [--parent <id>] [--machine <label|id>] [--dry-run] [--role <role>] [--grant <cap,cap>] [--profile|--harness --model --effort] [--cwd] [--worktree] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--join] [--max-runtime <ms>] [--max-wait <duration>] [--wait [--timeout <ms>]] [--install] [--json]'
   )
   out.log(
     '       eight76 run <profile>|--harness <h> --model <m> --name <name> [--title <text>] [--cwd <dir>] [--brief <id>] [--issue <key>] [--allow-open-decisions] [--join] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--json] -- [prompt args]'
@@ -852,6 +880,373 @@ export async function commandProfiles(
   return 1
 }
 
+const DELEGATE_USAGE =
+  'Usage: eight76 delegate --task <text>|--brief <id> [--issue <key>] [--parent <id>] [--machine <label|id>] [--dry-run] [--role <role>] [--grant <cap,cap>] [--profile|--harness --model --effort] [--cwd] [--worktree] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--join] [--max-runtime <ms>] [--max-wait <duration>] [--wait [--timeout <ms>]] [--install] [--json]'
+
+const REMOTE_DISPATCH_WAIT_MS = 15_000
+const REMOTE_POLL_DELAYS_MS = [25, 100, 250] as const
+
+type ParsedDelegateArgs = {
+  help?: boolean
+  task?: string
+  brief?: string
+  issue?: string
+  parent?: string
+  machine?: string
+  role?: ReturnType<typeof delegationRoleSchema.parse>
+  grants?: string[]
+  profile?: string
+  harness?: string
+  model?: string
+  effort?: string
+  cwd: string
+  worktree: boolean
+  scopePaths: string[]
+  forbiddenPaths: string[]
+  after: string[]
+  allowOpenDecisions: boolean
+  join: boolean
+  maxRuntimeMs?: number
+  wait: boolean
+  maxWaitRaw?: string
+  maxWaitMs?: number
+  timeoutMs: number
+  inactivityRaw?: string
+  install: boolean
+  json: boolean
+  dryRun: boolean
+}
+
+function parseDelegateArgs(
+  args: string[]
+):
+  | { ok: true; value: ParsedDelegateArgs }
+  | { ok: false; error: string; code: number; json: boolean } {
+  const json = args.includes('--json')
+  if (args.includes('--help') || args.includes('-h')) {
+    return {
+      ok: true,
+      value: {
+        help: true,
+        cwd: process.cwd(),
+        worktree: false,
+        scopePaths: [],
+        forbiddenPaths: [],
+        after: [],
+        allowOpenDecisions: false,
+        join: false,
+        wait: false,
+        timeoutMs: 600000,
+        install: false,
+        json,
+        dryRun: false,
+      },
+    }
+  }
+
+  let task: string | undefined
+  let brief: string | undefined
+  let issue: string | undefined
+  let parent: string | undefined
+  let machine: string | undefined
+  let role: ParsedDelegateArgs['role']
+  let grants: string[] | undefined
+  let profile: string | undefined
+  let harness: string | undefined
+  let model: string | undefined
+  let effort: string | undefined
+  let cwd = process.cwd()
+  let worktree = false
+  const scopePaths: string[] = []
+  const forbiddenPaths: string[] = []
+  const after: string[] = []
+  let allowOpenDecisions = false
+  let join = false
+  let maxRuntimeMs: number | undefined
+  let wait = false
+  let maxWaitRaw: string | undefined
+  let maxWaitMs: number | undefined
+  let timeoutMs = 600000
+  let inactivityRaw: string | undefined
+  let install = false
+  let dryRun = false
+
+  const fail = (error: string, code = 2) =>
+    ({ ok: false, error, code, json }) as const
+
+  const takeValue = (index: number): string | null => {
+    const next = args[index + 1]
+    if (next === undefined || next.startsWith('--')) return null
+    return next
+  }
+
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i]!
+    switch (arg) {
+      case '--task': {
+        const value = takeValue(i)
+        if (!value) return fail('--task needs a value.')
+        task = value
+        i++
+        break
+      }
+      case '--brief': {
+        const value = takeValue(i)
+        if (!value) return fail('--brief needs a value.')
+        brief = value
+        i++
+        break
+      }
+      case '--issue': {
+        const value = takeValue(i)?.trim()
+        if (!value) return fail('--issue needs an Issue key or ID.')
+        issue = value
+        i++
+        break
+      }
+      case '--parent': {
+        const value = takeValue(i)?.trim()
+        if (!value) return fail('--parent needs an Execution ID.')
+        parent = value
+        i++
+        break
+      }
+      case '--machine': {
+        const value = takeValue(i)?.trim()
+        if (!value) return fail('--machine needs a machine label or ID.')
+        machine = value
+        i++
+        break
+      }
+      case '--role': {
+        const value = takeValue(i)
+        const parsedRole = delegationRoleSchema.safeParse(value)
+        if (!value || !parsedRole.success) return fail('Invalid --role.')
+        role = parsedRole.data
+        i++
+        break
+      }
+      case '--grant': {
+        const value = takeValue(i)
+        const parsedGrants = value
+          ?.split(',')
+          .map((capability) => capability.trim())
+        if (
+          !parsedGrants?.length ||
+          parsedGrants.some(
+            (capability) => !capability || capability.startsWith('--')
+          )
+        ) {
+          return fail('--grant needs a comma-separated list of capabilities.')
+        }
+        grants = parsedGrants
+        i++
+        break
+      }
+      case '--profile': {
+        const value = takeValue(i)
+        if (!value) return fail('--profile needs a value.')
+        profile = value
+        i++
+        break
+      }
+      case '--harness': {
+        const value = takeValue(i)
+        if (!value) return fail('--harness needs a value.')
+        harness = value
+        i++
+        break
+      }
+      case '--model': {
+        const value = takeValue(i)
+        if (!value) return fail('--model needs a value.')
+        model = value
+        i++
+        break
+      }
+      case '--effort': {
+        const value = takeValue(i)
+        if (!value) return fail('--effort needs a value.')
+        effort = value
+        i++
+        break
+      }
+      case '--cwd': {
+        const value = takeValue(i)
+        if (!value) return fail('--cwd needs a directory path.')
+        cwd = value
+        i++
+        break
+      }
+      case '--scope': {
+        const value = takeValue(i)
+        if (!value) return fail('--scope needs a path glob.')
+        scopePaths.push(value)
+        i++
+        break
+      }
+      case '--forbid': {
+        const value = takeValue(i)
+        if (!value) return fail('--forbid needs a path glob.')
+        forbiddenPaths.push(value)
+        i++
+        break
+      }
+      case '--after': {
+        const value = takeValue(i)?.trim()
+        if (!value)
+          return fail('--after needs an Execution ID for each occurrence.')
+        after.push(value)
+        i++
+        break
+      }
+      case '--max-runtime': {
+        const value = takeValue(i)
+        const parsed = value ? Number(value) : NaN
+        if (!value || !Number.isInteger(parsed) || parsed <= 0)
+          return fail('--max-runtime needs a positive number of milliseconds.')
+        maxRuntimeMs = parsed
+        i++
+        break
+      }
+      case '--max-wait': {
+        const value = takeValue(i)
+        const parsed = value ? parseWaitDuration(value) : null
+        if (!value || parsed === null) {
+          return fail(
+            '--max-wait needs a duration such as 90s, 20m or 2h (at most 24h).'
+          )
+        }
+        maxWaitRaw = value
+        maxWaitMs = parsed
+        i++
+        break
+      }
+      case '--timeout': {
+        const value = takeValue(i)
+        const parsed = value ? Number(value) : NaN
+        if (!value || !Number.isInteger(parsed) || parsed <= 0)
+          return fail('--timeout needs a positive number of milliseconds.')
+        timeoutMs = parsed
+        i++
+        break
+      }
+      case '--inactivity-timeout':
+      case '--stall-timeout': {
+        const value = takeValue(i)
+        if (!value) return fail(`${arg} needs a value.`)
+        inactivityRaw = value
+        i++
+        break
+      }
+      case '--worktree':
+        worktree = true
+        break
+      case '--allow-open-decisions':
+        allowOpenDecisions = true
+        break
+      case '--join':
+        join = true
+        break
+      case '--wait':
+        wait = true
+        break
+      case '--install':
+        install = true
+        break
+      case '--json':
+        break
+      case '--dry-run':
+        dryRun = true
+        break
+      default:
+        return fail(`Unknown option for delegate: ${arg}.`)
+    }
+  }
+
+  if (!task && !brief) {
+    return fail(DELEGATE_USAGE)
+  }
+
+  return {
+    ok: true,
+    value: {
+      task,
+      brief,
+      issue,
+      parent,
+      machine,
+      role,
+      grants,
+      profile,
+      harness,
+      model,
+      effort,
+      cwd,
+      worktree,
+      scopePaths,
+      forbiddenPaths,
+      after,
+      allowOpenDecisions,
+      join,
+      maxRuntimeMs,
+      wait,
+      maxWaitRaw,
+      maxWaitMs,
+      timeoutMs,
+      inactivityRaw,
+      install,
+      json,
+      dryRun,
+    },
+  }
+}
+
+function failDelegate(
+  out: CliOutput,
+  json: boolean,
+  message: string,
+  code: number,
+  extra: {
+    errorCode?: string
+    quota?: ReturnType<typeof quotaCheckIn>
+    admission?: LaunchAdmission
+  } = {}
+): number {
+  const formatted = extra.errorCode
+    ? `Error [${extra.errorCode}]: ${message}`
+    : message
+  if (json) {
+    out.log(
+      JSON.stringify(
+        {
+          ok: false,
+          ...(extra.errorCode ? { code: extra.errorCode } : {}),
+          error: message,
+          ...(extra.admission ? { admission: extra.admission } : {}),
+          ...(extra.quota ? { quota: extra.quota } : {}),
+        },
+        null,
+        2
+      )
+    )
+    emitCliError(out, formatted)
+  } else {
+    out.log(formatted)
+    if (extra.quota) out.log(extra.quota.text)
+  }
+  return code
+}
+
+function realpathSafe(path: string): string {
+  if (!path) return path
+  try {
+    return realpathSync(path)
+  } catch {
+    return path
+  }
+}
+
 /**
  * PROJ-220: `eight76 delegate` never fails silently. Any thrown error, and any
  * non-zero exit that printed nothing, becomes an error line (stderr as well in
@@ -881,21 +1276,33 @@ export async function commandDelegate(
     code = await commandDelegateInner(env, tracked, args)
   } catch (error) {
     const message = `Error: eight76 delegate failed: ${error instanceof Error ? error.message : String(error)}`
-    tracked.log(message)
+    if (json) {
+      tracked.log(JSON.stringify({ ok: false, error: message }, null, 2))
+    } else {
+      tracked.log(message)
+    }
     emitCliError(out, message)
     return 1
   }
   if (code !== 0 && !errored && !logged.length) {
     const message =
       'Error: eight76 delegate failed and reported no reason. Nothing was started; check eight76 daemon status and retry.'
-    out.log(message)
+    if (json) {
+      out.log(JSON.stringify({ ok: false, error: message }, null, 2))
+    } else {
+      out.log(message)
+    }
     emitCliError(out, message)
   } else if (code !== 0 && json && !errored) {
     emitCliError(out, logged.at(-1) ?? 'Error: eight76 delegate failed.')
   } else if (code === 0 && !logged.length) {
     const message =
       'Error: eight76 delegate produced no result, so no worker was started.'
-    out.log(message)
+    if (json) {
+      out.log(JSON.stringify({ ok: false, error: message }, null, 2))
+    } else {
+      out.log(message)
+    }
     emitCliError(out, message)
     return 1
   }
@@ -907,83 +1314,59 @@ async function commandDelegateInner(
   out: CliOutput,
   args: string[]
 ): Promise<number> {
-  const task = flagValue(args, '--task')
-  const brief = flagValue(args, '--brief')
-  if (!task && !brief) {
-    out.log(
-      'Usage: eight76 delegate --task <text>|--brief <id> [--issue <key>] [--parent <id>] [--role <role>] [--grant <cap,cap>] [--profile|--harness --model --effort] [--cwd] [--worktree] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--join] [--max-runtime <ms>] [--max-wait <duration>] [--wait [--timeout <ms>]] [--install] [--json]'
-    )
-    return 2
+  const parsedArgs = parseDelegateArgs(args)
+  if (!parsedArgs.ok) {
+    return failDelegate(out, parsedArgs.json, parsedArgs.error, parsedArgs.code)
   }
-  const issue = flagValue(args, '--issue')?.trim()
-  if (args.includes('--issue') && (!issue || issue.startsWith('--'))) {
-    out.log('--issue needs an Issue key or ID.')
-    return 2
+  if (parsedArgs.value.help) {
+    out.log(DELEGATE_USAGE)
+    return 0
   }
-
-  const role = delegationRoleSchema
-    .optional()
-    .safeParse(flagValue(args, '--role'))
-  if (!role.success || (args.includes('--role') && !role.data)) {
-    out.log('Invalid --role.')
-    return 2
-  }
-  const grants = flagValue(args, '--grant')
-    ?.split(',')
-    .map((capability) => capability.trim())
-  if (
-    args.includes('--grant') &&
-    (!grants?.length ||
-      grants.some((capability) => !capability || capability.startsWith('--')))
-  ) {
-    out.log('--grant needs a comma-separated list of capabilities.')
-    return 2
-  }
-  const profile = flagValue(args, '--profile')
-  const harness = flagValue(args, '--harness')
-  const model = flagValue(args, '--model')
-  const effort = flagValue(args, '--effort')
-  const cwd = flagValue(args, '--cwd') ?? process.cwd()
-  const worktree = args.includes('--worktree')
-  const scopePaths = flagValues(args, '--scope')
-  const forbiddenPaths = flagValues(args, '--forbid')
-  const after = flagValues(args, '--after').map((id) => id.trim())
-  if (
-    after.length !== args.filter((arg) => arg === '--after').length ||
-    after.some((id) => !id || id.startsWith('--'))
-  ) {
-    out.log('--after needs an Execution ID for each occurrence.')
-    return 2
-  }
-  const allowOpenDecisions = args.includes('--allow-open-decisions')
-  const join = args.includes('--join')
-  const maxRuntimeRaw = flagValue(args, '--max-runtime')
-  const maxRuntimeMs = maxRuntimeRaw ? parseInt(maxRuntimeRaw, 10) : undefined
-  const wait = args.includes('--wait')
-  const maxWaitRaw = flagValue(args, '--max-wait')
-  const maxWaitMs = maxWaitRaw ? parseWaitDuration(maxWaitRaw) : undefined
-  if (maxWaitRaw && maxWaitMs === null) {
-    out.log('--max-wait needs a duration such as 90s, 20m or 2h (at most 24h).')
-    return 2
-  }
-  const timeoutRaw = flagValue(args, '--timeout')
-  const timeoutMs = timeoutRaw ? parseInt(timeoutRaw, 10) : 600000
-  const install = args.includes('--install')
-  const json = args.includes('--json')
+  const {
+    task,
+    brief,
+    issue,
+    parent,
+    machine: requestedMachine,
+    role,
+    grants,
+    profile,
+    harness,
+    model,
+    effort,
+    cwd,
+    worktree,
+    scopePaths,
+    forbiddenPaths,
+    after,
+    allowOpenDecisions,
+    join,
+    maxRuntimeMs,
+    wait,
+    maxWaitRaw,
+    maxWaitMs,
+    timeoutMs,
+    inactivityRaw,
+    install,
+    json,
+    dryRun,
+  } = parsedArgs.value
 
   const api = await withPhaseDeadline('reading saved credentials', () =>
     resolveDelegationApi(env.homeDir)
   )
   if (!api) {
-    const message = 'No credentials: run eight76 login or connect first.'
-    out.log(message)
-    if (json) emitCliError(out, message)
-    return 1
+    return failDelegate(
+      out,
+      json,
+      'No credentials: run eight76 login or connect first.',
+      1
+    )
   }
 
   let parentExecutionId = await withPhaseDeadline(
     'finding the calling execution',
-    () => resolveCallingExecutionId(env.homeDir, flagValue(args, '--parent'))
+    () => resolveCallingExecutionId(env.homeDir, parent)
   )
   const rawTarget =
     profile || harness || model || effort
@@ -994,33 +1377,39 @@ async function commandDelegateInner(
           ...(effort ? { effort } : {}),
         }
       : undefined
-  const target = withProfileIdentity(
-    rawTarget,
-    profile ? await listProfiles(env).catch(() => ({})) : {}
-  )
 
-  const request = {
+  const buildRequest = (target: typeof rawTarget) => ({
     task,
     briefId: brief,
     ...(issue ? { issue } : {}),
-    role: role.data,
+    role,
     target,
     scopePaths: scopePaths.length ? scopePaths : undefined,
     forbiddenPaths: forbiddenPaths.length ? forbiddenPaths : undefined,
     after: after.length ? after : undefined,
     ...(allowOpenDecisions ? { allowOpenDecisions: true } : {}),
-  }
+  })
   const id = newOfflineExecutionId()
-  const offline = async (outage: string) => {
+  const offline = async (outage: string, target: typeof rawTarget) => {
+    if (dryRun) {
+      return failDelegate(
+        out,
+        json,
+        `Projects API is unavailable during --dry-run: ${outage}`,
+        1
+      )
+    }
     if (
       grants ||
-      role.data === 'orchestrator' ||
+      role === 'orchestrator' ||
       process.env.PROJECTS_DELEGATION_TOKEN
     ) {
-      out.log(
-        `Cannot verify delegation grants while Projects is unavailable: ${outage}`
+      return failDelegate(
+        out,
+        json,
+        `Cannot verify delegation grants while Projects is unavailable: ${outage}`,
+        1
       )
-      return 1
     }
     return launchOffline(env, out, {
       id,
@@ -1028,7 +1417,7 @@ async function commandDelegateInner(
       outage,
       parentExecutionId,
       cwd,
-      request,
+      request: buildRequest(target),
       json,
       install,
       worktree,
@@ -1036,6 +1425,10 @@ async function commandDelegateInner(
       ...(wait ? { waitMs: timeoutMs } : {}),
     })
   }
+  const localProfiles =
+    profile || dryRun ? await listProfiles(env).catch(() => ({})) : {}
+  const localTarget = withProfileIdentity(rawTarget, localProfiles)
+
   if (!parentExecutionId) {
     const nativeId = nativeSessionIdFromEnv()
     const binding = nativeId ? await readState(env.homeDir, nativeId) : null
@@ -1049,27 +1442,27 @@ async function commandDelegateInner(
         projectsRequestDeadline()
       )
       if (session.error && isProjectsApiUnavailable(session.error))
-        return offline(session.error.message)
+        return offline(session.error.message, localTarget)
       if (session.error && session.error.code !== 'agent-sessions/not-found') {
-        const message = describeApiError(session.error)
-        out.log(message)
-        if (json) emitCliError(out, message)
-        return 1
+        return failDelegate(out, json, describeApiError(session.error), 1)
       }
       if (session.data && session.data.state !== 'ended')
         parentExecutionId = session.data.id
     }
   }
   if (!parentExecutionId) {
-    const outage = await withPhaseDeadline('checking the Projects API', () =>
-      probeDelegationOutage(api)
+    if (!dryRun && !requestedMachine) {
+      const outage = await withPhaseDeadline('checking the Projects API', () =>
+        probeDelegationOutage(api)
+      )
+      if (outage) return offline(outage.message, localTarget)
+    }
+    return failDelegate(
+      out,
+      json,
+      'No calling execution found. Call projects_session start and retry, or pass --parent <executionId>.',
+      2
     )
-    if (outage) return offline(outage.message)
-    const message =
-      'No calling execution found. Call projects_session start and retry, or pass --parent <executionId>.'
-    out.log(message)
-    if (json) emitCliError(out, message)
-    return 2
   }
   const authority = await withPhaseDeadline(
     'verifying the launcher credential',
@@ -1077,16 +1470,98 @@ async function commandDelegateInner(
       resolveLaunchCapabilities(
         api,
         parentExecutionId,
-        role.data === 'orchestrator',
+        role === 'orchestrator',
         grants
       )
   )
   if (authority.error) {
-    out.log(authority.error)
-    if (json) emitCliError(out, authority.error)
-    return 1
+    return failDelegate(out, json, authority.error, 1)
   }
-  if (target?.profile || target?.harness) {
+
+  let fleetCache: FleetStatus | null | undefined
+  let boardCache: ExecutionBoard | null | undefined
+  const readFleet = async (): Promise<FleetStatus | null> => {
+    if (fleetCache !== undefined) return fleetCache
+    try {
+      const res = await api.projects.delivery.fleet?.retrieve?.(
+        api.organizationId,
+        { signal: AbortSignal.timeout(3000) }
+      )
+      fleetCache = res?.data ?? null
+    } catch {
+      fleetCache = null
+    }
+    return fleetCache
+  }
+  const readBoard = async (): Promise<ExecutionBoard | null> => {
+    if (boardCache !== undefined) return boardCache
+    try {
+      const res = await api.projects.delivery.machines?.executionBoard?.(
+        api.organizationId,
+        { signal: AbortSignal.timeout(3000) }
+      )
+      boardCache = res?.data ?? null
+    } catch {
+      boardCache = null
+    }
+    return boardCache
+  }
+  const fetchMachineDetail = async (
+    machineId: string
+  ): Promise<Machine | null> => {
+    try {
+      const res = await api.projects.delivery.fleet?.retrieve?.(
+        api.organizationId,
+        { machine: machineId, signal: AbortSignal.timeout(3000) }
+      )
+      return (
+        res?.data?.machines.find((m) => m.id === machineId) ??
+        res?.data?.machines[0] ??
+        null
+      )
+    } catch {
+      return null
+    }
+  }
+  const readQuota = async () => {
+    const fleet = await readFleet()
+    return quotaCheckIn(fleet?.accounts ?? [])
+  }
+
+  const localCwdExists = existsSync(cwd)
+  const [localMachineId, localMachineCfg] = await Promise.all([
+    readMachineId(env.homeDir).catch(() => null),
+    machineConfig(env.homeDir).catch(() => null),
+  ])
+  const localMachineLabel = localMachineCfg?.label || hostname()
+  const needsFleetUpfront = Boolean(
+    requestedMachine || !localCwdExists || dryRun
+  )
+  const [initialFleet, initialBoard] = needsFleetUpfront
+    ? await Promise.all([readFleet(), readBoard()])
+    : [null, null]
+
+  const resolvedMachine = await resolveDelegateTargetMachine({
+    requestedMachine,
+    cwd,
+    localCwdExists,
+    localMachineId,
+    localMachineLabel,
+    fleet: initialFleet,
+    board: initialBoard,
+    parentExecutionId,
+    fetchMachineDetail,
+  })
+  if (!resolvedMachine.ok) {
+    return failDelegate(out, json, resolvedMachine.error, 1, {
+      errorCode: resolvedMachine.code,
+    })
+  }
+  const targetMachine = resolvedMachine.target
+  const target = targetMachine.local ? localTarget : rawTarget
+  const request = buildRequest(target)
+
+  if (targetMachine.local && (target?.profile || target?.harness)) {
     const profileCheck = await withPhaseDeadline(
       'checking the launch profile',
       () =>
@@ -1103,39 +1578,215 @@ async function commandDelegateInner(
         (profileCheck.code && PREFLIGHT_ERROR_CODES[profileCheck.code]) ??
         profileCheck.code ??
         'projects/startup-failed'
-      const line = `Error [${code}]: ${profileCheck.message || 'Profile check failed.'}`
-      if (json) {
-        out.log(
-          JSON.stringify(
-            { ok: false, code, error: profileCheck.message },
-            null,
-            2
-          )
-        )
-        emitCliError(out, line)
-      } else {
-        out.log(line)
-      }
-      return 1
+      return failDelegate(
+        out,
+        json,
+        profileCheck.message || 'Profile check failed.',
+        1,
+        { errorCode: code }
+      )
     }
   }
+
+  if (dryRun) {
+    const [fleet, board] = await Promise.all([readFleet(), readBoard()])
+    let previewProfile: string | null = target?.profile ?? null
+    let previewHarness: string | null = target?.harness ?? null
+    let previewModel: string | null = target?.model ?? null
+    let previewEffort: string | null = target?.effort ?? null
+    if (targetMachine.local && !previewProfile && !previewHarness) {
+      const first = Object.entries(localProfiles)[0]
+      if (first) {
+        previewProfile = first[0]
+        previewHarness = first[1].harness
+        previewModel = first[1].model
+        previewEffort = first[1].effort ?? null
+      }
+    }
+
+    let admission: LaunchAdmission | null = null
+    if (targetMachine.local) {
+      try {
+        const previewClient = createDaemonClient(
+          daemonPaths(env.homeDir, process.env).socket
+        )
+        if (previewClient) {
+          admission = await previewClient
+            .call(
+              'admission.preview',
+              {
+                parentExecutionId,
+                after: after.length ? after : undefined,
+                requiredMb: DEFAULT_MIN_MEMORY_MB,
+              },
+              2000
+            )
+            .catch(() => null)
+        }
+      } catch {
+        admission = null
+      }
+      if (!admission) {
+        if (targetMachine.machine) {
+          admission = evaluateMachineAdmission(targetMachine.machine, board, {
+            requiredMb: DEFAULT_MIN_MEMORY_MB,
+            parentExecutionId,
+            after,
+          })
+        } else {
+          const capacity = await readCapacity()
+          const maxWorkers =
+            localMachineCfg?.maxWorkers ??
+            defaultWorkerCap(capacity.totalMb, capacity.cores)
+          const verdict = decideAdmission({
+            after,
+            isTerminal: () => false,
+            availableMb: capacity.availableMb,
+            minMemoryMb: DEFAULT_MIN_MEMORY_MB,
+            pressure: capacity.pressure,
+            workers: { running: 0, max: maxWorkers },
+          })
+          const numbers = {
+            availableMb: Math.floor(capacity.availableMb),
+            requiredMb: DEFAULT_MIN_MEMORY_MB,
+            reservedMb: 0,
+            workers: 0,
+            maxWorkers,
+            pressure: capacity.pressure,
+            pressureLimit: MEMORY_PRESSURE_LIMIT,
+            queuedCount: 0,
+          }
+          admission = verdict.admit
+            ? {
+                ...(targetMachine.id ? { machineId: targetMachine.id } : {}),
+                machineLabel: targetMachine.label,
+                decision: 'admitted',
+                reasonCode: null,
+                reason: null,
+                numbers,
+              }
+            : normalizeQueuedAdmission({
+                admission: {
+                  ...(targetMachine.id ? { machineId: targetMachine.id } : {}),
+                  machineLabel: targetMachine.label,
+                  decision: 'queued',
+                  reasonCode: null,
+                  reason: verdict.reason,
+                  queuePosition: 1,
+                  numbers,
+                },
+              })
+        }
+      }
+    } else if (targetMachine.machine) {
+      admission = evaluateMachineAdmission(targetMachine.machine, board, {
+        requiredMb: DEFAULT_MIN_MEMORY_MB,
+        parentExecutionId,
+        after,
+      })
+    } else {
+      admission = {
+        ...(targetMachine.id ? { machineId: targetMachine.id } : {}),
+        machineLabel: targetMachine.label,
+        decision: 'queued',
+        reasonCode: null,
+        reason: 'machine capacity snapshot unavailable',
+      }
+    }
+
+    const suggested =
+      admission.decision !== 'admitted'
+        ? suggestMachinesWithRoom(fleet, board, {
+            excludeMachineId: targetMachine.id,
+            excludeMachineLabel: targetMachine.label,
+            requiredMb: admission.numbers?.requiredMb ?? DEFAULT_MIN_MEMORY_MB,
+            parentExecutionId,
+          })
+        : []
+    const finalAdmission: LaunchAdmission = {
+      ...admission,
+      ...(targetMachine.id && !admission.machineId
+        ? { machineId: targetMachine.id }
+        : {}),
+      ...(targetMachine.label && !admission.machineLabel
+        ? { machineLabel: targetMachine.label }
+        : {}),
+      ...(suggested.length ? { suggestedMachines: suggested } : {}),
+    }
+    const route = formatLaunchRoute({
+      harness: previewHarness ?? previewProfile ?? undefined,
+      model: previewModel ?? undefined,
+      effort: previewEffort ?? undefined,
+    })
+    const summary = formatDryRunPreview({
+      profile: previewProfile,
+      route,
+      machineLabel: targetMachine.label,
+      machineId: targetMachine.id,
+      local: targetMachine.local,
+      cwd,
+      admission: finalAdmission,
+      autoPlacedReason: targetMachine.autoPlacedReason,
+    })
+    if (json) {
+      out.log(
+        JSON.stringify(
+          {
+            ok: true,
+            dryRun: true,
+            status: 'dry-run',
+            profile: previewProfile,
+            ...(previewHarness ? { harness: previewHarness } : {}),
+            ...(previewModel ? { model: previewModel } : {}),
+            ...(previewEffort ? { effort: previewEffort } : {}),
+            cwd,
+            machine: {
+              id: targetMachine.id,
+              label: targetMachine.label,
+              local: targetMachine.local,
+              ...(targetMachine.autoPlacedReason
+                ? { autoPlacedReason: targetMachine.autoPlacedReason }
+                : {}),
+            },
+            admission: finalAdmission,
+            summary,
+          },
+          null,
+          2
+        )
+      )
+    } else {
+      out.log(summary)
+    }
+    return 0
+  }
+
   const connectDaemon = () =>
     withPhaseDeadline('connecting to the local daemon', () =>
       ensureDaemon({
         homeDir: env.homeDir,
-        daemonEntry: daemonEntryOf(process.argv[1] ?? ''),
+        daemonEntry: daemonEntryOf(realpathSafe(process.argv[1] ?? '')),
         env: process.env,
         startTimeoutMs: 3000,
       })
     )
-  const dependencyClient = after.length ? await connectDaemon() : undefined
+  const dependencyClient =
+    targetMachine.local && after.length ? await connectDaemon() : undefined
   if (dependencyClient === null) {
-    const message =
-      'A local 876 daemon is required to queue a delegation with --after.'
-    out.log(message)
-    if (json) emitCliError(out, message)
-    return 1
+    return failDelegate(
+      out,
+      json,
+      'A local 876 daemon is required to queue a delegation with --after.',
+      1
+    )
   }
+  const claim = targetMachine.local
+    ? brief || issue
+      ? await claimContext(env.homeDir, cwd)
+      : {}
+    : targetMachine.id
+      ? { machineId: targetMachine.id }
+      : {}
   const createdRes = await api.projects.delivery.delegations.create(
     api.organizationId,
     {
@@ -1143,39 +1794,35 @@ async function commandDelegateInner(
       parentExecutionId,
       clientRequestId: id,
       ...(join ? { join: true } : {}),
-      ...(brief || issue ? await claimContext(env.homeDir, cwd) : {}),
+      ...claim,
     },
     projectsRequestDeadline()
   )
 
   if (createdRes.error) {
-    if (isProjectsApiUnavailable(createdRes.error))
-      return offline(createdRes.error.message)
+    if (isProjectsApiUnavailable(createdRes.error)) {
+      if (!targetMachine.local) {
+        return failDelegate(
+          out,
+          json,
+          `Projects API is unavailable; cannot place delegation on ${targetMachine.label}: ${createdRes.error.message}`,
+          1
+        )
+      }
+      return offline(createdRes.error.message, target)
+    }
     const message =
       claimRefusalLine(createdRes.error) ?? describeApiError(createdRes.error)
-    out.log(message)
-    if (json) emitCliError(out, message)
-    return 1
+    return failDelegate(out, json, message, 1)
   }
   const created = createdRes.data
-  if (after.some((id) => !created.after?.includes(id))) {
-    const message = `Projects did not record all --after dependencies for ${created.executionId}. The worker was not started.`
-    out.log(message)
-    if (json) emitCliError(out, message)
-    return 1
-  }
-  const readQuota = async () => {
-    try {
-      const fleet = await api.projects.delivery.fleet.retrieve(
-        api.organizationId,
-        {
-          signal: AbortSignal.timeout(3000),
-        }
-      )
-      return quotaCheckIn(fleet.data?.accounts ?? [])
-    } catch {
-      return quotaCheckIn([])
-    }
+  if (after.some((depId) => !created.after?.includes(depId))) {
+    return failDelegate(
+      out,
+      json,
+      `Projects did not record all --after dependencies for ${created.executionId}. The worker was not started.`,
+      1
+    )
   }
 
   let briefKey = created.briefId ?? 'unknown'
@@ -1192,81 +1839,245 @@ async function commandDelegateInner(
     if (briefRecord?.key) briefKey = briefRecord.key
   }
 
-  const client = dependencyClient ?? (await connectDaemon())
+  let startResult: DelegationStartResult | undefined
+  let remoteCommandId: string | undefined
+  let localClient: Awaited<ReturnType<typeof connectDaemon>> = null
 
-  if (!client) {
-    if (grants || role.data === 'orchestrator' || authority.capabilities) {
-      out.log(
-        'A local 876 daemon is required to launch with delegation grants.'
+  if (!targetMachine.local) {
+    const commandsApi = api.projects.delivery.daemonCommands
+    if (!targetMachine.id || !commandsApi?.submitDelegateStart) {
+      return failDelegate(
+        out,
+        json,
+        `Cannot dispatch delegation to ${targetMachine.label}: daemon command channel is unavailable.`,
+        1
       )
-      return 1
     }
-    const command = await buildNativeWorkerCommand({
-      env,
-      brief: {
-        id: created.briefId ?? '',
-        key: briefKey,
-        title: briefRecord?.title ?? briefKey,
-        objective: briefRecord?.objective ?? null,
-        scopePaths: briefRecord?.scopePaths ?? scopePaths,
-        forbiddenPaths: briefRecord?.forbiddenPaths ?? forbiddenPaths,
-      },
-      cwd,
-      parentExecutionId,
-      taskId: created.taskId,
-      target,
-      routed: created,
-    })
-    if (!command) {
-      const message =
-        'No launch profile found on this machine to build a worker command from. Add one with eight76 profiles add.'
-      out.log(message)
-      if (json) emitCliError(out, message)
-      return 1
-    }
-    const summary = [
-      `876 could not reach its local agent daemon, so no worker was started. The Brief ${briefKey} and the child task ${created.taskId} are recorded. Start the worker yourself with:`,
-      command,
-      `It joins the Brief when it calls projects_context. Run eight76 daemon start to let 876 launch and watch workers.`,
-    ].join('\n')
-
-    const quota = await readQuota()
-    if (json) {
-      out.log(
-        JSON.stringify(
-          { ...created, status: 'queued', summary, quota },
-          null,
-          2
-        )
-      )
-    } else {
-      out.log(`${summary}\n${quota.text}`)
-    }
-    return 0
-  }
-
-  let startResult
-  try {
-    startResult = await client.call(
-      'delegation.start',
+    const submitRes = await commandsApi.submitDelegateStart(
+      api.organizationId,
       {
+        machine: targetMachine.id,
         executionId: created.executionId,
+        ...(created.runId ? { runId: created.runId } : {}),
         cwd,
-        install,
+        ...(install ? { install: true } : {}),
         ...(worktree ? { worktree: true } : {}),
-        maxRuntimeMs,
+        ...(maxRuntimeMs ? { maxRuntimeMs } : {}),
         ...(grants ? { grants } : {}),
         ...(authority.capabilities
           ? { capabilities: authority.capabilities }
           : {}),
+        requestedByExecutionId: parentExecutionId,
       },
-      DELEGATION_START_TIMEOUT_MS
+      projectsRequestDeadline()
     )
-  } catch (err) {
-    const message = `Failed to start delegation on daemon: ${err instanceof Error ? err.message : String(err)}`
-    out.log(message)
-    if (json) emitCliError(out, message)
-    return 1
+    if (submitRes.error || !submitRes.data) {
+      return failDelegate(
+        out,
+        json,
+        submitRes.error
+          ? describeApiError(submitRes.error)
+          : `Could not dispatch delegation to ${targetMachine.label}.`,
+        1
+      )
+    }
+    let cmd = submitRes.data
+    remoteCommandId = cmd.id
+    const deadline = Date.now() + REMOTE_DISPATCH_WAIT_MS
+    let pollAttempt = 0
+    while (
+      !isTerminalDaemonCommandStatus(cmd.status) &&
+      Date.now() < deadline &&
+      commandsApi.retrieve
+    ) {
+      const delayMs =
+        REMOTE_POLL_DELAYS_MS[
+          Math.min(pollAttempt, REMOTE_POLL_DELAYS_MS.length - 1)
+        ]!
+      pollAttempt++
+      await new Promise((resolve) => setTimeout(resolve, delayMs))
+      const polled = await commandsApi
+        .retrieve(api.organizationId, cmd.id, {
+          signal: AbortSignal.timeout(3000),
+        })
+        .catch(() => null)
+      if (polled?.data) cmd = polled.data
+    }
+
+    const cmdResult = 'result' in cmd ? cmd.result : null
+    const remoteDelegation = cmdResult?.delegation as
+      | DelegationStartResult
+      | null
+      | undefined
+    if (cmd.status === 'succeeded') {
+      if (
+        remoteDelegation &&
+        typeof remoteDelegation === 'object' &&
+        'ok' in remoteDelegation
+      ) {
+        startResult = remoteDelegation
+      } else {
+        startResult = {
+          ok: true,
+          executionId: created.executionId,
+          profile:
+            target?.profile ?? created.profile ?? created.harness ?? 'auto',
+          harness: created.harness ?? target?.harness,
+          model: created.model ?? target?.model,
+          effort: target?.effort,
+          state: 'queued',
+          queuedReason: `dispatched to ${targetMachine.label} (command ${cmd.id})`,
+          warnings: [],
+        }
+      }
+    } else if (
+      cmd.status === 'failed' ||
+      cmd.status === 'expired' ||
+      cmd.status === 'cancelled' ||
+      cmd.status === 'busy'
+    ) {
+      if (
+        remoteDelegation &&
+        typeof remoteDelegation === 'object' &&
+        'ok' in remoteDelegation &&
+        remoteDelegation.ok === false
+      ) {
+        startResult = remoteDelegation
+      } else {
+        return failDelegate(
+          out,
+          json,
+          `Remote launch on ${targetMachine.label} ${cmd.status}: ${cmdResult?.error ?? 'no reason recorded'}.`,
+          1
+        )
+      }
+    } else {
+      const predicted = targetMachine.machine
+        ? evaluateMachineAdmission(targetMachine.machine, await readBoard(), {
+            requiredMb: DEFAULT_MIN_MEMORY_MB,
+            parentExecutionId,
+            after,
+          })
+        : undefined
+      startResult = {
+        ok: true,
+        executionId: created.executionId,
+        profile:
+          target?.profile ?? created.profile ?? created.harness ?? 'auto',
+        harness: created.harness ?? target?.harness,
+        model: created.model ?? target?.model,
+        effort: target?.effort,
+        state: 'queued',
+        queuedReason:
+          predicted?.decision === 'queued' && predicted.reason
+            ? predicted.reason
+            : `waiting for ${targetMachine.label} daemon to accept command ${cmd.id}`,
+        ...(predicted?.decision === 'queued' ? { admission: predicted } : {}),
+        warnings: [],
+      }
+    }
+  } else {
+    localClient = dependencyClient ?? (await connectDaemon())
+
+    if (!localClient) {
+      if (grants || role === 'orchestrator' || authority.capabilities) {
+        return failDelegate(
+          out,
+          json,
+          'A local 876 daemon is required to launch with delegation grants.',
+          1
+        )
+      }
+      const command = await buildNativeWorkerCommand({
+        env,
+        brief: {
+          id: created.briefId ?? '',
+          key: briefKey,
+          title: briefRecord?.title ?? briefKey,
+          objective: briefRecord?.objective ?? null,
+          scopePaths: briefRecord?.scopePaths ?? scopePaths,
+          forbiddenPaths: briefRecord?.forbiddenPaths ?? forbiddenPaths,
+        },
+        cwd,
+        parentExecutionId,
+        taskId: created.taskId,
+        target,
+        routed: created,
+      })
+      if (!command) {
+        return failDelegate(
+          out,
+          json,
+          'No launch profile found on this machine to build a worker command from. Add one with eight76 profiles add.',
+          1
+        )
+      }
+      const summary = [
+        `876 could not reach its local agent daemon, so no worker was started. The Brief ${briefKey} and the child task ${created.taskId} are recorded. Start the worker yourself with:`,
+        command,
+        `It joins the Brief when it calls projects_context. Run eight76 daemon start to let 876 launch and watch workers.`,
+      ].join('\n')
+
+      const quota = await readQuota()
+      if (json) {
+        out.log(
+          JSON.stringify(
+            {
+              ...created,
+              status: 'queued',
+              machine: {
+                id: targetMachine.id,
+                label: targetMachine.label,
+                local: true,
+              },
+              admission: {
+                ...(targetMachine.id ? { machineId: targetMachine.id } : {}),
+                machineLabel: targetMachine.label,
+                decision: 'queued',
+                reasonCode: 'DAEMON_UNREACHABLE',
+                reason: 'local 876 daemon could not be reached',
+              },
+              summary,
+              quota,
+            },
+            null,
+            2
+          )
+        )
+      } else {
+        out.log(`${summary}\n${quota.text}`)
+      }
+      return 0
+    }
+
+    try {
+      startResult = await localClient.call(
+        'delegation.start',
+        {
+          executionId: created.executionId,
+          cwd,
+          install,
+          ...(worktree ? { worktree: true } : {}),
+          maxRuntimeMs,
+          ...(grants ? { grants } : {}),
+          ...(authority.capabilities
+            ? { capabilities: authority.capabilities }
+            : {}),
+        },
+        DELEGATION_START_TIMEOUT_MS
+      )
+    } catch (err) {
+      return failDelegate(
+        out,
+        json,
+        `Failed to start delegation on daemon: ${err instanceof Error ? err.message : String(err)}`,
+        1
+      )
+    }
+  }
+
+  if (!startResult) {
+    return failDelegate(out, json, 'Daemon returned no launch result.', 1)
   }
 
   if (!startResult.ok) {
@@ -1276,58 +2087,191 @@ async function commandDelegateInner(
         PREFLIGHT_ERROR_CODES[startResult.code as PreflightCode]) ??
       startResult.code ??
       'projects/startup-failed'
-    const line = `Error [${code}]: ${startResult.error || 'Preflight failed.'}`
-    if (json) {
-      out.log(
-        JSON.stringify(
-          { ok: false, code, error: startResult.error, quota },
-          null,
-          2
-        )
-      )
-      emitCliError(out, line)
-    } else {
-      out.log(line)
-      out.log(quota.text)
-    }
-    return 1
+    return failDelegate(
+      out,
+      json,
+      startResult.error || 'Preflight failed.',
+      1,
+      { errorCode: code, quota }
+    )
   }
 
-  if (maxWaitMs && startResult.state !== 'running') {
-    // The daemon holds the wait; this process only blocks on its answer.
-    const admitted = await client
-      .call(
-        'admission.wait',
-        { executionId: created.executionId, timeoutMs: maxWaitMs },
-        maxWaitMs + 10_000
-      )
-      .catch(() => null)
-    if (admitted?.state === 'queued') {
-      await client
-        .call('cancel', {
-          executionId: created.executionId,
-          reason: `not admitted within ${maxWaitRaw}`,
+  if (startResult.state !== 'running' && startResult.state !== 'queued') {
+    return failDelegate(
+      out,
+      json,
+      `Launch entered unexpected state "${startResult.state}" instead of running or queued.`,
+      1
+    )
+  }
+
+  let effectiveState: 'running' | 'queued' = startResult.state
+  if (maxWaitMs && effectiveState !== 'running') {
+    if (localClient) {
+      // The daemon holds the wait; this process only blocks on its answer.
+      const admitted = await localClient
+        .call(
+          'admission.wait',
+          { executionId: created.executionId, timeoutMs: maxWaitMs },
+          maxWaitMs + 10_000
+        )
+        .catch(() => null)
+      if (!admitted || admitted.state === 'unknown') {
+        return failDelegate(
+          out,
+          json,
+          `Could not determine admission state for ${created.executionId} while waiting up to ${maxWaitRaw}.`,
+          1
+        )
+      }
+      if (admitted.state === 'queued') {
+        await localClient
+          .call('cancel', {
+            executionId: created.executionId,
+            reason: `not admitted within ${maxWaitRaw}`,
+          })
+          .catch(() => undefined)
+        const timeoutAdmission = normalizeQueuedAdmission({
+          admission: startResult.admission,
+          queuedReason: admitted.reason ?? startResult.queuedReason,
+          machineId: targetMachine.id,
+          machineLabel: targetMachine.label,
         })
-        .catch(() => undefined)
-      const line = `Not admitted within ${maxWaitRaw}: ${admitted.reason ?? startResult.queuedReason ?? 'waiting for the machine'}. The request was cancelled.`
-      out.log(line)
-      if (json) emitCliError(out, line)
-      return 75
+        const line = `Not admitted within ${maxWaitRaw}: ${formatAdmissionHold(timeoutAdmission)}. The request was cancelled.`
+        return failDelegate(out, json, line, 75, {
+          admission: timeoutAdmission,
+        })
+      }
+      if (admitted.state === 'ended') {
+        return failDelegate(
+          out,
+          json,
+          `The launch ended before it started: ${admitted.reason ?? 'no reason recorded'}.`,
+          1
+        )
+      }
+      effectiveState = 'running'
+    } else {
+      const waitDeadline = Date.now() + maxWaitMs
+      while (Date.now() < waitDeadline) {
+        const session = await api.projects.agentSessions
+          .retrieve(api.organizationId, created.executionId, {
+            signal: AbortSignal.timeout(3000),
+          })
+          .catch(() => null)
+        const state = session?.data?.state
+        if (state === 'active') {
+          effectiveState = 'running'
+          break
+        }
+        if (state === 'ended') {
+          return failDelegate(
+            out,
+            json,
+            `The launch ended before it started on ${targetMachine.label}.`,
+            1
+          )
+        }
+        await new Promise((resolve) =>
+          setTimeout(resolve, Math.min(500, Math.max(25, waitDeadline - Date.now())))
+        )
+      }
+      if (effectiveState !== 'running') {
+        await api.projects.delivery.machines
+          ?.cancelExecutionRequest?.(api.organizationId, created.executionId)
+          .catch(() => undefined)
+        const timeoutAdmission = normalizeQueuedAdmission({
+          admission: startResult.admission,
+          queuedReason: startResult.queuedReason,
+          machineId: targetMachine.id,
+          machineLabel: targetMachine.label,
+        })
+        const line = `Not admitted within ${maxWaitRaw}: ${formatAdmissionHold(timeoutAdmission)}. The request was cancelled.`
+        return failDelegate(out, json, line, 75, {
+          admission: timeoutAdmission,
+        })
+      }
     }
-    if (admitted?.state === 'ended') {
-      const line = `The launch ended before it started: ${admitted.reason ?? 'no reason recorded'}.`
-      out.log(line)
-      if (json) emitCliError(out, line)
-      return 1
-    }
+  }
+
+  let admission: LaunchAdmission
+  if (effectiveState === 'queued') {
+    const [fleet, board] = await Promise.all([readFleet(), readBoard()])
+    const suggested = suggestMachinesWithRoom(fleet, board, {
+      excludeMachineId: targetMachine.id,
+      excludeMachineLabel: targetMachine.label,
+      requiredMb:
+        startResult.admission?.numbers?.requiredMb ?? DEFAULT_MIN_MEMORY_MB,
+      parentExecutionId,
+    })
+    const fallbackNumbers =
+      !startResult.admission?.numbers && targetMachine.machine
+        ? evaluateMachineAdmission(targetMachine.machine, board, {
+            requiredMb: DEFAULT_MIN_MEMORY_MB,
+            parentExecutionId,
+            after,
+          }).numbers
+        : undefined
+    admission = normalizeQueuedAdmission({
+      admission: startResult.admission
+        ? {
+            ...startResult.admission,
+            ...(fallbackNumbers && !startResult.admission.numbers
+              ? { numbers: fallbackNumbers }
+              : {}),
+          }
+        : fallbackNumbers
+          ? {
+              decision: 'queued',
+              reasonCode: null,
+              reason: startResult.queuedReason ?? null,
+              numbers: fallbackNumbers,
+            }
+          : undefined,
+      queuedReason: startResult.queuedReason,
+      machineId: targetMachine.id,
+      machineLabel: targetMachine.label,
+      suggestedMachines: suggested,
+    })
+  } else {
+    admission = startResult.admission
+      ? {
+          ...startResult.admission,
+          decision: 'admitted',
+          reasonCode: null,
+          reason: null,
+          ...(targetMachine.id && !startResult.admission.machineId
+            ? { machineId: targetMachine.id }
+            : {}),
+          ...(targetMachine.label && !startResult.admission.machineLabel
+            ? { machineLabel: targetMachine.label }
+            : {}),
+        }
+      : {
+          ...(targetMachine.id ? { machineId: targetMachine.id } : {}),
+          machineLabel: targetMachine.label,
+          decision: 'admitted',
+          reasonCode: null,
+          reason: null,
+        }
   }
 
   if (wait) {
-    if (!json)
+    if (!json) {
+      if (targetMachine.autoPlacedReason) out.log(targetMachine.autoPlacedReason)
       for (const warning of startResult.warnings ?? []) out.log(warning)
-    const inactivityRaw =
-      flagValue(args, '--inactivity-timeout') ??
-      flagValue(args, '--stall-timeout')
+      if (effectiveState === 'queued') {
+        out.log(
+          `Queued task ${created.taskId} on Brief ${briefKey} (${targetMachine.label}): ${formatAdmissionHold(admission)}.`
+        )
+        const suggestion = formatSuggestedMachines(admission.suggestedMachines)
+        if (suggestion) out.log(suggestion)
+      } else {
+        out.log(
+          `Admitted task ${created.taskId} on ${targetMachine.label}; waiting for completion...`
+        )
+      }
+    }
     return commandWait(
       env,
       out,
@@ -1340,24 +2284,37 @@ async function commandDelegateInner(
           : []),
         ...(json ? ['--json'] : []),
       ],
-      { readQuota, warnings: startResult.warnings ?? [] }
+      { readQuota, warnings: startResult.warnings ?? [], admission }
     )
   }
 
   const pName = startResult.profile
-  if (startResult.chose && !json) out.log(startResult.chose)
-  if (!json && startResult.warnings?.length) {
-    for (const warning of startResult.warnings) out.log(warning)
+  if (!json) {
+    if (targetMachine.autoPlacedReason) out.log(targetMachine.autoPlacedReason)
+    if (startResult.chose) out.log(startResult.chose)
+    if (startResult.warnings?.length) {
+      for (const warning of startResult.warnings) out.log(warning)
+    }
   }
   const route = formatLaunchRoute({
     harness: startResult.harness ?? created.harness ?? target?.harness ?? pName,
     model: startResult.model ?? created.model ?? target?.model,
     effort: startResult.effort ?? target?.effort,
   })
-  const summary =
-    startResult.state === 'running'
-      ? `Started ${pName} (${route}) on Brief ${briefKey} as task ${created.taskId}. You will get a notice when it finishes; check projects_read resource delegation before reporting its state.`
-      : `Queued task ${created.taskId} on Brief ${briefKey}: ${startResult.queuedReason ?? 'waiting for admission'}. It starts automatically; you will get a notice.`
+  const machineSuffix = !targetMachine.local ? ` on ${targetMachine.label}` : ''
+  const holdText =
+    effectiveState === 'queued' ? formatAdmissionHold(admission) : undefined
+  const suggestionText =
+    effectiveState === 'queued'
+      ? formatSuggestedMachines(admission.suggestedMachines)
+      : null
+  const baseSummary =
+    effectiveState === 'running'
+      ? `Started ${pName} (${route})${machineSuffix} on Brief ${briefKey} as task ${created.taskId}. You will get a notice when it finishes; check projects_read resource delegation before reporting its state.`
+      : `Queued task ${created.taskId}${machineSuffix} on Brief ${briefKey}: ${holdText}. It starts automatically; you will get a notice.`
+  const summary = suggestionText
+    ? `${baseSummary}\n${suggestionText}`
+    : baseSummary
 
   const quota = await readQuota()
   if (json) {
@@ -1365,8 +2322,19 @@ async function commandDelegateInner(
       JSON.stringify(
         {
           ...created,
-          status: startResult.state === 'running' ? 'starting' : 'queued',
+          status: effectiveState === 'running' ? 'starting' : 'queued',
           profile: pName,
+          machine: {
+            id: targetMachine.id,
+            label: targetMachine.label,
+            local: targetMachine.local,
+            ...(targetMachine.autoPlacedReason
+              ? { autoPlacedReason: targetMachine.autoPlacedReason }
+              : {}),
+          },
+          admission,
+          ...(holdText ? { queuedReason: holdText } : {}),
+          ...(remoteCommandId ? { commandId: remoteCommandId } : {}),
           ...(startResult.warnings?.length
             ? { warnings: startResult.warnings }
             : {}),
@@ -1705,7 +2673,17 @@ export async function runCli(
   }
 }
 
-const isMain = process.argv[1]?.endsWith('/cli.js') ?? false
+export function isMainEntry(entry: string | undefined): boolean {
+  if (!entry) return false
+  if (entry.endsWith('/cli.js')) return true
+  try {
+    return realpathSync(entry) === realpathSync(fileURLToPath(import.meta.url))
+  } catch {
+    return false
+  }
+}
+
+const isMain = isMainEntry(process.argv[1])
 if (isMain) {
   // Hooks stay silent; every other command warns once when this build predates
   // the sources.

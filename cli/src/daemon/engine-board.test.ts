@@ -398,8 +398,33 @@ describe('board plumbing', () => {
     })
     expect(round.verdict('a')).toEqual({ kind: 'granted', leaseId: 'L' })
     expect(round.verdict('b')).toEqual({ kind: 'wait', code: 'FAIR_SHARE', detail: 'one per orchestrator' })
+    expect(round.position?.('b')).toBe(1)
     expect(round.verdict('c')).toEqual({ kind: 'ended', state: 'cancelled' })
     expect(round.verdict('zzz')).toEqual({ kind: 'none' })
+    expect(round.position?.('zzz')).toBeNull()
+  })
+
+  it('attaches structured board admission verdict and numbers on queued launch (PROJ-247)', async () => {
+    const { board } = fakeBoard(() => ({
+      exe_fair: {
+        kind: 'wait',
+        code: 'FAIR_SHARE',
+        detail: 'orchestrator already has 1 queued request on this machine (limit 1)',
+      },
+    }))
+    const engine = await createEngine({ admission: board })
+    const result = await engine.launch(worker('exe_fair'))
+    expect(result.state).toBe('queued')
+    expect(result.queuedReason).toContain('FAIR_SHARE')
+    expect(result.admission).toMatchObject({
+      decision: 'queued',
+      reasonCode: 'FAIR_SHARE',
+      reason: 'orchestrator already has 1 queued request on this machine (limit 1)',
+      numbers: {
+        availableMb: expect.any(Number),
+        requiredMb: expect.any(Number),
+      },
+    })
   })
 
   it('maps the machine\'s own refusals to reason codes', () => {

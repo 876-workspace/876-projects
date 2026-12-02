@@ -86,6 +86,41 @@ export type LaunchParams = {
   goalRequested?: boolean
   tap?: LaunchTapParams
 }
+/** An alternative enrolled machine that currently has room to run a worker. */
+export type SuggestedMachine = {
+  machineId: string
+  label: string
+  availableMb: number | null
+  workers: number
+  maxWorkers: number | null
+  pressure: number | null
+}
+
+/** Capacity numbers observed when admission was decided or previewed. */
+export type LaunchAdmissionNumbers = {
+  availableMb?: number | null
+  requiredMb?: number | null
+  reservedMb?: number | null
+  workers?: number | null
+  maxWorkers?: number | null
+  pressure?: number | null
+  pressureLimit?: number
+  queuedCount?: number | null
+  orchestratorQueued?: number | null
+}
+
+/** Structured admission decision for a launch, preview, or wait. */
+export type LaunchAdmission = {
+  machineId?: string
+  machineLabel?: string
+  decision: 'admitted' | 'queued' | 'rejected'
+  reasonCode: string | null
+  reason: string | null
+  queuePosition?: number | null
+  numbers?: LaunchAdmissionNumbers
+  suggestedMachines?: SuggestedMachine[]
+}
+
 /** Outcome of `delegation.start`; `code` is a preflight or resolution code. */
 export type DelegationStartResult =
   | {
@@ -103,6 +138,8 @@ export type DelegationStartResult =
       chose?: string
       /** Why a queued worker is not running yet, such as the workers it waits for. */
       queuedReason?: string
+      /** Structured admission verdict, hold reason with numbers, and machine info. */
+      admission?: LaunchAdmission
     }
   | {
       ok: false
@@ -152,6 +189,10 @@ export type DaemonProcessSummary = {
   runtimeStatus: RuntimeStatus | null
   /** True when the live managed process is running without an 876 observer. */
   unobserved?: boolean
+  /** Why a queued managed process has not started yet. */
+  queuedReason?: string | null
+  /** Latest structured admission decision while queued or recently admitted. */
+  admission?: LaunchAdmission | null
   endReason: StoredEndReason | null
   reportId: string | null
 }
@@ -234,6 +275,8 @@ export type HeavyRequest = {
   fingerprint?: string
   /** The repository the command runs in; measured costs are kept per repository. */
   repository?: string
+  /** Declared memory requirement (MB); overrides learned/default class cost. */
+  memoryMb?: number
   verify?: { name: string; kind?: string; level?: string; cwd?: string }
 }
 export type HeavyStatus = {
@@ -356,7 +399,17 @@ export type DaemonMethods = {
       state: DaemonEntryPhase
       warnings: string[]
       queuedReason?: string
+      admission?: LaunchAdmission
     }
+  }
+  /** Read-only admission preview for `--dry-run`; never reserves a slot or spawns a process. */
+  'admission.preview': {
+    params: {
+      parentExecutionId?: string
+      minMemoryMb?: number
+      after?: string[]
+    }
+    result: LaunchAdmission
   }
   /** Starts a queued delegation Execution: profile, preflight, launch. */
   'delegation.start': {

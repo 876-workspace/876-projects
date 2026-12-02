@@ -1,9 +1,9 @@
-import { chmod, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { writeState } from '@876/projects/agent-session-state'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { runCli, type CliOutput } from '../cli.js'
+import { isMainEntry, runCli, type CliOutput } from '../cli.js'
 import type { HostEnvironment } from '../env.js'
 import { writeProfilesConfig } from './profiles.js'
 
@@ -57,12 +57,26 @@ describe('eight76 delegate CLI', () => {
         briefs: {
           retrieve: ReturnType<typeof vi.fn>
         }
+        fleet?: {
+          retrieve: ReturnType<typeof vi.fn>
+        }
+        machines?: {
+          executionBoard: ReturnType<typeof vi.fn>
+          cancelExecutionRequest?: ReturnType<typeof vi.fn>
+        }
+        daemonCommands?: {
+          submitDelegateStart: ReturnType<typeof vi.fn>
+          retrieve: ReturnType<typeof vi.fn>
+        }
       }
     }
   }
 
   beforeEach(async () => {
     vi.clearAllMocks()
+    vi.stubEnv('PROJECTS_DELEGATION_TOKEN', undefined)
+    vi.stubEnv('PROJECTS_EXECUTION_ID', undefined)
+    vi.stubEnv('PROJECTS_PARENT_EXECUTION_ID', undefined)
     tempHome = await mkdtemp(join(tmpdir(), '876-delegate-cli-'))
     env = {
       homeDir: tempHome,
@@ -910,10 +924,691 @@ describe('eight76 delegate CLI', () => {
       expect.objectContaining({ signal: expect.any(AbortSignal) })
     )
   })
+
+  it('previews profile, machine, and admission on --dry-run without creating a delegation or starting a worker (PROJ-255)', async () => {
+    process.env.PROJECTS_EXECUTION_ID = 'agex_parent_root'
+    await mkdir(join(tempHome, '.876'), { recursive: true })
+    await writeFile(
+      join(tempHome, '.876', 'machine-id'),
+      '11111111-1111-4111-8111-111111111111\n'
+    )
+    await writeFile(
+      join(tempHome, '.876', 'machine.json'),
+      JSON.stringify({ label: 'hz-main', role: 'agents', roots: [] })
+    )
+    const binDir = join(tempHome, 'bin')
+    await mkdir(binDir, { recursive: true })
+    await writeFile(join(binDir, 'codex'), '#!/bin/sh\necho "codex 1.0.0"\n')
+    await chmod(join(binDir, 'codex'), 0o755)
+    env = { ...env, pathDirs: [binDir, '/usr/bin'] }
+    await writeProfilesConfig(env, {
+      profiles: {
+        codex: { harness: 'codex', model: 'gpt-5', effort: 'medium' },
+      },
+    })
+
+    const fleetData = {
+      machines: [
+        {
+          id: '11111111-1111-4111-8111-111111111111',
+          label: 'hz-main',
+          role: 'agents',
+          online: true,
+          draining: false,
+          facts: { totalMemoryBytes: 8 * 1024 ** 3, cpuCount: 4 },
+          snapshot: {
+            availableMemoryBytes: 400 * 1024 ** 2,
+            memoryPressure: 2,
+            queuedCount: 0,
+          },
+          agents: [],
+        },
+        {
+          id: '22222222-2222-4222-8222-222222222222',
+          label: 'foxy-boxy',
+          role: 'agents',
+          online: true,
+          draining: false,
+          facts: { totalMemoryBytes: 16 * 1024 ** 3, cpuCount: 8 },
+          snapshot: {
+            availableMemoryBytes: 6000 * 1024 ** 2,
+            memoryPressure: 1,
+            queuedCount: 0,
+          },
+          agents: [],
+        },
+      ],
+      accounts: [],
+    }
+    fakeApi.projects.delivery.fleet = {
+      retrieve: vi.fn().mockResolvedValue({ data: fleetData, error: null }),
+    }
+    fakeApi.projects.delivery.machines = {
+      executionBoard: vi
+        .fn()
+        .mockResolvedValue({ data: { machines: [] }, error: null }),
+    }
+    daemonMock.createDaemonClient.mockReturnValue(undefined)
+
+    const jsonOut = collector()
+    const jsonCode = await runCli(
+      [
+        'delegate',
+        '--task',
+        'Preview only',
+        '--profile',
+        'codex',
+        '--dry-run',
+        '--json',
+      ],
+      env,
+      jsonOut
+    )
+    expect(jsonCode).toBe(0)
+    expect(fakeApi.projects.delivery.delegations.create).not.toHaveBeenCalled()
+    expect(daemonMock.ensureDaemon).not.toHaveBeenCalled()
+    expect(fakeClient.call).not.toHaveBeenCalled()
+    const payload = JSON.parse(jsonOut.lines.join('\n'))
+    expect(payload).toMatchObject({
+      ok: true,
+      dryRun: true,
+      status: 'dry-run',
+      profile: 'codex',
+      harness: 'codex',
+      model: 'gpt-5',
+      effort: 'medium',
+      machine: {
+        id: '11111111-1111-4111-8111-111111111111',
+        label: 'hz-main',
+        local: true,
+      },
+      admission: {
+        decision: 'queued',
+        reasonCode: 'INSUFFICIENT_MEMORY',
+        numbers: {
+          availableMb: 400,
+          requiredMb: 1500,
+        },
+        suggestedMachines: [
+          expect.objectContaining({ label: 'foxy-boxy', availableMb: 6000 }),
+        ],
+      },
+    })
+
+    const textOut = collector()
+    const textCode = await runCli(
+      ['delegate', '--task', 'Preview only', '--profile', 'codex', '--dry-run'],
+      env,
+      textOut
+    )
+    expect(textCode).toBe(0)
+    expect(fakeApi.projects.delivery.delegations.create).not.toHaveBeenCalled()
+    const text = textOut.lines.join('\n')
+    expect(text).toContain('Dry run')
+    expect(text).toContain('INSUFFICIENT_MEMORY')
+    expect(text).toContain('400 MB available')
+    expect(text).toContain('--machine foxy-boxy')
+  })
+
+  it('prints admission hold reason with numbers and suggests an online machine with room in text and --json (PROJ-247)', async () => {
+    process.env.PROJECTS_EXECUTION_ID = 'agex_parent_root'
+    await mkdir(join(tempHome, '.876'), { recursive: true })
+    await writeFile(
+      join(tempHome, '.876', 'machine-id'),
+      '11111111-1111-4111-8111-111111111111\n'
+    )
+    await writeFile(
+      join(tempHome, '.876', 'machine.json'),
+      JSON.stringify({ label: 'hz-main', role: 'agents', roots: [] })
+    )
+
+    const fleetData = {
+      machines: [
+        {
+          id: '11111111-1111-4111-8111-111111111111',
+          label: 'hz-main',
+          role: 'agents',
+          online: true,
+          draining: false,
+          facts: { totalMemoryBytes: 8 * 1024 ** 3, cpuCount: 4 },
+          snapshot: {
+            availableMemoryBytes: 420 * 1024 ** 2,
+            memoryPressure: 2,
+            queuedCount: 1,
+          },
+          agents: [],
+        },
+        {
+          id: '22222222-2222-4222-8222-222222222222',
+          label: 'foxy-boxy',
+          role: 'agents',
+          online: true,
+          draining: false,
+          facts: { totalMemoryBytes: 16 * 1024 ** 3, cpuCount: 8 },
+          snapshot: {
+            availableMemoryBytes: 7200 * 1024 ** 2,
+            memoryPressure: 1,
+            queuedCount: 0,
+          },
+          agents: [],
+        },
+      ],
+      accounts: [],
+    }
+    fakeApi.projects.delivery.fleet = {
+      retrieve: vi.fn().mockResolvedValue({ data: fleetData, error: null }),
+    }
+    fakeApi.projects.delivery.machines = {
+      executionBoard: vi
+        .fn()
+        .mockResolvedValue({ data: { machines: [] }, error: null }),
+    }
+
+    const scenarios = [
+      {
+        code: 'INSUFFICIENT_MEMORY',
+        reason: '420 MB available, 1500 MB required',
+        numbers: { availableMb: 420, requiredMb: 1500, workers: 1, maxWorkers: 2 },
+      },
+      {
+        code: 'MEMORY_PRESSURE',
+        reason: 'memory pressure 34% (limit <20%)',
+        numbers: { pressure: 34, pressureLimit: 20, availableMb: 2000, requiredMb: 1500 },
+      },
+      {
+        code: 'FAIR_SHARE',
+        reason: 'orchestrator already has 1 queued request on this machine (limit 1)',
+        numbers: { orchestratorQueued: 1, queuedCount: 2 },
+      },
+      {
+        code: 'MACHINE_AT_CAPACITY',
+        reason: '2 workers running, this machine allows 2',
+        numbers: { workers: 2, maxWorkers: 2 },
+      },
+    ]
+
+    for (const scenario of scenarios) {
+      for (const json of [false, true]) {
+        fakeApi.projects.delivery.delegations.create.mockResolvedValueOnce({
+          data: {
+            taskId: 'agex_queued_1',
+            executionId: 'agex_queued_1',
+            briefId: 'brief_q',
+            runId: 'run_q',
+            status: 'queued',
+            workState: 'none',
+            hasPendingQuestion: false,
+          },
+          error: null,
+        })
+        fakeApi.projects.delivery.briefs.retrieve.mockResolvedValueOnce({
+          data: { id: 'brief_q', key: 'PRJ-247', title: 'Admission' },
+          error: null,
+        })
+        fakeClient.call.mockResolvedValueOnce({
+          ok: true,
+          executionId: 'agex_queued_1',
+          profile: 'codex',
+          state: 'queued',
+          queuedReason: scenario.reason,
+          admission: {
+            decision: 'queued',
+            reasonCode: scenario.code,
+            reason: scenario.reason,
+            queuePosition: 2,
+            numbers: scenario.numbers,
+          },
+          warnings: [],
+        })
+
+        const out = collector()
+        const exitCode = await runCli(
+          ['delegate', '--task', 'Queued work', ...(json ? ['--json'] : [])],
+          env,
+          out
+        )
+        expect(exitCode).toBe(0)
+        if (json) {
+          const parsed = JSON.parse(out.lines.join('\n'))
+          expect(parsed).toMatchObject({
+            status: 'queued',
+            admission: {
+              decision: 'queued',
+              reasonCode: scenario.code,
+              reason: scenario.reason,
+              queuePosition: 2,
+              numbers: scenario.numbers,
+              suggestedMachines: [
+                expect.objectContaining({ label: 'foxy-boxy', availableMb: 7200 }),
+              ],
+            },
+          })
+          expect(parsed.queuedReason).toContain(scenario.code)
+        } else {
+          const text = out.lines.join('\n')
+          expect(text).toContain(scenario.code)
+          expect(text).toContain(scenario.reason)
+          expect(text).toContain('queue #2')
+          expect(text).toContain('foxy-boxy')
+          expect(text).toContain('--machine foxy-boxy')
+        }
+      }
+    }
+  })
+
+  it('targets another enrolled machine with --machine and skips local workspace-missing check (PROJ-247)', async () => {
+    process.env.PROJECTS_EXECUTION_ID = 'agex_parent_root'
+    await mkdir(join(tempHome, '.876'), { recursive: true })
+    await writeFile(
+      join(tempHome, '.876', 'machine-id'),
+      '11111111-1111-4111-8111-111111111111\n'
+    )
+    const fleetData = {
+      machines: [
+        {
+          id: '11111111-1111-4111-8111-111111111111',
+          label: 'hz-main',
+          role: 'agents',
+          online: true,
+          draining: false,
+          agents: [],
+        },
+        {
+          id: '22222222-2222-4222-8222-222222222222',
+          label: 'foxy-boxy',
+          role: 'agents',
+          online: true,
+          draining: false,
+          facts: { totalMemoryBytes: 16 * 1024 ** 3, cpuCount: 8 },
+          snapshot: { availableMemoryBytes: 8000 * 1024 ** 2, memoryPressure: 0, queuedCount: 0 },
+          agents: [],
+        },
+        {
+          id: '33333333-3333-4333-8333-333333333333',
+          label: 'dead-box',
+          role: 'agents',
+          online: false,
+          draining: false,
+          agents: [],
+        },
+      ],
+      accounts: [],
+    }
+    fakeApi.projects.delivery.fleet = {
+      retrieve: vi.fn().mockResolvedValue({ data: fleetData, error: null }),
+    }
+    fakeApi.projects.delivery.machines = {
+      executionBoard: vi
+        .fn()
+        .mockResolvedValue({ data: { machines: [] }, error: null }),
+    }
+    const submitDelegateStart = vi.fn().mockResolvedValue({
+      data: {
+        object: 'daemon-command',
+        id: 'dcmd_remote_1',
+        kind: 'delegate_start',
+        machineId: '22222222-2222-4222-8222-222222222222',
+        machineLabel: 'foxy-boxy',
+        status: 'pending',
+        executionId: 'agex_remote_child',
+        runId: 'run_remote',
+        requestedByExecutionId: 'agex_parent_root',
+        payload: {
+          executionId: 'agex_remote_child',
+          cwd: '/foxy/only/workspace',
+        },
+        result: null,
+        createdAt: 100,
+        acknowledgedAt: null,
+        startedAt: null,
+        finishedAt: null,
+        expiresAt: 400,
+      },
+      error: null,
+    })
+    const retrieveCmd = vi.fn().mockResolvedValue({
+      data: {
+        object: 'daemon-command',
+        id: 'dcmd_remote_1',
+        kind: 'delegate_start',
+        machineId: '22222222-2222-4222-8222-222222222222',
+        machineLabel: 'foxy-boxy',
+        status: 'succeeded',
+        executionId: 'agex_remote_child',
+        runId: 'run_remote',
+        requestedByExecutionId: 'agex_parent_root',
+        payload: {
+          executionId: 'agex_remote_child',
+          cwd: '/foxy/only/workspace',
+        },
+        result: {
+          exitCode: 0,
+          busy: false,
+          outputTail: null,
+          worktreeRemoved: null,
+          error: null,
+          delegation: {
+            ok: true,
+            executionId: 'agex_remote_child',
+            profile: 'codex',
+            harness: 'codex',
+            model: 'gpt-5',
+            state: 'running',
+            admission: {
+              machineId: '22222222-2222-4222-8222-222222222222',
+              machineLabel: 'foxy-boxy',
+              decision: 'admitted',
+              reasonCode: null,
+              reason: null,
+            },
+            warnings: [],
+          },
+        },
+        createdAt: 100,
+        acknowledgedAt: 101,
+        startedAt: 101,
+        finishedAt: 102,
+        expiresAt: 400,
+      },
+      error: null,
+    })
+    fakeApi.projects.delivery.daemonCommands = {
+      submitDelegateStart,
+      retrieve: retrieveCmd,
+    }
+
+    // Offline target is rejected cleanly before creating a delegation.
+    const offlineOut = collector()
+    expect(
+      await runCli(
+        ['delegate', '--task', 'Remote work', '--machine', 'dead-box'],
+        env,
+        offlineOut
+      )
+    ).toBe(1)
+    expect(offlineOut.lines.join('\n')).toContain('projects/machine-offline')
+    expect(fakeApi.projects.delivery.delegations.create).not.toHaveBeenCalled()
+
+    fakeApi.projects.delivery.delegations.create.mockResolvedValueOnce({
+      data: {
+        taskId: 'agex_remote_child',
+        executionId: 'agex_remote_child',
+        briefId: 'brief_r',
+        runId: 'run_remote',
+        status: 'queued',
+        workState: 'none',
+        hasPendingQuestion: false,
+      },
+      error: null,
+    })
+    fakeApi.projects.delivery.briefs.retrieve.mockResolvedValueOnce({
+      data: { id: 'brief_r', key: 'PRJ-REM', title: 'Remote' },
+      error: null,
+    })
+
+    const out = collector()
+    const code = await runCli(
+      [
+        'delegate',
+        '--task',
+        'Remote work',
+        '--machine',
+        'foxy-boxy',
+        '--profile',
+        'codex',
+        '--cwd',
+        '/foxy/only/workspace',
+        '--json',
+      ],
+      env,
+      out
+    )
+    expect(code).toBe(0)
+    expect(fakeApi.projects.delivery.delegations.create).toHaveBeenCalledWith(
+      'org_test',
+      expect.objectContaining({
+        machineId: '22222222-2222-4222-8222-222222222222',
+      }),
+      expect.anything()
+    )
+    expect(submitDelegateStart).toHaveBeenCalledWith(
+      'org_test',
+      expect.objectContaining({
+        machine: '22222222-2222-4222-8222-222222222222',
+        executionId: 'agex_remote_child',
+        cwd: '/foxy/only/workspace',
+      }),
+      expect.anything()
+    )
+    expect(daemonMock.ensureDaemon).not.toHaveBeenCalled()
+    expect(JSON.parse(out.lines.join('\n'))).toMatchObject({
+      status: 'starting',
+      commandId: 'dcmd_remote_1',
+      machine: {
+        id: '22222222-2222-4222-8222-222222222222',
+        label: 'foxy-boxy',
+        local: false,
+      },
+      admission: {
+        decision: 'admitted',
+      },
+    })
+  })
+
+  it('auto-places launch on another enrolled machine when --cwd exists only there (PROJ-247)', async () => {
+    process.env.PROJECTS_EXECUTION_ID = 'agex_parent_root'
+    await mkdir(join(tempHome, '.876'), { recursive: true })
+    await writeFile(
+      join(tempHome, '.876', 'machine-id'),
+      '11111111-1111-4111-8111-111111111111\n'
+    )
+    await writeFile(
+      join(tempHome, '.876', 'machine.json'),
+      JSON.stringify({ label: 'hz-main', role: 'agents', roots: [] })
+    )
+    const fleetSummary = {
+      machines: [
+        {
+          id: '11111111-1111-4111-8111-111111111111',
+          label: 'hz-main',
+          role: 'agents',
+          online: true,
+          draining: false,
+          agents: [],
+        },
+        {
+          id: '22222222-2222-4222-8222-222222222222',
+          label: 'foxy-boxy',
+          role: 'agents',
+          online: true,
+          draining: false,
+          facts: { totalMemoryBytes: 16 * 1024 ** 3, cpuCount: 8 },
+          snapshot: { availableMemoryBytes: 7000 * 1024 ** 2, memoryPressure: 0, queuedCount: 0 },
+          agents: [],
+        },
+      ],
+      accounts: [],
+    }
+    const foxyDetail = {
+      machines: [
+        {
+          ...fleetSummary.machines[1]!,
+          inventories: {
+            checkouts: [{ path: '/foxy/repo', remote: null, branch: 'main', dirty: false }],
+            tools: [],
+            credentials: [],
+          },
+        },
+      ],
+      accounts: [],
+    }
+    fakeApi.projects.delivery.fleet = {
+      retrieve: vi.fn(async (_org: string, query?: { machine?: string }) => ({
+        data: query?.machine ? foxyDetail : fleetSummary,
+        error: null,
+      })),
+    }
+    fakeApi.projects.delivery.machines = {
+      executionBoard: vi
+        .fn()
+        .mockResolvedValue({ data: { machines: [] }, error: null }),
+    }
+    fakeApi.projects.delivery.daemonCommands = {
+      submitDelegateStart: vi.fn().mockResolvedValue({
+        data: {
+          object: 'daemon-command',
+          id: 'dcmd_auto_1',
+          kind: 'delegate_start',
+          machineId: '22222222-2222-4222-8222-222222222222',
+          machineLabel: 'foxy-boxy',
+          status: 'succeeded',
+          executionId: 'agex_auto_child',
+          runId: 'run_auto',
+          requestedByExecutionId: 'agex_parent_root',
+          payload: {
+            executionId: 'agex_auto_child',
+            cwd: '/foxy/repo/packages/app',
+          },
+          result: {
+            exitCode: 0,
+            busy: false,
+            outputTail: null,
+            worktreeRemoved: null,
+            error: null,
+            delegation: {
+              ok: true,
+              executionId: 'agex_auto_child',
+              profile: 'codex',
+              state: 'running',
+              warnings: [],
+            },
+          },
+          createdAt: 100,
+          acknowledgedAt: 101,
+          startedAt: 101,
+          finishedAt: 102,
+          expiresAt: 400,
+        },
+        error: null,
+      }),
+      retrieve: vi.fn(),
+    }
+    fakeApi.projects.delivery.delegations.create.mockResolvedValueOnce({
+      data: {
+        taskId: 'agex_auto_child',
+        executionId: 'agex_auto_child',
+        briefId: 'brief_auto',
+        runId: 'run_auto',
+        status: 'queued',
+        workState: 'none',
+        hasPendingQuestion: false,
+      },
+      error: null,
+    })
+    fakeApi.projects.delivery.briefs.retrieve.mockResolvedValueOnce({
+      data: { id: 'brief_auto', key: 'PRJ-AUTO', title: 'Auto remote' },
+      error: null,
+    })
+
+    const out = collector()
+    const code = await runCli(
+      [
+        'delegate',
+        '--task',
+        'Work on foxy repo',
+        '--cwd',
+        '/foxy/repo/packages/app',
+      ],
+      env,
+      out
+    )
+    expect(code).toBe(0)
+    const text = out.lines.join('\n')
+    expect(text).toContain('placing launch on foxy-boxy')
+    expect(text).toContain('on foxy-boxy')
+    expect(fakeApi.projects.delivery.daemonCommands.submitDelegateStart).toHaveBeenCalledWith(
+      'org_test',
+      expect.objectContaining({
+        machine: '22222222-2222-4222-8222-222222222222',
+        cwd: '/foxy/repo/packages/app',
+      }),
+      expect.anything()
+    )
+  })
+
+  it('rejects unknown flags and never exits 0 silently on failure states', async () => {
+    process.env.PROJECTS_EXECUTION_ID = 'agex_parent_root'
+
+    const unknownJson = collector()
+    expect(
+      await runCli(
+        ['delegate', '--task', 'Check flags', '--bogus-flag', '--json'],
+        env,
+        unknownJson
+      )
+    ).toBe(2)
+    expect(JSON.parse(unknownJson.lines.join('\n'))).toMatchObject({
+      ok: false,
+      error: expect.stringContaining('--bogus-flag'),
+    })
+    expect(unknownJson.errors.join('\n')).toContain('--bogus-flag')
+    expect(fakeApi.projects.delivery.delegations.create).not.toHaveBeenCalled()
+
+    // Missing calling execution in --json mode exits 2 with JSON error + stderr.
+    delete process.env.PROJECTS_EXECUTION_ID
+    const missingParent = collector()
+    expect(
+      await runCli(['delegate', '--task', 'No parent', '--json'], env, missingParent)
+    ).toBe(2)
+    expect(JSON.parse(missingParent.lines.join('\n'))).toMatchObject({
+      ok: false,
+      error: expect.stringContaining('No calling execution found'),
+    })
+    expect(missingParent.errors.join('\n')).toContain('No calling execution found')
+
+    // Unexpected exited state from daemon never silently exits 0.
+    process.env.PROJECTS_EXECUTION_ID = 'agex_parent_root'
+    fakeApi.projects.delivery.delegations.create.mockResolvedValueOnce({
+      data: {
+        taskId: 'agex_bad_state',
+        executionId: 'agex_bad_state',
+        briefId: null,
+        runId: 'run_bad',
+        status: 'queued',
+        workState: 'none',
+        hasPendingQuestion: false,
+      },
+      error: null,
+    })
+    fakeClient.call.mockResolvedValueOnce({
+      ok: true,
+      executionId: 'agex_bad_state',
+      profile: 'codex',
+      state: 'exited',
+      warnings: [],
+    })
+    const badStateOut = collector()
+    expect(
+      await runCli(['delegate', '--task', 'Unexpected exit'], env, badStateOut)
+    ).toBe(1)
+    expect(badStateOut.lines.join('\n')).toContain('unexpected state "exited"')
+
+    // Symlinked binary entry resolves isMainEntry to true instead of exiting 0 silently.
+    const binLink = join(tempHome, 'eight76')
+    const cliSource = join(process.cwd(), 'src', 'cli.ts')
+    await symlink(cliSource, binLink)
+    expect(isMainEntry(binLink)).toBe(true)
+  })
 })
 
 describe('eight76 delegate never fails silently (PROJ-220)', () => {
   const env = { homeDir: '/nonexistent-proj220' } as HostEnvironment
+  beforeEach(() => {
+    vi.stubEnv('PROJECTS_DELEGATION_TOKEN', undefined)
+  })
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
   it('reports a thrown error and exits non-zero, also in --json mode', async () => {
     apiMock.resolveDelegationApi.mockRejectedValue(new Error('boom'))
     for (const json of [false, true]) {

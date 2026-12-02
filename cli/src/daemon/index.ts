@@ -646,6 +646,35 @@ export async function runDaemon(
           log: (message) => void log(message),
         }
       ),
+    startDelegation: async (command) => {
+      await machine.tick()
+      if (machine.isDraining) {
+        return {
+          ok: false,
+          executionId: command.payload.executionId,
+          error: 'Machine is draining; new managed launches are refused.',
+        }
+      }
+      const resolvedApi = await delegationApi()
+      if (!resolvedApi) {
+        return {
+          ok: false,
+          executionId: command.payload.executionId,
+          error: 'No Projects credentials.',
+        }
+      }
+      return startDelegation({
+        ...delegationContext(resolvedApi),
+        executionId: command.payload.executionId,
+        cwd: command.payload.cwd,
+        install: command.payload.install,
+        worktree: command.payload.worktree,
+        maxRuntimeMs: command.payload.maxRuntimeMs,
+        reportPath: command.payload.reportPath,
+        grants: command.payload.grants,
+        capabilities: command.payload.capabilities,
+      })
+    },
   })
   const stopped = new Promise<void>((resolve) => (finish = resolve))
   let stopping: Promise<void> | null = null
@@ -758,7 +787,11 @@ export async function runDaemon(
         !validVerify ||
         (params.repository !== undefined &&
           (typeof params.repository !== 'string' ||
-            params.repository.length > 200))
+            params.repository.length > 200)) ||
+        (params.memoryMb !== undefined &&
+          (!Number.isFinite(params.memoryMb) ||
+            params.memoryMb <= 0 ||
+            params.memoryMb > 1_048_576))
       )
         throw new RequestError('bad-request', 'Invalid heavy job request.')
       // Priority and attribution come from the Execution, never client claims.
@@ -840,6 +873,7 @@ export async function runDaemon(
         )
       return running.launch(params)
     },
+    'admission.preview': (params) => running.previewAdmission(params),
     'delegation.start': async (params) => {
       await machine.tick()
       if (machine.isDraining)

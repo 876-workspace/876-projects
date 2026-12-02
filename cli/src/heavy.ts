@@ -143,12 +143,23 @@ export function parseVitestCounts(rawText: string): {
   }
 }
 
+export function parseHeavyMemoryMb(raw: string): number | null {
+  const match = /^(\d+(?:\.\d+)?)(m|mb|g|gb)?$/i.exec(raw.trim())
+  if (!match) return null
+  const amount = Number(match[1])
+  if (!Number.isFinite(amount) || amount <= 0) return null
+  const unit = (match[2] ?? 'm').toLowerCase()
+  const mb = Math.ceil(unit.startsWith('g') ? amount * 1024 : amount)
+  return mb > 0 && mb <= 1_048_576 ? mb : null
+}
+
 export type ParsedHeavyArgs =
   | {
       mode: 'run'
       jobClass: HeavyClass
       key: string
       maxWaitMs: number
+      memoryMb?: number
       lock?: string
       verify?: {
         name: string
@@ -173,6 +184,7 @@ export type ParsedHeavyArgs =
       json: boolean
       jobClass?: HeavyClass
       key?: string
+      memoryMb?: number
     }
   | {
       mode: 'stats'
@@ -188,6 +200,7 @@ function parseCheckArgs(args: string[]): Extract<ParsedHeavyArgs, { mode: 'check
   let json = false
   let jobClass: HeavyClass | undefined
   let key: string | undefined
+  let memoryMb: number | undefined
   let seenCheck = false
   for (let index = 0; index < args.length; index++) {
     const flag = args[index]!
@@ -200,7 +213,12 @@ function parseCheckArgs(args: string[]): Extract<ParsedHeavyArgs, { mode: 'check
       json = true
       continue
     }
-    if (flag === '--class' || flag === '--key') {
+    if (
+      flag === '--class' ||
+      flag === '--key' ||
+      flag === '--memory' ||
+      flag === '--memory-mb'
+    ) {
       const value = args[index + 1]
       if (!value || value.startsWith('--')) throw new Error(`Invalid heavy option: ${flag}`)
       if (flag === '--class') {
@@ -208,17 +226,29 @@ function parseCheckArgs(args: string[]): Extract<ParsedHeavyArgs, { mode: 'check
         if (!CLASSES.includes(value as HeavyClass))
           throw new Error('heavy --class must be check, test, build, install, deploy or migrate')
         jobClass = value as HeavyClass
-      } else {
+      } else if (flag === '--key') {
         if (key !== undefined) throw new Error('Duplicate --key option')
         if (!HEAVY_KEY_PATTERN.test(value)) throw new Error('Invalid heavy key')
         key = value
+      } else {
+        if (memoryMb !== undefined) throw new Error(`Duplicate ${flag} option`)
+        const parsedMb = parseHeavyMemoryMb(value)
+        if (parsedMb === null)
+          throw new Error('Invalid --memory: pass MB or GB (e.g. 4096, 4096m, 4g)')
+        memoryMb = parsedMb
       }
       index += 1
       continue
     }
     throw new Error(`Invalid heavy option: ${flag}`)
   }
-  return { mode: 'check', json, ...(jobClass ? { jobClass } : {}), ...(key ? { key } : {}) }
+  return {
+    mode: 'check',
+    json,
+    ...(jobClass ? { jobClass } : {}),
+    ...(key ? { key } : {}),
+    ...(memoryMb !== undefined ? { memoryMb } : {}),
+  }
 }
 
 function inferVerifyJobClass(command: readonly string[]): HeavyClass {
@@ -260,7 +290,19 @@ export function parseHeavyArgs(args: string[]): ParsedHeavyArgs {
   const separator = args.indexOf('--')
   if (separator < 0 || separator === args.length - 1) throw new Error('heavy requires -- command…')
   const values = new Map<string, string>()
-  const allowedFlags = ['--class', '--key', '--max-wait', '--lock', '--on', '--commit', '--verify', '--kind', '--level']
+  const allowedFlags = [
+    '--class',
+    '--key',
+    '--max-wait',
+    '--memory',
+    '--memory-mb',
+    '--lock',
+    '--on',
+    '--commit',
+    '--verify',
+    '--kind',
+    '--level',
+  ]
   for (let index = 0; index < separator; index += 2) {
     const flag = args[index]!
     const value = args[index + 1]
@@ -285,6 +327,20 @@ export function parseHeavyArgs(args: string[]): ParsedHeavyArgs {
     throw new Error(`Invalid --level: ${rawLevel}`)
   }
 
+  const rawMemory = values.get('--memory')
+  const rawMemoryMb = values.get('--memory-mb')
+  if (rawMemory !== undefined && rawMemoryMb !== undefined) {
+    throw new Error('Use --memory or --memory-mb, not both')
+  }
+  const declaredMemoryRaw = rawMemory ?? rawMemoryMb
+  const memoryMb =
+    declaredMemoryRaw !== undefined
+      ? parseHeavyMemoryMb(declaredMemoryRaw)
+      : undefined
+  if (declaredMemoryRaw !== undefined && memoryMb === null) {
+    throw new Error('Invalid --memory: pass MB or GB (e.g. 4096, 4096m, 4g)')
+  }
+
   const duration = /^(\d+(?:\.\d+)?)(ms|s|m|h)$/.exec(values.get('--max-wait') ?? '20m')
   const maxWaitMs = duration ? Number(duration[1]) * (WAIT_UNITS[duration[2]!] ?? 0) : 0
   const targetMachine = values.get('--on')
@@ -293,6 +349,9 @@ export function parseHeavyArgs(args: string[]): ParsedHeavyArgs {
   if (targetMachine !== undefined) {
     if (!MACHINE_TARGET_PATTERN.test(targetMachine) || targetMachine.includes('..')) {
       throw new Error('Invalid --on machine target')
+    }
+    if (memoryMb !== undefined) {
+      throw new Error('heavy --on cannot be combined with --memory')
     }
     if (values.has('--lock')) {
       throw new Error('heavy --on cannot be combined with --lock')
@@ -351,7 +410,16 @@ export function parseHeavyArgs(args: string[]): ParsedHeavyArgs {
       }
     : undefined
 
-  return { mode: 'run', jobClass, key, maxWaitMs, lock, ...(verify ? { verify } : {}), command }
+  return {
+    mode: 'run',
+    jobClass,
+    key,
+    maxWaitMs,
+    ...(memoryMb !== undefined ? { memoryMb } : {}),
+    lock,
+    ...(verify ? { verify } : {}),
+    command,
+  }
 }
 
 /** Execute with inherited terminal streams (or live-forwarded tail capture for --verify), argument boundaries and exit status. */
@@ -757,6 +825,7 @@ async function commandHeavyCheck(
     result = await client.call('heavy.check', {
       ...(parsed.jobClass ? { jobClass: parsed.jobClass } : {}),
       ...(parsed.key ? { key: parsed.key } : {}),
+      ...(parsed.memoryMb !== undefined ? { costMb: parsed.memoryMb } : {}),
     })
   } catch {
     const localCheck = dependencies.localCheck ?? readLocalHeavyCheck
@@ -764,6 +833,7 @@ async function commandHeavyCheck(
       homeDir: env.homeDir,
       ...(parsed.jobClass ? { jobClass: parsed.jobClass } : {}),
       ...(parsed.key ? { key: parsed.key } : {}),
+      ...(parsed.memoryMb !== undefined ? { costMb: parsed.memoryMb } : {}),
     })
   }
   out.log(parsed.json ? JSON.stringify(result, null, 2) : formatHeavyCheck(result))
@@ -1103,6 +1173,7 @@ export async function commandHeavy(env: HostEnvironment, out: CliOutput, args: s
       jobClass: parsed.jobClass,
       key: parsed.key,
       maxWaitMs: parsed.maxWaitMs,
+      ...(parsed.memoryMb !== undefined ? { memoryMb: parsed.memoryMb } : {}),
       ownerPid: process.pid,
       ownerStartTime,
       executionId,
