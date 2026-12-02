@@ -1,6 +1,8 @@
 # 876 Projects agent instructions
 
-This standalone repository is the active source of truth for **876 Projects**.
+This standalone repository, `raheemja/876-projects` on GitHub, is the only source of truth
+for **876 Projects**. Open every branch and pull request here. The private
+`876-workspace/876-projects` repository is retired: never push or open pull requests there.
 Documentation lives in 876 Projects. Core identity and Billing are separate services
 consumed through typed, bounded clients; local shared packages do not transfer ownership
 of those services.

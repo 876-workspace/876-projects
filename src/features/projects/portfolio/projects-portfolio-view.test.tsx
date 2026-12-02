@@ -86,17 +86,9 @@ describe('ProjectsPortfolioView search and filter navigation', () => {
     }
   })
 
-  it('keeps router.push for explicit filter select and chip changes', () => {
+  it('does not show the removed portfolio filters', () => {
     renderPortfolio('q=console')
-
-    fireEvent.change(screen.getByLabelText('Status'), {
-      target: { value: 'paused' },
-    })
-    expect(mocks.push).toHaveBeenCalledWith('/projects?q=console&status=paused')
-    expect(mocks.replace).not.toHaveBeenCalled()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Overdue' }))
-    expect(mocks.push).toHaveBeenCalledWith('/projects?q=console&overdue=true')
-    expect(mocks.replace).not.toHaveBeenCalled()
+    expect(screen.queryByLabelText('Status')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Overdue' })).toBeNull()
   })
 })

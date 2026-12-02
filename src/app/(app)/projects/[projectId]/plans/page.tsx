@@ -39,7 +39,7 @@ export default async function PlansPage({
 
   const [projectResult, plansListResult] = await Promise.all([
     projects.projects.retrieve(orgId, projectId),
-    projects.plans.list(orgId, projectId, { limit: 100 }),
+    projects.plans.list(orgId, projectId, { limit: 100, status: 'active' }),
   ])
 
   if (projectResult.error?.code === 'projects/project-not-found') notFound()
@@ -74,7 +74,11 @@ export default async function PlansPage({
 
   let primaryWithLineage: { plan: Plan; lineage: LineageItem[] } | null = null
   if (primary) {
-    const lineageRes = await projects.plans.lineage(orgId, projectId, primary.id)
+    const lineageRes = await projects.plans.lineage(
+      orgId,
+      projectId,
+      primary.id
+    )
     const lineageData = (lineageRes.data?.data ?? []).map((l) => ({
       id: l.id,
       successorId: l.successorId,
