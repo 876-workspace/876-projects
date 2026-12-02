@@ -344,7 +344,7 @@ function effortFromEnv(env: NodeJS.ProcessEnv): string | undefined {
   )
 }
 
-async function readTailUtf8(path: string, maxBytes = 65536): Promise<string> {
+async function readTailUtf8(path: string, maxBytes = 256 * 1024): Promise<string> {
   const handle = await open(path, 'r')
   try {
     const info = await handle.stat()
@@ -383,9 +383,22 @@ export async function readClaudeTranscriptModel(
         if (!line || !line.includes('"model"')) continue
         try {
           const parsed = JSON.parse(line) as {
+            type?: unknown
+            isSidechain?: unknown
             model?: unknown
-            message?: { model?: unknown }
+            message?: { role?: unknown; model?: unknown }
           }
+          if (parsed.isSidechain === true) continue
+          if (
+            typeof parsed.type === 'string' &&
+            parsed.type !== 'assistant'
+          )
+            continue
+          if (
+            typeof parsed.message?.role === 'string' &&
+            parsed.message.role !== 'assistant'
+          )
+            continue
           const raw =
             typeof parsed.message?.model === 'string'
               ? parsed.message.model
@@ -395,7 +408,7 @@ export async function readClaudeTranscriptModel(
           const clean = nonEmpty(raw)
           if (clean && !clean.includes('synthetic')) return clean
         } catch {
-          // Partial line at the 64 KiB boundary or malformed JSONL line.
+          // Partial line at the 256 KiB boundary or malformed JSONL line.
         }
       }
     }

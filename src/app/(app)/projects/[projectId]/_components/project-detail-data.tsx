@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
-import { isIssueStarted } from '@876/projects/issue-state'
+import { isIssueActiveWork } from '@876/projects/issue-state'
 
 import { SubscribeButton } from '@/features/collaboration/components/subscribe-button'
 import { AttachmentsData } from '@/features/projects/components/attachments-data'
@@ -38,6 +38,7 @@ export async function ProjectDetailData({
     draftsResult,
     pinsResult,
     issuesResult,
+    claimsResult,
     membersResult,
     projectFieldsResult,
   ] = await Promise.all([
@@ -50,6 +51,8 @@ export async function ProjectDetailData({
       : Promise.resolve(null),
     projects.resourcePins.list(orgId, projectId),
     projects.issues.list(orgId, { project: projectId, limit: 100 }),
+    // A failed claims read only drops the live-session signal.
+    projects.agentSessions.claims(orgId, { projectId, limit: 200 }),
     loadMemberLabels(orgId),
     projects.projectCustomFields.list(orgId),
   ])
@@ -88,8 +91,11 @@ export async function ProjectDetailData({
   // here is stable; the render-purity rule targets client re-renders.
   // eslint-disable-next-line react-hooks/purity -- request-time capture in Server Component
   const now = Math.floor(Date.now() / 1000)
+  const claimedIssueIds = new Set(
+    (claimsResult.data?.claims ?? []).map((claim) => claim.issueId)
+  )
   const activeIssues = (issuesResult.data?.data ?? [])
-    .filter((issue) => isIssueStarted(issue))
+    .filter((issue) => isIssueActiveWork(issue, claimedIssueIds.has(issue.id)))
     .slice(0, 8)
     .map((issue) => ({
       id: issue.id,

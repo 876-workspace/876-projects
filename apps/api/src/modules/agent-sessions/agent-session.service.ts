@@ -796,7 +796,8 @@ function hasRuntimeAttachment(input: StartAgentSessionInput): boolean {
   return (
     Boolean(input.t3Thread) ||
     input.threadRef !== undefined ||
-    input.runRef !== undefined
+    input.runRef !== undefined ||
+    input.pid !== undefined
   )
 }
 
@@ -850,7 +851,7 @@ async function attachSessionRuntime(
       if (!enrolled) validMachineId = undefined
     }
   }
-  if (!isT3 && input.runRef === undefined) return
+  if (!isT3 && input.runRef === undefined && input.pid === undefined) return
   const existing = await tx.executionRuntimeBinding.findUnique({
     where: { executionId },
   })
@@ -866,6 +867,10 @@ async function attachSessionRuntime(
           : {}),
         ...(input.runRef !== undefined ? { runRef: input.runRef } : {}),
         ...(validMachineId !== undefined ? { machineId: validMachineId } : {}),
+        ...(input.pid !== undefined ? { pid: input.pid } : {}),
+        ...(input.pidStartTime !== undefined
+          ? { pidStartTime: input.pidStartTime }
+          : {}),
         ...(isT3 && existing.provider === 'local' ? { provider: 't3' } : {}),
         ...(input.identity?.harness !== undefined &&
         (!existing.harness || input.identity.source === 'observed')
@@ -890,6 +895,10 @@ async function attachSessionRuntime(
         harness: input.identity?.harness ?? null,
         model: input.identity?.model ?? null,
         machineId: validMachineId ?? null,
+        ...(input.pid !== undefined ? { pid: input.pid } : {}),
+        ...(input.pidStartTime !== undefined
+          ? { pidStartTime: input.pidStartTime }
+          : {}),
         threadRef: input.threadRef ?? null,
         runRef: input.runRef ?? null,
         runtimeStatus: 'running',
@@ -1234,11 +1243,11 @@ async function onStandingIssue(
   tenantId: string,
   row: SessionRow
 ): Promise<boolean> {
-  if (
-    (row.run.issue as { creatorActorId?: string | null } | undefined)
-      ?.creatorActorId === UNPLANNED_ACTOR_ID
-  )
-    return true
+  const issueRecord = row.run.issue as
+    | { creatorActorId?: string | null }
+    | undefined
+  if (issueRecord && 'creatorActorId' in issueRecord)
+    return issueRecord.creatorActorId === UNPLANNED_ACTOR_ID
   return Boolean(
     await tx.issue.findFirst({
       where: {
@@ -1285,6 +1294,71 @@ async function moveSessionTasks(
       updatedAt: timestamp,
     },
   })
+}
+
+/** Moves open in-process sub-agents (no Brief) along with their parent when it moves off the standing bucket. */
+async function moveInProcessSubagents(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  parentId: string,
+  previous: { runId: string; issueId: string },
+  moved: { runId: string; projectId: string; issueId: string },
+  timestamp: bigint
+): Promise<string[]> {
+  if (typeof tx.execution?.findMany !== 'function') return []
+  const openChildren = await tx.execution.findMany({
+    where: {
+      tenantId,
+      parentExecutionId: parentId,
+      runId: previous.runId,
+      briefId: null,
+      finishedAt: null,
+      sessionOutcome: null,
+    },
+    select: { id: true },
+  })
+  if (openChildren.length === 0) return []
+  const childIds = openChildren.map((child) => child.id)
+  if (typeof tx.execution?.updateMany === 'function') {
+    await tx.execution.updateMany({
+      where: { tenantId, id: { in: childIds } },
+      data: {
+        runId: moved.runId,
+        assignedIssueId: null,
+        updatedAt: timestamp,
+      },
+    })
+  }
+  if (typeof tx.runTask?.updateMany === 'function') {
+    await tx.runTask.updateMany({
+      where: {
+        tenantId,
+        assignedExecutionId: { in: childIds },
+        issueId: previous.issueId,
+        planId: null,
+        key: null,
+      },
+      data: {
+        projectId: moved.projectId,
+        issueId: moved.issueId,
+        updatedAt: timestamp,
+      },
+    })
+  }
+  if (typeof tx.runTaskAttempt?.updateMany === 'function') {
+    await tx.runTaskAttempt.updateMany({
+      where: {
+        tenantId,
+        executionId: { in: childIds },
+        runId: previous.runId,
+      },
+      data: {
+        runId: moved.runId,
+        updatedAt: timestamp,
+      },
+    })
+  }
+  return childIds
 }
 
 export async function start(
@@ -1425,10 +1499,22 @@ export async function start(
           moved,
           timestamp
         )
+        const movedChildIds = await moveInProcessSubagents(
+          tx,
+          tenantId,
+          existingByRef.id,
+          { runId: previousRunId, issueId: previousIssueId },
+          moved,
+          timestamp
+        )
         // Claims follow the session: the old Issue is released here, and the
         // new one is claimed under the claim rules when the start completes.
         await releaseForExecutions(
-          tx, tenantId, [existingByRef.id], 'moved', timestamp
+          tx,
+          tenantId,
+          [existingByRef.id, ...movedChildIds],
+          'moved',
+          timestamp
         )
       }
       if (moved || (assignsRoot && input.stage && input.stage !== existingByRef.sessionStage)) {
@@ -1711,7 +1797,7 @@ export async function start(
   return execute(organizationId, async (tx, tenantId) => {
     const started = await startInTransaction(tx, tenantId)
     // A session that names an existing Issue claims it in the same transaction.
-    if (input.issueKey && !input.unplanned)
+    if (input.issueKey && !input.unplanned && !started.session.unplanned)
       await claimIssue(tx, {
         organizationId,
         tenantId,
@@ -1850,6 +1936,7 @@ export async function update(
     const timestamp = now()
     let moved: { runId: string; projectId: string; issueId: string } | null =
       null
+    let reboundFromTaskIssue = false
     if (targetContext) {
       const placementParam =
         input.issueKey !== undefined
@@ -1929,6 +2016,48 @@ export async function update(
           options?.actorUserId
         )
       }
+    } else if (
+      input.tasks?.length &&
+      !row.parentExecutionId &&
+      !row.briefId &&
+      input.parentId === undefined &&
+      (await onStandingIssue(tx, tenantId, row))
+    ) {
+      for (const task of input.tasks) {
+        if (!task.issueId) continue
+        const taskIssue = await resolveIssue(tenantId, task.issueId)
+        if (
+          !taskIssue ||
+          !taskIssue.projectId ||
+          taskIssue.deletedAt ||
+          taskIssue.archivedAt ||
+          taskIssue.creatorActorId === UNPLANNED_ACTOR_ID
+        )
+          continue
+        if (
+          taskIssue.projectId !== row.run.projectId &&
+          (!options?.canWriteProject ||
+            !(await options.canWriteProject(taskIssue.projectId)))
+        )
+          continue
+        moved = await resolveRootRun(
+          tx,
+          tenantId,
+          {
+            project: { id: taskIssue.projectId },
+            issue: taskIssue,
+            state: null,
+            type: null,
+          },
+          {
+            title: input.title ?? row.sessionTitle ?? 'Agent session',
+          },
+          timestamp,
+          options?.actorUserId
+        )
+        reboundFromTaskIssue = true
+        break
+      }
     }
     if (
       input.parentId !== undefined &&
@@ -1964,10 +2093,37 @@ export async function update(
         moved,
         timestamp
       )
+      const movedChildIds = await moveInProcessSubagents(
+        tx,
+        tenantId,
+        id,
+        { runId: previousRunId, issueId: previousIssueId },
+        moved,
+        timestamp
+      )
       if (moved.issueId !== previousIssueId) {
-        await releaseForExecutions(tx, tenantId, [id], 'moved', timestamp)
+        await releaseForExecutions(
+          tx,
+          tenantId,
+          [id, ...movedChildIds],
+          'moved',
+          timestamp,
+          moved.issueId
+        )
+        // A claim the session already holds on the target (a defect it just
+        // claimed or created) stays, with its scope, on the target's Run.
+        if (typeof tx.issueClaim?.updateMany === 'function')
+          await tx.issueClaim.updateMany({
+            where: {
+              tenantId,
+              executionId: { in: [id, ...movedChildIds] },
+              issueId: moved.issueId,
+              releasedAt: null,
+            },
+            data: { runId: moved.runId, updatedAt: timestamp },
+          })
       }
-      if (input.issueKey) {
+      if (input.issueKey || reboundFromTaskIssue) {
         await claimIssue(tx, {
           organizationId,
           tenantId,
@@ -1984,7 +2140,7 @@ export async function update(
           scopePaths: [],
           repository: null,
           branch: null,
-          join: input.join ?? false,
+          join: reboundFromTaskIssue ? (input.join ?? true) : (input.join ?? false),
           timestamp,
         })
       }
@@ -2023,6 +2179,35 @@ export async function update(
     return mapped(tx, tenantId, id, moved?.runId ?? row.runId)
   })
 }
+/**
+ * A top-level session still on the standing no-Issue bucket moves to the real
+ * Issue it just claimed or created. Any other session is left as it is.
+ */
+export async function moveBucketSessionToIssue(
+  organizationId: string,
+  sessionId: string,
+  issueKey: string,
+  actorUserId?: string | null
+): Promise<boolean> {
+  const candidate = await execute(organizationId, async (tx, tenantId) => {
+    const row = await lockedSession(tx, tenantId, sessionId)
+    return (
+      !row.parentExecutionId &&
+      !row.briefId &&
+      !row.finishedAt &&
+      (await onStandingIssue(tx, tenantId, row))
+    )
+  })
+  if (candidate.error !== null || !candidate.data) return false
+  const result = await update(
+    organizationId,
+    sessionId,
+    { issueKey, join: true },
+    { actorUserId }
+  )
+  return result.error === null
+}
+
 export async function end(
   organizationId: string,
   id: string,
@@ -2156,18 +2341,56 @@ export async function end(
       },
     })
     if (!row.parentExecutionId && !input.onlyUnowned) {
-      await tx.run.update({
-        where: { id: row.runId },
-        data: {
-          status: 'completed',
-          completedAt: timestamp,
-          updatedAt: timestamp,
-        },
-      })
-      closedRunExecutions = await repository.endClosedRunExecutions(
-        tx, tenantId, timestamp, row.runId
-      )
-      await releaseForExecutions(tx, tenantId, closedRunExecutions, 'ended', timestamp)
+      const standing = await onStandingIssue(tx, tenantId, row)
+      const otherLiveRoot =
+        !standing && typeof tx.execution?.findFirst === 'function'
+          ? await tx.execution.findFirst({
+              where: {
+                tenantId,
+                runId: row.runId,
+                id: { not: id },
+                parentExecutionId: null,
+                finishedAt: null,
+                sessionOutcome: null,
+                status: { in: ['queued', 'running'] },
+              },
+              select: { id: true },
+            })
+          : null
+      if (standing || otherLiveRoot) {
+        // The Run stays open for the other live sessions; only this session's
+        // own workers end with it.
+        const endedChildren = await repository.endSessionDescendants(
+          tx,
+          tenantId,
+          timestamp,
+          id
+        )
+        await releaseForExecutions(tx, tenantId, endedChildren, 'ended', timestamp)
+        closedRunExecutions = endedChildren
+      } else {
+        await tx.run.update({
+          where: { id: row.runId },
+          data: {
+            status: 'completed',
+            completedAt: timestamp,
+            updatedAt: timestamp,
+          },
+        })
+        closedRunExecutions = await repository.endClosedRunExecutions(
+          tx,
+          tenantId,
+          timestamp,
+          row.runId
+        )
+        await releaseForExecutions(
+          tx,
+          tenantId,
+          closedRunExecutions,
+          'ended',
+          timestamp
+        )
+      }
     }
     return mapped(tx, tenantId, id, row.runId)
   })

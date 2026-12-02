@@ -29,6 +29,7 @@ import {
   validateBriefPlacement,
 } from './delivery.execution-service.js'
 import {
+  isTerminalExecutionStatus,
   isTerminalRunStatus,
   UNPLANNED_ACTOR_ID,
 } from './delivery.lifecycle.js'
@@ -38,7 +39,11 @@ import * as repository from './delivery.repository.js'
 import { budgetStatus } from './delivery.usage.js'
 import { checkDelegation } from './delivery.execution-policy-service.js'
 import { advanceForDeliverySafely, resolveIssue } from '../issues/index.js'
-import { claimIssue, claimRefusal } from '../issue-claims/index.js'
+import {
+  claimIssue,
+  claimRefusal,
+  releaseForExecutions,
+} from '../issue-claims/index.js'
 import type {
   CreateDelegationBody,
   ListDelegationsQuery,
@@ -264,6 +269,23 @@ export async function createDelegation(
     }
   }
 
+  if (
+    isTerminalExecutionStatus(parent.status) ||
+    parent.finishedAt != null ||
+    parent.sessionOutcome != null
+  ) {
+    const endedStatus = parent.sessionOutcome ?? parent.status
+    const message = `Launcher session ${parent.id} has ended (${endedStatus}) and can no longer delegate. Start a new session before delegating.`
+    return {
+      data: null,
+      error: getError('projects/delegation-execution-terminal', {
+        param: 'parentExecutionId',
+        message,
+        description: message,
+      }),
+    }
+  }
+
   const resolvedIssue = body.issue
     ? await resolveIssue(tenantId, body.issue)
     : null
@@ -363,6 +385,20 @@ export async function createDelegation(
         const runIssue = await resolveIssue(tenantId, targetRun.issueId)
         if (runIssue?.creatorActorId === UNPLANNED_ACTOR_ID) {
           effectiveIssue = await resolveTaskIssue(tenantId, briefText)
+          if (
+            effectiveIssue &&
+            !body.runId &&
+            (!brief.runId || Boolean(brief.phaseId))
+          ) {
+            const issueRun = await openOrFindRunForIssue(
+              tenantId,
+              effectiveIssue,
+              brief.title,
+              actorUserId,
+              timestamp
+            )
+            if (issueRun) targetRun = issueRun
+          }
         }
       }
     }
@@ -666,6 +702,11 @@ export async function createDelegation(
         }
       : null
 
+  const targetIssueId = effectiveIssue?.id ?? targetRun.issueId
+  const targetIssue =
+    effectiveIssue ?? (await resolveIssue(tenantId, targetIssueId))
+  const targetIsStanding = targetIssue?.creatorActorId === UNPLANNED_ACTOR_ID
+
   let snapshot: repository.DelegationSnapshotRow | null
   try {
     snapshot = await repository.createManagedDelegation({
@@ -728,11 +769,13 @@ export async function createDelegation(
       // The Issue claim, its conflict checks and the status move share the
       // delegation's transaction: a refused claim creates no worker.
       afterCreate: async (tx) => {
+        if (targetIsStanding) return
+        const claimedProjectId = effectiveIssue?.projectId ?? targetRun.projectId
         await claimIssue(tx, {
           organizationId,
           tenantId,
-          projectId: effectiveIssue?.projectId ?? targetRun.projectId,
-          issueId: effectiveIssue?.id ?? targetRun.issueId,
+          projectId: claimedProjectId,
+          issueId: targetIssueId,
           runId: targetRun.id,
           executionId,
           parentExecutionId: parent.id,
@@ -747,6 +790,121 @@ export async function createDelegation(
           join: body.join ?? false,
           timestamp,
         })
+        let rebindParentFrom: { runId: string; issueId: string } | null = null
+        if (
+          !parent.parentExecutionId &&
+          !parent.briefId &&
+          parent.runId !== targetRun.id &&
+          typeof tx.run?.findFirst === 'function'
+        ) {
+          const parentRun = await tx.run.findFirst({
+            where: { tenantId, id: parent.runId },
+            select: {
+              id: true,
+              issueId: true,
+              issue: { select: { creatorActorId: true } },
+            },
+          })
+          if (parentRun?.issue?.creatorActorId === UNPLANNED_ACTOR_ID) {
+            rebindParentFrom = {
+              runId: parentRun.id,
+              issueId: parentRun.issueId,
+            }
+          }
+        }
+        if (rebindParentFrom && typeof tx.execution?.update === 'function') {
+          await tx.execution.update({
+            where: { id: parent.id },
+            data: {
+              runId: targetRun.id,
+              assignedIssueId: null,
+              updatedAt: timestamp,
+            },
+          })
+          const movedIds = [parent.id]
+          if (typeof tx.execution?.findMany === 'function') {
+            const openSubagents = await tx.execution.findMany({
+              where: {
+                tenantId,
+                parentExecutionId: parent.id,
+                runId: rebindParentFrom.runId,
+                briefId: null,
+                finishedAt: null,
+                sessionOutcome: null,
+              },
+              select: { id: true },
+            })
+            if (openSubagents.length > 0) {
+              const subIds = openSubagents.map((sub) => sub.id)
+              movedIds.push(...subIds)
+              await tx.execution.updateMany({
+                where: { tenantId, id: { in: subIds } },
+                data: {
+                  runId: targetRun.id,
+                  assignedIssueId: null,
+                  updatedAt: timestamp,
+                },
+              })
+            }
+          }
+          if (typeof tx.runTask?.updateMany === 'function') {
+            await tx.runTask.updateMany({
+              where: {
+                tenantId,
+                assignedExecutionId: { in: movedIds },
+                issueId: rebindParentFrom.issueId,
+                planId: null,
+                key: null,
+              },
+              data: {
+                projectId: targetRun.projectId,
+                issueId: targetRun.issueId,
+                updatedAt: timestamp,
+              },
+            })
+          }
+          if (typeof tx.runTaskAttempt?.updateMany === 'function') {
+            await tx.runTaskAttempt.updateMany({
+              where: {
+                tenantId,
+                executionId: { in: movedIds },
+                runId: rebindParentFrom.runId,
+              },
+              data: {
+                runId: targetRun.id,
+                updatedAt: timestamp,
+              },
+            })
+          }
+          if (typeof releaseForExecutions === 'function') {
+            await releaseForExecutions(
+              tx,
+              tenantId,
+              movedIds,
+              'moved',
+              timestamp
+            )
+          }
+          await claimIssue(tx, {
+            organizationId,
+            tenantId,
+            projectId: claimedProjectId,
+            issueId: targetIssueId,
+            runId: targetRun.id,
+            executionId: parent.id,
+            parentExecutionId: null,
+            harnessKey: parent.harnessKey ?? null,
+            accountLabel: null,
+            ownerUserId: actorUserId ?? null,
+            ownerName: body.holderName ?? null,
+            machineId: body.machineId ?? null,
+            scopePaths: [],
+            repository: body.repository ?? null,
+            branch: body.branch ?? null,
+            join: true,
+            timestamp,
+          })
+        }
       },
     })
   } catch (error) {
@@ -789,12 +947,14 @@ export async function createDelegation(
   })
 
   // A started worker moves its unstarted Issues to In progress (forward only).
-  await advanceForDeliverySafely(
-    organizationId,
-    effectiveIssue ? [effectiveIssue.id] : [targetRun.issueId],
-    'in-progress',
-    { type: 'agent', id: parent.id }
-  )
+  if (!targetIsStanding) {
+    await advanceForDeliverySafely(
+      organizationId,
+      effectiveIssue ? [effectiveIssue.id] : [targetRun.issueId],
+      'in-progress',
+      { type: 'agent', id: parent.id }
+    )
+  }
 
   return { data: toStatusFromSnapshot(snapshot), error: null }
 }

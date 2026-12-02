@@ -11,11 +11,71 @@ const exec = promisify(execFile)
 const text = (value: unknown) =>
   typeof value === 'string' && value.trim() ? value.trim() : undefined
 
+const NON_ASSISTANT_TRANSCRIPT_TYPES = new Set([
+  'user',
+  'progress',
+  'system',
+  'summary',
+  'file-history-snapshot',
+  'queue-operation',
+])
+
+function validTranscriptModel(value: unknown): string | undefined {
+  const clean = text(value)
+  if (!clean) return undefined
+  if (clean.length < 2 || clean.length > 120) return undefined
+  if (/[<>\s]/.test(clean) || clean.includes('synthetic')) return undefined
+  return clean
+}
+
+function extractTranscriptLineModel(rawLine: string): string | undefined {
+  const line = rawLine.trim()
+  if (!line || !line.includes('"model"')) return undefined
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(line)
+  } catch {
+    return undefined
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))
+    return undefined
+  const obj = parsed as Record<string, unknown>
+  if (obj.isSidechain === true) return undefined
+  const type = typeof obj.type === 'string' ? obj.type : undefined
+  // Codex transcripts record the turn's model on `turn_context.payload.model`.
+  if (type === 'turn_context') {
+    const payload =
+      obj.payload && typeof obj.payload === 'object'
+        ? (obj.payload as Record<string, unknown>)
+        : null
+    return validTranscriptModel(payload?.model)
+  }
+  if (type && NON_ASSISTANT_TRANSCRIPT_TYPES.has(type)) return undefined
+  const message =
+    obj.message && typeof obj.message === 'object'
+      ? (obj.message as Record<string, unknown>)
+      : null
+  if (message) {
+    if (
+      typeof message.role === 'string' &&
+      message.role !== 'assistant'
+    )
+      return undefined
+    const msgModel = validTranscriptModel(message.model)
+    if (msgModel) return msgModel
+  }
+  if (!type || type === 'assistant') {
+    return validTranscriptModel(obj.model)
+  }
+  return undefined
+}
+
 /**
  * The model the harness last answered with, read from the tail of its session
  * transcript. Claude Code and Codex record the exact model id on every turn,
- * while hook payloads often omit it; synthetic entries (`<synthetic>`) are
- * skipped, and an unreadable transcript yields nothing rather than a guess.
+ * while hook payloads often omit it; sidechains, tool inputs/results, and
+ * synthetic entries (`<synthetic>`) are skipped, and an unreadable transcript
+ * yields nothing rather than a guess.
  */
 export async function transcriptModel(
   path: string | undefined
@@ -25,13 +85,16 @@ export async function transcriptModel(
     const handle = await open(path, 'r')
     try {
       const { size } = await handle.stat()
-      const length = Math.min(size, 64 * 1024)
+      const length = Math.min(size, 256 * 1024)
+      if (length <= 0) return undefined
       const buffer = Buffer.alloc(length)
       await handle.read(buffer, 0, length, size - length)
-      const matches = buffer
-        .toString('utf8')
-        .matchAll(/"model"\s*:\s*"([^"<>\s]{2,120})"/g)
-      return [...matches].at(-1)?.[1]
+      const lines = buffer.toString('utf8').split('\n')
+      for (let i = lines.length - 1; i >= 0; i -= 1) {
+        const found = extractTranscriptLineModel(lines[i] ?? '')
+        if (found) return found
+      }
+      return undefined
     } finally {
       await handle.close()
     }

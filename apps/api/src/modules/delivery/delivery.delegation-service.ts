@@ -132,8 +132,21 @@ export async function issueDelegationToken(
     )
     if (
       isTerminalExecutionStatus(creator.status) ||
-      (creator.parentExecutionId && creatorGrants.length === 0)
-    )
+      creator.finishedAt != null ||
+      creator.sessionOutcome != null
+    ) {
+      const endedStatus = creator.sessionOutcome ?? creator.status
+      const message = `Launcher session ${creator.id} has ended (${endedStatus}) and can no longer delegate. Start a new session before delegating.`
+      return {
+        data: null,
+        error: getError('projects/delegation-execution-terminal', {
+          param: 'createdByExecutionId',
+          message,
+          description: message,
+        }),
+      }
+    }
+    if (creator.parentExecutionId && creatorGrants.length === 0)
       return {
         data: null,
         error: getError('projects/delegation-capability-invalid'),

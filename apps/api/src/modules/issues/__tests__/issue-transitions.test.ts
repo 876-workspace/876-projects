@@ -379,6 +379,50 @@ describe('issue state-change transitions', () => {
   })
 })
 
+describe('standing no-Issue bucket (PROJ-261)', () => {
+  const bucket = () =>
+    issueRow({ creatorActorId: 'agent-sessions:standing', goalId: null })
+
+  it('refuses a Goal on the bucket', async () => {
+    repository.retrieve.mockResolvedValue(bucket())
+    const result = await service.update('org_1', 'iss_1', { goalId: 'ms_1' })
+    expect(result.data).toBeNull()
+    expect(result.error?.code).toBe('projects/invalid-request')
+    expect(activeTx.updateIssue).not.toHaveBeenCalled()
+  })
+
+  it('refuses a status change on the bucket', async () => {
+    repository.retrieve.mockResolvedValue(bucket())
+    const result = await service.update('org_1', 'iss_1', { status: 'in-review' })
+    expect(result.error?.code).toBe('projects/invalid-request')
+    expect(activeTx.updateIssue).not.toHaveBeenCalled()
+  })
+
+  it('leaves the bucket where it is when delivery starts or finishes work', async () => {
+    const deliveryTx = {
+      ...activeTx,
+      transactionClient: {
+        issue: { findFirst: vi.fn().mockResolvedValue(bucket()) },
+      },
+    }
+    const result = await service.transitionForDelivery(
+      'org_1',
+      'iss_1',
+      'started',
+      deliveryTx as unknown as Parameters<typeof service.transitionForDelivery>[3]
+    )
+    expect(result.error).toBeNull()
+    expect(result.data?.status).toBe('todo')
+    expect(activeTx.updateIssue).not.toHaveBeenCalled()
+  })
+
+  it('still lets an ordinary Issue take a Goal', async () => {
+    workStructure.resolveGoalById.mockResolvedValue({ id: 'ms_1', projectId: 'prj_1' })
+    const result = await service.update('org_1', 'iss_1', { goalId: 'ms_1' })
+    expect(result.error?.code).not.toBe('projects/invalid-request')
+  })
+})
+
 describe('listDueSoon', () => {
   it('returns issues due inside the window', async () => {
     repository.listIssuesDueBetween.mockResolvedValue([

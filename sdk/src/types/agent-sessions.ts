@@ -128,6 +128,7 @@ export interface AgentSession {
     runRef?: string | null
     machineId?: string | null
     pid?: number | null
+    pidStartTime?: string | null
     /** Daemon-written facts such as `resume` and `transcriptPath`. */
     metadata?: Record<string, unknown> | null
   } | null
@@ -292,6 +293,8 @@ export interface StartAgentSessionInput {
   runRef?: string
   t3Thread?: boolean
   machineId?: string
+  pid?: number
+  pidStartTime?: string
   /** Harness account that runs the session; shown on its Issue claim. */
   accountLabel?: string
   /** Name teammates see on this session's Issue claim. */

@@ -1,5 +1,6 @@
 import { DEFAULT_BRANCH_FORMAT } from '@876/projects/branch-name'
 import { parseIssueFilterJson, type IssueFilter } from '@876/projects/contracts'
+import { UNPLANNED_ACTOR_ID } from '../delivery/delivery.lifecycle.js'
 import {
   authorizeIssueMutation,
   type IssueActor,
@@ -1119,6 +1120,21 @@ async function updateWithoutOutbound(
     : await resolveIssue(tenant.id, issueRef)
   if (!existing || existing.deletedAt !== null)
     return { data: null, error: getError('projects/issue-not-found') }
+  // The standing no-Issue bucket is bookkeeping for sessions: it takes no
+  // Goal and no status change, so it never reads as work.
+  if (
+    existing.creatorActorId === UNPLANNED_ACTOR_ID &&
+    ((body.status !== undefined && body.status !== existing.status) ||
+      (body.goalId !== undefined && body.goalId !== existing.goalId))
+  )
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        param: body.goalId !== undefined ? 'goalId' : 'status',
+        description:
+          'The standing no-Issue bucket takes no Goal and no status change.',
+      }),
+    }
 
   if (
     transaction &&
@@ -2239,6 +2255,8 @@ export async function transitionForDelivery(
   })
   if (!current)
     return { data: null, error: getError('projects/issue-not-found') }
+  if (current.creatorActorId === UNPLANNED_ACTOR_ID)
+    return { data: serializeIssue(current as IssueRow), error: null }
   const states = current.teamId
     ? await workStructure.listWorkflowStates(organizationId, current.teamId)
     : await workStructure.listWorkflowStates(organizationId)
@@ -2424,6 +2442,7 @@ export async function moveForClaim(
       status: true,
       workflowStateId: true,
       teamId: true,
+      creatorActorId: true,
     },
   })
   const none: ClaimMove = {
@@ -2432,7 +2451,7 @@ export async function moveForClaim(
     previousStateId: null,
     startedStatus: null,
   }
-  if (!issue) return none
+  if (!issue || issue.creatorActorId === UNPLANNED_ACTOR_ID) return none
   const hasStarted = await client.workflowState.findFirst({
     where: {
       tenantId: issue.tenantId,

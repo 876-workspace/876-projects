@@ -21,7 +21,10 @@ import {
   type FleetViewer,
 } from '../delivery/delivery.fleet-access.js'
 import { ORPHAN_SILENCE_SECONDS } from '../delivery/delivery.execution-sweep.js'
-import { TERMINAL_RUN_STATUSES } from '../delivery/delivery.lifecycle.js'
+import {
+  TERMINAL_RUN_STATUSES,
+  UNPLANNED_ACTOR_ID,
+} from '../delivery/delivery.lifecycle.js'
 import {
   canonicalizeMachines,
   latestTimestamp,
@@ -143,10 +146,18 @@ async function serialize(
   const issues = issueIds.length
     ? await prisma.issue.findMany({
         where: { tenantId, id: { in: issueIds } },
-        select: { id: true, identifier: true },
+        select: { id: true, identifier: true, creatorActorId: true },
       })
     : []
-  const identifiers = new Map(issues.map((issue) => [issue.id, issue.identifier]))
+  const identifiers = new Map(
+    issues.map((issue) => [
+      issue.id,
+      (issue as { creatorActorId?: string | null }).creatorActorId ===
+      UNPLANNED_ACTOR_ID
+        ? null
+        : issue.identifier,
+    ])
+  )
   return resolved.map(({ item, runId, issueId }) => {
     const machineId = item.machineId
       ? (canonicalMachineIds?.get(item.machineId) ?? item.machineId)
@@ -1117,11 +1128,15 @@ export async function executionBoard(
         createdAt: true,
         lastServerActivityAt: true,
         lastSessionUpdateAt: true,
-        assignedIssue: { select: { id: true, identifier: true } },
+        assignedIssue: {
+          select: { id: true, identifier: true, creatorActorId: true },
+        },
         run: {
           select: {
             issueId: true,
-            issue: { select: { id: true, identifier: true } },
+            issue: {
+              select: { id: true, identifier: true, creatorActorId: true },
+            },
           },
         },
         runtimeBinding: {
@@ -1337,9 +1352,22 @@ export async function executionBoard(
             now - Number(lastActivity) <= liveSilenceSeconds
           if (!isObserved && !isFresh && runningWorkers === 0) continue
 
-          const issueId = exec.assignedIssueId ?? exec.run.issueId
-          const issueIdentifier =
-            exec.assignedIssue?.identifier ?? exec.run.issue?.identifier ?? null
+          const assignedReal =
+            exec.assignedIssue &&
+            (exec.assignedIssue as { creatorActorId?: string | null })
+              .creatorActorId !== UNPLANNED_ACTOR_ID
+              ? exec.assignedIssue
+              : null
+          const runReal =
+            exec.run.issue &&
+            (exec.run.issue as { creatorActorId?: string | null })
+              .creatorActorId !== UNPLANNED_ACTOR_ID
+              ? exec.run.issue
+              : null
+          const chosenIssue = assignedReal ?? runReal
+          const issueId =
+            chosenIssue?.id ?? exec.assignedIssueId ?? exec.run.issueId
+          const issueIdentifier = chosenIssue?.identifier ?? null
           const startedAt = Number(exec.startedAt ?? exec.createdAt)
           const list = orchestratorsByMachine.get(machineId) ?? []
           list.push({

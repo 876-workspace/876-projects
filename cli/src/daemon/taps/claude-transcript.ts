@@ -284,13 +284,15 @@ export function createClaudeTranscriptParser(
             { nativeAgentId: lineAgentId, turnId: currentTurnId() }
           )
         )
-        hooks.push({
-          kind: 'identity',
-          nativeId: sessionId,
-          ...(model ? { model } : {}),
-          ...(lineAgentId ? { agentId: lineAgentId } : {}),
-          ...(transcriptPath ? { transcriptPath } : {}),
-        })
+        if (!(obj.isSidechain === true && !lineAgentId)) {
+          hooks.push({
+            kind: 'identity',
+            nativeId: sessionId,
+            ...(model ? { model } : {}),
+            ...(lineAgentId ? { agentId: lineAgentId } : {}),
+            ...(transcriptPath ? { transcriptPath } : {}),
+          })
+        }
       }
     }
 

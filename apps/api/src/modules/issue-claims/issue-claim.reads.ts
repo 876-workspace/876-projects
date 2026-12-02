@@ -1,5 +1,6 @@
 import { prisma } from '../../db/index.js'
 import type { Prisma } from '../../db/generated/prisma/client.js'
+import { UNPLANNED_ACTOR_ID } from '../delivery/delivery.lifecycle.js'
 
 /** A claim is live until it is released and while its execution is still open. */
 export const liveClaimWhere = {
@@ -112,18 +113,33 @@ export async function listProjectClaims(
       tenantId,
       ...(projectIds ? { projectId: { in: [...projectIds] } } : {}),
       ...liveClaimWhere,
+      issue: {
+        OR: [
+          { creatorActorId: null },
+          { creatorActorId: { not: UNPLANNED_ACTOR_ID } },
+        ],
+      },
     },
-    include: { ...claimInclude, issue: { select: { identifier: true } } },
+    include: {
+      ...claimInclude,
+      issue: { select: { identifier: true, creatorActorId: true } },
+    },
     orderBy: { startedAt: 'asc' },
     take: Math.min(Math.max(limit, 1), 200),
   })
-  return rows.map((row) => {
-    const summary = summarizeClaim(row)
-    const holder = `${summary.harness ?? 'agent'}${summary.machineId ? ` on ${summary.machineId}` : ''}`
-    return {
-      ...summary,
-      issueIdentifier: row.issue.identifier,
-      line: `${row.issue.identifier} ${holder} ${age(Number(timestamp - row.startedAt))}${summary.scopePaths.length ? ` ${summary.scopePaths.slice(0, 3).join(',')}` : ''}`,
-    }
-  })
+  return rows
+    .filter(
+      (row) =>
+        (row.issue as { creatorActorId?: string | null }).creatorActorId !==
+        UNPLANNED_ACTOR_ID
+    )
+    .map((row) => {
+      const summary = summarizeClaim(row)
+      const holder = `${summary.harness ?? 'agent'}${summary.machineId ? ` on ${summary.machineId}` : ''}`
+      return {
+        ...summary,
+        issueIdentifier: row.issue.identifier,
+        line: `${row.issue.identifier} ${holder} ${age(Number(timestamp - row.startedAt))}${summary.scopePaths.length ? ` ${summary.scopePaths.slice(0, 3).join(',')}` : ''}`,
+      }
+    })
 }

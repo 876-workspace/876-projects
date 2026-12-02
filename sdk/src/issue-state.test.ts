@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest'
 
 import {
   formatIssuePriority,
+  isIssueActiveWork,
   isIssueStarted,
+  isStandingIssue,
   isIssueTerminal,
 } from './issue-state.js'
 
@@ -50,6 +52,26 @@ describe('isIssueStarted', () => {
     expect(isIssueStarted(issue({ status: 'in-progress' }))).toBe(true)
     expect(isIssueStarted(issue({ status: 'in-review' }))).toBe(true)
     expect(isIssueStarted(issue({ status: 'todo' }))).toBe(false)
+  })
+})
+
+describe('isIssueActiveWork', () => {
+  it('lists an in-progress Issue and any Issue a live session holds', () => {
+    expect(isIssueActiveWork(issue({ status: 'in-progress' }), false)).toBe(true)
+    expect(isIssueActiveWork(issue({ status: 'in-review' }), true)).toBe(true)
+    expect(isIssueActiveWork(issue({ status: 'todo' }), true)).toBe(true)
+  })
+
+  it('skips review without a live session, finished work and the standing bucket', () => {
+    expect(isIssueActiveWork(issue({ status: 'in-review' }), false)).toBe(false)
+    expect(isIssueActiveWork(issue({ status: 'todo' }), false)).toBe(false)
+    expect(isIssueActiveWork(issue({ status: 'done' }), true)).toBe(false)
+    const bucket = issue({
+      status: 'in-progress',
+      creatorActorId: 'agent-sessions:standing',
+    })
+    expect(isStandingIssue(bucket)).toBe(true)
+    expect(isIssueActiveWork(bucket, true)).toBe(false)
   })
 })
 

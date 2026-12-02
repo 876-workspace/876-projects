@@ -2714,4 +2714,229 @@ describe('PROJ-244: stalled worker and mid-run quota detection', () => {
       endReason: 'lost',
     })
   })
+
+  it('adopts live observed sessions with PID bindings during orphan reconciliation and flattens nested child sessions (PROJ-257)', async () => {
+    const selfStart = await processStartTime(process.pid)
+    const { engine, outbox } = await createEngine({
+      api: () => ({
+        async session(id: string) {
+          if (id === 'exe_live_orch') {
+            return {
+              id,
+              parentId: null,
+              state: 'active',
+              endedAt: null,
+              processStatus: 'running',
+              processAuthority: 'observed',
+              outcome: null,
+              endReason: null,
+              nativeRef: 'claude-code:live-orch',
+              runtime: {
+                provider: 'local',
+                authority: 'observed',
+                machineId: 'machine_test',
+                pid: process.pid,
+                pidStartTime: selfStart,
+              },
+              children: [],
+            } as unknown as AgentSession
+          }
+          return {
+            id,
+            parentId: 'exe_live_orch',
+            state: 'active',
+            endedAt: null,
+            processStatus: 'running',
+            processAuthority: 'observed',
+            outcome: null,
+            endReason: null,
+            children: [],
+          } as unknown as AgentSession
+        },
+        async liveSessions() {
+          return [
+            {
+              id: 'exe_live_orch',
+              parentId: null,
+              briefId: null,
+              nativeRef: 'claude-code:live-orch',
+              state: 'active',
+              endedAt: null,
+              startedAt: '2026-11-24T01:00:00Z',
+              processStatus: 'running',
+              processAuthority: 'observed',
+              outcome: null,
+              endReason: null,
+              runtime: {
+                provider: 'local',
+                authority: 'observed',
+                machineId: 'machine_test',
+                pid: process.pid,
+                pidStartTime: selfStart,
+              },
+              children: [
+                {
+                  id: 'exe_dead_nested_child',
+                  parentId: 'exe_live_orch',
+                  briefId: null,
+                  nativeRef: null,
+                  state: 'active',
+                  endedAt: null,
+                  startedAt: '2026-11-24T01:00:00Z',
+                  processStatus: 'running',
+                  processAuthority: 'observed',
+                  outcome: null,
+                  endReason: null,
+                  runtime: {
+                    provider: 'local',
+                    authority: 'observed',
+                    machineId: 'machine_test',
+                    pid: 999997,
+                    pidStartTime: '11111',
+                  },
+                  children: [],
+                },
+              ],
+            },
+          ] as unknown as AgentSession[]
+        },
+        async reports() {
+          return []
+        },
+        async briefScope() {
+          return null
+        },
+        async deliver(op) {
+          delivered.push(op)
+          return { ok: true }
+        },
+      }),
+    })
+    await engine.start()
+    await outbox.flush()
+
+    const adopted = engine.state.entries[`pid:${process.pid}:${selfStart}`]
+    expect(adopted).toMatchObject({
+      phase: 'running',
+      executionId: 'exe_live_orch',
+      pid: process.pid,
+      startTime: selfStart,
+    })
+    expect(engine.executionOf(process.pid, selfStart!)).toBe('exe_live_orch')
+    expect(
+      delivered.some(
+        (op) =>
+          op.executionId === 'exe_live_orch' &&
+          op.kind === 'runtime-update' &&
+          (op.body as Record<string, unknown>).provider === '876-daemon' &&
+          (op.body as Record<string, unknown>).pidStartTime === selfStart &&
+          (op.body as Record<string, unknown>).heartbeat === true
+      )
+    ).toBe(true)
+    await until(
+      () =>
+        engine.state.entries['lost:exe_dead_nested_child']?.phase ===
+        'finalized'
+    )
+    engine.stop()
+  })
+
+  it('replaces an ended root execution on the same PID and cross-checks ~/.876/sessions in scan()', async () => {
+    const selfStart = await processStartTime(process.pid)
+    await mkdir(join(home, '.876', 'pids'), { recursive: true })
+    await mkdir(join(home, '.876', 'sessions'), { recursive: true })
+    await writeFile(
+      join(home, '.876', 'pids', `${process.pid}.json`),
+      JSON.stringify({
+        pid: process.pid,
+        startTime: selfStart,
+        harness: 'claude-code',
+        nativeSessionId: 'native-scan-1',
+        nativeRef: 'claude-code:native-scan-1',
+        executionId: null,
+        cwd,
+        registeredAt: Date.now(),
+      })
+    )
+    await writeFile(
+      join(home, '.876', 'sessions', 'native-scan-1.json'),
+      JSON.stringify({
+        harness: 'claude-code',
+        sessionId: 'exe_from_state',
+      })
+    )
+    let firstEnded = false
+    const { engine, outbox } = await createEngine({
+      api: () => ({
+        async session(id: string) {
+          if (id === 'exe_from_state') {
+            return {
+              id,
+              parentId: null,
+              state: firstEnded ? 'ended' : 'active',
+              endedAt: firstEnded ? '2026-12-01T22:30:00Z' : null,
+              processStatus: null,
+              outcome: firstEnded ? 'cancelled' : null,
+              endReason: null,
+              children: [],
+            } as unknown as AgentSession
+          }
+          return {
+            id,
+            parentId: null,
+            state: 'active',
+            endedAt: null,
+            processStatus: null,
+            outcome: null,
+            endReason: null,
+            children: [],
+          } as unknown as AgentSession
+        },
+        async reports() {
+          return []
+        },
+        async briefScope() {
+          return null
+        },
+        async deliver(op) {
+          delivered.push(op)
+          return { ok: true }
+        },
+      }),
+    })
+    await engine.start()
+    await outbox.flush()
+
+    expect(engine.executionOf(process.pid, selfStart!)).toBe('exe_from_state')
+    expect(
+      delivered.some(
+        (op) =>
+          op.executionId === 'exe_from_state' &&
+          op.kind === 'bind' &&
+          (op.body as Record<string, unknown>).pidStartTime === selfStart
+      )
+    ).toBe(true)
+
+    // Once the old session ends on the server, registering a replacement root
+    // session on the same PID switches heartbeats and observation to it.
+    firstEnded = true
+    await engine.register({
+      pid: process.pid,
+      startTime: selfStart!,
+      nativeRef: 'claude-code:native-scan-1',
+      cwd,
+      executionId: 'exe_replacement',
+    })
+    await outbox.flush()
+    expect(engine.executionOf(process.pid, selfStart!)).toBe('exe_replacement')
+    expect(
+      delivered.some(
+        (op) =>
+          op.executionId === 'exe_replacement' &&
+          op.kind === 'bind' &&
+          (op.body as Record<string, unknown>).pidStartTime === selfStart
+      )
+    ).toBe(true)
+    engine.stop()
+  })
 })
