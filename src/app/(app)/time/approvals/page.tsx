@@ -1,5 +1,4 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
 import { Suspense } from 'react'
 import { redirectToHostedPage } from '@/app-host/hosted-redirect'
 
@@ -8,37 +7,43 @@ import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsTableSkeleton } from '@/design-system/data/projects-table'
+import {
+  DataTableSkeleton,
+  type DataTableSkeletonColumn,
+} from '@/design-system/data/data-table-skeleton'
+import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { Page, PageBack } from '@/design-system/layout/page'
 
 export const metadata: Metadata = { title: 'Time approvals' }
 
+const APPROVALS_SKELETON_COLUMNS: DataTableSkeletonColumn[] = [
+  { label: 'Member' },
+  { label: 'Hours' },
+  { label: 'Status', cell: 'badge' },
+]
+
 export default async function TimeApprovalsPage() {
   redirectToHostedPage('/time/approvals')
-  await requireAppAccess({ module: 'time-tracking', permission: 'projects.edit' })
+  await requireAppAccess({
+    module: 'time-tracking',
+    permission: 'projects.edit',
+  })
   const { orgId, userId } = await requireProjectsContext()
 
   return (
-    <div className="projects-page">
-      <ProjectsPageHeader
-        eyebrow={
-          <Link href="/time" className="hover:text-fg">
-            Time
-          </Link>
-        }
+    <Page>
+      <PageBack href="/time" label="Time" />
+      <ResourceToolbar
         title="Approvals"
         description="Submitted timesheets waiting for review."
       />
       <Suspense
         fallback={
-          <ProjectsCard padding={false}>
-            <ProjectsTableSkeleton rows={4} columns={2} />
-          </ProjectsCard>
+          <DataTableSkeleton columns={APPROVALS_SKELETON_COLUMNS} rows={4} />
         }
       >
         <TimesheetApprovalsData orgId={orgId} userId={userId} />
       </Suspense>
-    </div>
+    </Page>
   )
 }

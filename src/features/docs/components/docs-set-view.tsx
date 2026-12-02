@@ -11,6 +11,7 @@ import {
 import { DocsReaderHeader } from './docs-reader-header.js'
 import { DocsSetMenuNav } from './docs-set-menu.js'
 import { DocsShell } from './docs-shell.js'
+import { PageTitle } from '@/design-system/layout/page'
 
 /**
  * A doc set page in reader mode (D03): one header line with the set switcher,
@@ -52,7 +53,7 @@ export function DocsSetView({
         nav={<DocsSetMenuNav menu={menu} base={base} sets={sets} />}
         reference={menu.set.reference}
       >
-        <h1 className="projects-page-title">{menu.set.label}</h1>
+        <PageTitle>{menu.set.label}</PageTitle>
         {menu.groups.length === 0 ? (
           <p className="text-fg-muted text-small mt-3">No pages yet.</p>
         ) : (

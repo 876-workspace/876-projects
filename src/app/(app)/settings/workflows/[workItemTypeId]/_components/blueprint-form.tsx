@@ -7,10 +7,10 @@ import { useState, type FormEvent } from 'react'
 
 import { workflowsClient } from '@/lib/client'
 import { uiTransitionsToServiceInput } from '@/lib/automation-mappers'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { ProjectsBlueprintEditor } from './blueprint-editor.js'
+import { Callout } from '@/design-system/data/callout'
+import { Button } from '@/design-system/primitives/button'
 
 export type BlueprintStateOption = { key: string; label: string }
 
@@ -76,10 +76,13 @@ export function BlueprintForm({
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
       {error ? (
-        <ProjectsNotice
-          title={`${typeName} blueprint not saved`}
-          description={error.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label={`${typeName} blueprint not saved`}
+        >
+          {error.message}
+        </Callout>
       ) : null}
       {saved ? (
         <p role="status" className="text-good text-small font-medium">
@@ -93,9 +96,9 @@ export function BlueprintForm({
         permissionOptions={permissionOptions}
       />
       <div className="flex items-center gap-2">
-        <ProjectsButton type="submit" disabled={pending}>
+        <Button type="submit" disabled={pending}>
           {pending ? 'Saving…' : 'Save blueprint'}
-        </ProjectsButton>
+        </Button>
       </div>
     </form>
   )

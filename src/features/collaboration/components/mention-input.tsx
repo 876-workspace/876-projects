@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState } from 'react'
 
 import type { MentionMember } from '@/types/collaboration'
-import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
+import { Textarea } from '@/design-system/forms/textarea'
 
 type MentionInputProps = {
   id: string
@@ -98,7 +98,7 @@ export function MentionInput({
 
   return (
     <div data-slot="mention-input" className="flex flex-col gap-2">
-      <ProjectsTextarea
+      <Textarea
         ref={textareaRef}
         id={id}
         name={name}
@@ -157,7 +157,7 @@ export function MentionInput({
             >
               <button
                 type="button"
-                className={`text-fg text-small w-full rounded px-2 py-1 text-left ${index === highlight ? 'bg-surface-2' : ''}`}
+                className={`text-fg text-small w-full rounded px-2 py-1 text-left ${index === highlight ? 'bg-filled' : ''}`}
                 onMouseDown={(event) => {
                   event.preventDefault()
                   insert(member)

@@ -1,9 +1,9 @@
 import { notFound } from 'next/navigation'
 
 import { projects } from '@/lib/clients/projects'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { SaveAsTemplateForm } from './save-as-template-form.js'
+import { Callout } from '@/design-system/data/callout'
 
 export async function SaveAsTemplateData({
   orgId,
@@ -20,12 +20,13 @@ export async function SaveAsTemplateData({
   if (result.error?.code === 'projects/project-not-found') notFound()
   if (result.error || !result.data)
     return (
-      <ProjectsNotice
-        title="The project could not be loaded"
-        description={
-          result.error?.message ?? 'The project could not be loaded.'
-        }
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="The project could not be loaded"
+      >
+        {result.error?.message ?? 'The project could not be loaded.'}
+      </Callout>
     )
 
   return (

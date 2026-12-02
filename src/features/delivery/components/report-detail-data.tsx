@@ -1,10 +1,11 @@
 import Link from 'next/link'
 import { Markdown } from '@/components/ui/components/markdown'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
-import { StatusDot } from '@/design-system/data/status-dot'
+import { Badge } from '@/design-system/primitives/badge'
+import { PageDescription, PageTitle } from '@/design-system/layout/page'
 import { ReportReviewContext } from '@/features/reviews/report-review-context'
 import { loadReportDetail } from '../lib/load-report-detail.js'
 import { ExecutionAttribution } from './execution-attribution.js'
+import { Callout } from '@/design-system/data/callout'
 
 const linkClass =
   'focus-visible:outline-info rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2'
@@ -24,10 +25,13 @@ export async function ReportDetailData({
   const result = await loadReportDetail(orgId, reportId, query.reportCursor)
   if (result.error)
     return (
-      <ProjectsNotice
-        title="Run report could not be loaded"
-        description={result.error.message}
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="Run report could not be loaded"
+      >
+        {result.error.message}
+      </Callout>
     )
   const { report, context, project } = result.data
   const execution = context.data?.execution
@@ -75,10 +79,13 @@ export async function ReportDetailData({
       </nav>
       <header className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="projects-page-title">{report.title}</h1>
-          <StatusDot tone={report.status === 'final' ? 'positive' : 'info'}>
+          <PageTitle>{report.title}</PageTitle>
+          <Badge
+            variant="dot"
+            tone={report.status === 'final' ? 'positive' : 'info'}
+          >
             <span className="capitalize">{report.status}</span>
-          </StatusDot>
+          </Badge>
         </div>
         <p className="text-fg-muted text-small capitalize">
           {report.kind} · {report.result ?? 'Result unknown'}
@@ -102,7 +109,7 @@ export async function ReportDetailData({
           </p>
         ) : null}
         {report.summary ? (
-          <p className="projects-page-description">{report.summary}</p>
+          <PageDescription>{report.summary}</PageDescription>
         ) : null}
       </header>
       {execution ? (
@@ -141,16 +148,22 @@ export async function ReportDetailData({
         </nav>
       ) : null}
       {context.error ? (
-        <ProjectsNotice
-          title="Execution context unavailable"
-          description={context.error.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Execution context unavailable"
+        >
+          {context.error.message}
+        </Callout>
       ) : null}
       {project?.error ? (
-        <ProjectsNotice
-          title="Project context unavailable"
-          description={project.error.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Project context unavailable"
+        >
+          {project.error.message}
+        </Callout>
       ) : null}
       <div className="max-w-3xl">
         <ReportReviewContext
@@ -176,10 +189,13 @@ export async function ReportDetailData({
       <section className="flex flex-col gap-3">
         <h2 className="text-fg text-small font-medium">Report history</h2>
         {history?.error ? (
-          <ProjectsNotice
-            title="Report history unavailable"
-            description={history.error.message}
-          />
+          <Callout
+            tone="negative"
+            role="alert"
+            label="Report history unavailable"
+          >
+            {history.error.message}
+          </Callout>
         ) : history?.data ? (
           <>
             <p className="text-fg-muted text-small">

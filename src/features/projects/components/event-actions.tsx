@@ -1,11 +1,13 @@
 'use client'
 
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { Pencil, Trash } from '@/components/ui/icons'
 import { eventsClient } from '@/lib/client/events'
+import { Callout } from '@/design-system/data/callout'
+import { Button, buttonVariants } from '@/design-system/primitives/button'
 
 export function EventActions({ eventId }: { eventId: string }) {
   const router = useRouter()
@@ -30,26 +32,28 @@ export function EventActions({ eventId }: { eventId: string }) {
   return (
     <div className="flex flex-col gap-2">
       {error ? (
-        <ProjectsNotice
-          title="The event was not deleted"
-          description={error.message}
-        />
+        <Callout tone="negative" role="alert" label="The event was not deleted">
+          {error.message}
+        </Callout>
       ) : null}
-      <div className="flex gap-1.5">
-        <ProjectsButton
-          variant="secondary"
+      <div className="flex items-center gap-1.5">
+        <Link
           href={`/calendar/events/${encodeURIComponent(eventId)}/edit`}
+          className={buttonVariants({ variant: 'outline', size: 'sm' })}
         >
+          <Pencil aria-hidden="true" className="size-3.5" />
           Edit
-        </ProjectsButton>
-        <ProjectsButton
+        </Link>
+        <Button
           type="button"
-          variant="secondary"
+          variant="destructive"
+          size="sm"
           onClick={remove}
           disabled={pending}
         >
+          <Trash aria-hidden="true" className="size-3.5" />
           Delete
-        </ProjectsButton>
+        </Button>
       </div>
     </div>
   )

@@ -1,9 +1,8 @@
 'use client'
 
 import type { ReactNode } from 'react'
-
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { useIssueSelection } from '@/features/projects/issue-selection'
+import { Button } from '@/design-system/primitives/button'
 
 /**
  * Floating selection summary. The children slot is where bulk actions land.
@@ -16,7 +15,7 @@ export function IssueSelectionBar({ children }: { children?: ReactNode }) {
     <div
       role="toolbar"
       aria-label="Selected issue actions"
-      className="border-line bg-surface shadow-pop rounded-control fixed inset-x-3 bottom-3 z-30 mx-auto flex max-w-xl flex-wrap items-center gap-2 border px-3 py-2"
+      className="border-line bg-raised shadow-pop rounded-control fixed inset-x-3 bottom-3 z-30 mx-auto flex max-w-xl flex-wrap items-center gap-2 border px-3 py-2"
     >
       <span
         role="status"
@@ -28,9 +27,9 @@ export function IssueSelectionBar({ children }: { children?: ReactNode }) {
       </span>
       <div className="ml-auto flex min-w-0 flex-wrap items-center gap-2">
         {children}
-        <ProjectsButton variant="ghost" size="sm" onClick={clear}>
+        <Button variant="ghost" size="sm" onClick={clear}>
           Clear
-        </ProjectsButton>
+        </Button>
       </div>
     </div>
   )

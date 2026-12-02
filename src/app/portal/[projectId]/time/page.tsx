@@ -1,10 +1,10 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
-
 import { PortalTimeData } from '@/features/portal/components/portal-data'
 import { requirePortalAccess } from '@/lib/portal-access'
+import { PageTitle } from '@/design-system/layout/page'
+import { Skeleton } from '@/design-system/data/skeleton'
 
 export const metadata: Metadata = { title: 'Client portal time' }
 
@@ -17,8 +17,8 @@ export default async function PortalTimePage({ params }: Props) {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="projects-page-title">Time</h1>
-      <Suspense fallback={<ProjectsSkeleton className="h-64" />}>
+      <PageTitle>Time</PageTitle>
+      <Suspense fallback={<Skeleton className="h-64" />}>
         <PortalTimeData access={access} projectId={decoded} />
       </Suspense>
     </div>

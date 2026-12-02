@@ -16,6 +16,7 @@ vi.mock('next/navigation', () => ({
     replace: mocks.replace,
     refresh: mocks.refresh,
   }),
+  usePathname: () => '/projects',
   useSearchParams: () => new URLSearchParams(mocks.search),
 }))
 
@@ -89,6 +90,7 @@ describe('ProjectsPortfolioView search and filter navigation', () => {
   it('does not show the removed portfolio filters', () => {
     renderPortfolio('q=console')
     expect(screen.queryByLabelText('Status')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Overdue' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Filter' })).toBeNull()
+    expect(screen.queryByLabelText('Overdue')).toBeNull()
   })
 })

@@ -27,6 +27,7 @@ vi.mock('@/features/projects/member-labels', () => ({
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), back: vi.fn(), refresh: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
+  usePathname: () => '/projects',
 }))
 
 import { ProjectsData } from './projects-data.js'
@@ -120,7 +121,6 @@ describe('ProjectsData', () => {
       filters: { v: 1, status: ['active'], blocked: true, activeRun: true },
     })
     expect(markup).toContain('Alpha')
-    expect(markup).toContain('ALP')
   })
 
   it('says when more Projects match and links to the next set', async () => {

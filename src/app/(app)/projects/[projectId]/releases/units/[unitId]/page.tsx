@@ -15,11 +15,12 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import { projectMetadata } from '@/lib/metadata/record-titles'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 
 import { ProjectBreadcrumb } from '../../../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../../../_components/project-tabs.js'
+import { Callout } from '@/design-system/data/callout'
+import { Page, PageBack, PageTitle } from '@/design-system/layout/page'
+import { Skeleton } from '@/design-system/data/skeleton'
 
 export async function generateMetadata({
   params,
@@ -64,10 +65,13 @@ async function ReleaseUnitData({
 
   if (statusResult.error || !statusResult.data)
     return (
-      <ProjectsNotice
-        title="Release unit could not be loaded"
-        description={statusResult.error?.message ?? 'Unknown error'}
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="Release unit could not be loaded"
+      >
+        {statusResult.error?.message ?? 'Unknown error'}
+      </Callout>
     )
 
   const unit = statusResult.data.unit
@@ -78,10 +82,7 @@ async function ReleaseUnitData({
   )
   const unitName = softwareDetailResult.data?.entity.name
   const unitsBySoftwareEntityId = new Map(
-    (unitsResult.data?.items ?? []).map((item) => [
-      item.softwareEntityId,
-      item,
-    ])
+    (unitsResult.data?.items ?? []).map((item) => [item.softwareEntityId, item])
   )
   const projectNamesById = new Map<string, string>(
     (allProjectsResult.data?.data ?? []).map((p) => [p.id, p.name])
@@ -155,11 +156,15 @@ export default async function ProjectReleaseUnitPage({
   const { projectId, unitId } = await params
 
   return (
-    <div className="projects-page">
+    <Page>
+      <PageBack
+        href={`/projects/${encodeURIComponent(projectId)}/releases`}
+        label="Releases"
+      />
       <ProjectBreadcrumb projectId={projectId} />
       <ProjectTabs projectId={projectId} />
-      <h1 className="projects-page-title">Release unit</h1>
-      <Suspense fallback={<ProjectsSkeleton className="h-64" />}>
+      <PageTitle>Release unit</PageTitle>
+      <Suspense fallback={<Skeleton className="h-64" />}>
         <ReleaseUnitData
           orgId={orgId}
           projectId={projectId}
@@ -170,6 +175,6 @@ export default async function ProjectReleaseUnitPage({
           }
         />
       </Suspense>
-    </div>
+    </Page>
   )
 }

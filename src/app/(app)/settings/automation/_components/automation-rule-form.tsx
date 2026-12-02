@@ -7,14 +7,19 @@ import { useState, type FormEvent } from 'react'
 
 import { automationRulesClient } from '@/lib/client'
 import { uiRuleToServiceInput } from '@/lib/automation-mappers'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsFieldLabel } from '@/design-system/primitives/projects-field-label'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { ProjectsAutomationRuleEditor } from './automation-rule-editor.js'
+import { Callout } from '@/design-system/data/callout'
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
+import { Label } from '@/design-system/forms/label'
+import { Input } from '@/design-system/forms/input'
+import { Button, buttonVariants } from '@/design-system/primitives/button'
+import Link from 'next/link'
 
 type Props = {
   mode: 'create' | 'edit'
@@ -86,62 +91,72 @@ export function AutomationRuleForm({ mode, ruleId, initial }: Props) {
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
       {error ? (
-        <ProjectsNotice
-          title={mode === 'create' ? 'Rule not created' : 'Rule not updated'}
-          description={error.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label={mode === 'create' ? 'Rule not created' : 'Rule not updated'}
+        >
+          {error.message}
+        </Callout>
       ) : null}
       {saved ? (
         <p role="status" className="text-good text-small font-medium">
           Rule saved.
         </p>
       ) : null}
-      <ProjectsCard>
-        <ProjectsSectionHeading title="Scope" />
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div>
-            <ProjectsFieldLabel htmlFor="automation-rule-project">
-              Project ID (optional)
-            </ProjectsFieldLabel>
-            <ProjectsInput
-              id="automation-rule-project"
-              value={projectId}
-              onChange={(event) => setProjectId(event.target.value)}
-              placeholder="Leave empty for the whole workspace"
-            />
+      <Card>
+        <CardHeader>
+          <CardTitle role="heading" aria-level={2}>
+            Scope
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <Label htmlFor="automation-rule-project">
+                Project ID (optional)
+              </Label>
+              <Input
+                id="automation-rule-project"
+                value={projectId}
+                onChange={(event) => setProjectId(event.target.value)}
+                placeholder="Leave empty for the whole workspace"
+              />
+            </div>
+            <div>
+              <Label htmlFor="automation-rule-secret">Webhook secret</Label>
+              <Input
+                id="automation-rule-secret"
+                name="webhookSecret"
+                type="password"
+                value={webhookSecret}
+                onChange={(event) => setWebhookSecret(event.target.value)}
+                placeholder={
+                  initial.hasWebhookSecret
+                    ? 'Set — leave blank to keep it'
+                    : 'Only needed for call-webhook actions'
+                }
+                autoComplete="new-password"
+              />
+            </div>
           </div>
-          <div>
-            <ProjectsFieldLabel htmlFor="automation-rule-secret">
-              Webhook secret
-            </ProjectsFieldLabel>
-            <ProjectsInput
-              id="automation-rule-secret"
-              name="webhookSecret"
-              type="password"
-              value={webhookSecret}
-              onChange={(event) => setWebhookSecret(event.target.value)}
-              placeholder={
-                initial.hasWebhookSecret
-                  ? 'Set — leave blank to keep it'
-                  : 'Only needed for call-webhook actions'
-              }
-              autoComplete="new-password"
-            />
-          </div>
-        </div>
-      </ProjectsCard>
+        </CardContent>
+      </Card>
       <ProjectsAutomationRuleEditor initial={initial} />
       <div className="flex items-center gap-2">
-        <ProjectsButton type="submit" disabled={pending}>
+        <Button type="submit" disabled={pending}>
           {pending
             ? 'Saving…'
             : mode === 'create'
               ? 'Create rule'
               : 'Save rule'}
-        </ProjectsButton>
-        <ProjectsButton variant="secondary" href="/settings/automation">
+        </Button>
+        <Link
+          href={'/settings/automation'}
+          className={buttonVariants({ variant: 'secondary' })}
+        >
           Cancel
-        </ProjectsButton>
+        </Link>
       </div>
     </form>
   )

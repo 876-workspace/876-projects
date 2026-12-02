@@ -136,7 +136,7 @@ export function GlossaryTermChip({ label, entry }: GlossaryTermChipProps) {
           id={popoverId}
           role="dialog"
           aria-label={`Glossary term: ${entry.term}`}
-          className="border-line bg-surface text-fg shadow-pop rounded-tile absolute top-full left-0 z-50 mt-1.5 block w-72 max-w-[calc(100vw-2rem)] border p-3 text-left text-xs leading-5 font-normal not-italic"
+          className="border-line bg-raised text-fg shadow-pop rounded-row absolute top-full left-0 z-50 mt-1.5 block w-72 max-w-[calc(100vw-2rem)] border p-3 text-left text-xs leading-5 font-normal not-italic"
         >
           <span className="flex flex-wrap items-baseline justify-between gap-1.5">
             <strong className="text-fg text-xs font-semibold">

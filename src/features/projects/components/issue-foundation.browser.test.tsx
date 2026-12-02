@@ -43,7 +43,7 @@ vi.mock('@/lib/client', async () => {
 import { IssueCoreForm } from './issue-core-form.js'
 import { IssueArchiveAction } from './issue-archive-action.js'
 import { IssueStatusSelect } from './issue-status-select.js'
-import { IssuesTable } from '@/design-system/data/issues-table'
+import { IssuesTable } from './issues-table.js'
 import { IssueActivityTimeline } from '@/app/(app)/issues/[issueRef]/_components/issue-activity'
 
 const config = inject('issuesBrowser')

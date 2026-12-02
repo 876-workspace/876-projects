@@ -1,192 +1,155 @@
 /* ─────────────────────────────────────────────────────────────────────────
-   Projects design system: Tailwind v4 token map (the 876 apps theme).
-   Utility names stay short (bg-frame, bg-panel, text-fg-muted, bg-blue-soft,
-   text-pink-fg, bg-accent-solid, rounded-icon, ...) and every one resolves
-   to a namespaced --projects-* runtime var from tokens.css.
+   Console design system: Tailwind v4 map. Utility names stay short
+   (bg-frame, text-fg-muted, rounded-card, text-title) and every one resolves
+   to a --console-* runtime token, so components never hold a raw value.
 
-   Existing Projects utility names (bg-canvas, bg-card, bg-surface,
-   text-fg-subtle, bg-primary, rounded-tile, ...) remain mapped alongside
-   the 876 apps theme names.
+   The text-size names (display, title, stat, heading, body, small, caption)
+   are the ones cn() in @876/core/utils already knows. Adding another size name
+   here means adding it there too, or tailwind-merge drops it as a text color.
    ───────────────────────────────────────────────────────────────────────── */
 @theme inline {
-  /* surfaces */
-  --color-frame: var(--projects-frame);
-  --color-canvas: var(--projects-canvas);
-  --color-shell: var(--projects-shell);
-  --color-panel: var(--projects-card);
-  --color-card: var(--projects-card);
-  --color-raised: var(--projects-raised);
-  --color-surface: var(--projects-surface);
-  --color-surface-2: var(--projects-surface-subtle);
-  --color-sunken: var(--projects-sunken);
-  --color-filled: var(--projects-secondary);
-  --color-filled-hover: var(--projects-secondary-hover);
-  --color-secondary: var(--projects-secondary);
-  --color-secondary-hover: var(--projects-secondary-hover);
-  --color-track: var(--projects-track);
-  --color-hover: var(--projects-hover);
-  --color-scrim: var(--projects-scrim);
-  --color-overlay: var(--projects-overlay);
+  --color-frame: var(--console-frame);
+  --color-panel: var(--console-card);
+  --color-raised: var(--console-raised);
+  --color-filled: var(--console-secondary);
+  --color-filled-hover: var(--console-secondary-hover);
+  --color-track: var(--console-track);
+  --color-hover: var(--console-hover);
+  --color-scrim: var(--console-scrim);
 
-  /* lines */
-  --color-line: var(--projects-border);
-  --color-line-strong: var(--projects-border-strong);
-  --color-divider: var(--projects-divider);
+  --color-line: var(--console-border);
+  --color-line-strong: var(--console-border-strong);
+  --color-divider: var(--console-divider);
 
-  /* text */
-  --color-fg: var(--projects-fg);
-  --color-fg-body: var(--projects-fg-body);
-  --color-fg-muted: var(--projects-fg-muted);
-  --color-fg-subtle: var(--projects-fg-subtle);
-  --color-fg-faint: var(--projects-fg-faint);
-  --color-fg-inverse: var(--projects-fg-inverse);
+  --color-fg: var(--console-fg);
+  --color-fg-body: var(--console-fg-body);
+  --color-fg-muted: var(--console-fg-muted);
+  --color-fg-faint: var(--console-fg-faint);
+  --color-fg-inverse: var(--console-fg-inverse);
 
-  /* actions */
-  --color-action: var(--projects-primary);
-  --color-action-hover: var(--projects-primary-hover);
-  --color-action-fg: var(--projects-primary-fg);
-  --color-primary: var(--projects-primary);
-  --color-primary-fg: var(--projects-primary-fg);
+  --color-action: var(--console-primary);
+  --color-action-hover: var(--console-primary-hover);
+  --color-action-fg: var(--console-primary-fg);
 
-  /* the one accent: focus, selection, switches, checkboxes, radios, links.
-     Named accent-solid because shadcn already owns bg-accent (hover). */
-  --color-accent-solid: var(--projects-accent);
-  --color-accent-hover: var(--projects-accent-hover);
-  --color-accent-fg: var(--projects-accent-fg);
-  --color-accent-soft: var(--projects-accent-soft);
-  --color-accent-line: var(--projects-accent-line);
-  --color-on-accent: var(--projects-on-accent);
+  /* The one accent: focus, selection, switches, checkboxes, links. Named
+     accent-solid because shadcn already owns bg-accent (hover). */
+  --color-accent-solid: var(--console-accent);
+  --color-accent-hover: var(--console-accent-hover);
+  --color-accent-fg: var(--console-accent-fg);
+  --color-accent-soft: var(--console-accent-soft);
+  --color-accent-line: var(--console-accent-line);
+  --color-on-accent: var(--console-on-accent);
 
-  /* the seven app tones */
-  --color-blue: var(--projects-blue);
-  --color-blue-fg: var(--projects-blue-fg);
-  --color-blue-soft: var(--projects-blue-soft);
-  --color-blue-line: var(--projects-blue-line);
-  --color-blue-tint: var(--projects-blue-tint);
-  --color-violet: var(--projects-violet);
-  --color-violet-fg: var(--projects-violet-fg);
-  --color-violet-soft: var(--projects-violet-soft);
-  --color-violet-line: var(--projects-violet-line);
-  --color-violet-tint: var(--projects-violet-tint);
-  --color-pink: var(--projects-pink);
-  --color-pink-fg: var(--projects-pink-fg);
-  --color-pink-soft: var(--projects-pink-soft);
-  --color-pink-line: var(--projects-pink-line);
-  --color-pink-tint: var(--projects-pink-tint);
-  --color-green: var(--projects-green);
-  --color-green-fg: var(--projects-green-fg);
-  --color-green-soft: var(--projects-green-soft);
-  --color-green-line: var(--projects-green-line);
-  --color-green-tint: var(--projects-green-tint);
-  --color-amber: var(--projects-amber);
-  --color-amber-fg: var(--projects-amber-fg);
-  --color-amber-soft: var(--projects-amber-soft);
-  --color-amber-line: var(--projects-amber-line);
-  --color-amber-tint: var(--projects-amber-tint);
-  --color-teal: var(--projects-teal);
-  --color-teal-fg: var(--projects-teal-fg);
-  --color-teal-soft: var(--projects-teal-soft);
-  --color-teal-line: var(--projects-teal-line);
-  --color-teal-tint: var(--projects-teal-tint);
-  --color-slate: var(--projects-slate);
-  --color-slate-fg: var(--projects-slate-fg);
-  --color-slate-soft: var(--projects-slate-soft);
-  --color-slate-line: var(--projects-slate-line);
-  --color-slate-tint: var(--projects-slate-tint);
-  --color-on-tone: var(--projects-on-tone);
+  /* The seven app tones. Status, charts and destination icons read these;
+     raw Tailwind palette colours (blue-500…) are not used in Console. */
+  --color-blue: var(--console-blue);
+  --color-blue-fg: var(--console-blue-fg);
+  --color-blue-soft: var(--console-blue-soft);
+  --color-blue-line: var(--console-blue-line);
+  --color-blue-tint: var(--console-blue-tint);
+  --color-violet: var(--console-violet);
+  --color-violet-fg: var(--console-violet-fg);
+  --color-violet-soft: var(--console-violet-soft);
+  --color-violet-line: var(--console-violet-line);
+  --color-violet-tint: var(--console-violet-tint);
+  --color-pink: var(--console-pink);
+  --color-pink-fg: var(--console-pink-fg);
+  --color-pink-soft: var(--console-pink-soft);
+  --color-pink-line: var(--console-pink-line);
+  --color-pink-tint: var(--console-pink-tint);
+  --color-green: var(--console-green);
+  --color-green-fg: var(--console-green-fg);
+  --color-green-soft: var(--console-green-soft);
+  --color-green-line: var(--console-green-line);
+  --color-green-tint: var(--console-green-tint);
+  --color-amber: var(--console-amber);
+  --color-amber-fg: var(--console-amber-fg);
+  --color-amber-soft: var(--console-amber-soft);
+  --color-amber-line: var(--console-amber-line);
+  --color-amber-tint: var(--console-amber-tint);
+  --color-teal: var(--console-teal);
+  --color-teal-fg: var(--console-teal-fg);
+  --color-teal-soft: var(--console-teal-soft);
+  --color-teal-line: var(--console-teal-line);
+  --color-teal-tint: var(--console-teal-tint);
+  --color-slate: var(--console-slate);
+  --color-slate-fg: var(--console-slate-fg);
+  --color-slate-soft: var(--console-slate-soft);
+  --color-slate-line: var(--console-slate-line);
+  --color-slate-tint: var(--console-slate-tint);
+  --color-on-tone: var(--console-on-tone);
 
-  /* semantic */
-  --color-bad: var(--projects-negative);
-  --color-bad-fg: var(--projects-negative-fg);
-  --color-bad-soft: var(--projects-negative-soft);
-  --color-bad-line: var(--projects-negative-line);
-  --color-bad-tint: var(--projects-negative-tint);
-  --color-good: var(--projects-positive);
-  --color-good-fg: var(--projects-positive-fg);
-  --color-good-soft: var(--projects-positive-soft);
-  --color-good-line: var(--projects-positive-line);
-  --color-good-tint: var(--projects-positive-tint);
-  --color-data: var(--projects-info);
-  --color-data-fg: var(--projects-info-fg);
-  --color-data-soft: var(--projects-info-soft);
-  --color-data-line: var(--projects-info-line);
-  --color-data-tint: var(--projects-info-tint);
-  --color-info: var(--projects-info);
-  --color-info-fg: var(--projects-info-fg);
-  --color-info-soft: var(--projects-info-soft);
-  --color-info-line: var(--projects-info-line);
-  --color-info-tint: var(--projects-info-tint);
-  --color-warn: var(--projects-warning);
-  --color-warn-fg: var(--projects-warning-fg);
-  --color-warn-soft: var(--projects-warning-soft);
-  --color-warn-line: var(--projects-warning-border);
-  --color-warn-tint: var(--projects-warning-tint);
+  --color-bad: var(--console-negative);
+  --color-bad-fg: var(--console-negative-fg);
+  --color-bad-soft: var(--console-negative-soft);
+  --color-bad-tint: var(--console-negative-tint);
+  --color-good: var(--console-positive);
+  --color-good-fg: var(--console-positive-fg);
+  --color-good-soft: var(--console-positive-soft);
+  --color-good-tint: var(--console-positive-tint);
+  --color-data: var(--console-info);
+  --color-data-fg: var(--console-info-fg);
+  --color-data-soft: var(--console-info-soft);
+  --color-data-tint: var(--console-info-tint);
+  --color-warn: var(--console-warning);
+  --color-warn-fg: var(--console-warning-fg);
+  --color-warn-soft: var(--console-warning-soft);
+  --color-warn-line: var(--console-warning-border);
+  --color-warn-tint: var(--console-warning-tint);
 
-  /* shape */
-  --radius-modal: var(--projects-radius-modal);
-  --radius-card: var(--projects-radius-card);
-  --radius-panel: var(--projects-radius-panel);
-  --radius-control: var(--projects-radius-control);
-  --radius-row: var(--projects-radius-row);
-  --radius-tile: var(--projects-radius-tile);
-  --radius-sm: var(--projects-radius-sm);
-  --radius-icon: var(--projects-radius-icon);
-  --radius-pill: var(--projects-radius-pill);
+  --radius-modal: var(--console-radius-modal);
+  --radius-card: var(--console-radius-card);
+  --radius-panel: var(--console-radius-panel);
+  --radius-control: var(--console-radius-control);
+  --radius-row: var(--console-radius-row);
+  --radius-pill: var(--console-radius-pill);
+  --radius-icon: var(--console-radius-icon);
 
-  /* elevation */
-  --shadow-card: var(--projects-shadow-card);
-  --shadow-control: var(--projects-shadow-control);
-  --shadow-sm: var(--projects-shadow-sm);
-  --shadow-raised: var(--projects-shadow-raised);
-  --shadow-action: var(--projects-shadow-primary);
-  --shadow-primary: var(--projects-shadow-primary);
-  --shadow-pop: var(--projects-shadow-pop);
-  --shadow-modal: var(--projects-shadow-modal);
-  --shadow-dock: var(--projects-shadow-dock);
+  --shadow-control: var(--console-shadow-control);
+  --shadow-raised: var(--console-shadow-raised);
+  --shadow-action: var(--console-shadow-primary);
+  --shadow-pop: var(--console-shadow-pop);
+  --shadow-modal: var(--console-shadow-modal);
+  --shadow-dock: var(--console-shadow-dock);
 
-  /* spacing */
-  --spacing-control-lg: var(--projects-control-lg);
-  --spacing-control: var(--projects-control);
-  --spacing-control-sm: var(--projects-control-sm);
-  --spacing-control-xs: var(--projects-control-xs);
-  --spacing-card: var(--projects-card-padding);
-  --spacing-list-row: var(--projects-list-row);
-  --spacing-list-icon: var(--projects-list-icon);
-  --container-page: var(--projects-page-max);
+  --spacing-control-lg: var(--console-control-lg);
+  --spacing-control: var(--console-control);
+  --spacing-control-sm: var(--console-control-sm);
+  --spacing-control-xs: var(--console-control-xs);
+  --spacing-card: var(--console-card-pad);
+  --spacing-list-row: var(--console-list-row);
+  --spacing-list-icon: var(--console-list-icon);
+  --container-page: var(--console-page-max);
 
-  /* typography */
-  --font-sans: var(--projects-font-sans);
-  --font-heading: var(--projects-font-sans);
+  --font-sans: var(--console-font-sans);
+  --font-heading: var(--console-font-sans);
 
-  --text-display: var(--projects-text-display);
+  --text-display: var(--console-text-display);
   --text-display--line-height: 1.02;
-  --text-display--letter-spacing: var(--projects-tracking-display);
+  --text-display--letter-spacing: var(--console-tracking-display);
   --text-display--font-weight: 400;
 
-  --text-title: var(--projects-text-title);
+  --text-title: var(--console-text-title);
   --text-title--line-height: 1.08;
-  --text-title--letter-spacing: var(--projects-tracking-title);
-  --text-title--font-weight: var(--projects-title-weight);
+  --text-title--letter-spacing: var(--console-tracking-title);
+  --text-title--font-weight: var(--console-title-weight);
 
-  --text-stat: var(--projects-text-stat);
+  --text-stat: var(--console-text-stat);
   --text-stat--line-height: 1.15;
-  --text-stat--letter-spacing: var(--projects-tracking-title);
+  --text-stat--letter-spacing: var(--console-tracking-title);
   --text-stat--font-weight: 400;
 
-  --text-heading: var(--projects-text-heading);
+  --text-heading: var(--console-text-heading);
   --text-heading--line-height: 1.3;
-  --text-heading--letter-spacing: var(--projects-tracking-heading);
-  --text-heading--font-weight: var(--projects-heading-weight);
+  --text-heading--letter-spacing: var(--console-tracking-heading);
+  --text-heading--font-weight: var(--console-heading-weight);
 
-  --text-body: var(--projects-text-body);
+  --text-body: var(--console-text-body);
   --text-body--line-height: 1.45;
 
-  --text-small: var(--projects-text-small);
+  --text-small: var(--console-text-small);
   --text-small--line-height: 1.4;
 
-  --text-caption: var(--projects-text-caption);
+  --text-caption: var(--console-text-caption);
   --text-caption--line-height: 1.35;
-
-  --text-tiny: var(--projects-text-tiny);
-  --text-tiny--line-height: 1.35;
 }

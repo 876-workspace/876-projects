@@ -1,20 +1,45 @@
 import { canAccess } from '@/lib/auth/access-context'
 import { Suspense } from 'react'
 import { notFound } from 'next/navigation'
+import {
+  ISSUE_PRIORITIES,
+  type IssuePriority,
+  type ListIssuesQuery,
+} from '@876/projects/contracts'
+
 import { IssuesData } from '@/features/projects/components/issues-data'
+import {
+  IssuesGridControlsProvider,
+  IssuesViewLayout,
+} from '@/features/projects/components/issues-grid-controls'
 import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsTableSkeleton } from '@/design-system/data/projects-table'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { Callout } from '@/design-system/data/callout'
+import {
+  DataTableSkeleton,
+  type DataTableSkeletonColumn,
+} from '@/design-system/data/data-table-skeleton'
+import { ListViewPreferenceProvider } from '@/design-system/data/list-view-switcher'
+import { Page } from '@/design-system/layout/page'
 import { ProjectTabs } from '../_components/project-tabs.js'
-import { buildSaveableIssueFilter } from '@/features/projects/saved-views/work-filter'
+import {
+  buildProjectIssueViewSections,
+  buildSaveableIssueFilter,
+} from '@/features/projects/saved-views/work-filter'
 import { ProjectWorkTabs } from '@/features/projects/saved-views/project-work-tabs'
-import type { ListIssuesQuery } from '@876/projects/contracts'
+import { SavedViewsRail } from '@/features/projects/saved-views/saved-views-rail'
+
+const PROJECT_ISSUE_SKELETON_COLUMNS: DataTableSkeletonColumn[] = [
+  { label: 'Identifier' },
+  { label: 'Title' },
+  { label: 'Status', cell: 'badge' },
+  { label: 'Priority' },
+  { label: 'Assignee' },
+  { label: 'Updated' },
+]
 
 export default async function ProjectIssuesPage({
   params,
@@ -51,10 +76,15 @@ export default async function ProjectIssuesPage({
   if (projectResult.error?.code === 'projects/project-not-found') notFound()
   if (projectResult.error || !projectResult.data) {
     return (
-      <ProjectsNotice
-        title="Project could not be loaded"
-        description={projectResult.error?.message ?? 'Please try again.'}
-      />
+      <Page>
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Project could not be loaded"
+        >
+          {projectResult.error?.message ?? 'Please try again.'}
+        </Callout>
+      </Page>
     )
   }
 
@@ -67,15 +97,23 @@ export default async function ProjectIssuesPage({
   const savedViews = viewsResult.data?.data ?? []
   const currentView = search.view ?? 'all'
   const selectedTeamId = search.team || undefined
+  const selectedPriority: IssuePriority | undefined =
+    search.priority &&
+    ISSUE_PRIORITIES.includes(
+      search.priority as (typeof ISSUE_PRIORITIES)[number]
+    )
+      ? (search.priority as IssuePriority)
+      : undefined
 
   const baseQuery: ListIssuesQuery = {
     project: projectResult.data.id,
     limit: 25,
     startingAfter: search.cursor,
     ...(selectedTeamId ? { teamId: selectedTeamId } : {}),
+    ...(selectedPriority ? { priority: selectedPriority } : {}),
   }
 
-  let query: ListIssuesQuery = { ...baseQuery }
+  const query: ListIssuesQuery = { ...baseQuery }
 
   if (currentView === 'mine') {
     query.assignee = userId
@@ -125,7 +163,7 @@ export default async function ProjectIssuesPage({
   } else if (currentView !== 'all') {
     const saved = savedViews.find((v) => v.id === currentView)
     if (saved && saved.filters) {
-      query.filter = saved.filters as any
+      query.filter = saved.filters as ListIssuesQuery['filter']
     }
   }
 
@@ -133,51 +171,77 @@ export default async function ProjectIssuesPage({
   if (currentView && currentView !== 'all')
     pagingParams.set('view', currentView)
   if (selectedTeamId) pagingParams.set('team', selectedTeamId)
+  if (selectedPriority) pagingParams.set('priority', selectedPriority)
   const paginationHref = `/projects/${encodeURIComponent(
     projectResult.data.id
   )}/issues${pagingParams.size ? `?${pagingParams}` : ''}`
+  const canCreate = canAccess(access, 'issues.create')
+  const viewSections = buildProjectIssueViewSections(
+    projectResult.data.id,
+    savedViews,
+    { teamId: selectedTeamId, priority: selectedPriority }
+  )
 
   return (
-    <div className="projects-page">
-      <ProjectsPageHeader
-        title={`${projectResult.data.name} issues`}
-        actions={
-          canAccess(access, 'issues.create') ? (
-            <ProjectsButton
-              href={`/issues/new?project=${encodeURIComponent(
-                projectResult.data.id
-              )}`}
-            >
-              New issue
-            </ProjectsButton>
-          ) : null
-        }
-      />
+    <Page>
       <ProjectTabs projectId={projectResult.data.id} />
 
-      <div className="mt-4 flex flex-col gap-4">
-        <ProjectWorkTabs
-          projectId={projectResult.data.id}
-          currentView={currentView}
-          savedViews={savedViews}
-          participatingTeams={participatingTeams}
-          selectedTeamId={selectedTeamId}
-          currentFilters={buildSaveableIssueFilter({
-            filter: query.filter,
-            assignee: query.assignee,
-            team: query.teamId,
-          })}
-          canEdit={canAccess(access, 'issues.create')}
-        />
+      <div className="mt-4">
+        <ListViewPreferenceProvider
+          resource="project-issues.layout"
+          options={['list', 'grid']}
+          defaultView="list"
+        >
+          <IssuesGridControlsProvider>
+            <ProjectWorkTabs
+              title={`${projectResult.data.name} issues`}
+              projectId={projectResult.data.id}
+              currentView={currentView}
+              savedViews={savedViews}
+              participatingTeams={participatingTeams}
+              selectedTeamId={selectedTeamId}
+              selectedPriority={selectedPriority}
+              currentFilters={buildSaveableIssueFilter({
+                filter: query.filter,
+                assignee: query.assignee,
+                team: query.teamId,
+                priority: query.priority,
+              })}
+              canEdit={canCreate}
+              newIssueHref={
+                canCreate
+                  ? `/issues/new?project=${encodeURIComponent(projectResult.data.id)}`
+                  : undefined
+              }
+            />
 
-        <Suspense fallback={<ProjectsTableSkeleton rows={8} columns={7} />}>
-          <IssuesData
-            query={query}
-            groupBy="none"
-            paginationHref={paginationHref}
-          />
-        </Suspense>
+            <IssuesViewLayout
+              savedViewsRail={
+                <SavedViewsRail
+                  sections={viewSections}
+                  activeValue={currentView}
+                  label="Project issue views"
+                />
+              }
+            >
+              <Suspense
+                fallback={
+                  <DataTableSkeleton
+                    columns={PROJECT_ISSUE_SKELETON_COLUMNS}
+                    card={false}
+                  />
+                }
+              >
+                <IssuesData
+                  query={query}
+                  groupBy="none"
+                  paginationHref={paginationHref}
+                />
+              </Suspense>
+            </IssuesViewLayout>
+          </IssuesGridControlsProvider>
+        </ListViewPreferenceProvider>
       </div>
-    </div>
+    </Page>
   )
 }

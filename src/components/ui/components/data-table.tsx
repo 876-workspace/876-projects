@@ -17,11 +17,11 @@ import {
 
 import { ChevronRight } from '../icons.js'
 import { cn } from '../lib/utils.js'
+import type { TableDensity } from '@/design-system/data/table-density'
 import {
-  useTableDensity,
-  type TableDensity,
-} from '@/design-system/data/table-density'
-import { TableDensityToggle } from '@/design-system/data/table-density-toggle'
+  DensityControl,
+  useListDensity,
+} from '@/components/patterns/density-control'
 import { Checkbox } from './checkbox.js'
 import {
   Table,
@@ -176,13 +176,13 @@ function DataTable<TData extends RowData>({
   enableRowSelection = false,
   onRowSelectionChange,
 }: DataTableProps<TData>) {
-  const [storedDensity, setStoredDensity] = useTableDensity(
+  const [storedDensity, setStoredDensity] = useListDensity(
     densityKey ?? '__default__',
     densityProp
   )
   const density = densityKey ? storedDensity : densityProp
   const densitySwitch = densityKey ? (
-    <TableDensityToggle value={storedDensity} onChange={setStoredDensity} />
+    <DensityControl value={storedDensity} onChange={setStoredDensity} />
   ) : null
   const tools =
     toolbar || densitySwitch ? (

@@ -30,8 +30,8 @@ import {
   UsersIcon,
 } from '@/components/ui/icons'
 
-import { DestinationIcon } from './destination-icon.js'
-import { destinationFor } from './destinations.js'
+import { DestinationIcon } from '@/design-system/navigation/destination-icon'
+import { destinationFor } from '@/design-system/navigation/destinations'
 
 /**
  * Resolves serializable navigation and settings icon keys here, rather than

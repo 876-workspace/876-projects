@@ -3,14 +3,13 @@
 import type { Cycle, Project } from '@876/projects/contracts'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
-
-import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
-import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { cyclesClient } from '@/lib/client/cycles'
+import { Callout } from '@/design-system/data/callout'
+import { FormRow } from '@/design-system/forms/form-row'
+import { NativeSelect } from '@/design-system/forms/native-select'
+import { Input } from '@/design-system/forms/input'
+import { Textarea } from '@/design-system/forms/textarea'
+import { Button } from '@/design-system/primitives/button'
 
 type Props =
   | {
@@ -106,14 +105,17 @@ export function CycleForm(props: Props) {
       aria-label={editing ? 'Edit cycle' : 'New cycle'}
     >
       {error ? (
-        <ProjectsNotice
-          title="The cycle could not be saved"
-          description={error.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="The cycle could not be saved"
+        >
+          {error.message}
+        </Callout>
       ) : null}
 
-      <ProjectsFormRow label="Project" htmlFor="cycle-project">
-        <ProjectsNativeSelect
+      <FormRow label="Project" htmlFor="cycle-project">
+        <NativeSelect
           id="cycle-project"
           value={projectId}
           onChange={(event) => setProjectId(event.target.value)}
@@ -125,71 +127,71 @@ export function CycleForm(props: Props) {
               {project.name}
             </option>
           ))}
-        </ProjectsNativeSelect>
-      </ProjectsFormRow>
+        </NativeSelect>
+      </FormRow>
 
-      <ProjectsFormRow label="Name" htmlFor="cycle-name" required>
-        <ProjectsInput
+      <FormRow label="Name" htmlFor="cycle-name" required>
+        <Input
           id="cycle-name"
           value={name}
           onChange={(event) => setName(event.target.value)}
           placeholder="Sprint 12"
           autoFocus
         />
-      </ProjectsFormRow>
+      </FormRow>
 
-      <ProjectsFormRow label="Description" htmlFor="cycle-description">
-        <ProjectsTextarea
+      <FormRow label="Description" htmlFor="cycle-description">
+        <Textarea
           id="cycle-description"
           value={description}
           onChange={(event) => setDescription(event.target.value)}
           rows={4}
         />
-      </ProjectsFormRow>
+      </FormRow>
 
-      <ProjectsFormRow label="Focus" htmlFor="cycle-focus">
-        <ProjectsTextarea
+      <FormRow label="Focus" htmlFor="cycle-focus">
+        <Textarea
           id="cycle-focus"
           value={focus}
           onChange={(event) => setGoal(event.target.value)}
           rows={3}
         />
-      </ProjectsFormRow>
+      </FormRow>
 
       <div className="grid gap-5 sm:grid-cols-2">
-        <ProjectsFormRow label="Starts" htmlFor="cycle-starts-at" required>
-          <ProjectsInput
+        <FormRow label="Starts" htmlFor="cycle-starts-at" required>
+          <Input
             id="cycle-starts-at"
             type="date"
             value={startsAt}
             onChange={(event) => setStartsAt(event.target.value)}
           />
-        </ProjectsFormRow>
-        <ProjectsFormRow label="Ends" htmlFor="cycle-ends-at" required>
-          <ProjectsInput
+        </FormRow>
+        <FormRow label="Ends" htmlFor="cycle-ends-at" required>
+          <Input
             id="cycle-ends-at"
             type="date"
             value={endsAt}
             onChange={(event) => setEndsAt(event.target.value)}
           />
-        </ProjectsFormRow>
+        </FormRow>
       </div>
 
       <div className="flex justify-end gap-2 pt-2">
-        <ProjectsButton
+        <Button
           type="button"
           variant="secondary"
           onClick={() => router.back()}
           disabled={pending}
         >
           Cancel
-        </ProjectsButton>
-        <ProjectsButton
+        </Button>
+        <Button
           type="submit"
           disabled={!name.trim() || !startsAt || !endsAt || pending}
         >
           {pending ? 'Saving…' : editing ? 'Edit' : 'Add'}
-        </ProjectsButton>
+        </Button>
       </div>
     </form>
   )

@@ -29,7 +29,7 @@ export function ReasoningChip({ effort }: { effort: string }) {
       data-ordinal={reasoningEffortOrdinal(effort)}
       aria-label={`Reasoning effort: ${label}`}
       title={`Reasoning effort: ${label}`}
-      className="bg-surface-2 text-fg-muted text-tiny inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full ps-1.5 pe-2.5"
+      className="bg-filled text-fg-muted text-caption inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full ps-1.5 pe-2.5"
     >
       <svg aria-hidden viewBox="0 0 14 14" className="size-3.5 shrink-0">
         <circle
@@ -175,7 +175,7 @@ export function AgentAvatar({
         <span
           className={cn(
             'ring-card relative size-2.5 rounded-full ring-2',
-            execution.live ? 'bg-good' : 'bg-fg-subtle'
+            execution.live ? 'bg-good' : 'bg-fg-muted'
           )}
         />
       </span>
@@ -315,7 +315,7 @@ export function CurrentTaskLine({
         aria-hidden
         className={cn(
           'size-1.5 shrink-0 rounded-full',
-          live ? 'bg-good live-delivery-breathe' : 'bg-fg-subtle'
+          live ? 'bg-good live-delivery-breathe' : 'bg-fg-muted'
         )}
       />
       <span
@@ -327,7 +327,7 @@ export function CurrentTaskLine({
         <time
           suppressHydrationWarning
           dateTime={new Date(at * 1000).toISOString()}
-          className="text-fg-subtle shrink-0 text-xs tabular-nums"
+          className="text-fg-muted shrink-0 text-xs tabular-nums"
         >
           · {formatCompactRelativeTime(at, now)}
         </time>

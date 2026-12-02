@@ -6,12 +6,18 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import {
+  Page,
+  PageBack,
+  PageDescription,
+  PageHeader,
+  PageTitle,
+} from '@/design-system/layout/page'
 import { ProjectBreadcrumb } from '../../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../../_components/project-tabs.js'
 import { DecisionRecordView } from '@/features/decisions/decision-record-view'
 import { loadAllGlossaryTerms } from '@/features/glossary/load-glossary-terms'
+import { Callout } from '@/design-system/data/callout'
 
 export async function generateMetadata({
   params,
@@ -37,10 +43,9 @@ export default async function ProjectDecisionPage({
   if (projectResult.error?.code === 'projects/project-not-found') notFound()
   if (projectResult.error || !projectResult.data) {
     return (
-      <ProjectsNotice
-        title="Project could not be loaded"
-        description={projectResult.error?.message ?? 'Please try again.'}
-      />
+      <Callout tone="negative" role="alert" label="Project could not be loaded">
+        {projectResult.error?.message ?? 'Please try again.'}
+      </Callout>
     )
   }
   const id = projectResult.data.id
@@ -58,15 +63,22 @@ export default async function ProjectDecisionPage({
   const failed = references.error ?? history.error ?? impact.error
   if (failed || !references.data || !history.data || !impact.data) {
     return (
-      <ProjectsNotice
-        title="Decision could not be loaded"
-        description={failed?.message ?? 'Please try again.'}
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="Decision could not be loaded"
+      >
+        {failed?.message ?? 'Please try again.'}
+      </Callout>
     )
   }
 
   return (
-    <div className="projects-page">
+    <Page>
+      <PageBack
+        href={`/projects/${encodeURIComponent(projectId)}/decisions`}
+        label="Decisions"
+      />
       <ProjectBreadcrumb
         projectId={projectId}
         section={{
@@ -75,11 +87,11 @@ export default async function ProjectDecisionPage({
         }}
       />
       <ProjectTabs projectId={projectId} />
-      <ProjectsPageHeader
-        title={`${decision.data.displayId ?? 'Decision'} ${decision.data.title}`}
-        description={`${projectResult.data.name} decision record`}
-      />
-      <div className="mt-4">
+      <PageHeader>
+        <PageTitle>{`${decision.data.displayId ?? 'Decision'} ${decision.data.title}`}</PageTitle>
+        <PageDescription>{`${projectResult.data.name} decision record`}</PageDescription>
+      </PageHeader>
+      <div>
         <DecisionRecordView
           projectId={projectId}
           decision={decision.data}
@@ -89,6 +101,6 @@ export default async function ProjectDecisionPage({
           glossaryTerms={glossaryTerms}
         />
       </div>
-    </div>
+    </Page>
   )
 }

@@ -1,12 +1,9 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import {
-  diffBriefRevisions,
-  type BriefRevision,
-} from '@876/projects/contracts'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { diffBriefRevisions, type BriefRevision } from '@876/projects/contracts'
 import { formatDate } from '@/features/projects/format-date'
+import { Card } from '@/design-system/data/card'
 
 export type BriefRevisionDiffProps = {
   revisions: BriefRevision[]
@@ -48,7 +45,7 @@ export function BriefRevisionDiff({
 
   if (orderedAsc.length === 0) {
     return (
-      <ProjectsCard className="p-4">
+      <Card className="p-4">
         {loadError ? (
           <p role="alert" className="text-bad text-small">
             {loadError}
@@ -56,13 +53,13 @@ export function BriefRevisionDiff({
         ) : (
           <p className="text-fg-muted text-small">No revisions recorded.</p>
         )}
-      </ProjectsCard>
+      </Card>
     )
   }
 
   return (
     <div className="flex flex-col gap-4">
-      <ProjectsCard className="p-4">
+      <Card className="p-4">
         <ol
           aria-label="Revision history"
           className="divide-line flex flex-col divide-y"
@@ -105,10 +102,10 @@ export function BriefRevisionDiff({
             )
           })}
         </ol>
-      </ProjectsCard>
+      </Card>
 
       {orderedAsc.length >= 2 ? (
-        <ProjectsCard className="flex flex-col gap-4 p-4">
+        <Card className="flex flex-col gap-4 p-4">
           <div className="flex flex-wrap items-center gap-3">
             <label className="text-caption text-fg-muted flex items-center gap-2">
               <span>Compare</span>
@@ -118,7 +115,7 @@ export function BriefRevisionDiff({
                 onChange={(event) =>
                   setFromRevision(Number(event.target.value))
                 }
-                className="border-line bg-surface text-fg rounded-control border px-2 py-1 text-xs"
+                className="border-line bg-raised text-fg rounded-control border px-2 py-1 text-xs"
               >
                 {orderedAsc.map((rev) => (
                   <option key={rev.id} value={rev.revision}>
@@ -133,7 +130,7 @@ export function BriefRevisionDiff({
                 aria-label="To revision"
                 value={toRecord?.revision ?? defaultTo}
                 onChange={(event) => setToRevision(Number(event.target.value))}
-                className="border-line bg-surface text-fg rounded-control border px-2 py-1 text-xs"
+                className="border-line bg-raised text-fg rounded-control border px-2 py-1 text-xs"
               >
                 {orderedAsc.map((rev) => (
                   <option key={rev.id} value={rev.revision}>
@@ -187,7 +184,10 @@ export function BriefRevisionDiff({
                     </code>
                   ))}
                   {diff.scopePaths.added.map((path) => (
-                    <code key={`scope-add-${path}`} className="text-good text-xs">
+                    <code
+                      key={`scope-add-${path}`}
+                      className="text-good text-xs"
+                    >
                       +{path}
                     </code>
                   ))}
@@ -219,7 +219,7 @@ export function BriefRevisionDiff({
               {diff.fieldsChanged.includes('bodyMarkdown') ? (
                 <pre
                   aria-label="Revision body diff"
-                  className="border-line bg-surface-subtle max-h-96 overflow-auto rounded-control border p-3 font-mono text-xs leading-5"
+                  className="border-line bg-surface-subtle rounded-control max-h-96 overflow-auto border p-3 font-mono text-xs leading-5"
                 >
                   {diff.bodyLines.map((line, index) => (
                     <div
@@ -243,7 +243,7 @@ export function BriefRevisionDiff({
               ) : null}
             </div>
           ) : null}
-        </ProjectsCard>
+        </Card>
       ) : null}
     </div>
   )

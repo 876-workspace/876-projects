@@ -7,7 +7,8 @@ import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
+import { Page, PageBack } from '@/design-system/layout/page'
+import { Skeleton } from '@/design-system/data/skeleton'
 
 export const metadata: Metadata = { title: 'Run report' }
 
@@ -21,8 +22,9 @@ export default async function DeliveryReportPage({
   await requireAppAccess({ module: 'delivery', permission: 'delivery.view' })
   const { orgId, userId } = await requireProjectsContext()
   return (
-    <div className="projects-page">
-      <p className="projects-eyebrow">
+    <Page>
+      <PageBack href="/reports/runs" label="Run reports" />
+      <p className="text-fg-muted text-caption font-medium max-md:hidden">
         <Link href="/reports/runs" className="hover:text-fg">
           Run reports
         </Link>
@@ -34,18 +36,17 @@ export default async function DeliveryReportPage({
             aria-label="Loading run report"
             aria-hidden="true"
           >
-            <ProjectsSkeleton className="h-10" />
-            <ProjectsSkeleton className="h-52" />
+            <Skeleton className="h-10" />
+            <Skeleton className="h-52" />
           </div>
         }
       >
         <ReportDetailData
           orgId={orgId}
-
           params={params}
           searchParams={searchParams}
         />
       </Suspense>
-    </div>
+    </Page>
   )
 }

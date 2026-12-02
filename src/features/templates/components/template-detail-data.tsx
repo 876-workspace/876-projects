@@ -1,7 +1,9 @@
 import Link from 'next/link'
 import { DetailHero } from '@/components/patterns/detail/detail-hero'
-import { DropdownMenu, DropdownMenuTrigger } from '@/components/ui/components/dropdown-menu'
-import { DocumentDuplicateIcon, MoreHorizontalIcon } from '@/components/ui/icons'
+import {
+  DocumentDuplicateIcon,
+  MoreHorizontalIcon,
+} from '@/components/ui/icons'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 
@@ -13,13 +15,15 @@ import { TemplateVersionTable } from './template-version-table.js'
 import { formatDateInput, parseDateInput, todaySeconds } from '@/lib/date-input'
 import { projects } from '@/lib/clients/projects'
 import { IconTile } from '@/design-system/primitives/icon-tile'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { Callout } from '@/design-system/data/callout'
+import { buttonVariants } from '@/design-system/primitives/button'
 import {
-  ProjectsMenuContent,
-  ProjectsMenuItem,
-} from '@/design-system/primitives/projects-menu'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/design-system/overlays/dropdown-menu'
+import { Skeleton } from '@/design-system/data/skeleton'
 
 export async function TemplateDetailData({
   orgId,
@@ -38,12 +42,13 @@ export async function TemplateDetailData({
   if (templateResult.error?.code === 'projects/template-not-found') notFound()
   if (templateResult.error || !templateResult.data)
     return (
-      <ProjectsNotice
-        title="The template could not be loaded"
-        description={
-          templateResult.error?.message ?? 'The template could not be loaded.'
-        }
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="The template could not be loaded"
+      >
+        {templateResult.error?.message ?? 'The template could not be loaded.'}
+      </Callout>
     )
 
   const template = templateResult.data
@@ -65,33 +70,37 @@ export async function TemplateDetailData({
           facts={[template.key]}
           actions={
             <>
-              <ProjectsButton
+              <Link
                 href={`${FROM_TEMPLATE_PATH}?templateId=${encodeURIComponent(template.id)}&start=${formatDateInput(startDate)}`}
+                className={buttonVariants()}
               >
                 Use
-              </ProjectsButton>
+              </Link>
               <DropdownMenuTrigger
                 aria-label="More actions"
                 title="More actions"
-                className="border-line-strong bg-raised hover:bg-hover focus-visible:outline-info rounded-pill inline-flex size-control-sm cursor-pointer items-center justify-center border focus-visible:outline-2 focus-visible:outline-offset-2"
+                className="border-line-strong bg-raised hover:bg-hover focus-visible:outline-info rounded-pill size-control-sm inline-flex cursor-pointer items-center justify-center border focus-visible:outline-2 focus-visible:outline-offset-2"
               >
                 <MoreHorizontalIcon aria-hidden="true" className="size-4" />
               </DropdownMenuTrigger>
             </>
           }
         />
-        <ProjectsMenuContent align="end">
-          <ProjectsMenuItem render={<Link href={`${basePath}/edit`} />}>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem render={<Link href={`${basePath}/edit`} />}>
             Edit
-          </ProjectsMenuItem>
-        </ProjectsMenuContent>
+          </DropdownMenuItem>
+        </DropdownMenuContent>
       </DropdownMenu>
 
       {versionsResult.error ? (
-        <ProjectsNotice
-          title="The versions could not be loaded"
-          description={versionsResult.error.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="The versions could not be loaded"
+        >
+          {versionsResult.error.message}
+        </Callout>
       ) : null}
 
       <ProjectsTemplateSummary template={template} />
@@ -102,7 +111,7 @@ export async function TemplateDetailData({
         startDate={formatDateInput(startDate)}
       />
 
-      <Suspense fallback={<ProjectsSkeleton className="h-64" />}>
+      <Suspense fallback={<Skeleton className="h-64" />}>
         <TemplatePreviewData
           orgId={orgId}
           templateId={template.id}

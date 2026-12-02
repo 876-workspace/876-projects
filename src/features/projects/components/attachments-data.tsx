@@ -11,7 +11,7 @@ import {
 } from '@/types/attachments'
 import { PROJECTS_APP_SLUG } from '@/lib/projects-app'
 import { storage } from '@/lib/clients/storage'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { Callout } from '@/design-system/data/callout'
 
 type AttachmentError = { code: string; message: string }
 
@@ -136,12 +136,13 @@ export async function AttachmentsData({
 
   if (listed.error || !listed.data)
     return (
-      <ProjectsNotice
-        title="Attachments could not be loaded"
-        description={
-          listed.error?.message ?? 'The Storage response was unavailable.'
-        }
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="Attachments could not be loaded"
+      >
+        {listed.error?.message ?? 'The Storage response was unavailable.'}
+      </Callout>
     )
 
   const rows = await Promise.all(
@@ -182,10 +183,13 @@ export async function AttachmentsData({
   return (
     <>
       {existing.error ? (
-        <ProjectsNotice
-          title="Existing files could not be loaded"
-          description={existing.error.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Existing files could not be loaded"
+        >
+          {existing.error.message}
+        </Callout>
       ) : null}
       <AttachmentsPanel
         resourceType={resourceType}

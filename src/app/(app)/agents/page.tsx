@@ -4,7 +4,7 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { Page as PageContainer } from '@/design-system/layout/page'
 import { AgentsPage } from '@/features/agents/agents-page'
 import { AGENTS_FLAG } from '@/lib/features'
 
@@ -42,12 +42,10 @@ export default async function Page({
     ? (liveViewPref.value as string[])
     : undefined
   return (
-    <div className="projects-page pb-20">
-      <ProjectsPageHeader
+    <PageContainer className="pb-20">
+      <AgentsPage
         title="Agents"
         description="Follow agent sessions, workers and plan progress."
-      />
-      <AgentsPage
         initialSelectedId={session}
         initialSessions={result.data?.sessions ?? []}
         initialError={Boolean(result.error)}
@@ -56,6 +54,6 @@ export default async function Page({
         initialFleet={fleetResult.data ?? null}
         viewer={{ id: userId }}
       />
-    </div>
+    </PageContainer>
   )
 }

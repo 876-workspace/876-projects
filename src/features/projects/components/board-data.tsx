@@ -10,10 +10,9 @@ import { loadMemberLabels } from '@/features/projects/member-labels'
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import {
-  ProjectsBoard,
-  ProjectsBoardCard,
-} from '@/design-system/data/projects-board'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+  IssueBoard,
+  IssueBoardCard,
+} from './issue-board.js'
 import type { IssueGroupBy } from '@/types/issues'
 
 import { BoardDragBoard } from './board-drag-board.js'
@@ -23,6 +22,7 @@ import { IssueSelectionBar } from './issue-selection-bar.js'
 import { IssueSelectionCommands } from './issue-selection-commands.js'
 import { IssueBulkActions } from './issue-bulk-actions.js'
 import { IssueBoardSelectAll } from './issue-board-selection.js'
+import { Callout } from '@/design-system/data/callout'
 
 export async function BoardData({
   query,
@@ -56,9 +56,7 @@ export async function BoardData({
         ? { ...issue, claims: claimsByIssue.get(issue.id) }
         : issue
     )
-    .filter(
-    (issue) => display.showSubIssues || !issue.parentIssueId
-  )
+    .filter((issue) => display.showSubIssues || !issue.parentIssueId)
   const loadError =
     result.error ??
     statesResult.error ??
@@ -91,10 +89,13 @@ export async function BoardData({
       <div className="flex flex-col gap-3">
         <IssueBoardSelectAll ids={visibleRows.map((issue) => issue.id)} />
         {loadError ? (
-          <ProjectsNotice
-            title="Some board data could not be loaded"
-            description={loadError.message}
-          />
+          <Callout
+            tone="negative"
+            role="alert"
+            label="Some board data could not be loaded"
+          >
+            {loadError.message}
+          </Callout>
         ) : null}
         {groupBy === 'status' || groupBy === 'none' ? (
           <BoardDragBoard
@@ -108,13 +109,13 @@ export async function BoardData({
             showEmptyGroups={display.showEmptyGroups}
           />
         ) : (
-          <ProjectsBoard
+          <IssueBoard
             groups={groups}
             issuesHref="/issues"
             assigneeLabels={members.labels}
             properties={display.properties}
             renderCard={(issue) => (
-              <ProjectsBoardCard
+              <IssueBoardCard
                 issue={issue}
                 issuesHref="/issues"
                 assigneeLabels={members.labels}

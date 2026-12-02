@@ -6,16 +6,16 @@
  * from the client file throws at runtime. Import from here in server code;
  * the client switcher component re-exports the same values for convenience.
  */
-export type ListView = 'table' | 'list' | 'cards'
+export type ListView = 'table' | 'list' | 'cards' | 'grid'
 
 export const ALL_LIST_VIEWS: readonly ListView[] = ['table', 'list', 'cards']
 
-/** Resolve a `?view=` value into a supported {@link ListView}, defaulting to `'table'`. */
+/** Resolve a `?view=` value into a supported {@link ListView}, defaulting to the first option (`'table'` by default). */
 export function resolveListView(
   value: string | undefined,
   options: readonly ListView[] = ALL_LIST_VIEWS
 ): ListView {
   return value && (options as readonly string[]).includes(value)
     ? (value as ListView)
-    : 'table'
+    : (options[0] ?? 'table')
 }

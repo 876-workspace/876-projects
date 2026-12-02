@@ -6,13 +6,13 @@ import { useState, type FormEvent } from 'react'
 
 import { importJobsClient } from '@/lib/client'
 import { MAX_IMPORT_BYTES } from '@/types/integrations'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsFieldLabel } from '@/design-system/primitives/projects-field-label'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { LinearApiImportForm } from './linear-api-import-form.js'
+import { Label } from '@/design-system/forms/label'
+import { NativeSelect } from '@/design-system/forms/native-select'
+import { Callout } from '@/design-system/data/callout'
+import { Input } from '@/design-system/forms/input'
+import { Button } from '@/design-system/primitives/button'
 
 const LINEAR_API = 'linear-api'
 
@@ -42,7 +42,9 @@ export function ImportUploadForm({ sources }: Props) {
     const data = new FormData(form)
     const source = String(data.get('source') ?? '')
     const projectId = String(data.get('projectId') ?? '').trim()
-    const linearWorkspaceSlug = String(data.get('linearWorkspaceSlug') ?? '').trim()
+    const linearWorkspaceSlug = String(
+      data.get('linearWorkspaceSlug') ?? ''
+    ).trim()
     const input = form.querySelector<HTMLInputElement>('input[type="file"]')
     const file = input?.files?.[0]
     if (source === '' || !file) {
@@ -109,8 +111,8 @@ export function ImportUploadForm({ sources }: Props) {
 
   const sourceSelect = (
     <div>
-      <ProjectsFieldLabel htmlFor="import-source">Source</ProjectsFieldLabel>
-      <ProjectsNativeSelect
+      <Label htmlFor="import-source">Source</Label>
+      <NativeSelect
         id="import-source"
         name="source"
         value={selected}
@@ -125,7 +127,7 @@ export function ImportUploadForm({ sources }: Props) {
           </option>
         ))}
         <option value={LINEAR_API}>Linear (API)</option>
-      </ProjectsNativeSelect>
+      </NativeSelect>
     </div>
   )
 
@@ -140,17 +142,14 @@ export function ImportUploadForm({ sources }: Props) {
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
       {error ? (
-        <ProjectsNotice
-          title="Import not started"
-          description={error.message}
-        />
+        <Callout tone="negative" role="alert" label="Import not started">
+          {error.message}
+        </Callout>
       ) : null}
       {sourceSelect}
       <div>
-        <ProjectsFieldLabel htmlFor="import-project">
-          Project ID (optional)
-        </ProjectsFieldLabel>
-        <ProjectsInput
+        <Label htmlFor="import-project">Project ID (optional)</Label>
+        <Input
           id="import-project"
           name="projectId"
           placeholder="Leave empty to decide per row"
@@ -159,10 +158,10 @@ export function ImportUploadForm({ sources }: Props) {
       </div>
       {selected === 'linear-csv' ? (
         <div>
-          <ProjectsFieldLabel htmlFor="import-linear-slug">
+          <Label htmlFor="import-linear-slug">
             Linear workspace slug (optional)
-          </ProjectsFieldLabel>
-          <ProjectsInput
+          </Label>
+          <Input
             id="import-linear-slug"
             name="linearWorkspaceSlug"
             placeholder="acme, from linear.app/acme; links need it"
@@ -171,10 +170,8 @@ export function ImportUploadForm({ sources }: Props) {
         </div>
       ) : null}
       <div>
-        <ProjectsFieldLabel htmlFor="import-file">
-          File (5 MB or smaller)
-        </ProjectsFieldLabel>
-        <ProjectsInput
+        <Label htmlFor="import-file">File (5 MB or smaller)</Label>
+        <Input
           id="import-file"
           name="file"
           type="file"
@@ -182,9 +179,9 @@ export function ImportUploadForm({ sources }: Props) {
         />
       </div>
       <div>
-        <ProjectsButton type="submit" disabled={pending}>
+        <Button type="submit" disabled={pending}>
           {pending ? 'Uploading…' : 'Upload and preview'}
-        </ProjectsButton>
+        </Button>
       </div>
     </form>
   )

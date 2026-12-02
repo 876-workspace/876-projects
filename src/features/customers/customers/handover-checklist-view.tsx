@@ -248,7 +248,7 @@ export function HandoverChecklistView({
       </div>
 
       <div
-        className="rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-xs"
+        className="border-warn-line bg-warn-soft rounded-md border p-3 text-xs"
         data-testid="handover-vault-pointer-policy"
       >
         <strong>D19 security policy:</strong> Credential handover items accept{' '}
@@ -278,7 +278,7 @@ export function HandoverChecklistView({
                     {formatHandoverCategory(category)} ({categoryItems.length})
                   </h4>
                   {category === 'credentials' ? (
-                    <span className="text-xs text-amber-700 dark:text-amber-300">
+                    <span className="text-warn-fg text-xs">
                       Vault pointers only — never raw secrets/passwords
                     </span>
                   ) : null}
@@ -415,7 +415,7 @@ export function HandoverChecklistView({
         </div>
 
         {approvalStale ? (
-          <p className="text-xs text-amber-700 dark:text-amber-300">
+          <p className="text-warn-fg text-xs">
             The handover checklist changed after approval hash{' '}
             <code>{handoverApproval.subjectHash}</code>. Request a fresh
             approval for the current state.

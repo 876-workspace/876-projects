@@ -8,7 +8,7 @@ import {
   type DocsProjectConfig,
 } from '@876/projects/contracts'
 import { client } from '@/lib/client'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { Button } from '@/design-system/primitives/button'
 
 const LABELS: Record<DocsArchetype, string> = {
   'api-first': 'API-first',
@@ -103,9 +103,9 @@ export function DocsCategorySettings({
         Categories: {uniqueGroups.length ? uniqueGroups.join(' · ') : 'none'}
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-3">
-        <ProjectsButton type="button" disabled={busy} onClick={save}>
+        <Button type="button" disabled={busy} onClick={save}>
           {busy ? 'Saving…' : 'Save categories'}
-        </ProjectsButton>
+        </Button>
         {message ? (
           <p role="status" className="text-fg-muted text-caption">
             {message}

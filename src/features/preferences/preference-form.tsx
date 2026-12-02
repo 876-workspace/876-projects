@@ -3,9 +3,9 @@ import type {
   PreferenceScopeType,
   ResolvedPreference,
 } from '@876/projects'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
 import { PreferenceRow } from './preference-row.js'
+import { SectionHeading } from '@/components/patterns/section'
+import { Card } from '@/design-system/data/card'
 
 const GROUP_HEADINGS: Record<string, string> = {
   planning: 'Planning',
@@ -66,8 +66,8 @@ export function PreferenceForm({
 
         return (
           <div key={group} className="flex flex-col gap-2">
-            <ProjectsSectionHeading title={heading} />
-            <ProjectsCard padding={false}>
+            <SectionHeading title={heading} />
+            <Card className="gap-0 py-0">
               <ul className="divide-line divide-y">
                 {groupDefs.map((def) => {
                   const resolved = values.find((v) => v.key === def.key)
@@ -83,7 +83,7 @@ export function PreferenceForm({
                   )
                 })}
               </ul>
-            </ProjectsCard>
+            </Card>
           </div>
         )
       })}

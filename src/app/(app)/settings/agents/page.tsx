@@ -5,9 +5,13 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import {
+  PageDescription,
+  PageHeader,
+  PageTitle,
+} from '@/design-system/layout/page'
 import { PreferenceForm } from '@/features/preferences/preference-form'
+import { Callout } from '@/design-system/data/callout'
 
 export const metadata = { title: 'Agents & planning' }
 
@@ -26,15 +30,21 @@ export default async function AgentsSettingsPage({
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <ProjectsPageHeader
-        title="Agents & planning"
-        description="How agents plan, write, delegate and use AI in this organization. Your own instructions and repository instructions always come first."
-      />
+      <PageHeader>
+        <PageTitle>Agents &amp; planning</PageTitle>
+        <PageDescription>
+          How agents plan, write, delegate and use AI in this organization. Your
+          own instructions and repository instructions always come first.
+        </PageDescription>
+      </PageHeader>
       {error ? (
-        <ProjectsNotice
-          title="Preference could not be saved"
-          description={error}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Preference could not be saved"
+        >
+          {error}
+        </Callout>
       ) : null}
       <Suspense fallback={null}>
         <AgentsSettingsData orgId={orgId} canEdit={canEdit} />
@@ -57,19 +67,25 @@ async function AgentsSettingsData({
 
   if (defsResult.error) {
     return (
-      <ProjectsNotice
-        title="Settings could not be loaded"
-        description={defsResult.error.message}
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="Settings could not be loaded"
+      >
+        {defsResult.error.message}
+      </Callout>
     )
   }
 
   if (valsResult.error) {
     return (
-      <ProjectsNotice
-        title="Settings could not be loaded"
-        description={valsResult.error.message}
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="Settings could not be loaded"
+      >
+        {valsResult.error.message}
+      </Callout>
     )
   }
 

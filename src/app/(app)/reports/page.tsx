@@ -12,11 +12,28 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { resolvePeriod } from '@/lib/period'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
-import { ProjectsTableSkeleton } from '@/design-system/data/projects-table'
+import {
+  DataTableSkeleton,
+  type DataTableSkeletonColumn,
+} from '@/design-system/data/data-table-skeleton'
+import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { Page } from '@/design-system/layout/page'
 
 export const metadata: Metadata = { title: 'Reports' }
+
+const HEALTH_SKELETON_COLUMNS: DataTableSkeletonColumn[] = [
+  { label: 'Project' },
+  { label: 'Health', cell: 'badge' },
+  { label: 'Progress' },
+  { label: 'Overdue' },
+  { label: 'Budget used' },
+]
+
+const WORK_SKELETON_COLUMNS: DataTableSkeletonColumn[] = [
+  { label: 'Project' },
+  { label: 'Completed' },
+  { label: 'Overdue' },
+]
 
 type Props = {
   searchParams: Promise<{ from?: string; to?: string }>
@@ -28,41 +45,43 @@ export default async function ReportsPage({ searchParams }: Props) {
   const period = resolvePeriod(await searchParams)
 
   return (
-    <div className="projects-page">
-      <ProjectsPageHeader
+    <Page>
+      <ResourceToolbar
         title="Reports"
         description="Project health and work analytics for the selected period."
+        controls={
+          <>
+            <ReportPeriodNav
+              basePath="/reports"
+              from={period.from}
+              to={period.to}
+            />
+            <CsvExportLink
+              href={csvExportHref('work', { period })}
+              download="work-report.csv"
+              label="Export"
+            />
+          </>
+        }
       />
 
       <div className="flex flex-col gap-5">
-        <ReportPeriodNav
-          basePath="/reports"
-          from={period.from}
-          to={period.to}
-        />
         <ReportLinks current={null} period={period} />
 
-        <ProjectsTableCard
-          title="Project health"
-          toolbar={
-            <CsvExportLink
-              href={csvExportHref('health')}
-              download="health-report.csv"
-            />
-          }
+        <Suspense
+          fallback={<DataTableSkeleton columns={HEALTH_SKELETON_COLUMNS} />}
         >
-          <Suspense fallback={<ProjectsTableSkeleton rows={5} columns={5} />}>
-            <HealthReportData
-              orgId={orgId}
-              userId={userId}
-              projectHrefBase="/projects"
-            />
-          </Suspense>
-        </ProjectsTableCard>
+          <HealthReportData
+            orgId={orgId}
+            userId={userId}
+            projectHrefBase="/projects"
+            exportHref={csvExportHref('health')}
+          />
+        </Suspense>
 
         <section aria-labelledby="reports-work" className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 id="reports-work" className="text-fg text-small font-medium">
+            <h2 id="reports-work" className="text-fg text-heading font-medium">
               Work in this period
             </h2>
             <CsvExportLink
@@ -72,15 +91,13 @@ export default async function ReportsPage({ searchParams }: Props) {
           </div>
           <Suspense
             fallback={
-              <div className="border-line min-w-0 overflow-x-auto border-y">
-                <ProjectsTableSkeleton rows={4} columns={3} />
-              </div>
+              <DataTableSkeleton columns={WORK_SKELETON_COLUMNS} rows={4} />
             }
           >
             <WorkReportData orgId={orgId} userId={userId} period={period} />
           </Suspense>
         </section>
       </div>
-    </div>
+    </Page>
   )
 }

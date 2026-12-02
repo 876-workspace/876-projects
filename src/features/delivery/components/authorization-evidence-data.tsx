@@ -1,6 +1,6 @@
 import 'server-only'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { Callout } from '@/design-system/data/callout'
 
 export async function AuthorizationEvidenceData({
   orgId,
@@ -27,12 +27,14 @@ export async function AuthorizationEvidenceData({
       {results.map((result, index) => {
         if (result.error)
           return (
-            <ProjectsNotice
-              key={sessionIds[index]}
+            <Callout
               tone="warning"
-              title="Authorization evidence could not be loaded"
-              description={result.error.message}
-            />
+              role="status"
+              label="Authorization evidence could not be loaded"
+              key={sessionIds[index]}
+            >
+              {result.error.message}
+            </Callout>
           )
         if (result.data.events.length === 0) return null
         return (

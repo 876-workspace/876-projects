@@ -6,10 +6,10 @@ import { useId, useState } from 'react'
 
 import { issuesClient } from '@/lib/client'
 import { issueLinksClient } from '@/lib/client/issue-links'
-import { ProjectsRailSection } from '@/design-system/layout/projects-rail'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsFieldLabel } from '@/design-system/primitives/projects-field-label'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { RailSection } from '@/components/patterns/rail-section'
+import { Label } from '@/design-system/forms/label'
+import { Input } from '@/design-system/forms/input'
+import { Button } from '@/design-system/primitives/button'
 
 function dateInputValue(timestamp: number | null): string {
   if (timestamp === null) return ''
@@ -141,7 +141,7 @@ export function IssuePlannedSchedulePanel({
         : `${plannedDurationMinutes} min`
 
   return (
-    <ProjectsRailSection title="Schedule" summary={scheduleSummary}>
+    <RailSection title="Schedule" summary={scheduleSummary}>
       <div className="space-y-3">
         <dl className="grid grid-cols-[64px_minmax(0,1fr)] gap-x-3 gap-y-2 text-xs">
           <dt className="text-fg-muted">Start</dt>
@@ -168,10 +168,8 @@ export function IssuePlannedSchedulePanel({
               </p>
             ) : null}
             <div className="space-y-1.5">
-              <ProjectsFieldLabel htmlFor={`planned-start-${id}`}>
-                Start
-              </ProjectsFieldLabel>
-              <ProjectsInput
+              <Label htmlFor={`planned-start-${id}`}>Start</Label>
+              <Input
                 id={`planned-start-${id}`}
                 type="date"
                 value={plannedStart}
@@ -179,10 +177,8 @@ export function IssuePlannedSchedulePanel({
               />
             </div>
             <div className="space-y-1.5">
-              <ProjectsFieldLabel htmlFor={`planned-finish-${id}`}>
-                Finish
-              </ProjectsFieldLabel>
-              <ProjectsInput
+              <Label htmlFor={`planned-finish-${id}`}>Finish</Label>
+              <Input
                 id={`planned-finish-${id}`}
                 type="date"
                 value={plannedFinish}
@@ -190,10 +186,10 @@ export function IssuePlannedSchedulePanel({
               />
             </div>
             <div className="space-y-1.5">
-              <ProjectsFieldLabel htmlFor={`planned-duration-${id}`}>
+              <Label htmlFor={`planned-duration-${id}`}>
                 Duration (minutes)
-              </ProjectsFieldLabel>
-              <ProjectsInput
+              </Label>
+              <Input
                 id={`planned-duration-${id}`}
                 type="number"
                 min={0}
@@ -218,7 +214,7 @@ export function IssuePlannedSchedulePanel({
                 Suggest from dependencies
               </button>
               <span className="flex items-center gap-2">
-                <ProjectsButton
+                <Button
                   type="button"
                   variant="ghost"
                   size="sm"
@@ -230,22 +226,22 @@ export function IssuePlannedSchedulePanel({
                   }}
                 >
                   Cancel
-                </ProjectsButton>
+                </Button>
                 {dirty ? (
-                  <ProjectsButton
+                  <Button
                     type="button"
                     size="sm"
                     onClick={() => void savePlannedSchedule()}
                     disabled={pending}
                   >
                     {pending ? 'Saving…' : 'Save schedule'}
-                  </ProjectsButton>
+                  </Button>
                 ) : null}
               </span>
             </div>
           </div>
         ) : null}
       </div>
-    </ProjectsRailSection>
+    </RailSection>
   )
 }

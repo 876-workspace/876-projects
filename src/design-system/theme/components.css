@@ -1,0 +1,396 @@
+/* ─────────────────────────────────────────────────────────────────────────
+   Console design system: the recipes that need more than utilities, such as
+   pseudo-elements, gradients and hatch patterns. Inside @layer components so a
+   utility on an instance still wins. Prefer utilities for everything else.
+   ───────────────────────────────────────────────────────────────────────── */
+@layer components {
+  /* ── Tones: one recipe for every toned component ────────────────────────
+     A component writes data-tone (a tone or a semantic alias, see
+     primitives/tone.ts) and reads --tone, --tone-fg, --tone-soft, --tone-line
+     and --tone-tint. Toned components always write data-tone, so a neutral one
+     never inherits the tone of the card around it. */
+  [data-tone='blue'],
+  [data-tone='info'] {
+    --tone: var(--console-blue);
+    --tone-fg: var(--console-blue-fg);
+    --tone-soft: var(--console-blue-soft);
+    --tone-line: var(--console-blue-line);
+    --tone-tint: var(--console-blue-tint);
+  }
+  [data-tone='violet'] {
+    --tone: var(--console-violet);
+    --tone-fg: var(--console-violet-fg);
+    --tone-soft: var(--console-violet-soft);
+    --tone-line: var(--console-violet-line);
+    --tone-tint: var(--console-violet-tint);
+  }
+  [data-tone='pink'],
+  [data-tone='negative'] {
+    --tone: var(--console-pink);
+    --tone-fg: var(--console-pink-fg);
+    --tone-soft: var(--console-pink-soft);
+    --tone-line: var(--console-pink-line);
+    --tone-tint: var(--console-pink-tint);
+  }
+  [data-tone='green'],
+  [data-tone='positive'] {
+    --tone: var(--console-green);
+    --tone-fg: var(--console-green-fg);
+    --tone-soft: var(--console-green-soft);
+    --tone-line: var(--console-green-line);
+    --tone-tint: var(--console-green-tint);
+  }
+  [data-tone='amber'],
+  [data-tone='warning'] {
+    --tone: var(--console-amber);
+    --tone-fg: var(--console-amber-fg);
+    --tone-soft: var(--console-amber-soft);
+    --tone-line: var(--console-amber-line);
+    --tone-tint: var(--console-amber-tint);
+  }
+  [data-tone='teal'] {
+    --tone: var(--console-teal);
+    --tone-fg: var(--console-teal-fg);
+    --tone-soft: var(--console-teal-soft);
+    --tone-line: var(--console-teal-line);
+    --tone-tint: var(--console-teal-tint);
+  }
+  [data-tone='slate'],
+  [data-tone='neutral'] {
+    --tone: var(--console-slate);
+    --tone-fg: var(--console-slate-fg);
+    --tone-soft: var(--console-slate-soft);
+    --tone-line: var(--console-slate-line);
+    --tone-tint: var(--console-slate-tint);
+  }
+
+  /* ── Hatch: stripes for estimates and unfinished parts only ───────────────
+     Takes the element's tone (blue when it has none). `estimate` paints the
+     light blue tint and `neutral` the grey stripe. `.ds-hatch` paints a filled
+     bar; pair it with `.ds-meter` for a track behind it. */
+  .ds-hatch {
+    --hatch-color: var(--console-info);
+    background-image: repeating-linear-gradient(
+      135deg,
+      var(--hatch-color) 0 var(--console-hatch-stroke),
+      transparent var(--console-hatch-stroke) var(--console-hatch-step)
+    );
+    border-radius: var(--console-radius-pill);
+  }
+  .ds-hatch[data-tone] {
+    --hatch-color: var(--tone);
+  }
+  .ds-hatch[data-tone='estimate'] {
+    --hatch-color: var(--console-info-tint);
+  }
+  .ds-hatch[data-tone='neutral'] {
+    --hatch-color: var(--console-hatch-neutral);
+  }
+  /* The meter track; a toned meter tints its track with the tone. */
+  .ds-meter {
+    position: relative;
+    height: 10px;
+    overflow: visible;
+    border-radius: var(--console-radius-pill);
+    background: var(--console-raised);
+  }
+  .ds-meter[data-tone] {
+    background: var(--tone-soft);
+  }
+  .ds-meter-marker {
+    position: absolute;
+    top: -5px;
+    bottom: -5px;
+    width: 2px;
+    background: var(--console-fg);
+  }
+
+  /* ── Insight: the one gradient surface. At most one per page. ─────────── */
+  .ds-insight {
+    position: relative;
+    overflow: hidden;
+    color: var(--console-insight-fg);
+    border-radius: var(--console-radius-card);
+    background:
+      radial-gradient(
+        70% 55% at 100% 100%,
+        var(--console-insight-peach) 0%,
+        transparent 100%
+      ),
+      radial-gradient(
+        75% 60% at 55% 85%,
+        var(--console-insight-sand) 0%,
+        transparent 100%
+      ),
+      radial-gradient(
+        90% 55% at 100% 20%,
+        var(--console-insight-sky) 0%,
+        transparent 100%
+      ),
+      linear-gradient(
+        170deg,
+        var(--console-insight-navy) 28%,
+        var(--console-insight-blue) 68%,
+        var(--console-insight-sky) 100%
+      );
+  }
+
+  /* ── Sidebar navigation ───────────────────────────────────────────────── */
+  .ds-nav-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: var(--console-nav-row);
+    padding-inline: 10px;
+    border-radius: var(--console-radius-control);
+    color: var(--console-fg);
+    font-size: var(--console-text-body);
+    line-height: 1;
+    transition:
+      background-color 120ms ease,
+      color 120ms ease;
+  }
+  .ds-nav-item:hover {
+    background: var(--console-hover);
+  }
+  .ds-nav-item[data-active='true'],
+  .ds-nav-item[aria-current='page'] {
+    background: var(--console-primary);
+    color: var(--console-primary-fg);
+    box-shadow: var(--console-shadow-primary);
+  }
+  .ds-nav-group-label {
+    padding: 16px 12px 8px;
+    color: var(--console-fg-faint);
+    font-size: var(--console-text-caption);
+  }
+
+  /* ── Tables ───────────────────────────────────────────────────────────────
+     Quiet head, hairline rows, and a hovered row that lifts into a white tile
+     wider than the dividers. Numbers keep tabular figures. */
+  .ds-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: var(--console-text-body);
+    font-variant-numeric: tabular-nums;
+  }
+  .ds-table thead th {
+    height: var(--console-table-head);
+    padding-inline: var(--console-table-cell-x);
+    color: var(--console-fg-muted);
+    font-size: var(--console-text-small);
+    font-weight: 400;
+    text-align: left;
+    white-space: nowrap;
+  }
+  /* The divider is painted, not a border, so it can stop at the text edge
+     while the hovered row's tile runs a cell padding wider. */
+  .ds-table thead th,
+  .ds-table tbody td {
+    background-image: linear-gradient(
+      var(--console-divider),
+      var(--console-divider)
+    );
+    background-repeat: no-repeat;
+    background-position: left bottom;
+    background-size: 100% 1px;
+  }
+  .ds-table tr > :first-child {
+    background-position: right bottom;
+    background-size: calc(100% - var(--console-table-cell-x)) 1px;
+  }
+  .ds-table tr > :last-child {
+    background-size: calc(100% - var(--console-table-cell-x)) 1px;
+  }
+  .ds-table tbody td {
+    height: var(--console-table-row);
+    padding-inline: var(--console-table-cell-x);
+    color: var(--console-fg);
+    vertical-align: middle;
+    transition: background-color 120ms ease;
+  }
+  .ds-table[data-density='compact'] tbody td {
+    height: var(--console-table-row-compact);
+  }
+  .ds-table tbody tr:last-child td {
+    background-image: none;
+  }
+  .ds-table tbody tr:hover td,
+  .ds-table tbody tr[data-state='selected'] td {
+    background-color: var(--console-raised);
+    background-image: none;
+  }
+  .ds-table tbody tr:hover td:first-child,
+  .ds-table tbody tr[data-state='selected'] td:first-child {
+    border-start-start-radius: var(--console-radius-row);
+    border-end-start-radius: var(--console-radius-row);
+  }
+  .ds-table tbody tr:hover td:last-child,
+  .ds-table tbody tr[data-state='selected'] td:last-child {
+    border-start-end-radius: var(--console-radius-row);
+    border-end-end-radius: var(--console-radius-row);
+  }
+  .ds-table tbody tr:hover,
+  .ds-table tbody tr[data-state='selected'] {
+    filter: drop-shadow(0 4px 10px rgb(0 0 0 / 0.05));
+  }
+  /* ── Card surface for hand-built cards ───────────────────────────────────
+     The look of `Card` (panel fill, hairline edge, card radius and shadow)
+     for markup that sets its own layout and padding (`p-card`). It replaced
+     the 876-card page class; the flatten rules below the layer keep it flat
+     where the record or list-detail shell is already the surface. */
+  .ds-card {
+    border: 1px solid var(--console-border);
+    border-radius: var(--console-radius-card);
+    background-color: var(--console-card);
+    box-shadow: var(--console-shadow-card);
+  }
+
+  /* Holds a table inside a card: the row tile starts one inset inside the card
+     title's edge, and a wide table scrolls without clipping that tile. */
+  .ds-table-wrap {
+    margin-inline: var(--console-table-inset);
+    overflow-x: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--console-border-strong) transparent;
+  }
+  .ds-table .ds-cell-meta {
+    display: block;
+    color: var(--console-fg-muted);
+    font-size: var(--console-text-small);
+  }
+
+  /* ── Status pill: tinted fill, tone text, tone edge, solid dot (D06). ────
+     data-variant="dot" is the compact form for dense places: the dot and
+     muted text, no fill. "outline" keeps the dot on a plain outlined pill. */
+  .ds-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: var(--console-control-xs);
+    padding-inline: 10px;
+    border-radius: var(--console-radius-pill);
+    background: var(--tone-soft);
+    box-shadow: inset 0 0 0 1px var(--tone-line);
+    color: var(--tone-fg);
+    font-size: var(--console-text-caption);
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .ds-status::before {
+    content: '';
+    flex-shrink: 0;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--tone);
+  }
+  .ds-status[data-variant='outline'] {
+    background: transparent;
+    box-shadow: inset 0 0 0 1px var(--console-border-strong);
+    color: var(--console-fg);
+  }
+  .ds-status[data-variant='dot'] {
+    height: auto;
+    padding-inline: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--console-fg-muted);
+    font-weight: 400;
+  }
+
+  /* ── Segmented control: filled track with a raised active segment. ─────── */
+  .ds-segmented {
+    display: inline-flex;
+    align-items: stretch;
+    height: var(--console-control);
+    padding: 4px;
+    gap: 2px;
+    border-radius: var(--console-radius-control);
+    background: var(--console-secondary);
+  }
+  .ds-segment {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding-inline: 12px;
+    border-radius: var(--console-radius-sm);
+    color: var(--console-fg-faint);
+    font-size: var(--console-text-body);
+    white-space: nowrap;
+    transition: color 120ms ease;
+  }
+  .ds-segment:hover {
+    color: var(--console-fg);
+  }
+  .ds-segment[data-active='true'],
+  .ds-segment[aria-selected='true'],
+  .ds-segment[aria-pressed='true'],
+  .ds-segment[aria-current='page'] {
+    background: var(--console-raised);
+    color: var(--console-fg);
+    font-weight: 500;
+    box-shadow: var(--console-shadow-control);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-nav-item,
+  .ds-dock-tab,
+  .ds-segment,
+  .ds-chip,
+  .ds-capsule-button,
+  .ds-mrow,
+  .ds-table tbody td {
+    transition: none;
+  }
+}
+
+/* Links in a table's first column, and in a phone row's lead, read as plain
+   text and underline on hover. Unlayered on purpose: column definitions set
+   their own link colors with utilities, and an unlayered rule is the only way
+   to restyle those from here. */
+.ds-table tbody td:first-child a,
+.ds-mrow-lead a {
+  color: var(--console-fg);
+  font-weight: 500;
+  text-decoration: none;
+}
+.ds-table tbody td:first-child a:hover {
+  color: var(--console-fg);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ds-mrow-lead a {
+  font-size: 15px;
+}
+/* Console inputs are raised (white). The shared 876 stylesheet gives every
+   input its surface tone unlayered, which would otherwise win over the
+   utility on the primitive. */
+[data-slot='input'][data-console-ds] {
+  background-color: var(--console-raised);
+}
+
+/* A ds-card inside a surface that is already the card reads flat: a record's
+   body in split presentation, and the panes of an open list-detail sheet or
+   workspace. Unlayered so it wins over the card's own utilities, as the 876-card
+   rules in @876/ui did. */
+[data-slot='detail-card']:not([data-presentation='page'])
+  [data-slot='detail-card-body']
+  .ds-card {
+  border: 0;
+  border-radius: 0;
+  background-color: transparent;
+  box-shadow: none;
+}
+@container list-detail (width >= 48rem) {
+  [data-slot='list-detail-shell'][data-bleed='true'][data-state='closed']
+    [data-slot='list-detail-list-column']
+    .ds-card {
+    border: 0;
+    border-radius: 0;
+    background-color: transparent;
+    box-shadow: none;
+  }
+}

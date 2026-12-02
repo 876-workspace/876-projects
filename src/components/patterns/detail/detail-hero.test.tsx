@@ -22,11 +22,11 @@ describe('DetailHero', () => {
 
     const hero = container.querySelector('[data-slot="detail-hero"]')
     expect(hero).toBeInTheDocument()
-    expect(hero).toHaveClass('sm:hidden')
+    expect(hero).toHaveClass('md:hidden')
     expect(screen.getByTestId('hero-icon')).toBeInTheDocument()
     expect(
       screen.getByRole('heading', { level: 1, name: '876 Projects' })
-    ).toHaveClass('projects-page-title')
+    ).toHaveClass('text-title')
     expect(screen.getByText('Active')).toBeInTheDocument()
     expect(
       screen.getByText('Project and issue tracking for 876 organizations.')
@@ -53,7 +53,7 @@ describe('DetailHero', () => {
 
     const hero = container.querySelector('[data-slot="detail-hero"]')
     expect(hero).toHaveAttribute('data-responsive', 'true')
-    expect(hero).not.toHaveClass('sm:hidden')
+    expect(hero).not.toHaveClass('md:hidden')
     expect(
       screen.getAllByRole('heading', { level: 1, name: 'Console Design' })
     ).toHaveLength(1)

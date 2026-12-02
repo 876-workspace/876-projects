@@ -3,10 +3,10 @@
 import { useState } from 'react'
 
 import type { CustomModuleStatus } from '@/features/custom-modules/types'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsFieldLabel } from '@/design-system/primitives/projects-field-label'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
+import { Label } from '@/design-system/forms/label'
+import { Input } from '@/design-system/forms/input'
+import { NativeSelect } from '@/design-system/forms/native-select'
+import { Button } from '@/design-system/primitives/button'
 
 type StatusDraft = {
   key: string
@@ -110,10 +110,8 @@ export function ProjectsStatusEditor({
           >
             <div className="flex flex-wrap items-end gap-2">
               <div className="min-w-36 flex-1">
-                <ProjectsFieldLabel htmlFor={domId(index, 'key')}>
-                  Key
-                </ProjectsFieldLabel>
-                <ProjectsInput
+                <Label htmlFor={domId(index, 'key')}>Key</Label>
+                <Input
                   id={domId(index, 'key')}
                   value={status.key}
                   onChange={(event) =>
@@ -122,10 +120,8 @@ export function ProjectsStatusEditor({
                 />
               </div>
               <div className="min-w-36 flex-1">
-                <ProjectsFieldLabel htmlFor={domId(index, 'label')}>
-                  Label
-                </ProjectsFieldLabel>
-                <ProjectsInput
+                <Label htmlFor={domId(index, 'label')}>Label</Label>
+                <Input
                   id={domId(index, 'label')}
                   value={status.label}
                   onChange={(event) =>
@@ -134,10 +130,8 @@ export function ProjectsStatusEditor({
                 />
               </div>
               <div className="min-w-36 flex-1">
-                <ProjectsFieldLabel htmlFor={domId(index, 'category')}>
-                  Category
-                </ProjectsFieldLabel>
-                <ProjectsNativeSelect
+                <Label htmlFor={domId(index, 'category')}>Category</Label>
+                <NativeSelect
                   id={domId(index, 'category')}
                   value={status.category}
                   onChange={(event) =>
@@ -152,11 +146,11 @@ export function ProjectsStatusEditor({
                       {option.label}
                     </option>
                   ))}
-                </ProjectsNativeSelect>
+                </NativeSelect>
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
-              <ProjectsButton
+              <Button
                 type="button"
                 variant="secondary"
                 size="sm"
@@ -164,8 +158,8 @@ export function ProjectsStatusEditor({
                 onClick={() => moveStatus(index, -1)}
               >
                 Move up
-              </ProjectsButton>
-              <ProjectsButton
+              </Button>
+              <Button
                 type="button"
                 variant="secondary"
                 size="sm"
@@ -173,29 +167,24 @@ export function ProjectsStatusEditor({
                 onClick={() => moveStatus(index, 1)}
               >
                 Move down
-              </ProjectsButton>
-              <ProjectsButton
+              </Button>
+              <Button
                 type="button"
                 variant="secondary"
                 size="sm"
                 onClick={() => removeStatus(index)}
               >
                 Remove
-              </ProjectsButton>
+              </Button>
             </div>
           </li>
         ))}
       </ul>
 
       <div>
-        <ProjectsButton
-          type="button"
-          variant="secondary"
-          size="sm"
-          onClick={addStatus}
-        >
+        <Button type="button" variant="secondary" size="sm" onClick={addStatus}>
           Add status
-        </ProjectsButton>
+        </Button>
       </div>
     </div>
   )

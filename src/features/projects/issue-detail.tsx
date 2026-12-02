@@ -7,6 +7,7 @@ import { Markdown } from '@/components/ui/components/markdown'
 import { Avatar, AvatarFallback } from '@/components/ui/components/avatar'
 import { useId, type ReactNode } from 'react'
 
+import { PageTitle } from '@/design-system/layout/page'
 import { formatDate, formatDateTime } from './format-date.js'
 import { IssuePriorityBadge } from './priority-badges.js'
 
@@ -140,12 +141,9 @@ export function IssueDetailHeader({
       </div>
       <div className="mt-1 flex flex-wrap items-start justify-between gap-x-6 gap-y-3 sm:mt-2">
         <div className="min-w-0 flex-[1_1_28rem]">
-          <h1
-            title={issue.title}
-            className="projects-page-title text-fg line-clamp-3"
-          >
+          <PageTitle title={issue.title} className="line-clamp-3">
             {issue.title}
-          </h1>
+          </PageTitle>
           <div className="mt-2 flex min-h-6 flex-wrap items-center gap-1.5">
             <span className="text-muted-foreground font-mono text-xs">
               {issue.identifier}

@@ -2,17 +2,21 @@
 
 import type { CustomModule } from '@876/projects/contracts'
 import type { ClientAppError } from '@876/projects/shared/core/client/index'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
-import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
-import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 
 import { customModulesClient } from '@/lib/client'
+import { Callout } from '@/design-system/data/callout'
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
+import { FormRow } from '@/design-system/forms/form-row'
+import { Input } from '@/design-system/forms/input'
+import { Textarea } from '@/design-system/forms/textarea'
+import { Button } from '@/design-system/primitives/button'
 
 export function CustomModuleAccessForm({ module }: { module: CustomModule }) {
   const router = useRouter()
@@ -66,64 +70,66 @@ export function CustomModuleAccessForm({ module }: { module: CustomModule }) {
   return (
     <form onSubmit={onSubmit} className="flex max-w-2xl flex-col gap-5">
       {error ? (
-        <ProjectsNotice
-          title="Module not updated"
-          description={error.message}
-        />
+        <Callout tone="negative" role="alert" label="Module not updated">
+          {error.message}
+        </Callout>
       ) : null}
       {saved ? (
         <p role="status" className="text-good text-small font-medium">
           Module updated.
         </p>
       ) : null}
-      <ProjectsCard>
-        <ProjectsSectionHeading title="Module" />
-        <div className="grid gap-5 sm:grid-cols-2">
-          <ProjectsFormRow
-            label="Singular name"
-            htmlFor="module-access-singular"
+      <Card>
+        <CardHeader>
+          <CardTitle role="heading" aria-level={2}>
+            Module
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <FormRow label="Singular name" htmlFor="module-access-singular">
+              <Input
+                id="module-access-singular"
+                value={singularName}
+                onChange={(event) => setSingularName(event.target.value)}
+              />
+            </FormRow>
+            <FormRow label="Plural name" htmlFor="module-access-plural">
+              <Input
+                id="module-access-plural"
+                value={pluralName}
+                onChange={(event) => setPluralName(event.target.value)}
+              />
+            </FormRow>
+          </div>
+          <FormRow label="Icon key" htmlFor="module-access-icon">
+            <Input
+              id="module-access-icon"
+              value={icon}
+              onChange={(event) => setIcon(event.target.value)}
+              placeholder="forms"
+            />
+          </FormRow>
+          <FormRow
+            label="Restricted role keys"
+            htmlFor="module-access-roles"
+            hint="One per line. Empty means every viewer may use the module."
           >
-            <ProjectsInput
-              id="module-access-singular"
-              value={singularName}
-              onChange={(event) => setSingularName(event.target.value)}
+            <Textarea
+              id="module-access-roles"
+              value={roleKeys}
+              onChange={(event) => setRoleKeys(event.target.value)}
+              rows={4}
+              placeholder={'admin\nmanager'}
             />
-          </ProjectsFormRow>
-          <ProjectsFormRow label="Plural name" htmlFor="module-access-plural">
-            <ProjectsInput
-              id="module-access-plural"
-              value={pluralName}
-              onChange={(event) => setPluralName(event.target.value)}
-            />
-          </ProjectsFormRow>
-        </div>
-        <ProjectsFormRow label="Icon key" htmlFor="module-access-icon">
-          <ProjectsInput
-            id="module-access-icon"
-            value={icon}
-            onChange={(event) => setIcon(event.target.value)}
-            placeholder="forms"
-          />
-        </ProjectsFormRow>
-        <ProjectsFormRow
-          label="Restricted role keys"
-          htmlFor="module-access-roles"
-          hint="One per line. Empty means every viewer may use the module."
-        >
-          <ProjectsTextarea
-            id="module-access-roles"
-            value={roleKeys}
-            onChange={(event) => setRoleKeys(event.target.value)}
-            rows={4}
-            placeholder={'admin\nmanager'}
-          />
-        </ProjectsFormRow>
-        <div>
-          <ProjectsButton type="submit" disabled={pending}>
-            {pending ? 'Saving…' : 'Save module'}
-          </ProjectsButton>
-        </div>
-      </ProjectsCard>
+          </FormRow>
+          <div>
+            <Button type="submit" disabled={pending}>
+              {pending ? 'Saving…' : 'Save module'}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
     </form>
   )
 }

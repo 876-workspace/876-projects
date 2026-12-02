@@ -8,10 +8,15 @@ import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import {
+  Page,
+  PageBack,
+  PageHeader,
+  PageTitle,
+} from '@/design-system/layout/page'
 
 import { RecordEditForm } from './_components/record-edit-form.js'
+import { Callout } from '@/design-system/data/callout'
 
 export const metadata = { title: 'Edit record' }
 
@@ -30,12 +35,15 @@ export default async function EditRecordPage({ params }: Props) {
   if (loaded.status === 'not-found') notFound()
   if (loaded.status === 'error') {
     return (
-      <div className="projects-page">
-        <ProjectsNotice
-          title="The record could not be loaded"
-          description={loaded.error.message}
-        />
-      </div>
+      <Page>
+        <Callout
+          tone="negative"
+          role="alert"
+          label="The record could not be loaded"
+        >
+          {loaded.error.message}
+        </Callout>
+      </Page>
     )
   }
 
@@ -50,30 +58,32 @@ export default async function EditRecordPage({ params }: Props) {
   if (record.error?.code === 'projects/custom-record-not-found') notFound()
   if (record.error || !record.data) {
     return (
-      <div className="projects-page">
-        <ProjectsNotice
-          title="The record could not be loaded"
-          description={
-            record.error?.message ?? 'The record could not be loaded.'
-          }
-        />
-      </div>
+      <Page>
+        <Callout
+          tone="negative"
+          role="alert"
+          label="The record could not be loaded"
+        >
+          {record.error?.message ?? 'The record could not be loaded.'}
+        </Callout>
+      </Page>
     )
   }
 
   const base = `/m/${encodeURIComponent(bundle.module.key)}`
+  const detailHref = `${base}/${encodeURIComponent(record.data.id)}`
 
   return (
-    <div className="projects-page">
-      <p className="projects-eyebrow">
-        <Link
-          href={`${base}/${encodeURIComponent(record.data.id)}`}
-          className="hover:text-fg"
-        >
+    <Page>
+      <PageBack href={detailHref} label={record.data.title} />
+      <p className="text-fg-muted text-caption font-medium max-md:hidden">
+        <Link href={detailHref} className="hover:text-fg">
           {record.data.title}
         </Link>
       </p>
-      <ProjectsPageHeader title="Edit record" />
+      <PageHeader>
+        <PageTitle>Edit record</PageTitle>
+      </PageHeader>
       <RecordEditForm
         moduleId={bundle.module.id}
         moduleKey={bundle.module.key}
@@ -81,8 +91,8 @@ export default async function EditRecordPage({ params }: Props) {
         fields={bundle.fields}
         statuses={bundle.statuses}
         layout={bundle.layout}
-        cancelHref={`${base}/${encodeURIComponent(record.data.id)}`}
+        cancelHref={detailHref}
       />
-    </div>
+    </Page>
   )
 }

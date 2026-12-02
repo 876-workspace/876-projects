@@ -4,18 +4,75 @@ import {
   issueFilterSchema,
   type IssueFilter,
   type IssueFilterGroup,
+  type IssuePriority,
+  type SavedView,
 } from '@876/projects/contracts'
+
+import type { ViewHeadingSection } from '@/design-system/data/view-heading'
+
+export const PROJECT_ISSUE_SYSTEM_VIEWS = [
+  { id: 'all', label: 'All' },
+  { id: 'mine', label: 'My work' },
+  { id: 'blocked', label: 'Blocked' },
+  { id: 'agent-active', label: 'Agent active' },
+  { id: 'needs-verification', label: 'Needs verification' },
+] as const
+
+export function buildProjectIssuesHref(
+  projectId: string,
+  viewId: string,
+  options?: { teamId?: string; priority?: string }
+): string {
+  const basePath = `/projects/${encodeURIComponent(projectId)}/issues`
+  const params = new URLSearchParams()
+  if (viewId && viewId !== 'all') params.set('view', viewId)
+  if (options?.teamId) params.set('team', options.teamId)
+  if (options?.priority) params.set('priority', options.priority)
+  const qs = params.toString()
+  return `${basePath}${qs ? `?${qs}` : ''}`
+}
+
+export function buildProjectIssueViewSections(
+  projectId: string,
+  savedViews: readonly SavedView[],
+  options?: { teamId?: string; priority?: string }
+): ViewHeadingSection[] {
+  return [
+    {
+      label: 'DEFAULT VIEWS',
+      views: PROJECT_ISSUE_SYSTEM_VIEWS.map((tab) => ({
+        value: tab.id,
+        label: tab.label,
+        href: buildProjectIssuesHref(projectId, tab.id, options),
+      })),
+    },
+    ...(savedViews.length > 0
+      ? [
+          {
+            label: 'SAVED VIEWS',
+            views: savedViews.map((view) => ({
+              value: view.id,
+              label: view.name,
+              href: buildProjectIssuesHref(projectId, view.id, options),
+            })),
+          },
+        ]
+      : []),
+  ]
+}
 
 /**
  * Builds the filter a Work-tab "Save view" stores. Always a valid
  * `IssueFilter` (`v: 1` with `kind` nodes). Scalar page state that the list
  * query carries outside the filter (My work's `assignee`, the Team chip's
- * `team`) is serialized as conditions so the saved view reproduces the page.
+ * `team`, optional `priority`) is serialized as conditions so the saved view
+ * reproduces the page.
  */
 export function buildSaveableIssueFilter(input: {
   filter?: unknown
   assignee?: string
   team?: string
+  priority?: IssuePriority
 }): IssueFilter {
   const children: IssueFilterGroup['children'] = []
   const parsed = issueFilterSchema.safeParse(input.filter)
@@ -37,6 +94,13 @@ export function buildSaveableIssueFilter(input: {
       field: 'team',
       operator: 'is',
       value: input.team,
+    })
+  if (input.priority)
+    children.push({
+      kind: 'condition',
+      field: 'priority',
+      operator: 'is',
+      value: input.priority,
     })
   const filter = createIssueFilter(
     children.slice(0, ISSUE_FILTER_MAX_CONDITIONS)

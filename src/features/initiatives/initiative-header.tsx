@@ -5,13 +5,8 @@ import type { Initiative } from '@876/projects/contracts'
 
 import { DetailHero } from '@/components/patterns/detail/detail-hero'
 import { SparklesIcon } from '@/components/ui/icons'
-import { StatusChip } from '@/design-system/data/status-dot'
+import { Badge } from '@/design-system/primitives/badge'
 import { IconTile } from '@/design-system/primitives/icon-tile'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
-import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { request } from '@/lib/client/request'
 import { LabelGroupPicker } from '@/features/projects/components/label-group-picker'
 import { toggleLabelSelection } from '@/features/projects/label-groups'
@@ -30,6 +25,11 @@ import {
   type InitiativeFields,
 } from './initiative-input'
 import { useInitiativeSave } from './use-initiative-save'
+import { NativeSelect } from '@/design-system/forms/native-select'
+import { Input } from '@/design-system/forms/input'
+import { Button } from '@/design-system/primitives/button'
+import { Callout } from '@/design-system/data/callout'
+import { Textarea } from '@/design-system/forms/textarea'
 
 type Option = { value: string; label: string }
 type Label = { id: string; name: string }
@@ -115,7 +115,7 @@ export function InitiativeHeader({
     return field(
       label,
       canEdit ? (
-        <ProjectsNativeSelect
+        <NativeSelect
           aria-label={label}
           value={current}
           disabled={pending}
@@ -133,7 +133,7 @@ export function InitiativeHeader({
               {o.label}
             </option>
           ))}
-        </ProjectsNativeSelect>
+        </NativeSelect>
       ) : (
         <span className="text-fg text-small">{readOnly}</span>
       )
@@ -151,7 +151,7 @@ export function InitiativeHeader({
       label,
       canEdit ? (
         <span className="flex flex-wrap gap-2">
-          <ProjectsInput
+          <Input
             type="date"
             aria-label={label}
             value={secondsToDateInput(seconds)}
@@ -164,7 +164,7 @@ export function InitiativeHeader({
               void save(patch)
             }}
           />
-          <ProjectsNativeSelect
+          <NativeSelect
             aria-label={`${label} precision`}
             value={precision}
             disabled={pending}
@@ -181,7 +181,7 @@ export function InitiativeHeader({
                 {o.label}
               </option>
             ))}
-          </ProjectsNativeSelect>
+          </NativeSelect>
         </span>
       ) : (
         <span className="text-fg text-small">
@@ -206,23 +206,25 @@ export function InitiativeHeader({
             changes on top of it.
           </p>
           <div className="flex flex-wrap gap-2">
-            <ProjectsButton type="button" variant="secondary" onClick={reload}>
+            <Button type="button" variant="secondary" onClick={reload}>
               Load latest
-            </ProjectsButton>
-            <ProjectsButton
+            </Button>
+            <Button
               type="button"
               disabled={pending}
               onClick={() => void save(edits)}
             >
               Apply my changes
-            </ProjectsButton>
-            <ProjectsButton type="button" variant="secondary" onClick={discard}>
+            </Button>
+            <Button type="button" variant="secondary" onClick={discard}>
               Discard my changes
-            </ProjectsButton>
+            </Button>
           </div>
         </div>
       ) : error ? (
-        <ProjectsNotice title="Change not saved" description={error} />
+        <Callout tone="negative" role="alert" label="Change not saved">
+          {error}
+        </Callout>
       ) : null}
 
       {canEdit ? (
@@ -236,16 +238,16 @@ export function InitiativeHeader({
             title={base.name}
             status={
               base.health === 'at-risk' || base.health === 'off-track' ? (
-                <StatusChip tone={initiativeHealthTone(base.health)}>
+                <Badge tone={initiativeHealthTone(base.health)}>
                   {HEALTH_LABEL[base.health]}
-                </StatusChip>
+                </Badge>
               ) : undefined
             }
             description={base.summary ?? undefined}
           />
           <label className="flex flex-col gap-1">
             <span className="text-fg-muted text-caption">Name</span>
-            <ProjectsInput
+            <Input
               value={(value('name') as string) ?? ''}
               maxLength={200}
               onChange={(event) =>
@@ -255,7 +257,7 @@ export function InitiativeHeader({
           </label>
           <label className="flex flex-col gap-1">
             <span className="text-fg-muted text-caption">Summary</span>
-            <ProjectsInput
+            <Input
               value={(value('summary') as string | null) ?? ''}
               maxLength={500}
               onChange={(event) =>
@@ -265,7 +267,7 @@ export function InitiativeHeader({
           </label>
           <label className="flex flex-col gap-1">
             <span className="text-fg-muted text-caption">Description</span>
-            <ProjectsTextarea
+            <Textarea
               rows={5}
               value={(value('description') as string | null) ?? ''}
               onChange={(event) =>
@@ -278,7 +280,7 @@ export function InitiativeHeader({
           </label>
           {dirtyText.length > 0 ? (
             <div className="flex gap-2">
-              <ProjectsButton
+              <Button
                 type="button"
                 disabled={
                   pending ||
@@ -294,14 +296,10 @@ export function InitiativeHeader({
                 }
               >
                 Save changes
-              </ProjectsButton>
-              <ProjectsButton
-                type="button"
-                variant="secondary"
-                onClick={discard}
-              >
+              </Button>
+              <Button type="button" variant="secondary" onClick={discard}>
                 Discard
-              </ProjectsButton>
+              </Button>
             </div>
           ) : null}
         </div>
@@ -356,9 +354,9 @@ export function InitiativeHeader({
         {field(
           'Health',
           <span className="flex flex-col gap-1">
-            <StatusChip tone={initiativeHealthTone(base.health)}>
+            <Badge tone={initiativeHealthTone(base.health)}>
               {HEALTH_LABEL[base.health]}
-            </StatusChip>
+            </Badge>
             <span className="text-fg-muted text-caption">
               Changes when you publish an Update.
             </span>
@@ -385,7 +383,9 @@ export function InitiativeHeader({
           </p>
         )}
         {labelError ? (
-          <ProjectsNotice title="Labels not saved" description={labelError} />
+          <Callout tone="negative" role="alert" label="Labels not saved">
+            {labelError}
+          </Callout>
         ) : null}
       </fieldset>
       {hasEdits && !conflict && !dirtyText.length && pending ? (

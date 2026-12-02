@@ -1,5 +1,6 @@
 import type { CalendarEntry, CalendarEntryKind } from '@876/projects/contracts'
 
+import type { ToneName } from '@/design-system/primitives/tone'
 import { startOfDayUtc } from './calendar-range.js'
 import { DAY_SECONDS } from '@/types/calendar'
 
@@ -11,28 +12,36 @@ export const CALENDAR_KIND_LABELS: Record<CalendarEntryKind, string> = {
   meeting: 'Meeting',
 }
 
+export const CALENDAR_KIND_TONES: Record<CalendarEntryKind, ToneName> = {
+  project: 'violet',
+  goal: 'teal',
+  'work-item': 'amber',
+  event: 'blue',
+  meeting: 'green',
+}
+
 export const CALENDAR_KIND_STYLES: Record<
   CalendarEntryKind,
   { chip: string; dot: string }
 > = {
   project: {
-    chip: 'border-violet-line bg-violet-soft text-violet-fg',
+    chip: 'border-violet-line border-l-2 border-l-violet bg-violet-soft text-violet-fg',
     dot: 'bg-violet',
   },
   goal: {
-    chip: 'border-teal-line bg-teal-soft text-teal-fg',
+    chip: 'border-teal-line border-l-2 border-l-teal bg-teal-soft text-teal-fg',
     dot: 'bg-teal',
   },
   'work-item': {
-    chip: 'border-amber-line bg-amber-soft text-amber-fg',
+    chip: 'border-amber-line border-l-2 border-l-amber bg-amber-soft text-amber-fg',
     dot: 'bg-amber',
   },
   event: {
-    chip: 'border-blue-line bg-blue-soft text-blue-fg',
+    chip: 'border-blue-line border-l-2 border-l-blue bg-blue-soft text-blue-fg',
     dot: 'bg-blue',
   },
   meeting: {
-    chip: 'border-green-line bg-green-soft text-green-fg',
+    chip: 'border-green-line border-l-2 border-l-green bg-green-soft text-green-fg',
     dot: 'bg-green',
   },
 }

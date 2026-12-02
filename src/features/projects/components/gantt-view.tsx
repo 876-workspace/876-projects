@@ -9,7 +9,7 @@ import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
 import { issuesClient } from '@/lib/client'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { Callout } from '@/design-system/data/callout'
 
 type Props = {
   gantt: Gantt
@@ -52,10 +52,13 @@ export function GanttView({ gantt, issuesBaseHref, canEdit }: Props) {
   return (
     <div className="flex flex-col gap-3">
       {error ? (
-        <ProjectsNotice
-          title="The new dates could not be saved"
-          description={error.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="The new dates could not be saved"
+        >
+          {error.message}
+        </Callout>
       ) : null}
       <ProjectGantt
         gantt={gantt}

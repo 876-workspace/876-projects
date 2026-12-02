@@ -1,0 +1,206 @@
+'use client'
+
+import Link from 'next/link'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+
+import { cn } from '@/lib/utils'
+import { ChevronLeft, ChevronRight } from '@/components/ui/icons'
+import {
+  DATA_TABLE_DEFAULT_LIMIT,
+  DATA_TABLE_LIMIT_OPTIONS,
+  type DataTableLimit,
+} from '@/components/ui/lib/data-table-limit'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/design-system/forms/select'
+
+// Type-only re-export — erased at compile time, so it does not trip the
+// client-reference restriction that applies to `resolveDataTableLimit` (a value).
+export type { DataTableLimit } from '@/components/ui/lib/data-table-limit'
+
+export type DataTablePaginationProps = {
+  /** First row's cursor id on the current page, for the Previous link. */
+  firstId?: string | null
+  /** Last row's cursor id on the current page, for the Next link. */
+  lastId?: string | null
+  /** Whether a page after this one exists. */
+  hasMore?: boolean
+  /** Rows rendered on the current page, for the "N records" caption. */
+  count?: number
+  /** Current page size. Resolved server-side from `?limit=`. */
+  limit?: DataTableLimit
+  /** Hide the caption/footer entirely (e.g. while a search is active). */
+  hidden?: boolean
+  /** Explicit URL mode for routes using non-standard cursor params. */
+  previousHref?: string | null
+  nextHref?: string | null
+  countLabel?: string
+  previousLabel?: string
+  nextLabel?: string
+  ariaLabel?: string
+  className?: string
+}
+
+const PAGER_BUTTON =
+  'border-line-strong text-fg hover:bg-hover focus-visible:ring-(--console-focus) inline-flex size-control-sm items-center justify-center rounded-pill border bg-transparent transition-colors outline-none focus-visible:ring-2 disabled:pointer-events-none disabled:opacity-40'
+
+/**
+ * Pagination row rendered immediately below a list/table surface: a record count, a "Rows
+ * per page" select, and round Previous/Next cursor buttons, as in the
+ * reference pager. Self-contained — it reads/writes the URL itself
+ * (`after`/`before`/`limit`), or accepts explicit `previousHref`/`nextHref`
+ * links for routes that build their own cursor URLs.
+ */
+export function DataTablePagination({
+  firstId = null,
+  lastId = null,
+  hasMore = false,
+  count = 0,
+  limit = DATA_TABLE_DEFAULT_LIMIT,
+  hidden = false,
+  previousHref,
+  nextHref,
+  countLabel,
+  previousLabel = 'Previous',
+  nextLabel = 'Next',
+  ariaLabel = 'Pagination',
+  className,
+}: DataTablePaginationProps) {
+  const router = useRouter()
+  const pathname = usePathname()
+  const searchParams = useSearchParams()
+
+  const explicitMode =
+    previousHref !== undefined ||
+    nextHref !== undefined ||
+    countLabel !== undefined
+
+  const hasBefore = explicitMode
+    ? Boolean(previousHref)
+    : Boolean(searchParams.get('after') || searchParams.get('before'))
+  const canGoPrevious = explicitMode
+    ? Boolean(previousHref)
+    : hasBefore && Boolean(firstId)
+  const canGoNext = explicitMode
+    ? Boolean(nextHref)
+    : hasMore && Boolean(lastId)
+
+  if (
+    hidden ||
+    (!explicitMode && count === 0 && !hasBefore && !hasMore)
+  )
+    return null
+
+  function hrefFor(params: Record<string, string | undefined>): string {
+    const next = new URLSearchParams(searchParams.toString())
+    for (const [key, value] of Object.entries(params)) {
+      if (value === undefined) next.delete(key)
+      else next.set(key, value)
+    }
+    return `${pathname}?${next.toString()}`
+  }
+
+  function handleLimitChange(nextLimit: string | null) {
+    if (!nextLimit) return
+
+    const params = new URLSearchParams(searchParams.toString())
+    params.set('limit', nextLimit)
+    params.delete('after')
+    params.delete('before')
+    router.replace(`${pathname}?${params.toString()}`)
+  }
+
+  const prevUrl = explicitMode
+    ? (previousHref ?? '')
+    : hrefFor({ before: firstId ?? undefined, after: undefined })
+  const nextUrl = explicitMode
+    ? (nextHref ?? '')
+    : hrefFor({ after: lastId ?? undefined, before: undefined })
+
+  const previous = canGoPrevious ? (
+    <Link
+      href={prevUrl}
+      role="button"
+      aria-label={previousLabel}
+      className={PAGER_BUTTON}
+    >
+      <ChevronLeft className="size-4" />
+    </Link>
+  ) : (
+    <button
+      type="button"
+      disabled
+      aria-label={previousLabel}
+      className={PAGER_BUTTON}
+    >
+      <ChevronLeft className="size-4" />
+    </button>
+  )
+  const next = canGoNext ? (
+    <Link
+      href={nextUrl}
+      role="button"
+      aria-label={nextLabel}
+      className={PAGER_BUTTON}
+    >
+      <ChevronRight className="size-4" />
+    </Link>
+  ) : (
+    <button
+      type="button"
+      disabled
+      aria-label={nextLabel}
+      className={PAGER_BUTTON}
+    >
+      <ChevronRight className="size-4" />
+    </button>
+  )
+  const recordCount = `${count} ${count === 1 ? 'record' : 'records'}`
+  // One page of results needs no paging buttons on a phone.
+  const singlePage = !canGoPrevious && !canGoNext
+
+  return (
+    <nav
+      aria-label={ariaLabel}
+      data-console-ds
+      className={cn('flex items-center justify-between gap-3', className)}
+    >
+      <div className="flex items-center gap-4">
+        <p className="text-small text-fg-muted">
+          {countLabel ?? (
+            <>
+              <span className="max-md:hidden">Showing </span>
+              {recordCount}
+            </>
+          )}
+        </p>
+        {!explicitMode ? (
+          <div className="flex items-center gap-2 max-md:hidden">
+            <span className="text-small text-fg-muted">Rows per page</span>
+            <Select value={String(limit)} onValueChange={handleLimitChange}>
+              <SelectTrigger size="sm" className="text-small w-20">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {DATA_TABLE_LIMIT_OPTIONS.map((option) => (
+                  <SelectItem key={option} value={String(option)}>
+                    {option}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        ) : null}
+      </div>
+
+      <div className={cn('flex gap-2', singlePage && 'max-md:hidden')}>
+        {previous}
+        {next}
+      </div>
+    </nav>
+  )
+}

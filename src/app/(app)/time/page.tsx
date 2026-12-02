@@ -1,5 +1,6 @@
 import { nowUnixSeconds } from '@876/projects/shared/core/lib/timestamps'
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import { Suspense } from 'react'
 import { redirectToHostedPage } from '@/app-host/hosted-redirect'
 
@@ -15,11 +16,24 @@ import {
 import { MyTimeData } from '@/features/time/components/my-time-data'
 import { HeaderTimer } from '@/features/time/components/header-timer'
 import { TimePeriodNav } from '@/features/time/components/time-period-nav'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsTableSkeleton } from '@/design-system/data/projects-table'
+import {
+  DataTableSkeleton,
+  type DataTableSkeletonColumn,
+} from '@/design-system/data/data-table-skeleton'
+import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { Page } from '@/design-system/layout/page'
+import { buttonVariants } from '@/design-system/primitives/button'
 
 export const metadata: Metadata = { title: 'My time' }
+
+const TIME_SKELETON_COLUMNS: DataTableSkeletonColumn[] = [
+  { label: 'Date' },
+  { label: 'Project' },
+  { label: 'Description' },
+  { label: 'Duration' },
+  { label: 'Billable' },
+  { label: 'Status', cell: 'badge' },
+]
 
 type Props = {
   searchParams: Promise<{ from?: string; to?: string; entry?: string }>
@@ -54,38 +68,36 @@ export default async function TimePage({ searchParams }: Props) {
   }
 
   return (
-    <div className="projects-page">
-      <ProjectsPageHeader
+    <Page>
+      <ResourceToolbar
         title="My time"
         description="Entries and timesheets for the selected week."
-        actions={
+        controls={
           canEdit ? (
-            <div className="flex flex-wrap items-center gap-2">
+            <>
               {timerProjects.length > 0 ? (
                 <HeaderTimer projects={timerProjects} />
               ) : null}
-              <ProjectsButton href="/time/approvals" variant="ghost">
-                Approvals
-              </ProjectsButton>
-              <ProjectsButton
-                href={`/time?from=${period.from}&to=${period.to}&entry=new`}
+              <Link
+                href="/time/approvals"
+                className={buttonVariants({ variant: 'outline', size: 'sm' })}
               >
-                Add entry
-              </ProjectsButton>
-            </div>
+                Approvals
+              </Link>
+            </>
           ) : undefined
         }
+        primaryLabel={canEdit ? 'Add entry' : undefined}
+        primaryHref={
+          canEdit
+            ? `/time?from=${period.from}&to=${period.to}&entry=new`
+            : undefined
+        }
       />
-      <div className="my-4">
+      <div className="mb-4">
         <TimePeriodNav period={period} current={current} />
       </div>
-      <Suspense
-        fallback={
-          <div className="border-line border-y">
-            <ProjectsTableSkeleton rows={6} columns={6} />
-          </div>
-        }
-      >
+      <Suspense fallback={<DataTableSkeleton columns={TIME_SKELETON_COLUMNS} />}>
         <MyTimeData
           orgId={orgId}
           userId={userId}
@@ -94,6 +106,6 @@ export default async function TimePage({ searchParams }: Props) {
           canEdit={canEdit}
         />
       </Suspense>
-    </div>
+    </Page>
   )
 }

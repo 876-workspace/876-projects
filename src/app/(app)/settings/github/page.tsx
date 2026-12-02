@@ -7,10 +7,20 @@ import {
 import { canAccess } from '@/lib/auth/access-context'
 import { projects } from '@/lib/clients/projects'
 import { GitHubConfiguration } from '@/features/projects/components/github-configuration'
-import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
+import {
+  Card,
+  CardContent,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
+import {
+  PageDescription,
+  PageHeader,
+  PageTitle,
+} from '@/design-system/layout/page'
+import { Skeleton } from '@/design-system/data/skeleton'
+import { Callout } from '@/design-system/data/callout'
 
 export const metadata = { title: 'GitHub issue tracking' }
 
@@ -30,11 +40,14 @@ export default async function GitHubSettingsPage({
   const { project } = await searchParams
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <ProjectsPageHeader
-        title="GitHub issue tracking"
-        description="Publish selected formal work to GitHub. Projects continues to own implementation and verification."
-      />
-      <Suspense fallback={<ProjectsSkeleton className="h-64" />}>
+      <PageHeader>
+        <PageTitle>GitHub issue tracking</PageTitle>
+        <PageDescription>
+          Publish selected formal work to GitHub. Projects continues to own
+          implementation and verification.
+        </PageDescription>
+      </PageHeader>
+      <Suspense fallback={<Skeleton className="h-64" />}>
         <ConfigurationData
           orgId={orgId}
           selected={project}
@@ -60,31 +73,39 @@ async function ConfigurationData({
   const error = projectList.error ?? types.error
   if (error)
     return (
-      <ProjectsNotice
-        title="GitHub configuration could not be loaded"
-        description={error.message}
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="GitHub configuration could not be loaded"
+      >
+        {error.message}
+      </Callout>
     )
   const project = projectList.data?.data.find((item) => item.id === selected)
   if (!project)
     return (
-      <ProjectsTableCard
-        title="Projects"
-        footer={`${projectList.data?.data.length ?? 0} projects in this view`}
-      >
-        <div className="flex flex-col gap-2">
-          <p className="text-fg text-small">Select a project:</p>
-          {projectList.data?.data.map((item) => (
-            <Link
-              className={`${linkClass} text-small block w-fit`}
-              key={item.id}
-              href={`/settings/github?project=${item.id}`}
-            >
-              {item.name}
-            </Link>
-          ))}
-        </div>
-      </ProjectsTableCard>
+      <Card>
+        <CardHeader>
+          <CardTitle>Projects</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="flex flex-col gap-2">
+            <p className="text-fg text-small">Select a project:</p>
+            {projectList.data?.data.map((item) => (
+              <Link
+                className={`${linkClass} text-small block w-fit`}
+                key={item.id}
+                href={`/settings/github?project=${item.id}`}
+              >
+                {item.name}
+              </Link>
+            ))}
+          </div>
+        </CardContent>
+        <CardFooter className="text-fg-muted text-caption border-t">
+          {`${projectList.data?.data.length ?? 0} projects in this view`}
+        </CardFooter>
+      </Card>
     )
   const [config, associations, repositories] = await Promise.all([
     projects.externalWorkItems.getConfig(orgId, project.id),
@@ -94,10 +115,13 @@ async function ConfigurationData({
   const loadError = config.error ?? associations.error ?? repositories.error
   if (loadError || !config.data)
     return (
-      <ProjectsNotice
-        title="Repository settings could not be loaded"
-        description={loadError?.message ?? 'Configuration unavailable.'}
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="Repository settings could not be loaded"
+      >
+        {loadError?.message ?? 'Configuration unavailable.'}
+      </Callout>
     )
   const associated = new Set(
     associations.data?.data.map((item) => item.repositoryId)

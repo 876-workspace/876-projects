@@ -2,11 +2,23 @@ import type { TemplatePreview } from '@/features/templates/types'
 import { formatDay } from '@/features/finance/format-money'
 
 import {
-  ProjectsTable,
-  ProjectsTableEmpty,
-} from '@/design-system/data/projects-table'
-import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+  Card,
+  CardContent,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/design-system/data/table'
+import { Empty, EmptyHeader, EmptyTitle } from '@/design-system/data/empty'
+import { Callout } from '@/design-system/data/callout'
 
 type MissingGroup = { label: string; keys: string[] }
 
@@ -20,13 +32,13 @@ function missingGroups(missing: TemplatePreview['missing']): MissingGroup[] {
 
 function DateCell({ value }: { value: number | null }) {
   return (
-    <td className="text-fg text-small whitespace-nowrap tabular-nums">
+    <TableCell className="text-fg text-small whitespace-nowrap tabular-nums">
       {value === null ? (
         <span className="text-fg-muted">—</span>
       ) : (
         formatDay(value)
       )}
-    </td>
+    </TableCell>
   )
 }
 
@@ -41,7 +53,11 @@ export function ProjectsTemplatePreviewTable({
   return (
     <div className="flex flex-col gap-5">
       {missing.length > 0 ? (
-        <ProjectsNotice title="Some references are missing here">
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Some references are missing here"
+        >
           <ul className="text-fg-muted text-caption ml-4 flex list-disc flex-col gap-1">
             {missing.map((group) => (
               <li key={group.label}>
@@ -49,66 +65,100 @@ export function ProjectsTemplatePreviewTable({
               </li>
             ))}
           </ul>
-        </ProjectsNotice>
+        </Callout>
       ) : null}
 
       <p className="text-fg-muted text-small">
         {`Starts ${formatDay(preview.startDate)}`}
       </p>
 
-      <ProjectsTableCard
-        title="Goals"
-        footer={`${preview.goals.length} goals in this view`}
-      >
-        <ProjectsTable
-          caption="Preview goals"
-          columns={[
-            { key: 'goal', header: 'Goal' },
-            { key: 'start', header: 'Start' },
-            { key: 'end', header: 'End' },
-          ]}
-        >
-          {preview.goals.length === 0 ? (
-            <ProjectsTableEmpty colSpan={3} title="No goals" />
-          ) : (
-            preview.goals.map((goal) => (
-              <tr key={goal.ref}>
-                <td className="text-fg text-small font-medium">
-                  {goal.name}
-                </td>
-                <DateCell value={goal.start} />
-                <DateCell value={goal.end} />
-              </tr>
-            ))
-          )}
-        </ProjectsTable>
-      </ProjectsTableCard>
+      <Card>
+        <CardHeader>
+          <CardTitle>Goals</CardTitle>
+        </CardHeader>
+        <CardContent className="px-0">
+          <Table>
+            <TableCaption className="sr-only">Preview goals</TableCaption>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Goal</TableHead>
+                <TableHead>Start</TableHead>
+                <TableHead>End</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {preview.goals.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={3} className="py-8">
+                    <Empty>
+                      <EmptyHeader>
+                        <EmptyTitle>No goals</EmptyTitle>
+                      </EmptyHeader>
+                    </Empty>
+                  </TableCell>
+                </TableRow>
+              ) : (
+                preview.goals.map((goal) => (
+                  <TableRow key={goal.ref}>
+                    <TableCell className="text-fg text-small font-medium">
+                      {goal.name}
+                    </TableCell>
+                    <DateCell value={goal.start} />
+                    <DateCell value={goal.end} />
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </CardContent>
+        <CardFooter className="text-fg-muted text-caption">
+          {`${preview.goals.length} goals in this view`}
+        </CardFooter>
+      </Card>
 
-      <ProjectsTableCard
-        title="Work items"
-        footer={`${preview.workItems.length} work items in this view`}
-      >
-        <ProjectsTable
-          caption="Preview work items"
-          columns={[
-            { key: 'item', header: 'Work item' },
-            { key: 'start', header: 'Start' },
-            { key: 'due', header: 'Due' },
-          ]}
-        >
-          {preview.workItems.length === 0 ? (
-            <ProjectsTableEmpty colSpan={3} title="No work items" />
-          ) : (
-            preview.workItems.map((item) => (
-              <tr key={item.ref}>
-                <td className="text-fg text-small font-medium">{item.title}</td>
-                <DateCell value={item.start} />
-                <DateCell value={item.due} />
-              </tr>
-            ))
-          )}
-        </ProjectsTable>
-      </ProjectsTableCard>
+      <Card>
+        <CardHeader>
+          <CardTitle>Work items</CardTitle>
+        </CardHeader>
+        <CardContent className="px-0">
+          <Table>
+            <TableCaption className="sr-only">Preview work items</TableCaption>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Work item</TableHead>
+                <TableHead>Start</TableHead>
+                <TableHead>Due</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {preview.workItems.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={3} className="py-8">
+                    <Empty>
+                      <EmptyHeader>
+                        <EmptyTitle>No work items</EmptyTitle>
+                      </EmptyHeader>
+                    </Empty>
+                  </TableCell>
+                </TableRow>
+              ) : (
+                preview.workItems.map((item) => (
+                  <TableRow key={item.ref}>
+                    <TableCell className="text-fg text-small font-medium">
+                      {item.title}
+                    </TableCell>
+                    <DateCell value={item.start} />
+                    <DateCell value={item.due} />
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </CardContent>
+        <CardFooter className="text-fg-muted text-caption">
+          {`${preview.workItems.length} work items in this view`}
+        </CardFooter>
+      </Card>
     </div>
   )
 }

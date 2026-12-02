@@ -47,8 +47,8 @@ export function DeliveryLibrarySubnav({
         href={deliveryLibraryHref()}
         className={
           active === 'catalog'
-            ? 'rounded bg-muted px-3 py-1.5 font-medium text-foreground'
-            : 'rounded px-3 py-1.5 text-muted-foreground hover:bg-muted/60 hover:text-foreground'
+            ? 'bg-muted text-foreground rounded px-3 py-1.5 font-medium'
+            : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground rounded px-3 py-1.5'
         }
       >
         Catalog
@@ -57,8 +57,8 @@ export function DeliveryLibrarySubnav({
         href={deliveryLibrarySelectHref()}
         className={
           active === 'select'
-            ? 'rounded bg-muted px-3 py-1.5 font-medium text-foreground'
-            : 'rounded px-3 py-1.5 text-muted-foreground hover:bg-muted/60 hover:text-foreground'
+            ? 'bg-muted text-foreground rounded px-3 py-1.5 font-medium'
+            : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground rounded px-3 py-1.5'
         }
       >
         Pick services for an engagement
@@ -75,20 +75,18 @@ export function CommitShaBadge({
   label?: string
 }): ReactNode {
   return (
-    <span className="inline-flex items-center gap-1 rounded bg-muted px-2 py-0.5 font-mono text-xs text-foreground">
-      {label ? <span className="font-sans text-muted-foreground">{label}:</span> : null}
+    <span className="bg-muted text-foreground inline-flex items-center gap-1 rounded px-2 py-0.5 font-mono text-xs">
+      {label ? (
+        <span className="text-muted-foreground font-sans">{label}:</span>
+      ) : null}
       <code>{sha}</code>
     </span>
   )
 }
 
-export function LicenseBadge({
-  license,
-}: {
-  license: string
-}): ReactNode {
+export function LicenseBadge({ license }: { license: string }): ReactNode {
   return (
-    <span className="inline-flex items-center rounded bg-emerald-500/15 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+    <span className="bg-good-soft text-good-fg inline-flex items-center rounded px-2 py-0.5 text-xs font-medium">
       {license}
     </span>
   )
@@ -103,7 +101,7 @@ export function D08DraftBanner({
     <div
       role="status"
       data-testid="d08-draft-banner"
-      className="rounded border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-900 dark:text-amber-200"
+      className="border-warn-line bg-warn-soft text-warn-fg rounded border p-3 text-xs"
     >
       <p className="font-medium">{message}</p>
     </div>
@@ -119,7 +117,10 @@ export function PinnedResourceTable({
 }): ReactNode {
   if (resources.length === 0) {
     return (
-      <p className="text-sm text-muted-foreground" data-testid={`${testId}-empty`}>
+      <p
+        className="text-muted-foreground text-sm"
+        data-testid={`${testId}-empty`}
+      >
         No pinned library resources recorded.
       </p>
     )
@@ -129,7 +130,7 @@ export function PinnedResourceTable({
     <div className="overflow-x-auto rounded border">
       <table className="w-full text-left text-sm" data-testid={testId}>
         <thead>
-          <tr className="border-b text-xs text-muted-foreground">
+          <tr className="text-muted-foreground border-b text-xs">
             <th className="px-3 py-2 font-medium">Kind</th>
             <th className="px-3 py-2 font-medium">Key</th>
             <th className="px-3 py-2 font-medium">Path</th>
@@ -144,21 +145,25 @@ export function PinnedResourceTable({
               className="border-b last:border-b-0"
             >
               <td className="px-3 py-2">
-                <span className="inline-flex items-center rounded bg-muted px-2 py-0.5 text-xs font-medium text-foreground">
+                <span className="bg-muted text-foreground inline-flex items-center rounded px-2 py-0.5 text-xs font-medium">
                   {formatResourceKind(resource.kind)}
                 </span>
               </td>
               <td className="px-3 py-2 font-medium">{resource.key}</td>
-              <td className="px-3 py-2 font-mono text-xs text-muted-foreground">
+              <td className="text-muted-foreground px-3 py-2 font-mono text-xs">
                 {resource.path}
               </td>
-              <td className="px-3 py-2 font-mono text-xs">{resource.commitSha}</td>
-              <td className="px-3 py-2 text-xs text-muted-foreground">
+              <td className="px-3 py-2 font-mono text-xs">
+                {resource.commitSha}
+              </td>
+              <td className="text-muted-foreground px-3 py-2 text-xs">
                 {resource.upstreamLicense ? (
                   <div className="flex flex-wrap items-center gap-1.5">
                     <LicenseBadge license={resource.upstreamLicense} />
                     {resource.upstreamCommitSha ? (
-                      <code className="font-mono">{resource.upstreamCommitSha}</code>
+                      <code className="font-mono">
+                        {resource.upstreamCommitSha}
+                      </code>
                     ) : null}
                   </div>
                 ) : (

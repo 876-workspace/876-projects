@@ -14,7 +14,7 @@ export type IssueGroupBy = 'none' | IssueGrouping
 export type IssueSearchParams = {
   github?: 'linked' | 'not-linked' | 'open' | 'closed'
   q?: string
-  view?: 'all' | 'mine' | 'created'
+  view?: string
   cursor?: string
   archived?: string
   project?: string

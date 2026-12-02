@@ -6,13 +6,18 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { TriageItem } from '@876/projects/teams'
 import type { ShippedState } from '@/features/projects/releases/release-helpers'
 import { ReleaseShippedPill } from '@/features/projects/releases/release-shipped-pill'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
-import { ProjectsEmptyState } from '@/design-system/surfaces/projects-empty-state'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { request } from '@/lib/client/request'
+import { Callout } from '@/design-system/data/callout'
+import { Button } from '@/design-system/primitives/button'
+import { Card, CardContent } from '@/design-system/data/card'
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from '@/design-system/data/empty'
+import { Input } from '@/design-system/forms/input'
+import { Textarea } from '@/design-system/forms/textarea'
 
 type Panel =
   | {
@@ -205,227 +210,231 @@ export function TriageInbox({
         {status}
       </p>
       {error ? (
-        <ProjectsNotice title="Triage" description={error}>
-          <ProjectsButton
-            variant="outline"
-            size="sm"
-            onClick={() => void reload()}
-          >
+        <Callout tone="negative" role="alert" label="Triage">
+          {error}{' '}
+          <Button variant="outline" size="sm" onClick={() => void reload()}>
             Try again
-          </ProjectsButton>
-        </ProjectsNotice>
+          </Button>
+        </Callout>
       ) : null}
-      <ProjectsCard>
-        {loading ? (
-          <p
-            role="status"
-            className="text-fg-muted text-small px-4 py-8 text-center"
-          >
-            Loading triage items
-          </p>
-        ) : items.length === 0 ? (
-          <ProjectsEmptyState
-            title="Nothing to triage"
-            description={`New items from integrations, imports and non-members of ${teamName} appear here, oldest first.`}
-          />
-        ) : (
-          <ol
-            aria-label={`${teamName} triage, oldest first`}
-            className="divide-line divide-y"
-          >
-            {items.map((item, index) => (
-              <li key={item.issueId}>
-                <button
-                  type="button"
-                  aria-current={index === selected ? 'true' : undefined}
-                  onClick={() => setSelected(index)}
-                  className={`focus-visible:outline-info flex w-full min-w-0 items-center gap-3 px-4 py-3 text-left focus-visible:outline-2 ${index === selected ? 'bg-hover' : ''}`}
-                >
-                  <span className="text-fg-muted text-caption shrink-0">
-                    {item.identifier}
-                  </span>
-                  <span className="text-fg text-small min-w-0 flex-1 truncate">
-                    {item.title}
-                  </span>
-                  {shippedStateByIssueId[item.issueId] ? (
-                    <ReleaseShippedPill
-                      state={shippedStateByIssueId[item.issueId]}
-                      surface="issue"
-                    />
-                  ) : null}
-                  <span className="text-fg-muted text-caption shrink-0">
-                    {item.source} · {ageLabel(item.enteredAt, now)}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ol>
-        )}
-      </ProjectsCard>
+      <Card>
+        <CardContent>
+          {loading ? (
+            <p
+              role="status"
+              className="text-fg-muted text-small px-4 py-8 text-center"
+            >
+              Loading triage items
+            </p>
+          ) : items.length === 0 ? (
+            <Empty>
+              <EmptyHeader>
+                <EmptyTitle>Nothing to triage</EmptyTitle>
+                <EmptyDescription>{`New items from integrations, imports and non-members of ${teamName} appear here, oldest first.`}</EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+          ) : (
+            <ol
+              aria-label={`${teamName} triage, oldest first`}
+              className="divide-line divide-y"
+            >
+              {items.map((item, index) => (
+                <li key={item.issueId}>
+                  <button
+                    type="button"
+                    aria-current={index === selected ? 'true' : undefined}
+                    onClick={() => setSelected(index)}
+                    className={`focus-visible:outline-info flex w-full min-w-0 items-center gap-3 px-4 py-3 text-left focus-visible:outline-2 ${index === selected ? 'bg-hover' : ''}`}
+                  >
+                    <span className="text-fg-muted text-caption shrink-0">
+                      {item.identifier}
+                    </span>
+                    <span className="text-fg text-small min-w-0 flex-1 truncate">
+                      {item.title}
+                    </span>
+                    {shippedStateByIssueId[item.issueId] ? (
+                      <ReleaseShippedPill
+                        state={shippedStateByIssueId[item.issueId]}
+                        surface="issue"
+                      />
+                    ) : null}
+                    <span className="text-fg-muted text-caption shrink-0">
+                      {item.source} · {ageLabel(item.enteredAt, now)}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          )}
+        </CardContent>
+      </Card>
 
       {current && canEdit ? (
-        <ProjectsCard>
-          <div className="flex flex-col gap-3 p-4">
-            <p className="text-fg text-small font-medium">
-              {current.identifier} {current.title}
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <ProjectsButton
-                size="sm"
-                disabled={pending}
-                aria-keyshortcuts="1"
-                onClick={() =>
-                  setPanel({
-                    kind: 'accept',
-                    assigneeUserId: '',
-                    projectId: '',
-                    cycleId: '',
-                  })
-                }
-              >
-                Accept (1)
-              </ProjectsButton>
-              <ProjectsButton
-                size="sm"
-                variant="outline"
-                disabled={pending}
-                aria-keyshortcuts="2"
-                onClick={() =>
-                  setPanel({ kind: 'duplicate', canonicalIssueRef: '' })
-                }
-              >
-                Duplicate (2)
-              </ProjectsButton>
-              <ProjectsButton
-                size="sm"
-                variant="outline"
-                disabled={pending}
-                aria-keyshortcuts="3"
-                onClick={() => setPanel({ kind: 'decline', reason: '' })}
-              >
-                Decline (3)
-              </ProjectsButton>
-              <ProjectsButton
-                size="sm"
-                variant="outline"
-                disabled={pending}
-                aria-keyshortcuts="h"
-                onClick={() =>
-                  setPanel({ kind: 'snooze', until: tomorrowLocal() })
-                }
-              >
-                Snooze (H)
-              </ProjectsButton>
-            </div>
-            {panel ? (
-              <div
-                ref={panelRef}
-                role="group"
-                aria-label={`${panel.kind} details`}
-                className="flex flex-col gap-2"
-              >
-                {panel.kind === 'accept' ? (
-                  <>
+        <Card>
+          <CardContent>
+            <div className="flex flex-col gap-3 p-4">
+              <p className="text-fg text-small font-medium">
+                {current.identifier} {current.title}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  size="sm"
+                  disabled={pending}
+                  aria-keyshortcuts="1"
+                  onClick={() =>
+                    setPanel({
+                      kind: 'accept',
+                      assigneeUserId: '',
+                      projectId: '',
+                      cycleId: '',
+                    })
+                  }
+                >
+                  Accept (1)
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={pending}
+                  aria-keyshortcuts="2"
+                  onClick={() =>
+                    setPanel({ kind: 'duplicate', canonicalIssueRef: '' })
+                  }
+                >
+                  Duplicate (2)
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={pending}
+                  aria-keyshortcuts="3"
+                  onClick={() => setPanel({ kind: 'decline', reason: '' })}
+                >
+                  Decline (3)
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={pending}
+                  aria-keyshortcuts="h"
+                  onClick={() =>
+                    setPanel({ kind: 'snooze', until: tomorrowLocal() })
+                  }
+                >
+                  Snooze (H)
+                </Button>
+              </div>
+              {panel ? (
+                <div
+                  ref={panelRef}
+                  role="group"
+                  aria-label={`${panel.kind} details`}
+                  className="flex flex-col gap-2"
+                >
+                  {panel.kind === 'accept' ? (
+                    <>
+                      <label className="text-caption flex flex-col gap-1">
+                        Assignee user ID (optional)
+                        <Input
+                          value={panel.assigneeUserId}
+                          onChange={(event) =>
+                            setPanel({
+                              ...panel,
+                              assigneeUserId: event.target.value,
+                            })
+                          }
+                        />
+                      </label>
+                      <label className="text-caption flex flex-col gap-1">
+                        Project ID (optional)
+                        <Input
+                          value={panel.projectId}
+                          onChange={(event) =>
+                            setPanel({
+                              ...panel,
+                              projectId: event.target.value,
+                            })
+                          }
+                        />
+                      </label>
+                      <label className="text-caption flex flex-col gap-1">
+                        Cycle ID (optional)
+                        <Input
+                          value={panel.cycleId}
+                          onChange={(event) =>
+                            setPanel({ ...panel, cycleId: event.target.value })
+                          }
+                        />
+                      </label>
+                    </>
+                  ) : null}
+                  {panel.kind === 'decline' ? (
                     <label className="text-caption flex flex-col gap-1">
-                      Assignee user ID (optional)
-                      <ProjectsInput
-                        value={panel.assigneeUserId}
+                      Reason (required, posted as a comment)
+                      <Textarea
+                        autoFocus
+                        required
+                        value={panel.reason}
+                        onChange={(event) =>
+                          setPanel({ ...panel, reason: event.target.value })
+                        }
+                      />
+                    </label>
+                  ) : null}
+                  {panel.kind === 'duplicate' ? (
+                    <label className="text-caption flex flex-col gap-1">
+                      Duplicate of (Issue identifier)
+                      <Input
+                        autoFocus
+                        value={panel.canonicalIssueRef}
                         onChange={(event) =>
                           setPanel({
                             ...panel,
-                            assigneeUserId: event.target.value,
+                            canonicalIssueRef: event.target.value,
                           })
                         }
                       />
                     </label>
+                  ) : null}
+                  {panel.kind === 'snooze' ? (
                     <label className="text-caption flex flex-col gap-1">
-                      Project ID (optional)
-                      <ProjectsInput
-                        value={panel.projectId}
+                      Snooze until
+                      <Input
+                        autoFocus
+                        type="datetime-local"
+                        value={panel.until}
                         onChange={(event) =>
-                          setPanel({ ...panel, projectId: event.target.value })
+                          setPanel({ ...panel, until: event.target.value })
                         }
                       />
                     </label>
-                    <label className="text-caption flex flex-col gap-1">
-                      Cycle ID (optional)
-                      <ProjectsInput
-                        value={panel.cycleId}
-                        onChange={(event) =>
-                          setPanel({ ...panel, cycleId: event.target.value })
-                        }
-                      />
-                    </label>
-                  </>
-                ) : null}
-                {panel.kind === 'decline' ? (
-                  <label className="text-caption flex flex-col gap-1">
-                    Reason (required, posted as a comment)
-                    <ProjectsTextarea
-                      autoFocus
-                      required
-                      value={panel.reason}
-                      onChange={(event) =>
-                        setPanel({ ...panel, reason: event.target.value })
-                      }
-                    />
-                  </label>
-                ) : null}
-                {panel.kind === 'duplicate' ? (
-                  <label className="text-caption flex flex-col gap-1">
-                    Duplicate of (Issue identifier)
-                    <ProjectsInput
-                      autoFocus
-                      value={panel.canonicalIssueRef}
-                      onChange={(event) =>
-                        setPanel({
-                          ...panel,
-                          canonicalIssueRef: event.target.value,
-                        })
-                      }
-                    />
-                  </label>
-                ) : null}
-                {panel.kind === 'snooze' ? (
-                  <label className="text-caption flex flex-col gap-1">
-                    Snooze until
-                    <ProjectsInput
-                      autoFocus
-                      type="datetime-local"
-                      value={panel.until}
-                      onChange={(event) =>
-                        setPanel({ ...panel, until: event.target.value })
-                      }
-                    />
-                  </label>
-                ) : null}
-                <div className="flex gap-2">
-                  <ProjectsButton
-                    size="sm"
-                    disabled={pending}
-                    onClick={() => submit()}
-                  >
-                    Confirm {panel.kind}
-                  </ProjectsButton>
-                  <ProjectsButton
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => setPanel(null)}
-                  >
-                    Cancel
-                  </ProjectsButton>
+                  ) : null}
+                  <div className="flex gap-2">
+                    <Button
+                      size="sm"
+                      disabled={pending}
+                      onClick={() => submit()}
+                    >
+                      Confirm {panel.kind}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => setPanel(null)}
+                    >
+                      Cancel
+                    </Button>
+                  </div>
                 </div>
-              </div>
-            ) : null}
-          </div>
-        </ProjectsCard>
+              ) : null}
+            </div>
+          </CardContent>
+        </Card>
       ) : null}
       {current && !canEdit ? (
-        <ProjectsNotice
-          tone="info"
-          title="Read only"
-          description="You can view this inbox but cannot triage items."
-        />
+        <Callout tone="info" role="status" label="Read only">
+          You can view this inbox but cannot triage items.
+        </Callout>
       ) : null}
 
       <p className="text-fg-muted text-caption">

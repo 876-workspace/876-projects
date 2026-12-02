@@ -129,7 +129,7 @@ export function ProjectTableRow({
         {project.leadUserId ? (
           <span className="font-mono text-xs">{project.leadUserId}</span>
         ) : (
-          <span className="text-fg-subtle">—</span>
+          <span className="text-fg-muted">—</span>
         )}
       </TableCell>
       {showStatus ? (

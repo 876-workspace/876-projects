@@ -1,6 +1,6 @@
 import { projects } from '@/lib/clients/projects'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { PlanDocuments } from './plan-documents.js'
+import { Callout } from '@/design-system/data/callout'
 
 export async function PlanDocumentsData({
   orgId,
@@ -12,7 +12,12 @@ export async function PlanDocumentsData({
   planId: string
 }) {
   const result = await projects.plans.documents.list(orgId, planId)
-  if (result.error) return <ProjectsNotice title={result.error.message} />
+  if (result.error)
+    return (
+      <Callout tone="negative" role="alert">
+        {result.error.message}
+      </Callout>
+    )
   return (
     <PlanDocuments
       key={planId}

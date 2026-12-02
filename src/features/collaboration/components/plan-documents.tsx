@@ -10,8 +10,8 @@ import {
 import { normalizeDocumentNewlines } from '@876/projects/document-quality'
 import { plansClient } from '@/lib/client/plans'
 import { Markdown } from '@/components/ui/components/markdown'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
+import { Callout } from '@/design-system/data/callout'
+import { Skeleton } from '@/design-system/data/skeleton'
 
 const KIND_LABELS: Record<PlanDocumentKind, string> = {
   runbook: 'Runbook',
@@ -63,7 +63,9 @@ function DocumentRow({
       </summary>
       <div className="min-w-0 py-2" aria-busy={result === null}>
         {result?.error ? (
-          <ProjectsNotice title={result.error.message} />
+          <Callout tone="negative" role="alert">
+            {result.error.message}
+          </Callout>
         ) : result?.data ? (
           result.data.body.length === 0 ? (
             <p className="text-fg-muted">This file is empty.</p>
@@ -75,7 +77,7 @@ function DocumentRow({
             </pre>
           )
         ) : (
-          <ProjectsSkeleton className="h-24" />
+          <Skeleton className="h-24" />
         )}
       </div>
     </details>

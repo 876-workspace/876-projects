@@ -11,13 +11,24 @@ import type {
   ProjectDocReadinessRow,
   ProjectDocsReadinessData,
 } from '@876/projects/project-reads'
-import { StatusChip } from '@/design-system/data/status-dot'
-import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
+import { Badge } from '@/design-system/primitives/badge'
 import {
-  ProjectsTable,
-  ProjectsTableEmpty,
-} from '@/design-system/data/projects-table'
-import { ProjectsTableRow } from '@/design-system/data/projects-table-row'
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+} from '@/design-system/data/card'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/design-system/data/table'
+import { Empty, EmptyHeader, EmptyTitle } from '@/design-system/data/empty'
+import { SegmentedControl } from '@/design-system/data/segmented-control'
+import { RecordTableRow } from '@/components/patterns/record-table-row'
 import { docsPageHref } from '@/features/docs/docs-tree'
 import { maintainPageHref } from '@/features/projects/docs/maintain-page-href'
 import type { TraceLinkItem } from '@/features/projects/traces/traces-to-section'
@@ -142,142 +153,150 @@ export function ProjectDocsReadiness({
     { key: 'updated', header: 'Updated' },
   ]
 
+  const cardDescription =
+    foldState && activeTab !== 'all'
+      ? `All ${activeTabLabel}`
+      : foldState && displayedRows[0]
+        ? `All ${displayedRows[0].readinessLabel}`
+        : undefined
+
   return (
     <section aria-label="Coverage" className="flex flex-col gap-4">
-      <nav
-        aria-label="Documentation readiness filter"
-        className="projects-tab-rail"
-      >
-        <div className="projects-tab-track">
-          {tabs.map((tab) => {
-            const isActive = activeTab === tab.key
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => setActiveTab(tab.key)}
-                aria-current={isActive ? 'page' : undefined}
-                className="projects-tab"
-              >
-                <span>{tab.label}</span>
-                <span className="text-fg-muted text-caption font-normal tabular-nums">
-                  {tab.count}
-                </span>
-              </button>
-            )
-          })}
-        </div>
-      </nav>
+      <SegmentedControl
+        ariaLabel="Documentation readiness filter"
+        value={activeTab}
+        onValueChange={setActiveTab}
+        options={tabs.map((tab) => ({
+          value: tab.key,
+          label: (
+            <>
+              <span>{tab.label}</span>
+              <span className="text-fg-muted text-caption font-normal tabular-nums">
+                {tab.count}
+              </span>
+            </>
+          ),
+        }))}
+      />
 
-      <ProjectsTableCard
-        ariaLabel="Coverage"
-        description={
-          foldState && activeTab !== 'all'
-            ? `All ${activeTabLabel}`
-            : foldState && displayedRows[0]
-              ? `All ${displayedRows[0].readinessLabel}`
-              : undefined
-        }
-      >
-        <ProjectsTable columns={columns}>
-          {displayedRows.length === 0 ? (
-            <ProjectsTableEmpty
-              colSpan={columns.length}
-              title="Nothing is in this state."
-            />
-          ) : (
-            displayedRows.map((row) => {
-              const traceItems = buildDocTraceItems(projectId, row)
-              const placement = row.pageKey
-                ? placements[row.pageKey]
-                : undefined
-              const pageHref = row.pageKey
-                ? row.readiness === 'awaiting-approval'
-                  ? maintainPageHref(base, row.pageKey)
-                  : docsPageHref(base, row.pageKey)
-                : null
-              return (
-                <ProjectsTableRow
-                  key={`${row.kind}:${row.id}`}
-                  href={pageHref ?? base}
-                >
-                  <td className="max-w-xs">
-                    {pageHref ? (
-                      <Link
-                        href={pageHref}
-                        className="focus-visible:outline-info text-fg hover:text-info text-body font-medium hover:underline focus-visible:outline-2"
-                      >
-                        {row.title}
-                      </Link>
-                    ) : (
-                      <span className="text-fg text-body font-medium">
-                        {row.title}
-                      </span>
-                    )}
-                  </td>
-                  <td className="text-fg-muted text-small">
-                    {placement?.product ?? '—'}
-                  </td>
-                  <td className="text-fg-muted text-small">
-                    {placement?.set ?? '—'}
-                  </td>
-                  {!foldState ? (
-                    <td>
-                      {row.readiness === 'current' ? (
-                        <span className="text-fg-muted text-small">
-                          {row.readinessLabel}
-                        </span>
-                      ) : (
-                        <StatusChip
-                          hideNormalOnPhone
-                          tone={readinessTone(row.readiness)}
-                        >
-                          {row.readinessLabel}
-                        </StatusChip>
-                      )}
-                      {row.needsRewriting ? (
-                        <span className="text-amber-fg ml-2 text-xs font-medium">
-                          Needs rewriting
-                        </span>
+      <Card aria-label="Coverage" className={cardDescription ? undefined : 'py-2'}>
+        {cardDescription ? (
+          <CardHeader>
+            <CardDescription>{cardDescription}</CardDescription>
+          </CardHeader>
+        ) : null}
+        <CardContent className="px-0">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                {columns.map((column) => (
+                  <TableHead key={column.key}>{column.header}</TableHead>
+                ))}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {displayedRows.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={columns.length} className="py-8">
+                    <Empty>
+                      <EmptyHeader>
+                        <EmptyTitle>Nothing is in this state.</EmptyTitle>
+                      </EmptyHeader>
+                    </Empty>
+                  </TableCell>
+                </TableRow>
+              ) : (
+                displayedRows.map((row) => {
+                  const traceItems = buildDocTraceItems(projectId, row)
+                  const placement = row.pageKey
+                    ? placements[row.pageKey]
+                    : undefined
+                  const pageHref = row.pageKey
+                    ? row.readiness === 'awaiting-approval'
+                      ? maintainPageHref(base, row.pageKey)
+                      : docsPageHref(base, row.pageKey)
+                    : null
+                  return (
+                    <RecordTableRow
+                      key={`${row.kind}:${row.id}`}
+                      href={pageHref ?? base}
+                    >
+                      <TableCell className="max-w-xs whitespace-normal">
+                        {pageHref ? (
+                          <Link
+                            href={pageHref}
+                            className="focus-visible:outline-info text-fg hover:text-info text-body font-medium hover:underline focus-visible:outline-2"
+                          >
+                            {row.title}
+                          </Link>
+                        ) : (
+                          <span className="text-fg text-body font-medium">
+                            {row.title}
+                          </span>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-fg-muted text-small">
+                        {placement?.product ?? '—'}
+                      </TableCell>
+                      <TableCell className="text-fg-muted text-small">
+                        {placement?.set ?? '—'}
+                      </TableCell>
+                      {!foldState ? (
+                        <TableCell>
+                          {row.readiness === 'current' ? (
+                            <span className="text-fg-muted text-small">
+                              {row.readinessLabel}
+                            </span>
+                          ) : (
+                            <Badge tone={readinessTone(row.readiness)}>
+                              {row.readinessLabel}
+                            </Badge>
+                          )}
+                          {row.needsRewriting ? (
+                            <span className="text-amber-fg ml-2 text-xs font-medium">
+                              Needs rewriting
+                            </span>
+                          ) : null}
+                        </TableCell>
                       ) : null}
-                    </td>
-                  ) : null}
-                  <td className="text-xs">
-                    {traceItems.length > 0 ? (
-                      <ul className="flex flex-wrap gap-x-2 gap-y-1">
-                        {traceItems.map((item) => (
-                          <li key={`${item.kind}:${item.id}`}>
-                            {item.href ? (
-                              <Link
-                                href={item.href}
-                                className="focus-visible:outline-info text-info hover:underline focus-visible:outline-2"
-                              >
-                                {item.label}
-                              </Link>
-                            ) : (
-                              item.label
-                            )}
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <span className="text-fg-subtle">—</span>
-                    )}
-                  </td>
-                  <td className="projects-numeric text-fg-muted text-xs">
-                    {new Date(row.updatedAt * 1000).toLocaleDateString(
-                      'en-GB',
-                      {
-                        timeZone: 'UTC',
-                      }
-                    )}
-                  </td>
-                </ProjectsTableRow>
-              )
-            })
-          )}
-        </ProjectsTable>
-      </ProjectsTableCard>
+                      <TableCell className="text-xs whitespace-normal">
+                        {traceItems.length > 0 ? (
+                          <ul className="flex flex-wrap gap-x-2 gap-y-1">
+                            {traceItems.map((item) => (
+                              <li key={`${item.kind}:${item.id}`}>
+                                {item.href ? (
+                                  <Link
+                                    href={item.href}
+                                    className="focus-visible:outline-info text-info hover:underline focus-visible:outline-2"
+                                  >
+                                    {item.label}
+                                  </Link>
+                                ) : (
+                                  item.label
+                                )}
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <span className="text-fg-muted">—</span>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-fg-muted text-right text-xs tabular-nums">
+                        {new Date(row.updatedAt * 1000).toLocaleDateString(
+                          'en-GB',
+                          {
+                            timeZone: 'UTC',
+                          }
+                        )}
+                      </TableCell>
+                    </RecordTableRow>
+                  )
+                })
+              )}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
     </section>
   )
 }

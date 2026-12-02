@@ -1,12 +1,14 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import { Suspense } from 'react'
 
 import { LabelsData } from '@/features/projects/components/labels-data'
 import { canAccess } from '@/lib/auth/access-context'
 import { requireAppAccess } from '@/lib/auth/require-projects-context'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
+import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { Skeleton } from '@/design-system/data/skeleton'
+import { Page } from '@/design-system/layout/page'
+import { buttonVariants } from '@/design-system/primitives/button'
 
 export const metadata: Metadata = { title: 'Labels' }
 
@@ -18,23 +20,25 @@ export default async function LabelsPage() {
   const canEdit = canAccess(access, 'labels.create')
 
   return (
-    <div className="projects-page">
-      <ProjectsPageHeader
+    <Page>
+      <ResourceToolbar
         title="Labels"
-        actions={
+        controls={
           canEdit ? (
-            <div className="flex gap-2">
-              <ProjectsButton href="/labels/new?group=1" variant="secondary">
-                Add group
-              </ProjectsButton>
-              <ProjectsButton href="/labels/new">Add</ProjectsButton>
-            </div>
+            <Link
+              href="/labels/new?group=1"
+              className={buttonVariants({ variant: 'outline', size: 'sm' })}
+            >
+              Add group
+            </Link>
           ) : undefined
         }
+        primaryLabel={canEdit ? 'Add' : undefined}
+        primaryHref={canEdit ? '/labels/new' : undefined}
       />
-      <Suspense fallback={<ProjectsSkeleton className="h-64" />}>
+      <Suspense fallback={<Skeleton className="h-64" />}>
         <LabelsData canEdit={canEdit} />
       </Suspense>
-    </div>
+    </Page>
   )
 }

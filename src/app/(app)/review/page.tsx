@@ -5,9 +5,9 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { Page, PageHeader, PageTitle } from '@/design-system/layout/page'
 import { DailyReviewView } from '@/features/daily-review/components/daily-review-view'
+import { Callout } from '@/design-system/data/callout'
 
 export const metadata: Metadata = { title: 'Review' }
 
@@ -33,14 +33,19 @@ export default async function DailyReviewPage({
   const canMaintain = canAccess(access, 'docs.maintain')
 
   return (
-    <div className="projects-page min-w-0">
-      <ProjectsPageHeader title="Review" />
-      <div className="mt-4">
+    <Page>
+      <PageHeader>
+        <PageTitle>Review</PageTitle>
+      </PageHeader>
+      <div>
         {result.error || !result.data ? (
-          <ProjectsNotice
-            title="Daily review could not be loaded"
-            description={result.error?.message ?? 'Please try again.'}
-          />
+          <Callout
+            tone="negative"
+            role="alert"
+            label="Daily review could not be loaded"
+          >
+            {result.error?.message ?? 'Please try again.'}
+          </Callout>
         ) : (
           <DailyReviewView
             review={result.data}
@@ -50,6 +55,6 @@ export default async function DailyReviewPage({
           />
         )}
       </div>
-    </div>
+    </Page>
   )
 }

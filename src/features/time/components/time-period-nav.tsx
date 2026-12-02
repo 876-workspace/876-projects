@@ -1,9 +1,8 @@
 import Link from 'next/link'
-
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { timePeriodHref } from './time-links.js'
 import { formatTimePeriod, shiftTimePeriod } from './time-period.js'
 import type { TimePeriod } from '@/types/time'
+import { buttonVariants } from '@/design-system/primitives/button'
 
 /** Weekly stepping over the period the entries below are read for. */
 export function TimePeriodNav({
@@ -18,24 +17,24 @@ export function TimePeriodNav({
 
   return (
     <nav aria-label="Time period" className="flex flex-wrap items-center gap-3">
-      <ProjectsButton
-        variant="secondary"
+      <Link
         href={timePeriodHref(shiftTimePeriod(period, -1))}
+        className={buttonVariants({ variant: 'secondary' })}
       >
         Previous
-      </ProjectsButton>
+      </Link>
       <span
         className="text-fg text-small font-medium tabular-nums"
         data-period-range
       >
         {formatTimePeriod(period)}
       </span>
-      <ProjectsButton
-        variant="secondary"
+      <Link
         href={timePeriodHref(shiftTimePeriod(period, 1))}
+        className={buttonVariants({ variant: 'secondary' })}
       >
         Next
-      </ProjectsButton>
+      </Link>
       {onCurrentPeriod ? null : (
         <Link
           href={timePeriodHref(current)}

@@ -24,7 +24,7 @@ function NativeSelect({
       <select
         data-slot="native-select"
         data-size={size}
-        className="border-line-strong bg-raised selection:bg-accent-solid selection:text-on-accent placeholder:text-fg-faint focus-visible:border-accent-solid focus-visible:ring-(--projects-focus) aria-invalid:border-bad aria-invalid:ring-bad/25 h-(--projects-control) w-full min-w-0 appearance-none rounded-control border py-1 pr-8 pl-2.5 text-body shadow-control transition-[color,box-shadow] outline-none select-none focus-visible:ring-2 disabled:pointer-events-none disabled:cursor-not-allowed aria-invalid:ring-2 data-[size=sm]:h-(--projects-control-sm)"
+        className="border-line-strong bg-raised selection:bg-accent-solid selection:text-on-accent placeholder:text-fg-faint focus-visible:border-accent-solid focus-visible:ring-(--console-focus) aria-invalid:border-bad aria-invalid:ring-bad/25 h-(--console-control) w-full min-w-0 appearance-none rounded-control border py-1 pr-8 pl-2.5 text-body shadow-control transition-[color,box-shadow] outline-none select-none focus-visible:ring-2 disabled:pointer-events-none disabled:cursor-not-allowed aria-invalid:ring-2 data-[size=sm]:h-(--console-control-sm)"
         {...props}
       />
       <ChevronDownIcon

@@ -9,12 +9,12 @@ import {
   formatDocumentCount,
   normalizeDocumentNewlines,
 } from '@876/projects/document-quality'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { DeliveryAuthor } from './delivery-author.js'
 import { plansClient } from '@/lib/client/plans'
 import { formatDateTime } from '@/features/projects/format-date'
+import { Card, CardContent } from '@/design-system/data/card'
+import { Button } from '@/design-system/primitives/button'
+import { Callout } from '@/design-system/data/callout'
 
 function ArtifactReader({
   page,
@@ -55,67 +55,68 @@ function ArtifactReader({
     }
   }
   return (
-    <ProjectsCard>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-fg font-medium">{page.title}</h3>
-        <div className="flex items-center gap-2">
-          <ProjectsButton
-            size="sm"
-            variant="secondary"
-            disabled={!detail}
-            onClick={copy}
-          >
-            {copyState === 'copied'
-              ? 'Copied'
-              : copyState === 'failed'
-                ? 'Copy failed'
-                : 'Copy'}
-          </ProjectsButton>
-          {page.planStanding ? (
-            <Link
-              href={`/projects/${encodeURIComponent(page.projectId)}/plans/${encodeURIComponent(page.id)}`}
-              className="focus-visible:outline-info text-info text-caption rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+    <Card>
+      <CardContent>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-fg font-medium">{page.title}</h3>
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={!detail}
+              onClick={copy}
             >
-              Open plan
-            </Link>
-          ) : null}
+              {copyState === 'copied'
+                ? 'Copied'
+                : copyState === 'failed'
+                  ? 'Copy failed'
+                  : 'Copy'}
+            </Button>
+            {page.planStanding ? (
+              <Link
+                href={`/projects/${encodeURIComponent(page.projectId)}/plans/${encodeURIComponent(page.id)}`}
+                className="focus-visible:outline-info text-info text-caption rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+              >
+                Open plan
+              </Link>
+            ) : null}
+          </div>
         </div>
-      </div>
-      <p className="text-fg-muted text-caption mb-4">
-        {documentKindLabel(page.kind)} · Updated{' '}
-        {formatDateTime(page.updatedAt)} ·{' '}
-        {detail
-          ? formatDocumentCount(detail.currentRevision, 'revision')
-          : 'Loading revision'}
-      </p>
-      {detail ? (
-        <div className="text-fg-muted text-caption mb-4">
-          <DeliveryAuthor
-            execution={
-              executions.find(
-                (item) => item.id === detail.page.authorExecutionId
-              ) ?? null
-            }
-            executionId={detail.page.authorExecutionId}
-            userId={detail.page.authorUserId}
-            userLabels={userLabels}
-          />
-        </div>
-      ) : null}
-      {error ? (
-        <ProjectsNotice
-          title="Document unavailable"
-          description={error.message}
-        />
-      ) : null}
-      {detail ? (
-        <Markdown content={normalizeDocumentNewlines(detail.page.body)} />
-      ) : !error ? (
-        <p role="status" className="text-fg-muted text-small">
-          Loading document…
+        <p className="text-fg-muted text-caption mb-4">
+          {documentKindLabel(page.kind)} · Updated{' '}
+          {formatDateTime(page.updatedAt)} ·{' '}
+          {detail
+            ? formatDocumentCount(detail.currentRevision, 'revision')
+            : 'Loading revision'}
         </p>
-      ) : null}
-    </ProjectsCard>
+        {detail ? (
+          <div className="text-fg-muted text-caption mb-4">
+            <DeliveryAuthor
+              execution={
+                executions.find(
+                  (item) => item.id === detail.page.authorExecutionId
+                ) ?? null
+              }
+              executionId={detail.page.authorExecutionId}
+              userId={detail.page.authorUserId}
+              userLabels={userLabels}
+            />
+          </div>
+        ) : null}
+        {error ? (
+          <Callout tone="negative" role="alert" label="Document unavailable">
+            {error.message}
+          </Callout>
+        ) : null}
+        {detail ? (
+          <Markdown content={normalizeDocumentNewlines(detail.page.body)} />
+        ) : !error ? (
+          <p role="status" className="text-fg-muted text-small">
+            Loading document…
+          </p>
+        ) : null}
+      </CardContent>
+    </Card>
   )
 }
 export function DeliveryArtifactStrip({
@@ -217,9 +218,9 @@ export function DeliveryArtifactStrip({
                   onClick={() =>
                     setSelected(selected === item.id ? null : item.id)
                   }
-                  className={`focus-visible:outline-info border-line w-48 shrink-0 rounded-[10px] border p-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 ${selected === item.id ? 'border-fg bg-surface-2' : 'bg-surface hover:bg-surface-2'}`}
+                  className={`focus-visible:outline-info border-line w-48 shrink-0 rounded-[10px] border p-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 ${selected === item.id ? 'border-fg bg-filled' : 'bg-raised hover:bg-filled'}`}
                 >
-                  <span className="text-fg-muted text-tiny block tracking-wide uppercase">
+                  <span className="text-fg-muted text-caption block tracking-wide uppercase">
                     {documentKindLabel(item.kind)}
                   </span>
                   <span className="text-fg text-small mt-1 block font-medium">
@@ -252,13 +253,13 @@ export function DeliveryArtifactStrip({
         {page ? (
           <>
             <div className="mb-2 flex justify-end">
-              <ProjectsButton
+              <Button
                 size="sm"
                 variant="ghost"
                 onClick={() => setSelected(null)}
               >
                 Collapse document
-              </ProjectsButton>
+              </Button>
             </div>
             <ArtifactReader
               key={page.id}
@@ -270,20 +271,18 @@ export function DeliveryArtifactStrip({
         ) : null}
       </div>
       {error ? (
-        <ProjectsNotice
-          title="Documents could not be loaded"
-          description={error.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Documents could not be loaded"
+        >
+          {error.message}
+        </Callout>
       ) : null}
       {more ? (
-        <ProjectsButton
-          variant="ghost"
-          size="sm"
-          disabled={loading}
-          onClick={loadMore}
-        >
+        <Button variant="ghost" size="sm" disabled={loading} onClick={loadMore}>
           {loading ? 'Loading documents…' : 'Load more documents'}
-        </ProjectsButton>
+        </Button>
       ) : null}
     </div>
   )

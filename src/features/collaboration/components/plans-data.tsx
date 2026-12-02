@@ -9,14 +9,24 @@ import type { PlansQuery, DocumentLink } from '@876/projects/contracts'
 import { projects } from '@/lib/clients/projects'
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { IconTile } from '@/design-system/primitives/icon-tile'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import {
-  ProjectsTable,
-  ProjectsTableEmpty,
-} from '@/design-system/data/projects-table'
-import { ProjectsPagination } from '@/design-system/data/projects-pagination'
-import { ProjectsTableRow } from '@/design-system/data/projects-table-row'
-import { StatusChip } from '@/design-system/data/status-dot'
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/design-system/data/table'
+import { DataTablePagination } from '@/design-system/data/data-table-pagination'
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from '@/design-system/data/empty'
+import { Badge } from '@/design-system/primitives/badge'
+import { RecordTableRow } from '@/components/patterns/record-table-row'
 import { DeliveryAuthor } from '@/features/delivery/components/delivery-author'
 import { PlanForm } from './plan-form.js'
 import { PlanActions } from './plan-actions.js'
@@ -32,6 +42,7 @@ import { PlanSectionNav } from './plan-section-nav.js'
 import { RichDocView } from './richdoc-view.js'
 import { PlanFeedbackPanel } from './plan-feedback-panel.js'
 import { mapMentionMembers, planKindLabel } from '../mappers.js'
+import { Callout } from '@/design-system/data/callout'
 
 const linkClass =
   'focus-visible:outline-info rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2'
@@ -97,10 +108,9 @@ export async function PlansData({
   const result = await projects.plans.list(orgId, projectId, effectiveQuery)
   if (result.error)
     return (
-      <ProjectsNotice
-        title="Plans could not be loaded"
-        description={result.error.message}
-      />
+      <Callout tone="negative" role="alert" label="Plans could not be loaded">
+        {result.error.message}
+      </Callout>
     )
   const base = `/projects/${encodeURIComponent(projectId)}/plans`
   const rows = result.data.data
@@ -136,69 +146,92 @@ export async function PlansData({
           {foldedNote}
         </p>
       ) : null}
-      <ProjectsTable caption="Plans" columns={columns}>
-        {rows.length === 0 ? (
-          <ProjectsTableEmpty
-            colSpan={columns.length}
-            title="No plans match this view"
-            description="Adjust the filters or create a plan for this project."
-          />
-        ) : (
-          rows.map((plan) => (
-            <ProjectsTableRow
-              key={plan.id}
-              href={`${base}/${encodeURIComponent(plan.id)}`}
-            >
-              <td>
-                <Link
-                  href={`${base}/${encodeURIComponent(plan.id)}`}
-                  className={`${linkClass} text-fg text-body font-medium no-underline hover:underline`}
-                >
-                  {plan.title}
-                </Link>
-                {plan.summary ? (
-                  <p className="text-fg-muted text-caption mt-1 max-w-prose truncate">
-                    {plan.summary}
-                  </p>
+      <Table>
+        <TableCaption className="sr-only">Plans</TableCaption>
+        <TableHeader>
+          <TableRow>
+            {columns.map((column) => (
+              <TableHead key={column.key} className={column.className}>
+                {column.header}
+              </TableHead>
+            ))}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.length === 0 ? (
+            <TableRow>
+              <TableCell colSpan={columns.length} className="py-8">
+                <Empty>
+                  <EmptyHeader>
+                    <EmptyTitle>No plans match this view</EmptyTitle>
+                    <EmptyDescription>
+                      Adjust the filters or create a plan for this project.
+                    </EmptyDescription>
+                  </EmptyHeader>
+                </Empty>
+              </TableCell>
+            </TableRow>
+          ) : (
+            rows.map((plan) => (
+              <RecordTableRow
+                key={plan.id}
+                href={`${base}/${encodeURIComponent(plan.id)}`}
+              >
+                <TableCell className="whitespace-normal">
+                  <Link
+                    href={`${base}/${encodeURIComponent(plan.id)}`}
+                    className={`${linkClass} text-fg text-body font-medium no-underline hover:underline`}
+                  >
+                    {plan.title}
+                  </Link>
+                  {plan.summary ? (
+                    <p className="text-fg-muted text-caption mt-1 max-w-prose truncate">
+                      {plan.summary}
+                    </p>
+                  ) : null}
+                </TableCell>
+                {!foldStatus ? (
+                  <TableCell>
+                    {plan.status === 'active' ? (
+                      <span className="text-fg-muted text-small capitalize">
+                        {plan.status}
+                      </span>
+                    ) : (
+                      <Badge
+                        className={
+                          plan.status === 'completed'
+                            ? 'max-md:hidden'
+                            : undefined
+                        }
+                        tone={
+                          plan.status === 'completed' ? 'positive' : 'neutral'
+                        }
+                      >
+                        {plan.status}
+                      </Badge>
+                    )}
+                  </TableCell>
                 ) : null}
-              </td>
-              {!foldStatus ? (
-                <td>
-                  {plan.status === 'active' ? (
-                    <span className="text-fg-muted text-small capitalize">
-                      {plan.status}
-                    </span>
-                  ) : (
-                    <StatusChip
-                      hideNormalOnPhone
-                      tone={
-                        plan.status === 'completed' ? 'positive' : 'neutral'
-                      }
-                    >
-                      {plan.status}
-                    </StatusChip>
-                  )}
-                </td>
-              ) : null}
-              {!foldKind ? (
-                <td className="text-fg-muted text-small">
-                  {planKindLabel(plan.kind)}
-                </td>
-              ) : null}
-              <td className="projects-numeric text-right">
-                {plan.currentRevision}
-              </td>
-              <td className="projects-numeric text-fg-muted">
-                {new Date(plan.updatedAt * 1000).toLocaleDateString('en-GB', {
-                  timeZone: 'UTC',
-                })}
-              </td>
-            </ProjectsTableRow>
-          ))
-        )}
-      </ProjectsTable>
-      <div className="projects-table-card-footer">
-        <ProjectsPagination
+                {!foldKind ? (
+                  <TableCell className="text-fg-muted text-small">
+                    {planKindLabel(plan.kind)}
+                  </TableCell>
+                ) : null}
+                <TableCell className="text-right tabular-nums">
+                  {plan.currentRevision}
+                </TableCell>
+                <TableCell className="text-fg-muted tabular-nums">
+                  {new Date(plan.updatedAt * 1000).toLocaleDateString('en-GB', {
+                    timeZone: 'UTC',
+                  })}
+                </TableCell>
+              </RecordTableRow>
+            ))
+          )}
+        </TableBody>
+      </Table>
+      <div className="px-card pb-4 pt-2">
+        <DataTablePagination
           className="w-full"
           ariaLabel="Plans pagination"
           countLabel={`${rows.length} ${rows.length === 1 ? 'plan' : 'plans'} on this page`}
@@ -231,10 +264,13 @@ export async function PlanData({
   if (result.error?.code === 'projects/plan-not-found') notFound()
   if (result.error)
     return (
-      <ProjectsNotice
-        title="The Plan could not be loaded"
-        description={result.error.message}
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="The Plan could not be loaded"
+      >
+        {result.error.message}
+      </Callout>
     )
   const plan = result.data
   if (editing && plan.kind !== 'implementation') {
@@ -466,10 +502,13 @@ export async function PlanData({
         <section>
           <h2 className="text-fg mb-2 font-medium">Revisions</h2>
           {history.error ? (
-            <ProjectsNotice
-              title="Revisions could not be loaded"
-              description={history.error.message}
-            />
+            <Callout
+              tone="negative"
+              role="alert"
+              label="Revisions could not be loaded"
+            >
+              {history.error.message}
+            </Callout>
           ) : (
             <ol className="flex flex-col gap-3">
               {history.data.data.map((revision) => (

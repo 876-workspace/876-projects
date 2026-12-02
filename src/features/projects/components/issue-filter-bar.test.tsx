@@ -100,6 +100,12 @@ function makeLabel(): Label {
 }
 
 const MEMBERS = [{ userId: 'user_1', label: 'Alex' }]
+const STATUS_OPTIONS = [
+  { value: 'all', label: 'All' },
+  { value: 'active', label: 'Active' },
+  { value: 'todo', label: 'To do' },
+  { value: 'in-progress', label: 'In progress' },
+]
 
 function renderBar({
   action = '/issues',
@@ -109,6 +115,7 @@ function renderBar({
   allowUngrouped,
   filter,
   canCreate,
+  statusOptions = STATUS_OPTIONS,
 }: {
   action?: '/issues' | '/board'
   values?: IssueSearchParams
@@ -117,6 +124,7 @@ function renderBar({
   allowUngrouped?: boolean
   filter?: IssueFilter
   canCreate?: boolean
+  statusOptions?: ReadonlyArray<{ value: string; label: string }>
 } = {}) {
   mocks.search = search
   return render(
@@ -131,6 +139,7 @@ function renderBar({
         { key: 'todo', label: 'To do' },
         { key: 'in-progress', label: 'In progress' },
       ]}
+      statusOptions={statusOptions}
       filter={filter}
       canCreate={canCreate}
       allowUngrouped={allowUngrouped}
@@ -138,8 +147,8 @@ function renderBar({
   )
 }
 
-function openDesktopPopover() {
-  fireEvent.click(screen.getAllByRole('button', { name: /^Filters/ })[0])
+function openFilterMenu() {
+  fireEvent.click(screen.getByRole('button', { name: /^Filter/ }))
 }
 
 beforeEach(() => {
@@ -150,28 +159,26 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('IssueFilterBar', () => {
-  it('shows the active filter count on the Filters trigger', () => {
+  it('shows one Filter trigger with the active filter count', () => {
     renderBar({
       values: { project: 'prj_1', priority: 'high', assignee: 'user_1' },
     })
 
-    expect(screen.getAllByRole('button', { name: 'Filters · 3' })).toHaveLength(
-      2
-    )
+    const button = screen.getByRole('button', { name: /Filter.*3/ })
+    expect(button).toBeInTheDocument()
   })
 
   it('renders no chips and no Clear all when no filters are applied', () => {
     renderBar()
 
-    expect(screen.getAllByRole('button', { name: 'Filters' })).toHaveLength(2)
-    expect(screen.queryByText(/Project:/)).toBeNull()
-    expect(screen.queryByText(/Priority:/)).toBeNull()
+    expect(screen.getByRole('button', { name: 'Filter' })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Clear all' })).toBeNull()
   })
 
   it('renders one chip per applied filter with the human label', () => {
     renderBar({
       values: {
+        status: 'todo',
         project: 'prj_1',
         priority: 'high',
         assignee: 'user_1',
@@ -179,15 +186,16 @@ describe('IssueFilterBar', () => {
         order: 'updated',
       },
       groupBy: 'status',
-      search: 'group=status',
+      search: 'status=todo&group=status',
     })
 
-    expect(screen.getByText('Project: Console')).toBeInTheDocument()
-    expect(screen.getByText('Priority: High')).toBeInTheDocument()
-    expect(screen.getByText('Assignee: Alex')).toBeInTheDocument()
-    expect(screen.getByText('Label: bug')).toBeInTheDocument()
-    expect(screen.getByText('Order: Recently updated')).toBeInTheDocument()
-    expect(screen.getByText('Group: Workflow state')).toBeInTheDocument()
+    expect(screen.getByText('To do')).toBeInTheDocument()
+    expect(screen.getByText('Console')).toBeInTheDocument()
+    expect(screen.getByText('High')).toBeInTheDocument()
+    expect(screen.getByText('Alex')).toBeInTheDocument()
+    expect(screen.getByText('bug')).toBeInTheDocument()
+    expect(screen.getByText('Recently updated')).toBeInTheDocument()
+    expect(screen.getByText('Workflow state')).toBeInTheDocument()
   })
 
   it('drops only that param from a chip remove link and keeps the others', () => {
@@ -224,11 +232,13 @@ describe('IssueFilterBar', () => {
     )
   })
 
-  it('lists every non-status filter in the popover', () => {
+  it('lists every filter including workflow state in the single Filter menu', () => {
     renderBar()
-    openDesktopPopover()
+    openFilterMenu()
 
     for (const label of [
+      'State',
+      'GitHub',
       'Project',
       'Priority',
       'Assignee',
@@ -238,19 +248,12 @@ describe('IssueFilterBar', () => {
     ]) {
       expect(screen.getByLabelText(label)).toBeInTheDocument()
     }
-  })
-
-  it('has no Status control and no Apply button in the popover', () => {
-    renderBar()
-    openDesktopPopover()
-
-    expect(screen.queryByLabelText('Status')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Apply filters' })).toBeNull()
   })
 
   it('omits the No grouping option when allowUngrouped is false', () => {
     renderBar({ action: '/board', groupBy: 'status', allowUngrouped: false })
-    openDesktopPopover()
+    openFilterMenu()
 
     const groupSelect = screen.getByLabelText('Group')
     expect(
@@ -263,7 +266,7 @@ describe('IssueFilterBar', () => {
 
   it('offers No grouping by default', () => {
     renderBar()
-    openDesktopPopover()
+    openFilterMenu()
 
     expect(
       within(screen.getByLabelText('Group')).getByRole('option', {
@@ -277,7 +280,7 @@ describe('IssueFilterBar', () => {
       values: { project: 'prj_1' },
       search: 'project=prj_1&after=cur',
     })
-    openDesktopPopover()
+    openFilterMenu()
 
     fireEvent.change(screen.getByLabelText('Priority'), {
       target: { value: 'high' },
@@ -330,7 +333,7 @@ describe('IssueFilterBar', () => {
 
   it('builds a priority condition and applies it as the compact f param', () => {
     renderBar()
-    openDesktopPopover()
+    openFilterMenu()
 
     fireEvent.change(screen.getByLabelText('Add condition'), {
       target: { value: 'priority' },
@@ -356,7 +359,7 @@ describe('IssueFilterBar', () => {
 
   it('toggles the root group between AND and OR before applying', () => {
     renderBar()
-    openDesktopPopover()
+    openFilterMenu()
 
     fireEvent.change(screen.getByLabelText('Add condition'), {
       target: { value: 'priority' },
@@ -386,7 +389,7 @@ describe('IssueFilterBar', () => {
 
   it('adds one nested group, toggles its operator and keeps both conditions', () => {
     renderBar()
-    openDesktopPopover()
+    openFilterMenu()
 
     fireEvent.click(screen.getByRole('button', { name: 'Add group' }))
     fireEvent.change(screen.getByLabelText('Add condition in group 1'), {
@@ -431,7 +434,7 @@ describe('IssueFilterBar', () => {
     const encoded = encodeIssueFilterParam(filter)
     renderBar({ filter, search: `f=${encoded}&project=prj_1` })
 
-    expect(screen.getByText('Filter: Priority is Urgent')).toBeInTheDocument()
+    expect(screen.getByText('Priority is Urgent')).toBeInTheDocument()
     const remove = screen.getByRole('link', {
       name: 'Remove filter condition 1',
     })
@@ -448,7 +451,7 @@ describe('IssueFilterBar', () => {
       },
     ])
     renderBar({ filter, search: `f=${encodeIssueFilterParam(filter)}` })
-    openDesktopPopover()
+    openFilterMenu()
 
     fireEvent.click(screen.getByRole('button', { name: 'Clear' }))
 

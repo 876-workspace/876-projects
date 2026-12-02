@@ -17,24 +17,12 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, type ReactNode } from 'react'
 
 import {
-  ProjectsPopover,
-  ProjectsPopoverContent,
-  ProjectsPopoverTrigger,
-} from '@/design-system/overlays/projects-popover'
-import {
-  ProjectsSheet,
-  ProjectsSheetContent,
-  ProjectsSheetTitle,
-  ProjectsSheetTrigger,
-} from '@/design-system/overlays/projects-sheet'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
-
-import {
   displayStatesEqual,
   loadIssueDisplayPreference,
   saveIssueDisplayPreference,
 } from '../issue-display.js'
-import { projectsToolbarTriggerClass } from './toolbar-trigger.js'
+import { ListMenuButton } from '@/components/patterns/list-filter-menu'
+import { NativeSelect } from '@/design-system/forms/native-select'
 
 type Props = {
   action: '/issues' | '/board'
@@ -119,32 +107,9 @@ export function IssueDisplayMenu({
   )
 
   return (
-    <>
-      <div className="hidden sm:block">
-        <ProjectsPopover>
-          <ProjectsPopoverTrigger className={projectsToolbarTriggerClass()}>
-            Display
-          </ProjectsPopoverTrigger>
-          <ProjectsPopoverContent align="start" className="w-72">
-            {fields}
-          </ProjectsPopoverContent>
-        </ProjectsPopover>
-      </div>
-      <div className="sm:hidden">
-        <ProjectsSheet>
-          <ProjectsSheetTrigger className={projectsToolbarTriggerClass()}>
-            Display
-          </ProjectsSheetTrigger>
-          <ProjectsSheetContent
-            side="bottom"
-            className="max-h-[85svh] overflow-y-auto"
-          >
-            <ProjectsSheetTitle>Display</ProjectsSheetTitle>
-            <div className="mt-3">{fields}</div>
-          </ProjectsSheetContent>
-        </ProjectsSheet>
-      </div>
-    </>
+    <ListMenuButton label="Display" contentClassName="w-72">
+      {fields}
+    </ListMenuButton>
   )
 }
 
@@ -189,7 +154,7 @@ function DisplayFields({
 
       <label className="block space-y-1">
         <span className="text-fg-muted text-caption font-medium">Grouping</span>
-        <ProjectsNativeSelect
+        <NativeSelect
           value={display.group}
           onChange={(event) =>
             onGroupChange(event.target.value as IssueDisplayGroup)
@@ -202,12 +167,12 @@ function DisplayFields({
               {ISSUE_DISPLAY_GROUP_LABELS[group]}
             </option>
           ))}
-        </ProjectsNativeSelect>
+        </NativeSelect>
       </label>
 
       <label className="block space-y-1">
         <span className="text-fg-muted text-caption font-medium">Ordering</span>
-        <ProjectsNativeSelect
+        <NativeSelect
           value={display.order}
           onChange={(event) => onOrderChange(event.target.value as IssueOrder)}
           className="w-full"
@@ -218,7 +183,7 @@ function DisplayFields({
               {ISSUE_DISPLAY_ORDER_LABELS[order]}
             </option>
           ))}
-        </ProjectsNativeSelect>
+        </NativeSelect>
       </label>
 
       <DisplayToggle

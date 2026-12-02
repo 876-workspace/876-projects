@@ -1,5 +1,5 @@
 import { projects } from '@/lib/clients/projects'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { Callout } from '@/design-system/data/callout'
 
 export async function DocsSources({
   orgId,
@@ -11,10 +11,13 @@ export async function DocsSources({
   const result = await projects.software.sources(orgId, projectId)
   if (result.error)
     return (
-      <ProjectsNotice
-        title="Source observations unavailable"
-        description={result.error.message}
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="Source observations unavailable"
+      >
+        {result.error.message}
+      </Callout>
     )
   if (!result.data.length) return null
   return (

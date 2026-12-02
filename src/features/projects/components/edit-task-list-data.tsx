@@ -1,4 +1,3 @@
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 
@@ -7,6 +6,7 @@ import { TaskListForm } from '@/features/projects/components/task-list-form'
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { projects } from '@/lib/clients/projects'
 import { listProjectGoals } from '@/lib/work-structure-data'
+import { Callout } from '@/design-system/data/callout'
 
 export async function EditTaskListData({
   orgId,
@@ -28,12 +28,13 @@ export async function EditTaskListData({
   if (taskListResult.error?.code === 'projects/task-list-not-found') notFound()
   if (taskListResult.error || !taskListResult.data)
     return (
-      <ProjectsNotice
-        title="The task list could not be loaded"
-        description={
-          taskListResult.error?.message ?? 'The task list could not be loaded.'
-        }
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="The task list could not be loaded"
+      >
+        {taskListResult.error?.message ?? 'The task list could not be loaded.'}
+      </Callout>
     )
 
   const projectItems = projectList.data?.data ?? []
@@ -47,18 +48,19 @@ export async function EditTaskListData({
   return (
     <div className="space-y-4">
       {loadError ? (
-        <ProjectsNotice
-          title="Some task list form data could not be loaded"
-          description={loadError.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Some task list form data could not be loaded"
+        >
+          {loadError.message}
+        </Callout>
       ) : null}
       <TaskListForm
         mode="edit"
         taskList={taskListResult.data}
         projects={projectItems}
-        goals={goalResults.flatMap(
-          (result) => result.data?.data ?? []
-        )}
+        goals={goalResults.flatMap((result) => result.data?.data ?? [])}
         members={Object.entries(members.labels).map(([userId, label]) => ({
           userId,
           label,

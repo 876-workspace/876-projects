@@ -79,7 +79,7 @@ export default function WorkDependenciesExhibit({ data }: { data: unknown }) {
         edges={edges}
       />
       <div className="border-line mt-3 border-t pt-2">
-        <p className="text-fg-muted text-tiny mb-1.5 font-medium tracking-wider uppercase">
+        <p className="text-fg-muted text-caption mb-1.5 font-medium tracking-wider uppercase">
           Referenced Issues
         </p>
         <ul className="text-caption m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0">
@@ -108,7 +108,7 @@ export default function WorkDependenciesExhibit({ data }: { data: unknown }) {
                 >
                   {item.label}
                 </a>
-                <span className="text-fg-muted text-tiny ml-1">
+                <span className="text-fg-muted text-caption ml-1">
                   ({statusLabel})
                 </span>
               </li>

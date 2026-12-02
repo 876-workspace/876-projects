@@ -6,10 +6,10 @@ import type {
   TaskRollupContract,
 } from '@876/projects/contracts'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { RuntimeTaskRollups } from './runtime-task-rollups.js'
 import { RuntimeTimeline } from './runtime-timeline.js'
 import { RuntimeAnalytics } from './runtime-analytics.js'
+import { Callout } from '@/design-system/data/callout'
 
 type ExecutionSummary = {
   id: string
@@ -48,19 +48,21 @@ export async function RunRuntimeData({
   const executionsResult = await projects.delivery.executions.list(orgId, runId)
   if (executionsResult.error)
     return (
-      <ProjectsNotice
-        title="Runtime telemetry could not be loaded"
-        description={executionsResult.error.message}
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="Runtime telemetry could not be loaded"
+      >
+        {executionsResult.error.message}
+      </Callout>
     )
   const executions = (executionsResult.data?.data ?? []) as ExecutionSummary[]
   const selected = pickExecution(executions, runSectionQuery.runtimeExecution)
   if (!selected)
     return (
-      <ProjectsNotice
-        title="No executions yet"
-        description="Runtime telemetry appears here once an execution starts."
-      />
+      <Callout tone="negative" role="alert" label="No executions yet">
+        Runtime telemetry appears here once an execution starts.
+      </Callout>
     )
 
   const [timelineResult, rollupsResult] = await Promise.all([
@@ -69,10 +71,13 @@ export async function RunRuntimeData({
   ])
   if (timelineResult.error)
     return (
-      <ProjectsNotice
-        title="Timeline could not be loaded"
-        description={timelineResult.error.message}
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="Timeline could not be loaded"
+      >
+        {timelineResult.error.message}
+      </Callout>
     )
   const timeline = timelineResult.data as ExecutionTimelineContract
   const rollups = (

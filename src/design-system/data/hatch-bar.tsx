@@ -1,134 +1,65 @@
-import type { CSSProperties } from 'react'
-import { cn } from '../../lib/utils.js'
+import * as React from 'react'
 
-import type { StatusTone } from './status-dot.js'
-import type { ToneName } from '../primitives/tone.js'
+import { cn } from '@/lib/utils'
 
-const TONE_HATCH: Record<ToneName, string> = {
-  positive: 'var(--projects-positive)',
-  negative: 'var(--projects-negative)',
-  info: 'var(--projects-info)',
-  warning: 'var(--projects-warning)',
-  neutral: 'var(--projects-hatch-neutral)',
-  blue: 'var(--projects-blue)',
-  violet: 'var(--projects-violet)',
-  pink: 'var(--projects-pink)',
-  green: 'var(--projects-green)',
-  amber: 'var(--projects-amber)',
-  teal: 'var(--projects-teal)',
-  slate: 'var(--projects-slate)',
+import type { ToneName } from '@/design-system/primitives/tone'
+
+/** A tone, or `estimate`: the light blue stripe for a projected value. */
+type HatchTone = ToneName | 'estimate'
+
+type HatchBarProps = Omit<React.ComponentProps<'div'>, 'children'> & {
+  /** Filled share of the track, 0 to 100. */
+  value: number
+  tone?: HatchTone
+  /** Target tick position on the track, 0 to 100. */
+  target?: number
+  /** Accessible name: say what is measured. */
+  label: string
 }
 
-function percent(value: number, max: number): number {
-  if (!Number.isFinite(value) || !Number.isFinite(max) || max <= 0) return 0
-  return Math.min(100, Math.max(0, (value / max) * 100))
-}
+const clamp = (n: number) => Math.min(100, Math.max(0, n))
 
 /**
- * Signature hatched proportion bar. The fill color carries state; grey is
- * the unselected or neutral proportion. Renders a progressbar when a
- * label is given so assistive tech announces the value.
+ * A hatched bar on a track, with an optional target tick: the signature stripe,
+ * for estimates and unfinished progress only (D06). The track and stripes come
+ * from `.ds-meter` and `.ds-hatch`, so both themes follow the tokens.
  */
-export function HatchBar({
+function HatchBar({
   value,
-  max = 100,
-  tone = 'neutral',
+  tone = 'info',
   target,
   label,
   className,
-}: {
-  value: number
-  max?: number
-  tone?: ToneName
-  /** Optional target marker, in the same units as value. */
-  target?: number
-  label?: string
-  className?: string
-}) {
-  const width = percent(value, max)
+  ...props
+}: HatchBarProps) {
+  const fill = clamp(value)
+
   return (
     <div
-      className={cn('hatch-track', className)}
-      role={label ? 'progressbar' : undefined}
+      data-console-ds
+      data-slot="hatch-bar"
+      role="meter"
       aria-label={label}
-      aria-valuemin={label ? 0 : undefined}
-      aria-valuemax={label ? max : undefined}
-      aria-valuenow={label ? Math.round(width) : undefined}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={fill}
+      className={cn('ds-meter w-full', className)}
+      {...props}
     >
-      <i
-        aria-hidden="true"
-        className="hatch-fill"
-        style={
-          {
-            width: `${width}%`,
-            '--projects-hatch-c': TONE_HATCH[tone],
-          } as CSSProperties
-        }
+      <div
+        className="ds-hatch h-full"
+        data-tone={tone}
+        style={{ width: `${fill}%` }}
       />
       {target === undefined ? null : (
         <span
           aria-hidden="true"
-          className="hatch-target"
-          style={{ left: `${percent(target, max)}%` }}
+          className="ds-meter-marker"
+          style={{ left: `${clamp(target)}%` }}
         />
       )}
     </div>
   )
 }
 
-/**
- * Segmented verification bar: passed, failed, pending and skipped share
- * one track in state order. Pair with count chips beneath for the numbers.
- */
-export function VerificationBar({
-  passed,
-  failed,
-  pending,
-  skipped,
-  label,
-  className,
-}: {
-  passed: number
-  failed: number
-  pending: number
-  skipped: number
-  label?: string
-  className?: string
-}) {
-  const total = passed + failed + pending + skipped
-  const segments: Array<{ value: number; tone: StatusTone }> = [
-    { value: passed, tone: 'positive' },
-    { value: failed, tone: 'negative' },
-    { value: pending, tone: 'info' },
-    { value: skipped, tone: 'neutral' },
-  ]
-  let start = 0
-  return (
-    <div
-      className={cn('hatch-track', className)}
-      role={label ? 'img' : undefined}
-      aria-label={label}
-    >
-      {segments.map((segment, index) => {
-        const width = percent(segment.value, total)
-        const left = percent(start, total)
-        start += segment.value
-        if (width <= 0) return null
-        return (
-          <i
-            key={index}
-            aria-hidden="true"
-            className="hatch-fill"
-            style={
-              {
-                left: `${left}%`,
-                width: `${width}%`,
-                '--projects-hatch-c': TONE_HATCH[segment.tone],
-              } as CSSProperties
-            }
-          />
-        )
-      })}
-    </div>
-  )
-}
+export { HatchBar, type HatchBarProps, type HatchTone }

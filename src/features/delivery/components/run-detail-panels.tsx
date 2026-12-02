@@ -9,19 +9,35 @@ import type {
   DeliveryRunDetail,
   DeliveryRunQuery,
 } from '@/types/delivery-run-detail'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
-import { StatusDot } from '@/design-system/data/status-dot'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
+import { Badge } from '@/design-system/primitives/badge'
 import { termLabel } from '@876/projects/vocabulary'
 import { ActivityTimeline } from './activity-timeline.js'
 import { ExecutionTree } from './execution-tree.js'
-import { RunSummary } from './run-summary.js'
+import { VerificationSummary } from './run-summary.js'
 import { BriefSizeBadge } from '../brief-size-badge.js'
+import { runLabel } from '../lib/run-label'
+import { RunTimelineWorkspace } from './timeline/run-timeline-workspace.js'
+import { TimelineHeader } from './timeline/timeline-header.js'
+import {
+  formatTimelineDuration,
+  formatTimestampUtc,
+  summarizeUsageTotals,
+} from './timeline/timeline-model.js'
+import { EntityChip } from '@/components/patterns/entity-chip'
+import { UNKNOWN_PERSON } from '@/lib/people/display'
+import { FactList, FactRow } from '@/design-system/data/fact-row'
 import {
   TracesToSection,
   type TraceLinkItem,
 } from '@/features/projects/traces/traces-to-section'
+import { Callout } from '@/design-system/data/callout'
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
 
 export const DELIVERY_RUN_SECTIONS = [
   'Overview',
@@ -69,7 +85,11 @@ function ResultRegion<T>({
   children: (data: T) => ReactNode
 }) {
   if (result.error)
-    return <ProjectsNotice title={title} description={result.error.message} />
+    return (
+      <Callout tone="negative" role="alert" label={title}>
+        {result.error.message}
+      </Callout>
+    )
   return children(result.data)
 }
 
@@ -108,6 +128,7 @@ export function RunOverviewPanel({
   trackingHealth = null,
   now,
   userLabels = {},
+  canDecide = false,
 }: {
   detail: Pick<
     DeliveryRunDetail,
@@ -118,12 +139,54 @@ export function RunOverviewPanel({
     | 'checks'
     | 'criteria'
     | 'reports'
-  >
+  > &
+    Partial<
+      Pick<
+        DeliveryRunDetail,
+        | 'steps'
+        | 'tasks'
+        | 'briefs'
+        | 'decisions'
+        | 'taskRollups'
+        | 'usageSummary'
+      >
+    >
   trackingHealth?: TrackingHealthResult | null
   now: number
   userLabels?: Readonly<Record<string, string>>
+  canDecide?: boolean
 }) {
-  const { run, issue, project, executions, checks, criteria, reports } = detail
+  const {
+    run,
+    issue,
+    project,
+    executions,
+    checks,
+    criteria,
+    reports,
+    steps,
+    tasks,
+    briefs,
+    decisions,
+    taskRollups,
+    usageSummary,
+  } = detail
+
+  const owner =
+    (run.createdByUserId ? (userLabels[run.createdByUserId] ?? null) : null) ??
+    (run.createdByUserId ? UNKNOWN_PERSON : null)
+  const duration =
+    run.startedAt === null
+      ? null
+      : Math.max(0, (run.completedAt ?? now) - run.startedAt)
+  const resolvedCriteria = criteria.data?.data
+    ? criteria.data.data.filter(
+        (c) => c.status === 'passed' || c.status === 'waived'
+      ).length
+    : null
+  const reportCount = reports.data?.data.length ?? null
+  const reportsHaveMore = reports.data?.has_more ?? false
+
   const traceItems: TraceLinkItem[] = [
     ...(issue.data
       ? [
@@ -167,74 +230,188 @@ export function RunOverviewPanel({
         ]
       : []),
   ]
-  return (
-    <div className="flex flex-col gap-4">
+
+  const evidenceErrors = [
+    executions.error,
+    checks.error,
+    criteria.error,
+    reports.error,
+  ].filter(Boolean)
+
+  const rightColumnExtra = (
+    <>
       {issue.error ? (
-        <ProjectsNotice
-          title="Issue context could not be loaded"
-          description={issue.error.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Issue context could not be loaded"
+        >
+          {issue.error.message}
+        </Callout>
       ) : null}
-      <ResultRegion
-        result={project}
-        title="Project context could not be loaded"
-      >
-        {(data) => (
-          <Link
-            href={`/projects/${data.slug}`}
-            className={`${linkClass} text-small`}
-          >
-            {data.name}
-          </Link>
-        )}
-      </ResultRegion>
-      <TracesToSection items={traceItems} title="Traces to" />
-      <RunSummary
-        run={run}
-        issue={issue.data}
-        executions={executions.data?.data ?? null}
-        checks={checks.data?.data ?? null}
-        criteria={criteria.data?.data ?? null}
-        reportCount={reports.data?.data.length ?? null}
-        reportsHaveMore={reports.data?.has_more ?? false}
-        now={now}
-        ownerLabel={
-          run.createdByUserId ? (userLabels[run.createdByUserId] ?? null) : null
-        }
-      />
-      <RunTrackingHealthPanel trackingHealth={trackingHealth} />
-      {[executions.error, checks.error, criteria.error, reports.error].map(
-        (error, index) =>
-          error ? (
-            <ProjectsNotice
-              key={index}
-              title="Some run evidence is unavailable"
-              description={error.message}
+
+      {project.error ? (
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Project context could not be loaded"
+        >
+          {project.error.message}
+        </Callout>
+      ) : null}
+
+      {evidenceErrors.map((error, index) => (
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Some run evidence is unavailable"
+          key={index}
+        >
+          {error!.message}
+        </Callout>
+      ))}
+
+      <Card>
+        <CardHeader>
+          <CardTitle role="heading" aria-level={2}>
+            Run facts
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          {issue.data ? (
+            <div className="max-w-full">
+              <EntityChip href={`/issues/${issue.data.identifier}`}>
+                {issue.data.identifier} · {issue.data.title}
+              </EntityChip>
+            </div>
+          ) : null}
+
+          <FactList>
+            {project.data ? (
+              <FactRow
+                label="Project"
+                value={
+                  <Link
+                    href={`/projects/${project.data.slug}`}
+                    className="text-accent-fg hover:underline"
+                  >
+                    {project.data.name}
+                  </Link>
+                }
+              />
+            ) : null}
+            <FactRow label="Owner" value={owner ?? 'Not recorded'} />
+            <FactRow
+              label="Executions"
+              mono
+              value={executions.data?.data.length ?? 'Unavailable'}
             />
-          ) : null
-      )}
-      <ProjectsCard>
-        <ProjectsSectionHeading title="Timestamps" />
-        <dl className="text-small grid gap-3 sm:grid-cols-2">
-          <div>
-            <dt className="text-fg-muted">Started</dt>
-            <dd className="text-fg">
-              {run.startedAt === null
-                ? 'Not started'
-                : new Date(run.startedAt * 1000).toISOString()}
-            </dd>
+            <FactRow
+              label="Reports"
+              mono
+              value={
+                reportCount === null
+                  ? 'Unavailable'
+                  : `${reportCount}${reportsHaveMore ? '+' : ''}`
+              }
+            />
+            <FactRow
+              label="Acceptance"
+              mono
+              value={
+                criteria.data?.data && resolvedCriteria !== null
+                  ? `${resolvedCriteria} / ${criteria.data.data.length}`
+                  : 'Unavailable'
+              }
+            />
+            <FactRow
+              label="Base branch"
+              value={
+                run.baseBranch ? (
+                  <EntityChip mono>{run.baseBranch}</EntityChip>
+                ) : (
+                  <span className="text-fg-muted font-normal">
+                    Not recorded
+                  </span>
+                )
+              }
+            />
+            <FactRow
+              label="Working branch"
+              value={
+                run.workingBranch ? (
+                  <EntityChip mono>{run.workingBranch}</EntityChip>
+                ) : (
+                  <span className="text-fg-muted font-normal">
+                    Not recorded
+                  </span>
+                )
+              }
+            />
+            <FactRow
+              label="Duration"
+              mono
+              value={
+                duration === null
+                  ? 'Not started'
+                  : formatTimelineDuration(duration)
+              }
+            />
+            <FactRow
+              label="Started"
+              value={
+                run.startedAt === null
+                  ? 'Not started'
+                  : formatTimestampUtc(run.startedAt)
+              }
+            />
+            <FactRow
+              label="Completed"
+              value={
+                run.completedAt === null
+                  ? 'Not completed'
+                  : formatTimestampUtc(run.completedAt)
+              }
+            />
+          </FactList>
+
+          <div className="border-divider flex flex-col gap-2 border-t pt-3">
+            <span className="text-caption text-fg-muted">Verification</span>
+            {checks.data ? (
+              <VerificationSummary checks={checks.data.data} />
+            ) : (
+              <span className="text-small text-fg-muted font-medium">
+                Unavailable
+              </span>
+            )}
           </div>
-          <div>
-            <dt className="text-fg-muted">Completed</dt>
-            <dd className="text-fg">
-              {run.completedAt === null
-                ? 'Not completed'
-                : new Date(run.completedAt * 1000).toISOString()}
-            </dd>
-          </div>
-        </dl>
-      </ProjectsCard>
-    </div>
+        </CardContent>
+      </Card>
+
+      {traceItems.length > 0 ? (
+        <TracesToSection items={traceItems} title="Traces to" />
+      ) : null}
+
+      <RunTrackingHealthPanel trackingHealth={trackingHealth} />
+    </>
+  )
+
+  return (
+    <RunTimelineWorkspace
+      run={run}
+      executions={executions.data?.data ?? []}
+      steps={steps?.data?.data ?? []}
+      tasks={tasks?.data?.data ?? []}
+      briefs={briefs?.data?.data ?? []}
+      decisions={decisions?.data?.data ?? []}
+      reports={reports.data?.data ?? []}
+      checks={checks.data?.data ?? []}
+      taskRollups={taskRollups?.data ?? []}
+      usageSummary={usageSummary?.data ?? null}
+      now={now}
+      canDecide={canDecide}
+      rightColumnExtra={rightColumnExtra}
+    />
   )
 }
 
@@ -267,74 +444,77 @@ export function RunTrackingHealthPanel({
         : 'warning'
   return (
     <section aria-label="Tracking health">
-      <ProjectsCard>
-        <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
-          <h3 className="text-fg text-heading leading-6 font-medium tracking-[-0.01em]">
-            Tracking health
-          </h3>
-          <StatusDot tone={tone}>
-            {trackingHealth?.status.replaceAll('-', ' ') ?? 'unavailable'}
-          </StatusDot>
-        </div>
-        {trackingHealth ? (
-          <ul className="grid gap-x-5 sm:grid-cols-2">
-            {trackingHealth.requirements.map((requirement) => {
-              const satisfied = requirement.state === 'satisfied'
-              const notRequired = requirement.state === 'not-required'
-              return (
-                <li
-                  key={requirement.kind}
-                  className="border-line flex min-w-0 items-center gap-2 border-b py-1.5 last:border-b-0"
-                  title={requirement.reason}
-                >
-                  {satisfied ? (
-                    <CheckCircle
-                      aria-hidden="true"
-                      className="text-good size-4 shrink-0"
-                    />
-                  ) : notRequired ? (
-                    <Minus
-                      aria-hidden="true"
-                      className="text-fg-subtle size-4 shrink-0"
-                    />
-                  ) : (
-                    <Clock
-                      aria-hidden="true"
-                      className="text-warn size-4 shrink-0"
-                    />
-                  )}
-                  <span className="text-fg text-small min-w-0 flex-1 truncate">
-                    {requirement.kind === 'steps'
-                      ? stepsLabel
-                      : (TRACKING_REQUIREMENT_LABELS[requirement.kind] ??
-                        requirement.kind)}
-                    {!satisfied && !notRequired && requirement.reason ? (
-                      <span className="text-fg-muted text-caption block truncate">
-                        {requirement.reason}
-                      </span>
-                    ) : null}
-                  </span>
-                  <StatusDot
-                    tone={
-                      satisfied
-                        ? 'positive'
-                        : notRequired
-                          ? 'neutral'
-                          : 'warning'
-                    }
+      <Card>
+        <CardContent>
+          <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
+            <h3 className="text-fg text-heading leading-6 font-medium tracking-[-0.01em]">
+              Tracking health
+            </h3>
+            <Badge variant="dot" tone={tone}>
+              {trackingHealth?.status.replaceAll('-', ' ') ?? 'unavailable'}
+            </Badge>
+          </div>
+          {trackingHealth ? (
+            <ul className="grid gap-x-5 sm:grid-cols-2">
+              {trackingHealth.requirements.map((requirement) => {
+                const satisfied = requirement.state === 'satisfied'
+                const notRequired = requirement.state === 'not-required'
+                return (
+                  <li
+                    key={requirement.kind}
+                    className="border-line flex min-w-0 items-center gap-2 border-b py-1.5 last:border-b-0"
+                    title={requirement.reason}
                   >
-                    {requirement.state}
-                  </StatusDot>
-                </li>
-              )
-            })}
-          </ul>
-        ) : (
-          <p className="text-fg-muted text-caption">
-            Projects tracking health could not be loaded.
-          </p>
-        )}
-      </ProjectsCard>
+                    {satisfied ? (
+                      <CheckCircle
+                        aria-hidden="true"
+                        className="text-good size-4 shrink-0"
+                      />
+                    ) : notRequired ? (
+                      <Minus
+                        aria-hidden="true"
+                        className="text-fg-muted size-4 shrink-0"
+                      />
+                    ) : (
+                      <Clock
+                        aria-hidden="true"
+                        className="text-warn size-4 shrink-0"
+                      />
+                    )}
+                    <span className="text-fg text-small min-w-0 flex-1 truncate">
+                      {requirement.kind === 'steps'
+                        ? stepsLabel
+                        : (TRACKING_REQUIREMENT_LABELS[requirement.kind] ??
+                          requirement.kind)}
+                      {!satisfied && !notRequired && requirement.reason ? (
+                        <span className="text-fg-muted text-caption block truncate">
+                          {requirement.reason}
+                        </span>
+                      ) : null}
+                    </span>
+                    <Badge
+                      variant="dot"
+                      tone={
+                        satisfied
+                          ? 'positive'
+                          : notRequired
+                            ? 'neutral'
+                            : 'warning'
+                      }
+                    >
+                      {requirement.state}
+                    </Badge>
+                  </li>
+                )
+              })}
+            </ul>
+          ) : (
+            <p className="text-fg-muted text-caption">
+              Projects tracking health could not be loaded.
+            </p>
+          )}
+        </CardContent>
+      </Card>
     </section>
   )
 }
@@ -352,63 +532,71 @@ export function RunPlanPanel({
       <ResultRegion result={plan} title="Plan could not be loaded">
         {(data) => (
           <section className="min-w-0">
-            <ProjectsCard>
-              <div>
-                <div className="flex min-h-11 flex-wrap items-center justify-between gap-2">
-                  <span className="text-fg font-medium">{data.title}</span>
-                  <span className="text-fg-muted text-caption">
-                    {data.status} · revision {data.revisionCount}
-                  </span>
-                </div>
-                {data.summary ? (
-                  <p className="text-fg-muted text-small mt-2">
-                    {data.summary}
-                  </p>
-                ) : null}
-                {data.bodyMarkdown ? (
-                  <div className="mt-3 max-w-full min-w-0">
-                    <Markdown content={data.bodyMarkdown} />
+            <Card>
+              <CardContent>
+                <div>
+                  <div className="flex min-h-11 flex-wrap items-center justify-between gap-2">
+                    <span className="text-fg font-medium">{data.title}</span>
+                    <span className="text-fg-muted text-caption">
+                      {data.status} · revision {data.revisionCount}
+                    </span>
                   </div>
-                ) : (
-                  <p className="text-fg-muted text-small mt-2">
-                    Plan content loads when you open it.
-                  </p>
-                )}
-                <Link
-                  href={pageHref(
-                    run.id,
-                    data.bodyMarkdown
-                      ? { ...query, readPlan: undefined }
-                      : { ...query, readPlan: 'true' },
-                    'plan'
+                  {data.summary ? (
+                    <p className="text-fg-muted text-small mt-2">
+                      {data.summary}
+                    </p>
+                  ) : null}
+                  {data.bodyMarkdown ? (
+                    <div className="mt-3 max-w-full min-w-0">
+                      <Markdown content={data.bodyMarkdown} />
+                    </div>
+                  ) : (
+                    <p className="text-fg-muted text-small mt-2">
+                      Plan content loads when you open it.
+                    </p>
                   )}
-                  className="text-info text-small mt-2 inline-flex min-h-11 items-center font-medium hover:underline"
-                >
-                  {data.bodyMarkdown ? 'Close plan' : 'Read plan'}
-                </Link>
-              </div>
-            </ProjectsCard>
+                  <Link
+                    href={pageHref(
+                      run.id,
+                      data.bodyMarkdown
+                        ? { ...query, readPlan: undefined }
+                        : { ...query, readPlan: 'true' },
+                      'plan'
+                    )}
+                    className="text-info text-small mt-2 inline-flex min-h-11 items-center font-medium hover:underline"
+                  >
+                    {data.bodyMarkdown ? 'Close plan' : 'Read plan'}
+                  </Link>
+                </div>
+              </CardContent>
+            </Card>
           </section>
         )}
       </ResultRegion>
-      <ProjectsCard>
-        <ProjectsSectionHeading title="Run targets" />
-        {run.targets.length ? (
-          <ul className="text-fg text-small list-disc space-y-1 pl-5">
-            {run.targets.map((target) => (
-              <li key={target} className="font-mono break-words">
-                {target}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-fg-muted text-small">No targets recorded.</p>
-        )}
-        <p className="text-fg-muted text-small mt-3">
-          Goals, implementation tasks, briefs and decisions track execution
-          under this issue-owned plan.
-        </p>
-      </ProjectsCard>
+      <Card>
+        <CardHeader>
+          <CardTitle role="heading" aria-level={2}>
+            Run targets
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {run.targets.length ? (
+            <ul className="text-fg text-small list-disc space-y-1 pl-5">
+              {run.targets.map((target) => (
+                <li key={target} className="font-mono break-words">
+                  {target}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-fg-muted text-small">No targets recorded.</p>
+          )}
+          <p className="text-fg-muted text-small mt-3">
+            Goals, implementation tasks, briefs and decisions track execution
+            under this issue-owned plan.
+          </p>
+        </CardContent>
+      </Card>
     </div>
   )
 }
@@ -427,25 +615,27 @@ export function RunStepsPanel({
             <ol className="flex flex-col gap-4">
               {data.data.map((step) => (
                 <li key={step.id}>
-                  <ProjectsCard>
-                    <h3 className="text-fg font-medium">
-                      {step.position + 1}. {step.title}{' '}
-                      <span className="text-fg-muted text-small font-normal">
-                        · {step.status}
-                      </span>
-                    </h3>
-                    {step.kind === 'group' && step.objectiveMarkdown ? (
-                      <Markdown content={step.objectiveMarkdown} />
-                    ) : null}
-                    <Markdown content={step.descriptionMarkdown} />
-                    {step.completionCriteria?.length ? (
-                      <ul className="text-fg text-small list-disc space-y-1 pl-5">
-                        {step.completionCriteria.map((criterion) => (
-                          <li key={criterion}>{criterion}</li>
-                        ))}
-                      </ul>
-                    ) : null}
-                  </ProjectsCard>
+                  <Card>
+                    <CardContent>
+                      <h3 className="text-fg font-medium">
+                        {step.position + 1}. {step.title}{' '}
+                        <span className="text-fg-muted text-small font-normal">
+                          · {step.status}
+                        </span>
+                      </h3>
+                      {step.kind === 'group' && step.objectiveMarkdown ? (
+                        <Markdown content={step.objectiveMarkdown} />
+                      ) : null}
+                      <Markdown content={step.descriptionMarkdown} />
+                      {step.completionCriteria?.length ? (
+                        <ul className="text-fg text-small list-disc space-y-1 pl-5">
+                          {step.completionCriteria.map((criterion) => (
+                            <li key={criterion}>{criterion}</li>
+                          ))}
+                        </ul>
+                      ) : null}
+                    </CardContent>
+                  </Card>
                 </li>
               ))}
             </ol>
@@ -473,25 +663,27 @@ export function RunTasksPanel({
           <ul className="flex flex-col gap-3">
             {data.data.map((task) => (
               <li key={task.id} id={`task-${task.id}`}>
-                <ProjectsCard>
-                  <div className="text-fg font-medium">
-                    {task.key ? `${task.key} · ` : ''}
-                    {task.title}{' '}
-                    <span className="text-fg-muted text-small font-normal">
-                      · {task.runAttempt?.status ?? task.status}
-                    </span>
-                  </div>
-                  {task.description ? (
-                    <p className="text-fg-muted text-small mt-1">
-                      {task.description}
-                    </p>
-                  ) : null}
-                  {task.blockingReason ? (
-                    <p className="text-fg text-small mt-1">
-                      Blocked: {task.blockingReason}
-                    </p>
-                  ) : null}
-                </ProjectsCard>
+                <Card>
+                  <CardContent>
+                    <div className="text-fg font-medium">
+                      {task.key ? `${task.key} · ` : ''}
+                      {task.title}{' '}
+                      <span className="text-fg-muted text-small font-normal">
+                        · {task.runAttempt?.status ?? task.status}
+                      </span>
+                    </div>
+                    {task.description ? (
+                      <p className="text-fg-muted text-small mt-1">
+                        {task.description}
+                      </p>
+                    ) : null}
+                    {task.blockingReason ? (
+                      <p className="text-fg text-small mt-1">
+                        Blocked: {task.blockingReason}
+                      </p>
+                    ) : null}
+                  </CardContent>
+                </Card>
               </li>
             ))}
           </ul>
@@ -521,31 +713,39 @@ export function RunOrchestrationPanel({
         {(data) => (
           <div className="flex flex-col gap-3">
             {reports.error ? (
-              <ProjectsNotice
-                title="Report status unavailable"
-                description={reports.error.message}
-              />
+              <Callout
+                tone="negative"
+                role="alert"
+                label="Report status unavailable"
+              >
+                {reports.error.message}
+              </Callout>
             ) : null}
             {checks.error ? (
-              <ProjectsNotice
-                title="Verification unavailable"
-                description={checks.error.message}
-              />
+              <Callout
+                tone="negative"
+                role="alert"
+                label="Verification unavailable"
+              >
+                {checks.error.message}
+              </Callout>
             ) : null}
-            <ProjectsCard>
-              <ExecutionTree
-                executions={data.data}
-                reports={reports.data?.data ?? []}
-                checks={checks.data?.data ?? []}
-                now={now}
-                reportsComplete={
-                  !!reports.data &&
-                  !reports.data.has_more &&
-                  !query.reportCursor
-                }
-                checksComplete={!!checks.data}
-              />
-            </ProjectsCard>
+            <Card>
+              <CardContent>
+                <ExecutionTree
+                  executions={data.data}
+                  reports={reports.data?.data ?? []}
+                  checks={checks.data?.data ?? []}
+                  now={now}
+                  reportsComplete={
+                    !!reports.data &&
+                    !reports.data.has_more &&
+                    !query.reportCursor
+                  }
+                  checksComplete={!!checks.data}
+                />
+              </CardContent>
+            </Card>
           </div>
         )}
       </ResultRegion>
@@ -566,17 +766,19 @@ export function RunBriefsPanel({
           data.data.length ? (
             <div className="flex flex-col gap-4">
               {data.data.map((brief) => (
-                <ProjectsCard key={brief.id}>
-                  <details>
-                    <summary className="text-fg text-small flex cursor-pointer items-center gap-2 font-medium">
-                      <BriefSizeBadge size={brief.size} />
-                      <span>
-                        {brief.title} · {brief.status}
-                      </span>
-                    </summary>
-                    <Markdown content={brief.bodyMarkdown} />
-                  </details>
-                </ProjectsCard>
+                <Card key={brief.id}>
+                  <CardContent>
+                    <details>
+                      <summary className="text-fg text-small flex cursor-pointer items-center gap-2 font-medium">
+                        <BriefSizeBadge size={brief.size} />
+                        <span>
+                          {brief.title} · {brief.status}
+                        </span>
+                      </summary>
+                      <Markdown content={brief.bodyMarkdown} />
+                    </details>
+                  </CardContent>
+                </Card>
               ))}
             </div>
           ) : (
@@ -605,19 +807,22 @@ export function RunReportsPanel({
               <ul className="flex flex-col gap-3">
                 {data.data.map((report) => (
                   <li key={report.id}>
-                    <ProjectsCard>
-                      <Link
-                        href={`/reports/runs/${report.id}`}
-                        className={`${linkClass} text-fg font-medium`}
-                      >
-                        {report.title}
-                      </Link>
-                      <p className="text-fg-muted text-small">
-                        {report.kind} · {report.status} ·{' '}
-                        {report.result ?? 'Result unknown'} · #{report.sequence}
-                      </p>
-                      <p className="text-fg text-small">{report.summary}</p>
-                    </ProjectsCard>
+                    <Card>
+                      <CardContent>
+                        <Link
+                          href={`/reports/runs/${report.id}`}
+                          className={`${linkClass} text-fg font-medium`}
+                        >
+                          {report.title}
+                        </Link>
+                        <p className="text-fg-muted text-small">
+                          {report.kind} · {report.status} ·{' '}
+                          {report.result ?? 'Result unknown'} · #
+                          {report.sequence}
+                        </p>
+                        <p className="text-fg text-small">{report.summary}</p>
+                      </CardContent>
+                    </Card>
                   </li>
                 ))}
               </ul>
@@ -672,21 +877,23 @@ export function RunDecisionsPanel({
           data.data.length ? (
             <div className="flex flex-col gap-4">
               {data.data.map((decision) => (
-                <ProjectsCard key={decision.id}>
-                  <details>
-                    <summary className="text-small flex min-h-11 cursor-pointer items-center gap-2 [&::-webkit-details-marker]:hidden">
-                      <span className="text-fg min-w-0 flex-1 font-medium break-words">
-                        {decision.title}
-                      </span>
-                      <span className="text-fg-muted shrink-0">
-                        {decision.status}
-                      </span>
-                    </summary>
-                    <div className="max-w-full min-w-0 pt-2">
-                      <Markdown content={decision.bodyMarkdown} />
-                    </div>
-                  </details>
-                </ProjectsCard>
+                <Card key={decision.id}>
+                  <CardContent>
+                    <details>
+                      <summary className="text-small flex min-h-11 cursor-pointer items-center gap-2 [&::-webkit-details-marker]:hidden">
+                        <span className="text-fg min-w-0 flex-1 font-medium break-words">
+                          {decision.title}
+                        </span>
+                        <span className="text-fg-muted shrink-0">
+                          {decision.status}
+                        </span>
+                      </summary>
+                      <div className="max-w-full min-w-0 pt-2">
+                        <Markdown content={decision.bodyMarkdown} />
+                      </div>
+                    </details>
+                  </CardContent>
+                </Card>
               ))}
             </div>
           ) : (
@@ -711,38 +918,46 @@ export function RunVerificationPanel({
         title="Verification checks could not be loaded"
       >
         {(data) => (
-          <ProjectsCard>
-            <ProjectsSectionHeading title="Independent checks" />
-            {data.data.length ? (
-              <ul className="divide-line flex flex-col gap-3 divide-y">
-                {data.data.map((check) => (
-                  <li key={check.id} className="pt-3 first:pt-0">
-                    <p className="text-fg text-small font-medium">
-                      {check.name} · {check.status}
-                      {(check as { evidenceProvenance?: string | null })
-                        .evidenceProvenance === 'external' ||
-                      (check as { kind?: string }).kind === 'github-checks' ||
-                      check.name.toLowerCase().includes('github') ? (
-                        <span className="bg-surface-muted text-fg-muted text-tiny ml-2 rounded px-1.5 py-0.5 font-medium">
-                          GitHub evidence
-                        </span>
+          <Card>
+            <CardHeader>
+              <CardTitle role="heading" aria-level={2}>
+                Independent checks
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {data.data.length ? (
+                <ul className="divide-line flex flex-col gap-3 divide-y">
+                  {data.data.map((check) => (
+                    <li key={check.id} className="pt-3 first:pt-0">
+                      <p className="text-fg text-small font-medium">
+                        {check.name} · {check.status}
+                        {(check as { evidenceProvenance?: string | null })
+                          .evidenceProvenance === 'external' ||
+                        (check as { kind?: string }).kind === 'github-checks' ||
+                        check.name.toLowerCase().includes('github') ? (
+                          <span className="bg-surface-muted text-fg-muted text-caption ml-2 rounded px-1.5 py-0.5 font-medium">
+                            GitHub evidence
+                          </span>
+                        ) : null}
+                      </p>
+                      {check.command ? (
+                        <code className="text-fg text-caption block overflow-x-auto">
+                          {check.command}
+                        </code>
                       ) : null}
-                    </p>
-                    {check.command ? (
-                      <code className="text-fg text-caption block overflow-x-auto">
-                        {check.command}
-                      </code>
-                    ) : null}
-                    <p className="text-fg-muted text-small">{check.summary}</p>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="text-fg-muted text-small">
-                No verification recorded.
-              </p>
-            )}
-          </ProjectsCard>
+                      <p className="text-fg-muted text-small">
+                        {check.summary}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-fg-muted text-small">
+                  No verification recorded.
+                </p>
+              )}
+            </CardContent>
+          </Card>
         )}
       </ResultRegion>
       <ResultRegion
@@ -750,16 +965,22 @@ export function RunVerificationPanel({
         title="Acceptance criteria could not be loaded"
       >
         {(data) => (
-          <ProjectsCard>
-            <ProjectsSectionHeading title="Acceptance criteria" />
-            <ul className="text-fg text-small flex flex-col gap-2">
-              {data.data.map((criterion) => (
-                <li key={criterion.id}>
-                  {criterion.description} · {criterion.status}
-                </li>
-              ))}
-            </ul>
-          </ProjectsCard>
+          <Card>
+            <CardHeader>
+              <CardTitle role="heading" aria-level={2}>
+                Acceptance criteria
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ul className="text-fg text-small flex flex-col gap-2">
+                {data.data.map((criterion) => (
+                  <li key={criterion.id}>
+                    {criterion.description} · {criterion.status}
+                  </li>
+                ))}
+              </ul>
+            </CardContent>
+          </Card>
         )}
       </ResultRegion>
     </div>
@@ -817,120 +1038,133 @@ export function RunDevelopmentPanel({
           return (
             <div className="flex flex-col gap-4">
               {/* Compact Run Provenance */}
-              <ProjectsCard>
-                <ProjectsSectionHeading
-                  title="Run provenance"
-                  detail="Repository, branch, pull requests, checks, and merge state for this run."
-                />
-                <div className="border-line bg-surface-muted/30 grid gap-3 rounded-md border p-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
-                  <div>
-                    <span className="text-fg-muted text-tiny block">
-                      Repository
-                    </span>
-                    <span className="text-fg font-medium">
-                      {repoName ?? 'Not recorded'}
-                    </span>
+              <Card>
+                <CardHeader>
+                  <CardTitle role="heading" aria-level={2}>
+                    Run provenance
+                  </CardTitle>
+                  <CardDescription>
+                    Repository, branch, pull requests, checks, and merge state
+                    for this run.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="border-line bg-surface-muted/30 grid gap-3 rounded-md border p-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
+                    <div>
+                      <span className="text-fg-muted text-caption block">
+                        Repository
+                      </span>
+                      <span className="text-fg font-medium">
+                        {repoName ?? 'Not recorded'}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-fg-muted text-caption block">
+                        Branch
+                      </span>
+                      <span className="text-fg font-medium">
+                        {branchName ?? 'Not recorded'}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-fg-muted text-caption block">
+                        Pull requests
+                      </span>
+                      <div className="flex flex-col gap-1">
+                        {prLinks.length ? (
+                          prLinks.map((pr) => {
+                            const href = safeDevelopmentUrl(pr.url)
+                            return href ? (
+                              <a
+                                key={pr.id}
+                                href={href}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-info inline-flex min-h-[44px] items-center gap-1 font-medium hover:underline"
+                              >
+                                <span>{pr.label ?? `#${pr.externalId}`}</span>
+                                <span className="text-fg-muted text-caption">
+                                  [{pr.state ?? 'unknown'}]
+                                </span>
+                              </a>
+                            ) : (
+                              <span
+                                key={pr.id}
+                                className="text-fg-muted flex min-h-[44px] items-center"
+                              >
+                                {pr.label ?? `#${pr.externalId}`}
+                              </span>
+                            )
+                          })
+                        ) : (
+                          <span className="text-fg-muted flex min-h-[44px] items-center">
+                            None
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <div>
+                      <span className="text-fg-muted text-caption block">
+                        Checks & Merge
+                      </span>
+                      <span className="text-fg block font-medium">
+                        {checksSummary ?? 'No checks'}
+                      </span>
+                      {mergeStatus ? (
+                        <span className="text-fg-muted text-caption block">
+                          {mergeStatus}
+                        </span>
+                      ) : null}
+                    </div>
                   </div>
-                  <div>
-                    <span className="text-fg-muted text-tiny block">
-                      Branch
-                    </span>
-                    <span className="text-fg font-medium">
-                      {branchName ?? 'Not recorded'}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-fg-muted text-tiny block">
-                      Pull requests
-                    </span>
-                    <div className="flex flex-col gap-1">
-                      {prLinks.length ? (
-                        prLinks.map((pr) => {
-                          const href = safeDevelopmentUrl(pr.url)
-                          return href ? (
+                </CardContent>
+              </Card>
+
+              {/* Development Evidence Links */}
+              <Card>
+                <CardHeader>
+                  <CardTitle role="heading" aria-level={2}>
+                    Development evidence
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <ul className="text-fg text-small flex flex-col gap-2">
+                    {runLinks.map((link) => {
+                      const href = safeDevelopmentUrl(link.url)
+                      return (
+                        <li
+                          key={link.id}
+                          className="flex min-h-[44px] items-center gap-2"
+                        >
+                          {href ? (
                             <a
-                              key={pr.id}
+                              className={linkClass}
                               href={href}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="text-info inline-flex min-h-[44px] items-center gap-1 font-medium hover:underline"
                             >
-                              <span>{pr.label ?? `#${pr.externalId}`}</span>
-                              <span className="text-fg-muted text-tiny">
-                                [{pr.state ?? 'unknown'}]
-                              </span>
+                              {link.label ?? link.kind}
                             </a>
                           ) : (
-                            <span
-                              key={pr.id}
-                              className="text-fg-muted flex min-h-[44px] items-center"
-                            >
-                              {pr.label ?? `#${pr.externalId}`}
+                            <span>
+                              {link.label ?? link.kind} · Link unavailable
                             </span>
-                          )
-                        })
-                      ) : (
-                        <span className="text-fg-muted flex min-h-[44px] items-center">
-                          None
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                  <div>
-                    <span className="text-fg-muted text-tiny block">
-                      Checks & Merge
-                    </span>
-                    <span className="text-fg block font-medium">
-                      {checksSummary ?? 'No checks'}
-                    </span>
-                    {mergeStatus ? (
-                      <span className="text-fg-muted text-tiny block">
-                        {mergeStatus}
-                      </span>
-                    ) : null}
-                  </div>
-                </div>
-              </ProjectsCard>
-
-              {/* Development Evidence Links */}
-              <ProjectsCard>
-                <ProjectsSectionHeading title="Development evidence" />
-                <ul className="text-fg text-small flex flex-col gap-2">
-                  {runLinks.map((link) => {
-                    const href = safeDevelopmentUrl(link.url)
-                    return (
-                      <li
-                        key={link.id}
-                        className="flex min-h-[44px] items-center gap-2"
-                      >
-                        {href ? (
-                          <a
-                            className={linkClass}
-                            href={href}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                          >
-                            {link.label ?? link.kind}
-                          </a>
-                        ) : (
-                          <span>
-                            {link.label ?? link.kind} · Link unavailable
-                          </span>
-                        )}
-                        {link.state ? ` · ${link.state}` : ''}
-                        {link.executionId ? (
-                          <Link
-                            href={`/runs/executions/${link.executionId}`}
-                            className={`${linkClass} ml-3`}
-                          >
-                            Execution
-                          </Link>
-                        ) : null}
-                      </li>
-                    )
-                  })}
-                </ul>
-              </ProjectsCard>
+                          )}
+                          {link.state ? ` · ${link.state}` : ''}
+                          {link.executionId ? (
+                            <Link
+                              href={`/runs/executions/${link.executionId}`}
+                              className={`${linkClass} ml-3`}
+                            >
+                              Execution
+                            </Link>
+                          ) : null}
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </CardContent>
+              </Card>
             </div>
           )
         }}
@@ -952,13 +1186,19 @@ export function RunActivityPanel({
       <ResultRegion result={activity} title="Run activity could not be loaded">
         {(data) => (
           <div className="flex flex-col gap-4">
-            <ProjectsCard>
-              <ProjectsSectionHeading title="Activity" />
-              <ActivityTimeline
-                events={data.data}
-                executions={executions.data?.data ?? []}
-              />
-            </ProjectsCard>
+            <Card>
+              <CardHeader>
+                <CardTitle role="heading" aria-level={2}>
+                  Activity
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ActivityTimeline
+                  events={data.data}
+                  executions={executions.data?.data ?? []}
+                />
+              </CardContent>
+            </Card>
             <nav
               aria-label="Activity pagination"
               className="text-small flex gap-4"
@@ -1071,8 +1311,8 @@ export function RunTabs({
             ))}
           </div>
         ) : null}
-        <div className="projects-tab-rail mt-4 hidden sm:block">
-          <div className="projects-tab-track">
+        <div className="border-line mt-4 hidden border-b pb-1.5 sm:block">
+          <div className="flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {sectionLabels.map((label) => {
               const active = activeSection === label.toLowerCase()
               return (
@@ -1083,7 +1323,7 @@ export function RunTabs({
                   className={cn(
                     'focus-visible:outline-info text-small flex h-8 shrink-0 items-center rounded-sm px-2.5 font-medium whitespace-nowrap transition-colors duration-180 focus-visible:outline-2 focus-visible:outline-offset-1',
                     active
-                      ? 'bg-surface text-fg shadow-raised'
+                      ? 'bg-raised text-fg shadow-raised'
                       : 'text-fg-muted hover:text-fg'
                   )}
                 >
@@ -1112,35 +1352,82 @@ export function RunDetailSections({
     DELIVERY_RUN_SECTIONS.find(
       (label) => label.toLowerCase() === activeSection
     ) ?? 'Overview'
+  const run = detail.run
+  const displayStatus = ['completed', 'failed', 'canceled'].includes(run.status)
+    ? (run.result ?? run.status)
+    : run.status
+  const durationSeconds =
+    run.startedAt !== null
+      ? Math.max(0, (run.completedAt ?? now) - run.startedAt)
+      : null
+  const usageTotals = summarizeUsageTotals(
+    detail.usageSummary?.error ? null : detail.usageSummary?.data,
+    detail.taskRollups?.error ? [] : (detail.taskRollups?.data ?? [])
+  )
   return (
-    <RunTabs runId={detail.run.id} query={query}>
-      <section aria-label={activeLabel}>
-        {activeSection === 'overview' ? (
-          <RunOverviewPanel detail={detail} now={now} />
-        ) : activeSection === 'plan' ? (
-          <RunPlanPanel detail={detail} query={query} />
-        ) : activeSection === 'steps' ? (
-          <RunStepsPanel detail={detail} />
-        ) : activeSection === 'tasks' ? (
-          <RunTasksPanel detail={detail} />
-        ) : activeSection === 'orchestration' ? (
-          <RunOrchestrationPanel detail={detail} now={now} query={query} />
-        ) : activeSection === 'briefs' ? (
-          <RunBriefsPanel detail={detail} />
-        ) : activeSection === 'reports' ? (
-          <RunReportsPanel detail={detail} query={query} />
-        ) : activeSection === 'decisions' ? (
-          <RunDecisionsPanel detail={detail} />
-        ) : activeSection === 'verification' ? (
-          <RunVerificationPanel detail={detail} />
-        ) : activeSection === 'development' ? (
-          <RunDevelopmentPanel detail={detail} />
-        ) : activeSection === 'activity' ? (
-          <RunActivityPanel detail={detail} query={query} />
-        ) : (
-          <RunOverviewPanel detail={detail} now={now} />
-        )}
-      </section>
-    </RunTabs>
+    <div className="flex min-w-0 flex-col gap-4">
+      <TimelineHeader
+        breadcrumbs={[
+          { label: 'Runs', href: '/runs' },
+          ...(detail.issue.data
+            ? [
+                {
+                  label: detail.issue.data.identifier,
+                  href: `/issues/${encodeURIComponent(detail.issue.data.identifier)}`,
+                },
+              ]
+            : []),
+        ]}
+        title={runLabel({
+          issueIdentifier: detail.issue.data?.identifier,
+          title: run.title,
+          number: run.number,
+        })}
+        status={displayStatus}
+        extraBadges={
+          <Badge variant="outline" tone="neutral">
+            <span className="capitalize">{run.strategy}</span>
+          </Badge>
+        }
+        recordId={run.id}
+        trigger={run.sourceRef ?? undefined}
+        startedAt={run.startedAt ?? run.createdAt}
+        durationSeconds={durationSeconds}
+        agentCount={detail.executions.data?.data.length ?? null}
+        totalTokens={usageTotals.totalTokens}
+        totalCostUsd={usageTotals.totalCostUsd}
+        costCurrency={usageTotals.costCurrency}
+        isCostEstimate={usageTotals.isCostEstimate}
+      />
+      <RunTabs runId={detail.run.id} query={query}>
+        <section aria-label={activeLabel} className="mt-4">
+          {activeSection === 'overview' ? (
+            <RunOverviewPanel detail={detail} now={now} />
+          ) : activeSection === 'plan' ? (
+            <RunPlanPanel detail={detail} query={query} />
+          ) : activeSection === 'steps' ? (
+            <RunStepsPanel detail={detail} />
+          ) : activeSection === 'tasks' ? (
+            <RunTasksPanel detail={detail} />
+          ) : activeSection === 'orchestration' ? (
+            <RunOrchestrationPanel detail={detail} now={now} query={query} />
+          ) : activeSection === 'briefs' ? (
+            <RunBriefsPanel detail={detail} />
+          ) : activeSection === 'reports' ? (
+            <RunReportsPanel detail={detail} query={query} />
+          ) : activeSection === 'decisions' ? (
+            <RunDecisionsPanel detail={detail} />
+          ) : activeSection === 'verification' ? (
+            <RunVerificationPanel detail={detail} />
+          ) : activeSection === 'development' ? (
+            <RunDevelopmentPanel detail={detail} />
+          ) : activeSection === 'activity' ? (
+            <RunActivityPanel detail={detail} query={query} />
+          ) : (
+            <RunOverviewPanel detail={detail} now={now} />
+          )}
+        </section>
+      </RunTabs>
+    </div>
   )
 }

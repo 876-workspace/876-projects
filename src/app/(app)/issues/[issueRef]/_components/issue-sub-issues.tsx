@@ -125,13 +125,13 @@ export function IssueSubIssues({
         </label>
       </div>
       {groups.length ? (
-        <h3 className="text-fg-muted text-tiny font-medium">
+        <h3 className="text-fg-muted text-caption font-medium">
           Child work by {goalWord}
         </h3>
       ) : null}
       {groups.map(([goal, items]) => (
         <div key={goal}>
-          <h3 className="text-fg-muted text-tiny font-medium">{goal}</h3>
+          <h3 className="text-fg-muted text-caption font-medium">{goal}</h3>
           <ul className="divide-line divide-y">
             {items.map((item) => {
               const index = subIssues.findIndex(

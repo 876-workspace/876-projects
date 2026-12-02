@@ -7,8 +7,13 @@ import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
+import {
+  Page,
+  PageBack,
+  PageHeader,
+  PageTitle,
+} from '@/design-system/layout/page'
+import { Skeleton } from '@/design-system/data/skeleton'
 
 export const metadata: Metadata = { title: 'Correction' }
 
@@ -21,15 +26,16 @@ export default async function CorrectionRoutePage({
   const { orgId } = await requireProjectsContext()
   const { taskId } = await params
   return (
-    <div className="projects-page">
-      <ProjectsPageHeader
-        eyebrow={
+    <Page>
+      <PageBack href="/runs" label="Runs" />
+      <PageHeader>
+        <p className="text-fg-muted text-caption font-medium max-md:hidden">
           <Link href="/runs" className="hover:text-fg">
             Runs
           </Link>
-        }
-        title="Correction"
-      />
+        </p>
+        <PageTitle>Correction</PageTitle>
+      </PageHeader>
       <Suspense
         fallback={
           <div
@@ -37,13 +43,13 @@ export default async function CorrectionRoutePage({
             aria-label="Loading correction"
             aria-hidden="true"
           >
-            <ProjectsSkeleton className="h-10" />
-            <ProjectsSkeleton className="h-52" />
+            <Skeleton className="h-10" />
+            <Skeleton className="h-52" />
           </div>
         }
       >
         <CorrectionPage orgId={orgId} taskId={decodeURIComponent(taskId)} />
       </Suspense>
-    </div>
+    </Page>
   )
 }

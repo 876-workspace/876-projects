@@ -7,7 +7,7 @@ import type {
   ReleaseUnit,
   ReleaseUnitConsumer,
 } from '@876/projects/contracts'
-import type { StatusTone } from '@/design-system/data/status-dot'
+import type { StatusTone } from '@/features/projects/status-tones'
 import { formatDate } from '@/features/projects/format-date'
 
 type BomEntry = NonNullable<Release['billOfMaterials']>[number]

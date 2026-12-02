@@ -4,8 +4,8 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import type { Plan, PlanSummary } from '@876/projects/contracts'
 import { plansClient } from '@/lib/client/plans'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { Callout } from '@/design-system/data/callout'
+import { Button } from '@/design-system/primitives/button'
 
 export function PlanSupersedeForm({
   plan,
@@ -70,7 +70,7 @@ export function PlanSupersedeForm({
           Work this plan replaces
           <select
             name="target"
-            className="bg-surface border-line mt-1 w-full rounded border p-2"
+            className="bg-raised border-line mt-1 w-full rounded border p-2"
           >
             {targets.map((target, index) => (
               <option key={index} value={index}>
@@ -98,18 +98,21 @@ export function PlanSupersedeForm({
           <textarea
             name="reason"
             maxLength={2000}
-            className="bg-surface border-line mt-1 w-full rounded border p-2"
+            className="bg-raised border-line mt-1 w-full rounded border p-2"
           />
         </label>
         {error ? (
-          <ProjectsNotice
-            title="Plan could not be superseded"
-            description={error}
-          />
+          <Callout
+            tone="negative"
+            role="alert"
+            label="Plan could not be superseded"
+          >
+            {error}
+          </Callout>
         ) : null}
-        <ProjectsButton type="submit" disabled={pending}>
+        <Button type="submit" disabled={pending}>
           {pending ? 'Updating…' : 'Make current plan'}
-        </ProjectsButton>
+        </Button>
       </form>
     </details>
   )

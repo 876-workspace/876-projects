@@ -1,5 +1,3 @@
-import './phone.css'
-
 import type { ReactNode } from 'react'
 import { cookies } from 'next/headers'
 
@@ -11,8 +9,14 @@ import { AnnouncementRegion } from '@/components/ui/announcements/index'
 
 import type { ProjectsUiFeatures } from '@/types/features'
 import type { NavGroupDefinition } from '@876/projects/shared/core/access/index'
-import { ProjectsFrame } from '@/design-system/layout/projects-frame'
-import { ProjectsSidebar } from '@/design-system/layout/projects-sidebar'
+import {
+  AppShell,
+  AppShellBody,
+  AppShellContent,
+  AppShellMain,
+  AppShellSidebarArea,
+} from '@/design-system/layout/app-shell'
+import { CONSOLE_SIDEBAR_COOKIE } from '@/design-system/layout/sidebar-cookie'
 import { ProjectsShortcutsHost } from '@/features/projects/shortcuts/shortcuts-host'
 import { QuickCreateIssueHost } from '@/features/projects/components/quick-create-issue'
 import type { CreateAction } from '@/lib/auth/create-actions'
@@ -21,6 +25,7 @@ import { HostedExtensions } from '@/app-host/extensions'
 import { FloatingGlobalAdd } from './global-add.js'
 import { MobileDock } from './mobile-dock.js'
 import { ShellChromeProvider } from './shell-chrome.js'
+import { Sidebar, type SidebarSavedView } from './sidebar.js'
 
 export type ShellSettingsEntry = {
   label: string
@@ -38,6 +43,7 @@ export async function Shell({
   apps,
   uiFeatures,
   navigation,
+  savedViews = [],
   settingsEntries = [],
   notificationCount = 0,
   triageCount = null,
@@ -55,6 +61,8 @@ export async function Shell({
   apps: AppSwitcherApp[]
   uiFeatures: ProjectsUiFeatures
   navigation: NavGroupDefinition[]
+  /** Tenant-level saved views shown in the desktop sidebar and command search. */
+  savedViews?: readonly SidebarSavedView[]
   /** Reachable settings sub-pages offered in phone search. */
   settingsEntries?: readonly ShellSettingsEntry[]
   notificationCount?: number
@@ -66,10 +74,12 @@ export async function Shell({
   userId: string
   canCreateIssue: boolean
 }) {
-  const sidebarCookie = (await cookies()).get('sidebar_state')
-  const defaultCollapsed = sidebarCookie
-    ? sidebarCookie.value !== 'true'
-    : false
+  const cookieStore = await cookies()
+  const sidebarCookie =
+    cookieStore.get(CONSOLE_SIDEBAR_COOKIE) ?? cookieStore.get('sidebar_state')
+  const defaultSidebarOpen = sidebarCookie
+    ? sidebarCookie.value === 'true'
+    : true
 
   const baseNavigation = navigation.flatMap((group) =>
     group.entries.map(({ title, href }) => ({ title, href }))
@@ -101,10 +111,13 @@ export async function Shell({
         triageCount,
       }}
     >
-      <ProjectsFrame
-        sidebar={
-          <ProjectsSidebar
+      <AppShell defaultOpen={defaultSidebarOpen}>
+        <NavProgress />
+
+        <AppShellSidebarArea>
+          <Sidebar
             navigation={navigation}
+            savedViews={savedViews}
             user={user}
             currentOrg={currentOrg}
             orgs={orgs}
@@ -114,48 +127,43 @@ export async function Shell({
             searchNavigation={searchNavigation}
             createActions={createActions}
             quickCreateEnabled={canCreateIssue}
-            defaultCollapsed={defaultCollapsed}
             headerActions={
               <HostedExtensions location="workspace-header-actions" />
             }
           />
-        }
-        mobileBar={
-          <>
-            {/*
-              The floating add button is feature-gated, so whether a page has a
-              second way to add is only known here, at runtime. Marking the region
-              lets the toolbar drop its own phone primary when the FAB is present
-              and keep it when the flag is off, instead of every page guessing.
-            */}
-            <div data-has-fab={uiFeatures.globalAdd ? 'true' : undefined}>
-              <MobileDock
-                navigation={navigation}
-                settingsEntries={settingsEntries}
-                createActions={createActions}
-                quickCreateEnabled={canCreateIssue}
-                showSearch={uiFeatures.searchBar}
-                notificationCount={notificationCount}
-                triageCount={triageCount}
+        </AppShellSidebarArea>
+
+        <AppShellContent>
+          <AnnouncementRegion />
+          <ProjectsShortcutsHost triageEnabled={triageCount !== null} />
+          <QuickCreateIssueHost
+            orgId={orgId}
+            userId={userId}
+            enabled={canCreateIssue}
+          />
+
+          <AppShellBody>
+            <AppShellMain>
+              <div data-has-fab={uiFeatures.globalAdd ? 'true' : undefined}>
+                <MobileDock
+                  navigation={navigation}
+                  settingsEntries={settingsEntries}
+                  createActions={createActions}
+                  quickCreateEnabled={canCreateIssue}
+                  showSearch={uiFeatures.searchBar}
+                  notificationCount={notificationCount}
+                  triageCount={triageCount}
+                />
+              </div>
+              <FloatingGlobalAdd
+                actions={createActions}
+                enabled={uiFeatures.globalAdd}
               />
-            </div>
-            <FloatingGlobalAdd
-              actions={createActions}
-              enabled={uiFeatures.globalAdd}
-            />
-          </>
-        }
-      >
-        <NavProgress />
-        <AnnouncementRegion />
-        <ProjectsShortcutsHost triageEnabled={triageCount !== null} />
-        <QuickCreateIssueHost
-          orgId={orgId}
-          userId={userId}
-          enabled={canCreateIssue}
-        />
-        {children}
-      </ProjectsFrame>
+              {children}
+            </AppShellMain>
+          </AppShellBody>
+        </AppShellContent>
+      </AppShell>
     </ShellChromeProvider>
   )
 }

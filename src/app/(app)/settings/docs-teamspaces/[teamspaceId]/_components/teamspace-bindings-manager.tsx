@@ -55,7 +55,7 @@ export function TeamspaceBindingsManager({
   }
   return (
     <div className="grid gap-4">
-      <section className="rounded-control border-line bg-surface border p-4">
+      <section className="rounded-control border-line bg-raised border p-4">
         <h2 className="text-fg text-small font-semibold">Direct members</h2>
         <form
           className="mt-3 flex gap-2"
@@ -119,7 +119,7 @@ export function TeamspaceBindingsManager({
           </p>
         ) : null}
       </section>
-      <section className="rounded-control border-line bg-surface border p-4">
+      <section className="rounded-control border-line bg-raised border p-4">
         <h2 className="text-fg text-small font-semibold">
           Projects Team links
         </h2>
@@ -199,7 +199,7 @@ export function TeamspaceBindingsManager({
           <p className="text-fg-muted text-caption mt-2">No Teams linked.</p>
         ) : null}
       </section>
-      <section className="rounded-control border-line bg-surface border p-4">
+      <section className="rounded-control border-line bg-raised border p-4">
         <h2 className="text-fg text-small font-semibold">Core Group links</h2>
         <p className="text-fg-muted text-caption mt-1">
           Group membership is synchronized as a separate navigation source. It

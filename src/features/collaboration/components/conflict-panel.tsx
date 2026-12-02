@@ -2,9 +2,8 @@
 
 import { useState } from 'react'
 
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-
 import { RevisionDiff, type DiffableBody } from './revision-diff.js'
+import { Button } from '@/design-system/primitives/button'
 
 export interface ConflictServerState {
   title: string
@@ -95,7 +94,7 @@ export function ConflictPanel({
         </p>
       ) : null}
       <div className="flex flex-wrap gap-1.5">
-        <ProjectsButton
+        <Button
           type="button"
           size="sm"
           variant="secondary"
@@ -104,8 +103,8 @@ export function ConflictPanel({
           aria-expanded={comparing}
         >
           {comparing ? 'Hide comparison' : 'Compare'}
-        </ProjectsButton>
-        <ProjectsButton
+        </Button>
+        <Button
           type="button"
           size="sm"
           variant="secondary"
@@ -113,15 +112,15 @@ export function ConflictPanel({
           onClick={onReload}
         >
           {loading ? 'Loading latest…' : 'Reload latest into the form'}
-        </ProjectsButton>
-        <ProjectsButton
+        </Button>
+        <Button
           type="button"
           size="sm"
           disabled={loading || !server || pending}
           onClick={onMerge}
         >
           Keep mine and retry with the latest token
-        </ProjectsButton>
+        </Button>
       </div>
       <p className="text-fg-muted text-caption">
         Retrying saves your content over the latest revision. Reloading shows

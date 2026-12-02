@@ -11,10 +11,10 @@ import {
 } from './layout.js'
 
 const KIND_COLOR: Record<string, string> = {
-  service: 'var(--projects-exhibit-1)',
-  store: 'var(--projects-exhibit-4)',
-  actor: 'var(--projects-exhibit-3)',
-  external: 'var(--projects-exhibit-6)',
+  service: 'var(--console-blue)',
+  store: 'var(--console-green)',
+  actor: 'var(--console-teal)',
+  external: 'var(--console-pink)',
 }
 
 function useContainerWidth(ref: React.RefObject<HTMLElement | null>) {
@@ -43,7 +43,7 @@ function NodeShape({
   active: boolean
 }) {
   const color =
-    (node.kind && KIND_COLOR[node.kind]) || 'var(--projects-fg-subtle)'
+    (node.kind && KIND_COLOR[node.kind]) || 'var(--console-fg-muted)'
   const { width: w, height: h } = node
   const x = -w / 2
   const y = -h / 2
@@ -52,7 +52,7 @@ function NodeShape({
     stroke: color,
     strokeWidth: active ? 2 : 1.25,
     style: {
-      fill: `color-mix(in oklab, ${color} 8%, var(--projects-surface))`,
+      fill: `color-mix(in oklab, ${color} 8%, var(--console-raised))`,
     },
   }
   if (node.kind === 'store') {

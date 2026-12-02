@@ -52,7 +52,7 @@ export function Errors({
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Filter error codes…"
                 aria-label="Filter error codes"
-                className="border-line bg-surface text-fg placeholder:text-fg-muted focus-visible:outline-info text-caption rounded-md border px-2.5 py-1 focus-visible:outline-2"
+                className="border-line bg-raised text-fg placeholder:text-fg-muted focus-visible:outline-info text-caption rounded-md border px-2.5 py-1 focus-visible:outline-2"
               />
               {domains.length > 1 ? (
                 <div

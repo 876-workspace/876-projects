@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { Button } from '@/design-system/primitives/button'
 
 const linkClass =
   'focus-visible:outline-info rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2'
@@ -63,9 +63,9 @@ export function DocsUndecidedAction({
   if (!canPropose) return null
   return (
     <div className="space-y-1">
-      <ProjectsButton type="button" disabled={pending} onClick={propose}>
+      <Button type="button" disabled={pending} onClick={propose}>
         Propose a decision
-      </ProjectsButton>
+      </Button>
       {error ? (
         <p role="alert" className="text-small text-danger">
           {error}

@@ -10,10 +10,10 @@ import type {
   LayoutRule,
   LayoutSection,
 } from '@/features/layouts/types'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsFieldLabel } from '@/design-system/primitives/projects-field-label'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
+import { Button } from '@/design-system/primitives/button'
+import { Label } from '@/design-system/forms/label'
+import { Input } from '@/design-system/forms/input'
+import { NativeSelect } from '@/design-system/forms/native-select'
 
 type LayoutEditorProps = {
   initial: Layout
@@ -370,14 +370,14 @@ export function ProjectsLayoutEditor({
           >
             Sections
           </h3>
-          <ProjectsButton
+          <Button
             type="button"
             variant="secondary"
             size="sm"
             onClick={addSection}
           >
             Add section
-          </ProjectsButton>
+          </Button>
         </div>
 
         {sections.length === 0 ? (
@@ -395,10 +395,10 @@ export function ProjectsLayoutEditor({
               className="flex flex-wrap items-end gap-2"
             >
               <div className="min-w-40 flex-1">
-                <ProjectsFieldLabel htmlFor={domId(section.key, 'title')}>
+                <Label htmlFor={domId(section.key, 'title')}>
                   Section title
-                </ProjectsFieldLabel>
-                <ProjectsInput
+                </Label>
+                <Input
                   id={domId(section.key, 'title')}
                   value={section.title}
                   onChange={(event) =>
@@ -409,7 +409,7 @@ export function ProjectsLayoutEditor({
                   }
                 />
               </div>
-              <ProjectsButton
+              <Button
                 type="button"
                 variant="secondary"
                 size="sm"
@@ -417,8 +417,8 @@ export function ProjectsLayoutEditor({
                 onClick={() => moveSection(index, -1)}
               >
                 Move up
-              </ProjectsButton>
-              <ProjectsButton
+              </Button>
+              <Button
                 type="button"
                 variant="secondary"
                 size="sm"
@@ -426,15 +426,15 @@ export function ProjectsLayoutEditor({
                 onClick={() => moveSection(index, 1)}
               >
                 Move down
-              </ProjectsButton>
-              <ProjectsButton
+              </Button>
+              <Button
                 type="button"
                 variant="secondary"
                 size="sm"
                 onClick={() => removeSection(section.key)}
               >
                 Remove
-              </ProjectsButton>
+              </Button>
             </div>
 
             <ul className="flex flex-col gap-2">
@@ -450,12 +450,12 @@ export function ProjectsLayoutEditor({
                     )?.label ?? field.fieldKey}
                   </span>
                   <div>
-                    <ProjectsFieldLabel
+                    <Label
                       htmlFor={domId(section.key, field.fieldKey, 'section')}
                     >
                       Section
-                    </ProjectsFieldLabel>
-                    <ProjectsNativeSelect
+                    </Label>
+                    <NativeSelect
                       id={domId(section.key, field.fieldKey, 'section')}
                       value={section.key}
                       onChange={(event) =>
@@ -467,9 +467,9 @@ export function ProjectsLayoutEditor({
                           {target.title}
                         </option>
                       ))}
-                    </ProjectsNativeSelect>
+                    </NativeSelect>
                   </div>
-                  <ProjectsButton
+                  <Button
                     type="button"
                     variant="secondary"
                     size="sm"
@@ -479,8 +479,8 @@ export function ProjectsLayoutEditor({
                     }
                   >
                     Move up
-                  </ProjectsButton>
-                  <ProjectsButton
+                  </Button>
+                  <Button
                     type="button"
                     variant="secondary"
                     size="sm"
@@ -490,7 +490,7 @@ export function ProjectsLayoutEditor({
                     }
                   >
                     Move down
-                  </ProjectsButton>
+                  </Button>
                   <label className="text-caption flex h-8 cursor-pointer items-center gap-2">
                     <input
                       id={domId(section.key, field.fieldKey, 'visible')}
@@ -518,24 +518,22 @@ export function ProjectsLayoutEditor({
                     />
                     <span className="text-fg font-medium">Full width</span>
                   </label>
-                  <ProjectsButton
+                  <Button
                     type="button"
                     variant="secondary"
                     size="sm"
                     onClick={() => removeField(field.fieldKey)}
                   >
                     Remove
-                  </ProjectsButton>
+                  </Button>
                 </li>
               ))}
             </ul>
 
             <div className="flex flex-wrap items-end gap-2">
               <div className="min-w-40 flex-1">
-                <ProjectsFieldLabel htmlFor={domId(section.key, 'add')}>
-                  Add field
-                </ProjectsFieldLabel>
-                <ProjectsNativeSelect
+                <Label htmlFor={domId(section.key, 'add')}>Add field</Label>
+                <NativeSelect
                   id={domId(section.key, 'add')}
                   value={pendingField[section.key] ?? ''}
                   onChange={(event) =>
@@ -551,9 +549,9 @@ export function ProjectsLayoutEditor({
                       {field.label}
                     </option>
                   ))}
-                </ProjectsNativeSelect>
+                </NativeSelect>
               </div>
-              <ProjectsButton
+              <Button
                 type="button"
                 variant="secondary"
                 size="sm"
@@ -561,7 +559,7 @@ export function ProjectsLayoutEditor({
                 onClick={() => addField(section.key, pendingField[section.key])}
               >
                 Add field
-              </ProjectsButton>
+              </Button>
             </div>
           </div>
         ))}
@@ -578,14 +576,9 @@ export function ProjectsLayoutEditor({
           >
             Rules
           </h3>
-          <ProjectsButton
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={addRule}
-          >
+          <Button type="button" variant="secondary" size="sm" onClick={addRule}>
             Add rule
-          </ProjectsButton>
+          </Button>
         </div>
 
         {rules.length === 0 ? (
@@ -603,18 +596,18 @@ export function ProjectsLayoutEditor({
               className="flex items-center justify-between gap-2"
             >
               <span className="text-fg text-small font-medium">{rule.key}</span>
-              <ProjectsButton
+              <Button
                 type="button"
                 variant="secondary"
                 size="sm"
                 onClick={() => removeRule(rule.key)}
               >
                 Remove
-              </ProjectsButton>
+              </Button>
             </div>
 
             <div className="flex flex-col gap-2">
-              <span className="text-fg-muted text-tiny font-medium tracking-wide uppercase">
+              <span className="text-fg-muted text-caption font-medium tracking-wide uppercase">
                 When
               </span>
               {rule.when.map((condition, index) => (
@@ -623,7 +616,7 @@ export function ProjectsLayoutEditor({
                   data-slot="layout-editor-condition"
                   className="flex flex-wrap items-end gap-2"
                 >
-                  <ProjectsNativeSelect
+                  <NativeSelect
                     aria-label={`Condition field ${index + 1}`}
                     value={condition.fieldKey}
                     onChange={(event) =>
@@ -637,8 +630,8 @@ export function ProjectsLayoutEditor({
                         {choice.label}
                       </option>
                     ))}
-                  </ProjectsNativeSelect>
-                  <ProjectsNativeSelect
+                  </NativeSelect>
+                  <NativeSelect
                     aria-label={`Condition operator ${index + 1}`}
                     value={condition.op}
                     onChange={(event) =>
@@ -652,10 +645,10 @@ export function ProjectsLayoutEditor({
                         {op.label}
                       </option>
                     ))}
-                  </ProjectsNativeSelect>
+                  </NativeSelect>
                   {condition.op === 'is-empty' ||
                   condition.op === 'is-not-empty' ? null : (
-                    <ProjectsInput
+                    <Input
                       aria-label={`Condition value ${index + 1}`}
                       className="w-40"
                       value={condition.value}
@@ -666,30 +659,30 @@ export function ProjectsLayoutEditor({
                       }
                     />
                   )}
-                  <ProjectsButton
+                  <Button
                     type="button"
                     variant="secondary"
                     size="sm"
                     onClick={() => removeCondition(rule.key, index)}
                   >
                     Remove
-                  </ProjectsButton>
+                  </Button>
                 </div>
               ))}
               <div>
-                <ProjectsButton
+                <Button
                   type="button"
                   variant="secondary"
                   size="sm"
                   onClick={() => addCondition(rule.key)}
                 >
                   Add condition
-                </ProjectsButton>
+                </Button>
               </div>
             </div>
 
             <div className="flex flex-col gap-2">
-              <span className="text-fg-muted text-tiny font-medium tracking-wide uppercase">
+              <span className="text-fg-muted text-caption font-medium tracking-wide uppercase">
                 Then
               </span>
               {rule.then.map((effect, index) => (
@@ -698,7 +691,7 @@ export function ProjectsLayoutEditor({
                   data-slot="layout-editor-effect"
                   className="flex flex-wrap items-end gap-2"
                 >
-                  <ProjectsNativeSelect
+                  <NativeSelect
                     aria-label={`Effect field ${index + 1}`}
                     value={effect.fieldKey}
                     onChange={(event) =>
@@ -712,8 +705,8 @@ export function ProjectsLayoutEditor({
                         {choice.label}
                       </option>
                     ))}
-                  </ProjectsNativeSelect>
-                  <ProjectsNativeSelect
+                  </NativeSelect>
+                  <NativeSelect
                     aria-label={`Effect ${index + 1}`}
                     value={effect.effect}
                     onChange={(event) =>
@@ -727,26 +720,26 @@ export function ProjectsLayoutEditor({
                         {option.label}
                       </option>
                     ))}
-                  </ProjectsNativeSelect>
-                  <ProjectsButton
+                  </NativeSelect>
+                  <Button
                     type="button"
                     variant="secondary"
                     size="sm"
                     onClick={() => removeEffect(rule.key, index)}
                   >
                     Remove
-                  </ProjectsButton>
+                  </Button>
                 </div>
               ))}
               <div>
-                <ProjectsButton
+                <Button
                   type="button"
                   variant="secondary"
                   size="sm"
                   onClick={() => addEffect(rule.key)}
                 >
                   Add effect
-                </ProjectsButton>
+                </Button>
               </div>
             </div>
           </div>

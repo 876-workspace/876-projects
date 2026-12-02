@@ -3,7 +3,7 @@ import { GanttView } from '@/features/projects/components/gantt-view'
 import { canAccess, resolveAccessContext } from '@/lib/auth/access-context'
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { Callout } from '@/design-system/data/callout'
 
 export async function GanttData({
   orgId,
@@ -23,12 +23,13 @@ export async function GanttData({
 
   if (ganttResult.error || !ganttResult.data)
     return (
-      <ProjectsNotice
-        title="The timeline could not be loaded"
-        description={
-          ganttResult.error?.message ?? 'The timeline could not be loaded.'
-        }
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="The timeline could not be loaded"
+      >
+        {ganttResult.error?.message ?? 'The timeline could not be loaded.'}
+      </Callout>
     )
 
   const baselines = baselineResult.data?.data ?? []
@@ -43,10 +44,13 @@ export async function GanttData({
   return (
     <div className="flex flex-col gap-4">
       {baselineError ? (
-        <ProjectsNotice
-          title="Some baseline data could not be loaded"
-          description={baselineError.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Some baseline data could not be loaded"
+        >
+          {baselineError.message}
+        </Callout>
       ) : null}
       <GanttView
         gantt={ganttResult.data}

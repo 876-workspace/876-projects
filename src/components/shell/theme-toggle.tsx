@@ -42,7 +42,7 @@ export function ThemeToggle({
       role="radiogroup"
       aria-label="Theme"
       data-slot="theme-toggle"
-      className={cn('projects-phone-segmented', className)}
+      className={cn('ds-segmented w-full', className)}
     >
       {OPTIONS.map(({ value, label, icon: Icon }) => {
         const selected = mounted && theme === value
@@ -55,7 +55,7 @@ export function ThemeToggle({
             aria-checked={selected}
             data-active={selected}
             onClick={() => setTheme(value)}
-            className="projects-phone-segment focus-visible:outline-info focus-visible:outline-2 focus-visible:-outline-offset-2"
+            className="ds-segment flex-1 gap-1.5 outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus)"
           >
             {showIcons ? (
               <Icon aria-hidden="true" className="size-4 shrink-0" />

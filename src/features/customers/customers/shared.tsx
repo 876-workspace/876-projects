@@ -203,7 +203,7 @@ export function DelegationAuthorizationBadge({
       data-testid="delegation-authorization-badge"
       className={`inline-flex items-center rounded px-2 py-0.5 text-xs font-medium ${
         authorized
-          ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+          ? 'bg-good-soft text-good-fg'
           : 'bg-destructive/15 text-destructive'
       }`}
     >
@@ -225,7 +225,7 @@ export function CustomerLinkRoleBadge({
         {formatCustomerRole(role)}
       </span>
       {isPrimary && role !== 'primary' ? (
-        <span className="inline-flex items-center rounded bg-sky-500/15 px-2 py-0.5 text-xs font-medium text-sky-700 dark:text-sky-300">
+        <span className="bg-data-soft text-data-fg inline-flex items-center rounded px-2 py-0.5 text-xs font-medium">
           Primary
         </span>
       ) : null}

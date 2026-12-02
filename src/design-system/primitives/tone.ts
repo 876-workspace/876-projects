@@ -2,7 +2,7 @@
  * The seven app tones (D06) and the semantic names that point at them. Any
  * component colours itself by writing `data-tone` and reading `--tone`,
  * `--tone-fg`, `--tone-soft`, `--tone-line` and `--tone-tint`, which
- * `theme/projects.css` sets once for every name below.
+ * `theme/components.css` sets once for every name below.
  */
 const TONES = [
   'blue',

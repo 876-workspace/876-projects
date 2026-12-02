@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { CatalogFacts } from '@/features/delivery/components/catalog-entries'
+import { Callout } from '@/design-system/data/callout'
 
 export async function CatalogueRelationshipData({
   orgId,
@@ -20,10 +20,9 @@ export async function CatalogueRelationshipData({
         : await projects.delivery.catalog.route(orgId, entryKey)
   if (result.error)
     return (
-      <ProjectsNotice
-        title="Catalogue entry unavailable"
-        description={result.error.message}
-      />
+      <Callout tone="negative" role="alert" label="Catalogue entry unavailable">
+        {result.error.message}
+      </Callout>
     )
   const entry = result.data
   const facts = [
@@ -86,10 +85,9 @@ async function CatalogueRelatedEntries({
       <section>
         <h3>Harness exposures</h3>
         {result.error ? (
-          <ProjectsNotice
-            title="Exposures unavailable"
-            description={result.error.message}
-          />
+          <Callout tone="negative" role="alert" label="Exposures unavailable">
+            {result.error.message}
+          </Callout>
         ) : (
           <ul>
             {result.data.data.map((binding) => (
@@ -145,10 +143,13 @@ async function CatalogueRelatedEntries({
           <section key={section.kind}>
             <h3>{section.title}</h3>
             {section.result.error ? (
-              <ProjectsNotice
-                title={`${section.title} unavailable`}
-                description={section.result.error.message}
-              />
+              <Callout
+                tone="negative"
+                role="alert"
+                label={`${section.title} unavailable`}
+              >
+                {section.result.error.message}
+              </Callout>
             ) : (
               <>
                 <ul>

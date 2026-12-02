@@ -4,10 +4,11 @@ import type { Issue } from '@876/projects/contracts'
 import { useState } from 'react'
 
 import { Pencil } from '@/components/ui/icons'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
 
 import { useIssuePropertyMutation } from './issue-property-mutation.js'
+import { Input } from '@/design-system/forms/input'
+import { Button } from '@/design-system/primitives/button'
+import { PageTitle } from '@/design-system/layout/page'
 
 export function IssueTitleEditor({
   issue,
@@ -70,7 +71,7 @@ export function IssueTitleEditor({
   if (editing)
     return (
       <div className="flex min-w-0 flex-col gap-1">
-        <ProjectsInput
+        <Input
           aria-label="Issue title"
           aria-invalid={titleError || undefined}
           value={draft}
@@ -102,14 +103,14 @@ export function IssueTitleEditor({
 
   return (
     <div className="flex min-w-0 items-start gap-1">
-      <h1
+      <PageTitle
         title={issue.title}
         onClick={startEditing}
-        className="projects-page-title text-fg line-clamp-3 cursor-text"
+        className="line-clamp-3 cursor-text"
       >
         {issue.title}
-      </h1>
-      <ProjectsButton
+      </PageTitle>
+      <Button
         variant="ghost"
         size="icon-sm"
         aria-label="Edit title"
@@ -118,7 +119,7 @@ export function IssueTitleEditor({
         className="mt-0.5"
       >
         <Pencil aria-hidden="true" />
-      </ProjectsButton>
+      </Button>
     </div>
   )
 }

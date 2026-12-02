@@ -6,10 +6,10 @@ import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 
 import { customModuleStatusesClient } from '@/lib/client'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { ProjectsStatusEditor } from './status-editor.js'
+import { Callout } from '@/design-system/data/callout'
+import { Button } from '@/design-system/primitives/button'
 
 type StatusCategory = 'open' | 'in-progress' | 'done'
 
@@ -58,10 +58,9 @@ export function CustomModuleStatusesForm({
   return (
     <form onSubmit={onSubmit} className="flex max-w-2xl flex-col gap-5">
       {error ? (
-        <ProjectsNotice
-          title="Statuses not saved"
-          description={error.message}
-        />
+        <Callout tone="negative" role="alert" label="Statuses not saved">
+          {error.message}
+        </Callout>
       ) : null}
       {saved ? (
         <p role="status" className="text-good text-small font-medium">
@@ -79,9 +78,9 @@ export function CustomModuleStatusesForm({
           }))}
       />
       <div>
-        <ProjectsButton type="submit" disabled={pending}>
+        <Button type="submit" disabled={pending}>
           {pending ? 'Saving…' : 'Save statuses'}
-        </ProjectsButton>
+        </Button>
       </div>
     </form>
   )

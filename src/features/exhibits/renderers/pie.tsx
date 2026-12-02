@@ -24,7 +24,7 @@ export default function PieExhibit({ data }: { data: unknown }) {
               isAnimationActive={false}
             >
               {segments.map((_, i) => (
-                <Cell key={i} fill={`var(--projects-exhibit-${i + 1})`} />
+                <Cell key={i} fill={`var(--console-exhibit-${i + 1})`} />
               ))}
             </Pie>
           </PieChart>
@@ -35,7 +35,7 @@ export default function PieExhibit({ data }: { data: unknown }) {
           <li key={i}>
             <span
               aria-hidden="true"
-              style={{ background: `var(--projects-exhibit-${i + 1})` }}
+              style={{ background: `var(--console-exhibit-${i + 1})` }}
             />
             {s.label}: {s.value}
           </li>

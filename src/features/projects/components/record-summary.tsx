@@ -36,7 +36,7 @@ export function ProjectsRecordSummary({
         <dl className="border-line grid gap-x-6 gap-y-3 border-y py-4 sm:grid-cols-2">
           {fields.map((field) => (
             <div key={field.fieldKey}>
-              <dt className="text-fg-muted text-tiny font-medium">
+              <dt className="text-fg-muted text-caption font-medium">
                 {field.label}
               </dt>
               <dd className="text-fg text-small mt-1">

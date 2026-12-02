@@ -5,22 +5,22 @@ import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
 import { timeClient } from '@/lib/client/time'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import {
-  ProjectsDialog,
-  ProjectsDialogClose,
-  ProjectsDialogContent,
-  ProjectsDialogDescription,
-  ProjectsDialogFooter,
-  ProjectsDialogHeader,
-  ProjectsDialogTitle,
-} from '@/design-system/overlays/projects-dialog'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { ProjectsTimeEntryTable } from './projects-time-entry-table.js'
 import { TimeEntryForm } from './time-entry-form.js'
 import type { ProjectsTimeRow } from './time-entry-rows.js'
 import type { TimeEntryProjectOption } from '@/types/time'
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/design-system/overlays/dialog'
+import { Callout } from '@/design-system/data/callout'
+import { Button } from '@/design-system/primitives/button'
 
 type Props = {
   rows: readonly ProjectsTimeRow[]
@@ -107,7 +107,7 @@ export function TimeEntriesPanel({
           setDeleting(row)
         }}
       />
-      <ProjectsDialog
+      <Dialog
         open={deleting !== null}
         onOpenChange={(open) => {
           if (open) return
@@ -115,38 +115,41 @@ export function TimeEntriesPanel({
           setError(null)
         }}
       >
-        <ProjectsDialogContent>
-          <ProjectsDialogHeader>
-            <ProjectsDialogTitle>Delete entry</ProjectsDialogTitle>
-            <ProjectsDialogDescription>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete entry</DialogTitle>
+            <DialogDescription>
               The logged time will be removed. This cannot be undone.
-            </ProjectsDialogDescription>
-          </ProjectsDialogHeader>
+            </DialogDescription>
+          </DialogHeader>
           {error ? (
-            <ProjectsNotice
-              title="The entry could not be deleted"
-              description={error.message}
-            />
+            <Callout
+              tone="negative"
+              role="alert"
+              label="The entry could not be deleted"
+            >
+              {error.message}
+            </Callout>
           ) : null}
-          <ProjectsDialogFooter>
-            <ProjectsDialogClose
+          <DialogFooter>
+            <DialogClose
               render={
-                <ProjectsButton type="button" variant="secondary">
+                <Button type="button" variant="secondary">
                   Cancel
-                </ProjectsButton>
+                </Button>
               }
             />
-            <ProjectsButton
+            <Button
               type="button"
               onClick={confirmDelete}
               disabled={pending}
               className="bg-bad hover:bg-bad/90"
             >
               {pending ? 'Deleting…' : 'Delete'}
-            </ProjectsButton>
-          </ProjectsDialogFooter>
-        </ProjectsDialogContent>
-      </ProjectsDialog>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

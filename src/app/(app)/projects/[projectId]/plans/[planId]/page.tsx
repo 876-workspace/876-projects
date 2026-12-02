@@ -8,9 +8,10 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { canAccess } from '@/lib/auth/access-context'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 import { ProjectBreadcrumb } from '../../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../../_components/project-tabs.js'
+import { Page, PageBack } from '@/design-system/layout/page'
+import { Skeleton } from '@/design-system/data/skeleton'
 
 export async function generateMetadata({
   params,
@@ -31,7 +32,11 @@ export default async function PlanPage({
   const { orgId, userId } = await requireProjectsContext()
   const { projectId, planId } = await params
   return (
-    <div className="projects-page">
+    <Page>
+      <PageBack
+        href={`/projects/${encodeURIComponent(projectId)}/plans`}
+        label="Plans"
+      />
       <ProjectBreadcrumb
         projectId={projectId}
         section={{
@@ -51,7 +56,7 @@ export default async function PlanPage({
       <Suspense
         fallback={
           <div role="status" aria-label="Loading plan">
-            <ProjectsSkeleton className="h-64" />
+            <Skeleton className="h-64" />
           </div>
         }
       >
@@ -63,6 +68,6 @@ export default async function PlanPage({
           canEdit={canAccess(access, 'projects.edit')}
         />
       </Suspense>
-    </div>
+    </Page>
   )
 }

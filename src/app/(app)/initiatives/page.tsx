@@ -1,16 +1,25 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 
-import { Plus } from '@/components/ui/icons'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsTableSkeleton } from '@/design-system/data/projects-table'
+import {
+  DataTableSkeleton,
+  type DataTableSkeletonColumn,
+} from '@/design-system/data/data-table-skeleton'
+import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { Page } from '@/design-system/layout/page'
 import { InitiativesData } from '@/features/initiatives/initiatives-data'
 import { canAccess } from '@/lib/auth/access-context'
 import { requireAppAccess } from '@/lib/auth/require-projects-context'
 
 export const metadata: Metadata = { title: 'Initiatives' }
+
+const INITIATIVE_SKELETON_COLUMNS: DataTableSkeletonColumn[] = [
+  { label: 'Initiative' },
+  { label: 'Status', cell: 'badge' },
+  { label: 'Health', cell: 'badge' },
+  { label: 'Progress' },
+  { label: 'Owner' },
+]
 
 type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>
@@ -22,33 +31,25 @@ export default async function InitiativesPage({ searchParams }: Props) {
     permission: 'projects.view',
   })
   const params = await searchParams
+  const canEdit = canAccess(access, 'projects.edit')
 
   return (
-    <div className="projects-page">
-      <ProjectsPageHeader
-        title="Initiatives"
-        description="Strategic outcomes that group Projects, with progress and health rolled up."
-        actions={
-          canAccess(access, 'projects.edit') ? (
-            <ProjectsButton href="/initiatives/new">
-              <Plus aria-hidden="true" />
-              New Initiative
-            </ProjectsButton>
-          ) : null
-        }
-      />
+    <Page>
       <Suspense
         fallback={
-          <ProjectsCard padding={false} className="p-3">
-            <ProjectsTableSkeleton rows={5} columns={5} />
-          </ProjectsCard>
+          <>
+            <ResourceToolbar
+              title="Initiatives"
+              description="Strategic outcomes that group Projects, with progress and health rolled up."
+              primaryLabel={canEdit ? 'New Initiative' : undefined}
+              primaryHref={canEdit ? '/initiatives/new' : undefined}
+            />
+            <DataTableSkeleton columns={INITIATIVE_SKELETON_COLUMNS} />
+          </>
         }
       >
-        <InitiativesData
-          params={params}
-          canEdit={canAccess(access, 'projects.edit')}
-        />
+        <InitiativesData params={params} canEdit={canEdit} />
       </Suspense>
-    </div>
+    </Page>
   )
 }

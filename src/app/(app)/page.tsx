@@ -11,6 +11,7 @@ import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { getAuthSession, isSignedSession } from '@/lib/auth/session'
 import { AGENTS_FLAG } from '@/lib/features'
 
+import { Page } from '@/design-system/layout/page'
 import { DashboardWidgetsData } from './_components/dashboard-widgets-data.js'
 import { HomeData, HomeSkeleton } from './_components/home-data.js'
 import { HomeHeader } from './_components/home-header.js'
@@ -35,7 +36,7 @@ export default async function HomePage() {
   const agentsEnabled = canViewDelivery && hasAccessFeature(access, AGENTS_FLAG)
 
   return (
-    <div className="projects-page min-w-0">
+    <Page hub>
       <HomeHeader userName={displayName} orgName={orgName} />
       <Suspense fallback={<HomeSkeleton />}>
         <HomeData
@@ -46,6 +47,6 @@ export default async function HomePage() {
       <Suspense fallback={null}>
         <DashboardWidgetsData />
       </Suspense>
-    </div>
+    </Page>
   )
 }

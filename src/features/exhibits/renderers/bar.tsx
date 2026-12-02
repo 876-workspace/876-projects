@@ -36,19 +36,19 @@ export default function BarExhibit({ data }: { data: unknown }) {
             }
           >
             <CartesianGrid
-              stroke="var(--projects-border)"
+              stroke="var(--console-border)"
               strokeOpacity={0.45}
               strokeDasharray="3 3"
             />
             <XAxis
-              stroke="var(--projects-fg-muted)"
+              stroke="var(--console-fg-muted)"
               dataKey={
                 chart.orientation === 'horizontal' ? undefined : 'category'
               }
               type={chart.orientation === 'horizontal' ? 'number' : 'category'}
             />
             <YAxis
-              stroke="var(--projects-fg-muted)"
+              stroke="var(--console-fg-muted)"
               dataKey={
                 chart.orientation === 'horizontal' ? 'category' : undefined
               }
@@ -61,7 +61,7 @@ export default function BarExhibit({ data }: { data: unknown }) {
                 key={series.id}
                 dataKey={`s${i}`}
                 name={series.name}
-                fill={`var(--projects-exhibit-${i + 1})`}
+                fill={`var(--console-exhibit-${i + 1})`}
                 stackId={chart.stacked ? 'stack' : undefined}
                 isAnimationActive={false}
               />

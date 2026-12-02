@@ -80,7 +80,7 @@
   background: linear-gradient(
     90deg,
     transparent,
-    color-mix(in srgb, var(--projects-positive) 16%, transparent),
+    color-mix(in srgb, var(--console-positive) 16%, transparent),
     transparent
   );
   transform: translateX(-100%);
@@ -90,7 +90,7 @@
   position: absolute;
   inset: 0;
   border-radius: 9999px;
-  background: var(--projects-positive);
+  background: var(--console-positive);
   opacity: 0.55;
 }
 
@@ -98,26 +98,26 @@
    lookup and only ever mixed into theme surfaces, so contrast follows the
    theme in light and dark. Agents without an accent stay neutral. */
 .agent-tint {
-  --agent: var(--agent-accent, var(--projects-fg-subtle));
+  --agent: var(--agent-accent, var(--console-fg-muted));
 }
 
 .agent-tile {
-  --agent: var(--agent-accent, var(--projects-fg-subtle));
-  border-color: color-mix(in srgb, var(--agent) 38%, var(--projects-border));
-  background: color-mix(in srgb, var(--agent) 13%, var(--projects-card));
+  --agent: var(--agent-accent, var(--console-fg-muted));
+  border-color: color-mix(in srgb, var(--agent) 38%, var(--console-border));
+  background: color-mix(in srgb, var(--agent) 13%, var(--console-card));
 }
 
 .agent-rail {
-  --agent: var(--agent-accent, var(--projects-fg-subtle));
+  --agent: var(--agent-accent, var(--console-fg-muted));
   border-inline-start: 2px solid
-    color-mix(in srgb, var(--agent) 28%, var(--projects-border));
+    color-mix(in srgb, var(--agent) 28%, var(--console-border));
 }
 
 .agent-rail[data-live='true'] {
   border-inline-start-color: color-mix(
     in srgb,
     var(--agent) 80%,
-    var(--projects-card)
+    var(--console-card)
   );
 }
 
@@ -184,7 +184,7 @@
 }
 
 .agent-shimmer {
-  color: var(--projects-fg-muted);
+  color: var(--console-fg-muted);
 }
 
 .agent-dash {
@@ -194,7 +194,7 @@
   width: 100%;
   height: 8px;
   border-radius: 9999px;
-  background: var(--projects-positive);
+  background: var(--console-positive);
   opacity: 0;
 }
 
@@ -236,9 +236,9 @@
   .agent-shimmer {
     background-image: linear-gradient(
       90deg,
-      var(--projects-fg-muted) 35%,
-      var(--projects-fg) 50%,
-      var(--projects-fg-muted) 65%
+      var(--console-fg-muted) 35%,
+      var(--console-fg) 50%,
+      var(--console-fg-muted) 65%
     );
     background-size: 300% 100%;
     background-clip: text;

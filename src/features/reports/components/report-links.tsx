@@ -6,7 +6,10 @@ import { reportHref } from '../report-query.js'
 import { REPORT_LINKS } from '@/types/reporting'
 
 const LINK_CLASS =
-  'focus-visible:outline-info rounded-sm text-small font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2'
+  'text-fg-muted hover:text-fg hover:bg-hover focus-visible:outline-info rounded-pill inline-flex items-center px-3 py-1 text-small font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2'
+
+const CURRENT_CLASS =
+  'bg-raised text-fg border-line rounded-pill inline-flex items-center border px-3 py-1 text-small font-medium whitespace-nowrap shadow-(--console-shadow-control)'
 
 /**
  * Links between the report pages. The page being read renders as text with
@@ -24,7 +27,7 @@ export function ReportLinks({
   return (
     <nav
       aria-label="Reports"
-      className="flex flex-wrap items-center gap-x-4 gap-y-1"
+      className="border-divider flex items-center gap-1 overflow-x-auto border-b pb-3"
     >
       <Link
         href={
@@ -38,11 +41,7 @@ export function ReportLinks({
       </Link>
       {REPORT_LINKS.map((link) =>
         link.key === current ? (
-          <span
-            key={link.key}
-            aria-current="page"
-            className="text-fg text-small font-semibold"
-          >
+          <span key={link.key} aria-current="page" className={CURRENT_CLASS}>
             {link.label}
           </span>
         ) : (

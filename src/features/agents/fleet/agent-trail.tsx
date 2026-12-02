@@ -17,7 +17,7 @@ function Marker({ status }: { status: AgentSessionTask['status'] }) {
         status === 'done' && 'border-good bg-good text-card',
         status === 'in_progress' && 'border-info bg-card',
         status === 'pending' && 'border-line bg-card',
-        status === 'skipped' && 'border-line bg-surface-2'
+        status === 'skipped' && 'border-line bg-filled'
       )}
     >
       {status === 'done' ? (
@@ -42,7 +42,7 @@ export function AgentTrail({ tasks }: { tasks: readonly AgentSessionTask[] }) {
   const steps = [...tasks].sort((a, b) => a.position - b.position)
   const done = steps.filter((step) => step.status === 'done').length
   if (steps.length === 0)
-    return <p className="text-fg-subtle text-sm">No plan tasks reported.</p>
+    return <p className="text-fg-muted text-sm">No plan tasks reported.</p>
   return (
     <section aria-label="Plan progress" className="space-y-2">
       <p className="text-fg-muted text-xs tabular-nums">
@@ -78,7 +78,7 @@ export function AgentTrail({ tasks }: { tasks: readonly AgentSessionTask[] }) {
               >
                 {step.title}
               </p>
-              <p className="text-fg-subtle text-xs">
+              <p className="text-fg-muted text-xs">
                 {STATUS_LABEL[step.status]}
               </p>
             </div>

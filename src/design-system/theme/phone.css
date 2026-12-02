@@ -1,0 +1,507 @@
+/* ─────────────────────────────────────────────────────────────────────────
+   Console design system: phone recipes (dock, capsule, chips, list rows,
+   phone search). Split from components.css so the phone shell has its own
+   file. Imported after components.css.
+   ───────────────────────────────────────────────────────────────────────── */
+@layer components {
+  /* ── Phone tab bar ────────────────────────────────────────────────────────
+     One bar on every screen (D05): the dock with Home, Users, Orgs, Requests
+     and More, and a separate round Search button beside it. */
+  .ds-dock-bar {
+    position: fixed;
+    inset-inline: var(--console-dock-inset);
+    bottom: var(--console-dock-bottom);
+    z-index: 40;
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+    height: var(--console-dock-height);
+  }
+  .ds-dock {
+    display: flex;
+    flex: 1 1 0;
+    min-width: 0;
+    align-items: stretch;
+    padding: 4px;
+    gap: 2px;
+    border: 1px solid var(--console-border);
+    border-radius: var(--console-dock-radius);
+    background: var(--console-dock-surface);
+    box-shadow: var(--console-shadow-dock);
+    -webkit-backdrop-filter: blur(24px) saturate(1.5);
+    backdrop-filter: blur(24px) saturate(1.5);
+  }
+  .ds-dock-search {
+    display: flex;
+    flex: none;
+    width: var(--console-dock-height);
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--console-border);
+    border-radius: var(--console-radius-pill);
+    background: var(--console-dock-surface);
+    box-shadow: var(--console-shadow-dock);
+    color: var(--console-fg);
+    -webkit-backdrop-filter: blur(24px) saturate(1.5);
+    backdrop-filter: blur(24px) saturate(1.5);
+    transition: transform 140ms ease;
+  }
+  .ds-dock-search:active {
+    transform: scale(0.95);
+  }
+  .ds-dock-tab {
+    position: relative;
+    display: flex;
+    flex: 1 1 0;
+    min-width: 44px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    border-radius: var(--console-dock-tab-radius);
+    color: var(--console-fg-muted);
+    font-size: var(--console-dock-label-size);
+    font-weight: 500;
+    line-height: 1.1;
+    transition:
+      background-color 140ms ease,
+      color 140ms ease,
+      transform 140ms ease;
+  }
+  .ds-dock-tab:active {
+    transform: scale(0.97);
+  }
+  .ds-dock-tab[aria-current='page'],
+  .ds-dock-tab[data-active='true'] {
+    background: var(--console-dock-active);
+    color: var(--console-dock-active-fg);
+  }
+  .ds-dock-badge {
+    position: absolute;
+    top: 3px;
+    left: calc(50% + 6px);
+    min-width: 16px;
+    height: 16px;
+    padding-inline: 4px;
+    border-radius: var(--console-radius-pill);
+    background: var(--console-dock-badge);
+    color: var(--console-on-tone);
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 16px;
+    text-align: center;
+  }
+
+  /* ── Round back button (phone) ────────────────────────────────────────────
+     Translucent, fixed at the top left of the phone's top row, level with
+     the actions capsule at the right. Centred in the 48px row. */
+  .ds-back {
+    position: fixed;
+    top: calc(var(--console-phone-bar-top) + 2px);
+    left: var(--console-page-pad-left);
+    z-index: 45;
+    display: flex;
+    width: 44px;
+    height: 44px;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--console-border);
+    border-radius: var(--console-radius-pill);
+    background: color-mix(in oklab, var(--console-raised) 82%, transparent);
+    box-shadow: var(--console-shadow-pop);
+    color: var(--console-fg);
+    outline: none;
+    -webkit-backdrop-filter: blur(20px) saturate(1.6);
+    backdrop-filter: blur(20px) saturate(1.6);
+  }
+  .ds-back:active {
+    background: var(--console-raised);
+  }
+  .ds-back:focus-visible {
+    box-shadow: 0 0 0 2px var(--console-focus);
+  }
+
+  /* ── Collapsed title bar (phone) ──────────────────────────────────────────
+     Fades in when the large title scrolls out: the page name small and
+     centred, behind the back button and the capsule. */
+  .ds-titlebar {
+    position: fixed;
+    inset-inline: 0;
+    top: 0;
+    z-index: 44;
+    display: flex;
+    height: calc(
+      var(--console-phone-bar-top) + var(--console-phone-bar-height) + 4px
+    );
+    align-items: center;
+    justify-content: center;
+    padding: env(safe-area-inset-top, 0px) 76px 0;
+    border-bottom: 1px solid var(--console-divider);
+    background: color-mix(in oklab, var(--console-frame) 80%, transparent);
+    opacity: 0;
+    pointer-events: none;
+    -webkit-backdrop-filter: blur(20px) saturate(1.6);
+    backdrop-filter: blur(20px) saturate(1.6);
+    transition: opacity 160ms ease;
+  }
+  .ds-titlebar[data-visible='true'] {
+    opacity: 1;
+  }
+  .ds-titlebar-text {
+    overflow: hidden;
+    color: var(--console-fg);
+    font-size: 17px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* ── Inset grouped lists ──────────────────────────────────────────────────
+     Separators start at the text, past the icon, as in iOS Settings. */
+  .ds-grouped > li {
+    position: relative;
+  }
+  .ds-grouped > li + li::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 16px;
+    z-index: 1;
+    height: 1px;
+    background: var(--console-divider);
+  }
+  .ds-grouped > li[data-has-icon] + li[data-has-icon]::before {
+    left: calc(16px + var(--console-list-icon) + 12px);
+  }
+  .ds-grouped-row {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* ── Bottom sheet (phone) ─────────────────────────────────────────────────
+     Follows the finger while swiped (Base UI Drawer sets the movement). */
+  .ds-bottom-sheet {
+    transform: translateY(var(--drawer-swipe-movement-y, 0px));
+    transition: transform 420ms cubic-bezier(0.32, 0.72, 0, 1);
+    padding-top: 8px;
+  }
+  .ds-bottom-sheet[data-starting-style],
+  .ds-bottom-sheet[data-ending-style] {
+    transform: translateY(100%);
+  }
+  .ds-bottom-sheet[data-swiping] {
+    transition-duration: 0ms;
+  }
+  .ds-bottom-sheet[data-full] {
+    padding-top: 0;
+  }
+
+  /* The account sheet header is tinted from the accent and fades into the
+     frame (D05). */
+  .ds-account-header {
+    background: linear-gradient(
+      180deg,
+      var(--console-accent) 0%,
+      color-mix(in oklab, var(--console-accent) 72%, var(--console-frame)) 62%,
+      var(--console-frame) 100%
+    );
+  }
+
+  /* ── Floating capsule (phone) ─────────────────────────────────────────────
+     One translucent pill fixed at the top right, holding the page's actions.
+     Content scrolls under it. The menu it opens grows out of its top right
+     corner (see floating-actions.tsx). */
+  .ds-capsule {
+    position: fixed;
+    top: var(--console-phone-bar-top);
+    right: var(--console-page-pad-right);
+    z-index: 45;
+    display: flex;
+    align-items: center;
+    height: var(--console-phone-bar-height);
+    padding: 4px;
+    border: 1px solid var(--console-border);
+    border-radius: var(--console-radius-pill);
+    background: color-mix(in oklab, var(--console-raised) 82%, transparent);
+    box-shadow: var(--console-shadow-pop);
+    -webkit-backdrop-filter: blur(20px) saturate(1.6);
+    backdrop-filter: blur(20px) saturate(1.6);
+  }
+  .ds-capsule-button {
+    display: inline-flex;
+    width: 40px;
+    height: 40px;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--console-radius-pill);
+    color: var(--console-fg);
+    outline: none;
+    transition: background-color 120ms ease;
+  }
+  .ds-capsule-button:hover,
+  .ds-capsule-button:active,
+  .ds-capsule-button[aria-expanded='true'] {
+    background: var(--console-hover);
+  }
+  .ds-capsule-button:focus-visible {
+    box-shadow: 0 0 0 2px var(--console-focus);
+  }
+  .ds-capsule-button:disabled,
+  .ds-capsule-button[aria-disabled='true'] {
+    opacity: 0.5;
+    pointer-events: none;
+  }
+  .ds-capsule-divider {
+    width: 1px;
+    height: 20px;
+    background: var(--console-border-strong);
+  }
+  /* A lone button keeps the capsule's translucent look but is a plain circle. */
+  .ds-capsule[data-single='true'] {
+    width: 48px;
+    justify-content: center;
+  }
+
+  /* ── Status filter chips (phone) ──────────────────────────────────────────
+     A row of pills on its own line under the title. It scrolls sideways with
+     no scrollbar and bleeds to the screen edge. */
+  .ds-chip-row {
+    display: flex;
+    gap: 8px;
+    margin-inline: calc(var(--console-page-pad-left) * -1);
+    padding-inline: var(--console-page-pad-left);
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .ds-chip-row::-webkit-scrollbar {
+    display: none;
+  }
+  .ds-chip {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    height: 32px;
+    padding-inline: 14px;
+    border-radius: var(--console-radius-pill);
+    background: var(--console-secondary);
+    color: var(--console-fg);
+    font-size: var(--console-text-small);
+    font-weight: 500;
+    white-space: nowrap;
+    transition: background-color 120ms ease;
+  }
+  .ds-chip:active {
+    background: var(--console-secondary-hover);
+  }
+  .ds-chip[aria-current='true'] {
+    background: var(--console-primary);
+    color: var(--console-primary-fg);
+  }
+
+  /* ── Phone list rows (DataTable) ──────────────────────────────────────────
+     A compact row: lead, one muted meta line, then status and a chevron. The
+     whole row is the tap target: the first link stretches across it. */
+  .ds-mrow {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    column-gap: 10px;
+    min-height: 60px;
+    padding: 10px 14px;
+    transition: background-color 120ms ease;
+  }
+  .ds-mrow + .ds-mrow::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: calc(14px + var(--mrow-indent, 0px));
+    height: 1px;
+    background: var(--console-divider);
+  }
+  .ds-mrow:active,
+  .ds-mrow[data-state='selected'] {
+    background: var(--console-hover);
+  }
+  .ds-mrow-lead {
+    min-width: 0;
+    font-size: 15px;
+    font-weight: 500;
+  }
+  .ds-mrow-meta {
+    grid-column: 1;
+    display: flex;
+    min-width: 0;
+    overflow: hidden;
+    padding-left: var(--mrow-indent, 0px);
+    color: var(--console-fg-muted);
+    font-size: var(--console-text-small);
+    line-height: 1.4;
+    white-space: nowrap;
+  }
+  .ds-mrow-meta > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ds-mrow-meta > span:not([hidden]) ~ span:not([hidden])::before {
+    content: '\00a0·\00a0';
+  }
+  .ds-mrow-trailing {
+    position: relative;
+    z-index: 1;
+    grid-row: 1 / span 2;
+    grid-column: 2;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    /* A status pill is not a target of its own: a tap on it falls through to
+       the row. Menus and buttons in this cell stay tappable. */
+    pointer-events: none;
+  }
+  .ds-mrow-trailing :is(button, a, input, [role='button'], [role='checkbox']) {
+    pointer-events: auto;
+  }
+  .ds-mrow-chevron {
+    display: none;
+    grid-row: 1 / span 2;
+    grid-column: 3;
+    color: var(--console-fg-faint);
+  }
+  .ds-mrow:has(a[href]) .ds-mrow-chevron,
+  .ds-mrow[data-clickable='true'] .ds-mrow-chevron {
+    display: block;
+  }
+}
+
+/* Phone page column. The dock floats over content, so a page must scroll
+   clear of it. At the top the large title sits just under the status bar
+   (--console-page-pad-top); a page with a top row (back button or actions
+   capsule) starts the title right under that row, as WhatsApp and iOS do.
+   The capsule mounts on body after hydration, so its in-flow marker is what
+   reserves the row from the first paint. Nothing scrolls sideways, and taps
+   get no grey flash. */
+@media (max-width: 47.99rem) {
+  [data-console-main] {
+    padding-bottom: var(--console-dock-clearance);
+    overflow-x: hidden;
+  }
+  body:has(
+      [data-slot='page-back'],
+      [data-slot='context-back'],
+      [data-slot='floating-actions-marker']
+    )
+    [data-console-main] {
+    padding-top: var(--console-phone-bar-clearance);
+  }
+  [data-console-ds] {
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* A page that draws its own back button replaces the section's. */
+  body:has([data-slot='page-back']) [data-slot='context-back'] {
+    display: none;
+  }
+}
+
+.ds-mrow-lead a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.ds-mrow-lead p,
+.ds-mrow-lead [class*='text-muted'],
+.ds-mrow-lead [class*='text-fg-muted'] {
+  color: var(--console-fg-muted);
+  font-size: var(--console-text-small);
+  font-weight: 400;
+}
+.ds-mrow-meta * {
+  display: inline;
+  color: inherit;
+  font-size: inherit;
+  font-weight: 400;
+}
+.ds-mrow-meta > span[hidden],
+.ds-mrow:not([data-meta-ready]) .ds-mrow-meta > span:nth-child(n + 3),
+.ds-mrow-meta [data-slot='avatar'],
+.ds-mrow-meta [class*='size-'],
+.ds-mrow-meta img,
+.ds-mrow-meta svg {
+  display: none;
+}
+
+/* The phone search field fills with the secondary tone and has no border. The
+   shared 876 stylesheet sets every input's background unlayered, so only an
+   unlayered rule here can win. */
+@media (max-width: 47.99rem) {
+  .ds-search [data-slot='input'] {
+    background-color: var(--console-secondary);
+  }
+}
+
+/* ── Phone list rows (plain Table) ────────────────────────────────────────
+   A plain `Table` has no column roles, so on a phone each row becomes a list
+   row: the head goes, the first cell is the title, and the other cells join
+   one muted line that wraps instead of cutting text off. A table that must
+   stay a grid on a phone sets `data-phone="table"`. Unlayered, so the cells'
+   own utilities (whitespace-nowrap, the inset) give way on a phone. */
+@media (max-width: 47.99rem) {
+  .ds-table-wrap:has(> .ds-table:not([data-phone='table'])) {
+    margin-inline: 0;
+    overflow: visible;
+  }
+  .ds-table:not([data-phone='table']),
+  .ds-table:not([data-phone='table']) tbody,
+  .ds-table:not([data-phone='table']) tfoot {
+    display: block;
+  }
+  .ds-table:not([data-phone='table']) thead {
+    display: none;
+  }
+  .ds-table:not([data-phone='table']) tr {
+    position: relative;
+    display: block;
+    padding: 10px 14px;
+    color: var(--console-fg-muted);
+    font-size: var(--console-text-small);
+    line-height: 1.4;
+  }
+  .ds-table:not([data-phone='table']) tr + tr::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 14px;
+    height: 1px;
+    background: var(--console-divider);
+  }
+  .ds-table:not([data-phone='table']) tbody td {
+    display: inline;
+    height: auto;
+    padding: 0;
+    background: none;
+    white-space: normal;
+    color: inherit;
+  }
+  .ds-table:not([data-phone='table']) tbody td:first-child {
+    display: block;
+    margin-bottom: 2px;
+    color: var(--console-fg);
+    font-size: 15px;
+    font-weight: 500;
+  }
+  .ds-table:not([data-phone='table']) tbody td:empty {
+    display: none;
+  }
+  .ds-table:not([data-phone='table'])
+    tbody
+    td:not(:first-child, :empty)
+    ~ td:not(:empty)::before {
+    content: '\00a0·\00a0';
+  }
+  .ds-table:not([data-phone='table']) tbody tr:hover td {
+    background: none;
+  }
+}

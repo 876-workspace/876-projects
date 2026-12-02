@@ -1,8 +1,8 @@
 import { notFound } from 'next/navigation'
 
 import { projects } from '@/lib/clients/projects'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { BudgetForm } from './budget-form.js'
+import { Callout } from '@/design-system/data/callout'
 
 export async function EditBudgetData({
   orgId,
@@ -26,21 +26,25 @@ export async function EditBudgetData({
   if (budgetResult.error?.code === 'projects/budget-not-found') notFound()
   if (budgetResult.error || !budgetResult.data)
     return (
-      <ProjectsNotice
-        title="The budget could not be loaded"
-        description={
-          budgetResult.error?.message ?? 'The budget could not be loaded.'
-        }
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="The budget could not be loaded"
+      >
+        {budgetResult.error?.message ?? 'The budget could not be loaded.'}
+      </Callout>
     )
 
   return (
     <div className="flex flex-col gap-4">
       {billingResult.error ? (
-        <ProjectsNotice
-          title="Some budget form data could not be loaded"
-          description={billingResult.error.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Some budget form data could not be loaded"
+        >
+          {billingResult.error.message}
+        </Callout>
       ) : null}
       <BudgetForm
         mode="edit"

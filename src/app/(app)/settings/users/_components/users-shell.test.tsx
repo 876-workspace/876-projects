@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 
-import { render, screen } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   status: null as string | null,
@@ -27,8 +27,8 @@ function renderShell() {
   )
 }
 
-function statusValue(): string {
-  return (screen.getByLabelText('Filter by status') as HTMLSelectElement).value
+function activeViewLabel(): string {
+  return screen.getByRole('button', { name: 'Change users view' }).textContent ?? ''
 }
 
 beforeEach(() => {
@@ -36,11 +36,13 @@ beforeEach(() => {
   mocks.membershipId = null
 })
 
-describe('UsersShell status filter', () => {
+afterEach(cleanup)
+
+describe('UsersShell status view heading', () => {
   it('defaults to Active when the status param is absent', () => {
     renderShell()
 
-    expect(statusValue()).toBe('active')
+    expect(activeViewLabel()).toBe('Active')
   })
 
   it('keeps the explicit all opt-out', () => {
@@ -48,7 +50,7 @@ describe('UsersShell status filter', () => {
 
     renderShell()
 
-    expect(statusValue()).toBe('all')
+    expect(activeViewLabel()).toBe('All')
   })
 
   it('keeps a known status', () => {
@@ -56,7 +58,7 @@ describe('UsersShell status filter', () => {
 
     renderShell()
 
-    expect(statusValue()).toBe('suspended')
+    expect(activeViewLabel()).toBe('Suspended')
   })
 
   it('falls back to Active for an unknown status', () => {
@@ -64,7 +66,7 @@ describe('UsersShell status filter', () => {
 
     renderShell()
 
-    expect(statusValue()).toBe('active')
+    expect(activeViewLabel()).toBe('Active')
   })
 })
 

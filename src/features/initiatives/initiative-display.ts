@@ -1,6 +1,6 @@
 import type { Initiative, InitiativeRollup } from '@876/projects/contracts'
 
-import type { StatusTone } from '@/design-system/data/status-dot'
+import type { StatusTone } from '@/features/projects/status-tones'
 import { formatDate } from '@/features/projects/format-date'
 
 export type InitiativeStatus = Initiative['status']

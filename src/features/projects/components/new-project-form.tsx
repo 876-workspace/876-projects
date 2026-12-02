@@ -5,8 +5,6 @@ import type { Layout, LayoutValues } from '@876/projects/layout-rules'
 import type { ProjectCustomField } from '@876/projects/contracts'
 import type { SerializedTeam } from '@876/projects/teams'
 import type { ClientAppError } from '@876/projects/shared/core/client/index'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { useRouter } from 'next/navigation'
 import { useMemo, useState, type FormEvent } from 'react'
 
@@ -25,6 +23,8 @@ import {
   projectToLayoutValues,
   readLayoutFormValues,
 } from './layout-form-helpers.js'
+import { Callout } from '@/design-system/data/callout'
+import { Button } from '@/design-system/primitives/button'
 
 export function NewProjectForm({
   layout = null,
@@ -178,10 +178,9 @@ function NewProjectLayoutForm({
   return (
     <form onSubmit={onSubmit} className="flex max-w-2xl flex-col gap-4">
       {error ? (
-        <ProjectsNotice
-          title="Project not created"
-          description={error.message}
-        />
+        <Callout tone="negative" role="alert" label="Project not created">
+          {error.message}
+        </Callout>
       ) : null}
       {ruleFields.length > 0 ? (
         <ul
@@ -198,14 +197,14 @@ function NewProjectLayoutForm({
         be changed once issues exist.
       </p>
       {leadTeams.length > 0 ? (
-        <label className="text-fg flex flex-col gap-1 text-small">
+        <label className="text-fg text-small flex flex-col gap-1">
           <span>Lead Team</span>
           <select
             name="leadTeamId"
             required
             value={leadTeamId}
             onChange={(event) => setLeadTeamId(event.target.value)}
-            className="border-line bg-surface text-fg rounded-control min-h-9 w-full border px-3 text-small"
+            className="border-line bg-raised text-fg rounded-control text-small min-h-9 w-full border px-3"
           >
             <option value="">Choose a lead Team</option>
             {leadTeams.map((team) => (
@@ -222,16 +221,12 @@ function NewProjectLayoutForm({
         values={seed}
       />
       <div className="flex justify-end gap-2">
-        <ProjectsButton
-          type="button"
-          variant="secondary"
-          onClick={() => router.back()}
-        >
+        <Button type="button" variant="secondary" onClick={() => router.back()}>
           Cancel
-        </ProjectsButton>
-        <ProjectsButton type="submit" disabled={pending}>
+        </Button>
+        <Button type="submit" disabled={pending}>
           {pending ? 'Creating…' : 'Create'}
-        </ProjectsButton>
+        </Button>
       </div>
     </form>
   )

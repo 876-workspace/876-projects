@@ -10,12 +10,16 @@ import type {
   AutomationRule,
   AutomationTrigger,
 } from '@/features/automation/types'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsFieldLabel } from '@/design-system/primitives/projects-field-label'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
+import { Label } from '@/design-system/forms/label'
+import { Input } from '@/design-system/forms/input'
+import { NativeSelect } from '@/design-system/forms/native-select'
+import { Button } from '@/design-system/primitives/button'
 
 export type AutomationRuleEditorProps = {
   initial: AutomationRule
@@ -203,322 +207,328 @@ export function ProjectsAutomationRuleEditor({
     <div data-slot="automation-rule-editor" className="flex flex-col gap-6">
       <input type="hidden" name="rule" value={serialized} readOnly />
 
-      <ProjectsCard>
-        <ProjectsSectionHeading title="Rule" />
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="min-w-48 flex-1">
-            <ProjectsFieldLabel htmlFor="automation-rule-name">
-              Name
-            </ProjectsFieldLabel>
-            <ProjectsInput
-              id="automation-rule-name"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-            />
-          </div>
-          <div>
-            <ProjectsFieldLabel htmlFor="automation-rule-trigger">
-              Trigger
-            </ProjectsFieldLabel>
-            <ProjectsNativeSelect
-              id="automation-rule-trigger"
-              value={trigger}
-              onChange={(event) =>
-                setTrigger(event.target.value as AutomationTrigger)
-              }
-            >
-              {(Object.keys(TRIGGER_LABELS) as AutomationTrigger[]).map(
-                (value) => (
-                  <option key={value} value={value}>
-                    {TRIGGER_LABELS[value]}
-                  </option>
-                )
-              )}
-            </ProjectsNativeSelect>
-          </div>
-          <label
-            htmlFor="automation-rule-enabled"
-            className="text-fg text-caption flex h-8 cursor-pointer items-center gap-2 font-medium"
-          >
-            <input
-              id="automation-rule-enabled"
-              type="checkbox"
-              checked={enabled}
-              onChange={(event) => setEnabled(event.target.checked)}
-              className="border-line-strong accent-primary size-4 cursor-pointer rounded"
-            />
-            Enabled
-          </label>
-        </div>
-      </ProjectsCard>
-
-      <ProjectsCard className="flex flex-col gap-3">
-        <ProjectsSectionHeading title="Conditions" />
-        <div className="flex items-center justify-end gap-2">
-          <ProjectsButton
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() =>
-              setConditions((current) => [
-                ...current,
-                { fieldKey: '', op: 'equals', value: '' },
-              ])
-            }
-          >
-            Add condition
-          </ProjectsButton>
-        </div>
-
-        {conditions.length === 0 ? (
-          <p className="text-fg-muted text-small">
-            No conditions. The rule runs on every trigger event.
-          </p>
-        ) : null}
-
-        {conditions.map((condition, index) => (
-          <div
-            key={index}
-            data-slot="automation-rule-condition"
-            className="flex flex-wrap items-end gap-2"
-          >
-            <div>
-              <ProjectsFieldLabel
-                htmlFor={domId('condition', String(index), 'field')}
-              >
-                Field
-              </ProjectsFieldLabel>
-              <ProjectsInput
-                id={domId('condition', String(index), 'field')}
-                aria-label={`Condition field ${index + 1}`}
-                className="w-40"
-                value={condition.fieldKey}
-                onChange={(event) =>
-                  updateCondition(index, { fieldKey: event.target.value })
-                }
+      <Card>
+        <CardHeader>
+          <CardTitle role="heading" aria-level={2}>
+            Rule
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="min-w-48 flex-1">
+              <Label htmlFor="automation-rule-name">Name</Label>
+              <Input
+                id="automation-rule-name"
+                value={name}
+                onChange={(event) => setName(event.target.value)}
               />
             </div>
             <div>
-              <ProjectsFieldLabel
-                htmlFor={domId('condition', String(index), 'op')}
-              >
-                Operator
-              </ProjectsFieldLabel>
-              <ProjectsNativeSelect
-                id={domId('condition', String(index), 'op')}
-                aria-label={`Condition operator ${index + 1}`}
-                value={condition.op}
+              <Label htmlFor="automation-rule-trigger">Trigger</Label>
+              <NativeSelect
+                id="automation-rule-trigger"
+                value={trigger}
                 onChange={(event) =>
-                  updateCondition(index, { op: event.target.value })
+                  setTrigger(event.target.value as AutomationTrigger)
                 }
               >
-                {CONDITION_OPS.map((op) => (
-                  <option key={op.value} value={op.value}>
-                    {op.label}
-                  </option>
-                ))}
-              </ProjectsNativeSelect>
+                {(Object.keys(TRIGGER_LABELS) as AutomationTrigger[]).map(
+                  (value) => (
+                    <option key={value} value={value}>
+                      {TRIGGER_LABELS[value]}
+                    </option>
+                  )
+                )}
+              </NativeSelect>
             </div>
-            {condition.op === 'is-empty' ||
-            condition.op === 'is-not-empty' ? null : (
-              <div>
-                <ProjectsFieldLabel
-                  htmlFor={domId('condition', String(index), 'value')}
-                >
-                  Value
-                </ProjectsFieldLabel>
-                <ProjectsInput
-                  id={domId('condition', String(index), 'value')}
-                  aria-label={`Condition value ${index + 1}`}
-                  className="w-40"
-                  value={condition.value}
-                  onChange={(event) =>
-                    updateCondition(index, { value: event.target.value })
-                  }
-                />
-              </div>
-            )}
-            <ProjectsButton
+            <label
+              htmlFor="automation-rule-enabled"
+              className="text-fg text-caption flex h-8 cursor-pointer items-center gap-2 font-medium"
+            >
+              <input
+                id="automation-rule-enabled"
+                type="checkbox"
+                checked={enabled}
+                onChange={(event) => setEnabled(event.target.checked)}
+                className="border-line-strong accent-primary size-4 cursor-pointer rounded"
+              />
+              Enabled
+            </label>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle role="heading" aria-level={2}>
+            Conditions
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3">
+          <div className="flex items-center justify-end gap-2">
+            <Button
               type="button"
               variant="secondary"
               size="sm"
-              onClick={() => removeCondition(index)}
+              onClick={() =>
+                setConditions((current) => [
+                  ...current,
+                  { fieldKey: '', op: 'equals', value: '' },
+                ])
+              }
             >
-              Remove
-            </ProjectsButton>
+              Add condition
+            </Button>
           </div>
-        ))}
-      </ProjectsCard>
 
-      <ProjectsCard className="flex flex-col gap-3">
-        <ProjectsSectionHeading title="Actions" />
-        <div className="flex items-center justify-end gap-2">
-          <ProjectsButton
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={() =>
-              setActions((current) => [
-                ...current,
-                { type: 'set-field', params: defaultParams('set-field') },
-              ])
-            }
-          >
-            Add action
-          </ProjectsButton>
-        </div>
+          {conditions.length === 0 ? (
+            <p className="text-fg-muted text-small">
+              No conditions. The rule runs on every trigger event.
+            </p>
+          ) : null}
 
-        {actions.length === 0 ? (
-          <p className="text-fg-muted text-small">No actions yet.</p>
-        ) : null}
-
-        {actions.map((action, index) => (
-          <div
-            key={index}
-            data-slot="automation-rule-action"
-            className="border-line flex flex-col gap-3 rounded-[14px] border p-3"
-          >
-            <div className="flex flex-wrap items-end gap-2">
+          {conditions.map((condition, index) => (
+            <div
+              key={index}
+              data-slot="automation-rule-condition"
+              className="flex flex-wrap items-end gap-2"
+            >
               <div>
-                <ProjectsFieldLabel
-                  htmlFor={domId('action', String(index), 'type')}
-                >
-                  Action
-                </ProjectsFieldLabel>
-                <ProjectsNativeSelect
-                  id={domId('action', String(index), 'type')}
-                  aria-label={`Action ${index + 1} type`}
-                  value={action.type}
+                <Label htmlFor={domId('condition', String(index), 'field')}>
+                  Field
+                </Label>
+                <Input
+                  id={domId('condition', String(index), 'field')}
+                  aria-label={`Condition field ${index + 1}`}
+                  className="w-40"
+                  value={condition.fieldKey}
                   onChange={(event) =>
-                    changeActionType(
-                      index,
-                      event.target.value as AutomationActionType
-                    )
+                    updateCondition(index, { fieldKey: event.target.value })
+                  }
+                />
+              </div>
+              <div>
+                <Label htmlFor={domId('condition', String(index), 'op')}>
+                  Operator
+                </Label>
+                <NativeSelect
+                  id={domId('condition', String(index), 'op')}
+                  aria-label={`Condition operator ${index + 1}`}
+                  value={condition.op}
+                  onChange={(event) =>
+                    updateCondition(index, { op: event.target.value })
                   }
                 >
-                  {ACTION_TYPES.map((value) => (
-                    <option key={value} value={value}>
-                      {ACTION_LABELS[value]}
+                  {CONDITION_OPS.map((op) => (
+                    <option key={op.value} value={op.value}>
+                      {op.label}
                     </option>
                   ))}
-                </ProjectsNativeSelect>
+                </NativeSelect>
               </div>
-              <ProjectsButton
+              {condition.op === 'is-empty' ||
+              condition.op === 'is-not-empty' ? null : (
+                <div>
+                  <Label htmlFor={domId('condition', String(index), 'value')}>
+                    Value
+                  </Label>
+                  <Input
+                    id={domId('condition', String(index), 'value')}
+                    aria-label={`Condition value ${index + 1}`}
+                    className="w-40"
+                    value={condition.value}
+                    onChange={(event) =>
+                      updateCondition(index, { value: event.target.value })
+                    }
+                  />
+                </div>
+              )}
+              <Button
                 type="button"
                 variant="secondary"
                 size="sm"
-                onClick={() => removeAction(index)}
+                onClick={() => removeCondition(index)}
               >
                 Remove
-              </ProjectsButton>
+              </Button>
             </div>
+          ))}
+        </CardContent>
+      </Card>
 
-            <div className="flex flex-wrap items-end gap-2">
-              {ACTION_PARAM_SPECS[action.type].map((spec) => {
-                const raw = action.params[spec.key]
-                if (spec.kind === 'checkbox') {
-                  const id = domId('action', String(index), spec.key)
-                  return (
-                    <label
-                      key={spec.key}
-                      htmlFor={id}
-                      className="text-fg text-caption flex h-8 cursor-pointer items-center gap-2 font-medium"
-                    >
-                      <input
-                        id={id}
-                        type="checkbox"
-                        checked={raw === true}
-                        onChange={(event) =>
-                          updateActionParam(
-                            index,
-                            spec.key,
-                            event.target.checked
-                          )
-                        }
-                        className="border-line-strong accent-primary size-4 cursor-pointer rounded"
-                      />
-                      {spec.label}
-                    </label>
-                  )
-                }
-                if (spec.kind === 'number') {
-                  return (
-                    <div key={spec.key}>
-                      <ProjectsFieldLabel
-                        htmlFor={domId('action', String(index), spec.key)}
+      <Card>
+        <CardHeader>
+          <CardTitle role="heading" aria-level={2}>
+            Actions
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3">
+          <div className="flex items-center justify-end gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() =>
+                setActions((current) => [
+                  ...current,
+                  { type: 'set-field', params: defaultParams('set-field') },
+                ])
+              }
+            >
+              Add action
+            </Button>
+          </div>
+
+          {actions.length === 0 ? (
+            <p className="text-fg-muted text-small">No actions yet.</p>
+          ) : null}
+
+          {actions.map((action, index) => (
+            <div
+              key={index}
+              data-slot="automation-rule-action"
+              className="border-line flex flex-col gap-3 rounded-[14px] border p-3"
+            >
+              <div className="flex flex-wrap items-end gap-2">
+                <div>
+                  <Label htmlFor={domId('action', String(index), 'type')}>
+                    Action
+                  </Label>
+                  <NativeSelect
+                    id={domId('action', String(index), 'type')}
+                    aria-label={`Action ${index + 1} type`}
+                    value={action.type}
+                    onChange={(event) =>
+                      changeActionType(
+                        index,
+                        event.target.value as AutomationActionType
+                      )
+                    }
+                  >
+                    {ACTION_TYPES.map((value) => (
+                      <option key={value} value={value}>
+                        {ACTION_LABELS[value]}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                </div>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => removeAction(index)}
+                >
+                  Remove
+                </Button>
+              </div>
+
+              <div className="flex flex-wrap items-end gap-2">
+                {ACTION_PARAM_SPECS[action.type].map((spec) => {
+                  const raw = action.params[spec.key]
+                  if (spec.kind === 'checkbox') {
+                    const id = domId('action', String(index), spec.key)
+                    return (
+                      <label
+                        key={spec.key}
+                        htmlFor={id}
+                        className="text-fg text-caption flex h-8 cursor-pointer items-center gap-2 font-medium"
                       >
+                        <input
+                          id={id}
+                          type="checkbox"
+                          checked={raw === true}
+                          onChange={(event) =>
+                            updateActionParam(
+                              index,
+                              spec.key,
+                              event.target.checked
+                            )
+                          }
+                          className="border-line-strong accent-primary size-4 cursor-pointer rounded"
+                        />
                         {spec.label}
-                      </ProjectsFieldLabel>
-                      <ProjectsInput
+                      </label>
+                    )
+                  }
+                  if (spec.kind === 'number') {
+                    return (
+                      <div key={spec.key}>
+                        <Label
+                          htmlFor={domId('action', String(index), spec.key)}
+                        >
+                          {spec.label}
+                        </Label>
+                        <Input
+                          id={domId('action', String(index), spec.key)}
+                          aria-label={`Action ${index + 1} ${spec.label}`}
+                          className="w-32"
+                          inputMode="numeric"
+                          value={
+                            raw === null || raw === undefined ? '' : String(raw)
+                          }
+                          onChange={(event) => {
+                            const text = event.target.value
+                            if (text === '') {
+                              updateActionParam(index, spec.key, null)
+                              return
+                            }
+                            const parsed = Number(text)
+                            updateActionParam(
+                              index,
+                              spec.key,
+                              Number.isFinite(parsed) ? parsed : text
+                            )
+                          }}
+                        />
+                      </div>
+                    )
+                  }
+                  return (
+                    <div key={spec.key} className="min-w-40 flex-1">
+                      <Label htmlFor={domId('action', String(index), spec.key)}>
+                        {spec.label}
+                      </Label>
+                      <Input
                         id={domId('action', String(index), spec.key)}
                         aria-label={`Action ${index + 1} ${spec.label}`}
-                        className="w-32"
-                        inputMode="numeric"
+                        placeholder={spec.placeholder}
                         value={
                           raw === null || raw === undefined ? '' : String(raw)
                         }
-                        onChange={(event) => {
-                          const text = event.target.value
-                          if (text === '') {
-                            updateActionParam(index, spec.key, null)
-                            return
-                          }
-                          const parsed = Number(text)
-                          updateActionParam(
-                            index,
-                            spec.key,
-                            Number.isFinite(parsed) ? parsed : text
-                          )
-                        }}
+                        onChange={(event) =>
+                          updateActionParam(index, spec.key, event.target.value)
+                        }
                       />
                     </div>
                   )
-                }
-                return (
-                  <div key={spec.key} className="min-w-40 flex-1">
-                    <ProjectsFieldLabel
-                      htmlFor={domId('action', String(index), spec.key)}
-                    >
-                      {spec.label}
-                    </ProjectsFieldLabel>
-                    <ProjectsInput
-                      id={domId('action', String(index), spec.key)}
-                      aria-label={`Action ${index + 1} ${spec.label}`}
-                      placeholder={spec.placeholder}
-                      value={
-                        raw === null || raw === undefined ? '' : String(raw)
-                      }
-                      onChange={(event) =>
-                        updateActionParam(index, spec.key, event.target.value)
-                      }
-                    />
-                  </div>
-                )
-              })}
-            </div>
+                })}
+              </div>
 
-            {action.type === 'call-webhook' ? (
-              <p className="text-fg-muted text-caption">
-                The secret is set below. Blank keeps the existing secret.
-              </p>
-            ) : null}
-          </div>
-        ))}
-      </ProjectsCard>
+              {action.type === 'call-webhook' ? (
+                <p className="text-fg-muted text-caption">
+                  The secret is set below. Blank keeps the existing secret.
+                </p>
+              ) : null}
+            </div>
+          ))}
+        </CardContent>
+      </Card>
 
       {showsWebhookSecret ? (
-        <ProjectsCard>
-          <ProjectsFieldLabel htmlFor="automation-rule-webhook-secret">
-            Webhook secret
-          </ProjectsFieldLabel>
-          <ProjectsInput
-            id="automation-rule-webhook-secret"
-            name="webhookSecret"
-            type="password"
-            autoComplete="new-password"
-            placeholder="Leave blank to keep the existing secret"
-          />
-        </ProjectsCard>
+        <Card>
+          <CardContent>
+            <Label htmlFor="automation-rule-webhook-secret">
+              Webhook secret
+            </Label>
+            <Input
+              id="automation-rule-webhook-secret"
+              name="webhookSecret"
+              type="password"
+              autoComplete="new-password"
+              placeholder="Leave blank to keep the existing secret"
+            />
+          </CardContent>
+        </Card>
       ) : null}
     </div>
   )

@@ -209,12 +209,9 @@ describe('IssueBulkActions', () => {
 
 describe('IssueSelectionCommands', () => {
   it('runs a selection command through the same bulk request', async () => {
-    const { IssueSelectionCommands } = await import(
-      './issue-selection-commands.js'
-    )
-    const { ProjectsCommandMenu } = await import(
-      '@/design-system/overlays/projects-command-menu'
-    )
+    const { IssueSelectionCommands } =
+      await import('./issue-selection-commands.js')
+    const { CommandMenu } = await import('@/components/patterns/command-menu')
     function Menu() {
       const { selectAll } = useIssueSelection()
       return (
@@ -230,7 +227,7 @@ describe('IssueSelectionCommands', () => {
             projects={[]}
             statuses={[{ key: 'done', label: 'Done' }]}
           />
-          <ProjectsCommandMenu items={[]} onNavigate={() => {}} />
+          <CommandMenu items={[]} onNavigate={() => {}} />
         </>
       )
     }

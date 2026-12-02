@@ -5,18 +5,18 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import type { DecisionInboxItem } from '@876/projects/contracts'
 import { Markdown } from '@/components/ui/components/markdown'
-import { StatusChip } from '@/design-system/data/status-dot'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsSectionHeader } from '@/design-system/primitives/projects-section-header'
-import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { Badge } from '@/design-system/primitives/badge'
 import { deliveryClient } from '@/lib/client/delivery'
 import { decisionRecordHref } from '@/features/decisions/decision-link'
 import { decisionStatusLabel } from '@/features/decisions/decision-status'
 import { GlossaryContextProvider } from '@/features/glossary/glossary-context'
 import type { GlossaryTermEntry } from '@/features/glossary/glossary-matcher'
 import { formatDate } from '@/features/projects/format-date'
+import { SectionHeader } from '@/components/patterns/section'
+import { Card, CardContent } from '@/design-system/data/card'
+import { Textarea } from '@/design-system/forms/textarea'
+import { Callout } from '@/design-system/data/callout'
+import { Button } from '@/design-system/primitives/button'
 
 export type DecisionInboxViewProps = {
   projectId: string
@@ -97,14 +97,12 @@ function DecisionSection({
 }) {
   return (
     <section aria-label={title} id={id} className="flex flex-col gap-3">
-      <ProjectsSectionHeader
+      <SectionHeader
         title={title}
         detail={`${items.length} ${items.length === 1 ? 'decision' : 'decisions'}`}
       />
       {items.length === 0 ? (
-        <ProjectsCard className="text-fg-muted p-4 text-center text-xs">
-          {empty}
-        </ProjectsCard>
+        <Card className="text-fg-muted p-4 text-center text-xs">{empty}</Card>
       ) : (
         <ul className="flex flex-col gap-3">
           {items.map((item) => (
@@ -148,98 +146,105 @@ function DecisionRow({
   }
 
   return (
-    <ProjectsCard className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <h4 className="text-fg text-sm font-semibold">
-          {item.displayId ? `${item.displayId} ` : ''}
-          <Link
-            href={decisionRecordHref(projectId, item.id)}
-            className="underline underline-offset-4"
-          >
-            {item.title}
-          </Link>
-        </h4>
-        <StatusChip tone={item.status === 'accepted' ? 'positive' : 'neutral'}>
-          {decisionStatusLabel(item.status)}
-        </StatusChip>
-      </div>
-      <p className="text-fg-muted text-xs">
-        {href ? (
-          <Link
-            href={href}
-            className="focus-visible:outline-info inline-flex min-h-[44px] items-center underline underline-offset-4 focus-visible:outline-2"
-          >
-            {item.scope.label}
-          </Link>
-        ) : (
-          item.scope.label
-        )}
-        {' · '}
-        {item.author.kind === 'execution'
-          ? `${item.author.label}${item.author.harnessKey ? ` (${item.author.harnessKey})` : ''}`
-          : item.author.label}
-        {' · '}
-        {formatDate(item.createdAt)}
-      </p>
-      <button
-        type="button"
-        aria-expanded={expanded}
-        aria-controls={bodyId}
-        onClick={() => setExpanded((value) => !value)}
-        className="text-info focus-visible:outline-info inline-flex min-h-[44px] w-fit items-center text-xs font-medium underline-offset-4 hover:underline focus-visible:outline-2"
-      >
-        {expanded ? 'Hide decision text' : 'Show decision text'}
-      </button>
-      <div id={bodyId} hidden={!expanded} className="flex flex-col gap-2">
-        <Markdown content={item.bodyMarkdown} className="text-sm" />
-      </div>
-      {item.provenance === 'git' ? (
-        <p className="text-fg-muted text-xs">
-          Read-only in Projects · Owned by Git file{' '}
-          <code className="font-mono">{item.sourceRef ?? '.agents/adr/'}</code>.
-          Edit in the repository instead.
-        </p>
-      ) : review ? (
-        <div className="flex flex-col gap-2">
-          <label
-            htmlFor={`decision-note-${item.id}`}
-            className="text-caption text-fg-muted font-medium"
-          >
-            Note (optional)
-          </label>
-          <ProjectsTextarea
-            id={`decision-note-${item.id}`}
-            value={note}
-            maxLength={500}
-            rows={2}
-            disabled={pending !== null}
-            onChange={(event) => setNote(event.target.value)}
-          />
-          {error ? (
-            <ProjectsNotice
-              title="The decision was not updated"
-              description={error}
-            />
-          ) : null}
-          <div className="flex flex-wrap gap-2">
-            <ProjectsButton
-              className="min-h-[44px]"
-              disabled={pending !== null}
-              onClick={() => void decide('accepted')}
+    <Card>
+      <CardContent className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <h4 className="text-fg text-sm font-semibold">
+            {item.displayId ? `${item.displayId} ` : ''}
+            <Link
+              href={decisionRecordHref(projectId, item.id)}
+              className="underline underline-offset-4"
             >
-              Accept
-            </ProjectsButton>
-            <ProjectsButton
-              variant="outline"
-              className="min-h-[44px]"
-              disabled={pending !== null}
-              onClick={() => void decide('rejected')}
-            >
-              Reject
-            </ProjectsButton>
-          </div>
+              {item.title}
+            </Link>
+          </h4>
+          <Badge tone={item.status === 'accepted' ? 'positive' : 'neutral'}>
+            {decisionStatusLabel(item.status)}
+          </Badge>
         </div>
-      ) : null}
-    </ProjectsCard>
+        <p className="text-fg-muted text-xs">
+          {href ? (
+            <Link
+              href={href}
+              className="focus-visible:outline-info inline-flex min-h-[44px] items-center underline underline-offset-4 focus-visible:outline-2"
+            >
+              {item.scope.label}
+            </Link>
+          ) : (
+            item.scope.label
+          )}
+          {' · '}
+          {item.author.kind === 'execution'
+            ? `${item.author.label}${item.author.harnessKey ? ` (${item.author.harnessKey})` : ''}`
+            : item.author.label}
+          {' · '}
+          {formatDate(item.createdAt)}
+        </p>
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-controls={bodyId}
+          onClick={() => setExpanded((value) => !value)}
+          className="text-info focus-visible:outline-info inline-flex min-h-[44px] w-fit items-center text-xs font-medium underline-offset-4 hover:underline focus-visible:outline-2"
+        >
+          {expanded ? 'Hide decision text' : 'Show decision text'}
+        </button>
+        <div id={bodyId} hidden={!expanded} className="flex flex-col gap-2">
+          <Markdown content={item.bodyMarkdown} className="text-sm" />
+        </div>
+        {item.provenance === 'git' ? (
+          <p className="text-fg-muted text-xs">
+            Read-only in Projects · Owned by Git file{' '}
+            <code className="font-mono">
+              {item.sourceRef ?? '.agents/adr/'}
+            </code>
+            . Edit in the repository instead.
+          </p>
+        ) : review ? (
+          <div className="flex flex-col gap-2">
+            <label
+              htmlFor={`decision-note-${item.id}`}
+              className="text-caption text-fg-muted font-medium"
+            >
+              Note (optional)
+            </label>
+            <Textarea
+              id={`decision-note-${item.id}`}
+              value={note}
+              maxLength={500}
+              rows={2}
+              disabled={pending !== null}
+              onChange={(event) => setNote(event.target.value)}
+            />
+            {error ? (
+              <Callout
+                tone="negative"
+                role="alert"
+                label="The decision was not updated"
+              >
+                {error}
+              </Callout>
+            ) : null}
+            <div className="flex flex-wrap gap-2">
+              <Button
+                className="min-h-[44px]"
+                disabled={pending !== null}
+                onClick={() => void decide('accepted')}
+              >
+                Accept
+              </Button>
+              <Button
+                variant="outline"
+                className="min-h-[44px]"
+                disabled={pending !== null}
+                onClick={() => void decide('rejected')}
+              >
+                Reject
+              </Button>
+            </div>
+          </div>
+        ) : null}
+      </CardContent>
+    </Card>
   )
 }

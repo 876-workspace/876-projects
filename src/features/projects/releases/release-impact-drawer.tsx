@@ -2,19 +2,15 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { StatusChip } from '@/design-system/data/status-dot'
-import {
-  ProjectsSheet,
-  ProjectsSheetContent,
-  ProjectsSheetTitle,
-} from '@/design-system/overlays/projects-sheet'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { Badge } from '@/design-system/primitives/badge'
 import {
   readApiJson,
   unitDisplayName,
   type UnitConsumerImpactRow,
 } from './release-helpers.js'
+import { Sheet, SheetContent, SheetTitle } from '@/design-system/overlays/sheet'
+import { Button } from '@/design-system/primitives/button'
+import { Callout } from '@/design-system/data/callout'
 
 function goalKeyForUnit(unitName: string): string {
   const slug = unitName
@@ -88,29 +84,35 @@ export function ReleaseImpactDrawer({
   }
 
   return (
-    <ProjectsSheet open={open} onOpenChange={onOpenChange}>
-      <ProjectsSheetContent className="w-full overflow-y-auto sm:max-w-lg">
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
         <div className="space-y-5 p-6">
           <div className="flex flex-wrap items-center justify-between gap-3 pr-8">
-            <ProjectsSheetTitle>Who this affects</ProjectsSheetTitle>
+            <SheetTitle>Who this affects</SheetTitle>
             {canCreateGoal ? (
-              <ProjectsButton
+              <Button
                 type="button"
                 size="sm"
                 onClick={handleCreateGoal}
                 disabled={creating}
               >
                 {creating ? 'Creating…' : 'Create coordinated Goal'}
-              </ProjectsButton>
+              </Button>
             ) : null}
           </div>
 
-          {error ? <ProjectsNotice tone="error" title={error} /> : null}
+          {error ? (
+            <Callout tone="negative" role="alert">
+              {error}
+            </Callout>
+          ) : null}
           {createdGoal ? (
-            <ProjectsNotice
+            <Callout
               tone="info"
-              title={`Created Goal: ${createdGoal.name}`}
-              description={
+              role="status"
+              label={`Created Goal: ${createdGoal.name}`}
+            >
+              {
                 <Link
                   href={`/goals/${encodeURIComponent(createdGoal.id)}`}
                   className="underline underline-offset-4"
@@ -118,7 +120,7 @@ export function ReleaseImpactDrawer({
                   Open Goal
                 </Link>
               }
-            />
+            </Callout>
           ) : null}
 
           {consumers.length === 0 ? (
@@ -147,11 +149,13 @@ export function ReleaseImpactDrawer({
                         {name}
                       </Link>
                       <p className="text-fg-muted text-caption tabular-nums">
-                        {consumer.projectName ? `${consumer.projectName} · ` : ''}
+                        {consumer.projectName
+                          ? `${consumer.projectName} · `
+                          : ''}
                         Runs {consumer.installedVersion ?? '—'}
                       </p>
                     </div>
-                    <StatusChip
+                    <Badge
                       tone={
                         consumer.breakingAvailable
                           ? 'negative'
@@ -161,14 +165,14 @@ export function ReleaseImpactDrawer({
                       }
                     >
                       {behindLabel}
-                    </StatusChip>
+                    </Badge>
                   </li>
                 )
               })}
             </ul>
           )}
         </div>
-      </ProjectsSheetContent>
-    </ProjectsSheet>
+      </SheetContent>
+    </Sheet>
   )
 }

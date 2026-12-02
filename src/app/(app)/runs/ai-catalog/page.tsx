@@ -1,18 +1,17 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
 import { Suspense } from 'react'
 
 import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
-import { QuerySearchBar } from '@/components/patterns/query-search-bar'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
+import { buildActiveFilterChips } from '@/components/patterns/filter-chips'
+import {
+  ActiveFilterChips,
+  UrlFilterMenu,
+  UrlSearchControl,
+  type UrlFilterField,
+} from '@/components/patterns/list-filter-menu'
 import {
   CatalogHarnessesData,
   CatalogModelsData,
@@ -21,6 +20,11 @@ import {
   CatalogRoutesData,
   CatalogReviewData,
 } from './_components/catalog-lists.js'
+import { Card, CardContent } from '@/design-system/data/card'
+import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { Skeleton } from '@/design-system/data/skeleton'
+import { ViewHeading } from '@/design-system/data/view-heading'
+import { Page, PageBack } from '@/design-system/layout/page'
 
 export const metadata: Metadata = { title: 'AI Runtime Catalogue' }
 
@@ -40,6 +44,50 @@ function parseTab(value: string | undefined): CatalogTab {
     ? (value as CatalogTab)
     : 'models'
 }
+
+const MODEL_FILTER_FIELDS: readonly UrlFilterField[] = [
+  { kind: 'text', paramKey: 'provider', label: 'Provider', placeholder: 'Any' },
+  {
+    kind: 'text',
+    paramKey: 'organization',
+    label: 'Developer',
+    placeholder: 'Any',
+  },
+  { kind: 'text', paramKey: 'family', label: 'Family', placeholder: 'Any' },
+  {
+    kind: 'text',
+    paramKey: 'lifecycle',
+    label: 'Lifecycle',
+    placeholder: 'Any',
+  },
+  {
+    kind: 'select',
+    paramKey: 'reasoning',
+    label: 'Reasoning',
+    options: [
+      { value: '', label: 'Any' },
+      { value: 'true', label: 'Supported' },
+      { value: 'false', label: 'Not reported as supported' },
+    ],
+  },
+]
+
+const HARNESS_FILTER_FIELDS: readonly UrlFilterField[] = [
+  {
+    kind: 'text',
+    paramKey: 'organization',
+    label: 'Organization',
+    placeholder: 'Any',
+  },
+  { kind: 'text', paramKey: 'kind', label: 'Kind', placeholder: 'Any' },
+  { kind: 'text', paramKey: 'status', label: 'Status', placeholder: 'Any' },
+  {
+    kind: 'text',
+    paramKey: 'capability',
+    label: 'Capability',
+    placeholder: 'Any',
+  },
+]
 
 export default async function AiCatalogPage({
   searchParams,
@@ -70,189 +118,95 @@ export default async function AiCatalogPage({
       (entry): entry is [string, string] => entry[1] !== undefined
     )
   ).toString()
+
+  const activeFields =
+    tab === 'models'
+      ? MODEL_FILTER_FIELDS
+      : tab === 'harnesses'
+        ? HARNESS_FILTER_FIELDS
+        : []
+
+  const { chips, clearHref } = buildActiveFilterChips(
+    '/runs/ai-catalog',
+    params,
+    activeFields
+  )
+
   return (
-    <div className="projects-page">
-      <ProjectsPageHeader
-        eyebrow={
-          <Link href="/runs" className="hover:text-fg">
-            Runs
-          </Link>
+    <Page>
+      <PageBack href="/runs" label="Runs" />
+      <ResourceToolbar
+        titleView={
+          <ViewHeading
+            label="AI Runtime Catalogue"
+            paramKey="tab"
+            basePath="/runs/ai-catalog"
+            defaultValue="models"
+            value={tab}
+            views={TABS.map((entry) => ({
+              value: entry.key,
+              label: entry.label,
+              href:
+                entry.key === 'models'
+                  ? '/runs/ai-catalog'
+                  : `/runs/ai-catalog?tab=${entry.key}`,
+            }))}
+          />
         }
-        title="AI Runtime Catalogue"
+        search={
+          <UrlSearchControl
+            basePath="/runs/ai-catalog"
+            initialValue={params.q ?? ''}
+            placeholder="Search catalogue"
+          />
+        }
+        controls={
+          activeFields.length > 0 ? (
+            <UrlFilterMenu
+              basePath="/runs/ai-catalog"
+              fields={activeFields}
+              values={params}
+            />
+          ) : undefined
+        }
+        filters={
+          chips.length > 0 ? (
+            <ActiveFilterChips chips={chips} clearHref={clearHref} />
+          ) : undefined
+        }
       />
-      <nav aria-label="Catalogue sections" className="projects-tab-rail">
-        <div className="projects-tab-track">
-          {TABS.map((entry) => (
-            <Link
-              key={entry.key}
-              href={`/runs/ai-catalog?tab=${entry.key}`}
-              aria-current={entry.key === tab ? 'page' : undefined}
-              className="projects-tab"
-            >
-              {entry.label}
-            </Link>
-          ))}
-        </div>
-      </nav>
-      {tab === 'models' || tab === 'harnesses' ? (
-        <form
-          action="/runs/ai-catalog"
-          role="search"
-          className="flex flex-wrap items-end gap-2.5"
-        >
-          <input type="hidden" name="tab" value={tab} />
-          <label className="flex flex-col gap-1">
-            <span className="text-fg-muted text-caption font-medium">
-              Search
-            </span>
-            <ProjectsInput
-              name="q"
-              type="search"
-              defaultValue={params.q}
-              placeholder="Search catalogue"
-            />
-          </label>
-          {tab === 'models' ? (
-            <>
-              <label className="flex flex-col gap-1">
-                <span className="text-fg-muted text-caption font-medium">
-                  Provider
-                </span>
-                <ProjectsInput
-                  name="provider"
-                  defaultValue={params.provider}
-                  placeholder="Any"
-                  className="w-36"
-                />
-              </label>
-              <label className="flex flex-col gap-1">
-                <span className="text-fg-muted text-caption font-medium">
-                  Developer
-                </span>
-                <ProjectsInput
-                  name="organization"
-                  defaultValue={params.organization}
-                  placeholder="Any"
-                  className="w-36"
-                />
-              </label>
-              <label className="flex flex-col gap-1">
-                <span className="text-fg-muted text-caption font-medium">
-                  Family
-                </span>
-                <ProjectsInput
-                  name="family"
-                  defaultValue={params.family}
-                  placeholder="Any"
-                  className="w-36"
-                />
-              </label>
-              <label className="flex flex-col gap-1">
-                <span className="text-fg-muted text-caption font-medium">
-                  Lifecycle
-                </span>
-                <ProjectsInput
-                  name="lifecycle"
-                  defaultValue={params.lifecycle}
-                  placeholder="Any"
-                  className="w-32"
-                />
-              </label>
-              <label className="flex flex-col gap-1">
-                <span className="text-fg-muted text-caption font-medium">
-                  Reasoning
-                </span>
-                <ProjectsNativeSelect
-                  name="reasoning"
-                  defaultValue={params.reasoning ?? ''}
-                >
-                  <option value="">Any</option>
-                  <option value="true">Supported</option>
-                  <option value="false">Not reported as supported</option>
-                </ProjectsNativeSelect>
-              </label>
-            </>
-          ) : (
-            <>
-              <label className="flex flex-col gap-1">
-                <span className="text-fg-muted text-caption font-medium">
-                  Organization
-                </span>
-                <ProjectsInput
-                  name="organization"
-                  defaultValue={params.organization}
-                  placeholder="Any"
-                  className="w-36"
-                />
-              </label>
-              <label className="flex flex-col gap-1">
-                <span className="text-fg-muted text-caption font-medium">
-                  Kind
-                </span>
-                <ProjectsInput
-                  name="kind"
-                  defaultValue={params.kind}
-                  placeholder="Any"
-                  className="w-32"
-                />
-              </label>
-              <label className="flex flex-col gap-1">
-                <span className="text-fg-muted text-caption font-medium">
-                  Status
-                </span>
-                <ProjectsInput
-                  name="status"
-                  defaultValue={params.status}
-                  placeholder="Any"
-                  className="w-32"
-                />
-              </label>
-              <label className="flex flex-col gap-1">
-                <span className="text-fg-muted text-caption font-medium">
-                  Capability
-                </span>
-                <ProjectsInput
-                  name="capability"
-                  defaultValue={params.capability}
-                  placeholder="Any"
-                  className="w-36"
-                />
-              </label>
-            </>
-          )}
-          <ProjectsButton type="submit" variant="secondary">
-            Apply filters
-          </ProjectsButton>
-        </form>
-      ) : (
-        <QuerySearchBar
-          param="q"
-          placeholder="Search catalogue"
-          ariaLabel="Search catalogue"
-          className="sm:max-w-xs"
-        />
-      )}
-      <ProjectsCard>
-        <Suspense fallback={<ProjectsSkeleton className="h-24" />}>
-          {tab === 'models' ? (
-            <CatalogModelsData orgId={orgId} query={query} search={search} />
-          ) : tab === 'harnesses' ? (
-            <CatalogHarnessesData orgId={orgId} query={query} search={search} />
-          ) : tab === 'providers' ? (
-            <CatalogProvidersData orgId={orgId} query={query} search={search} />
-          ) : tab === 'routes' ? (
-            <CatalogRoutesData orgId={orgId} query={query} search={search} />
-          ) : tab === 'review' ? (
-            <CatalogReviewData orgId={orgId} query={query} search={search} />
-          ) : (
-            <CatalogOrganizationsData
-              orgId={orgId}
-              query={query}
-              search={search}
-            />
-          )}
-        </Suspense>
-      </ProjectsCard>
-    </div>
+
+      <Card>
+        <CardContent>
+          <Suspense fallback={<Skeleton className="h-24" />}>
+            {tab === 'models' ? (
+              <CatalogModelsData orgId={orgId} query={query} search={search} />
+            ) : tab === 'harnesses' ? (
+              <CatalogHarnessesData
+                orgId={orgId}
+                query={query}
+                search={search}
+              />
+            ) : tab === 'providers' ? (
+              <CatalogProvidersData
+                orgId={orgId}
+                query={query}
+                search={search}
+              />
+            ) : tab === 'routes' ? (
+              <CatalogRoutesData orgId={orgId} query={query} search={search} />
+            ) : tab === 'review' ? (
+              <CatalogReviewData orgId={orgId} query={query} search={search} />
+            ) : (
+              <CatalogOrganizationsData
+                orgId={orgId}
+                query={query}
+                search={search}
+              />
+            )}
+          </Suspense>
+        </CardContent>
+      </Card>
+    </Page>
   )
 }

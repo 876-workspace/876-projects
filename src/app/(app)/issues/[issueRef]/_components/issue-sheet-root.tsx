@@ -1,8 +1,7 @@
 'use client'
 
 import { useEffect, useState, type ReactNode } from 'react'
-
-import { ProjectsSheet } from '@/design-system/overlays/projects-sheet'
+import { Sheet } from '@/design-system/overlays/sheet'
 
 export function IssueSheetRoot({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false)
@@ -18,13 +17,13 @@ export function IssueSheetRoot({ children }: { children: ReactNode }) {
   }, [])
 
   return (
-    <ProjectsSheet
+    <Sheet
       open={open}
       onOpenChange={(nextOpen) => {
         if (!window.matchMedia('(min-width: 901px)').matches) setOpen(nextOpen)
       }}
     >
       {children}
-    </ProjectsSheet>
+    </Sheet>
   )
 }

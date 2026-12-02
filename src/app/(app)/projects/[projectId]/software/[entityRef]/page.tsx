@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
@@ -8,12 +9,17 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
+import {
+  Page,
+  PageBack,
+  PageHeader,
+  PageTitle,
+} from '@/design-system/layout/page'
 import { ProjectBreadcrumb } from '../../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../../_components/project-tabs.js'
 import { ModuleBookView } from '@/features/software/components/module-book-view'
+import { Skeleton } from '@/design-system/data/skeleton'
+import { Callout } from '@/design-system/data/callout'
 
 type Params = Promise<{ projectId: string; entityRef: string }>
 
@@ -33,11 +39,11 @@ export default function ModulePage({
   searchParams: Promise<{ tab?: string }>
 }) {
   return (
-    <div className="projects-page">
-      <Suspense fallback={<ProjectsSkeleton className="h-8 w-48" />}>
+    <Page>
+      <Suspense fallback={<Skeleton className="h-8 w-48" />}>
         <ModuleData params={params} searchParams={searchParams} />
       </Suspense>
-    </div>
+    </Page>
   )
 }
 
@@ -69,28 +75,36 @@ async function ModuleData({
       <ProjectTabs projectId={projectId} />
       {result.error || !result.data ? (
         <div className="mt-4">
-          <ProjectsNotice
-            title={
+          <Callout
+            tone="negative"
+            role="alert"
+            label={
               result.error?.code === 'projects/forbidden'
                 ? 'You do not have access to this module'
                 : 'This module could not be loaded'
             }
-            description={result.error?.message ?? 'Please try again.'}
-          />
+          >
+            {result.error?.message ?? 'Please try again.'}
+          </Callout>
         </div>
       ) : (
         <>
-          <ProjectsPageHeader
-            breadcrumbs={[
-              {
-                label: 'Software',
-                href: `/projects/${encodeURIComponent(projectId)}/software`,
-              },
-              { label: result.data.entity.name },
-            ]}
-            title={result.data.entity.name}
+          <PageBack
+            href={`/projects/${encodeURIComponent(projectId)}/software`}
+            label="Software"
           />
-          <div className="mt-4">
+          <PageHeader>
+            <p className="text-fg-muted text-caption font-medium max-md:hidden">
+              <Link
+                href={`/projects/${encodeURIComponent(projectId)}/software`}
+                className="hover:text-fg"
+              >
+                Software
+              </Link>
+            </p>
+            <PageTitle>{result.data.entity.name}</PageTitle>
+          </PageHeader>
+          <div>
             <ModuleBookView
               book={result.data}
               projectId={projectId}

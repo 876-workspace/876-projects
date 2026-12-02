@@ -1,5 +1,3 @@
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
-
 import {
   loadInvitableProjects,
   loadInvites,
@@ -8,6 +6,7 @@ import {
 } from '../_data.js'
 import { UsersInvitationsSection } from './users-invitations-section.js'
 import { UsersList } from './users-list.js'
+import { Callout } from '@/design-system/data/callout'
 
 export async function UsersListData({
   orgId,
@@ -35,16 +34,18 @@ export async function UsersListData({
   return (
     <div className="flex h-full min-h-0 flex-col gap-4">
       {result.error ? (
-        <ProjectsNotice
-          title="Users could not be loaded"
-          description={result.error.message}
-        />
+        <Callout tone="negative" role="alert" label="Users could not be loaded">
+          {result.error.message}
+        </Callout>
       ) : null}
       {peopleResult.error ? (
-        <ProjectsNotice
-          title="Projects access could not be loaded"
-          description={peopleResult.error.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Projects access could not be loaded"
+        >
+          {peopleResult.error.message}
+        </Callout>
       ) : null}
       {canInviteMembers ? (
         <UsersInvitationsSection

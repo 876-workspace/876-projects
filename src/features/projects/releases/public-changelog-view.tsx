@@ -1,4 +1,5 @@
 import type { PublicChangelog } from '@876/projects/contracts'
+import { PageTitle } from '@/design-system/layout/page'
 import { formatDate } from '@/features/projects/format-date'
 
 export function PublicChangelogView({
@@ -14,9 +15,7 @@ export function PublicChangelogView({
     <main className="mx-auto w-full max-w-3xl px-4 pt-8 pb-16 sm:px-6">
       <header className="border-line mb-8 flex flex-col gap-3 border-b pb-5">
         <div className="flex flex-wrap items-baseline justify-between gap-4">
-          <h1 className="projects-page-title">
-            {`${changelog.projectName} changelog`}
-          </h1>
+          <PageTitle>{`${changelog.projectName} changelog`}</PageTitle>
           <nav className="flex items-center gap-3 text-sm">
             <a
               href={`${feedBase}.rss`}

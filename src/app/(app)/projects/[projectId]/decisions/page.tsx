@@ -1,5 +1,4 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { projectMetadata } from '@/lib/metadata/record-titles'
 import {
@@ -7,8 +6,10 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { Callout } from '@/design-system/data/callout'
+import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { ViewHeading } from '@/design-system/data/view-heading'
+import { Page } from '@/design-system/layout/page'
 import { ProjectBreadcrumb } from '../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../_components/project-tabs.js'
 import { DecisionLog } from '@/features/decisions/decision-log'
@@ -43,97 +44,114 @@ export default async function ProjectDecisionsPage({
   if (projectResult.error?.code === 'projects/project-not-found') notFound()
   if (projectResult.error || !projectResult.data) {
     return (
-      <ProjectsNotice
-        title="Project could not be loaded"
-        description={projectResult.error?.message ?? 'Please try again.'}
-      />
+      <Page>
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Project could not be loaded"
+        >
+          {projectResult.error?.message ?? 'Please try again.'}
+        </Callout>
+      </Page>
     )
   }
 
   const id = projectResult.data.id
   const base = `/projects/${encodeURIComponent(projectId)}/decisions`
-  const tabClass = (active: boolean) =>
-    `inline-flex min-h-[44px] items-center border-b-2 px-3 text-sm font-medium ${active ? 'border-info text-fg' : 'text-fg-muted border-transparent'}`
-  const tabs = (
-    <nav aria-label="Decision views" className="flex gap-2">
-      <Link
-        href={base}
-        className={tabClass(!showLog)}
-        aria-current={showLog ? undefined : 'page'}
-      >
-        Inbox
-      </Link>
-      <Link
-        href={`${base}?view=all`}
-        className={tabClass(showLog)}
-        aria-current={showLog ? 'page' : undefined}
-      >
-        All decisions
-      </Link>
-    </nav>
+  const titleView = (
+    <ViewHeading
+      label={`${projectResult.data.name} Decisions`}
+      paramKey="view"
+      basePath={base}
+      defaultValue="inbox"
+      value={showLog ? 'all' : 'inbox'}
+      views={[
+        { value: 'inbox', label: 'Inbox', href: base },
+        { value: 'all', label: 'All decisions', href: `${base}?view=all` },
+      ]}
+    />
   )
 
-  let content
   if (showLog) {
     const all = await projects.delivery.decisions.listForProject(orgId, id, {
       status: ALL_STATUSES,
     })
     if (all.error || !all.data) {
       return (
-        <ProjectsNotice
-          title="Decisions could not be loaded"
-          description={all.error?.message ?? 'Please try again.'}
-        />
+        <Page>
+          <Callout
+            tone="negative"
+            role="alert"
+            label="Decisions could not be loaded"
+          >
+            {all.error?.message ?? 'Please try again.'}
+          </Callout>
+        </Page>
       )
     }
-    content = <DecisionLog projectId={projectId} decisions={all.data.data} />
-  } else {
-    const [proposed, accepted, replaced, glossary] = await Promise.all([
-      projects.delivery.decisions.listForProject(orgId, id, {
-        status: ['proposed'],
-      }),
-      projects.delivery.decisions.listForProject(orgId, id, {
-        status: ['accepted'],
-      }),
-      projects.delivery.decisions.listForProject(orgId, id, {
-        status: ['superseded'],
-      }),
-      projects.knowledge.glossaryTerms
-        .list(orgId, { project: id, limit: 50 })
-        .catch(() => null),
-    ])
-    const failed = proposed.error ?? accepted.error ?? replaced.error
-    if (failed || !proposed.data || !accepted.data || !replaced.data) {
-      return (
-        <ProjectsNotice
-          title="Decisions could not be loaded"
-          description={failed?.message ?? 'Please try again.'}
-        />
-      )
-    }
-    content = (
-      <DecisionInboxView
-        projectId={projectId}
-        proposed={proposed.data.data}
-        accepted={accepted.data.data}
-        replaced={replaced.data.data}
-        glossaryTerms={glossary?.data?.data ?? []}
-      />
+
+    return (
+      <Page>
+        <ProjectBreadcrumb projectId={projectId} />
+        <ProjectTabs projectId={projectId} />
+        <div className="mt-4">
+          <DecisionLog
+            projectId={projectId}
+            decisions={all.data.data}
+            titleView={titleView}
+            description="Review architecture and design choices proposed by agents."
+          />
+        </div>
+      </Page>
+    )
+  }
+
+  const [proposed, accepted, replaced, glossary] = await Promise.all([
+    projects.delivery.decisions.listForProject(orgId, id, {
+      status: ['proposed'],
+    }),
+    projects.delivery.decisions.listForProject(orgId, id, {
+      status: ['accepted'],
+    }),
+    projects.delivery.decisions.listForProject(orgId, id, {
+      status: ['superseded'],
+    }),
+    projects.knowledge.glossaryTerms
+      .list(orgId, { project: id, limit: 50 })
+      .catch(() => null),
+  ])
+  const failed = proposed.error ?? accepted.error ?? replaced.error
+  if (failed || !proposed.data || !accepted.data || !replaced.data) {
+    return (
+      <Page>
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Decisions could not be loaded"
+        >
+          {failed?.message ?? 'Please try again.'}
+        </Callout>
+      </Page>
     )
   }
 
   return (
-    <div className="projects-page">
+    <Page>
       <ProjectBreadcrumb projectId={projectId} />
       <ProjectTabs projectId={projectId} />
-      <ProjectsPageHeader
-        title={`${projectResult.data.name} Decisions`}
-        description="Review architecture and design choices proposed by agents."
-      />
-      <div className="mt-4 flex flex-col gap-4">
-        {tabs}
-        {content}
+      <div className="mt-4">
+        <ResourceToolbar
+          titleView={titleView}
+          description="Review architecture and design choices proposed by agents."
+        />
+        <DecisionInboxView
+          projectId={projectId}
+          proposed={proposed.data.data}
+          accepted={accepted.data.data}
+          replaced={replaced.data.data}
+          glossaryTerms={glossary?.data?.data ?? []}
+        />
       </div>
-    </div>
+    </Page>
   )
 }

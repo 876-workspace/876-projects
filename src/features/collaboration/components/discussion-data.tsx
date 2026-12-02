@@ -1,8 +1,8 @@
 import { notFound } from 'next/navigation'
 import { projects } from '@/lib/clients/projects'
 import { loadMemberLabels } from '@/features/projects/member-labels'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { PostFeed, PostThread } from './post-feed.js'
+import { Callout } from '@/design-system/data/callout'
 
 type Props = {
   orgId: string
@@ -16,7 +16,11 @@ export async function ProjectPostsData({ orgId, ...props }: Props) {
     loadMemberLabels(orgId),
   ])
   if (result.error || !result.data)
-    return <ProjectsNotice title="Posts could not be loaded." />
+    return (
+      <Callout tone="negative" role="alert">
+        Posts could not be loaded.
+      </Callout>
+    )
   return (
     <PostFeed
       {...props}
@@ -42,7 +46,11 @@ export async function PostThreadData({
   ])
   if (root.error?.code === 'projects/discussion-not-found') notFound()
   if (root.error || !root.data || replies.error || !replies.data)
-    return <ProjectsNotice title="The post could not be loaded." />
+    return (
+      <Callout tone="negative" role="alert">
+        The post could not be loaded.
+      </Callout>
+    )
   return (
     <PostThread
       {...props}

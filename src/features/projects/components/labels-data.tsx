@@ -1,8 +1,8 @@
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { ProjectsLabelsTable } from './labels-table.js'
+import { Callout } from '@/design-system/data/callout'
 
 export async function LabelsData({ canEdit = false }: { canEdit?: boolean }) {
   const { orgId } = await requireProjectsContext()
@@ -11,10 +11,13 @@ export async function LabelsData({ canEdit = false }: { canEdit?: boolean }) {
   return (
     <div className="flex flex-col gap-3">
       {result.error ? (
-        <ProjectsNotice
-          title="Some label data could not be loaded"
-          description={result.error.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Some label data could not be loaded"
+        >
+          {result.error.message}
+        </Callout>
       ) : null}
       <ProjectsLabelsTable labels={result.data?.data ?? []} canEdit={canEdit} />
     </div>

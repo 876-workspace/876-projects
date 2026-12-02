@@ -151,7 +151,7 @@ export function EngagementDetailView({
             const badgeClass = isCurrent
               ? 'border-primary bg-primary text-primary-foreground font-medium'
               : isPassed
-                ? 'border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300'
+                ? 'border-blue-line bg-data-soft text-data-fg '
                 : 'border-border text-muted-foreground'
 
             return (
@@ -551,7 +551,7 @@ export function EngagementDetailView({
                       ) : baseline.approvalId ? (
                         <ApprovalDecisionBadge decision="approved" />
                       ) : (
-                        <span className="inline-flex items-center rounded bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-300">
+                        <span className="bg-warn-soft text-warn-fg inline-flex items-center rounded px-2 py-0.5 text-xs font-medium">
                           Unapproved
                         </span>
                       )}

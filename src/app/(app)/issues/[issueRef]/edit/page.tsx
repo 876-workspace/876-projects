@@ -4,8 +4,13 @@ import { Suspense } from 'react'
 
 import { EditIssueData } from '@/features/projects/components/edit-issue-data'
 import { requireAppAccess } from '@/lib/auth/require-projects-context'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
+import {
+  Page,
+  PageBack,
+  PageHeader,
+  PageTitle,
+} from '@/design-system/layout/page'
+import { Skeleton } from '@/design-system/data/skeleton'
 
 type Props = { params: Promise<{ issueRef: string }> }
 
@@ -23,25 +28,31 @@ export default async function EditIssuePage({ params }: Props) {
   const decodedIssueRef = decodeURIComponent(issueRef)
 
   return (
-    <div className="projects-page">
-      <ProjectsPageHeader
-        eyebrow={`Issues / ${decodedIssueRef.toUpperCase()}`}
-        title={`Edit ${decodedIssueRef.toUpperCase()}`}
+    <Page>
+      <PageBack
+        href={`/issues/${encodeURIComponent(decodedIssueRef)}`}
+        label={decodedIssueRef.toUpperCase()}
       />
-      <div className="mt-5 max-w-3xl">
+      <PageHeader>
+        <p className="text-fg-muted text-caption font-medium max-md:hidden">
+          {`Issues / ${decodedIssueRef.toUpperCase()}`}
+        </p>
+        <PageTitle>{`Edit ${decodedIssueRef.toUpperCase()}`}</PageTitle>
+      </PageHeader>
+      <div className="max-w-3xl">
         <Suspense
           fallback={
             <div className="space-y-4" aria-label="Loading issue editor">
-              <ProjectsSkeleton className="h-8 w-full" />
-              <ProjectsSkeleton className="h-32 w-full" />
-              <ProjectsSkeleton className="h-8 w-full" />
-              <ProjectsSkeleton className="h-8 w-full" />
+              <Skeleton className="h-8 w-full" />
+              <Skeleton className="h-32 w-full" />
+              <Skeleton className="h-8 w-full" />
+              <Skeleton className="h-8 w-full" />
             </div>
           }
         >
           <EditIssueData issueRef={decodedIssueRef} />
         </Suspense>
       </div>
-    </div>
+    </Page>
   )
 }

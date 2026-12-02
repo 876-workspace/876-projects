@@ -8,8 +8,13 @@ import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
+import {
+  Page,
+  PageBack,
+  PageHeader,
+  PageTitle,
+} from '@/design-system/layout/page'
+import { Skeleton } from '@/design-system/data/skeleton'
 
 type Props = { params: Promise<{ taskListId: string }> }
 
@@ -24,14 +29,17 @@ export default async function EditTaskListPage({ params }: Props) {
   const { taskListId } = await params
 
   return (
-    <div className="projects-page">
-      <p className="projects-eyebrow">
+    <Page>
+      <PageBack href="/projects" label="Projects" />
+      <p className="text-fg-muted text-caption font-medium max-md:hidden">
         <Link href="/projects" className="hover:text-fg">
           Projects
         </Link>
       </p>
-      <ProjectsPageHeader title="Edit task list" />
-      <Suspense fallback={<ProjectsSkeleton className="h-96 max-w-3xl" />}>
+      <PageHeader>
+        <PageTitle>Edit task list</PageTitle>
+      </PageHeader>
+      <Suspense fallback={<Skeleton className="h-96 max-w-3xl" />}>
         <EditTaskListData
           orgId={orgId}
           userId={userId}
@@ -39,6 +47,6 @@ export default async function EditTaskListPage({ params }: Props) {
           canEdit={canAccess(access, 'projects.edit')}
         />
       </Suspense>
-    </div>
+    </Page>
   )
 }

@@ -1,9 +1,14 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { executionSchema, type Execution } from '@876/projects/contracts'
-const mocks = vi.hoisted(() => ({ load: vi.fn() }))
+
+const mocks = vi.hoisted(() => ({
+  load: vi.fn(),
+  loadTimeline: vi.fn(),
+}))
 vi.mock('../lib/load-execution-detail.js', () => ({
   loadExecutionDetail: mocks.load,
+  loadExecutionTimelineContext: mocks.loadTimeline,
 }))
 vi.mock('@/features/reviews/execution-review-section', () => ({
   ExecutionReviewSection: (props: { canWrite: boolean }) => (
@@ -11,6 +16,7 @@ vi.mock('@/features/reviews/execution-review-section', () => ({
   ),
 }))
 const { ExecutionDetailData } = await import('./execution-detail-data.js')
+
 function execution(id: string, overrides: Partial<Execution> = {}) {
   return executionSchema.parse({
     object: 'projects.execution',
@@ -58,6 +64,7 @@ const unavailable = {
   data: null,
   error: { code: 'projects/not-found', message: 'Unavailable' },
 }
+
 beforeEach(() => {
   mocks.load.mockResolvedValue({
     data: {
@@ -78,8 +85,18 @@ beforeEach(() => {
     },
     error: null,
   })
+  mocks.loadTimeline.mockResolvedValue({
+    runtimeTimeline: unavailable,
+    taskRollups: { data: [], error: null },
+    steps: list(),
+    tasks: list(),
+    briefs: list(),
+    decisions: list(),
+    usageSummary: { data: null, error: null },
+  })
 })
-it('renders historical attribution, failure and parent navigation without fake evidence', async () => {
+
+it('renders historical attribution, timeline, failure and parent navigation without fake evidence', async () => {
   render(
     await ExecutionDetailData({
       orgId: 'org',
@@ -88,15 +105,32 @@ it('renders historical attribution, failure and parent navigation without fake e
       searchParams: Promise.resolve({}),
     })
   )
-  expect(screen.getAllByText('Historical model')).toHaveLength(2)
-  expect(screen.getByText('Quota exhausted')).toBeInTheDocument()
+  expect(
+    screen.getByRole('heading', { name: /Implementer · Historical model/i })
+  ).toBeInTheDocument()
+  expect(screen.getAllByText('Historical model').length).toBeGreaterThanOrEqual(
+    2
+  )
+  expect(screen.getAllByText('Quota exhausted').length).toBeGreaterThanOrEqual(
+    1
+  )
   expect(
     screen.getByRole('link', { name: 'Parent execution' })
   ).toHaveAttribute('href', '/runs/executions/parent')
+  expect(screen.getByRole('link', { name: 'Runs' })).toHaveAttribute(
+    'href',
+    '/runs'
+  )
+  expect(
+    screen.getByRole('table', { name: 'Agent timeline' })
+  ).toBeInTheDocument()
+  expect(screen.getByText('No token usage recorded yet.')).toBeInTheDocument()
+  expect(screen.queryByText(/context window/i)).not.toBeInTheDocument()
   expect(screen.getByText('No reports on this page.')).toBeInTheDocument()
   expect(screen.getByText('No brief assigned.')).toBeInTheDocument()
   expect(screen.getByText('Review read-only')).toBeInTheDocument()
 })
+
 it('renders a primary error without a misleading execution summary', async () => {
   mocks.load.mockResolvedValue(unavailable)
   render(

@@ -2,8 +2,6 @@
 
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
-
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import type { OrgMember } from '@/types/users'
 
 import {
@@ -12,6 +10,7 @@ import {
   toAssignableOrgRole,
   type AssignableOrgRole,
 } from '../_lib/member-utils.js'
+import { Button } from '@/design-system/primitives/button'
 
 export function MemberRoleActions({
   member,
@@ -90,7 +89,7 @@ export function MemberRoleActions({
           onChange={(event) =>
             void handleRoleChange(event.target.value as AssignableOrgRole)
           }
-          className="rounded-control border-line bg-surface text-fg text-caption border px-2 py-1"
+          className="rounded-control border-line bg-raised text-fg text-caption border px-2 py-1"
         >
           <option value="admin">Admin</option>
           <option value="member">Member</option>
@@ -98,7 +97,7 @@ export function MemberRoleActions({
         </select>
         {confirmRemove ? (
           <>
-            <ProjectsButton
+            <Button
               type="button"
               size="sm"
               variant="outline"
@@ -107,8 +106,8 @@ export function MemberRoleActions({
               className="border-bad/40 text-bad-fg"
             >
               Confirm remove
-            </ProjectsButton>
-            <ProjectsButton
+            </Button>
+            <Button
               type="button"
               size="sm"
               variant="ghost"
@@ -116,10 +115,10 @@ export function MemberRoleActions({
               onClick={() => setConfirmRemove(false)}
             >
               Cancel
-            </ProjectsButton>
+            </Button>
           </>
         ) : (
-          <ProjectsButton
+          <Button
             type="button"
             size="sm"
             variant="ghost"
@@ -127,7 +126,7 @@ export function MemberRoleActions({
             onClick={() => setConfirmRemove(true)}
           >
             Remove
-          </ProjectsButton>
+          </Button>
         )}
       </div>
       {error ? (

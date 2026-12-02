@@ -4,10 +4,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
-import { StatusChip } from '@/design-system/data/status-dot'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { Badge } from '@/design-system/primitives/badge'
 import { request } from '@/lib/client/request'
 
 import {
@@ -18,6 +15,10 @@ import {
   type InitiativeHealth,
   type InitiativeStatus,
 } from './initiative-display'
+import { NativeSelect } from '@/design-system/forms/native-select'
+import { Button, buttonVariants } from '@/design-system/primitives/button'
+import { cn } from '@/lib/utils'
+import { Callout } from '@/design-system/data/callout'
 
 export type TreeNode = {
   id: string
@@ -74,7 +75,7 @@ export function InitiativeTree({
   const mover = (id: string, name: string, parent: string | null) =>
     canEdit ? (
       <span className="flex flex-wrap items-center gap-2">
-        <ProjectsNativeSelect
+        <NativeSelect
           aria-label={`New parent for ${name}`}
           value={target?.id === id ? target.parent : (parent ?? '')}
           onChange={(event) => setTarget({ id, parent: event.target.value })}
@@ -87,8 +88,8 @@ export function InitiativeTree({
                 {option.label}
               </option>
             ))}
-        </ProjectsNativeSelect>
-        <ProjectsButton
+        </NativeSelect>
+        <Button
           type="button"
           variant="secondary"
           className="min-h-11"
@@ -96,7 +97,7 @@ export function InitiativeTree({
           onClick={() => target && void reparent(id, target.parent)}
         >
           Move {name}
-        </ProjectsButton>
+        </Button>
       </span>
     ) : null
 
@@ -128,17 +129,18 @@ export function InitiativeTree({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-fg text-small font-semibold">Sub-initiatives</h2>
         {canEdit ? (
-          <ProjectsButton
+          <Link
             href={`/initiatives/new?parent=${encodeURIComponent(current.id)}`}
-            variant="secondary"
-            className="min-h-11"
+            className={cn(buttonVariants({ variant: 'secondary' }), 'min-h-11')}
           >
             Add sub-initiative
-          </ProjectsButton>
+          </Link>
         ) : null}
       </div>
       {error ? (
-        <ProjectsNotice title="Initiative not moved" description={error} />
+        <Callout tone="negative" role="alert" label="Initiative not moved">
+          {error}
+        </Callout>
       ) : null}
       {descendants.length === 0 ? (
         <p className="text-fg-muted text-small">
@@ -158,12 +160,12 @@ export function InitiativeTree({
               >
                 {node.name}
               </Link>
-              <StatusChip tone={initiativeStatusTone(node.status)}>
+              <Badge tone={initiativeStatusTone(node.status)}>
                 {STATUS_LABEL[node.status]}
-              </StatusChip>
-              <StatusChip tone={initiativeHealthTone(node.health)}>
+              </Badge>
+              <Badge tone={initiativeHealthTone(node.health)}>
                 {HEALTH_LABEL[node.health]}
-              </StatusChip>
+              </Badge>
               {mover(node.id, node.name, node.parentInitiativeId)}
             </li>
           ))}

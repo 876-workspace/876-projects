@@ -11,12 +11,12 @@ import {
   reminderTargetInput,
 } from '@/features/projects/reminder-timing'
 import { remindersClient } from '@/lib/client/reminders'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsFieldLabel } from '@/design-system/primitives/projects-field-label'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import type { ReminderTarget } from '@/types/events'
+import { Callout } from '@/design-system/data/callout'
+import { Label } from '@/design-system/forms/label'
+import { Input } from '@/design-system/forms/input'
+import { NativeSelect } from '@/design-system/forms/native-select'
+import { Button } from '@/design-system/primitives/button'
 
 const UNIT_MINUTES = { minutes: 1, hours: 60, days: 1_440 } as const
 type Unit = keyof typeof UNIT_MINUTES
@@ -93,10 +93,13 @@ export function RemindersPanel({
   return (
     <div className="space-y-3">
       {error ? (
-        <ProjectsNotice
-          title="The reminder was not saved"
-          description={error.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="The reminder was not saved"
+        >
+          {error.message}
+        </Callout>
       ) : null}
       {!error && loadError ? (
         <p role="alert" className="text-bad text-xs">
@@ -154,10 +157,8 @@ export function RemindersPanel({
           <div className="space-y-3 pt-3">
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <ProjectsFieldLabel htmlFor={`reminder-amount-${id}`}>
-                  Before
-                </ProjectsFieldLabel>
-                <ProjectsInput
+                <Label htmlFor={`reminder-amount-${id}`}>Before</Label>
+                <Input
                   id={`reminder-amount-${id}`}
                   type="number"
                   min={1}
@@ -167,10 +168,8 @@ export function RemindersPanel({
                 />
               </div>
               <div className="space-y-1.5">
-                <ProjectsFieldLabel htmlFor={`reminder-unit-${id}`}>
-                  Unit
-                </ProjectsFieldLabel>
-                <ProjectsNativeSelect
+                <Label htmlFor={`reminder-unit-${id}`}>Unit</Label>
+                <NativeSelect
                   id={`reminder-unit-${id}`}
                   value={unit}
                   onChange={(event) => setUnit(event.target.value as Unit)}
@@ -179,17 +178,17 @@ export function RemindersPanel({
                   <option value="minutes">Minutes</option>
                   <option value="hours">Hours</option>
                   <option value="days">Days</option>
-                </ProjectsNativeSelect>
+                </NativeSelect>
               </div>
             </div>
-            <ProjectsButton
+            <Button
               type="button"
               onClick={() => void addReminder()}
               disabled={pending}
               className="w-full"
             >
               Add reminder
-            </ProjectsButton>
+            </Button>
           </div>
         </details>
       ) : null}

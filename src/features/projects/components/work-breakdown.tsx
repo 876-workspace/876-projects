@@ -14,14 +14,11 @@ import { useMemo, useState } from 'react'
 
 import { formatDate } from '@/features/projects/format-date'
 import { taskListsClient } from '@/lib/client'
-import { StatusDot } from '@/design-system/data/status-dot'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import {
-  ProjectsSection,
-  ProjectsSectionHeader,
-} from '@/design-system/primitives/projects-section-header'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { Badge } from '@/design-system/primitives/badge'
+import { Section, SectionHeader } from '@/components/patterns/section'
+import { Card, CardContent } from '@/design-system/data/card'
+import { Callout } from '@/design-system/data/callout'
+import { Button, buttonVariants } from '@/design-system/primitives/button'
 
 type Props = {
   breakdown: WorkBreakdown
@@ -149,12 +146,105 @@ export function WorkBreakdown({ breakdown, ownerLabels, canEdit }: Props) {
   return (
     <>
       {hasTaskListStructure ? (
-        <ProjectsSection
-          data-testid="mobile-work-breakdown"
-          className="sm:hidden"
-        >
-          <ProjectsSectionHeader title="Work breakdown" />
-          <ProjectsCard>
+        <Section data-testid="mobile-work-breakdown" className="sm:hidden">
+          <SectionHeader title="Work breakdown" />
+          <Card>
+            <CardContent>
+              {groups.map((group) => {
+                if (
+                  group.taskLists.length === 0 &&
+                  group.unlistedIssues.length === 0
+                )
+                  return null
+
+                return (
+                  <div key={group.key} className="flex flex-col gap-3">
+                    <h3 className="text-fg text-small font-medium">
+                      {group.label}
+                    </h3>
+                    {group.taskLists.map((item) => (
+                      <div
+                        key={item.taskList.id}
+                        className="flex flex-col gap-2"
+                      >
+                        <div className="flex items-center gap-2">
+                          <span className="text-fg text-[14px] font-medium">
+                            {item.taskList.name}
+                          </span>
+                          {item.taskList.archivedAt ? (
+                            <Badge variant="dot" tone="neutral">
+                              Archived
+                            </Badge>
+                          ) : null}
+                        </div>
+                        {item.issues.length > 0 ? (
+                          <ul className="border-line divide-line divide-y border-y">
+                            {item.issues.map((issue) => (
+                              <li key={issue.id}>
+                                <Link
+                                  href={issueHref(issue)}
+                                  className="focus-visible:outline-info flex gap-2 py-2.5 focus-visible:outline-2 focus-visible:outline-offset-2"
+                                >
+                                  <span className="text-fg-muted text-caption shrink-0 font-mono">
+                                    {issue.identifier}
+                                  </span>{' '}
+                                  <span className="text-fg text-small line-clamp-2 leading-5">
+                                    {issue.title}
+                                  </span>
+                                </Link>
+                              </li>
+                            ))}
+                          </ul>
+                        ) : null}
+                      </div>
+                    ))}
+                    {group.unlistedIssues.length > 0 ? (
+                      <ul className="border-line divide-line divide-y border-y">
+                        {group.unlistedIssues.map((issue) => (
+                          <li key={issue.id}>
+                            <Link
+                              href={issueHref(issue)}
+                              className="focus-visible:outline-info flex gap-2 py-2.5 focus-visible:outline-2 focus-visible:outline-offset-2"
+                            >
+                              <span className="text-fg-muted text-caption shrink-0 font-mono">
+                                {issue.identifier}
+                              </span>{' '}
+                              <span className="text-fg text-small line-clamp-2 leading-5">
+                                {issue.title}
+                              </span>
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                  </div>
+                )
+              })}
+            </CardContent>
+          </Card>
+        </Section>
+      ) : null}
+
+      <Section data-testid="desktop-work-breakdown" className="max-sm:hidden">
+        <SectionHeader title="Work breakdown" />
+        <Card>
+          <CardContent>
+            {error ? (
+              <Callout
+                tone="negative"
+                role="alert"
+                label="The work breakdown could not be updated"
+              >
+                {error.message}
+              </Callout>
+            ) : null}
+
+            {!hasContent ? (
+              <p className="text-fg-muted text-small">
+                No task lists or work items yet.
+              </p>
+            ) : null}
+
             {groups.map((group) => {
               if (
                 group.taskLists.length === 0 &&
@@ -163,55 +253,121 @@ export function WorkBreakdown({ breakdown, ownerLabels, canEdit }: Props) {
                 return null
 
               return (
-                <div key={group.key} className="flex flex-col gap-3">
+                <div key={group.key} className="flex flex-col gap-2">
                   <h3 className="text-fg text-small font-medium">
                     {group.label}
                   </h3>
-                  {group.taskLists.map((item) => (
-                    <div key={item.taskList.id} className="flex flex-col gap-2">
-                      <div className="flex items-center gap-2">
-                        <span className="text-fg text-[14px] font-medium">
-                          {item.taskList.name}
-                        </span>
-                        {item.taskList.archivedAt ? (
-                          <StatusDot tone="neutral">Archived</StatusDot>
-                        ) : null}
-                      </div>
-                      {item.issues.length > 0 ? (
-                        <ul className="border-line divide-line divide-y border-y">
-                          {item.issues.map((issue) => (
-                            <li key={issue.id}>
-                              <Link
-                                href={issueHref(issue)}
-                                className="focus-visible:outline-info flex gap-2 py-2.5 focus-visible:outline-2 focus-visible:outline-offset-2"
-                              >
-                                <span className="text-fg-muted text-caption shrink-0 font-mono">
-                                  {issue.identifier}
-                                </span>{' '}
-                                <span className="text-fg text-small line-clamp-2 leading-5">
-                                  {issue.title}
+
+                  {group.taskLists.length > 0 ? (
+                    <ul className="flex flex-col gap-2">
+                      {group.taskLists.map((item, index) => (
+                        <li
+                          key={item.taskList.id}
+                          className="border-line rounded-[14px] border px-4 py-3"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2">
+                                <span className="text-fg text-small font-medium">
+                                  {item.taskList.name}
                                 </span>
-                              </Link>
-                            </li>
-                          ))}
-                        </ul>
-                      ) : null}
-                    </div>
-                  ))}
+                                {item.taskList.archivedAt ? (
+                                  <Badge variant="dot" tone="neutral">
+                              Archived
+                            </Badge>
+                                ) : null}
+                              </div>
+                              <div className="text-fg-muted text-caption mt-0.5">
+                                {[
+                                  item.taskList.ownerUserId
+                                    ? (ownerLabels[item.taskList.ownerUserId] ??
+                                      item.taskList.ownerUserId)
+                                    : null,
+                                  dateRange(item.taskList),
+                                  `${item.taskList.progress.completed}/${item.taskList.progress.total} complete`,
+                                ]
+                                  .filter(Boolean)
+                                  .join(' · ')}
+                              </div>
+                            </div>
+
+                            {canEdit ? (
+                              <div className="flex items-center gap-1.5">
+                                <Button
+                                  type="button"
+                                  variant="secondary"
+                                  size="sm"
+                                  aria-label={`Move ${item.taskList.name} up`}
+                                  disabled={index === 0}
+                                  onClick={() => move(group.key, index, -1)}
+                                >
+                                  <ChevronUp className="size-4" />
+                                </Button>
+                                <Button
+                                  type="button"
+                                  variant="secondary"
+                                  size="sm"
+                                  aria-label={`Move ${item.taskList.name} down`}
+                                  disabled={
+                                    index === group.taskLists.length - 1
+                                  }
+                                  onClick={() => move(group.key, index, 1)}
+                                >
+                                  <ChevronDown className="size-4" />
+                                </Button>
+                                <Link
+                                  href={`/task-lists/${encodeURIComponent(item.taskList.id)}/edit`}
+                                  className={buttonVariants({
+                                    variant: 'secondary',
+                                    size: 'sm',
+                                  })}
+                                >
+                                  <Pencil className="size-3.5" />
+                                  Edit
+                                </Link>
+                                <Button
+                                  type="button"
+                                  variant="secondary"
+                                  size="sm"
+                                  onClick={() => toggleArchived(item.taskList)}
+                                  disabled={pendingId === item.taskList.id}
+                                >
+                                  {item.taskList.archivedAt
+                                    ? 'Restore'
+                                    : 'Archive'}
+                                </Button>
+                              </div>
+                            ) : null}
+                          </div>
+
+                          {item.issues.length > 0 ? (
+                            <ul className="mt-2 flex flex-col gap-1">
+                              {item.issues.map((issue) => (
+                                <li key={issue.id}>
+                                  <Link
+                                    href={issueHref(issue)}
+                                    className="focus-visible:outline-info text-fg text-small rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                                  >
+                                    {issue.identifier} — {issue.title}
+                                  </Link>
+                                </li>
+                              ))}
+                            </ul>
+                          ) : null}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+
                   {group.unlistedIssues.length > 0 ? (
-                    <ul className="border-line divide-line divide-y border-y">
+                    <ul className="flex flex-col gap-1">
                       {group.unlistedIssues.map((issue) => (
                         <li key={issue.id}>
                           <Link
                             href={issueHref(issue)}
-                            className="focus-visible:outline-info flex gap-2 py-2.5 focus-visible:outline-2 focus-visible:outline-offset-2"
+                            className="focus-visible:outline-info text-fg text-small rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
                           >
-                            <span className="text-fg-muted text-caption shrink-0 font-mono">
-                              {issue.identifier}
-                            </span>{' '}
-                            <span className="text-fg text-small line-clamp-2 leading-5">
-                              {issue.title}
-                            </span>
+                            {issue.identifier} — {issue.title}
                           </Link>
                         </li>
                       ))}
@@ -220,156 +376,9 @@ export function WorkBreakdown({ breakdown, ownerLabels, canEdit }: Props) {
                 </div>
               )
             })}
-          </ProjectsCard>
-        </ProjectsSection>
-      ) : null}
-
-      <ProjectsSection
-        data-testid="desktop-work-breakdown"
-        className="max-sm:hidden"
-      >
-        <ProjectsSectionHeader title="Work breakdown" />
-        <ProjectsCard>
-          {error ? (
-            <ProjectsNotice
-              title="The work breakdown could not be updated"
-              description={error.message}
-            />
-          ) : null}
-
-          {!hasContent ? (
-            <p className="text-fg-muted text-small">
-              No task lists or work items yet.
-            </p>
-          ) : null}
-
-          {groups.map((group) => {
-            if (
-              group.taskLists.length === 0 &&
-              group.unlistedIssues.length === 0
-            )
-              return null
-
-            return (
-              <div key={group.key} className="flex flex-col gap-2">
-                <h3 className="text-fg text-small font-medium">
-                  {group.label}
-                </h3>
-
-                {group.taskLists.length > 0 ? (
-                  <ul className="flex flex-col gap-2">
-                    {group.taskLists.map((item, index) => (
-                      <li
-                        key={item.taskList.id}
-                        className="border-line rounded-[14px] border px-4 py-3"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-2">
-                              <span className="text-fg text-small font-medium">
-                                {item.taskList.name}
-                              </span>
-                              {item.taskList.archivedAt ? (
-                                <StatusDot tone="neutral">Archived</StatusDot>
-                              ) : null}
-                            </div>
-                            <div className="text-fg-muted text-caption mt-0.5">
-                              {[
-                                item.taskList.ownerUserId
-                                  ? (ownerLabels[item.taskList.ownerUserId] ??
-                                    item.taskList.ownerUserId)
-                                  : null,
-                                dateRange(item.taskList),
-                                `${item.taskList.progress.completed}/${item.taskList.progress.total} complete`,
-                              ]
-                                .filter(Boolean)
-                                .join(' · ')}
-                            </div>
-                          </div>
-
-                          {canEdit ? (
-                            <div className="flex items-center gap-1.5">
-                              <ProjectsButton
-                                type="button"
-                                variant="secondary"
-                                size="sm"
-                                aria-label={`Move ${item.taskList.name} up`}
-                                disabled={index === 0}
-                                onClick={() => move(group.key, index, -1)}
-                              >
-                                <ChevronUp className="size-4" />
-                              </ProjectsButton>
-                              <ProjectsButton
-                                type="button"
-                                variant="secondary"
-                                size="sm"
-                                aria-label={`Move ${item.taskList.name} down`}
-                                disabled={index === group.taskLists.length - 1}
-                                onClick={() => move(group.key, index, 1)}
-                              >
-                                <ChevronDown className="size-4" />
-                              </ProjectsButton>
-                              <ProjectsButton
-                                variant="secondary"
-                                size="sm"
-                                href={`/task-lists/${encodeURIComponent(item.taskList.id)}/edit`}
-                              >
-                                <Pencil className="size-3.5" />
-                                Edit
-                              </ProjectsButton>
-                              <ProjectsButton
-                                type="button"
-                                variant="secondary"
-                                size="sm"
-                                onClick={() => toggleArchived(item.taskList)}
-                                disabled={pendingId === item.taskList.id}
-                              >
-                                {item.taskList.archivedAt
-                                  ? 'Restore'
-                                  : 'Archive'}
-                              </ProjectsButton>
-                            </div>
-                          ) : null}
-                        </div>
-
-                        {item.issues.length > 0 ? (
-                          <ul className="mt-2 flex flex-col gap-1">
-                            {item.issues.map((issue) => (
-                              <li key={issue.id}>
-                                <Link
-                                  href={issueHref(issue)}
-                                  className="focus-visible:outline-info text-fg text-small rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
-                                >
-                                  {issue.identifier} — {issue.title}
-                                </Link>
-                              </li>
-                            ))}
-                          </ul>
-                        ) : null}
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-
-                {group.unlistedIssues.length > 0 ? (
-                  <ul className="flex flex-col gap-1">
-                    {group.unlistedIssues.map((issue) => (
-                      <li key={issue.id}>
-                        <Link
-                          href={issueHref(issue)}
-                          className="focus-visible:outline-info text-fg text-small rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
-                        >
-                          {issue.identifier} — {issue.title}
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-              </div>
-            )
-          })}
-        </ProjectsCard>
-      </ProjectsSection>
+          </CardContent>
+        </Card>
+      </Section>
     </>
   )
 }

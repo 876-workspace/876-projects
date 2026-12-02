@@ -216,8 +216,8 @@ describe('MobileDock', () => {
     renderDock('/projects')
 
     const nav = dockNav()
-    expect(nav).toHaveClass('projects-dock')
-    expect(nav.parentElement).toHaveClass('projects-dock-bar', 'sm:hidden')
+    expect(nav).toHaveClass('ds-dock')
+    expect(nav.parentElement).toHaveClass('ds-dock-bar', 'md:hidden')
     expect(tabNames()).toEqual(['Home', 'My Work', 'Projects', 'Issues'])
     expect(screen.getByRole('button', { name: 'More' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'Search' })).toBeVisible()

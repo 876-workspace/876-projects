@@ -18,7 +18,7 @@ type Variant =
   | 'outline'
 
 const control =
-  'focus-visible:outline-info border-line bg-surface text-fg hover:border-line-strong inline-flex min-h-11 cursor-pointer items-center justify-center rounded-md border px-3 text-xs font-medium focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50'
+  'focus-visible:outline-info border-line bg-raised text-fg hover:border-line-strong inline-flex min-h-11 cursor-pointer items-center justify-center rounded-md border px-3 text-xs font-medium focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50'
 
 export function formatUtc(seconds: number | null) {
   return seconds === null
@@ -170,7 +170,7 @@ export function PullRequestCard({
         <Pill value={readinessBadge(pr)} />
       </div>
       {pr.stale ? (
-        <p role="status" className="text-fg-muted text-tiny">
+        <p role="status" className="text-fg-muted text-caption">
           This data may be out of date
           {pr.readiness.blockers.some((b) => b.code === 'mergeability-unknown')
             ? '; GitHub is still computing mergeability'
@@ -388,7 +388,7 @@ export function PullRequestCard({
       <p
         role="status"
         aria-live="polite"
-        className="text-fg-muted text-tiny empty:hidden"
+        className="text-fg-muted text-caption empty:hidden"
       >
         {message}
       </p>

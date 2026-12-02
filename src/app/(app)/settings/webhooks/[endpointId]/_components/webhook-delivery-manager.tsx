@@ -6,8 +6,8 @@ import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
 import { webhookEndpointsClient } from '@/lib/client'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { Callout } from '@/design-system/data/callout'
+import { Button } from '@/design-system/primitives/button'
 
 type Props = {
   deliveries: readonly WebhookDelivery[]
@@ -48,10 +48,9 @@ export function WebhookDeliveryManager({ deliveries }: Props) {
       className="flex flex-col gap-2"
     >
       {error ? (
-        <ProjectsNotice
-          title="Delivery not replayed"
-          description={error.message}
-        />
+        <Callout tone="negative" role="alert" label="Delivery not replayed">
+          {error.message}
+        </Callout>
       ) : null}
       {replayedId ? (
         <p role="status" className="text-good text-small font-medium">
@@ -67,7 +66,7 @@ export function WebhookDeliveryManager({ deliveries }: Props) {
           <span className="text-fg text-caption min-w-0 flex-1 truncate font-mono">
             {delivery.eventType} · attempt {delivery.attempt}
           </span>
-          <ProjectsButton
+          <Button
             type="button"
             variant="secondary"
             size="sm"
@@ -75,7 +74,7 @@ export function WebhookDeliveryManager({ deliveries }: Props) {
             onClick={() => void replay(delivery.id)}
           >
             Replay
-          </ProjectsButton>
+          </Button>
         </div>
       ))}
     </section>

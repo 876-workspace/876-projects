@@ -1,20 +1,21 @@
 /** @vitest-environment jsdom */
-import { cleanup, render } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   loadModuleBundle: vi.fn(),
   listRecords: vi.fn(),
-  filterSelect: vi.fn(),
+  push: vi.fn(),
+  search: '',
 }))
 
 vi.mock('next/navigation', () => ({
   notFound: vi.fn(() => {
     throw new Error('NEXT_NOT_FOUND')
   }),
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useRouter: () => ({ push: mocks.push, replace: vi.fn(), refresh: vi.fn() }),
   usePathname: () => '/projects/prj_1/m/tickets',
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(mocks.search),
 }))
 vi.mock('@/lib/auth/require-projects-context', () => ({
   requireAppAccess: vi.fn().mockResolvedValue({ permissions: [] }),
@@ -34,17 +35,12 @@ vi.mock('@/lib/custom-modules/service-with-roles', () => ({
 vi.mock('@/features/projects/components/record-list', () => ({
   ProjectsRecordList: () => <div data-testid="record-list" />,
 }))
-vi.mock('@/design-system/primitives/projects-filter-select', () => ({
-  ProjectsFilterSelect: (props: Record<string, unknown>) => {
-    mocks.filterSelect(props)
-    return <select aria-label="Filter by status" />
-  },
-}))
 
 const { default: ProjectModuleRecordsPage } = await import('./page.js')
 
 beforeEach(() => {
   vi.clearAllMocks()
+  mocks.search = 'q=login&status=open&before=cur_0&starting_after=cur_1'
   mocks.loadModuleBundle.mockResolvedValue({
     status: 'ok',
     bundle: {
@@ -67,7 +63,7 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('ProjectModuleRecordsPage', () => {
-  it('builds status filter option hrefs from current query and drops cursors', async () => {
+  it('consolidates status filter into the single Filter menu and drops cursors on chip remove and change', async () => {
     render(
       await ProjectModuleRecordsPage({
         params: Promise.resolve({ projectId: 'prj_1', moduleKey: 'tickets' }),
@@ -80,26 +76,16 @@ describe('ProjectModuleRecordsPage', () => {
       })
     )
 
-    expect(mocks.filterSelect).toHaveBeenCalledTimes(1)
-    const { options } = mocks.filterSelect.mock.calls[0][0] as {
-      options: Array<{ value: string; label: string; href: string }>
-    }
-    expect(options).toEqual([
-      {
-        value: '',
-        label: 'All statuses',
-        href: '/projects/prj_1/m/tickets?q=login',
-      },
-      {
-        value: 'open',
-        label: 'Open',
-        href: '/projects/prj_1/m/tickets?q=login&status=open',
-      },
-      {
-        value: 'closed',
-        label: 'Closed',
-        href: '/projects/prj_1/m/tickets?q=login&status=closed',
-      },
-    ])
+    expect(
+      screen.getByRole('link', { name: 'Remove status filter' })
+    ).toHaveAttribute('href', '/projects/prj_1/m/tickets?q=login')
+
+    fireEvent.click(screen.getByRole('button', { name: /Filter/ }))
+    fireEvent.change(screen.getByLabelText('Status'), {
+      target: { value: 'closed' },
+    })
+    expect(mocks.push).toHaveBeenCalledWith(
+      '/projects/prj_1/m/tickets?q=login&status=closed'
+    )
   })
 })

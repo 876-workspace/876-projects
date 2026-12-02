@@ -51,14 +51,14 @@ export function CloseEngagementPanel({
               </span>
             ) : closeReadiness.canClose ? (
               <span
-                className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-300"
+                className="bg-good-soft text-good-fg rounded-full px-2.5 py-0.5 text-xs font-medium"
                 data-testid="close-ready-badge"
               >
                 Ready to close
               </span>
             ) : (
               <span
-                className="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-300"
+                className="bg-warn-soft text-warn-fg rounded-full px-2.5 py-0.5 text-xs font-medium"
                 data-testid="close-blocked-badge"
               >
                 Blocked — resolve requirements first
@@ -123,10 +123,10 @@ export function CloseEngagementPanel({
 
       {closeReadiness.blockingReasons.length > 0 ? (
         <div
-          className="space-y-3 rounded-md border border-amber-500/30 bg-amber-500/10 p-4"
+          className="border-warn-line bg-warn-soft space-y-3 rounded-md border p-4"
           data-testid="close-blocking-reasons"
         >
-          <h4 className="text-xs font-semibold tracking-wide text-amber-800 uppercase dark:text-amber-200">
+          <h4 className="text-warn-fg text-xs font-semibold tracking-wide uppercase">
             Blocking reasons ({closeReadiness.blockingReasons.length})
           </h4>
           <ul className="space-y-1 text-sm">
@@ -183,10 +183,7 @@ export function CloseEngagementPanel({
           ) : null}
         </div>
       ) : (
-        <p
-          className="text-sm text-emerald-700 dark:text-emerald-300"
-          data-testid="close-readiness-clear"
-        >
+        <p className="text-good-fg text-sm" data-testid="close-readiness-clear">
           {isClosed
             ? 'Engagement is closed with all closure requirements satisfied.'
             : 'All unaccepted deliverable, pending request, and handover checks are clear.'}

@@ -12,7 +12,6 @@ import type {
 } from '@876/projects'
 import { Markdown } from '@/components/ui/components/markdown'
 import { getPostDisplayTitle } from '@876/projects/post-display-title'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { useRegisterPrimaryAction } from '@/components/shell/primary-action'
 import { discussionsClient } from '@/lib/client/collaboration'
 import { request } from '@/lib/client/request'
@@ -22,6 +21,8 @@ import { PostReplyBody } from './post-body.js'
 import { createReferenceResolver } from '@/lib/client/references'
 import { ReactionBar } from './reaction-bar.js'
 import { PostComposer } from './post-composer.js'
+import { Button } from '@/design-system/primitives/button'
+import { PageTitle } from '@/design-system/layout/page'
 
 type Scope = {
   orgId: string
@@ -190,7 +191,7 @@ function PostActions({
       <div className="bg-popover absolute right-0 z-10 flex min-w-48 flex-col rounded-md border p-2 shadow-sm">
         {(['pinned', 'locked', 'clientVisible', 'delete'] as const).map(
           (flag) => (
-            <ProjectsButton
+            <Button
               key={flag}
               type="button"
               variant="ghost"
@@ -210,7 +211,7 @@ function PostActions({
                       ? 'Hide from clients'
                       : 'Make client visible'
                     : 'Delete post'}
-            </ProjectsButton>
+            </Button>
           )
         )}
         {error ? <p role="alert">{error}</p> : null}
@@ -431,13 +432,13 @@ export function PostFeed({
   return (
     <div className="mx-auto w-full max-w-3xl pb-28">
       <header className="mb-4 flex items-center justify-between gap-3">
-        <h1 className="projects-page-title">Posts</h1>
-        <ProjectsButton
+        <PageTitle>Posts</PageTitle>
+        <Button
           className="hidden min-h-11 sm:inline-flex"
           onClick={() => setComposer('root')}
         >
           New post
-        </ProjectsButton>
+        </Button>
       </header>
       {page.data.length ? (
         page.data.map((root) => (
@@ -457,9 +458,9 @@ export function PostFeed({
       )}
       {error ? <p role="alert">{error}</p> : null}
       {page.has_more ? (
-        <ProjectsButton variant="ghost" disabled={loading} onClick={loadMore}>
+        <Button variant="ghost" disabled={loading} onClick={loadMore}>
           {loading ? 'Loading…' : 'Load more'}
-        </ProjectsButton>
+        </Button>
       ) : null}
       {composer ? (
         <PostComposer
@@ -595,9 +596,9 @@ export function PostThread({
         ))}
       </section>
       {page.has_more ? (
-        <ProjectsButton variant="ghost" disabled={loading} onClick={loadMore}>
+        <Button variant="ghost" disabled={loading} onClick={loadMore}>
           {loading ? 'Loading…' : 'Load more replies'}
-        </ProjectsButton>
+        </Button>
       ) : null}
       {error ? <p role="alert">{error}</p> : null}
       <div className="bg-background border-line sticky bottom-[calc(var(--projects-mobile-fab-bottom)+0.5rem)] mt-4 border-t py-3 sm:bottom-0">
@@ -606,13 +607,13 @@ export function PostThread({
             Replies are turned off for this post.
           </p>
         ) : (
-          <ProjectsButton
+          <Button
             variant="secondary"
             className="min-h-11 w-full justify-start"
             onClick={() => setCompose(true)}
           >
             Reply…
-          </ProjectsButton>
+          </Button>
         )}
       </div>
       {compose ? (

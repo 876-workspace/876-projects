@@ -2,8 +2,8 @@ import { loadMemberLabels } from '@/features/projects/member-labels'
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import { resolveTeamActorMembershipId } from '@/lib/teams/actor'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { IssueCoreForm } from './issue-core-form.js'
+import { Callout } from '@/design-system/data/callout'
 
 export async function NewIssueData({
   projectId,
@@ -45,10 +45,13 @@ export async function NewIssueData({
     (projectId ? projectTeams.error : null)
   if (initialError)
     return (
-      <ProjectsNotice
-        title="Issue options could not be loaded"
-        description={initialError.message}
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="Issue options could not be loaded"
+      >
+        {initialError.message}
+      </Callout>
     )
 
   const leadTeamId = (projectTeams.data?.data ?? []).find(
@@ -61,10 +64,13 @@ export async function NewIssueData({
   )
   if (states.error)
     return (
-      <ProjectsNotice
-        title="Issue options could not be loaded"
-        description={states.error.message}
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="Issue options could not be loaded"
+      >
+        {states.error.message}
+      </Callout>
     )
 
   const items = [

@@ -2,10 +2,10 @@
 
 import type { ChangeEvent } from 'react'
 
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
-
 import { planKindLabel } from '../mappers.js'
+import { NativeSelect } from '@/design-system/forms/native-select'
+import { buttonVariants } from '@/design-system/primitives/button'
+import Link from 'next/link'
 
 const STATUS_OPTIONS = [
   { value: 'all', label: 'All statuses' },
@@ -44,11 +44,9 @@ export function PlanFilterBar({
   const filtered = status !== 'all' || kind !== 'all'
   return (
     <form action={base} className="flex flex-wrap items-center gap-2">
-      {goalId ? (
-        <input type="hidden" name="goalId" value={goalId} />
-      ) : null}
+      {goalId ? <input type="hidden" name="goalId" value={goalId} /> : null}
       {limit ? <input type="hidden" name="limit" value={limit} /> : null}
-      <ProjectsNativeSelect
+      <NativeSelect
         name="status"
         defaultValue={status}
         onChange={submitOnChange}
@@ -60,8 +58,8 @@ export function PlanFilterBar({
             {option.label}
           </option>
         ))}
-      </ProjectsNativeSelect>
-      <ProjectsNativeSelect
+      </NativeSelect>
+      <NativeSelect
         name="kind"
         defaultValue={kind}
         onChange={submitOnChange}
@@ -74,11 +72,14 @@ export function PlanFilterBar({
             {planKindLabel(value)}
           </option>
         ))}
-      </ProjectsNativeSelect>
+      </NativeSelect>
       {filtered ? (
-        <ProjectsButton variant="ghost" size="sm" href={clearHref}>
+        <Link
+          href={clearHref}
+          className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+        >
           Clear
-        </ProjectsButton>
+        </Link>
       ) : null}
     </form>
   )

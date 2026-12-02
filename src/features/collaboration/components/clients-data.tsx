@@ -1,12 +1,12 @@
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { listAttachmentLinks } from '@/lib/attachment-links'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { mapClientGrant } from '../mappers.js'
 import { ClientGrantList } from './client-grant-list.js'
 import { GrantInviteForm, SharedFilesForm } from './client-forms.js'
 import { ClientVisibleToggle } from './client-visible-toggle.js'
+import { Callout } from '@/design-system/data/callout'
 
 export async function ProjectClientsData({
   orgId,
@@ -27,12 +27,13 @@ export async function ProjectClientsData({
   ])
   if (grantsResult.error || !grantsResult.data)
     return (
-      <ProjectsNotice
-        title="Client grants could not be loaded"
-        description={
-          grantsResult.error?.message ?? 'Client grants could not be loaded.'
-        }
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="Client grants could not be loaded"
+      >
+        {grantsResult.error?.message ?? 'Client grants could not be loaded.'}
+      </Callout>
     )
 
   const files = filesResult.data ?? []
@@ -66,10 +67,13 @@ export async function ProjectClientsData({
         </div>
         {canEdit ? <SharedFilesForm projectId={projectId} /> : null}
         {filesResult.error ? (
-          <ProjectsNotice
-            title="Shared files could not be loaded"
-            description={filesResult.error.message}
-          />
+          <Callout
+            tone="negative"
+            role="alert"
+            label="Shared files could not be loaded"
+          >
+            {filesResult.error.message}
+          </Callout>
         ) : files.length === 0 ? (
           <p className="text-fg-muted text-small py-6 text-center">
             No shared files yet

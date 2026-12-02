@@ -3,7 +3,12 @@ import type { Metadata } from 'next'
 
 import { NewLabelForm } from '@/features/projects/components/new-label-form'
 import { requireAppAccess } from '@/lib/auth/require-projects-context'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import {
+  Page,
+  PageBack,
+  PageHeader,
+  PageTitle,
+} from '@/design-system/layout/page'
 
 export const metadata: Metadata = { title: 'New label' }
 
@@ -16,14 +21,17 @@ export default async function NewLabelPage({
   await requireAppAccess({ module: 'issues', permission: 'labels.create' })
 
   return (
-    <div className="projects-page">
-      <p className="projects-eyebrow">
+    <Page>
+      <PageBack href="/labels" label="Labels" />
+      <p className="text-fg-muted text-caption font-medium max-md:hidden">
         <Link href="/labels" className="hover:text-fg">
           Labels
         </Link>
       </p>
-      <ProjectsPageHeader title={isGroup ? 'New label group' : 'New label'} />
+      <PageHeader>
+        <PageTitle>{isGroup ? 'New label group' : 'New label'}</PageTitle>
+      </PageHeader>
       <NewLabelForm isGroup={isGroup} />
-    </div>
+    </Page>
   )
 }

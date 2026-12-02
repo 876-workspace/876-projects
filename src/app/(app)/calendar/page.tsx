@@ -2,9 +2,18 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Suspense } from 'react'
 
+import { buildActiveFilterChips } from '@/components/patterns/filter-chips'
+import {
+  ActiveFilterChips,
+  UrlFilterMenu,
+  type UrlFilterField,
+} from '@/components/patterns/list-filter-menu'
+import { ChevronLeft, ChevronRight } from '@/components/ui/icons'
 import {
   calendarHref,
+  calendarIsoWeek,
   calendarNavHref,
+  calendarNowUtcSeconds,
   calendarTodayUtc,
   calendarWindowLabel,
   parseCalendarTimestamp,
@@ -21,16 +30,19 @@ import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
+import { projects } from '@/lib/clients/projects'
 import { CALENDAR_VIEWS } from '@/types/calendar'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsSegmentedControl } from '@/design-system/primitives/projects-segmented-control'
+import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { ViewHeading } from '@/design-system/data/view-heading'
+import { Page } from '@/design-system/layout/page'
+import { buttonVariants } from '@/design-system/primitives/button'
 
 export const metadata: Metadata = { title: 'Calendar' }
 
 const VIEW_LABELS: Record<CalendarView, string> = {
-  month: 'Month',
   week: 'Week',
+  day: 'Day',
+  month: 'Month',
   list: 'List',
 }
 
@@ -40,9 +52,13 @@ const VIEW_LABELS: Record<CalendarView, string> = {
  */
 export default async function CalendarPage({ searchParams }: Props) {
   await requireAppAccess({ module: 'calendar', permission: 'projects.view' })
-  const { orgId } = await requireProjectsContext()
+  const { orgId, userId } = await requireProjectsContext()
 
-  const params = await searchParams
+  const [params, projectsResult] = await Promise.all([
+    searchParams,
+    projects.projects.list(orgId, { limit: 100 }),
+  ])
+  const projectList = projectsResult.data?.data ?? []
   const view = parseCalendarView(params.view)
   const anchor = parseCalendarTimestamp(params.from)
   const project = params.project?.trim() || null
@@ -52,86 +68,165 @@ export default async function CalendarPage({ searchParams }: Props) {
     to: parseCalendarTimestamp(params.to),
   })
 
+  const filterFields: UrlFilterField[] = [
+    {
+      kind: 'select',
+      paramKey: 'project',
+      label: 'Project',
+      defaultValue: '',
+      options: [
+        { value: '', label: 'All projects' },
+        ...projectList.map((entry) => ({ value: entry.id, label: entry.name })),
+      ],
+    },
+  ]
+  const { chips, clearHref } = buildActiveFilterChips(
+    '/calendar',
+    params,
+    filterFields,
+    { project: project ?? '' }
+  )
+
+  const today = calendarTodayUtc()
+  const nowSeconds = calendarNowUtcSeconds()
+
   return (
-    <div className="projects-page">
-      <ProjectsPageHeader
-        title="Calendar"
-        actions={
-          <ProjectsButton href="/calendar/events/new">Add event</ProjectsButton>
+    <Page>
+      <ResourceToolbar
+        titleView={
+          <ViewHeading
+            label="Calendar"
+            paramKey="view"
+            basePath="/calendar"
+            defaultValue="month"
+            value={view}
+            views={CALENDAR_VIEWS.map((option) => ({
+              value: option,
+              label: VIEW_LABELS[option],
+              href: calendarHref({
+                view: option,
+                from: window.anchor,
+                project,
+              }),
+            }))}
+          />
+        }
+        controls={
+          <>
+            <div
+              role="group"
+              aria-label="Calendar navigation"
+              className="flex items-center gap-1"
+            >
+              <Link
+                href={calendarNavHref({
+                  view,
+                  anchor: window.anchor,
+                  project,
+                  direction: 'today',
+                })}
+                className={buttonVariants({ variant: 'outline', size: 'sm' })}
+              >
+                Today
+              </Link>
+              <Link
+                href={calendarNavHref({
+                  view,
+                  anchor: window.anchor,
+                  project,
+                  direction: 'previous',
+                })}
+                aria-label="Previous period"
+                className={buttonVariants({
+                  variant: 'outline',
+                  size: 'icon-sm',
+                })}
+              >
+                <ChevronLeft aria-hidden="true" />
+              </Link>
+              <Link
+                href={calendarNavHref({
+                  view,
+                  anchor: window.anchor,
+                  project,
+                  direction: 'next',
+                })}
+                aria-label="Next period"
+                className={buttonVariants({
+                  variant: 'outline',
+                  size: 'icon-sm',
+                })}
+              >
+                <ChevronRight aria-hidden="true" />
+              </Link>
+            </div>
+
+            <nav
+              aria-label="Calendar view"
+              className="ds-segmented hidden sm:inline-flex"
+            >
+              {CALENDAR_VIEWS.map((option) => (
+                <Link
+                  key={option}
+                  href={calendarHref({
+                    view: option,
+                    from: window.anchor,
+                    project,
+                  })}
+                  data-active={option === view}
+                  aria-current={option === view ? 'page' : undefined}
+                  className="ds-segment"
+                >
+                  {VIEW_LABELS[option]}
+                </Link>
+              ))}
+            </nav>
+
+            <UrlFilterMenu
+              basePath="/calendar"
+              fields={filterFields}
+              values={{ project: project ?? '' }}
+            />
+          </>
+        }
+        primaryLabel="Add event"
+        primaryHref="/calendar/events/new"
+        filters={
+          chips.length > 0 ? (
+            <ActiveFilterChips chips={chips} clearHref={clearHref} />
+          ) : undefined
         }
       />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-1.5">
-          <ProjectsButton
-            variant="secondary"
-            size="icon"
-            href={calendarNavHref({
-              view,
-              anchor: window.anchor,
-              project,
-              direction: 'previous',
-            })}
-            aria-label="Previous period"
-          >
-            <span aria-hidden="true">‹</span>
-          </ProjectsButton>
-          <ProjectsButton
-            variant="secondary"
-            size="icon"
-            href={calendarNavHref({
-              view,
-              anchor: window.anchor,
-              project,
-              direction: 'next',
-            })}
-            aria-label="Next period"
-          >
-            <span aria-hidden="true">›</span>
-          </ProjectsButton>
-          <ProjectsButton
-            variant="secondary"
-            href={calendarNavHref({
-              view,
-              anchor: window.anchor,
-              project,
-              direction: 'today',
-            })}
-          >
-            Today
-          </ProjectsButton>
-          <h2 className="text-fg text-heading ml-2 font-medium tracking-tight">
+        <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+          <h2 className="text-fg text-heading font-medium tracking-tight">
             {calendarWindowLabel(view, window)}
           </h2>
+          {view === 'week' ? (
+            <span className="text-caption text-fg-muted tabular-nums">
+              Week {calendarIsoWeek(window.anchor)} · UTC
+            </span>
+          ) : null}
         </div>
 
-        <ProjectsSegmentedControl
-          ariaLabel="View"
-          value={view}
-          options={CALENDAR_VIEWS.map((option) => ({
-            value: option,
-            label: VIEW_LABELS[option],
-            href: calendarHref({
-              view: option,
-              from: window.anchor,
-              project,
-            }),
-          }))}
-        />
+        <CalendarLegend />
       </div>
-
-      <CalendarLegend />
 
       <Suspense fallback={<CalendarGridSkeleton />}>
         <CalendarData
           orgId={orgId}
+          userId={userId}
           view={view}
           window={window}
           project={project}
-          today={calendarTodayUtc()}
+          today={today}
+          nowSeconds={nowSeconds}
+          projectList={projectList}
+          projectsError={projectsResult.error?.message}
         />
       </Suspense>
-    </div>
+    </Page>
   )
 }
 

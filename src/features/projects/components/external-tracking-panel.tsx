@@ -3,26 +3,8 @@ import { useState } from 'react'
 import { ZodError } from 'zod'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { DropdownMenu, DropdownMenuTrigger } from '@/components/ui/components/dropdown-menu'
 import { MoreHorizontalIcon } from '@/components/ui/icons'
-import {
-  ProjectsMenuContent,
-  ProjectsMenuItem,
-} from '@/design-system/primitives/projects-menu'
-import {
-  ProjectsDialog,
-  ProjectsDialogContent,
-  ProjectsDialogDescription,
-  ProjectsDialogFooter,
-  ProjectsDialogHeader,
-  ProjectsDialogTitle,
-} from '@/design-system/overlays/projects-dialog'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsFieldLabel } from '@/design-system/primitives/projects-field-label'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
-import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
-import { StatusDot } from '@/design-system/data/status-dot'
+import { Badge } from '@/design-system/primitives/badge'
 import {
   formalIssueDocumentSchema,
   type FormalIssueDocument,
@@ -34,6 +16,25 @@ import type {
   GitHubProjectConfig,
 } from '@876/projects/external-work-items'
 import { client } from '@/lib/client'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/design-system/overlays/dropdown-menu'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/design-system/overlays/dialog'
+import { Label } from '@/design-system/forms/label'
+import { NativeSelect } from '@/design-system/forms/native-select'
+import { Input } from '@/design-system/forms/input'
+import { Textarea } from '@/design-system/forms/textarea'
+import { Button } from '@/design-system/primitives/button'
 
 const fieldLabels: Record<string, string> = {
   summary: 'Summary',
@@ -311,8 +312,8 @@ export function ExternalTrackingPanel({
               <DropdownMenuTrigger className="focus-visible:outline-info text-fg-muted hover:text-fg hover:bg-fg/[0.06] inline-flex h-7 cursor-pointer items-center gap-1 rounded-md px-2 text-xs focus-visible:outline-2 focus-visible:outline-offset-2">
                 Connect <span aria-hidden="true">⌄</span>
               </DropdownMenuTrigger>
-              <ProjectsMenuContent align="end">
-                <ProjectsMenuItem
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem
                   disabled={disabled || repositories.length === 0}
                   onClick={() => {
                     setError('')
@@ -321,16 +322,16 @@ export function ExternalTrackingPanel({
                   }}
                 >
                   Publish to GitHub
-                </ProjectsMenuItem>
-                <ProjectsMenuItem
+                </DropdownMenuItem>
+                <DropdownMenuItem
                   onClick={() => {
                     setError('')
                     setMode('link')
                   }}
                 >
                   Link existing issue
-                </ProjectsMenuItem>
-                <ProjectsMenuItem
+                </DropdownMenuItem>
+                <DropdownMenuItem
                   render={
                     <Link
                       href={`/settings/github?project=${encodeURIComponent(projectId)}`}
@@ -338,8 +339,8 @@ export function ExternalTrackingPanel({
                   }
                 >
                   Configure GitHub
-                </ProjectsMenuItem>
-              </ProjectsMenuContent>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
             </DropdownMenu>
           ) : null}
         </div>
@@ -361,12 +362,13 @@ export function ExternalTrackingPanel({
                   {link.repository} #{link.externalNumber}
                 </span>
               )}
-              <StatusDot
+              <Badge
+                variant="dot"
                 tone={link.externalState === 'closed' ? 'positive' : 'neutral'}
-                className="text-tiny shrink-0 capitalize"
+                className="text-caption shrink-0 capitalize"
               >
                 {link.externalState ?? 'Unknown'}
-              </StatusDot>
+              </Badge>
               {canEdit &&
               link.provider === 'github' &&
               link.repositoryId !== null &&
@@ -378,20 +380,20 @@ export function ExternalTrackingPanel({
                   >
                     <MoreHorizontalIcon aria-hidden="true" className="size-4" />
                   </DropdownMenuTrigger>
-                  <ProjectsMenuContent align="end">
-                    <ProjectsMenuItem
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem
                       disabled={busy}
                       onClick={() => void refresh(link)}
                     >
                       Refresh
-                    </ProjectsMenuItem>
-                    <ProjectsMenuItem
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
                       disabled={busy || disabled}
                       onClick={() => void edit(link)}
                     >
                       Update from Projects
-                    </ProjectsMenuItem>
-                    <ProjectsMenuItem
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
                       disabled={busy}
                       onClick={() =>
                         void run(async () => {
@@ -408,34 +410,34 @@ export function ExternalTrackingPanel({
                       }
                     >
                       Unlink
-                    </ProjectsMenuItem>
-                  </ProjectsMenuContent>
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
                 </DropdownMenu>
               ) : null}
             </div>
           ))}
         </div>
       )}
-      <ProjectsDialog
+      <Dialog
         open={mode !== null}
         onOpenChange={(open) => {
           if (!open) setMode(null)
         }}
       >
-        <ProjectsDialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
-          <ProjectsDialogHeader>
-            <ProjectsDialogTitle>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>
               {mode === 'link'
                 ? 'Link existing GitHub issue'
                 : mode === 'update'
                   ? 'Update GitHub issue'
                   : 'Publish to GitHub'}
-            </ProjectsDialogTitle>
-            <ProjectsDialogDescription>
+            </DialogTitle>
+            <DialogDescription>
               Review repository-facing content. Your internal description and
               Delivery records remain in Projects.
-            </ProjectsDialogDescription>
-          </ProjectsDialogHeader>
+            </DialogDescription>
+          </DialogHeader>
           {error && (
             <p role="alert" className="text-bad text-small">
               {error}
@@ -443,8 +445,8 @@ export function ExternalTrackingPanel({
           )}
           {mode !== 'update' && (
             <label className="grid gap-1.5">
-              <ProjectsFieldLabel>Repository</ProjectsFieldLabel>
-              <ProjectsNativeSelect
+              <Label>Repository</Label>
+              <NativeSelect
                 value={repositoryId}
                 onChange={(event) => {
                   setRepositoryId(event.target.value)
@@ -458,13 +460,13 @@ export function ExternalTrackingPanel({
                     {repository.name}
                   </option>
                 ))}
-              </ProjectsNativeSelect>
+              </NativeSelect>
             </label>
           )}
           {mode === 'link' ? (
             <label className="grid gap-1.5">
-              <ProjectsFieldLabel>GitHub issue number</ProjectsFieldLabel>
-              <ProjectsInput
+              <Label>GitHub issue number</Label>
+              <Input
                 type="number"
                 min={1}
                 value={number}
@@ -474,8 +476,8 @@ export function ExternalTrackingPanel({
           ) : (
             <>
               <label className="grid gap-1.5">
-                <ProjectsFieldLabel>GitHub issue type</ProjectsFieldLabel>
-                <ProjectsNativeSelect
+                <Label>GitHub issue type</Label>
+                <NativeSelect
                   value={type}
                   onChange={(event) => {
                     setType(resolveGitHubType(event.target.value))
@@ -487,11 +489,11 @@ export function ExternalTrackingPanel({
                   {['Bug', 'Feature', 'Task'].map((value) => (
                     <option key={value}>{value}</option>
                   ))}
-                </ProjectsNativeSelect>
+                </NativeSelect>
               </label>
               <label className="grid gap-1.5">
-                <ProjectsFieldLabel>Title</ProjectsFieldLabel>
-                <ProjectsInput
+                <Label>Title</Label>
+                <Input
                   value={formalTitle}
                   onChange={(event) => {
                     setFormalTitle(event.target.value)
@@ -502,13 +504,13 @@ export function ExternalTrackingPanel({
               {type ? (
                 fields[type].map((key) => (
                   <label className="grid gap-1.5" key={key}>
-                    <ProjectsFieldLabel>{fieldLabels[key]}</ProjectsFieldLabel>
+                    <Label>{fieldLabels[key]}</Label>
                     {listKeys.has(key) && (
                       <span className="text-fg-muted text-caption">
                         One result or item per line
                       </span>
                     )}
-                    <ProjectsTextarea
+                    <Textarea
                       value={values[key] ?? ''}
                       onChange={(event) => {
                         setValues({ ...values, [key]: event.target.value })
@@ -526,7 +528,7 @@ export function ExternalTrackingPanel({
             </>
           )}
           {mode === 'publish' && (
-            <ProjectsButton
+            <Button
               variant="secondary"
               disabled={busy || !repositoryId || !type}
               onClick={() =>
@@ -552,14 +554,14 @@ export function ExternalTrackingPanel({
               }
             >
               Review publication preview
-            </ProjectsButton>
+            </Button>
           )}
           {preview && mode === 'publish' && (
             <div className="space-y-3">
               <p className="text-fg text-small font-medium">
                 {preview.repository.name} · {preview.githubType}
               </p>
-              <pre className="bg-surface-2 text-fg text-caption rounded-[9px] p-3 whitespace-pre-wrap">
+              <pre className="bg-filled text-fg text-caption rounded-[9px] p-3 whitespace-pre-wrap">
                 {preview.body}
               </pre>
               <p className="text-fg-muted text-caption">
@@ -605,7 +607,7 @@ export function ExternalTrackingPanel({
                         #{candidate.number} {candidate.title} ({candidate.state}
                         )
                       </a>
-                      <ProjectsButton
+                      <Button
                         size="sm"
                         variant="secondary"
                         onClick={() => {
@@ -614,7 +616,7 @@ export function ExternalTrackingPanel({
                         }}
                       >
                         Link this issue
-                      </ProjectsButton>
+                      </Button>
                     </div>
                   ))}
                   <label className="text-fg-muted text-caption flex gap-2">
@@ -637,7 +639,7 @@ export function ExternalTrackingPanel({
               <h3 className="text-fg text-small mb-2 font-medium">
                 Current GitHub body
               </h3>
-              <pre className="bg-surface-2 text-fg text-caption rounded-[9px] p-3 whitespace-pre-wrap">
+              <pre className="bg-filled text-fg text-caption rounded-[9px] p-3 whitespace-pre-wrap">
                 {editing.remoteBody}
               </pre>
               {editing.changed && (
@@ -653,15 +655,15 @@ export function ExternalTrackingPanel({
               )}
             </div>
           )}
-          <ProjectsDialogFooter>
-            <ProjectsButton
+          <DialogFooter>
+            <Button
               variant="secondary"
               disabled={busy}
               onClick={() => setMode(null)}
             >
               Cancel
-            </ProjectsButton>
-            <ProjectsButton
+            </Button>
+            <Button
               disabled={
                 busy ||
                 (mode === 'publish' &&
@@ -685,10 +687,10 @@ export function ExternalTrackingPanel({
                   : mode === 'update'
                     ? 'Update GitHub issue'
                     : 'Publish'}
-            </ProjectsButton>
-          </ProjectsDialogFooter>
-        </ProjectsDialogContent>
-      </ProjectsDialog>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

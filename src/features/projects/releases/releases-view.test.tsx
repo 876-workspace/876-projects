@@ -207,7 +207,7 @@ describe('ReleasesView', () => {
     expect(screen.getByText('Add release comparison drawer')).toBeInTheDocument()
     expect(screen.getByText('Candidate')).toBeInTheDocument()
     expect(
-      screen.getByText('Released', { selector: '.projects-status-pill span' })
+      screen.getByText('Released', { selector: '[data-slot="badge"]' })
     ).toBeInTheDocument()
     expect(screen.getByText('cloud')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Prepare release' })).toBeVisible()

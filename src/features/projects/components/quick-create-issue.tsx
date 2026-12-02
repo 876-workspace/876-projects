@@ -6,19 +6,6 @@ import { Plus } from '@/components/ui/icons'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Issue, IssuePriority } from '@876/projects/contracts'
-
-import {
-  ProjectsDialog,
-  ProjectsDialogContent,
-  ProjectsDialogDescription,
-  ProjectsDialogFooter,
-  ProjectsDialogHeader,
-  ProjectsDialogTitle,
-} from '@/design-system/overlays/projects-dialog'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { issuesClient } from '@/lib/client'
 import {
   QUICK_CREATE_EVENT,
@@ -26,6 +13,18 @@ import {
   type QuickCreateContext,
 } from '@/lib/quick-create'
 import type { IssueSearchMatch } from '@/types/issues'
+import { Button } from '@/design-system/primitives/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/design-system/overlays/dialog'
+import { Callout } from '@/design-system/data/callout'
+import { Input } from '@/design-system/forms/input'
+import { NativeSelect } from '@/design-system/forms/native-select'
 
 type QuickCreateOptions = {
   teamId?: string | null
@@ -65,7 +64,7 @@ export function QuickCreateIssueButton({
   label?: string
 }) {
   return (
-    <ProjectsButton
+    <Button
       type="button"
       variant="secondary"
       size="sm"
@@ -73,7 +72,7 @@ export function QuickCreateIssueButton({
     >
       <Plus aria-hidden="true" />
       {label}
-    </ProjectsButton>
+    </Button>
   )
 }
 
@@ -186,8 +185,7 @@ export function QuickCreateIssueHost({
       void issuesClient
         .search({ q: duplicateQuery }, controller.signal)
         .then((result) => {
-          if (result.data)
-            setSuggestions(result.data.results.slice(0, 5))
+          if (result.data) setSuggestions(result.data.results.slice(0, 5))
         })
         .catch(() => {
           // Suggestions are advisory; a failed search never blocks create.
@@ -217,9 +215,7 @@ export function QuickCreateIssueHost({
 
   async function submit() {
     if (saving) return
-    const titles = (
-      draft.several ? draft.titles.split(/\r?\n/) : [draft.title]
-    )
+    const titles = (draft.several ? draft.titles.split(/\r?\n/) : [draft.title])
       .map((title) => title.trim())
       .filter(Boolean)
     if (titles.length === 0) return
@@ -268,26 +264,32 @@ export function QuickCreateIssueHost({
     (!draft.several || draft.titles.trim() !== '')
 
   return (
-    <ProjectsDialog open={open} onOpenChange={setOpen}>
-      <ProjectsDialogContent
-        aria-label="New issue"
-        className="sm:max-w-[520px]"
-      >
-        <ProjectsDialogHeader>
-          <ProjectsDialogTitle>New issue</ProjectsDialogTitle>
-          <ProjectsDialogDescription>
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogContent aria-label="New issue" className="sm:max-w-[520px]">
+        <DialogHeader>
+          <DialogTitle>New issue</DialogTitle>
+          <DialogDescription>
             Title first. Enter creates; open details only when needed.
-          </ProjectsDialogDescription>
-        </ProjectsDialogHeader>
+          </DialogDescription>
+        </DialogHeader>
 
         {error ? (
-          <ProjectsNotice title="The issue could not be created" description={error} />
+          <Callout
+            tone="negative"
+            role="alert"
+            label="The issue could not be created"
+          >
+            {error}
+          </Callout>
         ) : null}
         {optionsError ? (
-          <ProjectsNotice
-            title="Some issue options could not be loaded"
-            description={optionsError}
-          />
+          <Callout
+            tone="negative"
+            role="alert"
+            label="Some issue options could not be loaded"
+          >
+            {optionsError}
+          </Callout>
         ) : null}
 
         <form
@@ -298,8 +300,10 @@ export function QuickCreateIssueHost({
           }}
         >
           <label className="grid gap-1">
-            <span className="text-fg-muted text-caption font-medium">Title</span>
-            <ProjectsInput
+            <span className="text-fg-muted text-caption font-medium">
+              Title
+            </span>
+            <Input
               aria-label="Issue title"
               autoFocus
               maxLength={300}
@@ -357,7 +361,7 @@ export function QuickCreateIssueHost({
                 rows={4}
                 value={draft.titles}
                 onChange={(event) => update('titles', event.target.value)}
-                className="border-line bg-surface text-fg rounded-[9px] border px-3 py-2 text-sm"
+                className="border-line bg-raised text-fg rounded-[9px] border px-3 py-2 text-sm"
               />
             </label>
           ) : null}
@@ -368,7 +372,7 @@ export function QuickCreateIssueHost({
             </summary>
             <div className="mt-2 grid gap-2 sm:grid-cols-2">
               <Field label="Status">
-                <ProjectsNativeSelect
+                <NativeSelect
                   aria-label="Status"
                   value={draft.status}
                   onChange={(event) => update('status', event.target.value)}
@@ -382,10 +386,10 @@ export function QuickCreateIssueHost({
                         {state.name}
                       </option>
                     ))}
-                </ProjectsNativeSelect>
+                </NativeSelect>
               </Field>
               <Field label="Priority">
-                <ProjectsNativeSelect
+                <NativeSelect
                   aria-label="Priority"
                   value={draft.priority}
                   onChange={(event) =>
@@ -398,10 +402,10 @@ export function QuickCreateIssueHost({
                   <option value="high">High</option>
                   <option value="medium">Medium</option>
                   <option value="low">Low</option>
-                </ProjectsNativeSelect>
+                </NativeSelect>
               </Field>
               <Field label="Assignee">
-                <ProjectsNativeSelect
+                <NativeSelect
                   aria-label="Assignee"
                   value={draft.assigneeUserId}
                   onChange={(event) =>
@@ -415,10 +419,10 @@ export function QuickCreateIssueHost({
                       {member.label}
                     </option>
                   ))}
-                </ProjectsNativeSelect>
+                </NativeSelect>
               </Field>
               <Field label="Project">
-                <ProjectsNativeSelect
+                <NativeSelect
                   aria-label="Project"
                   value={draft.projectId}
                   onChange={(event) => update('projectId', event.target.value)}
@@ -430,10 +434,10 @@ export function QuickCreateIssueHost({
                       {project.name}
                     </option>
                   ))}
-                </ProjectsNativeSelect>
+                </NativeSelect>
               </Field>
               <Field label="Due date">
-                <ProjectsInput
+                <Input
                   type="date"
                   aria-label="Due date"
                   value={draft.dueDate}
@@ -441,7 +445,7 @@ export function QuickCreateIssueHost({
                 />
               </Field>
               <Field label="Estimate">
-                <ProjectsInput
+                <Input
                   type="number"
                   min={0}
                   max={100}
@@ -451,7 +455,7 @@ export function QuickCreateIssueHost({
                 />
               </Field>
               <Field label="Parent">
-                <ProjectsInput
+                <Input
                   aria-label="Parent issue"
                   value={draft.parentIssueId}
                   onChange={(event) =>
@@ -479,34 +483,29 @@ export function QuickCreateIssueHost({
             </div>
           </details>
 
-          <ProjectsDialogFooter>
-            <ProjectsButton
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={discard}
-            >
+          <DialogFooter>
+            <Button type="button" variant="ghost" size="sm" onClick={discard}>
               Discard draft
-            </ProjectsButton>
-            <ProjectsButton
+            </Button>
+            <Button
               type="button"
               variant="secondary"
               size="sm"
               onClick={() => setOpen(false)}
             >
               Cancel
-            </ProjectsButton>
-            <ProjectsButton type="submit" size="sm" disabled={!canSubmit}>
+            </Button>
+            <Button type="submit" size="sm" disabled={!canSubmit}>
               {saving
                 ? 'Creating…'
                 : draft.several
                   ? 'Create issues'
                   : 'Create issue'}
-            </ProjectsButton>
-          </ProjectsDialogFooter>
+            </Button>
+          </DialogFooter>
         </form>
-      </ProjectsDialogContent>
-    </ProjectsDialog>
+      </DialogContent>
+    </Dialog>
   )
 }
 

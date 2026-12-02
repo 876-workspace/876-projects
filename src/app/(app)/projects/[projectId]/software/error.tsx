@@ -1,6 +1,6 @@
 'use client'
-
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
+import { Page, PageTitle } from '@/design-system/layout/page'
+import { Button } from '@/design-system/primitives/button'
 
 export default function SoftwareError({
   error,
@@ -10,18 +10,18 @@ export default function SoftwareError({
   retry: () => void
 }) {
   return (
-    <div className="projects-page">
+    <Page>
       <div className="flex max-w-xl flex-col gap-3 py-12">
-        <h1 className="projects-page-title">Software could not be shown</h1>
+        <PageTitle>Software could not be shown</PageTitle>
         <p className="text-fg-muted text-small">
           {error.message || 'This page could not be rendered.'}
         </p>
         <div>
-          <ProjectsButton type="button" onClick={retry}>
+          <Button type="button" onClick={retry}>
             Try again
-          </ProjectsButton>
+          </Button>
         </div>
       </div>
-    </div>
+    </Page>
   )
 }

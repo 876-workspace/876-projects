@@ -91,7 +91,7 @@ export function SearchableSelect({
         aria-label={ariaLabel}
         data-placeholder={value === '' ? '' : undefined}
         className={cn(
-          "border-line-strong bg-raised focus-visible:border-accent-solid focus-visible:ring-(--projects-focus) aria-invalid:border-bad aria-invalid:ring-bad/25 data-placeholder:text-fg-faint flex h-(--projects-control) w-full items-center justify-between gap-1.5 rounded-control border py-2 pr-2 pl-2.5 text-body whitespace-nowrap shadow-control transition-[color,box-shadow] outline-none focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:ring-2 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+          "border-line-strong bg-raised focus-visible:border-accent-solid focus-visible:ring-(--console-focus) aria-invalid:border-bad aria-invalid:ring-bad/25 data-placeholder:text-fg-faint flex h-(--console-control) w-full items-center justify-between gap-1.5 rounded-control border py-2 pr-2 pl-2.5 text-body whitespace-nowrap shadow-control transition-[color,box-shadow] outline-none focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:ring-2 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
           className
         )}
       >

@@ -6,11 +6,16 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
+import {
+  Page,
+  PageBack,
+  PageHeader,
+  PageTitle,
+} from '@/design-system/layout/page'
 import { loadPlanPhases } from '@/features/projects/plans/phases/load-phases'
 import { PlanPhasesView } from '@/features/projects/plans/phases/plan-phases-view'
+import { Callout } from '@/design-system/data/callout'
+import { Skeleton } from '@/design-system/data/skeleton'
 
 export const metadata: Metadata = { title: 'Plan phases' }
 
@@ -26,10 +31,13 @@ async function PhasesData({
   const result = await loadPlanPhases(projects, orgId, planId)
   if (!result.ok)
     return (
-      <ProjectsNotice
-        title="The phases could not be loaded"
-        description={result.message}
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="The phases could not be loaded"
+      >
+        {result.message}
+      </Callout>
     )
   return <PlanPhasesView context={result.context} projectId={projectId} />
 }
@@ -42,28 +50,30 @@ export default async function PlanPhasesPage({
   await requireAppAccess({ module: 'delivery', permission: 'projects.view' })
   const { orgId } = await requireProjectsContext()
   const { projectId, planId } = await params
+  const planHref = `/projects/${encodeURIComponent(projectId)}/plans/${encodeURIComponent(planId)}`
   return (
-    <div className="projects-page">
-      <ProjectsPageHeader
-        eyebrow={
+    <Page>
+      <PageBack href={planHref} label="Plan" />
+      <PageHeader>
+        <p className="text-fg-muted text-caption font-medium max-md:hidden">
           <Link
-            href={`/projects/${encodeURIComponent(projectId)}/plans/${encodeURIComponent(planId)}`}
+            href={planHref}
             className="hover:text-fg inline-flex min-h-11 items-center"
           >
             Plan
           </Link>
-        }
-        title="Phases"
-      />
+        </p>
+        <PageTitle>Phases</PageTitle>
+      </PageHeader>
       <Suspense
         fallback={
           <div role="status" aria-label="Loading phases">
-            <ProjectsSkeleton className="h-64" />
+            <Skeleton className="h-64" />
           </div>
         }
       >
         <PhasesData orgId={orgId} projectId={projectId} planId={planId} />
       </Suspense>
-    </div>
+    </Page>
   )
 }

@@ -14,8 +14,9 @@ import {
   AvatarImage,
 } from '@/components/ui/components/avatar'
 import { ChevronLeft, EllipsisHorizontalIcon } from '@/components/ui/icons'
-import { isActiveProjectsPath } from '@/design-system/layout/nav-path'
+import { isActiveProjectsPath } from './nav-active.js'
 import type { CreateAction } from '@/lib/auth/create-actions'
+import { PhoneTitleBar } from '@/design-system/layout/phone-title-bar'
 
 import { AccountSheet, getInitials } from './account-sheet.js'
 import {
@@ -27,7 +28,6 @@ import {
 } from './bottom-sheet.js'
 import { NavIcon } from './nav-icons.js'
 import { PhoneSearch } from './phone-search.js'
-import { PhoneTitleBar } from './phone-title-bar.js'
 import { useShellChrome } from './shell-chrome.js'
 
 /** Maximum primary destinations in the phone tab bar before More. */
@@ -57,7 +57,7 @@ const DOCK_LABEL_MAX = 9
 
 /** Shared plain sidebar-style row styling for links inside the More sheet. */
 const MORE_NAV_ROW_CLASS =
-  'projects-nav-item [&:not([aria-current=page])_svg]:text-fg-muted h-12 gap-3 px-3 text-[15px] [&_svg]:size-5'
+  'ds-nav-item [&:not([aria-current=page])_svg]:text-fg-muted h-12 gap-3 px-3 text-[15px] [&_svg]:size-5'
 
 function prettyGroupLabel(key: string): string {
   return key
@@ -290,7 +290,7 @@ export function MobileDock({
           href={back.href}
           aria-label={`Back to ${back.label}`}
           data-slot="context-back"
-          className="projects-phone-back focus-visible:outline-info focus-visible:outline-2 focus-visible:outline-offset-2 sm:hidden"
+          className="ds-back md:hidden"
         >
           <ChevronLeft aria-hidden="true" className="size-5" />
         </Link>
@@ -298,8 +298,8 @@ export function MobileDock({
 
       <PhoneTitleBar />
 
-      <div data-slot="mobile-dock" className="projects-dock-bar sm:hidden">
-        <nav aria-label="Projects navigation" className="projects-dock">
+      <div data-slot="mobile-dock" className="ds-dock-bar md:hidden">
+        <nav aria-label="Projects navigation" className="ds-dock">
           {tabs.map((entry) => {
             const count = badges[entry.key] ?? 0
             return (
@@ -307,13 +307,13 @@ export function MobileDock({
                 key={entry.key}
                 href={entry.href}
                 aria-current={entry === activeTab ? 'page' : undefined}
-                className="projects-dock-tab focus-visible:outline-info focus-visible:outline-2 focus-visible:outline-offset-1"
+                className="ds-dock-tab outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus)"
               >
                 <NavIcon icon={entry.icon} className="size-6 shrink-0" />
                 <span className="whitespace-nowrap">{dockLabel(entry)}</span>
                 {count > 0 ? (
                   <span
-                    className="projects-dock-badge"
+                    className="ds-dock-badge"
                     aria-label={`${count} waiting`}
                   >
                     {formatBadgeCount(count)}
@@ -327,7 +327,7 @@ export function MobileDock({
             <BottomSheetTrigger
               aria-label="More"
               data-active={!activeTab}
-              className="projects-dock-tab focus-visible:outline-info focus-visible:outline-2 focus-visible:outline-offset-1"
+              className="ds-dock-tab outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus)"
             >
               <EllipsisHorizontalIcon
                 aria-hidden="true"
@@ -336,7 +336,7 @@ export function MobileDock({
               <span>More</span>
               {moreWaitingCount > 0 ? (
                 <span
-                  className="projects-dock-badge"
+                  className="ds-dock-badge"
                   aria-label={`${moreWaitingCount} waiting`}
                 >
                   {formatBadgeCount(moreWaitingCount)}
@@ -344,9 +344,9 @@ export function MobileDock({
               ) : null}
             </BottomSheetTrigger>
 
-            <BottomSheetContent className="pb-[calc(var(--projects-phone-safe-bottom)+16px)]">
+            <BottomSheetContent className="pb-[calc(var(--console-safe-bottom)+16px)]">
               <div className="px-5 pt-6 pb-2">
-                <BottomSheetTitle className="projects-page-title">
+                <BottomSheetTitle className="text-title text-fg">
                   More
                 </BottomSheetTitle>
                 <BottomSheetDescription className="sr-only">

@@ -157,7 +157,7 @@ export function CompactUserMenu({
         <PopoverTrigger
           aria-label="Open account menu"
           className={cn(
-            'focus-visible:ring-(--projects-focus) hover:bg-hover data-popup-open:bg-hover flex size-9 items-center justify-center rounded-lg transition-colors focus-visible:ring-2 focus-visible:outline-hidden',
+            'focus-visible:ring-(--console-focus) hover:bg-hover data-popup-open:bg-hover flex size-9 items-center justify-center rounded-lg transition-colors focus-visible:ring-2 focus-visible:outline-hidden',
             className
           )}
         >

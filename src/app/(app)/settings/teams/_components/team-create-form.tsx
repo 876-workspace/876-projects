@@ -3,12 +3,11 @@
 import type { ClientAppError } from '@876/projects/shared/core/client/index'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
-
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { request } from '@/lib/client/request'
+import { Card, CardContent } from '@/design-system/data/card'
+import { Callout } from '@/design-system/data/callout'
+import { Input } from '@/design-system/forms/input'
+import { Button } from '@/design-system/primitives/button'
 
 function slugFor(value: string) {
   return value
@@ -65,63 +64,93 @@ export function TeamCreateForm() {
   }
 
   return (
-    <ProjectsCard>
-      <form onSubmit={onSubmit} className="flex flex-col gap-4">
-        <div>
-          <h2 className="text-fg text-small font-semibold">Create an Open Team</h2>
-          <p className="text-fg-muted text-caption mt-1">
-            New Teams start Open. Closed and Private access will be available after organization-wide access checks are enabled.
-          </p>
-        </div>
-        {error ? <ProjectsNotice title="Team not created" description={error.message} /> : null}
-        {created ? <p role="status" className="text-good text-caption">Team created.</p> : null}
-        <div className="grid gap-4 sm:grid-cols-3">
-          <div className="flex min-w-0 flex-col gap-1.5">
-            <label htmlFor="team-name" className="text-fg text-caption font-medium">Name</label>
-            <ProjectsInput
-              id="team-name"
-              value={name}
-              onChange={(event) => {
-                const next = event.target.value
-                setName(next)
-                setSlug(slugFor(next))
-                setKey(keyFor(next))
-              }}
-              maxLength={120}
-              required
-            />
+    <Card>
+      <CardContent>
+        <form onSubmit={onSubmit} className="flex flex-col gap-4">
+          <div>
+            <h2 className="text-fg text-small font-semibold">
+              Create an Open Team
+            </h2>
+            <p className="text-fg-muted text-caption mt-1">
+              New Teams start Open. Closed and Private access will be available
+              after organization-wide access checks are enabled.
+            </p>
           </div>
-          <div className="flex min-w-0 flex-col gap-1.5">
-            <label htmlFor="team-key" className="text-fg text-caption font-medium">Issue key</label>
-            <ProjectsInput
-              id="team-key"
-              value={key}
-              onChange={(event) => setKey(event.target.value.toUpperCase())}
-              minLength={2}
-              maxLength={10}
-              pattern="[A-Z][A-Z0-9]{1,9}"
-              required
-            />
-            <span className="text-fg-muted text-caption">2–10 uppercase letters or numbers</span>
+          {error ? (
+            <Callout tone="negative" role="alert" label="Team not created">
+              {error.message}
+            </Callout>
+          ) : null}
+          {created ? (
+            <p role="status" className="text-good text-caption">
+              Team created.
+            </p>
+          ) : null}
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <label
+                htmlFor="team-name"
+                className="text-fg text-caption font-medium"
+              >
+                Name
+              </label>
+              <Input
+                id="team-name"
+                value={name}
+                onChange={(event) => {
+                  const next = event.target.value
+                  setName(next)
+                  setSlug(slugFor(next))
+                  setKey(keyFor(next))
+                }}
+                maxLength={120}
+                required
+              />
+            </div>
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <label
+                htmlFor="team-key"
+                className="text-fg text-caption font-medium"
+              >
+                Issue key
+              </label>
+              <Input
+                id="team-key"
+                value={key}
+                onChange={(event) => setKey(event.target.value.toUpperCase())}
+                minLength={2}
+                maxLength={10}
+                pattern="[A-Z][A-Z0-9]{1,9}"
+                required
+              />
+              <span className="text-fg-muted text-caption">
+                2–10 uppercase letters or numbers
+              </span>
+            </div>
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <label
+                htmlFor="team-slug"
+                className="text-fg text-caption font-medium"
+              >
+                URL slug
+              </label>
+              <Input
+                id="team-slug"
+                value={slug}
+                onChange={(event) => setSlug(slugFor(event.target.value))}
+                maxLength={120}
+                pattern="[a-z0-9]+(-[a-z0-9]+)*"
+                required
+              />
+            </div>
           </div>
-          <div className="flex min-w-0 flex-col gap-1.5">
-            <label htmlFor="team-slug" className="text-fg text-caption font-medium">URL slug</label>
-            <ProjectsInput
-              id="team-slug"
-              value={slug}
-              onChange={(event) => setSlug(slugFor(event.target.value))}
-              maxLength={120}
-              pattern="[a-z0-9]+(-[a-z0-9]+)*"
-              required
-            />
+          <div>
+            <Button type="submit" disabled={pending || !name.trim()}>
+              {pending ? 'Creating…' : 'Create Team'}
+            </Button>
           </div>
-        </div>
-        <div>
-          <ProjectsButton type="submit" disabled={pending || !name.trim()}>
-            {pending ? 'Creating…' : 'Create Team'}
-          </ProjectsButton>
-        </div>
-      </form>
-    </ProjectsCard>
+        </form>
+      </CardContent>
+    </Card>
   )
 }

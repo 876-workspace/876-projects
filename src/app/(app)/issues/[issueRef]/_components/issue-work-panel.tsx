@@ -4,10 +4,8 @@ import Link from 'next/link'
 import type { Issue } from '@876/projects/contracts'
 import { useState } from 'react'
 
-import {
-  ProjectsIssueRefRow,
-  ProjectsRailSection,
-} from '@/design-system/layout/projects-rail'
+import { RailSection } from '@/components/patterns/rail-section'
+import { IssueRefRow } from '@/features/projects/components/issue-ref-row'
 import { GOAL_LOWER, GOAL_SINGULAR } from '@/lib/goal-term'
 
 export function IssueWorkPanel({
@@ -36,7 +34,7 @@ export function IssueWorkPanel({
   const visibleSubIssues = showAll ? subIssues : subIssues.slice(0, 5)
 
   return (
-    <ProjectsRailSection
+    <RailSection
       title="Work"
       summary={summary}
       defaultOpen={Boolean(parentIssue || (subIssues.length && !isContainer))}
@@ -75,7 +73,7 @@ export function IssueWorkPanel({
               aria-valuemin={0}
               aria-valuemax={subIssues.length}
               aria-valuenow={completed}
-              className="bg-surface-2 h-1.5 overflow-hidden rounded-full"
+              className="bg-filled h-1.5 overflow-hidden rounded-full"
             >
               <div
                 className="bg-good h-full rounded-full"
@@ -85,7 +83,7 @@ export function IssueWorkPanel({
             <p className="text-fg-muted text-xs">{summary}</p>
             <div className="space-y-0.5">
               {visibleSubIssues.map((subIssue) => (
-                <ProjectsIssueRefRow
+                <IssueRefRow
                   key={subIssue.id}
                   identifier={subIssue.identifier}
                   title={subIssue.title}
@@ -121,6 +119,6 @@ export function IssueWorkPanel({
           </Link>
         ) : null}
       </div>
-    </ProjectsRailSection>
+    </RailSection>
   )
 }

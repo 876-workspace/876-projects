@@ -4,22 +4,8 @@ import Link from 'next/link'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { DocsNavPage } from '@876/projects/contracts'
 
-import { StatusDot } from '@/design-system/data/status-dot'
-import {
-  ProjectsDialog,
-  ProjectsDialogContent,
-  ProjectsDialogDescription,
-  ProjectsDialogFooter,
-  ProjectsDialogHeader,
-  ProjectsDialogTitle,
-} from '@/design-system/overlays/projects-dialog'
-import {
-  ProjectsButton,
-  projectsButtonClass,
-} from '@/design-system/primitives/projects-button'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { Badge } from '@/design-system/primitives/badge'
+import { buttonVariants } from '@/design-system/primitives/button'
 import { cn } from '@/lib/utils'
 
 import {
@@ -32,6 +18,23 @@ import {
   type DocsBulkBatchOutcome,
 } from '../docs-bulk-contracts.js'
 import { docsPageHref } from '../docs-tree.js'
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
+import { Button } from '@/design-system/primitives/button'
+import { Callout } from '@/design-system/data/callout'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/design-system/overlays/dialog'
 
 export type DocsBulkActionsProps = {
   projectId: string
@@ -84,7 +87,8 @@ function buildResultSummary(outcome: DocsBulkBatchOutcome): string {
   } else {
     parts.push(`Deleted ${pluralPages(outcome.updated.length)} permanently`)
   }
-  if (outcome.missing.length > 0) parts.push(`${outcome.missing.length} missing`)
+  if (outcome.missing.length > 0)
+    parts.push(`${outcome.missing.length} missing`)
   if (outcome.unchanged.length > 0) {
     parts.push(
       outcome.action === 'archive'
@@ -344,350 +348,360 @@ function DocsBulkActionsPanel({
 
   return (
     <section aria-labelledby={headingId}>
-      <ProjectsCard>
-        <ProjectsSectionHeading
-          id={headingId}
-          title="Pages"
-          detail={detailText}
-        />
-
-        <div className="border-line flex flex-wrap items-center justify-between gap-3 border-b pb-3">
-          <div className="flex flex-wrap items-center gap-4">
-            <label
-              htmlFor={selectAllId}
-              className="text-fg text-small inline-flex cursor-pointer items-center gap-2 select-none"
-            >
-              <input
-                ref={selectAllRef}
-                id={selectAllId}
-                type="checkbox"
-                checked={allSelected}
-                disabled={pages.length === 0}
-                aria-disabled={busy || loadingPages || undefined}
-                onChange={toggleSelectAll}
-                className={checkboxClass}
-              />
-              <span>Select all</span>
-            </label>
-
-            <label
-              htmlFor={showArchivedId}
-              className="text-fg text-small inline-flex cursor-pointer items-center gap-2 select-none"
-            >
-              <input
-                ref={showArchivedRef}
-                id={showArchivedId}
-                type="checkbox"
-                checked={showArchived}
-                aria-disabled={busy || loadingPages || undefined}
-                onChange={(event) =>
-                  void handleToggleShowArchived(event.currentTarget.checked)
-                }
-                className={checkboxClass}
-              />
-              <span>Show archived</span>
-            </label>
-
-            <span
-              className="text-fg-muted text-caption tabular-nums"
-              aria-live="polite"
-            >
-              {loadingPages
-                ? 'Loading pages…'
-                : batchProgress && batchProgress.totalBatches > 1
-                  ? `Batch ${batchProgress.completedBatches} of ${batchProgress.totalBatches}…`
-                  : `${selectedCount} selected`}
-            </span>
-          </div>
-
-          <div
-            className="flex flex-wrap items-center gap-2"
-            role="group"
-            aria-label="Bulk page actions"
-          >
-            <ProjectsButton
-              variant="secondary"
-              size="sm"
-              disabled={selectedActiveCount === 0}
-              aria-disabled={busy || loadingPages || undefined}
-              onClick={() => {
-                if (busy || loadingPages) return
-                void runBulkAction('archive')
-              }}
-            >
-              {busyAction === 'archive' ? 'Archiving…' : 'Archive'}
-            </ProjectsButton>
-
-            <ProjectsButton
-              variant="secondary"
-              size="sm"
-              disabled={selectedArchivedCount === 0}
-              aria-disabled={busy || loadingPages || undefined}
-              onClick={() => {
-                if (busy || loadingPages) return
-                void runBulkAction('restore')
-              }}
-            >
-              {busyAction === 'restore' ? 'Restoring…' : 'Restore'}
-            </ProjectsButton>
-
-            <button
-              ref={deleteTriggerRef}
-              type="button"
-              disabled={selectedCount === 0}
-              aria-disabled={busy || loadingPages || undefined}
-              onClick={() => {
-                if (busy || loadingPages) return
-                setConfirmDeleteOpen(true)
-              }}
-              className={cn(
-                projectsButtonClass('outline', 'sm'),
-                'border-bad/40 text-bad hover:bg-bad-soft hover:border-bad/60'
-              )}
-            >
-              Delete permanently
-            </button>
-          </div>
-        </div>
-
-        {loadError ? (
-          <div className="mt-3">
-            <ProjectsNotice
-              tone="error"
-              title="Docs pages could not be loaded"
-              description={loadError}
-            />
-          </div>
-        ) : null}
-
-        {lastResult ? (
-          <div
-            ref={resultRegionRef}
-            tabIndex={-1}
-            role="status"
-            aria-live="polite"
-            className="border-line bg-surface mt-3 rounded-lg border p-3 outline-none focus-visible:outline-info focus-visible:outline-2 focus-visible:outline-offset-2"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-fg text-small font-medium">
-                {buildResultSummary(lastResult.outcome)}
-              </p>
-              <ProjectsButton
-                variant="ghost"
-                size="sm"
-                onClick={() => setLastResult(null)}
+      <Card>
+        <CardHeader>
+          <CardTitle role="heading" aria-level={2} id={headingId}>
+            Pages
+          </CardTitle>
+          <CardDescription>{detailText}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="border-line flex flex-wrap items-center justify-between gap-3 border-b pb-3">
+            <div className="flex flex-wrap items-center gap-4">
+              <label
+                htmlFor={selectAllId}
+                className="text-fg text-small inline-flex cursor-pointer items-center gap-2 select-none"
               >
-                Dismiss
-              </ProjectsButton>
+                <input
+                  ref={selectAllRef}
+                  id={selectAllId}
+                  type="checkbox"
+                  checked={allSelected}
+                  disabled={pages.length === 0}
+                  aria-disabled={busy || loadingPages || undefined}
+                  onChange={toggleSelectAll}
+                  className={checkboxClass}
+                />
+                <span>Select all</span>
+              </label>
+
+              <label
+                htmlFor={showArchivedId}
+                className="text-fg text-small inline-flex cursor-pointer items-center gap-2 select-none"
+              >
+                <input
+                  ref={showArchivedRef}
+                  id={showArchivedId}
+                  type="checkbox"
+                  checked={showArchived}
+                  aria-disabled={busy || loadingPages || undefined}
+                  onChange={(event) =>
+                    void handleToggleShowArchived(event.currentTarget.checked)
+                  }
+                  className={checkboxClass}
+                />
+                <span>Show archived</span>
+              </label>
+
+              <span
+                className="text-fg-muted text-caption tabular-nums"
+                aria-live="polite"
+              >
+                {loadingPages
+                  ? 'Loading pages…'
+                  : batchProgress && batchProgress.totalBatches > 1
+                    ? `Batch ${batchProgress.completedBatches} of ${batchProgress.totalBatches}…`
+                    : `${selectedCount} selected`}
+              </span>
             </div>
-            {lastResult.outcome.error ? (
-              <p role="alert" className="text-bad text-caption mt-1">
-                {lastResult.outcome.error.message}
-              </p>
-            ) : null}
-            <ul
-              aria-label="Bulk action results"
-              className="divide-line mt-2 max-h-60 divide-y overflow-y-auto"
+
+            <div
+              className="flex flex-wrap items-center gap-2"
+              role="group"
+              aria-label="Bulk page actions"
             >
-              {lastResult.outcome.updated.map((id) => {
-                const meta = lastResult.pageMeta[id]
-                return (
-                  <li
-                    key={`updated:${id}`}
-                    data-result="updated"
-                    className="flex flex-wrap items-center justify-between gap-2 py-1.5 text-small"
-                  >
-                    <span className="min-w-0 truncate">
-                      <span className="text-fg font-medium">
-                        {meta?.title ?? id}
-                      </span>
-                      {meta ? (
-                        <span className="text-fg-muted text-caption ml-2 font-mono">
-                          {meta.key}
-                        </span>
-                      ) : null}
-                    </span>
-                    <StatusDot tone="positive">
-                      {actionPastTense(lastResult.outcome.action)}
-                    </StatusDot>
-                  </li>
-                )
-              })}
-              {lastResult.outcome.missing.map((id) => {
-                const meta = lastResult.pageMeta[id]
-                return (
-                  <li
-                    key={`missing:${id}`}
-                    data-result="missing"
-                    className="flex flex-wrap items-center justify-between gap-2 py-1.5 text-small"
-                  >
-                    <span className="min-w-0 truncate">
-                      <span className="text-fg font-medium">
-                        {meta?.title ?? id}
-                      </span>
-                      {meta ? (
-                        <span className="text-fg-muted text-caption ml-2 font-mono">
-                          {meta.key}
-                        </span>
-                      ) : null}
-                    </span>
-                    <StatusDot tone="warning">Missing</StatusDot>
-                  </li>
-                )
-              })}
-              {lastResult.outcome.unchanged.map((id) => {
-                const meta = lastResult.pageMeta[id]
-                return (
-                  <li
-                    key={`unchanged:${id}`}
-                    data-result="unchanged"
-                    className="flex flex-wrap items-center justify-between gap-2 py-1.5 text-small"
-                  >
-                    <span className="min-w-0 truncate">
-                      <span className="text-fg font-medium">
-                        {meta?.title ?? id}
-                      </span>
-                      {meta ? (
-                        <span className="text-fg-muted text-caption ml-2 font-mono">
-                          {meta.key}
-                        </span>
-                      ) : null}
-                    </span>
-                    <StatusDot tone="neutral">
-                      {lastResult.outcome.action === 'archive'
-                        ? 'Already archived'
-                        : 'Already active'}
-                    </StatusDot>
-                  </li>
-                )
-              })}
-              {lastResult.outcome.failed.map((id) => {
-                const meta = lastResult.pageMeta[id]
-                return (
-                  <li
-                    key={`failed:${id}`}
-                    data-result="failed"
-                    className="flex flex-wrap items-center justify-between gap-2 py-1.5 text-small"
-                  >
-                    <span className="min-w-0 truncate">
-                      <span className="text-fg font-medium">
-                        {meta?.title ?? id}
-                      </span>
-                      {meta ? (
-                        <span className="text-fg-muted text-caption ml-2 font-mono">
-                          {meta.key}
-                        </span>
-                      ) : null}
-                    </span>
-                    <StatusDot tone="negative">Failed</StatusDot>
-                  </li>
-                )
-              })}
-            </ul>
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={selectedActiveCount === 0}
+                aria-disabled={busy || loadingPages || undefined}
+                onClick={() => {
+                  if (busy || loadingPages) return
+                  void runBulkAction('archive')
+                }}
+              >
+                {busyAction === 'archive' ? 'Archiving…' : 'Archive'}
+              </Button>
+
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={selectedArchivedCount === 0}
+                aria-disabled={busy || loadingPages || undefined}
+                onClick={() => {
+                  if (busy || loadingPages) return
+                  void runBulkAction('restore')
+                }}
+              >
+                {busyAction === 'restore' ? 'Restoring…' : 'Restore'}
+              </Button>
+
+              <button
+                ref={deleteTriggerRef}
+                type="button"
+                disabled={selectedCount === 0}
+                aria-disabled={busy || loadingPages || undefined}
+                onClick={() => {
+                  if (busy || loadingPages) return
+                  setConfirmDeleteOpen(true)
+                }}
+                className={cn(
+                  buttonVariants({ variant: 'outline', size: 'sm' }),
+                  'border-bad/40 text-bad hover:bg-bad-soft hover:border-bad/60'
+                )}
+              >
+                Delete permanently
+              </button>
+            </div>
           </div>
-        ) : null}
 
-        <div aria-busy={loadingPages || busy}>
-          {pages.length === 0 ? (
-            <p className="text-fg-muted text-small py-8">
-              {showArchived
-                ? 'No documentation pages found.'
-                : 'No active documentation pages.'}
-            </p>
-          ) : (
-            <ul
-              aria-label="Documentation pages"
-              className="divide-line mt-1 divide-y"
+          {loadError ? (
+            <div className="mt-3">
+              <Callout
+                tone="negative"
+                role="alert"
+                label="Docs pages could not be loaded"
+              >
+                {loadError}
+              </Callout>
+            </div>
+          ) : null}
+
+          {lastResult ? (
+            <div
+              ref={resultRegionRef}
+              tabIndex={-1}
+              role="status"
+              aria-live="polite"
+              className="border-line bg-raised focus-visible:outline-info mt-3 rounded-lg border p-3 outline-none focus-visible:outline-2 focus-visible:outline-offset-2"
             >
-              {pages.map((page) => {
-                const archived = isDocsPageArchived(page)
-                const checked = selectedIds.has(page.id)
-                const checkboxId = `${idPrefix}-page-${page.id}`
-                return (
-                  <li
-                    key={page.id}
-                    data-page-id={page.id}
-                    data-archived={archived ? 'true' : 'false'}
-                    className={cn(
-                      'flex flex-wrap items-start justify-between gap-3 px-2 py-3',
-                      archived && 'bg-sunken/40'
-                    )}
-                  >
-                    <div className="flex min-w-0 items-start gap-3">
-                      <input
-                        id={checkboxId}
-                        type="checkbox"
-                        checked={checked}
-                        aria-disabled={busy || loadingPages || undefined}
-                        onChange={() => toggleRow(page.id)}
-                        className={cn(checkboxClass, 'mt-0.5')}
-                      />
-                      <label htmlFor={checkboxId} className="sr-only">
-                        Select {page.title}
-                      </label>
-                      <div className="min-w-0">
-                        {archived ? (
-                          <span className="text-fg-muted text-small block font-medium line-through">
-                            {page.title}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-fg text-small font-medium">
+                  {buildResultSummary(lastResult.outcome)}
+                </p>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setLastResult(null)}
+                >
+                  Dismiss
+                </Button>
+              </div>
+              {lastResult.outcome.error ? (
+                <p role="alert" className="text-bad text-caption mt-1">
+                  {lastResult.outcome.error.message}
+                </p>
+              ) : null}
+              <ul
+                aria-label="Bulk action results"
+                className="divide-line mt-2 max-h-60 divide-y overflow-y-auto"
+              >
+                {lastResult.outcome.updated.map((id) => {
+                  const meta = lastResult.pageMeta[id]
+                  return (
+                    <li
+                      key={`updated:${id}`}
+                      data-result="updated"
+                      className="text-small flex flex-wrap items-center justify-between gap-2 py-1.5"
+                    >
+                      <span className="min-w-0 truncate">
+                        <span className="text-fg font-medium">
+                          {meta?.title ?? id}
+                        </span>
+                        {meta ? (
+                          <span className="text-fg-muted text-caption ml-2 font-mono">
+                            {meta.key}
                           </span>
-                        ) : (
-                          <Link
-                            href={docsPageHref(base, page.key)}
-                            className={cn(linkClass, 'text-small block')}
-                          >
-                            {page.title}
-                          </Link>
-                        )}
-                        <p className="text-fg-muted text-caption mt-0.5 font-mono break-all">
-                          {page.key}
-                        </p>
+                        ) : null}
+                      </span>
+                      <Badge variant="dot" tone="positive">
+                        {actionPastTense(lastResult.outcome.action)}
+                      </Badge>
+                    </li>
+                  )
+                })}
+                {lastResult.outcome.missing.map((id) => {
+                  const meta = lastResult.pageMeta[id]
+                  return (
+                    <li
+                      key={`missing:${id}`}
+                      data-result="missing"
+                      className="text-small flex flex-wrap items-center justify-between gap-2 py-1.5"
+                    >
+                      <span className="min-w-0 truncate">
+                        <span className="text-fg font-medium">
+                          {meta?.title ?? id}
+                        </span>
+                        {meta ? (
+                          <span className="text-fg-muted text-caption ml-2 font-mono">
+                            {meta.key}
+                          </span>
+                        ) : null}
+                      </span>
+                      <Badge variant="dot" tone="warning">
+                        Missing
+                      </Badge>
+                    </li>
+                  )
+                })}
+                {lastResult.outcome.unchanged.map((id) => {
+                  const meta = lastResult.pageMeta[id]
+                  return (
+                    <li
+                      key={`unchanged:${id}`}
+                      data-result="unchanged"
+                      className="text-small flex flex-wrap items-center justify-between gap-2 py-1.5"
+                    >
+                      <span className="min-w-0 truncate">
+                        <span className="text-fg font-medium">
+                          {meta?.title ?? id}
+                        </span>
+                        {meta ? (
+                          <span className="text-fg-muted text-caption ml-2 font-mono">
+                            {meta.key}
+                          </span>
+                        ) : null}
+                      </span>
+                      <Badge variant="dot" tone="neutral">
+                        {lastResult.outcome.action === 'archive'
+                          ? 'Already archived'
+                          : 'Already active'}
+                      </Badge>
+                    </li>
+                  )
+                })}
+                {lastResult.outcome.failed.map((id) => {
+                  const meta = lastResult.pageMeta[id]
+                  return (
+                    <li
+                      key={`failed:${id}`}
+                      data-result="failed"
+                      className="text-small flex flex-wrap items-center justify-between gap-2 py-1.5"
+                    >
+                      <span className="min-w-0 truncate">
+                        <span className="text-fg font-medium">
+                          {meta?.title ?? id}
+                        </span>
+                        {meta ? (
+                          <span className="text-fg-muted text-caption ml-2 font-mono">
+                            {meta.key}
+                          </span>
+                        ) : null}
+                      </span>
+                      <Badge variant="dot" tone="negative">
+                        Failed
+                      </Badge>
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
+          ) : null}
+
+          <div aria-busy={loadingPages || busy}>
+            {pages.length === 0 ? (
+              <p className="text-fg-muted text-small py-8">
+                {showArchived
+                  ? 'No documentation pages found.'
+                  : 'No active documentation pages.'}
+              </p>
+            ) : (
+              <ul
+                aria-label="Documentation pages"
+                className="divide-line mt-1 divide-y"
+              >
+                {pages.map((page) => {
+                  const archived = isDocsPageArchived(page)
+                  const checked = selectedIds.has(page.id)
+                  const checkboxId = `${idPrefix}-page-${page.id}`
+                  return (
+                    <li
+                      key={page.id}
+                      data-page-id={page.id}
+                      data-archived={archived ? 'true' : 'false'}
+                      className={cn(
+                        'flex flex-wrap items-start justify-between gap-3 px-2 py-3',
+                        archived && 'bg-track/40'
+                      )}
+                    >
+                      <div className="flex min-w-0 items-start gap-3">
+                        <input
+                          id={checkboxId}
+                          type="checkbox"
+                          checked={checked}
+                          aria-disabled={busy || loadingPages || undefined}
+                          onChange={() => toggleRow(page.id)}
+                          className={cn(checkboxClass, 'mt-0.5')}
+                        />
+                        <label htmlFor={checkboxId} className="sr-only">
+                          Select {page.title}
+                        </label>
+                        <div className="min-w-0">
+                          {archived ? (
+                            <span className="text-fg-muted text-small block font-medium line-through">
+                              {page.title}
+                            </span>
+                          ) : (
+                            <Link
+                              href={docsPageHref(base, page.key)}
+                              className={cn(linkClass, 'text-small block')}
+                            >
+                              {page.title}
+                            </Link>
+                          )}
+                          <p className="text-fg-muted text-caption mt-0.5 font-mono break-all">
+                            {page.key}
+                          </p>
+                        </div>
                       </div>
-                    </div>
 
-                    <div className="flex shrink-0 flex-wrap items-center gap-2">
-                      <StatusDot tone="neutral">{page.mode}</StatusDot>
-                      {archived ? (
-                        <StatusDot tone="warning">
-                          {page.archivedAt
-                            ? `Archived ${formatArchivedDate(page.archivedAt)}`
-                            : 'Archived'}
-                        </StatusDot>
-                      ) : null}
-                    </div>
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-        </div>
-      </ProjectsCard>
+                      <div className="flex shrink-0 flex-wrap items-center gap-2">
+                        <Badge variant="dot" tone="neutral">
+                          {page.mode}
+                        </Badge>
+                        {archived ? (
+                          <Badge variant="dot" tone="warning">
+                            {page.archivedAt
+                              ? `Archived ${formatArchivedDate(page.archivedAt)}`
+                              : 'Archived'}
+                          </Badge>
+                        ) : null}
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </div>
+        </CardContent>
+      </Card>
 
-      <ProjectsDialog
-        open={confirmDeleteOpen}
-        onOpenChange={handleConfirmOpenChange}
-      >
-        <ProjectsDialogContent
+      <Dialog open={confirmDeleteOpen} onOpenChange={handleConfirmOpenChange}>
+        <DialogContent
           initialFocus={cancelDeleteRef}
           finalFocus={resolveDialogFinalFocus}
           className="motion-reduce:animate-none motion-reduce:duration-0"
         >
-          <ProjectsDialogHeader>
-            <ProjectsDialogTitle>
+          <DialogHeader>
+            <DialogTitle>
               Delete {pluralPages(selectedCount)} permanently?
-            </ProjectsDialogTitle>
-            <ProjectsDialogDescription>
+            </DialogTitle>
+            <DialogDescription>
               This permanently deletes {pluralPages(selectedCount)} and their
               revision history. This action cannot be undone.
-            </ProjectsDialogDescription>
-          </ProjectsDialogHeader>
+            </DialogDescription>
+          </DialogHeader>
 
           {selectedPages.length > 0 ? (
             <ul
               aria-label="Pages to delete"
-              className="border-line bg-card max-h-40 space-y-1 overflow-y-auto rounded-md border p-2.5 text-caption"
+              className="border-line bg-card text-caption max-h-40 space-y-1 overflow-y-auto rounded-md border p-2.5"
             >
               {selectedPages.slice(0, 5).map((page) => (
-                <li key={page.id} className="flex items-center justify-between gap-2">
+                <li
+                  key={page.id}
+                  className="flex items-center justify-between gap-2"
+                >
                   <span className="text-fg truncate font-medium">
                     {page.title}
                   </span>
@@ -704,13 +718,13 @@ function DocsBulkActionsPanel({
             </ul>
           ) : null}
 
-          <ProjectsDialogFooter>
+          <DialogFooter>
             <button
               ref={cancelDeleteRef}
               type="button"
               disabled={busyAction === 'delete'}
               onClick={() => setConfirmDeleteOpen(false)}
-              className={projectsButtonClass('secondary')}
+              className={buttonVariants({ variant: 'secondary' })}
             >
               Cancel
             </button>
@@ -719,7 +733,7 @@ function DocsBulkActionsPanel({
               disabled={busyAction === 'delete' || selectedCount === 0}
               onClick={() => void runBulkAction('delete', true)}
               className={cn(
-                projectsButtonClass('primary'),
+                buttonVariants(),
                 'bg-bad hover:bg-bad/90 text-fg-inverse'
               )}
             >
@@ -729,9 +743,9 @@ function DocsBulkActionsPanel({
                   : 'Deleting…'
                 : 'Delete permanently'}
             </button>
-          </ProjectsDialogFooter>
-        </ProjectsDialogContent>
-      </ProjectsDialog>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </section>
   )
 }

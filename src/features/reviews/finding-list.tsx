@@ -1,4 +1,4 @@
-import { StatusChip } from '@/design-system/data/status-dot'
+import { Badge } from '@/design-system/primitives/badge'
 import type { ReviewFinding } from '@876/projects/reviews'
 import { FindingActions } from './finding-actions'
 import {
@@ -27,12 +27,12 @@ export function FindingList({
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-small font-medium">{finding.label}</span>
               <span className="text-small">{finding.title}</span>
-              <StatusChip tone={SEVERITY_TONE[finding.severity]}>
+              <Badge tone={SEVERITY_TONE[finding.severity]}>
                 Severity: {SEVERITY_LABEL[finding.severity]}
-              </StatusChip>
-              <StatusChip tone={FINDING_STATUS_TONE[finding.status]}>
+              </Badge>
+              <Badge tone={FINDING_STATUS_TONE[finding.status]}>
                 Status: {FINDING_STATUS_LABEL[finding.status]}
-              </StatusChip>
+              </Badge>
             </div>
             <p className="text-fg-muted text-caption mt-1">
               Cause: {finding.cause}

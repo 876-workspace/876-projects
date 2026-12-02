@@ -2,8 +2,8 @@ import Link from 'next/link'
 import type { Cycle, Issue } from '@876/projects/contracts'
 
 import { formatDate } from '@/features/projects/format-date'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { Card, CardContent } from '@/design-system/data/card'
+import { Callout } from '@/design-system/data/callout'
 
 function percent(cycle: Cycle) {
   return cycle.progress.total === 0
@@ -15,53 +15,55 @@ function CycleCard({ cycle, issues }: { cycle: Cycle; issues?: Issue[] }) {
   const { progress } = cycle
   return (
     <li>
-      <ProjectsCard>
-        <div className="flex flex-col gap-2 p-4">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <Link
-              href={`/cycles/${encodeURIComponent(cycle.id)}`}
-              className="text-fg text-small font-medium hover:underline"
-            >
-              {cycle.name}
-            </Link>
-            <span className="text-fg-muted text-caption tabular-nums">
-              {formatDate(cycle.startsAt)} to {formatDate(cycle.endsAt)}
-            </span>
+      <Card>
+        <CardContent>
+          <div className="flex flex-col gap-2 p-4">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <Link
+                href={`/cycles/${encodeURIComponent(cycle.id)}`}
+                className="text-fg text-small font-medium hover:underline"
+              >
+                {cycle.name}
+              </Link>
+              <span className="text-fg-muted text-caption tabular-nums">
+                {formatDate(cycle.startsAt)} to {formatDate(cycle.endsAt)}
+              </span>
+            </div>
+            <progress
+              className="w-full"
+              max={Math.max(progress.total, 1)}
+              value={progress.completed}
+              aria-label={`${cycle.name} progress`}
+            />
+            <p className="text-fg-muted text-caption tabular-nums">
+              {progress.completed} of {progress.total} done ({percent(cycle)}%),{' '}
+              {progress.started} started. Estimate{' '}
+              {progress.completedEstimatePoints}/{progress.estimatePoints}.
+              Scope +{progress.scopeAdded} / -{progress.scopeRemoved}.
+            </p>
+            {issues ? (
+              issues.length === 0 ? (
+                <p className="text-fg-muted text-small">
+                  No issues in this cycle yet.
+                </p>
+              ) : (
+                <ul className="divide-line divide-y" aria-label="Cycle issues">
+                  {issues.map((issue) => (
+                    <li key={issue.id} className="text-small py-1.5">
+                      <Link
+                        href={`/issues/${encodeURIComponent(issue.identifier)}`}
+                        className="hover:underline"
+                      >
+                        {issue.identifier} · {issue.title}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )
+            ) : null}
           </div>
-          <progress
-            className="w-full"
-            max={Math.max(progress.total, 1)}
-            value={progress.completed}
-            aria-label={`${cycle.name} progress`}
-          />
-          <p className="text-fg-muted text-caption tabular-nums">
-            {progress.completed} of {progress.total} done ({percent(cycle)}%),{' '}
-            {progress.started} started. Estimate {progress.completedEstimatePoints}
-            /{progress.estimatePoints}. Scope +{progress.scopeAdded} / -
-            {progress.scopeRemoved}.
-          </p>
-          {issues ? (
-            issues.length === 0 ? (
-              <p className="text-fg-muted text-small">
-                No issues in this cycle yet.
-              </p>
-            ) : (
-              <ul className="divide-line divide-y" aria-label="Cycle issues">
-                {issues.map((issue) => (
-                  <li key={issue.id} className="py-1.5 text-small">
-                    <Link
-                      href={`/issues/${encodeURIComponent(issue.identifier)}`}
-                      className="hover:underline"
-                    >
-                      {issue.identifier} · {issue.title}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )
-          ) : null}
-        </div>
-      </ProjectsCard>
+        </CardContent>
+      </Card>
     </li>
   )
 }
@@ -115,10 +117,13 @@ export function TeamCyclesView({
 }) {
   if (loadError)
     return (
-      <ProjectsNotice
-        title="Team cycles could not be loaded"
-        description={loadError}
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="Team cycles could not be loaded"
+      >
+        {loadError}
+      </Callout>
     )
   if (cycles.length === 0)
     return (
@@ -145,7 +150,9 @@ export function TeamCyclesView({
         title="Current"
         cycles={active}
         empty="No cycle is running right now."
-        issuesFor={(cycle) => issues.filter((issue) => issue.cycleId === cycle.id)}
+        issuesFor={(cycle) =>
+          issues.filter((issue) => issue.cycleId === cycle.id)
+        }
       />
       <Section title="Upcoming" cycles={upcoming} empty="No upcoming cycles." />
       <Section title="Past" cycles={past} empty="No completed cycles." />

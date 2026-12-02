@@ -21,7 +21,7 @@ export function AgentAttribution({
   if (compact) {
     return (
       <div className="text-fg text-caption flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-        <span className="bg-surface-2 border-line inline-flex size-5 shrink-0 items-center justify-center rounded-md border">
+        <span className="bg-filled border-line inline-flex size-5 shrink-0 items-center justify-center rounded-md border">
           <AiMark
             iconKey={attribution.model.iconKey}
             name={attribution.model.name}
@@ -36,7 +36,7 @@ export function AgentAttribution({
           {attribution.reasoningEffort ? ` · ${reasoningEffort}` : ''}
         </span>
         <span aria-hidden="true" className="bg-line h-4 w-px" />
-        <span className="bg-surface-2 border-line inline-flex size-5 shrink-0 items-center justify-center rounded-md border">
+        <span className="bg-filled border-line inline-flex size-5 shrink-0 items-center justify-center rounded-md border">
           <AiMark
             iconKey={attribution.harness.iconKey}
             name={attribution.harness.name}

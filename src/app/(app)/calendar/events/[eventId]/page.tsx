@@ -5,8 +5,9 @@ import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 import { EventDetailData } from './_components/event-detail-data.js'
+import { Page } from '@/design-system/layout/page'
+import { Skeleton } from '@/design-system/data/skeleton'
 
 export const metadata: Metadata = { title: 'Event' }
 
@@ -17,15 +18,15 @@ export default async function EventDetailPage({ params }: Props) {
   const { orgId, userId } = await requireProjectsContext()
 
   return (
-    <div className="projects-page">
-      <Suspense fallback={<ProjectsSkeleton className="h-64 w-full" />}>
+    <Page>
+      <Suspense fallback={<Skeleton className="h-64 w-full" />}>
         <EventDetailDataFromParams
           orgId={orgId}
           userId={userId}
           params={params}
         />
       </Suspense>
-    </div>
+    </Page>
   )
 }
 

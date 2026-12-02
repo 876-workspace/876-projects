@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({ workload: vi.fn(), actor: vi.fn() }))
@@ -54,7 +54,7 @@ describe('WorkloadReportData', () => {
     })
   })
 
-  it('leaves utilisation unstated for a member with no capacity', async () => {
+  it('renders KPI summary and leaves utilisation unstated for a member with no capacity', async () => {
     render(
       await WorkloadReportData({
         orgId: 'org_1',
@@ -63,8 +63,12 @@ describe('WorkloadReportData', () => {
       })
     )
 
-    expect(screen.getByText('Ada')).toBeInTheDocument()
-    expect(screen.getByText('No capacity')).toBeInTheDocument()
+    const summary = screen.getByRole('region', { name: 'Workload summary' })
+    expect(within(summary).getByText('Assigned open')).toBeInTheDocument()
+
+    const table = screen.getByRole('table', { name: 'Workload by member' })
+    expect(within(table).getByText('Ada')).toBeInTheDocument()
+    expect(within(table).getByText('No capacity')).toBeInTheDocument()
   })
 
   it('banners a report it could not read and keeps the page mounted', async () => {

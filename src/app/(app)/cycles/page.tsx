@@ -1,4 +1,3 @@
-import { Plus } from '@/components/ui/icons'
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 
@@ -8,14 +7,24 @@ import {
   parseCycleFilters,
 } from '@/features/projects/cycle-filters'
 import { requireAppAccess } from '@/lib/auth/require-projects-context'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsSegmentedControl } from '@/design-system/primitives/projects-segmented-control'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsTableSkeleton } from '@/design-system/data/projects-table'
+import {
+  DataTableSkeleton,
+  type DataTableSkeletonColumn,
+} from '@/design-system/data/data-table-skeleton'
+import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { ViewHeading } from '@/design-system/data/view-heading'
+import { Page } from '@/design-system/layout/page'
 import type { CycleSearchParams } from '@/types/planning'
 
 export const metadata: Metadata = { title: 'Cycles' }
+
+const CYCLE_SKELETON_COLUMNS: DataTableSkeletonColumn[] = [
+  { label: 'Cycle' },
+  { label: 'Project' },
+  { label: 'Status', cell: 'badge' },
+  { label: 'Dates' },
+  { label: 'Progress' },
+]
 
 type Props = { searchParams: Promise<CycleSearchParams> }
 
@@ -24,42 +33,32 @@ export default async function CyclesPage({ searchParams }: Props) {
   const filters = parseCycleFilters(await searchParams)
 
   return (
-    <div className="projects-page">
-      <ProjectsPageHeader
-        title="Cycles"
-        description="Time-boxed iterations and their progress."
-        actions={
-          <>
-            <ProjectsSegmentedControl
-              ariaLabel="Filter by cycle status"
-              value={filters.values.status}
-              options={CYCLE_STATUS_OPTIONS.map((option) => ({
-                value: option.value,
-                label: option.label,
-                href:
-                  option.value === 'all'
-                    ? '/cycles?status=all'
-                    : `/cycles?status=${option.value}`,
-              }))}
-            />
-            <ProjectsButton href="/cycles/new">
-              <Plus aria-hidden="true" />
-              New cycle
-            </ProjectsButton>
-          </>
+    <Page>
+      <ResourceToolbar
+        titleView={
+          <ViewHeading
+            label="Cycles"
+            paramKey="status"
+            basePath="/cycles"
+            defaultValue="active"
+            value={filters.values.status}
+            views={CYCLE_STATUS_OPTIONS.map((option) => ({
+              value: option.value,
+              label: option.label,
+              href:
+                option.value === 'active'
+                  ? '/cycles'
+                  : `/cycles?status=${option.value}`,
+            }))}
+          />
         }
+        description="Time-boxed iterations and their progress."
+        primaryLabel="New cycle"
+        primaryHref="/cycles/new"
       />
-      <div className="mt-4">
-        <Suspense
-          fallback={
-            <ProjectsCard padding={false}>
-              <ProjectsTableSkeleton rows={8} columns={5} />
-            </ProjectsCard>
-          }
-        >
-          <CycleListData project={filters.project} status={filters.status} />
-        </Suspense>
-      </div>
-    </div>
+      <Suspense fallback={<DataTableSkeleton columns={CYCLE_SKELETON_COLUMNS} />}>
+        <CycleListData project={filters.project} status={filters.status} />
+      </Suspense>
+    </Page>
   )
 }

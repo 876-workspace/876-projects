@@ -1,4 +1,4 @@
-import type { StatusTone } from '@/design-system/data/status-dot'
+import type { StatusTone } from '@/features/projects/status-tones'
 
 export const DECISION_STATUS_LABEL: Record<string, string> = {
   proposed: 'Proposed',

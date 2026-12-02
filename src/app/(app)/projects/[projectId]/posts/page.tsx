@@ -9,6 +9,7 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { PostFeedSkeleton } from '@/features/collaboration/components/post-skeleton'
+import { Page } from '@/design-system/layout/page'
 import { ProjectBreadcrumb } from '../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../_components/project-tabs.js'
 
@@ -31,7 +32,7 @@ export default async function ProjectPostsPage({ params }: Props) {
   const { projectId } = await params
 
   return (
-    <div className="projects-page">
+    <Page>
       <ProjectBreadcrumb projectId={projectId} />
       <ProjectTabs projectId={projectId} />
 
@@ -43,6 +44,6 @@ export default async function ProjectPostsPage({ params }: Props) {
           canEdit={canAccess(access, 'projects.edit')}
         />
       </Suspense>
-    </div>
+    </Page>
   )
 }

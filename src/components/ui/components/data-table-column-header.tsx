@@ -42,7 +42,7 @@ function DataTableColumnHeader<TData extends RowData, TValue>({
     <div className={cn('flex items-center space-x-2', className)}>
       <button
         type="button"
-        className="group/sort text-small text-fg-muted hover:text-fg rounded-control -ml-2 inline-flex h-8 items-center gap-1 px-2 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-(--projects-focus)"
+        className="group/sort text-small text-fg-muted hover:text-fg rounded-control -ml-2 inline-flex h-8 items-center gap-1 px-2 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus)"
         onClick={(event) => {
           event.stopPropagation()
           toggleSorting?.(event)

@@ -2,22 +2,20 @@
 
 import Link from 'next/link'
 import type { ProjectRunsGrouped, ProjectRunItem } from '@876/projects'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsSectionHeader } from '@/design-system/primitives/projects-section-header'
-import { StatusChip } from '@/design-system/data/status-dot'
+import { Badge } from '@/design-system/primitives/badge'
 import { runLabel } from '@/features/delivery/lib/run-label'
 import {
   TracesToSection,
   type TraceLinkItem,
 } from '@/features/projects/traces/traces-to-section'
-import {
-  ExternalLink,
-  Terminal,
-  AlertCircle,
-  CheckCircleIcon,
-} from '@/components/ui/icons'
+import { ExternalLink, Terminal, AlertCircle } from '@/components/ui/icons'
+import { SectionHeader } from '@/components/patterns/section'
+import { Card } from '@/design-system/data/card'
+import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
 
 export type ProjectRunsViewProps = {
+  title?: string
+  description?: string
   projectId: string
   data: ProjectRunsGrouped
   currentFilters: {
@@ -27,85 +25,94 @@ export type ProjectRunsViewProps = {
   }
 }
 
-export function ProjectRunsView({ data }: ProjectRunsViewProps) {
+export function ProjectRunsView({
+  title = 'Runs',
+  description,
+  data,
+}: ProjectRunsViewProps) {
   return (
-    <div className="flex flex-col gap-8">
-      {data.truncated && (
-        <p className="text-fg-muted text-sm" role="status">
-          More Runs exist than are shown. These are the newest Runs.
-        </p>
-      )}
-      {/* Needs Attention Group */}
-      {data.needsAttention.length > 0 && (
+    <div className="flex flex-col">
+      <ResourceToolbar title={title} description={description} />
+
+      <div className="flex flex-col gap-8">
+        {data.truncated && (
+          <p className="text-fg-muted text-sm" role="status">
+            More Runs exist than are shown. These are the newest Runs.
+          </p>
+        )}
+
+        {/* Needs Attention Group */}
+        {data.needsAttention.length > 0 && (
+          <section
+            aria-labelledby="needs-attention-heading"
+            className="flex flex-col gap-3"
+          >
+            <div className="flex items-center gap-2">
+              <AlertCircle className="text-danger size-4" />
+              <h3
+                id="needs-attention-heading"
+                className="text-fg text-sm font-semibold tracking-wider uppercase"
+              >
+                Needs Attention ({data.needsAttention.length})
+              </h3>
+            </div>
+            <div className="flex flex-col gap-3">
+              {data.needsAttention.map((run) => (
+                <RunCard key={run.id} run={run} />
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Active Runs Group */}
         <section
-          aria-labelledby="needs-attention-heading"
+          aria-labelledby="active-runs-heading"
           className="flex flex-col gap-3"
         >
-          <div className="flex items-center gap-2">
-            <AlertCircle className="text-danger size-4" />
-            <h3
-              id="needs-attention-heading"
-              className="text-fg text-sm font-semibold tracking-wider uppercase"
-            >
-              Needs Attention ({data.needsAttention.length})
-            </h3>
-          </div>
-          <div className="flex flex-col gap-3">
-            {data.needsAttention.map((run) => (
-              <RunCard key={run.id} run={run} />
-            ))}
-          </div>
+          <SectionHeader
+            title="Active Runs"
+            detail={`${data.active.length} in progress`}
+          />
+          {data.active.length === 0 ? (
+            <Card className="text-fg-muted p-4 text-center text-xs">
+              No active runs right now.
+            </Card>
+          ) : (
+            <div className="flex flex-col gap-3">
+              {data.active.map((run) => (
+                <RunCard key={run.id} run={run} />
+              ))}
+            </div>
+          )}
         </section>
-      )}
 
-      {/* Active Runs Group */}
-      <section
-        aria-labelledby="active-runs-heading"
-        className="flex flex-col gap-3"
-      >
-        <ProjectsSectionHeader
-          title="Active Runs"
-          detail={`${data.active.length} in progress`}
-        />
-        {data.active.length === 0 ? (
-          <ProjectsCard className="text-fg-muted p-4 text-center text-xs">
-            No active runs right now.
-          </ProjectsCard>
-        ) : (
-          <div className="flex flex-col gap-3">
-            {data.active.map((run) => (
-              <RunCard key={run.id} run={run} />
-            ))}
-          </div>
-        )}
-      </section>
+        {/* Completed Runs Group */}
+        <section
+          aria-labelledby="completed-runs-heading"
+          className="flex flex-col gap-3"
+        >
+          <SectionHeader
+            title="Completed Runs"
+            detail={`${data.completed.length} runs finished`}
+          />
+          {data.completed.length === 0 ? (
+            <Card className="text-fg-muted p-4 text-center text-xs">
+              No completed runs.
+            </Card>
+          ) : (
+            <div className="flex flex-col gap-3">
+              {data.completed.map((run) => (
+                <RunCard key={run.id} run={run} />
+              ))}
+            </div>
+          )}
+        </section>
 
-      {/* Completed Runs Group */}
-      <section
-        aria-labelledby="completed-runs-heading"
-        className="flex flex-col gap-3"
-      >
-        <ProjectsSectionHeader
-          title="Completed Runs"
-          detail={`${data.completed.length} runs finished`}
-        />
-        {data.completed.length === 0 ? (
-          <ProjectsCard className="text-fg-muted p-4 text-center text-xs">
-            No completed runs.
-          </ProjectsCard>
-        ) : (
-          <div className="flex flex-col gap-3">
-            {data.completed.map((run) => (
-              <RunCard key={run.id} run={run} />
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* Provenance note */}
-      <div className="border-line bg-surface-2 text-fg-muted rounded-md border p-3 text-center text-xs">
-        Starting a Run stays on the Issue or Plan to preserve provenance and
-        traceability.
+        {/* Provenance note */}
+        <div className="border-line bg-filled text-fg-muted rounded-md border p-3 text-center text-xs">
+          Starting a Run stays on the Issue or Plan to preserve provenance and
+          traceability.
+        </div>
       </div>
     </div>
   )
@@ -150,7 +157,7 @@ function RunCard({ run }: { run: ProjectRunItem }) {
   ]
 
   return (
-    <ProjectsCard className="flex flex-col gap-3 p-4">
+    <Card className="flex flex-col gap-3 p-4">
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1">
@@ -162,7 +169,7 @@ function RunCard({ run }: { run: ProjectRunItem }) {
                 number: run.number,
               })}
             </h4>
-            <StatusChip
+            <Badge
               tone={
                 run.status === 'completed'
                   ? 'positive'
@@ -172,9 +179,9 @@ function RunCard({ run }: { run: ProjectRunItem }) {
               }
             >
               {run.status.slice(0, 1).toUpperCase() + run.status.slice(1)}
-            </StatusChip>
+            </Badge>
             {run.issue.teamName && (
-              <span className="border-line bg-surface text-fg-muted rounded-xs border px-1.5 py-0.5 text-xs">
+              <span className="border-line bg-raised text-fg-muted rounded-xs border px-1.5 py-0.5 text-xs">
                 {run.issue.teamName}
               </span>
             )}
@@ -191,7 +198,7 @@ function RunCard({ run }: { run: ProjectRunItem }) {
           {run.latestExecution && (
             <Link
               href={`/delivery/agent-sessions/${encodeURIComponent(run.latestExecution.id)}`}
-              className="border-line bg-surface hover:bg-surface-2 focus-visible:outline-info text-fg inline-flex min-h-[44px] items-center gap-1.5 rounded-sm border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2"
+              className="border-line bg-raised hover:bg-filled focus-visible:outline-info text-fg inline-flex min-h-[44px] items-center gap-1.5 rounded-sm border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2"
             >
               <Terminal className="text-info size-3.5" />
               <span>Session</span>
@@ -200,7 +207,7 @@ function RunCard({ run }: { run: ProjectRunItem }) {
 
           <Link
             href={`/runs/${encodeURIComponent(run.id)}`}
-            className="border-line bg-surface hover:bg-surface-2 focus-visible:outline-info text-fg inline-flex min-h-[44px] items-center gap-1.5 rounded-sm border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2"
+            className="border-line bg-raised hover:bg-filled focus-visible:outline-info text-fg inline-flex min-h-[44px] items-center gap-1.5 rounded-sm border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2"
           >
             <span>Run details</span>
           </Link>
@@ -218,7 +225,7 @@ function RunCard({ run }: { run: ProjectRunItem }) {
           >
             {run.issue.identifier}
           </Link>
-          <span className="text-fg-subtle max-w-xs truncate">
+          <span className="text-fg-muted max-w-xs truncate">
             {run.issue.title}
           </span>
         </div>
@@ -243,7 +250,7 @@ function RunCard({ run }: { run: ProjectRunItem }) {
                 href={pr.url}
                 target="_blank"
                 rel="noreferrer"
-                className="border-line bg-surface hover:bg-surface-2 focus-visible:outline-info text-info inline-flex min-h-[36px] items-center gap-1 rounded-sm border px-2 py-0.5 font-mono text-xs hover:underline focus-visible:outline-2"
+                className="border-line bg-raised hover:bg-filled focus-visible:outline-info text-info inline-flex min-h-[36px] items-center gap-1 rounded-sm border px-2 py-0.5 font-mono text-xs hover:underline focus-visible:outline-2"
               >
                 <span>#{pr.number}</span>
                 <span
@@ -265,6 +272,6 @@ function RunCard({ run }: { run: ProjectRunItem }) {
       </div>
 
       <TracesToSection items={traceItems} compact />
-    </ProjectsCard>
+    </Card>
   )
 }

@@ -6,10 +6,15 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { toUiWebhookEndpoint } from '@/lib/integration-mappers'
 import { integration } from '@/lib/clients/integration'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { Callout } from '@/design-system/data/callout'
+import {
+  Card,
+  CardContent,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
+import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
 
 import { ProjectsWebhookEndpointList } from './_components/webhook-endpoint-list.js'
 
@@ -23,29 +28,36 @@ export default async function WebhooksPage() {
   const endpoints = (result.data?.data ?? []).map(toUiWebhookEndpoint)
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
-      <ProjectsPageHeader
+    <div className="flex min-w-0 flex-col">
+      <ResourceToolbar
         title="Webhooks"
         description="Signed https endpoints that receive project events. Rotate a secret when it may have leaked — the new value is shown once."
-        actions={
-          <ProjectsButton href="/settings/webhooks/new">
-            New endpoint
-          </ProjectsButton>
-        }
+        primaryLabel="New endpoint"
+        primaryHref="/settings/webhooks/new"
       />
-      {result.error ? (
-        <ProjectsNotice
-          title="Webhook endpoints could not be loaded"
-          description={result.error.message}
-        />
-      ) : null}
       <div className="flex min-w-0 flex-col gap-4">
-        <ProjectsTableCard
-          title="Webhook endpoints"
-          footer={`${endpoints.length} endpoints in this view`}
-        >
-          <ProjectsWebhookEndpointList endpoints={endpoints} />
-        </ProjectsTableCard>
+        {result.error ? (
+          <Callout
+            tone="negative"
+            role="alert"
+            label="Webhook endpoints could not be loaded"
+          >
+            {result.error.message}
+          </Callout>
+        ) : null}
+        <Card>
+          <CardHeader>
+            <CardTitle role="heading" aria-level={2}>
+              Webhook endpoints
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="px-0">
+            <ProjectsWebhookEndpointList endpoints={endpoints} />
+          </CardContent>
+          <CardFooter className="text-fg-muted text-caption">
+            {`${endpoints.length} endpoints in this view`}
+          </CardFooter>
+        </Card>
         {endpoints.length > 0 ? (
           <ul className="flex flex-col gap-2">
             {endpoints.map((endpoint) => (

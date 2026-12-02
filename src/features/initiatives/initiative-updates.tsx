@@ -4,11 +4,7 @@ import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import type { StatusUpdate, StatusUpdateComment } from '@876/projects/contracts'
 
-import { StatusChip } from '@/design-system/data/status-dot'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
-import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { Badge } from '@/design-system/primitives/badge'
 import { formatDateTime } from '@/features/projects/format-date'
 import { request } from '@/lib/client/request'
 
@@ -17,6 +13,10 @@ import {
   initiativeHealthTone,
   progressText,
 } from './initiative-display'
+import { Button } from '@/design-system/primitives/button'
+import { Callout } from '@/design-system/data/callout'
+import { Textarea } from '@/design-system/forms/textarea'
+import { NativeSelect } from '@/design-system/forms/native-select'
 
 type Health = 'on-track' | 'at-risk' | 'off-track'
 const HEALTHS: Health[] = ['on-track', 'at-risk', 'off-track']
@@ -83,16 +83,18 @@ function Comments({
   if (comments === null)
     return (
       <div className="flex flex-col gap-1">
-        <ProjectsButton
+        <Button
           type="button"
           variant="secondary"
           className="min-h-11 self-start"
           onClick={() => void load()}
         >
           Show comments
-        </ProjectsButton>
+        </Button>
         {error ? (
-          <ProjectsNotice title="Comments not loaded" description={error} />
+          <Callout tone="negative" role="alert" label="Comments not loaded">
+            {error}
+          </Callout>
         ) : null}
       </div>
     )
@@ -120,7 +122,9 @@ function Comments({
         ))}
       </ul>
       {error ? (
-        <ProjectsNotice title="Comment not posted" description={error} />
+        <Callout tone="negative" role="alert" label="Comment not posted">
+          {error}
+        </Callout>
       ) : null}
       {canEdit ? (
         <form
@@ -143,19 +147,19 @@ function Comments({
         >
           <label className="flex flex-col gap-1">
             <span className="text-fg-muted text-caption">Add a comment</span>
-            <ProjectsTextarea
+            <Textarea
               rows={2}
               value={body}
               onChange={(e) => setBody(e.target.value)}
             />
           </label>
-          <ProjectsButton
+          <Button
             type="submit"
             disabled={pending || !body.trim()}
             className="min-h-11 self-start"
           >
             Comment
-          </ProjectsButton>
+          </Button>
         </form>
       ) : null}
     </div>
@@ -206,9 +210,9 @@ export function InitiativeUpdates({
   const entry = (update: StatusUpdate, isDraft: boolean) => (
     <li key={update.id} className="flex flex-col gap-2 py-3">
       <div className="flex flex-wrap items-center gap-2">
-        <StatusChip tone={initiativeHealthTone(update.health)}>
+        <Badge tone={initiativeHealthTone(update.health)}>
           {HEALTH_LABEL[update.health]}
-        </StatusChip>
+        </Badge>
         <span className="text-fg-muted text-caption">
           {isDraft ? 'Draft' : formatDateTime(update.publishedAt)}
         </span>
@@ -228,7 +232,7 @@ export function InitiativeUpdates({
       ) : null}
       {isDraft ? (
         canEdit ? (
-          <ProjectsButton
+          <Button
             type="button"
             className="min-h-11 self-start"
             disabled={pending}
@@ -237,7 +241,7 @@ export function InitiativeUpdates({
             }
           >
             Publish
-          </ProjectsButton>
+          </Button>
         ) : null
       ) : (
         <Comments
@@ -254,7 +258,9 @@ export function InitiativeUpdates({
     <section aria-label="Updates" className="flex flex-col gap-3">
       <h2 className="text-fg text-small font-semibold">Updates</h2>
       {error ? (
-        <ProjectsNotice title="Update not saved" description={error} />
+        <Callout tone="negative" role="alert" label="Update not saved">
+          {error}
+        </Callout>
       ) : null}
       {canEdit ? (
         <form
@@ -267,7 +273,7 @@ export function InitiativeUpdates({
         >
           <label className="flex flex-col gap-1">
             <span className="text-fg-muted text-caption">Health</span>
-            <ProjectsNativeSelect
+            <NativeSelect
               value={health}
               onChange={(e) => setHealth(e.target.value as Health)}
             >
@@ -276,23 +282,23 @@ export function InitiativeUpdates({
                   {HEALTH_LABEL[value]}
                 </option>
               ))}
-            </ProjectsNativeSelect>
+            </NativeSelect>
           </label>
           <label className="flex flex-col gap-1">
             <span className="text-fg-muted text-caption">What changed?</span>
-            <ProjectsTextarea
+            <Textarea
               rows={3}
               value={body}
               onChange={(e) => setBody(e.target.value)}
             />
           </label>
-          <ProjectsButton
+          <Button
             type="submit"
             disabled={pending}
             className="min-h-11 self-start"
           >
             Post update
-          </ProjectsButton>
+          </Button>
         </form>
       ) : null}
       {canEdit && drafts.length > 0 ? (

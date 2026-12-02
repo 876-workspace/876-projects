@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { StatusChip } from '@/design-system/data/status-dot'
+import { Badge } from '@/design-system/primitives/badge'
 import { decisionStatusLabel, decisionStatusTone } from './decision-status'
 
 export type ResolvedDecision = {
@@ -30,9 +30,9 @@ export function DecisionCard({ state }: { state: DecisionCardState }) {
           {decision.displayId ? `${decision.displayId} ` : ''}
           {decision.title}
         </span>
-        <StatusChip tone={decisionStatusTone(decision.status)}>
+        <Badge tone={decisionStatusTone(decision.status)}>
           {decisionStatusLabel(decision.status)}
-        </StatusChip>
+        </Badge>
       </span>
       <span className="text-fg-muted block text-xs whitespace-pre-wrap">
         {decision.bodyMarkdown}

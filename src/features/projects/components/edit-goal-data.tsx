@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation'
 import { GoalForm } from '@/features/projects/components/goal-form'
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { Callout } from '@/design-system/data/callout'
 
 export async function EditGoalData({
   orgId,
@@ -24,12 +24,13 @@ export async function EditGoalData({
   if (goalResult.error?.code === 'projects/goal-not-found') notFound()
   if (goalResult.error || !goalResult.data)
     return (
-      <ProjectsNotice
-        title="The goal could not be loaded"
-        description={
-          goalResult.error?.message ?? 'The goal could not be loaded.'
-        }
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="The goal could not be loaded"
+      >
+        {goalResult.error?.message ?? 'The goal could not be loaded.'}
+      </Callout>
     )
 
   const goal = goalResult.data
@@ -43,7 +44,8 @@ export async function EditGoalData({
   )
     ? []
     : projectGoals?.filter(
-        (candidate) => candidate.id !== goal.id && candidate.parentGoalId === null
+        (candidate) =>
+          candidate.id !== goal.id && candidate.parentGoalId === null
       )
   const loadError =
     projectList.error ??
@@ -62,10 +64,13 @@ export async function EditGoalData({
   return (
     <div className="space-y-4">
       {loadError ? (
-        <ProjectsNotice
-          title="Some goal form data could not be loaded"
-          description={loadError.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Some goal form data could not be loaded"
+        >
+          {loadError.message}
+        </Callout>
       ) : null}
       <GoalForm
         mode="edit"

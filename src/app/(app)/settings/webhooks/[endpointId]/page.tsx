@@ -9,14 +9,21 @@ import { toUiWebhookDelivery } from '@/lib/integration-mappers'
 import { integration } from '@/lib/clients/integration'
 import { DetailHero } from '@/components/patterns/detail/detail-hero'
 import { Globe } from '@/components/ui/icons'
+import {
+  Card,
+  CardContent,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
+import { PageBack } from '@/design-system/layout/page'
+import { Badge } from '@/design-system/primitives/badge'
 import { IconTile } from '@/design-system/primitives/icon-tile'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
-import { StatusChip } from '@/design-system/data/status-dot'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { ProjectsWebhookDeliveryTable } from './_components/webhook-delivery-table.js'
 import { WebhookDeliveryManager } from './_components/webhook-delivery-manager.js'
+import { Callout } from '@/design-system/data/callout'
+import { buttonVariants } from '@/design-system/primitives/button'
 
 export const metadata = { title: 'Webhook endpoint' }
 
@@ -37,17 +44,19 @@ export default async function WebhookEndpointPage({ params }: Props) {
   if (endpoint.error || !endpoint.data)
     return (
       <div className="flex min-w-0 flex-col gap-4">
-        <p className="projects-eyebrow">
+        <PageBack href="/settings/webhooks" label="Webhooks" />
+        <p className="text-fg-muted text-caption font-medium max-md:hidden">
           <Link href="/settings/webhooks" className="hover:text-fg">
             Webhooks
           </Link>
         </p>
-        <ProjectsNotice
-          title="The endpoint could not be loaded"
-          description={
-            endpoint.error?.message ?? 'The endpoint could not be loaded.'
-          }
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="The endpoint could not be loaded"
+        >
+          {endpoint.error?.message ?? 'The endpoint could not be loaded.'}
+        </Callout>
       </div>
     )
 
@@ -55,6 +64,7 @@ export default async function WebhookEndpointPage({ params }: Props) {
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
+      <PageBack href="/settings/webhooks" label="Webhooks" />
       <DetailHero
         responsive
         iconDesktop="hide"
@@ -71,11 +81,11 @@ export default async function WebhookEndpointPage({ params }: Props) {
         title={endpoint.data.url}
         status={
           endpoint.data.consecutiveFailures > 0 ? (
-            <StatusChip tone="negative">
+            <Badge tone="negative">
               {`${endpoint.data.consecutiveFailures} failures`}
-            </StatusChip>
+            </Badge>
           ) : !endpoint.data.enabled ? (
-            <StatusChip tone="neutral">Disabled</StatusChip>
+            <Badge tone="neutral">Disabled</Badge>
           ) : undefined
         }
         facts={[
@@ -86,28 +96,35 @@ export default async function WebhookEndpointPage({ params }: Props) {
           `${endpoint.data.consecutiveFailures} consecutive failures`,
         ]}
         actions={
-          <ProjectsButton
-            variant="secondary"
-            size="sm"
+          <Link
             href={`/settings/webhooks/${encodeURIComponent(endpoint.data.id)}/edit`}
+            className={buttonVariants({ variant: 'secondary', size: 'sm' })}
           >
             Edit
-          </ProjectsButton>
+          </Link>
         }
       />
       <div className="flex min-w-0 flex-col gap-6">
         {deliveries.error ? (
-          <ProjectsNotice
-            title="Deliveries could not be loaded"
-            description={deliveries.error.message}
-          />
-        ) : (
-          <ProjectsTableCard
-            title="Deliveries"
-            footer={`${rows.length} deliveries in this view`}
+          <Callout
+            tone="negative"
+            role="alert"
+            label="Deliveries could not be loaded"
           >
-            <ProjectsWebhookDeliveryTable deliveries={rows} />
-          </ProjectsTableCard>
+            {deliveries.error.message}
+          </Callout>
+        ) : (
+          <Card>
+            <CardHeader>
+              <CardTitle>Deliveries</CardTitle>
+            </CardHeader>
+            <CardContent className="px-0">
+              <ProjectsWebhookDeliveryTable deliveries={rows} />
+            </CardContent>
+            <CardFooter className="text-fg-muted text-caption border-t">
+              {`${rows.length} deliveries in this view`}
+            </CardFooter>
+          </Card>
         )}
         <WebhookDeliveryManager deliveries={rows} />
       </div>

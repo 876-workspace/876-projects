@@ -6,11 +6,11 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { Page, PageHeader, PageTitle } from '@/design-system/layout/page'
 import { ProjectBreadcrumb } from '../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../_components/project-tabs.js'
 import { GlossaryView } from '@/features/glossary/glossary-view'
+import { Callout } from '@/design-system/data/callout'
 
 export async function generateMetadata({
   params,
@@ -36,10 +36,9 @@ export default async function ProjectGlossaryPage({
   if (projectResult.error?.code === 'projects/project-not-found') notFound()
   if (projectResult.error || !projectResult.data) {
     return (
-      <ProjectsNotice
-        title="Project could not be loaded"
-        description={projectResult.error?.message ?? 'Please try again.'}
-      />
+      <Callout tone="negative" role="alert" label="Project could not be loaded">
+        {projectResult.error?.message ?? 'Please try again.'}
+      </Callout>
     )
   }
 
@@ -51,39 +50,42 @@ export default async function ProjectGlossaryPage({
 
   if (termsResult.error || !termsResult.data) {
     return (
-      <div className="projects-page">
+      <Page>
         <ProjectBreadcrumb projectId={projectId} />
         <ProjectTabs projectId={projectId} />
-        <ProjectsPageHeader title={`${projectResult.data.name} Glossary`} />
-        <div className="mt-4">
-          <ProjectsNotice
-            title="Glossary could not be loaded"
-            description={termsResult.error?.message ?? 'Please try again.'}
-          />
-        </div>
-      </div>
+        <PageHeader>
+          <PageTitle>{`${projectResult.data.name} Glossary`}</PageTitle>
+        </PageHeader>
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Glossary could not be loaded"
+        >
+          {termsResult.error?.message ?? 'Please try again.'}
+        </Callout>
+      </Page>
     )
   }
 
   const base = `/projects/${encodeURIComponent(projectId)}`
 
   return (
-    <div className="projects-page">
+    <Page>
       <ProjectBreadcrumb projectId={projectId} />
       <ProjectTabs projectId={projectId} />
-      <ProjectsPageHeader title={`${projectResult.data.name} Glossary`} />
-      <div className="mt-4">
-        <GlossaryView
-          terms={termsResult.data.data}
-          initialHasMore={termsResult.data.has_more}
-          fetchParams={{ project: id }}
-          projectId={id}
-          projectName={projectResult.data.name}
-          docsHref={`${base}/docs`}
-          decisionsHref={`${base}/decisions`}
-          sharedGlossaryHref="/glossary"
-        />
-      </div>
-    </div>
+      <PageHeader>
+        <PageTitle>{`${projectResult.data.name} Glossary`}</PageTitle>
+      </PageHeader>
+      <GlossaryView
+        terms={termsResult.data.data}
+        initialHasMore={termsResult.data.has_more}
+        fetchParams={{ project: id }}
+        projectId={id}
+        projectName={projectResult.data.name}
+        docsHref={`${base}/docs`}
+        decisionsHref={`${base}/decisions`}
+        sharedGlossaryHref="/glossary"
+      />
+    </Page>
   )
 }

@@ -1,12 +1,12 @@
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { resolveCrmAccessViewer } from '@/lib/auth/app-access'
 import { getWorkspace } from '@/lib/clients/workspace'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { buildAccessEntries } from '@/components/access/entries'
 import type { AppMembership, AppRole } from '@/types/users'
 import { loadMemberAppMemberships } from '../../_data.js'
 import { MemberAccessPanel } from '../_components/member-access-panel.js'
+import { Callout } from '@/design-system/data/callout'
 
 export default async function MemberAccessPage({
   params,
@@ -39,20 +39,26 @@ export default async function MemberAccessPage({
     accessResult.status === 'ok' && accessResult.viewer.canManageAppAccess
   if (membershipsResult.error)
     return (
-      <ProjectsNotice
-        title="App access could not be loaded"
-        description={membershipsResult.error.message}
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="App access could not be loaded"
+      >
+        {membershipsResult.error.message}
+      </Callout>
     )
 
   return (
     <div className="flex flex-col gap-4">
       {rolesResult.errors.map(({ appId, appName, error }) => (
-        <ProjectsNotice
+        <Callout
+          tone="negative"
+          role="alert"
+          label={`${appName} roles could not be loaded`}
           key={appId}
-          title={`${appName} roles could not be loaded`}
-          description={error.message}
-        />
+        >
+          {error.message}
+        </Callout>
       ))}
       <MemberAccessPanel
         entries={buildAccessEntries(

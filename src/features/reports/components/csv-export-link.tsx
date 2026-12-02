@@ -1,3 +1,7 @@
+import { ArrowDownFromLine } from '@/components/ui/icons'
+import { buttonVariants } from '@/design-system/primitives/button'
+import { cn } from '@/lib/utils'
+
 export type CsvExportLinkProps = {
   href: string
   download?: string
@@ -9,10 +13,19 @@ export function CsvExportLink({
   href,
   download = '',
   label = 'Export CSV',
-  className = 'focus-visible:outline-info rounded-sm text-small font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2',
+  className,
 }: CsvExportLinkProps) {
   return (
-    <a className={className} href={href} download={download}>
+    <a
+      className={cn(
+        buttonVariants({ variant: 'outline', size: 'sm' }),
+        'gap-1.5',
+        className
+      )}
+      href={href}
+      download={download}
+    >
+      <ArrowDownFromLine aria-hidden="true" className="size-3.5" />
       {label}
     </a>
   )

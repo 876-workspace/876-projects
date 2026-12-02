@@ -20,7 +20,7 @@ function RadioGroupItem({ className, ...props }: RadioPrimitive.Root.Props) {
     <RadioPrimitive.Root
       data-slot="radio-group-item"
       className={cn(
-        'group/radio-group-item peer border-line-strong bg-raised aria-invalid:border-bad aria-invalid:ring-bad/25 aria-invalid:aria-checked:border-accent-solid data-checked:border-accent-solid relative flex aspect-square size-5 shrink-0 rounded-full border outline-none after:absolute after:-inset-x-3 after:-inset-y-2 focus-visible:ring-2 focus-visible:ring-(--projects-focus) disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:ring-2 data-checked:border-2',
+        'group/radio-group-item peer border-line-strong bg-raised aria-invalid:border-bad aria-invalid:ring-bad/25 aria-invalid:aria-checked:border-accent-solid data-checked:border-accent-solid relative flex aspect-square size-5 shrink-0 rounded-full border outline-none after:absolute after:-inset-x-3 after:-inset-y-2 focus-visible:ring-2 focus-visible:ring-(--console-focus) disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:ring-2 data-checked:border-2',
         className
       )}
       {...props}

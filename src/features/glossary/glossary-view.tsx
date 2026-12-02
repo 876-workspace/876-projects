@@ -2,12 +2,12 @@
 
 import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { StatusChip } from '@/design-system/data/status-dot'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { Badge } from '@/design-system/primitives/badge'
 import {
   glossaryTermAnchorId,
   type GlossaryTermEntry,
 } from './glossary-matcher'
+import { Card } from '@/design-system/data/card'
 
 export type GlossaryViewProps = {
   terms: readonly GlossaryTermEntry[]
@@ -252,13 +252,13 @@ export function GlossaryView({
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search terms, definitions, or words to avoid"
             aria-label="Search glossary"
-            className="border-line bg-surface text-fg placeholder:text-fg-muted focus-visible:outline-info h-9 w-72 max-w-full rounded-md border px-3 text-sm focus-visible:outline-2"
+            className="border-line bg-raised text-fg placeholder:text-fg-muted focus-visible:outline-info h-9 w-72 max-w-full rounded-md border px-3 text-sm focus-visible:outline-2"
           />
           {projectId ? (
             <div
               role="group"
               aria-label="Glossary scope"
-              className="border-line bg-surface inline-flex rounded-md border p-0.5 text-xs"
+              className="border-line bg-raised inline-flex rounded-md border p-0.5 text-xs"
             >
               {(
                 [
@@ -326,11 +326,11 @@ export function GlossaryView({
       </div>
 
       {visible.length === 0 ? (
-        <ProjectsCard className="text-fg-muted p-6 text-center text-sm">
+        <Card className="text-fg-muted p-6 text-center text-sm">
           {trimmed
             ? 'No glossary terms match your search.'
             : 'No glossary terms yet.'}
-        </ProjectsCard>
+        </Card>
       ) : (
         <ul className="flex flex-col gap-3">
           {visible.map((entry) => {
@@ -350,7 +350,7 @@ export function GlossaryView({
                 key={entry.id}
                 id={glossaryTermAnchorId(entry.term, entry.context)}
               >
-                <ProjectsCard className="flex flex-col gap-2 p-4">
+                <Card className="flex flex-col gap-2 p-4">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="flex flex-wrap items-baseline gap-2">
                       <h2 className="text-fg text-base font-semibold">
@@ -361,15 +361,17 @@ export function GlossaryView({
                           {entry.context}
                         </span>
                       ) : null}
-                      <span className="text-fg-muted text-xs">{scopeLabel}</span>
+                      <span className="text-fg-muted text-xs">
+                        {scopeLabel}
+                      </span>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                       {stateWarning ? (
-                        <StatusChip tone="warning">{stateWarning}</StatusChip>
+                        <Badge tone="warning">{stateWarning}</Badge>
                       ) : null}
-                      <StatusChip tone={statusTone(entry.status)}>
+                      <Badge tone={statusTone(entry.status)}>
                         {entry.status}
-                      </StatusChip>
+                      </Badge>
                     </div>
                   </div>
 
@@ -406,7 +408,7 @@ export function GlossaryView({
                       in Git.
                     </p>
                   ) : null}
-                </ProjectsCard>
+                </Card>
               </li>
             )
           })}
@@ -431,7 +433,7 @@ export function GlossaryView({
             type="button"
             disabled={loadingMore}
             onClick={handleLoadMore}
-            className="border-line bg-surface text-fg hover:bg-muted rounded-md border px-4 py-1.5 text-sm font-medium disabled:opacity-50"
+            className="border-line bg-raised text-fg hover:bg-muted rounded-md border px-4 py-1.5 text-sm font-medium disabled:opacity-50"
           >
             {loadingMore ? 'Loading…' : 'Load more terms'}
           </button>

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({ budgetVariance: vi.fn(), actor: vi.fn() }))
@@ -55,7 +55,7 @@ describe('BudgetVarianceData', () => {
     })
   })
 
-  it('renders the variance as money', async () => {
+  it('renders KPI summary, ranked cost by project, and variance table as money', async () => {
     render(
       await BudgetVarianceData({
         orgId: 'org_1',
@@ -64,7 +64,15 @@ describe('BudgetVarianceData', () => {
       })
     )
 
-    expect(screen.getByText('-US$250.00')).toBeInTheDocument()
+    const summary = screen.getByRole('region', {
+      name: 'Budget variance summary',
+    })
+    expect(within(summary).getByText('-US$250.00')).toBeInTheDocument()
+
+    const table = screen.getByRole('table', {
+      name: 'Budget variance by project',
+    })
+    expect(within(table).getByText('-US$250.00')).toBeInTheDocument()
   })
 
   it('banners a report it could not read and keeps the page mounted', async () => {

@@ -6,8 +6,8 @@ import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
 import { integrationClientsClient } from '@/lib/client'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { Callout } from '@/design-system/data/callout'
+import { Button } from '@/design-system/primitives/button'
 
 type Props = {
   clients: readonly IntegrationClient[]
@@ -43,10 +43,9 @@ export function IntegrationClientsManager({ clients }: Props) {
       className="flex flex-col gap-2"
     >
       {error ? (
-        <ProjectsNotice
-          title="Client not revoked"
-          description={error.message}
-        />
+        <Callout tone="negative" role="alert" label="Client not revoked">
+          {error.message}
+        </Callout>
       ) : null}
       {active.map((client) => (
         <div
@@ -57,7 +56,7 @@ export function IntegrationClientsManager({ clients }: Props) {
           <span className="text-fg text-small min-w-0 flex-1 truncate font-medium">
             {client.name}
           </span>
-          <ProjectsButton
+          <Button
             type="button"
             variant="secondary"
             size="sm"
@@ -65,7 +64,7 @@ export function IntegrationClientsManager({ clients }: Props) {
             onClick={() => void revoke(client.id)}
           >
             Revoke
-          </ProjectsButton>
+          </Button>
         </div>
       ))}
     </section>

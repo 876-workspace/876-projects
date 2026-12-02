@@ -3,8 +3,8 @@
 import { useState, useTransition } from 'react'
 
 import { client } from '@/lib/client'
-import { StatusDot } from '@/design-system/data/status-dot'
-import { ProjectsSwitch } from '@/design-system/primitives/projects-switch'
+import { Badge } from '@/design-system/primitives/badge'
+import { Switch } from '@/design-system/forms/switch'
 
 export function DeliveryModuleToggle({
   enabled: initialEnabled,
@@ -33,10 +33,10 @@ export function DeliveryModuleToggle({
 
   return (
     <div className="flex items-center gap-3">
-      <StatusDot tone={enabled ? 'positive' : 'neutral'}>
+      <Badge variant="dot" tone={enabled ? 'positive' : 'neutral'}>
         {enabled ? 'Enabled' : 'Disabled'}
-      </StatusDot>
-      <ProjectsSwitch
+      </Badge>
+      <Switch
         checked={enabled}
         disabled={!canManage || isPending}
         aria-label="Runs enabled"

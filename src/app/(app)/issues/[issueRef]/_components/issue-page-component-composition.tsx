@@ -1,5 +1,6 @@
 import { Suspense } from 'react'
 
+import { Page } from '@/design-system/layout/page'
 import { IssueDetailData } from './issue-detail-data.js'
 import { IssueDetailSkeleton } from './issue-detail-skeleton.js'
 import type { IssuePageSection } from './issue-route-page.js'
@@ -40,7 +41,7 @@ export function IssuePageComponentComposition({
 }) {
   return (
     <IssueSheetRoot>
-      <div className="projects-page min-w-0">
+      <Page>
         <Suspense fallback={<IssueDetailSkeleton section={section} />}>
           <IssueDetailData
             orgId={orgId}
@@ -54,7 +55,7 @@ export function IssuePageComponentComposition({
             activityCursor={activityCursor}
           />
         </Suspense>
-      </div>
+      </Page>
     </IssueSheetRoot>
   )
 }

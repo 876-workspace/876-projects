@@ -7,9 +7,14 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import {
+  Page,
+  PageBack,
+  PageHeader,
+  PageTitle,
+} from '@/design-system/layout/page'
 import { resolveTeamActorMembershipId } from '@/lib/teams/actor'
+import { Callout } from '@/design-system/data/callout'
 
 export const metadata: Metadata = { title: 'New project' }
 
@@ -33,24 +38,30 @@ export default async function NewProjectPage() {
   )
 
   return (
-    <div className="projects-page">
-      <p className="projects-eyebrow">
+    <Page>
+      <PageBack href="/projects" label="Projects" />
+      <p className="text-fg-muted text-caption font-medium max-md:hidden">
         <Link href="/projects" className="hover:text-fg">
           Projects
         </Link>
       </p>
-      <ProjectsPageHeader title="New project" />
+      <PageHeader>
+        <PageTitle>New project</PageTitle>
+      </PageHeader>
       {loadError ? (
-        <ProjectsNotice
-          title="Some project form data could not be loaded"
-          description={loadError.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Some project form data could not be loaded"
+        >
+          {loadError.message}
+        </Callout>
       ) : null}
       <NewProjectForm
         layout={layoutResult.data ?? null}
         customFields={fieldResult.data?.data ?? []}
         leadTeams={leadTeams}
       />
-    </div>
+    </Page>
   )
 }

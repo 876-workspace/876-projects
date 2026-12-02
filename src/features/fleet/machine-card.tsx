@@ -1,5 +1,4 @@
 import type { Machine } from '@876/projects/contracts'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { cn } from '@/lib/utils'
 import { FleetBadge, type FleetTone } from './fleet-badge'
 import { capacityView, diskView, formatGiB, formatMb } from './fleet-model'
@@ -8,6 +7,7 @@ import {
   type MachineLoad,
   type MachineState,
 } from './fleet-view-model'
+import { Card, CardContent } from '@/design-system/data/card'
 
 const STATE_TONE: Record<MachineState, FleetTone> = {
   online: 'good',
@@ -16,6 +16,12 @@ const STATE_TONE: Record<MachineState, FleetTone> = {
   draining: 'warn',
   stale: 'warn',
   offline: 'neutral',
+}
+
+function meterTone(tone: FleetTone): 'negative' | 'warning' | 'info' {
+  if (tone === 'bad') return 'negative'
+  if (tone === 'warn') return 'warning'
+  return 'info'
 }
 
 function Bar({
@@ -30,8 +36,8 @@ function Bar({
   detail: string
 }) {
   return (
-    <div className="min-w-0 space-y-1">
-      <div className="flex items-baseline justify-between gap-2 text-xs">
+    <div className="min-w-0 space-y-1.5">
+      <div className="text-caption flex items-baseline justify-between gap-2">
         <span className="text-fg-muted">{label}</span>
         <span className="text-fg tabular-nums">{detail}</span>
       </div>
@@ -42,13 +48,11 @@ function Bar({
         aria-valuemax={100}
         aria-valuenow={percent ?? undefined}
         aria-valuetext={detail}
-        className="bg-surface-2 h-2 overflow-hidden rounded-full"
+        data-tone={meterTone(tone)}
+        className="ds-meter h-2"
       >
         <div
-          className={cn(
-            'h-full rounded-full',
-            tone === 'bad' ? 'bg-bad' : tone === 'warn' ? 'bg-warn' : 'bg-info'
-          )}
+          className="h-full rounded-(--console-radius-pill) bg-(--tone)"
           style={{ width: `${percent ?? 0}%` }}
         />
       </div>
@@ -82,90 +86,102 @@ export function MachineCard({
       ? 'No reading'
       : `${formatGiB(capacity.availableBytes)} free of ${formatGiB(capacity.totalBytes)}`
   return (
-    <ProjectsCard>
-      <article
-        aria-label={`Machine ${machine.label}`}
-        data-testid="machine-card"
-        data-state={state}
-        className="@container min-w-0 space-y-4"
-      >
-        <header className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-          <h2 className="text-fg min-w-0 truncate text-base font-semibold">
-            {machine.label}
-          </h2>
-          <FleetBadge
-            tone={STATE_TONE[state]}
-            live={state === 'online'}
-            dot={state !== 'online'}
-          >
-            {MACHINE_STATE_LABEL[state]}
-          </FleetBadge>
-          <p className="text-fg-muted w-full text-xs">{specs.join(' · ')}</p>
-        </header>
-        <div className="grid gap-3 @min-[28rem]:grid-cols-2">
-          <Bar
-            label="Memory"
-            percent={capacity.usedPercent}
-            tone={capacity.pressureLabel === 'High' ? 'bad' : 'info'}
-            detail={memoryDetail}
-          />
-          <Bar
-            label="Disk"
-            percent={disk.usedPercent}
-            tone={disk.alert ? 'bad' : 'info'}
-            detail={
-              disk.usedPercent === null
-                ? 'No reading'
-                : `${disk.usedPercent}% used`
-            }
-          />
-        </div>
-        <dl
-          aria-label={`Load on ${machine.label}`}
-          className="text-fg-muted grid grid-cols-2 gap-x-3 gap-y-1 text-xs @min-[28rem]:grid-cols-4"
+    <Card className="h-full">
+      <CardContent>
+        <article
+          aria-label={`Machine ${machine.label}`}
+          data-testid="machine-card"
+          data-state={state}
+          className="@container min-w-0 space-y-4"
         >
-          {[
-            ['Load', load.loadPercent === null ? 'Unknown' : `${load.loadPercent}%`],
-            ['Running', String(load.running)],
-            ['Waiting', String(load.waiting)],
-            ['Reserved', load.reservedMb > 0 ? formatMb(load.reservedMb) : 'None'],
-          ].map(([label, value]) => (
-            <div key={label} className="min-w-0">
-              <dt>{label}</dt>
-              <dd className="text-fg tabular-nums">{value}</dd>
-            </div>
-          ))}
-        </dl>
-        <p className="text-fg-muted text-xs">
-          Pressure{' '}
-          <span
-            className={cn(
-              'font-medium',
-              capacity.pressureLabel === 'High' ? 'text-bad' : 'text-fg'
-            )}
+          <header className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+            <h2 className="text-fg text-heading min-w-0 truncate">
+              {machine.label}
+            </h2>
+            <FleetBadge
+              tone={STATE_TONE[state]}
+              live={state === 'online'}
+              dot={state !== 'online'}
+            >
+              {MACHINE_STATE_LABEL[state]}
+            </FleetBadge>
+            <p className="text-fg-muted text-caption w-full">
+              {specs.join(' · ')}
+            </p>
+          </header>
+          <div className="grid gap-3 @min-[28rem]:grid-cols-2">
+            <Bar
+              label="Memory"
+              percent={capacity.usedPercent}
+              tone={capacity.pressureLabel === 'High' ? 'bad' : 'info'}
+              detail={memoryDetail}
+            />
+            <Bar
+              label="Disk"
+              percent={disk.usedPercent}
+              tone={disk.alert ? 'bad' : 'info'}
+              detail={
+                disk.usedPercent === null
+                  ? 'No reading'
+                  : `${disk.usedPercent}% used`
+              }
+            />
+          </div>
+          <dl
+            aria-label={`Load on ${machine.label}`}
+            className="text-fg-muted border-divider text-caption grid grid-cols-2 gap-x-3 gap-y-2 border-y py-2.5 @min-[28rem]:grid-cols-4"
           >
-            {capacity.pressureLabel}
-          </span>
-          {machine.snapshot && machine.snapshot.queuedCount > 0
-            ? ` · ${machine.snapshot.queuedCount} waiting for capacity`
-            : ''}
-        </p>
-        {machine.learnedLimits.length ? (
-          <section aria-label="Learned limits" className="space-y-1">
-            <h3 className="text-fg-muted text-xs font-medium">
-              Learned limits
-            </h3>
-            <ul className="text-fg space-y-0.5 text-xs">
-              {machine.learnedLimits.map((limit) => (
-                <li key={limit} className="break-words">
-                  {limit}
-                </li>
-              ))}
-            </ul>
-          </section>
-        ) : null}
-        {children}
-      </article>
-    </ProjectsCard>
+            {[
+              [
+                'Load',
+                load.loadPercent === null ? 'Unknown' : `${load.loadPercent}%`,
+              ],
+              ['Running', String(load.running)],
+              ['Waiting', String(load.waiting)],
+              [
+                'Reserved',
+                load.reservedMb > 0 ? formatMb(load.reservedMb) : 'None',
+              ],
+            ].map(([label, value]) => (
+              <div key={label} className="min-w-0">
+                <dt>{label}</dt>
+                <dd className="text-fg text-body font-medium tabular-nums">
+                  {value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <p className="text-fg-muted text-caption">
+            Pressure{' '}
+            <span
+              className={cn(
+                'font-medium',
+                capacity.pressureLabel === 'High' ? 'text-bad' : 'text-fg'
+              )}
+            >
+              {capacity.pressureLabel}
+            </span>
+            {machine.snapshot && machine.snapshot.queuedCount > 0
+              ? ` · ${machine.snapshot.queuedCount} waiting for capacity`
+              : ''}
+          </p>
+          {machine.learnedLimits.length ? (
+            <section aria-label="Learned limits" className="space-y-1">
+              <h3 className="text-fg-muted text-caption font-medium">
+                Learned limits
+              </h3>
+              <ul className="text-fg text-caption space-y-0.5">
+                {machine.learnedLimits.map((limit) => (
+                  <li key={limit} className="break-words">
+                    {limit}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+          {children}
+        </article>
+      </CardContent>
+    </Card>
   )
 }

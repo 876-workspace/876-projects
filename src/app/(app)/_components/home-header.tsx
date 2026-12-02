@@ -2,7 +2,11 @@
 
 import { useSyncExternalStore } from 'react'
 
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import {
+  PageDescription,
+  PageHeader,
+  PageTitle,
+} from '@/design-system/layout/page'
 
 function greetingFor(hour: number): string {
   if (hour < 12) return 'Good morning'
@@ -37,10 +41,9 @@ export function HomeHeader({
   const opener = hour === null ? 'Welcome back' : greetingFor(Number(hour))
 
   return (
-    <ProjectsPageHeader
-      title={firstName ? `${opener}, ${firstName}` : opener}
-      description={date ? `${date} · ${orgName}` : orgName}
-      phoneCollapse="off"
-    />
+    <PageHeader>
+      <PageTitle>{firstName ? `${opener}, ${firstName}` : opener}</PageTitle>
+      <PageDescription>{date ? `${date} · ${orgName}` : orgName}</PageDescription>
+    </PageHeader>
   )
 }

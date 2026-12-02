@@ -14,8 +14,13 @@ import {
 } from './time-summary-rows.js'
 import { TimesheetCard } from './timesheet-card.js'
 import { TimesheetCreateButton } from './timesheet-create-button.js'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
+import {
+  Card,
+  CardContent,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
 
 type Props = {
   orgId: string
@@ -112,49 +117,56 @@ export async function MyTimeData({
           </p>
         </div>
       ) : null}
-      <ProjectsCard>
-        <dl className="grid grid-cols-2 sm:grid-cols-3">
-          <div className="pr-4">
-            <dt className="text-fg-muted text-small">Hours this period</dt>
-            <dd className="text-fg text-stat mt-1 font-medium tabular-nums">
-              {hasDurationData
-                ? `${Math.floor(totalMinutes / 60)}h ${totalMinutes % 60}m`
-                : '—'}
-            </dd>
-          </div>
-          <div className="border-line border-l pl-4 sm:px-5">
-            <dt className="text-fg-muted text-small">Entries</dt>
-            <dd className="text-fg text-stat mt-1 font-medium tabular-nums">
-              {periodEntries.length}
-            </dd>
-          </div>
-          <div className="border-line col-span-2 border-t pt-3 sm:col-span-1 sm:border-t-0 sm:border-l sm:px-5 sm:pt-0">
-            <dt className="text-fg-muted text-small">Timesheet</dt>
-            <dd className="text-fg text-body mt-1 font-medium capitalize">
-              {periodSheet?.status ?? 'No timesheet'}
-            </dd>
-          </div>
-        </dl>
-      </ProjectsCard>
-      <ProjectsTableCard
-        title="Entries in this period"
-        footer={`${periodEntries.length} entries in this view`}
-      >
-        <TimeEntriesPanel
-          rows={toTimeEntryRows(
-            periodEntries,
-            { projectNames, issueTitles },
-            workerLabels
-          )}
-          projects={projectOptions}
-          baseHref={baseHref(period)}
-          defaultDate={todayEntryDate()}
-          canEdit={canEdit}
-          createOpen={entryParam === 'new'}
-          editingEntry={editingEntry}
-          emptyTitle="No time logged in this period."
-        />
-      </ProjectsTableCard>
+      <Card>
+        <CardContent>
+          <dl className="grid grid-cols-2 sm:grid-cols-3">
+            <div className="pr-4">
+              <dt className="text-fg-muted text-small">Hours this period</dt>
+              <dd className="text-fg text-stat mt-1 font-medium tabular-nums">
+                {hasDurationData
+                  ? `${Math.floor(totalMinutes / 60)}h ${totalMinutes % 60}m`
+                  : '—'}
+              </dd>
+            </div>
+            <div className="border-line border-l pl-4 sm:px-5">
+              <dt className="text-fg-muted text-small">Entries</dt>
+              <dd className="text-fg text-stat mt-1 font-medium tabular-nums">
+                {periodEntries.length}
+              </dd>
+            </div>
+            <div className="border-line col-span-2 border-t pt-3 sm:col-span-1 sm:border-t-0 sm:border-l sm:px-5 sm:pt-0">
+              <dt className="text-fg-muted text-small">Timesheet</dt>
+              <dd className="text-fg text-body mt-1 font-medium capitalize">
+                {periodSheet?.status ?? 'No timesheet'}
+              </dd>
+            </div>
+          </dl>
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>Entries in this period</CardTitle>
+        </CardHeader>
+        <CardContent className="px-0">
+          <TimeEntriesPanel
+            rows={toTimeEntryRows(
+              periodEntries,
+              { projectNames, issueTitles },
+              workerLabels
+            )}
+            projects={projectOptions}
+            baseHref={baseHref(period)}
+            defaultDate={todayEntryDate()}
+            canEdit={canEdit}
+            createOpen={entryParam === 'new'}
+            editingEntry={editingEntry}
+            emptyTitle="No time logged in this period."
+          />
+        </CardContent>
+        <CardFooter className="text-fg-muted text-caption">
+          {`${periodEntries.length} entries in this view`}
+        </CardFooter>
+      </Card>
       <section className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-fg text-small font-medium">Timesheets</h2>

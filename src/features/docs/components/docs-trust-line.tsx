@@ -10,7 +10,7 @@ import {
   type DocsUnitStatus,
 } from '@876/projects/docs-vocabulary'
 
-import { StatusDot, type StatusTone } from '@/design-system/data/status-dot'
+import type { StatusTone } from '@/features/projects/status-tones'
 import { formatDate } from '@/features/projects/format-date'
 import {
   DOCS_INFERRED_PHRASE,
@@ -121,7 +121,11 @@ export function DocsStatusDot({
       data-tone={tone}
       className="focus-visible:outline-info inline-flex items-center rounded-full p-1 align-middle focus-visible:outline-2 focus-visible:outline-offset-2"
     >
-      <StatusDot tone={tone} className="size-2.5" />
+      <span
+        data-tone={tone}
+        aria-hidden="true"
+        className="size-2.5 shrink-0 rounded-full bg-(--tone)"
+      />
     </Link>
   )
 }

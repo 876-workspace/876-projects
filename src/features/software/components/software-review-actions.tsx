@@ -3,8 +3,8 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { client } from '@/lib/client'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { Button } from '@/design-system/primitives/button'
+import { Input } from '@/design-system/forms/input'
 
 export function SoftwareReviewActions({
   projectId,
@@ -42,30 +42,30 @@ export function SoftwareReviewActions({
   return (
     <div className="mt-4 flex flex-wrap items-end gap-3">
       {proposed ? (
-        <ProjectsButton
+        <Button
           type="button"
           disabled={busy}
           onClick={() => submit({ accept: true })}
         >
           Accept concept
-        </ProjectsButton>
+        </Button>
       ) : null}
       <label className="flex flex-col gap-1">
         <span className="text-fg-muted text-caption font-medium">Name</span>
-        <ProjectsInput
+        <Input
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           maxLength={160}
         />
       </label>
-      <ProjectsButton
+      <Button
         type="button"
         variant="secondary"
         disabled={busy || !draft.trim() || draft.trim() === name}
         onClick={() => submit({ name: draft.trim() })}
       >
         Rename
-      </ProjectsButton>
+      </Button>
       {error ? (
         <p role="alert" className="text-bad text-small w-full">
           {error}

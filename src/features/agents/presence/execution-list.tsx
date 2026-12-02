@@ -96,7 +96,7 @@ export function DetailsLink({
     <button
       type="button"
       onClick={() => onSelect(execution.id)}
-      className="text-fg-muted hover:text-fg hover:bg-surface-2 focus-visible:outline-info inline-flex size-11 shrink-0 items-center justify-center rounded-xl focus-visible:outline-2"
+      className="text-fg-muted hover:text-fg hover:bg-filled focus-visible:outline-info inline-flex size-11 shrink-0 items-center justify-center rounded-xl focus-visible:outline-2"
       aria-label={`Open ${execution.role ?? 'agent'} session`}
       title="Open session"
     >
@@ -255,7 +255,7 @@ export function WorkerRow({
               aria-controls={id}
               aria-label={`${open ? 'Hide' : 'Show'} details for ${name}`}
               onClick={() => setOpen(!open)}
-              className="text-fg-muted hover:text-fg hover:bg-surface-2 focus-visible:outline-info -my-2 flex size-11 items-center justify-center rounded-lg focus-visible:outline-2"
+              className="text-fg-muted hover:text-fg hover:bg-filled focus-visible:outline-info -my-2 flex size-11 items-center justify-center rounded-lg focus-visible:outline-2"
             >
               <Chevron open={open} />
             </button>
@@ -299,7 +299,7 @@ export function WorkerRow({
             <button
               type="button"
               onClick={() => onSelect(execution.id)}
-              className="text-info hover:bg-surface-2 focus-visible:outline-info -my-2.5 inline-flex min-h-11 items-center rounded-lg px-2 text-xs font-medium focus-visible:outline-2"
+              className="text-info hover:bg-filled focus-visible:outline-info -my-2.5 inline-flex min-h-11 items-center rounded-lg px-2 text-xs font-medium focus-visible:outline-2"
             >
               Review
             </button>
@@ -326,7 +326,7 @@ export function WorkerRow({
           {rawEnd ? (
             <p
               data-testid="raw-end-text"
-              className="text-fg-muted bg-surface-2 rounded-lg px-2.5 py-2 font-mono text-[11px] leading-4 [overflow-wrap:anywhere] whitespace-pre-wrap"
+              className="text-fg-muted bg-filled rounded-lg px-2.5 py-2 font-mono text-[11px] leading-4 [overflow-wrap:anywhere] whitespace-pre-wrap"
             >
               {rawEnd}
             </p>
@@ -353,7 +353,7 @@ export function WorkerRow({
             <button
               type="button"
               onClick={() => onSelect(execution.id)}
-              className="text-info hover:bg-surface-2 focus-visible:outline-info -ms-2 inline-flex min-h-11 items-center rounded-lg px-2 text-sm focus-visible:outline-2"
+              className="text-info hover:bg-filled focus-visible:outline-info -ms-2 inline-flex min-h-11 items-center rounded-lg px-2 text-sm focus-visible:outline-2"
             >
               Open session
             </button>
@@ -532,8 +532,8 @@ const STEP_DOT: Record<PresenceState, string> = {
   live: 'bg-good',
   quiet: 'bg-warn',
   lost: 'bg-warn',
-  inactive: 'bg-fg-subtle',
-  ended: 'bg-fg-subtle',
+  inactive: 'bg-fg-muted',
+  ended: 'bg-fg-muted',
 }
 
 /**

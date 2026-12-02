@@ -10,7 +10,7 @@ export const recurrenceInputSchema = z.strictObject({
 
 export const nullableRecurrenceInputSchema = recurrenceInputSchema.nullable()
 
-export const CALENDAR_VIEWS = ['month', 'week', 'list'] as const
+export const CALENDAR_VIEWS = ['week', 'day', 'month', 'list'] as const
 export type CalendarView = (typeof CALENDAR_VIEWS)[number]
 
 export const DAY_SECONDS = 86_400
