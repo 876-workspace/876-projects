@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { basename } from 'node:path'
 import { constants, hostname } from 'node:os'
@@ -468,6 +468,22 @@ export function formatHeavyCheck(result: HeavyCheckResult, now = Date.now()): st
 }
 
 /** Every queued heavy job on this machine, in admission order, with why it waits. */
+/** The folder name of a repository's root, which keys its measured costs. */
+export function repositoryName(root: string): string {
+  return basename(root.replace(/\/+$/, '')) || root
+}
+
+async function gitToplevel(cwd: string): Promise<string | null> {
+  return new Promise((resolve) => {
+    execFile(
+      'git',
+      ['rev-parse', '--show-toplevel'],
+      { cwd, timeout: 3000 },
+      (error, stdout) => resolve(error ? null : stdout.trim() || null)
+    )
+  })
+}
+
 export function formatHeavyQueue(result: HeavyCheckResult): string {
   const activeCount = result.admitted.length + result.observed.length
   const lines = [
@@ -1093,6 +1109,7 @@ export async function commandHeavy(env: HostEnvironment, out: CliOutput, args: s
       provenance: 'queued',
       command: parsed.command.join(' '),
       ...(fpResult ? { fingerprint: fpResult.fingerprint } : {}),
+      repository: repositoryName(fpResult?.repoRoot ?? (await gitToplevel(cwd)) ?? cwd),
       ...(parsed.verify
         ? {
             verify: {
@@ -1160,6 +1177,12 @@ export async function commandHeavy(env: HostEnvironment, out: CliOutput, args: s
       const verifId = status.verifyResult?.verificationId ?? status.verificationId
       if (status.state === 'completed') {
         const exitCode = status.verifyResult?.exitCode ?? 0
+        if (status.reason === 'reused') {
+          out.log(
+            `Reused verification ${parsed.verify?.name ?? parsed.key}${verifId ? ` (${verifId})` : ''}: passed on this commit, working tree, command and toolchain; not run again`
+          )
+          return exitCode
+        }
         out.log(
           `Shared verification ${parsed.verify?.name ?? parsed.key}${verifId ? ` (${verifId})` : ''}: ${status.verifyResult?.status ?? 'completed'} (exit ${exitCode})`
         )

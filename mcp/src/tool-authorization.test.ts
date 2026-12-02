@@ -224,4 +224,33 @@ describe('registered tool authority', () => {
       await close()
     }
   })
+
+  it('exposes initiative and issue writes to a worker credential that holds the grants, not to plain workers', async () => {
+    const granted = await connected({
+      principal: {
+        ...principal,
+        capabilities: [
+          'session.start',
+          'goal.manage',
+          'issue.update',
+          'issue.transition',
+          'issue.create',
+        ],
+      },
+    })
+    const { toolPolicyDenial } = await import('./tool-authorization.js')
+    const grantedConfig = {
+      ...config,
+      principal: {
+        ...principal,
+        capabilities: ['goal.manage', 'issue.update', 'issue.transition'],
+      },
+    } as Config
+    expect(toolPolicyDenial(grantedConfig, 'initiative.update')).toBeNull()
+    expect(toolPolicyDenial(grantedConfig, 'issue.update')).toBeNull()
+    expect(
+      toolPolicyDenial({ ...config, principal } as Config, 'initiative.update')
+    ).not.toBeNull()
+    await granted.close()
+  })
 })

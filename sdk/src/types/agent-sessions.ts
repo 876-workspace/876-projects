@@ -84,8 +84,13 @@ export interface AgentSession {
   parentId: string | null
   depth: number
   projectId: string
+  /** Who started the session. Absent until the server reports it; the live view then assumes the viewer. */
+  userId?: string | null
+  userName?: string | null
   issueId: string
   issueKey: string | null
+  /** True when the session's Run is on the project's standing no-Issue bucket. */
+  unplanned?: boolean
   runId: string
   goalId: string | null
   /** Name of the Issue's Goal, when it has one. */
@@ -287,6 +292,16 @@ export interface StartAgentSessionInput {
   runRef?: string
   t3Thread?: boolean
   machineId?: string
+  /** Harness account that runs the session; shown on its Issue claim. */
+  accountLabel?: string
+  /** Name teammates see on this session's Issue claim. */
+  holderName?: string
+  /** Path globs this session will change; a live claim with an overlapping scope on the same repository and branch is refused (SCOPE_CONFLICT). */
+  scope?: string[]
+  repository?: string
+  branch?: string
+  /** Share an Issue another Run has claimed: the same delivery, a reviewer or a fix pass. Without it the start fails with ISSUE_CLAIMED. */
+  join?: boolean
   identity?: {
     harness?: string
     harnessVersion?: string
@@ -315,6 +330,16 @@ export interface UpdateAgentSessionInput {
    * delegated worker credentials and for cycles.
    */
   parentId?: string
+  /** Moves an open root session on the standing no-Issue bucket to this Issue's Run. */
+  issueKey?: string
+  /** Target project id when moving an unplanned root session off the no-Issue bucket. */
+  projectId?: string
+  /** Target project key when moving an unplanned root session off the no-Issue bucket. */
+  projectKey?: string
+  /** Goal key or id; fills the target Issue's empty Goal when moving. */
+  goalId?: string
+  /** Share an Issue another Run has claimed when moving to it. */
+  join?: boolean
 }
 export interface EndAgentSessionInput {
   outcome: AgentSessionOutcome

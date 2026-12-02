@@ -290,7 +290,7 @@ describe('projects_session', () => {
         stage: 'planning',
         tasks: [
           { title: 'one', status: 'pending' },
-          { title: 'two', status: 'pending' },
+          { title: 'two', status: 'in_progress' },
         ],
       },
     })
@@ -299,7 +299,10 @@ describe('projects_session', () => {
       role: 'orchestrator',
       issue: 'PROJ-1',
       stage: 'planning',
-      plan: ['one', 'two'],
+      tasks: [
+        { title: 'one', status: 'pending' },
+        { title: 'two', status: 'in_progress' },
+      ],
     })
     expect(textOf(result).split('\n')[0]).toBe('session.start: Gateway work')
   })
@@ -360,7 +363,7 @@ describe('projects_session', () => {
     )
     for (const args of [
       { action: 'start', title: 't', note: 'n' },
-      { action: 'update', issue: 'PROJ-1' },
+      { action: 'update', parent: 'ses_parent' },
       { action: 'end', outcome: 'completed', summary: 's', stage: 'planning' },
     ] as const) {
       const result = await handleSession(depsOf(g), args as never, extra)
@@ -957,5 +960,272 @@ describe('projects_session', () => {
     } finally {
       rmSync(homeDir, { recursive: true, force: true })
     }
+  })
+
+  it('lets a bound orchestrator on the no-Issue bucket move to a real Issue via start or update and lets children follow (PROJ-243)', async () => {
+    const g = await gateway()
+    g.fetchMock.mockImplementation(async () =>
+      Response.json(
+        { data: null, error: { code: 'projects/not-found', message: 'Not found' } },
+        { status: 404 }
+      )
+    )
+
+    // 1. Bound via currentSession (e.g. PID adoption) on the standing no-Issue bucket with nativeRef:
+    //    projects_session start naming a real Issue moves the session in place instead of refusing.
+    setCurrentSession('agex_bucket_1')
+    const retrieveSpy = vi
+      .spyOn(g.operator.agentSessions, 'retrieve')
+      .mockResolvedValueOnce({
+        data: {
+          ...sessionData,
+          id: 'agex_bucket_1',
+          runId: 'run_standing',
+          issueId: 'iss_inv_235',
+          issueKey: 'INV-235',
+          unplanned: true,
+          nativeRef: 'claude-code:bucket-1',
+          state: 'active',
+          briefId: null,
+          parentId: null,
+        },
+        error: null,
+      } as never)
+    const startSpy = vi
+      .spyOn(g.operator.agentSessions, 'start')
+      .mockResolvedValueOnce({
+        data: {
+          session: {
+            ...sessionData,
+            id: 'agex_bucket_1',
+            runId: 'run_proj_243',
+            projectId: 'prj_proj',
+            issueId: 'iss_proj_243',
+            issueKey: 'PROJ-243',
+            title: 'Fix PROJ-243',
+            state: 'active',
+            identity: { role: 'orchestrator' },
+          },
+          url: 'https://example.test/agents',
+        },
+        error: null,
+      } as never)
+      .mockResolvedValueOnce({
+        data: {
+          session: {
+            ...sessionData,
+            id: 'agex_child_1',
+            parentId: 'agex_bucket_1',
+            runId: 'run_proj_243',
+            projectId: 'prj_proj',
+            issueId: 'iss_proj_243',
+            issueKey: 'PROJ-243',
+            title: 'Worker',
+            state: 'active',
+          },
+          url: 'https://example.test/agents',
+        },
+        error: null,
+      } as never)
+
+    const movedByStart = await g.client.callTool({
+      name: 'projects_session',
+      arguments: {
+        action: 'start',
+        title: 'Fix PROJ-243',
+        issue: 'PROJ-243',
+        role: 'orchestrator',
+      },
+    })
+    expect(movedByStart.isError, textOf(movedByStart)).not.toBe(true)
+    expect(retrieveSpy).toHaveBeenCalledWith('org_test_123', 'agex_bucket_1')
+    expect(startSpy).toHaveBeenCalledWith(
+      'org_test_123',
+      expect.objectContaining({
+        title: 'Fix PROJ-243',
+        issueKey: 'PROJ-243',
+        nativeRef: 'claude-code:bucket-1',
+        identity: expect.objectContaining({ role: 'orchestrator' }),
+      })
+    )
+    expect(textOf(movedByStart)).toContain('session: agex_bucket_1')
+    expect(textOf(movedByStart)).toContain('run: run_proj_243')
+    expect(textOf(movedByStart)).toContain('issue: PROJ-243')
+    expect(getCurrentSession()).toBe('agex_bucket_1')
+    expect(getReportedSessionRole()).toBe('orchestrator')
+
+    // Later child created under the moved session follows its Run.
+    const child = await g.client.callTool({
+      name: 'projects_session',
+      arguments: {
+        action: 'start',
+        title: 'Worker',
+        parent: 'agex_bucket_1',
+      },
+    })
+    expect(child.isError, textOf(child)).not.toBe(true)
+    expect(textOf(child)).toContain('run: run_proj_243')
+
+    // 2. Once on a real Issue (unplanned absent), unparented start naming another Issue is STILL refused.
+    retrieveSpy.mockResolvedValueOnce({
+      data: {
+        ...sessionData,
+        id: 'agex_bucket_1',
+        runId: 'run_proj_243',
+        issueId: 'iss_proj_243',
+        issueKey: 'PROJ-243',
+        state: 'active',
+        briefId: null,
+        parentId: null,
+      },
+      error: null,
+    } as never)
+    const startCount = startSpy.mock.calls.length
+    const refusedAfterMove = await g.client.callTool({
+      name: 'projects_session',
+      arguments: {
+        action: 'start',
+        title: 'Hijack',
+        issue: 'PROJ-999',
+      },
+    })
+    expect(refusedAfterMove.isError).toBe(true)
+    expect(textOf(refusedAfterMove)).toContain('use your bound session')
+    expect(startSpy.mock.calls.length).toBe(startCount)
+
+    // 3. Env-bound session on the no-Issue bucket WITHOUT nativeRef moves in place via update (no duplicate start).
+    vi.stubEnv('PROJECTS_EXECUTION_ID', 'agex_env_bucket')
+    retrieveSpy.mockResolvedValueOnce({
+      data: {
+        ...sessionData,
+        id: 'agex_env_bucket',
+        runId: 'run_standing',
+        issueId: 'iss_inv_235',
+        issueKey: 'INV-235',
+        unplanned: true,
+        nativeRef: null,
+        state: 'active',
+        briefId: null,
+        parentId: null,
+      },
+      error: null,
+    } as never)
+    const updateSpy = vi
+      .spyOn(g.operator.agentSessions, 'update')
+      .mockResolvedValueOnce({
+        data: {
+          ...sessionData,
+          id: 'agex_env_bucket',
+          runId: 'run_proj_243',
+          projectId: 'prj_proj',
+          issueId: 'iss_proj_243',
+          issueKey: 'PROJ-243',
+          title: 'Fix PROJ-243',
+          state: 'active',
+        },
+        error: null,
+      } as never)
+
+    const movedWithoutNativeRef = await g.client.callTool({
+      name: 'projects_session',
+      arguments: {
+        action: 'start',
+        title: 'Fix PROJ-243',
+        issue: 'PROJ-243',
+        role: 'orchestrator',
+      },
+    })
+    expect(movedWithoutNativeRef.isError, textOf(movedWithoutNativeRef)).not.toBe(true)
+    expect(startSpy.mock.calls.length).toBe(startCount)
+    expect(updateSpy).toHaveBeenCalledWith(
+      'org_test_123',
+      'agex_env_bucket',
+      expect.objectContaining({
+        title: 'Fix PROJ-243',
+        issueKey: 'PROJ-243',
+        identity: expect.objectContaining({ role: 'orchestrator' }),
+      })
+    )
+    expect(textOf(movedWithoutNativeRef)).toContain('run: run_proj_243')
+    expect(textOf(movedWithoutNativeRef)).toContain('issue: PROJ-243')
+
+    // 4. Direct projects_session update with issue forwards issueKey and returns the moved Run & Issue.
+    updateSpy.mockResolvedValueOnce({
+      data: {
+        ...sessionData,
+        id: 'agex_env_bucket',
+        runId: 'run_proj_243',
+        projectId: 'prj_proj',
+        issueId: 'iss_proj_243',
+        issueKey: 'PROJ-243',
+        stage: 'planning',
+        state: 'active',
+        outcome: null,
+      },
+      error: null,
+    } as never)
+    const movedByUpdate = await g.client.callTool({
+      name: 'projects_session',
+      arguments: {
+        action: 'update',
+        issue: 'PROJ-243',
+        stage: 'planning',
+        role: 'orchestrator',
+      },
+    })
+    expect(movedByUpdate.isError, textOf(movedByUpdate)).not.toBe(true)
+    expect(updateSpy).toHaveBeenLastCalledWith(
+      'org_test_123',
+      'agex_env_bucket',
+      expect.objectContaining({
+        issueKey: 'PROJ-243',
+        stage: 'planning',
+        identity: { role: 'orchestrator', source: 'reported' },
+      })
+    )
+    expect(textOf(movedByUpdate)).toContain('run: run_proj_243')
+    expect(textOf(movedByUpdate)).toContain('issue: PROJ-243')
+    expect(movedByUpdate.structuredContent).toMatchObject({
+      sessionId: 'agex_env_bucket',
+      runId: 'run_proj_243',
+      issueKey: 'PROJ-243',
+    })
+  })
+
+  it('refuses issue placement on update or start for delegated worker credentials (PROJ-243)', async () => {
+    const g = await connectedGateway({
+      principal: {
+        role: 'worker',
+        grant: { executionId: 'agex_worker_1' },
+        capabilities: ['execution.self.read', 'execution.self.write', 'session.start'],
+        expiresAt: 2_000_000_000,
+      },
+    })
+    close = g.close
+    const updateSpy = vi.spyOn(g.operator.agentSessions, 'update')
+    const startSpy = vi.spyOn(g.operator.agentSessions, 'start')
+
+    const deniedUpdate = await g.client.callTool({
+      name: 'projects_session',
+      arguments: {
+        action: 'update',
+        issue: 'PROJ-243',
+      },
+    })
+    expect(deniedUpdate.isError).toBe(true)
+    expect(textOf(deniedUpdate)).toContain('auth/forbidden-capability')
+    expect(updateSpy).not.toHaveBeenCalled()
+
+    const deniedStart = await g.client.callTool({
+      name: 'projects_session',
+      arguments: {
+        action: 'start',
+        title: 'Escape',
+        issue: 'PROJ-243',
+      },
+    })
+    expect(deniedStart.isError).toBe(true)
+    expect(textOf(deniedStart)).toContain('use your bound session')
+    expect(startSpy).not.toHaveBeenCalled()
   })
 })

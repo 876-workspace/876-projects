@@ -80,6 +80,7 @@ describe('runPreflight', () => {
       'workspace-not-installed': 'projects/workspace-not-installed',
       'mcp-unavailable': 'projects/mcp-unavailable',
       'profile-not-found': 'projects/profile-not-found',
+      'account-config-required': 'projects/account-config-required',
       'no-healthy-route': 'projects/no-healthy-route',
       'policy-refused': 'projects/execution-policy-refused',
     }

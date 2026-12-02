@@ -20,11 +20,19 @@ export function hookCommand(
   return [...cli, 'hook', harness, event].map(shell).join(' ')
 }
 
+/** The edit check is harness-neutral: `eight76 hook path-check`. */
+export function pathCheckCommand(cli: CliInvocation): string {
+  return [...cli, 'hook', 'path-check'].map(shell).join(' ')
+}
+
+const PATH_CHECK_TIMEOUT_SECONDS = 2
+
 /** True for a command we wrote (any invocation prefix). */
 export function isOurHookCommand(command: unknown, harness: HookHarness) {
   return (
     typeof command === 'string' &&
-    new RegExp(`\\bhook ${harness} \\S+\\s*$`).test(command)
+    (new RegExp(`\\bhook ${harness} \\S+\\s*$`).test(command) ||
+      /\bhook path-check\s*$/.test(command))
   )
 }
 
@@ -55,20 +63,31 @@ interface Spec {
    * block or fail it. Only for signals whose order does not matter.
    */
   async?: boolean
+  /** The harness-neutral edit check: its own command and a short, blocking timeout. */
+  pathCheck?: boolean
 }
 
 /** Tools whose use shows what a (sub-)agent is doing; plan tools stay synchronous. */
 const ACTIVITY_MATCHER_CLAUDE =
   'Bash|Edit|MultiEdit|Write|NotebookEdit|Read|Grep|Glob|WebFetch|WebSearch|Agent|Task'
 
-type MatcherEntry = { matcher?: string; async?: boolean; arg?: string }
+type MatcherEntry = {
+  matcher?: string
+  async?: boolean
+  arg?: string
+  pathCheck?: boolean
+}
 const MATCHERS: Partial<
   Record<HookHarness, Record<string, MatcherEntry | MatcherEntry[]>>
 > = {
   'claude-code': {
     // Bash records direct delegate launch intents; Agent|Task
     // records the launch description that SubagentStart does not carry.
-    PreToolUse: [{ matcher: 'Bash' }, { matcher: 'Agent|Task' }],
+    PreToolUse: [
+      { matcher: 'Bash' },
+      { matcher: 'Agent|Task' },
+      { matcher: 'Edit|MultiEdit|Write|NotebookEdit', pathCheck: true },
+    ],
     SessionStart: { matcher: 'startup|resume|clear|compact' },
     // The last entry is synchronous so its additionalContext reaches Claude;
     // it matches every tool and returns at once for sessions that do not delegate.
@@ -80,8 +99,18 @@ const MATCHERS: Partial<
     // A failed or interrupted Agent call ends its sub-agent with the reason (PROJ-218).
     PostToolUseFailure: { matcher: 'Agent|Task' },
   },
-  codex: { PostToolUse: { matcher: TODO_MATCHER_CODEX } },
-  agy: { PostToolUse: { matcher: TODO_MATCHER_AGY } },
+  codex: {
+    PostToolUse: { matcher: TODO_MATCHER_CODEX },
+    PreToolUse: { matcher: 'apply_patch', pathCheck: true },
+  },
+  agy: {
+    PostToolUse: { matcher: TODO_MATCHER_AGY },
+    PreToolUse: {
+      matcher:
+        'write_to_file|replace_file_content|multi_replace_file_content',
+      pathCheck: true,
+    },
+  },
   cursor: {
     postToolUse: [
       { matcher: 'TodoWrite|MCP:.*projects_session' },
@@ -104,8 +133,10 @@ function nestedEntry(
     hooks: [
       {
         type: 'command',
-        command: hookCommand(cli, harness, spec.arg),
-        timeout,
+        command: spec.pathCheck
+          ? pathCheckCommand(cli)
+          : hookCommand(cli, harness, spec.arg),
+        timeout: spec.pathCheck ? PATH_CHECK_TIMEOUT_SECONDS : timeout,
         ...(spec.async ? { async: true } : {}),
       },
     ],
@@ -131,7 +162,7 @@ function isOursFlat(entry: unknown, harness: HookHarness): boolean {
  * grouped `{matcher, hooks}` form (antigravity.google/docs/hooks.md).
  */
 function isGroupedEvent(harness: HookHarness, event: string): boolean {
-  return harness === 'agy' && event === 'PostToolUse'
+  return harness === 'agy' && (event === 'PostToolUse' || event === 'PreToolUse')
 }
 
 /**

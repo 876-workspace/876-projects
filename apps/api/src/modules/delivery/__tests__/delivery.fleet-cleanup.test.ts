@@ -18,6 +18,8 @@ const { repository, accountsRepo, locksRepo, shared, delivery, routeHealth } =
       listAcceptedT3Bindings: vi.fn(),
       findMachineCredential: vi.fn(),
       recordMachineHeartbeat: vi.fn(),
+      recordCheckouts: vi.fn(),
+      readClaimsVersion: vi.fn(),
       listActiveBindings: vi.fn(),
       listExecutionsByIds: vi.fn(),
       takePendingCommands: vi.fn(),

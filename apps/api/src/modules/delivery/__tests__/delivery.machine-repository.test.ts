@@ -2,8 +2,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const { tx, database } = vi.hoisted(() => {
   const tx = {
     $executeRaw: vi.fn(),
-    machine: { findUnique: vi.fn(), upsert: vi.fn(), update: vi.fn() },
-    machineEnrollment: { findFirst: vi.fn(), create: vi.fn() },
+    $queryRaw: vi.fn(),
+    execution: { findMany: vi.fn(), updateManyAndReturn: vi.fn() },
+    executionRuntimeBinding: { findMany: vi.fn(), updateMany: vi.fn() },
+    delegationAccessRequest: { updateMany: vi.fn() },
+    machine: { findMany: vi.fn(), findUnique: vi.fn(), upsert: vi.fn(), update: vi.fn() },
+    machineEnrollment: { findFirst: vi.fn(), create: vi.fn(), updateMany: vi.fn() },
+    runDispatchItem: { findMany: vi.fn(), updateMany: vi.fn() },
+    runDispatchAttempt: { updateMany: vi.fn() },
   }
   return {
     tx,
@@ -42,10 +48,47 @@ const input = {
 beforeEach(() => {
   vi.clearAllMocks()
   tx.machine.findUnique.mockResolvedValue(null)
+  tx.machine.findMany.mockResolvedValue([])
   tx.machineEnrollment.findFirst.mockResolvedValue(null)
+  tx.machineEnrollment.updateMany.mockResolvedValue({ count: 0 })
+  tx.execution.findMany.mockResolvedValue([])
+  tx.executionRuntimeBinding.findMany.mockResolvedValue([])
+  tx.runDispatchItem.findMany.mockResolvedValue([])
+  tx.runDispatchItem.updateMany.mockResolvedValue({ count: 0 })
+  tx.runDispatchAttempt.updateMany.mockResolvedValue({ count: 0 })
 })
 
 describe('delivery.machine repository', () => {
+  it('reconciles an orphan on a machine heartbeat without a live view request', async () => {
+    tx.machine.findUnique.mockResolvedValue({ sampledAt: null, inventories: null })
+    tx.execution.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([{ id: 'orphan' }])
+    tx.$queryRaw.mockResolvedValueOnce([{ id: 'orphan' }])
+    tx.execution.updateManyAndReturn.mockResolvedValueOnce([{ id: 'orphan' }])
+    await recordMachineHeartbeat('tenant', 'machine', {}, 10_000n)
+    expect(tx.execution.updateManyAndReturn).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ tenantId: 'tenant', id: { in: ['orphan'] } }),
+      data: expect.objectContaining({ finishedAt: 10_000n, terminationReason: expect.stringMatching(/^lost: /) }),
+    }))
+  })
+
+  it('stores the incoming process observations before checking for orphans', async () => {
+    const process = {
+      pid: 42, startTime: '100', harness: 'codex', parents: [], cwd: null,
+      cpuPercent: null, rssBytes: null, account: null, executionId: 'live',
+      protected: false, protectedReason: null,
+    }
+    tx.machine.findUnique.mockResolvedValue({ sampledAt: null, inventories: null })
+    tx.machine.findMany.mockImplementationOnce(async () => [
+      { observedProcesses: tx.machine.update.mock.calls[0]?.[0].data.observedProcesses },
+    ])
+
+    await recordMachineHeartbeat('tenant', 'machine', { processes: [process] }, 10_000n)
+
+    expect(tx.execution.findMany).toHaveBeenLastCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ NOT: { id: { in: ['live'] } } }),
+    }))
+  })
+
   it('serializes first enrollment and stores only the supplied hash', async () => {
     expect(await enrollMachine(input)).toBe('enrolled')
     expect(tx.$executeRaw).toHaveBeenCalledOnce()
@@ -180,5 +223,122 @@ describe('delivery.machine repository', () => {
     expect(
       tx.machine.update.mock.calls[1]![0].data.t3LinkedEnvironments
     ).not.toBeNull()
+  })
+
+  it('retires superseded duplicate machine rows and folds open dispatch items onto the new machine on enrollment', async () => {
+    tx.machine.findMany.mockResolvedValueOnce([
+      { id: 'old_machine', ownerUserId: null },
+      { id: 'worker-1', ownerUserId: null },
+      { id: 'someone_elses', ownerUserId: 'usr_other' },
+    ])
+
+    expect(
+      await enrollMachine({ ...input, ownerUserId: 'usr_owner' })
+    ).toBe('enrolled')
+
+    expect(tx.machineEnrollment.updateMany).toHaveBeenCalledWith({
+      where: {
+        tenantId: 'tenant',
+        machineId: { in: ['old_machine', 'worker-1'] },
+        revokedAt: null,
+      },
+      data: { revokedAt: 1000n },
+    })
+    expect(tx.runDispatchItem.updateMany).toHaveBeenCalledWith({
+      where: {
+        tenantId: 'tenant',
+        machineId: { in: ['old_machine', 'worker-1'] },
+        state: { notIn: ['completed', 'failed', 'cancelled', 'expired'] },
+      },
+      data: { machineId: 'machine', updatedAt: 1000n },
+    })
+  })
+
+  it('renews active and recovering dispatch item leases on machine heartbeat for live workers', async () => {
+    const now = 20_000n
+    tx.machine.findUnique.mockResolvedValue({ sampledAt: 19_900n, inventories: null })
+    tx.machine.update.mockResolvedValue({
+      id: 'machine',
+      observedProcesses: [{ executionId: 'agex_obs', pid: 4001 }],
+    })
+    tx.runDispatchItem.findMany.mockResolvedValueOnce([
+      { id: 'rdi_obs', taskId: 'agex_obs', state: 'recovering' },
+      { id: 'rdi_bind', taskId: 'agex_bind', state: 'running' },
+      { id: 'rdi_stale', taskId: 'agex_stale', state: 'running' },
+    ])
+    tx.executionRuntimeBinding.findMany.mockResolvedValueOnce([
+      {
+        executionId: 'agex_bind',
+        machineId: 'machine',
+        pid: 4002,
+        heartbeatAt: 19_950n,
+        runtimeUpdatedAt: 19_950n,
+        runtimeStatus: 'running',
+      },
+      {
+        executionId: 'agex_stale',
+        machineId: 'machine',
+        pid: 4003,
+        heartbeatAt: 10_000n,
+        runtimeUpdatedAt: 10_000n,
+        runtimeStatus: 'running',
+      },
+    ])
+
+    await recordMachineHeartbeat('tenant', 'machine', {}, now)
+
+    expect(tx.runDispatchItem.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: ['rdi_obs', 'rdi_bind'] } },
+      data: {
+        state: 'running',
+        reasonCode: null,
+        reasonDetail: null,
+        leaseExpiresAt: now + 600n,
+        updatedAt: now,
+      },
+    })
+    expect(tx.runDispatchAttempt.updateMany).toHaveBeenCalledWith({
+      where: {
+        tenantId: 'tenant',
+        itemId: { in: ['rdi_obs', 'rdi_bind'] },
+        finishedAt: null,
+      },
+      data: { heartbeatAt: now, leaseExpiresAt: now + 600n },
+    })
+  })
+
+  it('promotes queued dispatch items to running when a machine heartbeat observes their live process', async () => {
+    const now = 21_000n
+    tx.machine.findUnique.mockResolvedValue({ sampledAt: 20_900n, inventories: null })
+    tx.machine.update.mockResolvedValue({
+      id: 'machine',
+      observedProcesses: [{ executionId: 'agex_started', pid: 4100 }],
+    })
+    tx.runDispatchItem.findMany.mockResolvedValueOnce([
+      { id: 'rdi_started', taskId: 'agex_started', state: 'queued' },
+      { id: 'rdi_waiting', taskId: 'agex_waiting', state: 'queued' },
+    ])
+    tx.executionRuntimeBinding.findMany.mockResolvedValueOnce([])
+
+    await recordMachineHeartbeat('tenant', 'machine', {}, now)
+
+    expect(tx.runDispatchItem.findMany).toHaveBeenCalledWith({
+      where: {
+        tenantId: 'tenant',
+        machineId: 'machine',
+        state: { notIn: ['completed', 'failed', 'cancelled', 'expired'] },
+      },
+      select: { id: true, taskId: true, state: true },
+    })
+    expect(tx.runDispatchItem.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: ['rdi_started'] } },
+      data: {
+        state: 'running',
+        reasonCode: null,
+        reasonDetail: null,
+        leaseExpiresAt: now + 600n,
+        updatedAt: now,
+      },
+    })
   })
 })

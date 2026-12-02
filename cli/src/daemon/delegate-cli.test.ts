@@ -104,12 +104,12 @@ describe('eight76 delegate CLI', () => {
     await rm(tempHome, { recursive: true, force: true })
   })
 
-  it('prints usage including --parent and returns 2 when neither task nor brief is passed', async () => {
+  it('prints usage including --issue and --parent and returns 2 when neither task nor brief is passed', async () => {
     const out = collector()
     const code = await runCli(['delegate'], env, out)
     expect(code).toBe(2)
     expect(out.lines.join('\n')).toContain(
-      'Usage: eight76 delegate --task <text>|--brief <id> [--parent <id>]'
+      'Usage: eight76 delegate --task <text>|--brief <id> [--issue <key>] [--parent <id>]'
     )
   })
 
@@ -169,7 +169,9 @@ describe('eight76 delegate CLI', () => {
         '--task',
         'Run CLI delegation test',
         '--role',
-        'implementer',
+        'orchestrator',
+        '--grant',
+        'issue.update, goal.manage',
         '--profile',
         'claude',
       ],
@@ -183,10 +185,16 @@ describe('eight76 delegate CLI', () => {
       'Started claude (claude, sonnet) on Brief PRJ-B100 as task agex_child_cli.'
     )
     expect(output).toContain('You will get a notice when it finishes')
+    expect(fakeApi.projects.delivery.delegations.create).toHaveBeenCalledWith(
+      'org_test',
+      expect.objectContaining({ role: 'orchestrator' }),
+      expect.anything()
+    )
     expect(fakeClient.call).toHaveBeenCalledWith(
       'delegation.start',
       expect.objectContaining({
         executionId: 'agex_child_cli',
+        grants: ['issue.update', 'goal.manage'],
       }),
       expect.any(Number)
     )
@@ -378,6 +386,13 @@ describe('eight76 delegate CLI', () => {
 
   it('prints daemon unreachable summary with native command when daemon cannot be reached', async () => {
     process.env.PROJECTS_EXECUTION_ID = 'agex_parent_root'
+    await writeFile(join(tempHome, 'codex'), '#!/bin/sh\necho "codex 1.0.0"\n', {
+      mode: 0o755,
+    })
+    env = { ...env, pathDirs: [tempHome, ...env.pathDirs] }
+    await writeProfilesConfig(env, {
+      profiles: { local: { harness: 'codex', model: 'gpt-5', effort: 'medium' } },
+    })
 
     fakeApi.projects.delivery.delegations.create.mockResolvedValueOnce({
       data: {
@@ -412,10 +427,10 @@ describe('eight76 delegate CLI', () => {
         'delegate',
         '--task',
         'Run unreachable test',
-        '--harness',
-        'codex',
-        '--model',
-        'gpt-5',
+        '--profile',
+        'local',
+        '--effort',
+        'high',
       ],
       env,
       out
@@ -433,8 +448,101 @@ describe('eight76 delegate CLI', () => {
     expect(output).toContain('-u PROJECTS_PARENT_EXECUTION_ID -u PROJECTS_PARENT_SESSION')
     expect(output).toContain('PROJECTS_PARENT_SESSION=agex_parent_root')
     expect(output).toMatch(/ codex exec .*--model gpt-5/)
+    expect(output).toContain('model_reasoning_effort="high"')
     expect(output).toContain('projects_context')
     expect(output).toContain('Ship the down fix')
+  })
+
+  it.each([
+    { recorded: ['agex_first', 'agex_second'], expected: 0 },
+    { recorded: ['agex_first'], expected: 1 },
+  ])('launches only when Projects records all --after dependencies ($expected)', async ({ recorded, expected }) => {
+    process.env.PROJECTS_EXECUTION_ID = 'agex_parent_root'
+    fakeApi.projects.delivery.delegations.create.mockResolvedValueOnce({
+      data: {
+        taskId: 'agex_child',
+        executionId: 'agex_child',
+        briefId: null,
+        status: 'queued',
+        after: recorded,
+      },
+      error: null,
+    })
+    fakeClient.call.mockResolvedValueOnce({
+      ok: true,
+      state: 'queued',
+      profile: 'codex',
+      queuedReason: 'waiting for agex_first, agex_second',
+    })
+    const out = collector()
+
+    const code = await runCli(
+      [
+        'delegate',
+        '--task',
+        'Work after two predecessors',
+        '--after',
+        'agex_first',
+        '--after',
+        'agex_second',
+      ],
+      env,
+      out
+    )
+
+    expect(code).toBe(expected)
+    expect(fakeApi.projects.delivery.delegations.create).toHaveBeenCalledWith(
+      'org_test',
+      expect.objectContaining({ after: ['agex_first', 'agex_second'] }),
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
+    )
+    if (expected === 0) {
+      expect(fakeClient.call).toHaveBeenCalledWith(
+        'delegation.start',
+        expect.objectContaining({ executionId: 'agex_child' }),
+        expect.any(Number)
+      )
+      expect(out.lines[0]).toMatch(
+        /^Queued task agex_child .*waiting for agex_first, agex_second/
+      )
+    } else {
+      expect(fakeClient.call).not.toHaveBeenCalled()
+      expect(out.lines).toEqual([
+        'Projects did not record all --after dependencies for agex_child. The worker was not started.',
+      ])
+    }
+  })
+
+  it('requires a daemon before creating a delegation with dependencies', async () => {
+    process.env.PROJECTS_EXECUTION_ID = 'agex_parent_root'
+    daemonMock.ensureDaemon.mockResolvedValueOnce(null)
+    const out = collector()
+
+    const code = await runCli(
+      ['delegate', '--task', 'Wait for predecessor', '--after', 'agex_first'],
+      env,
+      out
+    )
+
+    expect(code).toBe(1)
+    expect(fakeApi.projects.delivery.delegations.create).not.toHaveBeenCalled()
+    expect(out.lines).toEqual([
+      'A local 876 daemon is required to queue a delegation with --after.',
+    ])
+  })
+
+  it('rejects an --after flag with no execution ID before creating a delegation', async () => {
+    const out = collector()
+
+    const code = await runCli(
+      ['delegate', '--task', 'Wait for predecessor', '--after'],
+      env,
+      out
+    )
+
+    expect(code).toBe(2)
+    expect(fakeApi.projects.delivery.delegations.create).not.toHaveBeenCalled()
+    expect(out.lines).toEqual(['--after needs an Execution ID for each occurrence.'])
   })
 
   it('reports no launch profile instead of an unrunnable command when none can be determined', async () => {
@@ -747,6 +855,59 @@ describe('eight76 delegate CLI', () => {
         worktree: true,
       }),
       expect.any(Number)
+    )
+  })
+
+  it('forwards --issue to delegations.create and rejects a missing --issue value (PROJ-246)', async () => {
+    process.env.PROJECTS_EXECUTION_ID = 'agex_parent_root'
+
+    const missingOut = collector()
+    expect(
+      await runCli(['delegate', '--task', 'Fix board', '--issue'], env, missingOut)
+    ).toBe(2)
+    expect(missingOut.lines).toEqual(['--issue needs an Issue key or ID.'])
+    expect(fakeApi.projects.delivery.delegations.create).not.toHaveBeenCalled()
+
+    fakeApi.projects.delivery.delegations.create.mockResolvedValueOnce({
+      data: {
+        taskId: 'agex_child_iss',
+        executionId: 'agex_child_iss',
+        briefId: 'brief_iss',
+        runId: 'run_246',
+        status: 'queued',
+        workState: 'none',
+        hasPendingQuestion: false,
+      },
+      error: null,
+    })
+    fakeApi.projects.delivery.briefs.retrieve.mockResolvedValueOnce({
+      data: { id: 'brief_iss', key: 'PRJ-246', title: 'Fleet board' },
+      error: null,
+    })
+    fakeClient.call.mockResolvedValueOnce({
+      ok: true,
+      executionId: 'agex_child_iss',
+      profile: 'codex',
+      state: 'running',
+      warnings: [],
+    })
+
+    const out = collector()
+    expect(
+      await runCli(
+        ['delegate', '--task', 'Fix board', '--issue', 'PROJ-246'],
+        env,
+        out
+      )
+    ).toBe(0)
+    expect(fakeApi.projects.delivery.delegations.create).toHaveBeenCalledWith(
+      'org_test',
+      expect.objectContaining({
+        task: 'Fix board',
+        issue: 'PROJ-246',
+        parentExecutionId: 'agex_parent_root',
+      }),
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
     )
   })
 })

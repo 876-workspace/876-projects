@@ -106,6 +106,25 @@ describe('status lines', () => {
         reportId: 'rpt_1',
       })
     ).toBe('agex_1 exited reason=none report=rpt_1')
+    expect(
+      formatWaitLine({
+        executionId: 'agex_2',
+        runtimeStatus: 'stalled',
+        endReason: 'usage-limit',
+        waitReason: 'quota-exhausted',
+        endDetail: 'Account quota exhausted.',
+        reportId: null,
+      })
+    ).toBe('agex_2 stalled reason=quota-exhausted report=none\nAccount quota exhausted.')
+    expect(
+      formatWaitLine({
+        executionId: 'agex_3',
+        runtimeStatus: 'reported',
+        endReason: 'completed',
+        waitReason: 'report-final',
+        reportId: 'rpt_final',
+      })
+    ).toBe('agex_3 reported reason=report-final report=rpt_final')
     expect(formatWaitTimeout(90_000, 2)).toBe(
       'timeout after 1m 30s; children still running: 2'
     )

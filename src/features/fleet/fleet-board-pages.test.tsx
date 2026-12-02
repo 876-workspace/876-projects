@@ -1,0 +1,170 @@
+import { cleanup, render, screen, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { ExecutionBoard, ExecutionRequest } from '@876/projects/contracts'
+import { FleetPage } from './fleet-page'
+import { QueuePage } from './queue-page'
+import { UsagePage } from './usage-page'
+import { NOW, account, fleet, machine, reading } from './fleet-fixtures'
+
+vi.mock('next/navigation', () => ({ usePathname: () => '/fleet' }))
+
+afterEach(() => cleanup())
+
+const request = (extra: Partial<ExecutionRequest> = {}): ExecutionRequest => ({
+  id: 'r1',
+  key: 'k1',
+  state: 'running',
+  reasonCode: null,
+  reasonDetail: null,
+  machineId: 'machine_1',
+  orchestratorId: 'orch_1',
+  runId: 'run_1',
+  issueId: 'iss_1',
+  issueIdentifier: 'PROJ-1',
+  memoryMb: 2048,
+  accountRef: null,
+  ageSeconds: 120,
+  expiresAt: null,
+  leaseId: null,
+  attemptNumber: 1,
+  ...extra,
+})
+const board = (requests: ExecutionRequest[]): ExecutionBoard => ({
+  machines: [
+    { machineId: 'machine_1', label: 'worker-1', online: true, requests },
+  ],
+})
+
+describe('Fleet overview', () => {
+  it('shows each machine state, running workers with Issue and orchestrator, and reserved memory', () => {
+    render(
+      <FleetPage
+        initialFleet={fleet({ machines: [machine()] })}
+        initialBoard={board([
+          request(),
+          request({
+            id: 'r2',
+            state: 'queued',
+            reasonCode: 'MACHINE_AT_CAPACITY',
+            issueIdentifier: 'PROJ-2',
+          }),
+        ])}
+        generatedAt={NOW}
+      />
+    )
+    const card = screen.getByTestId('machine-card')
+    expect(card).toHaveAttribute('data-state', 'at-capacity')
+    expect(within(card).getByText('At capacity')).toBeInTheDocument()
+    const worker = within(card).getByTestId('machine-worker')
+    expect(worker).toHaveTextContent('PROJ-1')
+    expect(worker).toHaveTextContent('Orchestrator orch_1')
+    const load = within(card).getByLabelText('Load on worker-1')
+    expect(load).toHaveTextContent('Running1')
+    expect(load).toHaveTextContent('Waiting1')
+    expect(load).toHaveTextContent('Reserved2.0 GB')
+  })
+})
+
+describe('Usage page', () => {
+  it('shows each account once under its provider with freshness, collector and recorded history', () => {
+    render(
+      <UsagePage
+        generatedAt={NOW}
+        initialFleet={fleet({
+          machines: [machine()],
+          accounts: [
+            account({
+              accountRef: 'a',
+              label: 'account-2',
+              machines: ['machine_1'],
+              collector: { machineId: 'machine_1', expiresAt: NOW + 300 },
+              windows: [
+                reading({ accountRef: 'a', usedPercent: 25, resetsAt: NOW + 7200 }),
+                reading({
+                  accountRef: 'a',
+                  windowKind: 'weekly',
+                  usedPercent: null,
+                }),
+              ],
+              history: [
+                {
+                  harnessKey: 'claude',
+                  bucket: 'subscription',
+                  windowKind: 'five_hour',
+                  scopeModel: null,
+                  points: [
+                    [NOW - 900, 10],
+                    [NOW - 100, 25],
+                  ],
+                },
+              ],
+            }),
+            account({ accountRef: 'b', label: 'agy-3', providerKey: 'google' }),
+          ],
+        })}
+      />
+    )
+    const [first, second] = screen.getAllByRole('article')
+    expect(first).toHaveTextContent('account-2')
+    expect(within(first!).getByText(/Fresh/)).toBeInTheDocument()
+    expect(within(first!).getByTestId('collector')).toHaveTextContent(
+      'Read by worker-1'
+    )
+    expect(within(first!).getByTestId('instances')).toHaveTextContent(
+      'On worker-1'
+    )
+    const windows = within(first!).getAllByTestId('usage-window')
+    expect(windows[0]).toHaveTextContent('75% left')
+    expect(windows[0]).toHaveTextContent('Resets in 2h')
+    expect(
+      within(windows[0]!).getByRole('img', { name: '5-hour change history' })
+    ).toBeInTheDocument()
+    // No percent reported: nothing is invented, and no line is drawn.
+    expect(windows[1]).toHaveTextContent('No percent')
+    expect(within(windows[1]!).getByTestId('no-history')).toBeInTheDocument()
+    expect(second).toHaveTextContent('agy-3')
+    expect(second).toHaveTextContent('No reading')
+    expect(within(second!).getByTestId('collector')).toHaveTextContent(
+      'No machine is reading this account'
+    )
+    expect(screen.getAllByRole('region', { name: /Provider/ })).toHaveLength(2)
+  })
+
+  it('says so when no account reports', () => {
+    render(<UsagePage generatedAt={NOW} initialFleet={fleet()} />)
+    expect(screen.getByText('No accounts reporting.')).toBeInTheDocument()
+  })
+})
+
+describe('Queue page', () => {
+  it('lists every request with its state and why it waits, running ones first', () => {
+    render(
+      <QueuePage
+        generatedAt={NOW}
+        initialBoard={board([
+          request({
+            id: 'w',
+            state: 'blocked',
+            reasonCode: 'ISSUE_CLAIMED',
+            reasonDetail: 'held by run_9',
+            issueIdentifier: 'PROJ-7',
+          }),
+          request(),
+        ])}
+      />
+    )
+    const rows = screen.getAllByTestId('queue-row')
+    expect(rows[0]).toHaveTextContent('PROJ-1')
+    expect(rows[0]).toHaveTextContent('Running')
+    expect(rows[1]).toHaveTextContent('Blocked')
+    expect(within(rows[1]!).getByTestId('queue-reason')).toHaveTextContent(
+      'The Issue is claimed by another run: held by run_9'
+    )
+    expect(within(rows[0]!).queryByTestId('queue-reason')).toBeNull()
+  })
+
+  it('shows an empty state for an empty board', () => {
+    render(<QueuePage generatedAt={NOW} initialBoard={{ machines: [] }} />)
+    expect(screen.getByText('Nothing is queued.')).toBeInTheDocument()
+  })
+})

@@ -49,8 +49,10 @@
     "./project-execution",
     "./project-identity",
     "./project-progress",
+    "./path-claims",
     "./project-reads",
     "./providers",
+    "./repository-identity",
     "./richdoc",
     "./runtime/binding",
     "./runtime/capabilities",
@@ -76,6 +78,7 @@
     "./vocabulary",
     "./vocabulary-analytics",
     "./work-item-icons",
+    "./work-lints",
     "./delegations",
     "./delivery-capabilities",
     "./notices",
@@ -96,7 +99,8 @@
     "./runtime/codex-otlp",
     "./runtime/file-tail",
     "./runtime/otlp-shared",
-    "./agent-lineage"
+    "./agent-lineage",
+    "./defect-fingerprint"
   ],
   "transitionalHosted": {
     "exports": ["./shared/*", "./shared/core/countries.json"],

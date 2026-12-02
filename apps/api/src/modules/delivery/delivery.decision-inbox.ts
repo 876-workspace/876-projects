@@ -9,6 +9,7 @@ import { resolveEnabledTenant } from './delivery.service.js'
 import { serializeDecision, type DecisionRow } from './delivery.serializers.js'
 
 export const decisionInboxQuerySchema = z.strictObject({
+  q: z.string().trim().min(1).max(200).optional(),
   /** Comma-separated Decision statuses. Defaults to `proposed`. */
   status: z
     .string()
@@ -112,6 +113,16 @@ export async function listProjectDecisions(
     where: {
       tenantId: tenant.data.id,
       status: { in: query.status },
+      ...(query.q
+        ? {
+            AND: {
+              OR: [
+                { title: { contains: query.q, mode: 'insensitive' } },
+                { bodyMarkdown: { contains: query.q, mode: 'insensitive' } },
+              ],
+            },
+          }
+        : {}),
       OR: [
         { projectId },
         {

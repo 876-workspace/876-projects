@@ -3,7 +3,11 @@ import { ZodError } from 'zod'
 
 import { getLogger } from '../platform/logger.js'
 import { getError } from './errors.js'
-import { sendProjectsError } from './result.js'
+import {
+  sendProjectsError,
+  toClientError,
+  zodErrorToProjectsError,
+} from './result.js'
 
 const log = getLogger('http')
 
@@ -32,10 +36,16 @@ export function errorHandler(
     })
   }
   if (error instanceof ZodError) {
-    const invalid = getError('projects/invalid-request')
+    // Name the rejected field and log it: a bare "could not be processed"
+    // hides whether a request body or a payload built by the server failed.
+    const invalid = zodErrorToProjectsError(error, { rootParam: 'request' })
+    log.warn(
+      { issues: error.issues.slice(0, 10), path: _req.path },
+      'zod_validation_failed'
+    )
     return res.status(invalid.httpStatus).json({
       data: null,
-      error: { code: invalid.code, message: invalid.message },
+      error: toClientError(invalid),
     })
   }
 

@@ -10,6 +10,12 @@ import type {
 import { z } from 'zod'
 
 import {
+  cursorOf,
+  fleetDigestFor,
+  type FleetDigestCursor,
+} from '@876/projects'
+
+import {
   AGENT_INSTRUCTIONS,
   AGENT_DEFAULTS_SLUG,
   ORCHESTRATOR_DEFAULTS_SLUG,
@@ -20,6 +26,7 @@ import {
 
 import { resolveCallerExecutionId } from '../delegate-tools.js'
 import { filterFeatureInstructions } from '../feature-policy.js'
+import { getIdentityNote } from '../format.js'
 import {
   CONTEXT_SECTIONS,
   HEADINGS,
@@ -59,6 +66,13 @@ export const contextInputSchema = z.strictObject({
     .describe('Sections to return. Default: every section that applies.')
     .optional(),
   view: z.enum(['summary', 'detail']).describe('Default summary.').optional(),
+  fleet: z
+    .string()
+    .max(64)
+    .describe(
+      'The fleet revision from your last call. The Fleet section then returns only changes, or "No relevant changes".'
+    )
+    .optional(),
 })
 
 export const CONTEXT_TOOL = {
@@ -89,8 +103,12 @@ const ROLE_DEFAULTS: Record<Role, { slug: string; bundled: string }> = {
 }
 
 /** Text for a section that needs an input the caller did not give. */
-const PROJECT_UNKNOWN =
+const PROJECT_UNKNOWN_BASE =
   'The project for this work is unknown. Pass project, or an issue that belongs to one.'
+const projectUnknown = () => {
+  const note = getIdentityNote()
+  return note ? `${PROJECT_UNKNOWN_BASE} ${note}` : PROJECT_UNKNOWN_BASE
+}
 
 /** Orchestrator by session or principal role, worker by delegation grant, else agent. */
 export function roleOf(deps: GatewayDeps): Role {
@@ -197,6 +215,10 @@ const fromResult = (
         }
       : built(result, detail)
     : undefined
+
+/** Digests this process has handed out, so a returned revision can be answered with changes only. */
+const fleetCursors = new Map<string, FleetDigestCursor>()
+const MAX_FLEET_CURSORS = 16
 
 const MAX_CONTEXT_CHARS = 8000
 const QUOTA_CAP = 1500
@@ -432,7 +454,7 @@ async function buildContext(
     },
     docs: async () => {
       if (!args.paths?.length) return undefined
-      if (!issueProject) return unavailable(manifestError ?? PROJECT_UNKNOWN)
+      if (!issueProject) return unavailable(manifestError ?? projectUnknown())
       const results: CallToolResult[] = []
       for (const path of args.paths)
         results.push(
@@ -470,7 +492,7 @@ async function buildContext(
       // A section the caller asked for by name must say why it is empty.
       (args.include
         ? {
-            text: name === 'project' ? PROJECT_UNKNOWN : emptySection(name),
+            text: name === 'project' ? projectUnknown() : emptySection(name),
             data: null,
             appended: [],
           }
@@ -495,22 +517,57 @@ async function buildContext(
         })
       : undefined
 
+  // The fleet digest: orchestrators and agents only, never workers. Asking
+  // with a revision always returns it, even when sections are narrowed.
+  const fleet =
+    role !== 'worker' && deps.readFleetDigest && (args.fleet || !args.include)
+      ? await section(async () => {
+          const digest = await deps.readFleetDigest!({
+            executionId,
+            projectIds: issueProject ? [issueProject] : [],
+            paths: args.paths ?? [],
+          })
+          if (!digest) return unavailable('fleet could not be read')
+          const answer = fleetDigestFor(
+            digest,
+            args.fleet ? fleetCursors.get(args.fleet) : undefined
+          )
+          fleetCursors.set(digest.revision, cursorOf(digest))
+          while (fleetCursors.size > MAX_FLEET_CURSORS)
+            fleetCursors.delete(fleetCursors.keys().next().value!)
+          return {
+            text: `revision ${answer.revision}\n${answer.text}`,
+            data: {
+              revision: answer.revision,
+              changed: answer.changed,
+              lines: answer.text.split('\n'),
+            },
+            appended: [],
+          }
+        })
+      : undefined
+
   const firstLine = contextFirstLine(blocks.map(({ name }) => name))
+  const fleetText = fleet?.text
   const quotaText = quota
     ? detail
       ? quota.text
       : trimWithinCap(quota.text, QUOTA_CAP)
     : undefined
   const quotaOverhead =
-    quotaText !== undefined
+    (quotaText !== undefined
       ? (blocks.length > 0 ? 2 : 0) + '## Quota\n'.length + quotaText.length
-      : 0
+      : 0) +
+    (fleetText !== undefined
+      ? (blocks.length > 0 ? 2 : 0) + '## Fleet\n'.length + fleetText.length
+      : 0)
   const sectionTexts = detail
     ? blocks.map(({ built: b }) => b.text)
     : capSectionTexts(blocks, firstLine, appended, quotaOverhead)
   const textParts = blocks.map(
     ({ name }, index) => `## ${HEADINGS[name]}\n${sectionTexts[index]}`
   )
+  if (fleetText !== undefined) textParts.push(`## Fleet\n${fleetText}`)
   if (quotaText !== undefined) textParts.push(`## Quota\n${quotaText}`)
   const text = textParts.join('\n\n')
   const structuredEntries: Array<[string, { text: string; data: unknown }]> =
@@ -521,6 +578,8 @@ async function buildContext(
         data: b.data,
       },
     ])
+  if (fleet && fleetText !== undefined)
+    structuredEntries.push(['fleet', { text: fleetText, data: fleet.data }])
   if (quota && quotaText !== undefined) {
     structuredEntries.push(['quota', { text: quotaText, data: quota.data }])
   }

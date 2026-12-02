@@ -92,7 +92,7 @@ type Action = SessionArgs['action']
 /** Fields each action accepts; everything else sent with it is refused. */
 const FIELDS: Record<Action, readonly (keyof SessionArgs)[]> = {
   start: ['title', 'role', 'issue', 'project', 'parent', 'stage', 'tasks'],
-  update: ['session', 'title', 'role', 'stage', 'tasks', 'note'],
+  update: ['session', 'title', 'role', 'issue', 'project', 'stage', 'tasks', 'note'],
   end: ['session', 'outcome', 'summary', 'changedPaths', 'acknowledgements'],
 }
 
@@ -113,7 +113,8 @@ export function sessionInput(args: SessionArgs): Record<string, unknown> {
       input[field] = rest[field as keyof typeof rest]
   }
   if (tasks !== undefined) {
-    if (action === 'start') input.plan = tasks.map((task) => task.title)
+    if (action === 'start')
+      input.tasks = tasks.map(({ title, status }) => ({ title, status }))
     else input.tasks = tasks
   }
   return input

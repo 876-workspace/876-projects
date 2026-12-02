@@ -32,6 +32,10 @@ import type { Prisma } from '../../db/generated/prisma/client.js'
 import { serializeRunStep } from '../delivery/index.js'
 import { serializeTaskWorkers } from '../run-tasks/index.js'
 import { sortBriefAttempts } from '../delivery/brief-attempts.js'
+import {
+  isTerminalRunStatus,
+  UNPLANNED_ACTOR_ID,
+} from '../delivery/delivery.lifecycle.js'
 
 export const sessionInclude = {
   run: {
@@ -634,6 +638,9 @@ export function mapSession(
   const lastActivityAt = iso(latestServerActivity)
   const endReason = parseEndReason(row.terminationReason)
   const issue = row.assignedIssue ?? row.run.issue
+  const unplanned =
+    (issue as { creatorActorId?: string | null } | undefined)
+      ?.creatorActorId === UNPLANNED_ACTOR_ID
   const processStatus = (row.runtimeBinding?.runtimeStatus ??
     null) as RuntimeStatus | null
   const rawHeartbeat =
@@ -659,7 +666,10 @@ export function mapSession(
   const process = processStatus
     ? { status: processStatus, heartbeatAt: processHeartbeatAt }
     : null
-  const state: AgentSession['state'] = row.sessionOutcome
+  // A closed Run accepts no status writes, so its open executions are ended
+  // here even before the sweep records it; the live view never counts them.
+  const state: AgentSession['state'] =
+    row.sessionOutcome || isTerminalRunStatus(row.run.status ?? '')
     ? 'ended'
     : agentSessionState({ endedAt, startedAt, lastActivityAt, process }, now)
   const runtimeSummary = buildRuntimeSummary(
@@ -677,6 +687,7 @@ export function mapSession(
     projectId: row.run.projectId,
     issueId: issue.id,
     issueKey: issue.identifier,
+    ...(unplanned ? { unplanned: true } : {}),
     runId: row.runId,
     runSteps: row.run.steps.map((step) =>
       runStepSchema.parse(
@@ -848,13 +859,19 @@ export function sessionTree(
       runRoots.set(row.runId, row)
   }
   const rootIds = new Set<string>([...runRoots.values()].map((row) => row.id))
+  // The standing no-Issue Run holds every unplanned harness session on the
+  // project, each started by a different orchestrator. Its sessions share a
+  // Run, never a root: each one is its own root and owns only its own workers.
+  const onStandingRun = (row: SessionRow) =>
+    (row.run.issue as { creatorActorId?: string | null } | undefined)
+      ?.creatorActorId === UNPLANNED_ACTOR_ID
   for (const row of ordered) {
     if (
       !row.parentExecutionId &&
       row.delegationDepth === 0 &&
-      !isLiveRow(row) &&
       runRoots.has(row.runId) &&
-      runRoots.get(row.runId)!.id !== row.id
+      runRoots.get(row.runId)!.id !== row.id &&
+      (onStandingRun(row) || !isLiveRow(row))
     ) {
       rootIds.add(row.id)
     }

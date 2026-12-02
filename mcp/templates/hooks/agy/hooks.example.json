@@ -1,10 +1,28 @@
 {
   "eight76": {
     "SessionStart": [
-      { "command": "eight76 hook agy SessionStart", "timeout": 10 }
+      {
+        "command": "eight76 hook agy SessionStart",
+        "timeout": 10
+      }
     ],
     "PreInvocation": [
-      { "command": "eight76 hook agy PreInvocation", "timeout": 10 }
+      {
+        "command": "eight76 hook agy PreInvocation",
+        "timeout": 10
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "write_to_file|replace_file_content|multi_replace_file_content",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "eight76 hook path-check",
+            "timeout": 2
+          }
+        ]
+      }
     ],
     "PostToolUse": [
       {
@@ -18,6 +36,11 @@
         ]
       }
     ],
-    "Stop": [{ "command": "eight76 hook agy Stop", "timeout": 10 }]
+    "Stop": [
+      {
+        "command": "eight76 hook agy Stop",
+        "timeout": 10
+      }
+    ]
   }
 }

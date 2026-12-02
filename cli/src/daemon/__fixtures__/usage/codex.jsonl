@@ -1,0 +1,1 @@
+{"id":2,"result":{"rateLimits":{"limitId":"codex_main","primary":{"usedPercent":20,"windowDurationMins":90,"resetsAt":3000},"secondary":{"usedPercent":100,"windowDurationMins":10080,"resetsAt":5000}}}}

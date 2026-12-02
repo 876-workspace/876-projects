@@ -770,7 +770,7 @@ describe('operation lease', () => {
     expect(post).toHaveBeenCalledTimes(4)
   })
 
-  it('holds the lease for a command longer than its TTL when a status check fails', async () => {
+  it('renews the lease past its TTL through separate bursts of status failures', async () => {
     vi.useFakeTimers()
     vi.stubEnv('PROJECTS_EXECUTION_ID', 'exec_orchestrator')
     const homeDir = await mkdtemp(join(tmpdir(), '876-heavy-long-lease-'))
@@ -786,7 +786,9 @@ describe('operation lease', () => {
         if (method === 'heavy.status') {
           statusChecks++
           expect(timeoutMs).toBe(10_000)
-          if (statusChecks === 2) throw new Error('heavy.status timed out')
+          if ([2, 3, 100, 101].includes(statusChecks)) {
+            throw new Error('heavy.status timed out')
+          }
           return { id: 'job', state: 'admitted' }
         }
         return {}
@@ -800,8 +802,14 @@ describe('operation lease', () => {
       await vi.waitFor(() => expect(call).toHaveBeenCalledWith('heavy.started', expect.anything()))
       await vi.advanceTimersByTimeAsync(120_000)
       expect(await result).toBe(0)
+      expect(statusChecks).toBe(120)
       expect(out.log).not.toHaveBeenCalledWith('Operation lease or daemon connection lost; stopping command.')
-      expect(post.mock.calls.filter(([path]) => path === '/delivery/operation-locks/renew').length).toBeGreaterThanOrEqual(3)
+      const renewals = post.mock.calls.filter(([path]) => path === '/delivery/operation-locks/renew')
+      expect(renewals).toEqual(Array.from({ length: 4 }, () => [
+        '/delivery/operation-locks/renew',
+        expect.objectContaining({ fencingToken: '77', ttlSeconds: 90 }),
+        expect.any(AbortSignal),
+      ]))
       expect(post).toHaveBeenLastCalledWith('/delivery/operation-locks/release', expect.objectContaining({ fencingToken: '77' }), expect.any(AbortSignal))
     } finally {
       await rm(homeDir, { recursive: true, force: true })

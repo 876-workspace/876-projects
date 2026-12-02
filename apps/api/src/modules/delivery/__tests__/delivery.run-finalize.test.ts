@@ -973,6 +973,7 @@ describe('delivery.run-finalize', () => {
       execution: {
         findMany: vi.fn().mockResolvedValue([]),
         findFirst: vi.fn().mockResolvedValue(null),
+        updateManyAndReturn: vi.fn().mockResolvedValue([]),
       },
       runStep: {
         findMany: vi.fn().mockResolvedValue([]),

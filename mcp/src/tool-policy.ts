@@ -112,7 +112,7 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
     resource: 'Authenticated execution',
   },
   'access_request.get': read('execution.self.read'),
-  'access_request.grant': orchestratorWrite(
+  'access_request.grant': workerWrite(
     'execution.delegate',
     'Direct child access request'
   ),
@@ -321,8 +321,8 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   'context.project': read('projects.read'),
   'issue.list': read('issue.read'),
   'issue_dependency.list': orchestratorRead('issue.read'),
-  'plan.list': orchestratorRead('documentation.read'),
-  'plan.get': orchestratorRead('documentation.read'),
+  'plan.list': read('documentation.read'),
+  'plan.get': read('documentation.read'),
   'plan_document.list': orchestratorRead('documentation.read'),
   'plan_document.get': orchestratorRead('documentation.read'),
   'plan.history': orchestratorRead('documentation.read'),
@@ -341,7 +341,7 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   'run.get': orchestratorRead('run.read'),
   'brief.list': read('run.read'),
   'brief.get': read('run.read'),
-  'decision.get': orchestratorRead('run.read'),
+  'decision.get': read('run.read'),
   'decision_reference.list': read('run.read'),
   'decision.history': orchestratorOnly(read('run.read')),
   'decision_impact.get': orchestratorRead('run.read'),
@@ -359,6 +359,7 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
 
   // ---- Orchestrator writes ----
   'issue.create': agentWrite('issue.create'),
+  'issue.claim_or_create': agentWrite('issue.create'),
   'issue.update': workerWrite(
     'issue.transition.assigned',
     'resolved assigned issue'

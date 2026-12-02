@@ -1,5 +1,8 @@
 import type { ExecutionStatus, RunStatus } from '@876/projects/contracts'
 
+/** Marks the one standing Issue per project that holds unplanned hook sessions. */
+export const UNPLANNED_ACTOR_ID = 'agent-sessions:standing'
+
 export const EXECUTION_STATUS_EVENTS = {
   running: 'execution.started',
   completed: 'execution.completed',
@@ -45,8 +48,12 @@ export const TRANSITIONS_TO_VERIFYING: Record<
   verifying: [],
 }
 
+export const TERMINAL_RUN_STATUSES: readonly string[] = [
+  'completed', 'canceled', 'failed',
+]
+
 export function isTerminalRunStatus(status: string): boolean {
-  return status === 'completed' || status === 'canceled' || status === 'failed'
+  return TERMINAL_RUN_STATUSES.includes(status)
 }
 
 export function canTransitionRun(from: RunStatus, to: RunStatus): boolean {

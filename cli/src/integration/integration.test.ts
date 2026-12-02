@@ -1102,6 +1102,35 @@ describe('setup', () => {
       'TodoWrite|TaskCreate|TaskUpdate|mcp__.*876.*__session_start',
     ])
   })
+  it('installs the edit path check for Claude and agy, and replaces or removes it cleanly', () => {
+    const pathCheck = (hooks: Record<string, unknown[]>) =>
+      (hooks.PreToolUse as { matcher?: string; hooks: { command: string; timeout: number; async?: boolean }[] }[])
+        .filter((e) => e.hooks.some((h) => h.command.endsWith('hook path-check')))
+    const claude = mergeHooks('claude-code', undefined, ['eight76'])
+    expect(pathCheck(claude)).toEqual([
+      {
+        matcher: 'Edit|MultiEdit|Write|NotebookEdit',
+        hooks: [{ type: 'command', command: 'eight76 hook path-check', timeout: 2 }],
+      },
+    ])
+    // Installing again replaces it; it never doubles.
+    expect(pathCheck(mergeHooks('claude-code', claude, ['node', '/x/cli.js']))).toHaveLength(1)
+    expect(
+      pathCheck(mergeHooks('claude-code', claude, ['node', '/x/cli.js']))[0]!.hooks[0]!.command
+    ).toBe('node /x/cli.js hook path-check')
+    const agy = mergeHooks('agy', undefined, ['eight76'])
+    expect(pathCheck(agy)).toEqual([
+      {
+        matcher: 'write_to_file|replace_file_content|multi_replace_file_content',
+        hooks: [{ type: 'command', command: 'eight76 hook path-check', timeout: 2 }],
+      },
+    ])
+    // The entry counts as ours: a foreign hook next to it survives, ours is the one removed.
+    const foreign = { matcher: 'Edit', hooks: [{ type: 'command', command: 'lint' }] }
+    const mixed = { ...claude, PreToolUse: [...(claude.PreToolUse as unknown[]), foreign] }
+    expect(hooksPresent('claude-code', { PreToolUse: [pathCheck(mixed)[0]] })).toBe(true)
+    expect(hooksPresent('claude-code', { PreToolUse: [foreign] })).toBe(false)
+  })
   it('hook templates stay in sync with the generator', () => {
     const dir = join(__dirname, '../../../mcp/templates/hooks')
     const cmd = ['eight76']
@@ -1840,6 +1869,87 @@ it.each([true, false])(
   }
 )
 
+describe('login user', () => {
+  const tokenOk = () =>
+    vi.fn(async () =>
+      Response.json({
+        object: 'service-token',
+        accessToken: 'signed',
+        tokenType: 'Bearer',
+        expiresIn: 300,
+        expiresAt: Math.floor(Date.now() / 1000) + 300,
+        audience: 'projects',
+        scopes: [],
+        organizationId: 'org_1',
+      })
+    ) as typeof fetch
+  const ioFor = (h: string, env: Record<string, string>, logs: string[]) =>
+    ({
+      log: (m: string) => logs.push(m),
+      ask: async () => '',
+      readStdin: async () => '',
+      stdinIsTTY: false,
+      env,
+      cwd: h,
+      fetch: tokenOk(),
+    }) satisfies IntegrationIo
+
+  it('saves the user from PROJECTS_DEFAULT_USER_ID, and warns when there is none', async () => {
+    const withEnv = home()
+    expect(
+      await runIntegrationCommand(
+        'login',
+        ['--key', '876_sk_test', '--org', 'org_1'],
+        envFor(withEnv),
+        ioFor(withEnv, { PROJECTS_DEFAULT_USER_ID: 'user_env' }, [])
+      )
+    ).toBe(0)
+    expect((await readCredentials(withEnv))?.userId).toBe('user_env')
+
+    const bare = home()
+    const logs: string[] = []
+    expect(
+      await runIntegrationCommand(
+        'login',
+        ['--key', '876_sk_test', '--org', 'org_1'],
+        envFor(bare),
+        ioFor(bare, {}, logs)
+      )
+    ).toBe(0)
+    expect((await readCredentials(bare))?.userId).toBe('')
+    expect(logs.join('\n')).toContain('eight76 login --user <your user id>')
+  })
+
+  it('--user alone amends the saved login without the key or a new API URL', async () => {
+    const h = home()
+    await writeCredentials(h, {
+      apiKey: '876_sk_saved',
+      apiUrl: 'https://projects-api.example.test',
+      projectsApiUrl: 'https://projects-api.example.test',
+      organizationId: 'org_1',
+      userId: '',
+      projectKey: 'PROJ',
+    })
+    const logs: string[] = []
+    expect(
+      await runIntegrationCommand(
+        'login',
+        ['--user', 'user_1'],
+        envFor(h),
+        ioFor(h, {}, logs)
+      )
+    ).toBe(0)
+    expect(await readCredentials(h)).toMatchObject({
+      apiKey: '876_sk_saved',
+      projectsApiUrl: 'https://projects-api.example.test',
+      organizationId: 'org_1',
+      userId: 'user_1',
+      projectKey: 'PROJ',
+    })
+    expect(logs.join('\n')).not.toContain('WARN no user saved')
+  })
+})
+
 describe('sub-agent visibility', () => {
   const agentPayload = (id: string, extra: Record<string, unknown> = {}) =>
     JSON.stringify({
@@ -2037,6 +2147,7 @@ describe('sub-agent visibility', () => {
     expect(flat('PreToolUse')).toEqual([
       ['Bash', false],
       ['Agent|Task', false],
+      ['Edit|MultiEdit|Write|NotebookEdit', false],
     ])
     expect(flat('PostToolUse').map(([, a]) => a)).toEqual([false, true, false])
   })

@@ -380,7 +380,17 @@ describe('incident replay', () => {
               },
             },
             delegations: {
-              list: async () => ok({ data: [] }),
+              // The daemon reads the recorded `--after` for the execution it starts.
+              list: async (
+                _o: string,
+                _parent: string,
+                query?: { taskId?: string }
+              ) =>
+                ok({
+                  data: query?.taskId
+                    ? [{ executionId: query.taskId, after: [] }]
+                    : [],
+                }),
               create: async (_o: string, body: Record<string, unknown>) => {
                 created.push(body)
                 const id = `exec_fallback_${created.length}`
@@ -820,7 +830,7 @@ describe('incident replay', () => {
     ).toMatchObject({
       kind: 'parent',
       source: 'ancestry',
-      parent: { executionId: 'agex_parent' },
+      parent: { nativeRef: { harness: 'claude-code', nativeSessionId: 'parent' } },
     })
   })
 })

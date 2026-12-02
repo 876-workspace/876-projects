@@ -19,6 +19,7 @@ import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds } from '../../platform/timestamps.js'
 import type { BriefKind, WorkflowTemplate } from '@876/projects/contracts'
 import { hasBoundExecutionIdentityChange } from '@876/projects/ai-execution-runtime'
+import { ROLE_CAPABILITIES } from '@876/projects/agent-authority'
 import { decodeRunFinalizationSnapshot } from '@876/projects/contracts'
 import { prisma } from '../../db/index.js'
 import { recordEntityEvent } from '../projects/project-activity.js'
@@ -27,9 +28,14 @@ import { deliveryEventData } from './delivery.event-repository.js'
 import { allocateDecisionNumber } from './delivery.decision-number.repository.js'
 import { flagDecisionDependentsForReview } from './delivery.decision-dependents.repository.js'
 import {
+  RUNNING_LEASE_SECONDS,
+  TERMINAL_STATES,
+} from '../execution-requests/execution-request.policy.js'
+import {
   isTerminalExecutionStatus,
   isTerminalRunStatus,
   TERMINAL_EXECUTION_STATUS_LIST,
+  TERMINAL_RUN_STATUSES,
 } from './delivery.lifecycle.js'
 import {
   createIssueTransaction,
@@ -339,6 +345,66 @@ export async function createNumberedRun(
     ? await write(transaction)
     : await prisma.$transaction(write)
   return row as RunRow
+}
+
+/**
+ * Returns the newest non-terminal Run on `issueId`, or atomically opens a new
+ * `implementing` Run on that Issue under the Issue row lock so concurrent
+ * delegations onto the same Issue share one open Run.
+ */
+export async function findOrCreateOpenRunForIssue(params: {
+  tenantId: string
+  issueId: string
+  projectId: string
+  title: string
+  createdByUserId: string | null
+  timestamp: bigint
+}): Promise<RunRow> {
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw(Prisma.sql`
+      SELECT id FROM projects_issues
+      WHERE tenant_id = ${params.tenantId} AND id = ${params.issueId} FOR UPDATE
+    `)
+    const existing = await tx.run.findFirst({
+      where: {
+        tenantId: params.tenantId,
+        issueId: params.issueId,
+        status: { notIn: [...TERMINAL_RUN_STATUSES] },
+      },
+      orderBy: [{ number: 'desc' }, { createdAt: 'desc' }],
+    })
+    if (existing) return existing as RunRow
+    const run = await createNumberedRun(
+      {
+        id: generateId('run'),
+        tenantId: params.tenantId,
+        issueId: params.issueId,
+        projectId: params.projectId,
+        title: params.title,
+        strategy: 'direct',
+        baseBranch: null,
+        workingBranch: null,
+        targets: [],
+        sourceRef: null,
+        createdByUserId: params.createdByUserId,
+        planId: null,
+        planRevisionId: null,
+        harnessSessionId: null,
+        executionPattern: null,
+        baseRevision: null,
+        result: null,
+        completionSummary: null,
+        createdAt: params.timestamp,
+        updatedAt: params.timestamp,
+      },
+      tx
+    )
+    const started = await tx.run.update({
+      where: { id: run.id },
+      data: { status: 'implementing', startedAt: params.timestamp },
+    })
+    return started as RunRow
+  })
 }
 
 export async function updateRun(
@@ -2868,6 +2934,56 @@ export async function updateProcessRuntime(params: {
           },
         })
       }
+      // A live runtime start, connected/running transition or heartbeat proves
+      // the worker process has started: promote any queued/reserved request out
+      // of the queue and renew its lease so it never stays queued or lapses
+      // into recovering/MACHINE_OFFLINE.
+      if (
+        !TERMINAL_PROCESS_STATUSES.has(nextStatus) &&
+        (params.heartbeat === true ||
+          params.runtimeStatus === 'starting' ||
+          params.runtimeStatus === 'connected' ||
+          params.runtimeStatus === 'running')
+      ) {
+        const isStartingOnly =
+          params.runtimeStatus === 'starting' && params.heartbeat !== true
+        const leaseExpiresAt = params.updatedAt + BigInt(RUNNING_LEASE_SECONDS)
+        const openItems = await tx.runDispatchItem.findMany({
+          where: {
+            tenantId: params.tenantId,
+            taskId: execution.id,
+            state: isStartingOnly
+              ? { in: ['requested', 'queued', 'blocked', 'reserved'] }
+              : { notIn: [...TERMINAL_STATES] },
+          },
+          select: { id: true },
+        })
+        if (openItems.length > 0) {
+          const itemIds = openItems.map((item) => item.id)
+          await tx.runDispatchItem.updateMany({
+            where: { id: { in: itemIds } },
+            data: {
+              state: isStartingOnly ? 'starting' : 'running',
+              reasonCode: null,
+              reasonDetail: null,
+              leaseExpiresAt,
+              updatedAt: params.updatedAt,
+            },
+          })
+          await tx.runDispatchAttempt.updateMany({
+            where: {
+              tenantId: params.tenantId,
+              itemId: { in: itemIds },
+              finishedAt: null,
+            },
+            data: {
+              heartbeatAt: params.updatedAt,
+              leaseExpiresAt,
+              ...(params.pid != null ? { workerPid: params.pid } : {}),
+            },
+          })
+        }
+      }
       return { kind: 'updated' as const, runtimeStatus: nextStatus }
     }
   )
@@ -3103,13 +3219,14 @@ export async function decideAccessRequest(params: {
               readIssueIds: [...new Set([...readIssueIds, request.issueId])],
             },
           })
-        } else if (
-          request.access === 'capability' &&
-          Array.isArray(token.capabilities)
-        ) {
-          const capabilities = token.capabilities.filter(
-            (value): value is string => typeof value === 'string'
-          )
+        } else if (request.access === 'capability') {
+          const capabilities = Array.isArray(token.capabilities)
+            ? token.capabilities.filter(
+                (value): value is string => typeof value === 'string'
+              )
+            : ROLE_CAPABILITIES[
+                token.scopeRole === 'orchestrator' ? 'orchestrator' : 'worker'
+              ]
           await tx.delegationToken.update({
             where: { id: token.id },
             data: {
@@ -3405,6 +3522,8 @@ export async function createExecution(
       metadata?: Prisma.InputJsonObject | null
       occurredAt: bigint
     } | null
+    /** Runs in the creating transaction once the Execution exists; a throw rolls it back (Issue claims). */
+    afterCreate?: (tx: Prisma.TransactionClient) => Promise<void>
   },
   transaction?: Prisma.TransactionClient
 ): Promise<ExecutionRow | null> {
@@ -3419,6 +3538,7 @@ export async function createExecution(
         exclusiveTask,
         briefSnapshot,
         placeBrief,
+        afterCreate,
         ...rest
       } = params
       const data = {
@@ -3503,6 +3623,7 @@ export async function createExecution(
           },
         })
       }
+      await afterCreate?.(tx)
       if (event) {
         const { id, ...draft } = event
         await tx.deliveryEvent.create({
@@ -3553,8 +3674,11 @@ export async function attachChildExecutionToBrief(params: {
     issuedAt: bigint
   }
   updatedAt: bigint
+  /** Runs in the attaching transaction; a throw rolls the attach back (Issue claims). */
+  afterAttach?: (tx: Prisma.TransactionClient) => Promise<void>
 }): Promise<ExecutionRow | null> {
-  const { tenantId, id, briefStatusUpdate, requireBriefRun, ...data } = params
+  const { tenantId, id, briefStatusUpdate, requireBriefRun, afterAttach, ...data } =
+    params
   return withRunTransaction(tenantId, params.runId, async (tx, run) => {
     if (isTerminalRunStatus(run.status)) return null
     // Lock the child Execution row first so racing joins or a concurrent
@@ -3626,6 +3750,7 @@ export async function attachChildExecutionToBrief(params: {
       },
       include: { briefRevision: { select: { revision: true } } },
     })
+    await afterAttach?.(tx)
     return row as ExecutionRow
   })
 }
@@ -4517,6 +4642,8 @@ export async function createManagedDelegation(params: {
   /** Counted again inside the transaction, so parallel delegations cannot pass the limit together. */
   maxOpenChildren: number
   eventId: string
+  /** Runs in the creating transaction once the Execution exists; a throw rolls the delegation back (Issue claims). */
+  afterCreate?: (tx: Prisma.TransactionClient) => Promise<void>
 }): Promise<DelegationSnapshotRow | null> {
   return withRunTransaction(params.tenantId, params.runId, async (tx, run) => {
     if (isTerminalRunStatus(run.status)) return null
@@ -4723,6 +4850,8 @@ export async function createManagedDelegation(params: {
         }
       ),
     })
+
+    await params.afterCreate?.(tx)
 
     const created = await tx.execution.findUniqueOrThrow({
       where: { id: params.execution.id },

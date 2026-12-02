@@ -32,6 +32,11 @@ implementation accepts agreed Decisions; an open Decision (\`kind: "open-questio
 \`OPEN:\` title) blocks only its own part — propose a recommended default and keep going
 elsewhere. Full shared rule: [.agents/rules/projects/index.md](.agents/rules/projects/index.md).
 
+**Record writing.** Write and title every record (Issue, Goal, Plan, Brief, Report, Decision,
+pull request, handoff) by the 876 engineering handbook: open
+[.agents/rules/projects/index.md](.agents/rules/projects/index.md) and read only the file
+for your task. Titles name the thing, never an outcome claim.
+
 **Docs live only in 876 Projects.** Never create a docs site, a \`docs/\` folder or
 docs files in a repository, with three exceptions owned in Git and synced one-way
 through \`eight76 knowledge sync\`: \`.agents/adr/\` (short Decisions that pass the three

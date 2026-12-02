@@ -23,6 +23,7 @@ import {
 import {
   computeAccountRef,
   computeInstallAccountRef,
+  computeLinkedAccountRef,
 } from '@876/projects/agent-daemon'
 import {
   LIMIT_CONFIDENCES,
@@ -51,6 +52,7 @@ export const localAccountEntrySchema = z.strictObject({
   status: z.enum(ACCOUNT_STATUSES).optional(),
   providerAccountId: z.string().min(1).max(200).nullable().optional(),
   accountRef: z.string().min(1).max(200).nullable().optional(),
+  linkId: z.uuid().optional(),
   planId: z.string().min(1).max(200).nullable().optional(),
   planLabel: z.string().min(1).max(200).nullable().optional(),
   renew: z.string().min(1).max(60).nullable().optional(),
@@ -367,12 +369,10 @@ export async function readProviderAccountMetadata(input: {
     for (const file of candidates) {
       const record = await readJsonRecord(file)
       if (!record) continue
+      const loginStore = basename(file) === 'google_accounts.json'
       const opaqueId = pickSafeId(
         nonEmptyString(record.googleAccountId) ??
-          nonEmptyString(record.accountId) ??
-          nonEmptyString(record.userId) ??
-          nonEmptyString(record.sub) ??
-          nonEmptyString(record.id),
+          (loginStore ? nonEmptyString(record.accountId) ?? nonEmptyString(record.sub) : null),
         'providerAccountId'
       )
       if (opaqueId) {
@@ -384,16 +384,12 @@ export async function readProviderAccountMetadata(input: {
           confidence: 'high',
         }
       }
-      const active = pickSafeId(
-        nonEmptyString(record.active),
-        'providerAccountId'
-      )
-      if (active) {
-        const looksLikeEmail = active.includes('@')
+      const active = loginStore ? pickSafeId(nonEmptyString(record.active), 'providerAccountId') : null
+      if (active?.includes('@')) {
         return {
           providerKey,
           kind: 'subscription',
-          providerAccountId: looksLikeEmail ? null : active,
+          providerAccountId: null,
           hashIdentity: active,
           confidence: 'high',
         }
@@ -761,9 +757,12 @@ export async function upsertLocalAccount(
 
 export async function mapLocalInstance(
   host: HostEnvironment,
-  input: LocalInstanceEntry
+  input: LocalInstanceEntry,
+  account?: LocalAccountEntry
 ): Promise<AccountsConfig> {
   const config = await readAccountsConfig(host.homeDir)
+  if (account?.accountKey === input.accountKey)
+    config.accounts[account.accountKey] = localAccountEntrySchema.parse(account)
   if (!lookupRecord(config.accounts, input.accountKey)) {
     throw new Error(
       `Unknown account "${input.accountKey}". Add it first with eight76 accounts add or pass --provider.`
@@ -774,6 +773,47 @@ export async function mapLocalInstance(
   return config
 }
 
+/**
+ * Registers an instance for every local account that has none, using the
+ * config directory detection finds for the same account key: a
+ * `~/.claude-account3` directory, or a profile whose `CLAUDE_CONFIG_DIR`
+ * points at it. Accounts that already have an instance are left untouched,
+ * and nothing is invented for an account detection does not know.
+ */
+export async function attachDetectedInstances(
+  host: HostEnvironment,
+  config?: AccountsConfig
+): Promise<AccountsConfig> {
+  const current = config ?? (await readAccountsConfig(host.homeDir))
+  const missing = Object.values(current.accounts).filter(
+    (account) =>
+      !Object.values(current.instances).some(
+        (instance) => instance.accountKey === account.accountKey
+      )
+  )
+  if (missing.length === 0) return current
+
+  const proposals = await detectAccounts(host)
+  let changed = false
+  for (const account of missing) {
+    const proposal = proposals.find(
+      (item) =>
+        item.accountKey === account.accountKey && !current.instances[item.id]
+    )
+    if (!proposal) continue
+    current.instances[proposal.id] = localInstanceEntrySchema.parse({
+      id: proposal.id,
+      harness: proposal.harness,
+      accountKey: account.accountKey,
+      configDir: expandConfigLocation(proposal.configLocation, host.homeDir),
+      confidence: proposal.confidence,
+    })
+    changed = true
+  }
+  if (changed) await writeAccountsConfig(host.homeDir, current)
+  return current
+}
+
 export type ResolvedAccountInfo = {
   /** Human-facing display label (`profile.account ?? account.label ?? profile.harness`). */
   label: string
@@ -782,6 +822,30 @@ export type ResolvedAccountInfo = {
   confidence: LimitConfidence
   account?: LocalAccountEntry
   instance?: LocalInstanceEntry
+}
+
+export const ACCOUNT_CONFIG_VARIABLES: Readonly<Record<string, string>> = {
+  claude: 'CLAUDE_CONFIG_DIR',
+  agy: 'HOME',
+  codex: 'CODEX_HOME',
+}
+
+/** Unpinned multi-account profiles could inherit the caller's provider login. */
+export async function missingAccountConfig(
+  host: HostEnvironment,
+  profile: LaunchProfileEntry
+): Promise<string | null> {
+  const variable = ACCOUNT_CONFIG_VARIABLES[profile.harness]
+  if (!variable || profile.env?.[variable]?.trim() || profile.runtime === 't3') return null
+  const config = await readAccountsConfig(host.homeDir)
+  const detected = await detectAccounts(host)
+  const locations = new Set([
+    ...detected.filter((item) => item.harness === profile.harness).map((item) => item.configLocation),
+    ...Object.values(config.instances).filter((item) =>
+      item.harness === profile.harness && item.configDir
+    ).map((item) => normalizeConfigLocation(item.configDir!, host.homeDir)),
+  ])
+  return locations.size > 1 ? variable : null
 }
 
 export async function resolveAccountEntryRef(input: {
@@ -809,7 +873,7 @@ export async function resolveAccountEntryRef(input: {
   const providerAccountId =
     input.account.providerAccountId ?? metadata?.providerAccountId ?? null
   const hashIdentity =
-    metadata?.hashIdentity ?? input.account.providerAccountId ?? null
+    input.account.providerAccountId ?? metadata?.hashIdentity ?? null
   const confidence =
     input.instance?.confidence ??
     (providerAccountId || hashIdentity || input.account.kind === 'install'
@@ -822,6 +886,14 @@ export async function resolveAccountEntryRef(input: {
       ? `env:${input.instance.apiKeyEnv}`
       : (input.instance?.id ?? input.account.accountKey)
 
+  if (input.account.linkId && salt && input.account.kind === 'subscription') {
+    return {
+      accountRef: computeLinkedAccountRef({
+        salt, providerKey: input.account.providerKey, linkId: input.account.linkId,
+      }),
+      confidence: 'high',
+    }
+  }
   return resolveAccountRefFromParts({
     salt,
     machineId: machineIdValue,
@@ -848,15 +920,16 @@ export async function resolveProfileAccount(
     env?: Record<string, string | undefined>
     salt?: string | null
     machineId?: string | null
+    readOnly?: boolean
   } = {}
 ): Promise<ResolvedAccountInfo> {
   const inferredLabel = !profile.account
     ? inferAccountLabelFromEnv(profile.harness, profile.env, host.homeDir)
     : null
   const fallbackLabel = profile.account ?? inferredLabel ?? profile.harness
-  const config = await readAccountsConfig(host.homeDir).catch(
-    emptyAccountsConfig
-  )
+  const config = await readAccountsConfig(host.homeDir)
+    .then((loaded) => options.readOnly ? loaded : attachDetectedInstances(host, loaded).catch(() => loaded))
+    .catch(emptyAccountsConfig)
   const mergedEnv = { ...(options.env ?? {}), ...(profile.env ?? {}) }
   const dirFromEnv = accountInstance(profile.harness, mergedEnv, host.homeDir)
 
@@ -867,18 +940,19 @@ export async function resolveProfileAccount(
     ? normalizeConfigLocation(dirFromEnv, host.homeDir)
     : null
   const instance =
-    (profile.account
-      ? harnessInstances.find(
-          (entry) =>
-            entry.id === profile.account || entry.accountKey === profile.account
-        )
-      : undefined) ??
-    (normalizedDir
+    (normalizedDir && profile.runtime !== 't3'
       ? harnessInstances.find(
           (entry) =>
             entry.configDir &&
             normalizeConfigLocation(entry.configDir, host.homeDir) ===
               normalizedDir
+        )
+      : undefined) ??
+    (profile.account
+      ? harnessInstances.find(
+          (entry) =>
+            (entry.id === profile.account || entry.accountKey === profile.account) &&
+            (profile.runtime === 't3' || !profile.env?.[ACCOUNT_CONFIG_VARIABLES[profile.harness]!] || !entry.configDir)
         )
       : undefined) ??
     (!profile.account && !inferredLabel

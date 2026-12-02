@@ -163,6 +163,26 @@ export function isQuotaOrAuthMessage(text: string): boolean {
 
 const TERMINAL_EVENT =
   /^(?:AGY_ERROR|error|result|task_complete|turn\.failed|turn\.completed|response\.failed)$/
+
+function isRejectedRateLimitEvent(
+  inner: Record<string, unknown>,
+  outer: Record<string, unknown>
+): boolean {
+  const info =
+    inner.rate_limit_info && typeof inner.rate_limit_info === 'object'
+      ? (inner.rate_limit_info as Record<string, unknown>)
+      : outer.rate_limit_info && typeof outer.rate_limit_info === 'object'
+        ? (outer.rate_limit_info as Record<string, unknown>)
+        : inner
+  const status = String(info.status ?? inner.status ?? outer.status ?? '').toLowerCase()
+  return (
+    status === 'rejected' ||
+    status === 'limit_reached' ||
+    info.limit_reached === true ||
+    inner.limit_reached === true ||
+    outer.limit_reached === true
+  )
+}
 const PREFIXED_JSON_ERROR =
   /^(?:ERROR|API Error(?:\s+\d+)?):\s*(?:\d{3}\s+)?(\{.*\})\s*$/i
 const AGY_ERROR_PREFIX = /^AGY_ERROR:\s*(.+)$/i
@@ -268,6 +288,33 @@ function terminalFailure(
     return build(
       text(inner.message) ?? errorText(inner.error) ?? text(inner.detail)
     )
+  if (type === 'rate_limit_event') {
+    if (!isRejectedRateLimitEvent(inner, event)) return null
+    const info =
+      inner.rate_limit_info && typeof inner.rate_limit_info === 'object'
+        ? (inner.rate_limit_info as Record<string, unknown>)
+        : event.rate_limit_info && typeof event.rate_limit_info === 'object'
+          ? (event.rate_limit_info as Record<string, unknown>)
+          : inner
+    const resetsRaw =
+      info.resetsAt ?? info.resets_at ?? inner.resetsAt ?? inner.resets_at
+    const resetsIso =
+      typeof resetsRaw === 'number' && Number.isFinite(resetsRaw)
+        ? new Date(
+            resetsRaw >= 1e11 ? resetsRaw : resetsRaw * 1000
+          ).toISOString()
+        : null
+    const baseMsg =
+      text(info.message) ??
+      errorText(info.error) ??
+      text(inner.message) ??
+      'usage limit reached'
+    const msg =
+      resetsIso && !/resets?\s+at/i.test(baseMsg)
+        ? `${baseMsg} (resets at ${resetsIso})`
+        : baseMsg
+    return build(msg)
+  }
   if (type === 'result') {
     const status = String(inner.status ?? event.status ?? '').toLowerCase()
     return status === 'error' || status === 'failed' || inner.is_error === true
@@ -379,9 +426,12 @@ export function extractTerminalFailure(
         record.msg && typeof record.msg === 'object'
           ? (record.msg as Record<string, unknown>)
           : record
+      const eventType = String(inner.type ?? record.type ?? '')
       if (
         record.event === 'result' ||
-        TERMINAL_EVENT.test(String(inner.type ?? record.type ?? ''))
+        TERMINAL_EVENT.test(eventType) ||
+        (eventType === 'rate_limit_event' &&
+          isRejectedRateLimitEvent(inner, record))
       ) {
         last = { kind: 'json', record, raw: trimmed }
       }

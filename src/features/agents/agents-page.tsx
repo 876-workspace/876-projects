@@ -19,6 +19,10 @@ import { FleetFactsProvider } from './fleet/fleet-facts'
 import { SessionFleetLine } from './fleet/session-fleet-line'
 import { SessionTimeline } from './fleet/session-timeline'
 import { groupSessionsByMachine } from './fleet/group-by-machine'
+import {
+  groupSessionsByUser,
+  type LiveViewScope,
+} from './fleet/group-by-user'
 import type {
   LiveSnapshotRequest,
   LiveSnapshotResult,
@@ -126,6 +130,7 @@ export function AgentsPage({
   generatedAt,
   liveViewInclude,
   initialFleet = null,
+  viewer = { id: 'me' },
 }: {
   initialSessions: AgentSession[]
   initialSelectedId?: string
@@ -133,6 +138,7 @@ export function AgentsPage({
   generatedAt: number
   liveViewInclude?: string[]
   initialFleet?: FleetStatus | null
+  viewer?: { id: string; name?: string | null }
 }) {
   const [filters, setFilters] = useState<AgentFilters>({
     state: 'live',
@@ -143,6 +149,7 @@ export function AgentsPage({
     initialSelectedId ?? null
   )
   const [groupByMachine, setGroupByMachine] = useState(false)
+  const [scope, setScope] = useState<LiveViewScope>('me')
   const [detail, setDetail] = useState<AgentSession | null>(null)
   const [detailError, setDetailError] = useState(false)
   const query = agentSessionsQuery(filters)
@@ -266,6 +273,28 @@ export function AgentsPage({
               />
             </label>
           ))}
+          <div
+            role="group"
+            aria-label="Whose agents"
+            className="border-line flex min-h-11 overflow-hidden rounded-lg border"
+          >
+            {(['me', 'organization'] as const).map((value) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={scope === value}
+                onClick={() => setScope(value)}
+                className={cn(
+                  'focus-visible:outline-info px-3 focus-visible:outline-2',
+                  scope === value
+                    ? 'bg-surface-2 text-fg'
+                    : 'bg-surface text-fg-muted'
+                )}
+              >
+                {value === 'me' ? 'Me' : 'Organization'}
+              </button>
+            ))}
+          </div>
           <button
             type="button"
             aria-pressed={groupByMachine}
@@ -339,16 +368,62 @@ export function AgentsPage({
               )}
             </div>
           ) : (
-            <ul className="space-y-3">
-              {roots.map((session) => (
-                <AgentSessionRow
-                  key={session.id}
-                  session={session}
-                  now={live.now}
-                  onSelect={selectSession}
-                />
+            <div className="space-y-6">
+              {groupSessionsByUser(
+                roots,
+                fleet.data?.machines ?? [],
+                viewer,
+                scope,
+                live.now
+              ).map((user) => (
+                <section
+                  key={user.userId}
+                  aria-label={`Agents of ${user.label}`}
+                  data-testid="user-group"
+                  className="space-y-4"
+                >
+                  <h2 className="text-fg flex flex-wrap items-center gap-2 text-sm font-semibold">
+                    {user.label}
+                    <span className="text-fg-muted text-xs font-normal">
+                      {user.running} running
+                      {user.stalled ? ` · ${user.stalled} stalled` : ''}
+                    </span>
+                  </h2>
+                  {user.projects.map((project) => (
+                    <section
+                      key={project.key}
+                      aria-label={`${project.key} agents`}
+                      className="space-y-3"
+                    >
+                      <h3 className="text-fg-muted text-xs font-medium">
+                        {project.key}
+                      </h3>
+                      {project.machines.map((machineGroup) => (
+                        <section
+                          key={machineGroup.id ?? 'none'}
+                          aria-label={`Sessions on ${machineGroup.label}`}
+                          className="space-y-1"
+                        >
+                          <h4 className="text-fg-muted text-xs">
+                            {machineGroup.label}
+                          </h4>
+                          <ul className="space-y-3">
+                            {machineGroup.sessions.map((session) => (
+                              <AgentSessionRow
+                                key={session.id}
+                                session={session}
+                                now={live.now}
+                                onSelect={selectSession}
+                              />
+                            ))}
+                          </ul>
+                        </section>
+                      ))}
+                    </section>
+                  ))}
+                </section>
               ))}
-            </ul>
+            </div>
           )
         ) : !live.failed ? (
           <ProjectsCard>

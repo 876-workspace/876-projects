@@ -90,6 +90,16 @@ export const startSchema = object({
   runRef: z.string().trim().min(1).max(200).optional(),
   t3Thread: z.boolean().optional(),
   machineId: z.string().trim().min(1).max(200).optional(),
+  /** Which harness account runs the session; shown on its Issue claim. */
+  accountLabel: z.string().trim().min(1).max(200).optional(),
+  /** Name teammates see on this session's Issue claim; the claim's owner user is the caller. */
+  holderName: z.string().trim().min(1).max(200).optional(),
+  /** Path globs the session declares it will change; overlapping live claims are refused. */
+  scope: z.array(z.string().trim().min(1).max(500)).max(200).optional(),
+  repository: z.string().trim().min(1).max(300).optional(),
+  branch: z.string().trim().min(1).max(300).optional(),
+  /** Share a claimed Issue: the same delivery, a reviewer or a fix pass. */
+  join: z.boolean().optional(),
   identity: identity.optional(),
 })
 const activity = object({
@@ -126,12 +136,18 @@ export const updateSchema = object({
     .optional(),
   identity: identity.optional(),
   parentId: z.string().trim().min(1).optional(),
+  issueKey: z.string().trim().min(1).optional(),
+  projectId: z.string().trim().min(1).optional(),
+  projectKey: z.string().trim().min(1).optional(),
+  goalId: z.string().trim().min(1).optional(),
+  join: z.boolean().optional(),
 })
 export const endSchema = object({
   outcome: enumValue('outcome', AGENT_SESSION_OUTCOMES),
   summary: z.string().max(2000),
   endReason: enumValue('endReason', AGENT_END_REASONS).optional(),
   endDetail: z.string().max(900).optional(),
+  onlyUnowned: z.literal(true).optional(),
   acknowledgements: z
     .array(
       z

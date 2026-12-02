@@ -15,6 +15,15 @@ export function computeAccountRef(input: {
     .digest('hex')
 }
 
+/** Derive a tenant-scoped reference from a user-confirmed cross-machine link. */
+export function computeLinkedAccountRef(input: {
+  salt: string
+  providerKey: string
+  linkId: string
+}): string {
+  return computeAccountRef({ ...input, identity: `confirmed-link:${input.linkId.toLowerCase()}` })
+}
+
 /** Derive an accountRef for a machine-local install or fallback configuration path. */
 export function computeInstallAccountRef(input: {
   salt: string

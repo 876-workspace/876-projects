@@ -434,7 +434,7 @@ describe('tenant-aware guidance creation', () => {
     )
     for (const guidanceId of releasedIds) {
       expect(guidanceId).toMatch(
-        /^art_(?:projects\/cards\/|projects-core$|projects\/planning-folder$|projects\/progressive-docs$|projects\/delivery-lifecycle$)/
+        /^art_(?:projects\/cards\/|projects-core$|projects\/planning-folder$|projects\/progressive-docs$|projects\/(?:delivery-lifecycle|index|titles|writing|templates|work-management|git-and-releases)$)/
       )
       expect(guidanceId).not.toMatch(/projects\/troubleshooting\//)
     }
@@ -462,7 +462,10 @@ describe('tenant-aware guidance creation', () => {
             stableRevisionId: null,
           }
         }
-        if (slug === 'projects/planning-folder' && scopeType === 'organization') {
+        if (
+          slug === 'projects/planning-folder' &&
+          scopeType === 'organization'
+        ) {
           return null
         }
         if (slug === 'projects/progressive-docs' && scopeType === 'system') {
@@ -609,7 +612,9 @@ describe('Phase 14a shared rule applicability, promote, snapshot pinning, and D1
         scopeId,
         organizationId: scopeType === 'system' ? null : 'org_a',
         scopeKey:
-          scopeType === 'system' ? 'system' : `${scopeType}:${scopeId ?? 'org_a'}`,
+          scopeType === 'system'
+            ? 'system'
+            : `${scopeType}:${scopeId ?? 'org_a'}`,
         locked: false,
         sourceMode: 'projects' as const,
         protected: false,
@@ -839,8 +844,7 @@ describe('Phase 14a shared rule applicability, promote, snapshot pinning, and D1
 
     // Existing slug collision returns 409 projects/guidance-slug-taken
     repository.retrieveExact.mockResolvedValueOnce(
-      publishedEntry({ id: 'gdnc_existing', slug: '.agents/rules/ts' })
-        .artifact
+      publishedEntry({ id: 'gdnc_existing', slug: '.agents/rules/ts' }).artifact
     )
     const taken = await service.promote('org_a', 'gdnc_mirror', actorObj)
     expect(taken).toMatchObject({

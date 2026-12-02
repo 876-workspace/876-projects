@@ -936,6 +936,24 @@ describe('Phase 5: One Brief with revisions, notices, and ordered resume context
     expect(resumeSlice).toMatch(/\(\+\d+ more; see detail\)/)
   })
 
+  it('rejects Brief labels and file-only descriptions before persisting', async () => {
+    const brief = makeBrief()
+    const created = await createBrief('org_a', brief.runId, {
+      key: '01-storage',
+      title: 'P4: Apply storage quotas',
+      bodyMarkdown: 'Add quota enforcement on storage writes.',
+    })
+    expect(created.error?.message).toContain('TITLE_LABEL_CODE')
+    expect(mocks.createBrief).not.toHaveBeenCalled()
+
+    mocks.retrieveBrief.mockResolvedValueOnce(brief)
+    const updated = await updateBrief('org_a', brief.id, {
+      bodyMarkdown: 'See `briefs/01-storage.md`.',
+    })
+    expect(updated.error?.message).toContain('DESCRIPTION_FILE_POINTER')
+    expect(mocks.updateBrief).not.toHaveBeenCalled()
+  })
+
   it('allows cross-Run same-phase parent Briefs, reports duplicate phase keys distinctly, and validates phase-only update executionId (Items 5 & 6)', async () => {
     // 1. Child Brief in Run 2 pointing at Phase 1 root Brief currently placed in Run 1 succeeds.
     mocks.resolveRun.mockResolvedValue({

@@ -357,8 +357,40 @@ export const enrollMachineSchema = z
     label: z.string().min(1).max(200),
     role: z.enum(['interactive', 'agents']).default('agents'),
     facts: machineFactsSchema,
+    /** Who may see the machine; omitted keeps `private` (the enrolling user only). */
+    visibility: z.enum(['private', 'organization']).optional(),
   })
   .strict()
+export const machineVisibilitySchema = z.enum(['private', 'organization'])
+/** The accounts a machine wants to read now; each is read by one machine at a time. */
+export const collectionLeaseRequestSchema = z
+  .object({ accountRefs: z.array(z.string().min(1).max(200)).min(1).max(100) })
+  .strict()
+export const collectionLeaseSchema = z.object({
+  /** Accounts this machine may read now; the lease lasts 10 minutes. */
+  granted: z.array(z.string()),
+  /** Accounts another machine is reading, with that machine and the lapse time. */
+  held: z.array(
+    z.object({
+      accountRef: z.string(),
+      holderMachineId: z.string(),
+      expiresAt: z.number(),
+    })
+  ),
+})
+export type CollectionLeaseRequest = z.infer<typeof collectionLeaseRequestSchema>
+export type CollectionLease = z.infer<typeof collectionLeaseSchema>
+/** Paths one managed checkout has changed and not committed; paths only, never content. */
+export const checkoutReportSchema = z.object({
+  /** Hash of the checkout path; the path itself stays on the machine. */
+  checkout: z.string().min(1).max(200),
+  repository: z.string().min(1).max(300),
+  branch: z.string().min(1).max(300).nullable(),
+  /** The session whose process tree has the checkout as cwd; absent is unattributed. */
+  executionId: z.string().min(1).max(200).nullable().optional(),
+  paths: z.array(z.string().min(1).max(1000)).max(500),
+})
+export type CheckoutReport = z.infer<typeof checkoutReportSchema>
 export const machineHeartbeatSchema = z
   .object({
     sampledAt: z.number().int().nonnegative().optional(),
@@ -378,6 +410,8 @@ export const machineHeartbeatSchema = z
       .max(50)
       .nullable()
       .optional(),
+    /** The full set of checkouts with uncommitted changes, sent when it changes. */
+    checkouts: z.array(checkoutReportSchema).max(100).optional(),
   })
   .strict()
 export const acceptedT3ExecutionSchema = z.object({
@@ -394,6 +428,8 @@ export const machineHeartbeatResponseSchema = z.object({
   ),
   commands: z.array(machineCommandSchema).default([]),
   acceptedT3Executions: z.array(acceptedT3ExecutionSchema).optional(),
+  /** Changes whenever any claim or uncommitted work does; the daemon refreshes its path index when it moves. */
+  claimsVersion: z.string().optional(),
 })
 export const fleetAgentSchema = z.object({
   provenance: z.enum(['managed', 'reported', 'observed']),
@@ -418,6 +454,8 @@ export const machineSchema = z.object({
   id: z.string(),
   label: z.string(),
   role: z.string(),
+  ownerUserId: z.string().nullable().optional(),
+  visibility: machineVisibilitySchema.optional(),
   online: z.boolean(),
   draining: z.boolean(),
   sampledAt: z.number().nullable(),
@@ -449,6 +487,14 @@ export const machineSchema = z.object({
     .nullable(),
   cleanupReport: cleanupReportSchema.nullable().optional(),
 })
+/** Recorded percent changes of one window: `[observedAt, usedPercent | null]`. */
+export const fleetAccountHistorySchema = z.object({
+  harnessKey: z.string(),
+  bucket: z.string(),
+  windowKind: z.string(),
+  scopeModel: z.string().nullable(),
+  points: z.array(z.tuple([z.number().int(), z.number().nullable()])),
+})
 /** Aggregated account state, enrolled machines, tightest window, suspensions, and bucket readings. */
 export const fleetAccountSchema = z.object({
   accountRef: z.string(),
@@ -462,6 +508,13 @@ export const fleetAccountSchema = z.object({
   stale: z.boolean(),
   nextAvailableAt: z.number().int().nullable(),
   windows: z.array(usageLimitReadingSchema),
+  /** Change-only history per window, newest last; only readings the server recorded. */
+  history: z.array(fleetAccountHistorySchema).optional(),
+  /** The machine reading this account now; null when no collector holds a live lease. */
+  collector: z
+    .object({ machineId: z.string(), expiresAt: z.number().int() })
+    .nullable()
+    .optional(),
 })
 export const fleetStatusSchema = z.object({
   object: z.literal('fleet'),
@@ -470,6 +523,7 @@ export const fleetStatusSchema = z.object({
   protectedRules: z.array(z.string()),
   suspendedRoutes: z.array(agentRouteHealthSchema),
   accounts: z.array(fleetAccountSchema),
+  clearedWindows: z.array(usageLimitReadingSchema).optional(),
 })
 export const machineEnrollmentSchema = z.object({
   machineId: z.string(),

@@ -3,9 +3,17 @@ import { prisma } from '../../db/index.js'
 import type { Prisma } from '../../db/generated/prisma/client.js'
 import { generateId } from '../../platform/ids.js'
 import { sessionInclude } from './agent-session.mapper.js'
-import { isTerminalExecutionStatus } from '../delivery/delivery.lifecycle.js'
+import {
+  isTerminalExecutionStatus,
+  TERMINAL_EXECUTION_STATUS_LIST,
+  TERMINAL_RUN_STATUSES,
+} from '../delivery/delivery.lifecycle.js'
 import { expirePendingAccessRequests } from '../delivery/index.js'
 import { produceChildLostNotice } from '../delivery/delivery.notice-service.js'
+import {
+  endClosedRunExecutions,
+  endOrphanExecutions,
+} from '../delivery/delivery.execution-sweep.js'
 
 // Include launcher-created workers and roots whose session metadata is absent.
 // Session-enabled Runs are the boundary; a partial row set can invent roots.
@@ -157,10 +165,66 @@ export const retrieve = (
     where: { tenantId, id, ...sessionExecution },
     include: sessionInclude,
   })
-export const list = (tx: Prisma.TransactionClient, tenantId: string) =>
-  tx.execution.findMany({
-    where: { tenantId, ...sessionExecution },
+/** Most rows one listing loads, so memory never grows with the tenant's history. */
+export const SESSION_LIST_LIMIT = 2000
+
+/** The newest open execution registered under a harness native session ref. */
+export const findOpenByNativeRef = (
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  nativeRef: string
+) =>
+  tx.execution.findFirst({
+    where: {
+      tenantId,
+      nativeRef,
+      finishedAt: null,
+      sessionOutcome: null,
+      status: { notIn: [...TERMINAL_EXECUTION_STATUS_LIST, 'cancelled'] },
+      run: { status: { notIn: [...TERMINAL_RUN_STATUSES] } },
+    },
+    orderBy: [{ startedAt: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
     include: sessionInclude,
+  })
+
+/**
+ * The session rows a tree is built from: every open session plus those that
+ * ended inside the window (`endedSince`), newest first and capped. With no
+ * window, the newest SESSION_LIST_LIMIT rows. Never the tenant's whole history.
+ */
+export const list = (
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  endedSince?: bigint,
+  projectIds?: readonly string[]
+) =>
+  tx.execution.findMany({
+    where: {
+      tenantId,
+      AND: [
+        sessionExecution,
+        ...(projectIds ? [{ run: { projectId: { in: [...projectIds] } } }] : []),
+        ...(endedSince === undefined
+          ? []
+          : [
+              {
+                OR: [
+                  { finishedAt: null },
+                  { finishedAt: { gte: endedSince } },
+                ],
+              },
+            ]),
+      ],
+    },
+    include: sessionInclude,
+    orderBy: [
+      ...(endedSince === undefined ? [] : [
+        { finishedAt: { sort: 'desc' as const, nulls: 'first' as const } },
+      ]),
+      { createdAt: 'desc' },
+      { id: 'desc' },
+    ],
+    take: SESSION_LIST_LIMIT,
   })
 export const reports = (
   tx: Prisma.TransactionClient,
@@ -319,17 +383,20 @@ export function buildServerRecoveryReport(
  * their end checkpoints after the transaction commits.
  *
  * Reconciliation runs on the read paths behind the live view (list and
- * retrieve) as well as writes. Server activity alone decides liveness when no
- * runtime binding is present; bound processes use heartbeat and terminal
- * binding rules. A read-only probe skips the writes when nothing is stale, so
+ * retrieve) as well as writes. Fresh observations protect an execution from
+ * silence and expired leases. Terminal binding rules apply to confirmed exits.
+ * A read-only probe skips the writes when nothing is stale, so
  * steady-state reads take no row locks; the updates keep their predicates so
  * concurrent callers are idempotent and never end fresh activity.
  */
 export async function reconcile(
   tx: Prisma.TransactionClient,
   tenantId: string,
-  timestamp: bigint
+  timestamp: bigint,
+  observed?: ReadonlySet<string>
 ): Promise<string[]> {
+  const observedIds = observed?.size ? { id: { in: [...observed] } } : null
+  const unobserved = observedIds ? { NOT: observedIds } : {}
   const open = {
     tenantId,
     run: sessionRun,
@@ -354,6 +421,7 @@ export async function reconcile(
   // ended it is stale after the normal hour.
   const stale = {
     ...open,
+    ...unobserved,
     runtimeBinding: null,
     AND: [
       {
@@ -379,6 +447,7 @@ export async function reconcile(
   const staleChildCutoff = timestamp - STALLED_CHILD_SECONDS
   const staleChild = {
     ...open,
+    ...unobserved,
     runtimeBinding: null,
     parent: { is: { finishedAt: null, sessionOutcome: null } },
     ...silentSince(staleChildCutoff),
@@ -389,6 +458,7 @@ export async function reconcile(
   const lostCutoff = timestamp - 600n
   const lostBinding = {
     tenantId,
+    ...unobserved,
     finishedAt: null,
     sessionOutcome: null,
     status: { in: ['queued', 'running'] },
@@ -421,6 +491,9 @@ export async function reconcile(
     finishedAt: null,
     sessionOutcome: null,
     status: { in: ['queued', 'running'] },
+    ...(observedIds
+      ? { NOT: { AND: [observedIds, { runtimeBinding: { is: { runtimeStatus: 'lost' } } }] } }
+      : {}),
     runtimeBinding: {
       is: {
         runtimeStatus: {
@@ -731,6 +804,23 @@ export async function reconcile(
   }
   return [...reconciledIds]
 }
+/**
+ * Ends what nothing can end any other way: executions of a closed Run, and
+ * executions with no process and no heartbeat (no daemon owns them, so no
+ * cancel or lost rule reaches them). Returns the ids it ended.
+ */
+export async function reconcileOrphans(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  timestamp: bigint,
+  observed?: ReadonlySet<string>
+): Promise<string[]> {
+  return [
+    ...(await endClosedRunExecutions(tx, tenantId, timestamp)),
+    ...(await endOrphanExecutions(tx, tenantId, timestamp, observed)),
+  ]
+}
+export { endClosedRunExecutions }
 export async function touch(tenantId: string, id: string) {
   const timestamp = BigInt(Math.floor(Date.now() / 1000))
   await prisma.execution.updateMany({
@@ -796,7 +886,8 @@ export async function startLookups(
   }
 ) {
   let project: { id: string } | null = null
-  let preloadedIssue: { id: string } | null = null
+  let preloadedIssue: { id: string; creatorActorId?: string | null } | null =
+    null
   if (input.projectId || input.projectKey) {
     project = await prisma.project.findFirst({
       where: {
@@ -814,11 +905,14 @@ export async function startLookups(
         deletedAt: null,
         OR: [{ identifier: input.issueKey }, { id: input.issueKey }],
       },
-      select: { id: true, projectId: true },
+      select: { id: true, projectId: true, creatorActorId: true },
     })
     if (foundIssue && foundIssue.projectId) {
       project = { id: foundIssue.projectId }
-      preloadedIssue = { id: foundIssue.id }
+      preloadedIssue = {
+        id: foundIssue.id,
+        creatorActorId: foundIssue.creatorActorId,
+      }
     }
   }
   if (!project)
@@ -845,7 +939,7 @@ export async function startLookups(
               deletedAt: null,
               OR: [{ identifier: input.issueKey }, { id: input.issueKey }],
             },
-            select: { id: true },
+            select: { id: true, creatorActorId: true },
           })
         : null,
     prisma.workflowState.findFirst({

@@ -2,11 +2,13 @@ import type { Request, Response } from 'express'
 import { z } from 'zod'
 import {
   cleanupReportSchema,
+  collectionLeaseRequestSchema,
   enrollMachineSchema,
   machineCommandRequestSchema,
   machineHeartbeatSchema,
 } from '@876/projects/contracts'
 import { sendProjectsResult } from '../../http/result.js'
+import { getActorUserId } from '../../http/session-auth.js'
 import * as service from './delivery.machine-service.js'
 
 const organization = z.object({ organizationId: z.string().min(1) })
@@ -22,7 +24,8 @@ export async function enroll(req: Request, res: Response) {
     await service.enrollMachine(
       organizationId,
       enrollMachineSchema.parse(req.body),
-      token(req)
+      token(req),
+      getActorUserId(req, res)
     )
   )
 }
@@ -47,7 +50,9 @@ export async function fleet(req: Request, res: Response) {
     .parse(req.query)
   return sendProjectsResult(
     res,
-    await service.fleetStatus(organizationId, machine)
+    await service.fleetStatus(organizationId, machine, undefined, {
+      userId: getActorUserId(req, res),
+    })
   )
 }
 
@@ -117,6 +122,19 @@ export async function cleanupReport(req: Request, res: Response) {
       machineId,
       token(req),
       cleanupReportSchema.parse(req.body)
+    )
+  )
+}
+
+export async function collectionLease(req: Request, res: Response) {
+  const { organizationId, machineId } = machineParams.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await service.collectionLease(
+      organizationId,
+      machineId,
+      token(req),
+      collectionLeaseRequestSchema.parse(req.body)
     )
   )
 }

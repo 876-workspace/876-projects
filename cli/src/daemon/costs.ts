@@ -75,6 +75,11 @@ function emptyDaily(): DailyCounter {
 }
 
 /** Retains bounded per-key peak/duration history and daily counters, never command arguments. */
+/** The cost record key for a job in one repository. */
+export function repositoryKey(repository: string | undefined, key: string) {
+  return repository ? `${repository}::${key}` : key
+}
+
 export class Costs {
   private records: Record<string, CostRecord> = {}
   private daily: Record<string, DailyCounter> = {}
@@ -153,8 +158,18 @@ export class Costs {
     }
   }
 
-  cost(key: string, jobClass: HeavyClass) {
-    return this.records[key]?.requiredMb || DEFAULT_COST_MB[jobClass]
+  /**
+   * What a job of this class needs. A repository's own measurements come
+   * first: the same `check` costs far more in one repository than another.
+   * Without them the key's measurements from any repository apply, then the
+   * class default.
+   */
+  cost(key: string, jobClass: HeavyClass, repository?: string) {
+    return (
+      (repository && this.records[repositoryKey(repository, key)]?.requiredMb) ||
+      this.records[key]?.requiredMb ||
+      DEFAULT_COST_MB[jobClass]
+    )
   }
 
   durationMs(key: string): number {

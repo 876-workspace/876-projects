@@ -1,6 +1,9 @@
 import { PLAN_DOCUMENT_MAX_COUNT } from '@876/projects'
 import type { PlanImportResult } from '@876/projects'
-import { parsePlanningFolder } from '@876/projects/planning-folder'
+import {
+  parsePlanningFolder,
+  type ParsedFolder,
+} from '@876/projects/planning-folder'
 
 type FolderFile = { path: string; content: string }
 
@@ -66,7 +69,10 @@ function pack(
  * children together), decisions, reports and documents. Every request carries
  * plan.md so the server finds the plan and its Run.
  */
-export function planImportBatches(files: FolderFile[]): PlanImportBatches {
+export function planImportBatches(
+  files: FolderFile[],
+  parsed?: ParsedFolder
+): PlanImportBatches {
   const total = files.reduce((sum, file) => sum + bytes(file), 0)
   if (
     files.length <= SINGLE_REQUEST_MAX_FILES &&
@@ -74,7 +80,7 @@ export function planImportBatches(files: FolderFile[]): PlanImportBatches {
   )
     return { batches: [files], notUploaded: [] }
 
-  const parsed = parsePlanningFolder(files)
+  parsed ??= parsePlanningFolder(files)
   const briefPaths = new Set([
     ...parsed.briefs.map((brief) => brief.path),
     ...parsed.notes.map((note) => note.path),

@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto'
 import {
+  checkPlanningFolderWriting,
   parsePlanningFolder,
+  planImportGoal,
   type ParsedFinding,
   type ParsedReport,
   type ParsedReview,
@@ -56,8 +58,6 @@ const TERMINAL_EXECUTION_STATUSES = new Set([
 
 const sameList = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((value, index) => value === b[index])
-
-const GOAL_KEY_RE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
 
 const VALID_IMPORTED_PLAN_STATUSES: ReadonlySet<string> = new Set<PlanStatus>([
   'draft',
@@ -532,24 +532,6 @@ export async function importPlanningFolder(
     }
   }
 
-  const indexKeys = new Set(
-    parsed.briefs.flatMap((brief) => (brief.parentKey ? [brief.parentKey] : []))
-  )
-  const completeness = await plansService.checkPlanningCompleteness(
-    organizationId,
-    projectId,
-    async () => [
-      { document: 'plan.md', templateKey: 'plan', body: parsed.plan.body },
-      ...parsed.briefs.map((brief) => ({
-        document: brief.path,
-        templateKey: brief.size === 'small' ? 'brief-small' : 'brief',
-        body: brief.body,
-        ...(indexKeys.has(brief.key) ? { only: ['goal', 'scope'] } : {}),
-      })),
-    ]
-  )
-  if (completeness.error) return completeness
-
   const items: PlanImportItem[] = []
   const sync: NonNullable<PlanImportResult['sync']> = Object.create(null)
   const bases = new Map(input.files.map((file) => [
@@ -669,6 +651,148 @@ export async function importPlanningFolder(
     }
   }
   const existingRun = existingRunBySourceRef ?? existingRunByPlan
+
+  // Resolve links before validation so an existing Issue or Goal stays a reference.
+  const goalSpec = planImportGoal(parsed, input.goal)
+
+  let issueId: string | null = null
+  let resolvedIssue: {
+    id: string
+    identifier?: string | null
+    projectId?: string | null
+    goalId?: string | null
+  } | null = null
+  let issueAction: PlanImportItem['action'] = 'unchanged'
+  const manifestHasIssue = Boolean(
+    parsed.manifest &&
+    typeof parsed.manifest === 'object' &&
+    !Array.isArray(parsed.manifest) &&
+    typeof (parsed.manifest as Record<string, unknown>).issue === 'string' &&
+    String((parsed.manifest as Record<string, unknown>).issue).trim()
+  )
+
+  if (input.issue) {
+    const resolved = await issuesService.retrieve(organizationId, input.issue)
+    if (resolved.error) return { data: null, error: resolved.error }
+    if (resolved.data.projectId !== projectId) {
+      return {
+        data: null,
+        error: getError('projects/plan-import-invalid', {
+          params: { reason: 'The Issue belongs to another Project.' },
+        }),
+      }
+    }
+    issueId = resolved.data.id
+    resolvedIssue = resolved.data
+    issueAction = 'unchanged'
+  } else if (parsed.issueKey) {
+    const resolved = await issuesService.retrieve(
+      organizationId,
+      parsed.issueKey
+    )
+    if (!resolved.error) {
+      if (resolved.data.projectId !== projectId) {
+        if (manifestHasIssue) {
+          return {
+            data: null,
+            error: getError('projects/plan-import-invalid', {
+              params: { reason: 'The Issue belongs to another Project.' },
+            }),
+          }
+        }
+        problems.push({
+          path: 'plan.md',
+          message: `Issue ${parsed.issueKey} in the plan title belongs to another Project; ignored it.`,
+        })
+      } else {
+        issueId = resolved.data.id
+        resolvedIssue = resolved.data
+        issueAction = 'unchanged'
+      }
+    } else if (
+      resolved.error.code !== 'projects/issue-not-found' ||
+      manifestHasIssue
+    ) {
+      return { data: null, error: resolved.error }
+    }
+  }
+
+  if (!issueId && existingRun) {
+    issueId = existingRun.issueId
+    issueAction = 'unchanged'
+    if (goalSpec) {
+      const existingIssueRes = await issuesService.retrieve(
+        organizationId,
+        issueId
+      )
+      if (existingIssueRes.error) {
+        return { data: null, error: existingIssueRes.error }
+      }
+      resolvedIssue = existingIssueRes.data
+    }
+  }
+
+  let goalId: string | null = null
+  let newGoalName: string | null = null
+  if (goalSpec) {
+    const goalsRes = await workStructure.listGoals(organizationId, projectId)
+    if (goalsRes.error) return { data: null, error: goalsRes.error }
+    const projectGoals = goalsRes.data
+    const matchedGoal =
+      projectGoals.find(
+        (g) =>
+          (goalSpec.key !== null && g.id === goalSpec.key) ||
+          (goalSpec.name !== null && g.id === goalSpec.name)
+      ) ??
+      projectGoals.find(
+        (g) =>
+          (goalSpec.key !== null && g.key === goalSpec.key) ||
+          (goalSpec.name !== null && g.key === goalSpec.name)
+      ) ??
+      projectGoals.find(
+        (g) =>
+          (goalSpec.name !== null && g.name === goalSpec.name) ||
+          (goalSpec.key !== null && g.name === goalSpec.key)
+      ) ??
+      null
+
+    goalId = matchedGoal?.id ?? null
+    if (!matchedGoal)
+      newGoalName = (goalSpec.name ?? goalSpec.key)!.trim().slice(0, 100)
+  }
+
+  const writingFindings = checkPlanningFolderWriting(parsed, {
+    createIssue: !issueId && !existingRun,
+    newGoalName,
+  })
+  if (writingFindings.some((finding) => finding.severity === 'error')) {
+    return {
+      data: null,
+      error: getError('projects/plan-import-invalid', {
+        params: { reason: 'Record text does not follow the engineering handbook.' },
+        details: { violations: writingFindings },
+      }),
+    }
+  }
+  problems.push(...writingFindings.map(({ path, message }) => ({ path, message })))
+
+  const indexKeys = new Set(
+    parsed.briefs.flatMap((brief) => (brief.parentKey ? [brief.parentKey] : []))
+  )
+  const completeness = await plansService.checkPlanningCompleteness(
+    organizationId,
+    projectId,
+    async () => [
+      { document: 'plan.md', templateKey: 'plan', body: parsed.plan.body },
+      ...parsed.briefs.map((brief) => ({
+        document: brief.path,
+        templateKey: brief.size === 'small' ? 'brief-small' : 'brief',
+        body: brief.body,
+        ...(indexKeys.has(brief.key) ? { only: ['goal', 'scope'] } : {}),
+      })),
+    ]
+  )
+  if (completeness.error) return completeness
 
   let planId: string | null = null
   let planRevisionId: string | null = null
@@ -878,116 +1002,8 @@ export async function importPlanningFolder(
   }
 
   // Step 5: Goal, Issue & Run
-  const inputGoal = input.goal?.trim() || null
-  const goalSpec = inputGoal
-    ? {
-        key: GOAL_KEY_RE.test(inputGoal) ? inputGoal : null,
-        name: inputGoal,
-      }
-    : parsed.goal
-
-  let issueId: string | null = null
-  let resolvedIssue: {
-    id: string
-    identifier?: string | null
-    projectId?: string | null
-    goalId?: string | null
-  } | null = null
-  let issueAction: PlanImportItem['action'] = 'unchanged'
-  const manifestHasIssue = Boolean(
-    parsed.manifest &&
-    typeof parsed.manifest === 'object' &&
-    !Array.isArray(parsed.manifest) &&
-    typeof (parsed.manifest as Record<string, unknown>).issue === 'string' &&
-    String((parsed.manifest as Record<string, unknown>).issue).trim()
-  )
-
-  if (input.issue) {
-    const resolved = await issuesService.retrieve(organizationId, input.issue)
-    if (resolved.error) return { data: null, error: resolved.error }
-    if (resolved.data.projectId !== projectId) {
-      return {
-        data: null,
-        error: getError('projects/plan-import-invalid', {
-          params: { reason: 'The Issue belongs to another Project.' },
-        }),
-      }
-    }
-    issueId = resolved.data.id
-    resolvedIssue = resolved.data
-    issueAction = 'unchanged'
-  } else if (parsed.issueKey) {
-    const resolved = await issuesService.retrieve(
-      organizationId,
-      parsed.issueKey
-    )
-    if (!resolved.error) {
-      if (resolved.data.projectId !== projectId) {
-        if (manifestHasIssue) {
-          return {
-            data: null,
-            error: getError('projects/plan-import-invalid', {
-              params: { reason: 'The Issue belongs to another Project.' },
-            }),
-          }
-        }
-        problems.push({
-          path: 'plan.md',
-          message: `Issue ${parsed.issueKey} in the plan title belongs to another Project; ignored it.`,
-        })
-      } else {
-        issueId = resolved.data.id
-        resolvedIssue = resolved.data
-        issueAction = 'unchanged'
-      }
-    } else if (
-      resolved.error.code !== 'projects/issue-not-found' ||
-      manifestHasIssue
-    ) {
-      return { data: null, error: resolved.error }
-    }
-  }
-
-  if (!issueId && existingRun) {
-    issueId = existingRun.issueId
-    issueAction = 'unchanged'
-    if (goalSpec) {
-      const existingIssueRes = await issuesService.retrieve(
-        organizationId,
-        issueId
-      )
-      if (existingIssueRes.error) {
-        return { data: null, error: existingIssueRes.error }
-      }
-      resolvedIssue = existingIssueRes.data
-    }
-  }
-
-  let goalId: string | null = null
   if (goalSpec) {
-    const goalsRes = await workStructure.listGoals(organizationId, projectId)
-    if (goalsRes.error) return { data: null, error: goalsRes.error }
-    const projectGoals = goalsRes.data
-    const matchedGoal =
-      projectGoals.find(
-        (g) =>
-          (goalSpec.key !== null && g.id === goalSpec.key) ||
-          (goalSpec.name !== null && g.id === goalSpec.name)
-      ) ??
-      projectGoals.find(
-        (g) =>
-          (goalSpec.key !== null && g.key === goalSpec.key) ||
-          (goalSpec.name !== null && g.key === goalSpec.name)
-      ) ??
-      projectGoals.find(
-        (g) =>
-          (goalSpec.name !== null && g.name === goalSpec.name) ||
-          (goalSpec.key !== null && g.name === goalSpec.key)
-      ) ??
-      null
-
-    if (matchedGoal) {
-      goalId = matchedGoal.id
+    if (goalId) {
       items.push({
         path: 'plan.md#goal',
         kind: 'goal',
@@ -1002,7 +1018,7 @@ export async function importPlanningFolder(
         id: null,
       })
     } else {
-      const newName = (goalSpec.name ?? goalSpec.key)!.trim().slice(0, 100)
+      const newName = newGoalName!
       const baseKey = goalKeyFromName(goalSpec.key ?? newName)
       let createGoalRes: ServiceResult<{ id: string }> | null = null
       for (let attempt = 0; attempt < 50; attempt += 1) {
@@ -1620,8 +1636,12 @@ export async function importPlanningFolder(
                 organizationId,
                 existingBrief.id,
                 {
-                  title: resolved.content.title,
-                  bodyMarkdown: resolved.content.body,
+                  ...(resolved.content.title !== existingBrief.title
+                    ? { title: resolved.content.title }
+                    : {}),
+                  ...(resolved.content.body !== existingBrief.bodyMarkdown
+                    ? { bodyMarkdown: resolved.content.body }
+                    : {}),
                   size: resolved.content.size,
                   ...(parentKnown ? {
                     parentBriefId: resolved.content.parent === brief.parentKey

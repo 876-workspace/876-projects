@@ -297,6 +297,62 @@ describe('doctor project manifest and charter block checks', () => {
     })
   })
 
+  it.each(['connect', 'login'] as const)(
+    'reports a manifest organization mismatch for active %s credentials',
+    async (mode) => {
+      const homeDir = makeTempDir('home-')
+      const repoDir = makeTempDir('repo-')
+      const manifestPath = path.join(repoDir, '.876', 'project.json')
+      fs.mkdirSync(path.dirname(manifestPath))
+      fs.writeFileSync(
+        manifestPath,
+        JSON.stringify({
+          organization: 'org_other',
+          project: 'PROJ',
+          profile: 'standard-development',
+        })
+      )
+      const now = 1700000000
+      if (mode === 'connect') {
+        await seedConnectHome(homeDir, now)
+      } else {
+        await writeCredentials(homeDir, {
+          apiKey: '876_sk_test',
+          apiUrl: 'https://projects.test',
+          projectsApiUrl: 'https://projects.test',
+          organizationId: 'org_1',
+          userId: 'usr_1',
+        })
+      }
+      const projectLookups: string[] = []
+      const fetchMock: typeof fetch = async (input) => {
+        const url = input instanceof Request ? input.url : String(input)
+        if (url.includes('/v1/organizations/')) projectLookups.push(url)
+        return Response.json({ commit: 'abc1234' })
+      }
+
+      const checks = await runDoctor(
+        envFor(homeDir),
+        fetchMock,
+        () => now,
+        null,
+        { cwd: repoDir, env: {} }
+      )
+
+      const check = checks.find(({ name }) => name === 'project manifest')
+      expect(check?.ok).toBe(false)
+      expect(check?.detail).toContain(
+        `organization mismatch in ${manifestPath}`
+      )
+      expect(check?.detail).toContain('the manifest uses org_other')
+      expect(check?.detail).toContain('the active credential uses org_1')
+      expect(check?.detail).toContain(
+        `Set the manifest's "organization" to org_1`
+      )
+      expect(projectLookups).toEqual([])
+    }
+  )
+
   it('fails project manifest when missing, invalid, or referencing a non-existent project', async () => {
     const homeDir = makeTempDir('home-')
     const now = 1700000000

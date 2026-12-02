@@ -157,7 +157,8 @@ describe('eight76 fleet status', () => {
       async () => ({
         headroom: { workers: 2, maxWorkers: 4, availableMb: 5120 },
       }),
-      'status'
+      'status',
+      '--local'
     )
     expect(await code).toBe(0)
     expect(logs).toEqual(['worker-2: workers 2 of 4, 5120 MB available'])
@@ -168,7 +169,8 @@ describe('eight76 fleet status', () => {
       async () => ({
         headroom: { workers: 0, maxWorkers: null, availableMb: 900 },
       }),
-      'status'
+      'status',
+      '--local'
     )
     expect(await code).toBe(0)
     expect(logs[0]).toBe(
@@ -179,8 +181,53 @@ describe('eight76 fleet status', () => {
   it('exits 1 when the daemon is not running', async () => {
     const { code, logs } = statusRun(async () => {
       throw new Error('ECONNREFUSED')
-    }, 'status')
+    }, 'status', '--local')
     expect(await code).toBe(1)
     expect(logs).toEqual(['worker-2: daemon is not running'])
+  })
+
+  it('reads every machine and account from the server by default', async () => {
+    const logs: string[] = []
+    const call = vi.fn()
+    const code = await commandFleet(
+      '/home/u',
+      { log: (message) => logs.push(message) },
+      ['status'],
+      {
+        client: { call } as unknown as DaemonClient,
+        local: async () => ({ id: 'machine-self', label: 'worker-2' }),
+        readFleet: async () => ({
+          object: 'fleet',
+          machines: [],
+          protectedRules: [],
+          suspendedRoutes: [],
+          accounts: [],
+        }),
+      }
+    )
+    expect(code).toBe(0)
+    expect(call).not.toHaveBeenCalled()
+    expect(logs.join('\n')).toContain('Machines: none enrolled')
+  })
+
+  it('says the server is unreachable, then falls back to this machine', async () => {
+    const logs: string[] = []
+    const code = await commandFleet(
+      '/home/u',
+      { log: (message) => logs.push(message) },
+      ['status'],
+      {
+        client: {
+          call: async () => ({
+            headroom: { workers: 1, maxWorkers: 2, availableMb: 1000 },
+          }),
+        } as unknown as DaemonClient,
+        local: async () => ({ id: 'machine-self', label: 'worker-2' }),
+        readFleet: async () => null,
+      }
+    )
+    expect(code).toBe(0)
+    expect(logs[0]).toContain('server is unreachable')
+    expect(logs[1]).toContain('worker-2: workers 1 of 2')
   })
 })

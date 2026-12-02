@@ -47,6 +47,11 @@
             "detail"
           ],
           "description": "Default summary."
+        },
+        "fleet": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "The fleet revision from your last call. The Fleet section then returns only changes, or \"No relevant changes\"."
         }
       },
       "additionalProperties": false

@@ -54,6 +54,7 @@ export default async function Page({
         generatedAt={serverTime()}
         liveViewInclude={liveViewInclude}
         initialFleet={fleetResult.data ?? null}
+        viewer={{ id: userId }}
       />
     </div>
   )

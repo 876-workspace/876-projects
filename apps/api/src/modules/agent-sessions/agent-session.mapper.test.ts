@@ -3,6 +3,7 @@ import {
   mapSession,
   sessionTree,
   titleCandidates,
+  UNPLANNED_ACTOR_ID,
   type SessionRow,
 } from './agent-session.mapper.js'
 
@@ -959,5 +960,116 @@ describe('mapSession runtimeSummary', () => {
     expect(live.tasks?.[0]?.workerExecutions?.map((w) => w.id)).toEqual([
       'child-cross',
     ])
+  })
+})
+
+describe('mapSession closed runs (defect H)', () => {
+  const open = (runStatus: string, now = Date.now()) =>
+    mapSession(
+      row({
+        id: 'w',
+        startedAt: BigInt(Math.floor(now / 1000)),
+        lastServerActivityAt: BigInt(Math.floor(now / 1000)),
+        run: { ...run, status: runStatus },
+      }),
+      'root',
+      now
+    ).state
+  it.each(['completed', 'canceled', 'failed'])(
+    'never counts an open execution of a %s run as live',
+    (status) => {
+      expect(open(status)).toBe('ended')
+    }
+  )
+  it('still counts an open execution of an active run', () => {
+    expect(open('implementing')).not.toBe('ended')
+  })
+})
+
+describe('mapSession unplanned no-Issue bucket flag (PROJ-243)', () => {
+  it('marks sessions on the standing no-Issue bucket as unplanned and omits it on real Issues', () => {
+    const standing = mapSession(
+      row({
+        id: 'bucket',
+        run: {
+          ...run,
+          issue: {
+            ...run.issue,
+            creatorActorId: 'agent-sessions:standing',
+          },
+        },
+      }),
+      'bucket'
+    )
+    expect(standing.unplanned).toBe(true)
+
+    const real = mapSession(
+      row({
+        id: 'real',
+        run: {
+          ...run,
+          issue: {
+            ...run.issue,
+            creatorActorId: 'usr_1',
+          },
+        },
+      }),
+      'real'
+    )
+    expect(real.unplanned).toBeUndefined()
+  })
+})
+
+describe('sessionTree on the standing no-Issue Run (PROJ-245)', () => {
+  const standingRun = {
+    ...run,
+    id: 'bucket-run',
+    issue: { ...issue, id: 'bucket', creatorActorId: UNPLANNED_ACTOR_ID },
+  }
+  const orchestrator = (id: string, startedAt: bigint) =>
+    row({
+      id,
+      runId: 'bucket-run',
+      run: standingRun,
+      parentExecutionId: null,
+      delegationDepth: 0,
+      role: 'orchestrator',
+      startedAt,
+      createdAt: startedAt,
+    })
+  const worker = (id: string, parent: string, startedAt: bigint) =>
+    row({
+      id,
+      runId: 'bucket-run',
+      run: standingRun,
+      parentExecutionId: parent,
+      delegationDepth: 1,
+      startedAt,
+      createdAt: startedAt,
+    })
+
+  it('gives every live session its own root and only its own workers', () => {
+    const roots = sessionTree([
+      orchestrator('orch-a', 10n),
+      orchestrator('orch-b', 20n),
+      worker('worker-a', 'orch-a', 30n),
+      worker('worker-b', 'orch-b', 40n),
+    ])
+    expect(roots.map((s) => s.id).sort()).toEqual(['orch-a', 'orch-b'])
+    const byId = new Map(roots.map((s) => [s.id, s]))
+    expect(byId.get('orch-a')!.children!.map((c) => c.id)).toEqual(['worker-a'])
+    expect(byId.get('orch-b')!.children!.map((c) => c.id)).toEqual(['worker-b'])
+    expect(byId.get('orch-a')!.parentId).toBeNull()
+    expect(byId.get('orch-b')!.parentId).toBeNull()
+    expect(byId.get('orch-b')!.children![0]!.rootId).toBe('orch-b')
+  })
+
+  it('keeps one live root per Run on a real Issue', () => {
+    const roots = sessionTree([
+      row({ id: 'first', parentExecutionId: null, delegationDepth: 0, startedAt: 1n }),
+      row({ id: 'second', parentExecutionId: null, delegationDepth: 0, startedAt: 2n }),
+    ])
+    expect(roots.map((s) => s.id)).toEqual(['first'])
+    expect(roots[0]!.children!.map((c) => c.id)).toEqual(['second'])
   })
 })

@@ -14,6 +14,8 @@ import {
   type RuntimeSelectionInput,
   type ExecutionUsageInput,
 } from '@876/projects/ai-execution-runtime'
+import type { Prisma } from '../../db/generated/prisma/client.js'
+import { claimIssue, claimRefusal } from '../issue-claims/index.js'
 import { executionConfigurationSchema } from '@876/projects/ai-runtime'
 import {
   assertSemanticGateProvenance,
@@ -1740,6 +1742,32 @@ export async function joinBriefAttempt(
       storedBrief.issuedAt !== null ? BigInt(storedBrief.issuedAt) : timestamp,
   }
 
+  // The Issue claim shares the transaction that attaches or creates the
+  // attempt, so a refused claim leaves no half-placed Brief or worker.
+  const claimForBrief = (
+    tx: Prisma.TransactionClient,
+    executionId: string,
+    parentExecutionId: string | null = caller?.parentExecutionId ?? null,
+    harnessKey: string | null = body.identity?.harness ?? caller?.harnessKey ?? null
+  ) =>
+    claimIssue(tx, {
+      organizationId,
+      tenantId,
+      projectId: run.data.projectId,
+      issueId: run.data.issueId,
+      runId: run.data.id,
+      executionId,
+      parentExecutionId,
+      harnessKey,
+      accountLabel: body.accountLabel ?? null,
+      machineId: body.machineId ?? null,
+      scopePaths: storedBrief.scopePaths ?? [],
+      repository: body.repository ?? null,
+      branch: body.branch ?? null,
+      join: body.join ?? false,
+      timestamp,
+    })
+
   // Rule 2: attach an open unbound child. Strict resumes also keep an open
   // unbound root on the same Execution when it already belongs to this Run.
   if (
@@ -1784,8 +1812,11 @@ export async function joinBriefAttempt(
         briefStatusUpdate,
         ...(body.requireBriefRun ? { requireBriefRun: true } : {}),
         updatedAt: timestamp,
+        afterAttach: (tx) => claimForBrief(tx, caller!.id),
       })
     } catch (error) {
+      const claimRefused = claimRefusal(error)
+      if (claimRefused) return { data: null, error: claimRefused }
       const placementTxError = mapBriefPlacementTxError(error)
       if (placementTxError !== null)
         return { data: null, error: placementTxError }
@@ -1955,6 +1986,9 @@ export async function joinBriefAttempt(
         briefStatusUpdate,
         ...(supersedeRoot ? { supersedeRoot } : {}),
       },
+      afterCreate: async (tx) => {
+        await claimForBrief(tx, executionId, parentExecutionId, inferredHarness)
+      },
       event: {
         id: generateId('deliveryEvent'),
         eventType: 'execution.created',
@@ -1969,6 +2003,8 @@ export async function joinBriefAttempt(
       },
     })
   } catch (error) {
+    const claimRefused = claimRefusal(error)
+    if (claimRefused) return { data: null, error: claimRefused }
     const placementTxError = mapBriefPlacementTxError(error)
     if (placementTxError !== null)
       return { data: null, error: placementTxError }

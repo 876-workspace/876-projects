@@ -30,6 +30,7 @@ export type QuotaSnapshotRow = {
   limit?: number | null
   usedPercent: number | null
   state: string
+  cleared?: boolean
   provenance: string
   confidence?: string | null
   resetsAt: bigint | number | null
@@ -57,6 +58,7 @@ export function toUsageLimitReading(
     limit: row.limit ?? null,
     usedPercent: row.usedPercent ?? null,
     state: row.state as LimitState,
+    ...(row.cleared ? { cleared: true as const } : {}),
     provenance: row.provenance as LimitProvenance,
     confidence: (row.confidence ?? 'medium') as LimitConfidence,
     resetsAt,
@@ -133,7 +135,8 @@ function dedupeSnapshotsByWindow(
     const reading = toUsageLimitReading(snap, now)
     const key = `${reading.harnessKey}\0${reading.accountRef}\0${reading.bucket}\0${reading.windowKind}\0${reading.scopeModel ?? ''}`
     const prev = latest.get(key)
-    if (!prev || reading.observedAt > prev.observedAt) {
+    if (!prev || reading.observedAt > prev.observedAt ||
+      (reading.observedAt === prev.observedAt && reading.cleared)) {
       latest.set(key, reading)
     }
   }

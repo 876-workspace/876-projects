@@ -3,6 +3,7 @@ import {
   readState,
 } from '@876/projects/agent-session-state'
 import { CANONICAL_PROJECTS_MCP } from './canonical.js'
+import { withPhaseDeadline } from './daemon/phase-deadline.js'
 import { inspectMcpBuildCurrency } from './api-version.js'
 import { findStaleMcpServers, formatStaleMcpServers } from './mcp-processes.js'
 import {
@@ -55,15 +56,23 @@ import {
 import {
   isProjectsApiUnavailable,
   quotaCheckIn,
-  type DelegationRole,
+  delegationRoleSchema,
 } from '@876/projects'
 import { commandRun } from './daemon/run-command.js'
+import { describeApiError } from './api-error.js'
+import { claimContext, claimRefusalLine } from './claim-context.js'
+import { commandClaim, commandWaitIssue } from './claim-command.js'
+import { commandWaitFleet } from './fleet-wait.js'
+import { readHookStdin, runPathCheckHook } from './path-check-hook.js'
 import { daemonHeadroom, formatHeadroomLine } from './integration/headroom.js'
 import { commandRunFinalize } from './run-finalize.js'
 import { commandReparent } from './daemon/reparent-command.js'
 import { commandResume } from './daemon/resume-command.js'
 import { connectT3 } from './daemon/runtimes/t3-connect.js'
-import { resolveDelegationApi } from './daemon/delegations.js'
+import {
+  resolveDelegationApi,
+  resolveLaunchCapabilities,
+} from './daemon/delegations.js'
 import { launchOffline } from './daemon/offline-launch.js'
 import {
   newOfflineExecutionId,
@@ -443,7 +452,7 @@ async function commandEnsure(
 
 function usage(out: CliOutput): number {
   out.log(
-    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|fleet|heavy|wait|children|reparent|cancel|profiles|accounts|delegate|run|usage|resume|t3|guidance|knowledge|software|commits|plans|release|deploy|routing|policy|repos|projects|labels|catalog>'
+    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|fleet|heavy|claim|wait|children|reparent|cancel|profiles|accounts|delegate|run|usage|resume|t3|guidance|knowledge|software|commits|plans|release|deploy|routing|policy|repos|projects|labels|catalog>'
   )
   out.log('       eight76 connect [--url <origin>] [--device]')
   out.log('       eight76 login --org <id> [--project <key>] [--url <origin>]')
@@ -456,7 +465,10 @@ function usage(out: CliOutput): number {
     '       eight76 heavy [--class check|test|build|deploy|migrate] [--key <key>] [--max-wait 20m] [--lock <scope>] [--on <machine>] [--commit <sha>] [--verify <name> [--kind <kind>] [--level <level>]] -- command…'
   )
   out.log('       eight76 heavy queue [--json]')
-  out.log('       eight76 wait <executionId> | --any [--timeout <ms>] [--json]')
+  out.log('       eight76 wait <executionId> | --any | --issue <key> | --fleet [--on claim|execution|account|machine] [--timeout <ms>] [--inactivity-timeout <ms>] [--json]')
+  out.log(
+    '       eight76 claim --fingerprint-from <command|test id|error text> --title <text> [--scope <glob>…] [--evidence <text>] [--project <key>] [--join] [--json]'
+  )
   out.log('       eight76 children [--parent <id>] [--json]')
   out.log('       eight76 reparent <executionId> [--parent <id>] [--json]')
   out.log('       eight76 cancel <executionId> [--reason <text>]')
@@ -466,10 +478,10 @@ function usage(out: CliOutput): number {
     '       eight76 t3 connect --url <environment url> --pairing-code <code>'
   )
   out.log(
-    '       eight76 delegate --task <text>|--brief <id> [--parent <id>] [--role] [--profile|--harness --model --effort] [--cwd] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--max-runtime <ms>] [--wait [--timeout <ms>]] [--install] [--json]'
+    '       eight76 delegate --task <text>|--brief <id> [--issue <key>] [--parent <id>] [--role <role>] [--grant <cap,cap>] [--profile|--harness --model --effort] [--cwd] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--join] [--max-runtime <ms>] [--max-wait <duration>] [--wait [--timeout <ms>]] [--install] [--json]'
   )
   out.log(
-    '       eight76 run <profile>|--harness <h> --model <m> --name <name> [--title <text>] [--cwd <dir>] [--brief <id>] [--allow-open-decisions] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--json] -- [prompt args]'
+    '       eight76 run <profile>|--harness <h> --model <m> --name <name> [--title <text>] [--cwd <dir>] [--brief <id>] [--issue <key>] [--allow-open-decisions] [--join] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--json] -- [prompt args]'
   )
   out.log(
     '       eight76 run finalize --run <id> [--pr <url>] [--plan <folder>] [--remove-plan-folder] [--dry-run]'
@@ -899,12 +911,34 @@ async function commandDelegateInner(
   const brief = flagValue(args, '--brief')
   if (!task && !brief) {
     out.log(
-      'Usage: eight76 delegate --task <text>|--brief <id> [--parent <id>] [--role] [--profile|--harness --model --effort] [--cwd] [--worktree] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--max-runtime <ms>] [--wait [--timeout <ms>]] [--install] [--json]'
+      'Usage: eight76 delegate --task <text>|--brief <id> [--issue <key>] [--parent <id>] [--role <role>] [--grant <cap,cap>] [--profile|--harness --model --effort] [--cwd] [--worktree] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--join] [--max-runtime <ms>] [--max-wait <duration>] [--wait [--timeout <ms>]] [--install] [--json]'
     )
     return 2
   }
+  const issue = flagValue(args, '--issue')?.trim()
+  if (args.includes('--issue') && (!issue || issue.startsWith('--'))) {
+    out.log('--issue needs an Issue key or ID.')
+    return 2
+  }
 
-  const role = flagValue(args, '--role') as DelegationRole | undefined
+  const role = delegationRoleSchema
+    .optional()
+    .safeParse(flagValue(args, '--role'))
+  if (!role.success || (args.includes('--role') && !role.data)) {
+    out.log('Invalid --role.')
+    return 2
+  }
+  const grants = flagValue(args, '--grant')
+    ?.split(',')
+    .map((capability) => capability.trim())
+  if (
+    args.includes('--grant') &&
+    (!grants?.length ||
+      grants.some((capability) => !capability || capability.startsWith('--')))
+  ) {
+    out.log('--grant needs a comma-separated list of capabilities.')
+    return 2
+  }
   const profile = flagValue(args, '--profile')
   const harness = flagValue(args, '--harness')
   const model = flagValue(args, '--model')
@@ -913,17 +947,33 @@ async function commandDelegateInner(
   const worktree = args.includes('--worktree')
   const scopePaths = flagValues(args, '--scope')
   const forbiddenPaths = flagValues(args, '--forbid')
-  const after = flagValues(args, '--after')
+  const after = flagValues(args, '--after').map((id) => id.trim())
+  if (
+    after.length !== args.filter((arg) => arg === '--after').length ||
+    after.some((id) => !id || id.startsWith('--'))
+  ) {
+    out.log('--after needs an Execution ID for each occurrence.')
+    return 2
+  }
   const allowOpenDecisions = args.includes('--allow-open-decisions')
+  const join = args.includes('--join')
   const maxRuntimeRaw = flagValue(args, '--max-runtime')
   const maxRuntimeMs = maxRuntimeRaw ? parseInt(maxRuntimeRaw, 10) : undefined
   const wait = args.includes('--wait')
+  const maxWaitRaw = flagValue(args, '--max-wait')
+  const maxWaitMs = maxWaitRaw ? parseWaitDuration(maxWaitRaw) : undefined
+  if (maxWaitRaw && maxWaitMs === null) {
+    out.log('--max-wait needs a duration such as 90s, 20m or 2h (at most 24h).')
+    return 2
+  }
   const timeoutRaw = flagValue(args, '--timeout')
   const timeoutMs = timeoutRaw ? parseInt(timeoutRaw, 10) : 600000
   const install = args.includes('--install')
   const json = args.includes('--json')
 
-  const api = await resolveDelegationApi(env.homeDir)
+  const api = await withPhaseDeadline('reading saved credentials', () =>
+    resolveDelegationApi(env.homeDir)
+  )
   if (!api) {
     const message = 'No credentials: run eight76 login or connect first.'
     out.log(message)
@@ -931,9 +981,9 @@ async function commandDelegateInner(
     return 1
   }
 
-  let parentExecutionId = await resolveCallingExecutionId(
-    env.homeDir,
-    flagValue(args, '--parent')
+  let parentExecutionId = await withPhaseDeadline(
+    'finding the calling execution',
+    () => resolveCallingExecutionId(env.homeDir, flagValue(args, '--parent'))
   )
   const rawTarget =
     profile || harness || model || effort
@@ -952,7 +1002,8 @@ async function commandDelegateInner(
   const request = {
     task,
     briefId: brief,
-    role,
+    ...(issue ? { issue } : {}),
+    role: role.data,
     target,
     scopePaths: scopePaths.length ? scopePaths : undefined,
     forbiddenPaths: forbiddenPaths.length ? forbiddenPaths : undefined,
@@ -960,8 +1011,18 @@ async function commandDelegateInner(
     ...(allowOpenDecisions ? { allowOpenDecisions: true } : {}),
   }
   const id = newOfflineExecutionId()
-  const offline = (outage: string) =>
-    launchOffline(env, out, {
+  const offline = async (outage: string) => {
+    if (
+      grants ||
+      role.data === 'orchestrator' ||
+      process.env.PROJECTS_DELEGATION_TOKEN
+    ) {
+      out.log(
+        `Cannot verify delegation grants while Projects is unavailable: ${outage}`
+      )
+      return 1
+    }
+    return launchOffline(env, out, {
       id,
       organizationId: api.organizationId,
       outage,
@@ -974,6 +1035,7 @@ async function commandDelegateInner(
       maxRuntimeMs,
       ...(wait ? { waitMs: timeoutMs } : {}),
     })
+  }
   if (!parentExecutionId) {
     const nativeId = nativeSessionIdFromEnv()
     const binding = nativeId ? await readState(env.homeDir, nativeId) : null
@@ -989,7 +1051,7 @@ async function commandDelegateInner(
       if (session.error && isProjectsApiUnavailable(session.error))
         return offline(session.error.message)
       if (session.error && session.error.code !== 'agent-sessions/not-found') {
-        const message = `Error: ${session.error.message}`
+        const message = describeApiError(session.error)
         out.log(message)
         if (json) emitCliError(out, message)
         return 1
@@ -999,7 +1061,9 @@ async function commandDelegateInner(
     }
   }
   if (!parentExecutionId) {
-    const outage = await probeDelegationOutage(api)
+    const outage = await withPhaseDeadline('checking the Projects API', () =>
+      probeDelegationOutage(api)
+    )
     if (outage) return offline(outage.message)
     const message =
       'No calling execution found. Call projects_session start and retry, or pass --parent <executionId>.'
@@ -1007,14 +1071,33 @@ async function commandDelegateInner(
     if (json) emitCliError(out, message)
     return 2
   }
+  const authority = await withPhaseDeadline(
+    'verifying the launcher credential',
+    () =>
+      resolveLaunchCapabilities(
+        api,
+        parentExecutionId,
+        role.data === 'orchestrator',
+        grants
+      )
+  )
+  if (authority.error) {
+    out.log(authority.error)
+    if (json) emitCliError(out, authority.error)
+    return 1
+  }
   if (target?.profile || target?.harness) {
-    const profileCheck = await checkLocalProfileBeforeLaunch({
-      env,
-      cwd,
-      target,
-      checkBinary: Boolean(target.profile),
-      checkAuth: Boolean(target.profile),
-    })
+    const profileCheck = await withPhaseDeadline(
+      'checking the launch profile',
+      () =>
+        checkLocalProfileBeforeLaunch({
+          env,
+          cwd,
+          target,
+          checkBinary: Boolean(target.profile),
+          checkAuth: Boolean(target.profile),
+        })
+    )
     if (!profileCheck.ok) {
       const code =
         (profileCheck.code && PREFLIGHT_ERROR_CODES[profileCheck.code]) ??
@@ -1036,21 +1119,51 @@ async function commandDelegateInner(
       return 1
     }
   }
+  const connectDaemon = () =>
+    withPhaseDeadline('connecting to the local daemon', () =>
+      ensureDaemon({
+        homeDir: env.homeDir,
+        daemonEntry: daemonEntryOf(process.argv[1] ?? ''),
+        env: process.env,
+        startTimeoutMs: 3000,
+      })
+    )
+  const dependencyClient = after.length ? await connectDaemon() : undefined
+  if (dependencyClient === null) {
+    const message =
+      'A local 876 daemon is required to queue a delegation with --after.'
+    out.log(message)
+    if (json) emitCliError(out, message)
+    return 1
+  }
   const createdRes = await api.projects.delivery.delegations.create(
     api.organizationId,
-    { ...request, parentExecutionId, clientRequestId: id },
+    {
+      ...request,
+      parentExecutionId,
+      clientRequestId: id,
+      ...(join ? { join: true } : {}),
+      ...(brief || issue ? await claimContext(env.homeDir, cwd) : {}),
+    },
     projectsRequestDeadline()
   )
 
   if (createdRes.error) {
     if (isProjectsApiUnavailable(createdRes.error))
       return offline(createdRes.error.message)
-    const message = `Error: ${createdRes.error.message}`
+    const message =
+      claimRefusalLine(createdRes.error) ?? describeApiError(createdRes.error)
     out.log(message)
     if (json) emitCliError(out, message)
     return 1
   }
   const created = createdRes.data
+  if (after.some((id) => !created.after?.includes(id))) {
+    const message = `Projects did not record all --after dependencies for ${created.executionId}. The worker was not started.`
+    out.log(message)
+    if (json) emitCliError(out, message)
+    return 1
+  }
   const readQuota = async () => {
     try {
       const fleet = await api.projects.delivery.fleet.retrieve(
@@ -1072,20 +1185,22 @@ async function commandDelegateInner(
   if (created.briefId) {
     const briefRes = await api.projects.delivery.briefs.retrieve(
       api.organizationId,
-      created.briefId
+      created.briefId,
+      projectsRequestDeadline()
     )
     briefRecord = briefRes.data ?? null
     if (briefRecord?.key) briefKey = briefRecord.key
   }
 
-  const client = await ensureDaemon({
-    homeDir: env.homeDir,
-    daemonEntry: daemonEntryOf(process.argv[1] ?? ''),
-    env: process.env,
-    startTimeoutMs: 3000,
-  })
+  const client = dependencyClient ?? (await connectDaemon())
 
   if (!client) {
+    if (grants || role.data === 'orchestrator' || authority.capabilities) {
+      out.log(
+        'A local 876 daemon is required to launch with delegation grants.'
+      )
+      return 1
+    }
     const command = await buildNativeWorkerCommand({
       env,
       brief: {
@@ -1140,6 +1255,10 @@ async function commandDelegateInner(
         install,
         ...(worktree ? { worktree: true } : {}),
         maxRuntimeMs,
+        ...(grants ? { grants } : {}),
+        ...(authority.capabilities
+          ? { capabilities: authority.capabilities }
+          : {}),
       },
       DELEGATION_START_TIMEOUT_MS
     )
@@ -1174,9 +1293,41 @@ async function commandDelegateInner(
     return 1
   }
 
+  if (maxWaitMs && startResult.state !== 'running') {
+    // The daemon holds the wait; this process only blocks on its answer.
+    const admitted = await client
+      .call(
+        'admission.wait',
+        { executionId: created.executionId, timeoutMs: maxWaitMs },
+        maxWaitMs + 10_000
+      )
+      .catch(() => null)
+    if (admitted?.state === 'queued') {
+      await client
+        .call('cancel', {
+          executionId: created.executionId,
+          reason: `not admitted within ${maxWaitRaw}`,
+        })
+        .catch(() => undefined)
+      const line = `Not admitted within ${maxWaitRaw}: ${admitted.reason ?? startResult.queuedReason ?? 'waiting for the machine'}. The request was cancelled.`
+      out.log(line)
+      if (json) emitCliError(out, line)
+      return 75
+    }
+    if (admitted?.state === 'ended') {
+      const line = `The launch ended before it started: ${admitted.reason ?? 'no reason recorded'}.`
+      out.log(line)
+      if (json) emitCliError(out, line)
+      return 1
+    }
+  }
+
   if (wait) {
     if (!json)
       for (const warning of startResult.warnings ?? []) out.log(warning)
+    const inactivityRaw =
+      flagValue(args, '--inactivity-timeout') ??
+      flagValue(args, '--stall-timeout')
     return commandWait(
       env,
       out,
@@ -1184,6 +1335,9 @@ async function commandDelegateInner(
         created.executionId,
         '--timeout',
         String(timeoutMs),
+        ...(inactivityRaw !== undefined
+          ? ['--inactivity-timeout', inactivityRaw]
+          : []),
         ...(json ? ['--json'] : []),
       ],
       { readQuota, warnings: startResult.warnings ?? [] }
@@ -1230,6 +1384,15 @@ async function commandDelegateInner(
   return 0
 }
 
+/** `90s`, `20m`, `2h` or `500ms`, up to 24 hours; null when it does not parse. */
+export function parseWaitDuration(raw: string): number | null {
+  const match = /^(\d+(?:\.\d+)?)(ms|s|m|h)$/.exec(raw.trim())
+  if (!match) return null
+  const unit = { ms: 1, s: 1000, m: 60_000, h: 3_600_000 }[match[2] as 'ms']
+  const ms = Math.round(Number(match[1]) * unit)
+  return ms >= 1 && ms <= 86_400_000 ? ms : null
+}
+
 export async function runCli(
   argv: string[],
   env: HostEnvironment,
@@ -1274,6 +1437,18 @@ export async function runCli(
       ? 0
       : 1
   }
+  if (group === 'hook' && command === 'path-check') {
+    // The PreToolUse edit check: a local socket call that fails open.
+    const result = await runPathCheckHook(env, await readHookStdin())
+    if (result.stderr) out.error?.(result.stderr)
+    return result.code
+  }
+  if (group === 'claim')
+    return commandClaim(
+      env,
+      out,
+      [command, ...rest].filter((a): a is string => a !== undefined)
+    )
   if (
     group !== 'hook' &&
     group !== 'login' &&
@@ -1313,6 +1488,10 @@ export async function runCli(
     )
   if (group === 'wait' || group === 'children' || group === 'cancel') {
     const args = [command, ...rest].filter((a): a is string => a !== undefined)
+    if (group === 'wait' && args.includes('--issue'))
+      return commandWaitIssue(env, out, args)
+    if (group === 'wait' && args.includes('--fleet'))
+      return commandWaitFleet(env, out, args)
     return group === 'wait'
       ? commandWait(env, out, args)
       : group === 'children'
@@ -1542,7 +1721,9 @@ if (isMain) {
     (code) => {
       process.exitCode = code
       // A harness may leave stdin open; hooks must never linger.
-      if (process.argv[2] === 'hook') process.exit(0)
+      // The edit check keeps its code: 2 blocks the edit.
+      if (process.argv[2] === 'hook')
+        process.exit(process.argv[3] === 'path-check' ? code : 0)
     },
     (error) => {
       console.error('eight76 failed:', error)

@@ -87,9 +87,10 @@ describe('agy readings with a Claude/GPT bucket and a Gemini bucket', () => {
       now: NOW,
       ledger: new UsageLedger({ homeDir: home }),
       run: vi.fn(),
-      reader: vi.fn(async (subject) =>
-        readAgyUsage(output, { accountRef: subject.accountRef, observedAt: NOW })
-      ),
+      reader: vi.fn(async (subject) => ({
+        status: 'read' as const,
+        rows: readAgyUsage(output, { accountRef: subject.accountRef, observedAt: NOW }),
+      })),
     }
   })
   afterEach(() => rm(home, { recursive: true, force: true }))

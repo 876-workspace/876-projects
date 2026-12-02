@@ -754,6 +754,7 @@ export async function readOptionalAccountUsage(input: {
   env?: Record<string, string | undefined>
   observedAt?: number
   fetch?: typeof fetch
+  signal?: AbortSignal
 }): Promise<LimitInput[]> {
   const readings: LimitInput[] = []
   if (input.t3InstanceId && input.t3Source) {
@@ -764,6 +765,7 @@ export async function readOptionalAccountUsage(input: {
         harnessKey: input.harnessKey,
         t3InstanceId: input.t3InstanceId,
         confidence: input.confidence,
+        signal: input.signal,
       }))
     )
   }

@@ -13,7 +13,7 @@ import type {
   HeavyVerifyResult,
 } from '@876/projects/agent-daemon'
 
-import { Costs, DEFAULT_COST_MB } from './costs.js'
+import { Costs, DEFAULT_COST_MB, repositoryKey } from './costs.js'
 import {
   HEAVY_SAMPLE_MS,
   ProcScanner,
@@ -43,7 +43,14 @@ export async function availableMemoryMb(
 /** Memory pressure at or above this percentage admits no new worker or heavy job. */
 export const MEMORY_PRESSURE_LIMIT = 20
 
-export type Admission = { admit: true } | { admit: false; reason: string }
+export type Admission =
+  | { admit: true }
+  | {
+      admit: false
+      reason: string
+      /** Only this job's class is full; jobs of other classes behind it may still run. */
+      classLimited?: true
+    }
 
 /** Dependencies, the machine's worker limit and memory admission shared with managed worker launches. */
 export function decideAdmission(input: {
@@ -183,18 +190,51 @@ export function decideIdleHeavyAdmission(
   return { admit: true }
 }
 
+/** Classes that change shared state: one of each at a time on a machine. */
+export const EXCLUSIVE_HEAVY_CLASSES: ReadonlySet<HeavyClass> = new Set([
+  'deploy',
+  'migrate',
+])
+
+/**
+ * Heavy jobs one machine runs at once: half its cores, and no more than its
+ * memory (less the reserve) holds at the measured cost of this repository's
+ * job. A machine always allows one.
+ */
+export function heavyConcurrencyLimit(
+  capacity: Pick<Capacity, 'cores' | 'totalMb'>,
+  costMb: number
+): number {
+  const byCores = Math.floor(capacity.cores / 2)
+  const byMemory = Math.floor(
+    (capacity.totalMb - memoryReserveMb(capacity.totalMb)) / Math.max(1, costMb)
+  )
+  return Math.max(1, Math.min(byCores, byMemory))
+}
+
 export function decideHeavyAdmission(
   capacity: Capacity,
   costMb: number,
   running: number,
-  reservedMb = 0
+  reservedMb = 0,
+  lease?: { jobClass: HeavyClass; runningOfClass: number }
 ): Admission {
   if (capacity.pressure >= MEMORY_PRESSURE_LIMIT)
     return {
       admit: false,
       reason: `memory pressure ${capacity.pressure}% (limit <${MEMORY_PRESSURE_LIMIT}%)`,
     }
-  const cap = Math.max(1, Math.floor(capacity.cores / 2))
+  if (
+    lease &&
+    EXCLUSIVE_HEAVY_CLASSES.has(lease.jobClass) &&
+    lease.runningOfClass >= 1
+  )
+    return {
+      admit: false,
+      reason: `a ${lease.jobClass} job is already running on this machine (limit 1)`,
+      classLimited: true,
+    }
+  const cap = heavyConcurrencyLimit(capacity, costMb)
   if (running >= cap)
     return { admit: false, reason: `${running} heavy jobs running (limit ${cap})` }
   const availableMb = Math.floor(
@@ -269,6 +309,8 @@ type Job = {
   waitAccountedAt: number
   startedAt?: number
   costMb: number
+  /** Where this job's measured peak is recorded: its key within its repository. */
+  costKey: string
   pid?: number
   startTime?: string
   peakMb: number
@@ -294,6 +336,16 @@ type SharedWaiter = {
 
 type CompletedStatusEntry = {
   status: HeavyStatus
+  expiresAt: number
+}
+
+/** A passed verification stays reusable this long for the same commit, tree, command and toolchain. */
+export const VERIFICATION_REUSE_TTL_MS = 30 * 60_000
+const VERIFICATION_REUSE_LIMIT = 200
+
+type ReusableVerification = {
+  verifyResult: HeavyVerifyResult
+  verificationId: string | null
   expiresAt: number
 }
 
@@ -354,6 +406,8 @@ export class HeavyQueue {
   private waiters = new Map<string, SharedWaiter>()
   private activeByKey = new Map<string, string>()
   private completedStatuses = new Map<string, CompletedStatusEntry>()
+  /** Passed verifications by dedup key (fingerprint and command). */
+  private reusable = new Map<string, ReusableVerification>()
   private settledWaitersByLeader = new Map<string, Set<string>>()
   private observedHolders = new Map<string, TrackedObserved>()
   private timer?: ReturnType<typeof setInterval>
@@ -415,11 +469,31 @@ export class HeavyQueue {
     this.completedStatuses.clear()
     this.settledWaitersByLeader.clear()
     this.observedHolders.clear()
+    this.reusable.clear()
   }
 
   async enqueue(request: HeavyRequest): Promise<HeavyStatus> {
     const id = randomUUID()
     const dedupKey = verificationDedupKey(request)
+    const reused = dedupKey ? this.reusableResult(dedupKey) : undefined
+    if (reused) {
+      this.recordCompletedStatus(
+        id,
+        {
+          id,
+          state: 'completed',
+          shared: true,
+          reason: 'reused',
+          machine: this.machineName(),
+          ...(reused.verificationId
+            ? { verificationId: reused.verificationId }
+            : {}),
+          verifyResult: reused.verifyResult,
+        },
+        this.options.now?.() ?? Date.now()
+      )
+      return this.status(id)
+    }
     if (dedupKey && this.activeByKey.has(dedupKey)) {
       await this.tick()
       const leaderId = this.activeByKey.get(dedupKey)
@@ -455,7 +529,12 @@ export class HeavyQueue {
       deadline: now + request.maxWaitMs,
       enqueuedAt: now,
       waitAccountedAt: now,
-      costMb: this.options.costs.cost(request.key, request.jobClass),
+      costMb: this.options.costs.cost(
+        request.key,
+        request.jobClass,
+        request.repository
+      ),
+      costKey: repositoryKey(request.repository, request.key),
       peakMb: 0,
       rssMb: 0,
       who: defaultJobWho(request),
@@ -568,6 +647,8 @@ export class HeavyQueue {
     }
 
     this.releaseActiveKey(job)
+    if (job.dedupKey && verifyResult?.exitCode === 0 && !isExpired)
+      this.rememberPassed(job.dedupKey, verifyResult, now)
     const terminalState: 'completed' | 'expired' | 'failed' = isExpired
       ? 'expired'
       : verifyResult || job.status.state === 'admitted'
@@ -616,7 +697,7 @@ export class HeavyQueue {
       const durationMs =
         job.startedAt !== undefined ? Math.max(0, now - job.startedAt) : undefined
       await this.options.costs.record(
-        job.request.key,
+        job.costKey,
         job.peakMb,
         capacity.totalMb,
         durationMs
@@ -634,7 +715,6 @@ export class HeavyQueue {
     const capacity =
       this.lastCapacity ?? (await (this.options.capacity ?? readCapacity)())
     const reserveMb = memoryReserveMb(capacity.totalMb)
-    const concurrencyCap = Math.max(1, Math.floor(capacity.cores / 2))
 
     const active = [...this.jobs.values()].filter(
       (job) => job.status.state === 'admitted'
@@ -695,25 +775,40 @@ export class HeavyQueue {
     const checkCostMb =
       params.costMb ??
       (params.jobClass
-        ? this.options.costs.cost(params.key ?? '', params.jobClass)
+        ? this.options.costs.cost(
+            params.key ?? '',
+            params.jobClass,
+            params.repository
+          )
         : DEFAULT_COST_MB.install)
+    const concurrencyCap = heavyConcurrencyLimit(capacity, checkCostMb)
     const reserved = active.reduce(
       (sum, job) => sum + Math.max(0, job.costMb - job.rssMb),
       0
     )
+    const checkLease = params.jobClass
+      ? {
+          jobClass: params.jobClass,
+          runningOfClass: active.filter(
+            (job) => job.request.jobClass === params.jobClass
+          ).length,
+        }
+      : undefined
     const decision =
       pending.length > 0
         ? decideHeavyAdmission(
             capacity,
             checkCostMb,
             active.length + observed.length,
-            reserved
+            reserved,
+            checkLease
           )
         : await this.admission(
             capacity,
             checkCostMb,
             active.length + observed.length,
-            reserved
+            reserved,
+            checkLease
           )
     const busy = !decision.admit || queued.length > 0
     const busyReason = !decision.admit
@@ -848,9 +943,16 @@ export class HeavyQueue {
     capacity: Capacity,
     costMb: number,
     running: number,
-    reservedMb: number
+    reservedMb: number,
+    lease?: { jobClass: HeavyClass; runningOfClass: number }
   ): Promise<Admission> {
-    const decision = decideHeavyAdmission(capacity, costMb, running, reservedMb)
+    const decision = decideHeavyAdmission(
+      capacity,
+      costMb,
+      running,
+      reservedMb,
+      lease
+    )
     if (decision.admit || running > 0) return decision
     return decideIdleHeavyAdmission(capacity, await this.idleFloorMb())
   }
@@ -885,6 +987,34 @@ export class HeavyQueue {
         who: tree.who,
       })),
     ]
+  }
+
+  private reusableResult(dedupKey: string): ReusableVerification | undefined {
+    const found = this.reusable.get(dedupKey)
+    if (!found) return undefined
+    if ((this.options.now?.() ?? Date.now()) >= found.expiresAt) {
+      this.reusable.delete(dedupKey)
+      return undefined
+    }
+    return found
+  }
+
+  private rememberPassed(
+    dedupKey: string,
+    verifyResult: HeavyVerifyResult,
+    now: number
+  ) {
+    this.reusable.delete(dedupKey)
+    this.reusable.set(dedupKey, {
+      verifyResult,
+      verificationId: verifyResult.verificationId,
+      expiresAt: now + VERIFICATION_REUSE_TTL_MS,
+    })
+    while (this.reusable.size > VERIFICATION_REUSE_LIMIT) {
+      const oldest = this.reusable.keys().next().value
+      if (oldest === undefined) break
+      this.reusable.delete(oldest)
+    }
   }
 
   private releaseActiveKey(job: Job) {
@@ -1102,7 +1232,7 @@ export class HeavyQueue {
           job.startedAt !== undefined ? Math.max(0, now - job.startedAt) : undefined
         if (job.peakMb > 0)
           await this.options.costs.record(
-            job.request.key,
+            job.costKey,
             job.peakMb,
             capacity.totalMb,
             durationMs
@@ -1160,6 +1290,12 @@ export class HeavyQueue {
       0
     )
     let running = active.length + this.observedHolders.size
+    const runningByClass = new Map<HeavyClass, number>()
+    for (const job of active)
+      runningByClass.set(
+        job.request.jobClass,
+        (runningByClass.get(job.request.jobClass) ?? 0) + 1
+      )
     const pending = this.sortedPending()
     const machine = this.machineName()
     let blockedBy: Job | undefined
@@ -1177,9 +1313,13 @@ export class HeavyQueue {
 
       // Only the head of the queue may use the idle rule; `running` is 0 only
       // before anything has been admitted this pass.
+      const lease = {
+        jobClass: job.request.jobClass,
+        runningOfClass: runningByClass.get(job.request.jobClass) ?? 0,
+      }
       const decision = blockedBy
-        ? decideHeavyAdmission(capacity, job.costMb, running, reserved)
-        : await this.admission(capacity, job.costMb, running, reserved)
+        ? decideHeavyAdmission(capacity, job.costMb, running, reserved, lease)
+        : await this.admission(capacity, job.costMb, running, reserved, lease)
       const fallbackBlockedHolder: HeavyHolder | undefined = blockedBy
         ? {
             pid: blockedBy.request.ownerPid,
@@ -1233,6 +1373,10 @@ export class HeavyQueue {
         job.holderPidStart = undefined
         reserved += job.costMb
         running++
+        runningByClass.set(
+          job.request.jobClass,
+          (runningByClass.get(job.request.jobClass) ?? 0) + 1
+        )
         const newHolder: HeavyHolder = {
           pid: job.pid ?? job.request.ownerPid,
           startTime: job.startTime ?? job.request.ownerStartTime,
@@ -1264,7 +1408,8 @@ export class HeavyQueue {
             ? `behind ${behindKey}`
             : `${decision.admit ? 'waiting for capacity' : decision.reason}${behindKey ? `, behind ${behindKey}` : ''}`,
         }
-        blockedBy ??= job
+        // A job held only by its own class's limit does not hold up other classes.
+        if (!(!decision.admit && decision.classLimited)) blockedBy ??= job
       }
     }
 

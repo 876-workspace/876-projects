@@ -129,6 +129,14 @@ export async function runDoctor(
         ok: key.ok,
         detail: key.ok ? 'service-token exchange succeeded' : key.error,
       })
+      if (!creds.userId)
+        checks.push({
+          name: 'login user',
+          ok: true,
+          warning: true,
+          detail:
+            'saved login has no userId, so an MCP started without PROJECTS_DEFAULT_USER_ID (a service, cron or remote-control session) sees no projects or sessions; run eight76 login --user <your user id>',
+        })
     }
   }
   const savedKey = file?.legacy?.apiKey
@@ -222,15 +230,35 @@ export async function runDoctor(
       })
   }
   const profilesConfig = await readProfilesConfig(env).catch(() => null)
-  for (const [name, profile] of Object.entries(profilesConfig?.profiles ?? {})) {
+  for (const [name, profile] of Object.entries(
+    profilesConfig?.profiles ?? {}
+  )) {
     if (profile.runtime === 't3') continue
     const problem = rootSandboxFailure(profile, name, options?.isRoot)
     if (problem)
-      checks.push({ name: `profile ${name} root sandbox`, ok: false, detail: problem })
+      checks.push({
+        name: `profile ${name} root sandbox`,
+        ok: false,
+        detail: problem,
+      })
   }
   const detected = await detectTargets(env)
   if (detected.length === 0)
     checks.push({ name: 'harnesses', ok: false, detail: 'none detected' })
+  // Harness listings are slow and independent: start them together so doctor
+  // waits for the slowest one (10 s at most), not the sum of all of them.
+  const loads = new Map<string, ReturnType<typeof probeMcpLoading>>()
+  for (const { target } of detected) {
+    if (!target.mcpFile) continue
+    const mcp = await readOptional(target.mcpFile(env.homeDir))
+    const adapter = HARNESS_ADAPTERS.find((entry) => entry.id === target.id)
+    if (
+      adapter &&
+      hasMcpEntry(target.id, mcp) &&
+      mcpEntryProblem(target.id, mcp) === null
+    )
+      loads.set(target.id, probeMcpLoading(env, adapter.id, processEnv))
+  }
   for (const { target } of detected) {
     if (!target.mcpFile) {
       checks.push({
@@ -254,9 +282,9 @@ export async function runDoctor(
           : 'entry present',
     })
     if (present && problem === null) {
-      const adapter = HARNESS_ADAPTERS.find((entry) => entry.id === target.id)
-      if (adapter) {
-        const load = await probeMcpLoading(env, adapter.id, processEnv)
+      const pending = loads.get(target.id)
+      if (pending) {
+        const load = await pending
         checks.push({
           name: `${target.id} mcp loaded`,
           ok: load.state !== 'not-loaded',
@@ -284,6 +312,8 @@ export async function runDoctor(
   }
   if (options?.cwd) {
     const manifestResult = readProjectManifest(options.cwd)
+    const credentialOrganization =
+      connect?.organizationId ?? creds?.organizationId
     if (manifestResult.status === 'missing') {
       checks.push({
         name: 'project manifest',
@@ -296,6 +326,15 @@ export async function runDoctor(
         name: 'project manifest',
         ok: false,
         detail: `invalid (${manifestResult.path}): ${manifestResult.error}`,
+      })
+    } else if (
+      credentialOrganization &&
+      manifestResult.manifest.organization !== credentialOrganization
+    ) {
+      checks.push({
+        name: 'project manifest',
+        ok: false,
+        detail: `organization mismatch in ${manifestResult.path}: the manifest uses ${manifestResult.manifest.organization}, but the active credential uses ${credentialOrganization}. Set the manifest's "organization" to ${credentialOrganization} or sign in to the manifest organization.`,
       })
     } else {
       const { manifest } = manifestResult

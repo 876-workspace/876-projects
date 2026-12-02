@@ -1,6 +1,6 @@
 'use client'
 
-import type { FleetStatus, Machine } from '@876/projects/contracts'
+import type { ExecutionBoard, FleetStatus, Machine } from '@876/projects/contracts'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsEmptyState } from '@/design-system/surfaces/projects-empty-state'
 import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
@@ -10,15 +10,21 @@ import type {
   LiveSnapshotResult,
 } from '@/types/agent-session-polling'
 import { AccountsStrip } from './accounts-strip'
+import {
+  EMPTY_BOARD,
+  FLEET_REFRESH_MS,
+  fetchBoard,
+} from './fleet-data'
+import { machineLoad, machineState, requestsOnMachine } from './fleet-view-model'
 import { MachineAgents } from './machine-agents'
 import { MachineCard } from './machine-card'
 import { MachineCleanup } from './machine-cleanup'
 import { MachineLocks } from './machine-locks'
 import { MachineQueue } from './machine-queue'
 import { MachineStats } from './machine-stats'
+import { MachineWorkers } from './machine-workers'
 
-/** Machines report on a 60 second heartbeat; asking faster only repeats the last answer. */
-export const FLEET_REFRESH_MS = 60_000
+export { FLEET_REFRESH_MS }
 
 /** Execution ids and pids the machine says may be stopped, with their reason. */
 export function stoppableOf(machine: Machine): Map<string, string> {
@@ -55,10 +61,12 @@ const refreshInterval = () => FLEET_REFRESH_MS
 
 export function FleetPage({
   initialFleet,
+  initialBoard = EMPTY_BOARD,
   initialError = false,
   generatedAt,
 }: {
   initialFleet: FleetStatus
+  initialBoard?: ExecutionBoard
   initialError?: boolean
   generatedAt: number
 }) {
@@ -70,6 +78,14 @@ export function FleetPage({
     fetchFleet,
     refreshInterval
   )
+  const board = useLiveSnapshot(
+    initialBoard,
+    generatedAt,
+    initialError ? 'error' : 'ok',
+    true,
+    fetchBoard,
+    refreshInterval
+  ).data
   const fleet = live.data
   return (
     <div className="@container space-y-6">
@@ -98,9 +114,16 @@ export function FleetPage({
           aria-label="Machines"
           className="grid gap-4 @min-[56rem]:grid-cols-2"
         >
-          {fleet.machines.map((machine) => (
+          {fleet.machines.map((machine) => {
+            const requests = requestsOnMachine(board, machine.id)
+            return (
             <li key={machine.id} className="min-w-0">
-              <MachineCard machine={machine}>
+              <MachineCard
+                machine={machine}
+                state={machineState(machine, requests, live.now)}
+                load={machineLoad(machine, requests)}
+              >
+                <MachineWorkers machine={machine} requests={requests} />
                 <MachineAgents
                   machine={machine}
                   now={live.now}
@@ -112,7 +135,8 @@ export function FleetPage({
                 <MachineStats machine={machine} />
               </MachineCard>
             </li>
-          ))}
+            )
+          })}
         </ul>
       )}
     </div>

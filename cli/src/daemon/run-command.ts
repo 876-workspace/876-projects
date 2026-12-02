@@ -21,7 +21,12 @@ import {
   HARNESS_LAUNCH_PROFILES,
   type HarnessLaunchProfile,
 } from '@876/projects/ai-catalog/seed'
-import { isProjectsApiUnavailable, type DelegationStatus } from '@876/projects'
+import {
+  delegationRoleSchema,
+  isProjectsApiUnavailable,
+  type DelegationRole,
+  type DelegationStatus,
+} from '@876/projects'
 
 import type { HostEnvironment } from '../env.js'
 import { catalogHarnessKey, type HarnessId } from '../harness.js'
@@ -39,10 +44,13 @@ import { resolveCallingExecutionId } from './commands.js'
 import {
   buildWorkerPreamble,
   resolveDelegationApi,
+  resolveLaunchCapabilities,
   type DelegationApi,
 } from './delegations.js'
 import { daemonEntryOf } from './hook.js'
 import { machineId } from './machine.js'
+import { describeApiError } from '../api-error.js'
+import { claimContext, claimRefusalLine } from '../claim-context.js'
 import { launchOffline } from './offline-launch.js'
 import {
   newOfflineExecutionId,
@@ -68,7 +76,7 @@ import { prepareIsolatedWorktree } from './worktree.js'
 const execFileAsync = promisify(execFile)
 
 export const RUN_USAGE =
-  'Usage: eight76 run <profile>|--harness <h> --model <m> --name <name> [--title <text>] [--cwd <dir>] [--worktree] [--brief <id>] [--allow-open-decisions] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--attach] [--json] -- [prompt args]'
+  'Usage: eight76 run <profile>|--harness <h> --model <m> --name <name> [--title <text>] [--cwd <dir>] [--worktree] [--brief <id>] [--issue <key>] [--role <role>] [--grant <cap,cap>] [--allow-open-decisions] [--join] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--attach] [--json] -- [prompt args]'
 
 export type RunArgs = {
   profile?: string
@@ -80,7 +88,12 @@ export type RunArgs = {
   cwd: string
   worktree?: boolean
   brief?: string
+  issue?: string
+  role?: DelegationRole
+  grants?: string[]
   allowOpenDecisions?: boolean
+  /** Share an Issue another Run has claimed. */
+  join?: boolean
   report?: string
   parent?: string
   maxRuntimeMs?: number
@@ -114,6 +127,9 @@ const VALUE_FLAGS = [
   '--title',
   '--cwd',
   '--brief',
+  '--issue',
+  '--role',
+  '--grant',
   '--report',
   '--parent',
   '--max-runtime',
@@ -132,6 +148,7 @@ export function parseRunArgs(
   const json = flags.includes('--json')
   const allowOpenDecisions = flags.includes('--allow-open-decisions')
   const worktree = flags.includes('--worktree')
+  const join = flags.includes('--join')
   const values: Record<string, string> = {}
   const positional: string[] = []
   for (let index = 0; index < flags.length; index++) {
@@ -140,6 +157,7 @@ export function parseRunArgs(
       flag === '--json' ||
       flag === '--attach' ||
       flag === '--allow-open-decisions' ||
+      flag === '--join' ||
       flag === '--worktree'
     )
       continue
@@ -165,6 +183,13 @@ export function parseRunArgs(
   const maxRuntime = values['--max-runtime']
   if (maxRuntime && !/^\d+$/.test(maxRuntime))
     return { error: '--max-runtime takes milliseconds.' }
+  const role = delegationRoleSchema.optional().safeParse(values['--role'])
+  if (!role.success) return { error: 'Invalid --role.' }
+  const grants = values['--grant']
+    ?.split(',')
+    .map((capability) => capability.trim())
+  if (grants?.some((capability) => !capability))
+    return { error: '--grant needs a comma-separated list of capabilities.' }
   if (
     values['--model'] !== undefined &&
     !isValidModelToken(values['--model'])
@@ -184,7 +209,11 @@ export function parseRunArgs(
     cwd: resolve(cwd, values['--cwd'] ?? '.'),
     ...(worktree ? { worktree: true } : {}),
     ...(values['--brief'] ? { brief: values['--brief'] } : {}),
+    ...(values['--issue']?.trim() ? { issue: values['--issue'].trim() } : {}),
+    ...(role.data ? { role: role.data } : {}),
+    ...(grants ? { grants } : {}),
     ...(allowOpenDecisions ? { allowOpenDecisions: true } : {}),
+    ...(join ? { join: true } : {}),
     ...(values['--report'] ? { report: values['--report'] } : {}),
     ...(values['--parent'] ? { parent: values['--parent'] } : {}),
     ...(maxRuntime ? { maxRuntimeMs: Number(maxRuntime) } : {}),
@@ -605,7 +634,8 @@ async function runDelegated(
   args: RunArgs,
   created: Partial<DelegationStatus> & { executionId: string },
   client: Pick<DaemonClient, 'call'>,
-  deps: RunDeps
+  deps: RunDeps,
+  capabilities?: string[]
 ): Promise<number> {
   const executionId = created.executionId
   let started
@@ -618,6 +648,8 @@ async function runDelegated(
         ...(args.worktree ? { worktree: true } : {}),
         ...(args.report ? { reportPath: args.report } : {}),
         ...(args.maxRuntimeMs ? { maxRuntimeMs: args.maxRuntimeMs } : {}),
+        ...(args.grants ? { grants: args.grants } : {}),
+        ...(capabilities ? { capabilities } : {}),
       },
       DELEGATION_START_TIMEOUT_MS
     )
@@ -686,7 +718,8 @@ async function runAttached(
   target: ResolvedAttachTarget,
   created: Partial<DelegationStatus> & { executionId: string },
   client: Pick<DaemonClient, 'call'>,
-  deps: RunDeps
+  deps: RunDeps,
+  capabilities?: string[]
 ): Promise<number> {
   const executionId = created.executionId
   const briefId = created.briefId ?? args.brief
@@ -696,6 +729,8 @@ async function runAttached(
       const issued = await api.launch.issueDelegationToken(executionId, {
         ttlSeconds: 3600,
         createdByExecutionId: parentExecutionId,
+        ...(args.grants ? { additionalCapabilities: args.grants } : {}),
+        ...(capabilities ? { capabilities } : {}),
       })
       if (issued.error || !issued.data) {
         const message = `Could not issue delegation token for ${args.name}: ${issued.error || 'unknown error'}`
@@ -957,6 +992,10 @@ async function createParentOrchestratorExecution(
     }
   }
 
+  if (!issueKey && args.issue) {
+    issueKey = args.issue
+  }
+
   if (!projectId && !issueKey) {
     const manifest = readProjectManifest(args.cwd)
     if (manifest.status === 'ok') {
@@ -1041,15 +1080,30 @@ export async function commandRun(
   const title = await resolveRunTitle(args)
   const request = {
     ...(title ? { title } : {}),
+    ...(args.issue ? { issue: args.issue } : {}),
     ...(args.brief
       ? { briefId: args.brief }
       : { task: args.prompt || 'Interactive session' }),
     ...(args.allowOpenDecisions ? { allowOpenDecisions: true } : {}),
+    ...(args.role ? { role: args.role } : {}),
     target,
   }
   const id = newOfflineExecutionId()
-  const offline = (outage: string) =>
-    launchOffline(env, out, {
+  const offline = async (outage: string) => {
+    if (
+      args.grants ||
+      args.role === 'orchestrator' ||
+      process.env.PROJECTS_DELEGATION_TOKEN
+    ) {
+      logError(
+        out,
+        args.json,
+        undefined,
+        `Cannot verify delegation grants while Projects is unavailable: ${outage}`
+      )
+      return 1
+    }
+    return launchOffline(env, out, {
       id,
       organizationId: api.organizationId,
       outage,
@@ -1104,6 +1158,7 @@ export async function commandRun(
           }
         : {}),
     })
+  }
   if (!parentExecutionId) {
     const caller = parseParentSession(process.env[PARENT_SESSION_ENV]?.trim())
     const callerNativeRef =
@@ -1138,6 +1193,16 @@ export async function commandRun(
       'No calling execution found: pass --parent <executionId> or set PROJECTS_PARENT_EXECUTION_ID / PROJECTS_EXECUTION_ID.'
     )
     return 2
+  }
+  const authority = await resolveLaunchCapabilities(
+    api,
+    parentExecutionId,
+    args.role === 'orchestrator',
+    args.grants
+  )
+  if (authority.error) {
+    logError(out, args.json, undefined, authority.error)
+    return 1
   }
   let attachTarget: ResolvedAttachTarget | undefined
   if (args.attach) {
@@ -1207,13 +1272,24 @@ export async function commandRun(
   }
   const created = await api.projects.delivery.delegations.create(
     api.organizationId,
-    { ...request, parentExecutionId, clientRequestId: id },
+    {
+      ...request,
+      parentExecutionId,
+      clientRequestId: id,
+      ...(args.join ? { join: true } : {}),
+      ...(args.brief || args.issue ? await claimContext(env.homeDir, args.cwd) : {}),
+    },
     projectsRequestDeadline()
   )
   if (created.error) {
     if (isProjectsApiUnavailable(created.error))
       return offline(created.error.message)
-    out.log(`Error: ${created.error.message}`)
+    logError(
+      out,
+      args.json,
+      undefined,
+      claimRefusalLine(created.error) ?? describeApiError(created.error)
+    )
     return 1
   }
   const client = deps.client
@@ -1240,8 +1316,17 @@ export async function commandRun(
       attachTarget,
       created.data,
       client,
-      deps
+      deps,
+      authority.capabilities
     )
   }
-  return runDelegated(env, out, args, created.data, client, deps)
+  return runDelegated(
+    env,
+    out,
+    args,
+    created.data,
+    client,
+    deps,
+    authority.capabilities
+  )
 }

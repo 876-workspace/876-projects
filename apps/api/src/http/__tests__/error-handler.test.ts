@@ -28,7 +28,7 @@ describe('errorHandler', () => {
     })
   })
 
-  it('preserves the global ZodError fallback response format', async () => {
+  it('names the rejected field for an uncaught ZodError', async () => {
     const app = express()
     app.use(express.json())
     app.post('/legacy', (req, res) => {
@@ -44,7 +44,10 @@ describe('errorHandler', () => {
       data: null,
       error: {
         code: 'projects/invalid-request',
-        message: 'The request could not be processed.',
+        message: expect.stringContaining('Invalid title'),
+        param: 'title',
+        description: expect.any(String),
+        details: { issues: expect.any(Array) },
       },
     })
   })

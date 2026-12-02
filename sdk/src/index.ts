@@ -5,6 +5,8 @@ export * from './plan-catalog.js'
 export * from './execution-policy.js'
 export * from './route-health.js'
 export * from './machines.js'
+export * from './execution-requests.js'
+export * from './fleet-digest.js'
 export * from './usage-ledger.js'
 export * from './notices.js'
 export * from './delivery-capabilities.js'
@@ -880,8 +882,13 @@ export type {
   LimitSnapshotInput,
   RecordLimitSnapshotsInput,
   RecordLimitSnapshotsResult,
+  ClaimOrCreateInput,
+  ClaimOrCreateResult,
+  PathCheckInput,
+  PathCheckResult,
 } from './types.js'
 export * from './branch-name.js'
+export * from './repository-identity.js'
 export * from './layout-rules.js'
 export * from './plans.js'
 export * from './plan-phases.js'

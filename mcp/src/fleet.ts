@@ -4,6 +4,9 @@ import {
   formatLimitQuantity,
   formatResetDuration,
   quotaCheckIn,
+  readFleetDigest as readFleetDigestFrom,
+  readPlacement as readPlacementFrom,
+  type FleetDigestCaller,
   usageReadingAge,
   heavyEntryLine,
   heavyWaiterLine,
@@ -289,3 +292,41 @@ export async function fleetCheckIn(
 export async function fleetSummary(client: ProjectsOperatorClient, organizationId: string): Promise<string> {
   return (await fleetCheckIn(client, organizationId)).machines
 }
+
+/**
+ * Quota and the fleet digest read the same fleet; one read serves both when
+ * they arrive within a moment of each other (one `projects_context` call).
+ */
+export function createFleetReader(
+  client: ProjectsOperatorClient,
+  organizationId: string
+) {
+  let recent: { at: number; read: Promise<FleetStatus | null> } | null = null
+  const fleet = () => {
+    if (!recent || Date.now() - recent.at > 2000)
+      recent = {
+        at: Date.now(),
+        read: client.delivery.fleet
+          .retrieve(organizationId, { signal: AbortSignal.timeout(3000) })
+          .then((result) => result.data)
+          .catch(() => null),
+      }
+    return recent.read
+  }
+  return {
+    async quota() {
+      const data = await fleet()
+      return data ? quotaCheckIn(data.accounts ?? []) : quotaCheckIn([])
+    },
+    digest: (caller: FleetDigestCaller) =>
+      readFleetDigestFrom(client, organizationId, caller, fleet()),
+  }
+}
+
+/** Where a delegated worker went and why, or what it waits for. */
+export const readPlacement = (
+  client: ProjectsOperatorClient,
+  organizationId: string,
+  executionId: string,
+  queuedReason?: string | null
+) => readPlacementFrom(client, organizationId, executionId, queuedReason)

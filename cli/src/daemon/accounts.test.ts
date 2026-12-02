@@ -9,6 +9,7 @@ import {
 import type { HostEnvironment } from '../env.js'
 import {
   assertSafeEnvVarName,
+  attachDetectedInstances,
   defaultProviderForHarness,
   detectAccounts,
   mapLocalInstance,
@@ -562,5 +563,110 @@ describe('accounts registry, salted refs, metadata readers, and API sync', () =>
     })
     expect(withConfig.label).toBe('agy2')
     expect(withConfig.accountRef).toBe('acct_agy2')
+  })
+
+  it('registers a detected instance from a profile CLAUDE_CONFIG_DIR and keeps usage on its identity', async () => {
+    const dir = join(home, 'claude-third')
+    await mkdir(dir, { recursive: true })
+    await writeFile(
+      join(dir, '.claude.json'),
+      JSON.stringify({ oauthAccount: { accountUuid: 'uuid-claude3' } })
+    )
+    await mkdir(join(home, '.876'), { recursive: true })
+    await writeFile(
+      join(home, '.876', 'machine-credential.json'),
+      JSON.stringify({
+        machineId: 'hz1',
+        credential: 'cred-hz1',
+        accountRefSalt: 'tenant-salt-claude3',
+      })
+    )
+    await writeProfilesConfig(host, {
+      profiles: {
+        'claude3-sonnet-medium': {
+          harness: 'claude',
+          account: 'claude3',
+          model: 'claude-sonnet-5-5',
+          env: { CLAUDE_CONFIG_DIR: dir },
+        },
+      },
+    })
+    await writeAccountsConfig(home, {
+      accounts: {
+        claude3: {
+          accountKey: 'claude3',
+          label: 'claude3',
+          providerKey: 'anthropic',
+          kind: 'subscription',
+        },
+      },
+      instances: {},
+    })
+
+    // Only the profile names this directory; it is not a ~/.claude-* entry.
+    const config = await attachDetectedInstances(host)
+    expect(config.instances.claude3).toEqual({
+      id: 'claude3',
+      harness: 'claude',
+      accountKey: 'claude3',
+      configDir: dir,
+      confidence: 'high',
+    })
+
+    const resolved = await resolveProfileAccount(host, {
+      harness: 'claude',
+      account: 'claude3',
+      model: 'claude-sonnet-5-5',
+      env: { CLAUDE_CONFIG_DIR: dir },
+    })
+    expect(resolved.instance?.id).toBe('claude3')
+    expect(resolved.confidence).toBe('high')
+    expect(resolved.accountRef).toBe(
+      computeAccountRef({
+        salt: 'tenant-salt-claude3',
+        providerKey: 'anthropic',
+        identity: 'uuid-claude3',
+      })
+    )
+  })
+
+  it('leaves a mapped account alone and invents nothing for an unknown key', async () => {
+    await mkdir(join(home, '.claude-account2'), { recursive: true })
+    await writeFile(
+      join(home, '.claude-account2', '.claude.json'),
+      JSON.stringify({ oauthAccount: { accountUuid: 'uuid-claude2' } })
+    )
+    await writeAccountsConfig(home, {
+      accounts: {
+        claude2: {
+          accountKey: 'claude2',
+          label: 'claude2',
+          providerKey: 'anthropic',
+          kind: 'subscription',
+        },
+        orphan: {
+          accountKey: 'orphan',
+          label: 'orphan',
+          providerKey: 'anthropic',
+          kind: 'subscription',
+        },
+      },
+      instances: {
+        claude2: {
+          id: 'claude2',
+          harness: 'claude',
+          accountKey: 'claude2',
+          configDir: '~/.claude-account2',
+          confidence: 'low',
+        },
+      },
+    })
+
+    const file = join(home, '.876', 'accounts.json')
+    const before = await readFile(file, 'utf8')
+    const config = await attachDetectedInstances(host)
+    expect(config.instances.claude2?.confidence).toBe('low')
+    expect(config.instances.orphan).toBeUndefined()
+    expect(await readFile(file, 'utf8')).toBe(before)
   })
 })

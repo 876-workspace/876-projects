@@ -69,11 +69,17 @@ describe('published guidance resolution', () => {
       'projects/cards/planning',
       'projects/cards/where-work-goes',
       'projects/delegation',
+      'projects/git-and-releases',
+      'projects/index',
       'projects/orchestrator-defaults',
       'projects/planning-exhibits',
       'projects/process',
+      'projects/templates',
+      'projects/titles',
+      'projects/work-management',
       'projects/worker-defaults',
       'projects/workflows',
+      'projects/writing',
     ])
     expect(result.recommended.map((g) => g.slug).sort()).toEqual([
       'harnesses/codex/goal',

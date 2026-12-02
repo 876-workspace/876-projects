@@ -22,6 +22,7 @@ import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { formatDate } from '@/features/projects/format-date'
 import { openQuickCreateIssue } from '@/lib/quick-create'
 
+import { BoardClaim } from '@/features/fleet/board-claim'
 import { IssueActionsMenu } from './issue-actions-menu.js'
 import { IssueBoardSelection } from './issue-board-selection.js'
 import {
@@ -334,6 +335,7 @@ export function BoardDragBoard({
                     >
                       {issue.title}
                     </Link>
+                    <BoardClaim issue={issue} />
                     <div className="text-fg-muted text-caption flex flex-wrap items-center gap-2">
                       {shows('identifier') ? (
                         <span className="shrink-0 font-mono tabular-nums">

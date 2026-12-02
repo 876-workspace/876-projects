@@ -63,6 +63,7 @@ function setup(
   const runtimeUpdate = vi
     .fn()
     .mockResolvedValue({ data: { updated: true }, error: null })
+  const verify = vi.fn()
   const briefRetrieve = vi.fn().mockResolvedValue({
     data: options.brief ?? null,
     error: null,
@@ -107,7 +108,7 @@ function setup(
       projects: {
         delivery: {
           delegations: { create },
-          delegation: { runtimeUpdate },
+          delegation: { runtimeUpdate, verify },
           briefs: { retrieve: briefRetrieve },
         },
       },
@@ -122,6 +123,7 @@ function setup(
     sessionId: () => '11111111-1111-4111-8111-111111111111',
   }
   return {
+    verify,
     lines,
     create,
     runtimeUpdate,
@@ -201,11 +203,14 @@ describe('parseRunArgs', () => {
           'n',
           '--brief',
           'brf_1',
+          '--issue',
+          'PROJ-246',
           '--allow-open-decisions',
         ],
         cwd
       )
     ).toMatchObject({
+      issue: 'PROJ-246',
       harness: 'codex',
       model: 'gpt-5',
       brief: 'brf_1',
@@ -284,6 +289,71 @@ describe('commandRun', () => {
       'p3: started as exe_child on profile claude2. You will get a notice when it ends and when its report is ready.',
       'tap: stream',
     ])
+  })
+
+  it('forwards the role and additional grants to the managed launch', async () => {
+    const { run, create, call } = setup()
+
+    const code = await run(
+      'claude2',
+      '--name',
+      'granted',
+      '--role',
+      'orchestrator',
+      '--grant',
+      'issue.update, goal.manage',
+      '--',
+      'Update project records'
+    )
+
+    expect(code).toBe(0)
+    expect(create).toHaveBeenCalledWith(
+      'org_1',
+      expect.objectContaining({
+        role: 'orchestrator',
+        parentExecutionId: 'exe_parent',
+      }),
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
+    )
+    expect(call).toHaveBeenCalledWith(
+      'delegation.start',
+      {
+        executionId: 'exe_child',
+        cwd: '/work',
+        grants: ['issue.update', 'goal.manage'],
+      },
+      120_000
+    )
+  })
+
+  it('rejects a grant missing from the active launcher credential before creating a child', async () => {
+    vi.stubEnv('PROJECTS_DELEGATION_TOKEN', 'pjdt_test')
+    const { run, create, call, verify, lines } = setup()
+    verify.mockResolvedValue({
+      data: {
+        executionId: 'exe_parent',
+        scopeRole: 'worker',
+        capabilities: ['execution.delegate'],
+      },
+      error: null,
+    })
+
+    const code = await run(
+      'claude2',
+      '--name',
+      'denied',
+      '--grant',
+      'issue.update',
+      '--',
+      'Update a record'
+    )
+
+    expect(code).toBe(1)
+    expect(lines).toEqual([
+      'The launcher credential does not authorize this delegation.',
+    ])
+    expect(create).not.toHaveBeenCalled()
+    expect(call).not.toHaveBeenCalled()
   })
 
   it('sends --effort with --profile and prints the route the daemon launched (PROJ-230)', async () => {
@@ -581,6 +651,77 @@ describe('commandRun', () => {
     expect(lines[0]).toContain('agex_auto_parent')
   })
 
+  it('forwards --issue to delegations.create and uses it when auto-creating a parent orchestrator (PROJ-246)', async () => {
+    vi.stubEnv('PROJECTS_PARENT_SESSION', '')
+    const lines: string[] = []
+    const create = vi.fn().mockResolvedValue({
+      data: { executionId: 'exe_child', runId: 'run_246' },
+      error: null,
+    })
+    const sessionStart = vi.fn().mockResolvedValue({
+      data: {
+        session: { id: 'agex_auto_246' },
+        url: '/agents/agex_auto_246',
+        workerBrief: '',
+      },
+      error: null,
+    })
+    const call = vi.fn().mockResolvedValue({
+      ok: true,
+      executionId: 'exe_child',
+      profile: 'claude2',
+      state: 'running',
+      warnings: [],
+    })
+
+    const code = await commandRun(
+      env,
+      { log: (line) => lines.push(line) },
+      [
+        'claude2',
+        '--name',
+        'worker-246',
+        '--issue',
+        'PROJ-246',
+        '--',
+        'Fix fleet board attribution',
+      ],
+      {
+        cwd,
+        profiles: DEFAULT_PROFILES,
+        parentExecutionId: async () => undefined,
+        api: {
+          organizationId: 'org_1',
+          projects: {
+            agentSessions: { start: sessionStart },
+            delivery: {
+              delegations: { create },
+            },
+          },
+        } as unknown as DelegationApi,
+        client: async () => ({ call }),
+      }
+    )
+
+    expect(code).toBe(0)
+    expect(sessionStart).toHaveBeenCalledWith(
+      'org_1',
+      expect.objectContaining({
+        issueKey: 'PROJ-246',
+      }),
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
+    )
+    expect(create).toHaveBeenCalledWith(
+      'org_1',
+      expect.objectContaining({
+        issue: 'PROJ-246',
+        task: 'Fix fleet board attribution',
+        parentExecutionId: 'agex_auto_246',
+      }),
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
+    )
+  })
+
   describe('auto-created parent (PROJ-210)', () => {
     const launch = async (argv: string[]) => {
       const lines: string[] = []
@@ -734,11 +875,11 @@ describe('commandRun', () => {
 
   it('reports a failed Execution create', async () => {
     const { run, call, lines } = setup({
-      created: { data: null, error: { message: 'Brief not found' } },
+      created: { data: null, error: { code: 'projects/brief-not-found', message: 'Brief not found' } },
     })
     expect(await run('claude2', '--name', 'n', '--brief', 'x')).toBe(1)
     expect(call).not.toHaveBeenCalled()
-    expect(lines).toEqual(['Error: Brief not found'])
+    expect(lines).toEqual(['Error [projects/brief-not-found]: Brief not found'])
   })
 
   it('prints usage for bad arguments without touching the API', async () => {

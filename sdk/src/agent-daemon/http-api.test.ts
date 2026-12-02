@@ -122,3 +122,32 @@ describe('DAEMON_ENDPOINTS', () => {
     )
   })
 })
+
+describe('request deadline', () => {
+  it('answers offline when the credential never answers before the signal fires', async () => {
+    const fetch = vi.fn()
+    const http = createDaemonHttpApi({
+      baseUrl: 'http://localhost:4030',
+      organizationId: 'org_test',
+      credential: { headersFor: () => new Promise(() => undefined) },
+      fetch,
+    })
+    const result = await http.session('agex_1', AbortSignal.timeout(50))
+    expect(result.data).toBeNull()
+    expect(result.error?.code).toBe('network/offline')
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('answers offline when the request never answers before the signal fires', async () => {
+    const http = createDaemonHttpApi({
+      baseUrl: 'http://localhost:4030',
+      organizationId: 'org_test',
+      credential: {
+        headersFor: async () => ({ data: {}, error: null }),
+      },
+      fetch: () => new Promise<Response>(() => undefined),
+    })
+    const result = await http.brief('impbrf_1', AbortSignal.timeout(50))
+    expect(result.error?.code).toBe('network/offline')
+  })
+})

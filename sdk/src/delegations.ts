@@ -3,6 +3,7 @@ import { dataLevelSchema } from './execution-policy.js'
 import { createListSchema } from './list-schema.js'
 
 export const DELEGATION_ROLES = [
+  'orchestrator',
   'implementer',
   'researcher',
   'reviewer',
@@ -64,6 +65,12 @@ export const createDelegationInputSchema = z
     continuationNote: z.string().trim().min(1).max(10000).optional(),
     clientRequestId: z.string().trim().min(1).max(200).optional(),
     allowOpenDecisions: z.boolean().optional(),
+    /** Issue claim details; `join` shares an Issue another Run has claimed. */
+    accountLabel: z.string().trim().min(1).max(200).optional(),
+    machineId: z.string().trim().min(1).max(200).optional(),
+    repository: z.string().trim().min(1).max(300).optional(),
+    branch: z.string().trim().min(1).max(300).optional(),
+    join: z.boolean().optional(),
   })
   .refine((data) => Boolean(data.task || data.briefId), {
     message: 'Provide task or briefId when creating a delegation.',

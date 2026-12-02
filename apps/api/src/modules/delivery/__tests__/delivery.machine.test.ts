@@ -17,6 +17,8 @@ const { repository, accountsRepo, shared, delivery, routeHealth, locksRepo } =
       listLimitSnapshots: vi.fn(),
       findMachineCredential: vi.fn(),
       recordMachineHeartbeat: vi.fn(),
+      recordCheckouts: vi.fn(),
+      readClaimsVersion: vi.fn(),
       listActiveBindings: vi.fn(),
       listAcceptedT3Bindings: vi.fn(),
       listExecutionsByIds: vi.fn(),
@@ -41,6 +43,22 @@ vi.mock('../delivery.service.js', () => shared)
 vi.mock('../delivery.repository.js', () => delivery)
 vi.mock('../delivery.route-health-service.js', () => routeHealth)
 vi.mock('../delivery.locks-repository.js', () => locksRepo)
+const leases = vi.hoisted(() => ({
+  acquireCollectionLeases: vi.fn(),
+  readAccountTrends: vi.fn(async () => new Map()),
+}))
+vi.mock('../delivery.usage-history.js', () => leases)
+const executionRequests = vi.hoisted(() => ({
+  claimExecutionRequest: vi.fn(),
+  postExecutionRequest: vi.fn(),
+  acknowledgeExecutionRequest: vi.fn(),
+  releaseExecutionRequest: vi.fn(),
+  finishExecutionRequest: vi.fn(),
+  cancelExecutionRequest: vi.fn(),
+  moveExecutionRequest: vi.fn(),
+  executionBoard: vi.fn(),
+}))
+vi.mock('../../execution-requests/index.js', () => executionRequests)
 vi.mock('../../tenants/index.js', () => ({
   resolveTenant: vi.fn(async () => ({ id: 'tenant', organizationId: 'org_1' })),
 }))
@@ -164,6 +182,68 @@ describe('delivery.machine enrollment and fleet routes', () => {
         typeof value === 'bigint' ? String(value) : value
       )
     ).not.toContain(secret)
+  })
+  it('records the enrolling person as the machine owner', async () => {
+    await enrollMachine('org_1', enrollment, null, 'usr_alice')
+    expect(repository.enrollMachine).toHaveBeenCalledWith(
+      expect.objectContaining({ ownerUserId: 'usr_alice' })
+    )
+    await enrollMachine('org_1', enrollment, null)
+    expect(repository.enrollMachine).toHaveBeenLastCalledWith(
+      expect.objectContaining({ ownerUserId: null })
+    )
+  })
+  it('grants collection leases only to a machine with a valid credential', async () => {
+    leases.acquireCollectionLeases.mockResolvedValue({ granted: ['a'], held: [] })
+    const ok = await request(app())
+      .post(`${base}/machines/machine/collection-lease`)
+      .set('x-876-machine-token', 'synthetic-credential')
+      .send({ accountRefs: ['a', 'b'] })
+    expect(ok.status).toBe(200)
+    expect(ok.body.data).toEqual({ granted: ['a'], held: [] })
+    expect(leases.acquireCollectionLeases).toHaveBeenCalledWith(
+      'tenant', 'machine', ['a', 'b'], expect.any(BigInt)
+    )
+    repository.findMachineCredential.mockResolvedValue(null)
+    const denied = await request(app())
+      .post(`${base}/machines/machine/collection-lease`)
+      .set('x-876-machine-token', 'synthetic-revoked-credential')
+      .send({ accountRefs: ['a'] })
+    expect(denied.status).toBe(403)
+  })
+  it('serves execution request claims only to a machine with a valid credential', async () => {
+    executionRequests.claimExecutionRequest.mockResolvedValue({
+      claimed: null, waiting: [], ended: [],
+    })
+    const claim = {
+      capacity: { maxWorkers: 2, availableMb: 4000, pressure: 0 },
+      live: [{ key: 'exe_1', pid: 7 }],
+    }
+    const ok = await request(app())
+      .post(`${base}/machines/machine/execution-requests/claim`)
+      .set('x-876-machine-token', 'synthetic-credential')
+      .send(claim)
+    expect(ok.status).toBe(200)
+    expect(executionRequests.claimExecutionRequest).toHaveBeenCalledWith(
+      'tenant', 'machine', expect.objectContaining({ holds: [], live: claim.live }), expect.any(Number)
+    )
+    const malformed = await request(app())
+      .post(`${base}/machines/machine/execution-requests/claim`)
+      .set('x-876-machine-token', 'synthetic-credential')
+      .send({ capacity: { maxWorkers: 0, availableMb: 1, pressure: 0 } })
+    expect(malformed.status).toBeGreaterThanOrEqual(400)
+    repository.findMachineCredential.mockResolvedValue(null)
+    const denied = await request(app())
+      .post(`${base}/machines/machine/execution-requests/claim`)
+      .set('x-876-machine-token', 'synthetic-revoked-credential')
+      .send(claim)
+    expect(denied.status).toBe(403)
+    const deniedFinish = await request(app())
+      .post(`${base}/machines/machine/execution-requests/exe_1/finish`)
+      .set('x-876-machine-token', 'synthetic-revoked-credential')
+      .send({ exitClass: 'oom' })
+    expect(deniedFinish.status).toBe(403)
+    expect(executionRequests.finishExecutionRequest).not.toHaveBeenCalled()
   })
   it('reuses the presented credential and refuses copied or revoked identities clearly', async () => {
     expect(
@@ -966,6 +1046,70 @@ describe('delivery.machine enrollment and fleet routes', () => {
         accountRef: 'ref_agy',
         status: 'exhausted',
         nextAvailableAt: 6000,
+      }),
+    ])
+  })
+
+  it('canonicalizes duplicate machine rows in fleetStatus and rolls aliased bindings onto the active machine (PROJ-246)', async () => {
+    const now = 4000
+    repository.listMachines.mockResolvedValueOnce([
+      {
+        ...row,
+        id: 'hz-main',
+        label: 'hz-main',
+        osFingerprint: null,
+        sampledAt: null,
+        lastHeartbeatAt: null,
+        enrollments: [],
+      },
+      {
+        ...row,
+        id: 'mch_old',
+        label: 'hz-main',
+        osFingerprint: facts.osFingerprint,
+        sampledAt: 1000n,
+        lastHeartbeatAt: 1000n,
+        enrollments: [{ revokedAt: 2000n }],
+      },
+      {
+        ...row,
+        id: 'mch_live',
+        label: 'hz-main',
+        osFingerprint: facts.osFingerprint,
+        sampledAt: 3980n,
+        lastHeartbeatAt: 3980n,
+        enrollments: [{ revokedAt: null }],
+      },
+    ])
+    repository.listActiveBindings.mockResolvedValueOnce([
+      {
+        executionId: 'exe_aliased',
+        machineId: 'mch_old',
+        provider: '876-daemon',
+        authority: 'projects',
+        harness: 'codex',
+        model: 'gpt-5',
+        account: null,
+        pid: 901,
+        threadRef: null,
+        runRef: null,
+        runtimeStatus: 'running',
+        execution: { runId: 'run_1', startedAt: 3900n, createdAt: 3900n },
+      },
+    ])
+
+    const fleet = await fleetStatus('org_1', undefined, now)
+    expect(fleet.error).toBeNull()
+    expect(fleet.data?.machines).toHaveLength(1)
+    expect(fleet.data?.machines[0]).toMatchObject({
+      id: 'mch_live',
+      label: 'hz-main',
+      online: true,
+    })
+    expect(fleet.data?.machines[0]?.agents).toEqual([
+      expect.objectContaining({
+        executionId: 'exe_aliased',
+        pid: 901,
       }),
     ])
   })

@@ -1,0 +1,211 @@
+import { formatEndReason } from '@876/projects/agent-end-reason'
+import { Prisma } from '../../db/generated/prisma/client.js'
+import { TERMINAL_RUN_STATUSES } from './delivery.lifecycle.js'
+
+/** Silence after which an execution nothing owns is ended as lost. */
+export const ORPHAN_SILENCE_SECONDS = 15n * 60n
+/** Most executions one sweep ends, so a read never holds a long transaction. */
+export const SWEEP_LIMIT = 200
+
+const open = {
+  finishedAt: null,
+  sessionOutcome: null,
+  status: { in: ['queued', 'running'] },
+} satisfies Prisma.ExecutionWhereInput
+
+const liveRuntimeStatuses = ['pending', 'starting', 'connected', 'running']
+
+export function liveRuntimeBinding(
+  cutoff: bigint
+): Prisma.ExecutionRuntimeBindingWhereInput {
+  return {
+    runtimeStatus: { in: liveRuntimeStatuses },
+    OR: [
+      { heartbeatAt: { gt: cutoff } },
+      { heartbeatAt: null, runtimeUpdatedAt: { gt: cutoff } },
+    ],
+  }
+}
+
+export async function liveObservedExecutionIds(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  cutoff: bigint
+): Promise<Set<string>> {
+  const machines = await tx.machine.findMany({
+    where: { tenantId, lastHeartbeatAt: { gt: cutoff } },
+    select: { observedProcesses: true },
+  })
+  const ids = new Set<string>()
+  for (const { observedProcesses } of machines) {
+    if (!Array.isArray(observedProcesses)) continue
+    for (const process of observedProcesses) {
+      if (
+        process &&
+        typeof process === 'object' &&
+        !Array.isArray(process) &&
+        typeof process.executionId === 'string' &&
+        process.executionId
+      ) {
+        ids.add(process.executionId)
+      }
+    }
+  }
+  return ids
+}
+
+async function endAll(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  where: Prisma.ExecutionWhereInput,
+  timestamp: bigint,
+  summary: string,
+  terminationReason: string
+): Promise<string[]> {
+  const ended = await tx.execution.updateManyAndReturn({
+    where,
+    data: {
+      status: 'cancelled',
+      sessionOutcome: 'cancelled',
+      finishedAt: timestamp,
+      updatedAt: timestamp,
+      reportSummary: summary,
+      terminationReason,
+    },
+    select: { id: true },
+  })
+  if (ended.length === 0) return []
+  const endingIds = ended.map((row) => row.id)
+  await tx.delegationAccessRequest.updateMany({
+    where: { tenantId, executionId: { in: endingIds }, status: 'pending' },
+    data: { status: 'expired', decidedAt: timestamp },
+  })
+  await tx.executionRuntimeBinding.updateMany({
+    where: {
+      tenantId,
+      executionId: { in: endingIds },
+      runtimeStatus: { in: liveRuntimeStatuses },
+    },
+    data: {
+      runtimeStatus: 'lost',
+      runtimeUpdatedAt: timestamp,
+      terminationReason,
+    },
+  })
+  return endingIds
+}
+
+async function batch(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  where: Prisma.ExecutionWhereInput
+): Promise<Prisma.ExecutionWhereInput | null> {
+  const rows = await tx.execution.findMany({
+    where,
+    select: { id: true },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    take: SWEEP_LIMIT,
+  })
+  if (!rows.length) return null
+  // Runtime heartbeats and session writes use these same Execution locks.
+  // Read the lease again in the update, after the locks have been acquired.
+  const locked = await tx.$queryRaw<{ id: string }[]>(Prisma.sql`
+    SELECT id FROM projects_executions
+    WHERE tenant_id = ${tenantId} AND id IN (${Prisma.join(rows.map((row) => row.id))})
+    ORDER BY id FOR UPDATE SKIP LOCKED
+  `)
+  return locked.length ? { ...where, id: { in: locked.map((row) => row.id) } } : null
+}
+
+/**
+ * Ends every open execution of a closed Run (or of one Run). A closed Run
+ * accepts no status writes, so nothing else can end them. No report is written.
+ */
+export async function endClosedRunExecutions(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  timestamp: bigint,
+  runId?: string
+): Promise<string[]> {
+  const where: Prisma.ExecutionWhereInput = {
+    tenantId,
+    ...open,
+    ...(runId ? { runId } : {}),
+    run: { status: { in: [...TERMINAL_RUN_STATUSES] } },
+  }
+  const scoped = runId ? where : await batch(tx, tenantId, where)
+  if (!scoped) return []
+  return endAll(
+    tx,
+    tenantId,
+    scoped,
+    timestamp,
+    'Auto-ended because its run was closed.',
+    formatEndReason('auto-ended', 'The run closed while this was still open.')
+  )
+}
+
+/**
+ * Ends executions no process owns. A session with no live runtime binding,
+ * or an observed (local) binding whose heartbeat stopped, and no server
+ * activity for 15 minutes is lost. Daemon-owned bindings keep their own lost
+ * rule. An orchestrator with an open child is never orphaned, and no report is
+ * fabricated.
+ */
+export async function endOrphanExecutions(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  timestamp: bigint,
+  observed?: ReadonlySet<string>
+): Promise<string[]> {
+  const cutoff = timestamp - ORPHAN_SILENCE_SECONDS
+  const live = observed ?? (await liveObservedExecutionIds(tx, tenantId, cutoff))
+  const silent = {
+    OR: [
+      { lastServerActivityAt: { lte: cutoff } },
+      { lastServerActivityAt: null, startedAt: { lte: cutoff } },
+      { lastServerActivityAt: null, startedAt: null, createdAt: { lte: cutoff } },
+    ],
+  } satisfies Prisma.ExecutionWhereInput
+  const candidates = await batch(tx, tenantId, {
+    tenantId,
+    ...open,
+    ...silent,
+    ...(live.size ? { NOT: { id: { in: [...live] } } } : {}),
+    run: { status: { notIn: [...TERMINAL_RUN_STATUSES] } },
+    children: {
+      none: { ...open, run: { status: { notIn: [...TERMINAL_RUN_STATUSES] } } },
+    },
+    AND: [
+      { runtimeBinding: { isNot: liveRuntimeBinding(cutoff) } },
+      {
+        OR: [
+          {
+            runtimeBinding: null,
+            status: 'running',
+            run: { executions: { some: { sessionTitle: { not: null } } } },
+          },
+          {
+            runtimeBinding: {
+              is: { provider: 'local', runtimeStatus: { in: [...liveRuntimeStatuses, 'lost'] } },
+            },
+          },
+        ],
+      },
+    ],
+  })
+  if (!candidates) return []
+  // A machine may have published new observations while we acquired the locks.
+  const latestObserved = await liveObservedExecutionIds(tx, tenantId, cutoff)
+  return endAll(
+    tx,
+    tenantId,
+    {
+      ...candidates,
+      ...(latestObserved.size ? { NOT: { id: { in: [...latestObserved] } } } : {}),
+    },
+    timestamp,
+    'Auto-ended: no process and no heartbeat for 15 minutes.',
+    formatEndReason('lost', 'No process and no heartbeat for 15 minutes.')
+  )
+}

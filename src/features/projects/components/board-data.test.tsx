@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   listLabels: vi.fn(),
   loadMembers: vi.fn(),
   update: vi.fn(),
+  claims: vi.fn(),
 }))
 
 vi.mock('@/lib/clients/projects', () => ({
@@ -18,6 +19,7 @@ vi.mock('@/lib/clients/projects', () => ({
     workflowStates: { list: mocks.listStates },
     projects: { list: mocks.listProjects },
     labels: { list: mocks.listLabels },
+    agentSessions: { claims: mocks.claims },
   },
 }))
 vi.mock('@/features/projects/member-labels', () => ({
@@ -98,6 +100,7 @@ beforeEach(() => {
   mocks.loadMembers.mockResolvedValue({ labels: {}, error: null })
   mocks.listProjects.mockResolvedValue({ data: { data: [] }, error: null })
   mocks.listLabels.mockResolvedValue({ data: { data: [] }, error: null })
+  mocks.claims.mockResolvedValue({ data: { claims: [] }, error: null })
 })
 
 describe('BoardData', () => {
@@ -108,6 +111,33 @@ describe('BoardData', () => {
       'org_1',
       expect.objectContaining({ limit: 100 })
     )
+  })
+
+  it('shows who holds a claim on a card, and still renders when claims cannot be read', async () => {
+    mocks.claims.mockResolvedValue({
+      data: {
+        claims: [
+          {
+            issueId: 'iss_1',
+            issueIdentifier: 'PROJ-1',
+            harness: 'claude',
+            accountLabel: 'account-2',
+            startedAt: Math.floor(Date.now() / 1000) - 600,
+            joined: false,
+          },
+        ],
+      },
+      error: null,
+    })
+    const { unmount } = render(await BoardData({ query: {}, groupBy: 'status' }))
+    expect(
+      screen.getAllByTestId('board-claim')[0]
+    ).toHaveTextContent('Claimed by claude (account-2) · 10m')
+    unmount()
+    mocks.claims.mockResolvedValue({ data: null, error: { message: 'down' } })
+    render(await BoardData({ query: {}, groupBy: 'status' }))
+    expect(screen.queryByTestId('board-claim')).toBeNull()
+    expect(screen.getAllByText('Ship the release').length).toBeGreaterThan(0)
   })
 
   it('renders one column per workflow state', async () => {

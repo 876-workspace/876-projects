@@ -24,7 +24,6 @@ import {
 import { writeProfilesConfig } from './profiles.js'
 import { startT3Delegation } from './runtimes/t3.js'
 import { UsageLedger } from './usage-ledger.js'
-import { ProbeBudget, localProbeLock } from './usage-probe.js'
 
 vi.mock('./runtimes/t3.js', async (importActual) => ({
   ...(await importActual<typeof import('./runtimes/t3.js')>()),
@@ -84,6 +83,7 @@ type StoredExecution = {
   rawProfile?: string | null
   harnessKey?: string | null
   rawModelIdentifier?: string | null
+  rawReasoningEffort?: string | null
   continuationNote?: string | null
   /** What `eight76 delegate --after` recorded when the delegation was created. */
   after?: string[]
@@ -469,11 +469,8 @@ console.log('ran ' + args.join(' '))
           return true
         },
       }),
-      budget: new ProbeBudget(join(home, 'budget.json')),
-      lock: localProbeLock(home),
       run: vi.fn(),
-      reader: async () => null,
-      probe: async () => ({ kind: 'no-probe' as const }),
+      reader: async () => ({ status: 'unsupported' as const }),
     }
   }
 
@@ -774,7 +771,13 @@ if (args.includes('gpt-5.4')) {
     expect(launched.args).toContain('--json')
   }, 20_000)
 
-  it('launches a named profile at the effort the delegation asked for (PROJ-230)', async () => {
+  it.each([
+    { route: 'named', target: { rawProfile: 'slow' } },
+    {
+      route: 'harness and model',
+      target: { harnessKey: 'codex', rawModelIdentifier: 'gpt-5.1' },
+    },
+  ])('launches Codex at the requested effort over matching profile defaults ($route)', async ({ target }) => {
     await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
       profiles: {
         slow: {
@@ -782,12 +785,16 @@ if (args.includes('gpt-5.4')) {
           model: 'gpt-5.1',
           effort: 'medium',
           account: 'codex-b',
+          args: [
+            '--config',
+            'model_reasoning_effort = "medium"',
+            '-c',
+            'hide_agent_reasoning=true',
+          ],
         },
       },
     })
-    const fake = fakeApi([
-      { ...initial, rawProfile: 'slow', rawReasoningEffort: 'high' },
-    ])
+    const fake = fakeApi([{ ...initial, ...target, rawReasoningEffort: 'high' }])
     const client = await startDaemon(fake)
 
     const started = await client.call('delegation.start', {
@@ -806,7 +813,8 @@ if (args.includes('gpt-5.4')) {
       await readFile(join(work, 'launch.json'), 'utf8')
     ) as { args: string[] }
     expect(launched.args).toContain('model_reasoning_effort="high"')
-    expect(launched.args).not.toContain('model_reasoning_effort="medium"')
+    expect(launched.args).not.toContain('model_reasoning_effort = "medium"')
+    expect(launched.args).toContain('hide_agent_reasoning=true')
   }, 20_000)
 
   it('does not suspend or fall back on other failures', async () => {
@@ -1159,6 +1167,25 @@ if (args.includes('gpt-5.4')) {
       expect(lines[1]).toBe('876 brief: brf_42')
       expect(prompt).not.toContain('call create_goal')
     })
+
+    it('refuses to start a T3 thread when --after requires the local queue', async () => {
+      const fake = fakeApi([
+        { ...initial, rawProfile: 'remote', after: ['agex_first'] },
+      ])
+      const client = await startDaemon(fake)
+
+      const started = await client.call('delegation.start', {
+        executionId: 'exec_initial',
+        cwd: work,
+      })
+
+      expect(started).toEqual({
+        ok: false,
+        executionId: 'exec_initial',
+        error: 'A local process profile is required to queue a delegation with --after.',
+      })
+      expect(startT3Delegation).not.toHaveBeenCalled()
+    })
   })
 
   describe('stream tap command and liveCapture policy', () => {
@@ -1325,36 +1352,77 @@ if (args.includes('gpt-5.4')) {
       expect(launched.args).not.toContain('stream-json')
     }, 20_000)
 
-    it('hands the recorded --after list to the launch so the worker waits', async () => {
-      const launched: { after?: string[] }[] = []
-      const fakeEngine = {
-        launch: vi.fn(async (params: { after?: string[] }) => {
-          launched.push(params)
-          return { accepted: true, state: 'queued' as const, warnings: [] }
-        }),
-      } as unknown as Engine
-      await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
-        profiles: { claude_tap: { harness: 'claude', model: 'sonnet' } },
-      })
+    it('spawns a delegated worker only after both predecessors finalize', async () => {
       const fake = fakeApi([
         {
           ...initial,
-          rawProfile: 'claude_tap',
-          after: ['agex_first'],
+          rawProfile: 'slow',
+          after: ['agex_first', 'agex_second'],
         },
       ])
-      const result = await startDelegation({
-        api: fake.api,
-        engine: fakeEngine,
-        homeDir: home,
-        env,
-        usage: hermeticUsage(fake),
-        probes: { ...PROBES, listModels: async () => ['sonnet'] },
+      const client = await startDaemon(fake)
+      for (const executionId of ['agex_first', 'agex_second']) {
+        const predecessor = await client.call('launch', {
+          executionId,
+          command: ['sleep', '30'],
+          env: {},
+          cwd: work,
+        })
+        expect(predecessor.state).toBe('running')
+      }
+
+      const result = await client.call('delegation.start', {
         executionId: 'exec_initial',
         cwd: work,
       })
-      expect(result).toMatchObject({ ok: true, state: 'queued' })
-      expect(launched[0]?.after).toEqual(['agex_first'])
+      expect(result).toMatchObject({
+        ok: true,
+        state: 'queued',
+        queuedReason: 'waiting for agex_first, agex_second',
+      })
+      await client.call('cancel', { executionId: 'agex_first' })
+      expect((await nextEvent(client, 'agex_first')).event?.runtimeStatus).toBe(
+        'cancelled'
+      )
+      const { processes } = await client.call('status', {})
+      expect(
+        processes.find((process) => process.executionId === 'exec_initial')
+      ).toMatchObject({
+        phase: 'queued',
+        pid: null,
+      })
+
+      await client.call('cancel', { executionId: 'agex_second' })
+      expect((await nextEvent(client, 'exec_initial')).event?.executionId).toBe(
+        'exec_initial'
+      )
+      const launched = JSON.parse(
+        await readFile(join(work, 'launch.json'), 'utf8')
+      ) as { args: string[] }
+      expect(launched.args).toContain('gpt-5.1')
+    }, 20_000)
+
+    it('does not start a worker when its delegation snapshot is missing', async () => {
+      const fake = fakeApi([{ ...initial, rawProfile: 'slow' }])
+      vi.spyOn(
+        fake.api.projects.delivery.delegations,
+        'list'
+      ).mockResolvedValueOnce(
+        ok({ data: [], object: 'list', has_more: false, url: '' })
+      )
+      const client = await startDaemon(fake)
+
+      const result = await client.call('delegation.start', {
+        executionId: 'exec_initial',
+        cwd: work,
+      })
+
+      expect(result).toEqual({
+        ok: false,
+        executionId: 'exec_initial',
+        error: 'Could not read what exec_initial waits for: delegation was not found',
+      })
+      expect((await client.call('status', {})).processes).toEqual([])
     })
 
     it('caches project liveCapture policy for 60s and falls back to tool-metadata when unreadable', async () => {

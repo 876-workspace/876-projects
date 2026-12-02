@@ -3,7 +3,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
 import { runHook } from './hook-run.js'
-import { readPidEntry } from '@876/projects/agent-lineage'
+import {
+  processStartTime,
+  readPidEntry,
+  registerPid,
+} from '@876/projects/agent-lineage'
 import { readState, writeState } from '@876/projects/agent-session-state'
 import { createHookClient, type HookSessionApi } from './hook-client.js'
 import { runDaemon } from '../daemon/index.js'
@@ -461,4 +465,31 @@ it('still adopts the execution of a launched worker', async () => {
   expect((await readState(deps.homeDir, 'worker'))?.sessionId).toBe(
     'agex_worker'
   )
+})
+
+it('does not register a process the harness tools started as a worker (defect G)', async () => {
+  const deps = await setup()
+  const { PROJECTS_PARENT_SESSION: _parent, ...env } = deps.env
+  const startTime = await processStartTime(process.ppid)
+  // The orchestrator is an ancestor process, but it recorded no delegate launch.
+  await registerPid(deps.homeDir, {
+    pid: process.ppid,
+    startTime: startTime!,
+    harness: 'claude-code',
+    nativeSessionId: 'orchestrator',
+    nativeRef: 'claude-code:orchestrator',
+    executionId: 'agex_orchestrator',
+    cwd: deps.homeDir,
+    registeredAt: Date.now(),
+  })
+  await runHook(
+    'claude-code',
+    'SessionStart',
+    JSON.stringify({ session_id: 'tool-subprocess', source: 'startup' }),
+    { ...deps, env }
+  )
+  expect(deps.api.start).not.toHaveBeenCalled()
+  expect(
+    (await readState(deps.homeDir, 'tool-subprocess'))?.parentNativeId
+  ).toBeUndefined()
 })

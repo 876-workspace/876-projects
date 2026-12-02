@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { HostEnvironment } from '../env.js'
 import type { DaemonClient } from '@876/projects/agent-daemon'
+import * as daemonApi from './api.js'
 import type { DaemonApi } from './api.js'
 import {
   commandCancel,
@@ -155,6 +156,29 @@ describe('daemon commands', () => {
     await commandWait(host(), out, ['agex_slow', '--timeout', '5000'])
   })
 
+  it('waits for a locally running worker even if the API says its session ended', async () => {
+    const executionId = 'agex_reported_early'
+    await launch(executionId, ['sleep', '30'])
+    const session: DaemonApi['session'] = async () => ({
+      id: executionId,
+      parentId: 'agex_p',
+      state: 'ended',
+      endedAt: '2026-11-28T04:00:00Z',
+      processStatus: 'running',
+      outcome: 'completed',
+      endReason: null,
+      report: { id: 'rep_early' },
+    }) as Awaited<ReturnType<DaemonApi['session']>>
+
+    const code = await commandWait(host(), out, [executionId, '--timeout', '0'], {
+      api: { ...api, session },
+    })
+
+    expect(code).toBe(2)
+    expect(lines).toEqual(['timeout after 0s; children still running: 1'])
+    await commandCancel(host(), out, [executionId])
+  })
+
   it('keeps waiting through failed events.next calls and still honours --timeout', async () => {
     let calls = 0
     const client = {
@@ -180,6 +204,71 @@ describe('daemon commands', () => {
     expect(lines[0]).toMatch(/^agex_k  /)
     await commandCancel(host(), out, ['agex_k', '--reason', 'done'])
     await commandWait(host(), out, ['agex_k', '--timeout', '5000'])
+  })
+
+  it('lists only the caller\'s own workers when sessions share a Run (PROJ-245)', async () => {
+    const identity = { harness: { value: 'codex' }, model: { value: 'gpt' } }
+    const session: DaemonApi['session'] = async () =>
+      ({
+        children: [
+          { id: 'agex_mine', parentId: 'agex_p', identity, processStatus: 'running', startedAt: '2026-11-24T00:00:00Z' },
+          { id: 'agex_other_orchestrator', parentId: 'agex_root', identity, processStatus: 'running', startedAt: '2026-11-24T00:00:00Z' },
+        ],
+      }) as Awaited<ReturnType<DaemonApi['session']>>
+    const resolveApi = vi.spyOn(daemonApi, 'resolveDaemonApi').mockResolvedValue({
+      ...api,
+      session,
+    })
+    try {
+      expect(await commandChildren(host(), out, ['--parent', 'agex_p', '--json'])).toBe(0)
+      expect(JSON.parse(lines[0]!).map((c: { executionId: string }) => c.executionId)).toEqual([
+        'agex_mine',
+      ])
+    } finally {
+      resolveApi.mockRestore()
+    }
+  })
+
+  it('lists distinct execution IDs for workers linked to the same task', async () => {
+    const executionIds = ['agex_worker_one', 'agex_worker_two']
+    const taskId = 'itask_shared'
+    const session: DaemonApi['session'] = async () =>
+      ({
+        children: executionIds.map((id) => ({
+          id,
+          processStatus: 'running',
+          identity: {
+            harness: { value: 'codex' },
+            model: { value: 'gpt' },
+          },
+          assignment: { task: { id: taskId } },
+          startedAt: '2026-11-24T00:00:00Z',
+          summary: 'Working',
+        })),
+      }) as Awaited<ReturnType<DaemonApi['session']>>
+    const resolveApi = vi.spyOn(daemonApi, 'resolveDaemonApi').mockResolvedValue({
+      ...api,
+      session,
+    })
+
+    try {
+      const args = ['--parent', 'agex_p']
+      expect(await commandChildren(host(), out, args)).toBe(0)
+      const rows = lines.filter((line) => !line.startsWith('  '))
+      expect(rows.map((row) => row.split('  ')[0])).toEqual(executionIds)
+      expect(rows.map((row) => row.split('  ').at(-1))).toEqual([
+        `task ${taskId}`,
+        `task ${taskId}`,
+      ])
+
+      lines = []
+      expect(await commandChildren(host(), out, [...args, '--json'])).toBe(0)
+      expect(JSON.parse(lines[0]!)).toMatchObject(
+        executionIds.map((executionId) => ({ executionId, taskId }))
+      )
+    } finally {
+      resolveApi.mockRestore()
+    }
   })
 
   it('uses PROJECTS_PARENT_EXECUTION_ID over PROJECTS_EXECUTION_ID in eight76 children', async () => {
@@ -640,4 +729,694 @@ describe('daemon commands', () => {
     await commandCancel(host(), out, ['agex_unobs', '--reason', 'done'])
     await commandWait(host(), out, ['agex_unobs', '--timeout', '5000'])
   }, 15_000)
+})
+
+describe('commandCancel for an execution no daemon owns', () => {
+  it('ends it on the server instead of reporting that nothing is running', async () => {
+    const endUnowned = vi.fn(async () => true)
+    const code = await commandCancel(
+      host(),
+      out,
+      ['agex_ghost', '--reason', 'stale'],
+      { api: { ...api, endUnowned } }
+    )
+    expect(code).toBe(0)
+    expect(endUnowned).toHaveBeenCalledWith('agex_ghost', 'stale')
+    expect(lines.join('\n')).toContain('ended agex_ghost on the server')
+  })
+
+  it('says it is not running when the server has no such session', async () => {
+    const endUnowned = vi.fn(async () => null)
+    const code = await commandCancel(host(), out, ['agex_gone'], {
+      api: { ...api, endUnowned },
+    })
+    expect(code).toBe(1)
+    expect(lines).toEqual(['agex_gone is not running'])
+  })
+
+  it('reports a server refusal instead of claiming success', async () => {
+    const code = await commandCancel(host(), out, ['agex_x'], {
+      api: { ...api, endUnowned: async () => false },
+    })
+    expect(code).toBe(1)
+    expect(lines.join('\n')).toContain('the server did not end it')
+  })
+})
+
+describe('PROJ-244: eight76 wait return conditions', () => {
+  it('returns quota-exhausted in JSON and text when API runtimeSummary reports quota waiting on a connected worker', async () => {
+    const quotaApi: DaemonApi = {
+      ...api,
+      session: async () =>
+        ({
+          id: 'agex_quota_connected',
+          parentId: 'agex_p',
+          state: 'active',
+          endedAt: null,
+          processStatus: 'connected',
+          outcome: null,
+          endReason: null,
+          report: null,
+          runtimeSummary: {
+            source: 'stream',
+            observerHealth: 'healthy',
+            openTurnStartedAt: null,
+            currentTool: null,
+            filesTouched: { count: 0, recent: [] },
+            tokens: null,
+            lastActivityAt: null,
+            waiting: {
+              reason: 'quota',
+              since: '2026-12-01T14:00:00Z',
+              detail: 'Individual quota reached',
+            },
+            endClass: null,
+          },
+        }) as never,
+    }
+
+    const code = await commandWait(
+      host(),
+      out,
+      ['agex_quota_connected', '--timeout', '5000', '--json'],
+      { api: quotaApi, pollMs: 50 }
+    )
+    expect(code).toBe(0)
+    expect(JSON.parse(lines[0]!)).toMatchObject({
+      executionId: 'agex_quota_connected',
+      runtimeStatus: 'stalled',
+      endReason: 'usage-limit',
+      waitReason: 'quota-exhausted',
+      reason: 'quota-exhausted',
+      endDetail: 'Individual quota reached',
+    })
+
+    lines = []
+    const textCode = await commandWait(
+      host(),
+      out,
+      ['agex_quota_connected', '--timeout', '5000'],
+      { api: quotaApi, pollMs: 50 }
+    )
+    expect(textCode).toBe(0)
+    expect(lines[0]).toBe(
+      'agex_quota_connected stalled reason=quota-exhausted report=none\nIndividual quota reached'
+    )
+  })
+
+  it('returns quota-exhausted when the worker account hits its quota limit in the account quota checker', async () => {
+    const executionId = 'agex_acct_quota_wait'
+    const { createDaemonClient, daemonPaths } =
+      await import('@876/projects/agent-daemon')
+    const client = createDaemonClient(
+      daemonPaths(home, { PROJECTS_DAEMON_DIR: join(home, 'daemon') }).socket
+    )
+    await client.call('launch', {
+      executionId,
+      parentExecutionId: 'agex_p',
+      command: ['sleep', '30'],
+      env: {},
+      cwd: home,
+      harness: 'agy',
+      model: 'gemini-4-neon',
+      accountRef: 'acct_agy3',
+    })
+
+    const code = await commandWait(
+      host(),
+      out,
+      [executionId, '--timeout', '5000', '--json'],
+      {
+        api: {
+          ...api,
+          session: async () =>
+            ({
+              id: executionId,
+              parentId: 'agex_p',
+              state: 'active',
+              endedAt: null,
+              processStatus: 'connected',
+              outcome: null,
+              endReason: null,
+              report: null,
+            }) as never,
+        },
+        checkAccountQuota: async (scope) =>
+          scope.accountRef === 'acct_agy3'
+            ? {
+                exhausted: true,
+                observedAt: Math.floor(Date.now() / 1000) + 1,
+                resetsAt: Math.floor(Date.now() / 1000) + 3600,
+                detail: 'Account quota exhausted for agy/gemini.',
+                bucket: 'gemini',
+              }
+            : { exhausted: false },
+        pollMs: 50,
+      }
+    )
+
+    expect(code).toBe(0)
+    expect(JSON.parse(lines[0]!)).toMatchObject({
+      executionId,
+      runtimeStatus: 'stalled',
+      endReason: 'usage-limit',
+      waitReason: 'quota-exhausted',
+      reason: 'quota-exhausted',
+    })
+    await commandCancel(host(), out, [executionId])
+  })
+
+  it('returns inactivity-timeout after the configured quiet period even while processHeartbeatAt stays fresh', async () => {
+    const nowMs = Date.now()
+    const staleIso = new Date(nowMs - 5_000).toISOString()
+    const freshHeartbeatIso = new Date(nowMs).toISOString()
+    const stalledApi: DaemonApi = {
+      ...api,
+      session: async () =>
+        ({
+          id: 'agex_silent',
+          parentId: 'agex_p',
+          state: 'active',
+          endedAt: null,
+          processStatus: 'connected',
+          startedAt: staleIso,
+          lastActivityAt: staleIso,
+          processHeartbeatAt: freshHeartbeatIso,
+          outcome: null,
+          endReason: null,
+          report: null,
+        }) as never,
+    }
+
+    const code = await commandWait(
+      host(),
+      out,
+      [
+        'agex_silent',
+        '--timeout',
+        '5000',
+        '--inactivity-timeout',
+        '2s',
+        '--json',
+      ],
+      { api: stalledApi, pollMs: 50 }
+    )
+    expect(code).toBe(0)
+    expect(JSON.parse(lines[0]!)).toMatchObject({
+      executionId: 'agex_silent',
+      runtimeStatus: 'stalled',
+      endReason: null,
+      waitReason: 'inactivity-timeout',
+      reason: 'inactivity-timeout',
+    })
+  })
+
+  it('does not trigger inactivity-timeout while a worker is actively producing output and honors --inactivity-timeout 0 and env var', async () => {
+    expect(
+      await commandWait(host(), out, [
+        'agex_bad_inactivity',
+        '--inactivity-timeout',
+        'not-a-duration',
+      ])
+    ).toBe(2)
+    expect(lines[0]).toContain('Invalid --inactivity-timeout')
+
+    lines = []
+    await launch('agex_active_writer', [
+      process.execPath,
+      '-e',
+      'console.log("tick 0"); let n = 0; const t = setInterval(() => { console.log("tick " + (++n)); if (n >= 10) { clearInterval(t); process.exit(0); } }, 70);',
+    ])
+    const activeCode = await commandWait(
+      host(),
+      out,
+      [
+        'agex_active_writer',
+        '--timeout',
+        '5000',
+        '--inactivity-timeout',
+        '450',
+        '--json',
+      ],
+      { api: null, pollMs: 50 }
+    )
+    expect(activeCode).toBe(0)
+    const activeParsed = JSON.parse(lines[0]!)
+    expect(activeParsed.waitReason).not.toBe('inactivity-timeout')
+
+    // --inactivity-timeout 0 disables inactivity detection and lets --timeout decide.
+    lines = []
+    await launch('agex_no_inactivity', ['sleep', '30'])
+    const disabledCode = await commandWait(
+      host(),
+      out,
+      [
+        'agex_no_inactivity',
+        '--timeout',
+        '200',
+        '--inactivity-timeout',
+        '0',
+        '--json',
+      ],
+      { api: null, pollMs: 50 }
+    )
+    expect(disabledCode).toBe(2)
+    expect(JSON.parse(lines[0]!)).toMatchObject({
+      timedOut: true,
+      reason: 'timeout',
+      executionId: 'agex_no_inactivity',
+    })
+
+    // PROJECTS_WAIT_INACTIVITY_MS configures inactivity timeout when flag is omitted.
+    lines = []
+    vi.stubEnv('PROJECTS_WAIT_INACTIVITY_MS', '150')
+    const envCode = await commandWait(
+      host(),
+      out,
+      ['agex_no_inactivity', '--timeout', '3000', '--json'],
+      { api: null, pollMs: 50 }
+    )
+    expect(envCode).toBe(0)
+    expect(JSON.parse(lines[0]!)).toMatchObject({
+      executionId: 'agex_no_inactivity',
+      runtimeStatus: 'stalled',
+      waitReason: 'inactivity-timeout',
+      reason: 'inactivity-timeout',
+    })
+    await commandCancel(host(), out, ['agex_no_inactivity'])
+  })
+
+  it('returns process-gone when a connected session on this machine has a dead PID, and spares sessions on other machines', async () => {
+    const deadPidApi: DaemonApi = {
+      ...api,
+      session: async () =>
+        ({
+          id: 'agex_dead_local',
+          parentId: 'agex_p',
+          state: 'active',
+          endedAt: null,
+          processStatus: 'connected',
+          outcome: null,
+          endReason: null,
+          report: null,
+          runtime: {
+            provider: '876-daemon',
+            authority: 'projects',
+            accessMode: 'trusted',
+            machineId: 'machine_here',
+            pid: 999997,
+          },
+        }) as never,
+    }
+
+    const code = await commandWait(
+      host(),
+      out,
+      ['agex_dead_local', '--timeout', '5000', '--json'],
+      {
+        api: deadPidApi,
+        machineId: 'machine_here',
+        isProcessAlive: async () => false,
+        pollMs: 50,
+      }
+    )
+    expect(code).toBe(0)
+    expect(JSON.parse(lines[0]!)).toMatchObject({
+      executionId: 'agex_dead_local',
+      runtimeStatus: 'lost',
+      endReason: 'lost',
+      waitReason: 'process-gone',
+      reason: 'process-gone',
+    })
+
+    // Same dead PID on a DIFFERENT machine must not be falsely treated as gone here.
+    lines = []
+    const remoteCode = await commandWait(
+      host(),
+      out,
+      ['agex_dead_local', '--timeout', '150', '--json'],
+      {
+        api: deadPidApi,
+        machineId: 'machine_other',
+        isProcessAlive: async () => false,
+        pollMs: 50,
+      }
+    )
+    expect(remoteCode).toBe(2)
+    expect(JSON.parse(lines[0]!)).toMatchObject({
+      timedOut: true,
+      reason: 'timeout',
+    })
+  })
+
+  it('returns report-final immediately when a worker files a final report even if its local process is still running', async () => {
+    const executionId = 'agex_final_lingering'
+    await launch(executionId, ['sleep', '30'])
+    const finalReportApi: DaemonApi = {
+      ...api,
+      session: async () =>
+        ({
+          id: executionId,
+          parentId: 'agex_p',
+          state: 'active',
+          endedAt: null,
+          processStatus: 'connected',
+          outcome: null,
+          endReason: null,
+          report: {
+            id: 'rep_final_1',
+            status: 'final',
+            result: 'completed',
+            title: 'Final report',
+            summary: 'Fixed PROJ-244',
+            submittedAt: '2026-12-01T14:00:00Z',
+          },
+        }) as never,
+    }
+
+    const code = await commandWait(
+      host(),
+      out,
+      [executionId, '--timeout', '5000', '--json'],
+      { api: finalReportApi, pollMs: 50 }
+    )
+    expect(code).toBe(0)
+    expect(JSON.parse(lines[0]!)).toMatchObject({
+      executionId,
+      runtimeStatus: 'reported',
+      endReason: 'completed',
+      waitReason: 'report-final',
+      reason: 'report-final',
+      reportId: 'rep_final_1',
+      endDetail: 'Fixed PROJ-244',
+    })
+    await commandCancel(host(), out, [executionId])
+  })
+
+  it('baselines already final-reported children on --any and returns when another child files a final report', async () => {
+    let polls = 0
+    const anyReportApi: DaemonApi = {
+      ...api,
+      session: async () => {
+        polls += 1
+        return {
+          id: 'agex_p',
+          parentId: null,
+          state: 'active',
+          endedAt: null,
+          processStatus: 'connected',
+          children: [
+            {
+              id: 'agex_already_reported',
+              parentId: 'agex_p',
+              state: 'active',
+              endedAt: null,
+              processStatus: 'connected',
+              outcome: null,
+              endReason: null,
+              report: {
+                id: 'rep_old_final',
+                status: 'final',
+                result: 'completed',
+                title: 'Old report',
+                submittedAt: '2026-12-01T13:00:00Z',
+              },
+            },
+            {
+              id: 'agex_second_worker',
+              parentId: 'agex_p',
+              state: 'active',
+              endedAt: null,
+              processStatus: 'connected',
+              outcome: null,
+              endReason: null,
+              report:
+                polls >= 3
+                  ? {
+                      id: 'rep_second_final',
+                      status: 'final',
+                      result: 'completed',
+                      title: 'Second report',
+                      submittedAt: '2026-12-01T14:05:00Z',
+                    }
+                  : {
+                      id: 'rep_second_partial',
+                      status: 'partial',
+                      result: 'partial',
+                      title: 'WIP',
+                      submittedAt: '2026-12-01T14:01:00Z',
+                    },
+            },
+          ],
+        } as never
+      },
+    }
+
+    const code = await commandWait(
+      host(),
+      out,
+      ['--any', '--parent', 'agex_p', '--timeout', '3000', '--json'],
+      { api: anyReportApi, pollMs: 50 }
+    )
+    expect(code).toBe(0)
+    expect(JSON.parse(lines[0]!)).toMatchObject({
+      executionId: 'agex_second_worker',
+      runtimeStatus: 'reported',
+      waitReason: 'report-final',
+      reason: 'report-final',
+      reportId: 'rep_second_final',
+    })
+  })
+
+  it('end-to-end: stops a stalled connected worker whose account hits quota in the local UsageLedger and returns quota-exhausted from eight76 wait', async () => {
+    await daemon?.stop()
+    daemon = null
+
+    const deliveredOps: Array<{ kind: string; body: Record<string, unknown> }> = []
+    const trackingApi: DaemonApi = {
+      session: async (id) =>
+        ({
+          id,
+          parentId: 'agex_p',
+          state: 'active',
+          endedAt: null,
+          processStatus: 'connected',
+          outcome: null,
+          endReason: null,
+          report: null,
+        }) as never,
+      reports: async () => [],
+      briefScope: async () => null,
+      deliver: async (op) => {
+        deliveredOps.push({
+          kind: op.kind,
+          body: op.body as Record<string, unknown>,
+        })
+        return { ok: true }
+      },
+    }
+    daemon = await runDaemon({
+      homeDir: home,
+      env: { PROJECTS_DAEMON_DIR: join(home, 'daemon') },
+      version: 'test',
+      api: () => trackingApi,
+      timing: {
+        pollMs: 40,
+        quotaPollMs: 40,
+        reportWaitMs: 0,
+        reportPollMs: 10,
+        killGraceMs: 200,
+      },
+      readMeminfo: async () => 'MemAvailable: 8388608 kB',
+      readPressure: async () => 'some avg10=0.00',
+    })
+
+    const { createDaemonClient, daemonPaths } =
+      await import('@876/projects/agent-daemon')
+    const { UsageLedger } = await import('./usage-ledger.js')
+    const client = createDaemonClient(
+      daemonPaths(home, { PROJECTS_DAEMON_DIR: join(home, 'daemon') }).socket
+    )
+
+    const executionId = 'agex_e2e_quota'
+    await client.call('launch', {
+      executionId,
+      parentExecutionId: 'agex_p',
+      command: [process.execPath, '-e', 'setInterval(() => {}, 1000)'],
+      env: {},
+      cwd: home,
+      harness: 'agy',
+      model: 'gemini-4-neon',
+      accountRef: 'acct_agy3',
+    })
+
+    const ledger = new UsageLedger({ homeDir: home })
+    const nowSec = Math.floor(Date.now() / 1000) + 2
+    setTimeout(() => {
+      void ledger.record([
+        {
+          harnessKey: 'agy',
+          accountRef: 'acct_agy3',
+          bucket: 'gemini',
+          windowKind: 'daily',
+          windowMinutes: 1440,
+          scopeModel: null,
+          state: 'exhausted',
+          provenance: 'reader',
+          usedPercent: 100,
+          resetsAt: nowSec + 3600,
+          observedAt: nowSec,
+        },
+      ])
+    }, 100)
+
+    const code = await commandWait(
+      host(),
+      out,
+      [executionId, '--timeout', '5000', '--json'],
+      { api: trackingApi, pollMs: 50 }
+    )
+    expect(code).toBe(0)
+    const parsed = JSON.parse(lines[0]!)
+    expect(parsed).toMatchObject({
+      executionId,
+      endReason: 'usage-limit',
+      waitReason: 'quota-exhausted',
+      reason: 'quota-exhausted',
+    })
+    expect(parsed.runtimeStatus).not.toBe('connected')
+
+    await vi.waitFor(
+      () => {
+        expect(
+          deliveredOps.some(
+            (op) =>
+              op.kind === 'runtime-update' &&
+              (op.body.runtimeStatus === 'exited' ||
+                op.body.runtimeStatus === 'startup_failed') &&
+              op.body.endReason === 'usage-limit'
+          )
+        ).toBe(true)
+      },
+      { timeout: 5000 }
+    )
+  }, 15_000)
+
+  it('normalizes catalog harness keys and reads runtime.metadata.accountRef when checking quota from API sessions', async () => {
+    const startedIso = new Date(Date.now() - 10_000).toISOString()
+    const freshActivityIso = new Date().toISOString()
+    let seenScope: { harness: string; accountRef: string; sinceSec: number } | null = null
+    const catalogApi: DaemonApi = {
+      ...api,
+      session: async () =>
+        ({
+          id: 'agex_catalog_quota',
+          parentId: 'agex_p',
+          state: 'active',
+          endedAt: null,
+          processStatus: 'connected',
+          startedAt: startedIso,
+          lastActivityAt: freshActivityIso,
+          outcome: null,
+          endReason: null,
+          report: null,
+          identity: {
+            harness: { value: 'antigravity', source: 'runtime' },
+            model: { value: 'gemini-4-neon', source: 'runtime' },
+          },
+          runtime: {
+            provider: '876-daemon',
+            authority: 'projects',
+            accessMode: 'trusted',
+            machineId: 'machine_other',
+            metadata: { accountRef: 'acct_agy3' },
+          },
+        }) as never,
+    }
+
+    const code = await commandWait(
+      host(),
+      out,
+      ['agex_catalog_quota', '--timeout', '5000', '--json'],
+      {
+        api: catalogApi,
+        machineId: 'machine_here',
+        checkAccountQuota: async (scope) => {
+          seenScope = {
+            harness: scope.harness,
+            accountRef: scope.accountRef,
+            sinceSec: scope.sinceSec,
+          }
+          return {
+            exhausted: true,
+            observedAt: scope.sinceSec + 1,
+            detail: 'Account quota exhausted for agy/gemini.',
+            bucket: 'gemini',
+          }
+        },
+        pollMs: 50,
+      }
+    )
+
+    expect(code).toBe(0)
+    expect(seenScope).toMatchObject({
+      harness: 'agy',
+      accountRef: 'acct_agy3',
+    })
+    // sinceSec tracks startedAt rather than a newer local activity timestamp.
+    expect(seenScope!.sinceSec).toBeLessThanOrEqual(
+      Math.floor(Date.now() / 1000) - 9
+    )
+    expect(JSON.parse(lines[0]!)).toMatchObject({
+      executionId: 'agex_catalog_quota',
+      runtimeStatus: 'stalled',
+      endReason: 'usage-limit',
+      waitReason: 'quota-exhausted',
+      reason: 'quota-exhausted',
+    })
+  })
+
+  it('returns process-gone when a managed connected session on this machine has no PID and is absent from the local daemon', async () => {
+    const missingFromDaemonApi: DaemonApi = {
+      ...api,
+      session: async () =>
+        ({
+          id: 'agex_missing_local',
+          parentId: 'agex_p',
+          state: 'active',
+          endedAt: null,
+          processStatus: 'connected',
+          processAuthority: 'projects',
+          outcome: null,
+          endReason: null,
+          report: null,
+          runtime: {
+            provider: '876-daemon',
+            authority: 'projects',
+            accessMode: 'trusted',
+            machineId: 'machine_here',
+            pid: null,
+          },
+        }) as never,
+    }
+
+    const code = await commandWait(
+      host(),
+      out,
+      ['agex_missing_local', '--timeout', '5000', '--json'],
+      {
+        api: missingFromDaemonApi,
+        machineId: 'machine_here',
+        pollMs: 50,
+      }
+    )
+    expect(code).toBe(0)
+    expect(JSON.parse(lines[0]!)).toMatchObject({
+      executionId: 'agex_missing_local',
+      runtimeStatus: 'lost',
+      endReason: 'lost',
+      waitReason: 'process-gone',
+      reason: 'process-gone',
+    })
+  })
 })

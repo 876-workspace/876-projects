@@ -30,6 +30,7 @@ const {
     retrieveBrief: vi.fn(),
     listBriefExecutions: vi.fn(),
     listRunsByIssue: vi.fn(),
+    findOrCreateOpenRunForIssue: vi.fn(),
     createManagedDelegation: vi.fn(),
     listDelegationSnapshotsByParent: vi.fn(),
     countOpenChildren: vi.fn(),
@@ -89,6 +90,10 @@ vi.mock('../../ai-catalog/index.js', () => aiCatalog)
 vi.mock('../../issues/index.js', () => issues)
 vi.mock('../../preferences/index.js', () => preferences)
 vi.mock('../delivery.usage.js', () => usage)
+vi.mock('../../issue-claims/index.js', () => ({
+  claimIssue: vi.fn(async () => ({ claimId: 'iclm_1', created: true })),
+  claimRefusal: () => null,
+}))
 vi.mock('../delivery.execution-policy-service.js', () => executionPolicy)
 
 const {
@@ -306,6 +311,52 @@ describe('delivery.managed-delegation-service', () => {
             provider: '876-daemon',
             runtimeStatus: 'pending',
           }),
+        })
+      )
+    })
+
+    it('records the caller and a display name as the owner of the worker\'s Issue claim', async () => {
+      repository.findDelegationSnapshotBySourceRef.mockResolvedValueOnce(null)
+      let afterCreate: ((tx: unknown) => Promise<void>) | undefined
+      repository.createManagedDelegation.mockImplementationOnce(
+        async (params) => {
+          afterCreate = params.afterCreate
+          return {
+            id: params.execution.id,
+            runId: params.runId,
+            parentExecutionId: params.execution.parentExecutionId,
+            briefId: params.execution.briefId,
+            status: 'queued',
+            runtimeBinding: {
+              authority: params.runtimeBinding.authority,
+              provider: params.runtimeBinding.provider,
+              runtimeStatus: params.runtimeBinding.runtimeStatus,
+              harness: params.runtimeBinding.harness,
+              model: params.runtimeBinding.model,
+            },
+            reports: [],
+            pendingAccessRequests: [],
+          }
+        }
+      )
+      await createDelegation(
+        'org_1',
+        {
+          parentExecutionId: 'exec_parent',
+          task: 'Build the route health probe and verify status.',
+          holderName: 'Ada Lovelace',
+        },
+        null,
+        'user_ada'
+      )
+      const tx = {}
+      await afterCreate!(tx)
+      const claims = await import('../../issue-claims/index.js')
+      expect(claims.claimIssue).toHaveBeenCalledWith(
+        tx,
+        expect.objectContaining({
+          ownerUserId: 'user_ada',
+          ownerName: 'Ada Lovelace',
         })
       )
     })
@@ -810,6 +861,221 @@ describe('delivery.managed-delegation-service', () => {
       expect(result.error).toBeNull()
       expect(result.data?.briefId).toBe('brief_blocked')
       expect(repository.createManagedDelegation).toHaveBeenCalledTimes(1)
+    })
+
+    it('attributes a task naming a real Issue to that Issue and opens a Run when delegating from the standing no-Issue bucket (PROJ-246)', async () => {
+      shared.resolveRun.mockResolvedValueOnce({
+        data: {
+          id: 'run_inv235',
+          tenantId: 'tnt_1',
+          status: 'implementing',
+          issueId: 'iss_inv235',
+          delegationMaxDepth: 3,
+          projectId: 'prj_inv',
+        },
+        error: null,
+      })
+      issues.resolveIssue.mockImplementation(async (_tenantId: string, ref: string) => {
+        if (ref === 'iss_inv235' || ref === 'INV-235') {
+          return {
+            id: 'iss_inv235',
+            projectId: 'prj_inv',
+            identifier: 'INV-235',
+            title: 'Agent sessions without an Issue',
+            creatorActorId: 'agent-sessions:standing',
+          }
+        }
+        if (ref === 'PROJ-244') {
+          return {
+            id: 'iss_proj244',
+            projectId: 'prj_proj',
+            identifier: 'PROJ-244',
+            title: 'Wait misses stalled workers',
+            creatorActorId: 'usr_owner',
+          }
+        }
+        return null
+      })
+      repository.listRunsByIssue.mockResolvedValueOnce([])
+      repository.findOrCreateOpenRunForIssue.mockResolvedValueOnce({
+        id: 'run_proj244_new',
+        tenantId: 'tnt_1',
+        status: 'implementing',
+        issueId: 'iss_proj244',
+        delegationMaxDepth: 3,
+        projectId: 'prj_proj',
+      })
+      let afterCreate: ((tx: unknown) => Promise<void>) | undefined
+      repository.createManagedDelegation.mockImplementationOnce(async (params) => {
+        afterCreate = params.afterCreate
+        return {
+          id: params.execution.id,
+          runId: params.runId,
+          parentExecutionId: params.execution.parentExecutionId,
+          briefId: params.execution.briefId,
+          status: 'queued',
+          runtimeBinding: {
+            authority: params.runtimeBinding.authority,
+            provider: params.runtimeBinding.provider,
+            runtimeStatus: params.runtimeBinding.runtimeStatus,
+          },
+          reports: [],
+          pendingAccessRequests: [],
+        }
+      })
+
+      const result = await createDelegation(
+        'org_1',
+        {
+          parentExecutionId: 'exec_parent',
+          task: 'Check why INV-235 held PROJ-244 workers and fix PROJ-244.',
+        },
+        null,
+        'usr_owner'
+      )
+
+      expect(result.error).toBeNull()
+      expect(repository.findOrCreateOpenRunForIssue).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tenantId: 'tnt_1',
+          issueId: 'iss_proj244',
+          projectId: 'prj_proj',
+          title: 'Wait misses stalled workers',
+          createdByUserId: 'usr_owner',
+        })
+      )
+      expect(repository.createManagedDelegation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          runId: 'run_proj244_new',
+          execution: expect.objectContaining({
+            assignedIssueId: 'iss_proj244',
+          }),
+        })
+      )
+      const tx = {}
+      await afterCreate!(tx)
+      const claims = await import('../../issue-claims/index.js')
+      expect(claims.claimIssue).toHaveBeenCalledWith(
+        tx,
+        expect.objectContaining({
+          projectId: 'prj_proj',
+          issueId: 'iss_proj244',
+          runId: 'run_proj244_new',
+        })
+      )
+      expect(issues.advanceForDeliverySafely).toHaveBeenCalledWith(
+        'org_1',
+        ['iss_proj244'],
+        'in-progress',
+        { type: 'agent', id: 'exec_parent' }
+      )
+    })
+
+    it('opens a Run on an explicit --issue when that Issue has no open Run instead of falling back to parent.runId (PROJ-246)', async () => {
+      issues.resolveIssue.mockResolvedValueOnce({
+        id: 'iss_proj246',
+        projectId: 'prj_proj',
+        identifier: 'PROJ-246',
+        title: 'Fleet board attribution',
+        creatorActorId: 'usr_owner',
+      })
+      repository.listRunsByIssue.mockResolvedValueOnce([
+        { id: 'run_old', status: 'completed', issueId: 'iss_proj246', projectId: 'prj_proj' },
+      ])
+      repository.findOrCreateOpenRunForIssue.mockResolvedValueOnce({
+        id: 'run_proj246_2',
+        tenantId: 'tnt_1',
+        status: 'implementing',
+        issueId: 'iss_proj246',
+        delegationMaxDepth: 3,
+        projectId: 'prj_proj',
+      })
+      repository.createManagedDelegation.mockImplementationOnce(async (params) => ({
+        id: params.execution.id,
+        runId: params.runId,
+        parentExecutionId: params.execution.parentExecutionId,
+        briefId: params.execution.briefId,
+        status: 'queued',
+        runtimeBinding: {
+          authority: params.runtimeBinding.authority,
+          provider: params.runtimeBinding.provider,
+          runtimeStatus: params.runtimeBinding.runtimeStatus,
+        },
+        reports: [],
+        pendingAccessRequests: [],
+      }))
+
+      const result = await createDelegation('org_1', {
+        parentExecutionId: 'exec_parent',
+        issue: 'PROJ-246',
+        task: 'Fix fleet board attribution.',
+      })
+
+      expect(result.error).toBeNull()
+      expect(shared.resolveRun).not.toHaveBeenCalled()
+      expect(repository.findOrCreateOpenRunForIssue).toHaveBeenCalledTimes(1)
+      expect(repository.createManagedDelegation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          runId: 'run_proj246_2',
+          execution: expect.objectContaining({
+            assignedIssueId: 'iss_proj246',
+          }),
+        })
+      )
+    })
+
+    it('does not hijack a real Issue Run when task text merely mentions another Issue without --issue', async () => {
+      issues.resolveIssue.mockImplementation(async (_tenantId: string, ref: string) => {
+        if (ref === 'iss_1') {
+          return {
+            id: 'iss_1',
+            projectId: 'prj_1',
+            identifier: 'PROJ-100',
+            title: 'Current real issue',
+            creatorActorId: 'usr_owner',
+          }
+        }
+        if (ref === 'PROJ-99') {
+          return {
+            id: 'iss_99',
+            projectId: 'prj_1',
+            identifier: 'PROJ-99',
+            title: 'Earlier issue',
+            creatorActorId: 'usr_owner',
+          }
+        }
+        return null
+      })
+      repository.createManagedDelegation.mockImplementationOnce(async (params) => ({
+        id: params.execution.id,
+        runId: params.runId,
+        parentExecutionId: params.execution.parentExecutionId,
+        briefId: params.execution.briefId,
+        status: 'queued',
+        runtimeBinding: {
+          authority: params.runtimeBinding.authority,
+          provider: params.runtimeBinding.provider,
+          runtimeStatus: params.runtimeBinding.runtimeStatus,
+        },
+        reports: [],
+        pendingAccessRequests: [],
+      }))
+
+      const result = await createDelegation('org_1', {
+        parentExecutionId: 'exec_parent',
+        task: 'Check regression from PROJ-99 while continuing this issue.',
+      })
+
+      expect(result.error).toBeNull()
+      expect(repository.findOrCreateOpenRunForIssue).not.toHaveBeenCalled()
+      expect(repository.createManagedDelegation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          runId: 'run_parent',
+          execution: expect.objectContaining({
+            assignedIssueId: 'iss_1',
+          }),
+        })
+      )
     })
   })
 })

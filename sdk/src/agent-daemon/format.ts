@@ -112,15 +112,16 @@ export function formatChildLines(child: ChildStatus, now: number): string[] {
   ]
 }
 
-/** The single line `eight76 wait` prints for a terminal event. */
+/** The single line `eight76 wait` prints for a terminal or stall event. */
 export const formatWaitLine = (event: {
   executionId: string | null
   runtimeStatus: string
   endReason: string | null
+  waitReason?: string | null
   endDetail?: string
   reportId: string | null
 }) =>
-  `${event.executionId ?? '-'} ${event.runtimeStatus} reason=${event.endReason ?? 'none'} report=${event.reportId ?? 'none'}${event.endDetail ? `\n${event.endDetail}` : ''}`
+  `${event.executionId ?? '-'} ${event.runtimeStatus} reason=${event.waitReason ?? event.endReason ?? 'none'} report=${event.reportId ?? 'none'}${event.endDetail ? `\n${event.endDetail}` : ''}`
 
 export const formatWaitTimeout = (waitedMs: number, running: number) =>
   `timeout after ${formatDuration(waitedMs)}; children still running: ${running}`

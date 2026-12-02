@@ -377,7 +377,7 @@ describe('fleet acceptance: quota, usage preflight and buckets', () => {
         now: NOW,
         ledger,
         run: vi.fn(),
-        reader: vi.fn(async () => null),
+        reader: vi.fn(async () => ({ status: 'unsupported' as const })),
       }
     }
 

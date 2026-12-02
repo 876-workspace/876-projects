@@ -12,8 +12,12 @@ import { cliClientIdentity } from '../version.js'
 import { guardBinDir, installGuardBin } from './guard-bin.js'
 import { hostEnvironmentFromProcess } from '../env.js'
 import { createUsageDependencies } from './usage-preflight.js'
-import { collectUsageSnapshot, USAGE_REFRESH_MS } from './usage-snapshot.js'
-import { createBucketMap } from './buckets.js'
+import { collectUsageSnapshot, usageRefreshDelay, type UsageReaderState } from './usage-snapshot.js'
+import { createBucketMap, readBucketOverrides } from './buckets.js'
+import {
+  createLocalAccountQuotaChecker,
+  evaluateAccountQuota,
+} from './wait-health.js'
 
 import {
   createDaemonApi,
@@ -30,6 +34,8 @@ import { ObserverTokens } from './taps/observer-tokens.js'
 import { syncAccountsToApi } from './accounts.js'
 import { machineConfig, machineId } from './machine.js'
 import { MachineMonitor } from './machine-monitor.js'
+import { LocalPathIndex } from './path-index.js'
+import { collectCheckoutReports } from './uncommitted.js'
 import { ProcessObserver } from './observer.js'
 import {
   handleDelegationExit,
@@ -47,6 +53,7 @@ import { runRemoteHeavyJob } from './remote-job.js'
 import { cachedSessions, CleanupService } from './cleanup.js'
 import { readProcfs } from './observer.js'
 import { createSessionArtifacts } from './session-artifacts.js'
+import { ServerAdmission } from './admission-board.js'
 import { Engine, type EngineOptions } from './engine.js'
 import {
   cancelT3Delegation,
@@ -213,12 +220,18 @@ export async function runDaemon(
     })
   }
   const quotaStop = new AbortController()
+  const quotaReaders: UsageReaderState = new Map()
   let quotaRefresh: Promise<unknown> | undefined
   const refreshQuota = () => {
     quotaRefresh ??= (async () => {
       const usage = await quotaDeps()
-      const { readings } = await collectUsageSnapshot(usage, { signal: quotaStop.signal })
-      if (!quotaStop.signal.aborted) await usage.ledger.record(readings)
+      await usage.ledger.read()
+      await collectUsageSnapshot(usage, {
+        signal: quotaStop.signal, readerState: quotaReaders, runtimeDir: paths.dir, record: true,
+      })
+      if (!quotaStop.signal.aborted) {
+        await running?.checkRunningWorkersQuota()
+      }
     })().catch((error) => log(`Quota refresh failed: ${String(error)}`))
       .finally(() => { quotaRefresh = undefined })
   }
@@ -323,12 +336,22 @@ export async function runDaemon(
     },
     (message) => void log(message)
   )
+  // Claims and other checkouts' uncommitted paths, cached for the edit check.
+  const pathIndex = new LocalPathIndex({
+    machineId: id,
+    fetchIndex: async () => (await api()?.pathIndex?.()) ?? null,
+    serverCheck: async (sessionId, input) =>
+      (await api()?.pathCheck?.(sessionId, input)) ?? null,
+  })
   const machine: MachineMonitor = new MachineMonitor(
     options.homeDir,
     id,
     api,
     observer,
     {
+      checkouts: (processes) =>
+        collectCheckoutReports({ roots: machine.checkouts, processes }),
+      onClaimsVersion: (version) => void pathIndex.onVersion(version),
       heavy: () => heavy.liveSnapshot(),
       heavyStats: () =>
         costs.machineStats(7, memoryReserveMb(totalmem() / 1024 / 1024)),
@@ -448,6 +471,12 @@ export async function runDaemon(
     machineId: id,
     machineLabel: (await machineConfig(options.homeDir)).label,
     machine,
+    admission: new ServerAdmission({
+      api,
+      homeDir: options.homeDir,
+      machineId: id,
+      log: (message) => void log(message),
+    }),
     state,
     journal,
     outbox,
@@ -530,6 +559,26 @@ export async function runDaemon(
         harnessKey: launch.harness, accountRef: launch.accountRef, bucket,
       }, observedAt)
     },
+    checkAccountQuota: options.usage
+      ? async (scope) => {
+          const [rows, routes] = await Promise.all([
+            options.usage!.ledger.cached(),
+            options.usage!.ledger.routes(),
+          ])
+          if (rows.length === 0 && routes.length === 0)
+            return { exhausted: false }
+          const buckets =
+            options.usage!.buckets ??
+            createBucketMap(readBucketOverrides(options.homeDir))
+          return evaluateAccountQuota(
+            rows,
+            routes,
+            scope,
+            Math.floor(Date.now() / 1000),
+            buckets
+          )
+        }
+      : createLocalAccountQuotaChecker(options.homeDir),
     onManagedExit: async (entry, classification, outputTail) => {
       if (!entry.executionId) return
       directObserverRetries.delete(entry.executionId)
@@ -601,7 +650,7 @@ export async function runDaemon(
   let stopping: Promise<void> | null = null
   let stopLocalTools: () => void = () => {}
   let stopOfflineSync: () => void = () => {}
-  let quotaTimer: ReturnType<typeof setInterval> | undefined
+  let quotaTimer: ReturnType<typeof setTimeout> | undefined
   let offlineSync: Promise<boolean | void> | undefined
   const tickOffline = () => {
     offlineSync ??= syncOfflineExecutions(
@@ -623,7 +672,7 @@ export async function runDaemon(
     (stopping ??= (async () => {
       try {
         stopOfflineSync()
-        clearInterval(quotaTimer)
+        clearTimeout(quotaTimer)
         quotaStop.abort()
         stopLocalTools()
         commandChannel.stop()
@@ -705,7 +754,10 @@ export async function runDaemon(
           (typeof params.command !== 'string' ||
             params.command.length > 2000)) ||
         !validFingerprint ||
-        !validVerify
+        !validVerify ||
+        (params.repository !== undefined &&
+          (typeof params.repository !== 'string' ||
+            params.repository.length > 200))
       )
         throw new RequestError('bad-request', 'Invalid heavy job request.')
       // Priority and attribution come from the Execution, never client claims.
@@ -810,6 +862,8 @@ export async function runDaemon(
         worktree: params.worktree,
         maxRuntimeMs: params.maxRuntimeMs,
         reportPath: params.reportPath,
+        grants: params.grants,
+        capabilities: params.capabilities,
       })
     },
     cancel: async (params) => ({
@@ -823,6 +877,12 @@ export async function runDaemon(
     children: async (params) => ({
       children: await running.childrenOf(params),
     }),
+    'admission.wait': async (params, context) =>
+      running.waitAdmitted(
+        params.executionId,
+        clampWait(params.timeoutMs),
+        context?.signal
+      ),
     'events.next': async (params, context) => ({
       event: await running.nextEvent(
         {
@@ -832,6 +892,24 @@ export async function runDaemon(
         context?.signal
       ),
     }),
+    'paths.check': async (params) => {
+      if (
+        typeof params.cwd !== 'string' ||
+        !Array.isArray(params.paths) ||
+        params.paths.length > 50
+      )
+        throw new RequestError('bad-request', 'paths.check needs cwd and paths.')
+      return pathIndex.check(params)
+    },
+    'claims.wait': async (params, context) => {
+      if (typeof params.issue !== 'string' || !params.issue)
+        throw new RequestError('bad-request', 'claims.wait needs issue.')
+      return pathIndex.waitForRelease(
+        params.issue,
+        clampWait(params.timeoutMs),
+        context?.signal
+      )
+    },
     'notices.unseen': async (params) => {
       if (!params.executionId)
         throw new RequestError(
@@ -878,11 +956,16 @@ export async function runDaemon(
       log(error instanceof Error ? error.message : 'Machine enrollment failed.')
     )
   await running.start()
-  if (!quotaStop.signal.aborted) {
-    quotaTimer = setInterval(refreshQuota, USAGE_REFRESH_MS)
-    quotaTimer.unref()
+  const scheduleQuota = () => {
+    if (quotaStop.signal.aborted) return
     refreshQuota()
+    void quotaRefresh?.then(() => {
+      if (quotaStop.signal.aborted) return
+      quotaTimer = setTimeout(scheduleQuota, usageRefreshDelay())
+      quotaTimer.unref()
+    })
   }
+  scheduleQuota()
   const offlineTimer = setInterval(tickOffline, 30_000)
   offlineTimer.unref()
   stopOfflineSync = () => clearInterval(offlineTimer)

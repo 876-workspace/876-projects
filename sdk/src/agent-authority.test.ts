@@ -9,6 +9,31 @@ import {
   ROLE_CAPABILITIES,
 } from './agent-authority.js'
 
+describe('explicit capabilities', () => {
+  it('allows a worker to use a capability explicitly granted by the issuer', () => {
+    expect(
+      authorizeCapability({
+        role: 'worker',
+        capability: 'issue.update',
+        capabilities: ['issue.update'],
+      })
+    ).toEqual({ allowed: true })
+  })
+
+  it('honors a narrowed orchestrator grant', () => {
+    expect(
+      authorizeCapability({
+        role: 'orchestrator',
+        capability: 'goal.manage',
+        capabilities: ['issue.update'],
+      })
+    ).toEqual({
+      allowed: false,
+      reason: "role 'orchestrator' lacks capability 'goal.manage'",
+    })
+  })
+})
+
 describe('ROLE_CAPABILITIES', () => {
   it('gives the orchestrator every capability', () => {
     expect([...ROLE_CAPABILITIES.orchestrator].sort()).toEqual(

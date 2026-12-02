@@ -16,6 +16,7 @@ import type { DaemonApi } from './api.js'
 import { runDaemon, type RunningDaemon, type RunDaemonOptions } from './index.js'
 import type { Delivery, QueuedOp } from './outbox.js'
 import { writeProfilesConfig } from './profiles.js'
+import { ADMISSION_RECHECK_MS } from './queue.js'
 import { UsageLedger, normalizeLedgerRow } from './usage-ledger.js'
 import type { HostEnvironment } from '../env.js'
 
@@ -349,6 +350,7 @@ describe('daemon', () => {
       cwd: repo,
     })
     expect(second.state).toBe('queued')
+    expect((await client.call('status', {})).headroom?.maxWorkers).toBe(1)
     if (operation === 'remove') await rm(config)
     else await writeFile(config, JSON.stringify({ maxWorkers: 2 }))
     await until(() =>
@@ -357,6 +359,54 @@ describe('daemon', () => {
           op.executionId === 'agex_cap2' &&
           (op.body as { runtimeStatus?: string }).runtimeStatus === 'starting'
       )
+    )
+    expect((await client.call('status', {})).headroom?.maxWorkers).toBe(2)
+    await client.call('cancel', { executionId: 'agex_cap1' })
+  })
+
+  it('applies a lower worker limit before spawning a launch already in admission', async () => {
+    await mkdir(join(home, '.876'), { recursive: true })
+    const config = join(home, '.876', 'machine.json')
+    const { client } = await start({
+      maxWorkers: 2,
+      timing: {
+        ...TIMING,
+        admissionMs: ADMISSION_RECHECK_MS,
+        scanMs: ADMISSION_RECHECK_MS,
+      },
+    })
+    await client.call('launch', {
+      executionId: 'agex_running',
+      command: ['sleep', '30'],
+      env: {},
+      cwd: repo,
+    })
+    const session = api.session
+    api.session = async (executionId) => {
+      if (executionId === 'agex_waiting')
+        await writeFile(config, JSON.stringify({ maxWorkers: 1 }))
+      return session(executionId)
+    }
+    try {
+      expect(
+        await client.call('launch', {
+          executionId: 'agex_waiting',
+          command: [process.execPath, '-e', ''],
+          env: {},
+          cwd: repo,
+        })
+      ).toMatchObject({
+        state: 'queued',
+        queuedReason: '1 workers running, this machine allows 1',
+      })
+      expect(updates('starting').map((op) => op.executionId)).not.toContain(
+        'agex_waiting'
+      )
+    } finally {
+      await client.call('cancel', { executionId: 'agex_running' })
+    }
+    await until(() =>
+      updates('starting').some((op) => op.executionId === 'agex_waiting')
     )
   })
 
@@ -374,7 +424,10 @@ describe('daemon', () => {
     await first.daemon.stop()
     daemons = []
     meminfo = 'MemAvailable: 8388608 kB'
-    await start({ maxWorkers: 1 })
+    await start({
+      maxWorkers: 1,
+      timing: { ...TIMING, admissionMs: ADMISSION_RECHECK_MS },
+    })
     await until(() =>
       api.delivered.some(
         (op) =>
@@ -408,7 +461,7 @@ describe('daemon', () => {
     await until(() => updates('lost').length > 0)
     expect(updates('lost')[0]!.body).toMatchObject({ endReason: 'lost' })
     expect((reports()[0]!.body as { title: string }).title).toBe(
-      'Recovery report (synthetic): ended while the daemon was not running'
+      'Recovery report (synthetic): process ended while the daemon was not running'
     )
   })
 
@@ -512,7 +565,7 @@ describe('daemon', () => {
         },
         reader: async () => {
           readerCalls += 1
-          return [row]
+          return { status: 'read', rows: [row] }
         },
       },
     })

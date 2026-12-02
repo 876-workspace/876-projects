@@ -10,6 +10,7 @@ import {
   executionRulesSchema,
   upsertCleanupReceiptInputSchema,
   runFinalizeInputSchema,
+  delegationRoleSchema,
 } from '@876/projects/contracts'
 import { AGENT_END_REASONS, END_CLASSES } from '@876/projects/agent-end-reason'
 import { planContentPatchSchema } from '@876/projects/contracts'
@@ -252,6 +253,10 @@ export const issueDelegationTokenBodySchema = z.strictObject({
     .array(z.string().trim().min(1).max(120))
     .max(60)
     .nullable()
+    .optional(),
+  additionalCapabilities: z
+    .array(z.string().trim().min(1).max(120))
+    .max(60)
     .optional(),
   briefId: z.string().trim().min(1).nullable().optional(),
   phaseId: z.string().trim().min(1).nullable().optional(),
@@ -1192,17 +1197,13 @@ export const joinBriefAttemptBodySchema = z.strictObject({
   correction: requiredText(200).nullish(),
   identity: briefAttemptIdentitySchema.optional(),
   allowOpenDecisions: z.boolean().optional(),
+  /** Issue claim details: which account and machine run the work, where, and whether to share a claimed Issue. */
+  accountLabel: requiredText(200).optional(),
+  machineId: requiredText(200).optional(),
+  repository: requiredText(300).optional(),
+  branch: requiredText(300).optional(),
+  join: z.boolean().optional(),
 })
-
-export const DELEGATION_ROLES = [
-  'implementer',
-  'researcher',
-  'reviewer',
-  'verifier',
-  'planner',
-  'documenter',
-] as const
-export const delegationRoleSchema = z.enum(DELEGATION_ROLES)
 
 export const delegationTargetBodySchema = z.strictObject({
   profile: requiredText(100).optional(),
@@ -1228,6 +1229,14 @@ export const createDelegationBodySchema = z
     continuationNote: z.string().trim().min(1).max(10000).optional(),
     clientRequestId: requiredText(200).optional(),
     allowOpenDecisions: z.boolean().optional(),
+    /** Issue claim details: which account and machine run the work, where, and whether to share a claimed Issue. */
+    accountLabel: requiredText(200).optional(),
+    /** Name teammates see on the worker's Issue claim; the claim's owner user is the caller. */
+    holderName: requiredText(200).optional(),
+    machineId: requiredText(200).optional(),
+    repository: requiredText(300).optional(),
+    branch: requiredText(300).optional(),
+    join: z.boolean().optional(),
   })
   .refine((data) => Boolean(data.task || data.briefId), {
     message: 'Provide task or briefId when creating a delegation.',

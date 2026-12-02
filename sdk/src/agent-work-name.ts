@@ -5,7 +5,8 @@
  */
 
 // Excludes technical terms shaped like issue keys: "UTF-8 fix" is not "Fix".
-const KEY = String.raw`(?!(?:GPT|UTF|SHA|HTTP|HTTPS|TLS|SSL|ES|ISO|RFC|MD|IPV|OAUTH|MP|PDF|WCAG)-)[A-Z][A-Z0-9]*-\d+(?![\w.])`
+export const ISSUE_KEY_PATTERN = String.raw`\b(?!(?:GPT|UTF|SHA|HTTP|HTTPS|TLS|SSL|ES|ISO|RFC|MD|IPV|OAUTH|MP|PDF|WCAG)-)[A-Z][A-Z0-9]*-\d+\b(?!\.\d)`
+const KEY = String.raw`${ISSUE_KEY_PATTERN}(?!\.)`
 const LEADING_KEYS = new RegExp(
   String.raw`^\s*(?:${KEY}\s*[,&+/]?\s*)+(?:[:\-–—·|]\s*)?`
 )

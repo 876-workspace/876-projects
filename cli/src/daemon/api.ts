@@ -28,6 +28,19 @@ import {
   type UpdateVerificationInput,
   type Verification,
 } from '@876/projects'
+import type {
+  AcknowledgeExecutionRequest,
+  ClaimExecutionRequest,
+  ClaimResult,
+  ExecutionBoard,
+  ExecutionRequest,
+  FinishExecutionRequest,
+  PathCheckInput,
+  PathCheckResult,
+  PostExecutionRequest,
+  ReleaseExecutionRequest,
+} from '@876/projects'
+import type { PathIndex } from '@876/projects/path-claims'
 import type { ServiceCredential } from '@876/projects/shared/core/service-auth/client'
 
 import { cliClientIdentity } from '../version.js'
@@ -49,6 +62,8 @@ import {
 } from './taps/observer-tokens.js'
 
 const READ_TIMEOUT_MS = 3000
+/** An edit waits on this call, and the hook gives up after one second. */
+const PATH_CHECK_TIMEOUT_MS = 700
 const WRITE_TIMEOUT_MS = 15_000
 const OBSERVER_TOKEN_TTL_SECONDS = 6 * 3600
 const OBSERVER_TOKEN_REFRESH_MARGIN_SECONDS = 5 * 60
@@ -100,8 +115,49 @@ export type DaemonApi = {
     repositories: { id: string; url: string | null }[]
     commands?: MachineCommand[]
     acceptedT3Executions?: AcceptedT3Execution[]
+    claimsVersion?: string
   }>
+  /** The server's verdict for an edit; made once per session per unclaimed path. */
+  pathCheck?(
+    sessionId: string,
+    input: PathCheckInput
+  ): Promise<PathCheckResult | null>
+  /** Every claim and uncommitted checkout this user may see, redacted for them. */
+  pathIndex?(): Promise<PathIndex | null>
   drainMachine?(machine: string, draining: boolean): Promise<boolean>
+  /** Every open execution request by machine, as this user may see them; null when unreachable. */
+  executionBoard?(): Promise<ExecutionBoard | null>
+  /** Execution requests: the shared board's admission calls, made with the machine credential. */
+  executionRequests?: {
+    post(
+      machineId: string,
+      credential: string,
+      body: PostExecutionRequest
+    ): Promise<ExecutionRequest>
+    claim(
+      machineId: string,
+      credential: string,
+      body: ClaimExecutionRequest
+    ): Promise<ClaimResult>
+    acknowledge(
+      machineId: string,
+      credential: string,
+      key: string,
+      body: AcknowledgeExecutionRequest
+    ): Promise<boolean>
+    release(
+      machineId: string,
+      credential: string,
+      key: string,
+      body: ReleaseExecutionRequest
+    ): Promise<boolean>
+    finish(
+      machineId: string,
+      credential: string,
+      key: string,
+      body: FinishExecutionRequest
+    ): Promise<boolean>
+  }
   /** Sends a cleanup report with the machine credential; completes the command it answers. */
   cleanupReport?(
     machineId: string,
@@ -116,6 +172,8 @@ export type DaemonApi = {
   /** Asks every machine that ran the Run's Executions for a cleanup pass. */
   runCleanup?(runId: string): Promise<MachineCommand[]>
   activity?(executionId: string, text: string, running: boolean): Promise<void>
+  /** Ends an execution no daemon owns, on the server. Null when it is absent or already ended. */
+  endUnowned?(executionId: string, summary: string): Promise<boolean | null>
   session(executionId: string): Promise<AgentSession | null>
   /** Distinguishes an absent Execution (not_found) from transient/auth/network errors (unreadable). */
   sessionLookup?(executionId: string): Promise<SessionLookupResult>
@@ -314,6 +372,7 @@ export function createDaemonApi(
         repositories: { id: string; url: string | null }[]
         commands?: MachineCommand[]
         acceptedT3Executions?: AcceptedT3Execution[]
+        claimsVersion?: string
       }>(
         `/delivery/machines/${encodeURIComponent(machineId)}/heartbeat`,
         body,
@@ -323,6 +382,85 @@ export function createDaemonApi(
       if (result.error)
         throw new Error(`Machine heartbeat: ${result.error.message}`)
       return result.data
+    },
+    async pathCheck(sessionId, input) {
+      const result = await http.post<PathCheckResult>(
+        `/delivery/agent-sessions/${encodeURIComponent(sessionId)}/path-check`,
+        input,
+        AbortSignal.timeout(PATH_CHECK_TIMEOUT_MS)
+      )
+      return result.error ? null : result.data
+    },
+    async pathIndex() {
+      const result = await http.get<PathIndex>(
+        '/delivery/issue-claims/index',
+        read()
+      )
+      return result.error ? null : result.data
+    },
+    async executionBoard() {
+      const result = await http.get<ExecutionBoard>(
+        '/delivery/execution-requests',
+        read()
+      )
+      return result.error ? null : result.data
+    },
+    executionRequests: {
+      async post(machineId, credential, body) {
+        const result = await http.post<ExecutionRequest>(
+          `/delivery/machines/${encodeURIComponent(machineId)}/execution-requests`,
+          body,
+          AbortSignal.timeout(WRITE_TIMEOUT_MS),
+          { 'x-876-machine-token': credential }
+        )
+        if (result.error)
+          throw new Error(`Execution request: ${result.error.message}`)
+        return result.data
+      },
+      async claim(machineId, credential, body) {
+        const result = await http.post<ClaimResult>(
+          `/delivery/machines/${encodeURIComponent(machineId)}/execution-requests/claim`,
+          body,
+          AbortSignal.timeout(WRITE_TIMEOUT_MS),
+          { 'x-876-machine-token': credential }
+        )
+        if (result.error)
+          throw new Error(`Execution request claim: ${result.error.message}`)
+        return result.data
+      },
+      async acknowledge(machineId, credential, key, body) {
+        const result = await http.post<{ acknowledged: boolean }>(
+          `/delivery/machines/${encodeURIComponent(machineId)}/execution-requests/${encodeURIComponent(key)}/acknowledge`,
+          body,
+          AbortSignal.timeout(WRITE_TIMEOUT_MS),
+          { 'x-876-machine-token': credential }
+        )
+        if (result.error)
+          throw new Error(`Execution request acknowledge: ${result.error.message}`)
+        return result.data.acknowledged
+      },
+      async release(machineId, credential, key, body) {
+        const result = await http.post<{ released: boolean }>(
+          `/delivery/machines/${encodeURIComponent(machineId)}/execution-requests/${encodeURIComponent(key)}/release`,
+          body,
+          AbortSignal.timeout(WRITE_TIMEOUT_MS),
+          { 'x-876-machine-token': credential }
+        )
+        if (result.error)
+          throw new Error(`Execution request release: ${result.error.message}`)
+        return result.data.released
+      },
+      async finish(machineId, credential, key, body) {
+        const result = await http.post<{ finished: boolean }>(
+          `/delivery/machines/${encodeURIComponent(machineId)}/execution-requests/${encodeURIComponent(key)}/finish`,
+          body,
+          AbortSignal.timeout(WRITE_TIMEOUT_MS),
+          { 'x-876-machine-token': credential }
+        )
+        if (result.error)
+          throw new Error(`Execution request finish: ${result.error.message}`)
+        return result.data.finished
+      },
     },
     async drainMachine(machine, draining) {
       const result = await http.post(
@@ -376,6 +514,17 @@ export function createDaemonApi(
         },
         AbortSignal.timeout(WRITE_TIMEOUT_MS)
       )
+    },
+    async endUnowned(executionId, summary) {
+      const result = await http.post(
+        DAEMON_ENDPOINTS.endSession(executionId),
+        { outcome: 'cancelled', endReason: 'canceled', summary, onlyUnowned: true },
+        AbortSignal.timeout(WRITE_TIMEOUT_MS)
+      )
+      if (!result.error) return true
+      return ['agent-sessions/not-found', 'agent-sessions/ended'].includes(result.error.code ?? '')
+        ? null
+        : false
     },
     async session(executionId) {
       return (await http.session(executionId, read())).data

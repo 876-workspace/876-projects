@@ -1,5 +1,6 @@
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
+import { validateRecordWriting } from '../../platform/record-writing.js'
 import {
   nowUnixSeconds,
   nullableToDbUnixSeconds,
@@ -463,7 +464,8 @@ async function resolveProject(tenantId: string, projectId: string) {
 export async function listGoals(
   organizationId: string,
   projectId: string,
-  status?: string
+  status?: string,
+  q?: string
 ): Promise<ServiceResult<SerializedGoal[]>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
@@ -471,7 +473,12 @@ export async function listGoals(
   if (project.error) return { data: null, error: project.error }
   return {
     data: (
-      await repository.listGoals(resolved.tenant.id, project.project.id, status)
+      await repository.listGoals(
+        resolved.tenant.id,
+        project.project.id,
+        status,
+        q
+      )
     ).map(serializeGoal),
     error: null,
   }
@@ -502,6 +509,8 @@ export async function createGoal(
   if (resolved.error) return { data: null, error: resolved.error }
   const project = await resolveProject(resolved.tenant.id, body.projectId)
   if (project.error) return { data: null, error: project.error }
+  const writing = validateRecordWriting('goal', { ...body, title: body.name })
+  if (writing.error) return { data: null, error: writing.error }
   if (
     await repository.retrieveGoalByKey(
       resolved.tenant.id,
@@ -529,7 +538,13 @@ export async function createGoal(
   }
   const parentGoalId = data.parentGoalId
   if (parentGoalId === null)
-    return { data: serializeGoal(await repository.createGoal(data)), error: null }
+    return {
+      data: {
+        ...serializeGoal(await repository.createGoal(data)),
+        ...writing.fields,
+      },
+      error: null,
+    }
 
   return repository.transaction(async ({ client }) => {
     await repository.lockGoalHierarchy(client, data.projectId)
@@ -538,7 +553,7 @@ export async function createGoal(
     )
       return { data: null, error: getError('projects/invalid-parent-goal') }
     const row = await repository.createGoal(data, client)
-    return { data: serializeGoal(row), error: null }
+    return { data: { ...serializeGoal(row), ...writing.fields }, error: null }
   })
 }
 
@@ -611,6 +626,8 @@ export async function updateGoal(
   const existing = await repository.retrieveGoal(tenantId, id, options?.client)
   if (!existing)
     return { data: null, error: getError('projects/goal-not-found') }
+  const writing = validateRecordWriting('goal', { ...body, title: body.name })
+  if (writing.error) return { data: null, error: writing.error }
   const timestamp = now()
   const updateData = {
     ...body,
@@ -635,7 +652,7 @@ export async function updateGoal(
   }
   const persist = async (client?: repository.WorkStructureTransaction) => {
     const row = await repository.updateGoal(tenantId, id, updateData, client)
-    return { data: serializeGoal(row), error: null }
+    return { data: { ...serializeGoal(row), ...writing.fields }, error: null }
   }
 
   const { parentGoalId } = body

@@ -1135,12 +1135,15 @@ export function createDeliveryResource(
       input: ListProjectDecisionsInput = {},
       options: RequestOptions = {}
     ) {
-      const status = input.status?.length ? input.status.join(',') : undefined
+      const query = new URLSearchParams()
+      if (input.status?.length) query.set('status', input.status.join(','))
+      if (input.q) query.set('q', input.q)
+      const search = query.toString()
       return request(
         runtime,
         {
           method: 'GET',
-          path: `${base(organizationId)}/projects/${encodeURIComponent(projectId)}/decisions${status ? `?status=${encodeURIComponent(status)}` : ''}`,
+          path: `${base(organizationId)}/projects/${encodeURIComponent(projectId)}/decisions${search ? `?${search}` : ''}`,
           signal: options.signal,
         },
         decisionInboxListSchema

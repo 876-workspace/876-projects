@@ -1,7 +1,8 @@
 import { serveStdio } from '@modelcontextprotocol/server/stdio'
 
 import { mcpClientIdentity, mcpStaleBuildWarning } from './build-info.js'
-import { loadConfig } from './config.js'
+import { loadConfig, missingUserNote } from './config.js'
+import { setIdentityNote } from './format.js'
 import { DelegationError, resolveDelegationPrincipal } from './principal.js'
 import {
   buildLabel,
@@ -31,6 +32,9 @@ async function main() {
     }
     throw error
   }
+  const userNote = missingUserNote(config)
+  setIdentityNote(userNote)
+  if (userNote) console.error(`876 Projects MCP: ${userNote}`)
 
   // Stops after answering once a newer build is installed; the harness
   // relaunches the server on that build (PROJ-228).

@@ -29,7 +29,6 @@ import {
 } from '@876/projects/agent-lineage'
 
 import type { AgentSession, ExecutionReport } from '@876/projects'
-import type { ProbeTokens } from './usage-probe.js'
 
 import { catalogHarnessKey } from '../harness.js'
 import type { HookEvent, HookHarness } from '../integration/hook-normalize.js'
@@ -63,6 +62,13 @@ import {
   type ExitClassification,
   type OomTarget,
 } from './classify.js'
+import {
+  NO_ROUND,
+  type AdmissionRound,
+  type PostableLaunch,
+  type ServerAdmission,
+} from './admission-board.js'
+import { requestExitClass } from './request-exit-class.js'
 import { queueHeartbeats, HEARTBEAT_MS } from './heartbeat.js'
 import { identifySession } from './resume.js'
 import { findTranscript } from './session-artifacts.js'
@@ -100,8 +106,20 @@ import {
 } from './observer.js'
 import { buildRecoveryReport, recoverySourceRef } from './recovery-report.js'
 import { recordLaunchedHarnessModel } from './preflight.js'
-import { dropPartialFirstLine, isEight76RefusalLine } from '../end-reason.js'
+import {
+  dropPartialFirstLine,
+  isEight76RefusalLine,
+  isTracingLine,
+} from '../end-reason.js'
 import { parseHarnessEnd, type QuotaParse } from './quota-parsers.js'
+import {
+  formatAccountQuotaDetail,
+  normalizeLaunchHarness,
+  parseIsoMs,
+  routeScopeMatchesWorker,
+  waitReasonFor,
+  type AccountQuotaChecker,
+} from './wait-health.js'
 import { hostEnvironmentFromProcess } from '../env.js'
 import type { HarnessId } from '../harness.js'
 import {
@@ -179,6 +197,10 @@ export type EngineTiming = {
   retainMs: number
   /** How long a queued launch keeps waiting when an --after dependency cannot be read from the server. */
   dependencyUnreadableMs: number
+  /** How often a running managed worker checks its account's quota cache. */
+  quotaPollMs: number
+  /** How often scan() re-checks server-live sessions on this machine for dead PIDs. */
+  orphanReconcileMs: number
 }
 export const DEFAULT_TIMING: EngineTiming = {
   pollMs: 2000,
@@ -195,6 +217,8 @@ export const DEFAULT_TIMING: EngineTiming = {
   reportStableMs: 60_000,
   retainMs: 24 * 3_600_000,
   dependencyUnreadableMs: 10 * 60_000,
+  quotaPollMs: 15_000,
+  orphanReconcileMs: 60_000,
 }
 
 /**
@@ -263,6 +287,8 @@ export type EngineOptions = {
   /** Reads /proc/pressure/memory; tests inject it. */
   readPressure?: () => Promise<string>
   heavyIdleFloorMb?: () => Promise<number>
+  /** The shared execution board: the server claims capacity before this machine's own checks. */
+  admission?: ServerAdmission
   /** Most memory one worker's scope may use (systemd MemoryMax); unset leaves it uncapped. */
   workerMemoryMaxMb?: number
   /**
@@ -311,6 +337,8 @@ export type EngineOptions = {
     outputTail: string
   ) => Promise<void>
   onModelTurnSucceeded?: (entry: Entry, observedAt: number) => Promise<void>
+  /** Checks whether a running worker's account+bucket hit its quota limit. */
+  checkAccountQuota?: AccountQuotaChecker
   tap?: EngineTapOptions
   /** Resolves an external T3 thread id by cwd for T3-hosted child processes. */
   resolveT3Thread?: (cwd: string) => Promise<string | null>
@@ -339,6 +367,22 @@ function isRemoteSessionTerminal(session: AgentSession): boolean {
     (session.processStatus != null &&
       TERMINAL_REMOTE_STATUSES.has(session.processStatus))
   )
+}
+
+export type AdmissionWaitResult = {
+  state: 'queued' | 'running' | 'ended' | 'unknown'
+  /** The last reason the launch waited, while it is still queued. */
+  reason: string | null
+}
+
+/** Maps the machine's own refusal text to the board's reason code. */
+export function localReasonCode(
+  reason: string
+): 'MEMORY_PRESSURE' | 'MACHINE_AT_CAPACITY' | 'INSUFFICIENT_MEMORY' | 'DEPENDENCY_PENDING' {
+  if (reason.startsWith('waiting for')) return 'DEPENDENCY_PENDING'
+  if (reason.startsWith('memory pressure')) return 'MEMORY_PRESSURE'
+  if (/workers? running/.test(reason)) return 'MACHINE_AT_CAPACITY'
+  return 'INSUFFICIENT_MEMORY'
 }
 
 type DepLookup =
@@ -454,7 +498,21 @@ export class Engine {
   private readonly markingObserverRefused = new Set<string>()
   private readonly retrying = new Set<string>()
   private readonly modelRecorded = new Map<string, Promise<void>>()
-  private readonly startupEvidence = new Map<string, QuotaParse>()
+  private readonly liveEvidence = new Map<
+    string,
+    { parsed: QuotaParse; startup: boolean; detectedAt: number }
+  >()
+  /** Latest real worker activity timestamp (ms) per running entry. */
+  private readonly lastActivityAt = new Map<string, number>()
+  /** Latest successful model turn timestamp (Unix seconds) per running entry. */
+  private readonly lastModelSuccessAt = new Map<string, number>()
+  /** Run log file stat snapshots used to track live log activity and avoid redundant reads. */
+  private readonly lastLogStat = new Map<
+    string,
+    { size: number; mtimeMs: number; unchangedPolls: number }
+  >()
+  private readonly pollingQuota = new Map<string, number>()
+  private lastOrphanReconcileAt = 0
   /** Entries whose run log has shown a JSON harness event; a truncated tail never resets it. */
   private readonly sawHarnessEvent = new Set<string>()
   /** Workers seen changing files or writing their report, whether or not they reached 876. */
@@ -498,6 +556,13 @@ export class Engine {
   private stopped = false
 
   private maxWorkers: number | undefined
+  /** Server reservations held by queued or just-started entries, by entry id. */
+  private readonly serverLeases = new Map<string, string>()
+  private renewingBoard = false
+  private admissionWaiters: {
+    executionId: string
+    resolve: (result: AdmissionWaitResult) => void
+  }[] = []
 
   constructor(private readonly options: EngineOptions) {
     this.state = options.state
@@ -931,7 +996,11 @@ export class Engine {
     every(timing.scanMs, () => this.scan())
     every(timing.heartbeatMs, () =>
       queueHeartbeats(
-        this.entries(),
+        this.entries().filter(
+          (entry) =>
+            !this.stoppingEntries.has(entry.id) &&
+            !this.liveEvidence.has(entry.id)
+        ),
         this.options.outbox,
         (entry) => this.scheduleUsageCapture(entry),
         ++this.heartbeatTicks,
@@ -941,6 +1010,7 @@ export class Engine {
     every(timing.admissionMs, () => this.admitQueued())
     every(1000, () => this.options.outbox.flush())
     await this.scan()
+    this.lastOrphanReconcileAt = this.now()
     await this.reconcileOrphanedSessions()
   }
 
@@ -968,6 +1038,12 @@ export class Engine {
         pidStartTime?: string | null
         updatedAt?: string | null
       }
+      const pidStartTime =
+        typeof runtimeMeta.pidStartTime === 'string'
+          ? runtimeMeta.pidStartTime
+          : typeof runtime.metadata?.pidStartTime === 'string'
+            ? runtime.metadata.pidStartTime
+            : null
       const pid =
         typeof runtime.pid === 'number' &&
         Number.isInteger(runtime.pid) &&
@@ -975,12 +1051,16 @@ export class Engine {
           ? runtime.pid
           : null
       if (pid !== null) {
-        if (await isProcessAlive(pid, runtimeMeta.pidStartTime ?? null))
+        if (await isProcessAlive(pid, pidStartTime))
           continue
       } else {
+        const isManagedConnected =
+          session.processStatus === 'connected' &&
+          (session.processAuthority ?? runtime.authority) === 'projects'
         if (
           session.processStatus !== 'starting' &&
-          session.processStatus !== 'running'
+          session.processStatus !== 'running' &&
+          !isManagedConnected
         )
           continue
         const refTs = Date.parse(runtimeMeta.updatedAt ?? session.startedAt)
@@ -989,7 +1069,7 @@ export class Engine {
       await this.recoverLostEntry({
         id: `lost:${session.id}`,
         pid,
-        startTime: runtimeMeta.pidStartTime ?? null,
+        startTime: pidStartTime,
         executionId: session.id,
         parentExecutionId: session.parentId ?? null,
         briefId: session.briefId ?? null,
@@ -1092,6 +1172,11 @@ export class Engine {
     this.trackedDescendants.clear()
     this.seenDescendantPids.clear()
     this.envChecked.clear()
+    this.liveEvidence.clear()
+    this.lastActivityAt.clear()
+    this.lastModelSuccessAt.clear()
+    this.lastLogStat.clear()
+    this.pollingQuota.clear()
     for (const runner of this.taps.values()) {
       void runner.stop({ endClass: 'killed', at: this.now() })
     }
@@ -1514,7 +1599,18 @@ export class Engine {
     if (tapRuntime) this.launchTapRuntime.set(id, tapRuntime)
     await this.record({ type: 'launch.requested', id, entry })
     await this.refreshMaxWorkers()
-    await this.admitEntry(entry)
+    const queued = this.entries().filter(
+      (other) =>
+        other.phase === 'queued' && other.launch && !this.spawning.has(other.id)
+    )
+    const round = await this.boardRound(queued, new Map())
+    for (const other of queued) {
+      if (other.id === entry.id || !other.executionId) continue
+      if (round?.verdict(other.executionId).kind === 'granted') {
+        await this.admitEntry(other, undefined, round)
+      }
+    }
+    await this.admitEntry(entry, undefined, round)
     const current = this.state.entries[id]!
     return {
       accepted: true,
@@ -1524,25 +1620,6 @@ export class Engine {
         ? { queuedReason: this.queuedReason.get(id) }
         : {}),
     }
-  }
-
-  async recordProbeUsage(executionId: string, tokens: ProbeTokens) {
-    const id = `probe:${crypto.randomUUID()}`
-    await this.options.outbox.enqueue(id, executionId, {
-      kind: 'usage',
-      body: {
-        observations: [
-          {
-            ...tokens,
-            source: 'probe',
-            sourceEventId: id,
-            quality: 'reported',
-            observedAt: Math.floor(this.now() / 1000),
-          },
-        ],
-      },
-    })
-    await this.options.outbox.flush()
   }
 
   /** Called only after an owned startup attempt has exited. */
@@ -1563,7 +1640,11 @@ export class Engine {
     this.modelRecorded.delete(entry.id)
     this.pollingStartup.delete(entry.id)
     this.pollingSession.delete(entry.id)
-    this.startupEvidence.delete(entry.id)
+    this.pollingQuota.delete(entry.id)
+    this.liveEvidence.delete(entry.id)
+    this.lastActivityAt.delete(entry.id)
+    this.lastModelSuccessAt.delete(entry.id)
+    this.lastLogStat.delete(entry.id)
     this.endedRemoteDeps.delete(executionId)
     this.sawHarnessEvent.delete(entry.id)
     this.worked.delete(entry.id)
@@ -1751,12 +1832,20 @@ export class Engine {
   }
 
   async admitQueued() {
-    if (this.stopped || this.options.machine?.isDraining) return
+    if (this.stopped) return
     await this.refreshMaxWorkers()
-    const queued = this.entries().filter(
-      (entry) => entry.phase === 'queued' && entry.launch
-    )
-    if (queued.length === 0) return
+    const queued = this.options.machine?.isDraining
+      ? []
+      : this.entries().filter(
+          (entry) =>
+            entry.phase === 'queued' &&
+            entry.launch &&
+            !this.spawning.has(entry.id)
+        )
+    if (queued.length === 0) {
+      await this.renewBoardLeases()
+      return
+    }
     // Deduplicate and resolve all remote --after dependencies once in parallel
     // without holding any admission lock across network I/O.
     const remoteIds = new Set<string>()
@@ -1765,16 +1854,185 @@ export class Engine {
         if (!this.byExecution(depId)) remoteIds.add(depId)
     const prefetched = await this.resolveRemoteDependencies([...remoteIds])
     if (this.stopped || this.options.machine?.isDraining) return
+    const round = await this.boardRound(queued, prefetched)
     for (const entry of queued) {
       if (this.stopped || this.options.machine?.isDraining) return
       if (entry.phase !== 'queued' || !entry.launch) continue
-      await this.admitEntry(entry, prefetched)
+      await this.admitEntry(entry, prefetched, round)
     }
+  }
+
+  private async boardCapacityAndLive() {
+    const [availableMb, dead, pressure] = await Promise.all([
+      availableMemoryMb(this.options.readMeminfo),
+      this.deadWorkerEntries(),
+      memoryPressure(this.options.readPressure),
+    ])
+    const live = this.entries()
+      .filter(
+        (entry) =>
+          entry.managed &&
+          entry.executionId &&
+          this.isRunningWorker(entry) &&
+          !dead.has(entry)
+      )
+      .map((entry) => ({
+        key: entry.executionId!,
+        pid: entry.pid,
+        startTime: entry.startTime,
+      }))
+    return {
+      capacity: {
+        maxWorkers: this.maxWorkers ?? 256,
+        availableMb,
+        pressure,
+      },
+      live,
+    }
+  }
+
+  /** Renews board leases for live workers while the queue is empty or draining. */
+  private async renewBoardLeases(): Promise<void> {
+    const admission = this.options.admission
+    if (!admission || this.renewingBoard) return
+    const hasRunning = this.entries().some(
+      (entry) =>
+        entry.managed && entry.executionId && this.isRunningWorker(entry)
+    )
+    if (!hasRunning) return
+    this.renewingBoard = true
+    try {
+      const { capacity, live } = await this.boardCapacityAndLive()
+      if (live.length === 0 || this.stopped) return
+      await admission.renew({ capacity, live })
+    } finally {
+      this.renewingBoard = false
+    }
+  }
+
+  /** Posts the queued launches to the shared board and takes one claim round; null when the server cannot answer. */
+  private async boardRound(
+    queued: readonly Entry[],
+    remote: ReadonlyMap<string, DepLookup>
+  ): Promise<AdmissionRound | null> {
+    const admission = this.options.admission
+    if (!admission) return null
+    const launches: PostableLaunch[] = []
+    const holds: {
+      key: string
+      code: 'DEPENDENCY_PENDING'
+      detail: string
+    }[] = []
+    for (const entry of queued) {
+      const launch = entry.launch
+      if (
+        !entry.executionId ||
+        !launch?.runId ||
+        !entry.parentExecutionId ||
+        !entry.briefId
+      )
+        continue
+      launches.push({
+        key: entry.executionId,
+        runId: launch.runId,
+        parentExecutionId: entry.parentExecutionId,
+        briefId: entry.briefId,
+        memoryMb: launch.minMemoryMb,
+        after: [...launch.after],
+        accountRef: launch.accountRef ?? null,
+      })
+      // A dependency not yet looked up is judged by admitEntry; judging it here would start its unreadable clock.
+      const known = launch.after.every(
+        (depId) => this.byExecution(depId) || remote.has(depId)
+      )
+      const deps = known ? this.evaluateDependencies(entry, remote) : null
+      if (deps?.status === 'wait')
+        holds.push({
+          key: entry.executionId,
+          code: 'DEPENDENCY_PENDING',
+          detail: deps.reason,
+        })
+    }
+    if (launches.length === 0) {
+      await this.renewBoardLeases()
+      return null
+    }
+    const { capacity, live } = await this.boardCapacityAndLive()
+    return admission.round({
+      launches,
+      capacity,
+      live,
+      holds,
+    })
+  }
+
+  /**
+   * Resolves when the launch for `executionId` has started, ended, or the wait
+   * runs out. The daemon holds the wait; the caller makes no model turn.
+   */
+  waitAdmitted(
+    executionId: string,
+    timeoutMs: number,
+    signal?: AbortSignal
+  ): Promise<AdmissionWaitResult> {
+    const current = () => this.admissionState(executionId)
+    const now = current()
+    if (now.state !== 'queued' || timeoutMs <= 0 || signal?.aborted)
+      return Promise.resolve(now)
+    return new Promise((resolve) => {
+      const waiter = {
+        executionId,
+        resolve: (result: AdmissionWaitResult) => {
+          clearTimeout(timer)
+          signal?.removeEventListener('abort', onAbort)
+          this.admissionWaiters = this.admissionWaiters.filter(
+            (item) => item !== waiter
+          )
+          resolve(result)
+        },
+      }
+      const onAbort = () => waiter.resolve(current())
+      const timer = setTimeout(() => waiter.resolve(current()), timeoutMs)
+      signal?.addEventListener('abort', onAbort, { once: true })
+      this.admissionWaiters.push(waiter)
+    })
+  }
+
+  private admissionState(executionId: string): AdmissionWaitResult {
+    const entry = this.byExecution(executionId)
+    if (!entry) return { state: 'unknown', reason: null }
+    if (entry.phase === 'queued')
+      return { state: 'queued', reason: this.queuedReason.get(entry.id) ?? null }
+    if (entry.phase === 'running')
+      return { state: 'running', reason: null }
+    return { state: 'ended', reason: entry.exit?.detail ?? null }
+  }
+
+  private notifyAdmission(entry: Entry) {
+    if (!entry.executionId || this.admissionWaiters.length === 0) return
+    const state = this.admissionState(entry.executionId)
+    if (state.state === 'queued') return
+    for (const waiter of [...this.admissionWaiters])
+      if (waiter.executionId === entry.executionId) waiter.resolve(state)
+  }
+
+  /** The machine's own refusal of a reservation puts the request back in line. */
+  private async declineGrant(entry: Entry, reason: string) {
+    const leaseId = this.serverLeases.get(entry.id)
+    if (!leaseId || !entry.executionId) return
+    this.serverLeases.delete(entry.id)
+    await this.options.admission?.release(
+      entry.executionId,
+      leaseId,
+      localReasonCode(reason),
+      reason
+    )
   }
 
   private async admitEntry(
     entry: Entry,
-    prefetchedRemote?: ReadonlyMap<string, DepLookup>
+    prefetchedRemote?: ReadonlyMap<string, DepLookup>,
+    round: AdmissionRound | null = null
   ) {
     if (this.stopped || this.options.machine?.isDraining) return
     if (entry.phase !== 'queued' || !entry.launch) return
@@ -1817,6 +2075,24 @@ export class Engine {
           continue
         }
 
+        const verdict = (round ?? NO_ROUND).verdict(entry.executionId ?? '')
+        if (verdict.kind === 'ended') {
+          await this.cancel(
+            entry.executionId!,
+            `Execution request ${verdict.state}`
+          )
+          return
+        }
+        if (verdict.kind === 'wait') {
+          await this.setQueuedReason(
+            entry,
+            `${verdict.code}: ${verdict.detail}`
+          )
+          continue
+        }
+        if (verdict.kind === 'granted')
+          this.serverLeases.set(entry.id, verdict.leaseId)
+
         const [availableMb, deadWorkers, pressure, heavyIdleFloorMb] =
           await Promise.all([
             availableMemoryMb(this.options.readMeminfo),
@@ -1835,6 +2111,7 @@ export class Engine {
           heavyIdleFloorMb
         )
         if (!capacity.admit) {
+          await this.declineGrant(entry, capacity.reason)
           await this.setQueuedReason(entry, capacity.reason)
           continue
         }
@@ -1887,6 +2164,7 @@ export class Engine {
           heavyIdleFloorMb
         )
         if (!recheckCap.admit) {
+          await this.declineGrant(entry, recheckCap.reason)
           await this.setQueuedReason(entry, recheckCap.reason)
           continue
         }
@@ -1896,6 +2174,7 @@ export class Engine {
         } finally {
           this.spawning.delete(entry.id)
         }
+        await this.acknowledgeGrant(entry)
         return
       } while (
         this.admitEntryAgain.has(entry.id) &&
@@ -1906,6 +2185,30 @@ export class Engine {
     } finally {
       this.admittingEntries.delete(entry.id)
       this.admitEntryAgain.delete(entry.id)
+    }
+  }
+
+  /** The reservation is acknowledged only once the process has really started. */
+  private async acknowledgeGrant(entry: Entry) {
+    const leaseId = this.serverLeases.get(entry.id)
+    if (!leaseId || !entry.executionId) return
+    if (entry.phase !== 'running' || entry.pid === null) {
+      // The launch did not start (the machine's checks refused it, or it died): back in line.
+      if (entry.phase === 'queued')
+        await this.declineGrant(entry, 'the machine declined to start it')
+      return
+    }
+    const acknowledged = await this.options.admission?.acknowledge(
+      entry.executionId,
+      leaseId,
+      'running',
+      { pid: entry.pid, startTime: entry.startTime ?? '' }
+    )
+    if (acknowledged === false) {
+      this.serverLeases.delete(entry.id)
+      this.options.log(
+        `warning: the server no longer held ${entry.executionId}'s reservation when it started`
+      )
     }
   }
 
@@ -2046,6 +2349,8 @@ export class Engine {
       )
       const env = JSON.parse(rawEnv) as Record<string, string>
       const deadWorkers = await this.deadWorkerEntries()
+      // The limit may have changed while admission waited for the server or disk.
+      await this.refreshMaxWorkers()
       if (
         this.stopped ||
         this.options.machine?.isDraining ||
@@ -2113,6 +2418,8 @@ export class Engine {
           },
         }
       )
+      const spawnedAt = this.now()
+      this.recordActivity(entry.id, spawnedAt)
       await this.record({
         type: 'launch.spawned',
         id: entry.id,
@@ -2120,14 +2427,15 @@ export class Engine {
           phase: 'running',
           pid: child.pid,
           startTime: child.startTime,
-          spawnedAt: this.now(),
+          spawnedAt,
           baseline,
           deadlineAt: launch.maxRuntimeMs
-            ? this.now() + launch.maxRuntimeMs
+            ? spawnedAt + launch.maxRuntimeMs
             : null,
         },
       })
       await this.removeQueuedEnv(entry.id)
+      this.notifyAdmission(entry)
       this.startTap(entry, childEnv)
       await this.markSharedTree(entry)
       void child.exited.then((exit) =>
@@ -2264,7 +2572,65 @@ export class Engine {
         )
       },
       handleHook,
+      onActivity: (atMs) => {
+        this.recordActivity(entry.id, atMs)
+      },
+      onQuotaExhausted: async ({ resetsAt }) => {
+        if (
+          !this.isCurrentRunning(entry) ||
+          this.liveEvidence.has(entry.id) ||
+          this.intents.has(entry.id)
+        )
+          return
+        const now = this.now()
+        const logPath = runLogPath(this.options.paths.runs, executionId)
+        const { tail, sawEvent } = await this.startupTail(entry.id, logPath)
+        const buckets = createBucketMap(
+          readBucketOverrides(this.options.homeDir)
+        )
+        const harness = normalizeLaunchHarness(
+          entry.launch?.harness ?? tap.harness
+        )
+        const model = entry.launch?.model ?? ''
+        const fromLog = parseHarnessEnd({
+          exitCode: null,
+          signal: null,
+          alive: true,
+          tail,
+          sawEvent,
+          launch: {
+            harness,
+            account: entry.launch?.usageAccount,
+            model,
+          },
+          now: Math.floor(now / 1000),
+          buckets,
+        })
+        const bucket = fromLog.bucket ?? buckets.bucketOf(harness, model)
+        const resolvedReset = fromLog.resetsAt ?? resetsAt
+        const parsed: QuotaParse =
+          fromLog.class === 'quota' && !isEight76RefusalLine(fromLog.evidence)
+            ? fromLog
+            : {
+                class: 'quota',
+                bucket,
+                ...(resolvedReset !== undefined
+                  ? { resetsAt: resolvedReset }
+                  : {}),
+                evidence: formatAccountQuotaDetail(
+                  harness,
+                  bucket,
+                  resolvedReset
+                ),
+              }
+        await this.handleLiveQuotaOrAuth(entry, parsed, tail, now)
+      },
       onModelTurnSucceeded: async (observedAt) => {
+        this.recordActivity(entry.id, observedAt * 1000)
+        const prevSuccess = this.lastModelSuccessAt.get(entry.id)
+        if (prevSuccess === undefined || observedAt > prevSuccess) {
+          this.lastModelSuccessAt.set(entry.id, observedAt)
+        }
         await this.recordTurnQuota(entry, observedAt)
         await this.recordModelStarted(entry)
       },
@@ -2421,6 +2787,11 @@ export class Engine {
       if (this.stopped) return
       await this.admitQueued()
       if (this.stopped) return
+      if (this.now() - this.lastOrphanReconcileAt >= this.timing.orphanReconcileMs) {
+        this.lastOrphanReconcileAt = this.now()
+        await this.reconcileOrphanedSessions()
+        if (this.stopped) return
+      }
       const cutoff = this.now() - this.timing.retainMs
       for (const entry of this.entries())
         if (entry.finalizedAt && entry.finalizedAt < cutoff)
@@ -2447,6 +2818,167 @@ export class Engine {
     return { tail, sawEvent: this.sawHarnessEvent.has(id) }
   }
 
+  private recordActivity(entryId: string, atMs: number = this.now()) {
+    if (!Number.isFinite(atMs)) return
+    const previous = this.lastActivityAt.get(entryId)
+    if (previous === undefined || atMs > previous) {
+      this.lastActivityAt.set(entryId, atMs)
+    }
+  }
+
+  private activityOf(entry: Entry): number {
+    return (
+      this.lastActivityAt.get(entry.id) ??
+      entry.spawnedAt ??
+      entry.registeredAt
+    )
+  }
+
+  private async handleLiveQuotaOrAuth(
+    entry: Entry,
+    parsed: QuotaParse,
+    tail: string,
+    now: number,
+    options: { recordRoute?: boolean } = {}
+  ) {
+    if (
+      !this.isCurrentRunning(entry) ||
+      this.liveEvidence.has(entry.id) ||
+      this.intents.has(entry.id)
+    )
+      return
+    const startup = now - (entry.spawnedAt ?? entry.registeredAt) <= 90_000
+    this.liveEvidence.set(entry.id, { parsed, startup, detectedAt: now })
+    const classification = classifyExit({
+      exitCode: 1,
+      signal: null,
+      exitKnown: true,
+      connected: this.connected.has(entry.id),
+      observerRefused: Boolean(entry.observerRefused),
+      diedDuringStartup: startup,
+      managed: true,
+      outputTail: tail,
+      reportResult: null,
+      maxRuntimeMs: entry.launch?.maxRuntimeMs ?? null,
+      cause: 'exit',
+      detail: null,
+      now: Math.floor(now / 1000),
+      ...(entry.launch?.harness
+        ? {
+            launch: {
+              harness: entry.launch.harness,
+              account: entry.launch.usageAccount,
+              model: entry.launch.model ?? '',
+            },
+          }
+        : {}),
+      buckets: createBucketMap(readBucketOverrides(this.options.homeDir)),
+    })
+    classification.endReason =
+      parsed.class === 'auth' ? 'auth' : 'usage-limit'
+    classification.endClass = parsed.class === 'auth' ? 'auth' : 'quota'
+    classification.outcome = 'failed'
+    classification.endDetail = parsed.evidence
+    if (parsed.class === 'quota') {
+      classification.quota = {
+        limitText: parsed.evidence,
+        resetAt: parsed.resetsAt ?? null,
+        ...(parsed.bucket ? { bucket: parsed.bucket } : {}),
+        ...(parsed.windowKind
+          ? {
+              windowKind: parsed.windowKind,
+              windowInferred: parsed.windowInferred ?? false,
+            }
+          : {}),
+      }
+    }
+    if (options.recordRoute !== false) {
+      await this.options
+        .onStartupEvidence?.(entry, classification, tail)
+        .catch((error) =>
+          this.options.log(
+            `live quota recording failed for ${entry.id}: ${String(error)}`
+          )
+        )
+    }
+    if (!this.isCurrentRunning(entry)) return
+    await this.beginStop(entry)
+  }
+
+  private async checkEntryAccountQuota(
+    entry: Entry,
+    now: number,
+    force = false
+  ): Promise<boolean> {
+    if (
+      !entry.managed ||
+      !this.options.checkAccountQuota ||
+      !entry.launch?.harness ||
+      !entry.launch.accountRef ||
+      this.liveEvidence.has(entry.id) ||
+      this.intents.has(entry.id)
+    )
+      return false
+    if (!force) {
+      const last = this.pollingQuota.get(entry.id) ?? 0
+      if (now - last < this.timing.quotaPollMs) return false
+    }
+    this.pollingQuota.set(entry.id, now)
+    const startedSec = Math.floor(
+      (entry.spawnedAt ?? entry.registeredAt) / 1000
+    )
+    const sinceSec = Math.max(
+      startedSec,
+      this.lastModelSuccessAt.get(entry.id) ?? 0
+    )
+    const harness = normalizeLaunchHarness(entry.launch.harness)
+    const result = await this.options
+      .checkAccountQuota({
+        harness,
+        accountRef: entry.launch.accountRef,
+        model: entry.launch.model ?? null,
+        sinceSec,
+      })
+      .catch(() => null)
+    if (!result?.exhausted || !this.isCurrentRunning(entry)) return false
+    const buckets = createBucketMap(readBucketOverrides(this.options.homeDir))
+    const bucket =
+      result.bucket ??
+      buckets.bucketOf(harness, entry.launch.model)
+    await this.handleLiveQuotaOrAuth(
+      entry,
+      {
+        class: 'quota',
+        bucket,
+        ...(result.resetsAt !== null && result.resetsAt !== undefined
+          ? { resetsAt: result.resetsAt }
+          : {}),
+        evidence:
+          result.detail ??
+          formatAccountQuotaDetail(
+            entry.launch.harness,
+            bucket,
+            result.resetsAt
+          ),
+      },
+      '',
+      now,
+      { recordRoute: false }
+    )
+    return true
+  }
+
+  /** Re-checks running managed workers after a fresh account quota snapshot lands. */
+  async checkRunningWorkersQuota(): Promise<void> {
+    if (this.stopped || !this.options.checkAccountQuota) return
+    const now = this.now()
+    for (const entry of this.entries()) {
+      if (this.stopped) return
+      if (!this.isCurrentRunning(entry)) continue
+      await this.checkEntryAccountQuota(entry, now, true)
+    }
+  }
+
   private async poll() {
     if (this.stopped || this.polling) return
     this.polling = true
@@ -2460,71 +2992,89 @@ export class Engine {
         if (!this.isCurrentRunning(entry) || !entry.pid) continue
         if (
           entry.managed &&
-          entry.launch?.harness &&
-          !this.startupEvidence.has(entry.id) &&
-          !this.intents.has(entry.id) &&
-          now - (entry.spawnedAt ?? entry.registeredAt) <= 90_000
+          entry.executionId &&
+          !this.liveEvidence.has(entry.id) &&
+          !this.intents.has(entry.id)
         ) {
-          const logPath = runLogPath(
-            this.options.paths.runs,
-            entry.executionId!
-          )
-          const { tail, sawEvent } = await this.startupTail(entry.id, logPath)
-          if (
-            !this.isCurrentRunning(entry) ||
-            this.startupEvidence.has(entry.id) ||
-            this.intents.has(entry.id)
-          )
-            continue
-          const parsed = parseHarnessEnd({
-            exitCode: null,
-            signal: null,
-            alive: true,
-            tail,
-            sawEvent,
-            launch: {
-              harness: entry.launch.harness,
-              account: entry.launch.usageAccount,
-              model: entry.launch.model ?? '',
-            },
-            now: Math.floor(now / 1000),
-            buckets: createBucketMap(readBucketOverrides(this.options.homeDir)),
-          })
-          if (
-            (parsed.class === 'quota' || parsed.class === 'auth') &&
-            !isEight76RefusalLine(parsed.evidence)
-          ) {
-            this.startupEvidence.set(entry.id, parsed)
-            const classification = classifyExit({
-              exitCode: 1,
+          const logPath = runLogPath(this.options.paths.runs, entry.executionId)
+          const logInfo = await stat(logPath).catch(() => null)
+          const prevLog = this.lastLogStat.get(entry.id)
+          const logChanged =
+            logInfo !== null &&
+            (prevLog === undefined
+              ? logInfo.size > 0
+              : prevLog.size !== logInfo.size ||
+                prevLog.mtimeMs !== logInfo.mtimeMs)
+          const unchangedPolls = logInfo
+            ? logChanged
+              ? 0
+              : (prevLog?.unchangedPolls ?? 0) + 1
+            : 0
+          if (logInfo) {
+            this.lastLogStat.set(entry.id, {
+              size: logInfo.size,
+              mtimeMs: logInfo.mtimeMs,
+              unchangedPolls,
+            })
+          }
+          const inStartupWindow =
+            now - (entry.spawnedAt ?? entry.registeredAt) <= 90_000
+          const shouldParseHarnessLog =
+            Boolean(entry.launch?.harness) &&
+            (inStartupWindow || logChanged || unchangedPolls === 1)
+          if (shouldParseHarnessLog && entry.launch?.harness) {
+            const { tail, sawEvent } = await this.startupTail(entry.id, logPath)
+            if (
+              !this.isCurrentRunning(entry) ||
+              this.liveEvidence.has(entry.id) ||
+              this.intents.has(entry.id)
+            )
+              continue
+            const parsed = parseHarnessEnd({
+              exitCode: null,
               signal: null,
-              exitKnown: true,
-              connected: this.connected.has(entry.id),
-              observerRefused: Boolean(entry.observerRefused),
-              diedDuringStartup: true,
-              managed: true,
-              outputTail: tail,
-              reportResult: null,
-              maxRuntimeMs: entry.launch.maxRuntimeMs,
-              cause: 'exit',
-              detail: null,
-              now: Math.floor(now / 1000),
+              alive: true,
+              tail,
+              sawEvent,
               launch: {
                 harness: entry.launch.harness,
+                account: entry.launch.usageAccount,
                 model: entry.launch.model ?? '',
               },
+              now: Math.floor(now / 1000),
+              buckets: createBucketMap(
+                readBucketOverrides(this.options.homeDir)
+              ),
             })
-            await this.options
-              .onStartupEvidence?.(entry, classification, tail)
-              .catch((error) =>
-                this.options.log(
-                  `startup quota recording failed for ${entry.id}: ${String(error)}`
-                )
-              )
-            if (!this.isCurrentRunning(entry)) continue
-            await this.beginStop(entry)
-            continue
+            const liveHit =
+              !isEight76RefusalLine(parsed.evidence) &&
+              (inStartupWindow
+                ? parsed.class === 'quota' || parsed.class === 'auth'
+                : parsed.class === 'quota' &&
+                  (sawEvent || unchangedPolls >= 1))
+            if (liveHit) {
+              await this.handleLiveQuotaOrAuth(entry, parsed, tail, now)
+              continue
+            }
+            if (
+              logChanged &&
+              !this.taps.has(entry.id) &&
+              parsed.class !== 'quota' &&
+              parsed.class !== 'auth'
+            ) {
+              const lastLine = tail
+                .split(/\r?\n/)
+                .map((line) => line.trim())
+                .filter(Boolean)
+                .at(-1)
+              if (lastLine && !isTracingLine(lastLine)) {
+                this.recordActivity(entry.id, now)
+              }
+            }
+          } else if (logChanged && !this.taps.has(entry.id)) {
+            this.recordActivity(entry.id, now)
           }
+          if (await this.checkEntryAccountQuota(entry, now)) continue
         }
         const table = await tableOf()
         if (!this.isCurrentRunning(entry)) continue
@@ -2557,7 +3107,7 @@ export class Engine {
             const missingExit =
               entry.managed &&
               !this.intents.has(entry.id) &&
-              !this.startupEvidence.has(entry.id)
+              !this.liveEvidence.has(entry.id)
                 ? {
                     cause: 'lost' as const,
                     detail:
@@ -2663,6 +3213,7 @@ export class Engine {
     }
     const seen = this.reportWatch.get(entry.id)
     if (!seen || seen.mtimeMs !== info.mtimeMs || seen.size !== info.size) {
+      this.recordActivity(entry.id, now)
       this.reportWatch.set(entry.id, {
         mtimeMs: info.mtimeMs,
         size: info.size,
@@ -2733,6 +3284,7 @@ export class Engine {
     // never reached 876 (for example a harness reading the wrong MCP config).
     if (!this.worked.has(entry.id) && (await this.hasWorked(entry))) {
       this.worked.add(entry.id)
+      this.recordActivity(entry.id, now)
       await this.options.outbox.enqueue(
         `ru:${entry.executionId}:working`,
         entry.executionId,
@@ -2777,11 +3329,37 @@ export class Engine {
       ?.session(entry.executionId)
       .catch(() => null)
     if (!session || this.stopped) return
+    const apiActivity = Math.max(
+      parseIsoMs(session.lastActivityAt) ?? 0,
+      parseIsoMs(session.runtimeSummary?.lastActivityAt) ?? 0,
+      parseIsoMs(session.activity?.at) ?? 0
+    )
+    if (apiActivity > 0) this.recordActivity(entry.id, apiActivity)
     if (isRemoteSessionTerminal(session))
       this.rememberEndedRemoteDep(entry.executionId)
     const cancelReason = serverCancellationReason(session)
-    if (entry.managed && cancelReason)
+    if (entry.managed && cancelReason) {
       await this.cancel(entry.executionId, cancelReason)
+      return
+    }
+    if (
+      entry.managed &&
+      !this.liveEvidence.has(entry.id) &&
+      !this.intents.has(entry.id) &&
+      session.runtimeSummary?.waiting?.reason === 'quota'
+    ) {
+      await this.handleLiveQuotaOrAuth(
+        entry,
+        {
+          class: 'quota',
+          evidence:
+            session.runtimeSummary.waiting.detail ??
+            'Account quota exhausted.',
+        },
+        '',
+        now
+      )
+    }
   }
 
   private async recordModelStarted(entry: Entry): Promise<void> {
@@ -2877,6 +3455,7 @@ export class Engine {
       patch: { phase: 'exited', exit: record },
     })
     if (wasQueued) await this.removeQueuedEnv(entry.id)
+    this.notifyAdmission(entry)
     if (this.stopped) return
     void this.admitQueued()
     void this.finalize(entry).catch((error) =>
@@ -2973,7 +3552,7 @@ export class Engine {
     const owesReport = isWorker(entry)
     const workerReport =
       executionId && owesReport
-        ? earlyFailure || exit.cause === 'lost'
+        ? earlyFailure || exit.cause === 'lost' || this.liveEvidence.has(entry.id)
           ? this.workerReport((await api?.reports(executionId)) ?? null)
           : await this.awaitWorkerReport(executionId)
         : null
@@ -3053,26 +3632,26 @@ export class Engine {
         : {}),
       buckets: createBucketMap(readBucketOverrides(this.options.homeDir)),
     })
-    const startupEvidence = this.startupEvidence.get(entry.id)
+    const liveEvidence = this.liveEvidence.get(entry.id)?.parsed
     if (
-      startupEvidence &&
-      (startupEvidence.class === 'quota' || startupEvidence.class === 'auth') &&
+      liveEvidence &&
+      (liveEvidence.class === 'quota' || liveEvidence.class === 'auth') &&
       !workerReport &&
       exit.cause === 'exit'
     ) {
       classification.endReason =
-        startupEvidence.class === 'auth' ? 'auth' : 'usage-limit'
+        liveEvidence.class === 'auth' ? 'auth' : 'usage-limit'
       classification.endClass =
-        startupEvidence.class === 'auth' ? 'auth' : 'quota'
+        liveEvidence.class === 'auth' ? 'auth' : 'quota'
       classification.outcome = 'failed'
-      classification.endDetail = startupEvidence.evidence
-      if (startupEvidence.class === 'quota')
+      classification.endDetail = liveEvidence.evidence
+      if (liveEvidence.class === 'quota')
         classification.quota = {
-          limitText: startupEvidence.evidence,
-          resetAt: startupEvidence.resetsAt ?? null,
-          bucket: startupEvidence.bucket,
-          windowKind: startupEvidence.windowKind,
-          windowInferred: startupEvidence.windowInferred,
+          limitText: liveEvidence.evidence,
+          resetAt: liveEvidence.resetsAt ?? null,
+          bucket: liveEvidence.bucket,
+          windowKind: liveEvidence.windowKind,
+          windowInferred: liveEvidence.windowInferred,
         }
     }
     if (
@@ -3090,6 +3669,22 @@ export class Engine {
     }
     if (classification.endClass === 'ok' && !classification.modelError) {
       await this.recordModelStarted(entry)
+    }
+    if (executionId && this.options.admission) {
+      const leaseId = this.serverLeases.get(entry.id) ?? null
+      this.serverLeases.delete(entry.id)
+      await this.options.admission.finish(
+        executionId,
+        leaseId,
+        requestExitClass({
+          classification,
+          cause: exit.cause,
+          signal: exit.signal,
+          exitKnown: exit.known,
+          oomKilled,
+        }),
+        classification.endDetail
+      )
     }
     let reportId = workerReport?.id ?? null
     const ownedElsewhere = await this.ownedByOtherProcess(entry, session)
@@ -3303,7 +3898,11 @@ export class Engine {
     )
     if (entry.pid) await removePidEntry(this.options.homeDir, entry.pid)
     this.children.delete(entry.id)
-    this.startupEvidence.delete(entry.id)
+    this.liveEvidence.delete(entry.id)
+    this.lastActivityAt.delete(entry.id)
+    this.lastModelSuccessAt.delete(entry.id)
+    this.lastLogStat.delete(entry.id)
+    this.pollingQuota.delete(entry.id)
     this.pollingSession.delete(entry.id)
     this.modelRecorded.delete(entry.id)
     this.intents.delete(entry.id)
@@ -3335,6 +3934,11 @@ export class Engine {
   // --- queries ------------------------------------------------------------
 
   summary(entry: Entry): DaemonProcessSummary {
+    const evidence = this.liveEvidence.get(entry.id)
+    const showQuota =
+      evidence !== undefined &&
+      evidence.parsed.class === 'quota' &&
+      !evidence.startup
     return {
       executionId: entry.executionId,
       parentExecutionId: entry.parentExecutionId,
@@ -3344,6 +3948,24 @@ export class Engine {
       phase: entry.phase,
       cwd: entry.cwd,
       startedAt: entry.spawnedAt ?? entry.registeredAt,
+      lastActivityAt: this.activityOf(entry),
+      ...(entry.launch?.harness ? { harness: entry.launch.harness } : {}),
+      ...(entry.launch?.model ? { model: entry.launch.model } : {}),
+      ...(entry.launch?.accountRef
+        ? { accountRef: entry.launch.accountRef }
+        : {}),
+      ...(entry.launch?.usageAccount || entry.launch?.account
+        ? { account: entry.launch.usageAccount ?? entry.launch.account }
+        : {}),
+      ...(showQuota
+        ? {
+            quotaExhausted: {
+              at: evidence.detectedAt,
+              detail: evidence.parsed.evidence || null,
+              resetsAt: evidence.parsed.resetsAt ?? null,
+            },
+          }
+        : {}),
       runtimeStatus: entry.runtimeStatus,
       ...(entry.observerRefused && entry.phase === 'running'
         ? { unobserved: true }
@@ -3371,7 +3993,9 @@ export class Engine {
       .map((entry) => this.summary(entry))
     const known = new Set(local.map((child) => child.executionId))
     const remote = parentId
-      ? ((await this.options.api()?.session(parentId))?.children ?? [])
+      ? ((await this.options.api()?.session(parentId))?.children ?? []).filter(
+          (child) => child.parentId === undefined || child.parentId === parentId
+        )
       : []
     for (const child of remote)
       if (!known.has(child.id))
@@ -3392,12 +4016,17 @@ export class Engine {
   }
 
   private eventOf(entry: Entry): DaemonEvent {
+    const waitReason = waitReasonFor({
+      runtimeStatus: entry.runtimeStatus!,
+      endReason: entry.endReason,
+    })
     return {
       seq: entry.seq ?? 0,
       executionId: entry.executionId,
       parentExecutionId: entry.parentExecutionId,
       runtimeStatus: entry.runtimeStatus!,
       endReason: entry.endReason,
+      ...(waitReason ? { waitReason } : {}),
       ...(entry.endDetail ? { endDetail: entry.endDetail } : {}),
       reportId: entry.reportId ?? entry.recoveryReportId,
     }
@@ -3442,6 +4071,54 @@ export class Engine {
       waiter.resolve(event)
       return false
     })
+    if (params.status === 'suspended' && params.reason === 'quota') {
+      const now = this.now()
+      const buckets = createBucketMap(readBucketOverrides(this.options.homeDir))
+      for (const entry of this.entries()) {
+        if (
+          !this.isCurrentRunning(entry) ||
+          !entry.managed ||
+          !entry.launch?.harness ||
+          this.liveEvidence.has(entry.id) ||
+          this.intents.has(entry.id)
+        )
+          continue
+        if (
+          routeScopeMatchesWorker(
+            params.scopeKey,
+            {
+              harness: entry.launch.harness,
+              accountRef: entry.launch.accountRef,
+              model: entry.launch.model,
+            },
+            buckets
+          )
+        ) {
+          const bucket = buckets.bucketOf(
+            entry.launch.harness,
+            entry.launch.model
+          )
+          void this.handleLiveQuotaOrAuth(
+            entry,
+            {
+              class: 'quota',
+              bucket,
+              ...(params.resetAt !== null && params.resetAt !== undefined
+                ? { resetsAt: params.resetAt }
+                : {}),
+              evidence: formatAccountQuotaDetail(
+                entry.launch.harness,
+                bucket,
+                params.resetAt
+              ),
+            },
+            '',
+            now,
+            { recordRoute: false }
+          )
+        }
+      }
+    }
     return event
   }
 
