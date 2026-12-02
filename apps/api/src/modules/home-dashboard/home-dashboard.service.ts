@@ -7,7 +7,8 @@ import { getError } from '../../http/errors.js'
 import type { ServiceResult } from '../../http/result.js'
 import { list as listIssues } from '../issues/index.js'
 import { list as listProjects } from '../projects/index.js'
-import { listExecutionReports } from '../delivery/index.js'
+import { listRecentFinishedWork } from '../delivery/index.js'
+import { buildRecentWork } from './home-dashboard.recent-work.js'
 import {
   type AccessibleProjectScope,
   canReadSharedScope,
@@ -18,7 +19,8 @@ import { listWorkflowStates } from '../work-structure/index.js'
 
 const ISSUE_LIMIT = 100
 const PROJECT_LIMIT = 100
-const REPORTS_LIMIT = 8
+const RECENT_WORK_LIMIT = 6
+const FINISHED_WINDOW = 40
 const WEEK_SECONDS = 7 * 24 * 60 * 60
 
 export async function retrieveHomeDashboard(
@@ -107,18 +109,12 @@ export async function retrieveHomeDashboard(
           )
         : Promise.resolve(emptyProjects),
       query.includeDelivery
-        ? listExecutionReports(
-            organizationId,
-            {
-              status: 'final',
-              limit: REPORTS_LIMIT,
-            },
-            scope && !scope.unrestricted ? [...scope.readableIds] : undefined
-          )
-        : Promise.resolve({
-            data: { items: [], hasMore: false, totalCount: 0 },
-            error: null,
-          } as const),
+        ? listRecentFinishedWork(organizationId, {
+            limit: FINISHED_WINDOW,
+            readableProjectIds:
+              scope && !scope.unrestricted ? [...scope.readableIds] : undefined,
+          })
+        : Promise.resolve({ data: [], error: null } as const),
     ])
 
   if (issuesResult.error) return { data: null, error: issuesResult.error }
@@ -166,12 +162,7 @@ export async function retrieveHomeDashboard(
         blocked: issue.blocked,
       })),
       projects,
-      recentReports:
-        scope && !scope.unrestricted
-          ? reportsResult.data.items.filter((report) =>
-              scope.readableIds.has(report.projectId)
-            )
-          : reportsResult.data.items,
+      recentWork: buildRecentWork(reportsResult.data, RECENT_WORK_LIMIT),
     }),
     error: null,
   }

@@ -5,17 +5,16 @@ import { ProjectMark } from '@/features/projects/project-mark'
 import { useCallback } from 'react'
 import type {
   AgentSession,
-  ExecutionReportSummary,
+  HomeDashboard as HomeDashboardData,
+  HomeRecentWork,
   HomeDashboardIssueSummary,
   HomeDashboardProjectSummary,
 } from '@876/projects/contracts'
 import {
   ChartBarIcon,
-  CheckCircle,
   FolderIcon,
   InboxIcon,
   SignalIcon,
-  XCircle,
 } from '@/components/ui/icons'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsButton } from '@/design-system/primitives/projects-button'
@@ -40,7 +39,7 @@ import type {
 
 const ISSUE_LIMIT = 5
 const PROJECT_LIMIT = 5
-const REPORTS_LIMIT = 6
+const RECENT_WORK_LIMIT = 6
 const pollInterval = () => 60_000
 
 type HomeSummary = { mine: number; open: number; dueSoon: number }
@@ -52,8 +51,9 @@ export type HomeDashboardProps = {
   summary: HomeSummary
   issues: HomeDashboardIssueSummary[]
   projects: HomeDashboardProjectSummary[]
-  reports: ExecutionReportSummary[]
+  recentWork: HomeDashboardRecentWork
 }
+type HomeDashboardRecentWork = HomeDashboardData['recentWork']
 
 function issueOrder(
   a: HomeDashboardIssueSummary,
@@ -245,13 +245,28 @@ function ActiveProjects({
   )
 }
 
-function RecentReports({
-  reports,
+const OUTCOME_TONES = {
+  completed: 'positive',
+  partial: 'warning',
+  failed: 'negative',
+  cancelled: 'neutral',
+  killed: 'negative',
+} as const
+
+function outcomeLabel(work: HomeRecentWork): string {
+  if (work.outcome === 'killed')
+    return work.outcomeDetail === 'memory' ? 'killed for memory' : 'killed'
+  return work.outcome
+}
+
+export function RecentWork({
+  recentWork,
   now,
 }: {
-  reports: ExecutionReportSummary[]
+  recentWork: HomeDashboardRecentWork
   now: number
 }) {
+  const { items, cancelledBeforeStart } = recentWork
   return (
     <ProjectsSection className="lg:col-span-5">
       <ProjectsSectionHeader
@@ -259,56 +274,50 @@ function RecentReports({
         href="/reports/runs"
       />
       <ProjectsCard>
-        {reports.length ? (
+        {items.length ? (
           <ul className="divide-line min-w-0 divide-y">
-            {reports.slice(0, REPORTS_LIMIT).map((report) => (
-              <li key={report.id} className="min-w-0 py-2.5 first:pt-0">
+            {items.slice(0, RECENT_WORK_LIMIT).map((work) => (
+              <li key={work.executionId} className="min-w-0 py-2.5 first:pt-0">
                 <Link
-                  href={`/reports/runs/${report.id}`}
+                  href={
+                    work.reportId
+                      ? `/reports/runs/${work.reportId}`
+                      : `/agents?session=${encodeURIComponent(work.executionId)}`
+                  }
                   className="focus-visible:outline-info flex min-h-11 min-w-0 items-start gap-2 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2"
                 >
-                  {report.result === 'failed' ? (
-                    <XCircle
-                      className="text-bad mt-0.5 size-4 shrink-0"
-                      aria-hidden="true"
-                    />
-                  ) : (
-                    <CheckCircle
-                      className="text-good mt-0.5 size-4 shrink-0"
-                      aria-hidden="true"
-                    />
-                  )}
                   <span className="min-w-0 flex-1">
                     <span className="text-fg text-small block truncate font-medium">
-                      {report.projectKey} · {report.issueIdentifier} · {report.title}
-                      {report.runNumber > 1
-                        ? ` · attempt ${report.runNumber}`
+                      {work.issueIdentifier} · {work.title}
+                    </span>
+                    {work.summary ? (
+                      <span className="text-fg-muted text-caption mt-0.5 line-clamp-2 block break-words">
+                        {work.summary}
+                      </span>
+                    ) : null}
+                    <span className="text-fg-muted text-caption mt-0.5 block truncate">
+                      {work.worker ?? 'Unknown worker'}
+                      {work.changedPathCount > 0
+                        ? ` · ${work.changedPathCount} changed ${work.changedPathCount === 1 ? 'path' : 'paths'}`
                         : ''}
                     </span>
-                    <span className="text-fg-muted text-caption mt-0.5 line-clamp-2 block break-words">
-                      {report.summary || report.title}
-                    </span>
+                    {work.changedPaths.length ? (
+                      <span className="text-fg-muted text-tiny mt-0.5 block truncate">
+                        {work.changedPaths.join(', ')}
+                      </span>
+                    ) : null}
                   </span>
                   <span className="flex shrink-0 flex-col items-end gap-1">
-                    {report.result === 'failed' ||
-                    report.result === 'partial' ? (
-                      <StatusDot
-                        tone={
-                          report.result === 'failed' ? 'negative' : 'warning'
-                        }
-                      >
-                        {report.result}
-                      </StatusDot>
-                    ) : null}
+                    <StatusDot tone={OUTCOME_TONES[work.outcome]}>
+                      {outcomeLabel(work)}
+                    </StatusDot>
                     <time
                       suppressHydrationWarning
-                      dateTime={new Date(
-                        report.submittedAt * 1000
-                      ).toISOString()}
-                      title={new Date(report.submittedAt * 1000).toISOString()}
+                      dateTime={new Date(work.finishedAt * 1000).toISOString()}
+                      title={new Date(work.finishedAt * 1000).toISOString()}
                       className="text-fg-muted text-tiny tabular-nums"
                     >
-                      {relativeActivity(report.submittedAt, now)}
+                      {relativeActivity(work.finishedAt, now)}
                     </time>
                   </span>
                 </Link>
@@ -331,6 +340,11 @@ function RecentReports({
             }
           />
         )}
+        {cancelledBeforeStart > 0 ? (
+          <p className="text-fg-muted text-tiny mt-2">
+            {cancelledBeforeStart} cancelled before start
+          </p>
+        ) : null}
       </ProjectsCard>
     </ProjectsSection>
   )
@@ -344,7 +358,7 @@ export function HomeDashboard({
   summary,
   issues,
   projects,
-  reports,
+  recentWork,
 }: HomeDashboardProps) {
   const fetchSnapshot = useCallback(
     async ({
@@ -435,7 +449,7 @@ export function HomeDashboard({
       </ProjectsSection>
       <MyWork issues={issues} />
       <ActiveProjects projects={projects} active={agents.data} />
-      <RecentReports reports={reports} now={agents.now} />
+      <RecentWork recentWork={recentWork} now={agents.now} />
     </div>
   )
 }

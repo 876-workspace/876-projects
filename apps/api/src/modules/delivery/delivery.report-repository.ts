@@ -378,3 +378,100 @@ export function listExecutionReportSummaries(
       : {}),
   })
 }
+
+const FINISHED_EXECUTION_STATUSES = [
+  'completed',
+  'failed',
+  'canceled',
+  'killed',
+  'interrupted',
+  'quota-exhausted',
+]
+
+/**
+ * Executions that have ended, newest first, with the reports they filed and
+ * the paths their recorded diff touched. Home reads this to show finished work
+ * by execution, not by report, so a worker's own report can win over the
+ * recovery report 876 wrote for it.
+ */
+export function listRecentFinishedExecutions(
+  tenantId: string,
+  options: { limit: number; readableProjectIds?: string[] }
+) {
+  return prisma.execution.findMany({
+    where: {
+      tenantId,
+      status: { in: FINISHED_EXECUTION_STATUSES },
+      ...(options.readableProjectIds !== undefined
+        ? { run: { projectId: { in: options.readableProjectIds } } }
+        : {}),
+    },
+    select: {
+      id: true,
+      briefId: true,
+      status: true,
+      terminationReason: true,
+      sessionTitle: true,
+      harnessKey: true,
+      modelKey: true,
+      startedAt: true,
+      finishedAt: true,
+      updatedAt: true,
+      brief: { select: { title: true } },
+      assignedIssue: { select: { identifier: true } },
+      run: {
+        select: {
+          issue: { select: { identifier: true } },
+          project: { select: { key: true } },
+        },
+      },
+      reports: {
+        where: { status: { in: ['final', 'partial'] } },
+        orderBy: { sequence: 'desc' },
+        select: {
+          id: true,
+          kind: true,
+          status: true,
+          result: true,
+          title: true,
+          summary: true,
+          submittedAt: true,
+        },
+      },
+    },
+    orderBy: [{ finishedAt: { sort: 'desc', nulls: 'last' } }, { id: 'desc' }],
+    take: options.limit,
+  })
+}
+
+export type FinishedExecutionRow = Awaited<
+  ReturnType<typeof listRecentFinishedExecutions>
+>[number]
+
+/** Changed paths of each Execution's recorded diff, keyed by Execution id. */
+export async function listExecutionDiffPaths(
+  tenantId: string,
+  executionIds: string[]
+): Promise<Map<string, string[]>> {
+  if (executionIds.length === 0) return new Map()
+  const changes = await prisma.repositoryChange.findMany({
+    where: {
+      tenantId,
+      executionId: { in: executionIds },
+      source: 'execution-diff',
+    },
+    select: {
+      executionId: true,
+      changedPaths: { select: { path: true }, orderBy: { path: 'asc' } },
+    },
+  })
+  const paths = new Map<string, string[]>()
+  for (const change of changes) {
+    if (!change.executionId) continue
+    const known = paths.get(change.executionId) ?? []
+    for (const { path } of change.changedPaths)
+      if (!known.includes(path)) known.push(path)
+    paths.set(change.executionId, known)
+  }
+  return paths
+}
