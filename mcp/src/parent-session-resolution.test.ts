@@ -1,4 +1,8 @@
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { writeState } from '@876/projects/agent-session-state'
 import { config } from './handlers.test-fixtures.js'
 import { resolveCallerExecutionIdWithBinding } from './delegate-tools.js'
 import {
@@ -52,6 +56,37 @@ describe('MCP caller and parent resolution (PROJ-210)', () => {
         PROJECTS_PARENT_SESSION: 'claude-code:sess-self',
       })
     ).toBeUndefined()
+    const home = await mkdtemp(join(tmpdir(), 'mcp-parent-'))
+    try {
+      await writeState(home, '0384da93-original', {
+        harness: 'claude-code',
+        sessionId: 'agex_orig',
+      })
+      // Same-harness resumed session carrying original ref stays a top-level root.
+      expect(
+        await inheritedParentSession(
+          '2123c378-resumed',
+          {
+            PROJECTS_PARENT_SESSION: 'claude-code:0384da93-original',
+          },
+          home,
+          'claude-code'
+        )
+      ).toBeUndefined()
+      // Cross-harness worker launched from Claude still inherits the parent.
+      expect(
+        await inheritedParentSession(
+          'codex-worker',
+          {
+            PROJECTS_PARENT_SESSION: 'claude-code:0384da93-original',
+          },
+          home,
+          'codex'
+        )
+      ).toBe('agex_orig')
+    } finally {
+      await rm(home, { recursive: true, force: true })
+    }
     expect(await inheritedParentSession(null, {})).toBeUndefined()
   })
 })

@@ -129,6 +129,8 @@ export type PresenceCardModel = {
   /** The lead session's own name when the title is its Goal's. */
   sessionTitle?: string | null
   issueKey: string | null
+  /** The session sits on the standing no-Issue bucket, so it has no Issue yet. */
+  unplanned?: boolean
   projectName: string | null
   destination: string | null
   /** Header status label. */

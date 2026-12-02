@@ -112,16 +112,18 @@ export function formatExecutionBoard(board: ExecutionBoard): string {
     for (const orch of orchestrators) {
       const workers = `${orch.runningWorkers} running worker${orch.runningWorkers === 1 ? '' : 's'}`
       const harness = orch.harness ? `  [${orch.harness}]` : ''
+      const issueLabel = (orch.issueIdentifier ?? 'no Issue yet').padEnd(10)
       lines.push(
-        `  orchestrator ${(orch.issueIdentifier ?? orch.issueId).padEnd(10)} ${orch.executionId} ${formatAge(orch.ageSeconds)}  ${workers}${harness}`
+        `  orchestrator ${issueLabel} ${orch.executionId} ${formatAge(orch.ageSeconds)}  ${workers}${harness}`
       )
     }
     for (const request of machine.requests) {
       const reason = request.reasonCode
         ? `  ${request.reasonCode}${request.reasonDetail ? `: ${request.reasonDetail}` : ''}`
         : ''
+      const issueLabel = (request.issueIdentifier ?? 'no Issue yet').padEnd(10)
       lines.push(
-        `  ${request.state.padEnd(10)} ${(request.issueIdentifier ?? request.issueId).padEnd(10)} ${request.orchestratorId} ${formatAge(request.ageSeconds)}${reason}`
+        `  ${request.state.padEnd(10)} ${issueLabel} ${request.orchestratorId} ${formatAge(request.ageSeconds)}${reason}`
       )
     }
   }

@@ -93,6 +93,7 @@ vi.mock('../delivery.usage.js', () => usage)
 vi.mock('../../issue-claims/index.js', () => ({
   claimIssue: vi.fn(async () => ({ claimId: 'iclm_1', created: true })),
   claimRefusal: () => null,
+  releaseForExecutions: vi.fn(async () => 0),
 }))
 vi.mock('../delivery.execution-policy-service.js', () => executionPolicy)
 
@@ -1076,6 +1077,217 @@ describe('delivery.managed-delegation-service', () => {
           }),
         })
       )
+    })
+
+    it('rejects delegation when the launcher parent session has ended and names it in the error', async () => {
+      repository.retrieveExecution.mockResolvedValueOnce({
+        id: 'exec_dead_orch',
+        tenantId: 'tnt_1',
+        runId: 'run_parent',
+        status: 'cancelled',
+        sessionOutcome: 'cancelled',
+        finishedAt: 1_700_000_000n,
+      })
+
+      const result = await createDelegation('org_1', {
+        parentExecutionId: 'exec_dead_orch',
+        task: 'Fix PROJ-252',
+      })
+
+      expect(result.data).toBeNull()
+      expect(result.error?.code).toBe('projects/delegation-execution-terminal')
+      expect(result.error?.message).toContain('exec_dead_orch')
+      expect(result.error?.message).toContain('cancelled')
+      expect(repository.createManagedDelegation).not.toHaveBeenCalled()
+    })
+
+    it('rebinds an unplanned root orchestrator and its open in-process sub-agents off the standing bucket on Issue-bearing delegation', async () => {
+      repository.retrieveExecution.mockResolvedValueOnce({
+        id: 'exec_orch_standing',
+        tenantId: 'tnt_1',
+        runId: 'run_inv235',
+        parentExecutionId: null,
+        briefId: null,
+        harnessKey: 'claude-code',
+        status: 'running',
+      })
+      shared.resolveRun.mockResolvedValue({
+        data: {
+          id: 'run_inv235',
+          tenantId: 'tnt_1',
+          status: 'implementing',
+          issueId: 'iss_inv235',
+          delegationMaxDepth: 3,
+          projectId: 'prj_inv',
+        },
+        error: null,
+      })
+      issues.resolveIssue.mockImplementation(
+        async (_tenantId: string, ref: string) => {
+          if (ref === 'iss_inv235' || ref === 'INV-235') {
+            return {
+              id: 'iss_inv235',
+              projectId: 'prj_inv',
+              identifier: 'INV-235',
+              title: 'Agent sessions without an Issue',
+              creatorActorId: 'agent-sessions:standing',
+            }
+          }
+          if (ref === 'PROJ-252' || ref === 'iss_proj252') {
+            return {
+              id: 'iss_proj252',
+              projectId: 'prj_proj',
+              identifier: 'PROJ-252',
+              title: 'Session presence and Issue binding',
+              creatorActorId: 'usr_owner',
+            }
+          }
+          return null
+        }
+      )
+      repository.listRunsByIssue.mockResolvedValueOnce([])
+      repository.findOrCreateOpenRunForIssue.mockResolvedValueOnce({
+        id: 'run_proj252',
+        tenantId: 'tnt_1',
+        status: 'implementing',
+        issueId: 'iss_proj252',
+        delegationMaxDepth: 3,
+        projectId: 'prj_proj',
+      })
+      let afterCreate: ((tx: unknown) => Promise<void>) | undefined
+      repository.createManagedDelegation.mockImplementationOnce(async (params) => {
+        afterCreate = params.afterCreate
+        return {
+          id: params.execution.id,
+          runId: params.runId,
+          parentExecutionId: params.execution.parentExecutionId,
+          briefId: params.execution.briefId,
+          status: 'queued',
+          runtimeBinding: {
+            authority: params.runtimeBinding.authority,
+            provider: params.runtimeBinding.provider,
+            runtimeStatus: params.runtimeBinding.runtimeStatus,
+          },
+          reports: [],
+          pendingAccessRequests: [],
+        }
+      })
+
+      const result = await createDelegation(
+        'org_1',
+        {
+          parentExecutionId: 'exec_orch_standing',
+          issue: 'PROJ-252',
+          task: 'Implement session binding',
+        },
+        null,
+        'usr_owner'
+      )
+
+      expect(result.error).toBeNull()
+      const tx = {
+        run: {
+          findFirst: vi.fn(async () => ({
+            id: 'run_inv235',
+            issueId: 'iss_inv235',
+            issue: { creatorActorId: 'agent-sessions:standing' },
+          })),
+        },
+        execution: {
+          update: vi.fn(async () => ({})),
+          findMany: vi.fn(async () => [{ id: 'exec_subagent_1' }]),
+          updateMany: vi.fn(async () => ({ count: 1 })),
+        },
+        runTask: { updateMany: vi.fn(async () => ({ count: 1 })) },
+        runTaskAttempt: { updateMany: vi.fn(async () => ({ count: 1 })) },
+      }
+      await afterCreate!(tx)
+
+      expect(tx.execution.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'exec_orch_standing' },
+          data: expect.objectContaining({
+            runId: 'run_proj252',
+            assignedIssueId: null,
+          }),
+        })
+      )
+      expect(tx.execution.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { tenantId: 'tnt_1', id: { in: ['exec_subagent_1'] } },
+          data: expect.objectContaining({
+            runId: 'run_proj252',
+            assignedIssueId: null,
+          }),
+        })
+      )
+      const claims = await import('../../issue-claims/index.js')
+      expect(claims.releaseForExecutions).toHaveBeenCalledWith(
+        tx,
+        'tnt_1',
+        ['exec_orch_standing', 'exec_subagent_1'],
+        'moved',
+        expect.any(BigInt)
+      )
+      expect(claims.claimIssue).toHaveBeenCalledWith(
+        tx,
+        expect.objectContaining({
+          executionId: 'exec_orch_standing',
+          issueId: 'iss_proj252',
+          runId: 'run_proj252',
+          join: true,
+        })
+      )
+    })
+
+    it('does not claim or advance the standing no-Issue bucket when a delegation stays unplanned', async () => {
+      shared.resolveRun.mockResolvedValueOnce({
+        data: {
+          id: 'run_inv235',
+          tenantId: 'tnt_1',
+          status: 'implementing',
+          issueId: 'iss_inv235',
+          delegationMaxDepth: 3,
+          projectId: 'prj_inv',
+        },
+        error: null,
+      })
+      issues.resolveIssue.mockResolvedValueOnce({
+        id: 'iss_inv235',
+        projectId: 'prj_inv',
+        identifier: 'INV-235',
+        title: 'Agent sessions without an Issue',
+        creatorActorId: 'agent-sessions:standing',
+      })
+      let afterCreate: ((tx: unknown) => Promise<void>) | undefined
+      repository.createManagedDelegation.mockImplementationOnce(async (params) => {
+        afterCreate = params.afterCreate
+        return {
+          id: params.execution.id,
+          runId: params.runId,
+          parentExecutionId: params.execution.parentExecutionId,
+          briefId: params.execution.briefId,
+          status: 'queued',
+          runtimeBinding: {
+            authority: params.runtimeBinding.authority,
+            provider: params.runtimeBinding.provider,
+            runtimeStatus: params.runtimeBinding.runtimeStatus,
+          },
+          reports: [],
+          pendingAccessRequests: [],
+        }
+      })
+
+      const result = await createDelegation('org_1', {
+        parentExecutionId: 'exec_parent',
+        task: 'Explore workspace structure',
+      })
+
+      expect(result.error).toBeNull()
+      await afterCreate!({})
+      const claims = await import('../../issue-claims/index.js')
+      expect(claims.claimIssue).not.toHaveBeenCalled()
+      expect(issues.advanceForDeliverySafely).not.toHaveBeenCalled()
     })
   })
 })

@@ -9,12 +9,16 @@ import {
   findHarnessPid,
   formatNativeRef,
   hasT3Ancestor,
+  isWorkerLaunchEnv,
   PARENT_SESSION_ENV,
   parseParentSession,
+  processStartTime,
   readMachineId,
   readPidEntry,
+  registerPid,
   resolveParentSessionExecution,
   readT3EnvThreadRef,
+  updatePidEntry,
   type HarnessKey,
   type PidEntry,
   type ProcessIO,
@@ -312,17 +316,29 @@ export const getCurrentPidHomeDir = () => currentPidHomeDir
 export async function inheritedParentSession(
   selfNativeId: string | null,
   env: NodeJS.ProcessEnv = process.env,
-  homeDir = currentPidHomeDir
+  homeDir = currentPidHomeDir,
+  selfHarness?: string
 ): Promise<string | undefined> {
   const value = env[PARENT_SESSION_ENV]?.trim()
   const parsed = parseParentSession(value)
   if (!parsed) return undefined
-  if (
-    'nativeRef' in parsed &&
-    (parsed.nativeRef.nativeSessionId === selfNativeId ||
-      parsed.nativeRef.nativeSessionId === currentPidEntry?.nativeSessionId)
-  )
-    return undefined
+  if ('nativeRef' in parsed) {
+    if (
+      parsed.nativeRef.nativeSessionId === selfNativeId ||
+      parsed.nativeRef.nativeSessionId === currentPidEntry?.nativeSessionId
+    )
+      return undefined
+    const effectiveSelfHarness =
+      selfHarness ?? currentPidEntry?.harness ?? harnessFromEnv(env)
+    const normalizedSelf =
+      effectiveSelfHarness === 'antigravity' ? 'agy' : effectiveSelfHarness
+    if (
+      normalizedSelf &&
+      parsed.nativeRef.harness === normalizedSelf &&
+      !isWorkerLaunchEnv(env)
+    )
+      return undefined
+  }
   return (
     (await resolveParentSessionExecution(homeDir, value).catch(() => null)) ??
     undefined
@@ -864,6 +880,57 @@ export function registerAgentSessionTools(
               (manifestResult?.status === 'ok'
                 ? manifestResult.manifest.project
                 : undefined)
+            const nativeHarness = resolvePidHarnessKey(observed?.name, process.env)
+            const sessionPid =
+              !a.parent &&
+              !process.env.PROJECTS_DELEGATION_TOKEN &&
+              !config.principal
+                ? (currentPidEntry?.pid ?? discovered.pid)
+                : undefined
+            const sessionPidStartTime = sessionPid
+              ? (currentPidEntry?.pid === sessionPid
+                  ? currentPidEntry.startTime
+                  : await processStartTime(sessionPid).catch(() => null))
+              : null
+            const syncRootPidEntry = async (
+              executionId: string,
+              ref?: string
+            ) => {
+              if (!sessionPid) return
+              const pidHome = getCurrentPidHomeDir()
+              const existingEntry = await readPidEntry(pidHome, sessionPid).catch(
+                () => null
+              )
+              if (existingEntry) {
+                const updated: PidEntry = { ...existingEntry, executionId }
+                await updatePidEntry(pidHome, sessionPid, { executionId }).catch(
+                  () => undefined
+                )
+                currentPidEntry = updated
+                return
+              }
+              if (sessionPidStartTime && nativeHarness) {
+                const entryNativeId = nativeId ?? executionId
+                const entryRef =
+                  ref ??
+                  formatNativeRef({
+                    harness: nativeHarness,
+                    nativeSessionId: entryNativeId,
+                  })
+                const created: PidEntry = {
+                  pid: sessionPid,
+                  startTime: sessionPidStartTime,
+                  harness: nativeHarness,
+                  nativeSessionId: entryNativeId,
+                  nativeRef: entryRef,
+                  executionId,
+                  cwd: process.cwd(),
+                  registeredAt: Date.now(),
+                }
+                await registerPid(pidHome, created).catch(() => undefined)
+                currentPidEntry = created
+              }
+            }
             if (rebindingBound && !rebindingBound.nativeRef) {
               const planTasks =
                 a.tasks ??
@@ -900,6 +967,7 @@ export function registerAgentSessionTools(
               endedBoundSessionOrgs.delete(org)
               if (!hasRequestThread()) setCurrentSession(session.id)
               noteSessionActivity(session.id)
+              await syncRootPidEntry(session.id, session.nativeRef ?? undefined)
               if (nativeId && (!binding || binding.sessionId === session.id))
                 await writeState(homedir(), nativeId, {
                   ...binding,
@@ -930,7 +998,8 @@ export function registerAgentSessionTools(
             const machineId = await readMachineId(getCurrentPidHomeDir())
             // A worker launched by hand from a hooked session inherits the
             // orchestrator's PROJECTS_PARENT_SESSION: start under it, not as
-            // a detached root.
+            // a detached root. Same-harness native refs without launcher env
+            // are ignored so resumed interactive sessions stay top-level.
             const inheritedParent =
               !a.parent &&
               !envBound &&
@@ -938,9 +1007,13 @@ export function registerAgentSessionTools(
               !a.issue &&
               !openBinding &&
               !rebindingBound
-                ? await inheritedParentSession(nativeId)
+                ? await inheritedParentSession(
+                    nativeId,
+                    process.env,
+                    currentPidHomeDir,
+                    resolvedHarness ?? nativeHarness
+                  )
                 : undefined
-            const nativeHarness = resolvePidHarnessKey(observed?.name, process.env)
             const nativeRef =
               rebindingBound?.nativeRef ??
               openBinding?.nativeRef ??
@@ -963,6 +1036,9 @@ export function registerAgentSessionTools(
               ...(threadRef ? { threadRef } : {}),
               ...(t3Thread ? { t3Thread: true } : {}),
               ...(machineId ? { machineId } : {}),
+              ...(sessionPid && sessionPidStartTime
+                ? { pid: sessionPid, pidStartTime: sessionPidStartTime }
+                : {}),
               identity: {
                 harness: resolvedHarness,
                 harnessVersion: resolvedVersion,
@@ -987,6 +1063,10 @@ export function registerAgentSessionTools(
               endedBoundSessionOrgs.delete(org)
               if (!hasRequestThread()) setCurrentSession(session.id)
               noteSessionActivity(session.id)
+              await syncRootPidEntry(
+                session.id,
+                nativeRef ?? session.nativeRef ?? undefined
+              )
             } else {
               registerOwnedChildSession(org, a.parent, session.id)
             }

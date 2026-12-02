@@ -48,6 +48,17 @@ async function setup() {
 }
 it('writes the env assignment once, registers locally, attaches and recovers at exit', async () => {
   const deps = await setup()
+  const parentStart = await processStartTime(process.ppid)
+  await registerPid(deps.homeDir, {
+    pid: process.ppid,
+    startTime: parentStart!,
+    harness: 'claude-code',
+    nativeSessionId: 'parent',
+    nativeRef: 'claude-code:parent',
+    executionId: 'agex_parent',
+    cwd: deps.homeDir,
+    registeredAt: Date.now(),
+  })
   await writeState(deps.homeDir, 'parent', {
     harness: 'claude-code',
     launches: [
@@ -234,6 +245,7 @@ it('leaves the recovery report to the daemon while it watches the session', asyn
   const deps = await setup()
   const env = {
     ...deps.env,
+    PROJECTS_PARENT_SESSION: 'codex:parent',
     PROJECTS_DAEMON: '',
     PROJECTS_DAEMON_DIR: join(deps.homeDir, 'daemon'),
   }
@@ -277,6 +289,7 @@ it('forwards T3 thread attribution from env, ancestor check, and projects_sessio
   }> = []
   const env = {
     ...deps.env,
+    PROJECTS_PARENT_SESSION: 'agex_parent',
     PROJECTS_DAEMON: '',
     PROJECTS_DAEMON_DIR: join(deps.homeDir, 'daemon'),
     T3_THREAD_ID: 'thr_hook_env',
@@ -492,4 +505,88 @@ it('does not register a process the harness tools started as a worker (defect G)
   expect(
     (await readState(deps.homeDir, 'tool-subprocess'))?.parentNativeId
   ).toBeUndefined()
+})
+
+it('keeps a resumed Claude Code session with leaked same-harness PROJECTS_PARENT_SESSION as a top-level orchestrator and restores presence', async () => {
+  const deps = await setup()
+  await writeState(deps.homeDir, '0384da93-orig', {
+    harness: 'claude-code',
+    sessionId: 'agex_orig',
+  })
+  const env = {
+    ...deps.env,
+    PROJECTS_PARENT_SESSION: 'claude-code:0384da93-orig',
+    PROJECTS_PROJECT_KEY: 'PROJ',
+  }
+  await runHook(
+    'claude-code',
+    'SessionStart',
+    JSON.stringify({ session_id: '2123c378-resumed', source: 'resume' }),
+    { ...deps, env }
+  )
+  // Top-level orchestrator start (no parent, unplanned bucket, includes PID + pidStartTime).
+  expect(deps.api.start).toHaveBeenCalledTimes(1)
+  const startArg = (deps.api.start as ReturnType<typeof vi.fn>).mock
+    .calls[0]![0] as Record<string, unknown>
+  expect(startArg).not.toHaveProperty('parent')
+  expect(startArg).toMatchObject({
+    nativeRef: 'claude-code:2123c378-resumed',
+    unplanned: true,
+    projectKey: 'PROJ',
+    pid: process.pid,
+    pidStartTime: expect.any(String),
+  })
+  // Session state file is written for the resumed native session with no parentNativeId.
+  const resumedState = await readState(deps.homeDir, '2123c378-resumed')
+  expect(resumedState?.sessionId).toBe('agex_child')
+  expect(resumedState?.parentNativeId).toBeUndefined()
+  // CLAUDE_ENV_FILE has only the current session's PROJECTS_PARENT_SESSION.
+  await runHook(
+    'claude-code',
+    'SessionStart',
+    JSON.stringify({ session_id: '9999aaaa-next', source: 'startup' }),
+    { ...deps, env }
+  )
+  expect(await readFile(deps.env.CLAUDE_ENV_FILE, 'utf8')).toBe(
+    'export PROJECTS_PARENT_SESSION=claude-code:9999aaaa-next\n'
+  )
+})
+
+it('checks server liveness for an existing session file on SessionStart and starts a new session when it has ended', async () => {
+  const deps = await setup()
+  const isOpen = vi.fn(async () => false)
+  const api: HookSessionApi = {
+    ...deps.api,
+    isOpen,
+    start: vi.fn(async () => ({ id: 'agex_replacement' })),
+  }
+  await writeState(deps.homeDir, 'existing-native', {
+    harness: 'claude-code',
+    sessionId: 'agex_ended',
+    parentNativeId: 'stale-parent',
+  })
+  await runHook(
+    'claude-code',
+    'SessionStart',
+    JSON.stringify({ session_id: 'existing-native', source: 'startup' }),
+    {
+      ...deps,
+      api,
+      env: { ...deps.env, PROJECTS_PROJECT_KEY: 'PROJ' },
+    }
+  )
+  expect(isOpen).toHaveBeenCalledWith('agex_ended')
+  expect(api.start).toHaveBeenCalledWith(
+    expect.objectContaining({
+      nativeRef: 'claude-code:existing-native',
+      unplanned: true,
+      projectKey: 'PROJ',
+      pid: process.pid,
+    })
+  )
+  const updated = await readState(deps.homeDir, 'existing-native')
+  expect(updated?.sessionId).toBe('agex_replacement')
+  expect(updated?.parentNativeId).toBeUndefined()
+  const pidEntry = await readPidEntry(deps.homeDir, process.pid)
+  expect(pidEntry?.executionId).toBe('agex_replacement')
 })

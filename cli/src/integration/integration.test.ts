@@ -1717,7 +1717,7 @@ describe('automatic harness lifecycle', () => {
 
   it('serializes simultaneous start hooks and reuses a manual session binding', async () => {
     const h = home()
-    const { api, calls } = mockApi()
+    const { api, calls, open } = mockApi()
     const deps = { homeDir: h, env: { PROJECTS_PROJECT_KEY: 'WEB' }, api }
     await Promise.all(
       [1, 2].map(() =>
@@ -1747,6 +1747,7 @@ describe('automatic harness lifecycle', () => {
       )
     )
     expect(calls.filter(([kind]) => kind === 'start')).toHaveLength(1)
+    open.add('manual-session')
     await writeState(h, 'manual', {
       harness: 'claude-code',
       sessionId: 'manual-session',
@@ -1805,6 +1806,7 @@ describe('automatic harness lifecycle', () => {
           {
             title: 'reviewer',
             parent: { sessionId: 'root' },
+            nativeRef: `${harness}:root#child`,
             identity: {
               harness,
               model: 'child-model',
@@ -2150,6 +2152,95 @@ describe('sub-agent visibility', () => {
       ['Edit|MultiEdit|Write|NotebookEdit', false],
     ])
     expect(flat('PostToolUse').map(([, a]) => a)).toEqual([false, true, false])
+  })
+
+  it('starts the parent Claude Code session on SubagentStart when not bound yet and ignores subagent model aliases on the parent transcript', async () => {
+    const h = home()
+    const { api, calls, open } = mockApi()
+    const transcript = join(h, 'session.jsonl')
+    writeFileSync(
+      transcript,
+      [
+        JSON.stringify({
+          type: 'assistant',
+          message: {
+            role: 'assistant',
+            model: 'claude-opus-5-5',
+            content: [
+              {
+                type: 'tool_use',
+                name: 'Agent',
+                input: { model: 'sonnet', description: 'Explore repo' },
+              },
+            ],
+          },
+        }),
+        JSON.stringify({
+          type: 'assistant',
+          isSidechain: true,
+          message: { role: 'assistant', model: 'sonnet' },
+        }),
+        JSON.stringify({
+          type: 'user',
+          message: {
+            role: 'user',
+            content: [{ type: 'tool_result', content: '{"model":"sonnet"}' }],
+          },
+        }),
+      ].join('\n')
+    )
+    expect(await transcriptModel(transcript)).toBe('claude-opus-5-5')
+
+    const deps = { homeDir: h, env: { PROJECTS_PROJECT_KEY: 'PROJ' }, api }
+    await runHook(
+      'claude-code',
+      'SubagentStart',
+      agentPayload('sub1', {
+        agent_type: 'Explore',
+        transcript_path: transcript,
+      }),
+      deps
+    )
+    const starts = calls.filter((c) => c[0] === 'start')
+    expect(starts).toHaveLength(2)
+    expect(starts[0]![1]).toMatchObject({
+      nativeRef: 'claude-code:p',
+      unplanned: true,
+      projectKey: 'PROJ',
+    })
+    expect(starts[1]![1]).toMatchObject({
+      parent: { sessionId: 'ses_1' },
+      nativeRef: 'claude-code:p#sub1',
+      title: 'Explore',
+    })
+    open.add('ses_1')
+    open.add('ses_2')
+
+    // Stop hook reads the parent's concrete Opus model, never the Agent tool's "sonnet".
+    await runHook(
+      'claude-code',
+      'Stop',
+      JSON.stringify({ session_id: 'p', transcript_path: transcript }),
+      deps
+    )
+    expect(calls).toContainEqual([
+      'update',
+      'ses_1',
+      {
+        identity: expect.objectContaining({
+          harness: 'claude-code',
+          model: 'claude-opus-5-5',
+          source: 'observed',
+        }),
+      },
+    ])
+
+    await runHook('claude-code', 'SubagentStop', agentPayload('sub1'), deps)
+    expect(calls).toContainEqual([
+      'end',
+      'ses_2',
+      { outcome: 'completed', summary: 'Sub-agent finished' },
+    ])
   })
 })
 

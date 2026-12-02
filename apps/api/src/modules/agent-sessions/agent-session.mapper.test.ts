@@ -1002,6 +1002,7 @@ describe('mapSession unplanned no-Issue bucket flag (PROJ-243)', () => {
       'bucket'
     )
     expect(standing.unplanned).toBe(true)
+    expect(standing.issueKey).toBeNull()
 
     const real = mapSession(
       row({
@@ -1013,10 +1014,29 @@ describe('mapSession unplanned no-Issue bucket flag (PROJ-243)', () => {
             creatorActorId: 'usr_1',
           },
         },
+        runtimeBinding: {
+          provider: 'local',
+          authority: 'observed',
+          harness: 'claude-code',
+          model: null,
+          reasoningEffort: null,
+          accessMode: null,
+          threadRef: null,
+          runRef: null,
+          machineId: 'mch_1',
+          pid: 1234,
+          pidStartTime: '98765',
+          runtimeStatus: 'running',
+          heartbeatAt: 100n,
+          runtimeUpdatedAt: 100n,
+          metadata: null,
+        },
       }),
       'real'
     )
     expect(real.unplanned).toBeUndefined()
+    expect(real.issueKey).toBe('PROJ-60')
+    expect(real.runtime?.pidStartTime).toBe('98765')
   })
 })
 
@@ -1064,12 +1084,16 @@ describe('sessionTree on the standing no-Issue Run (PROJ-245)', () => {
     expect(byId.get('orch-b')!.children![0]!.rootId).toBe('orch-b')
   })
 
-  it('keeps one live root per Run on a real Issue', () => {
+  it('shows every live top-level session of a real Issue Run on its own', () => {
     const roots = sessionTree([
-      row({ id: 'first', parentExecutionId: null, delegationDepth: 0, startedAt: 1n }),
+      row({ id: 'first', parentExecutionId: null, delegationDepth: 0, startedAt: 1n, finishedAt: 5n, sessionOutcome: 'cancelled' }),
       row({ id: 'second', parentExecutionId: null, delegationDepth: 0, startedAt: 2n }),
+      row({ id: 'third', parentExecutionId: null, delegationDepth: 0, startedAt: 3n }),
+      row({ id: 'worker', parentExecutionId: 'third', delegationDepth: 1, startedAt: 4n }),
     ])
-    expect(roots.map((s) => s.id)).toEqual(['first'])
-    expect(roots[0]!.children!.map((c) => c.id)).toEqual(['second'])
+    expect(roots.map((s) => s.id).sort()).toEqual(['first', 'second', 'third'])
+    const byId = new Map(roots.map((s) => [s.id, s]))
+    expect(byId.get('second')!.children).toEqual([])
+    expect(byId.get('third')!.children!.map((c) => c.id)).toEqual(['worker'])
   })
 })

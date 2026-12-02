@@ -102,10 +102,10 @@ export async function update(req: Request, res: Response) {
     body.data.projectId !== undefined ||
     body.data.projectKey !== undefined ||
     body.data.goalId !== undefined
-  if (
-    hasPlacement &&
+  const isDelegated = Boolean(
     (res.locals as { projectsDelegation?: unknown }).projectsDelegation
   )
+  if (hasPlacement && isDelegated)
     return sendProjectsResult(res, {
       data: null,
       error: getError('projects/forbidden', {
@@ -119,9 +119,10 @@ export async function update(req: Request, res: Response) {
                 : 'goalId',
       }),
     })
+  const hasTaskIssue = Boolean(body.data.tasks?.some((task) => task.issueId))
   return sendProjectsResult(
     res,
-    hasPlacement
+    hasPlacement || (!isDelegated && hasTaskIssue)
       ? await service.update(
           params.data.organizationId,
           params.data.sessionId,
@@ -196,14 +197,21 @@ export async function claimOrCreateIssue(req: Request, res: Response) {
   if (params.error !== null) return sendProjectsResult(res, params)
   const body = parseRequestInput(claimOrCreateSchema, req.body)
   if (body.error !== null) return sendProjectsResult(res, body)
-  return sendProjectsResult(
-    res,
-    await claimOrCreate(
-      params.data.organizationId,
-      body.data,
-      getActorUserId(req, res)
-    )
+  const actorUserId = getActorUserId(req, res)
+  const result = await claimOrCreate(
+    params.data.organizationId,
+    body.data,
+    actorUserId
   )
+  // The first Issue a bucket session claims or creates becomes its Issue.
+  if (result.error === null)
+    await service.moveBucketSessionToIssue(
+      params.data.organizationId,
+      body.data.sessionId,
+      result.data.issue.identifier,
+      actorUserId
+    )
+  return sendProjectsResult(res, result)
 }
 
 export async function checkPath(req: Request, res: Response) {

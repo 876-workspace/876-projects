@@ -27,6 +27,7 @@ import {
   processStartTime,
   removePidEntry,
 } from '@876/projects/agent-lineage'
+import { readState } from '@876/projects/agent-session-state'
 
 import type { AgentSession, ExecutionReport } from '@876/projects'
 
@@ -943,7 +944,11 @@ export class Engine {
       boundPid !== null &&
       boundPid !== entry.pid &&
       session.runtime?.machineId === this.options.machineId &&
-      (await isProcessAlive(boundPid, null))
+      (await isProcessAlive(
+        boundPid,
+        (session.runtime as { pidStartTime?: string | null }).pidStartTime ??
+          null
+      ))
     )
       return true
     return false
@@ -1021,11 +1026,22 @@ export class Engine {
    */
   private async reconcileOrphanedSessions() {
     if (this.stopped) return
-    const sessions = await this.options
+    const roots = await this.options
       .api()
       ?.liveSessions?.()
       .catch(() => null)
-    if (!sessions?.length || this.stopped) return
+    if (!roots?.length || this.stopped) return
+    const sessions: AgentSession[] = []
+    const seen = new Set<string>()
+    const visit = (nodes: readonly AgentSession[] | undefined) => {
+      for (const node of nodes ?? []) {
+        if (seen.has(node.id)) continue
+        seen.add(node.id)
+        sessions.push(node)
+        if (node.children?.length) visit(node.children)
+      }
+    }
+    visit(roots)
     const now = this.now()
     for (const session of sessions) {
       if (this.stopped) return
@@ -1050,20 +1066,44 @@ export class Engine {
         runtime.pid > 0
           ? runtime.pid
           : null
+      const authority = session.processAuthority ?? runtime.authority ?? null
       if (pid !== null) {
-        if (await isProcessAlive(pid, pidStartTime))
+        if (await isProcessAlive(pid, pidStartTime)) {
+          if (authority !== 'projects') {
+            const liveStartTime =
+              pidStartTime ?? (await processStartTime(pid).catch(() => null))
+            if (liveStartTime) {
+              await this.register(
+                {
+                  pid,
+                  startTime: liveStartTime,
+                  nativeRef: session.nativeRef ?? null,
+                  cwd: '',
+                  executionId: session.id,
+                  ...(session.parentId
+                    ? { parentExecutionId: session.parentId }
+                    : {}),
+                  ...(session.briefId ? { briefId: session.briefId } : {}),
+                },
+                { fromScan: true }
+              )
+            }
+          }
           continue
+        }
       } else {
-        const isManagedConnected =
-          session.processStatus === 'connected' &&
-          (session.processAuthority ?? runtime.authority) === 'projects'
         if (
           session.processStatus !== 'starting' &&
           session.processStatus !== 'running' &&
-          !isManagedConnected
+          session.processStatus !== 'connected'
         )
           continue
-        const refTs = Date.parse(runtimeMeta.updatedAt ?? session.startedAt)
+        const refTs = Date.parse(
+          session.processHeartbeatAt ??
+            session.lastActivityAt ??
+            runtimeMeta.updatedAt ??
+            session.startedAt
+        )
         if (!Number.isFinite(refTs) || now - refTs < 60_000) continue
       }
       await this.recoverLostEntry({
@@ -1213,9 +1253,37 @@ export class Engine {
   ) {
     const fromScan = options.fromScan ?? false
     const id = `pid:${params.pid}:${params.startTime}`
-    const existingLiveByExec = params.executionId
+    let existingLiveByExec = params.executionId
       ? this.activeExecutionOwner(params.executionId, id)
       : undefined
+    // If a resumed process took over an observed execution whose previous PID
+    // already exited before poll() noticed, retire the dead entry locally so
+    // the live resumed PID owns heartbeats and exit tracking.
+    if (
+      existingLiveByExec &&
+      !existingLiveByExec.managed &&
+      existingLiveByExec.pid !== null &&
+      (existingLiveByExec.pid !== params.pid ||
+        existingLiveByExec.startTime !== params.startTime) &&
+      !(await isProcessAlive(
+        existingLiveByExec.pid,
+        existingLiveByExec.startTime
+      ))
+    ) {
+      const dead = existingLiveByExec
+      this.bound.delete(dead.id)
+      this.scanOnlyEntries.delete(dead.id)
+      await this.record({
+        type: 'process.finalized',
+        id: dead.id,
+        patch: {
+          phase: 'finalized',
+          finalizedAt: this.now(),
+        },
+      })
+      if (dead.pid) await removePidEntry(this.options.homeDir, dead.pid)
+      existingLiveByExec = undefined
+    }
     const managedByPid = this.entries().find(
       (entry) =>
         entry.managed &&
@@ -1277,9 +1345,14 @@ export class Engine {
       params.t3Thread || known?.t3Thread || params.threadRef || known?.threadRef
     )
     let resolvedSession: AgentSession | null | undefined
-    if (params.executionId && (!known || !known.executionId)) {
+    if (params.executionId && (!known || known.executionId !== params.executionId)) {
       resolvedSession =
         (await this.options.api()?.session(params.executionId)) ?? null
+      if (
+        resolvedSession &&
+        (resolvedSession.endedAt != null || resolvedSession.state === 'ended')
+      )
+        return
       if (
         await this.ownedByOtherProcess(
           {
@@ -1318,24 +1391,41 @@ export class Engine {
         known.executionId &&
         params.parentExecutionId === known.executionId
       )
-      if (differentExecution || differentNative || childOfKnown) return
+      if (childOfKnown) return
+      let replacingEndedRoot = false
+      if (differentExecution) {
+        if (known.managed || params.parentExecutionId) return
+        const previous = await this.options
+          .api()
+          ?.session(known.executionId!)
+          .catch(() => null)
+        if (
+          !previous ||
+          (previous.endedAt == null && previous.state !== 'ended')
+        )
+          return
+        replacingEndedRoot = true
+      } else if (differentNative) {
+        return
+      }
 
       const canUpgradeFromScan = !fromScan && this.scanOnlyEntries.has(id)
       if (!fromScan) this.scanOnlyEntries.delete(id)
 
       const patch: Partial<Entry> = {}
-      if (params.executionId && !known.executionId)
+      if (params.executionId && (!known.executionId || replacingEndedRoot))
         patch.executionId = params.executionId
       if (canUpgradeFromScan) {
         if (params.parentExecutionId && !known.parentExecutionId)
           patch.parentExecutionId = params.parentExecutionId
         if (params.briefId && !known.briefId) patch.briefId = params.briefId
       }
-      if (params.nativeRef && !known.nativeRef)
+      if (params.nativeRef && (!known.nativeRef || replacingEndedRoot))
         patch.nativeRef = params.nativeRef
       if (isT3 && !known.t3Thread) patch.t3Thread = true
       if (resolvedThreadRef && !known.threadRef)
         patch.threadRef = resolvedThreadRef
+      if (replacingEndedRoot) this.bound.delete(id)
       if (Object.keys(patch).length > 0)
         await this.record({ type: 'watch.registered', id, patch })
       const latest = this.state.entries[id] ?? known
@@ -1422,6 +1512,7 @@ export class Engine {
           provider: entry.t3Thread ? 't3' : '876-daemon',
           authority: 'observed',
           pid: entry.pid,
+          ...(entry.startTime ? { pidStartTime: entry.startTime } : {}),
           machineId: this.options.machineId,
           ...(entry.threadRef ? { threadRef: entry.threadRef } : {}),
         },
@@ -1434,6 +1525,43 @@ export class Engine {
         (entry.pid && (session.runtime?.pid ?? null) !== entry.pid))
     )
       await this.attachT3Binding(entry)
+    else if (
+      !entry.managed &&
+      (session.processAuthority ?? session.runtime?.authority) !== 'projects'
+    ) {
+      const rt = session.runtime as
+        | (NonNullable<AgentSession['runtime']> & {
+            pidStartTime?: string | null
+          })
+        | null
+        | undefined
+      const needsSync =
+        !rt ||
+        rt.provider === 'local' ||
+        (entry.pid !== null && (rt.pid ?? null) !== entry.pid) ||
+        (entry.startTime !== null &&
+          (rt.pidStartTime ?? null) !== entry.startTime) ||
+        (this.options.machineId &&
+          (rt.machineId ?? null) !== this.options.machineId)
+      if (needsSync) {
+        await outbox.enqueue(
+          `ru:${executionId}:bind-sync:${entry.pid ?? 'none'}:${entry.startTime ?? ''}`,
+          executionId,
+          {
+            kind: 'runtime-update',
+            body: {
+              provider: entry.t3Thread ? 't3' : '876-daemon',
+              machineId: this.options.machineId,
+              ...(entry.pid !== null ? { pid: entry.pid } : {}),
+              ...(entry.startTime !== null
+                ? { pidStartTime: entry.startTime }
+                : {}),
+              heartbeat: true,
+            },
+          }
+        )
+      }
+    }
     // `connected` comes from the child itself and is never overwritten.
     if (
       !session ||
@@ -2737,17 +2865,22 @@ export class Engine {
         const id = `pid:${registered.pid}:${registered.startTime}`
         const known = this.state.entries[id]
         if (known?.phase === 'finalized') continue
+        let executionId = registered.executionId ?? null
+        if (!executionId && registered.nativeSessionId) {
+          const sessionState = await readState(
+            this.options.homeDir,
+            registered.nativeSessionId
+          ).catch(() => null)
+          if (sessionState?.sessionId) executionId = sessionState.sessionId
+        }
         if (
           !known &&
           !(await isProcessAlive(registered.pid, registered.startTime))
         ) {
-          if (
-            registered.executionId &&
-            !this.byExecution(registered.executionId)
-          ) {
+          if (executionId && !this.byExecution(executionId)) {
             const session = await this.options
               .api()
-              ?.session(registered.executionId)
+              ?.session(executionId)
               .catch(() => null)
             if (
               !session ||
@@ -2757,7 +2890,7 @@ export class Engine {
                 id,
                 pid: registered.pid,
                 startTime: registered.startTime,
-                executionId: registered.executionId,
+                executionId,
                 parentExecutionId: session?.parentId ?? null,
                 briefId: session?.briefId ?? null,
                 nativeRef: registered.nativeRef ?? null,
@@ -2777,9 +2910,7 @@ export class Engine {
             startTime: registered.startTime,
             nativeRef: registered.nativeRef,
             cwd: registered.cwd,
-            ...(registered.executionId
-              ? { executionId: registered.executionId }
-              : {}),
+            ...(executionId ? { executionId } : {}),
           },
           { fromScan: true }
         )

@@ -9,7 +9,7 @@ import {
   readCredentials,
 } from './credentials.js'
 import { readProjectManifest } from '../project-manifest.js'
-import { appendFile, readFile } from 'node:fs/promises'
+import { appendFile, readFile, writeFile } from 'node:fs/promises'
 import {
   findHarnessPid,
   processStartTime,
@@ -18,6 +18,7 @@ import {
   removePidEntry,
   resolveLineage,
   isLaunchedEnv,
+  isWorkerLaunchEnv,
   formatNativeRef,
   parentInput,
   readMachineId,
@@ -802,7 +803,8 @@ async function handle(
     title: string,
     parent?: AgentSessionParentInput,
     plan?: string[],
-    unplanned = false
+    unplanned = false,
+    options?: { allowRebindWithoutProject?: boolean }
   ): Promise<string | undefined> => {
     if (state.sessionId || !api) return
     // Scoped delegated hooks must only update their launcher-created execution.
@@ -827,7 +829,13 @@ async function handle(
       (!projectId
         ? (manifestProject ?? (await readCredentials(homeDir))?.projectKey)
         : undefined)
-    if (!parent && !projectId && !projectKey) return
+    if (
+      !parent &&
+      !projectId &&
+      !projectKey &&
+      !options?.allowRebindWithoutProject
+    )
+      return
     await withSessionStateLock(
       homeDir,
       `${event.nativeId}.spawn`,
@@ -840,6 +848,8 @@ async function handle(
         }
         const t3 = await detectT3()
         const machineId = await readMachineId(homeDir)
+        const startTime =
+          harnessPid && !parent ? await processStartTime(harnessPid) : null
         const started = await api.start({
           title: title.slice(0, 200),
           ...(plan ? { plan, stage: 'planning' as const } : {}),
@@ -848,11 +858,20 @@ async function handle(
           ...(deps.env.PROJECTS_BRIEF_ID
             ? { briefId: deps.env.PROJECTS_BRIEF_ID }
             : {}),
-          ...(parent ? { parent } : projectId ? { projectId } : { projectKey }),
+          ...(parent
+            ? { parent }
+            : projectId
+              ? { projectId }
+              : projectKey
+                ? { projectKey }
+                : {}),
           identity: identityOf(harness, state),
           ...(t3.threadRef ? { threadRef: t3.threadRef } : {}),
           ...(t3.t3Thread ? { t3Thread: true } : {}),
           ...(machineId ? { machineId } : {}),
+          ...(harnessPid && startTime && !parent
+            ? { pid: harnessPid, pidStartTime: startTime }
+            : {}),
         })
         state.sessionId = started.id
         await save()
@@ -947,10 +966,17 @@ async function handle(
             title: subagentTitle(info.agentType, description),
           })
         } else {
+          const machineId = await readMachineId(homeDir)
           id = (
             await api.start({
               title: subagentTitle(info.agentType, description),
               parent: { sessionId: state.sessionId },
+              nativeRef: formatNativeRef({
+                harness,
+                nativeSessionId: event.nativeId,
+                agentId: key,
+              }),
+              ...(machineId ? { machineId } : {}),
               identity: {
                 ...identityOf(harness, { harness, version: state.version }),
                 ...(model ? { model } : {}),
@@ -1043,14 +1069,66 @@ async function handle(
   switch (event.kind) {
     case 'session-start': {
       const configured = await readHookIdentity(harness, deps)
+      const observedTranscriptModel = await transcriptModel(
+        event.transcriptPath
+      )
       state.model =
-        event.model ??
-        (await transcriptModel(event.transcriptPath)) ??
-        state.model ??
-        configured.model
+        pickObservedModel(
+          event.model,
+          observedTranscriptModel,
+          state.model
+        ) ?? configured.model
       state.effort = event.effort ?? state.effort ?? configured.effort
       state.version = event.version ?? configured.version ?? state.version
       if (event.role) state.role = event.role
+      const isResumed =
+        event.source === 'resume' ||
+        event.source === 'restart' ||
+        event.source === 'clear' ||
+        event.source === 'compact'
+      const workerEnv = isWorkerLaunchEnv(deps.env)
+      let replacedEndedSession = false
+      if (!workerEnv) {
+        if (
+          (event.source === 'resume' || event.source === 'restart') &&
+          state.tapped
+        ) {
+          delete state.tapped
+          await commit((latest) => {
+            delete latest.tapped
+          })
+        }
+        if (state.sessionId && api) {
+          const open = await tolerate876(
+            homeDir,
+            'isOpen',
+            () => api.isOpen(state.sessionId!),
+            true
+          )
+          if (!open) {
+            replacedEndedSession = true
+            state.sessionId = undefined
+            delete state.tapped
+            if (!event.parentNativeId) state.parentNativeId = undefined
+            await commit((latest) => {
+              delete latest.sessionId
+              delete latest.tapped
+              if (!event.parentNativeId) delete latest.parentNativeId
+            })
+          }
+        }
+        if (
+          isResumed &&
+          !state.sessionId &&
+          !event.parentNativeId &&
+          state.parentNativeId
+        ) {
+          state.parentNativeId = undefined
+          await commit((latest) => {
+            delete latest.parentNativeId
+          })
+        }
+      }
       // A session already adopted (or declared a child by its harness) stays one.
       const adoptedChild = Boolean(
         state.sessionId || state.parentNativeId || event.parentNativeId
@@ -1062,6 +1140,7 @@ async function handle(
         homeDir,
         selfNativeRef: ownRef,
         selfHarnessPid: harnessPid ?? undefined,
+        source: event.source,
       })
       if (lineage.kind === 'parent') {
         const parentRef =
@@ -1120,6 +1199,32 @@ async function handle(
         } else {
           state.parentNativeId = undefined
         }
+      }
+      // A resumed/restarted interactive Claude Code session, or any interactive
+      // SessionStart whose stored session ended on the server, re-binds or
+      // starts a live top-level orchestrator immediately so presence and
+      // ~/.876/sessions/<nativeId>.json are restored before the next prompt.
+      if (
+        ((harness === 'claude-code' && isResumed) || replacedEndedSession) &&
+        api &&
+        !state.sessionId &&
+        !state.parentNativeId &&
+        !deps.env.PROJECTS_DELEGATION_TOKEN &&
+        !isLaunchedEnv(deps.env)
+      ) {
+        const defaultTitle =
+          harness === 'claude-code'
+            ? 'Claude Code session'
+            : `${harness} session`
+        await tolerate876(
+          homeDir,
+          'ensureSession',
+          () =>
+            ensureSession(defaultTitle, undefined, undefined, true, {
+              allowRebindWithoutProject: true,
+            }),
+          undefined
+        )
       }
       await save()
       const parent = state.parentNativeId
@@ -1277,7 +1382,11 @@ async function handle(
               Promise.resolve(api)
             )
           : Promise.resolve('')
-      const model = event.model ?? (await transcriptModel(event.transcriptPath))
+      const model = pickObservedModel(
+        event.model,
+        await transcriptModel(event.transcriptPath),
+        state.model
+      )
       const changed =
         (model !== undefined && model !== state.model) ||
         (event.effort !== undefined && event.effort !== state.effort) ||
@@ -1360,11 +1469,21 @@ async function handle(
       return ''
     }
     case 'tool': {
-      if (!event.agentId && event.model) state.model = event.model
-      if (!event.agentId && event.effort) state.effort = event.effort
-      if (!event.agentId && !state.model) {
-        state.model = await transcriptModel(event.transcriptPath)
-        if (state.model) await save()
+      if (!event.agentId) {
+        const observedTranscriptModel =
+          !state.model || isBareModelAlias(state.model)
+            ? await transcriptModel(event.transcriptPath)
+            : undefined
+        const resolvedModel = pickObservedModel(
+          event.model,
+          observedTranscriptModel,
+          state.model
+        )
+        if (resolvedModel && resolvedModel !== state.model) {
+          state.model = resolvedModel
+          await save()
+        }
+        if (event.effort) state.effort = event.effort
       }
       if (isSessionStartTool(event.toolName, event.toolInput)) {
         // Only a root start binds the caller; a child start (parent set) never touches the binding.
@@ -1408,7 +1527,7 @@ async function handle(
             await api.update(id, {
               identity: {
                 ...identityOf(harness, event.agentId ? { harness } : state),
-                ...(event.model ? { model: event.model } : {}),
+                ...(event.agentId && event.model ? { model: event.model } : {}),
                 ...(event.effort ? { reasoningEffort: event.effort } : {}),
               },
             })
@@ -1479,14 +1598,19 @@ async function handle(
         return ''
       }
       if (target) {
+        const updateModel = owner
+          ? event.model
+          : event.model
+            ? pickObservedModel(event.model, undefined, state.model)
+            : undefined
         await api.update(target, {
           tasks: todos,
           ...(plan && activity ? { activity } : {}),
-          ...(event.model || event.effort
+          ...(updateModel || event.effort
             ? {
                 identity: {
                   harness,
-                  ...(event.model ? { model: event.model } : {}),
+                  ...(updateModel ? { model: updateModel } : {}),
                   ...(event.effort ? { reasoningEffort: event.effort } : {}),
                   source: 'observed' as const,
                 },
@@ -1509,7 +1633,38 @@ async function handle(
       return diagnostic ? contextOutput(harness, event.kind, diagnostic) : ''
     }
     case 'subagent-start': {
-      if (!api || !state.sessionId) return ''
+      if (!api) return ''
+      if (
+        !state.sessionId &&
+        harness === 'claude-code' &&
+        !state.parentNativeId &&
+        !deps.env.PROJECTS_DELEGATION_TOKEN &&
+        !isLaunchedEnv(deps.env)
+      ) {
+        await tolerate876(
+          homeDir,
+          'ensureSession',
+          () =>
+            ensureSession('Claude Code session', undefined, undefined, true, {
+              allowRebindWithoutProject: true,
+            }),
+          undefined
+        )
+        const startTime = harnessPid ? await processStartTime(harnessPid) : null
+        if (state.sessionId && harnessPid && startTime) {
+          const t3 = await detectT3()
+          await watchWithDaemon(deps, {
+            pid: harnessPid,
+            startTime,
+            nativeRef: ownRef,
+            cwd: deps.env.PWD ?? process.cwd(),
+            executionId: state.sessionId,
+            ...(t3.t3Thread ? { t3Thread: true } : {}),
+            ...(t3.threadRef ? { threadRef: t3.threadRef } : {}),
+          })
+        }
+      }
+      if (!state.sessionId) return ''
       const childId = await bindChild(subKey(event.agentId), {
         agentType: event.agentType,
         model: event.model,
@@ -1522,7 +1677,14 @@ async function handle(
     }
     case 'subagent-stop': {
       const key = subKey(event.agentId)
-      const childId = childOf(key)
+      let childId = childOf(key)
+      if (!childId) {
+        const fresh = await readState(homeDir, event.nativeId)
+        if (fresh) {
+          Object.assign(state, fresh)
+          childId = childOf(key)
+        }
+      }
       if (!api || !childId) return ''
       const model =
         event.model ?? (await transcriptModel(event.agentTranscriptPath))
@@ -1585,6 +1747,23 @@ async function handle(
       return ''
     }
   }
+}
+
+const BARE_MODEL_ALIASES = new Set(['sonnet', 'opus', 'haiku', 'default'])
+
+function isBareModelAlias(model: string | undefined): boolean {
+  return Boolean(model && BARE_MODEL_ALIASES.has(model.trim().toLowerCase()))
+}
+
+function pickObservedModel(
+  incoming: string | undefined,
+  transcript: string | undefined,
+  current: string | undefined
+): string | undefined {
+  if (incoming && !isBareModelAlias(incoming)) return incoming
+  if (transcript && !isBareModelAlias(transcript)) return transcript
+  if (current && !isBareModelAlias(current)) return current
+  return incoming ?? transcript ?? current
 }
 
 function identityOf(harness: string, state: SessionState) {
@@ -1689,22 +1868,61 @@ export async function runHook(
   if (event.kind === 'ignore') return ''
   return raceHookTimeout(
     async () => {
-      // A live tap owns bookkeeping; hooks yield except notice-only hooks and
-      // Stop hooks that may inject terminal delegation notices.
+      // A live tap owns bookkeeping; hooks yield except notice-only hooks,
+      // Stop hooks that may inject terminal delegation notices, resumed
+      // SessionStart hooks (new harness process), and sub-agent/end hooks on
+      // transcript-tapped sessions where the transcript tap lacks authoritative
+      // SubagentStart/SubagentStop lifecycle hooks.
       if (event.kind !== 'notices') {
         const existing = await readState(deps.homeDir, event.nativeId)
         if (existing?.tapped) {
+          const isResumeStart =
+            event.kind === 'session-start' &&
+            (event.source === 'resume' || event.source === 'restart')
+          let sessionStartEnded = false
           if (
-            event.kind === 'identity' &&
-            !event.agentId &&
-            event.stop &&
-            !event.stop.hookActive
+            event.kind === 'session-start' &&
+            !isResumeStart &&
+            !isWorkerLaunchEnv(deps.env) &&
+            existing.sessionId
           ) {
-            return noticeContext(harness, 'stop', existing, deps, () =>
-              resolveApi(deps)
-            )
+            const checkApi = await eventApi(event, deps)
+            if (checkApi) {
+              const open = await tolerate876(
+                deps.homeDir,
+                'isOpen',
+                () => checkApi.isOpen(existing.sessionId!),
+                true
+              )
+              sessionStartEnded = !open
+            }
           }
-          return ''
+          const allowUnderTranscriptTap =
+            existing.tapped.by === 'transcript' &&
+            (event.kind === 'subagent-start' ||
+              event.kind === 'subagent-stop' ||
+              event.kind === 'agent-launch' ||
+              event.kind === 'session-end' ||
+              (event.kind === 'tool' &&
+                (isAgentTool(event.toolName) ||
+                  isSessionStartTool(event.toolName, event.toolInput))))
+          if (
+            !isResumeStart &&
+            !sessionStartEnded &&
+            !allowUnderTranscriptTap
+          ) {
+            if (
+              event.kind === 'identity' &&
+              !event.agentId &&
+              event.stop &&
+              !event.stop.hookActive
+            ) {
+              return noticeContext(harness, 'stop', existing, deps, () =>
+                resolveApi(deps)
+              )
+            }
+            return ''
+          }
         }
       }
       if (event.kind === 'session-start') {
@@ -1724,7 +1942,9 @@ export async function runHook(
                 nativeSessionId: event.nativeId,
                 nativeRef,
                 executionId:
-                  deps.env.PROJECTS_EXECUTION_ID ??
+                  (isLaunchedEnv(deps.env)
+                    ? deps.env.PROJECTS_EXECUTION_ID
+                    : undefined) ??
                   (await readState(deps.homeDir, event.nativeId))?.sessionId ??
                   null,
                 cwd: deps.env.PWD ?? process.cwd(),
@@ -1755,11 +1975,15 @@ export async function runHook(
                   throw error
                 }
               )
-              if (!contents.split(/\r?\n/).includes(line))
-                await appendFile(
-                  file,
-                  `${contents && !contents.endsWith('\n') ? '\n' : ''}${line}\n`
+              const kept = contents
+                .split(/\r?\n/)
+                .filter(
+                  (entry) =>
+                    entry.length > 0 &&
+                    !/^\s*export\s+PROJECTS_PARENT_SESSION=/.test(entry)
                 )
+              const next = `${[...kept, line].join('\n')}\n`
+              if (next !== contents) await writeFile(file, next, 'utf8')
             }
           )
         }

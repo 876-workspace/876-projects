@@ -822,6 +822,7 @@ export function createTranscriptAttacher(
         handleHookEvent(harness, event, {
           homeDir: procHome,
           env: envForHooks,
+          cwd,
         }))
 
     let observerPromise: Promise<{ observerId: string } | null> | null = null

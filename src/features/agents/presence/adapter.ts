@@ -338,6 +338,7 @@ export function toPresenceCard(
     title: cardTitle,
     sessionTitle: goalName ? sessionTitle : null,
     issueKey: session.issueKey,
+    ...(session.unplanned ? { unplanned: true } : {}),
     projectName: projectName?.trim() || null,
     destination: session.issueKey
       ? `/issues/${encodeURIComponent(session.issueKey)}`

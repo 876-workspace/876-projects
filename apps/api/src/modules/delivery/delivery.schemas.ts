@@ -269,6 +269,7 @@ export const bindDelegationRuntimeBodySchema = z.strictObject({
   provider: z.string().trim().min(1).max(120),
   authority: z.enum(RUNTIME_AUTHORITIES),
   pid: z.number().int().positive().nullable().optional(),
+  pidStartTime: z.string().trim().min(1).max(40).nullable().optional(),
   machineId: z.string().trim().min(1).max(200).nullable().optional(),
   taskRef: z.string().nullable().optional(),
   threadRef: z.string().nullable().optional(),

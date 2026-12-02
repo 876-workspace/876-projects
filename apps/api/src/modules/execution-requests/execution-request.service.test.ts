@@ -893,4 +893,108 @@ describe('execution-request.service (PROJ-246)', () => {
       },
     ])
   })
+
+  it('hides the standing no-Issue bucket identifier on the fleet board for orchestrators and requests', async () => {
+    mocks.prisma.machine.findMany.mockResolvedValueOnce([
+      {
+        id: 'mch_hz',
+        label: 'hz-main',
+        osFingerprint: 'fp_hz',
+        sampledAt: BigInt(now - 10),
+        lastHeartbeatAt: BigInt(now - 10),
+        updatedAt: BigInt(now - 10),
+        createdAt: BigInt(now - 1000),
+        ownerUserId: null,
+        visibility: 'organization',
+        observedProcesses: [{ pid: 101, executionId: 'agex_orch_bucket' }],
+        enrollments: [{ revokedAt: null }],
+      },
+    ])
+    mocks.prisma.runDispatchItem.findMany.mockResolvedValueOnce([
+      {
+        id: 'rdi_bucket',
+        tenantId,
+        runId: 'run_inv235',
+        parentExecutionId: 'agex_orch_bucket',
+        issueId: 'iss_inv235',
+        taskId: 'agex_worker_bucket',
+        briefId: 'brf_bucket',
+        spec: {},
+        policy: {},
+        state: 'running',
+        reasonCode: null,
+        reasonDetail: null,
+        machineId: 'mch_hz',
+        memoryMb: 1500,
+        leaseId: 'lease_b',
+        leaseExpiresAt: BigInt(now + 60),
+        attemptCount: 1,
+        expiresAt: null,
+        createdAt: BigInt(now - 60),
+        updatedAt: BigInt(now - 5),
+      },
+    ])
+    mocks.prisma.executionRuntimeBinding.findMany.mockResolvedValueOnce([])
+    mocks.prisma.execution.findMany
+      .mockResolvedValueOnce([
+        {
+          id: 'agex_worker_bucket',
+          runId: 'run_inv235',
+          assignedIssueId: null,
+          run: { issueId: 'iss_inv235' },
+        },
+      ])
+      .mockResolvedValueOnce([
+        {
+          id: 'agex_orch_bucket',
+          runId: 'run_inv235',
+          assignedIssueId: null,
+          harnessKey: 'claude-code',
+          sessionTitle: 'Claude Code session',
+          startedAt: BigInt(now - 60),
+          createdAt: BigInt(now - 60),
+          lastServerActivityAt: BigInt(now - 5),
+          lastSessionUpdateAt: null,
+          assignedIssue: null,
+          run: {
+            issueId: 'iss_inv235',
+            issue: {
+              id: 'iss_inv235',
+              identifier: 'INV-235',
+              creatorActorId: 'agent-sessions:standing',
+            },
+          },
+          runtimeBinding: {
+            machineId: 'mch_hz',
+            pid: 101,
+            harness: 'claude-code',
+            runtimeStatus: 'running',
+            heartbeatAt: BigInt(now - 5),
+            runtimeUpdatedAt: BigInt(now - 5),
+          },
+        },
+      ])
+      .mockResolvedValueOnce([])
+    mocks.prisma.issue.findMany.mockResolvedValueOnce([
+      {
+        id: 'iss_inv235',
+        identifier: 'INV-235',
+        creatorActorId: 'agent-sessions:standing',
+      },
+    ])
+
+    const board = await executionBoard(tenantId, { userId: 'usr_a' }, now)
+    expect(board.machines[0]!.orchestrators).toEqual([
+      expect.objectContaining({
+        executionId: 'agex_orch_bucket',
+        issueIdentifier: null,
+      }),
+    ])
+    expect(board.machines[0]!.requests).toEqual([
+      expect.objectContaining({
+        key: 'agex_worker_bucket',
+        issueIdentifier: null,
+      }),
+    ])
+  })
 })

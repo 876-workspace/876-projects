@@ -265,14 +265,32 @@ export async function releaseForExecutions(
   tenantId: string,
   executionIds: readonly string[],
   reason: string,
-  timestamp: bigint
+  timestamp: bigint,
+  keepIssueId?: string
 ): Promise<number> {
   if (executionIds.length === 0) return 0
   const result = await tx.issueClaim.updateMany({
-    where: { tenantId, executionId: { in: [...executionIds] }, releasedAt: null },
+    where: {
+      tenantId,
+      executionId: { in: [...executionIds] },
+      releasedAt: null,
+      ...(keepIssueId ? { issueId: { not: keepIssueId } } : {}),
+    },
     data: { releasedAt: timestamp, releaseReason: reason, updatedAt: timestamp },
   })
   return result.count
+}
+
+/**
+ * A session no process vouches for: it has no runtime binding at all, or its
+ * live binding's own heartbeat stopped. Joined claims of a session that never
+ * sends a heartbeat would otherwise stay held forever.
+ */
+function silentSession(execution: {
+  runtimeBinding: { runtimeStatus: string; heartbeatAt: bigint | null } | null
+}): boolean {
+  const binding = execution.runtimeBinding
+  return binding === null || binding.heartbeatAt !== null
 }
 
 /**
@@ -323,7 +341,8 @@ export async function releaseLapsed(
       DEAD_RUNTIME_STATUSES.includes(execution.runtimeBinding.runtimeStatus)
     if (finished && beat <= cutoff) lapsed.push(claim)
     else if (finished) ended.push(claim.id)
-    else if (beat <= cutoff && processGone) lapsed.push(claim)
+    else if (beat <= cutoff && (processGone || silentSession(execution)))
+      lapsed.push(claim)
   }
   if (ended.length)
     await tx.issueClaim.updateMany({

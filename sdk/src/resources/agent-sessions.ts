@@ -214,6 +214,7 @@ const runtimeBindingSchema: z.ZodType<NonNullable<AgentSession['runtime']>> = z
     runRef: z.string().nullable().optional(),
     machineId: z.string().nullable().optional(),
     pid: z.number().int().nullable().optional(),
+    pidStartTime: z.string().nullable().optional(),
     metadata: z.record(z.string(), z.unknown()).nullable().optional(),
   })
   .loose()

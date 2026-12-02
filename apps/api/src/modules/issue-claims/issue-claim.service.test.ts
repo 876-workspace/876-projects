@@ -499,6 +499,26 @@ describe('release', () => {
     expect(result).toEqual({ released: 0, restored: 0 })
   })
 
+  it('releases a claim whose session has no runtime binding and no heartbeat', async () => {
+    const store = createStore()
+    store.addExecution('ex_a', {})
+    await claimIssue(store.tx, base())
+    const now = 1000n + CLAIM_LAPSE_SECONDS + 1n
+    const result = await releaseLapsed(store.tx, 't_1', now)
+    expect(result.released).toBe(1)
+    expect(store.claims[0]).toMatchObject({ releasedAt: now, releaseReason: 'lapsed' })
+  })
+
+  it('releases a claim whose live binding stopped beating', async () => {
+    const store = createStore()
+    store.addExecution('ex_a', {
+      runtimeBinding: { runtimeStatus: 'running', heartbeatAt: 1000n },
+    })
+    await claimIssue(store.tx, base())
+    const result = await releaseLapsed(store.tx, 't_1', 1000n + CLAIM_LAPSE_SECONDS + 1n)
+    expect(result.released).toBe(1)
+  })
+
   it('does not restore when another live claim still holds the Issue', async () => {
     const store = createStore()
     store.addExecution('ex_a', {

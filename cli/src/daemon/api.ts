@@ -651,6 +651,14 @@ export function createDaemonApi(
             delete clean.pid
           }
           if (
+            'pidStartTime' in clean &&
+            clean.pidStartTime !== null &&
+            (typeof clean.pidStartTime !== 'string' ||
+              clean.pidStartTime.trim().length === 0)
+          ) {
+            delete clean.pidStartTime
+          }
+          if (
             'machineId' in clean &&
             clean.machineId !== null &&
             (typeof clean.machineId !== 'string' ||
