@@ -1,4 +1,9 @@
-import type { CalendarEntry, Project } from '@876/projects/contracts'
+import type {
+  CalendarEntry,
+  Project,
+  ProjectEvent,
+  Reminder,
+} from '@876/projects/contracts'
 import Link from 'next/link'
 
 import {
@@ -10,30 +15,21 @@ import {
   sortCalendarEntries,
 } from '@/features/projects/calendar-entries'
 import {
-  CALENDAR_WEEKDAY_LABELS,
-  calendarDayIsToday,
   calendarDayLabel,
-  calendarDayNumber,
   calendarDays,
+  calendarNowUtcSeconds,
 } from '@/features/projects/calendar-range'
+import { loadMemberLabels } from '@/features/projects/member-labels'
 import type { CalendarView, ResolvedCalendarWindow } from '@/types/calendar'
 import { projects } from '@/lib/clients/projects'
 import { Card } from '@/design-system/data/card'
 import { Skeleton } from '@/design-system/data/skeleton'
 import { Callout } from '@/design-system/data/callout'
-
-const WEEK_LENGTH = 7
+import { CalendarTimeGrid } from './calendar-time-grid'
 
 function timeLabel(entry: CalendarEntry): string | null {
   if (entry.allDay) return null
   return new Date(entry.occurrenceStart * 1000).toISOString().slice(11, 16)
-}
-
-function weeksOf(days: number[]): number[][] {
-  const weeks: number[][] = []
-  for (let index = 0; index < days.length; index += WEEK_LENGTH)
-    weeks.push(days.slice(index, index + WEEK_LENGTH))
-  return weeks
 }
 
 /** Colours are the only key a reader gets for free, so the key is always shown. */
@@ -78,7 +74,7 @@ function EntryLink({
   showProject = false,
 }: {
   entry: CalendarEntry
-  projectNames?: ReadonlyMap<string, string>
+  projectNames?: Readonly<Record<string, string>>
   showProject?: boolean
 }) {
   const time = timeLabel(entry)
@@ -87,75 +83,19 @@ function EntryLink({
   return (
     <Link
       href={calendarEntryHref(entry)}
-      className={`block truncate rounded-md border px-1.5 py-0.5 text-xs ${style.chip}`}
+      className={`block truncate rounded-r-md rounded-l-xs border px-2 py-1 text-xs ${style.chip}`}
       title={`${CALENDAR_KIND_LABELS[entry.kind]}: ${entry.title}`}
     >
       {time ? (
-        <span className="mr-1 font-medium tabular-nums">{time}</span>
+        <span className="mr-1.5 font-medium tabular-nums">{time}</span>
       ) : null}
-      {entry.title}
-      {showProject && projectNames?.get(entry.projectId) ? (
-        <span className="text-fg-muted ml-1">
-          · {projectNames.get(entry.projectId)}
+      <span className="text-fg font-medium">{entry.title}</span>
+      {showProject && projectNames?.[entry.projectId] ? (
+        <span className="text-fg-muted ml-1.5">
+          · {projectNames[entry.projectId]}
         </span>
       ) : null}
     </Link>
-  )
-}
-
-function DayGrid({
-  entries,
-  days,
-  today,
-  weekHeight,
-}: {
-  entries: readonly CalendarEntry[]
-  days: number[]
-  today: number
-  weekHeight: string
-}) {
-  const byDay = calendarEntriesByDay(entries, days)
-
-  return (
-    <Card className="gap-0 py-0">
-      <div className="text-fg-muted border-line text-caption grid grid-cols-7 border-b font-medium">
-        {CALENDAR_WEEKDAY_LABELS.map((label) => (
-          <div key={label} className="px-3 py-2">
-            {label}
-          </div>
-        ))}
-      </div>
-      {weeksOf(days).map((week) => (
-        <div
-          key={week[0]}
-          className="border-line border-b last:border-b-0 md:grid md:grid-cols-7"
-        >
-          {week.map((day) => (
-            <div
-              key={day}
-              className={`border-line border-b p-2 md:border-r md:border-b-0 md:last:border-r-0 ${weekHeight}`}
-            >
-              <p
-                className={`text-caption font-medium ${
-                  calendarDayIsToday(day, today)
-                    ? 'bg-primary text-action-fg inline-flex size-5 items-center justify-center rounded-full tabular-nums'
-                    : 'text-fg-muted'
-                }`}
-              >
-                {calendarDayNumber(day)}
-              </p>
-              <ul className="mt-1 space-y-1">
-                {(byDay.get(day) ?? []).map((entry) => (
-                  <li key={`${entry.kind}:${entry.id}`}>
-                    <EntryLink entry={entry} />
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
-      ))}
-    </Card>
   )
 }
 
@@ -166,30 +106,30 @@ function CalendarListView({
 }: {
   entries: readonly CalendarEntry[]
   days: number[]
-  projectNames: ReadonlyMap<string, string>
+  projectNames: Readonly<Record<string, string>>
 }) {
   const byDay = calendarEntriesByDay(entries, days)
   const populated = days.filter((day) => (byDay.get(day) ?? []).length > 0)
 
   if (populated.length === 0)
-    return <p className="text-fg-muted text-small">Nothing scheduled.</p>
+    return (
+      <Card className="p-card">
+        <p className="text-fg-muted text-small">Nothing scheduled.</p>
+      </Card>
+    )
 
   return (
-    <div className="flex min-w-0 flex-col gap-5">
-      {populated.map((day, index) => (
+    <Card className="divide-divider divide-y py-0">
+      {populated.map((day) => (
         <section
           key={day}
           aria-label={calendarDayLabel(day)}
-          className={
-            index === populated.length - 1
-              ? 'min-w-0'
-              : 'border-line min-w-0 border-b pb-5'
-          }
+          className="p-card min-w-0"
         >
           <h3 className="text-fg text-small mb-2 font-medium">
             {calendarDayLabel(day)}
           </h3>
-          <ul className="space-y-1">
+          <ul className="space-y-1.5">
             {(byDay.get(day) ?? []).map((entry) => (
               <li key={`${entry.kind}:${entry.id}`}>
                 <EntryLink
@@ -202,7 +142,7 @@ function CalendarListView({
           </ul>
         </section>
       ))}
-    </div>
+    </Card>
   )
 }
 
@@ -213,38 +153,66 @@ function CalendarListView({
  */
 export async function CalendarData({
   orgId,
+  userId = '',
   view,
   window,
   project,
   today,
+  nowSeconds = calendarNowUtcSeconds(),
   projectList: preloadedProjects,
   projectsError,
 }: {
   orgId: string
+  userId?: string
   view: CalendarView
   window: ResolvedCalendarWindow
   project: string | null
   /** Day-start timestamp the page resolved, so the grid marks one stable day. */
   today: number
+  /** Server-resolved unix timestamp in seconds for the current-time line. */
+  nowSeconds?: number
   projectList?: readonly Project[]
   projectsError?: string
 }) {
-  const [calendarResult, projectsResult] = await Promise.all([
-    projects.calendar.retrieve(orgId, {
-      from: window.from,
-      to: window.to,
-      ...(project ? { projectId: project } : {}),
-    }),
-    preloadedProjects
-      ? Promise.resolve(null)
-      : projects.projects.list(orgId, { limit: 100 }),
-  ])
+  const [calendarResult, projectsResult, eventsResult, membersResult, remindersResult] =
+    await Promise.all([
+      projects.calendar.retrieve(orgId, {
+        from: window.from,
+        to: window.to,
+        ...(project ? { projectId: project } : {}),
+      }),
+      preloadedProjects
+        ? Promise.resolve(null)
+        : projects.projects.list(orgId, { limit: 100 }),
+      projects.events.list(orgId, project ? { projectId: project } : {}),
+      loadMemberLabels(orgId),
+      userId ? projects.reminders.list(orgId, userId) : Promise.resolve(null),
+    ])
 
   const projectList = preloadedProjects ?? projectsResult?.data?.data ?? []
-  const projectNames = new Map(
-    projectList.map((entry: Project) => [entry.id, entry.name])
-  )
+  const projectNames: Record<string, string> = {}
+  for (const entry of projectList) projectNames[entry.id] = entry.name
+
   const entries = sortCalendarEntries(calendarResult.data?.entries ?? [])
+  const goalNames: Record<string, string> = {}
+  const issueLabels: Record<string, string> = {}
+  for (const entry of entries) {
+    if (entry.kind === 'goal') goalNames[entry.id] = entry.title
+    if (entry.kind === 'work-item')
+      issueLabels[entry.id] = entry.issueIdentifier ?? entry.title
+  }
+
+  const eventsById: Record<string, ProjectEvent> = {}
+  for (const event of eventsResult.data?.data ?? []) eventsById[event.id] = event
+
+  const remindersByEventId: Record<string, Reminder[]> = {}
+  for (const reminder of remindersResult?.data?.data ?? []) {
+    if (!reminder.eventId) continue
+    const list = remindersByEventId[reminder.eventId] ?? []
+    list.push(reminder)
+    remindersByEventId[reminder.eventId] = list
+  }
+
   const days = calendarDays(window)
   const loadErrorMessage =
     calendarResult.error?.message ??
@@ -270,11 +238,20 @@ export async function CalendarData({
           projectNames={projectNames}
         />
       ) : (
-        <DayGrid
-          entries={entries}
+        <CalendarTimeGrid
+          view={view}
           days={days}
+          entries={entries}
+          eventsById={eventsById}
+          remindersByEventId={remindersByEventId}
+          projectNames={projectNames}
+          goalNames={goalNames}
+          issueLabels={issueLabels}
+          memberNames={membersResult.labels}
+          currentUserId={userId}
           today={today}
-          weekHeight={view === 'week' ? 'min-h-40' : 'min-h-24'}
+          nowSeconds={nowSeconds}
+          anchorMonth={window.anchor}
         />
       )}
     </div>

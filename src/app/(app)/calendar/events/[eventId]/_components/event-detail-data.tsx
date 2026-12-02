@@ -1,46 +1,38 @@
-import {
-  formatDate,
-  formatDateTime,
-} from '@876/projects/shared/core/lib/timestamps'
-import type { ProjectEvent } from '@876/projects/contracts'
-import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 
-import { EventActions } from '@/features/projects/components/event-actions'
-import { EventAttendeesPanel } from '@/features/projects/components/event-attendees-panel'
-import { RemindersData } from '@/features/projects/components/reminders-data'
-import { describeRecurrence } from '@/features/projects/event-input'
+import { calendarNowUtcSeconds } from '@/features/projects/calendar-range'
+import { EventDetailWorkspace } from '@/features/projects/components/event-detail-workspace'
+import { buildEventLinkedRecords } from '@/features/projects/components/event-summary-helpers'
+import { RemindersPanel } from '@/features/projects/components/reminders-panel'
 import { loadMemberLabels } from '@/features/projects/member-labels'
+import { remindersForTarget } from '@/features/projects/reminder-timing'
 import { projects } from '@/lib/clients/projects'
-import { DetailHero } from '@/components/patterns/detail/detail-hero'
-import { Calendar } from '@/components/ui/icons'
-import { FactList, FactRow } from '@/design-system/data/fact-row'
-import { IconTile } from '@/design-system/primitives/icon-tile'
-import { Badge } from '@/design-system/primitives/badge'
 import { Callout } from '@/design-system/data/callout'
 import { Skeleton } from '@/design-system/data/skeleton'
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from '@/design-system/data/card'
 
-function eventWindow(event: ProjectEvent) {
-  const start = event.allDay
-    ? formatDate(event.startsAt)
-    : formatDateTime(event.startsAt)
+async function EventRemindersContent({
+  orgId,
+  userId,
+  eventId,
+}: {
+  orgId: string
+  userId: string
+  eventId: string
+}) {
+  const result = await projects.reminders.list(orgId, userId)
+  const target = { eventId }
+  const reminders = remindersForTarget(result.data?.data ?? [], target)
 
-  if (event.endsAt === null) return start
-  if (event.allDay && formatDate(event.startsAt) === formatDate(event.endsAt))
-    return `${formatDate(event.startsAt)} (all day)`
-
-  return `${start} → ${formatDateTime(event.endsAt)}`
+  return (
+    <RemindersPanel
+      target={target}
+      reminders={reminders}
+      base="the start"
+      loadError={result.error}
+    />
+  )
 }
-
-const linkClass =
-  'focus-visible:outline-info rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-2'
 
 export async function EventDetailData({
   orgId,
@@ -82,7 +74,17 @@ export async function EventDetailData({
   const linkError =
     goalResult?.error ?? issueResult?.error ?? projectResult.error ?? null
   const loadError = membersResult.error ?? linkError
-  const recurrence = describeRecurrence(event.recurrence)
+  const projectName = projectResult.data?.name ?? event.projectId
+  const goalName = goalResult?.data?.name ?? null
+  const issueIdentifier = issueResult?.data?.identifier ?? null
+  const linkedRecords = buildEventLinkedRecords({
+    projectId: event.projectId,
+    projectName,
+    goalId: event.goalId,
+    goalName,
+    issueId: event.issueId,
+    issueIdentifier,
+  })
 
   return (
     <div className="flex flex-col gap-4">
@@ -96,128 +98,25 @@ export async function EventDetailData({
         </Callout>
       ) : null}
 
-      <DetailHero
-        responsive
-        iconDesktop="hide"
-        icon={
-          <IconTile tone="blue" variant="solid" size="xl">
-            <Calendar aria-hidden="true" />
-          </IconTile>
-        }
-        eyebrow={
-          <>
-            <Link href="/calendar" className="hover:text-fg">
-              Calendar
-            </Link>
-            {' / '}
-            {event.kind === 'meeting' ? 'Meeting' : 'Event'}
-          </>
-        }
-        title={event.title}
-        status={
-          <Badge tone="info">
-            {event.kind === 'meeting' ? 'Meeting' : 'Event'}
-          </Badge>
-        }
-        description={eventWindow(event)}
-        actions={<EventActions eventId={event.id} />}
-      />
-
-      <div className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_280px] lg:gap-6">
-        <div className="flex min-w-0 flex-col gap-4">
-          {event.description ? (
-            <p className="text-fg text-small max-w-3xl leading-relaxed whitespace-pre-wrap">
-              {event.description}
-            </p>
-          ) : null}
-
-          <EventAttendeesPanel
-            eventId={event.id}
-            attendees={event.attendees}
-            currentUserId={userId}
-            memberNames={membersResult.labels}
-          />
-
-          <Suspense fallback={<Skeleton className="h-40 w-full" />}>
-            <RemindersData
+      <EventDetailWorkspace
+        event={event}
+        linkedRecords={linkedRecords}
+        memberNames={membersResult.labels}
+        currentUserId={userId}
+        nowSeconds={calendarNowUtcSeconds()}
+        projectName={projectName}
+        goalName={goalName}
+        issueIdentifier={issueIdentifier}
+        remindersSlot={
+          <Suspense fallback={<Skeleton className="h-24 w-full" />}>
+            <EventRemindersContent
               orgId={orgId}
               userId={userId}
-              target={{ eventId: event.id }}
-              base="the start"
+              eventId={event.id}
             />
           </Suspense>
-        </div>
-
-        <section aria-label="Event details">
-          <Card>
-            <CardHeader>
-              <CardTitle role="heading" aria-level={2}>
-                Details
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <FactList>
-                <FactRow
-                  label="Project"
-                  value={
-                    <Link
-                      href={`/projects/${encodeURIComponent(event.projectId)}`}
-                      className={linkClass}
-                    >
-                      {projectResult.data?.name ?? event.projectId}
-                    </Link>
-                  }
-                />
-                {goalResult?.data ? (
-                  <FactRow
-                    label="Goal"
-                    value={
-                      <Link
-                        href={`/goals/${encodeURIComponent(goalResult.data.id)}`}
-                        className={linkClass}
-                      >
-                        {goalResult.data.name}
-                      </Link>
-                    }
-                  />
-                ) : null}
-                {issueResult?.data ? (
-                  <FactRow
-                    label="Work item"
-                    value={
-                      <Link
-                        href={`/issues/${encodeURIComponent(issueResult.data.identifier)}`}
-                        className={linkClass}
-                      >
-                        {issueResult.data.identifier}
-                      </Link>
-                    }
-                  />
-                ) : null}
-                {event.location ? (
-                  <FactRow label="Location" value={event.location} />
-                ) : null}
-                {event.meetingUrl ? (
-                  <FactRow
-                    label="Meeting link"
-                    value={
-                      <a
-                        href={event.meetingUrl}
-                        className={`${linkClass} break-all`}
-                      >
-                        Join meeting
-                      </a>
-                    }
-                  />
-                ) : null}
-                {recurrence ? (
-                  <FactRow label="Repeats" value={recurrence} />
-                ) : null}
-              </FactList>
-            </CardContent>
-          </Card>
-        </section>
-      </div>
+        }
+      />
     </div>
   )
 }

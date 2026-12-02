@@ -8,9 +8,12 @@ import {
   UrlFilterMenu,
   type UrlFilterField,
 } from '@/components/patterns/list-filter-menu'
+import { ChevronLeft, ChevronRight } from '@/components/ui/icons'
 import {
   calendarHref,
+  calendarIsoWeek,
   calendarNavHref,
+  calendarNowUtcSeconds,
   calendarTodayUtc,
   calendarWindowLabel,
   parseCalendarTimestamp,
@@ -37,8 +40,9 @@ import { buttonVariants } from '@/design-system/primitives/button'
 export const metadata: Metadata = { title: 'Calendar' }
 
 const VIEW_LABELS: Record<CalendarView, string> = {
-  month: 'Month',
   week: 'Week',
+  day: 'Day',
+  month: 'Month',
   list: 'List',
 }
 
@@ -48,7 +52,7 @@ const VIEW_LABELS: Record<CalendarView, string> = {
  */
 export default async function CalendarPage({ searchParams }: Props) {
   await requireAppAccess({ module: 'calendar', permission: 'projects.view' })
-  const { orgId } = await requireProjectsContext()
+  const { orgId, userId } = await requireProjectsContext()
 
   const [params, projectsResult] = await Promise.all([
     searchParams,
@@ -83,6 +87,9 @@ export default async function CalendarPage({ searchParams }: Props) {
     { project: project ?? '' }
   )
 
+  const today = calendarTodayUtc()
+  const nowSeconds = calendarNowUtcSeconds()
+
   return (
     <Page>
       <ResourceToolbar
@@ -105,11 +112,82 @@ export default async function CalendarPage({ searchParams }: Props) {
           />
         }
         controls={
-          <UrlFilterMenu
-            basePath="/calendar"
-            fields={filterFields}
-            values={{ project: project ?? '' }}
-          />
+          <>
+            <div
+              role="group"
+              aria-label="Calendar navigation"
+              className="flex items-center gap-1"
+            >
+              <Link
+                href={calendarNavHref({
+                  view,
+                  anchor: window.anchor,
+                  project,
+                  direction: 'today',
+                })}
+                className={buttonVariants({ variant: 'outline', size: 'sm' })}
+              >
+                Today
+              </Link>
+              <Link
+                href={calendarNavHref({
+                  view,
+                  anchor: window.anchor,
+                  project,
+                  direction: 'previous',
+                })}
+                aria-label="Previous period"
+                className={buttonVariants({
+                  variant: 'outline',
+                  size: 'icon-sm',
+                })}
+              >
+                <ChevronLeft aria-hidden="true" />
+              </Link>
+              <Link
+                href={calendarNavHref({
+                  view,
+                  anchor: window.anchor,
+                  project,
+                  direction: 'next',
+                })}
+                aria-label="Next period"
+                className={buttonVariants({
+                  variant: 'outline',
+                  size: 'icon-sm',
+                })}
+              >
+                <ChevronRight aria-hidden="true" />
+              </Link>
+            </div>
+
+            <nav
+              aria-label="Calendar view"
+              className="ds-segmented hidden sm:inline-flex"
+            >
+              {CALENDAR_VIEWS.map((option) => (
+                <Link
+                  key={option}
+                  href={calendarHref({
+                    view: option,
+                    from: window.anchor,
+                    project,
+                  })}
+                  data-active={option === view}
+                  aria-current={option === view ? 'page' : undefined}
+                  className="ds-segment"
+                >
+                  {VIEW_LABELS[option]}
+                </Link>
+              ))}
+            </nav>
+
+            <UrlFilterMenu
+              basePath="/calendar"
+              fields={filterFields}
+              values={{ project: project ?? '' }}
+            />
+          </>
         }
         primaryLabel="Add event"
         primaryHref="/calendar/events/new"
@@ -121,45 +199,15 @@ export default async function CalendarPage({ searchParams }: Props) {
       />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-1.5">
-          <Link
-            href={calendarNavHref({
-              view,
-              anchor: window.anchor,
-              project,
-              direction: 'previous',
-            })}
-            aria-label="Previous period"
-            className={buttonVariants({ variant: 'secondary', size: 'icon' })}
-          >
-            <span aria-hidden="true">‹</span>
-          </Link>
-          <Link
-            href={calendarNavHref({
-              view,
-              anchor: window.anchor,
-              project,
-              direction: 'next',
-            })}
-            aria-label="Next period"
-            className={buttonVariants({ variant: 'secondary', size: 'icon' })}
-          >
-            <span aria-hidden="true">›</span>
-          </Link>
-          <Link
-            href={calendarNavHref({
-              view,
-              anchor: window.anchor,
-              project,
-              direction: 'today',
-            })}
-            className={buttonVariants({ variant: 'secondary' })}
-          >
-            Today
-          </Link>
-          <h2 className="text-fg text-heading ml-2 font-medium tracking-tight">
+        <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+          <h2 className="text-fg text-heading font-medium tracking-tight">
             {calendarWindowLabel(view, window)}
           </h2>
+          {view === 'week' ? (
+            <span className="text-caption text-fg-muted tabular-nums">
+              Week {calendarIsoWeek(window.anchor)} · UTC
+            </span>
+          ) : null}
         </div>
 
         <CalendarLegend />
@@ -168,10 +216,12 @@ export default async function CalendarPage({ searchParams }: Props) {
       <Suspense fallback={<CalendarGridSkeleton />}>
         <CalendarData
           orgId={orgId}
+          userId={userId}
           view={view}
           window={window}
           project={project}
-          today={calendarTodayUtc()}
+          today={today}
+          nowSeconds={nowSeconds}
           projectList={projectList}
           projectsError={projectsResult.error?.message}
         />

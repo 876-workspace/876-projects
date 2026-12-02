@@ -1,11 +1,13 @@
 'use client'
 
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
+
+import { Pencil, Trash } from '@/components/ui/icons'
 import { eventsClient } from '@/lib/client/events'
 import { Callout } from '@/design-system/data/callout'
 import { Button, buttonVariants } from '@/design-system/primitives/button'
-import Link from 'next/link'
 
 export function EventActions({ eventId }: { eventId: string }) {
   const router = useRouter()
@@ -34,19 +36,22 @@ export function EventActions({ eventId }: { eventId: string }) {
           {error.message}
         </Callout>
       ) : null}
-      <div className="flex gap-1.5">
+      <div className="flex items-center gap-1.5">
         <Link
           href={`/calendar/events/${encodeURIComponent(eventId)}/edit`}
-          className={buttonVariants({ variant: 'secondary' })}
+          className={buttonVariants({ variant: 'outline', size: 'sm' })}
         >
+          <Pencil aria-hidden="true" className="size-3.5" />
           Edit
         </Link>
         <Button
           type="button"
-          variant="secondary"
+          variant="destructive"
+          size="sm"
           onClick={remove}
           disabled={pending}
         >
+          <Trash aria-hidden="true" className="size-3.5" />
           Delete
         </Button>
       </div>

@@ -1,17 +1,13 @@
 'use client'
 
-import type { ExecutionBoard } from '@876/projects/contracts'
-import Link from 'next/link'
+import { useMemo, useState } from 'react'
+import type {
+  AgentSession,
+  ExecutionBoard,
+  FleetStatus,
+} from '@876/projects/contracts'
+
 import { useLiveSnapshot } from '@/features/agents/polling/use-live-snapshot'
-import { FleetBadge, type FleetTone } from './fleet-badge'
-import { FLEET_REFRESH_MS, fetchBoard } from './fleet-data'
-import { formatMb } from './fleet-model'
-import {
-  formatAge,
-  queueRows,
-  REQUEST_STATE_LABEL,
-  waitText,
-} from './fleet-view-model'
 import { Callout } from '@/design-system/data/callout'
 import { Card, CardContent } from '@/design-system/data/card'
 import {
@@ -20,30 +16,36 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from '@/design-system/data/empty'
-
-const STATE_TONE: Partial<Record<string, FleetTone>> = {
-  running: 'info',
-  starting: 'info',
-  reserved: 'info',
-  recovering: 'warn',
-  queued: 'warn',
-  requested: 'warn',
-  blocked: 'bad',
-}
+import { EMPTY_FLEET, FLEET_REFRESH_MS, fetchBoard } from './fleet-data'
+import { fetchFleet } from './fleet-page'
+import { QueueAdmissionRail } from './queue-admission-rail'
+import { QueueLoadTable } from './queue-load-table'
+import {
+  buildQueueRotaModel,
+  resolveQueueAnchor,
+  shiftQueueAnchor,
+  type QueueRotaScale,
+} from './queue-rota-model'
+import { QueueRotaTimeline } from './queue-rota-timeline'
 
 const refreshInterval = () => FLEET_REFRESH_MS
+const EMPTY_SESSIONS: readonly AgentSession[] = []
 
-/** Every open execution request with its state and the reason it waits. */
+/** Fleet Queue rota: machine timeline, capacity bar, load table, and admission rail (f07.png). */
 export function QueuePage({
   initialBoard,
+  initialFleet = EMPTY_FLEET,
+  initialSessions = EMPTY_SESSIONS,
   initialError = false,
   generatedAt,
 }: {
   initialBoard: ExecutionBoard
+  initialFleet?: FleetStatus
+  initialSessions?: readonly AgentSession[]
   initialError?: boolean
   generatedAt: number
 }) {
-  const live = useLiveSnapshot(
+  const liveBoard = useLiveSnapshot(
     initialBoard,
     generatedAt,
     initialError ? 'error' : 'ok',
@@ -51,10 +53,48 @@ export function QueuePage({
     fetchBoard,
     refreshInterval
   )
-  const rows = queueRows(live.data)
+  const pollFleet = initialFleet.machines.length > 0 || initialFleet.accounts.length > 0
+  const liveFleet = useLiveSnapshot(
+    initialFleet,
+    generatedAt,
+    initialError ? 'error' : 'ok',
+    pollFleet,
+    fetchFleet,
+    refreshInterval
+  )
+
+  const [scale, setScale] = useState<QueueRotaScale>('day')
+  const [anchor, setAnchor] = useState<number>(() =>
+    resolveQueueAnchor(generatedAt, 'day')
+  )
+
+  const handleScaleChange = (nextScale: QueueRotaScale) => {
+    setScale(nextScale)
+    setAnchor(resolveQueueAnchor(liveBoard.now, nextScale))
+  }
+
+  const handleShift = (direction: 'previous' | 'next' | 'today') => {
+    setAnchor((current) =>
+      shiftQueueAnchor(current, scale, direction, liveBoard.now)
+    )
+  }
+
+  const model = useMemo(
+    () =>
+      buildQueueRotaModel({
+        board: liveBoard.data,
+        fleet: liveFleet.data,
+        sessions: initialSessions,
+        scale,
+        anchor,
+        now: liveBoard.now,
+      }),
+    [liveBoard.data, liveBoard.now, liveFleet.data, initialSessions, scale, anchor]
+  )
+
   return (
     <div className="@container space-y-4">
-      {live.failed || live.authRequired ? (
+      {liveBoard.failed || liveBoard.authRequired ? (
         <Callout
           tone="negative"
           role="alert"
@@ -63,7 +103,8 @@ export function QueuePage({
           Showing the last available requests.
         </Callout>
       ) : null}
-      {rows.length === 0 ? (
+
+      {!model.hasAnyActivity ? (
         <Card>
           <CardContent>
             <Empty>
@@ -78,56 +119,25 @@ export function QueuePage({
           </CardContent>
         </Card>
       ) : (
-        <Card>
-          <CardContent>
-            <ul aria-label="Requests" className="divide-line divide-y">
-              {rows.map((row) => {
-                const wait = waitText(row)
-                return (
-                  <li
-                    key={row.id}
-                    data-testid="queue-row"
-                    className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 py-3"
-                  >
-                    <span className="min-w-0 flex-1 truncate text-sm">
-                      {row.issueIdentifier ? (
-                        <Link
-                          href={`/issues/${encodeURIComponent(row.issueIdentifier)}`}
-                          className="text-fg font-mono hover:underline"
-                        >
-                          {row.issueIdentifier}
-                        </Link>
-                      ) : (
-                        <span className="text-fg font-mono">{row.key}</span>
-                      )}
-                    </span>
-                    <FleetBadge
-                      tone={STATE_TONE[row.state] ?? 'neutral'}
-                      live={row.state === 'running'}
-                    >
-                      {REQUEST_STATE_LABEL[row.state]}
-                    </FleetBadge>
-                    <p className="text-fg-muted w-full text-xs break-words">
-                      {row.machineLabel}
-                      {row.machineOnline ? '' : ' (offline)'}
-                      {row.memoryMb ? ` · ${formatMb(row.memoryMb)}` : ''}
-                      {` · orchestrator ${row.orchestratorId}`}
-                      {` · ${formatAge(row.ageSeconds)}`}
-                    </p>
-                    {wait ? (
-                      <p
-                        data-testid="queue-reason"
-                        className="text-fg w-full text-xs break-words"
-                      >
-                        Waiting: {wait}
-                      </p>
-                    ) : null}
-                  </li>
-                )
-              })}
-            </ul>
-          </CardContent>
-        </Card>
+        <div className="grid min-w-0 grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
+          <div className="flex min-w-0 flex-col gap-4">
+            <QueueRotaTimeline
+              model={model}
+              onScaleChange={handleScaleChange}
+              onShift={handleShift}
+            />
+            <QueueLoadTable
+              machineLoad={model.machineLoad}
+              accountLoad={model.accountLoad}
+            />
+          </div>
+
+          <QueueAdmissionRail
+            admissionSteps={model.admissionSteps}
+            orderedRequests={model.orderedRequests}
+            nextQueuedCount={model.nextQueued.length}
+          />
+        </div>
       )}
     </div>
   )

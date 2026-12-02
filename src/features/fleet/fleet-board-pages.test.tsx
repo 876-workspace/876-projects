@@ -240,4 +240,105 @@ describe('Queue page', () => {
     render(<QueuePage generatedAt={NOW} initialBoard={{ machines: [] }} />)
     expect(screen.getByText('Nothing is queued.')).toBeInTheDocument()
   })
+
+  it('renders machine rota lanes, current-time line, capacity bar, load tables, admission steps, and day/week switching', () => {
+    render(
+      <QueuePage
+        generatedAt={NOW}
+        initialBoard={{
+          machines: [
+            {
+              machineId: 'machine_1',
+              label: 'hz-main',
+              online: true,
+              requests: [
+                request({
+                  id: 'r1',
+                  key: 'exec_run',
+                  state: 'running',
+                  accountRef: 'acct_1',
+                  issueIdentifier: 'PROJ-242',
+                }),
+                request({
+                  id: 'r2',
+                  key: 'exec_q',
+                  state: 'queued',
+                  reasonCode: 'MACHINE_AT_CAPACITY',
+                  accountRef: 'acct_1',
+                  issueIdentifier: 'PROJ-243',
+                  ageSeconds: 420,
+                }),
+              ],
+            },
+          ],
+        }}
+        initialFleet={fleet({
+          machines: [machine({ id: 'machine_1', label: 'hz-main' })],
+          accounts: [
+            account({
+              accountRef: 'acct_1',
+              label: 'codex-main',
+              tightestWindow: reading({ usedPercent: 55, resetsAt: NOW + 3600 }),
+            }),
+          ],
+        })}
+        initialSessions={[
+          {
+            id: 'exec_done',
+            rootId: 'exec_done',
+            parentId: null,
+            depth: 0,
+            projectId: 'prj_1',
+            issueId: 'iss_9',
+            issueKey: 'PROJ-200',
+            runId: 'run_9',
+            goalId: null,
+            title: 'Finished phase',
+            stage: 'verifying',
+            state: 'ended',
+            outcome: 'completed',
+            summary: null,
+            note: null,
+            identity: {
+              harness: { value: 'codex', source: 'observed' },
+              harnessVersion: { value: null, source: null },
+              model: { value: 'gpt-6.2-sol', source: 'observed' },
+              reasoningEffort: { value: null, source: null },
+              role: 'worker',
+            },
+            runtime: {
+              provider: 'local',
+              authority: 'projects',
+              accessMode: null,
+              machineId: 'machine_1',
+            },
+            taskCounts: { total: 1, done: 1 },
+            currentTask: null,
+            startedAt: new Date((NOW - 3600) * 1000).toISOString(),
+            lastActivityAt: new Date((NOW - 1800) * 1000).toISOString(),
+            endedAt: new Date((NOW - 1800) * 1000).toISOString(),
+          },
+        ]}
+      />
+    )
+
+    expect(screen.getAllByTestId('rota-lane')).toHaveLength(1)
+    expect(screen.getAllByTestId('rota-block')).toHaveLength(3)
+    expect(screen.getByTestId('rota-now-line')).toBeInTheDocument()
+    expect(screen.getByTestId('rota-capacity-bar')).toHaveTextContent('63%')
+    expect(screen.getByTestId('rota-phone-list')).toHaveTextContent('hz-main')
+    expect(screen.getAllByTestId('admission-step')).toHaveLength(4)
+
+    // Switch Day -> Week timeline
+    fireEvent.click(screen.getByRole('button', { name: 'Week' }))
+    expect(screen.getByText(/Week \d+ · UTC/)).toBeInTheDocument()
+
+    // Switch Load table By machine -> By account
+    expect(screen.getAllByTestId('load-machine-row')).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'By account' }))
+    const accountRows = screen.getAllByTestId('load-account-row')
+    expect(accountRows).toHaveLength(1)
+    expect(accountRows[0]).toHaveTextContent('codex-main')
+    expect(accountRows[0]).toHaveTextContent('55%')
+  })
 })
