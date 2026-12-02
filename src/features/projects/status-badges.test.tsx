@@ -55,9 +55,9 @@ describe('IssueStatusBadge', () => {
     )
   })
 
-  it('hides .ds-status::before in projects.css when data-dot is false', () => {
+  it('hides .ds-status::before in components.css when data-dot is false', () => {
     const css = readFileSync(
-      join(here, '../../design-system/theme/projects.css'),
+      join(here, '../../design-system/theme/components.css'),
       'utf8'
     )
     expect(css).toMatch(

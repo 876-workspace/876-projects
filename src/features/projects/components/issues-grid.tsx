@@ -7,7 +7,7 @@ import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import type {
   RowSelectionState,
   SortingState,
-  VisibilityState,
+  ColumnVisibilityState,
 } from '@tanstack/react-table'
 import {
   DEFAULT_ISSUE_DISPLAY_PROPERTIES,
@@ -209,9 +209,9 @@ export function IssuesGrid({
     [sortedIssues]
   )
 
-  const columnVisibility = React.useMemo<VisibilityState>(() => {
+  const columnVisibility = React.useMemo<ColumnVisibilityState>(() => {
     const visibleSet = new Set<IssueDisplayProperty>(properties)
-    const state: VisibilityState = {}
+    const state: ColumnVisibilityState = {}
     for (const prop of ISSUE_DISPLAY_PROPERTIES) {
       if (!visibleSet.has(prop)) state[prop] = false
     }

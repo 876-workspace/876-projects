@@ -286,6 +286,9 @@
     border-radius: 50%;
     background: var(--tone);
   }
+  .ds-status[data-dot='false']::before {
+    display: none;
+  }
   .ds-status[data-variant='outline'] {
     background: transparent;
     box-shadow: inset 0 0 0 1px var(--console-border-strong);

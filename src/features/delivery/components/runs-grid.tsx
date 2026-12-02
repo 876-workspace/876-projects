@@ -4,7 +4,7 @@ import * as React from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
-import type { SortingState, VisibilityState } from '@tanstack/react-table'
+import type { SortingState, ColumnVisibilityState } from '@tanstack/react-table'
 
 import { AiBrandIcon } from '@/ai/branding/react/ai-brand-icon'
 import {
@@ -140,8 +140,8 @@ export function RunsGrid({
     [sortedRows]
   )
 
-  const columnVisibility = React.useMemo<VisibilityState>(() => {
-    const state: VisibilityState = {}
+  const columnVisibility = React.useMemo<ColumnVisibilityState>(() => {
+    const state: ColumnVisibilityState = {}
     for (const key of hiddenColumns) state[key] = false
     return state
   }, [hiddenColumns])

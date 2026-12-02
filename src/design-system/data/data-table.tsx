@@ -13,7 +13,7 @@ import {
   type OnChangeFn,
   type RowSelectionState,
   type SortingState,
-  type VisibilityState,
+  type ColumnVisibilityState,
   type RowData,
 } from '@tanstack/react-table'
 
@@ -86,8 +86,8 @@ interface DataTableProps<TData extends RowData> {
   /** Optional grouped sections rendered inline within one desktop grid table and phone list. */
   groups?: readonly DataTableGroup<TData>[]
   /** Controlled column visibility state. */
-  columnVisibility?: VisibilityState
-  onColumnVisibilityChange?: OnChangeFn<VisibilityState>
+  columnVisibility?: ColumnVisibilityState
+  onColumnVisibilityChange?: OnChangeFn<ColumnVisibilityState>
   /** Controlled sorting state. */
   sorting?: SortingState
   onSortingChange?: OnChangeFn<SortingState>
@@ -327,7 +327,7 @@ function DataTable<TData extends RowData>({
   const [internalRowSelection, setInternalRowSelection] =
     React.useState<RowSelectionState>({})
   const [internalColumnVisibility, setInternalColumnVisibility] =
-    React.useState<VisibilityState>({})
+    React.useState<ColumnVisibilityState>({})
 
   const sorting = controlledSorting ?? internalSorting
   const rowSelection = controlledRowSelection ?? internalRowSelection
@@ -445,7 +445,7 @@ function DataTable<TData extends RowData>({
     setInternalSorting(updater)
   }
 
-  const handleColumnVisibilityChange: OnChangeFn<VisibilityState> = (
+  const handleColumnVisibilityChange: OnChangeFn<ColumnVisibilityState> = (
     updater
   ) => {
     if (onColumnVisibilityChange) {
