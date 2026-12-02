@@ -893,4 +893,307 @@ describe('execution-request.service (PROJ-246)', () => {
       },
     ])
   })
+
+  it('hides the standing no-Issue bucket identifier on the fleet board for orchestrators and requests', async () => {
+    mocks.prisma.machine.findMany.mockResolvedValueOnce([
+      {
+        id: 'mch_hz',
+        label: 'hz-main',
+        osFingerprint: 'fp_hz',
+        sampledAt: BigInt(now - 10),
+        lastHeartbeatAt: BigInt(now - 10),
+        updatedAt: BigInt(now - 10),
+        createdAt: BigInt(now - 1000),
+        ownerUserId: null,
+        visibility: 'organization',
+        observedProcesses: [{ pid: 101, executionId: 'agex_orch_bucket' }],
+        enrollments: [{ revokedAt: null }],
+      },
+    ])
+    mocks.prisma.runDispatchItem.findMany.mockResolvedValueOnce([
+      {
+        id: 'rdi_bucket',
+        tenantId,
+        runId: 'run_inv235',
+        parentExecutionId: 'agex_orch_bucket',
+        issueId: 'iss_inv235',
+        taskId: 'agex_worker_bucket',
+        briefId: 'brf_bucket',
+        spec: {},
+        policy: {},
+        state: 'running',
+        reasonCode: null,
+        reasonDetail: null,
+        machineId: 'mch_hz',
+        memoryMb: 1500,
+        leaseId: 'lease_b',
+        leaseExpiresAt: BigInt(now + 60),
+        attemptCount: 1,
+        expiresAt: null,
+        createdAt: BigInt(now - 60),
+        updatedAt: BigInt(now - 5),
+      },
+    ])
+    mocks.prisma.executionRuntimeBinding.findMany.mockResolvedValueOnce([])
+    mocks.prisma.execution.findMany
+      .mockResolvedValueOnce([
+        {
+          id: 'agex_worker_bucket',
+          runId: 'run_inv235',
+          assignedIssueId: null,
+          run: { issueId: 'iss_inv235' },
+        },
+      ])
+      .mockResolvedValueOnce([
+        {
+          id: 'agex_orch_bucket',
+          runId: 'run_inv235',
+          assignedIssueId: null,
+          harnessKey: 'claude-code',
+          sessionTitle: 'Claude Code session',
+          startedAt: BigInt(now - 60),
+          createdAt: BigInt(now - 60),
+          lastServerActivityAt: BigInt(now - 5),
+          lastSessionUpdateAt: null,
+          assignedIssue: null,
+          run: {
+            issueId: 'iss_inv235',
+            issue: {
+              id: 'iss_inv235',
+              identifier: 'INV-235',
+              creatorActorId: 'agent-sessions:standing',
+            },
+          },
+          runtimeBinding: {
+            machineId: 'mch_hz',
+            pid: 101,
+            harness: 'claude-code',
+            runtimeStatus: 'running',
+            heartbeatAt: BigInt(now - 5),
+            runtimeUpdatedAt: BigInt(now - 5),
+          },
+        },
+      ])
+      .mockResolvedValueOnce([])
+    mocks.prisma.issue.findMany.mockResolvedValueOnce([
+      {
+        id: 'iss_inv235',
+        identifier: 'INV-235',
+        creatorActorId: 'agent-sessions:standing',
+      },
+    ])
+
+    const board = await executionBoard(tenantId, { userId: 'usr_a' }, now)
+    expect(board.machines[0]!.orchestrators).toEqual([
+      expect.objectContaining({
+        executionId: 'agex_orch_bucket',
+        issueIdentifier: null,
+      }),
+    ])
+    expect(board.machines[0]!.requests).toEqual([
+      expect.objectContaining({
+        key: 'agex_worker_bucket',
+        issueIdentifier: null,
+      }),
+    ])
+  })
+
+  it('lists unregistered external observed processes per online machine with memory and counts their memory in admission (PROJ-256)', async () => {
+    const mb = 1024 * 1024
+    mocks.prisma.machine.findMany.mockResolvedValueOnce([
+      {
+        id: 'mch_hz',
+        label: 'hz-main',
+        osFingerprint: 'fp-hz',
+        sampledAt: BigInt(now - 5),
+        lastHeartbeatAt: BigInt(now - 5),
+        updatedAt: BigInt(now - 5),
+        createdAt: BigInt(now - 500),
+        ownerUserId: null,
+        visibility: 'organization',
+        observedProcesses: [
+          // Managed worker already in requests -> must NOT be duplicated in observedProcesses
+          {
+            pid: 100,
+            startTime: '100',
+            harness: 'agy',
+            cwd: '/root/wt/w1',
+            rssBytes: 500 * mb,
+            startedAt: now - 120,
+            account: '~/.gemini',
+            executionId: 'agex_worker',
+            protected: false,
+            protectedReason: null,
+          },
+          // Interactive claude + MCP started outside eight76 -> must appear with memory
+          {
+            pid: 200,
+            startTime: '200',
+            harness: 'claude',
+            cwd: '/root/projects/876',
+            rssBytes: 420 * mb,
+            startedAt: now - 600,
+            account: '~/.claude',
+            executionId: null,
+            protected: true,
+            protectedReason: 'attached terminal session',
+          },
+          // Standalone MCP server -> must appear with memory
+          {
+            pid: 300,
+            startTime: '300',
+            harness: 'mcp',
+            cwd: '/root/projects/876',
+            rssBytes: 180 * mb,
+            startedAt: now - 300,
+            account: null,
+            executionId: null,
+            protected: false,
+            protectedReason: null,
+          },
+        ],
+        enrollments: [{ revokedAt: null }],
+      },
+    ])
+    mocks.prisma.runDispatchItem.findMany.mockResolvedValueOnce([
+      {
+        id: 'rdi_w1',
+        tenantId,
+        runId: 'run_1',
+        parentExecutionId: 'agex_orch',
+        issueId: 'iss_1',
+        taskId: 'agex_worker',
+        briefId: 'brf_1',
+        spec: {},
+        policy: {},
+        state: 'running',
+        reasonCode: null,
+        reasonDetail: null,
+        machineId: 'mch_hz',
+        memoryMb: 1500,
+        leaseId: 'lease_1',
+        leaseExpiresAt: BigInt(now + 300),
+        attemptCount: 1,
+        expiresAt: BigInt(now + 3000),
+        createdAt: BigInt(now - 120),
+        updatedAt: BigInt(now - 10),
+      },
+    ])
+    mocks.prisma.executionRuntimeBinding.findMany.mockResolvedValueOnce([])
+    mocks.prisma.execution.findMany
+      .mockResolvedValueOnce([
+        { id: 'agex_worker', assignedIssueId: 'iss_1', run: { issueId: 'iss_1' } },
+      ])
+      .mockResolvedValueOnce([])
+    mocks.prisma.issue.findMany.mockResolvedValueOnce([
+      { id: 'iss_1', identifier: 'PROJ-256' },
+    ])
+
+    const board = await executionBoard(tenantId, undefined, now)
+    expect(board.machines).toHaveLength(1)
+    expect(board.machines[0]!.observedProcesses).toEqual([
+      {
+        pid: 200,
+        harness: 'claude',
+        cwd: '/root/projects/876',
+        memoryMb: 420,
+        ageSeconds: 600,
+        account: '~/.claude',
+        executionId: null,
+        protected: true,
+        protectedReason: 'attached terminal session',
+      },
+      {
+        pid: 300,
+        harness: 'mcp',
+        cwd: '/root/projects/876',
+        memoryMb: 180,
+        ageSeconds: 300,
+        account: null,
+        executionId: null,
+        protected: false,
+        protectedReason: null,
+      },
+    ])
+
+    // Now verify admission counts observed external memory (420 + 180 = 600 MB) from machine.observedProcesses
+    // when deciding whether a 1500 MB request fits in 1800 MB MemAvailable (1800 - 600 = 1200 < 1500 -> held).
+    const waitingRow = {
+      id: 'rdi_wait',
+      tenantId,
+      runId: 'run_2',
+      parentExecutionId: 'agex_orch_2',
+      issueId: 'iss_2',
+      taskId: 'agex_wait',
+      briefId: 'brf_2',
+      spec: { after: [], join: true, routes: [], scopePaths: [] },
+      policy: {},
+      state: 'requested',
+      reasonCode: null,
+      reasonDetail: null,
+      machineId: 'mch_hz',
+      memoryMb: 1500,
+      leaseId: null,
+      leaseExpiresAt: null,
+      attemptCount: 0,
+      expiresAt: BigInt(now + 3000),
+      createdAt: BigInt(now - 30),
+      updatedAt: BigInt(now - 30),
+    }
+    mocks.tx.runDispatchItem.findMany
+      .mockResolvedValueOnce([]) // lapsedItems
+      .mockResolvedValueOnce([]) // reconcile holding
+      .mockResolvedValueOnce([]) // holding
+      .mockResolvedValueOnce([waitingRow]) // waitingRows
+    mocks.tx.machine.findMany.mockResolvedValueOnce([
+      {
+        id: 'mch_hz',
+        observedProcesses: [
+          { pid: 100, harness: 'agy', rssBytes: 500 * mb, executionId: 'agex_managed' },
+          { pid: 200, harness: 'claude', rssBytes: 420 * mb, executionId: null },
+          { pid: 300, harness: 'mcp', rssBytes: 180 * mb, executionId: null },
+        ],
+      },
+    ])
+    mocks.prisma.runDispatchItem.findMany.mockResolvedValueOnce([
+      {
+        ...waitingRow,
+        state: 'queued',
+        reasonCode: 'INSUFFICIENT_MEMORY',
+        reasonDetail:
+          '1200 MB available (600 MB used by observed external processes), 1500 MB required',
+      },
+    ])
+    mocks.prisma.execution.findMany.mockResolvedValueOnce([
+      { id: 'agex_wait', assignedIssueId: 'iss_2', run: { issueId: 'iss_2' } },
+    ])
+    mocks.prisma.issue.findMany.mockResolvedValueOnce([
+      { id: 'iss_2', identifier: 'PROJ-257' },
+    ])
+
+    const claim = await claimExecutionRequest(
+      tenantId,
+      'mch_hz',
+      {
+        capacity: { maxWorkers: 2, availableMb: 1800, pressure: 0 },
+        live: [{ key: 'agex_managed', pid: 100 }],
+        holds: [],
+        keys: ['agex_wait'],
+      },
+      now
+    )
+
+    expect(claim.claimed).toBeNull()
+    expect(mocks.tx.runDispatchItem.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ id: 'rdi_wait' }),
+        data: expect.objectContaining({
+          state: 'queued',
+          reasonCode: 'INSUFFICIENT_MEMORY',
+          reasonDetail:
+            '1200 MB available (600 MB used by observed external processes), 1500 MB required',
+        }),
+      })
+    )
+  })
 })

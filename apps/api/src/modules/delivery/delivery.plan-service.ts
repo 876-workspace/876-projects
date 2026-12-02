@@ -554,6 +554,18 @@ function isPhaseRootUniqueConflict(error: unknown): boolean {
   )
 }
 
+function isRunKeyUniqueConflict(error: unknown): boolean {
+  const err = error as { code?: unknown }
+  if (err?.code !== 'P2002') return false
+  const text = extractConstraintText(error)
+  return (
+    text.includes('projects_briefs_run_id_key_key') ||
+    text.includes('run_id_key_key') ||
+    ((text.includes('run_id') || text.includes('runId')) &&
+      text.includes('key'))
+  )
+}
+
 export async function createPhaseBrief(
   organizationId: string,
   phaseId: string,
@@ -743,6 +755,13 @@ export async function createBrief(
   }
   const timestamp = now()
   const existing = await repository.listBriefsByRun(tenantId, run.data.id)
+  if (existing.some((brief) => brief.key === body.key))
+    return {
+      data: null,
+      error: getError('projects/brief-key-conflict', {
+        params: { briefKey: body.key },
+      }),
+    }
   if (phaseId && !body.parentBriefId) {
     const phaseBriefs = await repository.listBriefsByPhase(tenantId, phaseId)
     if (phaseBriefs.some((brief) => !brief.parentBriefId))
@@ -804,6 +823,14 @@ export async function createBrief(
   } catch (error) {
     if (error instanceof BriefParentChangedError) {
       return { data: null, error: getError('projects/brief-parent-invalid') }
+    }
+    if (isRunKeyUniqueConflict(error)) {
+      return {
+        data: null,
+        error: getError('projects/brief-key-conflict', {
+          params: { briefKey: body.key },
+        }),
+      }
     }
     if (phaseId && !body.parentBriefId && isPhaseRootUniqueConflict(error)) {
       return { data: null, error: getError('projects/brief-phase-has-brief') }

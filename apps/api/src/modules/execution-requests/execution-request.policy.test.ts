@@ -77,7 +77,10 @@ describe('decideClaim', () => {
     })
     expect(decision.winnerId).toBe('a')
     expect(decision.waits.get('b')?.code).toBe('FAIR_SHARE')
+    expect(decision.waits.get('b')?.detail).toContain('1 queued request')
+    expect(decision.waits.get('b')?.detail).toContain('limit 1')
     expect(decision.waits.get('c')?.code).toBe('MACHINE_AT_CAPACITY')
+    expect(decision.waits.get('c')?.detail).toMatch(/1 workers.*1 slots/)
   })
 
   it('does not block the line on a request that cannot run', () => {

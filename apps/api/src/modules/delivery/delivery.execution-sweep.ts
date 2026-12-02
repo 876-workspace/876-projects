@@ -34,21 +34,59 @@ export async function liveObservedExecutionIds(
 ): Promise<Set<string>> {
   const machines = await tx.machine.findMany({
     where: { tenantId, lastHeartbeatAt: { gt: cutoff } },
-    select: { observedProcesses: true },
+    select: { id: true, observedProcesses: true },
   })
   const ids = new Set<string>()
-  for (const { observedProcesses } of machines) {
+  const pidsByMachine = new Map<string, Set<number>>()
+  for (const machine of machines) {
+    const { observedProcesses } = machine
     if (!Array.isArray(observedProcesses)) continue
     for (const process of observedProcesses) {
       if (
-        process &&
-        typeof process === 'object' &&
-        !Array.isArray(process) &&
+        !process ||
+        typeof process !== 'object' ||
+        Array.isArray(process)
+      )
+        continue
+      if (
         typeof process.executionId === 'string' &&
         process.executionId
       ) {
         ids.add(process.executionId)
       }
+      if (
+        typeof machine.id === 'string' &&
+        machine.id &&
+        typeof process.pid === 'number' &&
+        Number.isInteger(process.pid) &&
+        process.pid > 0
+      ) {
+        let set = pidsByMachine.get(machine.id)
+        if (!set) {
+          set = new Set<number>()
+          pidsByMachine.set(machine.id, set)
+        }
+        set.add(process.pid)
+      }
+    }
+  }
+  if (
+    pidsByMachine.size > 0 &&
+    typeof tx.executionRuntimeBinding?.findMany === 'function'
+  ) {
+    const bindings = await tx.executionRuntimeBinding.findMany({
+      where: {
+        tenantId,
+        runtimeStatus: { in: liveRuntimeStatuses },
+        OR: [...pidsByMachine.entries()].map(([machineId, pids]) => ({
+          machineId,
+          pid: { in: [...pids] },
+        })),
+      },
+      select: { executionId: true },
+    })
+    for (const binding of bindings) {
+      if (binding.executionId) ids.add(binding.executionId)
     }
   }
   return ids

@@ -169,6 +169,9 @@ export async function bindDelegationRuntime(
       provider: input.provider,
       authority: input.authority,
       ...(input.pid !== undefined ? { pid: input.pid } : {}),
+      ...(input.pidStartTime !== undefined
+        ? { pidStartTime: input.pidStartTime }
+        : {}),
       ...(input.machineId !== undefined ? { machineId: input.machineId } : {}),
       taskRef: input.taskRef ?? null,
       threadRef: input.threadRef ?? null,
@@ -234,6 +237,9 @@ export async function bindDelegationRuntime(
             }
           : {}),
         ...(input.pid != null ? { pid: input.pid } : {}),
+        ...(input.pidStartTime != null
+          ? { pidStartTime: input.pidStartTime }
+          : {}),
         ...(input.machineId != null ? { machineId: input.machineId } : {}),
         updatedAt: timestamp,
       })

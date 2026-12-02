@@ -32,6 +32,7 @@ import {
   daemonCommandSchema,
   type AckDaemonCommandInput,
   type ReportDaemonCommandResultInput,
+  type SubmitDelegateStartInput,
   type SubmitHeavyJobInput,
 } from '../daemon-commands.js'
 
@@ -356,6 +357,22 @@ export function createDaemonCommandsResource(
           method: 'POST',
           path: `${base(organizationId)}/daemon/commands`,
           body: { ...input, kind: 'heavy_job' },
+          signal: options.signal,
+        },
+        daemonCommandSchema
+      )
+    },
+    submitDelegateStart(
+      organizationId: string,
+      input: Omit<SubmitDelegateStartInput, 'kind'>,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${base(organizationId)}/daemon/commands`,
+          body: { ...input, kind: 'delegate_start' },
           signal: options.signal,
         },
         daemonCommandSchema

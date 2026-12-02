@@ -31,6 +31,9 @@ afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); vi.unstubAllEnvs(); 
 describe('heavy CLI', () => {
   it('parses durations, install class, check mode, stats mode, remote --on, and preserves command arguments', () => {
     expect(parseHeavyArgs(['--class', 'check', '--max-wait', '2m', '--', 'node', '-e', 'a b'])).toMatchObject({ mode: 'run', maxWaitMs: 120000, command: ['node', '-e', 'a b'] })
+    expect(parseHeavyArgs(['--class', 'build', '--memory', '4g', '--', 'pnpm', 'build'])).toMatchObject({ mode: 'run', jobClass: 'build', memoryMb: 4096, command: ['pnpm', 'build'] })
+    expect(parseHeavyArgs(['--class', 'test', '--memory-mb', '2048', '--', 'pnpm', 'test'])).toMatchObject({ mode: 'run', jobClass: 'test', memoryMb: 2048, command: ['pnpm', 'test'] })
+    expect(parseHeavyArgs(['--check', '--memory', '4gb', '--json'])).toEqual({ mode: 'check', json: true, memoryMb: 4096 })
     expect(parseHeavyArgs(['--class', 'install', '--', 'pnpm', 'install'])).toMatchObject({ mode: 'run', jobClass: 'install', command: ['pnpm', 'install'] })
     expect(parseHeavyArgs(['--check', '--json'])).toEqual({ mode: 'check', json: true })
     expect(parseHeavyArgs(['stats', '--since', '7d', '--json'])).toEqual({ mode: 'stats', args: ['--since', '7d', '--json'] })
@@ -89,6 +92,8 @@ describe('heavy CLI', () => {
     ['--class', 'test', '--max-wait', 'NaNm', '--', 'node'],
     ['--class', 'test', '--max-wait', '0m', '--', 'node'],
     ['--class', 'test', '--key', 'token=secret', '--', 'node'],
+    ['--class', 'test', '--memory', '0', '--', 'node'],
+    ['--class', 'test', '--memory', 'nope', '--', 'node'],
     ['--check', '--', 'node'],
   ])('rejects invalid input %j', (...input) => { expect(() => parseHeavyArgs(input)).toThrow() })
   it.each(['check', 'test', 'build'])('fails open for %s with one warning', async (jobClass) => {
@@ -167,6 +172,27 @@ describe('heavy CLI', () => {
     expect(await result).toBe(9)
     expect(out.log.mock.calls.map(([line]) => line)).toEqual(['Queued projects:test: memory pressure', 'Admitted projects:test'])
     expect(call).toHaveBeenCalledWith('heavy.finish', { id: 'job' })
+  })
+  it('forwards --memory to heavy.enqueue as memoryMb (PROJ-251)', async () => {
+    const call = vi.fn(async (method: string) => {
+      if (method === 'heavy.enqueue') return { id: 'job_mem', state: 'admitted' }
+      if (method === 'heavy.started') return { accepted: true }
+      return {}
+    })
+    const run = vi.fn(async () => 0)
+    expect(
+      await commandHeavy(
+        env,
+        { log: vi.fn() },
+        ['--class', 'build', '--memory', '4g', '--key', 'big:build', '--', 'node'],
+        { client: { call } as DaemonClient, run }
+      )
+    ).toBe(0)
+    expect(call).toHaveBeenCalledWith(
+      'heavy.enqueue',
+      expect.objectContaining({ jobClass: 'build', memoryMb: 4096 }),
+      15000
+    )
   })
   it('writes the 5-line host-busy block to stderr and returns 75 after maximum wait', async () => {
     const expiredStatus: HeavyStatus = {

@@ -15,6 +15,7 @@ import {
   type DaemonClient,
   type DaemonEvent,
   type DaemonProcessSummary,
+  type LaunchAdmission,
 } from '@876/projects/agent-daemon'
 import {
   findLiveSessionByNativeRef,
@@ -31,6 +32,10 @@ import type { AgentSession, QuotaCheckIn } from '@876/projects'
 import type { HostEnvironment } from '../env.js'
 import { agentRuntimeProvenance } from '../version.js'
 import { resolveDaemonApi, type DaemonApi } from './api.js'
+import {
+  formatAdmissionHold,
+  normalizeQueuedAdmission,
+} from './delegate-admission.js'
 import { daemonEntryOf } from './hook.js'
 import { runDaemon } from './index.js'
 import { localToolsRepo, readRefreshRecord } from './local-tools-refresh.js'
@@ -479,6 +484,8 @@ export type WaitDeps = {
   checkAccountQuota?: AccountQuotaChecker
   readQuota?: () => Promise<QuotaCheckIn>
   warnings?: string[]
+  /** Initial admission verdict from `delegate --wait`; tracked and reported in text and JSON. */
+  admission?: LaunchAdmission
 }
 
 function resolveInactivityTimeoutMs(
@@ -608,6 +615,12 @@ export async function commandWait(
     deps.checkAccountQuota ??
     createLocalAccountQuotaChecker(env.homeDir, () => Math.floor(now() / 1000))
   const started = now()
+  let latestAdmission: LaunchAdmission | undefined = deps.admission
+  let wasQueued = deps.admission?.decision === 'queued'
+  let lastQueuedKey: string | null =
+    deps.admission?.decision === 'queued'
+      ? formatAdmissionHold(deps.admission)
+      : null
   const print = async (event: DaemonEvent) => {
     const waitReason = waitReasonFor(event)
     const normalized: DaemonEvent =
@@ -618,6 +631,7 @@ export async function commandWait(
         JSON.stringify({
           ...normalized,
           reason: normalized.waitReason ?? normalized.endReason ?? null,
+          ...(latestAdmission ? { admission: latestAdmission } : {}),
           ...(quota ? { quota } : {}),
           ...(deps.warnings?.length ? { warnings: deps.warnings } : {}),
         })
@@ -636,10 +650,15 @@ export async function commandWait(
           waitedMs,
           running,
           ...(executionId ? { executionId } : { parentExecutionId: parentId }),
+          ...(latestAdmission ? { admission: latestAdmission } : {}),
         })
       )
     } else {
-      out.log(formatWaitTimeout(waitedMs, running))
+      const hold =
+        latestAdmission?.decision === 'queued'
+          ? ` (${formatAdmissionHold(latestAdmission)})`
+          : ''
+      out.log(`${formatWaitTimeout(waitedMs, running)}${hold}`)
     }
   }
 
@@ -792,6 +811,83 @@ export async function commandWait(
 
       const queued =
         local?.phase === 'queued' || session?.processStatus === 'pending'
+      if (queued) {
+        let nextAdmission: LaunchAdmission | undefined
+        if (local?.admission) {
+          nextAdmission = normalizeQueuedAdmission({
+            admission: local.admission,
+            queuedReason: local.queuedReason ?? undefined,
+            suggestedMachines: latestAdmission?.suggestedMachines,
+          })
+        } else if (local?.queuedReason) {
+          nextAdmission = normalizeQueuedAdmission({
+            queuedReason: local.queuedReason,
+            machineId: latestAdmission?.machineId,
+            machineLabel: latestAdmission?.machineLabel,
+            suggestedMachines: latestAdmission?.suggestedMachines,
+          })
+        } else if (!local && api?.executionBoard) {
+          const board = await api.executionBoard().catch(() => null)
+          const match = board?.machines
+            .flatMap((machine) =>
+              machine.requests.map((req, index) => ({
+                machine,
+                req,
+                queuePosition: index + 1,
+              }))
+            )
+            .find((item) => item.req.key === id)
+          if (match && (match.req.reasonCode || match.req.reasonDetail)) {
+            nextAdmission = normalizeQueuedAdmission({
+              admission: {
+                machineId: match.machine.machineId,
+                machineLabel: match.machine.label,
+                decision: 'queued',
+                reasonCode: match.req.reasonCode,
+                reason: match.req.reasonDetail,
+                queuePosition: match.queuePosition,
+              },
+              suggestedMachines: latestAdmission?.suggestedMachines,
+            })
+          }
+        }
+        if (nextAdmission) {
+          latestAdmission = nextAdmission
+          const holdKey = formatAdmissionHold(nextAdmission)
+          if (!json && holdKey !== lastQueuedKey) {
+            out.log(`Queued ${id}: ${holdKey}`)
+            lastQueuedKey = holdKey
+          }
+        }
+        wasQueued = true
+      } else if (
+        wasQueued &&
+        (local?.phase === 'running' ||
+          session?.processStatus === 'running' ||
+          session?.processStatus === 'connected' ||
+          session?.processStatus === 'starting')
+      ) {
+        wasQueued = false
+        latestAdmission = {
+          ...(latestAdmission?.machineId
+            ? { machineId: latestAdmission.machineId }
+            : {}),
+          ...(latestAdmission?.machineLabel
+            ? { machineLabel: latestAdmission.machineLabel }
+            : {}),
+          decision: 'admitted',
+          reasonCode: null,
+          reason: null,
+          ...(latestAdmission?.numbers
+            ? { numbers: latestAdmission.numbers }
+            : {}),
+        }
+        if (!json) {
+          out.log(
+            `Admitted ${id}${latestAdmission.machineLabel ? ` on ${latestAdmission.machineLabel}` : ''}`
+          )
+        }
+      }
       if (!firstObservedAt.has(id)) firstObservedAt.set(id, checkNow)
       const activityMs = latestWorkerActivityMs(
         local,

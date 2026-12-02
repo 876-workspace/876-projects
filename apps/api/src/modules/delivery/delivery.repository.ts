@@ -2586,6 +2586,7 @@ export async function bindExecutionRuntime(params: {
     provider: string
     authority: 'projects' | 'external' | 'observed'
     pid?: number | null
+    pidStartTime?: string | null
     machineId?: string | null
     taskRef: string | null
     threadRef: string | null
@@ -2621,7 +2622,12 @@ export async function bindExecutionRuntime(params: {
           },
         },
       })
-      const { pid = null, machineId = null, ...coreBinding } = params.binding
+      const {
+        pid = null,
+        pidStartTime = null,
+        machineId = null,
+        ...coreBinding
+      } = params.binding
       if (existing) {
         if (params.parentExecutionId !== undefined) {
           const immutableBinding: Record<
@@ -2646,7 +2652,7 @@ export async function bindExecutionRuntime(params: {
             executionId: execution.id,
           })
           if (!matches) return 'conflict' as const
-          if (pid !== null || machineId !== null) {
+          if (pid !== null || pidStartTime !== null || machineId !== null) {
             await tx.executionRuntimeBinding.update({
               where: {
                 tenantId_executionId: {
@@ -2656,6 +2662,7 @@ export async function bindExecutionRuntime(params: {
               },
               data: {
                 ...(pid !== null ? { pid } : {}),
+                ...(pidStartTime !== null ? { pidStartTime } : {}),
                 ...(machineId !== null ? { machineId } : {}),
               },
             })
@@ -2677,6 +2684,7 @@ export async function bindExecutionRuntime(params: {
           data: {
             ...coreBinding,
             ...(pid !== null ? { pid } : {}),
+            ...(pidStartTime !== null ? { pidStartTime } : {}),
             ...(machineId !== null ? { machineId } : {}),
             metadata: params.binding.metadata ?? Prisma.DbNull,
           },
@@ -2687,6 +2695,7 @@ export async function bindExecutionRuntime(params: {
         data: {
           ...coreBinding,
           pid,
+          ...(pidStartTime !== null ? { pidStartTime } : {}),
           machineId,
           tenantId: params.tenantId,
           metadata: params.binding.metadata ?? Prisma.DbNull,

@@ -73,11 +73,15 @@ describe('heavy command over the daemon socket', () => {
         env: {},
         minMemoryMb: 128,
       })
-    ).toEqual({
+    ).toMatchObject({
       accepted: true,
       state: 'queued',
       warnings: [],
       queuedReason: workerReason,
+      admission: {
+        decision: 'queued',
+        reason: workerReason,
+      },
     })
 
     const ownerStartTime = await processStartTime(process.pid)
@@ -85,6 +89,7 @@ describe('heavy command over the daemon socket', () => {
     const job = await client.call('heavy.enqueue', {
       jobClass: 'check',
       key: 'projects:check',
+      memoryMb: 512,
       ownerPid: process.pid,
       ownerStartTime,
       maxWaitMs: 60_000,
@@ -93,6 +98,58 @@ describe('heavy command over the daemon socket', () => {
 
     availableMb = 900
     pressure = 0
+    expect(await client.call('heavy.status', { id: job.id })).toMatchObject({
+      id: job.id,
+      state: 'admitted',
+    })
+    await client.call('heavy.finish', { id: job.id })
+  })
+
+  it('queues a 4 GB heavy job on a 400 MB available host instead of admitting it to OOM (PROJ-251)', async () => {
+    home = await mkdtemp(join(tmpdir(), 'eight76-heavy-socket-'))
+    const env = { PROJECTS_DAEMON_DIR: join(home, 'daemon') }
+    let availableMb = 400
+    daemon = await runDaemon({
+      homeDir: home,
+      env,
+      version: 'test',
+      api: () => null,
+      heavyCapacity: async () => ({
+        availableMb,
+        pressure: 0,
+        totalMb: 8192,
+        cores: 4,
+      }),
+    })
+    const client = createDaemonClient(daemonPaths(home, env).socket)
+    const ownerStartTime = await processStartTime(process.pid)
+    if (!ownerStartTime) throw new Error('test process start time unavailable')
+
+    const job = await client.call('heavy.enqueue', {
+      jobClass: 'build',
+      key: 'projects:big-build',
+      memoryMb: 4096,
+      ownerPid: process.pid,
+      ownerStartTime,
+      maxWaitMs: 60_000,
+    })
+    expect(job).toMatchObject({
+      state: 'queued',
+      position: 1,
+      reason: expect.stringContaining('400 MB available'),
+    })
+    expect(job.reason).toContain('4096 MB required')
+
+    // Even when above the 700 MB floor, 1200 MB still queues a 4 GB job.
+    availableMb = 1200
+    expect(await client.call('heavy.status', { id: job.id })).toMatchObject({
+      id: job.id,
+      state: 'queued',
+      reason: expect.stringContaining('4096 MB required'),
+    })
+
+    // Once 4096+ MB is available, the job is admitted.
+    availableMb = 4200
     expect(await client.call('heavy.status', { id: job.id })).toMatchObject({
       id: job.id,
       state: 'admitted',

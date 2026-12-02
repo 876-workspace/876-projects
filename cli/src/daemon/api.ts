@@ -4,6 +4,7 @@ import {
   type DaemonCommand as SdkDaemonCommand,
   type DaemonCommandList,
   type DaemonHttpApi,
+  type DelegateStartDaemonCommand,
   type HeavyJobDaemonCommand,
   type ReportDaemonCommandResultInput,
 } from '@876/projects/agent-daemon'
@@ -80,6 +81,7 @@ export type DaemonCommand =
       runId?: string
     }
   | HeavyJobDaemonCommand
+  | DelegateStartDaemonCommand
 
 export type BriefScope = {
   scopePaths: readonly string[]
@@ -649,6 +651,14 @@ export function createDaemonApi(
               clean.pid <= 0)
           ) {
             delete clean.pid
+          }
+          if (
+            'pidStartTime' in clean &&
+            clean.pidStartTime !== null &&
+            (typeof clean.pidStartTime !== 'string' ||
+              clean.pidStartTime.trim().length === 0)
+          ) {
+            delete clean.pidStartTime
           }
           if (
             'machineId' in clean &&

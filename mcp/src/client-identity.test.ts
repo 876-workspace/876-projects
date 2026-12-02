@@ -127,6 +127,53 @@ describe('client identity discovery', () => {
     })
   })
 
+  it('ignores sidechain assistant entries and tool payloads containing model aliases', async () => {
+    const homeDir = makeHome()
+    const claudeDir = join(homeDir, '.claude')
+    const projectDir = join(claudeDir, 'projects', '-root-work')
+    mkdirSync(projectDir, { recursive: true })
+    writeFileSync(
+      join(projectDir, 'native-opus.jsonl'),
+      [
+        JSON.stringify({
+          type: 'assistant',
+          message: {
+            role: 'assistant',
+            model: 'claude-opus-5-5',
+            content: [
+              {
+                type: 'tool_use',
+                name: 'Agent',
+                input: { model: 'sonnet', description: 'Explore repo' },
+              },
+            ],
+          },
+        }),
+        JSON.stringify({
+          type: 'assistant',
+          isSidechain: true,
+          message: { role: 'assistant', model: 'sonnet' },
+        }),
+        JSON.stringify({
+          type: 'progress',
+          model: 'sonnet',
+          message: { model: 'sonnet' },
+        }),
+        JSON.stringify({
+          type: 'user',
+          message: {
+            role: 'user',
+            content: [{ type: 'tool_result', content: '{"model":"sonnet"}' }],
+          },
+        }),
+      ].join('\n')
+    )
+
+    await expect(
+      readClaudeTranscriptModel(claudeDir, 'native-opus')
+    ).resolves.toBe('claude-opus-5-5')
+  })
+
   it('rejects traversal characters in nativeId for transcript lookup', async () => {
     const homeDir = makeHome()
     await expect(

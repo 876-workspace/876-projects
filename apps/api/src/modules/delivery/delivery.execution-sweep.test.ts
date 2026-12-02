@@ -9,10 +9,12 @@ import {
 function tx(
   candidates: string[],
   machines: {
+    id?: string
     tenantId: string
     lastHeartbeatAt: bigint
     observedProcesses: unknown
-  }[] = []
+  }[] = [],
+  bindings: { executionId: string; machineId: string | null; pid: number | null }[] = []
 ) {
   const matchingRows = ({ where }: {
     where: { id?: { in: string[] }; NOT?: { id: { in: string[] } } }
@@ -27,17 +29,25 @@ function tx(
       .filter((machine) =>
         machine.tenantId === where.tenantId && machine.lastHeartbeatAt > where.lastHeartbeatAt.gt
       )
-      .map(({ observedProcesses }) => ({ observedProcesses }))
+      .map(({ id, observedProcesses }) => ({ id: id ?? 'mch_1', observedProcesses }))
   )
+  const findBindings = vi.fn().mockImplementation(async ({ where }) => {
+    const clauses: { machineId: string; pid: { in: number[] } }[] = where.OR ?? []
+    return bindings
+      .filter((b) =>
+        clauses.some((c) => b.machineId === c.machineId && b.pid !== null && c.pid.in.includes(b.pid))
+      )
+      .map((b) => ({ executionId: b.executionId }))
+  })
   const binding = vi.fn().mockResolvedValue({ count: candidates.length })
   const client = {
     $queryRaw: vi.fn(async () => findMany.mock.results.at(-1)?.value),
     execution: { findMany, updateManyAndReturn: update },
     machine: { findMany: findMachines },
-    executionRuntimeBinding: { updateMany: binding },
+    executionRuntimeBinding: { updateMany: binding, findMany: findBindings },
     delegationAccessRequest: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
   } as unknown as Prisma.TransactionClient
-  return { client, findMany, findMachines, update, binding }
+  return { client, findMany, findMachines, update, binding, findBindings }
 }
 
 describe('execution sweep', () => {
@@ -132,11 +142,32 @@ describe('execution sweep', () => {
     ])
     expect(findMachines).toHaveBeenCalledWith({
       where: { tenantId: 'tenant', lastHeartbeatAt: { gt: 9_100n } },
-      select: { observedProcesses: true },
+      select: { id: true, observedProcesses: true },
     })
 
     machine.lastHeartbeatAt = 9_100n
     expect(await endOrphanExecutions(client, 'tenant', 10_000n)).toContain('live')
+  })
+
+  it('spares an execution whose bound machineId and pid appear in fresh observedProcesses even without executionId', async () => {
+    const machine = {
+      id: 'mch_hz',
+      tenantId: 'tenant',
+      lastHeartbeatAt: 9_500n,
+      observedProcesses: [{ pid: 4242, executionId: null }],
+    }
+    const { client } = tx(
+      ['live_by_pid', 'dead_pid'],
+      [machine],
+      [
+        { executionId: 'live_by_pid', machineId: 'mch_hz', pid: 4242 },
+        { executionId: 'dead_pid', machineId: 'mch_hz', pid: 9999 },
+      ]
+    )
+
+    expect(await endOrphanExecutions(client, 'tenant', 10_000n)).toEqual([
+      'dead_pid',
+    ])
   })
 
   it('spares a process reported while the sweep acquires execution locks', async () => {

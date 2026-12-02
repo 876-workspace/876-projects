@@ -17,6 +17,8 @@ import type {
   DaemonPaths,
   DaemonProcessSummary,
   EventsNextParams,
+  LaunchAdmission,
+  LaunchAdmissionNumbers,
   LaunchParams,
   WatchRegisterParams,
 } from '@876/projects/agent-daemon'
@@ -27,6 +29,7 @@ import {
   processStartTime,
   removePidEntry,
 } from '@876/projects/agent-lineage'
+import { readState } from '@876/projects/agent-session-state'
 
 import type { AgentSession, ExecutionReport } from '@876/projects'
 
@@ -44,6 +47,7 @@ import {
   DEFAULT_HEAVY_IDLE_FLOOR_MB,
   DEFAULT_MIN_MEMORY_MB,
   decideAdmission,
+  MEMORY_PRESSURE_LIMIT,
   memoryPressure,
   NEW_WORKER_RESERVE_MS,
 } from './queue.js'
@@ -97,6 +101,9 @@ import {
 } from './processes.js'
 import { guardedPath } from './guard-bin.js'
 import {
+  findWorkerAgyHubs,
+  harnessOf,
+  isAgyHubProcess,
   liveProcessGroup,
   readExecutionMatches,
   readProcfs,
@@ -286,6 +293,11 @@ export type EngineOptions = {
   readMeminfo?: () => Promise<string>
   /** Reads /proc/pressure/memory; tests inject it. */
   readPressure?: () => Promise<string>
+  /** Memory (MB) currently held by observed external AI/MCP processes not managed by this daemon. */
+  observedExternalMemoryMb?: (managed: {
+    executionIds: ReadonlySet<string>
+    pids: ReadonlySet<number>
+  }) => Promise<number> | number
   heavyIdleFloorMb?: () => Promise<number>
   /** The shared execution board: the server claims capacity before this machine's own checks. */
   admission?: ServerAdmission
@@ -306,6 +318,10 @@ export type EngineOptions = {
   oomKilled?: (target: OomTarget, sinceMs: number) => Promise<boolean>
   /** The process table, for the live-children check; tests inject it. */
   processTable?: () => Promise<ProcessTable>
+  /** Signals a PID or process group (-pid); tests inject it. */
+  signalProcess?: (pid: number, signal: NodeJS.Signals) => void
+  /** Reads a PID's kernel startTime before signaling; tests inject it. */
+  verifyProcessStartTime?: (pid: number) => Promise<string | null>
   /** When this machine booted (epoch ms); a process older than that did not survive a restart. */
   bootedAt?: number
   machine?: {
@@ -528,6 +544,7 @@ export class Engine {
     }
   >()
   private readonly queuedReason = new Map<string, string>()
+  private readonly queuedAdmission = new Map<string, LaunchAdmission>()
   /** Per entry with a report path: the file's last change and when it stopped changing. */
   private readonly reportWatch = new Map<
     string,
@@ -621,6 +638,39 @@ export class Engine {
     return process.platform === 'linux' ? readProcfs() : readPs()
   }
 
+  private isAgyWorker(entry: Entry): boolean {
+    if (entry.launch?.harness === 'agy') return true
+    const cmd = entry.launch?.command
+    return Boolean(cmd && cmd.length > 0 && harnessOf('', cmd) === 'agy')
+  }
+
+  private areOnlyManagedHubLeftovers(
+    entry: Entry,
+    members: readonly RawProcess[],
+    table: ProcessTable
+  ): boolean {
+    if (!entry.managed) return false
+    const nonLeader = members.filter(
+      (proc) => proc.pid !== entry.pid && proc.pid !== process.pid
+    )
+    if (nonLeader.length === 0) return false
+    const hubPids = new Set(
+      nonLeader.filter((proc) => isAgyHubProcess(proc)).map((proc) => proc.pid)
+    )
+    if (hubPids.size === 0) return false
+    const underHub = (proc: RawProcess): boolean => {
+      if (hubPids.has(proc.pid)) return true
+      let cur: RawProcess | undefined = proc
+      for (let hops = 0; hops < 16 && cur; hops += 1) {
+        if (hubPids.has(cur.ppid)) return true
+        if (cur.ppid <= 1 || cur.ppid === cur.pid) break
+        cur = table.get(cur.ppid)
+      }
+      return false
+    }
+    return nonLeader.every(underHub)
+  }
+
   private async liveMembers(
     entry: Entry,
     providedTable?: ProcessTable,
@@ -654,12 +704,35 @@ export class Engine {
       )
     }
     const tracked = this.trackedDescendants.get(entry.id)
-    const members = liveProcessGroup(table, entry.pid, entry.startTime, {
+    const groupMembers = liveProcessGroup(table, entry.pid, entry.startTime, {
       tracked,
       executionId: entry.managed ? entry.executionId : null,
       excludePid: process.pid,
       maxAgeSeconds,
     })
+    const byPid = new Map(groupMembers.map((proc) => [proc.pid, proc]))
+    if (entry.managed && this.isAgyWorker(entry)) {
+      const otherActiveCwds = new Set<string>()
+      for (const other of this.entries()) {
+        if (
+          other.id === entry.id ||
+          (other.phase !== 'running' && other.phase !== 'queued')
+        )
+          continue
+        if (other.cwd) otherActiveCwds.add(other.cwd.replace(/\/+$/, '') || '/')
+      }
+      const hubs = findWorkerAgyHubs(table, {
+        pid: entry.pid,
+        startTime: entry.startTime,
+        executionId: entry.executionId,
+        cwd: entry.cwd,
+        maxAgeSeconds,
+        excludePid: process.pid,
+        otherActiveCwds,
+      })
+      for (const proc of hubs) byPid.set(proc.pid, proc)
+    }
+    const members = [...byPid.values()]
     if (members.some((proc) => proc.pid !== entry.pid)) {
       let seen = tracked
       if (!seen) {
@@ -714,8 +787,9 @@ export class Engine {
 
   private signalMember(pid: number, signal: NodeJS.Signals) {
     if (pid <= 1 || pid === process.pid) return
+    const send = this.options.signalProcess ?? process.kill
     try {
-      process.kill(pid, signal)
+      send(pid, signal)
     } catch {
       /* Already gone. */
     }
@@ -729,6 +803,8 @@ export class Engine {
   ) {
     const state = this.stoppingEntries.get(entry.id)
     if (!state || !entry.pid) return
+    const send = this.options.signalProcess ?? process.kill
+    const verifyStart = this.options.verifyProcessStartTime ?? processStartTime
     const escalate = now >= state.deadline
     const sig: NodeJS.Signals = escalate ? 'SIGKILL' : 'SIGTERM'
     const sent = escalate ? state.killed : state.signaled
@@ -742,7 +818,7 @@ export class Engine {
         leader.startTime !== entry.startTime
       if (entry.managed && !leaderReused) {
         try {
-          process.kill(-entry.pid, sig)
+          send(-entry.pid, sig)
         } catch {
           if (await isProcessAlive(entry.pid, entry.startTime))
             this.signalMember(entry.pid, sig)
@@ -756,10 +832,10 @@ export class Engine {
       const key = `${proc.pid}:${proc.startTime}`
       if (sent.has(key)) continue
       sent.add(key)
-      if ((await processStartTime(proc.pid)) !== proc.startTime) continue
+      if ((await verifyStart(proc.pid)) !== proc.startTime) continue
       if (proc.pgid === proc.pid && proc.pid !== process.pid) {
         try {
-          process.kill(-proc.pid, sig)
+          send(-proc.pid, sig)
         } catch {
           this.signalMember(proc.pid, sig)
         }
@@ -943,7 +1019,11 @@ export class Engine {
       boundPid !== null &&
       boundPid !== entry.pid &&
       session.runtime?.machineId === this.options.machineId &&
-      (await isProcessAlive(boundPid, null))
+      (await isProcessAlive(
+        boundPid,
+        (session.runtime as { pidStartTime?: string | null }).pidStartTime ??
+          null
+      ))
     )
       return true
     return false
@@ -1021,11 +1101,22 @@ export class Engine {
    */
   private async reconcileOrphanedSessions() {
     if (this.stopped) return
-    const sessions = await this.options
+    const roots = await this.options
       .api()
       ?.liveSessions?.()
       .catch(() => null)
-    if (!sessions?.length || this.stopped) return
+    if (!roots?.length || this.stopped) return
+    const sessions: AgentSession[] = []
+    const seen = new Set<string>()
+    const visit = (nodes: readonly AgentSession[] | undefined) => {
+      for (const node of nodes ?? []) {
+        if (seen.has(node.id)) continue
+        seen.add(node.id)
+        sessions.push(node)
+        if (node.children?.length) visit(node.children)
+      }
+    }
+    visit(roots)
     const now = this.now()
     for (const session of sessions) {
       if (this.stopped) return
@@ -1050,20 +1141,44 @@ export class Engine {
         runtime.pid > 0
           ? runtime.pid
           : null
+      const authority = session.processAuthority ?? runtime.authority ?? null
       if (pid !== null) {
-        if (await isProcessAlive(pid, pidStartTime))
+        if (await isProcessAlive(pid, pidStartTime)) {
+          if (authority !== 'projects') {
+            const liveStartTime =
+              pidStartTime ?? (await processStartTime(pid).catch(() => null))
+            if (liveStartTime) {
+              await this.register(
+                {
+                  pid,
+                  startTime: liveStartTime,
+                  nativeRef: session.nativeRef ?? null,
+                  cwd: '',
+                  executionId: session.id,
+                  ...(session.parentId
+                    ? { parentExecutionId: session.parentId }
+                    : {}),
+                  ...(session.briefId ? { briefId: session.briefId } : {}),
+                },
+                { fromScan: true }
+              )
+            }
+          }
           continue
+        }
       } else {
-        const isManagedConnected =
-          session.processStatus === 'connected' &&
-          (session.processAuthority ?? runtime.authority) === 'projects'
         if (
           session.processStatus !== 'starting' &&
           session.processStatus !== 'running' &&
-          !isManagedConnected
+          session.processStatus !== 'connected'
         )
           continue
-        const refTs = Date.parse(runtimeMeta.updatedAt ?? session.startedAt)
+        const refTs = Date.parse(
+          session.processHeartbeatAt ??
+            session.lastActivityAt ??
+            runtimeMeta.updatedAt ??
+            session.startedAt
+        )
         if (!Number.isFinite(refTs) || now - refTs < 60_000) continue
       }
       await this.recoverLostEntry({
@@ -1213,9 +1328,37 @@ export class Engine {
   ) {
     const fromScan = options.fromScan ?? false
     const id = `pid:${params.pid}:${params.startTime}`
-    const existingLiveByExec = params.executionId
+    let existingLiveByExec = params.executionId
       ? this.activeExecutionOwner(params.executionId, id)
       : undefined
+    // If a resumed process took over an observed execution whose previous PID
+    // already exited before poll() noticed, retire the dead entry locally so
+    // the live resumed PID owns heartbeats and exit tracking.
+    if (
+      existingLiveByExec &&
+      !existingLiveByExec.managed &&
+      existingLiveByExec.pid !== null &&
+      (existingLiveByExec.pid !== params.pid ||
+        existingLiveByExec.startTime !== params.startTime) &&
+      !(await isProcessAlive(
+        existingLiveByExec.pid,
+        existingLiveByExec.startTime
+      ))
+    ) {
+      const dead = existingLiveByExec
+      this.bound.delete(dead.id)
+      this.scanOnlyEntries.delete(dead.id)
+      await this.record({
+        type: 'process.finalized',
+        id: dead.id,
+        patch: {
+          phase: 'finalized',
+          finalizedAt: this.now(),
+        },
+      })
+      if (dead.pid) await removePidEntry(this.options.homeDir, dead.pid)
+      existingLiveByExec = undefined
+    }
     const managedByPid = this.entries().find(
       (entry) =>
         entry.managed &&
@@ -1277,9 +1420,14 @@ export class Engine {
       params.t3Thread || known?.t3Thread || params.threadRef || known?.threadRef
     )
     let resolvedSession: AgentSession | null | undefined
-    if (params.executionId && (!known || !known.executionId)) {
+    if (params.executionId && (!known || known.executionId !== params.executionId)) {
       resolvedSession =
         (await this.options.api()?.session(params.executionId)) ?? null
+      if (
+        resolvedSession &&
+        (resolvedSession.endedAt != null || resolvedSession.state === 'ended')
+      )
+        return
       if (
         await this.ownedByOtherProcess(
           {
@@ -1318,24 +1466,41 @@ export class Engine {
         known.executionId &&
         params.parentExecutionId === known.executionId
       )
-      if (differentExecution || differentNative || childOfKnown) return
+      if (childOfKnown) return
+      let replacingEndedRoot = false
+      if (differentExecution) {
+        if (known.managed || params.parentExecutionId) return
+        const previous = await this.options
+          .api()
+          ?.session(known.executionId!)
+          .catch(() => null)
+        if (
+          !previous ||
+          (previous.endedAt == null && previous.state !== 'ended')
+        )
+          return
+        replacingEndedRoot = true
+      } else if (differentNative) {
+        return
+      }
 
       const canUpgradeFromScan = !fromScan && this.scanOnlyEntries.has(id)
       if (!fromScan) this.scanOnlyEntries.delete(id)
 
       const patch: Partial<Entry> = {}
-      if (params.executionId && !known.executionId)
+      if (params.executionId && (!known.executionId || replacingEndedRoot))
         patch.executionId = params.executionId
       if (canUpgradeFromScan) {
         if (params.parentExecutionId && !known.parentExecutionId)
           patch.parentExecutionId = params.parentExecutionId
         if (params.briefId && !known.briefId) patch.briefId = params.briefId
       }
-      if (params.nativeRef && !known.nativeRef)
+      if (params.nativeRef && (!known.nativeRef || replacingEndedRoot))
         patch.nativeRef = params.nativeRef
       if (isT3 && !known.t3Thread) patch.t3Thread = true
       if (resolvedThreadRef && !known.threadRef)
         patch.threadRef = resolvedThreadRef
+      if (replacingEndedRoot) this.bound.delete(id)
       if (Object.keys(patch).length > 0)
         await this.record({ type: 'watch.registered', id, patch })
       const latest = this.state.entries[id] ?? known
@@ -1422,6 +1587,7 @@ export class Engine {
           provider: entry.t3Thread ? 't3' : '876-daemon',
           authority: 'observed',
           pid: entry.pid,
+          ...(entry.startTime ? { pidStartTime: entry.startTime } : {}),
           machineId: this.options.machineId,
           ...(entry.threadRef ? { threadRef: entry.threadRef } : {}),
         },
@@ -1434,6 +1600,43 @@ export class Engine {
         (entry.pid && (session.runtime?.pid ?? null) !== entry.pid))
     )
       await this.attachT3Binding(entry)
+    else if (
+      !entry.managed &&
+      (session.processAuthority ?? session.runtime?.authority) !== 'projects'
+    ) {
+      const rt = session.runtime as
+        | (NonNullable<AgentSession['runtime']> & {
+            pidStartTime?: string | null
+          })
+        | null
+        | undefined
+      const needsSync =
+        !rt ||
+        rt.provider === 'local' ||
+        (entry.pid !== null && (rt.pid ?? null) !== entry.pid) ||
+        (entry.startTime !== null &&
+          (rt.pidStartTime ?? null) !== entry.startTime) ||
+        (this.options.machineId &&
+          (rt.machineId ?? null) !== this.options.machineId)
+      if (needsSync) {
+        await outbox.enqueue(
+          `ru:${executionId}:bind-sync:${entry.pid ?? 'none'}:${entry.startTime ?? ''}`,
+          executionId,
+          {
+            kind: 'runtime-update',
+            body: {
+              provider: entry.t3Thread ? 't3' : '876-daemon',
+              machineId: this.options.machineId,
+              ...(entry.pid !== null ? { pid: entry.pid } : {}),
+              ...(entry.startTime !== null
+                ? { pidStartTime: entry.startTime }
+                : {}),
+              heartbeat: true,
+            },
+          }
+        )
+      }
+    }
     // `connected` comes from the child itself and is never overwritten.
     if (
       !session ||
@@ -1537,8 +1740,25 @@ export class Engine {
         'Machine is draining; new managed launches are refused. Use eight76 fleet drain <machine> --off to resume admission.'
       )
     const existing = this.byExecution(params.executionId)
-    if (existing && !this.retrying.delete(params.executionId))
-      return { accepted: true, state: existing.phase, warnings: [] }
+    if (existing && !this.retrying.delete(params.executionId)) {
+      const existingReason =
+        existing.phase === 'queued'
+          ? this.queuedReason.get(existing.id)
+          : undefined
+      const existingAdmission =
+        existing.phase === 'queued'
+          ? this.queuedAdmission.get(existing.id)
+          : existing.phase === 'running'
+            ? this.admittedSnapshot()
+            : undefined
+      return {
+        accepted: true,
+        state: existing.phase,
+        warnings: [],
+        ...(existingReason ? { queuedReason: existingReason } : {}),
+        ...(existingAdmission ? { admission: existingAdmission } : {}),
+      }
+    }
     const id = `exec:${params.executionId}`
     const profileEnv = extractModelCacheEnv(
       tapRuntime?.profileEnv ?? params.env
@@ -1612,13 +1832,29 @@ export class Engine {
     }
     await this.admitEntry(entry, undefined, round)
     const current = this.state.entries[id]!
+    const queuedReason =
+      current.phase === 'queued' ? this.queuedReason.get(id) : undefined
+    const admission: LaunchAdmission | undefined =
+      current.phase === 'queued'
+        ? (this.queuedAdmission.get(id) ?? {
+            machineId: this.options.machineId,
+            ...(this.options.machineLabel
+              ? { machineLabel: this.options.machineLabel }
+              : {}),
+            decision: 'queued',
+            reasonCode: queuedReason ? localReasonCode(queuedReason) : null,
+            reason: queuedReason ?? null,
+            queuePosition: this.queuePositionOf(id),
+          })
+        : current.phase === 'running'
+          ? this.admittedSnapshot()
+          : undefined
     return {
       accepted: true,
       state: current.phase,
       warnings: current.sharedTree ? [SHARED_TREE_WARNING(current.cwd)] : [],
-      ...(current.phase === 'queued' && this.queuedReason.get(id)
-        ? { queuedReason: this.queuedReason.get(id) }
-        : {}),
+      ...(queuedReason ? { queuedReason } : {}),
+      ...(admission ? { admission } : {}),
     }
   }
 
@@ -1646,6 +1882,8 @@ export class Engine {
     this.lastModelSuccessAt.delete(entry.id)
     this.lastLogStat.delete(entry.id)
     this.endedRemoteDeps.delete(executionId)
+    this.queuedReason.delete(entry.id)
+    this.queuedAdmission.delete(entry.id)
     this.sawHarnessEvent.delete(entry.id)
     this.worked.delete(entry.id)
     this.finalizing.delete(entry.id)
@@ -1707,7 +1945,208 @@ export class Engine {
     return count
   }
 
-  private async setQueuedReason(entry: Entry, reason: string) {
+  private queuePositionOf(entryId: string): number {
+    const queued = this.entries()
+      .filter((other) => other.phase === 'queued')
+      .sort(
+        (a, b) => a.registeredAt - b.registeredAt || a.id.localeCompare(b.id)
+      )
+    const index = queued.findIndex((other) => other.id === entryId)
+    return index >= 0 ? index + 1 : queued.length + 1
+  }
+
+  private admittedSnapshot(numbers?: LaunchAdmissionNumbers): LaunchAdmission {
+    return {
+      machineId: this.options.machineId,
+      ...(this.options.machineLabel
+        ? { machineLabel: this.options.machineLabel }
+        : {}),
+      decision: 'admitted',
+      reasonCode: null,
+      reason: null,
+      ...(numbers ? { numbers } : {}),
+    }
+  }
+
+  private buildCapacityNumbers(input: {
+    availableMb: number
+    requiredMb: number
+    dead: ReadonlySet<Entry>
+    pressure: number
+    parentExecutionId: string | null
+    exceptEntryId?: string
+  }): { reservedMb: number; workers: number; numbers: LaunchAdmissionNumbers } {
+    const now = this.now()
+    const running = this.entries().filter(
+      (other) =>
+        other.managed && this.isRunningWorker(other) && !input.dead.has(other)
+    )
+    const spawning = this.reservedSpawns(input.exceptEntryId ?? '')
+    const spawningReserve = spawning.reduce(
+      (total, other) =>
+        total + (other.launch?.minMemoryMb ?? DEFAULT_MIN_MEMORY_MB),
+      0
+    )
+    const reservedMb =
+      running
+        .filter(
+          (other) =>
+            other.spawnedAt !== null &&
+            now - other.spawnedAt < NEW_WORKER_RESERVE_MS
+        )
+        .reduce(
+          (total, other) =>
+            total + (other.launch?.minMemoryMb ?? DEFAULT_MIN_MEMORY_MB),
+          0
+        ) + spawningReserve
+    const workers = this.runningWorkerCount(input.dead) + spawning.length
+    const queuedEntries = this.entries().filter(
+      (other) => other.phase === 'queued'
+    )
+    const orchestratorQueued = input.parentExecutionId
+      ? queuedEntries.filter(
+          (other) =>
+            other.id !== input.exceptEntryId &&
+            other.parentExecutionId === input.parentExecutionId
+        ).length
+      : 0
+    return {
+      reservedMb,
+      workers,
+      numbers: {
+        availableMb: Math.max(0, input.availableMb - reservedMb),
+        requiredMb: input.requiredMb,
+        reservedMb,
+        workers,
+        maxWorkers: this.maxWorkers ?? null,
+        pressure: input.pressure,
+        pressureLimit: MEMORY_PRESSURE_LIMIT,
+        queuedCount: queuedEntries.length,
+        ...(input.parentExecutionId ? { orchestratorQueued } : {}),
+      },
+    }
+  }
+
+  /**
+   * Read-only admission preview for `delegate --dry-run`: evaluates draining,
+   * dependencies, fair share, memory pressure, worker slots, and available
+   * memory without creating an entry, posting to the board, or spawning.
+   */
+  async previewAdmission(params: {
+    parentExecutionId?: string
+    minMemoryMb?: number
+    after?: string[]
+  }): Promise<LaunchAdmission> {
+    await this.refreshMaxWorkers()
+    const [availableMb, deadWorkers, pressure, heavyIdleFloorMb] =
+      await Promise.all([
+        availableMemoryMb(this.options.readMeminfo),
+        this.deadWorkerEntries(),
+        memoryPressure(this.options.readPressure),
+        this.options.heavyIdleFloorMb?.() ?? DEFAULT_HEAVY_IDLE_FLOOR_MB,
+      ])
+    const requiredMb = Math.max(
+      params.minMemoryMb ?? DEFAULT_MIN_MEMORY_MB,
+      heavyIdleFloorMb
+    )
+    const { reservedMb, workers, numbers } = this.buildCapacityNumbers({
+      availableMb,
+      requiredMb,
+      dead: deadWorkers,
+      pressure,
+      parentExecutionId: params.parentExecutionId ?? null,
+    })
+    const base = {
+      machineId: this.options.machineId,
+      ...(this.options.machineLabel
+        ? { machineLabel: this.options.machineLabel }
+        : {}),
+      numbers,
+    }
+    if (this.options.machine?.isDraining) {
+      return {
+        ...base,
+        decision: 'rejected',
+        reasonCode: 'MACHINE_DRAINING',
+        reason: 'Machine is draining; new managed launches are refused.',
+      }
+    }
+    const queuePosition = (numbers.queuedCount ?? 0) + 1
+    if (params.after?.length) {
+      const waitingDeps: string[] = []
+      const remoteIds = params.after.filter((id) => !this.byExecution(id))
+      const remote = remoteIds.length
+        ? await this.resolveRemoteDependencies(remoteIds)
+        : new Map<string, DepLookup>()
+      for (const depId of params.after) {
+        const local = this.byExecution(depId)
+        if (local) {
+          if (!isTerminal(local)) waitingDeps.push(depId)
+          continue
+        }
+        const status = remote.get(depId)
+        if (status?.state === 'terminal') continue
+        if (status?.state === 'not_found') {
+          return {
+            ...base,
+            decision: 'rejected',
+            reasonCode: 'DEPENDENCY_PENDING',
+            reason: `Dependency ${depId} does not exist: ${status.reason}`,
+          }
+        }
+        waitingDeps.push(
+          status?.state === 'running'
+            ? depId
+            : `${depId} (cannot read from server: ${status?.reason ?? 'Projects API unreachable'})`
+        )
+      }
+      if (waitingDeps.length > 0) {
+        return {
+          ...base,
+          decision: 'queued',
+          reasonCode: 'DEPENDENCY_PENDING',
+          reason: `waiting for ${waitingDeps.join(', ')}`,
+          queuePosition,
+        }
+      }
+    }
+    const orchQueued = numbers.orchestratorQueued ?? 0
+    if (params.parentExecutionId && orchQueued > 0) {
+      return {
+        ...base,
+        decision: 'queued',
+        reasonCode: 'FAIR_SHARE',
+        reason: `orchestrator already has ${orchQueued} queued request${orchQueued === 1 ? '' : 's'} on this machine (limit 1)`,
+        queuePosition,
+      }
+    }
+    const capacity = decideAdmission({
+      minMemoryMb: requiredMb,
+      availableMb,
+      reservedMb,
+      pressure,
+      ...(this.maxWorkers ? { workers: { running: workers, max: this.maxWorkers } } : {}),
+      after: [],
+      isTerminal: () => true,
+    })
+    if (!capacity.admit) {
+      return {
+        ...base,
+        decision: 'queued',
+        reasonCode: localReasonCode(capacity.reason),
+        reason: capacity.reason,
+        queuePosition,
+      }
+    }
+    return this.admittedSnapshot(numbers)
+  }
+
+  private async setQueuedReason(
+    entry: Entry,
+    reason: string,
+    admission?: LaunchAdmission
+  ) {
+    if (admission) this.queuedAdmission.set(entry.id, admission)
     if (this.queuedReason.get(entry.id) === reason) return
     this.queuedReason.set(entry.id, reason)
     await this.record({
@@ -1729,12 +2168,36 @@ export class Engine {
       .filter((entry) => entry?.phase === 'queued' && entry.id !== exceptId)
   }
 
+  private async readObservedExternalMemoryMb(
+    dead: ReadonlySet<Entry>
+  ): Promise<number> {
+    if (!this.options.observedExternalMemoryMb) return 0
+    const executionIds = new Set<string>()
+    const pids = new Set<number>()
+    for (const entry of this.entries()) {
+      if (!entry.managed || !this.isRunningWorker(entry) || dead.has(entry))
+        continue
+      if (entry.executionId) executionIds.add(entry.executionId)
+      if (entry.pid !== null) pids.add(entry.pid)
+    }
+    try {
+      const value = await this.options.observedExternalMemoryMb({
+        executionIds,
+        pids,
+      })
+      return Number.isFinite(value) && value > 0 ? Math.round(value) : 0
+    } catch {
+      return 0
+    }
+  }
+
   private checkCapacity(
     entry: Entry,
     availableMb: number,
     dead: ReadonlySet<Entry>,
     pressure: number,
-    heavyIdleFloorMb: number
+    heavyIdleFloorMb: number,
+    observedMb = 0
   ) {
     const now = this.now()
     const running = this.entries().filter(
@@ -1751,6 +2214,7 @@ export class Engine {
       minMemoryMb: Math.max(entry.launch!.minMemoryMb, heavyIdleFloorMb),
       availableMb,
       pressure,
+      observedMb,
       // A worker that just started has not used its memory yet.
       reservedMb:
         running
@@ -1868,6 +2332,7 @@ export class Engine {
       this.deadWorkerEntries(),
       memoryPressure(this.options.readPressure),
     ])
+    const observedMemoryMb = await this.readObservedExternalMemoryMb(dead)
     const live = this.entries()
       .filter(
         (entry) =>
@@ -1886,6 +2351,7 @@ export class Engine {
         maxWorkers: this.maxWorkers ?? 256,
         availableMb,
         pressure,
+        ...(observedMemoryMb > 0 ? { observedMemoryMb } : {}),
       },
       live,
     }
@@ -2071,7 +2537,16 @@ export class Engine {
           return
         }
         if (deps.status === 'wait') {
-          await this.setQueuedReason(entry, deps.reason)
+          await this.setQueuedReason(entry, deps.reason, {
+            machineId: this.options.machineId,
+            ...(this.options.machineLabel
+              ? { machineLabel: this.options.machineLabel }
+              : {}),
+            decision: 'queued',
+            reasonCode: 'DEPENDENCY_PENDING',
+            reason: deps.reason,
+            queuePosition: this.queuePositionOf(entry.id),
+          })
           continue
         }
 
@@ -2084,9 +2559,42 @@ export class Engine {
           return
         }
         if (verdict.kind === 'wait') {
+          const [availableMb, deadWorkers, pressure, heavyIdleFloorMb] =
+            await Promise.all([
+              availableMemoryMb(this.options.readMeminfo),
+              this.deadWorkerEntries(),
+              memoryPressure(this.options.readPressure),
+              this.options.heavyIdleFloorMb?.() ?? DEFAULT_HEAVY_IDLE_FLOOR_MB,
+            ])
+          const requiredMb = Math.max(
+            entry.launch.minMemoryMb,
+            heavyIdleFloorMb
+          )
+          const { numbers } = this.buildCapacityNumbers({
+            availableMb,
+            requiredMb,
+            dead: deadWorkers,
+            pressure,
+            parentExecutionId: entry.parentExecutionId,
+            exceptEntryId: entry.id,
+          })
+          const boardPos =
+            round?.position?.(entry.executionId ?? '') ??
+            this.queuePositionOf(entry.id)
           await this.setQueuedReason(
             entry,
-            `${verdict.code}: ${verdict.detail}`
+            `${verdict.code}: ${verdict.detail}`,
+            {
+              machineId: this.options.machineId,
+              ...(this.options.machineLabel
+                ? { machineLabel: this.options.machineLabel }
+                : {}),
+              decision: 'queued',
+              reasonCode: verdict.code,
+              reason: verdict.detail,
+              queuePosition: boardPos,
+              numbers,
+            }
           )
           continue
         }
@@ -2100,6 +2608,7 @@ export class Engine {
             memoryPressure(this.options.readPressure),
             this.options.heavyIdleFloorMb?.() ?? DEFAULT_HEAVY_IDLE_FLOOR_MB,
           ])
+        const observedMb = await this.readObservedExternalMemoryMb(deadWorkers)
         if (this.stopped || this.options.machine?.isDraining) return
         if (entry.phase !== 'queued' || !entry.launch) return
 
@@ -2108,11 +2617,34 @@ export class Engine {
           availableMb,
           deadWorkers,
           pressure,
-          heavyIdleFloorMb
+          heavyIdleFloorMb,
+          observedMb
         )
         if (!capacity.admit) {
+          const requiredMb = Math.max(
+            entry.launch.minMemoryMb,
+            heavyIdleFloorMb
+          )
+          const { numbers } = this.buildCapacityNumbers({
+            availableMb,
+            requiredMb,
+            dead: deadWorkers,
+            pressure,
+            parentExecutionId: entry.parentExecutionId,
+            exceptEntryId: entry.id,
+          })
           await this.declineGrant(entry, capacity.reason)
-          await this.setQueuedReason(entry, capacity.reason)
+          await this.setQueuedReason(entry, capacity.reason, {
+            machineId: this.options.machineId,
+            ...(this.options.machineLabel
+              ? { machineLabel: this.options.machineLabel }
+              : {}),
+            decision: 'queued',
+            reasonCode: localReasonCode(capacity.reason),
+            reason: capacity.reason,
+            queuePosition: this.queuePositionOf(entry.id),
+            numbers,
+          })
           continue
         }
 
@@ -2164,8 +2696,30 @@ export class Engine {
           heavyIdleFloorMb
         )
         if (!recheckCap.admit) {
+          const requiredMb = Math.max(
+            entry.launch.minMemoryMb,
+            heavyIdleFloorMb
+          )
+          const { numbers } = this.buildCapacityNumbers({
+            availableMb,
+            requiredMb,
+            dead: deadWorkers,
+            pressure,
+            parentExecutionId: entry.parentExecutionId,
+            exceptEntryId: entry.id,
+          })
           await this.declineGrant(entry, recheckCap.reason)
-          await this.setQueuedReason(entry, recheckCap.reason)
+          await this.setQueuedReason(entry, recheckCap.reason, {
+            machineId: this.options.machineId,
+            ...(this.options.machineLabel
+              ? { machineLabel: this.options.machineLabel }
+              : {}),
+            decision: 'queued',
+            reasonCode: localReasonCode(recheckCap.reason),
+            reason: recheckCap.reason,
+            queuePosition: this.queuePositionOf(entry.id),
+            numbers,
+          })
           continue
         }
         this.spawning.add(entry.id)
@@ -2398,6 +2952,7 @@ export class Engine {
       }
       this.children.set(entry.id, child)
       this.queuedReason.delete(entry.id)
+      this.queuedAdmission.delete(entry.id)
       this.clearDependencyTimers(entry.id)
       await this.options.outbox.enqueue(
         `ru:${entry.executionId}:starting:${child.pid}:${child.startTime}`,
@@ -2487,7 +3042,20 @@ export class Engine {
       return
     this.children.delete(entry.id)
     if (alive) {
-      if (
+      const onlyHubLeftovers = this.areOnlyManagedHubLeftovers(
+        latest,
+        members,
+        table
+      )
+      if (onlyHubLeftovers && !this.stoppingEntries.has(entry.id)) {
+        this.options.log(
+          `stopping managed worker agy --hub and its children for ${entry.id}: ${members
+            .filter((proc) => proc.pid !== entry.pid)
+            .map((proc) => `${proc.name}(${proc.pid})`)
+            .join(', ')}`
+        )
+        await this.beginStop(latest)
+      } else if (
         exit.signal !== null ||
         this.intents.has(entry.id) ||
         this.stoppingEntries.has(entry.id)
@@ -2737,17 +3305,22 @@ export class Engine {
         const id = `pid:${registered.pid}:${registered.startTime}`
         const known = this.state.entries[id]
         if (known?.phase === 'finalized') continue
+        let executionId = registered.executionId ?? null
+        if (!executionId && registered.nativeSessionId) {
+          const sessionState = await readState(
+            this.options.homeDir,
+            registered.nativeSessionId
+          ).catch(() => null)
+          if (sessionState?.sessionId) executionId = sessionState.sessionId
+        }
         if (
           !known &&
           !(await isProcessAlive(registered.pid, registered.startTime))
         ) {
-          if (
-            registered.executionId &&
-            !this.byExecution(registered.executionId)
-          ) {
+          if (executionId && !this.byExecution(executionId)) {
             const session = await this.options
               .api()
-              ?.session(registered.executionId)
+              ?.session(executionId)
               .catch(() => null)
             if (
               !session ||
@@ -2757,7 +3330,7 @@ export class Engine {
                 id,
                 pid: registered.pid,
                 startTime: registered.startTime,
-                executionId: registered.executionId,
+                executionId,
                 parentExecutionId: session?.parentId ?? null,
                 briefId: session?.briefId ?? null,
                 nativeRef: registered.nativeRef ?? null,
@@ -2777,9 +3350,7 @@ export class Engine {
             startTime: registered.startTime,
             nativeRef: registered.nativeRef,
             cwd: registered.cwd,
-            ...(registered.executionId
-              ? { executionId: registered.executionId }
-              : {}),
+            ...(executionId ? { executionId } : {}),
           },
           { fromScan: true }
         )
@@ -3149,6 +3720,17 @@ export class Engine {
               await this.stopTick(entry, members, now, table)
             } else if (
               pending &&
+              this.areOnlyManagedHubLeftovers(entry, members, table)
+            ) {
+              this.options.log(
+                `stopping managed worker agy --hub and its children for ${entry.id}: ${members
+                  .filter((proc) => proc.pid !== entry.pid)
+                  .map((proc) => `${proc.name}(${proc.pid})`)
+                  .join(', ')}`
+              )
+              await this.beginStop(entry)
+            } else if (
+              pending &&
               now - pending.leaderExitedAt >= this.timing.leftoverGraceMs
             ) {
               const stopped = this.recordLeftoverProcesses(entry, members)
@@ -3428,6 +4010,7 @@ export class Engine {
     )
       return
     this.queuedReason.delete(entry.id)
+    this.queuedAdmission.delete(entry.id)
     this.clearDependencyTimers(entry.id)
     this.scanOnlyEntries.delete(entry.id)
     this.clearStop(entry.id)
@@ -3969,6 +4552,12 @@ export class Engine {
       runtimeStatus: entry.runtimeStatus,
       ...(entry.observerRefused && entry.phase === 'running'
         ? { unobserved: true }
+        : {}),
+      ...(entry.phase === 'queued' && this.queuedReason.get(entry.id)
+        ? { queuedReason: this.queuedReason.get(entry.id) }
+        : {}),
+      ...(entry.phase === 'queued' && this.queuedAdmission.get(entry.id)
+        ? { admission: this.queuedAdmission.get(entry.id) }
         : {}),
       endReason: entry.endReason,
       reportId: entry.reportId ?? entry.recoveryReportId,

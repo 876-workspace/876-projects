@@ -53,7 +53,10 @@ export interface HookSessionApi {
     identity?: HookIdentity
     threadRef?: string
     runRef?: string
+    t3Thread?: boolean
     machineId?: string
+    pid?: number
+    pidStartTime?: string
   }): Promise<{ id: string }>
   update(
     id: string,

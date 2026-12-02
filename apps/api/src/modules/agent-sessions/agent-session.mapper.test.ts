@@ -1002,6 +1002,7 @@ describe('mapSession unplanned no-Issue bucket flag (PROJ-243)', () => {
       'bucket'
     )
     expect(standing.unplanned).toBe(true)
+    expect(standing.issueKey).toBeNull()
 
     const real = mapSession(
       row({
@@ -1013,10 +1014,29 @@ describe('mapSession unplanned no-Issue bucket flag (PROJ-243)', () => {
             creatorActorId: 'usr_1',
           },
         },
+        runtimeBinding: {
+          provider: 'local',
+          authority: 'observed',
+          harness: 'claude-code',
+          model: null,
+          reasoningEffort: null,
+          accessMode: null,
+          threadRef: null,
+          runRef: null,
+          machineId: 'mch_1',
+          pid: 1234,
+          pidStartTime: '98765',
+          runtimeStatus: 'running',
+          heartbeatAt: 100n,
+          runtimeUpdatedAt: 100n,
+          metadata: null,
+        },
       }),
       'real'
     )
     expect(real.unplanned).toBeUndefined()
+    expect(real.issueKey).toBe('PROJ-60')
+    expect(real.runtime?.pidStartTime).toBe('98765')
   })
 })
 

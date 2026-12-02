@@ -864,6 +864,13 @@ export async function startDelegation(
       state: 'running',
       warnings,
       ...(preflight.chose ? { chose: preflight.chose } : {}),
+      admission: {
+        ...(machineId ? { machineId } : {}),
+        machineLabel: (await machineConfig(options.homeDir)).label,
+        decision: 'admitted',
+        reasonCode: null,
+        reason: null,
+      },
     }
   }
 
@@ -1124,6 +1131,7 @@ export async function startDelegation(
     warnings: [...warnings, ...launched.warnings],
     ...(createdWorktree ? { cwd } : {}),
     ...(launched.queuedReason ? { queuedReason: launched.queuedReason } : {}),
+    ...(launched.admission ? { admission: launched.admission } : {}),
     ...(preflight.chose ? { chose: preflight.chose } : {}),
   }
 }

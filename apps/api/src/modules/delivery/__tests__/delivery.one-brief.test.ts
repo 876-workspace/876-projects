@@ -1481,4 +1481,48 @@ describe('Phase 5: One Brief with revisions, notices, and ordered resume context
       updateBrief('org_a', child.id, { parentBriefId: null })
     ).rejects.toThrow('Unique constraint failed on projects_brief_revisions')
   })
+
+  it('returns 409 projects/brief-key-conflict when createBrief duplicates (run_id, key) directly or via P2002 race', async () => {
+    const existing = makeBrief({
+      id: 'impbrf_existing',
+      runId: 'imprun_1',
+      key: 'brief-dup-key',
+    })
+    mocks.listBriefsByRun.mockResolvedValueOnce([existing])
+    const body = {
+      key: 'brief-dup-key',
+      title: 'Duplicate brief key in run',
+      bodyMarkdown: '## Goal\nTest duplicate key.\n\n## Scope\napps/api/**',
+    }
+
+    const directConflict = await createBrief('org_a', 'imprun_1', body)
+    expect(directConflict.error?.code).toBe('projects/brief-key-conflict')
+    expect(directConflict.error?.httpStatus).toBe(409)
+    expect(directConflict.error?.message).toContain('brief-dup-key')
+    expect(mocks.createBrief).not.toHaveBeenCalled()
+
+    // Concurrent race hitting Prisma P2002 on projects_briefs_run_id_key_key also maps to 409.
+    mocks.listBriefsByRun.mockResolvedValueOnce([])
+    mocks.createBrief.mockRejectedValueOnce(
+      Object.assign(new Error('Unique constraint failed on the fields: (`run_id`,`key`)'), {
+        code: 'P2002',
+        meta: { target: ['run_id', 'key'] },
+      })
+    )
+    const raceConflict = await createBrief('org_a', 'imprun_1', body)
+    expect(raceConflict.error?.code).toBe('projects/brief-key-conflict')
+    expect(raceConflict.error?.httpStatus).toBe(409)
+
+    // Unrelated P2002 must still rethrow instead of being misclassified.
+    mocks.listBriefsByRun.mockResolvedValueOnce([])
+    mocks.createBrief.mockRejectedValueOnce(
+      Object.assign(new Error('Unique constraint failed on unrelated_table'), {
+        code: 'P2002',
+        meta: { constraint: 'unrelated_table_pkey' },
+      })
+    )
+    await expect(createBrief('org_a', 'imprun_1', body)).rejects.toThrow(
+      'Unique constraint failed on unrelated_table'
+    )
+  })
 })

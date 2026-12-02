@@ -602,4 +602,57 @@ describe('launch admission', () => {
     await slowTick
     await engine.cancel('exe_fast')
   })
+
+  it('returns structured admission numbers on queued launches and previews without mutating state (PROJ-247, PROJ-255)', async () => {
+    const engine = await createEngine({
+      readMeminfo: async () => 'MemAvailable: 512000 kB',
+    })
+    const preview = await engine.previewAdmission({
+      parentExecutionId: 'exe_parent',
+    })
+    expect(preview).toMatchObject({
+      decision: 'queued',
+      reasonCode: 'INSUFFICIENT_MEMORY',
+      queuePosition: 1,
+      numbers: {
+        availableMb: 500,
+        requiredMb: expect.any(Number),
+      },
+    })
+    // Preview must never create an entry or spawn a worker.
+    expect(Object.keys(engine.state.entries)).toEqual([])
+
+    const queued = await engine.launch(worker('exe_short_struct'))
+    expect(queued.state).toBe('queued')
+    expect(queued.admission).toMatchObject({
+      decision: 'queued',
+      reasonCode: 'INSUFFICIENT_MEMORY',
+      queuePosition: 1,
+      numbers: {
+        availableMb: 500,
+        requiredMb: expect.any(Number),
+        queuedCount: 1,
+      },
+    })
+    expect(
+      engine.processes().find((child) => child.executionId === 'exe_short_struct')
+        ?.admission
+    ).toMatchObject({
+      decision: 'queued',
+      reasonCode: 'INSUFFICIENT_MEMORY',
+    })
+
+    // Preview while parent already has a queued launch reports FAIR_SHARE without mutating state.
+    const fairSharePreview = await engine.previewAdmission({
+      parentExecutionId: 'exe_parent',
+    })
+    expect(fairSharePreview).toMatchObject({
+      decision: 'queued',
+      reasonCode: 'FAIR_SHARE',
+      numbers: {
+        orchestratorQueued: 1,
+      },
+    })
+    expect(Object.keys(engine.state.entries)).toEqual(['exec:exe_short_struct'])
+  })
 })

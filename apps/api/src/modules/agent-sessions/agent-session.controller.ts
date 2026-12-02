@@ -102,10 +102,10 @@ export async function update(req: Request, res: Response) {
     body.data.projectId !== undefined ||
     body.data.projectKey !== undefined ||
     body.data.goalId !== undefined
-  if (
-    hasPlacement &&
+  const isDelegated = Boolean(
     (res.locals as { projectsDelegation?: unknown }).projectsDelegation
   )
+  if (hasPlacement && isDelegated)
     return sendProjectsResult(res, {
       data: null,
       error: getError('projects/forbidden', {
@@ -119,9 +119,10 @@ export async function update(req: Request, res: Response) {
                 : 'goalId',
       }),
     })
+  const hasTaskIssue = Boolean(body.data.tasks?.some((task) => task.issueId))
   return sendProjectsResult(
     res,
-    hasPlacement
+    hasPlacement || (!isDelegated && hasTaskIssue)
       ? await service.update(
           params.data.organizationId,
           params.data.sessionId,

@@ -97,6 +97,9 @@ function AccountCard({
           <h3 className="text-fg min-w-0 truncate text-sm font-semibold">
             {account.label}
           </h3>
+          {account.planLabel ? (
+            <FleetBadge tone="neutral">{account.planLabel}</FleetBadge>
+          ) : null}
           <FleetBadge tone={FRESHNESS_TONE[freshness]}>
             {FRESHNESS_LABEL[freshness]}
             {observedAt !== null ? ` · ${formatAge(now - observedAt)}` : ''}

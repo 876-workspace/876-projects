@@ -232,6 +232,103 @@ describe('tapped hook yield', () => {
     expect(repeated).toBe('')
     expect(api.update).not.toHaveBeenCalled()
   })
+
+  it('allows SubagentStart, SubagentStop, and resumed SessionStart through on a transcript-tapped session', async () => {
+    const homeDir = tempHome()
+    await writeState(homeDir, 'native-tapped-transcript', {
+      harness: 'claude-code',
+      sessionId: 'agex_parent',
+      tapped: { by: 'transcript', at: Date.now() },
+    })
+    const api = makeApi({ startId: 'agex_sub_1' })
+    const deps = {
+      homeDir,
+      env: { PROJECTS_DAEMON: 'off', PROJECTS_PROJECT_KEY: 'PROJ' },
+      api,
+    }
+
+    const startSub = await runHook(
+      'claude-code',
+      'SubagentStart',
+      JSON.stringify({
+        session_id: 'native-tapped-transcript',
+        agent_id: 'agent-abc',
+        agent_type: 'Explore',
+      }),
+      deps
+    )
+    expect(startSub).toContain('agex_sub_1')
+    expect(api.start).toHaveBeenCalledWith(
+      expect.objectContaining({
+        parent: { sessionId: 'agex_parent' },
+        nativeRef: 'claude-code:native-tapped-transcript#abc',
+      })
+    )
+
+    await runHook(
+      'claude-code',
+      'SubagentStop',
+      JSON.stringify({
+        session_id: 'native-tapped-transcript',
+        agent_id: 'agent-abc',
+      }),
+      deps
+    )
+    expect(api.end).toHaveBeenCalledWith(
+      'agex_sub_1',
+      expect.objectContaining({ outcome: 'completed' })
+    )
+
+    // Resumed SessionStart clears stale tapped marker and verifies session state.
+    vi.mocked(api.isOpen).mockResolvedValueOnce(false)
+    await runHook(
+      'claude-code',
+      'SessionStart',
+      JSON.stringify({
+        session_id: 'native-tapped-transcript',
+        source: 'resume',
+      }),
+      deps
+    )
+    const afterResume = await readState(homeDir, 'native-tapped-transcript')
+    expect(afterResume?.tapped).toBeUndefined()
+    expect(afterResume?.sessionId).toBe('agex_sub_1')
+  })
+
+  it('replaces an ended stored session on startup SessionStart even when a stale tap marker is present', async () => {
+    const homeDir = tempHome()
+    await writeState(homeDir, 'native-ended-tapped', {
+      harness: 'claude-code',
+      sessionId: 'agex_cancelled',
+      tapped: { by: 'stream', at: Date.now() },
+    })
+    const api = makeApi({ startId: 'agex_fresh' })
+    vi.mocked(api.isOpen).mockResolvedValue(false)
+    await runHook(
+      'claude-code',
+      'SessionStart',
+      JSON.stringify({
+        session_id: 'native-ended-tapped',
+        source: 'startup',
+      }),
+      {
+        homeDir,
+        env: { PROJECTS_DAEMON: 'off', PROJECTS_PROJECT_KEY: 'PROJ' },
+        api,
+      }
+    )
+    expect(api.isOpen).toHaveBeenCalledWith('agex_cancelled')
+    expect(api.start).toHaveBeenCalledWith(
+      expect.objectContaining({
+        nativeRef: 'claude-code:native-ended-tapped',
+        unplanned: true,
+        projectKey: 'PROJ',
+      })
+    )
+    const after = await readState(homeDir, 'native-ended-tapped')
+    expect(after?.sessionId).toBe('agex_fresh')
+    expect(after?.tapped).toBeUndefined()
+  })
 })
 
 describe('handleHookEvent', () => {
@@ -244,7 +341,10 @@ describe('handleHookEvent', () => {
     const api = makeApi({ startId: 'agex_child' })
     const deps = {
       homeDir,
-      env: { PROJECTS_PARENT_SESSION: 'claude-code:parent-native' },
+      env: {
+        PROJECTS_PARENT_SESSION: 'claude-code:parent-native',
+        PROJECTS_BRIEF_ID: 'impbrf_tap',
+      },
       api,
     }
 

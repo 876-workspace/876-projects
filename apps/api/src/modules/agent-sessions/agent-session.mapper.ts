@@ -36,6 +36,7 @@ import {
   isTerminalRunStatus,
   UNPLANNED_ACTOR_ID,
 } from '../delivery/delivery.lifecycle.js'
+export { UNPLANNED_ACTOR_ID }
 
 export const sessionInclude = {
   run: {
@@ -59,6 +60,7 @@ export const sessionInclude = {
       runRef: true,
       machineId: true,
       pid: true,
+      pidStartTime: true,
       runtimeStatus: true,
       heartbeatAt: true,
       runtimeUpdatedAt: true,
@@ -637,7 +639,18 @@ export function mapSession(
   )
   const lastActivityAt = iso(latestServerActivity)
   const endReason = parseEndReason(row.terminationReason)
-  const issue = row.assignedIssue ?? row.run.issue
+  const assignedReal =
+    row.assignedIssue &&
+    (row.assignedIssue as { creatorActorId?: string | null }).creatorActorId !==
+      UNPLANNED_ACTOR_ID
+      ? row.assignedIssue
+      : null
+  const runReal =
+    (row.run.issue as { creatorActorId?: string | null } | undefined)
+      ?.creatorActorId !== UNPLANNED_ACTOR_ID
+      ? row.run.issue
+      : null
+  const issue = assignedReal ?? runReal ?? row.assignedIssue ?? row.run.issue
   const unplanned =
     (issue as { creatorActorId?: string | null } | undefined)
       ?.creatorActorId === UNPLANNED_ACTOR_ID
@@ -686,7 +699,7 @@ export function mapSession(
     depth: row.delegationDepth,
     projectId: row.run.projectId,
     issueId: issue.id,
-    issueKey: issue.identifier,
+    issueKey: unplanned ? null : issue.identifier,
     ...(unplanned ? { unplanned: true } : {}),
     runId: row.runId,
     runSteps: row.run.steps.map((step) =>
@@ -770,6 +783,7 @@ export function mapSession(
           runRef: row.runtimeBinding.runRef ?? null,
           machineId: row.runtimeBinding.machineId ?? null,
           pid: row.runtimeBinding.pid ?? null,
+          pidStartTime: row.runtimeBinding.pidStartTime ?? null,
           metadata:
             row.runtimeBinding.metadata &&
             typeof row.runtimeBinding.metadata === 'object' &&

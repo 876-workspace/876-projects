@@ -44,7 +44,7 @@ import * as deliveryRepository from './delivery.repository.js'
 import { buildFleetAccounts, toUsageLimitReading } from './delivery.quota-windows.js'
 import { listRouteHealth } from './delivery.route-health-service.js'
 import { acquireCollectionLeases, readAccountTrends } from './delivery.usage-history.js'
-import { canSee, visibleAccountRefs, type FleetViewer } from './delivery.fleet-access.js'
+import { canSee, hiddenAccountRefs, type FleetViewer } from './delivery.fleet-access.js'
 import { canonicalizeMachines, latestTimestamp } from './delivery.machine-identity.js'
 
 const MACHINE_ONLINE_TTL_SECONDS = 180
@@ -422,10 +422,11 @@ export async function fleetStatus(
   const visibleMachineIds = new Set(visibleRows.map((row) => row.id))
   const canonicalIdOf = (id: string) => aliasToCanonical.get(id) ?? id
   const accounts = allAccounts.filter((account) => canSee(viewer, account))
-  const visibleRefs = visibleAccountRefs(viewer, allAccounts)
-  const limits = visibleRefs
-    ? allLimits.filter((row) => visibleRefs.has(row.accountRef))
-    : allLimits
+  const hiddenRefs = hiddenAccountRefs(viewer, allAccounts)
+  const limits =
+    hiddenRefs.size > 0
+      ? allLimits.filter((row) => !hiddenRefs.has(row.accountRef))
+      : allLimits
   const bindings = allBindings
     .filter(
       (binding) =>
@@ -486,10 +487,9 @@ export async function fleetStatus(
   const suspendedRoutes = routes.data.filter(
     (route) =>
       route.status === 'suspended' &&
-      (!visibleRefs ||
-        !route.accountRef ||
+      (!route.accountRef ||
         route.accountRef === '*' ||
-        visibleRefs.has(route.accountRef))
+        !hiddenRefs.has(route.accountRef))
   )
   const clearedWindows = limits.filter((row) => row.cleared)
     .map((row) => toUsageLimitReading(row, now))

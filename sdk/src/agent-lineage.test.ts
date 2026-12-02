@@ -200,6 +200,74 @@ describe('native lineage', () => {
     )
     expect(isLaunchedEnv({ PROJECTS_LAUNCHED_BY: 'eight76' })).toBe(false)
   })
+  it('ignores same-harness and resumed PROJECTS_PARENT_SESSION when not launcher-started', async () => {
+    const dir = await home()
+    const io = fakeProcess()
+    // Resumed Claude Code session carrying the original session's ref stays a top-level root.
+    expect(
+      await resolveLineage(
+        {
+          homeDir: dir,
+          env: { PROJECTS_PARENT_SESSION: 'claude-code:0384da93' },
+          selfNativeRef: 'claude-code:2123c378',
+          source: 'resume',
+        },
+        io
+      )
+    ).toEqual({ kind: 'none' })
+    // Even without source=resume, a same-harness nativeRef without launcher env is ignored.
+    expect(
+      await resolveLineage(
+        {
+          homeDir: dir,
+          env: { PROJECTS_PARENT_SESSION: 'claude-code:0384da93' },
+          selfNativeRef: 'claude-code:2123c378',
+          source: 'startup',
+        },
+        io
+      )
+    ).toEqual({ kind: 'none' })
+    // Cross-harness manual delegation via PROJECTS_PARENT_SESSION still resolves.
+    expect(
+      await resolveLineage(
+        {
+          homeDir: dir,
+          env: { PROJECTS_PARENT_SESSION: 'claude-code:0384da93' },
+          selfNativeRef: 'codex:worker-1',
+          source: 'startup',
+        },
+        io
+      )
+    ).toEqual({
+      kind: 'parent',
+      parent: {
+        nativeRef: { harness: 'claude-code', nativeSessionId: '0384da93' },
+      },
+      source: 'env',
+    })
+    // An explicit Brief still attaches even on the same harness.
+    expect(
+      await resolveLineage(
+        {
+          homeDir: dir,
+          env: {
+            PROJECTS_PARENT_SESSION: 'claude-code:0384da93',
+            PROJECTS_BRIEF_ID: 'impbrf_1',
+          },
+          selfNativeRef: 'claude-code:2123c378',
+          source: 'startup',
+        },
+        io
+      )
+    ).toEqual({
+      kind: 'parent',
+      parent: {
+        nativeRef: { harness: 'claude-code', nativeSessionId: '0384da93' },
+      },
+      briefId: 'impbrf_1',
+      source: 'env',
+    })
+  })
   it('reads the live Linux process start time', async () => {
     if (process.platform === 'linux')
       expect(await processStartTime(process.pid)).toMatch(/^\d+$/)
