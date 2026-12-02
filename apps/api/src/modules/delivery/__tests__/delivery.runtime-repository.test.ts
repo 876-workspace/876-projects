@@ -13,6 +13,9 @@ const mocks = vi.hoisted(() => {
     executionLaunchProvenance: { updateMany: vi.fn() },
     runDispatchItem: { findMany: vi.fn(), updateMany: vi.fn() },
     runDispatchAttempt: { updateMany: vi.fn() },
+    delegationAccessRequest: {
+      updateMany: vi.fn(async () => ({ count: 0 })),
+    },
   }
   return {
     tx,
@@ -37,6 +40,37 @@ describe('updateProcessRuntime', () => {
     mocks.tx.runDispatchItem.findMany.mockResolvedValue([])
     mocks.tx.runDispatchItem.updateMany.mockResolvedValue({ count: 0 })
     mocks.tx.runDispatchAttempt.updateMany.mockResolvedValue({ count: 0 })
+  })
+
+  it('ends a launch cancelled while queued as a cancelled session', async () => {
+    mocks.tx.execution.findFirst.mockResolvedValueOnce({
+      id: 'agex_queued',
+      status: 'queued',
+      startedAt: null,
+      runtimeBinding: null,
+    })
+
+    await updateProcessRuntime({
+      tenantId: 'ten_1',
+      runId: 'run_1',
+      executionId: 'agex_queued',
+      runtimeStatus: 'cancelled',
+      terminationReason: 'canceled: cancelled by orchestrator',
+      updatedAt: 200n,
+    })
+
+    // The end-session call that follows is refused once finishedAt is set, so
+    // this write is the only place the cancelled outcome can be recorded.
+    expect(mocks.tx.execution.update).toHaveBeenCalledWith({
+      where: { id: 'agex_queued' },
+      data: {
+        status: 'canceled',
+        sessionOutcome: 'cancelled',
+        terminationReason: 'canceled: cancelled by orchestrator',
+        finishedAt: 200n,
+        updatedAt: 200n,
+      },
+    })
   })
 
   it('persists provider, authority, harness, threadRef, and runRef on creation and preserves projects authority', async () => {

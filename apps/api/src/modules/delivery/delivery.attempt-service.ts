@@ -39,9 +39,14 @@ export function deriveRunAttempts(
       executionId: execution.id,
       number,
       outcome:
-        outcome === 'partial' || outcome === 'completed' || outcome === 'failed'
-          ? outcome
-          : null,
+        // A launch cancelled before it started never ran, whatever a report says.
+        execution.status === 'canceled' && execution.startedAt === null
+          ? 'canceled'
+          : outcome === 'partial' ||
+              outcome === 'completed' ||
+              outcome === 'failed'
+            ? outcome
+            : null,
       briefId: execution.briefId,
       briefRevision: execution.briefRevision?.revision ?? null,
     })

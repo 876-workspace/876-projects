@@ -302,7 +302,7 @@ describe('the shared board in launch admission', () => {
 
   it('admits and acknowledges an older queued launch when a new launch round grants it', async () => {
     let roundCount = 0
-    const { board, calls } = fakeBoard(() => {
+    const { board, calls } = fakeBoard((): Record<string, Verdict> => {
       roundCount += 1
       if (roundCount === 1) {
         return {

@@ -41,6 +41,8 @@ async function setup() {
     api,
     env: {
       CLAUDE_ENV_FILE: join(homeDir, 'env'),
+      PROJECTS_EXECUTION_ID: undefined as string | undefined,
+      PROJECTS_LAUNCHED_BY: undefined as string | undefined,
       PROJECTS_PARENT_SESSION: 'claude-code:parent',
       PWD: homeDir,
     },

@@ -69,8 +69,10 @@ const HARNESS_ALIASES: Record<string, string> = {
 }
 
 function resolveHarnessToken(token: string): string | null {
-  if (HARNESS_NAMES.has(token)) return token
-  return HARNESS_ALIASES[token] ?? null
+  // Some npm installs name the native binary `<harness>.exe` on every platform.
+  const name = token.replace(/\.exe$/, '')
+  if (HARNESS_NAMES.has(name)) return name
+  return HARNESS_ALIASES[name] ?? null
 }
 
 /** The harness an executable is, by its own name or the script an interpreter runs. */

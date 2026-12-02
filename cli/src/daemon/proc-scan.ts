@@ -291,7 +291,7 @@ function isShellProcess(proc: ProcProcess): boolean {
 /** SwapTotal and SwapFree from `/proc/meminfo`, in MB; empty when either is missing. */
 export function parseSwapMb(
   meminfo: string
-): { swapTotalMb: number; swapFreeMb: number } | Record<string, never> {
+): { swapTotalMb?: number; swapFreeMb?: number } {
   const totalKb = /^SwapTotal:\s+(\d+) kB/m.exec(meminfo)?.[1]
   const freeKb = /^SwapFree:\s+(\d+) kB/m.exec(meminfo)?.[1]
   if (totalKb === undefined || freeKb === undefined) return {}
@@ -787,7 +787,7 @@ export async function readLocalHeavyCheck(
   else if (observed.length >= concurrencyCap)
     busyReason = `${observed.length} heavy jobs running (limit ${concurrencyCap})`
   else if (Math.floor(scan.memAvailableMb - reserveMb) < checkCostMb)
-    busyReason = `${Math.floor(scan.memAvailableMb - reserveMb)} MB available, ${checkCostMb} MB required`
+    busyReason = `${Math.max(0, Math.floor(scan.memAvailableMb - reserveMb))} MB available, ${checkCostMb} MB required`
 
   return {
     machine,

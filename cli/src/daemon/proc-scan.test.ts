@@ -434,3 +434,19 @@ describe('ProcScanner', () => {
     expect(learnedCheck.busyReason).toBe('2000 MB available, 4096 MB required')
   })
 })
+
+describe('interactive sessions (PROJ-249)', () => {
+  it('never reports an interactive session installed as claude.exe as a heavy job, but still reports the work it runs', async () => {
+    const proc = await createTempDir()
+    await writeProc(proc, {
+      memTotalMb: 8192,
+      memAvailableMb: 1024,
+      processes: [
+        { pid: 400, ppid: 1, startTime: '40', rssMb: 3000, args: ['/opt/node/lib/claude-code/bin/claude.exe', 'remote-control'] },
+        { pid: 401, ppid: 400, startTime: '41', rssMb: 2500, args: ['cargo', 'build'] },
+      ],
+    })
+    const scan = await new ProcScanner({ proc, homeDir: proc }).scan()
+    expect(scan.busyTrees.map((tree) => tree.pid)).toEqual([401])
+  })
+})

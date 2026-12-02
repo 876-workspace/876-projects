@@ -3723,7 +3723,7 @@ export class Engine {
                 launchCommand: entry.launch?.command ?? null,
               }
             : {}),
-          ...(quotaExit ? { quotaAttempt: entry.startupAttempts.length } : {}),
+          ...(quotaExit ? { quotaAttempt: (entry.startupAttempts ?? []).length } : {}),
         })
         await outbox.enqueue(`report:${report.sourceRef}`, executionId, {
           kind: 'report',

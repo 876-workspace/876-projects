@@ -16,7 +16,6 @@ import {
 } from '@876/projects/ai-execution-runtime'
 import type { Prisma } from '../../db/generated/prisma/client.js'
 import { claimIssue, claimRefusal } from '../issue-claims/index.js'
-import { executionConfigurationSchema } from '@876/projects/ai-runtime'
 import {
   assertSemanticGateProvenance,
   isExternalProvenance,
@@ -88,6 +87,8 @@ import * as plans from '../plans/index.js'
 import {
   serializeBrief,
   serializeExecution,
+  storedExecutionStatus,
+  storedRuntimeConfiguration,
   type BriefRow,
   type RunRow,
   type ExecutionRow,
@@ -153,9 +154,7 @@ async function applyUsage(
 }
 
 function previousRuntime(execution: ExecutionRow): RuntimeSelectionInput {
-  const snapshot = execution.runtimeConfiguration
-    ? executionConfigurationSchema.parse(execution.runtimeConfiguration)
-    : null
+  const snapshot = storedRuntimeConfiguration(execution.runtimeConfiguration)
   return { ...execution, options: runtimeSelectionsFromSnapshot(snapshot) }
 }
 
@@ -877,7 +876,9 @@ export async function updateExecution(
   const run = await resolveRun(tenantId, existing.runId)
   if (run.error !== null) return run
   const immutable = assertRunMutable(run.data)
-  const status = body.status ?? executionStatusSchema.parse(existing.status)
+  const status =
+    body.status ??
+    executionStatusSchema.parse(storedExecutionStatus(existing.status))
   if (
     immutable &&
     existing.parentExecutionId === null &&
@@ -900,7 +901,7 @@ export async function updateExecution(
     return { data: null, error: immutable }
   if (
     !canTransitionExecution(
-      executionStatusSchema.parse(existing.status),
+      executionStatusSchema.parse(storedExecutionStatus(existing.status)),
       status
     )
   )
@@ -1036,11 +1037,9 @@ export async function updateExecution(
               actorType: 'system',
               occurredAt: timestamp,
               metadata: {
-                before: existing.runtimeConfiguration
-                  ? executionConfigurationSchema.parse(
-                      existing.runtimeConfiguration
-                    )
-                  : null,
+                before: storedRuntimeConfiguration(
+                  existing.runtimeConfiguration
+                ),
                 after: reattribution.runtimeConfiguration,
               },
             },
@@ -1094,7 +1093,9 @@ export async function submitExecutionReport(
         : body.reportResult === 'partial'
           ? 'running'
           : existing.status)
-  const before = executionStatusSchema.parse(existing.status)
+  const before = executionStatusSchema.parse(
+    storedExecutionStatus(existing.status)
+  )
   // The existing report convenience operation implicitly starts queued work.
   // Keep that compatibility path while granular status updates remain strict.
   const implicitStart =
@@ -1748,7 +1749,9 @@ export async function joinBriefAttempt(
     tx: Prisma.TransactionClient,
     executionId: string,
     parentExecutionId: string | null = caller?.parentExecutionId ?? null,
-    harnessKey: string | null = body.identity?.harness ?? caller?.harnessKey ?? null
+    harnessKey: string | null = body.identity?.harness ??
+      caller?.harnessKey ??
+      null
   ) =>
     claimIssue(tx, {
       organizationId,

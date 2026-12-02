@@ -17,6 +17,11 @@ import {
   type ExecutionReport,
   type ExecutionReportSummary,
 } from '@876/projects/contracts'
+import { ZodError } from 'zod'
+import {
+  executionConfigurationSchema,
+  type ExecutionConfiguration,
+} from '@876/projects/ai-runtime'
 import { formatProjectDecisionNumber } from '@876/projects/decision-mentions'
 import { runLifecycleCapabilities } from './delivery.lifecycle.js'
 import type {
@@ -533,7 +538,13 @@ export type SerializedDecision = {
   number: number | null
   displayId: string | null
   planKey: string | null
-  category: 'architecture' | 'domain' | 'product' | 'operations' | 'implementation' | null
+  category:
+    | 'architecture'
+    | 'domain'
+    | 'product'
+    | 'operations'
+    | 'implementation'
+    | null
   alternatives: { option: string; reason: string }[]
   consequencesMarkdown: string
   decidedAt: number | null
@@ -790,7 +801,10 @@ export function serializeDecision(row: DecisionRow): SerializedDecision {
     displayId:
       row.number == null ? null : formatProjectDecisionNumber(row.number),
     planKey: row.plan?.key ?? null,
-    category: decisionCategorySchema.nullable().catch(null).parse(row.category ?? null),
+    category: decisionCategorySchema
+      .nullable()
+      .catch(null)
+      .parse(row.category ?? null),
     alternatives: decisionAlternativesSchema.catch([]).parse(row.alternatives),
     consequencesMarkdown: row.consequencesMarkdown ?? '',
     decidedAt:
@@ -810,10 +824,7 @@ export function serializeDecision(row: DecisionRow): SerializedDecision {
                 path: row.knowledgeSource.path,
                 commit: row.knowledgeSource.commit,
                 state: row.knowledgeSource.state as
-                  | 'current'
-                  | 'changed'
-                  | 'missing'
-                  | 'conflict',
+                  'current' | 'changed' | 'missing' | 'conflict',
               }
             : null,
         }
@@ -884,6 +895,31 @@ export function serializeBriefRevision(
   }
 }
 
+/** Older sessions stored the spelling "cancelled". */
+export function storedExecutionStatus(status: string): string {
+  return status === 'cancelled' ? 'canceled' : status
+}
+
+/**
+ * Session end data (changed paths, acknowledgements) is stored beside the
+ * runtime configuration. Return the configuration alone, or null when the row
+ * holds only end data.
+ */
+export function storedRuntimeConfiguration(
+  stored: unknown
+): ExecutionConfiguration | null {
+  if (stored === null || stored === undefined) return null
+  if (typeof stored !== 'object' || Array.isArray(stored))
+    return executionConfigurationSchema.parse(stored)
+  const {
+    changedPaths: _changedPaths,
+    acknowledgements: _acknowledgements,
+    ...configuration
+  } = stored as Record<string, unknown>
+  if (Object.keys(configuration).length === 0) return null
+  return executionConfigurationSchema.parse(configuration)
+}
+
 export function serializeExecution(row: ExecutionRow): SerializedExecution {
   const briefRevision =
     typeof row.briefRevision === 'number'
@@ -891,17 +927,30 @@ export function serializeExecution(row: ExecutionRow): SerializedExecution {
       : row.briefRevision && typeof row.briefRevision === 'object'
         ? row.briefRevision.revision
         : null
-  return executionSchema.parse({
-    ...row,
-    briefRevisionId: row.briefRevisionId ?? null,
-    briefRevision,
-    object: 'projects.execution',
-    startedAt: nullableFromDbUnixSeconds(row.startedAt),
-    finishedAt: nullableFromDbUnixSeconds(row.finishedAt),
-    acceptedAt: nullableFromDbUnixSeconds(row.acceptedAt),
-    createdAt: fromDbUnixSeconds(row.createdAt),
-    updatedAt: fromDbUnixSeconds(row.updatedAt),
-  })
+  try {
+    return executionSchema.parse({
+      ...row,
+      status: storedExecutionStatus(row.status),
+      runtimeConfiguration: storedRuntimeConfiguration(
+        row.runtimeConfiguration
+      ),
+      briefRevisionId: row.briefRevisionId ?? null,
+      briefRevision,
+      object: 'projects.execution',
+      startedAt: nullableFromDbUnixSeconds(row.startedAt),
+      finishedAt: nullableFromDbUnixSeconds(row.finishedAt),
+      acceptedAt: nullableFromDbUnixSeconds(row.acceptedAt),
+      createdAt: fromDbUnixSeconds(row.createdAt),
+      updatedAt: fromDbUnixSeconds(row.updatedAt),
+    })
+  } catch (error) {
+    // A stored row that cannot be read is a server fault, not a bad request.
+    if (error instanceof ZodError)
+      throw new Error(`Stored execution ${row.id} is unreadable`, {
+        cause: error,
+      })
+    throw error
+  }
 }
 
 export function serializeVerification(

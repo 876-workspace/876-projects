@@ -1408,7 +1408,13 @@ if (args.includes('gpt-5.4')) {
         fake.api.projects.delivery.delegations,
         'list'
       ).mockResolvedValueOnce(
-        ok({ data: [], object: 'list', has_more: false, url: '' })
+        ok({
+          data: [],
+          object: 'list',
+          has_more: false,
+          url: '',
+          total_count: 0,
+        })
       )
       const client = await startDaemon(fake)
 

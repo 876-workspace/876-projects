@@ -82,7 +82,7 @@ export function decideAdmission(input: {
   if (availableMb < input.minMemoryMb)
     return {
       admit: false,
-      reason: `${availableMb} MB available, ${input.minMemoryMb} MB required`,
+      reason: `${Math.max(0, availableMb)} MB available, ${input.minMemoryMb} MB required`,
     }
   return { admit: true }
 }

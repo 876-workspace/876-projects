@@ -2,6 +2,7 @@ import { getError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import { retrieve as retrieveIssue } from '../issues/index.js'
+import { evaluateLauncherProjectCeiling } from '../software/project-access.js'
 import * as repository from './delivery.repository.js'
 import {
   resolveEnabledTenant,
@@ -31,8 +32,7 @@ export async function createAccessRequest(
   const run = await resolveRun(tenant.data.id, execution.runId)
   if (run.error) return run
   const issue = await retrieveIssue(organizationId, input.issueId)
-  if (issue.error || issue.data.projectId !== run.data.projectId)
-    return { data: null, error: getError('projects/forbidden') }
+  if (issue.error) return { data: null, error: getError('projects/forbidden') }
   const access =
     input.capability === 'issue.read'
       ? 'read'
@@ -43,6 +43,26 @@ export async function createAccessRequest(
           ].includes(input.capability)
         ? 'write'
         : 'capability'
+  if (issue.data.projectId !== run.data.projectId) {
+    // Another project: only a capability request, and only for an Issue the
+    // person who launched the Run can read. A request for one Issue there
+    // could not be honoured, because approval stays inside the Run project.
+    if (
+      access !== 'capability' ||
+      !issue.data.projectId ||
+      !run.data.createdByUserId
+    )
+      return { data: null, error: getError('projects/forbidden') }
+    const ceiling = await evaluateLauncherProjectCeiling(
+      organizationId,
+      tenant.data.id,
+      issue.data.projectId,
+      { userId: run.data.createdByUserId },
+      'read'
+    )
+    if (!ceiling.allowed)
+      return { data: null, error: getError('projects/forbidden') }
+  }
   const request = await repository.createAccessRequest({
     id: generateId('delegationAccessRequest'),
     tenantId: tenant.data.id,
