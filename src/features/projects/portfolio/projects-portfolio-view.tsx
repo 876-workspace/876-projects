@@ -41,7 +41,6 @@ import {
   projectStatusTone,
 } from '@/design-system/data/status-tones'
 import { useTableDensity } from '@/design-system/data/table-density'
-import { TableDensityToggle } from '@/design-system/data/table-density-toggle'
 import { ProjectsEmptyState } from '@/design-system/surfaces/projects-empty-state'
 import {
   CheckCircleIcon,
@@ -185,25 +184,20 @@ export function groupPortfolioItems(
 export function ProjectsPortfolioView({
   items,
   people,
-  availableTeams,
-  availableCustomers,
   savedViews,
   activeViewId,
   appliedFilters,
   initialLayout = 'list',
   initialGroupBy = 'none',
-  initialColumns = DEFAULT_PORTFOLIO_COLUMNS,
   canEdit,
 }: ProjectsPortfolioViewProps) {
   const router = useRouter()
   const searchParams = useSearchParams()
 
-  const [layout, setLayout] = useState<PortfolioLayout>(initialLayout)
-  const [groupBy, setGroupBy] = useState<PortfolioGroupBy>(initialGroupBy)
-  const [visibleColumns, setVisibleColumns] =
-    useState<PortfolioColumnKey[]>(initialColumns)
-  const [showColumnPicker, setShowColumnPicker] = useState(false)
-  const [density, setDensity] = useTableDensity('projects-portfolio')
+  const layout = initialLayout
+  const groupBy = initialGroupBy
+  const visibleColumns: PortfolioColumnKey[] = ['workProgress', 'lead']
+  const [density] = useTableDensity('projects-portfolio')
   const [searchText, setSearchText] = useState(appliedFilters.q ?? '')
   const committedQuery = useRef(appliedFilters.q ?? '')
 
@@ -249,12 +243,6 @@ export function ProjectsPortfolioView({
     return () => clearTimeout(timer)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchText])
-
-  function toggleColumn(col: PortfolioColumnKey) {
-    setVisibleColumns((prev) =>
-      prev.includes(col) ? prev.filter((c) => c !== col) : [...prev, col]
-    )
-  }
 
   async function handleCreateSavedView(e: React.FormEvent) {
     e.preventDefault()
@@ -381,7 +369,6 @@ export function ProjectsPortfolioView({
   const effectiveGroupBy =
     layout === 'board' && groupBy === 'none' ? 'status' : groupBy
   const groups = groupPortfolioItems(items, effectiveGroupBy, people)
-  const peopleEntries = Object.entries(people)
 
   return (
     <div className="flex flex-col gap-5" data-slot="projects-portfolio">
@@ -391,35 +378,6 @@ export function ProjectsPortfolioView({
           aria-label="Project portfolio views"
           className="projects-tab-track"
         >
-          <Link
-            href="/projects"
-            aria-current={activeViewId === 'active' ? 'page' : undefined}
-            className="projects-tab"
-          >
-            Active
-          </Link>
-          <Link
-            href="/projects?status=all"
-            aria-current={activeViewId === 'all' ? 'page' : undefined}
-            className="projects-tab"
-          >
-            All
-          </Link>
-          <Link
-            href="/projects?status=all&health=at-risk,off-track"
-            aria-current={activeViewId === 'at-risk' ? 'page' : undefined}
-            className="projects-tab"
-          >
-            Needs Attention
-          </Link>
-          <Link
-            href="/projects?status=all&blocked=true"
-            aria-current={activeViewId === 'blocked' ? 'page' : undefined}
-            className="projects-tab"
-          >
-            Blocked
-          </Link>
-
           {savedViews.map((view, idx) => {
             const isActive = activeViewId === view.id
             const isEditing = editingViewId === view.id
@@ -612,10 +570,7 @@ export function ProjectsPortfolioView({
         <div className="flex flex-wrap items-end gap-2.5">
           {/* Search */}
           <div className="min-w-0 flex-1 sm:max-w-xs">
-            <label
-              htmlFor="portfolio-q"
-              className="sr-only"
-            >
+            <label htmlFor="portfolio-q" className="sr-only">
               Search
             </label>
             <InlineSearchInput
@@ -627,266 +582,7 @@ export function ProjectsPortfolioView({
               className="w-full"
             />
           </div>
-
-          {/* Status */}
-          <ProjectsNativeSelect
-            id="portfolio-status"
-            aria-label="Status"
-            value={appliedFilters.status?.[0] ?? 'active'}
-            onChange={(e) =>
-              updateSearchParam({
-                status: e.target.value === 'active' ? null : e.target.value,
-              })
-            }
-          >
-            <option value="active">Status: Active</option>
-            <option value="all">Status: All</option>
-            <option value="planned">Status: Planned</option>
-            <option value="paused">Status: Paused</option>
-            <option value="completed">Status: Completed</option>
-            <option value="canceled">Status: Canceled</option>
-          </ProjectsNativeSelect>
-
-          {/* Health */}
-          <ProjectsNativeSelect
-            id="portfolio-health"
-            aria-label="Health"
-            value={appliedFilters.health?.join(',') ?? ''}
-            onChange={(e) =>
-              updateSearchParam({ health: e.target.value || null })
-            }
-          >
-            <option value="">Health: Any</option>
-            <option value="on-track">Health: On track</option>
-            <option value="at-risk">Health: At risk</option>
-            <option value="off-track">Health: Off track</option>
-            <option value="no-signal">Health: No signal</option>
-          </ProjectsNativeSelect>
-
-          {/* Lead */}
-          <ProjectsNativeSelect
-            id="portfolio-lead"
-            aria-label="Lead"
-            value={appliedFilters.leadUserId?.[0] ?? ''}
-            onChange={(e) =>
-              updateSearchParam({ lead: e.target.value || null })
-            }
-          >
-            <option value="">Lead: All</option>
-            {peopleEntries.map(([uid, label]) => (
-              <option key={uid} value={uid}>
-                {label}
-              </option>
-            ))}
-          </ProjectsNativeSelect>
-
-          {/* Participating Team */}
-          <ProjectsNativeSelect
-            id="portfolio-team"
-            aria-label="Team"
-            value={appliedFilters.teamId?.[0] ?? ''}
-            onChange={(e) =>
-              updateSearchParam({ team: e.target.value || null })
-            }
-          >
-            <option value="">Team: All</option>
-            {availableTeams.map((team) => (
-              <option key={team.id} value={team.id}>
-                {team.name} ({team.key})
-              </option>
-            ))}
-          </ProjectsNativeSelect>
-
-          {/* Collaborator / Member */}
-          <ProjectsNativeSelect
-            id="portfolio-member"
-            aria-label="Member"
-            value={appliedFilters.memberUserId?.[0] ?? ''}
-            onChange={(e) =>
-              updateSearchParam({ member: e.target.value || null })
-            }
-          >
-            <option value="">Member: Anyone</option>
-            {peopleEntries.map(([uid, label]) => (
-              <option key={uid} value={uid}>
-                {label}
-              </option>
-            ))}
-          </ProjectsNativeSelect>
-
-          {/* Client / Customer */}
-          {availableCustomers.length > 0 && (
-            <ProjectsNativeSelect
-              id="portfolio-customer"
-              aria-label="Client"
-              value={appliedFilters.customerId?.[0] ?? ''}
-              onChange={(e) =>
-                updateSearchParam({ customer: e.target.value || null })
-              }
-            >
-              <option value="">Client: All</option>
-              {availableCustomers.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </ProjectsNativeSelect>
-          )}
-
-          {/* Latest update age */}
-          <ProjectsNativeSelect
-            id="portfolio-update-age"
-            aria-label="Updated within"
-            value={
-              appliedFilters.maxUpdateAgeDays !== undefined
-                ? String(appliedFilters.maxUpdateAgeDays)
-                : ''
-            }
-            onChange={(e) =>
-              updateSearchParam({ maxUpdateAgeDays: e.target.value || null })
-            }
-          >
-            <option value="">Updated: Any time</option>
-            <option value="7">Updated: Last 7 days</option>
-            <option value="14">Updated: Last 14 days</option>
-            <option value="30">Updated: Last 30 days</option>
-          </ProjectsNativeSelect>
         </div>
-
-        {/* Signal filter chips + Layout & Grouping bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {[
-              {
-                key: 'overdue',
-                label: 'Overdue',
-                active: appliedFilters.overdue === true,
-              },
-              {
-                key: 'blocked',
-                label: 'Blocked work',
-                active: appliedFilters.blocked === true,
-              },
-              {
-                key: 'activeRun',
-                label: 'Active Run',
-                active: appliedFilters.activeRun === true,
-              },
-              {
-                key: 'failedRun',
-                label: 'Failed Run',
-                active: appliedFilters.failedRun === true,
-              },
-              {
-                key: 'verificationPending',
-                label: 'Pending Verification',
-                active: appliedFilters.verificationPending === true,
-              },
-              {
-                key: 'docsPending',
-                label: 'Pending Docs',
-                active: appliedFilters.docsPending === true,
-              },
-            ].map((chip) => (
-              <button
-                key={chip.key}
-                type="button"
-                aria-pressed={chip.active}
-                onClick={() =>
-                  updateSearchParam({
-                    [chip.key]: chip.active ? null : 'true',
-                  })
-                }
-                className="projects-chip"
-              >
-                <span>{chip.label}</span>
-              </button>
-            ))}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Group By */}
-            <ProjectsNativeSelect
-              id="portfolio-group-by"
-              aria-label="Group by"
-              value={groupBy}
-              onChange={(e) => setGroupBy(e.target.value as PortfolioGroupBy)}
-            >
-              <option value="none">Group: None</option>
-              <option value="status">Group: Status</option>
-              <option value="health">Group: Health</option>
-              <option value="lead">Group: Lead</option>
-              <option value="team">Group: Team</option>
-              <option value="targetDate">Group: Target date</option>
-            </ProjectsNativeSelect>
-
-            {/* Density toggle (desktop list mode) */}
-            {layout === 'list' ? (
-              <TableDensityToggle value={density} onChange={setDensity} />
-            ) : null}
-
-            {/* Layout switch */}
-            <div
-              role="group"
-              aria-label="Portfolio layout"
-              className="projects-segmented"
-            >
-              <button
-                type="button"
-                aria-pressed={layout === 'list'}
-                onClick={() => setLayout('list')}
-                className="projects-segment"
-              >
-                List
-              </button>
-              <button
-                type="button"
-                aria-pressed={layout === 'board'}
-                onClick={() => setLayout('board')}
-                className="projects-segment"
-              >
-                Board
-              </button>
-            </div>
-
-            {/* Column configuration */}
-            <ProjectsButton
-              type="button"
-              variant="outline"
-              size="sm"
-              aria-expanded={showColumnPicker}
-              onClick={() => setShowColumnPicker((v) => !v)}
-              className="max-sm:hidden"
-            >
-              Columns ({visibleColumns.length})
-            </ProjectsButton>
-          </div>
-        </div>
-
-        {showColumnPicker && (
-          <div
-            aria-label="Visible portfolio columns"
-            className="border-line bg-card flex flex-wrap items-center gap-2 rounded-xl border p-3"
-          >
-            {PORTFOLIO_COLUMNS.map((col) => {
-              const checked = visibleColumns.includes(col.key)
-              return (
-                <label
-                  key={col.key}
-                  className="border-line bg-raised text-fg inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs"
-                >
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    onChange={() => toggleColumn(col.key)}
-                    className="accent-accent-solid"
-                  />
-                  <span>{col.label}</span>
-                </label>
-              )
-            })}
-          </div>
-        )}
       </div>
 
       {/* Portfolio Content: List or Board */}
@@ -937,56 +633,25 @@ export function ProjectsPortfolioView({
       ) : (
         <div className="flex flex-col gap-6">
           {groups.map((group) => {
-            const uniqueStatuses = new Set(
-              group.items.map((item) => item.project.status)
-            )
-            const uniqueHealths = new Set(
-              group.items.map((item) => item.project.health)
-            )
-            const foldStatus =
-              group.items.length >= 2 && uniqueStatuses.size === 1
-            const foldHealth =
-              group.items.length >= 2 && uniqueHealths.size === 1
-            const effectiveColumns = visibleColumns.filter(
-              (col) =>
-                !(col === 'status' && foldStatus) &&
-                !(col === 'health' && foldHealth)
-            )
-            const metaNotes = [
-              `${group.items.length} ${group.items.length === 1 ? 'project' : 'projects'}`,
-              foldStatus && group.items[0]
-                ? `All ${formatProjectStatus(group.items[0].project.status as Project['status'])}`
-                : null,
-              foldHealth && group.items[0]
-                ? `All ${formatProjectHealth(group.items[0].project.health as Project['health'])}`
-                : null,
-            ]
-              .filter(Boolean)
-              .join(' · ')
-
             return (
               <ProjectsTableCard
                 key={group.key}
                 ariaLabel={group.label}
                 title={effectiveGroupBy !== 'none' ? group.label : undefined}
-                description={metaNotes}
               >
                 <ProjectsTable
                   caption={group.label}
                   density={density}
                   columns={[
                     { key: 'project', header: 'Project' },
-                    ...PORTFOLIO_COLUMNS.filter((c) =>
-                      effectiveColumns.includes(c.key)
-                    ).map((c) => ({
-                      key: c.key,
-                      header: c.label,
-                    })),
+                    { key: 'openWork', header: 'Open work' },
+                    { key: 'workProgress', header: 'Work progress' },
+                    { key: 'lead', header: 'Lead' },
                   ]}
                 >
                   {group.items.length === 0 ? (
                     <ProjectsTableEmpty
-                      colSpan={1 + effectiveColumns.length}
+                      colSpan={4}
                       title="No projects in this group"
                       description="No projects match this bucket."
                     />
@@ -996,7 +661,6 @@ export function ProjectsPortfolioView({
                         key={item.project.id}
                         item={item}
                         people={people}
-                        visibleColumns={effectiveColumns}
                       />
                     ))
                   )}
@@ -1013,20 +677,12 @@ export function ProjectsPortfolioView({
 function PortfolioTableRow({
   item,
   people,
-  visibleColumns,
 }: {
   item: PortfolioProjectItem
   people: PersonLabels
-  visibleColumns: PortfolioColumnKey[]
 }) {
-  const { project, teams, progress, blockedIssueCount, lastUpdateAt } = item
+  const { project, progress } = item
   const href = `/projects/${project.id}`
-  const verPending =
-    progress.verification.pending + progress.verification.failed
-
-  const isHealthException =
-    project.health === 'at-risk' || project.health === 'off-track'
-  const isStatusNormal = project.status === 'active'
 
   return (
     <ProjectsTableRow href={href}>
@@ -1038,152 +694,24 @@ function PortfolioTableRow({
           >
             {project.name}
           </Link>
-          {blockedIssueCount > 0 && (
-            <span className="text-bad-fg text-caption font-medium">
-              {blockedIssueCount} blocked
-            </span>
-          )}
         </div>
-        <span className="projects-cell-meta">
-          {project.description
-            ? `${project.key} · ${project.description}`
-            : project.key}
-        </span>
       </td>
-
-      {visibleColumns.includes('health') && (
-        <td>
-          {isHealthException ? (
-            <StatusChip
-              tone={projectHealthTone(project.health as Project['health'])}
-            >
-              {formatProjectHealth(project.health as Project['health'])}
-            </StatusChip>
-          ) : (
-            <span className="text-fg-muted text-xs">
-              {formatProjectHealth(project.health as Project['health'])}
-            </span>
-          )}
-        </td>
-      )}
-
-      {visibleColumns.includes('status') && (
-        <td>
-          {isStatusNormal ? (
-            <span className="text-fg-muted text-xs">
-              {formatProjectStatus(project.status as Project['status'])}
-            </span>
-          ) : (
-            <StatusChip
-              hideNormalOnPhone
-              variant={isHealthException ? 'dot' : 'pill'}
-              tone={projectStatusTone(project.status as Project['status'])}
-            >
-              {formatProjectStatus(project.status as Project['status'])}
-            </StatusChip>
-          )}
-        </td>
-      )}
-
-      {visibleColumns.includes('lead') && (
-        <td className={project.leadUserId ? 'text-fg-body' : 'text-fg-subtle'}>
-          {personLabel(people, project.leadUserId, 'No lead')}
-        </td>
-      )}
-
-      {visibleColumns.includes('teams') && (
-        <td>
-          {teams.length === 0 ? (
-            <span className="text-fg-subtle text-xs">—</span>
-          ) : (
-            <div className="flex flex-wrap gap-1">
-              {teams.slice(0, 2).map((t) => (
-                <span
-                  key={t.teamId}
-                  className="border-line bg-surface-2 text-fg-muted rounded-xs border px-1.5 py-0.5 text-xs"
-                >
-                  {t.key}
-                </span>
-              ))}
-              {teams.length > 2 && (
-                <span className="text-fg-subtle text-xs">
-                  +{teams.length - 2}
-                </span>
-              )}
-            </div>
-          )}
-        </td>
-      )}
-
-      {visibleColumns.includes('workProgress') && (
-        <td className="projects-numeric text-xs">
-          <span className="text-fg font-medium">
-            {progress.work.completed}/{progress.work.total}
+      <td className="projects-numeric text-xs">
+        {progress.work.started + progress.work.notStarted}
+      </td>
+      <td className="projects-numeric text-xs">
+        <span className="text-fg font-medium">
+          {progress.work.completed}/{progress.work.total}
+        </span>
+        {progress.work.countRatio !== null && (
+          <span className="text-fg-muted ml-1">
+            ({Math.round(progress.work.countRatio * 100)}%)
           </span>
-          {progress.work.countRatio !== null && (
-            <span className="text-fg-muted ml-1">
-              ({Math.round(progress.work.countRatio * 100)}%)
-            </span>
-          )}
-        </td>
-      )}
-
-      {visibleColumns.includes('activeFailedRuns') && (
-        <td className="text-xs">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-fg-body">{progress.runs.active} active</span>
-            {progress.runs.failed > 0 && (
-              <span className="text-bad-fg font-medium">
-                {progress.runs.failed} failed
-              </span>
-            )}
-          </div>
-        </td>
-      )}
-
-      {visibleColumns.includes('verification') && (
-        <td className="text-xs">
-          {progress.verification.failed > 0 ? (
-            <span className="text-bad-fg font-medium">
-              {progress.verification.failed} failed
-            </span>
-          ) : verPending > 0 ? (
-            <span className="text-amber-fg font-medium">
-              {progress.verification.pending} pending
-            </span>
-          ) : (
-            <span className="text-fg-muted">
-              {progress.verification.verified} verified
-            </span>
-          )}
-        </td>
-      )}
-
-      {visibleColumns.includes('docs') && (
-        <td className="text-xs">
-          {progress.documentation.pending > 0 ? (
-            <span className="text-amber-fg font-medium">
-              {progress.documentation.pending} pending
-            </span>
-          ) : (
-            <span className="text-fg-muted">
-              {progress.documentation.current} current
-            </span>
-          )}
-        </td>
-      )}
-
-      {visibleColumns.includes('targetDate') && (
-        <td className="projects-numeric text-fg-body text-xs">
-          {project.targetDate ? formatDate(project.targetDate) : '—'}
-        </td>
-      )}
-
-      {visibleColumns.includes('lastUpdate') && (
-        <td className="projects-numeric text-fg-muted text-xs">
-          {lastUpdateAt ? formatDate(lastUpdateAt) : 'No updates'}
-        </td>
-      )}
+        )}
+      </td>
+      <td className={project.leadUserId ? 'text-fg-body' : 'text-fg-subtle'}>
+        {personLabel(people, project.leadUserId, 'No lead')}
+      </td>
     </ProjectsTableRow>
   )
 }
@@ -1240,10 +768,7 @@ function PortfolioBoardCard({
           </span>
         )}
         {teams.map((t) => (
-          <span
-            key={t.teamId}
-            className="text-fg-muted font-mono text-[11px]"
-          >
+          <span key={t.teamId} className="text-fg-muted font-mono text-[11px]">
             {t.key}
           </span>
         ))}
