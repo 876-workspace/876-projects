@@ -1,26 +1,17 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const pushMock = vi.hoisted(() => vi.fn())
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: pushMock }),
-}))
-
-vi.mock('recharts', () => ({
-  ResponsiveContainer: ({ children }: { children: React.ReactNode }) => (
-    <div data-testid="recharts-responsive">{children}</div>
-  ),
-  BarChart: ({ children }: { children: React.ReactNode }) => (
-    <div data-testid="recharts-barchart">{children}</div>
-  ),
-  CartesianGrid: () => null,
-  XAxis: () => null,
-  YAxis: () => null,
-  Tooltip: () => null,
-  Legend: () => null,
-  Bar: () => null,
 }))
 
 import { DeliveryReportView } from './delivery-report-view.js'
@@ -51,8 +42,8 @@ describe('DeliveryReportView', () => {
     cleanup()
   })
 
-  it('renders all four delivery cards and shows reason when below minimum sample size', () => {
-    render(
+  it('renders all four delivery KPIs, Console Trend chart, and ranked lists', () => {
+    const { container } = render(
       <DeliveryReportView
         report={REPORT}
         projects={[{ id: 'prj_1', name: 'Web' }]}
@@ -60,15 +51,29 @@ describe('DeliveryReportView', () => {
       />
     )
 
-    expect(screen.getByText('Deploys per week')).toBeInTheDocument()
-    expect(screen.getByText('2.5 / wk')).toBeInTheDocument()
-    expect(screen.getByText('Lead time to production')).toBeInTheDocument()
-    expect(screen.getByText('2h')).toBeInTheDocument()
-    expect(screen.getByText('Change failure rate')).toBeInTheDocument()
-    expect(screen.getByText('25.0%')).toBeInTheDocument()
-    expect(screen.getByText('Time to restore')).toBeInTheDocument()
-    expect(screen.getByText('Not enough deployments yet')).toBeInTheDocument()
-    expect(screen.getByTestId('recharts-barchart')).toBeInTheDocument()
+    const strip = screen.getByRole('region', { name: 'Delivery metrics' })
+    expect(within(strip).getByText('Deploys per week')).toBeInTheDocument()
+    expect(within(strip).getByText('2.5 / wk')).toBeInTheDocument()
+    expect(
+      within(strip).getByText('Lead time to production')
+    ).toBeInTheDocument()
+    expect(within(strip).getByText('2h')).toBeInTheDocument()
+    expect(within(strip).getByText('Change failure rate')).toBeInTheDocument()
+    expect(within(strip).getByText('25.0%')).toBeInTheDocument()
+    expect(within(strip).getByText('Time to restore')).toBeInTheDocument()
+    expect(
+      within(strip).getByText('Not enough deployments yet')
+    ).toBeInTheDocument()
+
+    expect(
+      container.querySelector('[data-slot="hatch-columns"]')
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('table', { name: 'Succeeded deploys by period' })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('region', { name: 'Weekly volume' })
+    ).toBeInTheDocument()
   })
 
   it('updates URL query when project or unit filter changes', () => {

@@ -2,13 +2,16 @@ import type { Metadata } from 'next'
 import { Suspense, type ReactNode } from 'react'
 
 import { DeployedReportView } from '@/features/reports/components/deployed-report-view'
+import { ReportBreadcrumb } from '@/features/reports/components/report-breadcrumb'
 import { ReportLinks } from '@/features/reports/components/report-links'
+import { ReportPeriodNav } from '@/features/reports/components/report-period-nav'
 import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import { resolvePeriod } from '@/lib/period'
+import type { ReportPeriod } from '@/types/reporting'
 import { Callout } from '@/design-system/data/callout'
 import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
 import { Skeleton } from '@/design-system/data/skeleton'
@@ -24,13 +27,17 @@ const DESCRIPTION = 'Current production and staging deployments across units.'
 
 async function DeployedReportData({
   orgId,
+  period,
   defaultFromDate,
   defaultToDate,
+  periodNav,
   subnav,
 }: {
   orgId: string
+  period: ReportPeriod
   defaultFromDate: string
   defaultToDate: string
+  periodNav: ReactNode
   subnav: ReactNode
 }) {
   const [currentResult, projectsResult] = await Promise.all([
@@ -41,7 +48,11 @@ async function DeployedReportData({
   if (currentResult.error)
     return (
       <>
-        <ResourceToolbar title="What's deployed" description={DESCRIPTION} />
+        <ResourceToolbar
+          title="What's deployed"
+          description={DESCRIPTION}
+          controls={periodNav}
+        />
         <div className="flex flex-col gap-5">
           {subnav}
           <Callout
@@ -64,10 +75,12 @@ async function DeployedReportData({
     <DeployedReportView
       items={currentResult.data?.items ?? []}
       projectNames={projectNames}
+      period={period}
       defaultFromDate={defaultFromDate}
       defaultToDate={defaultToDate}
       title="What's deployed"
       description={DESCRIPTION}
+      periodNav={periodNav}
       subnav={subnav}
     />
   )
@@ -84,16 +97,25 @@ export default async function DeployedReportPage({ searchParams }: Props) {
     .toISOString()
     .slice(0, 10)
   const defaultToDate = new Date(period.to * 1000).toISOString().slice(0, 10)
+  const periodNav = (
+    <ReportPeriodNav
+      basePath="/reports/deployed"
+      from={period.from}
+      to={period.to}
+    />
+  )
   const subnav = <ReportLinks current="deployed" period={period} />
 
   return (
     <Page>
+      <ReportBreadcrumb current="What's deployed" period={period} />
       <Suspense
         fallback={
           <>
             <ResourceToolbar
               title="What's deployed"
               description={DESCRIPTION}
+              controls={periodNav}
             />
             <div className="flex flex-col gap-5">
               {subnav}
@@ -104,8 +126,10 @@ export default async function DeployedReportPage({ searchParams }: Props) {
       >
         <DeployedReportData
           orgId={orgId}
+          period={period}
           defaultFromDate={defaultFromDate}
           defaultToDate={defaultToDate}
+          periodNav={periodNav}
           subnav={subnav}
         />
       </Suspense>

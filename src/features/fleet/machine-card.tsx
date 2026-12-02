@@ -18,6 +18,12 @@ const STATE_TONE: Record<MachineState, FleetTone> = {
   offline: 'neutral',
 }
 
+function meterTone(tone: FleetTone): 'negative' | 'warning' | 'info' {
+  if (tone === 'bad') return 'negative'
+  if (tone === 'warn') return 'warning'
+  return 'info'
+}
+
 function Bar({
   label,
   percent,
@@ -30,8 +36,8 @@ function Bar({
   detail: string
 }) {
   return (
-    <div className="min-w-0 space-y-1">
-      <div className="flex items-baseline justify-between gap-2 text-xs">
+    <div className="min-w-0 space-y-1.5">
+      <div className="text-caption flex items-baseline justify-between gap-2">
         <span className="text-fg-muted">{label}</span>
         <span className="text-fg tabular-nums">{detail}</span>
       </div>
@@ -42,13 +48,11 @@ function Bar({
         aria-valuemax={100}
         aria-valuenow={percent ?? undefined}
         aria-valuetext={detail}
-        className="bg-filled h-2 overflow-hidden rounded-full"
+        data-tone={meterTone(tone)}
+        className="ds-meter h-2"
       >
         <div
-          className={cn(
-            'h-full rounded-full',
-            tone === 'bad' ? 'bg-bad' : tone === 'warn' ? 'bg-warn' : 'bg-info'
-          )}
+          className="h-full rounded-(--console-radius-pill) bg-(--tone)"
           style={{ width: `${percent ?? 0}%` }}
         />
       </div>
@@ -82,7 +86,7 @@ export function MachineCard({
       ? 'No reading'
       : `${formatGiB(capacity.availableBytes)} free of ${formatGiB(capacity.totalBytes)}`
   return (
-    <Card>
+    <Card className="h-full">
       <CardContent>
         <article
           aria-label={`Machine ${machine.label}`}
@@ -91,7 +95,7 @@ export function MachineCard({
           className="@container min-w-0 space-y-4"
         >
           <header className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-            <h2 className="text-fg min-w-0 truncate text-base font-semibold">
+            <h2 className="text-fg text-heading min-w-0 truncate">
               {machine.label}
             </h2>
             <FleetBadge
@@ -101,7 +105,9 @@ export function MachineCard({
             >
               {MACHINE_STATE_LABEL[state]}
             </FleetBadge>
-            <p className="text-fg-muted w-full text-xs">{specs.join(' · ')}</p>
+            <p className="text-fg-muted text-caption w-full">
+              {specs.join(' · ')}
+            </p>
           </header>
           <div className="grid gap-3 @min-[28rem]:grid-cols-2">
             <Bar
@@ -123,7 +129,7 @@ export function MachineCard({
           </div>
           <dl
             aria-label={`Load on ${machine.label}`}
-            className="text-fg-muted grid grid-cols-2 gap-x-3 gap-y-1 text-xs @min-[28rem]:grid-cols-4"
+            className="text-fg-muted border-divider text-caption grid grid-cols-2 gap-x-3 gap-y-2 border-y py-2.5 @min-[28rem]:grid-cols-4"
           >
             {[
               [
@@ -139,11 +145,13 @@ export function MachineCard({
             ].map(([label, value]) => (
               <div key={label} className="min-w-0">
                 <dt>{label}</dt>
-                <dd className="text-fg tabular-nums">{value}</dd>
+                <dd className="text-fg text-body font-medium tabular-nums">
+                  {value}
+                </dd>
               </div>
             ))}
           </dl>
-          <p className="text-fg-muted text-xs">
+          <p className="text-fg-muted text-caption">
             Pressure{' '}
             <span
               className={cn(
@@ -159,10 +167,10 @@ export function MachineCard({
           </p>
           {machine.learnedLimits.length ? (
             <section aria-label="Learned limits" className="space-y-1">
-              <h3 className="text-fg-muted text-xs font-medium">
+              <h3 className="text-fg-muted text-caption font-medium">
                 Learned limits
               </h3>
-              <ul className="text-fg space-y-0.5 text-xs">
+              <ul className="text-fg text-caption space-y-0.5">
                 {machine.learnedLimits.map((limit) => (
                   <li key={limit} className="break-words">
                     {limit}

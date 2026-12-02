@@ -7,6 +7,16 @@ import { CsvExportLink } from '@/features/reports/components/csv-export-link'
 import { aiDeliveryExportHref } from '../report-query.js'
 import { projects } from '@/lib/clients/projects'
 import {
+  buildCountRankedMetric,
+  computeDelta,
+  previousPeriodOf,
+} from '../dashboard-metrics'
+import {
+  DashboardKpiStrip,
+  type DashboardKpiItem,
+} from './dashboard-kpi-strip'
+import { TabbedRankedListTile } from './tabbed-ranked-list-tile'
+import {
   Card,
   CardAction,
   CardContent,
@@ -41,7 +51,9 @@ function Section({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{title}</CardTitle>
+        <CardTitle role="heading" aria-level={2}>
+          {title}
+        </CardTitle>
         <CardAction>
           <CsvExportLink
             href={aiDeliveryExportHref(report, period)}
@@ -90,21 +102,120 @@ export async function AiDeliveryOverviewData({
   orgId: string
   period: AiDeliveryReportQuery
 }) {
-  const overview = await projects.reports.aiDelivery.overview(orgId, period)
+  const prev = previousPeriodOf(period)
+  const [overview, previousOverview] = await Promise.all([
+    projects.reports.aiDelivery.overview(orgId, period),
+    prev
+      ? projects.reports.aiDelivery.overview(orgId, {
+          ...period,
+          from: prev.from,
+          to: prev.to,
+        })
+      : Promise.resolve(null),
+  ])
+
+  const totals = overview.error ? null : overview.data.totals
+  const prevTotals =
+    previousOverview && !previousOverview.error
+      ? previousOverview.data.totals
+      : null
+
+  const kpis: DashboardKpiItem[] = totals
+    ? [
+        ...(totals.runs !== undefined
+          ? [
+              {
+                key: 'runs',
+                label: 'Runs',
+                value: totals.runs,
+                delta: computeDelta(
+                  totals.runs,
+                  prevTotals?.runs,
+                  'up-is-good'
+                ),
+              },
+            ]
+          : []),
+        ...(totals.executions !== undefined
+          ? [
+              {
+                key: 'executions',
+                label: 'Executions',
+                value: totals.executions,
+                delta: computeDelta(
+                  totals.executions,
+                  prevTotals?.executions,
+                  'up-is-good'
+                ),
+              },
+            ]
+          : []),
+        ...(totals.completedExecutions !== undefined
+          ? [
+              {
+                key: 'completed',
+                label: 'Completed',
+                value: totals.completedExecutions,
+                delta: computeDelta(
+                  totals.completedExecutions,
+                  prevTotals?.completedExecutions,
+                  'up-is-good'
+                ),
+              },
+            ]
+          : []),
+        ...(totals.failedExecutions !== undefined
+          ? [
+              {
+                key: 'failed',
+                label: 'Failed',
+                value: totals.failedExecutions,
+                valueTone:
+                  totals.failedExecutions > 0 ? ('bad' as const) : undefined,
+                delta: computeDelta(
+                  totals.failedExecutions,
+                  prevTotals?.failedExecutions,
+                  'down-is-good'
+                ),
+              },
+            ]
+          : []),
+        ...(totals.finalReports !== undefined
+          ? [
+              {
+                key: 'final-reports',
+                label: 'Final reports',
+                value: totals.finalReports,
+                delta: computeDelta(
+                  totals.finalReports,
+                  prevTotals?.finalReports,
+                  'up-is-good'
+                ),
+              },
+            ]
+          : []),
+      ]
+    : []
+
   return (
-    <Section title="Overview" report="overview" period={period}>
-      {overview.error ? (
-        <Callout
-          tone="negative"
-          role="alert"
-          label="The AI runs overview could not be loaded"
-        >
-          {overview.error.message}
-        </Callout>
-      ) : (
-        <MetricTable totals={overview.data.totals} />
-      )}
-    </Section>
+    <div className="flex flex-col gap-4">
+      {kpis.length > 0 ? (
+        <DashboardKpiStrip items={kpis} label="AI runs overview metrics" />
+      ) : null}
+      <Section title="Overview" report="overview" period={period}>
+        {overview.error ? (
+          <Callout
+            tone="negative"
+            role="alert"
+            label="The AI runs overview could not be loaded"
+          >
+            {overview.error.message}
+          </Callout>
+        ) : (
+          <MetricTable totals={overview.data.totals} />
+        )}
+      </Section>
+    </div>
   )
 }
 
@@ -121,28 +232,88 @@ export async function AiDeliveryUsageData({
     orgId,
     period
   )
+  const rows = result.error ? [] : result.data.rows
+  const rankedByExecutions = buildCountRankedMetric(
+    `ai-usage-${dimension}-executions`,
+    rows.map((row) => ({
+      key: row.key,
+      label: row.label,
+      value: row.executions,
+    })),
+    { period }
+  )
+  const rankedByRuns = buildCountRankedMetric(
+    `ai-usage-${dimension}-runs`,
+    rows.map((row) => ({
+      key: row.key,
+      label: row.label,
+      value: row.distinctRuns,
+    })),
+    { period }
+  )
+  const rankedByCompleted = buildCountRankedMetric(
+    `ai-usage-${dimension}-completed`,
+    rows.map((row) => ({
+      key: row.key,
+      label: row.label,
+      value: row.completed,
+    })),
+    { period }
+  )
+
   return (
-    <Section
-      title={`Usage by ${dimension}`}
-      report={`usage/${dimension}`}
-      period={period}
-    >
-      {result.error ? (
-        <Callout
-          tone="negative"
-          role="alert"
-          label={`${dimension[0].toUpperCase()}${dimension.slice(1)} usage could not be loaded`}
-        >
-          {result.error.message}
-        </Callout>
-      ) : (
-        <UsageTable
-          rows={result.data.rows}
-          dimension={dimension}
-          projectId={period.projectId}
+    <div className="flex flex-col gap-4">
+      {rows.length > 0 ? (
+        <TabbedRankedListTile
+          title={`Top ${dimension}s`}
+          size="half"
+          tabs={[
+            {
+              key: 'executions',
+              label: `Executions by ${dimension}`,
+              metricLabel: 'Executions',
+              result: rankedByExecutions,
+              emptyMessage: `No ${dimension} executions.`,
+            },
+            {
+              key: 'runs',
+              label: `Runs by ${dimension}`,
+              metricLabel: 'Runs',
+              result: rankedByRuns,
+              emptyMessage: `No ${dimension} runs.`,
+            },
+            {
+              key: 'completed',
+              label: 'Completed',
+              metricLabel: 'Completed',
+              result: rankedByCompleted,
+              emptyMessage: `No completed ${dimension} executions.`,
+            },
+          ]}
         />
-      )}
-    </Section>
+      ) : null}
+      <Section
+        title={`Usage by ${dimension}`}
+        report={`usage/${dimension}`}
+        period={period}
+      >
+        {result.error ? (
+          <Callout
+            tone="negative"
+            role="alert"
+            label={`${dimension[0].toUpperCase()}${dimension.slice(1)} usage could not be loaded`}
+          >
+            {result.error.message}
+          </Callout>
+        ) : (
+          <UsageTable
+            rows={result.data.rows}
+            dimension={dimension}
+            projectId={period.projectId}
+          />
+        )}
+      </Section>
+    </div>
   )
 }
 
@@ -157,40 +328,95 @@ export async function AiDeliveryOrchestrationData({
     orgId,
     period
   )
+  const modelsMetric =
+    !orchestration.error && orchestration.data.models.length > 0
+      ? buildCountRankedMetric(
+          'ai-orchestrator-models',
+          orchestration.data.models.map((row) => ({
+            key: row.key,
+            label: row.label,
+            value: row.executions,
+          })),
+          { period }
+        )
+      : null
+  const harnessesMetric =
+    !orchestration.error && orchestration.data.harnesses.length > 0
+      ? buildCountRankedMetric(
+          'ai-orchestrator-harnesses',
+          orchestration.data.harnesses.map((row) => ({
+            key: row.key,
+            label: row.label,
+            value: row.executions,
+          })),
+          { period }
+        )
+      : null
+
   return (
-    <Section title="Orchestration" report="orchestration" period={period}>
-      {orchestration.error ? (
-        <Callout
-          tone="negative"
-          role="alert"
-          label="Orchestration could not be loaded"
-        >
-          {orchestration.error.message}
-        </Callout>
-      ) : (
-        <div className="flex flex-col gap-4">
-          <MetricTable totals={orchestration.data.totals} />
-          <h3 className="text-fg text-small font-medium">
-            Orchestrator models
-          </h3>
-          <UsageTable
-            rows={orchestration.data.models}
-            dimension="model"
-            role="orchestrator"
-            projectId={period.projectId}
-          />
-          <h3 className="text-fg text-small font-medium">
-            Orchestrator harnesses
-          </h3>
-          <UsageTable
-            rows={orchestration.data.harnesses}
-            dimension="harness"
-            role="orchestrator"
-            projectId={period.projectId}
-          />
-        </div>
-      )}
-    </Section>
+    <div className="flex flex-col gap-4">
+      {modelsMetric || harnessesMetric ? (
+        <TabbedRankedListTile
+          title="Orchestrators by agent and model"
+          size="half"
+          tabs={[
+            ...(modelsMetric
+              ? [
+                  {
+                    key: 'models',
+                    label: 'Orchestrator models',
+                    metricLabel: 'Executions',
+                    result: modelsMetric,
+                  },
+                ]
+              : []),
+            ...(harnessesMetric
+              ? [
+                  {
+                    key: 'harnesses',
+                    label: 'Orchestrator harnesses',
+                    metricLabel: 'Executions',
+                    result: harnessesMetric,
+                  },
+                ]
+              : []),
+          ]}
+        />
+      ) : null}
+      <Section title="Orchestration" report="orchestration" period={period}>
+        {orchestration.error ? (
+          <Callout
+            tone="negative"
+            role="alert"
+            label="Orchestration could not be loaded"
+          >
+            {orchestration.error.message}
+          </Callout>
+        ) : (
+          <div className="flex flex-col gap-4">
+            <MetricTable totals={orchestration.data.totals} />
+            <h3 className="text-fg text-small px-card font-medium">
+              Orchestrator models
+            </h3>
+            <UsageTable
+              rows={orchestration.data.models}
+              dimension="model"
+              role="orchestrator"
+              projectId={period.projectId}
+            />
+            <h3 className="text-fg text-small px-card font-medium">
+              Orchestrator harnesses
+            </h3>
+            <UsageTable
+              rows={orchestration.data.harnesses}
+              dimension="harness"
+              role="orchestrator"
+              projectId={period.projectId}
+            />
+          </div>
+        )}
+      </Section>
+    </div>
   )
 }
 
@@ -255,7 +481,10 @@ export async function AiDeliveryRetriesData({
                 </TableCell>
                 {[row.quotaExhausted, row.failed, row.killed].map(
                   (count, cellIndex) => (
-                    <TableCell key={cellIndex} className="text-right tabular-nums">
+                    <TableCell
+                      key={cellIndex}
+                      className="text-right tabular-nums"
+                    >
                       {count}
                     </TableCell>
                   )
@@ -277,7 +506,7 @@ export async function AiDeliveryResultsData({
   period: AiDeliveryReportQuery
 }) {
   const results = await projects.reports.aiDelivery.results(orgId, period)
-  const plural = `Results`
+  const plural = 'Results'
   return (
     <Section title={plural} report="results" period={period}>
       {results.error ? (
@@ -290,9 +519,11 @@ export async function AiDeliveryResultsData({
         </Callout>
       ) : results.data.executions.length === 0 &&
         results.data.reports.length === 0 ? (
-        <p className="text-fg-muted text-small">No {plural.toLowerCase()}</p>
+        <p className="text-fg-muted text-small px-card">
+          No {plural.toLowerCase()}
+        </p>
       ) : (
-        <div className="flex flex-col gap-4">
+        <div className="px-card flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
             <h3 className="text-fg text-small font-medium">
               Executions by status{' '}

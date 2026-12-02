@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { Suspense } from 'react'
 
 import { CsvExportLink } from '@/features/reports/components/csv-export-link'
+import { ReportBreadcrumb } from '@/features/reports/components/report-breadcrumb'
 import { ReportLinks } from '@/features/reports/components/report-links'
 import { ReportPeriodNav } from '@/features/reports/components/report-period-nav'
 import { WorkloadReportData } from '@/features/reports/components/workload-data'
@@ -23,9 +24,9 @@ export const metadata: Metadata = { title: 'Workload' }
 const WORKLOAD_SKELETON_COLUMNS: DataTableSkeletonColumn[] = [
   { label: 'Member' },
   { label: 'Assigned' },
-  { label: 'In progress' },
-  { label: 'Capacity' },
+  { label: 'Planned' },
   { label: 'Logged' },
+  { label: 'Capacity' },
   { label: 'Utilisation' },
 ]
 
@@ -43,23 +44,26 @@ export default async function WorkloadReportPage({ searchParams }: Props) {
 
   return (
     <Page>
+      <ReportBreadcrumb current="Workload" period={period} />
       <ResourceToolbar
         title="Workload"
         description="Assigned work and capacity utilisation in the selected period."
         controls={
-          <CsvExportLink
-            href={csvExportHref('workload', { period })}
-            download="workload-report.csv"
-          />
+          <>
+            <ReportPeriodNav
+              basePath="/reports/workload"
+              from={period.from}
+              to={period.to}
+            />
+            <CsvExportLink
+              href={csvExportHref('workload', { period })}
+              download="workload-report.csv"
+            />
+          </>
         }
       />
 
       <div className="flex flex-col gap-5">
-        <ReportPeriodNav
-          basePath="/reports/workload"
-          from={period.from}
-          to={period.to}
-        />
         <ReportLinks current="workload" period={period} />
 
         <Suspense

@@ -1,5 +1,8 @@
+import type { ReactNode } from 'react'
 import { projects } from '@/lib/clients/projects'
 import type { AiDeliveryReportQuery } from '@/types/reporting'
+import { aiDeliveryExportHref } from '../report-query.js'
+import { CsvExportLink } from './csv-export-link.js'
 import {
   ActiveFilterChips,
   FilterField,
@@ -14,17 +17,33 @@ import { Button } from '@/design-system/primitives/button'
 export async function AiDeliveryFilters({
   orgId,
   period,
+  periodNav,
 }: {
   orgId: string
   period: AiDeliveryReportQuery
+  periodNav?: ReactNode
 }) {
   const result = await projects.projects.list(orgId)
+  const overviewExport = (
+    <CsvExportLink
+      href={aiDeliveryExportHref('overview', period)}
+      download="ai-delivery-overview.csv"
+      label="Export"
+    />
+  )
+
   if (result.error)
     return (
       <>
         <ResourceToolbar
           title="AI runs"
           description="Execution, orchestration, and result analytics for the selected period."
+          controls={
+            <>
+              {periodNav}
+              {overviewExport}
+            </>
+          }
         />
         <div className="mb-4">
           <Callout
@@ -60,43 +79,47 @@ export async function AiDeliveryFilters({
       title="AI runs"
       description="Execution, orchestration, and result analytics for the selected period."
       controls={
-        <ListFilterMenu
-          label="Filter"
-          activeCount={chips.length}
-          clearHref={chips.length > 0 ? clearHref : undefined}
-        >
-          <form
-            action="/reports/ai-delivery"
-            method="get"
-            className="grid gap-3"
-            aria-label="Analytics filters"
+        <>
+          <ListFilterMenu
+            label="Filter"
+            activeCount={chips.length}
+            clearHref={chips.length > 0 ? clearHref : undefined}
           >
-            <input type="hidden" name="from" value={period.from} />
-            <input type="hidden" name="to" value={period.to} />
-            <FilterField label="Project">
-              <NativeSelect
-                name="projectId"
-                defaultValue={period.projectId ?? ''}
-                className="w-full"
-              >
-                <option value="">All projects</option>
-                {period.projectId && !selectedProject ? (
-                  <option value={period.projectId}>Selected project</option>
-                ) : null}
-                {result.data.data.map((project) => (
-                  <option key={project.id} value={project.id}>
-                    {project.name}
-                  </option>
-                ))}
-              </NativeSelect>
-            </FilterField>
-            <div className="flex justify-end">
-              <Button type="submit" size="sm">
-                Apply filters
-              </Button>
-            </div>
-          </form>
-        </ListFilterMenu>
+            <form
+              action="/reports/ai-delivery"
+              method="get"
+              className="grid gap-3"
+              aria-label="Analytics filters"
+            >
+              <input type="hidden" name="from" value={period.from} />
+              <input type="hidden" name="to" value={period.to} />
+              <FilterField label="Project">
+                <NativeSelect
+                  name="projectId"
+                  defaultValue={period.projectId ?? ''}
+                  className="w-full"
+                >
+                  <option value="">All projects</option>
+                  {period.projectId && !selectedProject ? (
+                    <option value={period.projectId}>Selected project</option>
+                  ) : null}
+                  {result.data.data.map((project) => (
+                    <option key={project.id} value={project.id}>
+                      {project.name}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </FilterField>
+              <div className="flex justify-end">
+                <Button type="submit" size="sm">
+                  Apply filters
+                </Button>
+              </div>
+            </form>
+          </ListFilterMenu>
+          {periodNav}
+          {overviewExport}
+        </>
       }
       filters={
         chips.length > 0 ? (

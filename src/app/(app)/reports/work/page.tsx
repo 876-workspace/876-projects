@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { Suspense } from 'react'
 
 import { CsvExportLink } from '@/features/reports/components/csv-export-link'
+import { ReportBreadcrumb } from '@/features/reports/components/report-breadcrumb'
 import { ReportLinks } from '@/features/reports/components/report-links'
 import { ReportPeriodNav } from '@/features/reports/components/report-period-nav'
 import { WorkReportData } from '@/features/reports/components/work-report-data'
@@ -40,23 +41,26 @@ export default async function WorkReportPage({ searchParams }: Props) {
 
   return (
     <Page>
+      <ReportBreadcrumb current="Work report" period={period} />
       <ResourceToolbar
         title="Work report"
         description="Completed and overdue work in the selected period."
         controls={
-          <CsvExportLink
-            href={csvExportHref('work', { period })}
-            download="work-report.csv"
-          />
+          <>
+            <ReportPeriodNav
+              basePath="/reports/work"
+              from={period.from}
+              to={period.to}
+            />
+            <CsvExportLink
+              href={csvExportHref('work', { period })}
+              download="work-report.csv"
+            />
+          </>
         }
       />
 
       <div className="flex flex-col gap-5">
-        <ReportPeriodNav
-          basePath="/reports/work"
-          from={period.from}
-          to={period.to}
-        />
         <ReportLinks current="work" period={period} />
 
         <Suspense

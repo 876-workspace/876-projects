@@ -3,6 +3,7 @@ import { Suspense } from 'react'
 
 import { CsvExportLink } from '@/features/reports/components/csv-export-link'
 import { DeliveryReportData } from '@/features/reports/components/delivery-report-data'
+import { ReportBreadcrumb } from '@/features/reports/components/report-breadcrumb'
 import { ReportLinks } from '@/features/reports/components/report-links'
 import { ReportPeriodNav } from '@/features/reports/components/report-period-nav'
 import { csvExportHref } from '@/features/reports/report-query'
@@ -49,19 +50,26 @@ export default async function DeliveryReportPage({ searchParams }: Props) {
   const exportHref = csvExportHref('delivery', { period, projectId, unit })
   const description =
     'Deployment frequency, lead time, change failure rate and time to restore.'
-  const subnav = (
-    <>
-      <ReportPeriodNav
-        basePath="/reports/delivery"
-        from={period.from}
-        to={period.to}
-      />
-      <ReportLinks current="delivery" period={period} />
-    </>
+
+  const periodBaseSearch = new URLSearchParams()
+  if (projectId) periodBaseSearch.set('projectId', projectId)
+  if (unit) periodBaseSearch.set('unit', unit)
+  const periodBasePath = periodBaseSearch.toString()
+    ? `/reports/delivery?${periodBaseSearch.toString()}`
+    : '/reports/delivery'
+
+  const periodNav = (
+    <ReportPeriodNav
+      basePath={periodBasePath}
+      from={period.from}
+      to={period.to}
+    />
   )
+  const subnav = <ReportLinks current="delivery" period={period} />
 
   return (
     <Page>
+      <ReportBreadcrumb current="Delivery" period={period} />
       <Suspense
         fallback={
           <>
@@ -69,10 +77,13 @@ export default async function DeliveryReportPage({ searchParams }: Props) {
               title="Delivery"
               description={description}
               controls={
-                <CsvExportLink
-                  href={exportHref}
-                  download="delivery-report.csv"
-                />
+                <>
+                  {periodNav}
+                  <CsvExportLink
+                    href={exportHref}
+                    download="delivery-report.csv"
+                  />
+                </>
               }
             />
             <div className="flex flex-col gap-5">
@@ -91,6 +102,7 @@ export default async function DeliveryReportPage({ searchParams }: Props) {
           title="Delivery"
           description={description}
           exportHref={exportHref}
+          periodNav={periodNav}
           subnav={subnav}
         />
       </Suspense>

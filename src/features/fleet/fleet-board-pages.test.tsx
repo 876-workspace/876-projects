@@ -1,4 +1,10 @@
-import { cleanup, render, screen, within } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ExecutionBoard, ExecutionRequest } from '@876/projects/contracts'
 import { FleetPage } from './fleet-page'
@@ -63,11 +69,65 @@ describe('Fleet overview', () => {
     expect(load).toHaveTextContent('Waiting1')
     expect(load).toHaveTextContent('Reserved2.0 GB')
   })
+  it('shows the Machines KPI strip, daily wait trend, ranked workers tile, and state filter chips', () => {
+    const { container } = render(
+      <FleetPage
+        initialFleet={fleet({
+          machines: [
+            machine({
+              id: 'm1',
+              label: 'worker-1',
+              heavyStats: {
+                sinceDays: 7,
+                computedAt: NOW - 60,
+                keys: [],
+                cannotFit: [],
+                daily: [
+                  { date: '2026-11-13', waitMinutes: 2, exit75Count: 0 },
+                  { date: '2026-11-14', waitMinutes: 5, exit75Count: 1 },
+                ],
+                totals: { waitMinutes: 7, exit75Count: 1 },
+              },
+            }),
+            machine({ id: 'm2', label: 'old-box', online: false }),
+          ],
+        })}
+        initialBoard={{
+          machines: [
+            {
+              machineId: 'm1',
+              label: 'worker-1',
+              online: true,
+              requests: [request({ machineId: 'm1' })],
+            },
+          ],
+        }}
+        generatedAt={NOW}
+      />
+    )
+
+    const kpis = screen.getByRole('region', { name: 'Fleet machine summary' })
+    expect(within(kpis).getByText('1 / 2')).toBeInTheDocument()
+    expect(
+      container.querySelector('[data-slot="hatch-columns"]')
+    ).toBeInTheDocument()
+    const ranked = screen.getByRole('region', {
+      name: 'Workers and load by machine',
+    })
+    expect(within(ranked).getByText('worker-1')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /Filter/ }))
+    fireEvent.change(screen.getByLabelText('State'), {
+      target: { value: 'offline' },
+    })
+    expect(screen.getAllByTestId('machine-card')).toHaveLength(1)
+    expect(screen.getByLabelText('Remove state filter')).toBeInTheDocument()
+  })
 })
 
 describe('Usage page', () => {
   it('shows each account once under its provider with freshness, collector and recorded history', () => {
-    render(
+    const { container } = render(
       <UsagePage
         generatedAt={NOW}
         initialFleet={fleet({
@@ -104,6 +164,12 @@ describe('Usage page', () => {
         })}
       />
     )
+    expect(
+      screen.getByRole('region', { name: 'Fleet usage summary' })
+    ).toBeInTheDocument()
+    expect(
+      container.querySelector('[data-slot="hatch-columns"]')
+    ).toBeInTheDocument()
     const [first, second] = screen.getAllByRole('article')
     expect(first).toHaveTextContent('account-2')
     expect(within(first!).getByText(/Fresh/)).toBeInTheDocument()
@@ -128,6 +194,13 @@ describe('Usage page', () => {
       'No machine is reading this account'
     )
     expect(screen.getAllByRole('region', { name: /Provider/ })).toHaveLength(2)
+
+    fireEvent.click(screen.getByRole('button', { name: /Filter/ }))
+    fireEvent.change(screen.getByLabelText('Provider'), {
+      target: { value: 'google' },
+    })
+    expect(screen.getAllByRole('region', { name: /Provider/ })).toHaveLength(1)
+    expect(screen.getByLabelText('Remove provider filter')).toBeInTheDocument()
   })
 
   it('says so when no account reports', () => {

@@ -13,13 +13,6 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { resolvePeriod } from '@/lib/period'
 import {
-  Card,
-  CardAction,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from '@/design-system/data/card'
-import {
   DataTableSkeleton,
   type DataTableSkeletonColumn,
 } from '@/design-system/data/data-table-skeleton'
@@ -31,9 +24,9 @@ export const metadata: Metadata = { title: 'Reports' }
 const HEALTH_SKELETON_COLUMNS: DataTableSkeletonColumn[] = [
   { label: 'Project' },
   { label: 'Health', cell: 'badge' },
-  { label: 'Status', cell: 'badge' },
   { label: 'Progress' },
-  { label: 'Target date' },
+  { label: 'Overdue' },
+  { label: 'Budget used' },
 ]
 
 const WORK_SKELETON_COLUMNS: DataTableSkeletonColumn[] = [
@@ -56,49 +49,39 @@ export default async function ReportsPage({ searchParams }: Props) {
       <ResourceToolbar
         title="Reports"
         description="Project health and work analytics for the selected period."
+        controls={
+          <>
+            <ReportPeriodNav
+              basePath="/reports"
+              from={period.from}
+              to={period.to}
+            />
+            <CsvExportLink
+              href={csvExportHref('work', { period })}
+              download="work-report.csv"
+              label="Export"
+            />
+          </>
+        }
       />
 
       <div className="flex flex-col gap-5">
-        <ReportPeriodNav
-          basePath="/reports"
-          from={period.from}
-          to={period.to}
-        />
         <ReportLinks current={null} period={period} />
 
-        <Card>
-          <CardHeader>
-            <CardTitle role="heading" aria-level={2}>
-              Project health
-            </CardTitle>
-            <CardAction>
-              <CsvExportLink
-                href={csvExportHref('health')}
-                download="health-report.csv"
-              />
-            </CardAction>
-          </CardHeader>
-          <CardContent className="px-0">
-            <Suspense
-              fallback={
-                <DataTableSkeleton
-                  columns={HEALTH_SKELETON_COLUMNS}
-                  card={false}
-                />
-              }
-            >
-              <HealthReportData
-                orgId={orgId}
-                userId={userId}
-                projectHrefBase="/projects"
-              />
-            </Suspense>
-          </CardContent>
-        </Card>
+        <Suspense
+          fallback={<DataTableSkeleton columns={HEALTH_SKELETON_COLUMNS} />}
+        >
+          <HealthReportData
+            orgId={orgId}
+            userId={userId}
+            projectHrefBase="/projects"
+            exportHref={csvExportHref('health')}
+          />
+        </Suspense>
 
         <section aria-labelledby="reports-work" className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 id="reports-work" className="text-fg text-small font-medium">
+            <h2 id="reports-work" className="text-fg text-heading font-medium">
               Work in this period
             </h2>
             <CsvExportLink

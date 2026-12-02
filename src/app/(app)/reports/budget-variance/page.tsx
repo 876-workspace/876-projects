@@ -4,6 +4,7 @@ import { redirectToHostedPage } from '@/app-host/hosted-redirect'
 
 import { BudgetVarianceData } from '@/features/reports/components/budget-variance-data'
 import { CsvExportLink } from '@/features/reports/components/csv-export-link'
+import { ReportBreadcrumb } from '@/features/reports/components/report-breadcrumb'
 import { ReportLinks } from '@/features/reports/components/report-links'
 import { ReportPeriodNav } from '@/features/reports/components/report-period-nav'
 import { csvExportHref } from '@/features/reports/report-query'
@@ -24,10 +25,10 @@ export const metadata: Metadata = { title: 'Budget variance' }
 const BUDGET_SKELETON_COLUMNS: DataTableSkeletonColumn[] = [
   { label: 'Project' },
   { label: 'Budget' },
-  { label: 'Actual' },
+  { label: 'Actual cost' },
   { label: 'Variance' },
-  { label: 'Hours' },
-  { label: 'Status', cell: 'badge' },
+  { label: 'Budget hours' },
+  { label: 'Actual hours' },
 ]
 
 type Props = {
@@ -49,23 +50,26 @@ export default async function BudgetVarianceReportPage({
 
   return (
     <Page>
+      <ReportBreadcrumb current="Budget variance" period={period} />
       <ResourceToolbar
         title="Budget variance"
         description="Budgeted versus actual cost and hours in the selected period."
         controls={
-          <CsvExportLink
-            href={csvExportHref('budget-variance', { period })}
-            download="budget-variance-report.csv"
-          />
+          <>
+            <ReportPeriodNav
+              basePath="/reports/budget-variance"
+              from={period.from}
+              to={period.to}
+            />
+            <CsvExportLink
+              href={csvExportHref('budget-variance', { period })}
+              download="budget-variance-report.csv"
+            />
+          </>
         }
       />
 
       <div className="flex flex-col gap-5">
-        <ReportPeriodNav
-          basePath="/reports/budget-variance"
-          from={period.from}
-          to={period.to}
-        />
         <ReportLinks current="budget-variance" period={period} />
 
         <Suspense

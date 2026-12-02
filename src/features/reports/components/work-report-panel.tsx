@@ -1,101 +1,168 @@
 import type { CountRow, WorkReport } from '@/features/reports/types'
+import { defineTile, resolveDashboard } from '@/lib/dashboards/layout'
 import { Card, CardContent } from '@/design-system/data/card'
+import { Dashboard } from '@/design-system/data/dashboard'
+import { DashboardTile } from '@/design-system/data/dashboard-tile'
+import { RankedList } from '@/design-system/data/dashboard-charts/ranked-list'
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from '@/design-system/data/empty'
+import {
+  buildCountRankedMetric,
+  computeDelta,
+} from '../dashboard-metrics'
+import {
+  DashboardKpiStrip,
+  type DashboardKpiItem,
+} from './dashboard-kpi-strip'
 
 export type WorkReportPanelProps = {
   report: WorkReport
+  previousReport?: WorkReport | null
 }
 
-function barWidth(count: number, largest: number): number {
-  if (largest <= 0) return 0
-  return Math.round((count / largest) * 100)
+const WORK_TILES = [
+  defineTile({
+    key: 'work-by-state',
+    title: 'By state',
+    kind: 'list',
+    sizes: ['card'],
+    defaultSize: 'card',
+    zone: 'grid',
+    metrics: ['work-by-state'],
+  }),
+  defineTile({
+    key: 'work-by-type',
+    title: 'By type',
+    kind: 'list',
+    sizes: ['card'],
+    defaultSize: 'card',
+    zone: 'grid',
+    metrics: ['work-by-type'],
+  }),
+  defineTile({
+    key: 'work-by-assignee',
+    title: 'By assignee',
+    kind: 'list',
+    sizes: ['card'],
+    defaultSize: 'card',
+    zone: 'grid',
+    metrics: ['work-by-assignee'],
+  }),
+] as const
+
+const WORK_DASHBOARD = resolveDashboard(
+  {
+    key: 'reports-work',
+    notices: [],
+    actions: [],
+    grid: [
+      { tile: 'work-by-state', size: 'card' },
+      { tile: 'work-by-type', size: 'card' },
+      { tile: 'work-by-assignee', size: 'card' },
+    ],
+  },
+  WORK_TILES,
+  { permissions: [], modules: [] }
+)
+
+function toCountEntries(rows: readonly CountRow[]) {
+  return rows.map((row) => ({
+    key: row.key,
+    label: row.label,
+    value: row.count,
+  }))
 }
 
-function CountBreakdown({
-  title,
-  rows,
-}: {
-  title: string
-  rows: readonly CountRow[]
-}) {
-  const largest = rows.reduce((top, row) => Math.max(top, row.count), 0)
-
-  return (
-    <Card>
-      <CardContent>
-        <h3 className="text-fg text-small mb-3 font-medium">{title}</h3>
-        {rows.length === 0 ? (
-          <p className="text-fg-muted text-small">No items</p>
-        ) : (
-          <ul className="flex flex-col gap-3">
-            {rows.map((row) => (
-              <li key={row.key} className="flex flex-col gap-1.5">
-                <div className="text-fg text-small flex items-baseline justify-between gap-3">
-                  <span className="font-medium">{row.label}</span>
-                  <span className="tabular-nums">{row.count}</span>
-                </div>
-                <div
-                  className="bg-filled h-1.5 w-full overflow-hidden rounded-full"
-                  role="img"
-                  aria-label={`${row.label}: ${row.count}`}
-                >
-                  <div
-                    className="bg-info h-full rounded-full"
-                    data-count-bar={row.key}
-                    style={{ width: `${barWidth(row.count, largest)}%` }}
-                  />
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </CardContent>
-    </Card>
-  )
-}
-
-export function WorkReportPanel({ report }: WorkReportPanelProps) {
+export function WorkReportPanel({
+  report,
+  previousReport = null,
+}: WorkReportPanelProps) {
   if (report.total === 0) {
     return (
-      <div className="flex flex-col items-center gap-1 px-4 py-14 text-center">
-        <p className="text-fg text-small font-medium">
-          No items in this period
-        </p>
-        <p className="text-fg-muted text-xs">
-          Work completed in the selected period will appear here.
-        </p>
-      </div>
+      <Card>
+        <CardContent>
+          <Empty>
+            <EmptyHeader>
+              <EmptyTitle>No items in this period</EmptyTitle>
+              <EmptyDescription>
+                Work completed in the selected period will appear here.
+              </EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        </CardContent>
+      </Card>
     )
   }
 
+  const kpis: DashboardKpiItem[] = [
+    {
+      key: 'items',
+      label: 'Items',
+      value: report.total,
+      delta: computeDelta(report.total, previousReport?.total, 'up-is-good'),
+    },
+    {
+      key: 'overdue',
+      label: 'Overdue',
+      value: report.overdue,
+      valueTone: report.overdue > 0 ? 'bad' : undefined,
+      delta: computeDelta(
+        report.overdue,
+        previousReport?.overdue,
+        'down-is-good'
+      ),
+    },
+    {
+      key: 'states',
+      label: 'Active states',
+      value: report.byState.length,
+    },
+    {
+      key: 'assignees',
+      label: 'Assignees',
+      value: report.byAssignee.length,
+    },
+  ]
+
+  const metrics = {
+    'work-by-state': buildCountRankedMetric(
+      'work-by-state',
+      toCountEntries(report.byState),
+      { period: report.period }
+    ),
+    'work-by-type': buildCountRankedMetric(
+      'work-by-type',
+      toCountEntries(report.byType),
+      { period: report.period }
+    ),
+    'work-by-assignee': buildCountRankedMetric(
+      'work-by-assignee',
+      toCountEntries(report.byAssignee),
+      { period: report.period }
+    ),
+  } as const
+
   return (
     <div className="flex flex-col gap-4">
-      <Card className="gap-0 py-0">
-        <dl className="grid gap-4 p-[18px] sm:grid-cols-2">
-          <div>
-            <dt className="text-fg-muted text-caption font-medium tracking-wide uppercase">
-              Items
-            </dt>
-            <dd className="text-fg mt-1 text-[22px] leading-none font-medium tabular-nums">
-              {report.total}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-fg-muted text-caption font-medium tracking-wide uppercase">
-              Overdue
-            </dt>
-            <dd className="mt-1 text-[22px] leading-none font-medium tabular-nums">
-              <span className={report.overdue > 0 ? 'text-bad' : 'text-fg'}>
-                {report.overdue}
-              </span>
-            </dd>
-          </div>
-        </dl>
-      </Card>
-      <div className="grid gap-4 lg:grid-cols-3">
-        <CountBreakdown title="By state" rows={report.byState} />
-        <CountBreakdown title="By type" rows={report.byType} />
-        <CountBreakdown title="By assignee" rows={report.byAssignee} />
-      </div>
+      <DashboardKpiStrip items={kpis} label="Work summary" />
+      <Dashboard
+        dashboard={WORK_DASHBOARD}
+        renderTile={(tile, size) => (
+          <DashboardTile title={tile.title}>
+            <RankedList
+              result={metrics[tile.key as keyof typeof metrics]}
+              label={tile.title}
+              size={size}
+              limit={5}
+              emptyMessage="No items"
+            />
+          </DashboardTile>
+        )}
+      />
     </div>
   )
 }

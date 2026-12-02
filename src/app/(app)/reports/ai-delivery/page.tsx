@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 
+import { AiDeliveryCostDashboardData } from '@/features/reports/components/ai-delivery-cost-data'
 import {
   AiDeliveryOverviewData,
   AiDeliveryUsageData,
@@ -9,15 +10,17 @@ import {
   AiDeliveryResultsData,
 } from '@/features/reports/components/ai-delivery-data'
 import { AiDeliveryFilters } from '@/features/reports/components/ai-delivery-filters'
-import { aiDeliveryProjectSchema } from '@/types/reporting'
+import { ReportBreadcrumb } from '@/features/reports/components/report-breadcrumb'
 import { ReportLinks } from '@/features/reports/components/report-links'
 import { ReportPeriodNav } from '@/features/reports/components/report-period-nav'
+import { aiDeliveryProjectSchema } from '@/types/reporting'
 import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { resolvePeriod } from '@/lib/period'
 import { Callout } from '@/design-system/data/callout'
+import { DashboardTileSkeleton } from '@/design-system/data/dashboard-tile'
 import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
 import { Skeleton } from '@/design-system/data/skeleton'
 import { Page } from '@/design-system/layout/page'
@@ -47,6 +50,7 @@ export default async function AiDeliveryPage({ searchParams }: Props) {
   if (!project.success)
     return (
       <Page>
+        <ReportBreadcrumb current="AI runs" />
         <ResourceToolbar title="AI runs" />
         <Callout tone="negative" role="alert" label="Invalid project filter">
           Choose a valid project.
@@ -58,29 +62,38 @@ export default async function AiDeliveryPage({ searchParams }: Props) {
     ...(project.data ? { projectId: project.data } : {}),
   }
 
+  const periodNav = (
+    <ReportPeriodNav
+      basePath={
+        project.data
+          ? `/reports/ai-delivery?projectId=${encodeURIComponent(project.data)}`
+          : '/reports/ai-delivery'
+      }
+      from={period.from}
+      to={period.to}
+    />
+  )
+
   return (
     <Page>
+      <ReportBreadcrumb current="AI runs" period={period} />
       <Suspense
         fallback={
           <ResourceToolbar
             title="AI runs"
             description="Execution, orchestration, and result analytics for the selected period."
+            controls={periodNav}
           />
         }
       >
-        <AiDeliveryFilters orgId={orgId} period={period} />
+        <AiDeliveryFilters
+          orgId={orgId}
+          period={period}
+          periodNav={periodNav}
+        />
       </Suspense>
 
       <div className="flex flex-col gap-5">
-        <ReportPeriodNav
-          basePath={
-            project.data
-              ? `/reports/ai-delivery?projectId=${encodeURIComponent(project.data)}`
-              : '/reports/ai-delivery'
-          }
-          from={period.from}
-          to={period.to}
-        />
         <ReportLinks
           current="ai-delivery"
           period={period}
@@ -92,9 +105,17 @@ export default async function AiDeliveryPage({ searchParams }: Props) {
           submission time. {'Result'}s show their current state. Retry counts
           describe repeated attempts, not quality.
         </p>
+
+        <Suspense fallback={<SectionSkeleton title="Overview" />}>
+          <AiDeliveryOverviewData orgId={orgId} period={period} />
+        </Suspense>
+
+        <Suspense fallback={<DashboardTileSkeleton title="Daily AI usage" />}>
+          <AiDeliveryCostDashboardData orgId={orgId} period={period} />
+        </Suspense>
+
         {(
           [
-            [AiDeliveryOverviewData, 'Overview'],
             [AiDeliveryOrchestrationData, 'Orchestration'],
             [AiDeliveryRetriesData, 'Retries'],
           ] as const

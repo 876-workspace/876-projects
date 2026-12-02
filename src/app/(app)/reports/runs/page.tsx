@@ -3,6 +3,7 @@ import { Suspense } from 'react'
 
 import { ReportLibraryFilters } from '@/features/delivery/components/report-library-filters'
 import { ReportLibraryData } from '@/features/delivery/components/report-library-data'
+import { ReportBreadcrumb } from '@/features/reports/components/report-breadcrumb'
 import {
   requireAppAccess,
   requireProjectsContext,
@@ -10,7 +11,7 @@ import {
 import { Card, CardContent } from '@/design-system/data/card'
 import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
 import { Skeleton } from '@/design-system/data/skeleton'
-import { Page, PageBack } from '@/design-system/layout/page'
+import { Page } from '@/design-system/layout/page'
 
 export const metadata: Metadata = { title: 'Run reports' }
 
@@ -24,7 +25,7 @@ export default async function DeliveryReportLibraryPage({
 
   return (
     <Page>
-      <PageBack href="/reports" label="Reports" />
+      <ReportBreadcrumb current="Run reports" />
       <Suspense
         fallback={
           <ResourceToolbar
@@ -36,11 +37,11 @@ export default async function DeliveryReportLibraryPage({
         <ReportLibraryFilters orgId={orgId} searchParams={searchParams} />
       </Suspense>
       <Card>
-        <CardContent>
+        <CardContent className="px-0">
           <Suspense
             fallback={
               <div
-                className="grid gap-4"
+                className="p-card grid gap-4"
                 aria-label="Loading run reports"
                 aria-hidden="true"
               >

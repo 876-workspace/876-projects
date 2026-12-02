@@ -8,6 +8,7 @@ import {
   type UrlFilterField,
 } from '@/components/patterns/list-filter-menu'
 import { CsvExportLink } from '@/features/reports/components/csv-export-link'
+import { ReportBreadcrumb } from '@/features/reports/components/report-breadcrumb'
 import { ReportLinks } from '@/features/reports/components/report-links'
 import { ReportPeriodNav } from '@/features/reports/components/report-period-nav'
 import { TimeReportData } from '@/features/reports/components/time-report-data'
@@ -73,6 +74,7 @@ export default async function TimeReportPage({ searchParams }: Props) {
 
   return (
     <Page>
+      <ReportBreadcrumb current="Time report" period={period} />
       <ResourceToolbar
         title="Time report"
         description="Billable and non-billable time in the selected period."
@@ -82,6 +84,11 @@ export default async function TimeReportPage({ searchParams }: Props) {
               basePath="/reports/time"
               fields={filterFields}
               values={{ groupBy }}
+            />
+            <ReportPeriodNav
+              basePath={`/reports/time?groupBy=${groupBy}`}
+              from={period.from}
+              to={period.to}
             />
             <CsvExportLink
               href={csvExportHref('time', { period, groupBy })}
@@ -97,11 +104,6 @@ export default async function TimeReportPage({ searchParams }: Props) {
       />
 
       <div className="flex flex-col gap-5">
-        <ReportPeriodNav
-          basePath={`/reports/time?groupBy=${groupBy}`}
-          from={period.from}
-          to={period.to}
-        />
         <ReportLinks current="time" period={period} />
 
         <Suspense
