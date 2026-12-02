@@ -66,7 +66,7 @@ export function MobileNavDropdown({
     <DropdownMenu>
       <DropdownMenuTrigger
         className={cn(
-          'focus-visible:ring-(--projects-focus) hover:bg-hover flex size-9 items-center justify-center rounded-lg transition-colors focus-visible:ring-2 focus-visible:outline-hidden',
+          'focus-visible:ring-(--console-focus) hover:bg-hover flex size-9 items-center justify-center rounded-lg transition-colors focus-visible:ring-2 focus-visible:outline-hidden',
           className
         )}
         aria-label="Open navigation"
@@ -78,7 +78,7 @@ export function MobileNavDropdown({
         {groups.map((group, groupIndex) => (
           <DropdownMenuGroup key={group.label ?? groupIndex}>
             {group.label ? (
-              <DropdownMenuLabel className="text-fg-faint text-tiny font-medium tracking-[0.04em] uppercase">
+              <DropdownMenuLabel className="text-fg-faint text-caption font-medium tracking-[0.04em] uppercase">
                 {group.label}
               </DropdownMenuLabel>
             ) : null}

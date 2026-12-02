@@ -5,7 +5,7 @@ import { IssueCommentsData } from '@/features/projects/components/issue-comments
 import { projects } from '@/lib/clients/projects'
 import { listIssueCommentVisibility } from '@/lib/visibility'
 import { loadMemberLabels } from '@/features/projects/member-labels'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { Callout } from '@/design-system/data/callout'
 
 /**
  * The server half of the comment thread. It sits inside the record's Suspense
@@ -44,10 +44,13 @@ export async function IssueCommentsLoader({
 
   if (result.error) {
     return (
-      <ProjectsNotice
-        title="Comments could not be loaded"
-        description={result.error.message}
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="Comments could not be loaded"
+      >
+        {result.error.message}
+      </Callout>
     )
   }
 

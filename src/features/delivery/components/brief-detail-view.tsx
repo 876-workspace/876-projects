@@ -9,9 +9,8 @@ import type {
   Verification,
 } from '@876/projects/contracts'
 import { Markdown } from '@/components/ui/components/markdown'
-import { StatusChip, type StatusTone } from '@/design-system/data/status-dot'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsSectionHeader } from '@/design-system/primitives/projects-section-header'
+import { Badge } from '@/design-system/primitives/badge'
+import type { StatusTone } from '@/features/projects/status-tones'
 import { formatDate } from '@/features/projects/format-date'
 import { BriefSizeBadge } from '../brief-size-badge'
 import { runLabel } from '../lib/run-label'
@@ -19,6 +18,9 @@ import { BriefRevisionDiff } from './brief-revision-diff'
 import { ExecutionAttribution } from './execution-attribution'
 
 import type { BriefDetailSectionErrors } from '../lib/load-brief-detail'
+import { SectionHeader } from '@/components/patterns/section'
+import { Card } from '@/design-system/data/card'
+import { cn } from '@/lib/utils'
 
 export type BriefDetailViewProps = {
   brief: Brief
@@ -74,8 +76,8 @@ export function BriefDetailView({
   return (
     <div className="flex flex-col gap-8">
       <section aria-label="Overview" className="flex flex-col gap-3">
-        <ProjectsSectionHeader title="Overview" />
-        <ProjectsCard className="flex flex-col gap-4 p-4">
+        <SectionHeader title="Overview" />
+        <Card className="flex flex-col gap-4 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex min-w-0 flex-wrap items-center gap-2">
               <span className="border-line text-fg-muted rounded-full border px-2 py-0.5 text-[0.6875rem] font-medium uppercase">
@@ -89,9 +91,7 @@ export function BriefDetailView({
                 {brief.title}
               </h2>
             </div>
-            <StatusChip tone={briefStatusTone(brief.status)}>
-              {brief.status}
-            </StatusChip>
+            <Badge tone={briefStatusTone(brief.status)}>{brief.status}</Badge>
           </div>
 
           <div className="text-fg-muted text-caption flex flex-wrap gap-x-4 gap-y-1">
@@ -148,7 +148,7 @@ export function BriefDetailView({
           <div className="border-line border-t pt-4">
             <Markdown content={brief.bodyMarkdown} />
           </div>
-        </ProjectsCard>
+        </Card>
       </section>
 
       <section
@@ -156,7 +156,7 @@ export function BriefDetailView({
         aria-label="Revisions"
         className="flex flex-col gap-3"
       >
-        <ProjectsSectionHeader title="Revisions" />
+        <SectionHeader title="Revisions" />
         <BriefRevisionDiff
           revisions={revisions}
           attemptsByRevisionId={attemptsByRevisionId}
@@ -165,22 +165,22 @@ export function BriefDetailView({
       </section>
 
       <section id="notes" aria-label="Notes" className="flex flex-col gap-3">
-        <ProjectsSectionHeader title="Notes" />
+        <SectionHeader title="Notes" />
         {sectionErrors?.notes ? (
-          <ProjectsCard className="p-4">
+          <Card className="p-4">
             <p role="alert" className="text-bad text-small">
               {sectionErrors.notes}
             </p>
-          </ProjectsCard>
+          </Card>
         ) : notes.length === 0 ? (
-          <ProjectsCard className="p-4">
+          <Card className="p-4">
             <p className="text-fg-muted text-small">No notes recorded.</p>
-          </ProjectsCard>
+          </Card>
         ) : (
           <ul aria-label="Brief notes" className="flex flex-col gap-3">
             {notes.map((note) => (
               <li key={note.id}>
-                <ProjectsCard
+                <Card
                   className={
                     note.kind === 'blocker' && !note.resolvedAt
                       ? 'border-bad flex flex-col gap-2 border-2 p-4'
@@ -198,11 +198,9 @@ export function BriefDetailView({
                         </span>
                       ) : null}
                       {note.kind === 'blocker' ? (
-                        <StatusChip
-                          tone={note.resolvedAt ? 'positive' : 'negative'}
-                        >
+                        <Badge tone={note.resolvedAt ? 'positive' : 'negative'}>
                           {note.resolvedAt ? 'Resolved' : 'Unresolved'}
-                        </StatusChip>
+                        </Badge>
                       ) : null}
                     </div>
                     <span className="text-fg-muted text-caption">
@@ -212,7 +210,7 @@ export function BriefDetailView({
                   <div className="text-small text-fg">
                     <Markdown content={note.bodyMarkdown} />
                   </div>
-                </ProjectsCard>
+                </Card>
               </li>
             ))}
           </ul>
@@ -224,39 +222,39 @@ export function BriefDetailView({
         aria-label="Attempts and reports"
         className="flex flex-col gap-3"
       >
-        <ProjectsSectionHeader title="Attempts and reports" />
+        <SectionHeader title="Attempts and reports" />
         {sectionErrors?.reports ? (
-          <ProjectsCard className="p-4">
+          <Card className="p-4">
             <p role="alert" className="text-bad text-small">
               {sectionErrors.reports}
             </p>
-          </ProjectsCard>
+          </Card>
         ) : null}
         {sectionErrors?.executions ? (
-          <ProjectsCard className="p-4">
+          <Card className="p-4">
             <p role="alert" className="text-bad text-small">
               {sectionErrors.executions}
             </p>
-          </ProjectsCard>
+          </Card>
         ) : orderedExecutions.length === 0 ? (
-          <ProjectsCard className="p-4">
+          <Card className="p-4">
             <p className="text-fg-muted text-small">No attempts recorded.</p>
-          </ProjectsCard>
+          </Card>
         ) : (
           <ol aria-label="Brief attempts" className="flex flex-col gap-3">
             {orderedExecutions.map((execution, index) => {
               const pinnedRev =
                 execution.briefRevision ??
                 (execution.briefRevisionId
-                  ? revisionById.get(execution.briefRevisionId)?.revision ??
-                    null
+                  ? (revisionById.get(execution.briefRevisionId)?.revision ??
+                    null)
                   : null)
               const executionReports = reports.filter(
                 (report) => report.executionId === execution.id
               )
               return (
                 <li key={execution.id}>
-                  <ProjectsCard className="flex flex-col gap-3 p-4">
+                  <Card className="flex flex-col gap-3 p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-fg text-small font-medium">
@@ -274,9 +272,9 @@ export function BriefDetailView({
                           {execution.id}
                         </Link>
                       </div>
-                      <StatusChip tone={briefStatusTone(execution.status)}>
+                      <Badge tone={briefStatusTone(execution.status)}>
                         {execution.status}
-                      </StatusChip>
+                      </Badge>
                     </div>
 
                     <ExecutionAttribution execution={execution} />
@@ -318,7 +316,7 @@ export function BriefDetailView({
                         ))}
                       </div>
                     ) : null}
-                  </ProjectsCard>
+                  </Card>
                 </li>
               )
             })}
@@ -326,16 +324,16 @@ export function BriefDetailView({
         )}
 
         {sectionErrors?.checks ? (
-          <ProjectsCard className="p-4">
+          <Card className="p-4">
             <p role="alert" className="text-bad text-small">
               {sectionErrors.checks}
             </p>
-          </ProjectsCard>
+          </Card>
         ) : null}
         {checks.length > 0 ? (
-          <ProjectsCard className="flex flex-col gap-2 p-4">
+          <Card className="flex flex-col gap-2 p-4">
             <h3 className="text-fg text-small font-medium">Checks</h3>
-            <ul className="divide-line flex flex-col divide-y text-small">
+            <ul className="divide-line text-small flex flex-col divide-y">
               {checks.map((check) => (
                 <li
                   key={check.id}
@@ -347,13 +345,17 @@ export function BriefDetailView({
                       <span className="text-fg-muted"> — {check.summary}</span>
                     ) : null}
                   </div>
-                  <StatusChip tone={briefStatusTone(check.status === 'passed' ? 'completed' : check.status)}>
+                  <Badge
+                    tone={briefStatusTone(
+                      check.status === 'passed' ? 'completed' : check.status
+                    )}
+                  >
                     {check.status}
-                  </StatusChip>
+                  </Badge>
                 </li>
               ))}
             </ul>
-          </ProjectsCard>
+          </Card>
         ) : null}
       </section>
     </div>

@@ -8,11 +8,17 @@ import { useState } from 'react'
 import { automationRulesClient } from '@/lib/client'
 import { serviceRuleToUi } from '@/lib/automation-mappers'
 import type { ServiceAutomationRule } from '@/types/automations'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import {
+  Card,
+  CardContent,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
 
 import { ProjectsAutomationRuleList } from './automation-rule-list.js'
+import { Callout } from '@/design-system/data/callout'
+import { Button } from '@/design-system/primitives/button'
 
 type Props = {
   initial: ServiceAutomationRule[]
@@ -70,20 +76,28 @@ export function AutomationRulesManager({ initial, hrefBase }: Props) {
   return (
     <div className="flex flex-col gap-6">
       {error ? (
-        <ProjectsNotice
-          title="Automation rule not updated"
-          description={error.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Automation rule not updated"
+        >
+          {error.message}
+        </Callout>
       ) : null}
-      <ProjectsTableCard
-        title="Automation rules"
-        footer={`${rules.length} rules in this view`}
-      >
-        <ProjectsAutomationRuleList
-          rules={rules.map(serviceRuleToUi)}
-          hrefBase={hrefBase}
-        />
-      </ProjectsTableCard>
+      <Card>
+        <CardHeader>
+          <CardTitle>Automation rules</CardTitle>
+        </CardHeader>
+        <CardContent className="px-0">
+          <ProjectsAutomationRuleList
+            rules={rules.map(serviceRuleToUi)}
+            hrefBase={hrefBase}
+          />
+        </CardContent>
+        <CardFooter className="text-fg-muted text-caption border-t">
+          {`${rules.length} rules in this view`}
+        </CardFooter>
+      </Card>
       {rules.length > 0 ? (
         <section
           aria-label="Manage automation rules"
@@ -101,7 +115,7 @@ export function AutomationRulesManager({ initial, hrefBase }: Props) {
               >
                 {rule.name}
               </Link>
-              <ProjectsButton
+              <Button
                 type="button"
                 variant="secondary"
                 size="sm"
@@ -109,8 +123,8 @@ export function AutomationRulesManager({ initial, hrefBase }: Props) {
                 onClick={() => void toggleRule(rule)}
               >
                 {rule.enabled ? 'Disable' : 'Enable'}
-              </ProjectsButton>
-              <ProjectsButton
+              </Button>
+              <Button
                 type="button"
                 variant="secondary"
                 size="sm"
@@ -118,7 +132,7 @@ export function AutomationRulesManager({ initial, hrefBase }: Props) {
                 onClick={() => void deleteRule(rule)}
               >
                 Delete
-              </ProjectsButton>
+              </Button>
             </div>
           ))}
         </section>

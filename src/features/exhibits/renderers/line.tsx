@@ -24,7 +24,7 @@ export default function LineExhibit({ data }: { data: unknown }) {
         <ResponsiveContainer width="100%" height="100%">
           <LineChart accessibilityLayer={false}>
             <CartesianGrid
-              stroke="var(--projects-border)"
+              stroke="var(--console-border)"
               strokeOpacity={0.45}
               strokeDasharray="3 3"
             />
@@ -67,7 +67,7 @@ export default function LineExhibit({ data }: { data: unknown }) {
                 }))}
                 dataKey="y"
                 name={s.name}
-                stroke={`var(--projects-exhibit-${i + 1})`}
+                stroke={`var(--console-exhibit-${i + 1})`}
                 dot={false}
                 isAnimationActive={false}
               />

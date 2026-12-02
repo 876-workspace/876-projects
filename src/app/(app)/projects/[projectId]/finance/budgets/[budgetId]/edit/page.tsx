@@ -7,34 +7,45 @@ import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
+import {
+  Page,
+  PageBack,
+  PageHeader,
+  PageTitle,
+} from '@/design-system/layout/page'
+import { Skeleton } from '@/design-system/data/skeleton'
 
 export const metadata: Metadata = { title: 'Edit budget' }
 
 type Props = { params: Promise<{ projectId: string; budgetId: string }> }
 
 export default async function EditBudgetPage({ params }: Props) {
-  await requireAppAccess({ module: 'project-finance', permission: 'projects.edit' })
+  await requireAppAccess({
+    module: 'project-finance',
+    permission: 'projects.edit',
+  })
   const { orgId } = await requireProjectsContext()
   const { projectId, budgetId } = await params
+  const financeHref = `/projects/${encodeURIComponent(projectId)}/finance`
 
   return (
-    <div className="projects-page">
-      <ProjectsPageHeader
-        eyebrow={
-          <Link
-            href={`/projects/${encodeURIComponent(projectId)}/finance`}
-            className="hover:text-fg"
-          >
+    <Page>
+      <PageBack href={financeHref} label="Finance" />
+      <PageHeader>
+        <p className="text-fg-muted text-caption font-medium max-md:hidden">
+          <Link href={financeHref} className="hover:text-fg">
             Finance
           </Link>
-        }
-        title="Edit budget"
-      />
-      <Suspense fallback={<ProjectsSkeleton className="h-96 max-w-3xl" />}>
-        <EditBudgetData orgId={orgId} projectId={projectId} budgetId={budgetId} />
+        </p>
+        <PageTitle>Edit budget</PageTitle>
+      </PageHeader>
+      <Suspense fallback={<Skeleton className="h-96 max-w-3xl" />}>
+        <EditBudgetData
+          orgId={orgId}
+          projectId={projectId}
+          budgetId={budgetId}
+        />
       </Suspense>
-    </div>
+    </Page>
   )
 }

@@ -11,12 +11,12 @@ import { loadActivityAgentMap } from '@/features/projects/load-activity-agents'
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { ProjectOverview } from '@/features/projects/overview/project-overview'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { ProjectInitiativeChips } from '@/features/initiatives/project-initiative-chips'
 import { ProjectTabsData } from './project-tabs.js'
 import { ProjectActionsMenu } from '@/features/projects/components/project-actions-menu'
+import { Callout } from '@/design-system/data/callout'
+import { Card, CardContent } from '@/design-system/data/card'
 
 export async function ProjectDetailData({
   orgId,
@@ -57,12 +57,13 @@ export async function ProjectDetailData({
   if (overviewResult.error?.code === 'projects/project-not-found') notFound()
   if (overviewResult.error || !overviewResult.data)
     return (
-      <ProjectsNotice
-        title="The project could not be loaded"
-        description={
-          overviewResult.error?.message ?? 'The project could not be loaded.'
-        }
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="The project could not be loaded"
+      >
+        {overviewResult.error?.message ?? 'The project could not be loaded.'}
+      </Callout>
     )
 
   const overview = overviewResult.data
@@ -100,10 +101,13 @@ export async function ProjectDetailData({
   return (
     <div className="flex min-w-0 flex-col gap-4">
       {enrichmentError ? (
-        <ProjectsNotice
-          title="Some project details could not be loaded"
-          description={enrichmentError.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Some project details could not be loaded"
+        >
+          {enrichmentError.message}
+        </Callout>
       ) : null}
 
       <nav aria-label="Breadcrumb" className="projects-breadcrumb">
@@ -166,11 +170,13 @@ export async function ProjectDetailData({
 
 function SectionSkeleton() {
   return (
-    <ProjectsCard>
-      <div
-        aria-hidden="true"
-        className="bg-fg/[0.06] h-48 animate-pulse rounded-lg motion-reduce:animate-none"
-      />
-    </ProjectsCard>
+    <Card>
+      <CardContent>
+        <div
+          aria-hidden="true"
+          className="bg-fg/[0.06] h-48 animate-pulse rounded-lg motion-reduce:animate-none"
+        />
+      </CardContent>
+    </Card>
   )
 }

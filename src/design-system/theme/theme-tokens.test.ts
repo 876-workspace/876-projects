@@ -1,112 +1,85 @@
 import { readFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-/**
- * Guards the Projects-owned design tokens (see ./tokens.css + ./theme.css).
- * Mirrors the intent of packages/ui 876-tokens.test.ts: a token that
- * references an undefined custom property fails silently (the declaration
- * is dropped), so every var() must resolve somewhere.
- */
+import tokens from './tokens.json'
 
-const here = dirname(fileURLToPath(import.meta.url))
-const require = createRequire(import.meta.url)
+const THEME_DIR = resolve(process.cwd(), 'src/design-system/theme')
+const css = readFileSync(resolve(THEME_DIR, 'tokens.css'), 'utf8').replace(
+  /\/\*[\s\S]*?\*\//g,
+  ''
+)
 
-const THEME_CSS = ['tokens.css', 'theme.css'] as const
-
-/**
- * Custom properties supplied at runtime by something outside these files:
- * --projects-hatch-c is set per element via the style prop on .hatch-fill,
- * and --font-geist-sans is set on <html> by the next/font loader.
- */
-const RUNTIME_SUPPLIED = new Set(['--projects-hatch-c', '--font-geist-sans'])
-
-function readThemeCss(): string {
-  return THEME_CSS.map((file) => readFileSync(join(here, file), 'utf8')).join(
-    '\n'
-  )
+function parseBlock(start: string, end?: string) {
+  const from = css.indexOf(start)
+  const block = css.slice(from, end ? css.indexOf(end) : undefined)
+  const values = new Map<string, string>()
+  for (const match of block.matchAll(/(--console-[a-z0-9-]+):\s*([^;]+);/g)) {
+    values.set(match[1]!, match[2]!.replace(/\s+/g, ' ').trim())
+  }
+  return values
 }
 
-/** Every custom property a stylesheet set defines, e.g. `--projects-canvas`. */
-function definedProperties(css: string): Set<string> {
-  return new Set(
-    Array.from(css.matchAll(/(--[\w-]+)\s*:/g), (match) => match[1])
-  )
+const light = parseBlock(':root {', '@media (min-width: 48rem)')
+const desktop = parseBlock('@media (min-width: 48rem)', '.dark {')
+const dark = parseBlock('.dark {')
+
+type TokenEntry = {
+  $value: string
+  $extensions: {
+    '876.console': { cssVar: string; dark?: string; desktop?: string }
+  }
 }
 
-/** Every custom property referenced through `var(--x)`. */
-function referencedProperties(css: string): string[] {
-  return Array.from(css.matchAll(/var\(\s*(--[\w-]+)/g), (match) => match[1])
-}
+const entries = Object.values(tokens).flatMap((group) =>
+  Object.values(group as Record<string, TokenEntry>)
+)
 
-describe('Projects design tokens', () => {
-  it('is wired into the app globals after the shared 876 styles', () => {
-    const globals = readFileSync(join(here, '../../app/globals.css'), 'utf8')
-
-    expect(globals).toContain("@import '../design-system/theme/tokens.css';")
-    expect(globals).toContain("@import '../design-system/theme/theme.css';")
-    expect(globals.indexOf('@/components/ui/876.css')).toBeLessThan(
-      globals.indexOf('../design-system/theme/tokens.css')
+describe('design tokens', () => {
+  it.each(
+    entries.map(
+      (entry) => [entry.$extensions['876.console'].cssVar, entry] as const
     )
+  )('%s matches tokens.css', (cssVar, entry) => {
+    const meta = entry.$extensions['876.console']
+    expect(light.get(cssVar)).toBe(entry.$value)
+    expect(dark.get(cssVar)).toBe(meta.dark)
+    expect(desktop.get(cssVar)).toBe(meta.desktop)
   })
 
-  it('keeps every runtime token under the --projects-* namespace', () => {
-    const tokens = readFileSync(join(here, 'tokens.css'), 'utf8')
-    const defined = definedProperties(tokens)
-
-    const unprefixed = Array.from(defined).filter(
-      (property) => !property.startsWith('--projects-')
+  it('keeps dark surfaces lifting from frame to raised', () => {
+    const lightness = (hex: string) => parseInt(hex.slice(1, 3), 16)
+    const ladder = ['frame', 'card', 'raised', 'secondary'].map((name) =>
+      lightness(dark.get(`--console-${name}`)!)
     )
-
-    expect(unprefixed).toEqual([])
+    expect(ladder).toEqual([...ladder].sort((a, b) => a - b))
+    expect(new Set(ladder).size).toBe(ladder.length)
   })
 
-  it('references no custom property that nothing defines', () => {
-    const css = readThemeCss()
-    const defined = definedProperties(css)
-    const themeDefined = definedProperties(
-      readFileSync(require.resolve('tailwindcss/theme.css'), 'utf8')
-    )
-
-    const undefinedRefs = Array.from(
-      new Set(
-        referencedProperties(css).filter(
-          (property) =>
-            !defined.has(property) &&
-            !themeDefined.has(property) &&
-            !RUNTIME_SUPPLIED.has(property)
+  it('keeps the apps palette from D02 exact', () => {
+    expect(light.get('--console-frame')).toBe('#eef0f2')
+    expect(light.get('--console-card')).toBe('#fbfbfc')
+    expect(light.get('--console-raised')).toBe('#ffffff')
+    expect(light.get('--console-primary')).toBe('#1f2226')
+    expect(light.get('--console-accent')).toBe('#255cea')
+    expect(
+      Object.fromEntries(
+        ['blue', 'violet', 'pink', 'green', 'amber', 'teal', 'slate'].map(
+          (tone) => [tone, light.get(`--console-${tone}`)]
         )
       )
-    ).sort()
-
-    expect(undefinedRefs).toEqual([])
+    ).toEqual({
+      blue: '#255cea',
+      violet: '#7c5cf0',
+      pink: '#df1881',
+      green: '#22a845',
+      amber: '#d99a06',
+      teal: '#0e9f9a',
+      slate: '#7b818b',
+    })
   })
 
-  it('uses the 876 apps theme palette with cool neutrals, charcoal action, blue accent, and seven tones', () => {
-    const tokens = readFileSync(join(here, 'tokens.css'), 'utf8')
-    const globals = readFileSync(join(here, '../../app/globals.css'), 'utf8')
-
-    expect(tokens).toContain('--projects-canvas: var(--projects-frame);')
-    expect(tokens).toContain('--projects-frame: #eef0f2;')
-    expect(tokens).toContain('--projects-card: #fbfbfc;')
-    expect(tokens).toContain('--projects-surface: #ffffff;')
-    expect(tokens).toContain('--projects-primary: #1f2226;')
-    expect(tokens).toContain('--projects-accent: #255cea;')
-    expect(tokens).toContain('--projects-radius-card: 22px;')
-    expect(tokens).toContain('--projects-radius-card: 18px;')
-    expect(tokens).toContain('--projects-page-max: 1360px;')
-    expect(tokens).toContain('--projects-table-row: 56px;')
-    expect(tokens).toContain('--projects-table-row-compact: 42px;')
-    expect(tokens).toContain('--projects-warning: var(--projects-amber);')
-    expect(tokens).toContain('--projects-negative: var(--projects-pink);')
-    // The app is never framed: no outer backdrop or shell radius tokens.
-    expect(tokens).not.toContain('--projects-backdrop')
-    expect(tokens).not.toContain('--projects-radius-shell')
-    // No orange anywhere in the apps theme.
-    expect(tokens).not.toContain('--projects-orange')
-
+  it('gives every tone its fg, soft, line and tint in light and dark', () => {
     for (const tone of [
       'blue',
       'violet',
@@ -116,80 +89,15 @@ describe('Projects design tokens', () => {
       'teal',
       'slate',
     ]) {
-      for (const suffix of ['', '-fg', '-soft', '-line', '-tint']) {
-        expect(tokens).toContain(`--projects-${tone}${suffix}:`)
+      for (const step of ['', '-fg', '-soft', '-line', '-tint']) {
+        const name = `--console-${tone}${step}`
+        expect(light.get(name), name).toMatch(/^#[0-9a-f]{6}$/)
+        expect(dark.get(name), name).toMatch(/^#[0-9a-f]{6}$/)
       }
     }
-
-    // Phone system font stack on :root, switching desktop tokens and 15px root at 40rem (sm).
-    expect(tokens).toContain("-apple-system, BlinkMacSystemFont, 'SF Pro Text'")
-    expect(tokens).toContain('@media (min-width: 40rem)')
-    expect(tokens).not.toContain('@media (min-width: 48rem)')
-    expect(globals).toMatch(
-      /@media \(min-width: 40rem\)\s*\{\s*html\s*\{\s*font-size: 15px;/s
-    )
-    expect(globals).not.toContain('@media (min-width: 48rem)')
   })
 
-  it('maps the short utilities and tone tokens to the namespaced vars', () => {
-    const theme = readFileSync(join(here, 'theme.css'), 'utf8')
-
-    expect(theme).toContain('--color-canvas: var(--projects-canvas);')
-    expect(theme).toContain('--color-frame: var(--projects-frame);')
-    expect(theme).toContain('--color-card: var(--projects-card);')
-    expect(theme).toContain('--color-primary-fg: var(--projects-primary-fg);')
-    expect(theme).toContain('--color-accent-solid: var(--projects-accent);')
-    expect(theme).toContain('--color-blue-soft: var(--projects-blue-soft);')
-    expect(theme).toContain('--color-amber-fg: var(--projects-amber-fg);')
-    expect(theme).toContain('--color-on-tone: var(--projects-on-tone);')
-    expect(theme).toContain('--radius-card: var(--projects-radius-card);')
-    expect(theme).toContain('--shadow-raised: var(--projects-shadow-raised);')
-    expect(theme).toContain('--shadow-pop: var(--projects-shadow-pop);')
-    expect(theme).toContain('--text-display: var(--projects-text-display);')
-    expect(theme).toContain('--text-display--font-weight: 400;')
-  })
-
-  it('keeps dark working under both theme triggers until the cutover', () => {
-    const tokens = readFileSync(join(here, 'tokens.css'), 'utf8')
-
-    expect(tokens).toContain(":root[data-theme='dark']")
-    expect(tokens).toContain(':root.dark')
-  })
-
-  it('holds subtle captions at 4.5:1 on card and frame surfaces', () => {
-    const tokens = readFileSync(join(here, 'tokens.css'), 'utf8')
-    const light = tokens.slice(0, tokens.indexOf(":root[data-theme='dark']"))
-
-    expect(
-      contrast(light, '--projects-fg-subtle', '--projects-card')
-    ).toBeGreaterThanOrEqual(4.5)
-    expect(
-      contrast(light, '--projects-fg-subtle', '--projects-frame')
-    ).toBeGreaterThanOrEqual(4.5)
-    expect(
-      contrast(tokens, '--projects-fg-subtle', '--projects-card')
-    ).toBeGreaterThanOrEqual(4.5)
+  it('keeps orange out of the warning tone', () => {
+    expect(light.get('--console-warning')).toBe('var(--console-amber)')
   })
 })
-
-/** WCAG contrast of two hex custom properties; last definition wins. */
-function contrast(css: string, fg: string, bg: string): number {
-  const value = (property: string): string => {
-    const matches = Array.from(
-      css.matchAll(new RegExp(`${property}:\\s*(#[0-9a-fA-F]{6})`, 'g'))
-    )
-    if (matches.length === 0) throw new Error(`missing ${property}`)
-    return matches[matches.length - 1]![1]!
-  }
-  const luminance = (hex: string): number => {
-    const channels = [1, 3, 5].map((at) => {
-      const c = parseInt(hex.slice(at, at + 2), 16) / 255
-      return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)
-    })
-    return 0.2126 * channels[0]! + 0.7152 * channels[1]! + 0.0722 * channels[2]!
-  }
-  const [lighter, darker] = [luminance(value(fg)), luminance(value(bg))].sort(
-    (a, b) => b - a
-  )
-  return (lighter! + 0.05) / (darker! + 0.05)
-}

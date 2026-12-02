@@ -3,9 +3,15 @@ import type { WorkloadReport } from '@/features/reports/types'
 import { formatDuration } from '@/features/reports/format-duration'
 
 import {
-  ProjectsTable,
-  ProjectsTableEmpty,
-} from '@/design-system/data/projects-table'
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/design-system/data/table'
+import { Empty, EmptyHeader, EmptyTitle } from '@/design-system/data/empty'
 
 export type WorkloadTableProps = {
   report: WorkloadReport
@@ -13,49 +19,56 @@ export type WorkloadTableProps = {
 
 export function WorkloadTable({ report }: WorkloadTableProps) {
   return (
-    <div className="ds-table-wrap min-w-0">
-      <ProjectsTable
-        caption="Workload by member"
-        columns={[
-          { key: 'member', header: 'Member' },
-          { key: 'assigned', header: 'Assigned', className: 'text-right' },
-          { key: 'planned', header: 'Planned', className: 'text-right' },
-          { key: 'logged', header: 'Logged', className: 'text-right' },
-          { key: 'capacity', header: 'Capacity', className: 'text-right' },
-          {
-            key: 'utilisation',
-            header: 'Utilisation',
-            className: 'text-right',
-          },
-        ]}
-      >
+    <Table>
+      <TableCaption className="sr-only">Workload by member</TableCaption>
+      <TableHeader>
+        <TableRow>
+          <TableHead>Member</TableHead>
+          <TableHead className="text-right">Assigned</TableHead>
+          <TableHead className="text-right">Planned</TableHead>
+          <TableHead className="text-right">Logged</TableHead>
+          <TableHead className="text-right">Capacity</TableHead>
+          <TableHead className="text-right">Utilisation</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
         {report.data.length === 0 ? (
-          <ProjectsTableEmpty colSpan={6} title="No assigned work" />
+          <TableRow>
+            <TableCell colSpan={6} className="py-8">
+              <Empty>
+                <EmptyHeader>
+                  <EmptyTitle>No assigned work</EmptyTitle>
+                </EmptyHeader>
+              </Empty>
+            </TableCell>
+          </TableRow>
         ) : (
           report.data.map((row) => {
             const overCapacity =
               row.utilisationPercent !== null && row.utilisationPercent > 100
 
             return (
-              <tr key={row.userId}>
-                <td className="text-fg font-medium">{row.label}</td>
-                <td className="text-right tabular-nums">
+              <TableRow key={row.userId}>
+                <TableCell className="text-fg font-medium">
+                  {row.label}
+                </TableCell>
+                <TableCell className="text-right tabular-nums">
                   {row.assignedOpenItems}
-                </td>
-                <td className="text-right tabular-nums">
+                </TableCell>
+                <TableCell className="text-right tabular-nums">
                   {formatDuration(row.plannedMinutes)}
-                </td>
-                <td className="text-right tabular-nums">
+                </TableCell>
+                <TableCell className="text-right tabular-nums">
                   {formatDuration(row.loggedMinutes)}
-                </td>
-                <td className="text-right tabular-nums">
+                </TableCell>
+                <TableCell className="text-right tabular-nums">
                   {row.capacityMinutes === null ? (
                     <span className="text-fg-muted">—</span>
                   ) : (
                     formatDuration(row.capacityMinutes)
                   )}
-                </td>
-                <td className="text-right tabular-nums">
+                </TableCell>
+                <TableCell className="text-right tabular-nums">
                   {row.utilisationPercent === null ? (
                     <span className="text-fg-muted">No capacity</span>
                   ) : (
@@ -67,12 +80,12 @@ export function WorkloadTable({ report }: WorkloadTableProps) {
                       {`${Math.round(row.utilisationPercent)}%`}
                     </span>
                   )}
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             )
           })
         )}
-      </ProjectsTable>
-    </div>
+      </TableBody>
+    </Table>
   )
 }

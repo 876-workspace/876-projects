@@ -5,7 +5,11 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { blankUiRule } from '@/lib/automation-mappers'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import {
+  PageBack,
+  PageHeader,
+  PageTitle,
+} from '@/design-system/layout/page'
 
 import { AutomationRuleForm } from '../_components/automation-rule-form.js'
 
@@ -20,12 +24,15 @@ export default async function NewAutomationRulePage() {
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <p className="projects-eyebrow">
+      <PageBack href="/settings/automation" label="Automation rules" />
+      <p className="text-fg-muted text-caption font-medium max-md:hidden">
         <Link href="/settings/automation" className="hover:text-fg">
           Automation rules
         </Link>
       </p>
-      <ProjectsPageHeader title="New rule" />
+      <PageHeader>
+        <PageTitle>New rule</PageTitle>
+      </PageHeader>
       <AutomationRuleForm mode="create" initial={blankUiRule()} />
     </div>
   )

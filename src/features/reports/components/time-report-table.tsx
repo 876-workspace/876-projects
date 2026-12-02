@@ -3,9 +3,16 @@ import type { TimeReport, TimeReportRow } from '@/features/reports/types'
 import { formatDuration } from '@/features/reports/format-duration'
 
 import {
-  ProjectsTable,
-  ProjectsTableEmpty,
-} from '@/design-system/data/projects-table'
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableFooter,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/design-system/data/table'
+import { Empty, EmptyHeader, EmptyTitle } from '@/design-system/data/empty'
 
 export type TimeReportTableProps = {
   report: TimeReport
@@ -31,55 +38,60 @@ export function TimeReportTable({ report }: TimeReportTableProps) {
   const sum = totals(report.data)
 
   return (
-    <div className="ds-table-wrap min-w-0">
-      <ProjectsTable
-        caption="Time by group"
-        columns={[
-          { key: 'group', header: GROUP_LABEL[report.groupBy] },
-          { key: 'billable', header: 'Billable', className: 'text-right' },
-          {
-            key: 'non-billable',
-            header: 'Non-billable',
-            className: 'text-right',
-          },
-          { key: 'total', header: 'Total', className: 'text-right' },
-        ]}
-        footer={
-          report.data.length === 0 ? undefined : (
-            <tr>
-              <td className="text-fg font-medium">Total</td>
-              <td className="text-right font-medium tabular-nums">
-                {formatDuration(sum.billableMinutes)}
-              </td>
-              <td className="text-right font-medium tabular-nums">
-                {formatDuration(sum.nonBillableMinutes)}
-              </td>
-              <td className="text-right font-medium tabular-nums">
-                {formatDuration(sum.billableMinutes + sum.nonBillableMinutes)}
-              </td>
-            </tr>
-          )
-        }
-      >
+    <Table>
+      <TableCaption className="sr-only">Time by group</TableCaption>
+      <TableHeader>
+        <TableRow>
+          <TableHead>{GROUP_LABEL[report.groupBy]}</TableHead>
+          <TableHead className="text-right">Billable</TableHead>
+          <TableHead className="text-right">Non-billable</TableHead>
+          <TableHead className="text-right">Total</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
         {report.data.length === 0 ? (
-          <ProjectsTableEmpty colSpan={4} title="No time logged" />
+          <TableRow>
+            <TableCell colSpan={4} className="py-8">
+              <Empty>
+                <EmptyHeader>
+                  <EmptyTitle>No time logged</EmptyTitle>
+                </EmptyHeader>
+              </Empty>
+            </TableCell>
+          </TableRow>
         ) : (
           report.data.map((row) => (
-            <tr key={row.key}>
-              <td className="text-fg font-medium">{row.label}</td>
-              <td className="text-right tabular-nums">
+            <TableRow key={row.key}>
+              <TableCell className="text-fg font-medium">{row.label}</TableCell>
+              <TableCell className="text-right tabular-nums">
                 {formatDuration(row.billableMinutes)}
-              </td>
-              <td className="text-right tabular-nums">
+              </TableCell>
+              <TableCell className="text-right tabular-nums">
                 {formatDuration(row.nonBillableMinutes)}
-              </td>
-              <td className="text-right tabular-nums">
+              </TableCell>
+              <TableCell className="text-right tabular-nums">
                 {formatDuration(row.billableMinutes + row.nonBillableMinutes)}
-              </td>
-            </tr>
+              </TableCell>
+            </TableRow>
           ))
         )}
-      </ProjectsTable>
-    </div>
+      </TableBody>
+      {report.data.length > 0 ? (
+        <TableFooter>
+          <TableRow>
+            <TableCell className="text-fg font-medium">Total</TableCell>
+            <TableCell className="text-right font-medium tabular-nums">
+              {formatDuration(sum.billableMinutes)}
+            </TableCell>
+            <TableCell className="text-right font-medium tabular-nums">
+              {formatDuration(sum.nonBillableMinutes)}
+            </TableCell>
+            <TableCell className="text-right font-medium tabular-nums">
+              {formatDuration(sum.billableMinutes + sum.nonBillableMinutes)}
+            </TableCell>
+          </TableRow>
+        </TableFooter>
+      ) : null}
+    </Table>
   )
 }

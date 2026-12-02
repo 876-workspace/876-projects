@@ -4,7 +4,7 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
 
 export const metadata = { title: 'Work item types' }
 
@@ -13,8 +13,8 @@ export default async function WorkItemTypesPage() {
   const { orgId } = await requireProjectsContext()
   const result = await projects.workItemTypes.list(orgId)
   return (
-    <div className="flex min-w-0 flex-col gap-4">
-      <ProjectsPageHeader
+    <div className="flex min-w-0 flex-col">
+      <ResourceToolbar
         title="Work item types"
         description="The kinds of work this workspace tracks."
       />

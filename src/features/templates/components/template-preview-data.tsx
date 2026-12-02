@@ -1,9 +1,9 @@
 import type { TemplateIncludeFlags } from '@876/projects/contracts'
 
 import { projects } from '@/lib/clients/projects'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { ProjectsTemplatePreviewTable } from './template-preview-table.js'
+import { Callout } from '@/design-system/data/callout'
 
 export async function TemplatePreviewData({
   orgId,
@@ -23,10 +23,13 @@ export async function TemplatePreviewData({
 
   if (result.error || !result.data)
     return (
-      <ProjectsNotice
-        title="The preview could not be built"
-        description={result.error?.message ?? 'The preview could not be built.'}
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="The preview could not be built"
+      >
+        {result.error?.message ?? 'The preview could not be built.'}
+      </Callout>
     )
 
   return <ProjectsTemplatePreviewTable preview={result.data} />

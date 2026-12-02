@@ -16,6 +16,7 @@ vi.mock('next/navigation', () => ({
     replace: mocks.replace,
     refresh: mocks.refresh,
   }),
+  usePathname: () => '/projects',
   useSearchParams: () => new URLSearchParams(mocks.search),
 }))
 
@@ -86,8 +87,10 @@ describe('ProjectsPortfolioView search and filter navigation', () => {
     }
   })
 
-  it('keeps router.push for explicit filter select and chip changes', () => {
+  it('opens the single Filter menu and keeps router.push for select and signal filter changes', () => {
     renderPortfolio('q=console')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Filter' }))
 
     fireEvent.change(screen.getByLabelText('Status'), {
       target: { value: 'paused' },
@@ -95,7 +98,7 @@ describe('ProjectsPortfolioView search and filter navigation', () => {
     expect(mocks.push).toHaveBeenCalledWith('/projects?q=console&status=paused')
     expect(mocks.replace).not.toHaveBeenCalled()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Overdue' }))
+    fireEvent.click(screen.getByLabelText('Overdue'))
     expect(mocks.push).toHaveBeenCalledWith('/projects?q=console&overdue=true')
     expect(mocks.replace).not.toHaveBeenCalled()
   })

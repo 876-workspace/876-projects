@@ -1,15 +1,15 @@
 'use client'
 
-import type { Issue, IssueTemplate, Project, WorkflowState } from '@876/projects/contracts'
+import type {
+  Issue,
+  IssueTemplate,
+  Project,
+  WorkflowState,
+} from '@876/projects/contracts'
 import { MarkdownEditor } from '@/components/ui/components/markdown-editor'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 import { issuesClient } from '@/lib/client'
-import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { IssueTemplatePicker } from './issue-template-picker.js'
 import {
   currentIssueRevision,
@@ -17,6 +17,11 @@ import {
   projectMoveIsLossless,
   recordIssueRevision,
 } from './issue-property-mutation'
+import { Callout } from '@/design-system/data/callout'
+import { FormRow } from '@/design-system/forms/form-row'
+import { Input } from '@/design-system/forms/input'
+import { NativeSelect } from '@/design-system/forms/native-select'
+import { Button } from '@/design-system/primitives/button'
 
 type Props = {
   issue?: Issue
@@ -62,7 +67,10 @@ export function IssueCoreForm({
     // Prefill so the explicit values the form sends match the template.
     if (defaults.description) setDescription(defaults.description)
     if (defaults.priority) setPriority(defaults.priority)
-    if (defaults.stateKey && workflowStates.some((s) => s.key === defaults.stateKey))
+    if (
+      defaults.stateKey &&
+      workflowStates.some((s) => s.key === defaults.stateKey)
+    )
       setStatus(defaults.stateKey)
     if (defaults.assigneeUserId) setAssignee(defaults.assigneeUserId)
     if (defaults.projectId && projects.some((p) => p.id === defaults.projectId))
@@ -141,24 +149,27 @@ export function IssueCoreForm({
       aria-label={issue ? 'Edit issue' : 'Create issue'}
     >
       {error ? (
-        <ProjectsNotice
-          title="The issue could not be saved"
-          description={error}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="The issue could not be saved"
+        >
+          {error}
+        </Callout>
       ) : null}
       {issue ? null : (
         <IssueTemplatePicker value={templateId} onSelect={applyTemplate} />
       )}
-      <ProjectsFormRow label="Title" htmlFor="issue-title">
-        <ProjectsInput
+      <FormRow label="Title" htmlFor="issue-title">
+        <Input
           id="issue-title"
           required
           maxLength={300}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
         />
-      </ProjectsFormRow>
-      <ProjectsFormRow label="Description" htmlFor="issue-description">
+      </FormRow>
+      <FormRow label="Description" htmlFor="issue-description">
         <MarkdownEditor
           id="issue-description"
           name="description"
@@ -166,9 +177,9 @@ export function IssueCoreForm({
           onValueChange={setDescription}
           placeholder="Describe the issue in Markdown…"
         />
-      </ProjectsFormRow>
-      <ProjectsFormRow label="Project" htmlFor="issue-project">
-        <ProjectsNativeSelect
+      </FormRow>
+      <FormRow label="Project" htmlFor="issue-project">
+        <NativeSelect
           id="issue-project"
           value={projectId}
           onChange={(e) => setProjectId(e.target.value)}
@@ -179,10 +190,10 @@ export function IssueCoreForm({
               {project.name}
             </option>
           ))}
-        </ProjectsNativeSelect>
-      </ProjectsFormRow>
-      <ProjectsFormRow label="Status" htmlFor="issue-status">
-        <ProjectsNativeSelect
+        </NativeSelect>
+      </FormRow>
+      <FormRow label="Status" htmlFor="issue-status">
+        <NativeSelect
           id="issue-status"
           value={status}
           onChange={(e) => setStatus(e.target.value)}
@@ -192,10 +203,10 @@ export function IssueCoreForm({
               {state.name}
             </option>
           ))}
-        </ProjectsNativeSelect>
-      </ProjectsFormRow>
-      <ProjectsFormRow label="Priority" htmlFor="issue-priority">
-        <ProjectsNativeSelect
+        </NativeSelect>
+      </FormRow>
+      <FormRow label="Priority" htmlFor="issue-priority">
+        <NativeSelect
           id="issue-priority"
           value={priority}
           onChange={(e) => setPriority(e.target.value as Issue['priority'])}
@@ -205,10 +216,10 @@ export function IssueCoreForm({
           <option value="medium">Medium</option>
           <option value="low">Low</option>
           <option value="none">No priority</option>
-        </ProjectsNativeSelect>
-      </ProjectsFormRow>
-      <ProjectsFormRow label="Assignee" htmlFor="issue-assignee">
-        <ProjectsNativeSelect
+        </NativeSelect>
+      </FormRow>
+      <FormRow label="Assignee" htmlFor="issue-assignee">
+        <NativeSelect
           id="issue-assignee"
           value={assigneeUserId}
           onChange={(e) => setAssignee(e.target.value)}
@@ -219,19 +230,19 @@ export function IssueCoreForm({
               {member.label}
             </option>
           ))}
-        </ProjectsNativeSelect>
-      </ProjectsFormRow>
-      <ProjectsFormRow label="Due date" htmlFor="issue-due-date">
-        <ProjectsInput
+        </NativeSelect>
+      </FormRow>
+      <FormRow label="Due date" htmlFor="issue-due-date">
+        <Input
           id="issue-due-date"
           type="date"
           value={dueDate}
           onChange={(e) => setDueDate(e.target.value)}
         />
-      </ProjectsFormRow>
-      <ProjectsButton type="submit" disabled={saving || !title.trim()}>
+      </FormRow>
+      <Button type="submit" disabled={saving || !title.trim()}>
         {saving ? 'Saving…' : issue ? 'Save issue' : 'Create issue'}
-      </ProjectsButton>
+      </Button>
     </form>
   )
 }

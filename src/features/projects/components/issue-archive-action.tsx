@@ -1,8 +1,8 @@
 'use client'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { Callout } from '@/design-system/data/callout'
+import { Button } from '@/design-system/primitives/button'
 
 export function IssueArchiveAction({
   identifier,
@@ -39,14 +39,17 @@ export function IssueArchiveAction({
   return (
     <div className="mb-4 space-y-2">
       {error ? (
-        <ProjectsNotice
-          title="The issue could not be updated"
-          description={error}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="The issue could not be updated"
+        >
+          {error}
+        </Callout>
       ) : null}
-      <ProjectsButton variant="secondary" disabled={saving} onClick={mutate}>
+      <Button variant="secondary" disabled={saving} onClick={mutate}>
         {saving ? 'Saving…' : archived ? 'Restore issue' : 'Archive issue'}
-      </ProjectsButton>
+      </Button>
     </div>
   )
 }

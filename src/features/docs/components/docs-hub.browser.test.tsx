@@ -119,7 +119,7 @@ describe('Docs hub in Chromium (desktop & phone, light & dark)', () => {
         canMaintain: false,
       })
       render(
-        <main className="projects-page bg-frame text-fg min-h-screen p-4 sm:p-6">
+        <main className="bg-frame text-fg flex min-h-screen flex-col gap-[var(--console-page-gap)] p-4 sm:p-6">
           <h1 className="text-fg text-[22px] font-semibold tracking-tight">
             Docs
           </h1>
@@ -168,7 +168,7 @@ describe('Docs hub in Chromium (desktop & phone, light & dark)', () => {
         canMaintain: true,
       })
       render(
-        <main className="projects-page bg-frame text-fg min-h-screen p-4 sm:p-6">
+        <main className="bg-frame text-fg flex min-h-screen flex-col gap-[var(--console-page-gap)] p-4 sm:p-6">
           <h1 className="text-fg text-[22px] font-semibold tracking-tight">
             Docs
           </h1>

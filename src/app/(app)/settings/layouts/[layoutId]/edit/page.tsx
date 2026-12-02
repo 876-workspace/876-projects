@@ -8,8 +8,12 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { availableLayoutFields } from '@/lib/layout-available-fields'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import {
+  PageBack,
+  PageHeader,
+  PageTitle,
+} from '@/design-system/layout/page'
+import { Callout } from '@/design-system/data/callout'
 
 export const metadata = { title: 'Edit layout' }
 
@@ -34,17 +38,19 @@ export default async function EditLayoutPage({ params }: Props) {
   if (layout.error || !layout.data)
     return (
       <div className="flex min-w-0 flex-col gap-4">
-        <p className="projects-eyebrow">
+        <PageBack href="/settings/layouts" label="Layouts" />
+        <p className="text-fg-muted text-caption font-medium max-md:hidden">
           <Link href="/settings/layouts" className="hover:text-fg">
             Layouts
           </Link>
         </p>
-        <ProjectsNotice
-          title="The layout could not be loaded"
-          description={
-            layout.error?.message ?? 'The layout could not be loaded.'
-          }
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="The layout could not be loaded"
+        >
+          {layout.error?.message ?? 'The layout could not be loaded.'}
+        </Callout>
       </div>
     )
 
@@ -56,17 +62,23 @@ export default async function EditLayoutPage({ params }: Props) {
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <p className="projects-eyebrow">
+      <PageBack href="/settings/layouts" label="Layouts" />
+      <p className="text-fg-muted text-caption font-medium max-md:hidden">
         <Link href="/settings/layouts" className="hover:text-fg">
           Layouts
         </Link>
       </p>
-      <ProjectsPageHeader title="Edit layout" />
+      <PageHeader>
+        <PageTitle>Edit layout</PageTitle>
+      </PageHeader>
       {loadError ? (
-        <ProjectsNotice
-          title="Some layout options could not be loaded"
-          description={loadError.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Some layout options could not be loaded"
+        >
+          {loadError.message}
+        </Callout>
       ) : null}
       <LayoutForm
         mode="edit"

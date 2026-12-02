@@ -23,7 +23,7 @@ import {
   GroupedList,
   GroupedListRow,
   GroupedListSection,
-} from './grouped-list.js'
+} from '@/design-system/navigation/grouped-list'
 import { DestinationTile } from './nav-icons.js'
 import { ThemeToggle } from './theme-toggle.js'
 
@@ -136,11 +136,11 @@ export function AccountSheet({
       <BottomSheetContent
         full
         closeClassName="bg-on-tone/20 text-on-tone hover:bg-on-tone/30"
-        className="pb-[calc(var(--projects-phone-safe-bottom)+24px)]"
+        className="pb-[calc(var(--console-safe-bottom)+24px)]"
       >
         <header
           data-slot="account-sheet-header"
-          className="projects-account-header text-on-tone flex flex-col items-center gap-1 px-6 pt-12 pb-10 text-center"
+          className="ds-account-header text-on-tone flex flex-col items-center gap-1 px-6 pt-12 pb-10 text-center"
         >
           <Avatar className="ring-on-tone/40 mb-2 size-20 ring-2 after:border-0">
             {user.avatar ? <AvatarImage src={user.avatar} alt="" /> : null}

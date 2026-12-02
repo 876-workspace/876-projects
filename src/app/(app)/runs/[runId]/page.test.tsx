@@ -41,12 +41,9 @@ describe('Delivery Run route', () => {
         params: props.params,
       })
     )
-    expect(
-      screen.getByRole('heading', { name: 'Run' })
-    ).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Issues' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Back to Runs' })).toHaveAttribute(
       'href',
-      '/issues'
+      '/runs'
     )
   })
   it('does not resolve data after access is denied', async () => {

@@ -1,73 +1,33 @@
-/** @vitest-environment jsdom */
 import '@testing-library/jest-dom/vitest'
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { HatchBar, VerificationBar } from './hatch-bar.js'
+import { HatchBar } from './hatch-bar'
 
 afterEach(cleanup)
 
 describe('HatchBar', () => {
-  it('sizes the fill to the value proportion', () => {
-    const { container } = render(<HatchBar value={25} max={100} />)
-
-    expect(container.querySelector('.hatch-fill')).toHaveStyle({ width: '25%' })
-  })
-
-  it('clamps out-of-range values to the track', () => {
-    const { container, rerender } = render(<HatchBar value={140} max={100} />)
-
-    expect(container.querySelector('.hatch-fill')).toHaveStyle({
-      width: '100%',
-    })
-
-    rerender(<HatchBar value={-4} max={100} />)
-    expect(container.querySelector('.hatch-fill')).toHaveStyle({ width: '0%' })
-  })
-
-  it('announces the value as a progressbar when labeled', () => {
-    render(<HatchBar value={30} max={60} label="Goal progress" />)
-
-    expect(
-      screen.getByRole('progressbar', { name: 'Goal progress' })
-    ).toHaveAttribute('aria-valuenow', '50')
-  })
-
-  it('paints the fill in the state color', () => {
-    const { container } = render(<HatchBar value={10} tone="positive" />)
-
-    expect(
-      container.querySelector('.hatch-fill')?.getAttribute('style')
-    ).toContain('--projects-hatch-c: var(--projects-positive)')
-  })
-
-  it('marks the target position', () => {
-    const { container } = render(<HatchBar value={10} max={100} target={75} />)
-
-    expect(container.querySelector('.hatch-target')).toHaveStyle({
-      left: '75%',
-    })
-  })
-})
-
-describe('VerificationBar', () => {
-  it('segments the track in state order', () => {
+  it('renders a meter clamped to 0..100 with a hatched bar and optional target marker', () => {
     const { container } = render(
-      <VerificationBar passed={2} failed={1} pending={1} skipped={0} />
+      <HatchBar value={125} target={80} tone="positive" label="Completion" />
     )
-
-    const fills = Array.from(container.querySelectorAll('.hatch-fill'))
-    expect(fills).toHaveLength(3)
-    expect(fills[0]).toHaveStyle({ left: '0%', width: '50%' })
-    expect(fills[1]).toHaveStyle({ left: '50%', width: '25%' })
-    expect(fills[2]).toHaveStyle({ left: '75%', width: '25%' })
+    const meter = screen.getByRole('meter', { name: 'Completion' })
+    expect(meter).toHaveAttribute('aria-valuenow', '100')
+    const bar = container.querySelector('.ds-hatch')
+    expect(bar).toHaveAttribute('data-tone', 'positive')
+    expect(bar).toHaveStyle({ width: '100%' })
+    const marker = container.querySelector('.ds-meter-marker')
+    expect(marker).toHaveStyle({ left: '80%' })
   })
 
-  it('renders an empty track when nothing ran', () => {
+  it('clamps negative values to zero and omits marker when target is absent', () => {
     const { container } = render(
-      <VerificationBar passed={0} failed={0} pending={0} skipped={0} />
+      <HatchBar value={-10} tone="estimate" label="Estimate" />
     )
-
-    expect(container.querySelectorAll('.hatch-fill')).toHaveLength(0)
+    expect(screen.getByRole('meter', { name: 'Estimate' })).toHaveAttribute(
+      'aria-valuenow',
+      '0'
+    )
+    expect(container.querySelector('.ds-meter-marker')).toBeNull()
   })
 })

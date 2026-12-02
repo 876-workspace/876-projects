@@ -4,13 +4,21 @@ import type { AttendeeResponse, EventAttendee } from '@876/projects/contracts'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
-import { StatusDot, type StatusTone } from '@/design-system/data/status-dot'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { Avatar, AvatarFallback } from '@/design-system/primitives/avatar'
+import { Badge } from '@/design-system/primitives/badge'
+import type { StatusTone } from '@/features/projects/status-tones'
 import { eventsClient } from '@/lib/client/events'
 import { personLabel } from '@/lib/people/display'
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
+import { Callout } from '@/design-system/data/callout'
+import { Button } from '@/design-system/primitives/button'
+import { initialsOf } from './event-summary-helpers'
 
 const RESPONSE_LABELS: Record<string, string> = {
   invited: 'Invited',
@@ -40,6 +48,8 @@ type Props = {
   attendees: readonly EventAttendee[]
   currentUserId: string
   memberNames: Readonly<Record<string, string>>
+  /** When false, renders flat content inside an outer card/tab without nesting a second Card. */
+  framed?: boolean
 }
 
 /** Attendees and their answers; the viewer answers for themselves here. */
@@ -48,6 +58,7 @@ export function EventAttendeesPanel({
   attendees,
   currentUserId,
   memberNames,
+  framed = true,
 }: Props) {
   const router = useRouter()
   const [pending, setPending] = useState(false)
@@ -72,63 +83,89 @@ export function EventAttendeesPanel({
     router.refresh()
   }
 
-  return (
-    <section aria-label="Attendees" className="min-w-0">
-      <ProjectsCard>
-        <ProjectsSectionHeading
-          title="Attendees"
-          detail={`${attendees.length} invited`}
-        />
+  const body = (
+    <>
+      {error ? (
+        <Callout
+          tone="negative"
+          role="alert"
+          label="The response was not saved"
+        >
+          {error.message}
+        </Callout>
+      ) : null}
 
-        {error ? (
-          <ProjectsNotice
-            title="The response was not saved"
-            description={error.message}
-          />
-        ) : null}
-
-        {attendees.length === 0 ? (
-          <p className="text-fg-muted text-small">Nobody invited yet.</p>
-        ) : (
-          <ul aria-label="Attendees" className="divide-line divide-y">
-            {attendees.map((attendee) => (
+      {attendees.length === 0 ? (
+        <p className="text-fg-muted text-small">Nobody invited yet.</p>
+      ) : (
+        <ul aria-label="Attendees" className="divide-divider divide-y">
+          {attendees.map((attendee) => {
+            const name = nameOf(attendee.userId)
+            return (
               <li
                 key={attendee.id}
-                className="text-small flex flex-wrap items-center justify-between gap-3 py-2 first:pt-0 last:pb-0"
+                className="text-small flex flex-wrap items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
               >
-                <span className="text-fg flex items-center gap-2">
-                  {nameOf(attendee.userId)}
-                  <StatusDot
+                <span className="text-fg flex min-w-0 items-center gap-2.5">
+                  <Avatar size="sm">
+                    <AvatarFallback>{initialsOf(name)}</AvatarFallback>
+                  </Avatar>
+                  <span className="truncate font-medium">{name}</span>
+                  <Badge
+                    variant="dot"
                     tone={RESPONSE_TONES[attendee.response] ?? 'neutral'}
                   >
                     {RESPONSE_LABELS[attendee.response] ?? attendee.response}
-                  </StatusDot>
+                  </Badge>
                 </span>
                 {attendee.userId === currentUserId ? (
                   <span className="flex gap-1.5">
-                    {RESPONSE_ACTIONS.map((action) => (
-                      <ProjectsButton
-                        key={action.response}
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        onClick={() =>
-                          respond(attendee.userId, action.response)
-                        }
-                        disabled={
-                          pending || attendee.response === action.response
-                        }
-                      >
-                        {action.label}
-                      </ProjectsButton>
-                    ))}
+                    {RESPONSE_ACTIONS.map((action) => {
+                      const active = attendee.response === action.response
+                      return (
+                        <Button
+                          key={action.response}
+                          type="button"
+                          variant={active ? 'default' : 'outline'}
+                          size="sm"
+                          onClick={() =>
+                            respond(attendee.userId, action.response)
+                          }
+                          disabled={pending || active}
+                        >
+                          {action.label}
+                        </Button>
+                      )
+                    })}
                   </span>
                 ) : null}
               </li>
-            ))}
-          </ul>
-        )}
-      </ProjectsCard>
+            )
+          })}
+        </ul>
+      )}
+    </>
+  )
+
+  if (!framed) {
+    return (
+      <section aria-label="Attendees" className="min-w-0 space-y-3">
+        {body}
+      </section>
+    )
+  }
+
+  return (
+    <section aria-label="Attendees" className="min-w-0">
+      <Card>
+        <CardHeader>
+          <CardTitle role="heading" aria-level={2}>
+            Attendees
+          </CardTitle>
+          <CardDescription>{`${attendees.length} invited`}</CardDescription>
+        </CardHeader>
+        <CardContent>{body}</CardContent>
+      </Card>
     </section>
   )
 }

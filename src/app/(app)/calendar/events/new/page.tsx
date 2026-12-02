@@ -6,8 +6,14 @@ import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
+import {
+  Page,
+  PageBack,
+  PageDescription,
+  PageHeader,
+  PageTitle,
+} from '@/design-system/layout/page'
+import { Skeleton } from '@/design-system/data/skeleton'
 
 export const metadata: Metadata = { title: 'New event' }
 
@@ -16,15 +22,18 @@ export default async function NewEventPage() {
   const { orgId } = await requireProjectsContext()
 
   return (
-    <div className="projects-page">
-      <ProjectsPageHeader
-        eyebrow="Calendar"
-        title="New event"
-        description="Schedule a new event or meeting."
-      />
-      <Suspense fallback={<ProjectsSkeleton className="h-96 w-full" />}>
+    <Page>
+      <PageBack href="/calendar" label="Calendar" />
+      <PageHeader>
+        <p className="text-fg-muted text-caption font-medium max-md:hidden">
+          Calendar
+        </p>
+        <PageTitle>New event</PageTitle>
+        <PageDescription>Schedule a new event or meeting.</PageDescription>
+      </PageHeader>
+      <Suspense fallback={<Skeleton className="h-96 w-full" />}>
         <NewEventData orgId={orgId} />
       </Suspense>
-    </div>
+    </Page>
   )
 }

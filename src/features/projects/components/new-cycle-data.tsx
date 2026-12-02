@@ -1,7 +1,7 @@
 import { CycleForm } from '@/features/projects/components/cycle-form'
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { Callout } from '@/design-system/data/callout'
 
 export async function NewCycleData() {
   const { orgId } = await requireProjectsContext()
@@ -10,10 +10,13 @@ export async function NewCycleData() {
   return (
     <div className="space-y-4">
       {projectList.error ? (
-        <ProjectsNotice
-          title="Some cycle form data could not be loaded"
-          description={projectList.error.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Some cycle form data could not be loaded"
+        >
+          {projectList.error.message}
+        </Callout>
       ) : null}
       <CycleForm mode="create" projects={projectList.data?.data ?? []} />
     </div>

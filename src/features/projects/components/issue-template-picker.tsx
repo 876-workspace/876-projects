@@ -2,10 +2,10 @@
 
 import type { IssueTemplate } from '@876/projects/contracts'
 import { useEffect, useState } from 'react'
-import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { request } from '@/lib/client/request'
+import { Callout } from '@/design-system/data/callout'
+import { FormRow } from '@/design-system/forms/form-row'
+import { NativeSelect } from '@/design-system/forms/native-select'
 
 type Props = {
   value: string
@@ -19,36 +19,46 @@ export function IssueTemplatePicker({ value, onSelect }: Props) {
 
   useEffect(() => {
     const controller = new AbortController()
-    request<IssueTemplate[]>('/api/issue-templates', { signal: controller.signal })
+    request<IssueTemplate[]>('/api/issue-templates', {
+      signal: controller.signal,
+    })
       .then((result) => {
         if (controller.signal.aborted) return
         if (result.error) setError(result.error.message)
         else setTemplates(result.data)
       })
       .catch(() => {
-        if (!controller.signal.aborted) setError('Templates could not be loaded.')
+        if (!controller.signal.aborted)
+          setError('Templates could not be loaded.')
       })
     return () => controller.abort()
   }, [])
 
   if (error)
     return (
-      <ProjectsNotice
-        title="Templates could not be loaded"
-        description={`${error} You can still create the issue without one.`}
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="Templates could not be loaded"
+      >{`${error} You can still create the issue without one.`}</Callout>
     )
   if (templates === null)
-    return <p className="text-fg-muted text-caption" role="status">Loading templates…</p>
+    return (
+      <p className="text-fg-muted text-caption" role="status">
+        Loading templates…
+      </p>
+    )
   if (templates.length === 0) return null
   const selected = templates.find((item) => item.id === value)
   return (
-    <ProjectsFormRow label="Template" htmlFor="issue-template">
-      <ProjectsNativeSelect
+    <FormRow label="Template" htmlFor="issue-template">
+      <NativeSelect
         id="issue-template"
         value={value}
         onChange={(event) =>
-          onSelect(templates.find((item) => item.id === event.target.value) ?? null)
+          onSelect(
+            templates.find((item) => item.id === event.target.value) ?? null
+          )
         }
       >
         <option value="">No template</option>
@@ -58,7 +68,7 @@ export function IssueTemplatePicker({ value, onSelect }: Props) {
             {template.teamId ? ' (Team)' : ''}
           </option>
         ))}
-      </ProjectsNativeSelect>
+      </NativeSelect>
       {selected ? (
         <p className="text-fg-muted text-caption mt-1">
           {selected.description ? `${selected.description}. ` : ''}
@@ -67,6 +77,6 @@ export function IssueTemplatePicker({ value, onSelect }: Props) {
             : 'Creates no sub-issues.'}
         </p>
       ) : null}
-    </ProjectsFormRow>
+    </FormRow>
   )
 }

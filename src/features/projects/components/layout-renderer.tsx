@@ -13,10 +13,10 @@ import type {
   LayoutField,
   LayoutValues,
 } from '@/features/layouts/types'
-import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
-import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
+import { Textarea } from '@/design-system/forms/textarea'
+import { Input } from '@/design-system/forms/input'
+import { NativeSelect } from '@/design-system/forms/native-select'
+import { FormRow } from '@/design-system/forms/form-row'
 
 /** How the host renders one field; the layout decides whether and where it shows. */
 export type ProjectsLayoutFieldControl = {
@@ -104,7 +104,7 @@ export function ProjectsLayoutRenderer({
     switch (descriptor.control.kind) {
       case 'textarea':
         return (
-          <ProjectsTextarea
+          <Textarea
             id={id}
             name={name}
             value={textValue(value)}
@@ -119,7 +119,7 @@ export function ProjectsLayoutRenderer({
       case 'date':
       case 'text':
         return (
-          <ProjectsInput
+          <Input
             id={id}
             name={name}
             type={descriptor.control.kind}
@@ -133,7 +133,7 @@ export function ProjectsLayoutRenderer({
         )
       case 'select':
         return (
-          <ProjectsNativeSelect
+          <NativeSelect
             id={id}
             name={name}
             value={textValue(value)}
@@ -149,7 +149,7 @@ export function ProjectsLayoutRenderer({
                 {option.label}
               </option>
             ))}
-          </ProjectsNativeSelect>
+          </NativeSelect>
         )
       case 'multi-select': {
         const selected = listValue(value)
@@ -226,7 +226,7 @@ export function ProjectsLayoutRenderer({
     if (!state.visible) return null
 
     return (
-      <ProjectsFormRow
+      <FormRow
         key={field.fieldKey}
         htmlFor={
           descriptor.control.kind === 'multi-select'
@@ -238,7 +238,7 @@ export function ProjectsLayoutRenderer({
         className={cn(field.width === 2 && 'sm:col-span-2')}
       >
         {renderControl(descriptor, state)}
-      </ProjectsFormRow>
+      </FormRow>
     )
   }
 

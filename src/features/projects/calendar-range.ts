@@ -24,6 +24,14 @@ const SHORT_DATE_LABEL = new Intl.DateTimeFormat('en-US', {
   timeZone: 'UTC',
 })
 
+const DAY_WINDOW_LABEL = new Intl.DateTimeFormat('en-US', {
+  weekday: 'short',
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+  timeZone: 'UTC',
+})
+
 /** Unknown or absent `view` values fall back to the default month grid. */
 export function parseCalendarView(value: string | undefined): CalendarView {
   return CALENDAR_VIEWS.includes(value as CalendarView)
@@ -43,7 +51,7 @@ export function startOfDayUtc(timestamp: number): number {
   return Math.floor(timestamp / DAY_SECONDS) * DAY_SECONDS
 }
 
-/** Monday-first week start, the layout the month grid renders. */
+/** Monday-first week start, the layout the month and week grids render. */
 export function startOfWeekUtc(timestamp: number): number {
   const day = startOfDayUtc(timestamp)
   // 1970-01-01 was a Thursday, so +3 shifts Monday to weekday zero.
@@ -74,12 +82,13 @@ export function addMonthsUtc(timestamp: number, months: number): number {
 /**
  * Resolves the window a view queries.
  *
- * The window is always calendar-aligned: a week starts on Monday, a month grid
- * covers whole weeks so the leading and trailing days of the neighbouring
- * months appear, and a list covers the anchor month exactly. `anchor` is the
- * view's canonical start (week start, or first of month) and is what labels and
- * navigation step from. An explicit `to` from the URL wins, so a shared link
- * renders the period it was copied from; a `to` at or before `from` is ignored.
+ * The window is always calendar-aligned: a day covers one UTC day, a week
+ * starts on Monday, a month grid covers whole weeks so the leading and trailing
+ * days of the neighbouring months appear, and a list covers the anchor month
+ * exactly. `anchor` is the view's canonical start (day start, week start, or
+ * first of month) and is what labels and navigation step from. An explicit `to`
+ * from the URL wins, so a shared link renders the period it was copied from; a
+ * `to` at or before `from` is ignored.
  */
 export function resolveCalendarWindow(input: {
   view: CalendarView
@@ -91,6 +100,15 @@ export function resolveCalendarWindow(input: {
   const anchorSource = input.from ?? now
 
   const base = ((): ResolvedCalendarWindow => {
+    if (input.view === 'day') {
+      const from = startOfDayUtc(anchorSource)
+      return {
+        from,
+        to: from + DAY_SECONDS - 1,
+        anchor: from,
+      }
+    }
+
     if (input.view === 'week') {
       const from = startOfWeekUtc(anchorSource)
       return {
@@ -164,9 +182,11 @@ export function calendarNavHref(input: {
 
   const step = input.direction === 'next' ? 1 : -1
   const from =
-    input.view === 'week'
-      ? addDaysUtc(input.anchor, step * WEEK_LENGTH_DAYS)
-      : addMonthsUtc(startOfMonthUtc(input.anchor), step)
+    input.view === 'day'
+      ? addDaysUtc(input.anchor, step)
+      : input.view === 'week'
+        ? addDaysUtc(input.anchor, step * WEEK_LENGTH_DAYS)
+        : addMonthsUtc(startOfMonthUtc(input.anchor), step)
   const target = resolveCalendarWindow({ view: input.view, from })
 
   // The anchor, not the window start: a month grid begins in the previous
@@ -183,6 +203,8 @@ export function calendarWindowLabel(
   view: CalendarView,
   window: ResolvedCalendarWindow
 ): string {
+  if (view === 'day') return DAY_WINDOW_LABEL.format(window.anchor * 1000)
+
   if (view === 'week')
     return `${SHORT_DATE_LABEL.format(window.anchor * 1000)} – ${SHORT_DATE_LABEL.format(window.to * 1000)}, ${yearOf(window.to)}`
 
@@ -195,6 +217,27 @@ export function calendarDayNumber(day: number): number {
 
 export function calendarDayLabel(day: number): string {
   return SHORT_DATE_LABEL.format(day * 1000)
+}
+
+export function calendarWeekdayShort(day: number): string {
+  const weekday =
+    (Math.floor(startOfDayUtc(day) / DAY_SECONDS) + 3) % WEEK_LENGTH_DAYS
+  return WEEKDAY_LABELS[weekday] ?? 'Mon'
+}
+
+export function calendarIsoWeek(timestamp: number): number {
+  const date = new Date(timestamp * 1000)
+  const utc = new Date(
+    Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate())
+  )
+  const dayNum = utc.getUTCDay() || 7
+  utc.setUTCDate(utc.getUTCDate() + 4 - dayNum)
+  const yearStart = new Date(Date.UTC(utc.getUTCFullYear(), 0, 1))
+  return Math.ceil(((utc.getTime() - yearStart.getTime()) / 86_400_000 + 1) / 7)
+}
+
+export function calendarTimeUtc(timestamp: number): string {
+  return new Date(timestamp * 1000).toISOString().slice(11, 16)
 }
 
 export function calendarDayIsToday(day: number, now: number): boolean {
@@ -211,4 +254,8 @@ export function yearOf(timestamp: number): number {
  */
 export function calendarTodayUtc(): number {
   return startOfDayUtc(Math.floor(Date.now() / 1000))
+}
+
+export function calendarNowUtcSeconds(): number {
+  return Math.floor(Date.now() / 1000)
 }

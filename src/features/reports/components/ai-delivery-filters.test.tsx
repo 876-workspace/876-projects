@@ -1,6 +1,10 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({ list: vi.fn() }))
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}))
 vi.mock('@/lib/clients/projects', () => ({
   projects: { projects: { list: mocks.list } },
 }))
@@ -12,7 +16,7 @@ beforeEach(() => {
     error: null,
   })
 })
-it('uses tenant project names and preserves the selected period in GET filters', async () => {
+it('uses tenant project names inside the single Filter menu and preserves the selected period in GET filters', async () => {
   render(
     await AiDeliveryFilters({
       orgId: 'org_1',
@@ -20,6 +24,9 @@ it('uses tenant project names and preserves the selected period in GET filters',
     })
   )
   expect(mocks.list).toHaveBeenCalledWith('org_1')
+  expect(screen.getByText('Named project')).toBeInTheDocument()
+
+  fireEvent.click(screen.getByRole('button', { name: /Filter/ }))
   expect(screen.getByRole('option', { name: 'Named project' })).toHaveValue(
     'prj_1'
   )

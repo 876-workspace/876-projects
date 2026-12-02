@@ -43,7 +43,7 @@ export function TeamspacePageLinksManager({
   }
   const base = `/api/docs-teamspaces/${encodeURIComponent(teamspaceId)}/pages`
   return (
-    <section className="rounded-control border-line bg-surface border p-4">
+    <section className="rounded-control border-line bg-raised border p-4">
       <h2 className="text-fg text-small font-semibold">
         Docs page navigation links
       </h2>

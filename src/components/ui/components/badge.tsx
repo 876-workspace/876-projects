@@ -16,7 +16,7 @@ import type { ToneName } from '@/design-system/primitives/tone'
  * tinted pill so existing callers adopt the apps theme seamlessly.
  */
 const badgeVariants = cva(
-  'group/badge w-fit shrink-0 overflow-hidden transition-[background-color,color,box-shadow] outline-none focus-visible:ring-2 focus-visible:ring-(--projects-focus) [&>svg]:pointer-events-none [&>svg]:size-3!',
+  'group/badge w-fit shrink-0 overflow-hidden transition-[background-color,color,box-shadow] outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus) [&>svg]:pointer-events-none [&>svg]:size-3!',
   {
     variants: {
       variant: {

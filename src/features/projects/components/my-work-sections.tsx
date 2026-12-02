@@ -1,4 +1,7 @@
-import { formatDate, formatDateTime } from '@876/projects/shared/core/lib/timestamps'
+import {
+  formatDate,
+  formatDateTime,
+} from '@876/projects/shared/core/lib/timestamps'
 import type {
   DueReminder,
   MyWorkIssue,
@@ -8,10 +11,10 @@ import Link from 'next/link'
 
 import { formatReminderTiming } from '@/features/projects/reminder-timing'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 
 import type { MyWorkResult } from '@/types/issues'
+import { Skeleton } from '@/design-system/data/skeleton'
+import { Callout } from '@/design-system/data/callout'
 
 /** The page shares one aggregate request across its three section boundaries. */
 export function loadMyWork(
@@ -24,9 +27,9 @@ export function loadMyWork(
 export function MyWorkSectionSkeleton() {
   return (
     <div className="space-y-2.5" aria-label="Loading section">
-      <ProjectsSkeleton className="h-9 w-full" />
-      <ProjectsSkeleton className="h-9 w-full" />
-      <ProjectsSkeleton className="h-9 w-2/3" />
+      <Skeleton className="h-9 w-full" />
+      <Skeleton className="h-9 w-full" />
+      <Skeleton className="h-9 w-2/3" />
     </div>
   )
 }
@@ -38,10 +41,13 @@ function EmptySection({ title }: { title: string }) {
 
 function SectionError({ error }: { error: { message: string } }) {
   return (
-    <ProjectsNotice
-      title="This section could not be loaded"
-      description={error.message}
-    />
+    <Callout
+      tone="negative"
+      role="alert"
+      label="This section could not be loaded"
+    >
+      {error.message}
+    </Callout>
   )
 }
 

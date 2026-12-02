@@ -8,10 +8,15 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import {
+  PageBack,
+  PageDescription,
+  PageHeader,
+  PageTitle,
+} from '@/design-system/layout/page'
 
 import { CustomModuleDetailTabs } from './_components/custom-module-detail-tabs.js'
+import { Callout } from '@/design-system/data/callout'
 
 export const metadata = { title: 'Custom module' }
 
@@ -36,17 +41,19 @@ export default async function CustomModuleDetailPage({ params }: Props) {
   if (module.error || !module.data) {
     return (
       <div className="flex min-w-0 flex-col gap-4">
-        <p className="projects-eyebrow">
+        <PageBack href="/settings/custom-modules" label="Custom modules" />
+        <p className="text-fg-muted text-caption font-medium max-md:hidden">
           <Link href="/settings/custom-modules" className="hover:text-fg">
             Custom modules
           </Link>
         </p>
-        <ProjectsNotice
-          title="The custom module could not be loaded"
-          description={
-            module.error?.message ?? 'The custom module could not be loaded.'
-          }
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="The custom module could not be loaded"
+        >
+          {module.error?.message ?? 'The custom module could not be loaded.'}
+        </Callout>
       </div>
     )
   }
@@ -68,20 +75,26 @@ export default async function CustomModuleDetailPage({ params }: Props) {
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <p className="projects-eyebrow">
+      <PageBack href="/settings/custom-modules" label="Custom modules" />
+      <p className="text-fg-muted text-caption font-medium max-md:hidden">
         <Link href="/settings/custom-modules" className="hover:text-fg">
           Custom modules
         </Link>
       </p>
-      <ProjectsPageHeader
-        title={module.data.pluralName}
-        description={`${module.data.key} · ${module.data.scope === 'org' ? 'Organization' : 'Project'} scope`}
-      />
+      <PageHeader>
+        <PageTitle>{module.data.pluralName}</PageTitle>
+        <PageDescription>
+          {`${module.data.key} · ${module.data.scope === 'org' ? 'Organization' : 'Project'} scope`}
+        </PageDescription>
+      </PageHeader>
       {loadError ? (
-        <ProjectsNotice
-          title="Some module settings could not be loaded"
-          description={loadError.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Some module settings could not be loaded"
+        >
+          {loadError.message}
+        </Callout>
       ) : null}
       <CustomModuleDetailTabs
         module={module.data}

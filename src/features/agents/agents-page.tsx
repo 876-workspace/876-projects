@@ -5,9 +5,6 @@ import Link from 'next/link'
 import { type AgentSession, type FleetStatus } from '@876/projects/contracts'
 import { cn } from '@/lib/utils'
 import { FleetBadge } from '@/features/fleet/fleet-badge'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
-import { ProjectsEmptyState } from '@/design-system/surfaces/projects-empty-state'
 import { AgentPresenceCard } from '@/features/agents/agent-presence-card'
 import { isLiveSession } from '@/features/agents/presence/adapter'
 import { useLiveSnapshot } from '@/features/agents/polling/use-live-snapshot'
@@ -19,14 +16,29 @@ import { FleetFactsProvider } from './fleet/fleet-facts'
 import { SessionFleetLine } from './fleet/session-fleet-line'
 import { SessionTimeline } from './fleet/session-timeline'
 import { groupSessionsByMachine } from './fleet/group-by-machine'
-import {
-  groupSessionsByUser,
-  type LiveViewScope,
-} from './fleet/group-by-user'
+import { groupSessionsByUser, type LiveViewScope } from './fleet/group-by-user'
 import type {
   LiveSnapshotRequest,
   LiveSnapshotResult,
 } from '@/types/agent-session-polling'
+import { Callout } from '@/design-system/data/callout'
+import { Card, CardContent } from '@/design-system/data/card'
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from '@/design-system/data/empty'
+import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { Input } from '@/design-system/forms/input'
+import { NativeSelect } from '@/design-system/forms/native-select'
+import {
+  ActiveFilterChips,
+  FilterField,
+  ListFilterMenu,
+  ListMenuButton,
+  type ActiveFilterChip,
+} from '@/components/patterns/list-filter-menu'
 
 export type AgentFilters = {
   state: 'live' | 'ended' | 'all'
@@ -131,6 +143,9 @@ export function AgentsPage({
   liveViewInclude,
   initialFleet = null,
   viewer = { id: 'me' },
+  title,
+  description,
+  showFilters = true,
 }: {
   initialSessions: AgentSession[]
   initialSelectedId?: string
@@ -139,6 +154,9 @@ export function AgentsPage({
   liveViewInclude?: string[]
   initialFleet?: FleetStatus | null
   viewer?: { id: string; name?: string | null }
+  title?: string
+  description?: string
+  showFilters?: boolean
 }) {
   const [filters, setFilters] = useState<AgentFilters>({
     state: 'live',
@@ -243,83 +261,153 @@ export function AgentsPage({
     setDetail(null)
     setDetailError(false)
   }
-  return (
-    <FleetFactsProvider fleet={fleet.data}>
-      <div className="space-y-5">
-        <div
-          className="text-fg-muted flex flex-wrap items-end gap-4 text-xs"
-          aria-label="Agent filters"
-        >
-          <label className="space-y-1">
-            State
-            <select
-              className="border-line bg-surface text-fg block min-h-11 rounded-lg border px-3"
-              value={filters.state}
-              onChange={(event) => update('state', event.target.value)}
-            >
-              <option value="live">Live</option>
-              <option value="ended">Ended</option>
-              <option value="all">All</option>
-            </select>
-          </label>
-          {(['harness', 'projectId'] as const).map((key) => (
-            <label key={key} className="space-y-1">
-              {key === 'harness' ? 'Harness' : 'Project'}
-              <input
-                className="border-line bg-surface text-fg block min-h-11 rounded-lg border px-3"
-                placeholder={key === 'harness' ? 'All harnesses' : 'Project ID'}
-                value={filters[key]}
-                onChange={(event) => update(key, event.target.value)}
-              />
-            </label>
-          ))}
-          <div
-            role="group"
-            aria-label="Whose agents"
-            className="border-line flex min-h-11 overflow-hidden rounded-lg border"
+  const clearFilters = () => {
+    setSelectedId(null)
+    setDetail(null)
+    setFilters({ state: 'live', harness: '', projectId: '' })
+  }
+  const activeChips: ActiveFilterChip[] = []
+  if (filters.state !== 'live') {
+    activeChips.push({
+      id: 'state',
+      field: 'State',
+      value: filters.state === 'ended' ? 'Ended' : 'All',
+      onRemove: () => update('state', 'live'),
+      removeLabel: 'Remove state filter',
+    })
+  }
+  if (filters.harness.trim()) {
+    activeChips.push({
+      id: 'harness',
+      field: 'Harness',
+      value: filters.harness.trim(),
+      onRemove: () => update('harness', ''),
+      removeLabel: 'Remove harness filter',
+    })
+  }
+  if (filters.projectId.trim()) {
+    activeChips.push({
+      id: 'projectId',
+      field: 'Project',
+      value: filters.projectId.trim(),
+      onRemove: () => update('projectId', ''),
+      removeLabel: 'Remove project filter',
+    })
+  }
+
+  const controls = (
+    <>
+      <ListFilterMenu
+        label="Filter"
+        activeCount={activeChips.length}
+        onClear={activeChips.length > 0 ? clearFilters : undefined}
+      >
+        <FilterField label="State" htmlFor="agent-filter-state">
+          <NativeSelect
+            id="agent-filter-state"
+            aria-label="State"
+            value={filters.state}
+            onChange={(event) => update('state', event.target.value)}
+            className="w-full"
           >
-            {(['me', 'organization'] as const).map((value) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={scope === value}
-                onClick={() => setScope(value)}
-                className={cn(
-                  'focus-visible:outline-info px-3 focus-visible:outline-2',
-                  scope === value
-                    ? 'bg-surface-2 text-fg'
-                    : 'bg-surface text-fg-muted'
-                )}
-              >
-                {value === 'me' ? 'Me' : 'Organization'}
-              </button>
-            ))}
+            <option value="live">Live</option>
+            <option value="ended">Ended</option>
+            <option value="all">All</option>
+          </NativeSelect>
+        </FilterField>
+        {(['harness', 'projectId'] as const).map((key) => (
+          <FilterField
+            key={key}
+            label={key === 'harness' ? 'Harness' : 'Project'}
+            htmlFor={`agent-filter-${key}`}
+          >
+            <Input
+              id={`agent-filter-${key}`}
+              aria-label={key === 'harness' ? 'Harness' : 'Project'}
+              placeholder={key === 'harness' ? 'All harnesses' : 'Project ID'}
+              value={filters[key]}
+              onChange={(event) => update(key, event.target.value)}
+            />
+          </FilterField>
+        ))}
+      </ListFilterMenu>
+
+      <ListMenuButton label="Display" contentClassName="w-64">
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-col gap-1.5">
+            <span className="text-fg-muted text-caption font-medium">
+              Scope
+            </span>
+            <div
+              role="group"
+              aria-label="Whose agents"
+              className="ds-segmented w-fit"
+            >
+              {(['me', 'organization'] as const).map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={scope === value}
+                  onClick={() => setScope(value)}
+                  className="ds-segment"
+                >
+                  {value === 'me' ? 'Me' : 'Organization'}
+                </button>
+              ))}
+            </div>
           </div>
           <button
             type="button"
             aria-pressed={groupByMachine}
             onClick={() => setGroupByMachine((value) => !value)}
             className={cn(
-              'border-line focus-visible:outline-info min-h-11 rounded-lg border px-3 focus-visible:outline-2',
-              groupByMachine
-                ? 'bg-surface-2 text-fg'
-                : 'bg-surface text-fg-muted'
+              'border-line focus-visible:outline-info text-small rounded-control min-h-9 border px-3 text-left font-medium transition-colors focus-visible:outline-2',
+              groupByMachine ? 'bg-filled text-fg' : 'bg-raised text-fg-muted'
             )}
           >
             Group by machine
           </button>
         </div>
-        {live.failed || live.authRequired ? (
-          <ProjectsNotice
-            title="Agents could not be refreshed"
-            description={
-              live.authRequired
-                ? live.status === 403
-                  ? 'Agents are not enabled for this workspace, or you do not have access.'
-                  : 'Sign in again to view agents.'
-                : 'Showing the last available sessions.'
-            }
+      </ListMenuButton>
+    </>
+  )
+
+  const chipRow =
+    activeChips.length > 0 ? (
+      <ActiveFilterChips chips={activeChips} onClearAll={clearFilters} />
+    ) : undefined
+
+  return (
+    <FleetFactsProvider fleet={fleet.data}>
+      <div className="flex flex-col">
+        {title ? (
+          <ResourceToolbar
+            title={title}
+            description={description}
+            controls={controls}
+            filters={chipRow}
           />
+        ) : showFilters ? (
+          <div className="mb-4 flex flex-col gap-2.5" aria-label="Agent filters">
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              {controls}
+            </div>
+            {chipRow}
+          </div>
+        ) : null}
+        <div className="space-y-5">
+        {live.failed || live.authRequired ? (
+          <Callout
+            tone="negative"
+            role="alert"
+            label="Agents could not be refreshed"
+          >
+            {live.authRequired
+              ? live.status === 403
+                ? 'Agents are not enabled for this workspace, or you do not have access.'
+                : 'Sign in again to view agents.'
+              : 'Showing the last available sessions.'}
+          </Callout>
         ) : null}
         {hasHiddenSessions ? (
           <p className="text-fg-muted text-sm">
@@ -426,29 +514,42 @@ export function AgentsPage({
             </div>
           )
         ) : !live.failed ? (
-          <ProjectsCard>
-            <ProjectsEmptyState
-              title="No agents running."
-              description="Agents appear here when an AI agent calls session_start through the 876 Projects MCP."
-            />
-          </ProjectsCard>
+          <Card>
+            <CardContent>
+              <Empty>
+                <EmptyHeader>
+                  <EmptyTitle>No agents running.</EmptyTitle>
+                  <EmptyDescription>
+                    Agents appear here when an AI agent calls session_start
+                    through the 876 Projects MCP.
+                  </EmptyDescription>
+                </EmptyHeader>
+              </Empty>
+            </CardContent>
+          </Card>
         ) : null}
         {selectedId ? (
-          <ProjectsCard>
-            {detailError ? (
-              <ProjectsNotice
-                title="Agent session could not be loaded"
-                description="Select the session again to retry."
-              />
-            ) : detail ? (
-              <SessionDetails session={detail} now={live.now} />
-            ) : (
-              <p role="status" className="text-fg-muted text-sm">
-                Loading agent session…
-              </p>
-            )}
-          </ProjectsCard>
+          <Card>
+            <CardContent>
+              {detailError ? (
+                <Callout
+                  tone="negative"
+                  role="alert"
+                  label="Agent session could not be loaded"
+                >
+                  Select the session again to retry.
+                </Callout>
+              ) : detail ? (
+                <SessionDetails session={detail} now={live.now} />
+              ) : (
+                <p role="status" className="text-fg-muted text-sm">
+                  Loading agent session…
+                </p>
+              )}
+            </CardContent>
+          </Card>
         ) : null}
+        </div>
       </div>
     </FleetFactsProvider>
   )

@@ -2,13 +2,13 @@ import Link from 'next/link'
 import type { ReactNode } from 'react'
 
 import { DetailHero } from '@/components/patterns/detail/detail-hero'
-import { StatusChip } from '@/design-system/data/status-dot'
-import { ProjectsTabStrip } from '@/design-system/layout/projects-tab-strip'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { Badge } from '@/design-system/primitives/badge'
+import { RouteTabs } from '@/design-system/data/route-tabs'
 import { memberName, memberRoleLabel } from '../../_lib/member-utils.js'
 import type { OrgMember } from '@/types/users'
 
 import { MemberAvatar } from '../../_components/member-avatar.js'
+import { Card, CardContent } from '@/design-system/data/card'
 
 export function MemberCard({
   membershipId,
@@ -28,10 +28,12 @@ export function MemberCard({
       >
         ← Users
       </Link>
-      <ProjectsCard>{header}</ProjectsCard>
-      <ProjectsTabStrip
+      <Card>
+        <CardContent>{header}</CardContent>
+      </Card>
+      <RouteTabs
         tabs={[
-          { label: 'Overview', href: base },
+          { label: 'Overview', href: base, exact: true },
           { label: 'App access', href: `${base}/access` },
           { label: 'Permissions', href: `${base}/permissions` },
         ]}
@@ -51,9 +53,9 @@ export function MemberCardHeader({ member }: { member: OrgMember }) {
       titleAs="h2"
       status={
         member.status === 'active' ? undefined : (
-          <StatusChip tone="warning">
+          <Badge tone="warning">
             <span className="capitalize">{member.status}</span>
-          </StatusChip>
+          </Badge>
         )
       }
       facts={[

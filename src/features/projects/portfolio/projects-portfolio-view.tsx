@@ -15,41 +15,57 @@ import {
   formatProjectStatus,
 } from '@/features/projects/status-badges'
 import { personLabel, type PersonLabels } from '@/lib/people/display'
+import { InlineSearchInput } from '@/design-system/forms/inline-search-input'
 import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuPortal,
-} from '@/components/ui/components/dropdown-menu'
-import { InlineSearchInput } from '@/components/ui/components/inline-search-input'
-import {
-  ProjectsMenuContent,
-  ProjectsMenuItem,
-} from '@/design-system/primitives/projects-menu'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import {
-  ProjectsTable,
-  ProjectsTableEmpty,
-} from '@/design-system/data/projects-table'
-import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
-import { ProjectsTableRow } from '@/design-system/data/projects-table-row'
-import { StatusChip } from '@/design-system/data/status-dot'
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/design-system/data/table'
+import { Badge } from '@/design-system/primitives/badge'
 import {
   projectHealthTone,
   projectStatusTone,
-} from '@/design-system/data/status-tones'
-import { useTableDensity } from '@/design-system/data/table-density'
-import { TableDensityToggle } from '@/design-system/data/table-density-toggle'
-import { ProjectsEmptyState } from '@/design-system/surfaces/projects-empty-state'
+} from '@/features/projects/status-tones'
+import { RecordTableRow } from '@/components/patterns/record-table-row'
 import {
-  CheckCircleIcon,
-  Globe,
-  Lock,
-  MoreHorizontalIcon,
-  Plus,
-} from '@/components/ui/icons'
+  DensityControl,
+  useListDensity,
+} from '@/components/patterns/density-control'
+import {
+  ActiveFilterChips,
+  FilterField,
+  ListFilterMenu,
+  ListMenuButton,
+  type ActiveFilterChip,
+} from '@/components/patterns/list-filter-menu'
+import { CheckCircleIcon, Plus } from '@/components/ui/icons'
+import { Input } from '@/design-system/forms/input'
+import { Button, buttonVariants } from '@/design-system/primitives/button'
+import { NativeSelect } from '@/design-system/forms/native-select'
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from '@/design-system/data/empty'
+import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import {
+  ViewHeading,
+  type ViewHeadingSection,
+} from '@/design-system/data/view-heading'
+import type { DropdownAction } from '@/design-system/layout/floating-actions'
 
 export type PortfolioColumnKey =
   | 'health'
@@ -202,8 +218,7 @@ export function ProjectsPortfolioView({
   const [groupBy, setGroupBy] = useState<PortfolioGroupBy>(initialGroupBy)
   const [visibleColumns, setVisibleColumns] =
     useState<PortfolioColumnKey[]>(initialColumns)
-  const [showColumnPicker, setShowColumnPicker] = useState(false)
-  const [density, setDensity] = useTableDensity('projects-portfolio')
+  const [density, setDensity] = useListDensity('projects-portfolio')
   const [searchText, setSearchText] = useState(appliedFilters.q ?? '')
   const committedQuery = useRef(appliedFilters.q ?? '')
 
@@ -383,174 +398,570 @@ export function ProjectsPortfolioView({
   const groups = groupPortfolioItems(items, effectiveGroupBy, people)
   const peopleEntries = Object.entries(people)
 
+  const sections: ViewHeadingSection[] = [
+    {
+      label: 'DEFAULT VIEWS',
+      views: [
+        { value: 'active', label: 'Active', href: '/projects' },
+        { value: 'all', label: 'All', href: '/projects?status=all' },
+        {
+          value: 'at-risk',
+          label: 'Needs Attention',
+          href: '/projects?status=all&health=at-risk,off-track',
+        },
+        {
+          value: 'blocked',
+          label: 'Blocked',
+          href: '/projects?status=all&blocked=true',
+        },
+      ],
+    },
+    ...(savedViews.length > 0
+      ? [
+          {
+            label: 'SAVED VIEWS',
+            views: savedViews.map((view) => ({
+              value: view.id,
+              label: view.name,
+              href: `/projects?view=${encodeURIComponent(view.id)}`,
+            })),
+          },
+        ]
+      : []),
+  ]
+
+  const activeSavedIdx = savedViews.findIndex((v) => v.id === activeViewId)
+  const activeSavedView =
+    activeSavedIdx >= 0 ? savedViews[activeSavedIdx] : undefined
+
+  const dropdownActions: DropdownAction[] = []
+  if (canEdit) {
+    dropdownActions.push({
+      label: 'Save view',
+      onClick: () => {
+        setIsCreatingView(true)
+        setNewViewName('')
+      },
+    })
+  }
+  if (activeSavedView) {
+    dropdownActions.push({
+      label: 'Rename view',
+      separator: dropdownActions.length > 0,
+      onClick: () => {
+        setRenamedTitle(activeSavedView.name)
+        setEditingViewId(activeSavedView.id)
+      },
+    })
+    if (activeSavedIdx > 0) {
+      dropdownActions.push({
+        label: 'Move left',
+        onClick: () =>
+          handleReorderView(activeSavedView.id, activeSavedIdx - 1),
+      })
+    }
+    if (activeSavedIdx < savedViews.length - 1) {
+      dropdownActions.push({
+        label: 'Move right',
+        onClick: () =>
+          handleReorderView(activeSavedView.id, activeSavedIdx + 2),
+      })
+    }
+    dropdownActions.push({
+      label:
+        activeSavedView.visibility === 'shared'
+          ? 'Make personal'
+          : 'Share with workspace',
+      onClick: () => handleToggleVisibility(activeSavedView),
+    })
+    dropdownActions.push({
+      label: 'Delete view',
+      icon: 'delete',
+      destructive: true,
+      separator: true,
+      onClick: () => handleDeleteView(activeSavedView.id),
+    })
+  }
+
+  const STATUS_LABELS: Record<string, string> = {
+    active: 'Active',
+    all: 'All',
+    planned: 'Planned',
+    paused: 'Paused',
+    completed: 'Completed',
+    canceled: 'Canceled',
+  }
+  const HEALTH_LABELS: Record<string, string> = {
+    'on-track': 'On track',
+    'at-risk': 'At risk',
+    'off-track': 'Off track',
+    'no-signal': 'No signal',
+    'at-risk,off-track': 'At risk, Off track',
+  }
+
+  const activeChips: ActiveFilterChip[] = []
+  const statusVal = appliedFilters.status?.[0]
+  if (statusVal && statusVal !== 'active' && statusVal !== 'all') {
+    activeChips.push({
+      id: 'status',
+      field: 'Status',
+      value: STATUS_LABELS[statusVal] ?? statusVal,
+      onRemove: () => updateSearchParam({ status: null }),
+      removeLabel: 'Remove status filter',
+    })
+  }
+  const healthVal = appliedFilters.health?.join(',')
+  if (healthVal) {
+    activeChips.push({
+      id: 'health',
+      field: 'Health',
+      value: HEALTH_LABELS[healthVal] ?? healthVal,
+      onRemove: () => updateSearchParam({ health: null }),
+      removeLabel: 'Remove health filter',
+    })
+  }
+  const leadVal = appliedFilters.leadUserId?.[0]
+  if (leadVal) {
+    activeChips.push({
+      id: 'lead',
+      field: 'Lead',
+      value: people[leadVal] ?? leadVal,
+      onRemove: () => updateSearchParam({ lead: null }),
+      removeLabel: 'Remove lead filter',
+    })
+  }
+  const teamVal = appliedFilters.teamId?.[0]
+  if (teamVal) {
+    const team = availableTeams.find((t) => t.id === teamVal)
+    activeChips.push({
+      id: 'team',
+      field: 'Team',
+      value: team ? `${team.name} (${team.key})` : teamVal,
+      onRemove: () => updateSearchParam({ team: null }),
+      removeLabel: 'Remove team filter',
+    })
+  }
+  const memberVal = appliedFilters.memberUserId?.[0]
+  if (memberVal) {
+    activeChips.push({
+      id: 'member',
+      field: 'Member',
+      value: people[memberVal] ?? memberVal,
+      onRemove: () => updateSearchParam({ member: null }),
+      removeLabel: 'Remove member filter',
+    })
+  }
+  const customerVal = appliedFilters.customerId?.[0]
+  if (customerVal) {
+    activeChips.push({
+      id: 'customer',
+      field: 'Client',
+      value: customerVal,
+      onRemove: () => updateSearchParam({ customer: null }),
+      removeLabel: 'Remove client filter',
+    })
+  }
+  if (appliedFilters.maxUpdateAgeDays !== undefined) {
+    activeChips.push({
+      id: 'maxUpdateAgeDays',
+      field: 'Updated',
+      value: `Last ${appliedFilters.maxUpdateAgeDays} days`,
+      onRemove: () => updateSearchParam({ maxUpdateAgeDays: null }),
+      removeLabel: 'Remove update age filter',
+    })
+  }
+
+  const signalFilters = [
+    {
+      key: 'overdue',
+      label: 'Overdue',
+      active: appliedFilters.overdue === true,
+    },
+    {
+      key: 'blocked',
+      label: 'Blocked work',
+      active: appliedFilters.blocked === true,
+    },
+    {
+      key: 'activeRun',
+      label: 'Active Run',
+      active: appliedFilters.activeRun === true,
+    },
+    {
+      key: 'failedRun',
+      label: 'Failed Run',
+      active: appliedFilters.failedRun === true,
+    },
+    {
+      key: 'verificationPending',
+      label: 'Pending Verification',
+      active: appliedFilters.verificationPending === true,
+    },
+    {
+      key: 'docsPending',
+      label: 'Pending Docs',
+      active: appliedFilters.docsPending === true,
+    },
+  ] as const
+
+  for (const signal of signalFilters) {
+    if (signal.active) {
+      activeChips.push({
+        id: signal.key,
+        value: signal.label,
+        onRemove: () => updateSearchParam({ [signal.key]: null }),
+        removeLabel: `Remove ${signal.label.toLowerCase()} filter`,
+      })
+    }
+  }
+
+  function clearAllFilters() {
+    updateSearchParam({
+      status: null,
+      health: null,
+      lead: null,
+      team: null,
+      member: null,
+      customer: null,
+      maxUpdateAgeDays: null,
+      overdue: null,
+      blocked: null,
+      activeRun: null,
+      failedRun: null,
+      verificationPending: null,
+      docsPending: null,
+    })
+  }
+
   return (
-    <div className="flex flex-col gap-5" data-slot="projects-portfolio">
-      {/* SavedView Tab Rail */}
-      <div className="projects-tab-rail flex flex-wrap items-center justify-between gap-2">
-        <nav
-          aria-label="Project portfolio views"
-          className="projects-tab-track"
-        >
-          <Link
-            href="/projects"
-            aria-current={activeViewId === 'active' ? 'page' : undefined}
-            className="projects-tab"
-          >
-            Active
-          </Link>
-          <Link
-            href="/projects?status=all"
-            aria-current={activeViewId === 'all' ? 'page' : undefined}
-            className="projects-tab"
-          >
-            All
-          </Link>
-          <Link
-            href="/projects?status=all&health=at-risk,off-track"
-            aria-current={activeViewId === 'at-risk' ? 'page' : undefined}
-            className="projects-tab"
-          >
-            Needs Attention
-          </Link>
-          <Link
-            href="/projects?status=all&blocked=true"
-            aria-current={activeViewId === 'blocked' ? 'page' : undefined}
-            className="projects-tab"
-          >
-            Blocked
-          </Link>
-
-          {savedViews.map((view, idx) => {
-            const isActive = activeViewId === view.id
-            const isEditing = editingViewId === view.id
-
-            if (isEditing) {
-              return (
-                <div
-                  key={view.id}
-                  className="inline-flex min-h-10 items-center gap-1.5 px-2"
+    <div className="flex flex-col" data-slot="projects-portfolio">
+      <ResourceToolbar
+        titleView={
+          <ViewHeading
+            label="Projects"
+            basePath="/projects"
+            defaultValue="active"
+            value={activeViewId}
+            sections={sections}
+          />
+        }
+        search={
+          <InlineSearchInput
+            id="portfolio-q"
+            value={searchText}
+            onChange={(next) => setSearchText(next)}
+            placeholder="Search projects"
+            ariaLabel="Search projects"
+            className="w-full md:w-56"
+          />
+        }
+        controls={
+          <>
+            <ListFilterMenu
+              label="Filter"
+              activeCount={activeChips.length}
+              onClear={activeChips.length > 0 ? clearAllFilters : undefined}
+              contentClassName="w-[min(24rem,calc(100vw-2rem))]"
+            >
+              <FilterField label="Status" htmlFor="portfolio-status">
+                <NativeSelect
+                  id="portfolio-status"
+                  aria-label="Status"
+                  value={appliedFilters.status?.[0] ?? 'active'}
+                  onChange={(e) =>
+                    updateSearchParam({
+                      status:
+                        e.target.value === 'active' ? null : e.target.value,
+                    })
+                  }
+                  className="w-full"
                 >
-                  <ProjectsInput
-                    value={renamedTitle}
-                    onChange={(e) => setRenamedTitle(e.target.value)}
-                    className="h-9 w-36 text-xs"
-                    autoFocus
-                  />
-                  <ProjectsButton
-                    size="sm"
-                    onClick={() => handleRenameView(view.id)}
-                    disabled={busy}
-                    aria-label="Confirm rename"
+                  <option value="active">Active</option>
+                  <option value="all">All</option>
+                  <option value="planned">Planned</option>
+                  <option value="paused">Paused</option>
+                  <option value="completed">Completed</option>
+                  <option value="canceled">Canceled</option>
+                </NativeSelect>
+              </FilterField>
+
+              <FilterField label="Health" htmlFor="portfolio-health">
+                <NativeSelect
+                  id="portfolio-health"
+                  aria-label="Health"
+                  value={appliedFilters.health?.join(',') ?? ''}
+                  onChange={(e) =>
+                    updateSearchParam({ health: e.target.value || null })
+                  }
+                  className="w-full"
+                >
+                  <option value="">Any health</option>
+                  <option value="on-track">On track</option>
+                  <option value="at-risk">At risk</option>
+                  <option value="off-track">Off track</option>
+                  <option value="no-signal">No signal</option>
+                </NativeSelect>
+              </FilterField>
+
+              <FilterField label="Lead" htmlFor="portfolio-lead">
+                <NativeSelect
+                  id="portfolio-lead"
+                  aria-label="Lead"
+                  value={appliedFilters.leadUserId?.[0] ?? ''}
+                  onChange={(e) =>
+                    updateSearchParam({ lead: e.target.value || null })
+                  }
+                  className="w-full"
+                >
+                  <option value="">All leads</option>
+                  {peopleEntries.map(([uid, label]) => (
+                    <option key={uid} value={uid}>
+                      {label}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </FilterField>
+
+              <FilterField label="Team" htmlFor="portfolio-team">
+                <NativeSelect
+                  id="portfolio-team"
+                  aria-label="Team"
+                  value={appliedFilters.teamId?.[0] ?? ''}
+                  onChange={(e) =>
+                    updateSearchParam({ team: e.target.value || null })
+                  }
+                  className="w-full"
+                >
+                  <option value="">All teams</option>
+                  {availableTeams.map((team) => (
+                    <option key={team.id} value={team.id}>
+                      {team.name} ({team.key})
+                    </option>
+                  ))}
+                </NativeSelect>
+              </FilterField>
+
+              <FilterField label="Member" htmlFor="portfolio-member">
+                <NativeSelect
+                  id="portfolio-member"
+                  aria-label="Member"
+                  value={appliedFilters.memberUserId?.[0] ?? ''}
+                  onChange={(e) =>
+                    updateSearchParam({ member: e.target.value || null })
+                  }
+                  className="w-full"
+                >
+                  <option value="">Anyone</option>
+                  {peopleEntries.map(([uid, label]) => (
+                    <option key={uid} value={uid}>
+                      {label}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </FilterField>
+
+              {availableCustomers.length > 0 ? (
+                <FilterField label="Client" htmlFor="portfolio-customer">
+                  <NativeSelect
+                    id="portfolio-customer"
+                    aria-label="Client"
+                    value={appliedFilters.customerId?.[0] ?? ''}
+                    onChange={(e) =>
+                      updateSearchParam({ customer: e.target.value || null })
+                    }
+                    className="w-full"
                   >
-                    <CheckCircleIcon className="size-3.5" />
-                  </ProjectsButton>
-                  <ProjectsButton
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => setEditingViewId(null)}
+                    <option value="">All clients</option>
+                    {availableCustomers.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </NativeSelect>
+                </FilterField>
+              ) : null}
+
+              <FilterField label="Updated within" htmlFor="portfolio-update-age">
+                <NativeSelect
+                  id="portfolio-update-age"
+                  aria-label="Updated within"
+                  value={
+                    appliedFilters.maxUpdateAgeDays !== undefined
+                      ? String(appliedFilters.maxUpdateAgeDays)
+                      : ''
+                  }
+                  onChange={(e) =>
+                    updateSearchParam({
+                      maxUpdateAgeDays: e.target.value || null,
+                    })
+                  }
+                  className="w-full"
+                >
+                  <option value="">Any time</option>
+                  <option value="7">Last 7 days</option>
+                  <option value="14">Last 14 days</option>
+                  <option value="30">Last 30 days</option>
+                </NativeSelect>
+              </FilterField>
+
+              <fieldset className="border-line space-y-1.5 border-t pt-3">
+                <legend className="text-fg-muted text-caption mb-1 font-medium">
+                  Signals
+                </legend>
+                {signalFilters.map((signal) => (
+                  <label
+                    key={signal.key}
+                    className="text-fg text-small flex cursor-pointer items-center gap-2 py-0.5"
                   >
-                    Cancel
-                  </ProjectsButton>
+                    <input
+                      type="checkbox"
+                      checked={signal.active}
+                      onChange={() =>
+                        updateSearchParam({
+                          [signal.key]: signal.active ? null : 'true',
+                        })
+                      }
+                      className="accent-primary size-4 rounded"
+                    />
+                    <span>{signal.label}</span>
+                  </label>
+                ))}
+              </fieldset>
+            </ListFilterMenu>
+
+            <ListMenuButton label="Display" contentClassName="w-72">
+              <div className="flex flex-col gap-3.5">
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-fg-muted text-caption font-medium">
+                    Layout
+                  </span>
+                  <div
+                    role="group"
+                    aria-label="Portfolio layout"
+                    className="ds-segmented w-fit"
+                  >
+                    <button
+                      type="button"
+                      aria-pressed={layout === 'list'}
+                      onClick={() => setLayout('list')}
+                      className="ds-segment"
+                    >
+                      List
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={layout === 'board'}
+                      onClick={() => setLayout('board')}
+                      className="ds-segment"
+                    >
+                      Board
+                    </button>
+                  </div>
                 </div>
-              )
-            }
 
-            return (
-              <div
-                key={view.id}
-                className="projects-tab gap-1"
-                data-active={isActive ? 'true' : undefined}
-              >
-                <Link
-                  href={`/projects?view=${encodeURIComponent(view.id)}`}
-                  aria-current={isActive ? 'page' : undefined}
-                  className="inline-flex items-center gap-1.5"
-                >
-                  {view.visibility === 'shared' ? (
-                    <Globe
-                      className="text-fg-muted size-3"
-                      aria-label="Shared view"
-                    />
-                  ) : (
-                    <Lock
-                      className="text-fg-muted size-3"
-                      aria-label="Personal view"
-                    />
-                  )}
-                  <span>{view.name}</span>
-                </Link>
-
-                <DropdownMenu modal={false}>
-                  <DropdownMenuTrigger
-                    aria-label={`Actions for view ${view.name}`}
-                    className="focus-visible:outline-info text-fg-muted hover:text-fg inline-flex size-7 items-center justify-center rounded-sm focus-visible:outline-2"
+                <FilterField label="Group by" htmlFor="portfolio-group-by">
+                  <NativeSelect
+                    id="portfolio-group-by"
+                    aria-label="Group by"
+                    value={groupBy}
+                    onChange={(e) =>
+                      setGroupBy(e.target.value as PortfolioGroupBy)
+                    }
+                    className="w-full"
                   >
-                    <MoreHorizontalIcon className="size-4" />
-                  </DropdownMenuTrigger>
-                  <DropdownMenuPortal>
-                    <ProjectsMenuContent align="end">
-                      <ProjectsMenuItem
-                        onClick={() => {
-                          setRenamedTitle(view.name)
-                          setEditingViewId(view.id)
-                        }}
-                      >
-                        Rename
-                      </ProjectsMenuItem>
-                      {idx > 0 && (
-                        <ProjectsMenuItem
-                          onClick={() => handleReorderView(view.id, idx - 1)}
-                        >
-                          Move left
-                        </ProjectsMenuItem>
-                      )}
-                      {idx < savedViews.length - 1 && (
-                        <ProjectsMenuItem
-                          onClick={() => handleReorderView(view.id, idx + 2)}
-                        >
-                          Move right
-                        </ProjectsMenuItem>
-                      )}
-                      <ProjectsMenuItem
-                        onClick={() => handleToggleVisibility(view)}
-                      >
-                        {view.visibility === 'shared'
-                          ? 'Make personal'
-                          : 'Share with workspace'}
-                      </ProjectsMenuItem>
-                      <ProjectsMenuItem
-                        className="text-bad-fg focus:text-bad-fg"
-                        onClick={() => handleDeleteView(view.id)}
-                      >
-                        Delete view
-                      </ProjectsMenuItem>
-                    </ProjectsMenuContent>
-                  </DropdownMenuPortal>
-                </DropdownMenu>
-              </div>
-            )
-          })}
-        </nav>
+                    <option value="none">None</option>
+                    <option value="status">Status</option>
+                    <option value="health">Health</option>
+                    <option value="lead">Lead</option>
+                    <option value="team">Team</option>
+                    <option value="targetDate">Target date</option>
+                  </NativeSelect>
+                </FilterField>
 
-        {canEdit && !isCreatingView && (
-          <ProjectsButton
+                {layout === 'list' ? (
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-fg-muted text-caption font-medium">
+                      Density
+                    </span>
+                    <DensityControl value={density} onChange={setDensity} />
+                  </div>
+                ) : null}
+
+                <fieldset
+                  aria-label="Visible portfolio columns"
+                  className="border-line space-y-1.5 border-t pt-3"
+                >
+                  <legend className="text-fg-muted text-caption mb-1 font-medium">
+                    Columns ({visibleColumns.length})
+                  </legend>
+                  {PORTFOLIO_COLUMNS.map((col) => {
+                    const checked = visibleColumns.includes(col.key)
+                    return (
+                      <label
+                        key={col.key}
+                        className="text-fg text-small flex cursor-pointer items-center gap-2 py-0.5"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleColumn(col.key)}
+                          className="accent-primary size-4 rounded"
+                        />
+                        <span>{col.label}</span>
+                      </label>
+                    )
+                  })}
+                </fieldset>
+              </div>
+            </ListMenuButton>
+          </>
+        }
+        primaryLabel="New project"
+        primaryHref="/projects/new"
+        dropdownActions={dropdownActions}
+        filters={
+          activeChips.length > 0 ? (
+            <ActiveFilterChips
+              chips={activeChips}
+              onClearAll={clearAllFilters}
+            />
+          ) : undefined
+        }
+      />
+
+      {editingViewId ? (
+        <div className="border-line bg-card mb-4 flex flex-wrap items-center gap-2 rounded-xl border p-3">
+          <Input
+            aria-label="Rename saved view"
+            value={renamedTitle}
+            onChange={(e) => setRenamedTitle(e.target.value)}
+            className="w-56"
+            autoFocus
+          />
+          <Button
+            size="sm"
+            onClick={() => handleRenameView(editingViewId)}
+            disabled={busy || !renamedTitle.trim()}
+            aria-label="Confirm rename"
+          >
+            <CheckCircleIcon className="size-3.5" />
+            Save
+          </Button>
+          <Button
             size="sm"
             variant="ghost"
-            onClick={() => {
-              setIsCreatingView(true)
-              setNewViewName('')
-            }}
+            onClick={() => setEditingViewId(null)}
           >
-            <Plus className="size-3.5" />
-            Save view
-          </ProjectsButton>
-        )}
-      </div>
+            Cancel
+          </Button>
+          {error ? <span className="text-bad-fg text-xs">{error}</span> : null}
+        </div>
+      ) : null}
 
-      {isCreatingView && (
+      {isCreatingView ? (
         <form
           onSubmit={handleCreateSavedView}
-          className="border-line bg-card flex flex-wrap items-end gap-3 rounded-xl border p-4"
+          className="border-line bg-card mb-4 flex flex-wrap items-end gap-3 rounded-xl border p-4"
         >
           <div className="flex flex-col gap-1">
             <label
@@ -559,7 +970,7 @@ export function ProjectsPortfolioView({
             >
               View Name
             </label>
-            <ProjectsInput
+            <Input
               id="portfolio-view-name"
               placeholder="e.g. Q4 At-risk deliveries"
               value={newViewName}
@@ -575,7 +986,7 @@ export function ProjectsPortfolioView({
             >
               Visibility
             </label>
-            <ProjectsNativeSelect
+            <NativeSelect
               id="portfolio-view-vis"
               value={newViewVisibility}
               onChange={(e) =>
@@ -584,325 +995,53 @@ export function ProjectsPortfolioView({
             >
               <option value="personal">Personal (only me)</option>
               <option value="shared">Shared (workspace)</option>
-            </ProjectsNativeSelect>
+            </NativeSelect>
           </div>
           <div className="flex items-center gap-2">
-            <ProjectsButton
+            <Button
               type="submit"
               size="sm"
               disabled={busy || !newViewName.trim()}
             >
               Save
-            </ProjectsButton>
-            <ProjectsButton
+            </Button>
+            <Button
               type="button"
               variant="ghost"
               size="sm"
               onClick={() => setIsCreatingView(false)}
             >
               Cancel
-            </ProjectsButton>
+            </Button>
           </div>
-          {error && <span className="text-bad-fg text-xs">{error}</span>}
+          {error ? <span className="text-bad-fg text-xs">{error}</span> : null}
         </form>
-      )}
-
-      {/* Portfolio Filter & Display Controls */}
-      <div className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-end gap-2.5">
-          {/* Search */}
-          <div className="min-w-0 flex-1 sm:max-w-xs">
-            <label
-              htmlFor="portfolio-q"
-              className="sr-only"
-            >
-              Search
-            </label>
-            <InlineSearchInput
-              id="portfolio-q"
-              value={searchText}
-              onChange={(next) => setSearchText(next)}
-              placeholder="Filter by name or key…"
-              ariaLabel="Search projects"
-              className="w-full"
-            />
-          </div>
-
-          {/* Status */}
-          <ProjectsNativeSelect
-            id="portfolio-status"
-            aria-label="Status"
-            value={appliedFilters.status?.[0] ?? 'active'}
-            onChange={(e) =>
-              updateSearchParam({
-                status: e.target.value === 'active' ? null : e.target.value,
-              })
-            }
-          >
-            <option value="active">Status: Active</option>
-            <option value="all">Status: All</option>
-            <option value="planned">Status: Planned</option>
-            <option value="paused">Status: Paused</option>
-            <option value="completed">Status: Completed</option>
-            <option value="canceled">Status: Canceled</option>
-          </ProjectsNativeSelect>
-
-          {/* Health */}
-          <ProjectsNativeSelect
-            id="portfolio-health"
-            aria-label="Health"
-            value={appliedFilters.health?.join(',') ?? ''}
-            onChange={(e) =>
-              updateSearchParam({ health: e.target.value || null })
-            }
-          >
-            <option value="">Health: Any</option>
-            <option value="on-track">Health: On track</option>
-            <option value="at-risk">Health: At risk</option>
-            <option value="off-track">Health: Off track</option>
-            <option value="no-signal">Health: No signal</option>
-          </ProjectsNativeSelect>
-
-          {/* Lead */}
-          <ProjectsNativeSelect
-            id="portfolio-lead"
-            aria-label="Lead"
-            value={appliedFilters.leadUserId?.[0] ?? ''}
-            onChange={(e) =>
-              updateSearchParam({ lead: e.target.value || null })
-            }
-          >
-            <option value="">Lead: All</option>
-            {peopleEntries.map(([uid, label]) => (
-              <option key={uid} value={uid}>
-                {label}
-              </option>
-            ))}
-          </ProjectsNativeSelect>
-
-          {/* Participating Team */}
-          <ProjectsNativeSelect
-            id="portfolio-team"
-            aria-label="Team"
-            value={appliedFilters.teamId?.[0] ?? ''}
-            onChange={(e) =>
-              updateSearchParam({ team: e.target.value || null })
-            }
-          >
-            <option value="">Team: All</option>
-            {availableTeams.map((team) => (
-              <option key={team.id} value={team.id}>
-                {team.name} ({team.key})
-              </option>
-            ))}
-          </ProjectsNativeSelect>
-
-          {/* Collaborator / Member */}
-          <ProjectsNativeSelect
-            id="portfolio-member"
-            aria-label="Member"
-            value={appliedFilters.memberUserId?.[0] ?? ''}
-            onChange={(e) =>
-              updateSearchParam({ member: e.target.value || null })
-            }
-          >
-            <option value="">Member: Anyone</option>
-            {peopleEntries.map(([uid, label]) => (
-              <option key={uid} value={uid}>
-                {label}
-              </option>
-            ))}
-          </ProjectsNativeSelect>
-
-          {/* Client / Customer */}
-          {availableCustomers.length > 0 && (
-            <ProjectsNativeSelect
-              id="portfolio-customer"
-              aria-label="Client"
-              value={appliedFilters.customerId?.[0] ?? ''}
-              onChange={(e) =>
-                updateSearchParam({ customer: e.target.value || null })
-              }
-            >
-              <option value="">Client: All</option>
-              {availableCustomers.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </ProjectsNativeSelect>
-          )}
-
-          {/* Latest update age */}
-          <ProjectsNativeSelect
-            id="portfolio-update-age"
-            aria-label="Updated within"
-            value={
-              appliedFilters.maxUpdateAgeDays !== undefined
-                ? String(appliedFilters.maxUpdateAgeDays)
-                : ''
-            }
-            onChange={(e) =>
-              updateSearchParam({ maxUpdateAgeDays: e.target.value || null })
-            }
-          >
-            <option value="">Updated: Any time</option>
-            <option value="7">Updated: Last 7 days</option>
-            <option value="14">Updated: Last 14 days</option>
-            <option value="30">Updated: Last 30 days</option>
-          </ProjectsNativeSelect>
-        </div>
-
-        {/* Signal filter chips + Layout & Grouping bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {[
-              {
-                key: 'overdue',
-                label: 'Overdue',
-                active: appliedFilters.overdue === true,
-              },
-              {
-                key: 'blocked',
-                label: 'Blocked work',
-                active: appliedFilters.blocked === true,
-              },
-              {
-                key: 'activeRun',
-                label: 'Active Run',
-                active: appliedFilters.activeRun === true,
-              },
-              {
-                key: 'failedRun',
-                label: 'Failed Run',
-                active: appliedFilters.failedRun === true,
-              },
-              {
-                key: 'verificationPending',
-                label: 'Pending Verification',
-                active: appliedFilters.verificationPending === true,
-              },
-              {
-                key: 'docsPending',
-                label: 'Pending Docs',
-                active: appliedFilters.docsPending === true,
-              },
-            ].map((chip) => (
-              <button
-                key={chip.key}
-                type="button"
-                aria-pressed={chip.active}
-                onClick={() =>
-                  updateSearchParam({
-                    [chip.key]: chip.active ? null : 'true',
-                  })
-                }
-                className="projects-chip"
-              >
-                <span>{chip.label}</span>
-              </button>
-            ))}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Group By */}
-            <ProjectsNativeSelect
-              id="portfolio-group-by"
-              aria-label="Group by"
-              value={groupBy}
-              onChange={(e) => setGroupBy(e.target.value as PortfolioGroupBy)}
-            >
-              <option value="none">Group: None</option>
-              <option value="status">Group: Status</option>
-              <option value="health">Group: Health</option>
-              <option value="lead">Group: Lead</option>
-              <option value="team">Group: Team</option>
-              <option value="targetDate">Group: Target date</option>
-            </ProjectsNativeSelect>
-
-            {/* Density toggle (desktop list mode) */}
-            {layout === 'list' ? (
-              <TableDensityToggle value={density} onChange={setDensity} />
-            ) : null}
-
-            {/* Layout switch */}
-            <div
-              role="group"
-              aria-label="Portfolio layout"
-              className="projects-segmented"
-            >
-              <button
-                type="button"
-                aria-pressed={layout === 'list'}
-                onClick={() => setLayout('list')}
-                className="projects-segment"
-              >
-                List
-              </button>
-              <button
-                type="button"
-                aria-pressed={layout === 'board'}
-                onClick={() => setLayout('board')}
-                className="projects-segment"
-              >
-                Board
-              </button>
-            </div>
-
-            {/* Column configuration */}
-            <ProjectsButton
-              type="button"
-              variant="outline"
-              size="sm"
-              aria-expanded={showColumnPicker}
-              onClick={() => setShowColumnPicker((v) => !v)}
-              className="max-sm:hidden"
-            >
-              Columns ({visibleColumns.length})
-            </ProjectsButton>
-          </div>
-        </div>
-
-        {showColumnPicker && (
-          <div
-            aria-label="Visible portfolio columns"
-            className="border-line bg-card flex flex-wrap items-center gap-2 rounded-xl border p-3"
-          >
-            {PORTFOLIO_COLUMNS.map((col) => {
-              const checked = visibleColumns.includes(col.key)
-              return (
-                <label
-                  key={col.key}
-                  className="border-line bg-raised text-fg inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs"
-                >
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    onChange={() => toggleColumn(col.key)}
-                    className="accent-accent-solid"
-                  />
-                  <span>{col.label}</span>
-                </label>
-              )
-            })}
-          </div>
-        )}
-      </div>
+      ) : null}
 
       {/* Portfolio Content: List or Board */}
       {items.length === 0 ? (
-        <ProjectsCard padding={false}>
-          <ProjectsEmptyState
-            title="No projects yet"
-            description="Create a project or adjust your portfolio filters to see matching projects."
-            action={
-              <ProjectsButton href="/projects/new" size="sm">
-                <Plus aria-hidden="true" />
-                New project
-              </ProjectsButton>
-            }
-          />
-        </ProjectsCard>
+        <Card className="gap-0 py-0">
+          <Empty>
+            <EmptyHeader>
+              <EmptyTitle>No projects yet</EmptyTitle>
+              <EmptyDescription>
+                Create a project or adjust your portfolio filters to see
+                matching projects.
+              </EmptyDescription>
+            </EmptyHeader>
+            <EmptyContent>
+              {
+                <Link
+                  href={'/projects/new'}
+                  className={buttonVariants({ size: 'sm' })}
+                >
+                  <Plus aria-hidden="true" />
+                  New project
+                </Link>
+              }
+            </EmptyContent>
+          </Empty>
+        </Card>
       ) : layout === 'board' ? (
         <div
           data-slot="portfolio-board"
@@ -912,7 +1051,7 @@ export function ProjectsPortfolioView({
             <section
               key={group.key}
               aria-label={group.label}
-              className="border-line bg-surface flex flex-col gap-3 rounded-xl border p-3"
+              className="border-line bg-raised flex flex-col gap-3 rounded-xl border p-3"
             >
               <header className="flex items-center justify-between px-1">
                 <h3 className="text-fg text-small font-semibold">
@@ -965,43 +1104,61 @@ export function ProjectsPortfolioView({
               .join(' · ')
 
             return (
-              <ProjectsTableCard
-                key={group.key}
-                ariaLabel={group.label}
-                title={effectiveGroupBy !== 'none' ? group.label : undefined}
-                description={metaNotes}
-              >
-                <ProjectsTable
-                  caption={group.label}
-                  density={density}
-                  columns={[
-                    { key: 'project', header: 'Project' },
-                    ...PORTFOLIO_COLUMNS.filter((c) =>
-                      effectiveColumns.includes(c.key)
-                    ).map((c) => ({
-                      key: c.key,
-                      header: c.label,
-                    })),
-                  ]}
-                >
-                  {group.items.length === 0 ? (
-                    <ProjectsTableEmpty
-                      colSpan={1 + effectiveColumns.length}
-                      title="No projects in this group"
-                      description="No projects match this bucket."
-                    />
-                  ) : (
-                    group.items.map((item) => (
-                      <PortfolioTableRow
-                        key={item.project.id}
-                        item={item}
-                        people={people}
-                        visibleColumns={effectiveColumns}
-                      />
-                    ))
-                  )}
-                </ProjectsTable>
-              </ProjectsTableCard>
+              <Card key={group.key} aria-label={group.label}>
+                <CardHeader>
+                  {effectiveGroupBy !== 'none' ? (
+                    <CardTitle>{group.label}</CardTitle>
+                  ) : null}
+                  <CardDescription>{metaNotes}</CardDescription>
+                </CardHeader>
+                <CardContent className="px-0">
+                  <Table density={density}>
+                    <TableCaption className="sr-only">
+                      {group.label}
+                    </TableCaption>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Project</TableHead>
+                        {PORTFOLIO_COLUMNS.filter((c) =>
+                          effectiveColumns.includes(c.key)
+                        ).map((c) => (
+                          <TableHead key={c.key}>{c.label}</TableHead>
+                        ))}
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {group.items.length === 0 ? (
+                        <TableRow>
+                          <TableCell
+                            colSpan={1 + effectiveColumns.length}
+                            className="py-8"
+                          >
+                            <Empty>
+                              <EmptyHeader>
+                                <EmptyTitle>
+                                  No projects in this group
+                                </EmptyTitle>
+                                <EmptyDescription>
+                                  No projects match this bucket.
+                                </EmptyDescription>
+                              </EmptyHeader>
+                            </Empty>
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                        group.items.map((item) => (
+                          <PortfolioTableRow
+                            key={item.project.id}
+                            item={item}
+                            people={people}
+                            visibleColumns={effectiveColumns}
+                          />
+                        ))
+                      )}
+                    </TableBody>
+                  </Table>
+                </CardContent>
+              </Card>
             )
           })}
         </div>
@@ -1027,14 +1184,15 @@ function PortfolioTableRow({
   const isHealthException =
     project.health === 'at-risk' || project.health === 'off-track'
   const isStatusNormal = project.status === 'active'
+  const statusTone = projectStatusTone(project.status as Project['status'])
 
   return (
-    <ProjectsTableRow href={href}>
-      <td className="max-w-0 min-w-56">
+    <RecordTableRow href={href}>
+      <TableCell className="max-w-0 min-w-56">
         <div className="flex items-center gap-2">
           <Link
             href={href}
-            className="projects-cell-title focus-visible:outline-info rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+            className="text-fg text-body focus-visible:outline-info block min-w-0 truncate rounded-sm font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
           >
             {project.name}
           </Link>
@@ -1044,79 +1202,81 @@ function PortfolioTableRow({
             </span>
           )}
         </div>
-        <span className="projects-cell-meta">
+        <span className="ds-cell-meta truncate">
           {project.description
             ? `${project.key} · ${project.description}`
             : project.key}
         </span>
-      </td>
+      </TableCell>
 
       {visibleColumns.includes('health') && (
-        <td>
+        <TableCell>
           {isHealthException ? (
-            <StatusChip
+            <Badge
               tone={projectHealthTone(project.health as Project['health'])}
             >
               {formatProjectHealth(project.health as Project['health'])}
-            </StatusChip>
+            </Badge>
           ) : (
             <span className="text-fg-muted text-xs">
               {formatProjectHealth(project.health as Project['health'])}
             </span>
           )}
-        </td>
+        </TableCell>
       )}
 
       {visibleColumns.includes('status') && (
-        <td>
+        <TableCell>
           {isStatusNormal ? (
             <span className="text-fg-muted text-xs">
               {formatProjectStatus(project.status as Project['status'])}
             </span>
           ) : (
-            <StatusChip
-              hideNormalOnPhone
+            <Badge
+              className={statusTone === 'positive' ? 'max-md:hidden' : undefined}
               variant={isHealthException ? 'dot' : 'pill'}
-              tone={projectStatusTone(project.status as Project['status'])}
+              tone={statusTone}
             >
               {formatProjectStatus(project.status as Project['status'])}
-            </StatusChip>
+            </Badge>
           )}
-        </td>
+        </TableCell>
       )}
 
       {visibleColumns.includes('lead') && (
-        <td className={project.leadUserId ? 'text-fg-body' : 'text-fg-subtle'}>
+        <TableCell
+          className={project.leadUserId ? 'text-fg-body' : 'text-fg-muted'}
+        >
           {personLabel(people, project.leadUserId, 'No lead')}
-        </td>
+        </TableCell>
       )}
 
       {visibleColumns.includes('teams') && (
-        <td>
+        <TableCell>
           {teams.length === 0 ? (
-            <span className="text-fg-subtle text-xs">—</span>
+            <span className="text-fg-muted text-xs">—</span>
           ) : (
             <div className="flex flex-wrap gap-1">
               {teams.slice(0, 2).map((t) => (
                 <span
                   key={t.teamId}
-                  className="border-line bg-surface-2 text-fg-muted rounded-xs border px-1.5 py-0.5 text-xs"
+                  className="border-line bg-filled text-fg-muted rounded-xs border px-1.5 py-0.5 text-xs"
                 >
                   {t.key}
                 </span>
               ))}
               {teams.length > 2 && (
-                <span className="text-fg-subtle text-xs">
+                <span className="text-fg-muted text-xs">
                   +{teams.length - 2}
                 </span>
               )}
             </div>
           )}
-        </td>
+        </TableCell>
       )}
 
       {visibleColumns.includes('workProgress') && (
-        <td className="projects-numeric text-xs">
+        <TableCell className="text-right text-xs tabular-nums">
           <span className="text-fg font-medium">
             {progress.work.completed}/{progress.work.total}
           </span>
@@ -1125,11 +1285,11 @@ function PortfolioTableRow({
               ({Math.round(progress.work.countRatio * 100)}%)
             </span>
           )}
-        </td>
+        </TableCell>
       )}
 
       {visibleColumns.includes('activeFailedRuns') && (
-        <td className="text-xs">
+        <TableCell className="text-xs">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-fg-body">{progress.runs.active} active</span>
             {progress.runs.failed > 0 && (
@@ -1138,11 +1298,11 @@ function PortfolioTableRow({
               </span>
             )}
           </div>
-        </td>
+        </TableCell>
       )}
 
       {visibleColumns.includes('verification') && (
-        <td className="text-xs">
+        <TableCell className="text-xs">
           {progress.verification.failed > 0 ? (
             <span className="text-bad-fg font-medium">
               {progress.verification.failed} failed
@@ -1156,11 +1316,11 @@ function PortfolioTableRow({
               {progress.verification.verified} verified
             </span>
           )}
-        </td>
+        </TableCell>
       )}
 
       {visibleColumns.includes('docs') && (
-        <td className="text-xs">
+        <TableCell className="text-xs">
           {progress.documentation.pending > 0 ? (
             <span className="text-amber-fg font-medium">
               {progress.documentation.pending} pending
@@ -1170,21 +1330,21 @@ function PortfolioTableRow({
               {progress.documentation.current} current
             </span>
           )}
-        </td>
+        </TableCell>
       )}
 
       {visibleColumns.includes('targetDate') && (
-        <td className="projects-numeric text-fg-body text-xs">
+        <TableCell className="text-fg-body text-right text-xs tabular-nums">
           {project.targetDate ? formatDate(project.targetDate) : '—'}
-        </td>
+        </TableCell>
       )}
 
       {visibleColumns.includes('lastUpdate') && (
-        <td className="projects-numeric text-fg-muted text-xs">
+        <TableCell className="text-fg-muted text-right text-xs tabular-nums">
           {lastUpdateAt ? formatDate(lastUpdateAt) : 'No updates'}
-        </td>
+        </TableCell>
       )}
-    </ProjectsTableRow>
+    </RecordTableRow>
   )
 }
 
@@ -1200,7 +1360,7 @@ function PortfolioBoardCard({
     project.health === 'at-risk' || project.health === 'off-track'
   const isStatusNormal = project.status === 'active'
   return (
-    <ProjectsCard className="flex flex-col gap-2.5 p-3.5">
+    <Card className="flex flex-col gap-2.5 p-3.5">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <Link
@@ -1209,22 +1369,16 @@ function PortfolioBoardCard({
           >
             {project.name}
           </Link>
-          <span className="text-fg-subtle font-mono text-xs">
-            {project.key}
-          </span>
+          <span className="text-fg-muted font-mono text-xs">{project.key}</span>
         </div>
         {isHealthException ? (
-          <StatusChip
-            tone={projectHealthTone(project.health as Project['health'])}
-          >
+          <Badge tone={projectHealthTone(project.health as Project['health'])}>
             {formatProjectHealth(project.health as Project['health'])}
-          </StatusChip>
+          </Badge>
         ) : !isStatusNormal ? (
-          <StatusChip
-            tone={projectStatusTone(project.status as Project['status'])}
-          >
+          <Badge tone={projectStatusTone(project.status as Project['status'])}>
             {formatProjectStatus(project.status as Project['status'])}
-          </StatusChip>
+          </Badge>
         ) : null}
       </div>
 
@@ -1240,10 +1394,7 @@ function PortfolioBoardCard({
           </span>
         )}
         {teams.map((t) => (
-          <span
-            key={t.teamId}
-            className="text-fg-muted font-mono text-[11px]"
-          >
+          <span key={t.teamId} className="text-fg-muted font-mono text-[11px]">
             {t.key}
           </span>
         ))}
@@ -1259,12 +1410,12 @@ function PortfolioBoardCard({
         </span>
       </div>
 
-      <div className="text-fg-subtle flex items-center justify-between text-[11px]">
+      <div className="text-fg-muted flex items-center justify-between text-[11px]">
         <span>{personLabel(people, project.leadUserId, 'No lead')}</span>
         <span>
           {project.targetDate ? formatDate(project.targetDate) : 'No target'}
         </span>
       </div>
-    </ProjectsCard>
+    </Card>
   )
 }

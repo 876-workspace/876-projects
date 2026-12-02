@@ -4,7 +4,7 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
 
 export const metadata = { title: 'Workflow states' }
 
@@ -13,8 +13,8 @@ export default async function WorkflowStatesPage() {
   const { orgId } = await requireProjectsContext()
   const result = await projects.workflowStates.list(orgId)
   return (
-    <div className="flex min-w-0 flex-col gap-4">
-      <ProjectsPageHeader
+    <div className="flex min-w-0 flex-col">
+      <ResourceToolbar
         title="Workflow states"
         description="Define the stages work moves through."
       />

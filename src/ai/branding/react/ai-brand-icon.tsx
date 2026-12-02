@@ -43,7 +43,7 @@ export function AiBrandIcon({
   }
 
   const classes = [
-    `bg-surface-2 text-fg-muted inline-flex ${dimension} shrink-0 items-center justify-center rounded font-semibold`,
+    `bg-filled text-fg-muted inline-flex ${dimension} shrink-0 items-center justify-center rounded font-semibold`,
     size >= 20 ? 'text-[0.625rem]' : 'text-[0.5rem]',
     className ?? '',
   ]

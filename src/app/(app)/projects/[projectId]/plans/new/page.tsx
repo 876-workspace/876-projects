@@ -7,7 +7,12 @@ import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import {
+  Page,
+  PageBack,
+  PageHeader,
+  PageTitle,
+} from '@/design-system/layout/page'
 
 export async function generateMetadata({
   params,
@@ -24,19 +29,18 @@ export default async function NewPlanPage({
   await requireAppAccess({ module: 'delivery', permission: 'projects.edit' })
   const { orgId, userId } = await requireProjectsContext()
   const { projectId } = await params
+  const plansHref = `/projects/${encodeURIComponent(projectId)}/plans`
   return (
-    <div className="projects-page">
-      <ProjectsPageHeader
-        eyebrow={
-          <Link
-            href={`/projects/${encodeURIComponent(projectId)}/plans`}
-            className="hover:text-fg"
-          >
+    <Page>
+      <PageBack href={plansHref} label="Plans" />
+      <PageHeader>
+        <p className="text-fg-muted text-caption font-medium max-md:hidden">
+          <Link href={plansHref} className="hover:text-fg">
             Plans
           </Link>
-        }
-        title="New plan"
-      />
+        </p>
+        <PageTitle>New plan</PageTitle>
+      </PageHeader>
       <PlanForm
         projectId={projectId}
         draftScope={{
@@ -47,6 +51,6 @@ export default async function NewPlanPage({
           kind: 'plan',
         }}
       />
-    </div>
+    </Page>
   )
 }

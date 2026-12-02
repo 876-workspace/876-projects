@@ -9,11 +9,6 @@ import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { plansClient } from '@/lib/client/plans'
 import type { MentionMember } from '@/types/collaboration'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
-import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import type { DraftScope } from '../drafts.js'
 import {
@@ -25,6 +20,11 @@ import { DraftBanner } from './draft-banner.js'
 import type { DiffableBody } from './revision-diff.js'
 import { RichDocFieldHost } from './richdoc-field.js'
 import { useDraft } from './use-draft.js'
+import { Callout } from '@/design-system/data/callout'
+import { Input } from '@/design-system/forms/input'
+import { NativeSelect } from '@/design-system/forms/native-select'
+import { Textarea } from '@/design-system/forms/textarea'
+import { Button } from '@/design-system/primitives/button'
 
 function initialValue(plan?: Plan): RichDocFieldValue {
   if (!plan) return { contentFormat: 'markdown', body: '' }
@@ -259,13 +259,14 @@ export function PlanForm({
       className="flex max-w-[72ch] min-w-0 flex-col gap-5"
     >
       {error ? (
-        <ProjectsNotice
-          title="The plan was not saved"
-          description={error.message}
-        />
+        <Callout tone="negative" role="alert" label="The plan was not saved">
+          {error.message}
+        </Callout>
       ) : null}
       {notice ? (
-        <ProjectsNotice title="Plan updated" description={notice} tone="info" />
+        <Callout tone="info" role="status" label="Plan updated">
+          {notice}
+        </Callout>
       ) : null}
       <DraftBanner
         draft={drafts.pendingDraft}
@@ -292,7 +293,7 @@ export function PlanForm({
         <label htmlFor="plan-title" className="text-fg text-small font-medium">
           Title
         </label>
-        <ProjectsInput
+        <Input
           id="plan-title"
           name="title"
           value={title}
@@ -305,7 +306,7 @@ export function PlanForm({
         <label htmlFor="plan-kind" className="text-fg text-small font-medium">
           Plan type
         </label>
-        <ProjectsNativeSelect
+        <NativeSelect
           id="plan-kind"
           name="kind"
           defaultValue={plan?.kind ?? 'exploration'}
@@ -314,7 +315,7 @@ export function PlanForm({
           <option value="exploration">Exploration</option>
           <option value="project">Project</option>
           <option value="goal-plan">Goal Plan</option>
-        </ProjectsNativeSelect>
+        </NativeSelect>
       </div>
       <div className="flex flex-col gap-1">
         <label
@@ -323,7 +324,7 @@ export function PlanForm({
         >
           Summary
         </label>
-        <ProjectsTextarea
+        <Textarea
           id="plan-summary"
           name="summary"
           value={summary}
@@ -348,9 +349,9 @@ export function PlanForm({
         onChange={setFieldValue}
       />
       <div className="flex justify-end">
-        <ProjectsButton type="submit" disabled={pending}>
+        <Button type="submit" disabled={pending}>
           {pending ? 'Saving…' : 'Save plan'}
-        </ProjectsButton>
+        </Button>
       </div>
     </form>
   )

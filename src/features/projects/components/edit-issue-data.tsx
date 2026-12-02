@@ -10,7 +10,7 @@ import {
 } from '@/lib/work-structure-data'
 
 import { EditIssueForm } from './issue-form.js'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { Callout } from '@/design-system/data/callout'
 
 export async function EditIssueData({ issueRef }: { issueRef: string }) {
   const { orgId, userId } = await requireProjectsContext()
@@ -43,12 +43,13 @@ export async function EditIssueData({ issueRef }: { issueRef: string }) {
   if (issueResult.error?.code === 'projects/issue-not-found') notFound()
   if (issueResult.error || !issueResult.data)
     return (
-      <ProjectsNotice
-        title="The issue could not be loaded"
-        description={
-          issueResult.error?.message ?? 'The issue could not be loaded.'
-        }
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="The issue could not be loaded"
+      >
+        {issueResult.error?.message ?? 'The issue could not be loaded.'}
+      </Callout>
     )
 
   const states = await projects.workflowStates.list(orgId, {
@@ -96,10 +97,13 @@ export async function EditIssueData({ issueRef }: { issueRef: string }) {
 
   if (loadError)
     return (
-      <ProjectsNotice
-        title="Issue editing options could not be loaded"
-        description={loadError.message}
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="Issue editing options could not be loaded"
+      >
+        {loadError.message}
+      </Callout>
     )
 
   const memberOptions = Object.entries(members.labels).map(
@@ -124,7 +128,10 @@ export async function EditIssueData({ issueRef }: { issueRef: string }) {
       workItemTypes={types.data?.data ?? []}
       workflowStates={states.data?.data ?? []}
       workflowStatesByTeam={Object.fromEntries(
-        teamStateResults.map(({ teamId, result }) => [teamId, result.data?.data ?? []])
+        teamStateResults.map(({ teamId, result }) => [
+          teamId,
+          result.data?.data ?? [],
+        ])
       )}
       projects={projectItems}
       goals={goalResults.flatMap((result) => result.data?.data ?? [])}

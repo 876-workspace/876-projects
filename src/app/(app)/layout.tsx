@@ -4,7 +4,6 @@ import { redirect } from 'next/navigation'
 
 import { resolveNavigation } from '@876/projects/shared/core/access/index'
 import { buildAppsDirectory } from '@876/projects/shared/core/lib/apps-directory'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { hostedSlots } from '@/app-host/hosted-slots'
 import { mergeShellNavigation } from '@/components/shell/hosted-navigation'
@@ -24,6 +23,7 @@ import { getFeatures } from '@/lib/features'
 import { getAuthSession, isSignedSession } from '@/lib/auth/session'
 import { isLocalIdentity } from '@/lib/configuration'
 import { REAUTH_PARAM, shouldReauthenticate } from '@/lib/auth/reauth'
+import { Callout } from '@/design-system/data/callout'
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const result = await getProjectsContextResult()
@@ -136,6 +136,34 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         )
       : []
 
+  let savedViews: Array<{ id: string; name: string; href: string; icon: string }> =
+    []
+  try {
+    const { projects } = await import('@/lib/clients/projects')
+    const views = await projects.savedViews.list(orgId, {
+      scopeType: 'tenant',
+    })
+    if (views.data) {
+      savedViews = views.data.data.map((view) => {
+        const href =
+          view.subjectType === 'project'
+            ? `/projects?view=${encodeURIComponent(view.id)}`
+            : view.subjectType === 'initiative'
+              ? `/initiatives?view=${encodeURIComponent(view.id)}`
+              : `/issues?view=${encodeURIComponent(view.id)}`
+        const icon =
+          view.subjectType === 'project'
+            ? 'projects'
+            : view.subjectType === 'initiative'
+              ? 'initiatives'
+              : 'issues'
+        return { id: view.id, name: view.name, href, icon }
+      })
+    }
+  } catch {
+    savedViews = []
+  }
+
   return (
     <Shell
       user={{ name: displayName, email, avatar: user?.avatar ?? null }}
@@ -161,6 +189,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
             ]
           : []
       }
+      savedViews={savedViews}
       settingsEntries={settingsEntries}
       notificationCount={notificationCount}
       triageCount={triageCount}
@@ -176,12 +205,13 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     >
       <PostDraftScope orgId={orgId} userId={userId} />
       {access.status === 'unavailable' ? (
-        <ProjectsNotice
-          title="Access could not be verified"
-          description={
-            'App access is temporarily unavailable. Try again shortly.'
-          }
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Access could not be verified"
+        >
+          {'App access is temporarily unavailable. Try again shortly.'}
+        </Callout>
       ) : (
         children
       )}

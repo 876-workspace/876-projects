@@ -308,7 +308,7 @@ describe('Feature-first reader', () => {
       screen.getByText('The invoice date defaults to today.')
     ).toBeInTheDocument()
     expect(screen.queryByText('undefined')).toBeNull()
-    expect(document.querySelector('.projects-status-pill')).toBeNull()
+    expect(document.querySelector('[data-slot="badge"]')).toBeNull()
   })
 
   it.each([

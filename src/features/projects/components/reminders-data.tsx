@@ -2,7 +2,7 @@ import { remindersForTarget } from '@/features/projects/reminder-timing'
 import { projects } from '@/lib/clients/projects'
 import { RemindersPanel } from './reminders-panel.js'
 import type { ReminderTarget } from '@/types/events'
-import { ProjectsRailSection } from '@/design-system/layout/projects-rail'
+import { RailSection } from '@/components/patterns/rail-section'
 
 /**
  * The caller's reminders for one record.
@@ -30,7 +30,7 @@ export async function RemindersData({
   const reminders = remindersForTarget(result.data?.data ?? [], target)
 
   return (
-    <ProjectsRailSection
+    <RailSection
       title={title}
       summary={reminders.length ? `${reminders.length} set` : 'None'}
     >
@@ -41,6 +41,6 @@ export async function RemindersData({
         loadError={loadError}
         canEdit={canEdit}
       />
-    </ProjectsRailSection>
+    </RailSection>
   )
 }

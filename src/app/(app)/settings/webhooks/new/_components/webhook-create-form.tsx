@@ -5,13 +5,18 @@ import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 
 import { webhookEndpointsClient } from '@/lib/client'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsFieldLabel } from '@/design-system/primitives/projects-field-label'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { ProjectsWebhookEventPicker } from '../../_components/webhook-event-picker.js'
+import { Callout } from '@/design-system/data/callout'
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
+import { Label } from '@/design-system/forms/label'
+import { Input } from '@/design-system/forms/input'
+import { Button, buttonVariants } from '@/design-system/primitives/button'
+import Link from 'next/link'
 
 type Props = {
   eventOptions: readonly string[]
@@ -58,48 +63,54 @@ export function WebhookCreateForm({ eventOptions }: Props) {
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
       {error ? (
-        <ProjectsNotice
-          title="Endpoint not created"
-          description={error.message}
-        />
+        <Callout tone="negative" role="alert" label="Endpoint not created">
+          {error.message}
+        </Callout>
       ) : null}
-      <ProjectsCard>
-        <ProjectsSectionHeading title="Endpoint" />
-        <div>
-          <ProjectsFieldLabel htmlFor="webhook-endpoint-url">
-            URL
-          </ProjectsFieldLabel>
-          <ProjectsInput
-            id="webhook-endpoint-url"
-            name="url"
-            inputMode="url"
-            placeholder="https://hooks.example.com/projects"
-            autoComplete="off"
-          />
-        </div>
-        <ProjectsWebhookEventPicker options={eventOptions} />
-        <label
-          htmlFor="webhook-endpoint-enabled"
-          className="text-fg text-caption flex w-fit cursor-pointer items-center gap-2 font-medium"
-        >
-          <input
-            id="webhook-endpoint-enabled"
-            name="enabled"
-            type="checkbox"
-            defaultChecked
-            className="border-line-strong accent-primary size-4 cursor-pointer rounded"
-          />
-          Enabled
-        </label>
-        <div className="flex items-center gap-2">
-          <ProjectsButton type="submit" disabled={pending}>
-            {pending ? 'Creating…' : 'Create endpoint'}
-          </ProjectsButton>
-          <ProjectsButton variant="secondary" href="/settings/webhooks">
-            Cancel
-          </ProjectsButton>
-        </div>
-      </ProjectsCard>
+      <Card>
+        <CardHeader>
+          <CardTitle role="heading" aria-level={2}>
+            Endpoint
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div>
+            <Label htmlFor="webhook-endpoint-url">URL</Label>
+            <Input
+              id="webhook-endpoint-url"
+              name="url"
+              inputMode="url"
+              placeholder="https://hooks.example.com/projects"
+              autoComplete="off"
+            />
+          </div>
+          <ProjectsWebhookEventPicker options={eventOptions} />
+          <label
+            htmlFor="webhook-endpoint-enabled"
+            className="text-fg text-caption flex w-fit cursor-pointer items-center gap-2 font-medium"
+          >
+            <input
+              id="webhook-endpoint-enabled"
+              name="enabled"
+              type="checkbox"
+              defaultChecked
+              className="border-line-strong accent-primary size-4 cursor-pointer rounded"
+            />
+            Enabled
+          </label>
+          <div className="flex items-center gap-2">
+            <Button type="submit" disabled={pending}>
+              {pending ? 'Creating…' : 'Create endpoint'}
+            </Button>
+            <Link
+              href={'/settings/webhooks'}
+              className={buttonVariants({ variant: 'secondary' })}
+            >
+              Cancel
+            </Link>
+          </div>
+        </CardContent>
+      </Card>
     </form>
   )
 }

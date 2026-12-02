@@ -3,13 +3,13 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { client } from '@/lib/client'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import {
   FINDING_DISMISS_REASONS,
   type FindingDismissReason,
   type FindingStatus,
   type UpdateFindingInput,
 } from '@876/projects/reviews'
+import { Button } from '@/design-system/primitives/button'
 
 /**
  * Status actions for one finding. Hidden without write permission; the API
@@ -53,7 +53,7 @@ export function FindingActions({
         <input
           value={note}
           onChange={(event) => setNote(event.target.value)}
-          className="border-line bg-surface text-small rounded-md border px-2 py-1"
+          className="border-line bg-raised text-small rounded-md border px-2 py-1"
         />
       </label>
       <label className="text-caption text-fg-muted flex flex-col gap-1">
@@ -63,7 +63,7 @@ export function FindingActions({
           onChange={(event) =>
             setReason(event.target.value as FindingDismissReason)
           }
-          className="border-line bg-surface text-small rounded-md border px-2 py-1"
+          className="border-line bg-raised text-small rounded-md border px-2 py-1"
         >
           {FINDING_DISMISS_REASONS.map((value) => (
             <option key={value} value={value}>
@@ -74,24 +74,24 @@ export function FindingActions({
       </label>
       <div className="flex flex-wrap gap-2">
         {status === 'open' ? (
-          <ProjectsButton
+          <Button
             size="sm"
             variant="secondary"
             disabled={busy}
             onClick={() => apply({ status: 'addressed', note: trimmed })}
           >
             Mark addressed
-          </ProjectsButton>
+          </Button>
         ) : null}
-        <ProjectsButton
+        <Button
           size="sm"
           variant="secondary"
           disabled={busy}
           onClick={() => apply({ status: 'verified', note: trimmed })}
         >
           Mark verified
-        </ProjectsButton>
-        <ProjectsButton
+        </Button>
+        <Button
           size="sm"
           variant="secondary"
           disabled={busy}
@@ -100,7 +100,7 @@ export function FindingActions({
           }
         >
           Dismiss
-        </ProjectsButton>
+        </Button>
       </div>
       {error ? (
         <p role="alert" className="text-small text-danger">

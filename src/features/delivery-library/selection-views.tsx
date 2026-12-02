@@ -5,9 +5,7 @@ import type {
   SelectionDto,
   SelectionPreviewDto,
 } from '@876/projects/delivery-library'
-import type {
-  DeliveryLibraryEngagementOption,
-} from './data/delivery-library-loaders'
+import type { DeliveryLibraryEngagementOption } from './data/delivery-library-loaders'
 import { formatMoneyOrUnpriced } from '@/features/finance/format-money'
 import {
   deliveryLibraryHref,
@@ -83,7 +81,12 @@ function EngagementField({
   return (
     <label className={LABEL}>
       Engagement
-      <select name="engagementId" required defaultValue={value ?? ''} className={`${INPUT_CLASS} w-full`}>
+      <select
+        name="engagementId"
+        required
+        defaultValue={value ?? ''}
+        className={`${INPUT_CLASS} w-full`}
+      >
         <option value="" disabled>
           Choose an engagement
         </option>
@@ -108,7 +111,11 @@ function PriceTotals({
   return (
     <>
       {totals.map((total) => (
-        <span key={total.currency} className="font-semibold" data-testid={`preview-total-${total.currency}`}>
+        <span
+          key={total.currency}
+          className="font-semibold"
+          data-testid={`preview-total-${total.currency}`}
+        >
           {formatMoneyOrUnpriced(total.amount, total.currency)}
         </span>
       ))}
@@ -136,13 +143,14 @@ export function PreviewTable({
 }): ReactNode {
   return (
     <div className="space-y-2" data-testid="price-preview">
-      <p className="text-xs text-muted-foreground">
-        Prices are read from Billing now. The quote draft uses these same Billing items.
+      <p className="text-muted-foreground text-xs">
+        Prices are read from Billing now. The quote draft uses these same
+        Billing items.
       </p>
       <div className="overflow-x-auto rounded border">
         <table className="w-full text-left text-sm">
           <thead>
-            <tr className="border-b text-xs text-muted-foreground">
+            <tr className="text-muted-foreground border-b text-xs">
               <th className="px-3 py-2 font-medium">Capability</th>
               <th className="px-3 py-2 font-medium">Billing item</th>
               <th className="px-3 py-2 font-medium">Quantity</th>
@@ -152,21 +160,41 @@ export function PreviewTable({
           </thead>
           <tbody>
             {lines.map((line, index) => (
-              <tr key={`${line.capabilityName}-${index}`} className="border-b last:border-b-0">
+              <tr
+                key={`${line.capabilityName}-${index}`}
+                className="border-b last:border-b-0"
+              >
                 <td className="px-3 py-2">{line.capabilityName}</td>
-                <td className="px-3 py-2 text-muted-foreground">{line.itemName ?? '—'}</td>
+                <td className="text-muted-foreground px-3 py-2">
+                  {line.itemName ?? '—'}
+                </td>
                 <td className="px-3 py-2">
                   {line.quantity}
-                  {line.pricing === 'per_unit' && line.unitLabel ? ` ${line.unitLabel}` : ''}
+                  {line.pricing === 'per_unit' && line.unitLabel
+                    ? ` ${line.unitLabel}`
+                    : ''}
                 </td>
-                <td className="px-3 py-2">{formatMoneyOrUnpriced(line.unitAmount, line.currency ?? 'USD')}</td>
-                <td className="px-3 py-2">{formatMoneyOrUnpriced(line.lineAmount, line.currency ?? 'USD')}</td>
+                <td className="px-3 py-2">
+                  {formatMoneyOrUnpriced(
+                    line.unitAmount,
+                    line.currency ?? 'USD'
+                  )}
+                </td>
+                <td className="px-3 py-2">
+                  {formatMoneyOrUnpriced(
+                    line.lineAmount,
+                    line.currency ?? 'USD'
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>
           <tfoot>
             <tr>
-              <td colSpan={4} className="px-3 py-2 text-right text-xs text-muted-foreground">
+              <td
+                colSpan={4}
+                className="text-muted-foreground px-3 py-2 text-right text-xs"
+              >
                 Total
               </td>
               <td className="px-3 py-2">
@@ -177,8 +205,13 @@ export function PreviewTable({
         </table>
       </div>
       {unpricedNames.length > 0 ? (
-        <p role="status" data-testid="preview-unpriced" className="text-xs text-amber-700 dark:text-amber-300">
-          No price link yet for: {unpricedNames.join(', ')}. They will not appear on the quote.
+        <p
+          role="status"
+          data-testid="preview-unpriced"
+          className="text-warn-fg text-xs"
+        >
+          No price link yet for: {unpricedNames.join(', ')}. They will not
+          appear on the quote.
         </p>
       ) : null}
     </div>
@@ -194,27 +227,38 @@ function DiscoveryPanel({
 }): ReactNode {
   if (error) {
     return (
-      <p role="alert" data-testid="discovery-error" className="text-xs text-destructive">
+      <p
+        role="alert"
+        data-testid="discovery-error"
+        className="text-destructive text-xs"
+      >
         Discovery questions are unavailable: {error}
       </p>
     )
   }
   if (!draft) return null
   return (
-    <section data-testid="discovery-draft" className="space-y-3 rounded border p-4">
+    <section
+      data-testid="discovery-draft"
+      className="space-y-3 rounded border p-4"
+    >
       <D08DraftBanner />
       <h2 className="text-sm font-semibold">Discovery questions (draft)</h2>
       <ul className="space-y-2 text-sm">
         {draft.questions.map((question) => (
           <li key={question.topic}>
             <p className="font-medium">{question.question}</p>
-            <p className="text-xs text-muted-foreground">Why it matters: {question.whyItMatters}</p>
+            <p className="text-muted-foreground text-xs">
+              Why it matters: {question.whyItMatters}
+            </p>
           </li>
         ))}
       </ul>
       {draft.assumptionsToConfirm.length > 0 ? (
         <div>
-          <h3 className="text-xs font-semibold uppercase text-muted-foreground">Assumptions to confirm</h3>
+          <h3 className="text-muted-foreground text-xs font-semibold uppercase">
+            Assumptions to confirm
+          </h3>
           <ul className="list-disc pl-5 text-sm">
             {draft.assumptionsToConfirm.map((assumption) => (
               <li key={assumption}>{assumption}</li>
@@ -231,8 +275,13 @@ function OfferingChooser({
   values,
   engagements,
   customersEnabled,
-}: Pick<SelectionPickerViewProps, 'catalog' | 'values' | 'engagements' | 'customersEnabled'>): ReactNode {
-  const offerings = catalog.offerings.filter((offering) => offering.status === 'active')
+}: Pick<
+  SelectionPickerViewProps,
+  'catalog' | 'values' | 'engagements' | 'customersEnabled'
+>): ReactNode {
+  const offerings = catalog.offerings.filter(
+    (offering) => offering.status === 'active'
+  )
   return (
     <form
       method="get"
@@ -240,11 +289,22 @@ function OfferingChooser({
       data-testid="choose-offering-form"
       className="grid gap-3 rounded border p-4 sm:grid-cols-2"
     >
-      <h2 className="text-sm font-semibold sm:col-span-2">1. Engagement and offering</h2>
-      <EngagementField engagements={engagements} value={values.engagementId} customersEnabled={customersEnabled} />
+      <h2 className="text-sm font-semibold sm:col-span-2">
+        1. Engagement and offering
+      </h2>
+      <EngagementField
+        engagements={engagements}
+        value={values.engagementId}
+        customersEnabled={customersEnabled}
+      />
       <label className={LABEL}>
         Offering
-        <select name="offeringId" required defaultValue={values.offeringId ?? ''} className={`${INPUT_CLASS} w-full`}>
+        <select
+          name="offeringId"
+          required
+          defaultValue={values.offeringId ?? ''}
+          className={`${INPUT_CLASS} w-full`}
+        >
           <option value="" disabled>
             Choose an offering
           </option>
@@ -257,7 +317,12 @@ function OfferingChooser({
       </label>
       <label className={`${LABEL} sm:col-span-2`}>
         What the client asked for (optional, used for draft discovery questions)
-        <textarea name="inquiry" rows={2} defaultValue={values.inquiry} className={`${INPUT_CLASS} w-full`} />
+        <textarea
+          name="inquiry"
+          rows={2}
+          defaultValue={values.inquiry}
+          className={`${INPUT_CLASS} w-full`}
+        />
       </label>
       <div className="sm:col-span-2">
         <button type="submit" className={SECONDARY_BUTTON_CLASS}>
@@ -279,25 +344,39 @@ export function SelectionPickerView({
   discoveryError,
   onCreateSelection,
 }: SelectionPickerViewProps): ReactNode {
-  const offering = catalog.offerings.find((item) => item.id === values.offeringId)
-  const capabilities = offering ? selectableCapabilities(offering, catalog.sharedCapabilities) : []
-  const pickQuantity = new Map(values.picks.map((pick) => [pick.capabilityId, pick.quantity]))
+  const offering = catalog.offerings.find(
+    (item) => item.id === values.offeringId
+  )
+  const capabilities = offering
+    ? selectableCapabilities(offering, catalog.sharedCapabilities)
+    : []
+  const pickQuantity = new Map(
+    values.picks.map((pick) => [pick.capabilityId, pick.quantity])
+  )
   const active = catalog.offerings.filter((item) => item.status === 'active')
 
   return (
     <div className="space-y-6" data-testid="selection-picker-view">
       <DeliveryLibrarySubnav active="select" />
       <header className="space-y-1">
-        <h1 className="text-xl font-semibold text-foreground">Pick services for an engagement</h1>
-        <p className="text-sm text-muted-foreground">
-          Choose an offering and its capabilities, check the Billing price, then save the selection.
-          A person confirms it before any requirements or quote draft are generated.
+        <h1 className="text-foreground text-xl font-semibold">
+          Pick services for an engagement
+        </h1>
+        <p className="text-muted-foreground text-sm">
+          Choose an offering and its capabilities, check the Billing price, then
+          save the selection. A person confirms it before any requirements or
+          quote draft are generated.
         </p>
       </header>
 
       {active.length === 0 ? (
-        <div data-testid="picker-empty" className="rounded border border-dashed p-6 text-sm text-muted-foreground">
-          <p className="font-medium text-foreground">There is nothing to pick yet</p>
+        <div
+          data-testid="picker-empty"
+          className="text-muted-foreground rounded border border-dashed p-6 text-sm"
+        >
+          <p className="text-foreground font-medium">
+            There is nothing to pick yet
+          </p>
           <p className="mt-1">
             The catalog has no active offerings.{' '}
             <a href={deliveryLibraryHref()} className="underline">
@@ -307,24 +386,41 @@ export function SelectionPickerView({
           </p>
         </div>
       ) : (
-        <OfferingChooser catalog={catalog} values={values} engagements={engagements} customersEnabled={customersEnabled} />
+        <OfferingChooser
+          catalog={catalog}
+          values={values}
+          engagements={engagements}
+          customersEnabled={customersEnabled}
+        />
       )}
 
       {existingSelections.length > 0 ? (
-        <section data-testid="existing-selections" className="space-y-2 rounded border p-4">
-          <h2 className="text-sm font-semibold">Selections for this engagement</h2>
+        <section
+          data-testid="existing-selections"
+          className="space-y-2 rounded border p-4"
+        >
+          <h2 className="text-sm font-semibold">
+            Selections for this engagement
+          </h2>
           <ul className="space-y-1 text-sm">
             {existingSelections.map((selection) => (
               <li key={selection.id}>
-                <a href={deliveryLibrarySelectionHref(selection.id)} className="underline">
+                <a
+                  href={deliveryLibrarySelectionHref(selection.id)}
+                  className="underline"
+                >
                   {selection.id}
                 </a>{' '}
-                <span className="text-xs text-muted-foreground">{selection.status}</span>
+                <span className="text-muted-foreground text-xs">
+                  {selection.status}
+                </span>
               </li>
             ))}
           </ul>
-          <p className="text-xs text-muted-foreground">
-            Saving a different selection for an engagement that already has generated requirements creates a change order. It never edits the approved baseline.
+          <p className="text-muted-foreground text-xs">
+            Saving a different selection for an engagement that already has
+            generated requirements creates a change order. It never edits the
+            approved baseline.
           </p>
         </section>
       ) : null}
@@ -337,17 +433,30 @@ export function SelectionPickerView({
             data-testid="choose-capabilities-form"
             className="space-y-3 rounded border p-4"
           >
-            <h2 className="text-sm font-semibold">2. Capabilities for {offering.name}</h2>
-            <input type="hidden" name="engagementId" value={values.engagementId} />
+            <h2 className="text-sm font-semibold">
+              2. Capabilities for {offering.name}
+            </h2>
+            <input
+              type="hidden"
+              name="engagementId"
+              value={values.engagementId}
+            />
             <input type="hidden" name="offeringId" value={offering.id} />
-            {values.inquiry ? <input type="hidden" name="inquiry" value={values.inquiry} /> : null}
+            {values.inquiry ? (
+              <input type="hidden" name="inquiry" value={values.inquiry} />
+            ) : null}
             <ul className="divide-y">
               {capabilities.map((capability) => {
                 const isBase = capability.id === offering.baseCapabilityId
                 const picked = isBase || pickQuantity.has(capability.id)
-                const perUnit = capability.prices.find((price) => price.pricing === 'per_unit')
+                const perUnit = capability.prices.find(
+                  (price) => price.pricing === 'per_unit'
+                )
                 return (
-                  <li key={capability.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
+                  <li
+                    key={capability.id}
+                    className="flex flex-wrap items-center justify-between gap-3 py-2"
+                  >
                     <label className="flex min-w-0 flex-1 items-start gap-2 text-sm">
                       <input
                         type="checkbox"
@@ -359,13 +468,17 @@ export function SelectionPickerView({
                       />
                       <span>
                         <span className="font-medium">{capability.name}</span>{' '}
-                        <span className="rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
+                        <span className="bg-muted text-muted-foreground rounded px-1.5 py-0.5 text-xs">
                           {formatCapabilityKind(capability.kind)}
                         </span>
-                        <span className="block text-xs text-muted-foreground">{capability.description}</span>
+                        <span className="text-muted-foreground block text-xs">
+                          {capability.description}
+                        </span>
                       </span>
                     </label>
-                    {isBase ? <input type="hidden" name="cap" value={capability.id} /> : null}
+                    {isBase ? (
+                      <input type="hidden" name="cap" value={capability.id} />
+                    ) : null}
                     {perUnit ? (
                       <label className={LABEL}>
                         Quantity ({perUnit.unitLabel})
@@ -382,28 +495,49 @@ export function SelectionPickerView({
                 )
               })}
             </ul>
-            <button type="submit" className={SECONDARY_BUTTON_CLASS} data-testid="preview-prices">
+            <button
+              type="submit"
+              className={SECONDARY_BUTTON_CLASS}
+              data-testid="preview-prices"
+            >
               Preview prices
             </button>
           </form>
 
           {preview ? (
-            <section className="space-y-3 rounded border p-4" data-testid="selection-preview">
-              <h2 className="text-sm font-semibold">3. Price preview and save</h2>
+            <section
+              className="space-y-3 rounded border p-4"
+              data-testid="selection-preview"
+            >
+              <h2 className="text-sm font-semibold">
+                3. Price preview and save
+              </h2>
               <PreviewTable
                 lines={preview.lines}
                 unpricedNames={preview.unpricedCapabilityIds.map(
-                  (id) => capabilities.find((item) => item.id === id)?.name ?? id
+                  (id) =>
+                    capabilities.find((item) => item.id === id)?.name ?? id
                 )}
                 totals={preview.totalsByCurrency}
               />
-              <form action={onCreateSelection} data-testid="create-selection-form">
-                <input type="hidden" name="engagementId" value={values.engagementId} />
+              <form
+                action={onCreateSelection}
+                data-testid="create-selection-form"
+              >
+                <input
+                  type="hidden"
+                  name="engagementId"
+                  value={values.engagementId}
+                />
                 <input type="hidden" name="offeringId" value={offering.id} />
                 {preview.picks.map((pick) => (
                   <span key={pick.capabilityId}>
                     <input type="hidden" name="cap" value={pick.capabilityId} />
-                    <input type="hidden" name={`qty_${pick.capabilityId}`} value={pick.quantity} />
+                    <input
+                      type="hidden"
+                      name={`qty_${pick.capabilityId}`}
+                      value={pick.quantity}
+                    />
                   </span>
                 ))}
                 <button type="submit" className={PRIMARY_BUTTON_CLASS}>
@@ -443,19 +577,27 @@ export function SelectionDetailView({
       <DeliveryLibrarySubnav active="select" />
       <header className="space-y-1">
         <a
-          href={deliveryLibrarySelectHref({ engagementId: selection.engagementId, offeringId: selection.offeringId })}
-          className="text-xs text-muted-foreground hover:underline"
+          href={deliveryLibrarySelectHref({
+            engagementId: selection.engagementId,
+            offeringId: selection.offeringId,
+          })}
+          className="text-muted-foreground text-xs hover:underline"
         >
           ← Pick services
         </a>
-        <h1 className="text-xl font-semibold text-foreground">Selection for {offeringName}</h1>
-        <p className="text-xs text-muted-foreground">
-          Engagement <span className="font-mono">{selection.engagementId}</span> ·{' '}
-          <span data-testid="selection-status">{selection.status}</span>
+        <h1 className="text-foreground text-xl font-semibold">
+          Selection for {offeringName}
+        </h1>
+        <p className="text-muted-foreground text-xs">
+          Engagement <span className="font-mono">{selection.engagementId}</span>{' '}
+          · <span data-testid="selection-status">{selection.status}</span>
         </p>
       </header>
 
-      <section className="space-y-2 rounded border p-4" data-testid="selection-capabilities">
+      <section
+        className="space-y-2 rounded border p-4"
+        data-testid="selection-capabilities"
+      >
         <h2 className="text-sm font-semibold">Selected capabilities</h2>
         <ul className="space-y-1 text-sm">
           {selection.capabilities.map((entry) => (
@@ -468,25 +610,39 @@ export function SelectionDetailView({
       </section>
 
       {previewError ? (
-        <p role="alert" data-testid="preview-error" className="text-sm text-destructive">
+        <p
+          role="alert"
+          data-testid="preview-error"
+          className="text-destructive text-sm"
+        >
           The price preview is unavailable: {previewError}
         </p>
       ) : preview ? (
         <PreviewTable
           lines={preview.lines}
-          unpricedNames={preview.unpricedCapabilityIds.map((id) => capabilityNames[id] ?? id)}
+          unpricedNames={preview.unpricedCapabilityIds.map(
+            (id) => capabilityNames[id] ?? id
+          )}
           totals={preview.totalsByCurrency}
         />
       ) : null}
 
-      <section className="space-y-3 rounded border p-4" data-testid="selection-pins">
+      <section
+        className="space-y-3 rounded border p-4"
+        data-testid="selection-pins"
+      >
         <h2 className="text-sm font-semibold">Recorded library pins</h2>
         {selection.starters.length === 0 ? (
-          <p className="text-xs text-muted-foreground">No starters are linked to the selected capabilities.</p>
+          <p className="text-muted-foreground text-xs">
+            No starters are linked to the selected capabilities.
+          </p>
         ) : (
           <ul className="space-y-1 text-xs">
             {selection.starters.map((starter) => (
-              <li key={`${starter.capabilityId}:${starter.path}`} className="flex flex-wrap items-center gap-2">
+              <li
+                key={`${starter.capabilityId}:${starter.path}`}
+                className="flex flex-wrap items-center gap-2"
+              >
                 <span className="font-mono">{starter.path}</span>
                 <CommitShaBadge sha={starter.commitSha} />
               </li>
@@ -496,15 +652,27 @@ export function SelectionDetailView({
       </section>
 
       {selection.status === 'selected' ? (
-        <section className="space-y-2 rounded border p-4" data-testid="generate-section">
+        <section
+          className="space-y-2 rounded border p-4"
+          data-testid="generate-section"
+        >
           <D08DraftBanner message="Generation creates draft requirements, a draft scope baseline and a draft quote. A person approves each before work starts." />
-          <p className="text-xs text-muted-foreground">
-            If this engagement already has generated requirements, this creates a change order. The approved baseline is never edited.
+          <p className="text-muted-foreground text-xs">
+            If this engagement already has generated requirements, this creates
+            a change order. The approved baseline is never edited.
           </p>
-          <form action={onGenerate} data-testid="generate-selection-form" className="flex flex-wrap items-end gap-2">
+          <form
+            action={onGenerate}
+            data-testid="generate-selection-form"
+            className="flex flex-wrap items-end gap-2"
+          >
             <label className={LABEL}>
               New project name (only if the engagement has no project)
-              <input name="projectName" maxLength={120} className={INPUT_CLASS} />
+              <input
+                name="projectName"
+                maxLength={120}
+                className={INPUT_CLASS}
+              />
             </label>
             <button type="submit" className={PRIMARY_BUTTON_CLASS}>
               Generate requirements and quote draft
@@ -514,42 +682,55 @@ export function SelectionDetailView({
       ) : null}
 
       {generated ? (
-        <section className="space-y-3 rounded border p-4" data-testid="generation-result">
+        <section
+          className="space-y-3 rounded border p-4"
+          data-testid="generation-result"
+        >
           <h2 className="text-sm font-semibold">
-            {selection.changeOrderId ? 'Change order created' : 'Requirements generated'}
+            {selection.changeOrderId
+              ? 'Change order created'
+              : 'Requirements generated'}
           </h2>
           <dl className="grid gap-2 text-sm sm:grid-cols-2">
             {selection.projectId ? (
               <div>
-                <dt className="text-xs text-muted-foreground">Project</dt>
+                <dt className="text-muted-foreground text-xs">Project</dt>
                 <dd>
-                  <a href={projectDetailHref(selection.projectId)} data-testid="generated-project-link" className="underline">
+                  <a
+                    href={projectDetailHref(selection.projectId)}
+                    data-testid="generated-project-link"
+                    className="underline"
+                  >
                     {selection.projectId}
                   </a>
                 </dd>
               </div>
             ) : null}
             <div>
-              <dt className="text-xs text-muted-foreground">Goals / requirement issues</dt>
+              <dt className="text-muted-foreground text-xs">
+                Goals / requirement issues
+              </dt>
               <dd>
                 {generated.goals.length} / {generated.issues.length}
               </dd>
             </div>
             {selection.baselineId ? (
               <div>
-                <dt className="text-xs text-muted-foreground">Scope baseline</dt>
+                <dt className="text-muted-foreground text-xs">
+                  Scope baseline
+                </dt>
                 <dd className="font-mono">{selection.baselineId}</dd>
               </div>
             ) : null}
             {selection.quoteId ? (
               <div>
-                <dt className="text-xs text-muted-foreground">Quote draft</dt>
+                <dt className="text-muted-foreground text-xs">Quote draft</dt>
                 <dd className="font-mono">{selection.quoteId}</dd>
               </div>
             ) : null}
             {selection.changeOrderId ? (
               <div>
-                <dt className="text-xs text-muted-foreground">Change order</dt>
+                <dt className="text-muted-foreground text-xs">Change order</dt>
                 <dd className="font-mono" data-testid="generated-change-order">
                   {selection.changeOrderId}
                 </dd>
@@ -559,7 +740,8 @@ export function SelectionDetailView({
           <ul className="space-y-1 text-sm">
             {generated.issues.map((issue) => (
               <li key={issue.issueId}>
-                <span className="font-mono text-xs">{issue.identifier}</span> {issue.title}
+                <span className="font-mono text-xs">{issue.identifier}</span>{' '}
+                {issue.title}
               </li>
             ))}
           </ul>

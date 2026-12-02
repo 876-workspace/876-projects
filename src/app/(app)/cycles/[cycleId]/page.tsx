@@ -7,8 +7,9 @@ import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 import { CycleDetailData } from './_components/cycle-detail-data.js'
+import { Page, PageBack } from '@/design-system/layout/page'
+import { Skeleton } from '@/design-system/data/skeleton'
 
 type Props = { params: Promise<{ cycleId: string }> }
 
@@ -29,14 +30,15 @@ export default async function CycleDetailPage({ params }: Props) {
   const { cycleId } = await params
 
   return (
-    <div className="projects-page">
-      <Suspense fallback={<ProjectsSkeleton className="h-[32rem]" />}>
+    <Page>
+      <PageBack href="/cycles" label="Cycles" />
+      <Suspense fallback={<Skeleton className="h-[32rem]" />}>
         <CycleDetailData
           orgId={orgId}
           cycleId={cycleId}
           canEdit={canAccess(access, 'projects.edit')}
         />
       </Suspense>
-    </div>
+    </Page>
   )
 }

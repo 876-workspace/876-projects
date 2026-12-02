@@ -26,12 +26,12 @@ vi.mock('../_components/project-breadcrumb.js', async () => {
 vi.mock('../_components/project-tabs.js', async (importOriginal) => {
   const actual =
     await importOriginal<typeof import('../_components/project-tabs.js')>()
-  const { ProjectsTabStrip } =
-    await import('@/design-system/layout/projects-tab-strip')
+  const { RouteTabs } =
+    await import('@/design-system/data/route-tabs')
   return {
     ...actual,
     ProjectTabs: ({ projectId }: { projectId: string }) => (
-      <ProjectsTabStrip tabs={actual.buildProjectTabs(projectId, [])} />
+      <RouteTabs tabs={actual.buildProjectTabs(projectId, [])} />
     ),
   }
 })

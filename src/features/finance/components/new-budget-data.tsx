@@ -1,6 +1,6 @@
 import { projects } from '@/lib/clients/projects'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { BudgetForm } from './budget-form.js'
+import { Callout } from '@/design-system/data/callout'
 
 export async function NewBudgetData({
   orgId,
@@ -15,10 +15,13 @@ export async function NewBudgetData({
   return (
     <div className="flex flex-col gap-4">
       {billingResult.error ? (
-        <ProjectsNotice
-          title="Some budget form data could not be loaded"
-          description={billingResult.error.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Some budget form data could not be loaded"
+        >
+          {billingResult.error.message}
+        </Callout>
       ) : null}
       <BudgetForm
         mode="create"

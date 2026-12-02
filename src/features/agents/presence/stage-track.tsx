@@ -41,7 +41,7 @@ export function StageTrack({
                 'rounded-full px-2 py-1 text-xs',
                 current
                   ? 'bg-good-soft text-good font-semibold'
-                  : 'bg-surface-2 text-fg-muted'
+                  : 'bg-filled text-fg-muted'
               )}
             >
               {labels[entry.stage]}

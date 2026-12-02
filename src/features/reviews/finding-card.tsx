@@ -1,4 +1,4 @@
-import { StatusChip } from '@/design-system/data/status-dot'
+import { Badge } from '@/design-system/primitives/badge'
 import type { ReviewFinding } from '@876/projects/reviews'
 import {
   FINDING_STATUS_LABEL,
@@ -23,12 +23,12 @@ export function FindingCard({ state }: { state: FindingCardState }) {
     <span className="flex flex-col gap-2 text-left">
       <span className="text-sm font-semibold">{finding.title}</span>
       <span className="flex flex-wrap gap-2">
-        <StatusChip tone={SEVERITY_TONE[finding.severity]}>
+        <Badge tone={SEVERITY_TONE[finding.severity]}>
           Severity: {SEVERITY_LABEL[finding.severity]}
-        </StatusChip>
-        <StatusChip tone={FINDING_STATUS_TONE[finding.status]}>
+        </Badge>
+        <Badge tone={FINDING_STATUS_TONE[finding.status]}>
           Status: {FINDING_STATUS_LABEL[finding.status]}
-        </StatusChip>
+        </Badge>
       </span>
       <span className="text-fg-muted block text-xs">
         Category: {finding.category} · Cause: {finding.cause}

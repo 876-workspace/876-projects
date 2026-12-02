@@ -2,10 +2,15 @@ import { formatDay } from '@/features/finance/format-money'
 import type { WebhookDelivery } from '@/features/platform/types'
 
 import {
-  ProjectsTable,
-  ProjectsTableEmpty,
-} from '@/design-system/data/projects-table'
-import { StatusChip } from '@/design-system/data/status-dot'
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/design-system/data/table'
+import { Badge } from '@/design-system/primitives/badge'
 
 export const WEBHOOK_DELIVERY_STATUS_LABELS: Record<
   WebhookDelivery['status'],
@@ -38,66 +43,76 @@ export function ProjectsWebhookDeliveryTable({
   const allSucceeded =
     deliveries.length >= 2 &&
     deliveries.every((delivery) => delivery.status === 'succeeded')
-  const columns = [
-    { key: 'event', header: 'Event type' },
-    ...(!allSucceeded ? [{ key: 'status', header: 'Status' }] : []),
-    { key: 'response', header: 'Response' },
-    { key: 'attempt', header: 'Attempt' },
-    { key: 'next', header: 'Next attempt' },
-  ]
+  const colCount = allSucceeded ? 4 : 5
   return (
     <div>
       {allSucceeded ? (
-        <p className="text-fg-muted text-caption border-divider border-b px-4 py-2">
+        <p className="text-fg-muted text-caption border-divider px-card border-b py-2">
           All succeeded
         </p>
       ) : null}
-      <ProjectsTable caption="Webhook deliveries" columns={columns}>
-        {deliveries.length === 0 ? (
-          <ProjectsTableEmpty
-            colSpan={columns.length}
-            title="No webhook deliveries yet"
-          />
-        ) : (
-          deliveries.map((delivery) => (
-            <tr key={delivery.id}>
-              <td className="text-fg text-caption font-mono">
-                {delivery.eventType}
-              </td>
-              {!allSucceeded ? (
-                <td>
-                  {delivery.status === 'succeeded' ? (
-                    <span className="text-fg-muted text-small">
-                      {WEBHOOK_DELIVERY_STATUS_LABELS[delivery.status]}
-                    </span>
+      <Table>
+        <TableCaption className="sr-only">Webhook deliveries</TableCaption>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Event type</TableHead>
+            {!allSucceeded ? <TableHead>Status</TableHead> : null}
+            <TableHead>Response</TableHead>
+            <TableHead>Attempt</TableHead>
+            <TableHead>Next attempt</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {deliveries.length === 0 ? (
+            <TableRow>
+              <TableCell
+                colSpan={colCount}
+                className="text-fg-muted py-12 text-center"
+              >
+                No webhook deliveries yet
+              </TableCell>
+            </TableRow>
+          ) : (
+            deliveries.map((delivery) => (
+              <TableRow key={delivery.id}>
+                <TableCell className="text-fg text-caption font-mono">
+                  {delivery.eventType}
+                </TableCell>
+                {!allSucceeded ? (
+                  <TableCell>
+                    {delivery.status === 'succeeded' ? (
+                      <span className="text-fg-muted text-small">
+                        {WEBHOOK_DELIVERY_STATUS_LABELS[delivery.status]}
+                      </span>
+                    ) : (
+                      <Badge tone={statusTone(delivery.status)}>
+                        {WEBHOOK_DELIVERY_STATUS_LABELS[delivery.status]}
+                      </Badge>
+                    )}
+                  </TableCell>
+                ) : null}
+                <TableCell className="text-fg-muted text-small text-right tabular-nums">
+                  {delivery.responseCode === null ? (
+                    <span>—</span>
                   ) : (
-                    <StatusChip tone={statusTone(delivery.status)}>
-                      {WEBHOOK_DELIVERY_STATUS_LABELS[delivery.status]}
-                    </StatusChip>
+                    <span>{delivery.responseCode}</span>
                   )}
-                </td>
-              ) : null}
-              <td className="text-fg-muted text-small text-right tabular-nums">
-                {delivery.responseCode === null ? (
-                  <span>—</span>
-                ) : (
-                  <span>{delivery.responseCode}</span>
-                )}
-              </td>
-              <td className="text-fg text-small text-right tabular-nums">
-                {delivery.attempt}
-              </td>
-              <td className="text-fg-muted text-caption whitespace-nowrap">
-                {delivery.nextAttemptAt === null ? (
-                  <span>—</span>
-                ) : (
-                  formatTime(delivery.nextAttemptAt)
-                )}
-              </td>
-            </tr>
-          ))
-        )}
-      </ProjectsTable>
+                </TableCell>
+                <TableCell className="text-fg text-small text-right tabular-nums">
+                  {delivery.attempt}
+                </TableCell>
+                <TableCell className="text-fg-muted text-caption whitespace-nowrap">
+                  {delivery.nextAttemptAt === null ? (
+                    <span>—</span>
+                  ) : (
+                    formatTime(delivery.nextAttemptAt)
+                  )}
+                </TableCell>
+              </TableRow>
+            ))
+          )}
+        </TableBody>
+      </Table>
     </div>
   )
 }

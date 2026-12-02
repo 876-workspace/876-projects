@@ -3,9 +3,9 @@ import { notFound } from 'next/navigation'
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { projects } from '@/lib/clients/projects'
 import { listProjectGoals } from '@/lib/work-structure-data'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { EventForm } from './event-form.js'
 import type { EventFormOptions } from '@/types/events'
+import { Callout } from '@/design-system/data/callout'
 
 async function loadEventFormOptions(orgId: string): Promise<{
   options: EventFormOptions
@@ -50,10 +50,13 @@ export async function NewEventData({ orgId }: { orgId: string }) {
   return (
     <div className="flex flex-col gap-4">
       {error ? (
-        <ProjectsNotice
-          title="Some event options could not be loaded"
-          description={error.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Some event options could not be loaded"
+        >
+          {error.message}
+        </Callout>
       ) : null}
       <EventForm mode="create" options={options} />
     </div>
@@ -71,12 +74,13 @@ export async function EditEventData({
   if (eventResult.error?.code === 'projects/event-not-found') notFound()
   if (eventResult.error || !eventResult.data)
     return (
-      <ProjectsNotice
-        title="The event could not be loaded"
-        description={
-          eventResult.error?.message ?? 'The event could not be loaded.'
-        }
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="The event could not be loaded"
+      >
+        {eventResult.error?.message ?? 'The event could not be loaded.'}
+      </Callout>
     )
 
   const { options, error } = await loadEventFormOptions(orgId)
@@ -84,10 +88,13 @@ export async function EditEventData({
   return (
     <div className="flex flex-col gap-4">
       {error ? (
-        <ProjectsNotice
-          title="Some event options could not be loaded"
-          description={error.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Some event options could not be loaded"
+        >
+          {error.message}
+        </Callout>
       ) : null}
       <EventForm mode="edit" event={eventResult.data} options={options} />
     </div>

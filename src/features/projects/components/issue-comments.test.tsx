@@ -87,9 +87,9 @@ describe('IssueComments', () => {
       level: 2,
     })
     expect(headings).toHaveLength(1)
-    expect(headings[0].closest('.projects-card')).toBeNull()
+    expect(headings[0].closest('[data-slot="card"]')).toBeNull()
     expect(
-      screen.getAllByRole('article')[0].closest('.projects-card')
+      screen.getAllByRole('article')[0].closest('[data-slot="card"]')
     ).not.toBeNull()
   })
 
@@ -101,7 +101,7 @@ describe('IssueComments', () => {
     fireEvent.change(composer(), { target: { value: 'Verified the fix.' } })
     fireEvent.click(commentButton())
 
-    expect(await screen.findByText(reply.body)).toBeInTheDocument()
+    expect(await screen.findByText('Verified the fix.')).toBeInTheDocument()
     expect(screen.getAllByRole('article')).toHaveLength(2)
   })
 

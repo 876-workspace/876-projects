@@ -1,8 +1,8 @@
 import { projects } from '@/lib/clients/projects'
 import { docsPageHref } from '@/features/docs/docs-tree'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { TracesToSection, type TraceLinkItem } from './traces-to-section.js'
 import { runLabel } from '@/features/delivery/lib/run-label'
+import { Callout } from '@/design-system/data/callout'
 
 export async function IssueTracesToData({
   orgId,
@@ -22,10 +22,9 @@ export async function IssueTracesToData({
     return null
   if (result.error || !result.data) {
     return (
-      <ProjectsNotice
-        title="Traces could not be loaded"
-        description={result.error?.message ?? 'Please try again.'}
-      />
+      <Callout tone="negative" role="alert" label="Traces could not be loaded">
+        {result.error?.message ?? 'Please try again.'}
+      </Callout>
     )
   }
   const { entityLinks, planLinks, runs, criteriaCount, docLinks } = result.data

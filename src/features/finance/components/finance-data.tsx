@@ -4,13 +4,13 @@ import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { createBillingSessionClient } from '@/lib/clients/billing'
 import { projects } from '@/lib/clients/projects'
 import type { ReportPeriod } from '@/types/reporting'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { BillingProjection } from './billing-projection.js'
 import { BudgetList } from './budget-list.js'
 import {
   InvoiceDraftAction,
   LocalInvoiceDraftAction,
 } from './invoice-draft-action.js'
+import { Callout } from '@/design-system/data/callout'
 
 export async function FinanceData({
   projectId,
@@ -62,15 +62,20 @@ export async function FinanceData({
   return (
     <div className="flex flex-col gap-4">
       {loadError ? (
-        <ProjectsNotice
-          title="Some finance data could not be loaded"
-          description={loadError.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Some finance data could not be loaded"
+        >
+          {loadError.message}
+        </Callout>
       ) : null}
       {capabilities?.projections ? (
         <BillingProjection project={linked} profitability={profitability} />
       ) : capabilities ? (
-        <ProjectsNotice title="Billing projections are unavailable on this installation" />
+        <Callout tone="negative" role="alert">
+          Billing projections are unavailable on this installation
+        </Callout>
       ) : null}
       {billingUrl ? (
         <InvoiceDraftAction

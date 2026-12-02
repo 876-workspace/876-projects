@@ -4,19 +4,18 @@ import type { Project } from '@876/projects/contracts'
 import type { ProjectProgress } from '@876/projects/project-progress'
 import { useState } from 'react'
 
-import {
-  ProjectsDialog,
-  ProjectsDialogContent,
-  ProjectsDialogDescription,
-  ProjectsDialogFooter,
-  ProjectsDialogHeader,
-  ProjectsDialogTitle,
-} from '@/design-system/overlays/projects-dialog'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-
 import { readinessChecks } from './overview-model.js'
 import { DrilldownDialog } from './progress-panel.js'
 import { useProjectMutation } from './use-project-mutation.js'
+import { Button } from '@/design-system/primitives/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/design-system/overlays/dialog'
 
 /**
  * Lists what is left before the Project could be completed. It never
@@ -65,7 +64,7 @@ export function ReadinessPanel({
                 : `${check.remaining} remaining`}
             </span>
             {check.remaining > 0 ? (
-              <ProjectsButton
+              <Button
                 size="sm"
                 variant="ghost"
                 className="max-sm:min-h-11"
@@ -79,32 +78,30 @@ export function ReadinessPanel({
                 }
               >
                 Show
-              </ProjectsButton>
+              </Button>
             ) : null}
           </li>
         ))}
       </ul>
       {canEdit && !done ? (
         <>
-          <ProjectsButton
+          <Button
             variant="secondary"
             className="w-fit max-sm:min-h-11"
             onClick={() => setConfirm(true)}
           >
             Complete Project anyway
-          </ProjectsButton>
-          <ProjectsDialog open={confirm} onOpenChange={setConfirm}>
-            <ProjectsDialogContent className="motion-reduce:animate-none motion-reduce:duration-0">
-              <ProjectsDialogHeader>
-                <ProjectsDialogTitle>
-                  Complete this Project?
-                </ProjectsDialogTitle>
-                <ProjectsDialogDescription>
+          </Button>
+          <Dialog open={confirm} onOpenChange={setConfirm}>
+            <DialogContent className="motion-reduce:animate-none motion-reduce:duration-0">
+              <DialogHeader>
+                <DialogTitle>Complete this Project?</DialogTitle>
+                <DialogDescription>
                   {remaining.length > 0
                     ? `${remaining.map((check) => `${check.remaining} ${check.label.toLowerCase()}`).join(', ')} will stay as they are.`
                     : 'No checks are outstanding.'}
-                </ProjectsDialogDescription>
-              </ProjectsDialogHeader>
+                </DialogDescription>
+              </DialogHeader>
               {mutation.error || mutation.conflict ? (
                 <p role="alert" className="text-bad text-small">
                   {mutation.conflict
@@ -112,15 +109,15 @@ export function ReadinessPanel({
                     : mutation.error}
                 </p>
               ) : null}
-              <ProjectsDialogFooter>
-                <ProjectsButton
+              <DialogFooter>
+                <Button
                   variant="secondary"
                   className="max-sm:min-h-11"
                   onClick={() => setConfirm(false)}
                 >
                   Not yet
-                </ProjectsButton>
-                <ProjectsButton
+                </Button>
+                <Button
                   className="max-sm:min-h-11"
                   disabled={mutation.pending}
                   onClick={async () => {
@@ -129,10 +126,10 @@ export function ReadinessPanel({
                   }}
                 >
                   Complete Project
-                </ProjectsButton>
-              </ProjectsDialogFooter>
-            </ProjectsDialogContent>
-          </ProjectsDialog>
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
         </>
       ) : null}
       <DrilldownDialog

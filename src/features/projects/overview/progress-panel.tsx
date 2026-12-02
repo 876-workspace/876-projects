@@ -9,17 +9,16 @@ import type {
 import Link from 'next/link'
 import { useState } from 'react'
 
-import {
-  ProjectsDialog,
-  ProjectsDialogContent,
-  ProjectsDialogDescription,
-  ProjectsDialogHeader,
-  ProjectsDialogTitle,
-} from '@/design-system/overlays/projects-dialog'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-
 import { formatRatio, summarizeWorkGraph } from './overview-model.js'
 import { projectOverviewClient } from './project-client.js'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/design-system/overlays/dialog'
+import { Button } from '@/design-system/primitives/button'
 
 type Open = {
   dimension: ProgressDimension
@@ -67,7 +66,7 @@ export function DrilldownDialog({
       )
   }
   return (
-    <ProjectsDialog
+    <Dialog
       open={target !== null}
       onOpenChange={(open) => {
         if (!open) {
@@ -76,15 +75,11 @@ export function DrilldownDialog({
         }
       }}
     >
-      <ProjectsDialogContent className="motion-reduce:animate-none motion-reduce:duration-0 sm:max-w-[560px]">
-        <ProjectsDialogHeader>
-          <ProjectsDialogTitle>
-            {target?.title ?? 'Records'}
-          </ProjectsDialogTitle>
-          <ProjectsDialogDescription>
-            The records behind this count.
-          </ProjectsDialogDescription>
-        </ProjectsDialogHeader>
+      <DialogContent className="motion-reduce:animate-none motion-reduce:duration-0 sm:max-w-[560px]">
+        <DialogHeader>
+          <DialogTitle>{target?.title ?? 'Records'}</DialogTitle>
+          <DialogDescription>The records behind this count.</DialogDescription>
+        </DialogHeader>
         {state?.error ? (
           <p role="alert" className="text-bad text-small">
             {state.error}
@@ -129,8 +124,8 @@ export function DrilldownDialog({
             ) : null}
           </>
         )}
-      </ProjectsDialogContent>
-    </ProjectsDialog>
+      </DialogContent>
+    </Dialog>
   )
 }
 
@@ -144,7 +139,7 @@ function Count({
   onOpen: () => void
 }) {
   return (
-    <ProjectsButton
+    <Button
       variant="ghost"
       className="h-auto min-h-11 flex-col items-start gap-0 px-2 py-1 md:min-h-0"
       aria-label={`${value} ${label}, show records`}
@@ -154,7 +149,7 @@ function Count({
         {value}
       </span>
       <span className="text-fg-muted text-caption">{label}</span>
-    </ProjectsButton>
+    </Button>
   )
 }
 

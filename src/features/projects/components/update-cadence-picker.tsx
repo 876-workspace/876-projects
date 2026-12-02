@@ -1,9 +1,9 @@
 'use client'
 
 import { useState } from 'react'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { request } from '@/lib/client/request'
+import { Callout } from '@/design-system/data/callout'
+import { Button } from '@/design-system/primitives/button'
 
 export type UpdateCadenceValue = 'off' | 'weekly' | 'biweekly' | 'monthly'
 
@@ -125,7 +125,7 @@ export function UpdateCadencePicker({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-fg text-caption font-medium">Update cadence</span>
         <span
-          className="rounded-control border-line bg-surface-muted text-fg inline-flex min-h-11 items-center gap-1.5 border px-3 py-1.5 text-caption font-medium"
+          className="rounded-control border-line bg-surface-muted text-fg text-caption inline-flex min-h-11 items-center gap-1.5 border px-3 py-1.5 font-medium"
           aria-label="Update cadence status"
         >
           <span aria-hidden="true">{badge.glyph}</span>
@@ -134,10 +134,9 @@ export function UpdateCadencePicker({
       </div>
 
       {error ? (
-        <ProjectsNotice
-          title="Cadence update failed"
-          description={error}
-        />
+        <Callout tone="negative" role="alert" label="Cadence update failed">
+          {error}
+        </Callout>
       ) : null}
 
       {canEdit ? (
@@ -149,17 +148,17 @@ export function UpdateCadencePicker({
           {UPDATE_CADENCE_OPTIONS.map((option) => {
             const isActive = selected === option.value
             return (
-              <ProjectsButton
+              <Button
                 key={option.value}
                 type="button"
-                variant={isActive ? 'primary' : 'secondary'}
+                variant={isActive ? 'default' : 'secondary'}
                 aria-pressed={isActive}
                 disabled={pending}
                 className="min-h-11 min-w-11 px-3"
                 onClick={() => void handleSelect(option.value)}
               >
                 {option.label} ({option.intervalText})
-              </ProjectsButton>
+              </Button>
             )
           })}
         </div>

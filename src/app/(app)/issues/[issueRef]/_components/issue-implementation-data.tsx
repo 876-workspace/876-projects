@@ -2,15 +2,13 @@ import Link from 'next/link'
 import type { Run } from '@876/projects/contracts'
 
 import { projects } from '@/lib/clients/projects'
-import { StatusDot, type StatusTone } from '@/design-system/data/status-dot'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import {
-  ProjectsSection,
-  ProjectsSectionHeader,
-} from '@/design-system/primitives/projects-section-header'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { Badge } from '@/design-system/primitives/badge'
+import type { StatusTone } from '@/features/projects/status-tones'
 import { IssueAgentWorkSummary } from '@/features/projects/components/issue-agent-work-summary'
 import { runLabel } from '@/features/delivery/lib/run-label'
+import { Callout } from '@/design-system/data/callout'
+import { Section, SectionHeader } from '@/components/patterns/section'
+import { Card, CardContent } from '@/design-system/data/card'
 
 const RUN_TONE: Record<Run['status'], StatusTone> = {
   proposed: 'neutral',
@@ -39,10 +37,9 @@ export async function IssueImplementationData({
   if (result.error?.code === 'projects/delivery-disabled') return null
   if (result.error)
     return (
-      <ProjectsNotice
-        title="Runs could not be loaded"
-        description={result.error.message}
-      />
+      <Callout tone="negative" role="alert" label="Runs could not be loaded">
+        {result.error.message}
+      </Callout>
     )
 
   const runs = [...result.data.data].sort(
@@ -69,114 +66,119 @@ export async function IssueImplementationData({
   )
   if (runs.length === 0)
     return (
-      <ProjectsSection aria-label="Runs" className="min-w-0">
-        <ProjectsSectionHeader title="Runs" />
-        <ProjectsCard>
-          <p className="text-fg-muted text-small">
-            No Runs yet. Runs appear here when an agent starts work on this
-            issue.
-          </p>
-        </ProjectsCard>
-      </ProjectsSection>
+      <Section aria-label="Runs" className="min-w-0">
+        <SectionHeader title="Runs" />
+        <Card>
+          <CardContent>
+            <p className="text-fg-muted text-small">
+              No Runs yet. Runs appear here when an agent starts work on this
+              issue.
+            </p>
+          </CardContent>
+        </Card>
+      </Section>
     )
 
   return (
-    <ProjectsSection aria-label="Runs" className="min-w-0">
-      <ProjectsSectionHeader title="Runs" detail={`${runs.length} runs`} />
-      <ProjectsCard>
-        <ol className="divide-line divide-y">
-          {runs.map((run) => (
-            <li key={run.id} className="min-w-0 py-3 first:pt-0 last:pb-0">
-              <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <h3
-                    className="text-fg text-small truncate font-medium"
-                    title={run.title}
-                  >
-                    {run.title}
-                  </h3>
-                  <p className="text-fg-muted text-caption mt-1 font-mono">
-                    {runLabel({
-                      issueIdentifier: issueRef,
-                      title: run.title,
-                      number: run.number,
-                    })}
-                  </p>
+    <Section aria-label="Runs" className="min-w-0">
+      <SectionHeader title="Runs" detail={`${runs.length} runs`} />
+      <Card>
+        <CardContent>
+          <ol className="divide-line divide-y">
+            {runs.map((run) => (
+              <li key={run.id} className="min-w-0 py-3 first:pt-0 last:pb-0">
+                <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <h3
+                      className="text-fg text-small truncate font-medium"
+                      title={run.title}
+                    >
+                      {run.title}
+                    </h3>
+                    <p className="text-fg-muted text-caption mt-1 font-mono">
+                      {runLabel({
+                        issueIdentifier: issueRef,
+                        title: run.title,
+                        number: run.number,
+                      })}
+                    </p>
+                  </div>
+                  <Badge variant="dot" tone={RUN_TONE[run.status]}>
+                    {label(run.status)}
+                  </Badge>
                 </div>
-                <StatusDot tone={RUN_TONE[run.status]}>
-                  {label(run.status)}
-                </StatusDot>
-              </div>
-              {run.id === latestRun?.id && latestRunIsTerminal ? (
-                <p className="text-fg-muted text-caption mt-2">
-                  Tracking:{' '}
-                  {trackingContext && !trackingContext.error
-                    ? trackingContext.data.trackingHealth.status.replaceAll(
-                        '-',
-                        ' '
-                      )
-                    : 'unavailable'}
-                </p>
-              ) : null}
-              {run.workingBranch ? (
-                <p className="text-fg-muted text-caption mt-2 font-mono break-all">
-                  {run.workingBranch}
-                  {run.baseBranch ? ` → ${run.baseBranch}` : ''}
-                </p>
-              ) : null}
-              {run.completionSummary ? (
-                <p className="text-fg-muted text-small mt-2 line-clamp-2 max-w-[78ch] leading-6">
-                  {run.completionSummary}
-                </p>
-              ) : null}
-              <IssueAgentWorkSummary
-                executions={
-                  agentWork.find((entry) => entry.runId === run.id)
-                    ?.executions ?? []
-                }
-                tasks={
-                  agentWork.find((entry) => entry.runId === run.id)?.tasks ?? []
-                }
-              />
-              <Link
-                href={`/runs/${encodeURIComponent(run.id)}?issueRef=${encodeURIComponent(issueRef)}`}
-                className="focus-visible:outline-info text-fg text-small mt-2 inline-flex min-h-8 items-center rounded-sm font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
-              >
-                View run details
-              </Link>
-              <nav
-                aria-label={`Run ${run.number} implementation`}
-                className="text-small mt-2 flex flex-wrap gap-x-4 gap-y-2"
-              >
-                {run.planId ? (
-                  <Link
-                    href={`/projects/${encodeURIComponent(run.projectId)}/plans/${encodeURIComponent(run.planId)}`}
-                    className="hover:underline"
-                  >
-                    Linked plan
-                  </Link>
+                {run.id === latestRun?.id && latestRunIsTerminal ? (
+                  <p className="text-fg-muted text-caption mt-2">
+                    Tracking:{' '}
+                    {trackingContext && !trackingContext.error
+                      ? trackingContext.data.trackingHealth.status.replaceAll(
+                          '-',
+                          ' '
+                        )
+                      : 'unavailable'}
+                  </p>
                 ) : null}
-                {[
-                  'Steps',
-                  'Briefs',
-                  'Reports',
-                  'Decisions',
-                  'Verification',
-                  'Development',
-                ].map((section) => (
-                  <Link
-                    key={section}
-                    href={`/runs/${encodeURIComponent(run.id)}?issueRef=${encodeURIComponent(issueRef)}&section=${section.toLowerCase()}`}
-                    className="hover:underline"
-                  >
-                    {section}
-                  </Link>
-                ))}
-              </nav>
-            </li>
-          ))}
-        </ol>
-      </ProjectsCard>
-    </ProjectsSection>
+                {run.workingBranch ? (
+                  <p className="text-fg-muted text-caption mt-2 font-mono break-all">
+                    {run.workingBranch}
+                    {run.baseBranch ? ` → ${run.baseBranch}` : ''}
+                  </p>
+                ) : null}
+                {run.completionSummary ? (
+                  <p className="text-fg-muted text-small mt-2 line-clamp-2 max-w-[78ch] leading-6">
+                    {run.completionSummary}
+                  </p>
+                ) : null}
+                <IssueAgentWorkSummary
+                  executions={
+                    agentWork.find((entry) => entry.runId === run.id)
+                      ?.executions ?? []
+                  }
+                  tasks={
+                    agentWork.find((entry) => entry.runId === run.id)?.tasks ??
+                    []
+                  }
+                />
+                <Link
+                  href={`/runs/${encodeURIComponent(run.id)}?issueRef=${encodeURIComponent(issueRef)}`}
+                  className="focus-visible:outline-info text-fg text-small mt-2 inline-flex min-h-8 items-center rounded-sm font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                >
+                  View run details
+                </Link>
+                <nav
+                  aria-label={`Run ${run.number} implementation`}
+                  className="text-small mt-2 flex flex-wrap gap-x-4 gap-y-2"
+                >
+                  {run.planId ? (
+                    <Link
+                      href={`/projects/${encodeURIComponent(run.projectId)}/plans/${encodeURIComponent(run.planId)}`}
+                      className="hover:underline"
+                    >
+                      Linked plan
+                    </Link>
+                  ) : null}
+                  {[
+                    'Steps',
+                    'Briefs',
+                    'Reports',
+                    'Decisions',
+                    'Verification',
+                    'Development',
+                  ].map((section) => (
+                    <Link
+                      key={section}
+                      href={`/runs/${encodeURIComponent(run.id)}?issueRef=${encodeURIComponent(issueRef)}&section=${section.toLowerCase()}`}
+                      className="hover:underline"
+                    >
+                      {section}
+                    </Link>
+                  ))}
+                </nav>
+              </li>
+            ))}
+          </ol>
+        </CardContent>
+      </Card>
+    </Section>
   )
 }

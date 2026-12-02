@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import type { AiCatalogUsageKind } from '@876/projects/contracts'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { Callout } from '@/design-system/data/callout'
 
 export async function CatalogUsageData({
   orgId,
@@ -15,10 +15,9 @@ export async function CatalogUsageData({
   const result = await projects.delivery.catalog.usage(orgId, kind, entryKey)
   if (result.error)
     return (
-      <ProjectsNotice
-        title="Recent usage unavailable"
-        description={result.error.message}
-      />
+      <Callout tone="negative" role="alert" label="Recent usage unavailable">
+        {result.error.message}
+      </Callout>
     )
   const usage = result.data
   return (

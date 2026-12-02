@@ -1,4 +1,10 @@
-import { cleanup, render, screen, within } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ExecutionBoard, ExecutionRequest } from '@876/projects/contracts'
 import { FleetPage } from './fleet-page'
@@ -63,11 +69,65 @@ describe('Fleet overview', () => {
     expect(load).toHaveTextContent('Waiting1')
     expect(load).toHaveTextContent('Reserved2.0 GB')
   })
+  it('shows the Machines KPI strip, daily wait trend, ranked workers tile, and state filter chips', () => {
+    const { container } = render(
+      <FleetPage
+        initialFleet={fleet({
+          machines: [
+            machine({
+              id: 'm1',
+              label: 'worker-1',
+              heavyStats: {
+                sinceDays: 7,
+                computedAt: NOW - 60,
+                keys: [],
+                cannotFit: [],
+                daily: [
+                  { date: '2026-11-13', waitMinutes: 2, exit75Count: 0 },
+                  { date: '2026-11-14', waitMinutes: 5, exit75Count: 1 },
+                ],
+                totals: { waitMinutes: 7, exit75Count: 1 },
+              },
+            }),
+            machine({ id: 'm2', label: 'old-box', online: false }),
+          ],
+        })}
+        initialBoard={{
+          machines: [
+            {
+              machineId: 'm1',
+              label: 'worker-1',
+              online: true,
+              requests: [request({ machineId: 'm1' })],
+            },
+          ],
+        }}
+        generatedAt={NOW}
+      />
+    )
+
+    const kpis = screen.getByRole('region', { name: 'Fleet machine summary' })
+    expect(within(kpis).getByText('1 / 2')).toBeInTheDocument()
+    expect(
+      container.querySelector('[data-slot="hatch-columns"]')
+    ).toBeInTheDocument()
+    const ranked = screen.getByRole('region', {
+      name: 'Workers and load by machine',
+    })
+    expect(within(ranked).getByText('worker-1')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /Filter/ }))
+    fireEvent.change(screen.getByLabelText('State'), {
+      target: { value: 'offline' },
+    })
+    expect(screen.getAllByTestId('machine-card')).toHaveLength(1)
+    expect(screen.getByLabelText('Remove state filter')).toBeInTheDocument()
+  })
 })
 
 describe('Usage page', () => {
   it('shows each account once under its provider with freshness, collector and recorded history', () => {
-    render(
+    const { container } = render(
       <UsagePage
         generatedAt={NOW}
         initialFleet={fleet({
@@ -104,6 +164,12 @@ describe('Usage page', () => {
         })}
       />
     )
+    expect(
+      screen.getByRole('region', { name: 'Fleet usage summary' })
+    ).toBeInTheDocument()
+    expect(
+      container.querySelector('[data-slot="hatch-columns"]')
+    ).toBeInTheDocument()
     const [first, second] = screen.getAllByRole('article')
     expect(first).toHaveTextContent('account-2')
     expect(within(first!).getByText(/Fresh/)).toBeInTheDocument()
@@ -128,6 +194,13 @@ describe('Usage page', () => {
       'No machine is reading this account'
     )
     expect(screen.getAllByRole('region', { name: /Provider/ })).toHaveLength(2)
+
+    fireEvent.click(screen.getByRole('button', { name: /Filter/ }))
+    fireEvent.change(screen.getByLabelText('Provider'), {
+      target: { value: 'google' },
+    })
+    expect(screen.getAllByRole('region', { name: /Provider/ })).toHaveLength(1)
+    expect(screen.getByLabelText('Remove provider filter')).toBeInTheDocument()
   })
 
   it('says so when no account reports', () => {
@@ -166,5 +239,106 @@ describe('Queue page', () => {
   it('shows an empty state for an empty board', () => {
     render(<QueuePage generatedAt={NOW} initialBoard={{ machines: [] }} />)
     expect(screen.getByText('Nothing is queued.')).toBeInTheDocument()
+  })
+
+  it('renders machine rota lanes, current-time line, capacity bar, load tables, admission steps, and day/week switching', () => {
+    render(
+      <QueuePage
+        generatedAt={NOW}
+        initialBoard={{
+          machines: [
+            {
+              machineId: 'machine_1',
+              label: 'hz-main',
+              online: true,
+              requests: [
+                request({
+                  id: 'r1',
+                  key: 'exec_run',
+                  state: 'running',
+                  accountRef: 'acct_1',
+                  issueIdentifier: 'PROJ-242',
+                }),
+                request({
+                  id: 'r2',
+                  key: 'exec_q',
+                  state: 'queued',
+                  reasonCode: 'MACHINE_AT_CAPACITY',
+                  accountRef: 'acct_1',
+                  issueIdentifier: 'PROJ-243',
+                  ageSeconds: 420,
+                }),
+              ],
+            },
+          ],
+        }}
+        initialFleet={fleet({
+          machines: [machine({ id: 'machine_1', label: 'hz-main' })],
+          accounts: [
+            account({
+              accountRef: 'acct_1',
+              label: 'codex-main',
+              tightestWindow: reading({ usedPercent: 55, resetsAt: NOW + 3600 }),
+            }),
+          ],
+        })}
+        initialSessions={[
+          {
+            id: 'exec_done',
+            rootId: 'exec_done',
+            parentId: null,
+            depth: 0,
+            projectId: 'prj_1',
+            issueId: 'iss_9',
+            issueKey: 'PROJ-200',
+            runId: 'run_9',
+            goalId: null,
+            title: 'Finished phase',
+            stage: 'verifying',
+            state: 'ended',
+            outcome: 'completed',
+            summary: null,
+            note: null,
+            identity: {
+              harness: { value: 'codex', source: 'observed' },
+              harnessVersion: { value: null, source: null },
+              model: { value: 'gpt-6.2-sol', source: 'observed' },
+              reasoningEffort: { value: null, source: null },
+              role: 'worker',
+            },
+            runtime: {
+              provider: 'local',
+              authority: 'projects',
+              accessMode: null,
+              machineId: 'machine_1',
+            },
+            taskCounts: { total: 1, done: 1 },
+            currentTask: null,
+            startedAt: new Date((NOW - 3600) * 1000).toISOString(),
+            lastActivityAt: new Date((NOW - 1800) * 1000).toISOString(),
+            endedAt: new Date((NOW - 1800) * 1000).toISOString(),
+          },
+        ]}
+      />
+    )
+
+    expect(screen.getAllByTestId('rota-lane')).toHaveLength(1)
+    expect(screen.getAllByTestId('rota-block')).toHaveLength(3)
+    expect(screen.getByTestId('rota-now-line')).toBeInTheDocument()
+    expect(screen.getByTestId('rota-capacity-bar')).toHaveTextContent('63%')
+    expect(screen.getByTestId('rota-phone-list')).toHaveTextContent('hz-main')
+    expect(screen.getAllByTestId('admission-step')).toHaveLength(4)
+
+    // Switch Day -> Week timeline
+    fireEvent.click(screen.getByRole('button', { name: 'Week' }))
+    expect(screen.getByText(/Week \d+ · UTC/)).toBeInTheDocument()
+
+    // Switch Load table By machine -> By account
+    expect(screen.getAllByTestId('load-machine-row')).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'By account' }))
+    const accountRows = screen.getAllByTestId('load-account-row')
+    expect(accountRows).toHaveLength(1)
+    expect(accountRows[0]).toHaveTextContent('codex-main')
+    expect(accountRows[0]).toHaveTextContent('55%')
   })
 })

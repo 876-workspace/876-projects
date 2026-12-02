@@ -3,7 +3,7 @@
 import { prStatusSchema } from '@876/projects/exhibits'
 import type { CodePullRequest } from '@876/projects/code'
 import { useEffect, useState } from 'react'
-import { StatusDot, StatusChip } from '@/design-system/data/status-dot'
+import { Badge } from '@/design-system/primitives/badge'
 import { codeClient } from '@/lib/client/code'
 import { useExhibitPlan } from '../plan-context.js'
 
@@ -71,7 +71,7 @@ export default function PrStatusExhibit({ data }: { data: unknown }) {
         <div className="flex items-center gap-2">
           <span className="bg-fg-muted/40 size-2 animate-pulse rounded-full" />
           <span className="text-fg-muted text-small">{label}</span>
-          <span className="text-tiny text-fg-subtle ml-auto">Loading...</span>
+          <span className="text-caption text-fg-muted ml-auto">Loading...</span>
         </div>
       </div>
     )
@@ -91,7 +91,7 @@ export default function PrStatusExhibit({ data }: { data: unknown }) {
           >
             {label}
           </a>
-          <span className="text-tiny text-bad font-medium">Unavailable</span>
+          <span className="text-caption text-bad font-medium">Unavailable</span>
         </div>
       </div>
     )
@@ -114,7 +114,13 @@ export default function PrStatusExhibit({ data }: { data: unknown }) {
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <StatusDot tone={prStateTone(pr.state)} label={pr.state} />
+          <span
+            data-tone={prStateTone(pr.state)}
+            role="img"
+            aria-label={pr.state}
+            title={pr.state}
+            className="size-1.5 shrink-0 rounded-full bg-(--tone)"
+          />
           <a
             href={prUrl}
             className="text-fg text-body focus-visible:outline-info font-medium hover:underline focus-visible:outline-2"
@@ -122,42 +128,42 @@ export default function PrStatusExhibit({ data }: { data: unknown }) {
             #{pr.number} · {pr.title ?? label}
           </a>
           {pr.draft ? (
-            <span className="text-fg-muted text-tiny rounded border px-1 py-0.5">
+            <span className="text-fg-muted text-caption rounded border px-1 py-0.5">
               Draft
             </span>
           ) : null}
         </div>
-        <StatusChip tone={prStateTone(pr.state)}>
+        <Badge tone={prStateTone(pr.state)}>
           <span className="capitalize">{pr.state}</span>
-        </StatusChip>
+        </Badge>
       </div>
 
       <div className="border-line text-caption grid grid-cols-1 gap-2 border-t pt-2 sm:grid-cols-2">
         <div>
-          <span className="text-fg-muted text-tiny block">Review State</span>
+          <span className="text-fg-muted text-caption block">Review State</span>
           <span className="text-fg font-medium">{pr.reviewState}</span>
         </div>
         <div>
-          <span className="text-fg-muted text-tiny block">Check Rollup</span>
-          <StatusDot tone={checkStateTone(checks.state)}>
+          <span className="text-fg-muted text-caption block">Check Rollup</span>
+          <Badge variant="dot" tone={checkStateTone(checks.state)}>
             <span>
               {checks.state}
               {checks.total > 0
                 ? ` (${checks.failed} failed, ${checks.pending} pending, ${checks.total} total)`
                 : ''}
             </span>
-          </StatusDot>
+          </Badge>
         </div>
       </div>
 
       {pr.reviewers && pr.reviewers.length > 0 ? (
         <div className="border-line border-t pt-2">
-          <span className="text-fg-muted text-tiny mb-1 block">Reviewers</span>
+          <span className="text-fg-muted text-caption mb-1 block">Reviewers</span>
           <div className="flex flex-wrap gap-1.5">
             {pr.reviewers.map((reviewer) => (
               <span
                 key={reviewer.login}
-                className="text-tiny border-line bg-canvas-subtle inline-flex items-center gap-1 rounded border px-2 py-0.5"
+                className="text-caption border-line bg-canvas-subtle inline-flex items-center gap-1 rounded border px-2 py-0.5"
               >
                 <span>{reviewer.login}</span>
                 <span className="text-fg-muted">({reviewer.state})</span>

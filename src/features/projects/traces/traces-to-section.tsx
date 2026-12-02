@@ -46,7 +46,7 @@ export function TracesToSection({
       className={
         compact
           ? 'border-line flex flex-wrap items-center gap-1.5 border-t pt-2 text-xs'
-          : 'border-line bg-surface rounded-md border p-3 text-xs'
+          : 'border-line bg-raised rounded-md border p-3 text-xs'
       }
     >
       <span className="text-fg-muted font-semibold tracking-wide uppercase text-[11px] mr-1">
@@ -59,11 +59,11 @@ export function TracesToSection({
             className="inline-flex items-center gap-1.5"
           >
             {idx > 0 && compact ? (
-              <span aria-hidden="true" className="text-fg-subtle">
+              <span aria-hidden="true" className="text-fg-muted">
                 →
               </span>
             ) : null}
-            <span className="border-line bg-surface-2 text-fg inline-flex items-center gap-1 rounded-xs border px-1.5 py-0.5">
+            <span className="border-line bg-filled text-fg inline-flex items-center gap-1 rounded-xs border px-1.5 py-0.5">
               <span className="text-fg-muted font-medium uppercase text-[10px]">
                 {KIND_LABELS[item.kind]}
               </span>
@@ -89,7 +89,7 @@ export function TracesToSection({
                 <span className="font-medium text-fg">{item.label}</span>
               )}
               {item.meta ? (
-                <span className="text-fg-subtle">({item.meta})</span>
+                <span className="text-fg-muted">({item.meta})</span>
               ) : null}
             </span>
           </span>

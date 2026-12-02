@@ -42,7 +42,7 @@ export function CustomModuleDetailTabs({
       <div
         role="tablist"
         aria-label="Custom module settings"
-        className="projects-no-scrollbar border-line -mb-px flex gap-1 overflow-x-auto overscroll-x-contain border-b"
+        className="border-line -mb-px flex gap-1 overflow-x-auto overscroll-x-contain border-b [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {TABS.map((entry) => (
           <button

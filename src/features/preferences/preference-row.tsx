@@ -6,12 +6,12 @@ import type {
   PreferenceScopeType,
   ResolvedPreference,
 } from '@876/projects'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
-import { ProjectsSwitch } from '@/design-system/primitives/projects-switch'
-import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
 import { sourceLabel } from './source-label.js'
+import { NativeSelect } from '@/design-system/forms/native-select'
+import { Switch } from '@/design-system/forms/switch'
+import { Input } from '@/design-system/forms/input'
+import { Textarea } from '@/design-system/forms/textarea'
+import { Button } from '@/design-system/primitives/button'
 
 export type PreferenceControlType =
   'select' | 'switch' | 'number' | 'text' | 'textarea'
@@ -122,7 +122,7 @@ export function PreferenceRow({
             <span id={labelId} className="text-small text-fg font-medium">
               {definition.label}
             </span>
-            <span className="text-tiny text-fg-muted font-normal">
+            <span className="text-caption text-fg-muted font-normal">
               {srcText}
             </span>
           </div>
@@ -154,7 +154,7 @@ export function PreferenceRow({
 
           <div className="max-w-md min-w-44 flex-1">
             {controlType === 'select' ? (
-              <ProjectsNativeSelect
+              <NativeSelect
                 aria-labelledby={labelId}
                 aria-label={definition.label}
                 disabled={isDisabled}
@@ -166,9 +166,9 @@ export function PreferenceRow({
                     {opt}
                   </option>
                 ))}
-              </ProjectsNativeSelect>
+              </NativeSelect>
             ) : controlType === 'switch' ? (
-              <ProjectsSwitch
+              <Switch
                 aria-labelledby={labelId}
                 aria-label={definition.label}
                 checked={boolVal}
@@ -176,7 +176,7 @@ export function PreferenceRow({
                 onCheckedChange={(checked) => setBoolVal(checked)}
               />
             ) : controlType === 'number' ? (
-              <ProjectsInput
+              <Input
                 type="number"
                 aria-labelledby={labelId}
                 aria-label={definition.label}
@@ -195,7 +195,7 @@ export function PreferenceRow({
                 onChange={(e) => setNumVal(e.target.value)}
               />
             ) : controlType === 'text' ? (
-              <ProjectsInput
+              <Input
                 type="text"
                 aria-labelledby={labelId}
                 aria-label={definition.label}
@@ -204,7 +204,7 @@ export function PreferenceRow({
                 onChange={(e) => setStrVal(e.target.value)}
               />
             ) : (
-              <ProjectsTextarea
+              <Textarea
                 aria-labelledby={labelId}
                 aria-label={definition.label}
                 disabled={isDisabled}
@@ -214,14 +214,14 @@ export function PreferenceRow({
             )}
           </div>
 
-          <ProjectsButton
+          <Button
             type="submit"
             variant="secondary"
             size="sm"
             disabled={isDisabled}
           >
             Save
-          </ProjectsButton>
+          </Button>
         </form>
 
         {isCurrentScope ? (
@@ -242,14 +242,14 @@ export function PreferenceRow({
             />
             <input type="hidden" name="returnTo" value={returnTo} />
             <input type="hidden" name="action" value="clear" />
-            <ProjectsButton
+            <Button
               type="submit"
               variant="secondary"
               size="sm"
               disabled={isDisabled}
             >
               Reset
-            </ProjectsButton>
+            </Button>
           </form>
         ) : null}
       </div>

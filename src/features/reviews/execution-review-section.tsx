@@ -1,6 +1,6 @@
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { loadExecutionReviews } from './load-review-data'
 import { ReviewPanel } from './review-panel'
+import { Callout } from '@/design-system/data/callout'
 
 export async function ExecutionReviewSection({
   orgId,
@@ -14,10 +14,9 @@ export async function ExecutionReviewSection({
   const { reviews, findings } = await loadExecutionReviews(orgId, executionId)
   if (reviews.error || findings.error)
     return (
-      <ProjectsNotice
-        title="Review unavailable"
-        description={(reviews.error ?? findings.error)?.message ?? ''}
-      />
+      <Callout tone="negative" role="alert" label="Review unavailable">
+        {(reviews.error ?? findings.error)?.message ?? ''}
+      </Callout>
     )
   return (
     <ReviewPanel

@@ -3,8 +3,10 @@ import Link from 'next/link'
 import { Suspense } from 'react'
 
 import { canAccess } from '@/lib/auth/access-context'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
+import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { Skeleton } from '@/design-system/data/skeleton'
+import { Page } from '@/design-system/layout/page'
+import { buttonVariants } from '@/design-system/primitives/button'
 import { SystemMapData } from '@/features/docs/components/system-map-data'
 import { DocsHubData } from '@/features/docs/components/docs-hub-data'
 import {
@@ -24,24 +26,26 @@ export default async function DocsHubPage() {
   const { orgId } = await requireProjectsContext()
   const canMaintain = access ? canAccess(access, 'docs.maintain') : false
   return (
-    <div className="projects-page">
-      <ProjectsPageHeader
+    <Page>
+      <ResourceToolbar
         title="Docs"
-        actions={
+        controls={
           <Link
             href="/glossary"
-            className="text-info text-sm font-medium underline underline-offset-4"
+            className={buttonVariants({ variant: 'outline', size: 'sm' })}
           >
             Shared glossary
           </Link>
         }
       />
-      <Suspense fallback={<ProjectsSkeleton className="h-40" />}>
-        <SystemMapData orgId={orgId} />
-      </Suspense>
-      <Suspense fallback={<ProjectsSkeleton className="h-64" />}>
-        <DocsHubData orgId={orgId} canMaintain={canMaintain} />
-      </Suspense>
-    </div>
+      <div className="flex flex-col gap-6">
+        <Suspense fallback={<Skeleton className="h-40" />}>
+          <SystemMapData orgId={orgId} />
+        </Suspense>
+        <Suspense fallback={<Skeleton className="h-64" />}>
+          <DocsHubData orgId={orgId} canMaintain={canMaintain} />
+        </Suspense>
+      </div>
+    </Page>
   )
 }

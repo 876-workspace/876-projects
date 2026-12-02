@@ -16,10 +16,17 @@ import {
 import { DetailHero } from '@/components/patterns/detail/detail-hero'
 import { Folder } from '@/components/ui/icons'
 import { ProjectsRecordSummary } from '@/features/projects/components/record-summary'
-import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
+import {
+  Card,
+  CardContent,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
+import { Page, PageBack } from '@/design-system/layout/page'
 import { IconTile } from '@/design-system/primitives/icon-tile'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { Callout } from '@/design-system/data/callout'
+import { buttonVariants } from '@/design-system/primitives/button'
 
 export const metadata = { title: 'Record' }
 
@@ -38,12 +45,15 @@ export default async function RecordDetailPage({ params }: Props) {
   if (loaded.status === 'not-found') notFound()
   if (loaded.status === 'error') {
     return (
-      <div className="projects-page">
-        <ProjectsNotice
-          title="The record could not be loaded"
-          description={loaded.error.message}
-        />
-      </div>
+      <Page>
+        <Callout
+          tone="negative"
+          role="alert"
+          label="The record could not be loaded"
+        >
+          {loaded.error.message}
+        </Callout>
+      </Page>
     )
   }
 
@@ -61,14 +71,15 @@ export default async function RecordDetailPage({ params }: Props) {
   if (record.error?.code === 'projects/custom-record-not-found') notFound()
   if (record.error || !record.data) {
     return (
-      <div className="projects-page">
-        <ProjectsNotice
-          title="The record could not be loaded"
-          description={
-            record.error?.message ?? 'The record could not be loaded.'
-          }
-        />
-      </div>
+      <Page>
+        <Callout
+          tone="negative"
+          role="alert"
+          label="The record could not be loaded"
+        >
+          {record.error?.message ?? 'The record could not be loaded.'}
+        </Callout>
+      </Page>
     )
   }
 
@@ -76,7 +87,8 @@ export default async function RecordDetailPage({ params }: Props) {
   const uiRecord = toUiRecord(record.data)
 
   return (
-    <div className="projects-page">
+    <Page>
+      <PageBack href={base} label={bundle.module.pluralName} />
       <DetailHero
         responsive
         iconDesktop="hide"
@@ -93,12 +105,12 @@ export default async function RecordDetailPage({ params }: Props) {
         title={record.data.title}
         facts={[bundle.module.singularName]}
         actions={
-          <ProjectsButton
-            size="sm"
+          <Link
             href={`${base}/${encodeURIComponent(record.data.id)}/edit`}
+            className={buttonVariants({ size: 'sm' })}
           >
             Edit
-          </ProjectsButton>
+          </Link>
         }
       />
       <div className="flex max-w-3xl flex-col gap-8">
@@ -111,42 +123,52 @@ export default async function RecordDetailPage({ params }: Props) {
           }))}
         />
         {links.error ? (
-          <ProjectsNotice
-            title="Links could not be loaded"
-            description={links.error.message}
-          />
-        ) : (
-          <ProjectsTableCard
-            title="Links"
-            footer={`${(links.data?.data ?? []).length} links in this view`}
+          <Callout
+            tone="negative"
+            role="alert"
+            label="Links could not be loaded"
           >
-            {(links.data?.data ?? []).length === 0 ? (
-              <p className="text-fg-muted text-small py-12 text-center">
-                No links yet. Link this record to work items, projects, or other
-                records.
-              </p>
-            ) : (
-              <ul className="divide-line divide-y">
-                {(links.data?.data ?? []).map((link) => (
-                  <li
-                    key={link.id}
-                    className="text-small flex items-baseline justify-between gap-3 py-2"
-                  >
-                    <span className="text-fg font-medium">{link.relation}</span>
-                    <span className="text-fg-muted text-caption">
-                      {link.targetType} · {link.targetId}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </ProjectsTableCard>
+            {links.error.message}
+          </Callout>
+        ) : (
+          <Card>
+            <CardHeader>
+              <CardTitle>Links</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {(links.data?.data ?? []).length === 0 ? (
+                <p className="text-fg-muted text-small py-12 text-center">
+                  No links yet. Link this record to work items, projects, or
+                  other records.
+                </p>
+              ) : (
+                <ul className="divide-line divide-y">
+                  {(links.data?.data ?? []).map((link) => (
+                    <li
+                      key={link.id}
+                      className="text-small flex items-baseline justify-between gap-3 py-2"
+                    >
+                      <span className="text-fg font-medium">
+                        {link.relation}
+                      </span>
+                      <span className="text-fg-muted text-caption">
+                        {link.targetType} · {link.targetId}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+            <CardFooter className="text-fg-muted text-caption border-t">
+              {`${(links.data?.data ?? []).length} links in this view`}
+            </CardFooter>
+          </Card>
         )}
         <CsvExportLink
           href={moduleReportCsvHref(bundle.module.id, 'by-status')}
           download={`${bundle.module.key}-by-status.csv`}
         />
       </div>
-    </div>
+    </Page>
   )
 }

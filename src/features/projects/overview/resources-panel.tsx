@@ -5,11 +5,10 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
-
 import { projectOverviewClient } from './project-client.js'
+import { Button } from '@/design-system/primitives/button'
+import { Input } from '@/design-system/forms/input'
+import { NativeSelect } from '@/design-system/forms/native-select'
 
 function targetHref(pin: ResourcePin): string | null {
   if (pin.url) return pin.url
@@ -124,7 +123,7 @@ export function ResourcesPanel({
                 </span>
                 {canEdit && !pin.readOnly ? (
                   <span className="flex gap-1">
-                    <ProjectsButton
+                    <Button
                       size="sm"
                       variant="ghost"
                       className="max-sm:min-h-11 max-sm:min-w-11"
@@ -133,8 +132,8 @@ export function ResourcesPanel({
                       onClick={() => void move(index, -1)}
                     >
                       Up
-                    </ProjectsButton>
-                    <ProjectsButton
+                    </Button>
+                    <Button
                       size="sm"
                       variant="ghost"
                       className="max-sm:min-h-11 max-sm:min-w-11"
@@ -146,8 +145,8 @@ export function ResourcesPanel({
                       onClick={() => void move(index, 1)}
                     >
                       Down
-                    </ProjectsButton>
-                    <ProjectsButton
+                    </Button>
+                    <Button
                       size="sm"
                       variant="ghost"
                       className="max-sm:min-h-11 max-sm:min-w-11"
@@ -159,7 +158,7 @@ export function ResourcesPanel({
                       }
                     >
                       Remove
-                    </ProjectsButton>
+                    </Button>
                   </span>
                 ) : null}
               </li>
@@ -189,7 +188,7 @@ export function ResourcesPanel({
           >
             <label className="text-caption flex min-w-0 flex-1 flex-col gap-1">
               Link URL
-              <ProjectsInput
+              <Input
                 type="url"
                 required
                 value={url}
@@ -200,15 +199,15 @@ export function ResourcesPanel({
             </label>
             <label className="text-caption flex min-w-0 flex-col gap-1">
               Title (optional)
-              <ProjectsInput
+              <Input
                 value={title}
                 onChange={(event) => setTitle(event.target.value)}
                 className="max-sm:min-h-11"
               />
             </label>
-            <ProjectsButton type="submit" size="sm" className="max-sm:min-h-11">
+            <Button type="submit" size="sm" className="max-sm:min-h-11">
               Pin link
-            </ProjectsButton>
+            </Button>
           </form>
           <form
             className="flex flex-wrap items-end gap-2"
@@ -228,7 +227,7 @@ export function ResourcesPanel({
           >
             <label className="text-caption flex flex-col gap-1">
               Record type
-              <ProjectsNativeSelect
+              <NativeSelect
                 value={targetType}
                 onChange={(event) =>
                   setTargetType(event.target.value as typeof targetType)
@@ -240,20 +239,20 @@ export function ResourcesPanel({
                 <option value="project">Project</option>
                 <option value="plan">Plan</option>
                 <option value="software-entity">Software entity</option>
-              </ProjectsNativeSelect>
+              </NativeSelect>
             </label>
             <label className="text-caption flex min-w-0 flex-1 flex-col gap-1">
               Record ID
-              <ProjectsInput
+              <Input
                 required
                 value={targetId}
                 onChange={(event) => setTargetId(event.target.value)}
                 className="max-sm:min-h-11"
               />
             </label>
-            <ProjectsButton type="submit" size="sm" className="max-sm:min-h-11">
+            <Button type="submit" size="sm" className="max-sm:min-h-11">
               Pin record
-            </ProjectsButton>
+            </Button>
           </form>
         </div>
       ) : null}

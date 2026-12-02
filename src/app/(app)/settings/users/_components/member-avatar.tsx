@@ -17,7 +17,7 @@ export function MemberAvatar({
   }
   return (
     <span
-      className={`bg-surface-2 text-fg-muted relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full font-medium ${sizes[size]}`}
+      className={`bg-filled text-fg-muted relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full font-medium ${sizes[size]}`}
       aria-hidden="true"
     >
       {member.avatar ? (

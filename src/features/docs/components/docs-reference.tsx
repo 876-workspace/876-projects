@@ -9,7 +9,6 @@ import {
   type OpenApiOperationSnapshot,
   type TypeDocSymbolSnapshot,
 } from '@876/projects/contracts'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import type { DocsCodeExample } from '../docs-units.js'
 import {
   docsErrorRows,
@@ -31,6 +30,7 @@ import { DocsOperationStream } from './docs-operation-stream.js'
 import { DocsParameterList } from './docs-parameter-list.js'
 import { DocsScrollSection } from './docs-scroll-context.js'
 import { DocsSectionBody } from './docs-section-body.js'
+import { Callout } from '@/design-system/data/callout'
 
 export { DocsParameterList }
 
@@ -269,7 +269,8 @@ function schemaConstraintText(schema: Record<string, unknown>): string | null {
     'minItems',
     'maxItems',
   ]) {
-    if (schema[key] !== undefined) parts.push(`${key}: ${valueText(schema[key])}`)
+    if (schema[key] !== undefined)
+      parts.push(`${key}: ${valueText(schema[key])}`)
   }
   return parts.length > 0 ? parts.join(', ') : null
 }
@@ -334,7 +335,8 @@ function schemaToParameterRows(
           : prop.default !== undefined
             ? valueText(prop.default)
             : null,
-        description: typeof prop.description === 'string' ? prop.description : '',
+        description:
+          typeof prop.description === 'string' ? prop.description : '',
         values,
         nullable,
         expandable: prop.expandable === true || prop['x-expandable'] === true,
@@ -529,7 +531,8 @@ export function buildMcpOperationExamples(
     {
       language: 'json',
       title: 'Arguments',
-      code: typeof sample === 'string' ? sample : JSON.stringify(sample, null, 2),
+      code:
+        typeof sample === 'string' ? sample : JSON.stringify(sample, null, 2),
       call: operation.id,
     },
   ]
@@ -547,7 +550,8 @@ export function buildOpenApiResourceExamples(
     {
       language: 'json',
       title: `The ${name} object`,
-      code: typeof sample === 'string' ? sample : JSON.stringify(sample, null, 2),
+      code:
+        typeof sample === 'string' ? sample : JSON.stringify(sample, null, 2),
     },
   ]
 }
@@ -570,7 +574,7 @@ export function buildTypeDocSymbolExamples(
       title: ex.title ?? ex.language,
       code: ex.code,
       call: symbol.signature,
-      ...(ex.response ?? fallbackResponse
+      ...((ex.response ?? fallbackResponse)
         ? { response: ex.response ?? fallbackResponse }
         : {}),
     }))
@@ -659,7 +663,7 @@ export function buildCliCommandExamples(
       title: ex.title ?? 'Usage',
       code: ex.code,
       call: usage,
-      ...(ex.output ?? fallbackOutput
+      ...((ex.output ?? fallbackOutput)
         ? { response: ex.output ?? fallbackOutput }
         : {}),
     }))
@@ -903,7 +907,7 @@ export function buildOpenApiOperationExamples(
     code: ex.code,
     method: methodUpper,
     path: operation.path,
-    ...(ex.response ?? firstResponseExample
+    ...((ex.response ?? firstResponseExample)
       ? { response: ex.response ?? firstResponseExample }
       : {}),
   }))
@@ -1089,8 +1093,7 @@ export function docsGeneratedCodeExamples(
     }
     if (parsed.data.rendererKey === 'cli') {
       const first = parsed.data.snapshot.commands[0]
-      if (first)
-        return buildCliCommandExamples(parsed.data.snapshot.bin, first)
+      if (first) return buildCliCommandExamples(parsed.data.snapshot.bin, first)
     }
   }
   return []
@@ -1181,16 +1184,17 @@ export function DocsReference({
     })
   } catch {
     content = (
-      <ProjectsNotice
-        title="This generated reference is malformed and cannot be rendered."
-        tone="error"
+      <Callout
+        tone="negative"
+        role="alert"
+        label="This generated reference is malformed and cannot be rendered."
       >
         <p className="text-fg-muted mt-1">
           The stored snapshot for section “{generated.rendererKey}” failed
           validation. This is a data corruption signal, not an empty reference:
           regenerate the section from a verified source snapshot.
         </p>
-      </ProjectsNotice>
+      </Callout>
     )
   }
   if (parsed) {
@@ -1606,7 +1610,7 @@ export function DocsReference({
                   >
                     <summary className="text-small cursor-pointer font-medium">
                       <span
-                        className={`text-tiny mr-2 inline-block rounded px-1.5 py-0.5 font-mono ${
+                        className={`text-caption mr-2 inline-block rounded px-1.5 py-0.5 font-mono ${
                           /^2/.test(status)
                             ? 'bg-fg/[0.08]'
                             : /^[45]/.test(status)
@@ -1823,10 +1827,7 @@ export function DocsReference({
                         </>
                       ) : null}
                     </div>
-                    <div
-                      className="mt-4 min-w-0 xl:hidden"
-                      data-column="right"
-                    >
+                    <div className="mt-4 min-w-0 xl:hidden" data-column="right">
                       <DocsCodePanel examples={operationExamples} />
                     </div>
                   </DocsScrollSection>
@@ -1966,8 +1967,8 @@ export function DocsReference({
                         />
                       </>
                     ) : null}
-                    {(indexLabels.length > 0 ||
-                      (model.constraints && model.constraints.length > 0)) ? (
+                    {indexLabels.length > 0 ||
+                    (model.constraints && model.constraints.length > 0) ? (
                       <>
                         <h4 className="text-small mt-4 font-medium">
                           Indexes &amp; Constraints
@@ -1976,9 +1977,11 @@ export function DocsReference({
                           {indexLabels.map((idx, index) => (
                             <li key={`idx-${index}`}>{idx}</li>
                           ))}
-                          {(model.constraints ?? []).map((constraint, index) => (
-                            <li key={`con-${index}`}>{constraint}</li>
-                          ))}
+                          {(model.constraints ?? []).map(
+                            (constraint, index) => (
+                              <li key={`con-${index}`}>{constraint}</li>
+                            )
+                          )}
                         </ul>
                       </>
                     ) : null}

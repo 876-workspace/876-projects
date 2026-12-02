@@ -49,7 +49,7 @@ describe('TimeReportData', () => {
     })
   })
 
-  it('renders the grouped rows', async () => {
+  it('renders KPI summary, ranked list, and grouped table rows', async () => {
     render(
       await TimeReportData({
         orgId: 'org_1',
@@ -59,7 +59,12 @@ describe('TimeReportData', () => {
       })
     )
 
-    const row = screen.getByText('Ada').closest('tr') as HTMLElement
+    const summary = screen.getByRole('region', { name: 'Time report summary' })
+    expect(within(summary).getByText('Total logged')).toBeInTheDocument()
+    expect(within(summary).getByText('75%')).toBeInTheDocument()
+
+    const table = screen.getByRole('table', { name: 'Time by group' })
+    const row = within(table).getByText('Ada').closest('tr') as HTMLElement
     expect(within(row).getByText('1h 30m')).toBeInTheDocument()
   })
 

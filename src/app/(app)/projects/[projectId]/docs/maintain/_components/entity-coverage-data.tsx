@@ -1,7 +1,7 @@
 import { projects } from '@/lib/clients/projects'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { EntityCoverage } from './entity-coverage'
 import type { DocsCoverage, SoftwareEntity } from '@876/projects/contracts'
+import { Callout } from '@/design-system/data/callout'
 
 async function loadSoftwareMap(orgId: string, projectId: string) {
   const entities: SoftwareEntity[] = []
@@ -33,8 +33,18 @@ export async function EntityCoverageData({
     loadSoftwareMap(orgId, projectId),
     projects.docs.gaps(orgId, projectId, { limit: 1 }),
   ])
-  if (software.error) return <ProjectsNotice title={software.error.message} />
-  if (gaps.error) return <ProjectsNotice title={gaps.error.message} />
+  if (software.error)
+    return (
+      <Callout tone="negative" role="alert">
+        {software.error.message}
+      </Callout>
+    )
+  if (gaps.error)
+    return (
+      <Callout tone="negative" role="alert">
+        {gaps.error.message}
+      </Callout>
+    )
   return (
     <EntityCoverage
       projectId={projectId}

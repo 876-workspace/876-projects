@@ -10,11 +10,23 @@ import type {
 } from '@876/projects/contracts'
 import { DetailHero } from '@/components/patterns/detail/detail-hero'
 import { ArchiveBoxIcon } from '@/components/ui/icons'
-import { ProjectsTable } from '@/design-system/data/projects-table'
-import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
-import { StatusChip } from '@/design-system/data/status-dot'
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/design-system/data/table'
+import { Badge } from '@/design-system/primitives/badge'
 import { IconTile } from '@/design-system/primitives/icon-tile'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
 import { ReleaseImpactDrawer } from './release-impact-drawer.js'
 import {
   RELEASE_STATUS_LABELS,
@@ -23,6 +35,7 @@ import {
   unitDisplayName,
   type UnitConsumerImpactRow,
 } from './release-helpers.js'
+import { Button } from '@/design-system/primitives/button'
 
 export interface UnitDependencyRow {
   id: string
@@ -109,26 +122,26 @@ export function ReleaseUnitView({
           unit.sourcePath ? `Path: ${unit.sourcePath}` : null,
         ]}
         actions={
-          <ProjectsButton
+          <Button
             type="button"
             variant="outline"
             size="sm"
             onClick={() => setImpactOpen(true)}
           >
             Who this affects
-          </ProjectsButton>
+          </Button>
         }
       />
 
       <div>
-        <div role="tablist" aria-label="Unit views" className="projects-segmented">
+        <div role="tablist" aria-label="Unit views" className="ds-segmented">
           <button
             type="button"
             role="tab"
             aria-selected={tab === 'overview'}
             aria-current={tab === 'overview' ? 'true' : undefined}
             onClick={() => setTab('overview')}
-            className="projects-segment focus-visible:outline-info focus-visible:outline-2 focus-visible:outline-offset-1"
+            className="ds-segment focus-visible:outline-info focus-visible:outline-2 focus-visible:outline-offset-1"
           >
             Overview
           </button>
@@ -138,7 +151,7 @@ export function ReleaseUnitView({
             aria-selected={tab === 'changelog'}
             aria-current={tab === 'changelog' ? 'true' : undefined}
             onClick={() => setTab('changelog')}
-            className="projects-segment focus-visible:outline-info focus-visible:outline-2 focus-visible:outline-offset-1"
+            className="ds-segment focus-visible:outline-info focus-visible:outline-2 focus-visible:outline-offset-1"
           >
             Changelog
           </button>
@@ -146,210 +159,252 @@ export function ReleaseUnitView({
 
         {tab === 'overview' ? (
           <div role="tabpanel" className="space-y-6 pt-4">
-            <ProjectsTableCard title="Used by">
-              {consumers.length === 0 ? (
-                <p className="text-fg-muted px-4 py-6 text-sm">
-                  No downstream units consume this package yet.
-                </p>
-              ) : (
-                <ProjectsTable
-                  columns={[
-                    { key: 'project', header: 'Project' },
-                    { key: 'unit', header: 'Unit' },
-                    { key: 'runs', header: 'Runs' },
-                    { key: 'latest', header: 'Latest available' },
-                    { key: 'status', header: 'Status' },
-                  ]}
-                >
-                  {consumers.map((consumer) => {
-                    const statusText = consumerStatusLabel(consumer)
-                    return (
-                      <tr key={consumer.unit.id}>
-                        <td className="text-fg-muted">
-                          {consumer.projectName ?? consumer.unit.projectId}
-                        </td>
-                        <td>
-                          <Link
-                            href={`/projects/${encodeURIComponent(consumer.unit.projectId)}/releases/units/${encodeURIComponent(consumer.unit.id)}`}
-                            className="text-fg font-medium hover:underline"
-                          >
-                            {unitDisplayName(consumer.unit)}
-                          </Link>
-                        </td>
-                        <td className="font-mono text-xs tabular-nums">
-                          {consumer.installedVersion ?? '—'}
-                        </td>
-                        <td className="font-mono text-xs tabular-nums">
-                          {latestVersion === 'nothing' ? '—' : latestVersion}
-                        </td>
-                        <td>
-                          {consumer.breakingAvailable ? (
-                            <StatusChip tone="negative">
-                              {statusText}
-                            </StatusChip>
-                          ) : consumer.behind && consumer.behind > 0 ? (
-                            <StatusChip tone="warning">{statusText}</StatusChip>
-                          ) : (
-                            <span className="text-fg-muted text-small">
-                              {statusText}
-                            </span>
-                          )}
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </ProjectsTable>
-              )}
-            </ProjectsTableCard>
+            <Card>
+              <CardHeader>
+                <CardTitle>Used by</CardTitle>
+              </CardHeader>
+              <CardContent className="px-0">
+                {consumers.length === 0 ? (
+                  <p className="text-fg-muted px-card py-6 text-sm">
+                    No downstream units consume this package yet.
+                  </p>
+                ) : (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Project</TableHead>
+                        <TableHead>Unit</TableHead>
+                        <TableHead>Runs</TableHead>
+                        <TableHead>Latest available</TableHead>
+                        <TableHead>Status</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {consumers.map((consumer) => {
+                        const statusText = consumerStatusLabel(consumer)
+                        return (
+                          <TableRow key={consumer.unit.id}>
+                            <TableCell className="text-fg-muted">
+                              {consumer.projectName ?? consumer.unit.projectId}
+                            </TableCell>
+                            <TableCell>
+                              <Link
+                                href={`/projects/${encodeURIComponent(consumer.unit.projectId)}/releases/units/${encodeURIComponent(consumer.unit.id)}`}
+                                className="text-fg font-medium hover:underline"
+                              >
+                                {unitDisplayName(consumer.unit)}
+                              </Link>
+                            </TableCell>
+                            <TableCell className="font-mono text-xs tabular-nums">
+                              {consumer.installedVersion ?? '—'}
+                            </TableCell>
+                            <TableCell className="font-mono text-xs tabular-nums">
+                              {latestVersion === 'nothing'
+                                ? '—'
+                                : latestVersion}
+                            </TableCell>
+                            <TableCell>
+                              {consumer.breakingAvailable ? (
+                                <Badge tone="negative">{statusText}</Badge>
+                              ) : consumer.behind && consumer.behind > 0 ? (
+                                <Badge tone="warning">{statusText}</Badge>
+                              ) : (
+                                <span className="text-fg-muted text-small">
+                                  {statusText}
+                                </span>
+                              )}
+                            </TableCell>
+                          </TableRow>
+                        )
+                      })}
+                    </TableBody>
+                  </Table>
+                )}
+              </CardContent>
+            </Card>
 
-            <ProjectsTableCard title="Uses">
-              {uses.length === 0 ? (
-                <p className="text-fg-muted px-4 py-6 text-sm">
-                  No upstream release units linked.
-                </p>
-              ) : (
-                <ProjectsTable
-                  columns={[
-                    { key: 'project', header: 'Project' },
-                    { key: 'unit', header: 'Unit' },
-                    { key: 'relation', header: 'Relation' },
-                  ]}
-                >
-                  {uses.map((dep) => (
-                    <tr key={dep.id}>
-                      <td className="text-fg-muted">{dep.projectName}</td>
-                      <td>
-                        {dep.unitId ? (
-                          <Link
-                            href={`/projects/${encodeURIComponent(dep.projectId)}/releases/units/${encodeURIComponent(dep.unitId)}`}
-                            className="text-fg font-medium hover:underline"
-                          >
-                            {dep.unitName}
-                          </Link>
-                        ) : (
-                          dep.unitName
-                        )}
-                      </td>
-                      <td className="text-fg-muted text-small">
-                        {dep.relationType}
-                      </td>
-                    </tr>
-                  ))}
-                </ProjectsTable>
-              )}
-            </ProjectsTableCard>
+            <Card>
+              <CardHeader>
+                <CardTitle>Uses</CardTitle>
+              </CardHeader>
+              <CardContent className="px-0">
+                {uses.length === 0 ? (
+                  <p className="text-fg-muted px-card py-6 text-sm">
+                    No upstream release units linked.
+                  </p>
+                ) : (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Project</TableHead>
+                        <TableHead>Unit</TableHead>
+                        <TableHead>Relation</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {uses.map((dep) => (
+                        <TableRow key={dep.id}>
+                          <TableCell className="text-fg-muted">
+                            {dep.projectName}
+                          </TableCell>
+                          <TableCell>
+                            {dep.unitId ? (
+                              <Link
+                                href={`/projects/${encodeURIComponent(dep.projectId)}/releases/units/${encodeURIComponent(dep.unitId)}`}
+                                className="text-fg font-medium hover:underline"
+                              >
+                                {dep.unitName}
+                              </Link>
+                            ) : (
+                              dep.unitName
+                            )}
+                          </TableCell>
+                          <TableCell className="text-fg-muted text-small">
+                            {dep.relationType}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
+              </CardContent>
+            </Card>
 
             {(() => {
               const recent = releases.slice(0, 10)
               const uniqueChannels = new Set(recent.map((r) => r.channel))
-              const foldChannel = recent.length >= 2 && uniqueChannels.size === 1
+              const foldChannel =
+                recent.length >= 2 && uniqueChannels.size === 1
               return (
-                <ProjectsTableCard
-                  title="Latest releases"
-                  description={
-                    foldChannel && recent[0]
-                      ? `All ${recent[0].channel} channel`
-                      : undefined
-                  }
-                >
-                  {recent.length === 0 ? (
-                    <p className="text-fg-muted px-4 py-6 text-sm">
-                      No releases yet for this unit.
-                    </p>
-                  ) : (
-                    <ProjectsTable
-                      columns={[
-                        { key: 'version', header: 'Version' },
-                        { key: 'status', header: 'Status' },
-                        ...(!foldChannel
-                          ? [{ key: 'channel', header: 'Channel' }]
-                          : []),
-                        { key: 'released', header: 'Released' },
-                      ]}
-                    >
-                      {recent.map((release) => (
-                        <tr key={release.id}>
-                          <td>
-                            <Link
-                              href={`/projects/${encodeURIComponent(projectId)}/releases/${encodeURIComponent(release.id)}`}
-                              className="text-fg font-mono text-sm font-medium hover:underline"
-                            >
-                              {release.version}
-                            </Link>
-                          </td>
-                          <td>
-                            <StatusChip
-                              hideNormalOnPhone
-                              tone={releaseStatusTone(release.status)}
-                            >
-                              {RELEASE_STATUS_LABELS[release.status]}
-                            </StatusChip>
-                          </td>
-                          {!foldChannel ? (
-                            <td className="text-fg-body">{release.channel}</td>
-                          ) : null}
-                          <td className="text-fg-muted">
-                            {formatReleaseDate(release.releasedAt)}
-                          </td>
-                        </tr>
-                      ))}
-                    </ProjectsTable>
-                  )}
-                </ProjectsTableCard>
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Latest releases</CardTitle>
+                    {foldChannel && recent[0] ? (
+                      <CardDescription>
+                        {`All ${recent[0].channel} channel`}
+                      </CardDescription>
+                    ) : null}
+                  </CardHeader>
+                  <CardContent className="px-0">
+                    {recent.length === 0 ? (
+                      <p className="text-fg-muted px-card py-6 text-sm">
+                        No releases yet for this unit.
+                      </p>
+                    ) : (
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>Version</TableHead>
+                            <TableHead>Status</TableHead>
+                            {!foldChannel ? (
+                              <TableHead>Channel</TableHead>
+                            ) : null}
+                            <TableHead>Released</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {recent.map((release) => {
+                            const statusTone = releaseStatusTone(release.status)
+                            return (
+                              <TableRow key={release.id}>
+                                <TableCell>
+                                  <Link
+                                    href={`/projects/${encodeURIComponent(projectId)}/releases/${encodeURIComponent(release.id)}`}
+                                    className="text-fg font-mono text-sm font-medium hover:underline"
+                                  >
+                                    {release.version}
+                                  </Link>
+                                </TableCell>
+                                <TableCell>
+                                  <Badge
+                                    tone={statusTone}
+                                    className={
+                                      statusTone === 'positive'
+                                        ? 'max-md:hidden'
+                                        : undefined
+                                    }
+                                  >
+                                    {RELEASE_STATUS_LABELS[release.status]}
+                                  </Badge>
+                                </TableCell>
+                                {!foldChannel ? (
+                                  <TableCell className="text-fg-body">
+                                    {release.channel}
+                                  </TableCell>
+                                ) : null}
+                                <TableCell className="text-fg-muted">
+                                  {formatReleaseDate(release.releasedAt)}
+                                </TableCell>
+                              </TableRow>
+                            )
+                          })}
+                        </TableBody>
+                      </Table>
+                    )}
+                  </CardContent>
+                </Card>
               )
             })()}
           </div>
         ) : (
           <div role="tabpanel" className="pt-4">
-            <ProjectsTableCard title="Changelog">
-              {releasedHistory.length === 0 ? (
-                <p className="text-fg-muted px-4 py-6 text-sm">
-                  Nothing released yet.
-                </p>
-              ) : (
-                <ul className="divide-line divide-y">
-                  {releasedHistory.map((release) => {
-                    const noteText = extractChangelogText(release)
-                    const entries = entriesByReleaseId[release.id] ?? []
-                    return (
-                      <li key={release.id} className="space-y-2 px-4 py-4">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <Link
-                            href={`/projects/${encodeURIComponent(projectId)}/releases/${encodeURIComponent(release.id)}`}
-                            className="text-fg font-mono text-sm font-semibold hover:underline"
-                          >
-                            {release.version}
-                          </Link>
-                          <span className="text-fg-muted text-caption">
-                            {formatReleaseDate(release.releasedAt)}
-                          </span>
-                        </div>
-                        {noteText ? (
-                          <p className="text-fg-body text-sm whitespace-pre-wrap">
-                            {noteText}
-                          </p>
-                        ) : entries.length > 0 ? (
-                          <ul className="list-disc space-y-1 pl-5 text-sm">
-                            {entries.map((entry) => (
-                              <li key={entry.id}>
-                                {entry.breaking ? (
-                                  <strong className="mr-1">Breaking:</strong>
-                                ) : null}
-                                {entry.summary}
-                              </li>
-                            ))}
-                          </ul>
-                        ) : (
-                          <p className="text-fg-muted text-caption">
-                            No notes recorded.
-                          </p>
-                        )}
-                      </li>
-                    )
-                  })}
-                </ul>
-              )}
-            </ProjectsTableCard>
+            <Card>
+              <CardHeader>
+                <CardTitle>Changelog</CardTitle>
+              </CardHeader>
+              <CardContent className="px-0">
+                {releasedHistory.length === 0 ? (
+                  <p className="text-fg-muted px-card py-6 text-sm">
+                    Nothing released yet.
+                  </p>
+                ) : (
+                  <ul className="divide-line divide-y">
+                    {releasedHistory.map((release) => {
+                      const noteText = extractChangelogText(release)
+                      const entries = entriesByReleaseId[release.id] ?? []
+                      return (
+                        <li
+                          key={release.id}
+                          className="px-card space-y-2 py-4"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <Link
+                              href={`/projects/${encodeURIComponent(projectId)}/releases/${encodeURIComponent(release.id)}`}
+                              className="text-fg font-mono text-sm font-semibold hover:underline"
+                            >
+                              {release.version}
+                            </Link>
+                            <span className="text-fg-muted text-caption">
+                              {formatReleaseDate(release.releasedAt)}
+                            </span>
+                          </div>
+                          {noteText ? (
+                            <p className="text-fg-body text-sm whitespace-pre-wrap">
+                              {noteText}
+                            </p>
+                          ) : entries.length > 0 ? (
+                            <ul className="list-disc space-y-1 pl-5 text-sm">
+                              {entries.map((entry) => (
+                                <li key={entry.id}>
+                                  {entry.breaking ? (
+                                    <strong className="mr-1">Breaking:</strong>
+                                  ) : null}
+                                  {entry.summary}
+                                </li>
+                              ))}
+                            </ul>
+                          ) : (
+                            <p className="text-fg-muted text-caption">
+                              No notes recorded.
+                            </p>
+                          )}
+                        </li>
+                      )
+                    })}
+                  </ul>
+                )}
+              </CardContent>
+            </Card>
           </div>
         )}
       </div>

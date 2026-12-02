@@ -3,22 +3,9 @@
 import { useRouter } from 'next/navigation'
 import { useRef, useState } from 'react'
 import type { Issue, IssuePriority } from '@876/projects/contracts'
-
-import {
-  DropdownMenu,
-  DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuTrigger,
-} from '@/components/ui/components/dropdown-menu'
 import { toast } from '@/components/ui/components/sonner'
 import { MoreHorizontalIcon } from '@/components/ui/icons'
-import { projectsButtonClass } from '@/design-system/primitives/projects-button'
-import {
-  ProjectsMenuContent,
-  ProjectsMenuItem,
-  ProjectsMenuSubContent,
-  ProjectsMenuSubTrigger,
-} from '@/design-system/primitives/projects-menu'
+import { buttonVariants } from '@/design-system/primitives/button'
 import { issuesClient } from '@/lib/client'
 
 import { IssueDuplicateAction } from './issue-duplicate-action.js'
@@ -31,6 +18,16 @@ import {
   recordIssueRevision,
 } from './issue-property-mutation.js'
 import { WorkItemCombobox } from './work-item-combobox.js'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from '@/design-system/overlays/dropdown-menu'
 
 export type IssueActionStatus = { key: string; label: string }
 export type IssueActionProject = { id: string; name: string }
@@ -186,16 +183,16 @@ export function IssueActionsMenu({
         <DropdownMenuTrigger
           ref={triggerRef}
           aria-label={`More actions for ${issue.identifier}`}
-          className={projectsButtonClass('ghost', 'icon-sm')}
+          className={buttonVariants({ variant: 'ghost', size: 'icon-sm' })}
         >
           <MoreHorizontalIcon aria-hidden="true" />
         </DropdownMenuTrigger>
-        <ProjectsMenuContent align="end" aria-label="Issue actions">
-          <ProjectsMenuItem onClick={openIssue}>Open</ProjectsMenuItem>
-          <ProjectsMenuItem onClick={openIssueInNewTab}>
+        <DropdownMenuContent align="end" aria-label="Issue actions">
+          <DropdownMenuItem onClick={openIssue}>Open</DropdownMenuItem>
+          <DropdownMenuItem onClick={openIssueInNewTab}>
             Open in new tab
-          </ProjectsMenuItem>
-          <ProjectsMenuItem
+          </DropdownMenuItem>
+          <DropdownMenuItem
             onClick={() =>
               void copy(
                 new URL(href, window.location.origin).toString(),
@@ -204,45 +201,45 @@ export function IssueActionsMenu({
             }
           >
             Copy link
-          </ProjectsMenuItem>
-          <ProjectsMenuItem
+          </DropdownMenuItem>
+          <DropdownMenuItem
             onClick={() => void copy(issue.identifier, 'ID copied')}
           >
             Copy ID
-          </ProjectsMenuItem>
+          </DropdownMenuItem>
           <DropdownMenuSeparator />
           {statuses.length > 0 ? (
             <DropdownMenuSub>
-              <ProjectsMenuSubTrigger>Set status</ProjectsMenuSubTrigger>
-              <ProjectsMenuSubContent>
+              <DropdownMenuSubTrigger>Set status</DropdownMenuSubTrigger>
+              <DropdownMenuSubContent>
                 {statuses.map((status) => (
-                  <ProjectsMenuItem
+                  <DropdownMenuItem
                     key={status.key}
                     disabled={pending}
                     onClick={() => void mutate({ status: status.key })}
                   >
                     {status.label}
-                  </ProjectsMenuItem>
+                  </DropdownMenuItem>
                 ))}
-              </ProjectsMenuSubContent>
+              </DropdownMenuSubContent>
             </DropdownMenuSub>
           ) : null}
           <DropdownMenuSub>
-            <ProjectsMenuSubTrigger>Set priority</ProjectsMenuSubTrigger>
-            <ProjectsMenuSubContent>
+            <DropdownMenuSubTrigger>Set priority</DropdownMenuSubTrigger>
+            <DropdownMenuSubContent>
               {PRIORITIES.map((priority) => (
-                <ProjectsMenuItem
+                <DropdownMenuItem
                   key={priority.value}
                   disabled={pending}
                   onClick={() => void mutate({ priority: priority.value })}
                 >
                   {priority.label}
-                </ProjectsMenuItem>
+                </DropdownMenuItem>
               ))}
-            </ProjectsMenuSubContent>
+            </DropdownMenuSubContent>
           </DropdownMenuSub>
           {currentUserId !== undefined ? (
-            <ProjectsMenuItem
+            <DropdownMenuItem
               disabled={pending}
               onClick={() =>
                 void mutate({
@@ -251,33 +248,33 @@ export function IssueActionsMenu({
               }
             >
               {assignedToMe ? 'Unassign' : 'Assign to me'}
-            </ProjectsMenuItem>
+            </DropdownMenuItem>
           ) : null}
           {projects && projects.length > 0 ? (
             <DropdownMenuSub>
-              <ProjectsMenuSubTrigger>Move to project…</ProjectsMenuSubTrigger>
-              <ProjectsMenuSubContent>
+              <DropdownMenuSubTrigger>Move to project…</DropdownMenuSubTrigger>
+              <DropdownMenuSubContent>
                 {projects.map((project) => (
-                  <ProjectsMenuItem
+                  <DropdownMenuItem
                     key={project.id}
                     disabled={pending || project.id === issue.projectId}
                     onClick={() => void mutate({ projectId: project.id })}
                   >
                     {project.name}
-                  </ProjectsMenuItem>
+                  </DropdownMenuItem>
                 ))}
-                <ProjectsMenuItem
+                <DropdownMenuItem
                   disabled={pending || issue.projectId === null}
                   onClick={() => void mutate({ projectId: null })}
                 >
                   No project
-                </ProjectsMenuItem>
-              </ProjectsMenuSubContent>
+                </DropdownMenuItem>
+              </DropdownMenuSubContent>
             </DropdownMenuSub>
           ) : null}
           <DropdownMenuSub>
-            <ProjectsMenuSubTrigger>Set parent…</ProjectsMenuSubTrigger>
-            <ProjectsMenuSubContent>
+            <DropdownMenuSubTrigger>Set parent…</DropdownMenuSubTrigger>
+            <DropdownMenuSubContent>
               <div className="w-72 p-2">
                 <WorkItemCombobox
                   projectId={issue.projectId}
@@ -287,28 +284,28 @@ export function IssueActionsMenu({
                   onSelect={(item) => void mutate({ parentIssueId: item.id })}
                 />
               </div>
-            </ProjectsMenuSubContent>
+            </DropdownMenuSubContent>
           </DropdownMenuSub>
           {issue.parentIssueId ? (
-            <ProjectsMenuItem
+            <DropdownMenuItem
               disabled={pending}
               onClick={() => void mutate({ parentIssueId: null })}
             >
               Remove parent
-            </ProjectsMenuItem>
+            </DropdownMenuItem>
           ) : null}
-          <ProjectsMenuItem onClick={() => setDuplicateOpen(true)}>
+          <DropdownMenuItem onClick={() => setDuplicateOpen(true)}>
             Mark as duplicate…
-          </ProjectsMenuItem>
+          </DropdownMenuItem>
           <DropdownMenuSeparator />
-          <ProjectsMenuItem
+          <DropdownMenuItem
             variant="destructive"
             disabled={pending}
             onClick={() => void archive()}
           >
             Archive
-          </ProjectsMenuItem>
-        </ProjectsMenuContent>
+          </DropdownMenuItem>
+        </DropdownMenuContent>
       </DropdownMenu>
       <IssueDuplicateAction
         issue={issue}

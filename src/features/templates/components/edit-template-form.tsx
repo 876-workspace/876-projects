@@ -5,13 +5,17 @@ import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 
 import { templatesClient } from '@/lib/client/templates'
-import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
-import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { Callout } from '@/design-system/data/callout'
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
+import { FormRow } from '@/design-system/forms/form-row'
+import { Input } from '@/design-system/forms/input'
+import { Textarea } from '@/design-system/forms/textarea'
+import { Button } from '@/design-system/primitives/button'
 
 export type EditTemplateTarget = {
   id: string
@@ -63,46 +67,55 @@ export function EditTemplateForm({
       aria-label="Edit template"
     >
       {error ? (
-        <ProjectsNotice
-          title="The template could not be saved"
-          description={error.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="The template could not be saved"
+        >
+          {error.message}
+        </Callout>
       ) : null}
 
-      <ProjectsCard className="flex flex-col gap-5">
-        <ProjectsSectionHeading title="Edit template" />
-        <ProjectsFormRow label="Name" htmlFor="template-name" required>
-          <ProjectsInput
-            id="template-name"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            autoFocus
-          />
-        </ProjectsFormRow>
+      <Card>
+        <CardHeader>
+          <CardTitle role="heading" aria-level={2}>
+            Edit template
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-5">
+          <FormRow label="Name" htmlFor="template-name" required>
+            <Input
+              id="template-name"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              autoFocus
+            />
+          </FormRow>
 
-        <ProjectsFormRow label="Description" htmlFor="template-description">
-          <ProjectsTextarea
-            id="template-description"
-            value={description}
-            onChange={(event) => setDescription(event.target.value)}
-            rows={4}
-          />
-        </ProjectsFormRow>
+          <FormRow label="Description" htmlFor="template-description">
+            <Textarea
+              id="template-description"
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+              rows={4}
+            />
+          </FormRow>
 
-        <div className="flex justify-end gap-2">
-          <ProjectsButton
-            type="button"
-            variant="secondary"
-            onClick={() => router.back()}
-            disabled={pending}
-          >
-            Cancel
-          </ProjectsButton>
-          <ProjectsButton type="submit" disabled={!name.trim() || pending}>
-            {pending ? 'Saving…' : 'Save'}
-          </ProjectsButton>
-        </div>
-      </ProjectsCard>
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => router.back()}
+              disabled={pending}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" disabled={!name.trim() || pending}>
+              {pending ? 'Saving…' : 'Save'}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
     </form>
   )
 }

@@ -23,7 +23,7 @@ export function PortalNav({ projectId }: { projectId: string }) {
   return (
     <nav
       aria-label="Client portal"
-      className="projects-no-scrollbar border-line -mb-px flex gap-1 overflow-x-auto overscroll-x-contain border-b"
+      className="border-line -mb-px flex gap-1 overflow-x-auto overscroll-x-contain border-b [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
       {SECTIONS.map((section) => {
         const href = `${base}${section.suffix}`

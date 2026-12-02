@@ -1,6 +1,6 @@
 import type { CustomModuleStatus } from '@/features/custom-modules/types'
 
-import { StatusDot } from '@/design-system/data/status-dot'
+import { Badge } from '@/design-system/primitives/badge'
 
 export type ProjectsRecordStatusBadgeProps = {
   statusKey: string
@@ -34,10 +34,22 @@ export function ProjectsRecordStatusBadge({
 
   switch (resolved.category) {
     case 'done':
-      return <StatusDot tone="positive">{resolved.label}</StatusDot>
+      return (
+        <Badge variant="dot" tone="positive">
+          {resolved.label}
+        </Badge>
+      )
     case 'in-progress':
-      return <StatusDot tone="warning">{resolved.label}</StatusDot>
+      return (
+        <Badge variant="dot" tone="warning">
+          {resolved.label}
+        </Badge>
+      )
     default:
-      return <StatusDot tone="neutral">{resolved.label}</StatusDot>
+      return (
+        <Badge variant="dot" tone="neutral">
+          {resolved.label}
+        </Badge>
+      )
   }
 }

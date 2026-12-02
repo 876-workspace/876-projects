@@ -3,10 +3,9 @@
 import type { Label } from '@876/projects/contracts'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
-
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
 import { labelsClient } from '@/lib/client'
+import { NativeSelect } from '@/design-system/forms/native-select'
+import { Button } from '@/design-system/primitives/button'
 
 type Pending = { parentId: string | null; message: string }
 
@@ -47,7 +46,7 @@ export function LabelGroupSelect({
 
   return (
     <div className="flex flex-col gap-1.5">
-      <ProjectsNativeSelect
+      <NativeSelect
         aria-label={`Group for ${label.name}`}
         value={label.parentId ?? ''}
         disabled={busy}
@@ -59,25 +58,25 @@ export function LabelGroupSelect({
             {group.name}
           </option>
         ))}
-      </ProjectsNativeSelect>
+      </NativeSelect>
       {conflict ? (
         <div role="alert" className="text-bad text-caption flex flex-col gap-1">
           <p>Conflict: {conflict.message}</p>
           <div className="flex gap-2">
-            <ProjectsButton
+            <Button
               size="sm"
               disabled={busy}
               onClick={() => void move(conflict.parentId, 'keep-latest')}
             >
               Keep latest
-            </ProjectsButton>
-            <ProjectsButton
+            </Button>
+            <Button
               size="sm"
               variant="secondary"
               onClick={() => setConflict(null)}
             >
               Cancel
-            </ProjectsButton>
+            </Button>
           </div>
         </div>
       ) : null}

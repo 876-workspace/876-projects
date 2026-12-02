@@ -1,25 +1,22 @@
 'use client'
 
-import type { ChangeEvent } from 'react'
+import { useRouter } from 'next/navigation'
 import type { Project } from '@876/projects/contracts'
-
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
-import { ProjectsSegmentedControl } from '@/design-system/primitives/projects-segmented-control'
 import {
   GOAL_FILTER_OPTIONS,
   type GoalFilterStatus,
 } from '@/features/projects/goal-filters'
+import {
+  ActiveFilterChips,
+  FilterField,
+  ListFilterMenu,
+  type ActiveFilterChip,
+} from '@/components/patterns/list-filter-menu'
+import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { ViewHeading } from '@/design-system/data/view-heading'
+import { NativeSelect } from '@/design-system/forms/native-select'
 
-function submitOnChange(event: ChangeEvent<HTMLSelectElement>) {
-  event.currentTarget.form?.requestSubmit()
-}
-
-function statusHref(
-  project: string | undefined,
-  status: GoalFilterStatus
-): string {
+function goalsHref(project: string | undefined, status: GoalFilterStatus): string {
   const params = new URLSearchParams()
   if (project) params.set('project', project)
   if (status !== 'active') params.set('status', status)
@@ -36,54 +33,108 @@ export function GoalFilterBar({
   project?: string
   status: GoalFilterStatus
 }) {
-  const filtered = Boolean(
-    project || (status && status !== 'all' && status !== 'active')
-  )
+  const router = useRouter()
+
+  const statusLabel =
+    GOAL_FILTER_OPTIONS.find((option) => option.value === status)?.label ??
+    'Active'
+  const description =
+    status === 'all'
+      ? 'Every goal in this organization, whatever its status.'
+      : `${statusLabel} goals in this organization.`
+
+  const chips: ActiveFilterChip[] = []
+  if (project) {
+    const projectName =
+      projects.find((item) => item.id === project)?.name ?? project
+    chips.push({
+      id: 'project',
+      field: 'Project',
+      value: projectName,
+      removeHref: goalsHref(undefined, status),
+      removeLabel: 'Remove project filter',
+    })
+  }
+  if (status && status !== 'active' && status !== 'all') {
+    chips.push({
+      id: 'status',
+      field: 'Status',
+      value: statusLabel,
+      removeHref: goalsHref(project, 'active'),
+      removeLabel: 'Remove status filter',
+    })
+  }
 
   return (
-    <ProjectsCard>
-      <div className="flex flex-wrap items-center gap-3">
-        <form action="/goals" className="flex min-w-0 items-center">
-          <label className="sr-only" htmlFor="goal-project-filter">
-            Project
-          </label>
-          <ProjectsNativeSelect
-            id="goal-project-filter"
-            name="project"
-            defaultValue={project}
-            onChange={submitOnChange}
-            className="w-44"
-            aria-label="Project"
-          >
-            <option value="">All projects</option>
-            {projects.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-              </option>
-            ))}
-          </ProjectsNativeSelect>
-          <input type="hidden" name="status" value={status} />
-        </form>
-        <ProjectsSegmentedControl
-          options={GOAL_FILTER_OPTIONS.map((option) => ({
+    <ResourceToolbar
+      titleView={
+        <ViewHeading
+          label="Goals"
+          paramKey="status"
+          basePath="/goals"
+          defaultValue="active"
+          value={status}
+          views={GOAL_FILTER_OPTIONS.map((option) => ({
             value: option.value,
             label: option.label,
-            href: statusHref(project, option.value),
+            href: goalsHref(project, option.value),
           }))}
-          value={status}
-          ariaLabel="Filter by goal status"
         />
-        {filtered ? (
-          <ProjectsButton
-            href="/goals"
-            variant="ghost"
-            size="sm"
-            className="ms-auto"
-          >
-            Reset
-          </ProjectsButton>
-        ) : null}
-      </div>
-    </ProjectsCard>
+      }
+      description={description}
+      controls={
+        <ListFilterMenu
+          label="Filter"
+          activeCount={chips.length}
+          clearHref={chips.length > 0 ? '/goals' : undefined}
+        >
+          <FilterField label="Project" htmlFor="goal-project-filter">
+            <NativeSelect
+              id="goal-project-filter"
+              aria-label="Project"
+              value={project ?? ''}
+              onChange={(event) =>
+                router.push(goalsHref(event.target.value || undefined, status))
+              }
+              className="w-full"
+            >
+              <option value="">All projects</option>
+              {projects.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+            </NativeSelect>
+          </FilterField>
+
+          <FilterField label="Status" htmlFor="goal-status-filter">
+            <NativeSelect
+              id="goal-status-filter"
+              aria-label="Status"
+              value={status}
+              onChange={(event) =>
+                router.push(
+                  goalsHref(project, event.target.value as GoalFilterStatus)
+                )
+              }
+              className="w-full"
+            >
+              {GOAL_FILTER_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </NativeSelect>
+          </FilterField>
+        </ListFilterMenu>
+      }
+      primaryLabel="New goal"
+      primaryHref="/goals/new"
+      filters={
+        chips.length > 0 ? (
+          <ActiveFilterChips chips={chips} clearHref="/goals" />
+        ) : undefined
+      }
+    />
   )
 }

@@ -205,7 +205,7 @@ export function RequestDetailView({
             </div>
             {crmUnavailableReason ? (
               <p
-                className="rounded border border-amber-500/40 bg-amber-500/10 p-2.5 text-xs text-amber-800 dark:text-amber-200"
+                className="border-warn-line bg-warn-soft text-warn-fg rounded border p-2.5 text-xs"
                 data-testid="crm-thread-unavailable"
               >
                 CRM conversation unavailable ({crmUnavailableReason}). Triage

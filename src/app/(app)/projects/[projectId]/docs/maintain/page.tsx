@@ -9,16 +9,13 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { canAccess, canAccessModule } from '@/lib/auth/access-context'
 import { projects } from '@/lib/clients/projects'
-import { QuerySearchBar } from '@/components/patterns/query-search-bar'
-import { StatusChip, StatusDot } from '@/design-system/data/status-dot'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { buildFilterHref } from '@/design-system/primitives/projects-filter-href'
-import { ProjectsFilterSelect } from '@/design-system/primitives/projects-filter-select'
-import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
-import { ProjectsEmptyState } from '@/design-system/surfaces/projects-empty-state'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
+import { buildActiveFilterChips } from '@/components/patterns/filter-chips'
+import {
+  ActiveFilterChips,
+  UrlFilterMenu,
+  UrlSearchControl,
+  type UrlFilterField,
+} from '@/components/patterns/list-filter-menu'
 import { ProjectBreadcrumb } from '../../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../../_components/project-tabs.js'
 import { DocsModeToggle } from '@/features/docs/components/docs-mode-toggle'
@@ -27,6 +24,24 @@ import { DocsCategorySettings } from '@/features/docs/components/docs-category-s
 import { DocsSources } from '@/features/docs/components/docs-sources'
 import { ProjectDocsReadinessData } from '@/features/projects/docs/project-docs-readiness-data'
 import { EntityCoverageData } from './_components/entity-coverage-data'
+import { Badge } from '@/design-system/primitives/badge'
+import { Callout } from '@/design-system/data/callout'
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from '@/design-system/data/empty'
+import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { Skeleton } from '@/design-system/data/skeleton'
+import { Page } from '@/design-system/layout/page'
 
 export async function generateMetadata({
   params,
@@ -69,98 +84,90 @@ export default async function DocsMaintainPage({
     canAccess(access, 'docs.maintain') &&
     canAccessModule(access, 'documentation')
   const includeArchived = query.includeArchived === 'true'
+  const maintainBase = `${base}/maintain`
+  const maintainFields: UrlFilterField[] = [
+    {
+      kind: 'select',
+      paramKey: 'review_state',
+      label: 'Review state',
+      defaultValue: '',
+      options: [
+        { value: '', label: 'All concepts' },
+        { value: 'proposed', label: 'Proposed' },
+        { value: 'accepted', label: 'Accepted' },
+      ],
+    },
+  ]
+  const { chips, clearHref } = buildActiveFilterChips(
+    maintainBase,
+    query,
+    maintainFields
+  )
+
   return (
-    <div className="projects-page">
+    <Page>
       <ProjectBreadcrumb
         projectId={projectId}
         section={{ label: 'Docs', href: base }}
       />
       <ProjectTabs projectId={projectId} />
-      <DocsModeToggle
-        base={base}
-        userId={userId}
-        canMaintain={canMaintain}
-        mode="maintain"
-      />
-      <ProjectsPageHeader
-        title="Maintain"
-        description="Docs health at maintainer density: coverage, proposed names, stale bindings, and the software map behind the reader."
-      />
-      <Suspense fallback={<ProjectsSkeleton className="h-48" />}>
-        <DocsBulkData
-          orgId={orgId}
-          projectId={projectId}
-          userId={userId}
+      <div className="mt-4 flex flex-col gap-5">
+        <DocsModeToggle
           base={base}
+          userId={userId}
           canMaintain={canMaintain}
-          initialShowArchived={includeArchived}
+          mode="maintain"
         />
-      </Suspense>
-      <Suspense fallback={<ProjectsSkeleton className="h-28" />}>
-        <SoftwareOverview orgId={orgId} projectId={projectId} />
-      </Suspense>
-      <Suspense fallback={<ProjectsSkeleton className="h-32" />}>
-        <DocsSources orgId={orgId} projectId={projectId} />
-      </Suspense>
-      <Suspense fallback={<ProjectsSkeleton className="h-32" />}>
-        <DocsCategories orgId={orgId} projectId={projectId} />
-      </Suspense>
-      <Suspense fallback={<ProjectsSkeleton className="h-40" />}>
-        <DocsCoverage orgId={orgId} projectId={projectId} />
-      </Suspense>
-      <div className="flex flex-wrap items-center gap-2">
-        <QuerySearchBar
-          param="q"
-          placeholder="Search features and systems"
-          ariaLabel="Search software"
-          className="min-w-0 flex-1 sm:max-w-xs"
+        <ResourceToolbar
+          title="Maintain"
+          description="Docs health at maintainer density: coverage, proposed names, stale bindings, and the software map behind the reader."
+          search={
+            <UrlSearchControl
+              basePath={maintainBase}
+              initialValue={query.q ?? ''}
+              placeholder="Search software"
+            />
+          }
+          controls={
+            <UrlFilterMenu
+              basePath={maintainBase}
+              fields={maintainFields}
+              values={{ review_state: query.review_state ?? '' }}
+            />
+          }
+          filters={
+            chips.length > 0 ? (
+              <ActiveFilterChips chips={chips} clearHref={clearHref} />
+            ) : undefined
+          }
         />
-        <ProjectsFilterSelect
-          paramKey="review_state"
-          defaultValue=""
-          value={query.review_state ?? ''}
-          ariaLabel="Review state"
-          options={[
-            {
-              value: '',
-              label: 'All concepts',
-              href: buildFilterHref(
-                `${base}/maintain`,
-                query,
-                'review_state',
-                '',
-                ''
-              ),
-            },
-            {
-              value: 'proposed',
-              label: 'Proposed',
-              href: buildFilterHref(
-                `${base}/maintain`,
-                query,
-                'review_state',
-                'proposed',
-                ''
-              ),
-            },
-            {
-              value: 'accepted',
-              label: 'Accepted',
-              href: buildFilterHref(
-                `${base}/maintain`,
-                query,
-                'review_state',
-                'accepted',
-                ''
-              ),
-            },
-          ]}
-        />
+        <Suspense fallback={<Skeleton className="h-48" />}>
+          <DocsBulkData
+            orgId={orgId}
+            projectId={projectId}
+            userId={userId}
+            base={base}
+            canMaintain={canMaintain}
+            initialShowArchived={includeArchived}
+          />
+        </Suspense>
+        <Suspense fallback={<Skeleton className="h-28" />}>
+          <SoftwareOverview orgId={orgId} projectId={projectId} />
+        </Suspense>
+        <Suspense fallback={<Skeleton className="h-32" />}>
+          <DocsSources orgId={orgId} projectId={projectId} />
+        </Suspense>
+        <Suspense fallback={<Skeleton className="h-32" />}>
+          <DocsCategories orgId={orgId} projectId={projectId} />
+        </Suspense>
+        <Suspense fallback={<Skeleton className="h-40" />}>
+          <DocsCoverage orgId={orgId} projectId={projectId} />
+        </Suspense>
+        <Suspense fallback={<Skeleton className="h-64" />}>
+          <SoftwareList orgId={orgId} projectId={projectId} query={query} />
+        </Suspense>
       </div>
-      <Suspense fallback={<ProjectsSkeleton className="h-64" />}>
-        <SoftwareList orgId={orgId} projectId={projectId} query={query} />
-      </Suspense>
-    </div>
+    </Page>
   )
 }
 
@@ -174,10 +181,13 @@ async function DocsCategories({
   const result = await projects.docs.projectConfig(orgId, projectId)
   if (result.error)
     return (
-      <ProjectsNotice
-        title="Documentation categories could not be loaded"
-        description={result.error.message}
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="Documentation categories could not be loaded"
+      >
+        {result.error.message}
+      </Callout>
     )
   return <DocsCategorySettings projectId={projectId} initial={result.data} />
 }
@@ -193,16 +203,25 @@ async function DocsCoverage({
   if (result.error)
     return (
       <section aria-labelledby="maintain-coverage">
-        <ProjectsCard>
-          <ProjectsSectionHeading id="maintain-coverage" title="Coverage" />
-          <Suspense fallback={<ProjectsSkeleton className="h-48" />}>
-            <ProjectDocsReadinessData orgId={orgId} projectId={projectId} />
-          </Suspense>
-          <ProjectsNotice
-            title="Docs coverage could not be loaded"
-            description={result.error.message}
-          />
-        </ProjectsCard>
+        <Card>
+          <CardHeader>
+            <CardTitle role="heading" aria-level={2} id="maintain-coverage">
+              Coverage
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Suspense fallback={<Skeleton className="h-48" />}>
+              <ProjectDocsReadinessData orgId={orgId} projectId={projectId} />
+            </Suspense>
+            <Callout
+              tone="negative"
+              role="alert"
+              label="Docs coverage could not be loaded"
+            >
+              {result.error.message}
+            </Callout>
+          </CardContent>
+        </Card>
       </section>
     )
   const coverage = result.data
@@ -217,86 +236,89 @@ async function DocsCoverage({
   ]
   return (
     <section aria-labelledby="maintain-coverage">
-      <ProjectsCard>
-        <ProjectsSectionHeading
-          id="maintain-coverage"
-          title="Coverage"
-          detail={
-            coverage.counts.total
+      <Card>
+        <CardHeader>
+          <CardTitle role="heading" aria-level={2} id="maintain-coverage">
+            Coverage
+          </CardTitle>
+          <CardDescription>
+            {coverage.counts.total
               ? `${coverage.counts.total} concepts tracked`
-              : undefined
-          }
-        />
-        {coverage.counts.total === 0 ? (
-          <p className="text-fg-muted text-small">Not documented yet</p>
-        ) : (
-          <>
-            <Suspense fallback={<ProjectsSkeleton className="h-28" />}>
-              <EntityCoverageData
-                orgId={orgId}
-                projectId={projectId}
-                coverage={coverage}
-              />
-            </Suspense>
-            <Suspense fallback={<ProjectsSkeleton className="h-48" />}>
-              <ProjectDocsReadinessData orgId={orgId} projectId={projectId} />
-            </Suspense>
-            <ul className="text-fg text-small mt-4 flex flex-wrap gap-x-5 gap-y-1">
-              {counts.map(([label, count]) => (
-                <li key={label}>
-                  {label}: <strong>{count}</strong>
-                </li>
-              ))}
-            </ul>
-            {coverage.backfillQueue.length ? (
-              <>
-                <h3 className="text-fg text-small mt-4 font-medium">
-                  Backfill queue
-                </h3>
-                <ul className="text-small mt-1 flex flex-col gap-1">
-                  {coverage.backfillQueue.slice(0, 8).map((entry) => (
-                    <li
-                      key={entry.entityId}
-                      className="flex flex-wrap items-center gap-2"
-                    >
-                      <Link
-                        href={`${base}/${encodeURIComponent(entry.entityKey)}`}
-                        className={linkClass}
+              : undefined}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {coverage.counts.total === 0 ? (
+            <p className="text-fg-muted text-small">Not documented yet</p>
+          ) : (
+            <>
+              <Suspense fallback={<Skeleton className="h-28" />}>
+                <EntityCoverageData
+                  orgId={orgId}
+                  projectId={projectId}
+                  coverage={coverage}
+                />
+              </Suspense>
+              <Suspense fallback={<Skeleton className="h-48" />}>
+                <ProjectDocsReadinessData orgId={orgId} projectId={projectId} />
+              </Suspense>
+              <ul className="text-fg text-small mt-4 flex flex-wrap gap-x-5 gap-y-1">
+                {counts.map(([label, count]) => (
+                  <li key={label}>
+                    {label}: <strong>{count}</strong>
+                  </li>
+                ))}
+              </ul>
+              {coverage.backfillQueue.length ? (
+                <>
+                  <h3 className="text-fg text-small mt-4 font-medium">
+                    Backfill queue
+                  </h3>
+                  <ul className="text-small mt-1 flex flex-col gap-1">
+                    {coverage.backfillQueue.slice(0, 8).map((entry) => (
+                      <li
+                        key={entry.entityId}
+                        className="flex flex-wrap items-center gap-2"
                       >
-                        {entry.entityName}
-                      </Link>
-                      <StatusDot tone="neutral">{entry.state}</StatusDot>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            ) : null}
-            {coverage.conceptualAdvisories.length ? (
-              <>
-                <h3 className="text-fg text-small mt-4 font-medium">
-                  Conceptual pages to review
-                </h3>
-                <p className="text-fg-muted text-small mt-1">
-                  Covered software changed. These advisories do not block
-                  completion.
-                </p>
-                <ul className="text-small mt-1">
-                  {coverage.conceptualAdvisories.map((page) => (
-                    <li key={page.id}>
-                      <Link
-                        className={linkClass}
-                        href={`/projects/${encodeURIComponent(projectId)}/docs/pages/${page.key.split('/').map(encodeURIComponent).join('/')}`}
-                      >
-                        {page.title}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            ) : null}
-          </>
-        )}
-      </ProjectsCard>
+                        <Link
+                          href={`${base}/${encodeURIComponent(entry.entityKey)}`}
+                          className={linkClass}
+                        >
+                          {entry.entityName}
+                        </Link>
+                        <Badge tone="neutral">{entry.state}</Badge>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ) : null}
+              {coverage.conceptualAdvisories.length ? (
+                <>
+                  <h3 className="text-fg text-small mt-4 font-medium">
+                    Conceptual pages to review
+                  </h3>
+                  <p className="text-fg-muted text-small mt-1">
+                    Covered software changed. These advisories do not block
+                    completion.
+                  </p>
+                  <ul className="text-small mt-1">
+                    {coverage.conceptualAdvisories.map((page) => (
+                      <li key={page.id}>
+                        <Link
+                          className={linkClass}
+                          href={`/projects/${encodeURIComponent(projectId)}/docs/pages/${page.key.split('/').map(encodeURIComponent).join('/')}`}
+                        >
+                          {page.title}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ) : null}
+            </>
+          )}
+        </CardContent>
+      </Card>
     </section>
   )
 }
@@ -311,10 +333,13 @@ async function SoftwareOverview({
   const result = await projects.software.overview(orgId, projectId)
   if (result.error)
     return (
-      <ProjectsNotice
-        title="Software overview could not be loaded"
-        description={result.error.message}
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="Software overview could not be loaded"
+      >
+        {result.error.message}
+      </Callout>
     )
   const overview = result.data
   const base = `/projects/${encodeURIComponent(projectId)}/docs/maintain/entities`
@@ -322,84 +347,90 @@ async function SoftwareOverview({
   return (
     <div className="grid gap-4 md:grid-cols-[2fr_1fr]">
       <section aria-labelledby="software-about">
-        <ProjectsCard>
-          <ProjectsSectionHeading
-            id="software-about"
-            title={overview.project.name}
-          />
-          <p className="text-fg-muted text-small">
-            {overview.project.description ||
-              'An application overview has not been written yet.'}
-          </p>
-          <p className="text-fg text-small mt-3">
-            {overview.totalEntities} documented concepts
-          </p>
-          {overview.areas.length ? (
-            <div className="mt-3 flex flex-wrap gap-2">
-              {overview.areas.map((area) => (
-                <Link
-                  key={area.id}
-                  href={`${base}/${encodeURIComponent(area.key)}`}
-                  className="border-line focus-visible:outline-info text-small rounded-md border px-2 py-1 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
-                >
-                  {area.name}
-                </Link>
-              ))}
-            </div>
-          ) : null}
-        </ProjectsCard>
+        <Card>
+          <CardHeader>
+            <CardTitle role="heading" aria-level={2} id="software-about">
+              {overview.project.name}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-fg-muted text-small">
+              {overview.project.description ||
+                'An application overview has not been written yet.'}
+            </p>
+            <p className="text-fg text-small mt-3">
+              {overview.totalEntities} documented concepts
+            </p>
+            {overview.areas.length ? (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {overview.areas.map((area) => (
+                  <Link
+                    key={area.id}
+                    href={`${base}/${encodeURIComponent(area.key)}`}
+                    className="border-line focus-visible:outline-info text-small rounded-md border px-2 py-1 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                  >
+                    {area.name}
+                  </Link>
+                ))}
+              </div>
+            ) : null}
+          </CardContent>
+        </Card>
       </section>
       <section aria-labelledby="software-attention">
-        <ProjectsCard>
-          <ProjectsSectionHeading
-            id="software-attention"
-            title="Needs attention"
-          />
-          <ul className="text-fg text-small flex flex-col gap-1">
-            <li>
-              {overview.needsAttention.staleBindings} source references may be
-              stale
-            </li>
-            <li>
-              {overview.needsAttention.orphanedBindings} bindings resolve to
-              zero files or symbols
-            </li>
-            <li>
-              {overview.needsAttention.proposedEntities} proposed concepts need
-              naming or source mapping review
-            </li>
-            <li>
-              {overview.needsAttention.pendingRuns} Runs need Docs attention
-            </li>
-          </ul>
-          {overview.needsAttention.proposedEntities > 0 ? (
-            <Link
-              href={`${maintainBase}?review_state=proposed`}
-              className={`${linkClass} text-small mt-3 inline-block`}
-            >
-              Review proposed names and unmapped sources
-            </Link>
-          ) : null}
-          {overview.recent.length ? (
-            <>
-              <h3 className="text-fg text-small mt-4 font-medium">
-                Recently changed
-              </h3>
-              <ul className="text-small mt-1 flex flex-col gap-1">
-                {overview.recent.slice(0, 3).map((entity) => (
-                  <li key={entity.id}>
-                    <Link
-                      href={`${base}/${encodeURIComponent(entity.key)}`}
-                      className={linkClass}
-                    >
-                      {entity.name}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </>
-          ) : null}
-        </ProjectsCard>
+        <Card>
+          <CardHeader>
+            <CardTitle role="heading" aria-level={2} id="software-attention">
+              Needs attention
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ul className="text-fg text-small flex flex-col gap-1">
+              <li>
+                {overview.needsAttention.staleBindings} source references may be
+                stale
+              </li>
+              <li>
+                {overview.needsAttention.orphanedBindings} bindings resolve to
+                zero files or symbols
+              </li>
+              <li>
+                {overview.needsAttention.proposedEntities} proposed concepts
+                need naming or source mapping review
+              </li>
+              <li>
+                {overview.needsAttention.pendingRuns} Runs need Docs attention
+              </li>
+            </ul>
+            {overview.needsAttention.proposedEntities > 0 ? (
+              <Link
+                href={`${maintainBase}?review_state=proposed`}
+                className={`${linkClass} text-small mt-3 inline-block`}
+              >
+                Review proposed names and unmapped sources
+              </Link>
+            ) : null}
+            {overview.recent.length ? (
+              <>
+                <h3 className="text-fg text-small mt-4 font-medium">
+                  Recently changed
+                </h3>
+                <ul className="text-small mt-1 flex flex-col gap-1">
+                  {overview.recent.slice(0, 3).map((entity) => (
+                    <li key={entity.id}>
+                      <Link
+                        href={`${base}/${encodeURIComponent(entity.key)}`}
+                        className={linkClass}
+                      >
+                        {entity.name}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : null}
+          </CardContent>
+        </Card>
       </section>
     </div>
   )
@@ -426,62 +457,75 @@ async function SoftwareList({
   })
   if (result.error)
     return (
-      <ProjectsNotice
-        title="Software map could not be loaded"
-        description={result.error.message}
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="Software map could not be loaded"
+      >
+        {result.error.message}
+      </Callout>
     )
   const entities = result.data.data
   const entityBase = `/projects/${encodeURIComponent(projectId)}/docs/maintain/entities`
   const base = `/projects/${encodeURIComponent(projectId)}/docs/maintain`
   return (
     <section aria-label="Software map">
-      <ProjectsCard>
-        <ProjectsSectionHeading
-          title="Software map"
-          detail={`${entities.length} ${entities.length === 1 ? 'concept' : 'concepts'} on this page`}
-        />
-        {entities.length === 0 ? (
-          <ProjectsEmptyState
-            title="No software concepts found"
-            description="Agents add them gradually as work touches each area."
-          />
-        ) : null}
-        <ul className="divide-divider divide-y">
-          {entities.map((entity) => (
-            <li
-              key={entity.id}
-              className="flex flex-wrap items-start justify-between gap-2 py-4"
+      <Card>
+        <CardHeader>
+          <CardTitle role="heading" aria-level={2}>
+            Software map
+          </CardTitle>
+          <CardDescription>{`${entities.length} ${entities.length === 1 ? 'concept' : 'concepts'} on this page`}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {entities.length === 0 ? (
+            <Empty>
+              <EmptyHeader>
+                <EmptyTitle>No software concepts found</EmptyTitle>
+                <EmptyDescription>
+                  Agents add them gradually as work touches each area.
+                </EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+          ) : null}
+          <ul className="divide-divider divide-y">
+            {entities.map((entity) => (
+              <li
+                key={entity.id}
+                className="flex flex-wrap items-start justify-between gap-2 py-4"
+              >
+                <div>
+                  <Link
+                    href={`${entityBase}/${encodeURIComponent(entity.key)}`}
+                    className={`${linkClass} text-fg font-medium no-underline hover:underline`}
+                  >
+                    {entity.name}
+                  </Link>
+                  <p className="text-fg-muted text-small mt-1 max-w-2xl">
+                    {entity.summary ?? 'An explanation has not been added yet.'}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-fg-muted text-caption">
+                    {entity.kind}
+                  </span>
+                  {entity.reviewState === 'proposed' ? (
+                    <Badge tone="warning">Proposed</Badge>
+                  ) : null}
+                </div>
+              </li>
+            ))}
+          </ul>
+          {result.data.has_more && entities.length ? (
+            <Link
+              className={`${linkClass} text-small mt-4 inline-block`}
+              href={`${base}?${new URLSearchParams({ ...(query.q ? { q: query.q } : {}), ...(query.kind ? { kind: query.kind } : {}), starting_after: entities.at(-1)!.id })}`}
             >
-              <div>
-                <Link
-                  href={`${entityBase}/${encodeURIComponent(entity.key)}`}
-                  className={`${linkClass} text-fg font-medium no-underline hover:underline`}
-                >
-                  {entity.name}
-                </Link>
-                <p className="text-fg-muted text-small mt-1 max-w-2xl">
-                  {entity.summary ?? 'An explanation has not been added yet.'}
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-fg-muted text-caption">{entity.kind}</span>
-                {entity.reviewState === 'proposed' ? (
-                  <StatusChip tone="warning">Proposed</StatusChip>
-                ) : null}
-              </div>
-            </li>
-          ))}
-        </ul>
-        {result.data.has_more && entities.length ? (
-          <Link
-            className={`${linkClass} text-small mt-4 inline-block`}
-            href={`${base}?${new URLSearchParams({ ...(query.q ? { q: query.q } : {}), ...(query.kind ? { kind: query.kind } : {}), starting_after: entities.at(-1)!.id })}`}
-          >
-            Next page
-          </Link>
-        ) : null}
-      </ProjectsCard>
+              Next page
+            </Link>
+          ) : null}
+        </CardContent>
+      </Card>
     </section>
   )
 }

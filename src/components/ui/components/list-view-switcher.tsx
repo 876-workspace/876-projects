@@ -15,12 +15,14 @@ const VIEW_ICONS: Record<ListView, typeof TableIcon> = {
   table: TableIcon,
   list: ListBullet,
   cards: LayoutGrid,
+  grid: TableIcon,
 }
 
 const VIEW_LABELS: Record<ListView, string> = {
   table: 'Table view',
   list: 'List view',
   cards: 'Cards view',
+  grid: 'Grid view',
 }
 
 export type ListViewSwitcherProps = {

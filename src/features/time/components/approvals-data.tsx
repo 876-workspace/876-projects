@@ -1,10 +1,10 @@
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { projects } from '@/lib/clients/projects'
 import { getTimeClient } from '@/lib/clients/time'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import { toEntriesByTimesheet } from './time-summary-rows.js'
 import { TimesheetCard } from './timesheet-card.js'
+import { Callout } from '@/design-system/data/callout'
 
 export async function TimesheetApprovalsData({
   orgId,
@@ -45,10 +45,13 @@ export async function TimesheetApprovalsData({
   return (
     <div className="flex flex-col gap-4">
       {loadError ? (
-        <ProjectsNotice
-          title="Some timesheet data could not be loaded"
-          description={loadError.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Some timesheet data could not be loaded"
+        >
+          {loadError.message}
+        </Callout>
       ) : null}
       {timesheets.length === 0 ? (
         <p className="text-fg-muted text-small px-5 py-10 text-center">

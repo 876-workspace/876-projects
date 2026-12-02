@@ -1,4 +1,4 @@
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
+import { Card, CardContent } from '@/design-system/data/card'
 
 export function ProjectDetailSkeleton() {
   return (
@@ -18,19 +18,21 @@ export function ProjectDetailSkeleton() {
       </div>
       <div className="flex min-w-0 flex-col gap-4 lg:flex-row">
         <div className="flex min-w-0 flex-1 flex-col gap-4" aria-hidden="true">
-          <ProjectsCard>
-            <div className="bg-fg/[0.06] h-4 w-32 animate-pulse rounded" />
-            <div className="bg-fg/[0.06] mt-3 h-1.5 animate-pulse rounded-full" />
-            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
-              {['one', 'two', 'three', 'four', 'five'].map((key) => (
-                <div key={key} className="space-y-1.5">
-                  <div className="bg-fg/[0.06] h-5 w-10 animate-pulse rounded" />
-                  <div className="bg-fg/[0.06] h-3 w-14 animate-pulse rounded" />
-                </div>
-              ))}
-            </div>
-          </ProjectsCard>
-          <ProjectsCard padding={false}>
+          <Card>
+            <CardContent>
+              <div className="bg-fg/[0.06] h-4 w-32 animate-pulse rounded" />
+              <div className="bg-fg/[0.06] mt-3 h-1.5 animate-pulse rounded-full" />
+              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
+                {['one', 'two', 'three', 'four', 'five'].map((key) => (
+                  <div key={key} className="space-y-1.5">
+                    <div className="bg-fg/[0.06] h-5 w-10 animate-pulse rounded" />
+                    <div className="bg-fg/[0.06] h-3 w-14 animate-pulse rounded" />
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+          <Card className="gap-0 py-0">
             <div className="space-y-2 px-4 py-4">
               {['one', 'two', 'three'].map((key) => (
                 <div
@@ -39,19 +41,21 @@ export function ProjectDetailSkeleton() {
                 />
               ))}
             </div>
-          </ProjectsCard>
+          </Card>
         </div>
         <div className="lg:w-[280px] lg:shrink-0" aria-hidden="true">
-          <ProjectsCard>
-            <div className="space-y-3">
-              {['one', 'two', 'three', 'four'].map((key) => (
-                <div
-                  key={key}
-                  className="bg-fg/[0.06] h-8 animate-pulse rounded-lg"
-                />
-              ))}
-            </div>
-          </ProjectsCard>
+          <Card>
+            <CardContent>
+              <div className="space-y-3">
+                {['one', 'two', 'three', 'four'].map((key) => (
+                  <div
+                    key={key}
+                    className="bg-fg/[0.06] h-8 animate-pulse rounded-lg"
+                  />
+                ))}
+              </div>
+            </CardContent>
+          </Card>
         </div>
       </div>
     </div>

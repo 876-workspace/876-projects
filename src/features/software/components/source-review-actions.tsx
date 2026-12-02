@@ -3,8 +3,8 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { client } from '@/lib/client'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { Input } from '@/design-system/forms/input'
+import { Button } from '@/design-system/primitives/button'
 
 export function SourceReviewActions({
   projectId,
@@ -52,7 +52,7 @@ export function SourceReviewActions({
         <span className="text-fg-muted text-caption font-medium">
           Verified commit
         </span>
-        <ProjectsInput
+        <Input
           value={revision}
           onChange={(event) => setRevision(event.target.value)}
           placeholder="Full commit ID"
@@ -60,7 +60,7 @@ export function SourceReviewActions({
           aria-label="Verified commit"
         />
       </label>
-      <ProjectsButton
+      <Button
         type="button"
         size="sm"
         variant="secondary"
@@ -68,8 +68,8 @@ export function SourceReviewActions({
         onClick={() => submit('mark-current')}
       >
         Mark current
-      </ProjectsButton>
-      <ProjectsButton
+      </Button>
+      <Button
         type="button"
         size="sm"
         variant="secondary"
@@ -77,7 +77,7 @@ export function SourceReviewActions({
         onClick={() => submit('needs-review')}
       >
         Needs review
-      </ProjectsButton>
+      </Button>
       {error ? (
         <p role="alert" className="text-bad text-caption w-full">
           {error}
@@ -89,14 +89,14 @@ export function SourceReviewActions({
             <span className="text-fg-muted text-caption font-medium">
               Replacement repository path
             </span>
-            <ProjectsInput
+            <Input
               value={locator}
               onChange={(event) => setLocator(event.target.value)}
               maxLength={1024}
               aria-label="Replacement repository path"
             />
           </label>
-          <ProjectsButton
+          <Button
             type="button"
             size="sm"
             variant="secondary"
@@ -104,7 +104,7 @@ export function SourceReviewActions({
             onClick={() => submit('retarget')}
           >
             Retarget path
-          </ProjectsButton>
+          </Button>
         </>
       ) : null}
     </div>

@@ -3,22 +3,27 @@
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import type { ProjectRunsGrouped, ProjectRunItem } from '@876/projects'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsSectionHeader } from '@/design-system/primitives/projects-section-header'
-import { StatusChip } from '@/design-system/data/status-dot'
+import { Badge } from '@/design-system/primitives/badge'
 import { runLabel } from '@/features/delivery/lib/run-label'
 import {
   TracesToSection,
   type TraceLinkItem,
 } from '@/features/projects/traces/traces-to-section'
+import { ExternalLink, Terminal, AlertCircle } from '@/components/ui/icons'
 import {
-  ExternalLink,
-  Terminal,
-  AlertCircle,
-  CheckCircleIcon,
-} from '@/components/ui/icons'
+  ActiveFilterChips,
+  FilterField,
+  ListFilterMenu,
+  type ActiveFilterChip,
+} from '@/components/patterns/list-filter-menu'
+import { SectionHeader } from '@/components/patterns/section'
+import { Card } from '@/design-system/data/card'
+import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { NativeSelect } from '@/design-system/forms/native-select'
 
 export type ProjectRunsViewProps = {
+  title?: string
+  description?: string
   projectId: string
   data: ProjectRunsGrouped
   currentFilters: {
@@ -29,6 +34,8 @@ export type ProjectRunsViewProps = {
 }
 
 export function ProjectRunsView({
+  title = 'Runs',
+  description,
   projectId,
   data,
   currentFilters,
@@ -53,98 +60,116 @@ export function ProjectRunsView({
     router.push(`/projects/${encodeURIComponent(projectId)}/runs`)
   }
 
-  const hasFilters = Boolean(
-    currentFilters.team || currentFilters.issue || currentFilters.agent
-  )
+  const activeChips: ActiveFilterChip[] = []
+  if (currentFilters.team) {
+    const team = data.availableTeams.find((t) => t.id === currentFilters.team)
+    activeChips.push({
+      id: 'team',
+      field: 'Team',
+      value: team ? `${team.name} (${team.key})` : currentFilters.team,
+      onRemove: () => updateFilter('team', ''),
+      removeLabel: 'Remove team filter',
+    })
+  }
+  if (currentFilters.issue) {
+    const issue = data.availableIssues.find(
+      (i) => i.id === currentFilters.issue
+    )
+    activeChips.push({
+      id: 'issue',
+      field: 'Issue',
+      value: issue ? issue.identifier : currentFilters.issue,
+      onRemove: () => updateFilter('issue', ''),
+      removeLabel: 'Remove issue filter',
+    })
+  }
+  if (currentFilters.agent) {
+    activeChips.push({
+      id: 'agent',
+      field: 'Agent',
+      value: currentFilters.agent,
+      onRemove: () => updateFilter('agent', ''),
+      removeLabel: 'Remove agent filter',
+    })
+  }
 
   return (
-    <div className="flex flex-col gap-8">
-      {data.truncated && (
-        <p className="text-fg-muted text-sm" role="status">
-          More Runs exist than are shown. These are the newest Runs; narrow the
-          filters to see older ones.
-        </p>
-      )}
-      {/* Filter Bar */}
-      <div className="border-line bg-surface flex flex-wrap items-center gap-3 rounded-lg border p-3">
-        <div className="flex flex-col gap-1">
-          <label
-            htmlFor="filter-team"
-            className="text-caption text-fg-muted font-medium"
+    <div className="flex flex-col">
+      <ResourceToolbar
+        title={title}
+        description={description}
+        controls={
+          <ListFilterMenu
+            label="Filter"
+            activeCount={activeChips.length}
+            onClear={activeChips.length > 0 ? clearFilters : undefined}
           >
-            Team
-          </label>
-          <select
-            id="filter-team"
-            value={currentFilters.team ?? ''}
-            onChange={(e) => updateFilter('team', e.target.value)}
-            className="border-line bg-surface text-fg h-9 min-h-[44px] min-w-36 rounded-sm border px-2.5 text-xs"
-          >
-            <option value="">All teams</option>
-            {data.availableTeams.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name} ({t.key})
-              </option>
-            ))}
-          </select>
-        </div>
+            <FilterField label="Team" htmlFor="filter-team">
+              <NativeSelect
+                id="filter-team"
+                aria-label="Team"
+                value={currentFilters.team ?? ''}
+                onChange={(e) => updateFilter('team', e.target.value)}
+                className="w-full"
+              >
+                <option value="">All teams</option>
+                {data.availableTeams.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name} ({t.key})
+                  </option>
+                ))}
+              </NativeSelect>
+            </FilterField>
 
-        <div className="flex flex-col gap-1">
-          <label
-            htmlFor="filter-issue"
-            className="text-caption text-fg-muted font-medium"
-          >
-            Issue
-          </label>
-          <select
-            id="filter-issue"
-            value={currentFilters.issue ?? ''}
-            onChange={(e) => updateFilter('issue', e.target.value)}
-            className="border-line bg-surface text-fg h-9 min-h-[44px] min-w-44 rounded-sm border px-2.5 text-xs"
-          >
-            <option value="">All issues</option>
-            {data.availableIssues.map((iss) => (
-              <option key={iss.id} value={iss.id}>
-                {iss.identifier}: {iss.title.slice(0, 30)}
-              </option>
-            ))}
-          </select>
-        </div>
+            <FilterField label="Issue" htmlFor="filter-issue">
+              <NativeSelect
+                id="filter-issue"
+                aria-label="Issue"
+                value={currentFilters.issue ?? ''}
+                onChange={(e) => updateFilter('issue', e.target.value)}
+                className="w-full"
+              >
+                <option value="">All issues</option>
+                {data.availableIssues.map((iss) => (
+                  <option key={iss.id} value={iss.id}>
+                    {iss.identifier}: {iss.title.slice(0, 30)}
+                  </option>
+                ))}
+              </NativeSelect>
+            </FilterField>
 
-        <div className="flex flex-col gap-1">
-          <label
-            htmlFor="filter-agent"
-            className="text-caption text-fg-muted font-medium"
-          >
-            Agent
-          </label>
-          <select
-            id="filter-agent"
-            value={currentFilters.agent ?? ''}
-            onChange={(e) => updateFilter('agent', e.target.value)}
-            className="border-line bg-surface text-fg h-9 min-h-[44px] min-w-36 rounded-sm border px-2.5 text-xs"
-          >
-            <option value="">All agents</option>
-            {data.availableAgents.map((ag) => (
-              <option key={ag} value={ag}>
-                {ag}
-              </option>
-            ))}
-          </select>
-        </div>
+            <FilterField label="Agent" htmlFor="filter-agent">
+              <NativeSelect
+                id="filter-agent"
+                aria-label="Agent"
+                value={currentFilters.agent ?? ''}
+                onChange={(e) => updateFilter('agent', e.target.value)}
+                className="w-full"
+              >
+                <option value="">All agents</option>
+                {data.availableAgents.map((ag) => (
+                  <option key={ag} value={ag}>
+                    {ag}
+                  </option>
+                ))}
+              </NativeSelect>
+            </FilterField>
+          </ListFilterMenu>
+        }
+        filters={
+          activeChips.length > 0 ? (
+            <ActiveFilterChips chips={activeChips} onClearAll={clearFilters} />
+          ) : undefined
+        }
+      />
 
-        {hasFilters && (
-          <div className="flex items-end self-end pt-2">
-            <button
-              type="button"
-              onClick={clearFilters}
-              className="text-caption text-info inline-flex min-h-[44px] items-center hover:underline"
-            >
-              Clear filters
-            </button>
-          </div>
+      <div className="flex flex-col gap-8">
+        {data.truncated && (
+          <p className="text-fg-muted text-sm" role="status">
+            More Runs exist than are shown. These are the newest Runs; narrow
+            the filters to see older ones.
+          </p>
         )}
-      </div>
 
       {/* Needs Attention Group */}
       {data.needsAttention.length > 0 && (
@@ -174,14 +199,14 @@ export function ProjectRunsView({
         aria-labelledby="active-runs-heading"
         className="flex flex-col gap-3"
       >
-        <ProjectsSectionHeader
+        <SectionHeader
           title="Active Runs"
           detail={`${data.active.length} in progress`}
         />
         {data.active.length === 0 ? (
-          <ProjectsCard className="text-fg-muted p-4 text-center text-xs">
+          <Card className="text-fg-muted p-4 text-center text-xs">
             No active runs right now.
-          </ProjectsCard>
+          </Card>
         ) : (
           <div className="flex flex-col gap-3">
             {data.active.map((run) => (
@@ -196,14 +221,14 @@ export function ProjectRunsView({
         aria-labelledby="completed-runs-heading"
         className="flex flex-col gap-3"
       >
-        <ProjectsSectionHeader
+        <SectionHeader
           title="Completed Runs"
           detail={`${data.completed.length} runs finished`}
         />
         {data.completed.length === 0 ? (
-          <ProjectsCard className="text-fg-muted p-4 text-center text-xs">
+          <Card className="text-fg-muted p-4 text-center text-xs">
             No completed runs.
-          </ProjectsCard>
+          </Card>
         ) : (
           <div className="flex flex-col gap-3">
             {data.completed.map((run) => (
@@ -213,10 +238,11 @@ export function ProjectRunsView({
         )}
       </section>
 
-      {/* Provenance note */}
-      <div className="border-line bg-surface-2 text-fg-muted rounded-md border p-3 text-center text-xs">
-        Starting a Run stays on the Issue or Plan to preserve provenance and
-        traceability.
+        {/* Provenance note */}
+        <div className="border-line bg-filled text-fg-muted rounded-md border p-3 text-center text-xs">
+          Starting a Run stays on the Issue or Plan to preserve provenance and
+          traceability.
+        </div>
       </div>
     </div>
   )
@@ -261,7 +287,7 @@ function RunCard({ run }: { run: ProjectRunItem }) {
   ]
 
   return (
-    <ProjectsCard className="flex flex-col gap-3 p-4">
+    <Card className="flex flex-col gap-3 p-4">
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1">
@@ -273,7 +299,7 @@ function RunCard({ run }: { run: ProjectRunItem }) {
                 number: run.number,
               })}
             </h4>
-            <StatusChip
+            <Badge
               tone={
                 run.status === 'completed'
                   ? 'positive'
@@ -283,9 +309,9 @@ function RunCard({ run }: { run: ProjectRunItem }) {
               }
             >
               {run.status.slice(0, 1).toUpperCase() + run.status.slice(1)}
-            </StatusChip>
+            </Badge>
             {run.issue.teamName && (
-              <span className="border-line bg-surface text-fg-muted rounded-xs border px-1.5 py-0.5 text-xs">
+              <span className="border-line bg-raised text-fg-muted rounded-xs border px-1.5 py-0.5 text-xs">
                 {run.issue.teamName}
               </span>
             )}
@@ -302,7 +328,7 @@ function RunCard({ run }: { run: ProjectRunItem }) {
           {run.latestExecution && (
             <Link
               href={`/delivery/agent-sessions/${encodeURIComponent(run.latestExecution.id)}`}
-              className="border-line bg-surface hover:bg-surface-2 focus-visible:outline-info text-fg inline-flex min-h-[44px] items-center gap-1.5 rounded-sm border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2"
+              className="border-line bg-raised hover:bg-filled focus-visible:outline-info text-fg inline-flex min-h-[44px] items-center gap-1.5 rounded-sm border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2"
             >
               <Terminal className="text-info size-3.5" />
               <span>Session</span>
@@ -311,7 +337,7 @@ function RunCard({ run }: { run: ProjectRunItem }) {
 
           <Link
             href={`/runs/${encodeURIComponent(run.id)}`}
-            className="border-line bg-surface hover:bg-surface-2 focus-visible:outline-info text-fg inline-flex min-h-[44px] items-center gap-1.5 rounded-sm border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2"
+            className="border-line bg-raised hover:bg-filled focus-visible:outline-info text-fg inline-flex min-h-[44px] items-center gap-1.5 rounded-sm border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-2"
           >
             <span>Run details</span>
           </Link>
@@ -329,7 +355,7 @@ function RunCard({ run }: { run: ProjectRunItem }) {
           >
             {run.issue.identifier}
           </Link>
-          <span className="text-fg-subtle max-w-xs truncate">
+          <span className="text-fg-muted max-w-xs truncate">
             {run.issue.title}
           </span>
         </div>
@@ -354,7 +380,7 @@ function RunCard({ run }: { run: ProjectRunItem }) {
                 href={pr.url}
                 target="_blank"
                 rel="noreferrer"
-                className="border-line bg-surface hover:bg-surface-2 focus-visible:outline-info text-info inline-flex min-h-[36px] items-center gap-1 rounded-sm border px-2 py-0.5 font-mono text-xs hover:underline focus-visible:outline-2"
+                className="border-line bg-raised hover:bg-filled focus-visible:outline-info text-info inline-flex min-h-[36px] items-center gap-1 rounded-sm border px-2 py-0.5 font-mono text-xs hover:underline focus-visible:outline-2"
               >
                 <span>#{pr.number}</span>
                 <span
@@ -376,6 +402,6 @@ function RunCard({ run }: { run: ProjectRunItem }) {
       </div>
 
       <TracesToSection items={traceItems} compact />
-    </ProjectsCard>
+    </Card>
   )
 }

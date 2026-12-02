@@ -21,7 +21,7 @@ export default async function PortalLayout({ children, params }: Props) {
   return (
     <div className="mx-auto w-full max-w-4xl px-4 pt-6 pb-12 sm:px-6">
       <header className="border-line mb-6 flex flex-col gap-3 border-b pb-4">
-        <p className="projects-eyebrow">Client portal</p>
+        <p className="text-fg-muted text-caption font-medium">Client portal</p>
         <PortalNav projectId={decodeURIComponent(projectId)} />
       </header>
       {children}

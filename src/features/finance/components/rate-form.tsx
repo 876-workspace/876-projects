@@ -5,16 +5,16 @@ import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 
 import { financeClient } from '@/lib/client/finance'
-import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import {
   formatMinorForInput,
   fractionDigitsForCurrency,
   parseDecimalToMinor,
 } from '../money-input.js'
+import { Callout } from '@/design-system/data/callout'
+import { FormRow } from '@/design-system/forms/form-row'
+import { NativeSelect } from '@/design-system/forms/native-select'
+import { Input } from '@/design-system/forms/input'
+import { Button } from '@/design-system/primitives/button'
 
 const SCOPES: RateScope[] = ['project', 'user', 'project-user']
 
@@ -147,14 +147,17 @@ export function RateForm(props: Props) {
       aria-label={editing ? 'Edit rate' : 'New rate'}
     >
       {error ? (
-        <ProjectsNotice
-          title="The rate could not be saved"
-          description={error.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="The rate could not be saved"
+        >
+          {error.message}
+        </Callout>
       ) : null}
 
-      <ProjectsFormRow label="Scope" htmlFor="rate-scope" required>
-        <ProjectsNativeSelect
+      <FormRow label="Scope" htmlFor="rate-scope" required>
+        <NativeSelect
           id="rate-scope"
           value={scope}
           onChange={(event) => setScope(event.target.value as RateScope)}
@@ -166,82 +169,82 @@ export function RateForm(props: Props) {
               {value}
             </option>
           ))}
-        </ProjectsNativeSelect>
-      </ProjectsFormRow>
+        </NativeSelect>
+      </FormRow>
 
       {scope !== 'project' ? (
-        <ProjectsFormRow label="Member" htmlFor="rate-user" required>
-          <ProjectsInput
+        <FormRow label="Member" htmlFor="rate-user" required>
+          <Input
             id="rate-user"
             value={userId}
             onChange={(event) => setUserId(event.target.value)}
             placeholder="User id"
           />
-        </ProjectsFormRow>
+        </FormRow>
       ) : null}
 
       <div className="grid gap-5 sm:grid-cols-2">
-        <ProjectsFormRow label="Bill rate /h" htmlFor="rate-bill" required>
-          <ProjectsInput
+        <FormRow label="Bill rate /h" htmlFor="rate-bill" required>
+          <Input
             id="rate-bill"
             value={billRate}
             onChange={(event) => setBillRate(event.target.value)}
             placeholder="0.00"
             inputMode="decimal"
           />
-        </ProjectsFormRow>
-        <ProjectsFormRow label="Cost rate /h" htmlFor="rate-cost" required>
-          <ProjectsInput
+        </FormRow>
+        <FormRow label="Cost rate /h" htmlFor="rate-cost" required>
+          <Input
             id="rate-cost"
             value={costRate}
             onChange={(event) => setCostRate(event.target.value)}
             placeholder="0.00"
             inputMode="decimal"
           />
-        </ProjectsFormRow>
+        </FormRow>
       </div>
 
-      <ProjectsFormRow label="Currency" htmlFor="rate-currency" required>
-        <ProjectsInput
+      <FormRow label="Currency" htmlFor="rate-currency" required>
+        <Input
           id="rate-currency"
           value={currency}
           onChange={(event) => setCurrency(event.target.value)}
           placeholder="USD"
           maxLength={3}
         />
-      </ProjectsFormRow>
+      </FormRow>
 
       <div className="grid gap-5 sm:grid-cols-2">
-        <ProjectsFormRow label="Effective from" htmlFor="rate-from">
-          <ProjectsInput
+        <FormRow label="Effective from" htmlFor="rate-from">
+          <Input
             id="rate-from"
             type="date"
             value={effectiveFrom}
             onChange={(event) => setEffectiveFrom(event.target.value)}
           />
-        </ProjectsFormRow>
-        <ProjectsFormRow label="Effective to" htmlFor="rate-to">
-          <ProjectsInput
+        </FormRow>
+        <FormRow label="Effective to" htmlFor="rate-to">
+          <Input
             id="rate-to"
             type="date"
             value={effectiveTo}
             onChange={(event) => setEffectiveTo(event.target.value)}
           />
-        </ProjectsFormRow>
+        </FormRow>
       </div>
 
       <div className="flex justify-end gap-2 pt-2">
-        <ProjectsButton
+        <Button
           type="button"
           variant="secondary"
           onClick={() => router.back()}
           disabled={pending}
         >
           Cancel
-        </ProjectsButton>
-        <ProjectsButton type="submit" disabled={pending}>
+        </Button>
+        <Button type="submit" disabled={pending}>
           {pending ? 'Saving…' : editing ? 'Save' : 'Add'}
-        </ProjectsButton>
+        </Button>
       </div>
     </form>
   )

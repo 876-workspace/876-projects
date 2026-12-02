@@ -2,11 +2,10 @@
 
 import { NOTIFICATION_KINDS, type NotificationKind } from '@876/projects'
 import { useCallback, useEffect, useState } from 'react'
-
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsSwitch } from '@/design-system/primitives/projects-switch'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { notificationPreferencesClient } from '@/lib/client/collaboration'
+import { Callout } from '@/design-system/data/callout'
+import { Button } from '@/design-system/primitives/button'
+import { Switch } from '@/design-system/forms/switch'
 
 export const NOTIFICATION_KIND_LABELS: Record<
   NotificationKind,
@@ -84,7 +83,8 @@ export function NotificationPreferences() {
       setState({
         status: 'error',
         message:
-          result.error?.message ?? 'Notification preferences could not be loaded.',
+          result.error?.message ??
+          'Notification preferences could not be loaded.',
       })
       return
     }
@@ -137,29 +137,44 @@ export function NotificationPreferences() {
   if (state.status === 'error')
     return (
       <div className="flex flex-col items-start gap-3">
-        <ProjectsNotice
-          title="Preferences could not be loaded"
-          description={state.message}
-        />
-        <ProjectsButton variant="secondary" onClick={() => void load()}>
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Preferences could not be loaded"
+        >
+          {state.message}
+        </Callout>
+        <Button variant="secondary" onClick={() => void load()}>
           Try again
-        </ProjectsButton>
+        </Button>
       </div>
     )
 
   return (
-    <section aria-label="Notification preferences" className="flex flex-col gap-3">
+    <section
+      aria-label="Notification preferences"
+      className="flex flex-col gap-3"
+    >
       <ul className="divide-line divide-y">
         {NOTIFICATION_KINDS.map((kind) => {
           const label = NOTIFICATION_KIND_LABELS[kind]
           const enabled = state.enabled[kind] ?? true
           return (
-            <li key={kind} className="flex items-center justify-between gap-4 py-3">
+            <li
+              key={kind}
+              className="flex items-center justify-between gap-4 py-3"
+            >
               <div className="min-w-0">
-                <p id={`pref-${kind}`} className="text-fg text-small font-medium">
+                <p
+                  id={`pref-${kind}`}
+                  className="text-fg text-small font-medium"
+                >
                   {label.name}
                 </p>
-                <p id={`pref-${kind}-hint`} className="text-fg-muted text-caption">
+                <p
+                  id={`pref-${kind}-hint`}
+                  className="text-fg-muted text-caption"
+                >
                   {label.description}
                 </p>
               </div>
@@ -167,7 +182,7 @@ export function NotificationPreferences() {
                 <span className="text-fg-muted text-caption w-6 text-right">
                   {enabled ? 'On' : 'Off'}
                 </span>
-                <ProjectsSwitch
+                <Switch
                   checked={enabled}
                   disabled={saving !== null}
                   aria-labelledby={`pref-${kind}`}

@@ -22,9 +22,7 @@ describe('ProjectsLabelsTable', () => {
   it('confines the table to an independent horizontal scroll region', () => {
     render(<ProjectsLabelsTable labels={[label()]} />)
     const table = screen.getByRole('table')
-    expect(table.parentElement?.className).toContain(
-      'projects-table-card-content'
-    )
+    expect(table.parentElement?.className).toContain('ds-table-wrap')
   })
 
   it('renders the quiet empty state without rows', () => {

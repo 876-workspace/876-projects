@@ -141,7 +141,7 @@ export function Rule({
             {regions.map((region) => (
               <span
                 key={region}
-                className="border-line bg-surface text-fg-muted text-caption rounded border px-1.5 py-0.5 font-mono"
+                className="border-line bg-raised text-fg-muted text-caption rounded border px-1.5 py-0.5 font-mono"
               >
                 {region === 'all' ? 'All regions' : region}
               </span>
@@ -283,7 +283,7 @@ export function Decision({
           label={chipLabel}
         />
       ) : (
-        <span className="border-line bg-surface text-fg text-caption inline-flex items-center rounded-full border px-2 py-0.5 font-medium">
+        <span className="border-line bg-raised text-fg text-caption inline-flex items-center rounded-full border px-2 py-0.5 font-medium">
           {children ?? id}
         </span>
       )}

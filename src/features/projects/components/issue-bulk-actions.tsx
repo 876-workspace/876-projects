@@ -14,21 +14,19 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/components/alert-dialog'
-import {
-  DropdownMenu,
-  DropdownMenuSub,
-  DropdownMenuTrigger,
-} from '@/components/ui/components/dropdown-menu'
 import { toast } from '@/components/ui/components/sonner'
-import { projectsButtonClass } from '@/design-system/primitives/projects-button'
-import {
-  ProjectsMenuContent,
-  ProjectsMenuItem,
-  ProjectsMenuSubContent,
-  ProjectsMenuSubTrigger,
-} from '@/design-system/primitives/projects-menu'
+import { buttonVariants } from '@/design-system/primitives/button'
 import { announceIssueFailure } from './issue-property-mutation'
 import { useIssueBulkUpdate } from './issue-bulk-mutation'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from '@/design-system/overlays/dropdown-menu'
 
 type Props = {
   issues: readonly Issue[]
@@ -59,13 +57,13 @@ function ActionMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        className={`${projectsButtonClass('outline', 'sm')} ${mobile ? 'sm:hidden' : 'hidden sm:inline-flex'}`}
+        className={`${buttonVariants({ variant: 'outline', size: 'sm' })} ${mobile ? 'sm:hidden' : 'hidden sm:inline-flex'}`}
       >
         {title}
       </DropdownMenuTrigger>
-      <ProjectsMenuContent align="end" aria-label={title}>
+      <DropdownMenuContent align="end" aria-label={title}>
         {children}
-      </ProjectsMenuContent>
+      </DropdownMenuContent>
     </DropdownMenu>
   )
 }
@@ -113,16 +111,16 @@ export function IssueBulkActions({
   }
 
   const statusItems = statuses.map((status) => (
-    <ProjectsMenuItem
+    <DropdownMenuItem
       key={status.key}
       disabled={pending}
       onClick={() => void mutate({ type: 'set-status', value: status.key })}
     >
       {status.label}
-    </ProjectsMenuItem>
+    </DropdownMenuItem>
   ))
   const priorityItems = priorities.map((priority) => (
-    <ProjectsMenuItem
+    <DropdownMenuItem
       key={priority.value}
       disabled={pending}
       onClick={() =>
@@ -130,30 +128,30 @@ export function IssueBulkActions({
       }
     >
       {priority.label}
-    </ProjectsMenuItem>
+    </DropdownMenuItem>
   ))
   const assigneeItems = (
     <>
       {currentUserId ? (
-        <ProjectsMenuItem
+        <DropdownMenuItem
           disabled={pending}
           onClick={() =>
             void mutate({ type: 'set-assignee', userId: currentUserId })
           }
         >
           Assign to me
-        </ProjectsMenuItem>
+        </DropdownMenuItem>
       ) : null}
-      <ProjectsMenuItem
+      <DropdownMenuItem
         disabled={pending}
         onClick={() => void mutate({ type: 'set-assignee', userId: null })}
       >
         Unassign
-      </ProjectsMenuItem>
+      </DropdownMenuItem>
       {members
         .filter((member) => member.userId !== currentUserId)
         .map((member) => (
-          <ProjectsMenuItem
+          <DropdownMenuItem
             key={member.userId}
             disabled={pending}
             onClick={() =>
@@ -161,20 +159,20 @@ export function IssueBulkActions({
             }
           >
             {member.label}
-          </ProjectsMenuItem>
+          </DropdownMenuItem>
         ))}
     </>
   )
   const labelMenu = (type: 'add-label' | 'remove-label') => {
     const { ungrouped, groups } = groupLabels(labels)
     const item = (label: (typeof labels)[number]) => (
-      <ProjectsMenuItem
+      <DropdownMenuItem
         key={label.id}
         disabled={pending}
         onClick={() => void mutate({ type, labelId: label.id })}
       >
         {label.name}
-      </ProjectsMenuItem>
+      </DropdownMenuItem>
     )
     return (
       <>
@@ -195,23 +193,23 @@ export function IssueBulkActions({
   const labelItems = (
     <>
       <DropdownMenuSub>
-        <ProjectsMenuSubTrigger>Add label</ProjectsMenuSubTrigger>
-        <ProjectsMenuSubContent>
+        <DropdownMenuSubTrigger>Add label</DropdownMenuSubTrigger>
+        <DropdownMenuSubContent>
           {labelMenu('add-label')}
-        </ProjectsMenuSubContent>
+        </DropdownMenuSubContent>
       </DropdownMenuSub>
       <DropdownMenuSub>
-        <ProjectsMenuSubTrigger>Remove label</ProjectsMenuSubTrigger>
-        <ProjectsMenuSubContent>
+        <DropdownMenuSubTrigger>Remove label</DropdownMenuSubTrigger>
+        <DropdownMenuSubContent>
           {labelMenu('remove-label')}
-        </ProjectsMenuSubContent>
+        </DropdownMenuSubContent>
       </DropdownMenuSub>
     </>
   )
   const projectItems = (
     <>
       {projects.map((project) => (
-        <ProjectsMenuItem
+        <DropdownMenuItem
           key={project.id}
           disabled={pending}
           onClick={() =>
@@ -219,19 +217,19 @@ export function IssueBulkActions({
           }
         >
           {project.name}
-        </ProjectsMenuItem>
+        </DropdownMenuItem>
       ))}
-      <ProjectsMenuItem
+      <DropdownMenuItem
         disabled={pending}
         onClick={() => void mutate({ type: 'set-project', projectId: null })}
       >
         No project
-      </ProjectsMenuItem>
+      </DropdownMenuItem>
     </>
   )
   const moreItems = (
     <>
-      <ProjectsMenuItem
+      <DropdownMenuItem
         disabled={pending}
         onClick={() => {
           setFieldValue('')
@@ -239,8 +237,8 @@ export function IssueBulkActions({
         }}
       >
         Estimate
-      </ProjectsMenuItem>
-      <ProjectsMenuItem
+      </DropdownMenuItem>
+      <DropdownMenuItem
         disabled={pending}
         onClick={() => {
           setFieldValue('')
@@ -248,14 +246,14 @@ export function IssueBulkActions({
         }}
       >
         Due date
-      </ProjectsMenuItem>
-      <ProjectsMenuItem
+      </DropdownMenuItem>
+      <DropdownMenuItem
         variant="destructive"
         disabled={pending}
         onClick={() => setDialog('archive')}
       >
         Archive
-      </ProjectsMenuItem>
+      </DropdownMenuItem>
     </>
   )
 
@@ -271,25 +269,25 @@ export function IssueBulkActions({
       <ActionMenu title="More">{moreItems}</ActionMenu>
       <ActionMenu title="Actions" mobile>
         <DropdownMenuSub>
-          <ProjectsMenuSubTrigger>Status</ProjectsMenuSubTrigger>
-          <ProjectsMenuSubContent>{statusItems}</ProjectsMenuSubContent>
+          <DropdownMenuSubTrigger>Status</DropdownMenuSubTrigger>
+          <DropdownMenuSubContent>{statusItems}</DropdownMenuSubContent>
         </DropdownMenuSub>
         <DropdownMenuSub>
-          <ProjectsMenuSubTrigger>Priority</ProjectsMenuSubTrigger>
-          <ProjectsMenuSubContent>{priorityItems}</ProjectsMenuSubContent>
+          <DropdownMenuSubTrigger>Priority</DropdownMenuSubTrigger>
+          <DropdownMenuSubContent>{priorityItems}</DropdownMenuSubContent>
         </DropdownMenuSub>
         <DropdownMenuSub>
-          <ProjectsMenuSubTrigger>Assignee</ProjectsMenuSubTrigger>
-          <ProjectsMenuSubContent>{assigneeItems}</ProjectsMenuSubContent>
+          <DropdownMenuSubTrigger>Assignee</DropdownMenuSubTrigger>
+          <DropdownMenuSubContent>{assigneeItems}</DropdownMenuSubContent>
         </DropdownMenuSub>
         <DropdownMenuSub>
-          <ProjectsMenuSubTrigger>Labels</ProjectsMenuSubTrigger>
-          <ProjectsMenuSubContent>{labelItems}</ProjectsMenuSubContent>
+          <DropdownMenuSubTrigger>Labels</DropdownMenuSubTrigger>
+          <DropdownMenuSubContent>{labelItems}</DropdownMenuSubContent>
         </DropdownMenuSub>
         {projects.length > 0 ? (
           <DropdownMenuSub>
-            <ProjectsMenuSubTrigger>Project</ProjectsMenuSubTrigger>
-            <ProjectsMenuSubContent>{projectItems}</ProjectsMenuSubContent>
+            <DropdownMenuSubTrigger>Project</DropdownMenuSubTrigger>
+            <DropdownMenuSubContent>{projectItems}</DropdownMenuSubContent>
           </DropdownMenuSub>
         ) : null}
         {moreItems}

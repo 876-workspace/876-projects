@@ -20,7 +20,7 @@ export default function ComparisonBlock({
               <span
                 className="ex-swatch"
                 aria-hidden="true"
-                style={{ background: `var(--projects-exhibit-${index + 1})` }}
+                style={{ background: `var(--console-exhibit-${index + 1})` }}
               />
               <RichText value={column.heading} />
             </h4>

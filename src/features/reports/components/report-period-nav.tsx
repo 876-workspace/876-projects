@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 
+import { Calendar } from '@/components/ui/icons'
 import { formatDay } from '@/features/finance/format-money'
 
 export type ReportPeriodNavProps = {
@@ -11,7 +12,7 @@ export type ReportPeriodNavProps = {
 }
 
 const LINK_CLASS =
-  'focus-visible:outline-info rounded-sm text-small font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2'
+  'text-fg-muted hover:text-fg hover:bg-hover focus-visible:outline-info rounded-sm px-2 py-1 text-small font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2'
 
 function periodHref(basePath: string, from: number, to: number): string {
   const separator = basePath.includes('?') ? '&' : '?'
@@ -38,12 +39,22 @@ export function ReportPeriodNav({ basePath, from, to }: ReportPeriodNavProps) {
   return (
     <nav
       aria-label="Report period"
-      className="flex flex-wrap items-center justify-between gap-3"
+      className="bg-raised border-line rounded-control inline-flex max-w-full flex-wrap items-center gap-1 border px-2 py-0.5 shadow-(--console-shadow-control)"
     >
-      <p className="text-fg text-small font-medium tabular-nums">
-        {formatDay(from)} – {formatDay(to - 1)}
+      <p className="text-fg text-small inline-flex items-center gap-1.5 px-1.5 font-medium whitespace-nowrap tabular-nums">
+        <Calendar
+          aria-hidden="true"
+          className="text-fg-muted size-3.5 shrink-0"
+        />
+        <span>
+          {formatDay(from)} – {formatDay(to - 1)}
+        </span>
       </p>
-      <div className="flex items-center gap-4">
+      <span
+        aria-hidden="true"
+        className="bg-divider hidden h-4 w-px sm:inline-block"
+      />
+      <div className="flex items-center gap-0.5">
         <Link
           className={LINK_CLASS}
           href={periodHref(basePath, previous.from, previous.to)}

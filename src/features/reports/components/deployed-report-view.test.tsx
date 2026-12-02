@@ -6,6 +6,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { CurrentDeployments, ReleaseDetail } from '@876/projects/contracts'
@@ -86,8 +87,8 @@ afterEach(() => {
 })
 
 describe('DeployedReportView', () => {
-  it('renders freeze banner, current table, staging-to-prod compare, and shipped tab filters', async () => {
-    render(
+  it('renders freeze banner, KPI summary, Trend, current table, staging-to-prod compare, and shipped tab filters', async () => {
+    const { container } = render(
       <DeployedReportView
         items={[PROD_ITEM, STAGING_ITEM]}
         projectNames={{ prj_1: 'Web Platform' }}
@@ -104,8 +105,16 @@ describe('DeployedReportView', () => {
     expect(
       screen.getByText('Deploys frozen until 2026-12-01: Maintenance window')
     ).toBeInTheDocument()
-    expect(screen.getByText('Web Platform')).toBeInTheDocument()
-    expect(screen.getByText('0.1.0')).toBeInTheDocument()
+    expect(
+      screen.getByRole('region', { name: 'Deployments summary' })
+    ).toBeInTheDocument()
+    expect(
+      container.querySelector('[data-slot="hatch-columns"]')
+    ).toBeInTheDocument()
+
+    const currentCard = screen.getByLabelText("What's deployed")
+    expect(within(currentCard).getByText('Web Platform')).toBeInTheDocument()
+    expect(within(currentCard).getByText('0.1.0')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Compare' }))
     await waitFor(() => {
@@ -116,6 +125,7 @@ describe('DeployedReportView', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Shipped' }))
     expect(screen.getByRole('button', { name: 'Export' })).toBeInTheDocument()
 
+    fireEvent.click(screen.getByRole('button', { name: 'Filter' }))
     fireEvent.change(screen.getByLabelText('Edition'), {
       target: { value: 'community' },
     })

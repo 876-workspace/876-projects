@@ -7,8 +7,9 @@ import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 import { GoalDetailData } from './_components/goal-detail-data.js'
+import { Page, PageBack } from '@/design-system/layout/page'
+import { Skeleton } from '@/design-system/data/skeleton'
 
 type Props = {
   params: Promise<{ goalId: string }>
@@ -23,10 +24,7 @@ export async function generateMetadata({
   return goalMetadata(params)
 }
 
-export default async function GoalDetailPage({
-  params,
-  searchParams,
-}: Props) {
+export default async function GoalDetailPage({ params, searchParams }: Props) {
   const access = await requireAppAccess({
     module: 'goals',
     permission: 'projects.view',
@@ -35,8 +33,9 @@ export default async function GoalDetailPage({
   const [{ goalId }, { issue }] = await Promise.all([params, searchParams])
 
   return (
-    <div className="projects-page">
-      <Suspense fallback={<ProjectsSkeleton className="h-[32rem]" />}>
+    <Page>
+      <PageBack href="/goals" label="Goals" />
+      <Suspense fallback={<Skeleton className="h-[32rem]" />}>
         <GoalDetailData
           orgId={orgId}
           goalId={goalId}
@@ -46,6 +45,6 @@ export default async function GoalDetailPage({
           canCreate={canAccess(access, 'projects.create')}
         />
       </Suspense>
-    </div>
+    </Page>
   )
 }

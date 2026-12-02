@@ -78,7 +78,7 @@ export function ProductMobileNav({
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger
         aria-label={triggerLabel}
-        className="focus-visible:ring-(--projects-focus) text-fg-body hover:bg-hover flex size-11 shrink-0 items-center justify-center rounded-xl border border-transparent transition-colors focus-visible:ring-2 focus-visible:outline-hidden"
+        className="focus-visible:ring-(--console-focus) text-fg-body hover:bg-hover flex size-11 shrink-0 items-center justify-center rounded-xl border border-transparent transition-colors focus-visible:ring-2 focus-visible:outline-hidden"
       >
         <MenuIcon aria-hidden="true" className="size-5" />
       </SheetTrigger>

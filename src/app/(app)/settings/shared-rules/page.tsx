@@ -1,7 +1,7 @@
 import { Suspense } from 'react'
 
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
+import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { Skeleton } from '@/design-system/data/skeleton'
 import { SharedRulesData } from '@/features/guidance/components/shared-rules-data'
 import { canAccess } from '@/lib/auth/access-context'
 import {
@@ -20,12 +20,12 @@ export default async function SharedRulesPage() {
   const canEdit = canAccess(access, 'settings.edit')
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
-      <ProjectsPageHeader
+    <div className="flex min-w-0 flex-col">
+      <ResourceToolbar
         title="Shared rules"
         description="Rules and skills written once and used by the Projects and repositories you choose."
       />
-      <Suspense fallback={<ProjectsSkeleton className="h-64" />}>
+      <Suspense fallback={<Skeleton className="h-64" />}>
         <SharedRulesData orgId={orgId} canEdit={canEdit} />
       </Suspense>
     </div>

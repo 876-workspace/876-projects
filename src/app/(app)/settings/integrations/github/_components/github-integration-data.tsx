@@ -1,6 +1,6 @@
 import { projects } from '@/lib/clients/projects'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { GitHubIntegrationsManager } from '@/features/projects/components/github-integrations-manager'
+import { Callout } from '@/design-system/data/callout'
 
 export async function GitHubIntegrationData({
   orgId,
@@ -17,10 +17,13 @@ export async function GitHubIntegrationData({
 
   if (overviewResult.error) {
     return (
-      <ProjectsNotice
-        title="GitHub overview could not be loaded"
-        description={overviewResult.error.message}
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="GitHub overview could not be loaded"
+      >
+        {overviewResult.error.message}
+      </Callout>
     )
   }
 

@@ -5,17 +5,17 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { PlusIcon, SearchIcon } from '@/components/ui/icons'
-import {
-  ProjectsDialog,
-  ProjectsDialogContent,
-  ProjectsDialogDescription,
-  ProjectsDialogTitle,
-} from '@/design-system/overlays/projects-dialog'
 import type { CreateAction } from '@/lib/auth/create-actions'
 import { issuesClient } from '@/lib/client'
 import { openQuickCreateIssue } from '@/lib/quick-create'
 
 import { NavIcon } from './nav-icons.js'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from '@/design-system/overlays/dialog'
 
 export type PhoneSearchEntry = {
   key: string
@@ -310,12 +310,12 @@ export function PhoneSearch({
         type="button"
         aria-label="Search"
         onClick={() => setOpen(true)}
-        className="projects-dock-search focus-visible:outline-info focus-visible:outline-2 focus-visible:outline-offset-2"
+        className="ds-dock-search outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus)"
       >
         <SearchIcon aria-hidden="true" className="size-6" />
       </button>
 
-      <ProjectsDialog
+      <Dialog
         open={open}
         onOpenChange={(next) => {
           setOpen(next)
@@ -324,17 +324,15 @@ export function PhoneSearch({
           }
         }}
       >
-        <ProjectsDialogContent
+        <DialogContent
           showCloseButton={false}
           aria-label="Search Projects"
           className="top-[10%] max-h-[75dvh] translate-y-0 gap-0 overflow-hidden p-0"
         >
-          <ProjectsDialogTitle className="sr-only">
-            Search Projects
-          </ProjectsDialogTitle>
-          <ProjectsDialogDescription className="sr-only">
+          <DialogTitle className="sr-only">Search Projects</DialogTitle>
+          <DialogDescription className="sr-only">
             Go to a page or issue in Projects
-          </ProjectsDialogDescription>
+          </DialogDescription>
 
           <div className="border-line flex items-center gap-2.5 border-b px-4">
             <SearchIcon
@@ -377,7 +375,7 @@ export function PhoneSearch({
                         key={`${group.key}:${entry.key}`}
                         type="button"
                         onClick={() => handleSelect(entry)}
-                        className="projects-nav-item h-12 gap-3 px-3 text-left [&_svg]:size-5"
+                        className="ds-nav-item h-12 gap-3 px-3 text-left [&_svg]:size-5"
                       >
                         {entry.key.startsWith('action:') ? (
                           <PlusIcon
@@ -400,8 +398,8 @@ export function PhoneSearch({
               </div>
             )}
           </div>
-        </ProjectsDialogContent>
-      </ProjectsDialog>
+        </DialogContent>
+      </Dialog>
     </>
   )
 }

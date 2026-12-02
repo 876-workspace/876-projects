@@ -40,7 +40,7 @@ export function ProjectMark({
     <span
       aria-label={name}
       role="img"
-      className={`bg-surface-2 text-fg-muted inline-flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-lg text-xs font-semibold ${className}`}
+      className={`bg-filled text-fg-muted inline-flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-lg text-xs font-semibold ${className}`}
     >
       {Icon ? (
         <Icon aria-hidden className="size-5" />

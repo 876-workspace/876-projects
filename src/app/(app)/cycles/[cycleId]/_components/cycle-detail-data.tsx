@@ -1,9 +1,8 @@
 import { notFound } from 'next/navigation'
-
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { CycleDetailClient } from '@/features/projects/components/cycle-detail-client'
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { projects } from '@/lib/clients/projects'
+import { Callout } from '@/design-system/data/callout'
 
 export async function CycleDetailData({
   orgId,
@@ -23,12 +22,13 @@ export async function CycleDetailData({
   if (cycleResult.error?.code === 'projects/cycle-not-found') notFound()
   if (cycleResult.error || !cycleResult.data)
     return (
-      <ProjectsNotice
-        title="The cycle could not be loaded"
-        description={
-          cycleResult.error?.message ?? 'The cycle could not be loaded.'
-        }
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="The cycle could not be loaded"
+      >
+        {cycleResult.error?.message ?? 'The cycle could not be loaded.'}
+      </Callout>
     )
 
   const cycle = cycleResult.data
@@ -70,10 +70,13 @@ export async function CycleDetailData({
   return (
     <div className="space-y-4">
       {loadError ? (
-        <ProjectsNotice
-          title="Some cycle data could not be loaded"
-          description={loadError.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Some cycle data could not be loaded"
+        >
+          {loadError.message}
+        </Callout>
       ) : null}
       <CycleDetailClient
         cycle={cycle}

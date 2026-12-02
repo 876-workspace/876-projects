@@ -1,28 +1,54 @@
 'use client'
 
 import { useState } from 'react'
-import Link from 'next/link'
-import { useRouter, useSearchParams } from 'next/navigation'
-import type { SavedView } from '@876/projects/contracts'
-import { createIssueFilter, type IssueFilter } from '@876/projects/contracts'
+import { useRouter } from 'next/navigation'
 import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuPortal,
-} from '@/components/ui/components/dropdown-menu'
+  ISSUE_DISPLAY_GROUP_LABELS,
+  ISSUE_DISPLAY_PROPERTIES,
+  ISSUE_DISPLAY_PROPERTIES_LABELS,
+  createIssueFilter,
+  type IssueFilter,
+  type IssuePriority,
+  type SavedView,
+} from '@876/projects/contracts'
+
+import { cn } from '@/lib/utils'
 import {
-  ProjectsMenuContent,
-  ProjectsMenuItem,
-} from '@/design-system/primitives/projects-menu'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import {
-  MoreHorizontalIcon,
-  Plus,
   CheckCircleIcon,
-  Globe,
-  Lock,
+  CheckIcon,
+  ChevronsUpDown,
+  EyeOff,
+  RectangleGroup,
 } from '@/components/ui/icons'
+import {
+  ActiveFilterChips,
+  FilterField,
+  ListFilterMenu,
+  ListMenuButton,
+  type ActiveFilterChip,
+} from '@/components/patterns/list-filter-menu'
+import {
+  ListViewSwitcher,
+  useListViewPreferenceContext,
+} from '@/design-system/data/list-view-switcher'
+import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { ViewHeading } from '@/design-system/data/view-heading'
+import { Checkbox } from '@/design-system/forms/checkbox'
+import { Input } from '@/design-system/forms/input'
+import { NativeSelect } from '@/design-system/forms/native-select'
+import type { DropdownAction } from '@/design-system/layout/floating-actions'
+import { Button } from '@/design-system/primitives/button'
+import {
+  GROUP_OPTIONS,
+  PRIORITY_LABELS,
+} from '@/features/projects/components/issue-filter-bar'
+import { useIssuesGridControls } from '@/features/projects/components/issues-grid-controls'
+import { ISSUES_GRID_SORT_OPTIONS } from '@/features/projects/components/issues-grid-model'
+
+import {
+  buildProjectIssuesHref,
+  buildProjectIssueViewSections,
+} from './work-filter'
 
 export type ParticipatingTeam = {
   teamId: string
@@ -31,34 +57,38 @@ export type ParticipatingTeam = {
 }
 
 export type ProjectWorkTabsProps = {
+  title?: string
   projectId: string
   currentView: string
   savedViews: SavedView[]
   participatingTeams: ParticipatingTeam[]
   selectedTeamId?: string
+  selectedPriority?: IssuePriority
   currentFilters?: IssueFilter
   canEdit: boolean
+  newIssueHref?: string
 }
 
-const SYSTEM_VIEWS = [
-  { id: 'all', label: 'All' },
-  { id: 'mine', label: 'My work' },
-  { id: 'blocked', label: 'Blocked' },
-  { id: 'agent-active', label: 'Agent active' },
-  { id: 'needs-verification', label: 'Needs verification' },
-] as const
+const PROJECT_GROUP_OPTIONS = GROUP_OPTIONS.filter(
+  (option) => option.value !== 'project'
+)
 
 export function ProjectWorkTabs({
+  title = 'Issues',
   projectId,
   currentView,
   savedViews,
   participatingTeams,
   selectedTeamId,
+  selectedPriority,
   currentFilters,
   canEdit,
+  newIssueHref,
 }: ProjectWorkTabsProps) {
   const router = useRouter()
-  const searchParams = useSearchParams()
+  const viewContext = useListViewPreferenceContext()
+  const gridControls = useIssuesGridControls()
+  const isGridView = viewContext?.view === 'grid' && gridControls !== null
 
   const [isCreating, setIsCreating] = useState(false)
   const [newViewName, setNewViewName] = useState('')
@@ -70,17 +100,22 @@ export function ProjectWorkTabs({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  function buildHref(viewId: string, teamId?: string) {
-    const params = new URLSearchParams()
-    if (viewId && viewId !== 'all') {
-      params.set('view', viewId)
-    }
-    const team = teamId !== undefined ? teamId : selectedTeamId
-    if (team) {
-      params.set('team', team)
-    }
-    const qs = params.toString()
-    return `/projects/${encodeURIComponent(projectId)}/issues${qs ? `?${qs}` : ''}`
+  const basePath = `/projects/${encodeURIComponent(projectId)}/issues`
+
+  function buildHref(
+    viewId: string,
+    overrides?: { teamId?: string; priority?: string }
+  ) {
+    const teamId =
+      overrides && 'teamId' in overrides ? overrides.teamId : selectedTeamId
+    const priority =
+      overrides && 'priority' in overrides
+        ? overrides.priority
+        : selectedPriority
+    return buildProjectIssuesHref(projectId, viewId, {
+      teamId: teamId || undefined,
+      priority: priority || undefined,
+    })
   }
 
   async function handleCreate(e: React.FormEvent) {
@@ -202,179 +237,411 @@ export function ProjectWorkTabs({
     }
   }
 
-  return (
-    <div className="flex flex-col gap-3">
-      {/* SavedView / System view tab rail */}
-      <div className="border-line flex flex-wrap items-center justify-between gap-2 border-b pb-1">
-        <nav
-          aria-label="Work views"
-          className="flex flex-wrap items-center gap-1"
-        >
-          {SYSTEM_VIEWS.map((tab) => {
-            const isActive = currentView === tab.id
-            return (
-              <Link
-                key={tab.id}
-                href={buildHref(tab.id)}
-                aria-current={isActive ? 'page' : undefined}
-                className={`inline-flex min-h-[44px] items-center rounded-sm px-3.5 py-2 text-sm font-medium transition-colors ${
-                  isActive
-                    ? 'bg-surface text-fg border-info border-b-2 font-semibold shadow-xs'
-                    : 'text-fg-muted hover:text-fg hover:bg-surface-2'
-                }`}
-              >
-                {tab.label}
-              </Link>
-            )
-          })}
+  const sections = buildProjectIssueViewSections(projectId, savedViews, {
+    teamId: selectedTeamId,
+    priority: selectedPriority,
+  })
 
-          {savedViews.map((view, index) => {
-            const isActive = currentView === view.id
-            const isEditing = editingViewId === view.id
+  const activeSavedIndex = savedViews.findIndex((v) => v.id === currentView)
+  const activeSavedView =
+    activeSavedIndex >= 0 ? savedViews[activeSavedIndex] : undefined
 
-            if (isEditing) {
-              return (
-                <div
-                  key={view.id}
-                  className="inline-flex min-h-[44px] items-center gap-1.5 px-2"
-                >
-                  <ProjectsInput
-                    value={renamedTitle}
-                    onChange={(e) => setRenamedTitle(e.target.value)}
-                    className="h-8 w-36 text-xs"
-                    autoFocus
-                  />
-                  <ProjectsButton
-                    size="sm"
-                    onClick={() => handleRename(view.id)}
-                    disabled={busy}
-                    aria-label="Confirm rename"
-                  >
-                    <CheckCircleIcon className="size-3.5" />
-                  </ProjectsButton>
-                  <ProjectsButton
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => setEditingViewId(null)}
-                  >
-                    Cancel
-                  </ProjectsButton>
-                </div>
-              )
+  const dropdownActions: DropdownAction[] = []
+  if (canEdit) {
+    dropdownActions.push({
+      label: 'Save view',
+      onClick: () => {
+        setIsCreating(true)
+        setNewViewName('')
+      },
+    })
+  }
+  if (activeSavedView) {
+    dropdownActions.push({
+      label: 'Rename view',
+      separator: dropdownActions.length > 0,
+      onClick: () => {
+        setRenamedTitle(activeSavedView.name)
+        setEditingViewId(activeSavedView.id)
+      },
+    })
+    if (activeSavedIndex > 0) {
+      dropdownActions.push({
+        label: 'Move left',
+        onClick: () => handleReorder(activeSavedView.id, activeSavedIndex - 1),
+      })
+    }
+    if (activeSavedIndex < savedViews.length - 1) {
+      dropdownActions.push({
+        label: 'Move right',
+        onClick: () => handleReorder(activeSavedView.id, activeSavedIndex + 1),
+      })
+    }
+    dropdownActions.push({
+      label:
+        activeSavedView.visibility === 'shared'
+          ? 'Make personal'
+          : 'Share with team',
+      onClick: () => handleToggleVisibility(activeSavedView),
+    })
+    dropdownActions.push({
+      label: 'Delete view',
+      icon: 'delete',
+      destructive: true,
+      separator: true,
+      onClick: () => handleDelete(activeSavedView.id),
+    })
+  }
+
+  const selectedTeam = selectedTeamId
+    ? participatingTeams.find((team) => team.teamId === selectedTeamId)
+    : undefined
+
+  const chips: ActiveFilterChip[] = []
+  if (selectedTeam) {
+    chips.push({
+      id: 'team',
+      field: 'Team',
+      value: `${selectedTeam.name} (${selectedTeam.key})`,
+      onRemove: () => router.push(buildHref(currentView, { teamId: '' })),
+      removeLabel: 'Remove team filter',
+    })
+  }
+  if (selectedPriority) {
+    chips.push({
+      id: 'priority',
+      field: 'Priority',
+      value: PRIORITY_LABELS[selectedPriority] ?? selectedPriority,
+      onRemove: () => router.push(buildHref(currentView, { priority: '' })),
+      removeLabel: 'Remove priority filter',
+    })
+  }
+  if (isGridView && gridControls.groupBy !== 'none') {
+    chips.push({
+      id: 'group',
+      field: 'Group',
+      value:
+        ISSUE_DISPLAY_GROUP_LABELS[gridControls.groupBy] ??
+        gridControls.groupBy,
+      onRemove: () => gridControls.setGroupBy('none'),
+      removeLabel: 'Remove group filter',
+    })
+  }
+
+  const urlFilterCount =
+    (selectedTeam ? 1 : 0) + (selectedPriority ? 1 : 0)
+
+  const clearAllFilters = () => {
+    if (isGridView && gridControls.groupBy !== 'none') {
+      gridControls.setGroupBy('none')
+    }
+    if (urlFilterCount > 0) {
+      router.push(buildHref(currentView, { teamId: '', priority: '' }))
+    }
+  }
+
+  const showFilterMenu = participatingTeams.length > 0 || isGridView || Boolean(selectedPriority)
+  const hiddenPropertyCount = gridControls
+    ? ISSUE_DISPLAY_PROPERTIES.length - gridControls.properties.length
+    : 0
+  const currentSortLabel =
+    ISSUES_GRID_SORT_OPTIONS.find(
+      (option) => option.value === gridControls?.sortKey
+    )?.label ?? 'Sort'
+
+  const controls =
+    viewContext || showFilterMenu ? (
+      <>
+        {viewContext ? (
+          <ListViewSwitcher
+            value={viewContext.view}
+            options={viewContext.options}
+            onValueChange={viewContext.setView}
+            disabled={viewContext.pending}
+          />
+        ) : null}
+
+        {isGridView ? (
+          <ListMenuButton
+            label="Hide fields"
+            count={hiddenPropertyCount}
+            icon={
+              <EyeOff
+                aria-hidden="true"
+                className="text-fg-muted size-3.5 shrink-0"
+              />
             }
-
-            return (
-              <div
-                key={view.id}
-                className={`inline-flex min-h-[44px] items-center gap-1 rounded-sm px-3 py-1 text-sm font-medium transition-colors ${
-                  isActive
-                    ? 'bg-surface text-fg border-info border-b-2 font-semibold shadow-xs'
-                    : 'text-fg-muted hover:text-fg hover:bg-surface-2'
-                }`}
-              >
-                <Link
-                  href={buildHref(view.id)}
-                  aria-current={isActive ? 'page' : undefined}
-                  className="inline-flex items-center gap-1.5"
-                >
-                  {view.visibility === 'shared' ? (
-                    <Globe
-                      className="text-fg-muted size-3"
-                      aria-label="Shared view"
-                    />
-                  ) : (
-                    <Lock
-                      className="text-fg-muted size-3"
-                      aria-label="Personal view"
-                    />
-                  )}
-                  <span>{view.name}</span>
-                </Link>
-
-                <DropdownMenu modal={false}>
-                  <DropdownMenuTrigger
-                    aria-label={`Actions for view ${view.name}`}
-                    className="focus-visible:outline-info text-fg-muted hover:text-fg inline-flex size-11 items-center justify-center rounded-sm focus-visible:outline-2"
+            contentClassName="w-60"
+          >
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-fg-muted text-caption font-medium">
+                  Visible columns
+                </span>
+                {hiddenPropertyCount > 0 ? (
+                  <button
+                    type="button"
+                    onClick={gridControls.showAllProperties}
+                    className="text-fg-muted hover:text-fg text-caption cursor-pointer font-medium underline-offset-4 hover:underline"
                   >
-                    <MoreHorizontalIcon className="size-4" />
-                  </DropdownMenuTrigger>
-                  <DropdownMenuPortal>
-                    <ProjectsMenuContent align="end">
-                      <ProjectsMenuItem
-                        onClick={() => {
-                          setRenamedTitle(view.name)
-                          setEditingViewId(view.id)
-                        }}
-                      >
-                        Rename
-                      </ProjectsMenuItem>
-                      {index > 0 && (
-                        <ProjectsMenuItem
-                          onClick={() => handleReorder(view.id, index - 1)}
-                        >
-                          Move left
-                        </ProjectsMenuItem>
-                      )}
-                      {index < savedViews.length - 1 && (
-                        <ProjectsMenuItem
-                          onClick={() => handleReorder(view.id, index + 1)}
-                        >
-                          Move right
-                        </ProjectsMenuItem>
-                      )}
-                      <ProjectsMenuItem
-                        onClick={() => handleToggleVisibility(view)}
-                      >
-                        {view.visibility === 'shared'
-                          ? 'Make personal'
-                          : 'Share with team'}
-                      </ProjectsMenuItem>
-                      <ProjectsMenuItem
-                        className="text-danger focus:text-danger"
-                        onClick={() => handleDelete(view.id)}
-                      >
-                        Delete view
-                      </ProjectsMenuItem>
-                    </ProjectsMenuContent>
-                  </DropdownMenuPortal>
-                </DropdownMenu>
+                    Show all
+                  </button>
+                ) : null}
               </div>
-            )
-          })}
-        </nav>
+              <div className="flex flex-col gap-1.5">
+                {ISSUE_DISPLAY_PROPERTIES.map((property) => {
+                  const checked = gridControls.properties.includes(property)
+                  return (
+                    <label
+                      key={property}
+                      className="text-fg text-small hover:bg-hover rounded-control flex cursor-pointer items-center gap-2.5 px-1.5 py-1 transition-colors"
+                    >
+                      <Checkbox
+                        checked={checked}
+                        onCheckedChange={() =>
+                          gridControls.toggleProperty(property)
+                        }
+                      />
+                      <span>{ISSUE_DISPLAY_PROPERTIES_LABELS[property]}</span>
+                    </label>
+                  )
+                })}
+              </div>
+            </div>
+          </ListMenuButton>
+        ) : null}
 
-        {canEdit && !isCreating && (
-          <ProjectsButton
+        {showFilterMenu ? (
+          <ListFilterMenu
+            label="Filter"
+            activeCount={urlFilterCount}
+            onClear={
+              urlFilterCount > 0
+                ? () =>
+                    router.push(
+                      buildHref(currentView, { teamId: '', priority: '' })
+                    )
+                : undefined
+            }
+          >
+            {participatingTeams.length > 0 ? (
+              <FilterField label="Team" htmlFor="project-issues-team-filter">
+                <NativeSelect
+                  id="project-issues-team-filter"
+                  aria-label="Team"
+                  value={selectedTeamId ?? ''}
+                  onChange={(e) =>
+                    router.push(buildHref(currentView, { teamId: e.target.value }))
+                  }
+                  className="w-full"
+                >
+                  <option value="">All teams</option>
+                  {participatingTeams.map((team) => (
+                    <option key={team.teamId} value={team.teamId}>
+                      {team.name} ({team.key})
+                    </option>
+                  ))}
+                </NativeSelect>
+              </FilterField>
+            ) : null}
+            <FilterField
+              label="Priority"
+              htmlFor="project-issues-priority-filter"
+            >
+              <NativeSelect
+                id="project-issues-priority-filter"
+                aria-label="Priority"
+                value={selectedPriority ?? ''}
+                onChange={(e) =>
+                  router.push(
+                    buildHref(currentView, { priority: e.target.value })
+                  )
+                }
+                className="w-full"
+              >
+                <option value="">All priorities</option>
+                <option value="urgent">Urgent</option>
+                <option value="high">High</option>
+                <option value="medium">Medium</option>
+                <option value="low">Low</option>
+                <option value="none">None</option>
+              </NativeSelect>
+            </FilterField>
+          </ListFilterMenu>
+        ) : null}
+
+        {isGridView ? (
+          <>
+            <ListMenuButton
+              label={
+                gridControls.groupBy === 'none'
+                  ? 'Group'
+                  : `Group: ${ISSUE_DISPLAY_GROUP_LABELS[gridControls.groupBy]}`
+              }
+              ariaLabel="Group issues"
+              icon={
+                <RectangleGroup
+                  aria-hidden="true"
+                  className="text-fg-muted size-3.5 shrink-0"
+                />
+              }
+              contentClassName="w-56"
+            >
+              <div
+                role="radiogroup"
+                aria-label="Group issues by"
+                className="flex flex-col gap-1"
+              >
+                {PROJECT_GROUP_OPTIONS.map((option) => {
+                  const active = gridControls.groupBy === option.value
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => gridControls.setGroupBy(option.value)}
+                      className={cn(
+                        'text-small rounded-control flex cursor-pointer items-center justify-between px-2.5 py-1.5 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus)',
+                        active
+                          ? 'bg-accent-soft text-fg font-medium'
+                          : 'text-fg hover:bg-hover'
+                      )}
+                    >
+                      <span>{option.label}</span>
+                      {active ? (
+                        <CheckIcon
+                          aria-hidden="true"
+                          className="text-accent-fg size-3.5 shrink-0"
+                        />
+                      ) : null}
+                    </button>
+                  )
+                })}
+              </div>
+            </ListMenuButton>
+
+            <ListMenuButton
+              label={
+                gridControls.sortKey === 'updated-desc'
+                  ? 'Sort'
+                  : currentSortLabel
+              }
+              ariaLabel="Sort issues"
+              icon={
+                <ChevronsUpDown
+                  aria-hidden="true"
+                  className="text-fg-muted size-3.5 shrink-0"
+                />
+              }
+              contentClassName="w-60"
+            >
+              <div
+                role="radiogroup"
+                aria-label="Sort issues by"
+                className="flex flex-col gap-1"
+              >
+                {ISSUES_GRID_SORT_OPTIONS.map((option) => {
+                  const active = gridControls.sortKey === option.value
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => gridControls.setSortKey(option.value)}
+                      className={cn(
+                        'text-small rounded-control flex cursor-pointer items-center justify-between px-2.5 py-1.5 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus)',
+                        active
+                          ? 'bg-accent-soft text-fg font-medium'
+                          : 'text-fg hover:bg-hover'
+                      )}
+                    >
+                      <span>{option.label}</span>
+                      {active ? (
+                        <CheckIcon
+                          aria-hidden="true"
+                          className="text-accent-fg size-3.5 shrink-0"
+                        />
+                      ) : null}
+                    </button>
+                  )
+                })}
+              </div>
+            </ListMenuButton>
+          </>
+        ) : null}
+      </>
+    ) : undefined
+
+  return (
+    <>
+      <ResourceToolbar
+        titleView={
+          <ViewHeading
+            label={title}
+            paramKey="view"
+            basePath={basePath}
+            defaultValue="all"
+            value={currentView}
+            sections={sections}
+          />
+        }
+        controls={controls}
+        primaryLabel={newIssueHref ? 'New issue' : undefined}
+        primaryHref={newIssueHref}
+        dropdownActions={dropdownActions}
+        filters={
+          chips.length > 0 ? (
+            <ActiveFilterChips chips={chips} onClearAll={clearAllFilters} />
+          ) : undefined
+        }
+      />
+
+      {editingViewId ? (
+        <div className="border-line bg-card mb-4 flex flex-wrap items-center gap-2 rounded-xl border p-3">
+          <Input
+            aria-label="Rename saved view"
+            value={renamedTitle}
+            onChange={(e) => setRenamedTitle(e.target.value)}
+            className="w-56"
+            autoFocus
+          />
+          <Button
+            size="sm"
+            onClick={() => handleRename(editingViewId)}
+            disabled={busy || !renamedTitle.trim()}
+            aria-label="Confirm rename"
+          >
+            <CheckCircleIcon className="size-3.5" />
+            Save
+          </Button>
+          <Button
             size="sm"
             variant="ghost"
-            onClick={() => {
-              setIsCreating(true)
-              setNewViewName('')
-            }}
-            className="min-h-[44px]"
+            onClick={() => setEditingViewId(null)}
           >
-            <Plus className="size-3.5" />
-            Save view
-          </ProjectsButton>
-        )}
-      </div>
+            Cancel
+          </Button>
+          {error ? <span className="text-bad-fg text-xs">{error}</span> : null}
+        </div>
+      ) : null}
 
-      {/* Inline Create SavedView panel */}
-      {isCreating && (
+      {isCreating ? (
         <form
           onSubmit={handleCreate}
-          className="border-line bg-surface flex flex-wrap items-center gap-3 rounded-md border p-3"
+          className="border-line bg-card mb-4 flex flex-wrap items-end gap-3 rounded-xl border p-4"
         >
           <div className="flex flex-col gap-1">
             <label htmlFor="view-name" className="text-caption text-fg-muted">
               View Name
             </label>
-            <ProjectsInput
+            <Input
               id="view-name"
               placeholder="e.g. High priority bugs"
               value={newViewName}
               onChange={(e) => setNewViewName(e.target.value)}
-              className="h-9 w-52"
+              className="w-52"
               autoFocus
             />
           </div>
@@ -382,81 +649,37 @@ export function ProjectWorkTabs({
             <label htmlFor="view-vis" className="text-caption text-fg-muted">
               Visibility
             </label>
-            <select
+            <NativeSelect
               id="view-vis"
               value={newViewVisibility}
               onChange={(e) =>
                 setNewViewVisibility(e.target.value as 'personal' | 'shared')
               }
-              className="border-line bg-surface text-fg h-9 rounded-sm border px-2 text-sm"
             >
               <option value="personal">Personal (only me)</option>
               <option value="shared">Shared (entire team)</option>
-            </select>
+            </NativeSelect>
           </div>
-          <div className="flex items-end gap-2 pt-5">
-            <ProjectsButton
+          <div className="flex items-center gap-2">
+            <Button
               type="submit"
               size="sm"
               disabled={busy || !newViewName.trim()}
             >
               Save
-            </ProjectsButton>
-            <ProjectsButton
+            </Button>
+            <Button
               type="button"
               variant="ghost"
               size="sm"
               onClick={() => setIsCreating(false)}
             >
               Cancel
-            </ProjectsButton>
+            </Button>
           </div>
-          {error && <span className="text-danger text-xs">{error}</span>}
+          {error ? <span className="text-bad-fg text-xs">{error}</span> : null}
         </form>
-      )}
-
-      {/* Participating Teams filter chips */}
-      {participatingTeams.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 pt-1">
-          <span className="text-caption text-fg-muted mr-1 font-medium">
-            Teams:
-          </span>
-          {participatingTeams.map((team) => {
-            const isSelected = selectedTeamId === team.teamId
-            return (
-              <button
-                key={team.teamId}
-                type="button"
-                onClick={() => {
-                  const nextTeam = isSelected ? undefined : team.teamId
-                  router.push(buildHref(currentView, nextTeam))
-                }}
-                data-active={isSelected}
-                className={`focus-visible:outline-info inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-2 ${
-                  isSelected
-                    ? 'border-info bg-info/10 text-fg font-semibold'
-                    : 'border-line bg-surface text-fg-muted hover:border-line-hover hover:text-fg'
-                }`}
-              >
-                <span>{team.name}</span>
-                <span className="text-fg-subtle text-[10px]">({team.key})</span>
-                {isSelected && (
-                  <span className="text-info ml-1 font-bold">×</span>
-                )}
-              </button>
-            )
-          })}
-          {selectedTeamId && (
-            <button
-              type="button"
-              onClick={() => router.push(buildHref(currentView, ''))}
-              className="text-caption text-info hover:underline"
-            >
-              Clear team filter
-            </button>
-          )}
-        </div>
-      )}
-    </div>
+      ) : null}
+    </>
   )
 }

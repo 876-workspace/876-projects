@@ -96,6 +96,7 @@ it('names each session machine and groups sessions by machine on request', () =>
   expect(screen.getAllByTestId('machine-chip')).toHaveLength(1)
   expect(screen.queryByTestId('machine-group')).toBeNull()
 
+  fireEvent.click(screen.getByRole('button', { name: 'Display' }))
   const toggle = screen.getByRole('button', { name: 'Group by machine' })
   expect(toggle).toHaveAttribute('aria-pressed', 'false')
   fireEvent.click(toggle)

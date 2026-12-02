@@ -5,11 +5,6 @@ import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 
 import { timeClient } from '@/lib/client/time'
-import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 
 import {
   entryDateValue,
@@ -18,6 +13,11 @@ import {
 } from './time-entry-input.js'
 import { timeEntryProjectId } from './time-entry-rows.js'
 import type { TimeEntryProjectOption } from '@/types/time'
+import { Callout } from '@/design-system/data/callout'
+import { FormRow } from '@/design-system/forms/form-row'
+import { NativeSelect } from '@/design-system/forms/native-select'
+import { Input } from '@/design-system/forms/input'
+import { Button } from '@/design-system/primitives/button'
 
 type Props = {
   projects: readonly TimeEntryProjectOption[]
@@ -130,21 +130,20 @@ export function TimeEntryForm({
         {editing ? 'Edit entry' : 'Add entry'}
       </h2>
       {error ? (
-        <ProjectsNotice
-          title={
+        <Callout
+          tone="negative"
+          role="alert"
+          label={
             editing ? 'The entry was not saved' : 'The entry was not logged'
           }
-          description={error.message}
-        />
+        >
+          {error.message}
+        </Callout>
       ) : null}
       <form onSubmit={submit} className="mt-3 flex flex-col gap-4">
         {projectId ? null : (
-          <ProjectsFormRow
-            label="Project"
-            htmlFor="time-entry-project"
-            required
-          >
-            <ProjectsNativeSelect
+          <FormRow label="Project" htmlFor="time-entry-project" required>
+            <NativeSelect
               id="time-entry-project"
               value={selectedProjectId}
               onChange={(event) => setSelectedProjectId(event.target.value)}
@@ -155,55 +154,55 @@ export function TimeEntryForm({
                   {project.name}
                 </option>
               ))}
-            </ProjectsNativeSelect>
-          </ProjectsFormRow>
+            </NativeSelect>
+          </FormRow>
         )}
-        <ProjectsFormRow label="Date" htmlFor="time-entry-date" required>
-          <ProjectsInput
+        <FormRow label="Date" htmlFor="time-entry-date" required>
+          <Input
             id="time-entry-date"
             type="date"
             value={date}
             onChange={(event) => setDate(event.target.value)}
           />
-        </ProjectsFormRow>
-        <ProjectsFormRow label="Start" htmlFor="time-entry-start" required>
-          <ProjectsInput
+        </FormRow>
+        <FormRow label="Start" htmlFor="time-entry-start" required>
+          <Input
             id="time-entry-start"
             type="time"
             value={start}
             onChange={(event) => setStart(event.target.value)}
           />
-        </ProjectsFormRow>
-        <ProjectsFormRow label="End" htmlFor="time-entry-end" required>
-          <ProjectsInput
+        </FormRow>
+        <FormRow label="End" htmlFor="time-entry-end" required>
+          <Input
             id="time-entry-end"
             type="time"
             value={end}
             onChange={(event) => setEnd(event.target.value)}
           />
-        </ProjectsFormRow>
-        <ProjectsFormRow label="Note" htmlFor="time-entry-note">
-          <ProjectsInput
+        </FormRow>
+        <FormRow label="Note" htmlFor="time-entry-note">
+          <Input
             id="time-entry-note"
             value={note}
             maxLength={10000}
             onChange={(event) => setNote(event.target.value)}
           />
-        </ProjectsFormRow>
+        </FormRow>
         <div className="flex items-center gap-2 pt-1">
           {editing ? (
-            <ProjectsButton
+            <Button
               type="button"
               variant="secondary"
               disabled={pending}
               onClick={() => router.replace(closeHref)}
             >
               Cancel
-            </ProjectsButton>
+            </Button>
           ) : null}
-          <ProjectsButton type="submit" disabled={pending}>
+          <Button type="submit" disabled={pending}>
             {pending ? 'Saving…' : editing ? 'Save changes' : 'Add'}
-          </ProjectsButton>
+          </Button>
         </div>
       </form>
     </section>

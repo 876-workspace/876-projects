@@ -8,7 +8,7 @@ import {
   assertExtensionModuleKey,
   isExtensionModuleKey,
 } from '@876/projects/extensions'
-import type { ProjectsTab } from '@/design-system/layout/projects-tab-strip'
+import type { RouteTabItem } from '@/design-system/data/route-tabs'
 import type {
   HostedExtensionSlots,
   HostedPage,
@@ -169,7 +169,7 @@ export function resolveHostedProjectTabs(
   projectId: string,
   tabs: readonly HostedProjectTab[],
   context: AccessContext
-): ProjectsTab[] {
+): RouteTabItem[] {
   return tabs
     .filter((tab) => navRequirementPasses(tab.requires, context))
     .map((tab) => ({

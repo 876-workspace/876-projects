@@ -3,8 +3,13 @@ import type { DocsDraftDiff } from '@876/projects/contracts'
 import { normalizeDocumentNewlines } from '@876/projects/document-quality'
 import { formatDateTime } from '@/features/projects/format-date'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
-import { ProjectsEmptyState } from '@/design-system/surfaces/projects-empty-state'
+import { Callout } from '@/design-system/data/callout'
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from '@/design-system/data/empty'
 
 export async function DocsRevisionsData({
   orgId,
@@ -20,17 +25,24 @@ export async function DocsRevisionsData({
   })
   if (result.error)
     return (
-      <ProjectsNotice
-        title="Revision history unavailable"
-        description={result.error.message}
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="Revision history unavailable"
+      >
+        {result.error.message}
+      </Callout>
     )
   if (result.data.length === 0)
     return (
-      <ProjectsEmptyState
-        title="No revisions yet"
-        description="Published revisions appear here after the first merge."
-      />
+      <Empty>
+        <EmptyHeader>
+          <EmptyTitle>No revisions yet</EmptyTitle>
+          <EmptyDescription>
+            Published revisions appear here after the first merge.
+          </EmptyDescription>
+        </EmptyHeader>
+      </Empty>
     )
   return (
     <ol className="flex flex-col gap-2">
@@ -98,10 +110,9 @@ export async function DocsDraftReview({
   if (result.error?.code === 'projects/docs-revision-not-found') return null
   if (result.error)
     return (
-      <ProjectsNotice
-        title="Draft review unavailable"
-        description={result.error.message}
-      />
+      <Callout tone="negative" role="alert" label="Draft review unavailable">
+        {result.error.message}
+      </Callout>
     )
   const { revision, diff } = result.data
   return (

@@ -1,6 +1,10 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 const mocks = vi.hoisted(() => ({ projects: vi.fn() }))
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}))
 vi.mock('@/lib/clients/projects', () => ({
   projects: { projects: { list: mocks.projects } },
 }))
@@ -11,7 +15,7 @@ beforeEach(() =>
     error: null,
   })
 )
-it('uses named tenant project choices and preserves filters while resetting pagination', async () => {
+it('uses named tenant project choices in the single Filter menu and preserves filters while resetting pagination', async () => {
   render(
     await ReportLibraryFilters({
       orgId: 'org',
@@ -24,6 +28,11 @@ it('uses named tenant project choices and preserves filters while resetting pagi
     })
   )
   expect(mocks.projects).toHaveBeenCalledWith('org')
+  expect(screen.getByText('retry')).toBeInTheDocument()
+  expect(screen.getByText('Projects')).toBeInTheDocument()
+  expect(screen.getByText('failed')).toBeInTheDocument()
+
+  fireEvent.click(screen.getByRole('button', { name: /Filter/ }))
   expect(screen.getByLabelText('Project')).toHaveValue('project')
   expect(screen.getByRole('option', { name: 'Projects' })).toHaveValue(
     'project'
@@ -47,8 +56,9 @@ it('keeps selected historical project and surfaces choice failure', async () => 
       searchParams: Promise.resolve({ projectId: 'historical' }),
     })
   )
-  expect(screen.getByLabelText('Project')).toHaveValue('historical')
   expect(screen.getByText('Project choices unavailable')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: /Filter/ }))
+  expect(screen.getByLabelText('Project')).toHaveValue('historical')
 })
 it('labels the result filter as Result', async () => {
   render(
@@ -57,6 +67,7 @@ it('labels the result filter as Result', async () => {
       searchParams: Promise.resolve({ result: 'failed' }),
     })
   )
+  fireEvent.click(screen.getByRole('button', { name: /Filter/ }))
   expect(screen.getByLabelText('Result')).toHaveValue('failed')
   expect(screen.queryByLabelText('Goal')).not.toBeInTheDocument()
 })

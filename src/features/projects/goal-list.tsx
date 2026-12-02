@@ -1,7 +1,7 @@
 import type { GoalDetail, Project } from '@876/projects/contracts'
 import Link from 'next/link'
 
-import { StatusChip } from '@/design-system/data/status-dot'
+import { Badge } from '@/design-system/primitives/badge'
 import { formatDate } from './format-date.js'
 import {
   avatarTone,
@@ -18,11 +18,9 @@ export type GoalListProps = {
 }
 
 function statusBadge(status: string) {
-  if (status === 'completed')
-    return <StatusChip tone="positive">Completed</StatusChip>
-  if (status === 'canceled')
-    return <StatusChip tone="neutral">Canceled</StatusChip>
-  return <StatusChip tone="info">Open</StatusChip>
+  if (status === 'completed') return <Badge tone="positive">Completed</Badge>
+  if (status === 'canceled') return <Badge tone="neutral">Canceled</Badge>
+  return <Badge tone="info">Open</Badge>
 }
 
 function GoalCell({

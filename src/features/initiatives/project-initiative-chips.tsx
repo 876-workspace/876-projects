@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { Suspense } from 'react'
 
-import { StatusChip } from '@/design-system/data/status-dot'
+import { Badge } from '@/design-system/primitives/badge'
 import { projects } from '@/lib/clients/projects'
 
 import { HEALTH_LABEL, initiativeHealthTone } from './initiative-display'
@@ -62,9 +62,9 @@ export function ProjectInitiativeChipList({
           className="border-line focus-visible:outline-info inline-flex min-h-11 items-center gap-2 rounded-full border px-3 focus-visible:outline-2"
         >
           <span className="text-small">{initiative.name}</span>
-          <StatusChip tone={initiativeHealthTone(initiative.health)}>
+          <Badge tone={initiativeHealthTone(initiative.health)}>
             {HEALTH_LABEL[initiative.health]}
-          </StatusChip>
+          </Badge>
         </Link>
       ))}
       {more > 0 ? (

@@ -3,13 +3,6 @@
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import type { Initiative } from '@876/projects/contracts'
-
-import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
-import { ProjectsTextarea } from '@/design-system/primitives/projects-textarea'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { request } from '@/lib/client/request'
 
 import {
@@ -18,6 +11,13 @@ import {
   STATUS_LABEL,
 } from './initiative-display'
 import { dateInputToSeconds } from './initiative-input'
+import { FormRow } from '@/design-system/forms/form-row'
+import { NativeSelect } from '@/design-system/forms/native-select'
+import { Callout } from '@/design-system/data/callout'
+import { Input } from '@/design-system/forms/input'
+import { Textarea } from '@/design-system/forms/textarea'
+import { Button, buttonVariants } from '@/design-system/primitives/button'
+import Link from 'next/link'
 
 export type PersonOption = { value: string; label: string }
 
@@ -76,15 +76,15 @@ export function InitiativeForm({
     options: ReadonlyArray<{ value: string; label: string }>,
     defaultValue = ''
   ) => (
-    <ProjectsFormRow htmlFor={id} label={label}>
-      <ProjectsNativeSelect id={id} name={id} defaultValue={defaultValue}>
+    <FormRow htmlFor={id} label={label}>
+      <NativeSelect id={id} name={id} defaultValue={defaultValue}>
         {options.map((option) => (
           <option key={option.value} value={option.value}>
             {option.label}
           </option>
         ))}
-      </ProjectsNativeSelect>
-    </ProjectsFormRow>
+      </NativeSelect>
+    </FormRow>
   )
 
   const precision = Object.entries(PRECISION_LABEL).map(([value, label]) => ({
@@ -101,10 +101,12 @@ export function InitiativeForm({
       }}
     >
       {error ? (
-        <ProjectsNotice title="Initiative not created" description={error} />
+        <Callout tone="negative" role="alert" label="Initiative not created">
+          {error}
+        </Callout>
       ) : null}
-      <ProjectsFormRow htmlFor="name" label="Name" required>
-        <ProjectsInput
+      <FormRow htmlFor="name" label="Name" required>
+        <Input
           id="name"
           name="name"
           value={name}
@@ -113,13 +115,13 @@ export function InitiativeForm({
           required
           autoFocus
         />
-      </ProjectsFormRow>
-      <ProjectsFormRow htmlFor="summary" label="Summary">
-        <ProjectsInput id="summary" name="summary" maxLength={500} />
-      </ProjectsFormRow>
-      <ProjectsFormRow htmlFor="description" label="Description">
-        <ProjectsTextarea id="description" name="description" rows={5} />
-      </ProjectsFormRow>
+      </FormRow>
+      <FormRow htmlFor="summary" label="Summary">
+        <Input id="summary" name="summary" maxLength={500} />
+      </FormRow>
+      <FormRow htmlFor="description" label="Description">
+        <Textarea id="description" name="description" rows={5} />
+      </FormRow>
       {select(
         'status',
         'Status',
@@ -152,10 +154,10 @@ export function InitiativeForm({
         [{ value: '', label: 'Top level' }, ...parents],
         defaultParentId
       )}
-      <ProjectsFormRow htmlFor="startDate" label="Start date">
+      <FormRow htmlFor="startDate" label="Start date">
         <span className="flex flex-wrap gap-2">
-          <ProjectsInput id="startDate" name="startDate" type="date" />
-          <ProjectsNativeSelect
+          <Input id="startDate" name="startDate" type="date" />
+          <NativeSelect
             aria-label="Start date precision"
             name="startDatePrecision"
             defaultValue="day"
@@ -165,13 +167,13 @@ export function InitiativeForm({
                 {o.label}
               </option>
             ))}
-          </ProjectsNativeSelect>
+          </NativeSelect>
         </span>
-      </ProjectsFormRow>
-      <ProjectsFormRow htmlFor="targetDate" label="Target date">
+      </FormRow>
+      <FormRow htmlFor="targetDate" label="Target date">
         <span className="flex flex-wrap gap-2">
-          <ProjectsInput id="targetDate" name="targetDate" type="date" />
-          <ProjectsNativeSelect
+          <Input id="targetDate" name="targetDate" type="date" />
+          <NativeSelect
             aria-label="Target date precision"
             name="targetDatePrecision"
             defaultValue="day"
@@ -181,16 +183,19 @@ export function InitiativeForm({
                 {o.label}
               </option>
             ))}
-          </ProjectsNativeSelect>
+          </NativeSelect>
         </span>
-      </ProjectsFormRow>
+      </FormRow>
       <div className="flex gap-2">
-        <ProjectsButton type="submit" disabled={pending || !name.trim()}>
+        <Button type="submit" disabled={pending || !name.trim()}>
           Create Initiative
-        </ProjectsButton>
-        <ProjectsButton href="/initiatives" variant="secondary">
+        </Button>
+        <Link
+          href={'/initiatives'}
+          className={buttonVariants({ variant: 'secondary' })}
+        >
           Cancel
-        </ProjectsButton>
+        </Link>
       </div>
     </form>
   )

@@ -146,13 +146,15 @@ const MOCK_DATA: ProjectVerificationData = {
 describe('ProjectVerificationView', () => {
   afterEach(cleanup)
 
-  it('renders tabs with counts and GitHub evidence badge', () => {
+  it('renders status choices inside the single Filter menu and GitHub evidence badge', () => {
     render(<ProjectVerificationView projectId="proj_1" data={MOCK_DATA} />)
 
-    // Check tabs
-    expect(screen.getByRole('button', { name: /All/ })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Verified/ })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Failed/ })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Filter' }))
+    const statusSelect = screen.getByLabelText('Verification status')
+    expect(statusSelect).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: /All/ })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: /Verified/ })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: /Failed/ })).toBeInTheDocument()
 
     // GitHub evidence badge
     expect(screen.getByText('GitHub Evidence')).toBeInTheDocument()
@@ -167,18 +169,24 @@ describe('ProjectVerificationView', () => {
     )
   })
 
-  it('filters rows when tab is switched', () => {
+  it('filters rows when status is changed in the Filter menu and renders an active chip', () => {
     render(<ProjectVerificationView projectId="proj_1" data={MOCK_DATA} />)
 
-    // Switch to Verified tab
-    fireEvent.click(screen.getByRole('button', { name: /Verified/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Filter' }))
+    fireEvent.change(screen.getByLabelText('Verification status'), {
+      target: { value: 'verified' },
+    })
     expect(
       screen.getByText('Must support OAuth2 refresh tokens')
     ).toBeInTheDocument()
     expect(screen.queryByText('Jest auth test suite')).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Remove status filter' })
+    ).toBeInTheDocument()
 
-    // Switch to Failed tab
-    fireEvent.click(screen.getByRole('button', { name: /Failed/ }))
+    fireEvent.change(screen.getByLabelText('Verification status'), {
+      target: { value: 'failed' },
+    })
     expect(screen.getAllByText('Jest auth test suite').length).toBeGreaterThan(
       0
     )

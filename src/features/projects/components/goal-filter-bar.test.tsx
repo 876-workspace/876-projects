@@ -1,10 +1,38 @@
 /** @vitest-environment jsdom */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { Project } from '@876/projects/contracts'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ReactNode } from 'react'
 
-import { GoalFilterBar } from './goal-filter-bar.js'
 import type { GoalFilterStatus } from '../goal-filters.js'
+
+const mocks = vi.hoisted(() => ({
+  push: vi.fn(),
+  search: '',
+}))
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: mocks.push, replace: vi.fn(), refresh: vi.fn() }),
+  usePathname: () => '/goals',
+  useSearchParams: () => new URLSearchParams(mocks.search),
+}))
+
+vi.mock('next/link', () => ({
+  default: ({
+    href,
+    children,
+    ...rest
+  }: {
+    href: string
+    children: ReactNode
+  }) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+}))
+
+const { GoalFilterBar } = await import('./goal-filter-bar.js')
 
 function makeProject(overrides: Partial<Project> = {}): Project {
   return {
@@ -58,36 +86,43 @@ function renderBar({
   )
 }
 
+beforeEach(() => {
+  vi.clearAllMocks()
+  mocks.search = ''
+})
+
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
 })
 
 describe('GoalFilterBar', () => {
-  it('shows the current filters and no Apply button', () => {
+  it('shows the single Filter button, ViewHeading views, and no Apply button', () => {
     renderBar({ project: 'prj_1', status: 'active' })
 
-    expect(screen.getByLabelText('Project')).toHaveValue('prj_1')
+    expect(screen.getByRole('button', { name: /Filter.*1/ })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Active' })).toHaveAttribute(
       'aria-current',
       'true'
     )
     expect(screen.queryByRole('button', { name: 'Apply' })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: /Filter/ }))
+    expect(screen.getByLabelText('Project')).toHaveValue('prj_1')
   })
 
-  it('submits the form when the project filter changes', () => {
-    const requestSubmit = vi.spyOn(HTMLFormElement.prototype, 'requestSubmit')
+  it('navigates when the project filter changes inside the Filter menu', () => {
     renderBar()
 
+    fireEvent.click(screen.getByRole('button', { name: 'Filter' }))
     fireEvent.change(screen.getByLabelText('Project'), {
       target: { value: 'prj_1' },
     })
 
-    expect(requestSubmit).toHaveBeenCalledTimes(1)
-    expect(requestSubmit.mock.instances[0]).toBe(document.querySelector('form'))
+    expect(mocks.push).toHaveBeenCalledWith('/goals?project=prj_1')
   })
 
-  it('links status segments that preserve the project filter', () => {
+  it('links view options that preserve the project filter', () => {
     renderBar({ project: 'prj_1', status: 'active' })
 
     expect(screen.getByRole('link', { name: 'Completed' })).toHaveAttribute(
@@ -100,22 +135,14 @@ describe('GoalFilterBar', () => {
     )
   })
 
-  it('submits the changed controls to the goals route', () => {
-    renderBar({ project: 'prj_1' })
-
-    expect(document.querySelector('form')).toHaveAttribute('action', '/goals')
-    expect(
-      screen.getByLabelText('Project').querySelector('option[value="prj_1"]')
-    ).toHaveTextContent('Alpha Redesign')
-  })
-
-  it('offers Reset only while a filter is applied', () => {
+  it('renders an active chip and Clear all only while a filter is applied', () => {
     const { unmount } = renderBar()
-    expect(screen.queryByRole('link', { name: 'Reset' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Clear all' })).toBeNull()
     unmount()
 
     renderBar({ project: 'prj_1' })
-    expect(screen.getByRole('link', { name: 'Reset' })).toHaveAttribute(
+    expect(screen.getByText('Alpha Redesign')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Clear all' })).toHaveAttribute(
       'href',
       '/goals'
     )

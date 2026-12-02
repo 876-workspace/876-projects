@@ -3,8 +3,13 @@ import type {
   SoftwareCatalogTree,
   SoftwareCatalogTreeEntry,
 } from '@876/projects/contracts'
-import { ProjectsEmptyState } from '@/design-system/surfaces/projects-empty-state'
 import { coverageWords } from '../module-words'
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from '@/design-system/data/empty'
 
 type Node = { entry: SoftwareCatalogTreeEntry; children: Node[] }
 
@@ -83,10 +88,14 @@ export function SoftwareTree({
   )
   if (entries.length === 0)
     return (
-      <ProjectsEmptyState
-        title="No software described yet"
-        description="Modules appear here after the first sync from the code."
-      />
+      <Empty>
+        <EmptyHeader>
+          <EmptyTitle>No software described yet</EmptyTitle>
+          <EmptyDescription>
+            Modules appear here after the first sync from the code.
+          </EmptyDescription>
+        </EmptyHeader>
+      </Empty>
     )
   const base = `/projects/${encodeURIComponent(projectId)}`
   return (

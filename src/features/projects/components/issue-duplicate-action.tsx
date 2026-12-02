@@ -5,16 +5,7 @@ import { useRef, useState, type RefObject } from 'react'
 import type { Issue } from '@876/projects/contracts'
 
 import { toast } from '@/components/ui/components/sonner'
-import {
-  ProjectsDialog,
-  ProjectsDialogContent,
-  ProjectsDialogDescription,
-  ProjectsDialogHeader,
-  ProjectsDialogTitle,
-} from '@/design-system/overlays/projects-dialog'
-import { projectsButtonClass } from '@/design-system/primitives/projects-button'
-import { ProjectsMenuItem } from '@/design-system/primitives/projects-menu'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { buttonVariants } from '@/design-system/primitives/button'
 import { issuesClient } from '@/lib/client'
 
 import {
@@ -23,6 +14,15 @@ import {
   recordIssueRevision,
 } from './issue-property-mutation.js'
 import { WorkItemCombobox } from './work-item-combobox.js'
+import { DropdownMenuItem } from '@/design-system/overlays/dropdown-menu'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/design-system/overlays/dialog'
+import { Callout } from '@/design-system/data/callout'
 
 type Props = {
   issue: Pick<Issue, 'id' | 'identifier' | 'projectId' | 'revision'>
@@ -84,21 +84,21 @@ export function IssueDuplicateAction({
     <>
       {showTrigger ? (
         variant === 'menu-item' ? (
-          <ProjectsMenuItem onClick={() => setOpen(true)}>
+          <DropdownMenuItem onClick={() => setOpen(true)}>
             Mark as duplicate…
-          </ProjectsMenuItem>
+          </DropdownMenuItem>
         ) : (
           <button
             ref={triggerRef}
             type="button"
-            className={projectsButtonClass('ghost', 'sm')}
+            className={buttonVariants({ variant: 'ghost', size: 'sm' })}
             onClick={() => setOpen(true)}
           >
             Mark as duplicate…
           </button>
         )
       ) : null}
-      <ProjectsDialog
+      <Dialog
         open={open}
         onOpenChange={(next) => {
           if (!next) {
@@ -107,19 +107,22 @@ export function IssueDuplicateAction({
           }
         }}
       >
-        <ProjectsDialogContent finalFocus={returnFocusRef ?? triggerRef}>
-          <ProjectsDialogHeader>
-            <ProjectsDialogTitle>Mark as duplicate</ProjectsDialogTitle>
-            <ProjectsDialogDescription>
+        <DialogContent finalFocus={returnFocusRef ?? triggerRef}>
+          <DialogHeader>
+            <DialogTitle>Mark as duplicate</DialogTitle>
+            <DialogDescription>
               Pick the issue that should remain canonical. This issue keeps its
               history and moves to a canceled state when the workspace has one.
-            </ProjectsDialogDescription>
-          </ProjectsDialogHeader>
+            </DialogDescription>
+          </DialogHeader>
           {error ? (
-            <ProjectsNotice
-              title="The issue could not be marked as duplicate"
-              description={error}
-            />
+            <Callout
+              tone="negative"
+              role="alert"
+              label="The issue could not be marked as duplicate"
+            >
+              {error}
+            </Callout>
           ) : null}
           <WorkItemCombobox
             projectId={issue.projectId}
@@ -129,8 +132,8 @@ export function IssueDuplicateAction({
             placeholder="Search for the canonical issue…"
             onSelect={(item) => void markDuplicate(item.identifier)}
           />
-        </ProjectsDialogContent>
-      </ProjectsDialog>
+        </DialogContent>
+      </Dialog>
     </>
   )
 }

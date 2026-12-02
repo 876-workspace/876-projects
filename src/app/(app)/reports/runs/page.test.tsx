@@ -6,6 +6,10 @@ const mocks = vi.hoisted(() => ({
   context: vi.fn(),
   data: vi.fn(),
 }))
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+}))
 vi.mock('@/lib/auth/require-projects-context', () => ({
   requireAppAccess: mocks.access,
   requireProjectsContext: mocks.context,
@@ -16,10 +20,17 @@ vi.mock('@/features/delivery/components/report-library-data', () => ({
     return <div>Delivery evidence</div>
   },
 }))
-const { default: Page } = await import('./page.js')
 vi.mock('@/features/delivery/components/report-library-filters', () => ({
-  ReportLibraryFilters: () => <div>Filters</div>,
+  ReportLibraryFilters: () => (
+    <div>
+      <h1>Run reports</h1>
+      <div>Filters</div>
+    </div>
+  ),
 }))
+
+const { default: Page } = await import('./page.js')
+
 const props = {
   searchParams: Promise.resolve({}),
 }
@@ -51,6 +62,7 @@ describe('Delivery Report route', () => {
       '/reports'
     )
   })
+
   it('does not resolve data after access is denied', async () => {
     const redirect = new Error('Test redirect sentinel')
     mocks.access.mockRejectedValue(redirect)

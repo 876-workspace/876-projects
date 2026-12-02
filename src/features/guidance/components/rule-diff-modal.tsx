@@ -1,21 +1,20 @@
 'use client'
 
 import { useState } from 'react'
-
-import {
-  ProjectsDialog,
-  ProjectsDialogContent,
-  ProjectsDialogFooter,
-  ProjectsDialogHeader,
-  ProjectsDialogTitle,
-} from '@/design-system/overlays/projects-dialog'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { cn } from '@/lib/utils'
 
 import { computeLineDiff } from '../line-diff'
 import { KEEP_VERSION_COMMAND } from '../shared-rules-utils'
 import type { RepositoryRuleStatus, SharedRuleItem } from '../types'
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/design-system/overlays/dialog'
+import { Button } from '@/design-system/primitives/button'
+import { Callout } from '@/design-system/data/callout'
 
 type RuleDiffModalProps = {
   rule: SharedRuleItem | null
@@ -81,8 +80,7 @@ export function RuleDiffModal({
       }
 
       const revisionNumber =
-        payload?.data?.revisionNumber ??
-        payload?.data?.revision?.revisionNumber
+        payload?.data?.revisionNumber ?? payload?.data?.revision?.revisionNumber
       setProposedMessage(
         revisionNumber != null
           ? `Sent your edit of ${rule.slug} as draft revision ${revisionNumber}. A maintainer publishes it in 876 Projects.`
@@ -96,23 +94,23 @@ export function RuleDiffModal({
   }
 
   return (
-    <ProjectsDialog open onOpenChange={onOpenChange}>
-      <ProjectsDialogContent className="sm:max-w-2xl">
-        <ProjectsDialogHeader>
-          <ProjectsDialogTitle>
+    <Dialog open onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>
             {rule.slug} in {activeStatus.repositoryName}
-          </ProjectsDialogTitle>
-        </ProjectsDialogHeader>
+          </DialogTitle>
+        </DialogHeader>
 
         {statuses.length > 1 ? (
           <div className="flex flex-wrap gap-1.5" role="tablist">
             {statuses.map((status) => (
-              <ProjectsButton
+              <Button
                 key={status.repositoryId}
                 size="sm"
                 variant={
                   status.repositoryId === activeStatus.repositoryId
-                    ? 'primary'
+                    ? 'default'
                     : 'outline'
                 }
                 onClick={() => {
@@ -122,21 +120,21 @@ export function RuleDiffModal({
                 }}
               >
                 {status.repositoryName}
-              </ProjectsButton>
+              </Button>
             ))}
           </div>
         ) : null}
 
         {error ? (
-          <ProjectsNotice title="Could not propose edit" description={error} />
+          <Callout tone="negative" role="alert" label="Could not propose edit">
+            {error}
+          </Callout>
         ) : null}
 
         {proposedMessage ? (
-          <ProjectsNotice
-            tone="info"
-            title="Draft revision proposed"
-            description={proposedMessage}
-          />
+          <Callout tone="info" role="status" label="Draft revision proposed">
+            {proposedMessage}
+          </Callout>
         ) : null}
 
         {showSyncCommand ? (
@@ -168,10 +166,10 @@ export function RuleDiffModal({
                     line.type === 'added' && 'bg-good-soft text-good'
                   )}
                 >
-                  <span className="text-fg-subtle w-7 shrink-0 text-right select-none">
+                  <span className="text-fg-muted w-7 shrink-0 text-right select-none">
                     {line.oldLineNumber ?? ''}
                   </span>
-                  <span className="text-fg-subtle w-7 shrink-0 text-right select-none">
+                  <span className="text-fg-muted w-7 shrink-0 text-right select-none">
                     {line.newLineNumber ?? ''}
                   </span>
                   <span className="w-3 shrink-0 select-none">
@@ -190,24 +188,17 @@ export function RuleDiffModal({
           )}
         </div>
 
-        <ProjectsDialogFooter className="flex-wrap">
-          <ProjectsButton
-            variant="secondary"
-            onClick={() => setShowSyncCommand(true)}
-          >
+        <DialogFooter className="flex-wrap">
+          <Button variant="secondary" onClick={() => setShowSyncCommand(true)}>
             Keep 876 version (sync)
-          </ProjectsButton>
+          </Button>
           {canEdit ? (
-            <ProjectsButton
-              variant="primary"
-              onClick={handleProposeUpstream}
-              disabled={submitting}
-            >
+            <Button onClick={handleProposeUpstream} disabled={submitting}>
               {submitting ? 'Proposing…' : 'Propose this edit'}
-            </ProjectsButton>
+            </Button>
           ) : null}
-        </ProjectsDialogFooter>
-      </ProjectsDialogContent>
-    </ProjectsDialog>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }

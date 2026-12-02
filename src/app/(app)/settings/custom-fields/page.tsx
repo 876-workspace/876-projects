@@ -4,7 +4,11 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
+import {
+  PageDescription,
+  PageHeader,
+  PageTitle,
+} from '@/design-system/layout/page'
 
 export const metadata = { title: 'Custom fields' }
 
@@ -17,10 +21,12 @@ export default async function CustomFieldsPage() {
   ])
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <ProjectsPageHeader
-        title="Custom fields"
-        description="Capture the details that matter to your workspace."
-      />
+      <PageHeader>
+        <PageTitle>Custom fields</PageTitle>
+        <PageDescription>
+          Capture the details that matter to your workspace.
+        </PageDescription>
+      </PageHeader>
       <WorkStructureSettings
         kind="custom-fields"
         items={fields.data?.data ?? []}

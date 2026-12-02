@@ -4,15 +4,20 @@ import type { ClientAppError } from '@876/projects/shared/core/client/index'
 import { useState, type FormEvent } from 'react'
 
 import { integrationClientsClient } from '@/lib/client'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsFieldLabel } from '@/design-system/primitives/projects-field-label'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { ProjectsOneTimeSecret } from '../../../_components/one-time-secret.js'
 
 import { ProjectsIntegrationScopePicker } from './integration-scope-picker.js'
+import { Button, buttonVariants } from '@/design-system/primitives/button'
+import { Callout } from '@/design-system/data/callout'
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
+import { Label } from '@/design-system/forms/label'
+import { Input } from '@/design-system/forms/input'
+import Link from 'next/link'
 
 export function IntegrationCreateForm() {
   const [pending, setPending] = useState(false)
@@ -57,9 +62,12 @@ export function IntegrationCreateForm() {
         </p>
         <ProjectsOneTimeSecret secret={secret} />
         <div>
-          <ProjectsButton variant="secondary" href="/settings/integrations">
+          <Link
+            href={'/settings/integrations'}
+            className={buttonVariants({ variant: 'secondary' })}
+          >
             Back to integrations
-          </ProjectsButton>
+          </Link>
         </div>
       </div>
     )
@@ -68,35 +76,41 @@ export function IntegrationCreateForm() {
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
       {error ? (
-        <ProjectsNotice
-          title="Client not created"
-          description={error.message}
-        />
+        <Callout tone="negative" role="alert" label="Client not created">
+          {error.message}
+        </Callout>
       ) : null}
-      <ProjectsCard className="flex flex-col gap-4">
-        <ProjectsSectionHeading title="Client" />
-        <div>
-          <ProjectsFieldLabel htmlFor="integration-client-name">
-            Name
-          </ProjectsFieldLabel>
-          <ProjectsInput
-            id="integration-client-name"
-            name="name"
-            maxLength={120}
-            placeholder="CI sync"
-            autoComplete="off"
-          />
-        </div>
-        <ProjectsIntegrationScopePicker />
-        <div className="flex items-center gap-2">
-          <ProjectsButton type="submit" disabled={pending}>
-            {pending ? 'Creating…' : 'Create client'}
-          </ProjectsButton>
-          <ProjectsButton variant="secondary" href="/settings/integrations">
-            Cancel
-          </ProjectsButton>
-        </div>
-      </ProjectsCard>
+      <Card>
+        <CardHeader>
+          <CardTitle role="heading" aria-level={2}>
+            Client
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          <div>
+            <Label htmlFor="integration-client-name">Name</Label>
+            <Input
+              id="integration-client-name"
+              name="name"
+              maxLength={120}
+              placeholder="CI sync"
+              autoComplete="off"
+            />
+          </div>
+          <ProjectsIntegrationScopePicker />
+          <div className="flex items-center gap-2">
+            <Button type="submit" disabled={pending}>
+              {pending ? 'Creating…' : 'Create client'}
+            </Button>
+            <Link
+              href={'/settings/integrations'}
+              className={buttonVariants({ variant: 'secondary' })}
+            >
+              Cancel
+            </Link>
+          </div>
+        </CardContent>
+      </Card>
     </form>
   )
 }

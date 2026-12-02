@@ -1,6 +1,6 @@
 import { projects } from '@/lib/clients/projects'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { BillingForm } from './billing-form.js'
+import { Callout } from '@/design-system/data/callout'
 
 export async function BillingData({
   orgId,
@@ -18,19 +18,25 @@ export async function BillingData({
     billingResult.error.code !== 'projects/project-billing-not-found'
   )
     return (
-      <ProjectsNotice
-        title="Billing settings could not be loaded"
-        description={billingResult.error.message}
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="Billing settings could not be loaded"
+      >
+        {billingResult.error.message}
+      </Callout>
     )
 
   return (
     <div className="flex flex-col gap-4">
       {billingResult.error ? (
-        <ProjectsNotice
-          title="No billing configuration was found"
-          description={billingResult.error.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="No billing configuration was found"
+        >
+          {billingResult.error.message}
+        </Callout>
       ) : null}
       <BillingForm projectId={decoded} billing={billingResult.data ?? null} />
     </div>

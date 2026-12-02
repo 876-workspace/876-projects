@@ -4,8 +4,9 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { serviceNotificationToUi } from '@/lib/notification-mappers'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { Callout } from '@/design-system/data/callout'
+import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { Page } from '@/design-system/layout/page'
 
 import { NotificationsManager } from './_components/notifications-manager.js'
 
@@ -24,19 +25,22 @@ export default async function NotificationsPage() {
   const result = await projects.notifications.list(orgId, userId)
 
   return (
-    <div className="projects-page min-w-0">
-      <ProjectsPageHeader title="Notifications" />
+    <Page>
+      <ResourceToolbar title="Notifications" />
       {result.error ? (
-        <ProjectsNotice
-          title="Notifications could not be loaded"
-          description={result.error.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Notifications could not be loaded"
+        >
+          {result.error.message}
+        </Callout>
       ) : (
         <NotificationsManager
           initial={(result.data?.data ?? []).map(serviceNotificationToUi)}
           hrefFor={SUBJECT_HREFS}
         />
       )}
-    </div>
+    </Page>
   )
 }

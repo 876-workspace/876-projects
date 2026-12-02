@@ -47,12 +47,10 @@ describe('CapacityTable', () => {
   it('confines the table to an independent horizontal scroll region', () => {
     render(<CapacityTable rows={[row()]} />)
 
-    // The table card content region owns horizontal scrolling (overflow-x
-    // via .projects-table-card-content), so the table must render inside it.
+    // Console's Table container (.ds-table-wrap) owns horizontal scrolling, so
+    // the table must render inside it.
     expect(
-      screen
-        .getByRole('table')
-        .closest('.projects-table-card-content')
+      screen.getByRole('table').closest('.ds-table-wrap')
     ).toBeInTheDocument()
   })
 })

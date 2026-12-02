@@ -42,15 +42,20 @@ describe('DecisionLog', () => {
     )
   })
 
-  it('filters by status', () => {
+  it('filters by status via the single Filter menu and displays an active chip', () => {
     render(<DecisionLog projectId="prj_1" decisions={decisions} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Filter' }))
     fireEvent.click(screen.getByLabelText('Proposed'))
     expect(screen.getByText('Use cron')).toBeVisible()
     expect(screen.queryByText('Use queues')).toBeNull()
+    expect(
+      screen.getByRole('button', { name: 'Remove status filter' })
+    ).toBeInTheDocument()
   })
 
-  it('filters by plan', () => {
+  it('filters by plan via the single Filter menu', () => {
     render(<DecisionLog projectId="prj_1" decisions={decisions} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Filter' }))
     fireEvent.change(screen.getByLabelText('Plan'), {
       target: { value: 'pl_2' },
     })

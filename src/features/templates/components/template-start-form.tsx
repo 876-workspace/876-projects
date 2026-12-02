@@ -4,11 +4,15 @@ import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 
 import { formatDateInput, parseDateInput } from '@/lib/date-input'
-import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
+import { FormRow } from '@/design-system/forms/form-row'
+import { Input } from '@/design-system/forms/input'
+import { Button } from '@/design-system/primitives/button'
 
 /**
  * The start date the preview is rendered for.
@@ -40,27 +44,33 @@ export function TemplateStartForm({
       className="flex max-w-3xl flex-col gap-5"
       aria-label="Preview"
     >
-      <ProjectsCard className="flex flex-col gap-5">
-        <ProjectsSectionHeading title="Preview" />
-        <ProjectsFormRow
-          label="Start date"
-          htmlFor="template-start"
-          required
-          hint="The template stores offsets in days, so every date it produces is measured from here."
-        >
-          <ProjectsInput
-            id="template-start"
-            type="date"
-            value={value}
-            onChange={(event) => setValue(event.target.value)}
-            className="w-full sm:w-56"
-          />
-        </ProjectsFormRow>
+      <Card>
+        <CardHeader>
+          <CardTitle role="heading" aria-level={2}>
+            Preview
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-5">
+          <FormRow
+            label="Start date"
+            htmlFor="template-start"
+            required
+            hint="The template stores offsets in days, so every date it produces is measured from here."
+          >
+            <Input
+              id="template-start"
+              type="date"
+              value={value}
+              onChange={(event) => setValue(event.target.value)}
+              className="w-full sm:w-56"
+            />
+          </FormRow>
 
-        <div className="flex justify-end">
-          <ProjectsButton type="submit">Preview</ProjectsButton>
-        </div>
-      </ProjectsCard>
+          <div className="flex justify-end">
+            <Button type="submit">Preview</Button>
+          </div>
+        </CardContent>
+      </Card>
     </form>
   )
 }

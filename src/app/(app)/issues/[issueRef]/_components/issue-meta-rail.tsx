@@ -15,7 +15,8 @@ import { IssueDuplicateAction } from '@/features/projects/components/issue-dupli
 import { IssueParentControl } from '@/features/projects/components/issue-parent-control'
 import { useId, type ReactNode } from 'react'
 
-import { FactRail, FactRow } from '@/design-system/layout/detail-fact-rail'
+import { Card, CardContent } from '@/design-system/data/card'
+import { FactList, FactRow } from '@/design-system/data/fact-row'
 
 function formatCustomFieldValue(
   value: Issue['customFields'][number]['value']
@@ -92,7 +93,7 @@ export function IssueMetaRail({
     <span className="flex min-w-0 items-center justify-end gap-2">
       <span
         aria-hidden="true"
-        className="bg-surface-2 text-fg-muted inline-flex size-5 shrink-0 items-center justify-center rounded-full text-[9px] font-semibold"
+        className="bg-filled text-fg-muted inline-flex size-5 shrink-0 items-center justify-center rounded-full text-[9px] font-semibold"
       >
         {initials(assigneeName)}
       </span>
@@ -254,7 +255,7 @@ export function IssueMetaRail({
           {issue.labels.map((label) => (
             <span
               key={label.id}
-              className="text-fg-muted text-tiny inline-flex items-center gap-1"
+              className="text-fg-muted text-caption inline-flex items-center gap-1"
             >
               <span
                 aria-hidden="true"
@@ -288,19 +289,26 @@ export function IssueMetaRail({
     <section data-issue-details-card aria-labelledby={titleId}>
       <h2
         id={titleId}
-        className="text-fg-muted text-tiny mb-2 px-1 font-medium"
+        className="text-fg-muted text-caption mb-2 px-1 font-medium"
       >
         Details
       </h2>
-      <FactRail>
-        <dl>
-          {rows.map(([label, value]) => (
-            <FactRow key={label} label={label}>
-              {value}
-            </FactRow>
-          ))}
-        </dl>
-      </FactRail>
+      <aside className="min-w-0 lg:sticky lg:top-6 lg:w-[300px] lg:shrink-0 lg:self-start">
+        <Card className="py-2">
+          <CardContent>
+            <FactList>
+              {rows.map(([label, value]) => (
+                <FactRow
+                  key={label}
+                  label={label}
+                  value={value}
+                  className="min-h-10"
+                />
+              ))}
+            </FactList>
+          </CardContent>
+        </Card>
+      </aside>
     </section>
   )
 }

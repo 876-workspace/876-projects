@@ -25,7 +25,7 @@ describe('IssueStatusBadge', () => {
       <IssueStatusBadge
         status="done"
         showDot={false}
-        dotColor="var(--projects-violet)"
+        dotColor="var(--console-violet)"
       />
     )
     const hiddenDotBadge = screen.getByText('Done')
@@ -44,14 +44,14 @@ describe('IssueStatusBadge', () => {
       <IssueStatusBadge
         status="todo"
         showDot
-        dotColor="var(--projects-violet)"
+        dotColor="var(--console-violet)"
       />
     )
     const customDotBadge = screen.getByText('Todo')
     expect(customDotBadge).toHaveAttribute('data-variant', 'outline')
     expect(customDotBadge).not.toHaveAttribute('data-dot', 'false')
     expect(customDotBadge.style.getPropertyValue('--tone')).toBe(
-      'var(--projects-violet)'
+      'var(--console-violet)'
     )
   })
 

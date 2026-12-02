@@ -6,14 +6,19 @@ import { useState, type FormEvent } from 'react'
 
 import { webhookEndpointsClient } from '@/lib/client'
 import { generateWebhookSecret } from '@/lib/integration-mappers'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsFieldLabel } from '@/design-system/primitives/projects-field-label'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { ProjectsOneTimeSecret } from '../../../../_components/one-time-secret.js'
 import { ProjectsWebhookEventPicker } from '../../../_components/webhook-event-picker.js'
+import { Callout } from '@/design-system/data/callout'
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
+import { Label } from '@/design-system/forms/label'
+import { Input } from '@/design-system/forms/input'
+import { Button, buttonVariants } from '@/design-system/primitives/button'
+import Link from 'next/link'
 
 type Props = {
   endpointId: string
@@ -94,80 +99,89 @@ export function WebhookEditForm({
     <div className="flex flex-col gap-8">
       <form onSubmit={onSubmit} className="flex flex-col gap-4">
         {error ? (
-          <ProjectsNotice
-            title="Endpoint not updated"
-            description={error.message}
-          />
+          <Callout tone="negative" role="alert" label="Endpoint not updated">
+            {error.message}
+          </Callout>
         ) : null}
         {saved ? (
           <p role="status" className="text-good text-small font-medium">
             Endpoint saved.
           </p>
         ) : null}
-        <ProjectsCard>
-          <ProjectsSectionHeading title="Endpoint" />
-          <div>
-            <ProjectsFieldLabel htmlFor="webhook-edit-url">
-              URL
-            </ProjectsFieldLabel>
-            <ProjectsInput
-              id="webhook-edit-url"
-              name="url"
-              inputMode="url"
-              defaultValue={initialUrl}
-              autoComplete="off"
+        <Card>
+          <CardHeader>
+            <CardTitle role="heading" aria-level={2}>
+              Endpoint
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div>
+              <Label htmlFor="webhook-edit-url">URL</Label>
+              <Input
+                id="webhook-edit-url"
+                name="url"
+                inputMode="url"
+                defaultValue={initialUrl}
+                autoComplete="off"
+              />
+            </div>
+            <ProjectsWebhookEventPicker
+              options={eventOptions}
+              defaultSelected={initialEventTypes}
             />
-          </div>
-          <ProjectsWebhookEventPicker
-            options={eventOptions}
-            defaultSelected={initialEventTypes}
-          />
-          <label
-            htmlFor="webhook-edit-enabled"
-            className="text-fg text-caption flex w-fit cursor-pointer items-center gap-2 font-medium"
-          >
-            <input
-              id="webhook-edit-enabled"
-              name="enabled"
-              type="checkbox"
-              defaultChecked={initialEnabled}
-              className="border-line-strong accent-primary size-4 cursor-pointer rounded"
-            />
-            Enabled
-          </label>
-          <div className="flex items-center gap-2">
-            <ProjectsButton type="submit" disabled={pending}>
-              {pending ? 'Saving…' : 'Save endpoint'}
-            </ProjectsButton>
-            <ProjectsButton
-              variant="secondary"
-              href={`/settings/webhooks/${encodeURIComponent(endpointId)}`}
+            <label
+              htmlFor="webhook-edit-enabled"
+              className="text-fg text-caption flex w-fit cursor-pointer items-center gap-2 font-medium"
             >
-              Cancel
-            </ProjectsButton>
-          </div>
-        </ProjectsCard>
+              <input
+                id="webhook-edit-enabled"
+                name="enabled"
+                type="checkbox"
+                defaultChecked={initialEnabled}
+                className="border-line-strong accent-primary size-4 cursor-pointer rounded"
+              />
+              Enabled
+            </label>
+            <div className="flex items-center gap-2">
+              <Button type="submit" disabled={pending}>
+                {pending ? 'Saving…' : 'Save endpoint'}
+              </Button>
+              <Link
+                href={`/settings/webhooks/${encodeURIComponent(endpointId)}`}
+                className={buttonVariants({ variant: 'secondary' })}
+              >
+                Cancel
+              </Link>
+            </div>
+          </CardContent>
+        </Card>
       </form>
-      <ProjectsCard className="flex flex-col gap-3">
-        <ProjectsSectionHeading title="Signing secret" />
-        <p className="text-fg-muted text-small">
-          Rotation replaces the signing secret immediately. The new value is
-          shown once — update the receiver before rotating.
-        </p>
-        <div>
-          <ProjectsButton
-            type="button"
-            variant="secondary"
-            disabled={pending}
-            onClick={() => void onRotate()}
-          >
-            {pending ? 'Rotating…' : 'Rotate secret'}
-          </ProjectsButton>
-        </div>
-        {rotatedSecret !== null ? (
-          <ProjectsOneTimeSecret secret={rotatedSecret} />
-        ) : null}
-      </ProjectsCard>
+      <Card>
+        <CardHeader>
+          <CardTitle role="heading" aria-level={2}>
+            Signing secret
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3">
+          <p className="text-fg-muted text-small">
+            Rotation replaces the signing secret immediately. The new value is
+            shown once — update the receiver before rotating.
+          </p>
+          <div>
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={pending}
+              onClick={() => void onRotate()}
+            >
+              {pending ? 'Rotating…' : 'Rotate secret'}
+            </Button>
+          </div>
+          {rotatedSecret !== null ? (
+            <ProjectsOneTimeSecret secret={rotatedSecret} />
+          ) : null}
+        </CardContent>
+      </Card>
     </div>
   )
 }

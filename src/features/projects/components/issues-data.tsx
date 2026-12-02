@@ -14,11 +14,10 @@ import { loadWorkflowStateOptions } from '@/features/projects/workflow-state-opt
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
-import { IssuesTable } from '@/design-system/data/issues-table'
-import { ProjectsPagination } from '@/design-system/data/projects-pagination'
-import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { IssuesCollectionView } from './issues-grid-controls'
+import { DataTablePagination } from '@/design-system/data/data-table-pagination'
 import type { IssueGroupBy } from '@/types/issues'
+import { Callout } from '@/design-system/data/callout'
 
 export async function IssuesData({
   query,
@@ -47,14 +46,17 @@ export async function IssuesData({
     result.error ?? members.error ?? stateOptions.error ?? labels.error
   if (result.error)
     return (
-      <ProjectsNotice
-        title={
+      <Callout
+        tone="negative"
+        role="alert"
+        label={
           result.error.code === 'projects/forbidden'
             ? 'You do not have access to these issues'
             : 'Issues could not be loaded'
         }
-        description={result.error.message}
-      />
+      >
+        {result.error.message}
+      </Callout>
     )
   const filtered = Boolean(
     query.q || query.status || query.priority || query.assignee || query.creator
@@ -116,68 +118,48 @@ export async function IssuesData({
     <IssueSelectionProvider visibleIds={rows.map((issue) => issue.id)}>
       <div className="flex flex-col gap-3">
         {loadError ? (
-          <ProjectsNotice
-            title="Some issue data could not be loaded"
-            description={loadError.message}
-          />
+          <Callout
+            tone="negative"
+            role="alert"
+            label="Some issue data could not be loaded"
+          >
+            {loadError.message}
+          </Callout>
         ) : null}
-        {groupBy === 'none' || groups.length === 0 ? (
-          <>
-            <IssuesTable
-              issues={groupBy === 'none' ? rows : []}
-              issuesHref="/issues"
-              properties={ungroupedProperties}
-              userLabels={members.labels}
-              selectable={rows.length > 0}
-              actions={actions}
-              densityKey="issues"
-              constantNote={
-                singleFilteredStatus && rows.length >= 2
-                  ? `Every issue is ${singleFilteredStatus}.`
-                  : undefined
+        <IssuesCollectionView
+          rows={rows}
+          groups={groups}
+          groupBy={groupBy}
+          display={display}
+          ungroupedProperties={ungroupedProperties}
+          groupedProperties={groupedProperties}
+          userLabels={members.labels}
+          actions={actions}
+          constantNote={
+            singleFilteredStatus && rows.length >= 2
+              ? `Every issue is ${singleFilteredStatus}.`
+              : undefined
+          }
+          emptyTitle={filtered ? 'No matching issues' : 'No issues yet'}
+          emptyDescription={
+            filtered
+              ? 'Try adjusting the filters.'
+              : 'Create an issue to track a problem, request, or investigation.'
+          }
+          pagination={
+            <DataTablePagination
+              countLabel={
+                groupBy === 'none' || groups.length > 0
+                  ? countLabel
+                  : '0 issues in this view'
               }
-              emptyTitle={filtered ? 'No matching issues' : 'No issues yet'}
-              emptyDescription={
-                filtered
-                  ? 'Try adjusting the filters.'
-                  : 'Create an issue to track a problem, request, or investigation.'
-              }
+              previousHref={previousHref}
+              nextHref={nextHref}
+              previousLabel="First page"
+              nextLabel="Next page"
             />
-          </>
-        ) : (
-          <div className="flex flex-col gap-5">
-            {groups.map((group) => (
-              <section key={group.key} aria-label={group.label}>
-                <ProjectsSectionHeading
-                  title={group.label}
-                  detail={`${group.issues.length} ${group.issues.length === 1 ? 'issue' : 'issues'}`}
-                />
-                <IssuesTable
-                  issues={group.issues}
-                  issuesHref="/issues"
-                  properties={groupedProperties}
-                  userLabels={members.labels}
-                  selectable
-                  actions={actions}
-                  densityKey="issues"
-                />
-              </section>
-            ))}
-          </div>
-        )}
-        <div className="border-divider border-t px-4 pt-3 pb-1">
-          <ProjectsPagination
-            countLabel={
-              groupBy === 'none' || groups.length > 0
-                ? countLabel
-                : '0 issues in this view'
-            }
-            previousHref={previousHref}
-            nextHref={nextHref}
-            previousLabel="First page"
-            nextLabel="Next page"
-          />
-        </div>
+          }
+        />
         <IssueSelectionBar>
           <IssueBulkActions
             issues={rows}

@@ -1,9 +1,6 @@
 import Link from 'next/link'
 import type { DocsPageDetail, DocsSetMenu } from '@876/projects/contracts'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
-import { ProjectsEmptyState } from '@/design-system/surfaces/projects-empty-state'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
 
 import {
   catalogHasPages,
@@ -12,10 +9,7 @@ import {
 } from '../docs-catalog.js'
 import { docsPageHref } from '../docs-tree.js'
 import { loadDocsCatalog, loadHiddenDocsPageIds } from '../docs-unit-data.js'
-import {
-  buildDocsPageView,
-  type DocsPanelExample,
-} from '../docs-page-view.js'
+import { buildDocsPageView, type DocsPanelExample } from '../docs-page-view.js'
 import { docsTieredTocEntries } from '../docs-tiers.js'
 import type { DocsCodeExample, DocsUnitMeta } from '../docs-units.js'
 import { extractPageMarkdocAsideExamples } from '../markdoc/extract-examples.js'
@@ -23,6 +17,15 @@ import { DocsFollowingCodePanel } from './docs-code-panel.js'
 import { DocsProjectBlock } from './docs-project-block.js'
 import { docsGeneratedCodeExamples } from './docs-reference.js'
 import { DocsTocNav } from './docs-toc.js'
+import { Callout } from '@/design-system/data/callout'
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from '@/design-system/data/empty'
+import { buttonVariants } from '@/design-system/primitives/button'
 
 export { DocsDetail } from './docs-detail.js'
 
@@ -47,24 +50,30 @@ export async function DocsHomeData({
   const result = await loadDocsCatalog(orgId, projectId)
   if (result.error || !result.data)
     return (
-      <ProjectsNotice
-        title="Docs are unavailable"
-        description={result.error?.message ?? 'Please try again.'}
-      />
+      <Callout tone="negative" role="alert" label="Docs are unavailable">
+        {result.error?.message ?? 'Please try again.'}
+      </Callout>
     )
   if (!catalogHasPages(result.data))
     return (
-      <ProjectsEmptyState
-        title="No documentation yet"
-        description="Docs build up as work is done on this project."
-        action={
-          canMaintain ? (
-            <ProjectsButton href={`${base}/new`} variant="secondary">
+      <Empty>
+        <EmptyHeader>
+          <EmptyTitle>No documentation yet</EmptyTitle>
+          <EmptyDescription>
+            Docs build up as work is done on this project.
+          </EmptyDescription>
+        </EmptyHeader>
+        <EmptyContent>
+          {canMaintain ? (
+            <Link
+              href={`${base}/new`}
+              className={buttonVariants({ variant: 'secondary' })}
+            >
               Create page
-            </ProjectsButton>
-          ) : null
-        }
-      />
+            </Link>
+          ) : null}
+        </EmptyContent>
+      </Empty>
     )
   return <DocsProjectBlock catalog={result.data} base={base} />
 }
@@ -173,10 +182,13 @@ export async function DocsEntityRelations({
         Related
       </h2>
       {docs.error ? (
-        <ProjectsNotice
-          title="Related documentation is unavailable"
-          description={docs.error.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Related documentation is unavailable"
+        >
+          {docs.error.message}
+        </Callout>
       ) : null}
       <p className="text-fg-muted text-small">
         Part of {renderName(entity.name, entityHref, entity.id)}
@@ -293,18 +305,19 @@ export async function DocsSearchResults({
   ])
   if (result.error)
     return (
-      <ProjectsNotice
-        title="Docs search failed"
-        description={result.error.message}
-      />
+      <Callout tone="negative" role="alert" label="Docs search failed">
+        {result.error.message}
+      </Callout>
     )
   const items = result.data.items.filter((item) => !hidden.has(item.pageId))
   if (items.length === 0)
     return (
-      <ProjectsEmptyState
-        title="No Docs matches"
-        description={`Nothing in this project's Docs matches “${query}”.`}
-      />
+      <Empty>
+        <EmptyHeader>
+          <EmptyTitle>No Docs matches</EmptyTitle>
+          <EmptyDescription>{`Nothing in this project's Docs matches “${query}”.`}</EmptyDescription>
+        </EmptyHeader>
+      </Empty>
     )
   return (
     <ul className="flex flex-col gap-3">

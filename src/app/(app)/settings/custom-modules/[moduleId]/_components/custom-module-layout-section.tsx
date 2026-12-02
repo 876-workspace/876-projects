@@ -3,17 +3,21 @@
 import type { Layout, LayoutEntity } from '@876/projects/contracts'
 import { ProjectsLayoutEditor } from '@/features/projects/components/layout-editor'
 import type { ClientAppError } from '@876/projects/shared/core/client/index'
-import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 
 import { layoutsClient } from '@/lib/client'
 import type { LayoutDefinitionInput } from '@/types/layouts'
+import { Callout } from '@/design-system/data/callout'
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
+import { FormRow } from '@/design-system/forms/form-row'
+import { Input } from '@/design-system/forms/input'
+import { Button } from '@/design-system/primitives/button'
 
 export function CustomModuleLayoutSection({
   moduleKey,
@@ -107,7 +111,9 @@ export function CustomModuleLayoutSection({
   return (
     <form onSubmit={onSubmit} className="flex max-w-4xl flex-col gap-5">
       {error ? (
-        <ProjectsNotice title="Layout not saved" description={error.message} />
+        <Callout tone="negative" role="alert" label="Layout not saved">
+          {error.message}
+        </Callout>
       ) : null}
       {saved ? (
         <p role="status" className="text-good text-small font-medium">
@@ -115,25 +121,31 @@ export function CustomModuleLayoutSection({
         </p>
       ) : null}
       <div className="max-w-2xl">
-        <ProjectsCard>
-          <ProjectsSectionHeading title="Layout" />
-          <ProjectsFormRow label="Name" htmlFor="module-layout-name" required>
-            <ProjectsInput
-              id="module-layout-name"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-            />
-          </ProjectsFormRow>
-        </ProjectsCard>
+        <Card>
+          <CardHeader>
+            <CardTitle role="heading" aria-level={2}>
+              Layout
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <FormRow label="Name" htmlFor="module-layout-name" required>
+              <Input
+                id="module-layout-name"
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+              />
+            </FormRow>
+          </CardContent>
+        </Card>
       </div>
       <ProjectsLayoutEditor
         initial={initial}
         availableFields={availableFields}
       />
       <div>
-        <ProjectsButton type="submit" disabled={pending}>
+        <Button type="submit" disabled={pending}>
           {pending ? 'Saving…' : 'Save layout'}
-        </ProjectsButton>
+        </Button>
       </div>
     </form>
   )

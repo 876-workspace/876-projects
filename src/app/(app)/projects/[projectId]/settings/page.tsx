@@ -10,13 +10,14 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import { projectMetadata } from '@/lib/metadata/record-titles'
-import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 import { PreferenceForm } from '@/features/preferences/preference-form'
 
 import { ProjectBreadcrumb } from '../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../_components/project-tabs.js'
+import { Page, PageTitle } from '@/design-system/layout/page'
+import { Skeleton } from '@/design-system/data/skeleton'
+import { SectionHeading } from '@/components/patterns/section'
+import { Callout } from '@/design-system/data/callout'
 
 export async function generateMetadata({
   params,
@@ -42,11 +43,11 @@ export default async function ProjectSettingsPage({
   const { error } = (await searchParams) ?? {}
 
   return (
-    <div className="projects-page">
+    <Page>
       <ProjectBreadcrumb projectId={projectId} />
       <ProjectTabs projectId={projectId} />
-      <h1 className="projects-page-title">Settings</h1>
-      <Suspense fallback={<ProjectsSkeleton className="h-64" />}>
+      <PageTitle>Settings</PageTitle>
+      <Suspense fallback={<Skeleton className="h-64" />}>
         <ProjectSettingsData
           orgId={orgId}
           userId={userId}
@@ -55,14 +56,17 @@ export default async function ProjectSettingsPage({
         />
       </Suspense>
       <section className="mt-8 flex flex-col gap-4">
-        <ProjectsSectionHeading title="Agents & planning" />
+        <SectionHeading title="Agents & planning" />
         {error ? (
-          <ProjectsNotice
-            title="Preference could not be saved"
-            description={error}
-          />
+          <Callout
+            tone="negative"
+            role="alert"
+            label="Preference could not be saved"
+          >
+            {error}
+          </Callout>
         ) : null}
-        <Suspense fallback={<ProjectsSkeleton className="h-64" />}>
+        <Suspense fallback={<Skeleton className="h-64" />}>
           <ProjectPreferencesSection
             orgId={orgId}
             projectId={projectId}
@@ -71,8 +75,8 @@ export default async function ProjectSettingsPage({
         </Suspense>
       </section>
       <section className="mt-8 flex flex-col gap-4">
-        <ProjectsSectionHeading title="Rules and skills" />
-        <Suspense fallback={<ProjectsSkeleton className="h-64" />}>
+        <SectionHeading title="Rules and skills" />
+        <Suspense fallback={<Skeleton className="h-64" />}>
           <ProjectRulesData
             orgId={orgId}
             projectId={projectId}
@@ -80,7 +84,7 @@ export default async function ProjectSettingsPage({
           />
         </Suspense>
       </section>
-    </div>
+    </Page>
   )
 }
 
@@ -100,19 +104,25 @@ async function ProjectPreferencesSection({
 
   if (defsResult.error) {
     return (
-      <ProjectsNotice
-        title="Settings could not be loaded"
-        description={defsResult.error.message}
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="Settings could not be loaded"
+      >
+        {defsResult.error.message}
+      </Callout>
     )
   }
 
   if (valsResult.error) {
     return (
-      <ProjectsNotice
-        title="Settings could not be loaded"
-        description={valsResult.error.message}
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="Settings could not be loaded"
+      >
+        {valsResult.error.message}
+      </Callout>
     )
   }
 

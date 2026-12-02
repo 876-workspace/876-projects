@@ -5,16 +5,16 @@ import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 
 import { financeClient } from '@/lib/client/finance'
-import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import {
   formatMinorForInput,
   fractionDigitsForCurrency,
   parseDecimalToMinor,
 } from '../money-input.js'
+import { Callout } from '@/design-system/data/callout'
+import { FormRow } from '@/design-system/forms/form-row'
+import { NativeSelect } from '@/design-system/forms/native-select'
+import { Input } from '@/design-system/forms/input'
+import { Button } from '@/design-system/primitives/button'
 
 const METHODS: BillingMethod[] = [
   'non-billable',
@@ -109,14 +109,17 @@ export function BillingForm({
       aria-label="Edit billing"
     >
       {error ? (
-        <ProjectsNotice
-          title="Billing settings could not be saved"
-          description={error.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Billing settings could not be saved"
+        >
+          {error.message}
+        </Callout>
       ) : null}
 
-      <ProjectsFormRow label="Method" htmlFor="billing-method" required>
-        <ProjectsNativeSelect
+      <FormRow label="Method" htmlFor="billing-method" required>
+        <NativeSelect
           id="billing-method"
           value={method}
           onChange={(event) => setMethod(event.target.value as BillingMethod)}
@@ -127,52 +130,52 @@ export function BillingForm({
               {value}
             </option>
           ))}
-        </ProjectsNativeSelect>
-      </ProjectsFormRow>
+        </NativeSelect>
+      </FormRow>
 
-      <ProjectsFormRow label="Currency" htmlFor="billing-currency" required>
-        <ProjectsInput
+      <FormRow label="Currency" htmlFor="billing-currency" required>
+        <Input
           id="billing-currency"
           value={currency}
           onChange={(event) => setCurrency(event.target.value)}
           placeholder="USD"
           maxLength={3}
         />
-      </ProjectsFormRow>
+      </FormRow>
 
-      <ProjectsFormRow label="Billing customer" htmlFor="billing-customer">
-        <ProjectsInput
+      <FormRow label="Billing customer" htmlFor="billing-customer">
+        <Input
           id="billing-customer"
           value={customerId}
           onChange={(event) => setCustomerId(event.target.value)}
           placeholder="Customer id"
         />
-      </ProjectsFormRow>
+      </FormRow>
 
       {method === 'fixed-fee' ? (
-        <ProjectsFormRow label="Fixed fee" htmlFor="billing-fixed-fee">
-          <ProjectsInput
+        <FormRow label="Fixed fee" htmlFor="billing-fixed-fee">
+          <Input
             id="billing-fixed-fee"
             value={fixedFee}
             onChange={(event) => setFixedFee(event.target.value)}
             placeholder="0.00"
             inputMode="decimal"
           />
-        </ProjectsFormRow>
+        </FormRow>
       ) : null}
 
       <div className="flex justify-end gap-2 pt-2">
-        <ProjectsButton
+        <Button
           type="button"
           variant="secondary"
           onClick={() => router.back()}
           disabled={pending}
         >
           Cancel
-        </ProjectsButton>
-        <ProjectsButton type="submit" disabled={pending}>
+        </Button>
+        <Button type="submit" disabled={pending}>
           {pending ? 'Saving…' : 'Save'}
-        </ProjectsButton>
+        </Button>
       </div>
     </form>
   )

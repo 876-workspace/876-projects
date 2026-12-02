@@ -4,8 +4,8 @@ import { useState, type FormEvent } from 'react'
 import type { AgentTranscriptSearchResponse } from '@876/projects/contracts'
 
 import { deliveryClient } from '@/lib/client/delivery'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
+import { Input } from '@/design-system/forms/input'
+import { Button } from '@/design-system/primitives/button'
 
 export function TranscriptSearch({
   runId,
@@ -53,7 +53,7 @@ export function TranscriptSearch({
         <label className="sr-only" htmlFor={`search-${transcriptId}`}>
           Search transcript
         </label>
-        <ProjectsInput
+        <Input
           id={`search-${transcriptId}`}
           name="query"
           maxLength={200}
@@ -61,9 +61,9 @@ export function TranscriptSearch({
           placeholder="Search messages"
           className="min-w-48"
         />
-        <ProjectsButton type="submit" variant="secondary" disabled={pending}>
+        <Button type="submit" variant="secondary" disabled={pending}>
           {pending ? 'Searching…' : 'Search'}
-        </ProjectsButton>
+        </Button>
       </form>
       {error ? (
         <p role="alert" className="text-bad text-small mt-2">
@@ -80,7 +80,7 @@ export function TranscriptSearch({
               {result.results.map((item) => (
                 <li
                   key={item.messageIndex}
-                  className="bg-surface-2 text-small rounded-md p-3"
+                  className="bg-filled text-small rounded-md p-3"
                 >
                   <p className="text-fg-muted text-caption mb-1">
                     Message {item.messageIndex}

@@ -9,12 +9,13 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { ProjectBreadcrumb } from '../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../_components/project-tabs.js'
-import { ProjectsSkeleton } from '@/design-system/surfaces/projects-skeleton'
 import { DocsSearchForm } from '@/features/docs/components/docs-shell'
 import {
   DocsHomeData,
   DocsSearchResults,
 } from '@/features/docs/components/docs-data'
+import { Page, PageTitle } from '@/design-system/layout/page'
+import { Skeleton } from '@/design-system/data/skeleton'
 
 export async function generateMetadata({
   params,
@@ -43,7 +44,7 @@ export default async function DocsIndexPage({
 
   if (query.length === 0) {
     return (
-      <div className="projects-page">
+      <Page>
         <ProjectBreadcrumb projectId={projectId} />
         <ProjectTabs projectId={projectId} />
         <DocsModeToggle
@@ -52,10 +53,10 @@ export default async function DocsIndexPage({
           canMaintain={canAccess(access, 'docs.maintain')}
         />
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <h1 className="projects-page-title">Docs</h1>
+          <PageTitle>Docs</PageTitle>
           <DocsSearchForm base={base} query="" />
         </div>
-        <Suspense fallback={<ProjectsSkeleton className="h-64" />}>
+        <Suspense fallback={<Skeleton className="h-64" />}>
           <DocsHomeData
             orgId={orgId}
             projectId={projectId}
@@ -63,16 +64,16 @@ export default async function DocsIndexPage({
             canMaintain={canAccess(access, 'docs.maintain')}
           />
         </Suspense>
-      </div>
+      </Page>
     )
   }
 
   return (
-    <div className="projects-page">
+    <Page>
       <ProjectBreadcrumb projectId={projectId} />
       <ProjectTabs projectId={projectId} />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="projects-page-title">Docs</h1>
+        <PageTitle>Docs</PageTitle>
         <DocsSearchForm base={base} query={query} />
       </div>
       <div className="max-w-[76ch] min-w-0">
@@ -80,7 +81,7 @@ export default async function DocsIndexPage({
           Results for “{query}”
         </h2>
         <div className="mt-4">
-          <Suspense fallback={<ProjectsSkeleton className="h-32" />}>
+          <Suspense fallback={<Skeleton className="h-32" />}>
             <DocsSearchResults
               orgId={orgId}
               projectId={projectId}
@@ -90,6 +91,6 @@ export default async function DocsIndexPage({
           </Suspense>
         </div>
       </div>
-    </div>
+    </Page>
   )
 }

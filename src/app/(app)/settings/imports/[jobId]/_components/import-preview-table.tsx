@@ -1,10 +1,15 @@
 import type { ImportRowPreview } from '@/features/platform/types'
 
 import {
-  ProjectsTable,
-  ProjectsTableEmpty,
-} from '@/design-system/data/projects-table'
-import { StatusDot } from '@/design-system/data/status-dot'
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/design-system/data/table'
+import { Badge } from '@/design-system/primitives/badge'
 
 function sortedRows(rows: readonly ImportRowPreview[]): ImportRowPreview[] {
   return [...rows].sort((a, b) => {
@@ -22,51 +27,59 @@ export function ProjectsImportPreviewTable({
   const ordered = sortedRows(rows)
 
   return (
-    <ProjectsTable
-      caption="Import preview"
-      columns={[
-        { key: 'row', header: 'Row' },
-        { key: 'title', header: 'Title' },
-        { key: 'status', header: 'Status' },
-        { key: 'errors', header: 'Errors' },
-      ]}
-    >
-      {ordered.length === 0 ? (
-        <ProjectsTableEmpty colSpan={4} title="No rows to preview" />
-      ) : (
-        ordered.map((row) => (
-          <tr key={row.rowNumber}>
-            <td className="text-fg text-small text-right tabular-nums">
-              {row.rowNumber}
-            </td>
-            <td className="text-fg text-small">
-              {row.title === null ? (
-                <span className="text-fg-muted">—</span>
-              ) : (
-                row.title
-              )}
-            </td>
-            <td>
-              <StatusDot
-                tone={row.status === 'valid' ? 'positive' : 'negative'}
-              >
-                {row.status === 'valid' ? 'Valid' : 'Invalid'}
-              </StatusDot>
-            </td>
-            <td className="text-fg text-small">
-              {row.errors.length === 0 ? (
-                <span className="text-fg-muted">—</span>
-              ) : (
-                <ul className="flex list-disc flex-col gap-1 pl-4">
-                  {row.errors.map((error) => (
-                    <li key={error}>{error}</li>
-                  ))}
-                </ul>
-              )}
-            </td>
-          </tr>
-        ))
-      )}
-    </ProjectsTable>
+    <Table>
+      <TableCaption className="sr-only">Import preview</TableCaption>
+      <TableHeader>
+        <TableRow>
+          <TableHead>Row</TableHead>
+          <TableHead>Title</TableHead>
+          <TableHead>Status</TableHead>
+          <TableHead>Errors</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {ordered.length === 0 ? (
+          <TableRow>
+            <TableCell colSpan={4} className="text-fg-muted py-12 text-center">
+              No rows to preview
+            </TableCell>
+          </TableRow>
+        ) : (
+          ordered.map((row) => (
+            <TableRow key={row.rowNumber}>
+              <TableCell className="text-fg text-small text-right tabular-nums">
+                {row.rowNumber}
+              </TableCell>
+              <TableCell className="text-fg text-small">
+                {row.title === null ? (
+                  <span className="text-fg-muted">—</span>
+                ) : (
+                  row.title
+                )}
+              </TableCell>
+              <TableCell>
+                <Badge
+                  variant="dot"
+                  tone={row.status === 'valid' ? 'positive' : 'negative'}
+                >
+                  {row.status === 'valid' ? 'Valid' : 'Invalid'}
+                </Badge>
+              </TableCell>
+              <TableCell className="text-fg text-small">
+                {row.errors.length === 0 ? (
+                  <span className="text-fg-muted">—</span>
+                ) : (
+                  <ul className="flex list-disc flex-col gap-1 pl-4">
+                    {row.errors.map((error) => (
+                      <li key={error}>{error}</li>
+                    ))}
+                  </ul>
+                )}
+              </TableCell>
+            </TableRow>
+          ))
+        )}
+      </TableBody>
+    </Table>
   )
 }

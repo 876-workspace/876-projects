@@ -1,8 +1,12 @@
+import type { ReactNode } from 'react'
 import type { ReportPeriod } from '@/types/reporting'
 import { projects } from '@/lib/clients/projects'
 import { resolveTeamActorMembershipId } from '@/lib/teams/actor'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { previousPeriodOf } from '../dashboard-metrics'
 import { DeliveryReportView } from './delivery-report-view.js'
+import { CsvExportLink } from './csv-export-link.js'
+import { Callout } from '@/design-system/data/callout'
+import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
 
 export async function DeliveryReportData({
   orgId,
@@ -10,46 +14,100 @@ export async function DeliveryReportData({
   period,
   projectId,
   unit,
+  title,
+  description,
+  exportHref,
+  periodNav,
+  subnav,
 }: {
   orgId: string
   userId: string
   period: ReportPeriod
   projectId?: string
   unit?: string
+  title?: string
+  description?: string
+  exportHref?: string
+  periodNav?: ReactNode
+  subnav?: ReactNode
 }) {
+  const fallbackChrome = title ? (
+    <>
+      <ResourceToolbar
+        title={title}
+        description={description}
+        controls={
+          <>
+            {periodNav}
+            {exportHref ? (
+              <CsvExportLink href={exportHref} download="delivery-report.csv" />
+            ) : null}
+          </>
+        }
+      />
+      {subnav ? <div className="mb-5 flex flex-col gap-5">{subnav}</div> : null}
+    </>
+  ) : null
+
   const actorMembershipId = await resolveTeamActorMembershipId(orgId, userId)
   if (!actorMembershipId)
     return (
-      <ProjectsNotice
-        title="The delivery report could not be loaded"
-        description="Your organization Membership could not be verified."
-      />
+      <>
+        {fallbackChrome}
+        <Callout
+          tone="negative"
+          role="alert"
+          label="The delivery report could not be loaded"
+        >
+          Your organization Membership could not be verified.
+        </Callout>
+      </>
     )
 
-  const [reportResult, projectsResult, unitsResult] = await Promise.all([
-    projects.reports.delivery(orgId, {
-      from: period.from,
-      to: period.to,
-      projectId,
-      unit,
-      actorMembershipId,
-    }),
-    projects.projects.list(orgId, { limit: 100 }),
-    projectId
-      ? projects.releaseUnits.list(orgId, projectId)
-      : Promise.resolve(null),
-  ])
+  const prev = previousPeriodOf(period)
+  const [reportResult, previousResult, projectsResult, unitsResult] =
+    await Promise.all([
+      projects.reports.delivery(orgId, {
+        from: period.from,
+        to: period.to,
+        projectId,
+        unit,
+        actorMembershipId,
+      }),
+      prev
+        ? projects.reports.delivery(orgId, {
+            from: prev.from,
+            to: prev.to,
+            projectId,
+            unit,
+            actorMembershipId,
+          })
+        : Promise.resolve(null),
+      projects.projects.list(orgId, { limit: 100 }),
+      projectId
+        ? projects.releaseUnits.list(orgId, projectId)
+        : Promise.resolve(null),
+    ])
 
   if (reportResult.error || !reportResult.data)
     return (
-      <ProjectsNotice
-        title="The delivery report could not be loaded"
-        description={
-          reportResult.error?.message ??
-          'The delivery report could not be loaded.'
-        }
-      />
+      <>
+        {fallbackChrome}
+        <Callout
+          tone="negative"
+          role="alert"
+          label="The delivery report could not be loaded"
+        >
+          {reportResult.error?.message ??
+            'The delivery report could not be loaded.'}
+        </Callout>
+      </>
     )
+
+  const previousReport =
+    previousResult && !previousResult.error && previousResult.data
+      ? previousResult.data
+      : null
 
   const projectOptions = (projectsResult.data?.data ?? []).map((p) => ({
     id: p.id,
@@ -64,10 +122,16 @@ export async function DeliveryReportData({
   return (
     <DeliveryReportView
       report={reportResult.data}
+      previousReport={previousReport}
       projects={projectOptions}
       units={unitOptions}
       selectedProjectId={projectId}
       selectedUnit={unit}
+      title={title}
+      description={description}
+      exportHref={exportHref}
+      periodNav={periodNav}
+      subnav={subnav}
     />
   )
 }

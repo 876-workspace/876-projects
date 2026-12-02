@@ -12,7 +12,11 @@ vi.mock('@/lib/auth/require-projects-context', () => ({
 }))
 vi.mock('@/lib/auth/access-context', () => ({ canAccess: () => true }))
 vi.mock('@/features/delivery/components/execution-detail-data', () => ({
-  ExecutionDetailData: (props: { orgId: string }) => {
+  ExecutionDetailData: (props: {
+    orgId: string
+    canReview: boolean
+    canDecide?: boolean
+  }) => {
     mocks.data(props)
     return <div>Delivery evidence</div>
   },
@@ -29,7 +33,7 @@ beforeEach(() => {
   mocks.context.mockResolvedValue({ orgId: 'org', userId: 'user' })
 })
 
-describe('Delivery Run route', () => {
+describe('Delivery Execution route', () => {
   it('checks module and permission before rendering session-scoped data', async () => {
     render(await Page(props))
     expect(mocks.access).toHaveBeenCalledWith({
@@ -39,15 +43,14 @@ describe('Delivery Run route', () => {
     expect(mocks.data).toHaveBeenCalledWith(
       expect.objectContaining({
         orgId: 'org',
+        canReview: true,
+        canDecide: true,
         params: props.params,
       })
     )
-    expect(
-      screen.getByRole('heading', { name: 'Agent execution' })
-    ).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Issues' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Back to Runs' })).toHaveAttribute(
       'href',
-      '/issues'
+      '/runs'
     )
   })
   it('does not resolve data after access is denied', async () => {

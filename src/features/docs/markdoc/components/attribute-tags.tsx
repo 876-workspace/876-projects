@@ -335,7 +335,7 @@ export function Attribute({
                 signalVersion: signal?.version ?? localState.signalVersion,
               })
             }
-            className="border-line bg-surface text-fg-muted hover:text-fg focus-visible:outline-info text-caption inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1 font-medium focus-visible:outline-2"
+            className="border-line bg-raised text-fg-muted hover:text-fg focus-visible:outline-info text-caption inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1 font-medium focus-visible:outline-2"
           >
             <span aria-hidden="true">{childrenOpen ? '−' : '+'}</span>
             {childrenOpen
@@ -450,7 +450,7 @@ export function AttributeList({
               data-testid="more-attributes-btn"
               aria-expanded={showSecondary}
               onClick={() => setShowSecondary((prev) => !prev)}
-              className="border-line bg-surface text-fg-muted hover:text-fg focus-visible:outline-info text-caption inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1 font-medium focus-visible:outline-2"
+              className="border-line bg-raised text-fg-muted hover:text-fg focus-visible:outline-info text-caption inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1 font-medium focus-visible:outline-2"
             >
               <span aria-hidden="true">{showSecondary ? '▾' : '▸'}</span>
               {showSecondary

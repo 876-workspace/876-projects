@@ -2,11 +2,8 @@
 
 import { workIssuesSchema } from '@876/projects/exhibits'
 import { useEffect, useMemo, useState } from 'react'
-import {
-  StatusDot,
-  toneForStateCategory,
-} from '@/design-system/data/status-dot'
-import { WorkItemRow } from '@/design-system/data/work-item-row'
+import { toneForStateCategory } from '@/features/projects/status-tones'
+import { WorkItemRow } from '@/components/patterns/work-item-row'
 import { createReferenceResolver } from '@/lib/client/references'
 import type { ResolvedReference } from '@/features/richdoc/references'
 
@@ -86,7 +83,7 @@ export default function WorkIssuesExhibit({ data }: { data: unknown }) {
                     </span>
                   }
                   metadata={
-                    <span className="text-tiny text-fg-subtle">Loading...</span>
+                    <span className="text-caption text-fg-muted">Loading...</span>
                   }
                 />
               </li>
@@ -102,7 +99,15 @@ export default function WorkIssuesExhibit({ data }: { data: unknown }) {
                 data-state="unavailable"
               >
                 <WorkItemRow
-                  icon={<StatusDot tone="neutral" label="Unavailable" />}
+                  icon={
+                    <span
+                      data-tone="neutral"
+                      role="img"
+                      aria-label="Unavailable"
+                      title="Unavailable"
+                      className="size-1.5 shrink-0 rounded-full bg-(--tone)"
+                    />
+                  }
                   title={
                     <a
                       href={url}
@@ -112,7 +117,7 @@ export default function WorkIssuesExhibit({ data }: { data: unknown }) {
                     </a>
                   }
                   metadata={
-                    <span className="text-tiny text-bad font-medium">
+                    <span className="text-caption text-bad font-medium">
                       Unavailable
                     </span>
                   }
@@ -137,9 +142,12 @@ export default function WorkIssuesExhibit({ data }: { data: unknown }) {
             >
               <WorkItemRow
                 icon={
-                  <StatusDot
-                    tone={toneForStateCategory(resolved.status)}
-                    label={resolved.status}
+                  <span
+                    data-tone={toneForStateCategory(resolved.status)}
+                    role={resolved.status ? 'img' : undefined}
+                    aria-label={resolved.status}
+                    title={resolved.status}
+                    className="size-1.5 shrink-0 rounded-full bg-(--tone)"
                   />
                 }
                 title={
@@ -152,7 +160,7 @@ export default function WorkIssuesExhibit({ data }: { data: unknown }) {
                   </a>
                 }
                 metadata={
-                  <span className="text-tiny text-fg-muted flex flex-wrap items-center gap-2">
+                  <span className="text-caption text-fg-muted flex flex-wrap items-center gap-2">
                     {resolved.status ? <span>{resolved.status}</span> : null}
                     {resolved.assignee ? (
                       <span>Assignee: {resolved.assignee}</span>

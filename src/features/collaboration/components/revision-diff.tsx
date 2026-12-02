@@ -61,7 +61,7 @@ function BlockDiffView({ before, after }: { before: RichDoc; after: RichDoc }) {
         {diff.moved.map((entry) => (
           <li
             key={`moved-${entry.id}`}
-            className="bg-info-soft rounded px-2 py-1"
+            className="bg-data-soft rounded px-2 py-1"
           >
             <span className="text-info font-medium">→ moved</span>{' '}
             <span className="text-fg-muted">

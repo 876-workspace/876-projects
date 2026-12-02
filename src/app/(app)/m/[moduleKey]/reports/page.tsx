@@ -1,4 +1,3 @@
-import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
 import { CsvExportLink } from '@/features/reports/components/csv-export-link'
@@ -10,9 +9,17 @@ import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import { Callout } from '@/design-system/data/callout'
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
+import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { Page, PageBack } from '@/design-system/layout/page'
 
 export const metadata = { title: 'Module report' }
 
@@ -31,12 +38,15 @@ export default async function ModuleReportPage({ params }: Props) {
   if (loaded.status === 'not-found') notFound()
   if (loaded.status === 'error') {
     return (
-      <div className="projects-page">
-        <ProjectsNotice
-          title="The report could not be loaded"
-          description={loaded.error.message}
-        />
-      </div>
+      <Page>
+        <Callout
+          tone="negative"
+          role="alert"
+          label="The report could not be loaded"
+        >
+          {loaded.error.message}
+        </Callout>
+      </Page>
     )
   }
 
@@ -49,85 +59,101 @@ export default async function ModuleReportPage({ params }: Props) {
   ])
 
   return (
-    <div className="projects-page">
-      <p className="projects-eyebrow">
-        <Link href={base} className="hover:text-fg">
-          {bundle.module.pluralName}
-        </Link>
-      </p>
-      <ProjectsPageHeader title={`${bundle.module.pluralName} report`} />
-      <div className="flex min-w-0 flex-col gap-8">
+    <Page>
+      <PageBack href={base} label={bundle.module.pluralName} />
+      <ResourceToolbar title={`${bundle.module.pluralName} report`} />
+      <div className="flex min-w-0 flex-col gap-6">
         {byStatus.error ? (
-          <ProjectsNotice
-            title="The status report could not be loaded"
-            description={byStatus.error.message}
-          />
-        ) : (
-          <ProjectsTableCard
-            title="By status"
-            toolbar={
-              <CsvExportLink
-                href={moduleReportCsvHref(bundle.module.id, 'by-status')}
-                download={`${bundle.module.key}-by-status.csv`}
-              />
-            }
-            footer={`${byStatus.data?.total ?? 0} records in this view`}
+          <Callout
+            tone="negative"
+            role="alert"
+            label="The status report could not be loaded"
           >
-            <ul className="divide-line divide-y">
-              {(byStatus.data?.byStatus ?? []).map((row) => (
-                <li
-                  key={row.key}
-                  className="text-small flex items-baseline justify-between gap-3 py-2"
-                >
-                  <span className="text-fg font-medium">{row.label}</span>
-                  <span className="text-fg tabular-nums">{row.count}</span>
+            {byStatus.error.message}
+          </Callout>
+        ) : (
+          <Card>
+            <CardHeader>
+              <CardTitle role="heading" aria-level={2}>
+                By status
+              </CardTitle>
+              <CardAction>
+                <CsvExportLink
+                  href={moduleReportCsvHref(bundle.module.id, 'by-status')}
+                  download={`${bundle.module.key}-by-status.csv`}
+                />
+              </CardAction>
+            </CardHeader>
+            <CardContent>
+              <ul className="divide-line divide-y">
+                {(byStatus.data?.byStatus ?? []).map((row) => (
+                  <li
+                    key={row.key}
+                    className="text-small flex items-baseline justify-between gap-3 py-2"
+                  >
+                    <span className="text-fg font-medium">{row.label}</span>
+                    <span className="text-fg tabular-nums">{row.count}</span>
+                  </li>
+                ))}
+                <li className="text-small flex items-baseline justify-between gap-3 py-2 font-medium">
+                  <span className="text-fg">Total</span>
+                  <span className="text-fg tabular-nums">
+                    {byStatus.data?.total ?? 0}
+                  </span>
                 </li>
-              ))}
-              <li className="text-small flex items-baseline justify-between gap-3 py-2 font-medium">
-                <span className="text-fg">Total</span>
-                <span className="text-fg tabular-nums">
-                  {byStatus.data?.total ?? 0}
-                </span>
-              </li>
-            </ul>
-          </ProjectsTableCard>
+              </ul>
+            </CardContent>
+            <CardFooter className="text-fg-muted text-caption">
+              {`${byStatus.data?.total ?? 0} records in this view`}
+            </CardFooter>
+          </Card>
         )}
         {created.error ? (
-          <ProjectsNotice
-            title="The created report could not be loaded"
-            description={created.error.message}
-          />
-        ) : (
-          <ProjectsTableCard
-            title="Created"
-            toolbar={
-              <CsvExportLink
-                href={moduleReportCsvHref(bundle.module.id, 'created')}
-                download={`${bundle.module.key}-created.csv`}
-              />
-            }
-            footer={`${created.data?.total ?? 0} records in this view`}
+          <Callout
+            tone="negative"
+            role="alert"
+            label="The created report could not be loaded"
           >
-            <ul className="divide-line divide-y">
-              {(created.data?.perDay ?? []).map((row) => (
-                <li
-                  key={row.day}
-                  className="text-small flex items-baseline justify-between gap-3 py-2"
-                >
-                  <span className="text-fg font-medium">{row.day}</span>
-                  <span className="text-fg tabular-nums">{row.count}</span>
+            {created.error.message}
+          </Callout>
+        ) : (
+          <Card>
+            <CardHeader>
+              <CardTitle role="heading" aria-level={2}>
+                Created
+              </CardTitle>
+              <CardAction>
+                <CsvExportLink
+                  href={moduleReportCsvHref(bundle.module.id, 'created')}
+                  download={`${bundle.module.key}-created.csv`}
+                />
+              </CardAction>
+            </CardHeader>
+            <CardContent>
+              <ul className="divide-line divide-y">
+                {(created.data?.perDay ?? []).map((row) => (
+                  <li
+                    key={row.day}
+                    className="text-small flex items-baseline justify-between gap-3 py-2"
+                  >
+                    <span className="text-fg font-medium">{row.day}</span>
+                    <span className="text-fg tabular-nums">{row.count}</span>
+                  </li>
+                ))}
+                <li className="text-small flex items-baseline justify-between gap-3 py-2 font-medium">
+                  <span className="text-fg">Total</span>
+                  <span className="text-fg tabular-nums">
+                    {created.data?.total ?? 0}
+                  </span>
                 </li>
-              ))}
-              <li className="text-small flex items-baseline justify-between gap-3 py-2 font-medium">
-                <span className="text-fg">Total</span>
-                <span className="text-fg tabular-nums">
-                  {created.data?.total ?? 0}
-                </span>
-              </li>
-            </ul>
-          </ProjectsTableCard>
+              </ul>
+            </CardContent>
+            <CardFooter className="text-fg-muted text-caption">
+              {`${created.data?.total ?? 0} records in this view`}
+            </CardFooter>
+          </Card>
         )}
       </div>
-    </div>
+    </Page>
   )
 }

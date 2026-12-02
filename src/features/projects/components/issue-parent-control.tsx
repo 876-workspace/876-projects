@@ -4,13 +4,11 @@ import Link from 'next/link'
 import { useRef, useState } from 'react'
 import type { Issue } from '@876/projects/contracts'
 
-import {
-  ProjectsButton,
-  projectsButtonClass,
-} from '@/design-system/primitives/projects-button'
+import { buttonVariants } from '@/design-system/primitives/button'
 
 import { useIssuePropertyMutation } from './issue-property-mutation.js'
 import { WorkItemCombobox } from './work-item-combobox.js'
+import { Button } from '@/design-system/primitives/button'
 
 /** Changes or removes the parent from the issue details rail. */
 export function IssueParentControl({
@@ -71,14 +69,9 @@ export function IssueParentControl({
             onSelect={(item) => void setParent(item.id)}
             onEscape={closePicker}
           />
-          <ProjectsButton
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={closePicker}
-          >
+          <Button type="button" variant="ghost" size="sm" onClick={closePicker}>
             Cancel
-          </ProjectsButton>
+          </Button>
         </div>
       ) : (
         <div className="flex min-w-0 items-center justify-end gap-2">
@@ -101,14 +94,14 @@ export function IssueParentControl({
               }
             }}
             type="button"
-            className={projectsButtonClass('ghost', 'sm')}
+            className={buttonVariants({ variant: 'ghost', size: 'sm' })}
             disabled={pending}
             onClick={() => setPicking(true)}
           >
             {parentIssue ? 'Change' : 'Set parent'}
           </button>
           {parentIssue ? (
-            <ProjectsButton
+            <Button
               type="button"
               variant="ghost"
               size="sm"
@@ -116,7 +109,7 @@ export function IssueParentControl({
               onClick={() => void setParent(null)}
             >
               Remove parent
-            </ProjectsButton>
+            </Button>
           ) : null}
         </div>
       )}

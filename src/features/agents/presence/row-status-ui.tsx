@@ -39,7 +39,7 @@ export function StatusIcon({ status }: { status: RowStatus }) {
     return status.stale ? (
       <span
         aria-hidden
-        className="border-fg-subtle size-3.5 shrink-0 rounded-full border-2"
+        className="border-fg-muted size-3.5 shrink-0 rounded-full border-2"
       />
     ) : (
       <SpinnerArc />
@@ -51,7 +51,7 @@ export function StatusIcon({ status }: { status: RowStatus }) {
         aria-hidden
         className={cn(
           'size-4 shrink-0',
-          status.tone === 'good' ? 'text-good' : 'text-fg-subtle'
+          status.tone === 'good' ? 'text-good' : 'text-fg-muted'
         )}
       />
     )
@@ -61,14 +61,14 @@ export function StatusIcon({ status }: { status: RowStatus }) {
         aria-hidden
         className={cn(
           'size-4 shrink-0',
-          status.tone === 'bad' ? 'text-bad' : 'text-fg-subtle'
+          status.tone === 'bad' ? 'text-bad' : 'text-fg-muted'
         )}
       />
     )
   return (
     <span
       aria-hidden
-      className="border-fg-subtle size-3 shrink-0 rounded-full border border-dashed"
+      className="border-fg-muted size-3 shrink-0 rounded-full border border-dashed"
     />
   )
 }

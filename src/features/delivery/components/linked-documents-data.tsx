@@ -2,8 +2,8 @@ import 'server-only'
 
 import { projects } from '@/lib/clients/projects'
 import { loadMemberLabels } from '@/features/projects/member-labels'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { DeliveryArtifactStrip } from './delivery-artifact-strip.js'
+import { Callout } from '@/design-system/data/callout'
 
 export async function LinkedDocumentsData({
   orgId,
@@ -29,10 +29,13 @@ export async function LinkedDocumentsData({
   ])
   if (result.error)
     return (
-      <ProjectsNotice
-        title="Documents could not be loaded"
-        description={result.error.message}
-      />
+      <Callout
+        tone="negative"
+        role="alert"
+        label="Documents could not be loaded"
+      >
+        {result.error.message}
+      </Callout>
     )
   return (
     <DeliveryArtifactStrip

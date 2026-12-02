@@ -8,8 +8,12 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { availableLayoutFields } from '@/lib/layout-available-fields'
 import { projects } from '@/lib/clients/projects'
-import { ProjectsPageHeader } from '@/design-system/layout/projects-page-header'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import {
+  PageBack,
+  PageHeader,
+  PageTitle,
+} from '@/design-system/layout/page'
+import { Callout } from '@/design-system/data/callout'
 
 export const metadata = { title: 'New layout' }
 
@@ -39,13 +43,12 @@ const BLANK_LAYOUT: Layout = {
 export default async function NewLayoutPage() {
   await requireAppPermission('settings.edit')
   const { orgId } = await requireProjectsContext()
-  const [projectFields, goalFields, workItemFields, types] =
-    await Promise.all([
-      projects.projectCustomFields.list(orgId),
-      projects.goals.customFields.list(orgId),
-      projects.customFields.list(orgId),
-      projects.workItemTypes.list(orgId),
-    ])
+  const [projectFields, goalFields, workItemFields, types] = await Promise.all([
+    projects.projectCustomFields.list(orgId),
+    projects.goals.customFields.list(orgId),
+    projects.customFields.list(orgId),
+    projects.workItemTypes.list(orgId),
+  ])
 
   const loadError =
     projectFields.error ??
@@ -55,17 +58,23 @@ export default async function NewLayoutPage() {
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <p className="projects-eyebrow">
+      <PageBack href="/settings/layouts" label="Layouts" />
+      <p className="text-fg-muted text-caption font-medium max-md:hidden">
         <Link href="/settings/layouts" className="hover:text-fg">
           Layouts
         </Link>
       </p>
-      <ProjectsPageHeader title="New layout" />
+      <PageHeader>
+        <PageTitle>New layout</PageTitle>
+      </PageHeader>
       {loadError ? (
-        <ProjectsNotice
-          title="Some layout options could not be loaded"
-          description={loadError.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Some layout options could not be loaded"
+        >
+          {loadError.message}
+        </Callout>
       ) : null}
       <LayoutForm
         mode="create"

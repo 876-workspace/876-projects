@@ -7,12 +7,24 @@ import { useState, type FormEvent } from 'react'
 
 import { formatDate } from '@/features/projects/format-date'
 import { baselinesClient } from '@/lib/client'
-import { ProjectsTable } from '@/design-system/data/projects-table'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsCard } from '@/design-system/primitives/projects-card'
-import { ProjectsSectionHeading } from '@/design-system/primitives/projects-section-heading'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/design-system/data/table'
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/data/card'
+import { Input } from '@/design-system/forms/input'
+import { Button } from '@/design-system/primitives/button'
+import { Callout } from '@/design-system/data/callout'
 
 type Props = {
   projectId: string
@@ -94,131 +106,143 @@ export function GanttBaselines({
 
   return (
     <section aria-label="Baselines" className="min-w-0">
-      <ProjectsCard>
-        <ProjectsSectionHeading title="Baselines" />
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          {canEdit ? (
-            <form onSubmit={capture} className="flex items-center gap-2">
-              <label className="sr-only" htmlFor="baseline-name">
-                Baseline name
-              </label>
-              <ProjectsInput
-                id="baseline-name"
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                placeholder="Baseline name"
-                maxLength={100}
-                className="w-48"
-              />
-              <ProjectsButton
-                type="submit"
-                variant="secondary"
-                disabled={capturing}
-              >
-                Capture baseline
-              </ProjectsButton>
-            </form>
-          ) : null}
-        </div>
-
-        {error ? (
-          <ProjectsNotice
-            title="The baseline change was not saved"
-            description={error.message}
-          />
-        ) : null}
-
-        {baselines.length === 0 ? (
-          <p className="text-fg-muted text-small mt-3">
-            No baselines captured yet.
-          </p>
-        ) : (
-          <ul className="divide-line mt-3 divide-y">
-            {baselines.map((baseline) => (
-              <li
-                key={baseline.id}
-                className="flex flex-wrap items-center justify-between gap-2 py-3"
-              >
-                <div className="min-w-0">
-                  <p className="text-fg text-small truncate font-medium">
-                    {baseline.name}
-                  </p>
-                  <p className="text-fg-muted text-caption">
-                    Captured {formatDate(baseline.capturedAt)} ·{' '}
-                    {baseline.itemCount} work items
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Link
-                    href={`${pathname}?baselineId=${encodeURIComponent(baseline.id)}`}
-                    aria-current={
-                      baseline.id === selectedBaselineId ? 'true' : undefined
-                    }
-                    className="focus-visible:outline-info text-small rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
-                  >
-                    Compare {baseline.name}
-                  </Link>
-                  {canEdit ? (
-                    <ProjectsButton
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      disabled={deletingId === baseline.id}
-                      aria-label={`Delete ${baseline.name}`}
-                      onClick={() => remove(baseline.id)}
-                    >
-                      Delete
-                    </ProjectsButton>
-                  ) : null}
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-
-        {comparison ? (
-          <div className="mt-4 flex min-w-0 flex-col gap-2">
-            <h3 className="text-fg text-small font-medium">
-              Variance against baseline
-            </h3>
-            <div className="border-line min-w-0 overflow-x-auto border-y">
-              <ProjectsTable
-                caption="Variance against baseline"
-                columns={[
-                  { key: 'item', header: 'Work item' },
-                  { key: 'baseline-start', header: 'Baseline start' },
-                  { key: 'baseline-finish', header: 'Baseline finish' },
-                  { key: 'current-start', header: 'Current start' },
-                  { key: 'current-finish', header: 'Current finish' },
-                  { key: 'start-variance', header: 'Start variance' },
-                  { key: 'finish-variance', header: 'Finish variance' },
-                ]}
-              >
-                {comparison.items.map((item) => (
-                  <tr key={item.issueId}>
-                    <td className="font-mono">{item.identifier}</td>
-                    <td>{formatDate(item.baselineStart)}</td>
-                    <td>{formatDate(item.baselineFinish)}</td>
-                    <td>{formatDate(item.currentStart)}</td>
-                    <td>{formatDate(item.currentFinish)}</td>
-                    <td className="tabular-nums">
-                      {formatVarianceDays(item.startVarianceMinutes)}
-                    </td>
-                    <td className="tabular-nums">
-                      {formatVarianceDays(item.finishVarianceMinutes)}
-                    </td>
-                  </tr>
-                ))}
-              </ProjectsTable>
-            </div>
-            {comparison.items.length === 0 ? (
-              <p className="text-fg-muted text-small">
-                This baseline has nothing to compare yet.
-              </p>
+      <Card>
+        <CardHeader>
+          <CardTitle role="heading" aria-level={2}>
+            Baselines
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            {canEdit ? (
+              <form onSubmit={capture} className="flex items-center gap-2">
+                <label className="sr-only" htmlFor="baseline-name">
+                  Baseline name
+                </label>
+                <Input
+                  id="baseline-name"
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  placeholder="Baseline name"
+                  maxLength={100}
+                  className="w-48"
+                />
+                <Button type="submit" variant="secondary" disabled={capturing}>
+                  Capture baseline
+                </Button>
+              </form>
             ) : null}
           </div>
-        ) : null}
-      </ProjectsCard>
+
+          {error ? (
+            <Callout
+              tone="negative"
+              role="alert"
+              label="The baseline change was not saved"
+            >
+              {error.message}
+            </Callout>
+          ) : null}
+
+          {baselines.length === 0 ? (
+            <p className="text-fg-muted text-small mt-3">
+              No baselines captured yet.
+            </p>
+          ) : (
+            <ul className="divide-line mt-3 divide-y">
+              {baselines.map((baseline) => (
+                <li
+                  key={baseline.id}
+                  className="flex flex-wrap items-center justify-between gap-2 py-3"
+                >
+                  <div className="min-w-0">
+                    <p className="text-fg text-small truncate font-medium">
+                      {baseline.name}
+                    </p>
+                    <p className="text-fg-muted text-caption">
+                      Captured {formatDate(baseline.capturedAt)} ·{' '}
+                      {baseline.itemCount} work items
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Link
+                      href={`${pathname}?baselineId=${encodeURIComponent(baseline.id)}`}
+                      aria-current={
+                        baseline.id === selectedBaselineId ? 'true' : undefined
+                      }
+                      className="focus-visible:outline-info text-small rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                    >
+                      Compare {baseline.name}
+                    </Link>
+                    {canEdit ? (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        disabled={deletingId === baseline.id}
+                        aria-label={`Delete ${baseline.name}`}
+                        onClick={() => remove(baseline.id)}
+                      >
+                        Delete
+                      </Button>
+                    ) : null}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {comparison ? (
+            <div className="mt-4 flex min-w-0 flex-col gap-2">
+              <h3 className="text-fg text-small font-medium">
+                Variance against baseline
+              </h3>
+              <div className="border-line min-w-0 border-y">
+                <Table>
+                  <TableCaption className="sr-only">
+                    Variance against baseline
+                  </TableCaption>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Work item</TableHead>
+                      <TableHead>Baseline start</TableHead>
+                      <TableHead>Baseline finish</TableHead>
+                      <TableHead>Current start</TableHead>
+                      <TableHead>Current finish</TableHead>
+                      <TableHead>Start variance</TableHead>
+                      <TableHead>Finish variance</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {comparison.items.map((item) => (
+                      <TableRow key={item.issueId}>
+                        <TableCell className="font-mono">
+                          {item.identifier}
+                        </TableCell>
+                        <TableCell>{formatDate(item.baselineStart)}</TableCell>
+                        <TableCell>{formatDate(item.baselineFinish)}</TableCell>
+                        <TableCell>{formatDate(item.currentStart)}</TableCell>
+                        <TableCell>{formatDate(item.currentFinish)}</TableCell>
+                        <TableCell className="tabular-nums">
+                          {formatVarianceDays(item.startVarianceMinutes)}
+                        </TableCell>
+                        <TableCell className="tabular-nums">
+                          {formatVarianceDays(item.finishVarianceMinutes)}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+              {comparison.items.length === 0 ? (
+                <p className="text-fg-muted text-small">
+                  This baseline has nothing to compare yet.
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+        </CardContent>
+      </Card>
     </section>
   )
 }

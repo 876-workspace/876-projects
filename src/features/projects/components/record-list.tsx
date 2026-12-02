@@ -7,10 +7,16 @@ import type {
 } from '@/features/custom-modules/types'
 
 import {
-  ProjectsTable,
-  ProjectsTableEmpty,
-} from '@/design-system/data/projects-table'
-import { StatusDot } from '@/design-system/data/status-dot'
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/design-system/data/table'
+import { Empty, EmptyHeader, EmptyTitle } from '@/design-system/data/empty'
+import { Badge } from '@/design-system/primitives/badge'
 
 export type ProjectsRecordListColumn = {
   fieldKey: string
@@ -57,55 +63,65 @@ export function ProjectsRecordList({
   const visibleColumns = columns.slice(0, 4)
 
   return (
-    <ProjectsTable
-      caption="Module records"
-      columns={[
-        { key: 'title', header: 'Title' },
-        { key: 'status', header: 'Status' },
-        ...visibleColumns.map((column) => ({
-          key: column.fieldKey,
-          header: column.label,
-        })),
-        { key: 'updated', header: 'Updated' },
-      ]}
-    >
-      {records.length === 0 ? (
-        <ProjectsTableEmpty
-          colSpan={3 + visibleColumns.length}
-          title={EMPTY_TITLE}
-        />
-      ) : (
-        records.map((record) => {
-          const match = statuses?.find(
-            (status) => status.key === record.statusKey
-          )
-          return (
-            <tr key={record.id}>
-              <td>
-                <Link
-                  className="text-fg focus-visible:outline-info text-small rounded-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
-                  href={recordHref(hrefBase, record.id)}
-                >
-                  {record.title}
-                </Link>
-              </td>
-              <td>
-                <StatusDot tone={statusTone(match?.category)}>
-                  {match?.label ?? record.statusKey}
-                </StatusDot>
-              </td>
-              {visibleColumns.map((column) => (
-                <td key={column.fieldKey} className="text-fg text-small">
-                  {formatRecordValue(record.values[column.fieldKey])}
-                </td>
-              ))}
-              <td className="text-fg-muted text-caption whitespace-nowrap">
-                {formatDay(record.updatedAt)}
-              </td>
-            </tr>
-          )
-        })
-      )}
-    </ProjectsTable>
+    <Table>
+      <TableCaption className="sr-only">Module records</TableCaption>
+      <TableHeader>
+        <TableRow>
+          <TableHead>Title</TableHead>
+          <TableHead>Status</TableHead>
+          {visibleColumns.map((column) => (
+            <TableHead key={column.fieldKey}>{column.label}</TableHead>
+          ))}
+          <TableHead>Updated</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {records.length === 0 ? (
+          <TableRow>
+            <TableCell colSpan={3 + visibleColumns.length} className="py-8">
+              <Empty>
+                <EmptyHeader>
+                  <EmptyTitle>{EMPTY_TITLE}</EmptyTitle>
+                </EmptyHeader>
+              </Empty>
+            </TableCell>
+          </TableRow>
+        ) : (
+          records.map((record) => {
+            const match = statuses?.find(
+              (status) => status.key === record.statusKey
+            )
+            return (
+              <TableRow key={record.id}>
+                <TableCell>
+                  <Link
+                    className="text-fg focus-visible:outline-info text-small rounded-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                    href={recordHref(hrefBase, record.id)}
+                  >
+                    {record.title}
+                  </Link>
+                </TableCell>
+                <TableCell>
+                  <Badge variant="dot" tone={statusTone(match?.category)}>
+                    {match?.label ?? record.statusKey}
+                  </Badge>
+                </TableCell>
+                {visibleColumns.map((column) => (
+                  <TableCell
+                    key={column.fieldKey}
+                    className="text-fg text-small"
+                  >
+                    {formatRecordValue(record.values[column.fieldKey])}
+                  </TableCell>
+                ))}
+                <TableCell className="text-fg-muted text-caption whitespace-nowrap">
+                  {formatDay(record.updatedAt)}
+                </TableCell>
+              </TableRow>
+            )
+          })
+        )}
+      </TableBody>
+    </Table>
   )
 }

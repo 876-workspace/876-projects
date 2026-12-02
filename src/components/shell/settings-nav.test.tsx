@@ -78,7 +78,7 @@ describe('SettingsNav', () => {
 
     const nav = screen.getByRole('navigation', { name: 'Settings' })
     expect(nav).toHaveAttribute('data-settings-view', 'index')
-    expect(nav).not.toHaveClass('max-sm:hidden')
+    expect(nav).not.toHaveClass('max-md:hidden')
     expect(
       within(nav).getByRole('heading', { level: 1, name: 'Settings' })
     ).toBeInTheDocument()
@@ -102,12 +102,11 @@ describe('SettingsNav', () => {
 
     const nav = screen.getByRole('navigation', { name: 'Settings' })
     expect(nav).toHaveAttribute('data-settings-view', 'subpage')
-    expect(nav).toHaveClass('max-sm:hidden')
+    expect(nav).toHaveClass('max-md:hidden')
     expect(nav).toHaveClass(
-      'sm:[--projects-phone-list-icon:24px]',
-      'sm:[--projects-phone-list-row:40px]'
+      'md:[--console-list-icon:24px]',
+      'md:[--console-list-row:40px]'
     )
-    expect(nav.className).not.toContain('md:')
     expect(within(nav).getByRole('link', { name: 'Teams' })).toHaveAttribute(
       'aria-current',
       'page'

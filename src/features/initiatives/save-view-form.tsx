@@ -2,10 +2,9 @@
 
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
-
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import { request } from '@/lib/client/request'
+import { Button } from '@/design-system/primitives/button'
+import { Callout } from '@/design-system/data/callout'
 
 /** Saves the current filters, grouping and sort as a shared tenant view. */
 export function SaveViewForm({
@@ -23,13 +22,9 @@ export function SaveViewForm({
 
   if (!open)
     return (
-      <ProjectsButton
-        type="button"
-        variant="secondary"
-        onClick={() => setOpen(true)}
-      >
+      <Button type="button" variant="secondary" onClick={() => setOpen(true)}>
         Save view
-      </ProjectsButton>
+      </Button>
     )
 
   return (
@@ -63,21 +58,19 @@ export function SaveViewForm({
           onChange={(event) => setName(event.target.value)}
           placeholder="View name"
           maxLength={100}
-          className="rounded-control border-line bg-surface text-fg min-h-11 border px-3"
+          className="rounded-control border-line bg-raised text-fg min-h-11 border px-3"
         />
       </label>
-      <ProjectsButton type="submit" disabled={pending || !name.trim()}>
+      <Button type="submit" disabled={pending || !name.trim()}>
         Save
-      </ProjectsButton>
-      <ProjectsButton
-        type="button"
-        variant="secondary"
-        onClick={() => setOpen(false)}
-      >
+      </Button>
+      <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
         Cancel
-      </ProjectsButton>
+      </Button>
       {error ? (
-        <ProjectsNotice title="View not saved" description={error} />
+        <Callout tone="negative" role="alert" label="View not saved">
+          {error}
+        </Callout>
       ) : null}
     </form>
   )

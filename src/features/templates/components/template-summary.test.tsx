@@ -25,6 +25,6 @@ describe('ProjectsTemplateSummary', () => {
       screen.getByRole('heading', { name: 'Website launch' })
     ).toBeInTheDocument()
     expect(screen.getByText('v3')).toBeInTheDocument()
-    expect(document.querySelector('.projects-card')).toBeInTheDocument()
+    expect(document.querySelector('[data-slot="card"]')).toBeInTheDocument()
   })
 })

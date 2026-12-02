@@ -5,17 +5,17 @@ import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 
 import { financeClient } from '@/lib/client/finance'
-import { ProjectsFormRow } from '@/design-system/forms/projects-form-row'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
-import { ProjectsNotice } from '@/design-system/surfaces/projects-notice'
 import {
   formatMinorForInput,
   parseDecimalToMinor,
   parseThresholdPercent,
   parseWholeHours,
 } from '../money-input.js'
+import { Callout } from '@/design-system/data/callout'
+import { FormRow } from '@/design-system/forms/form-row'
+import { NativeSelect } from '@/design-system/forms/native-select'
+import { Input } from '@/design-system/forms/input'
+import { Button } from '@/design-system/primitives/button'
 
 const SCOPES: BudgetScope[] = ['project', 'goal', 'user']
 
@@ -130,14 +130,12 @@ export function BudgetForm(props: Props) {
       editing && budget
         ? await financeClient.updateBudget(props.projectId, budget.id, {
             ...payload,
-            goalId:
-              scope === 'goal' ? goalId.trim() || null : null,
+            goalId: scope === 'goal' ? goalId.trim() || null : null,
             userId: scope === 'user' ? userId.trim() || null : null,
           })
         : await financeClient.createBudget(props.projectId, {
             scope,
-            goalId:
-              scope === 'goal' ? goalId.trim() || null : null,
+            goalId: scope === 'goal' ? goalId.trim() || null : null,
             userId: scope === 'user' ? userId.trim() || null : null,
             ...payload,
           })
@@ -165,14 +163,17 @@ export function BudgetForm(props: Props) {
       aria-label={editing ? 'Edit budget' : 'New budget'}
     >
       {error ? (
-        <ProjectsNotice
-          title="The budget could not be saved"
-          description={error.message}
-        />
+        <Callout
+          tone="negative"
+          role="alert"
+          label="The budget could not be saved"
+        >
+          {error.message}
+        </Callout>
       ) : null}
 
-      <ProjectsFormRow label="Scope" htmlFor="budget-scope" required>
-        <ProjectsNativeSelect
+      <FormRow label="Scope" htmlFor="budget-scope" required>
+        <NativeSelect
           id="budget-scope"
           value={scope}
           onChange={(event) => setScope(event.target.value as BudgetScope)}
@@ -184,32 +185,32 @@ export function BudgetForm(props: Props) {
               {value}
             </option>
           ))}
-        </ProjectsNativeSelect>
-      </ProjectsFormRow>
+        </NativeSelect>
+      </FormRow>
 
       {scope === 'goal' ? (
-        <ProjectsFormRow label="Goal" htmlFor="budget-goal" required>
-          <ProjectsInput
+        <FormRow label="Goal" htmlFor="budget-goal" required>
+          <Input
             id="budget-goal"
             value={goalId}
             onChange={(event) => setGoalId(event.target.value)}
             placeholder="Goal id"
           />
-        </ProjectsFormRow>
+        </FormRow>
       ) : null}
 
       {scope === 'user' ? (
-        <ProjectsFormRow label="Member" htmlFor="budget-user" required>
-          <ProjectsInput
+        <FormRow label="Member" htmlFor="budget-user" required>
+          <Input
             id="budget-user"
             value={userId}
             onChange={(event) => setUserId(event.target.value)}
             placeholder="User id"
           />
-        </ProjectsFormRow>
+        </FormRow>
       ) : null}
 
-      <ProjectsFormRow label="Type" htmlFor="budget-kind-amount" required>
+      <FormRow label="Type" htmlFor="budget-kind-amount" required>
         <div className="flex gap-4">
           <label className="text-fg text-small flex items-center gap-2">
             <input
@@ -234,75 +235,75 @@ export function BudgetForm(props: Props) {
             Hours
           </label>
         </div>
-      </ProjectsFormRow>
+      </FormRow>
 
       {kind === 'amount' ? (
-        <ProjectsFormRow
+        <FormRow
           label={`Amount (${props.currency})`}
           htmlFor="budget-amount"
           required
         >
-          <ProjectsInput
+          <Input
             id="budget-amount"
             value={amount}
             onChange={(event) => setAmount(event.target.value)}
             placeholder="0.00"
             inputMode="decimal"
           />
-        </ProjectsFormRow>
+        </FormRow>
       ) : (
-        <ProjectsFormRow label="Hours" htmlFor="budget-hours" required>
-          <ProjectsInput
+        <FormRow label="Hours" htmlFor="budget-hours" required>
+          <Input
             id="budget-hours"
             value={hours}
             onChange={(event) => setHours(event.target.value)}
             placeholder="120"
             inputMode="numeric"
           />
-        </ProjectsFormRow>
+        </FormRow>
       )}
 
-      <ProjectsFormRow label="Alert at %" htmlFor="budget-threshold" required>
-        <ProjectsInput
+      <FormRow label="Alert at %" htmlFor="budget-threshold" required>
+        <Input
           id="budget-threshold"
           value={threshold}
           onChange={(event) => setThreshold(event.target.value)}
           placeholder="80"
           inputMode="numeric"
         />
-      </ProjectsFormRow>
+      </FormRow>
 
       <div className="grid gap-5 sm:grid-cols-2">
-        <ProjectsFormRow label="Starts" htmlFor="budget-starts">
-          <ProjectsInput
+        <FormRow label="Starts" htmlFor="budget-starts">
+          <Input
             id="budget-starts"
             type="date"
             value={periodStart}
             onChange={(event) => setPeriodStart(event.target.value)}
           />
-        </ProjectsFormRow>
-        <ProjectsFormRow label="Ends" htmlFor="budget-ends">
-          <ProjectsInput
+        </FormRow>
+        <FormRow label="Ends" htmlFor="budget-ends">
+          <Input
             id="budget-ends"
             type="date"
             value={periodEnd}
             onChange={(event) => setPeriodEnd(event.target.value)}
           />
-        </ProjectsFormRow>
+        </FormRow>
       </div>
 
       <div className="flex justify-end gap-2 pt-2">
-        <ProjectsButton
+        <Button
           type="button"
           variant="secondary"
           onClick={() => router.back()}
           disabled={pending}
         >
           Cancel
-        </ProjectsButton>
-        <ProjectsButton type="submit" disabled={pending}>
+        </Button>
+        <Button type="submit" disabled={pending}>
           {pending ? 'Saving…' : editing ? 'Save' : 'Add'}
-        </ProjectsButton>
+        </Button>
       </div>
     </form>
   )

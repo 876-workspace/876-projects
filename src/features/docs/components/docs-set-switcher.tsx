@@ -58,7 +58,7 @@ export function DocsSetSwitcher({
       </summary>
       <ul
         aria-label="Doc sets"
-        className="border-line bg-surface absolute left-0 z-30 mt-1 flex min-w-52 flex-col rounded-lg border p-1.5 shadow-lg"
+        className="border-line bg-raised absolute left-0 z-30 mt-1 flex min-w-52 flex-col rounded-lg border p-1.5 shadow-lg"
       >
         {groups.map((group, groupIndex) => (
           <Fragment key={group.key}>

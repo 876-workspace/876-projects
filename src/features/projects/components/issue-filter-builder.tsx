@@ -20,9 +20,9 @@ import {
   type IssueFilterValue,
 } from '@876/projects/contracts'
 import { useState } from 'react'
-import { ProjectsButton } from '@/design-system/primitives/projects-button'
-import { ProjectsInput } from '@/design-system/primitives/projects-input'
-import { ProjectsNativeSelect } from '@/design-system/primitives/projects-native-select'
+import { NativeSelect } from '@/design-system/forms/native-select'
+import { Button } from '@/design-system/primitives/button'
+import { Input } from '@/design-system/forms/input'
 
 type MemberOption = { userId: string; label: string }
 type StateOption = { key: string; label: string }
@@ -94,8 +94,7 @@ function hasUsableValue(condition: IssueFilterCondition): boolean {
   if (Array.isArray(value)) {
     if (condition.operator === 'between')
       return (
-        value.length === 2 &&
-        value.every((entry) => typeof entry === 'number')
+        value.length === 2 && value.every((entry) => typeof entry === 'number')
       )
     return value.length > 0
   }
@@ -210,16 +209,13 @@ function setGroupOp(
   location: 'root' | number,
   op: IssueFilterGroup['op']
 ): IssueFilter {
-  if (location === 'root')
-    return { ...filter, root: { ...filter.root, op } }
+  if (location === 'root') return { ...filter, root: { ...filter.root, op } }
   return {
     ...filter,
     root: {
       ...filter.root,
       children: filter.root.children.map((child, index) =>
-        index === location && child.kind === 'group'
-          ? { ...child, op }
-          : child
+        index === location && child.kind === 'group' ? { ...child, op } : child
       ),
     },
   }
@@ -235,9 +231,7 @@ function updateGroup(
     root: {
       ...filter.root,
       children: filter.root.children.map((child, index) =>
-        index === location && child.kind === 'group'
-          ? update(child)
-          : child
+        index === location && child.kind === 'group' ? update(child) : child
       ),
     },
   }
@@ -284,7 +278,7 @@ export function IssueFilterBuilder({
       <div className="flex flex-wrap items-center gap-2">
         <label className="min-w-0 flex-1">
           <span className="sr-only">Add condition</span>
-          <ProjectsNativeSelect
+          <NativeSelect
             aria-label="Add condition"
             value=""
             disabled={full}
@@ -300,9 +294,9 @@ export function IssueFilterBuilder({
                 {option.label}
               </option>
             ))}
-          </ProjectsNativeSelect>
+          </NativeSelect>
         </label>
-        <ProjectsButton
+        <Button
           type="button"
           size="sm"
           variant="secondary"
@@ -320,19 +314,19 @@ export function IssueFilterBuilder({
           }
         >
           Add group
-        </ProjectsButton>
+        </Button>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <ProjectsButton
+        <Button
           type="button"
           size="sm"
           disabled={!valid || (conditionCount === 0 && !filter)}
           onClick={() => onApply(conditionCount === 0 ? null : cleanFilter)}
         >
           Apply
-        </ProjectsButton>
-        <ProjectsButton
+        </Button>
+        <Button
           type="button"
           size="sm"
           variant="ghost"
@@ -342,8 +336,8 @@ export function IssueFilterBuilder({
           }}
         >
           Clear
-        </ProjectsButton>
-        <span className="text-fg-subtle text-caption">
+        </Button>
+        <span className="text-fg-muted text-caption">
           {conditionCount}/{ISSUE_FILTER_MAX_CONDITIONS} conditions
         </span>
       </div>
@@ -373,13 +367,13 @@ function GroupChildren({
   return (
     <div className="grid gap-2">
       {group.children.length === 0 ? (
-        <p className="text-fg-subtle text-caption">No conditions yet.</p>
+        <p className="text-fg-muted text-caption">No conditions yet.</p>
       ) : null}
       {group.children.map((child, index) =>
         child.kind === 'group' ? (
           <div
             key={`group-${index}`}
-            className="border-line bg-surface-2/60 rounded-[10px] border p-2.5"
+            className="border-line bg-filled/60 rounded-[10px] border p-2.5"
           >
             <div className="mb-2 flex items-center justify-between gap-2">
               <GroupOpToggle
@@ -417,7 +411,7 @@ function GroupChildren({
             </div>
             <div className="grid gap-2">
               {child.children.length === 0 ? (
-                <p className="text-fg-subtle text-caption">
+                <p className="text-fg-muted text-caption">
                   Add a condition to this group.
                 </p>
               ) : null}
@@ -431,20 +425,24 @@ function GroupChildren({
                     labels={labels}
                     members={members}
                     onChange={(next) =>
-                      onChange(updateChild(filter, location, index, {
-                        ...child,
-                        children: child.children.map((entry, entryIndex) =>
-                          entryIndex === nestedIndex ? next : entry
-                        ),
-                      }))
+                      onChange(
+                        updateChild(filter, location, index, {
+                          ...child,
+                          children: child.children.map((entry, entryIndex) =>
+                            entryIndex === nestedIndex ? next : entry
+                          ),
+                        })
+                      )
                     }
                     onRemove={() =>
-                      onChange(updateChild(filter, location, index, {
-                        ...child,
-                        children: child.children.filter(
-                          (_entry, entryIndex) => entryIndex !== nestedIndex
-                        ),
-                      }))
+                      onChange(
+                        updateChild(filter, location, index, {
+                          ...child,
+                          children: child.children.filter(
+                            (_entry, entryIndex) => entryIndex !== nestedIndex
+                          ),
+                        })
+                      )
                     }
                   />
                 ) : null
@@ -453,7 +451,7 @@ function GroupChildren({
                 <span className="sr-only">
                   Add condition in group {index + 1}
                 </span>
-                <ProjectsNativeSelect
+                <NativeSelect
                   aria-label={`Add condition in group ${index + 1}`}
                   value=""
                   onChange={(event) => {
@@ -462,10 +460,7 @@ function GroupChildren({
                       onChange(
                         updateGroup(filter, index, (nested) => ({
                           ...nested,
-                          children: [
-                            ...nested.children,
-                            newCondition(field),
-                          ],
+                          children: [...nested.children, newCondition(field)],
                         }))
                       )
                   }}
@@ -477,7 +472,7 @@ function GroupChildren({
                       {option.label}
                     </option>
                   ))}
-                </ProjectsNativeSelect>
+                </NativeSelect>
               </label>
             </div>
           </div>
@@ -489,7 +484,9 @@ function GroupChildren({
             projects={projects}
             labels={labels}
             members={members}
-            onChange={(next) => onChange(updateChild(filter, location, index, next))}
+            onChange={(next) =>
+              onChange(updateChild(filter, location, index, next))
+            }
             onRemove={() => onChange(removeChild(filter, location, index))}
           />
         )
@@ -520,7 +517,7 @@ function GroupOpToggle({
           aria-pressed={op === value}
           onClick={() => onChange(value)}
           className={`px-2 py-1 text-[11px] font-medium uppercase ${
-            op === value ? 'bg-primary text-primary-fg' : 'text-fg-muted'
+            op === value ? 'bg-primary text-action-fg' : 'text-fg-muted'
           }`}
         >
           {value}
@@ -553,7 +550,7 @@ function ConditionRow({
       <span className="text-fg text-caption font-medium">
         {ISSUE_FILTER_FIELD_LABELS[condition.field]}
       </span>
-      <ProjectsNativeSelect
+      <NativeSelect
         aria-label={`Operator for ${ISSUE_FILTER_FIELD_LABELS[condition.field]}`}
         value={condition.operator}
         onChange={(event) => {
@@ -571,7 +568,7 @@ function ConditionRow({
             {ISSUE_FILTER_OPERATOR_LABELS[operator]}
           </option>
         ))}
-      </ProjectsNativeSelect>
+      </NativeSelect>
       <ConditionValue
         condition={condition}
         states={states}
@@ -612,7 +609,7 @@ function ConditionValue({
 
   if (BOOLEAN_FIELDS.has(field))
     return (
-      <ProjectsNativeSelect
+      <NativeSelect
         aria-label={`Value for ${ISSUE_FILTER_FIELD_LABELS[field]}`}
         value={value === false ? 'false' : 'true'}
         onChange={(event) => onChange(event.target.value === 'true')}
@@ -620,7 +617,7 @@ function ConditionValue({
       >
         <option value="true">Yes</option>
         <option value="false">No</option>
-      </ProjectsNativeSelect>
+      </NativeSelect>
     )
 
   if (DATE_FIELDS.has(field)) {
@@ -635,9 +632,7 @@ function ConditionValue({
             value={first}
             onChange={(next) =>
               onChange(
-                next !== undefined && second !== undefined
-                  ? [next, second]
-                  : []
+                next !== undefined && second !== undefined ? [next, second] : []
               )
             }
           />
@@ -646,9 +641,7 @@ function ConditionValue({
             value={second}
             onChange={(next) =>
               onChange(
-                first !== undefined && next !== undefined
-                  ? [first, next]
-                  : []
+                first !== undefined && next !== undefined ? [first, next] : []
               )
             }
           />
@@ -676,9 +669,7 @@ function ConditionValue({
             value={first}
             onChange={(next) =>
               onChange(
-                next !== undefined && second !== undefined
-                  ? [next, second]
-                  : []
+                next !== undefined && second !== undefined ? [next, second] : []
               )
             }
           />
@@ -687,9 +678,7 @@ function ConditionValue({
             value={second}
             onChange={(next) =>
               onChange(
-                first !== undefined && next !== undefined
-                  ? [first, next]
-                  : []
+                first !== undefined && next !== undefined ? [first, next] : []
               )
             }
           />
@@ -713,7 +702,7 @@ function ConditionValue({
     const options = optionsFor(field, states, projects, labels, members)
     if (!options)
       return (
-        <ProjectsInput
+        <Input
           aria-label={`Values for ${ISSUE_FILTER_FIELD_LABELS[field]}`}
           placeholder="Comma-separated IDs"
           value={selected.join(',')}
@@ -738,7 +727,7 @@ function ConditionValue({
             Array.from(event.target.selectedOptions, (option) => option.value)
           )
         }
-        className="border-line bg-surface text-fg min-h-8 w-full rounded-[8px] border px-1.5 py-1 text-xs"
+        className="border-line bg-raised text-fg min-h-8 w-full rounded-[8px] border px-1.5 py-1 text-xs"
       >
         <FilterOptions options={options} />
       </select>
@@ -748,7 +737,7 @@ function ConditionValue({
   const options = optionsFor(field, states, projects, labels, members)
   if (options)
     return (
-      <ProjectsNativeSelect
+      <NativeSelect
         aria-label={`Value for ${ISSUE_FILTER_FIELD_LABELS[field]}`}
         value={typeof value === 'string' ? value : ''}
         onChange={(event) => onChange(event.target.value || undefined)}
@@ -756,11 +745,11 @@ function ConditionValue({
       >
         <option value="">Choose…</option>
         <FilterOptions options={options} />
-      </ProjectsNativeSelect>
+      </NativeSelect>
     )
 
   return (
-    <ProjectsInput
+    <Input
       aria-label={`Value for ${ISSUE_FILTER_FIELD_LABELS[field]}`}
       placeholder="ID or key"
       value={typeof value === 'string' ? value : ''}
@@ -774,7 +763,9 @@ type FilterOption = { value: string; label: string; group?: string }
 
 /** Renders options, wrapping label-group options in an optgroup. */
 function FilterOptions({ options }: { options: readonly FilterOption[] }) {
-  const groups = [...new Set(options.flatMap((o) => (o.group ? [o.group] : [])))]
+  const groups = [
+    ...new Set(options.flatMap((o) => (o.group ? [o.group] : []))),
+  ]
   const render = (option: FilterOption) => (
     <option key={option.value} value={option.value}>
       {option.label}
@@ -858,9 +849,11 @@ function DateInput({
           return
         }
         const parsed = Date.parse(`${event.target.value}T00:00:00Z`)
-        onChange(Number.isFinite(parsed) ? Math.floor(parsed / 1000) : undefined)
+        onChange(
+          Number.isFinite(parsed) ? Math.floor(parsed / 1000) : undefined
+        )
       }}
-      className="border-line bg-surface text-fg h-8 w-full min-w-0 rounded-[8px] border px-1.5 text-xs"
+      className="border-line bg-raised text-fg h-8 w-full min-w-0 rounded-[8px] border px-1.5 text-xs"
     />
   )
 }
@@ -884,7 +877,7 @@ function NumberInput({
           event.target.value === '' ? undefined : Number(event.target.value)
         )
       }
-      className="border-line bg-surface text-fg h-8 w-full min-w-0 rounded-[8px] border px-1.5 text-xs"
+      className="border-line bg-raised text-fg h-8 w-full min-w-0 rounded-[8px] border px-1.5 text-xs"
     />
   )
 }

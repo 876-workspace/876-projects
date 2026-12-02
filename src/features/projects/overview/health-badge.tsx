@@ -1,7 +1,7 @@
 import type { Project } from '@876/projects/contracts'
 
-import { StatusChip } from '@/design-system/data/status-dot'
-import { projectHealthTone } from '@/design-system/data/status-tones'
+import { Badge } from '@/design-system/primitives/badge'
+import { projectHealthTone } from '@/features/projects/status-tones'
 
 import { presentHealth } from './overview-model.js'
 
@@ -21,7 +21,7 @@ export function HealthBadge({
   const view = presentHealth(health, latestPublishedAt, now)
   return (
     <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
-      <StatusChip tone={projectHealthTone(health)}>{view.label}</StatusChip>
+      <Badge tone={projectHealthTone(health)}>{view.label}</Badge>
       {view.ageLabel ? (
         <span
           className={

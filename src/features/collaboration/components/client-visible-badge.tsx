@@ -1,4 +1,4 @@
-import { StatusDot } from '@/design-system/data/status-dot'
+import { Badge } from '@/design-system/primitives/badge'
 
 export function ClientVisibleBadge({
   clientVisible,
@@ -6,6 +6,8 @@ export function ClientVisibleBadge({
   clientVisible: boolean
 }) {
   return clientVisible ? (
-    <StatusDot tone="info">Client visible</StatusDot>
+    <Badge variant="dot" tone="info">
+      Client visible
+    </Badge>
   ) : null
 }

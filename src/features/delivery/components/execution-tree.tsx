@@ -4,7 +4,7 @@ import type {
   ExecutionTreeNode,
   ExecutionReportPreview,
 } from '@/types/delivery-display'
-import { StatusDot } from '@/design-system/data/status-dot'
+import { Badge } from '@/design-system/primitives/badge'
 import { buildExecutionTree } from '../lib/execution-tree.js'
 import { ExecutionAttribution } from './execution-attribution.js'
 
@@ -32,7 +32,8 @@ function ExecutionNode({
       <div className="border-line flex flex-col gap-2 rounded-[10px] border p-3">
         <ExecutionAttribution execution={execution} />
         <div className="text-fg-muted text-caption flex flex-wrap items-center gap-2">
-          <StatusDot
+          <Badge
+            variant="dot"
             tone={
               execution.status === 'failed' ||
               execution.status === 'quota-exhausted' ||
@@ -46,10 +47,12 @@ function ExecutionNode({
             <span className="capitalize">
               {execution.status.replaceAll('-', ' ')}
             </span>
-          </StatusDot>
+          </Badge>
           {execution.briefId ? <span>Attempt {node.attempt}</span> : null}
           {execution.accepted ? (
-            <StatusDot tone="positive">Accepted</StatusDot>
+            <Badge variant="dot" tone="positive">
+              Accepted
+            </Badge>
           ) : null}
           {seconds !== null ? (
             <span className="tabular-nums">
