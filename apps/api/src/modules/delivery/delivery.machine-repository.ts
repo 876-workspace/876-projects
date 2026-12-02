@@ -81,7 +81,9 @@ export async function enrollMachine(input: {
       ...(ownerUserId && !existing?.ownerUserId ? { ownerUserId } : {}),
       ...(enrollment.visibility && (!existing?.ownerUserId || existing.ownerUserId === ownerUserId)
         ? { visibility: enrollment.visibility }
-        : {}),
+        : !existing && !ownerUserId
+          ? { visibility: 'organization' }
+          : {}),
     }
     await tx.machine.upsert({
       where,

@@ -7,6 +7,7 @@ import {
   nextAvailableByFamily,
   type BucketState,
 } from './fleet-model'
+import { formatAge, freshnessOf } from './fleet-view-model'
 
 const STATE_LABEL: Record<BucketState, string> = {
   available: 'Available',
@@ -52,6 +53,7 @@ export function AccountsStrip({
       >
         {fleet.accounts.map((account) => {
           const stale = accountIsStale(account, now)
+          const { observedAt } = freshnessOf(account, now)
           const buckets = account.windows.map((reading) =>
             bucketView(reading, now)
           )
@@ -69,6 +71,17 @@ export function AccountsStrip({
                     <span className="text-fg-muted text-xs">
                       {account.providerKey}
                     </span>
+                    {account.planLabel ? (
+                      <FleetBadge tone="neutral">{account.planLabel}</FleetBadge>
+                    ) : null}
+                    {observedAt !== null ? (
+                      <span
+                        className="text-fg-muted text-xs"
+                        data-testid="account-reading-age"
+                      >
+                        read {formatAge(now - observedAt)} ago
+                      </span>
+                    ) : null}
                     {account.status === 'exhausted' ? (
                       <FleetBadge tone="bad">Out of quota</FleetBadge>
                     ) : null}
@@ -103,6 +116,7 @@ export function AccountsStrip({
                               ? ` · resets in ${bucket.resetCountdown}`
                               : ''}
                             {` · ${bucket.provenance}`}
+                            {` · read ${formatAge(now - bucket.observedAt)} ago`}
                             {bucket.stale ? ' · stale' : ''}
                           </p>
                         </li>

@@ -60,6 +60,8 @@ export function decideAdmission(input: {
   isTerminal: (executionId: string) => boolean
   /** Memory already promised to workers that started moments ago. */
   reservedMb?: number
+  /** Memory held by observed external AI/MCP processes started outside eight76. */
+  observedMb?: number
   /** The machine's worker limit and how many managed workers run now. */
   workers?: { running: number; max: number }
   /** Memory pressure (PSI `some avg10`, percent); swapping machines report it before MemAvailable drops. */
@@ -78,11 +80,18 @@ export function decideAdmission(input: {
       admit: false,
       reason: `${input.workers.running} workers running, this machine allows ${input.workers.max}`,
     }
-  const availableMb = input.availableMb - (input.reservedMb ?? 0)
+  const observedMb = Math.max(0, input.observedMb ?? 0)
+  const availableMb = Math.max(
+    0,
+    input.availableMb - (input.reservedMb ?? 0) - observedMb
+  )
   if (availableMb < input.minMemoryMb)
     return {
       admit: false,
-      reason: `${availableMb} MB available, ${input.minMemoryMb} MB required`,
+      reason:
+        observedMb > 0
+          ? `${availableMb} MB available (${observedMb} MB used by observed external processes), ${input.minMemoryMb} MB required`
+          : `${availableMb} MB available, ${input.minMemoryMb} MB required`,
     }
   return { admit: true }
 }
@@ -163,13 +172,15 @@ export function swapExhausted(capacity: Capacity): boolean {
 }
 
 /**
- * Admission for the oldest queued heavy job when no heavy job runs: the job's
- * cost, the machine reserve and swap no longer count, only pressure and the
- * idle floor, so the queue always makes progress.
+ * Admission for the oldest queued heavy job when no heavy job runs: the
+ * machine reserve and swap are relaxed so idle agents do not deadlock the
+ * queue, but pressure, the idle floor, and the job's declared or class-default
+ * memory requirement still gate admission.
  */
 export function decideIdleHeavyAdmission(
   capacity: Capacity,
-  floorMb: number
+  floorMb: number,
+  costMb: number
 ): Admission {
   // Pressure is a ten-second average and falls once the machine settles, so it
   // cannot hold the queue forever the way a fixed memory requirement can.
@@ -179,13 +190,19 @@ export function decideIdleHeavyAdmission(
       reason: `memory pressure ${capacity.pressure}% (limit <${MEMORY_PRESSURE_LIMIT}%)`,
     }
   // Full swap alone must not hold the queue: idle agents fill it for hours
-  // while nothing heavy runs. The per-worker memory cap (PROJ-216) contains a
-  // job that overruns, so only pressure and the idle floor gate admission.
+  // while nothing heavy runs. Still require both the idle floor and the job's
+  // own declared or class-default memory to be available so the OS does not
+  // OOM-kill a job larger than MemAvailable.
   const availableMb = Math.floor(capacity.availableMb)
-  if (availableMb < floorMb)
+  const requiredCostMb = Math.ceil(Math.max(0, costMb))
+  const requiredMb = Math.max(floorMb, requiredCostMb)
+  if (availableMb < requiredMb)
     return {
       admit: false,
-      reason: `no heavy job running, but ${availableMb} MB available is under this machine's ${floorMb} MB floor`,
+      reason:
+        requiredCostMb > floorMb
+          ? `${availableMb} MB available, ${requiredMb} MB required`
+          : `no heavy job running, but ${availableMb} MB available is under this machine's ${floorMb} MB floor`,
     }
   return { admit: true }
 }
@@ -529,11 +546,13 @@ export class HeavyQueue {
       deadline: now + request.maxWaitMs,
       enqueuedAt: now,
       waitAccountedAt: now,
-      costMb: this.options.costs.cost(
-        request.key,
-        request.jobClass,
-        request.repository
-      ),
+      costMb:
+        request.memoryMb ??
+        this.options.costs.cost(
+          request.key,
+          request.jobClass,
+          request.repository
+        ),
       costKey: repositoryKey(request.repository, request.key),
       peakMb: 0,
       rssMb: 0,
@@ -954,7 +973,7 @@ export class HeavyQueue {
       lease
     )
     if (decision.admit || running > 0) return decision
-    return decideIdleHeavyAdmission(capacity, await this.idleFloorMb())
+    return decideIdleHeavyAdmission(capacity, await this.idleFloorMb(), costMb)
   }
 
   private sortedPending(): Job[] {

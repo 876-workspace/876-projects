@@ -343,6 +343,40 @@ describe('the shared board in launch admission', () => {
     await engine.cancel('exe_first')
     await engine.cancel('exe_second')
   })
+
+  it('forwards observed external process memory to board admission and counts it locally (PROJ-256)', async () => {
+    const { board, calls } = fakeBoard(() => ({
+      exe_ext: {
+        kind: 'wait',
+        code: 'INSUFFICIENT_MEMORY',
+        detail:
+          '1100 MB available (700 MB used by observed external processes), 1500 MB required',
+      },
+    }))
+    const engine = await createEngine({
+      admission: board,
+      readMeminfo: async () => `MemAvailable: ${1800 * 1024} kB\n`,
+      observedExternalMemoryMb: async () => 700,
+    })
+
+    const queued = await engine.launch(worker('exe_ext', { minMemoryMb: 1500 }))
+    expect(queued.state).toBe('queued')
+    expect(calls.rounds).toHaveLength(1)
+    expect(calls.rounds[0]!.capacity.observedMemoryMb).toBe(700)
+
+    const localEngine = await createEngine({
+      readMeminfo: async () => `MemAvailable: ${1800 * 1024} kB\n`,
+      observedExternalMemoryMb: async () => 700,
+    })
+    const localQueued = await localEngine.launch(
+      worker('exe_ext_local', { minMemoryMb: 1500 })
+    )
+    expect(localQueued.state).toBe('queued')
+    const waited = await localEngine.waitAdmitted('exe_ext_local', 10)
+    expect(waited.reason).toContain(
+      '700 MB used by observed external processes'
+    )
+  })
 })
 
 describe('board plumbing', () => {
@@ -364,8 +398,33 @@ describe('board plumbing', () => {
     })
     expect(round.verdict('a')).toEqual({ kind: 'granted', leaseId: 'L' })
     expect(round.verdict('b')).toEqual({ kind: 'wait', code: 'FAIR_SHARE', detail: 'one per orchestrator' })
+    expect(round.position?.('b')).toBe(1)
     expect(round.verdict('c')).toEqual({ kind: 'ended', state: 'cancelled' })
     expect(round.verdict('zzz')).toEqual({ kind: 'none' })
+    expect(round.position?.('zzz')).toBeNull()
+  })
+
+  it('attaches structured board admission verdict and numbers on queued launch (PROJ-247)', async () => {
+    const { board } = fakeBoard(() => ({
+      exe_fair: {
+        kind: 'wait',
+        code: 'FAIR_SHARE',
+        detail: 'orchestrator already has 1 queued request on this machine (limit 1)',
+      },
+    }))
+    const engine = await createEngine({ admission: board })
+    const result = await engine.launch(worker('exe_fair'))
+    expect(result.state).toBe('queued')
+    expect(result.queuedReason).toContain('FAIR_SHARE')
+    expect(result.admission).toMatchObject({
+      decision: 'queued',
+      reasonCode: 'FAIR_SHARE',
+      reason: 'orchestrator already has 1 queued request on this machine (limit 1)',
+      numbers: {
+        availableMb: expect.any(Number),
+        requiredMb: expect.any(Number),
+      },
+    })
   })
 
   it('maps the machine\'s own refusals to reason codes', () => {

@@ -1,6 +1,10 @@
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import type { HeavyJobDaemonCommand } from '@876/projects/agent-daemon'
+import type {
+  DelegateStartDaemonCommand,
+  DelegationStartResult,
+  HeavyJobDaemonCommand,
+} from '@876/projects/agent-daemon'
 
 import type { MachineCommand } from '@876/projects'
 
@@ -17,11 +21,14 @@ export type HeavyJobRunner = (
   signal: AbortSignal,
   onStarted: () => Promise<void>
 ) => Promise<RemoteHeavyJobOutcome>
+export type DelegateStartRunner = (
+  command: DelegateStartDaemonCommand
+) => Promise<DelegationStartResult>
 
 /**
  * Command channel polling `GET /delivery/daemon/commands?machineId=…`.
  * `resume` commands execute only when `remoteContinue` is enabled; `heavy_job`
- * commands execute whenever `runHeavyJob` is configured.
+ * and `delegate_start` commands execute whenever their runner is configured.
  */
 export function startCommandChannel(options: {
   api: () => DaemonApi | null
@@ -30,6 +37,7 @@ export function startCommandChannel(options: {
   prepare?: () => Promise<void>
   launchResume: ResumeLauncher
   runHeavyJob?: HeavyJobRunner
+  startDelegation?: DelegateStartRunner
   log: (message: string) => void
   intervalMs?: number
 }) {
@@ -48,7 +56,8 @@ export function startCommandChannel(options: {
         if (!api?.commands || !api.ackCommand) return
         const caps = await api.capabilities?.().catch(() => null)
         const remoteContinue = Boolean(caps?.remoteContinue)
-        if (!remoteContinue && !options.runHeavyJob) return
+        if (!remoteContinue && !options.runHeavyJob && !options.startDelegation)
+          return
         const commands = await api.commands(
           options.machineId,
           controller.signal
@@ -60,6 +69,38 @@ export function startCommandChannel(options: {
             if (await options.launchResume(command))
               await api.ackCommand(command.id)
             else options.log(`command ${command.id} could not be started`)
+            continue
+          }
+          if (command.kind === 'delegate_start') {
+            if (!options.startDelegation) continue
+            const acked = await api.ackCommand(command.id)
+            if (!acked) {
+              options.log(`command ${command.id} could not be acknowledged`)
+              continue
+            }
+            let started: DelegationStartResult
+            try {
+              started = await options.startDelegation(command)
+            } catch (error) {
+              started = {
+                ok: false,
+                executionId: command.payload.executionId,
+                error: error instanceof Error ? error.message : String(error),
+              }
+            }
+            const reported = await api
+              .reportCommandResult?.(command.id, {
+                machineId: options.machineId,
+                status: started.ok ? 'succeeded' : 'failed',
+                exitCode: started.ok ? 0 : 1,
+                busy: started.ok && started.state === 'queued',
+                ...(started.ok ? {} : { error: started.error.slice(0, 1_000) }),
+                delegation: started as unknown as Record<string, unknown>,
+              })
+              .catch(() => false)
+            if (reported === false) {
+              options.log(`command ${command.id} result could not be reported`)
+            }
             continue
           }
           if (command.kind === 'heavy_job') {

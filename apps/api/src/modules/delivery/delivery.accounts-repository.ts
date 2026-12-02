@@ -42,7 +42,8 @@ export async function upsertAccount(
       tenantId: params.tenantId,
       accountRef: params.accountRef,
       ownerUserId: params.ownerUserId ?? null,
-      visibility: params.visibility ?? 'private',
+      visibility:
+        params.visibility ?? (params.ownerUserId ? 'private' : 'organization'),
       providerKey: params.providerKey,
       label: params.label,
       kind: params.kind,

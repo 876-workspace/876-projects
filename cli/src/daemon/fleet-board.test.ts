@@ -10,10 +10,23 @@ import type { DaemonApi } from './api.js'
 import { commandFleet, formatExecutionBoard } from './fleet-command.js'
 
 const request = (over: Partial<ExecutionRequest>): ExecutionRequest => ({
-  id: 'i', key: 'k', state: 'queued', reasonCode: null, reasonDetail: null,
-  machineId: 'hz-main', orchestratorId: 'exe_orch', runId: 'r', issueId: 'iss',
-  issueIdentifier: 'PROJ-215', memoryMb: 1500, accountRef: null, ageSeconds: 30,
-  expiresAt: null, leaseId: null, attemptNumber: 0, ...over,
+  id: 'i',
+  key: 'k',
+  state: 'queued',
+  reasonCode: null,
+  reasonDetail: null,
+  machineId: 'hz-main',
+  orchestratorId: 'exe_orch',
+  runId: 'r',
+  issueId: 'iss',
+  issueIdentifier: 'PROJ-215',
+  memoryMb: 1500,
+  accountRef: null,
+  ageSeconds: 30,
+  expiresAt: null,
+  leaseId: null,
+  attemptNumber: 0,
+  ...over,
 })
 
 const board: ExecutionBoard = {
@@ -25,8 +38,12 @@ const board: ExecutionBoard = {
       requests: [
         request({ key: 'a', state: 'running', ageSeconds: 4000 }),
         request({
-          key: 'b', state: 'queued', issueIdentifier: 'PROJ-216', orchestratorId: 'exe_two',
-          reasonCode: 'MACHINE_AT_CAPACITY', reasonDetail: '3 workers hold the machine\'s 3 slots',
+          key: 'b',
+          state: 'queued',
+          issueIdentifier: 'PROJ-216',
+          orchestratorId: 'exe_two',
+          reasonCode: 'MACHINE_AT_CAPACITY',
+          reasonDetail: "3 workers hold the machine's 3 slots",
         }),
       ],
     },
@@ -49,12 +66,15 @@ describe('eight76 fleet board', () => {
     const lines: string[] = []
     const out = { log: (message: string) => void lines.push(message) }
     const api = { executionBoard: async () => board } as unknown as DaemonApi
-    expect(await commandFleet('/h', out, ['board'], { resolveApi: async () => api })).toBe(0)
+    expect(
+      await commandFleet('/h', out, ['board'], { resolveApi: async () => api })
+    ).toBe(0)
     expect(lines.join('\n')).toContain('PROJ-216')
     lines.length = 0
     expect(
       await commandFleet('/h', out, ['board'], {
-        resolveApi: async () => ({ executionBoard: async () => null }) as unknown as DaemonApi,
+        resolveApi: async () =>
+          ({ executionBoard: async () => null }) as unknown as DaemonApi,
       })
     ).toBe(1)
     expect(lines.join('\n')).toContain('unavailable')
@@ -161,6 +181,63 @@ describe('eight76 fleet board', () => {
     expect(text).toContain('no Issue yet')
     expect(text).not.toContain('iss_inv235')
   })
+
+  it('lists observed external processes per machine with memory, age and cwd (PROJ-256)', () => {
+    const withObserved: ExecutionBoard = {
+      machines: [
+        {
+          machineId: 'hz-main',
+          label: 'hz-main',
+          online: true,
+          orchestrators: [],
+          observedProcesses: [
+            {
+              pid: 412,
+              harness: 'claude',
+              cwd: '/root/projects/876',
+              memoryMb: 430,
+              ageSeconds: 720,
+              account: '~/.claude',
+              executionId: null,
+              protected: true,
+              protectedReason: 'attached terminal session',
+            },
+            {
+              pid: 518,
+              harness: 'mcp',
+              cwd: '/root/wt/orphan',
+              memoryMb: 180,
+              ageSeconds: 3600,
+              account: null,
+              executionId: null,
+              protected: false,
+              protectedReason: null,
+            },
+          ],
+          requests: [
+            request({
+              key: 'q1',
+              state: 'queued',
+              reasonCode: 'INSUFFICIENT_MEMORY',
+              reasonDetail:
+                '900 MB available (610 MB used by observed external processes), 1500 MB required',
+            }),
+          ],
+        },
+      ],
+    }
+
+    const text = formatExecutionBoard(withObserved)
+    expect(text).toContain(
+      'hz-main (online): 0 running, 1 waiting, 2 observed (610 MB)'
+    )
+    expect(text).toMatch(
+      /observed\s+claude\s+pid 412\s+430 MB\s+12m\s+\/root\/projects\/876/
+    )
+    expect(text).toMatch(
+      /observed\s+mcp\s+pid 518\s+180 MB\s+60m\s+\/root\/wt\/orphan/
+    )
+  })
 })
 
 describe('--max-wait', () => {
@@ -186,53 +263,97 @@ describe('ServerAdmission', () => {
   afterEach(() => rm(home, { recursive: true, force: true }))
 
   const launch = {
-    key: 'exe_1', runId: 'r', parentExecutionId: 'o', briefId: 'b', memoryMb: 1000, after: [],
+    key: 'exe_1',
+    runId: 'r',
+    parentExecutionId: 'o',
+    briefId: 'b',
+    memoryMb: 1000,
+    after: [],
   }
   const input = {
     launches: [launch],
     capacity: { maxWorkers: 2, availableMb: 4000, pressure: 0 },
-    live: [], holds: [],
+    live: [],
+    holds: [],
   }
 
   it('posts a launch once and claims with the machine credential', async () => {
     const post = vi.fn(async (..._args: unknown[]) => request({}))
-    const claim = vi.fn(async (..._args: unknown[]) => ({ claimed: null, waiting: [], ended: [] }))
+    const claim = vi.fn(async (..._args: unknown[]) => ({
+      claimed: null,
+      waiting: [],
+      ended: [],
+    }))
     const admission = new ServerAdmission({
-      api: () => ({ executionRequests: { post, claim } }) as unknown as DaemonApi,
-      homeDir: home, machineId: 'm1', log: () => {},
+      api: () =>
+        ({ executionRequests: { post, claim } }) as unknown as DaemonApi,
+      homeDir: home,
+      machineId: 'm1',
+      log: () => {},
     })
     expect(await admission.round(input)).not.toBeNull()
     await admission.round(input)
     expect(post).toHaveBeenCalledTimes(1)
-    expect(post).toHaveBeenCalledWith('m1', 'secret', expect.objectContaining({ key: 'exe_1', machineId: 'm1' }))
+    expect(post).toHaveBeenCalledWith(
+      'm1',
+      'secret',
+      expect.objectContaining({ key: 'exe_1', machineId: 'm1' })
+    )
     expect(claim).toHaveBeenCalledTimes(2)
     expect(claim.mock.calls[0]![2]).toMatchObject({ keys: ['exe_1'] })
   })
 
-  it('answers null (the machine\'s own checks decide) when the server fails or the machine has no credential', async () => {
+  it("answers null (the machine's own checks decide) when the server fails or the machine has no credential", async () => {
     const logs: string[] = []
     const failing = new ServerAdmission({
-      api: () => ({
-        executionRequests: { post: async () => { throw new Error('503') }, claim: vi.fn() },
-      }) as unknown as DaemonApi,
-      homeDir: home, machineId: 'm1', log: (m) => logs.push(m),
+      api: () =>
+        ({
+          executionRequests: {
+            post: async () => {
+              throw new Error('503')
+            },
+            claim: vi.fn(),
+          },
+        }) as unknown as DaemonApi,
+      homeDir: home,
+      machineId: 'm1',
+      log: (m) => logs.push(m),
     })
     expect(await failing.round(input)).toBeNull()
     expect(logs[0]).toContain("using this machine's own checks")
     const otherMachine = new ServerAdmission({
-      api: () => ({ executionRequests: { post: vi.fn(), claim: vi.fn() } }) as unknown as DaemonApi,
-      homeDir: home, machineId: 'not-this-machine', log: () => {},
+      api: () =>
+        ({
+          executionRequests: { post: vi.fn(), claim: vi.fn() },
+        }) as unknown as DaemonApi,
+      homeDir: home,
+      machineId: 'not-this-machine',
+      log: () => {},
     })
     expect(await otherMachine.round(input)).toBeNull()
-    const noApi = new ServerAdmission({ api: () => null, homeDir: home, machineId: 'm1', log: () => {} })
+    const noApi = new ServerAdmission({
+      api: () => null,
+      homeDir: home,
+      machineId: 'm1',
+      log: () => {},
+    })
     expect(await noApi.round(input)).toBeNull()
   })
 
   it('renews live workers with keys: [] when the queue is empty and skips when no workers are live', async () => {
-    const claim = vi.fn(async (..._args: unknown[]) => ({ claimed: null, waiting: [], ended: [] }))
+    const claim = vi.fn(async (..._args: unknown[]) => ({
+      claimed: null,
+      waiting: [],
+      ended: [],
+    }))
     const admission = new ServerAdmission({
-      api: () => ({ executionRequests: { post: vi.fn(), claim } }) as unknown as DaemonApi,
-      homeDir: home, machineId: 'm1', log: () => {},
+      api: () =>
+        ({
+          executionRequests: { post: vi.fn(), claim },
+        }) as unknown as DaemonApi,
+      homeDir: home,
+      machineId: 'm1',
+      log: () => {},
     })
     const capacity = { maxWorkers: 2, availableMb: 4000, pressure: 0 }
     expect(await admission.renew({ capacity, live: [] })).toBe(false)

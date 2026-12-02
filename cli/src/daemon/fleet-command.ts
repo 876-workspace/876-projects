@@ -48,10 +48,9 @@ async function readServerFleet(homeDir: string): Promise<FleetStatus | null> {
 
 /** Every machine and account the server shows the caller: machines, then each account's quota. */
 export function formatServerFleet(fleet: FleetStatus): string {
-  return [
-    machinesSummary(fleet),
-    quotaCheckIn(fleet.accounts ?? []).text,
-  ].join('\n')
+  return [machinesSummary(fleet), quotaCheckIn(fleet.accounts ?? []).text].join(
+    '\n'
+  )
 }
 
 async function askTerminal(question: string) {
@@ -92,12 +91,13 @@ function formatAge(seconds: number): string {
   return `${Math.round(seconds / 3600)}h`
 }
 
-/** Every live orchestrator and open request by machine: Issue, worker count, state, age and wait reason. */
+/** Every live orchestrator, open request, and observed external process by machine. */
 export function formatExecutionBoard(board: ExecutionBoard): string {
   if (board.machines.length === 0) return 'No machines.'
   const lines: string[] = []
   for (const machine of board.machines) {
     const orchestrators = machine.orchestrators ?? []
+    const observed = machine.observedProcesses ?? []
     const running = machine.requests.filter((request) =>
       ['reserved', 'starting', 'running', 'recovering'].includes(request.state)
     ).length
@@ -106,15 +106,24 @@ export function formatExecutionBoard(board: ExecutionBoard): string {
       orchestrators.length > 0
         ? `, ${orchestrators.length} orchestrator${orchestrators.length === 1 ? '' : 's'}`
         : ''
+    const observedMemoryMb = observed.reduce(
+      (sum, proc) => sum + (proc.memoryMb ?? 0),
+      0
+    )
+    const observedSummary =
+      observed.length > 0
+        ? `, ${observed.length} observed${observedMemoryMb > 0 ? ` (${observedMemoryMb} MB)` : ''}`
+        : ''
     lines.push(
-      `${machine.label} (${machine.online ? 'online' : 'offline'}): ${running} running, ${waiting} waiting${orchSummary}`
+      `${machine.label} (${machine.online ? 'online' : 'offline'}): ${running} running, ${waiting} waiting${orchSummary}${observedSummary}`
     )
     for (const orch of orchestrators) {
       const workers = `${orch.runningWorkers} running worker${orch.runningWorkers === 1 ? '' : 's'}`
       const harness = orch.harness ? `  [${orch.harness}]` : ''
       const issueLabel = (orch.issueIdentifier ?? 'no Issue yet').padEnd(10)
+      const mem = orch.memoryMb != null ? `  ${orch.memoryMb} MB` : ''
       lines.push(
-        `  orchestrator ${issueLabel} ${orch.executionId} ${formatAge(orch.ageSeconds)}  ${workers}${harness}`
+        `  orchestrator ${issueLabel} ${orch.executionId} ${formatAge(orch.ageSeconds)}  ${workers}${harness}${mem}`
       )
     }
     for (const request of machine.requests) {
@@ -124,6 +133,15 @@ export function formatExecutionBoard(board: ExecutionBoard): string {
       const issueLabel = (request.issueIdentifier ?? 'no Issue yet').padEnd(10)
       lines.push(
         `  ${request.state.padEnd(10)} ${issueLabel} ${request.orchestratorId} ${formatAge(request.ageSeconds)}${reason}`
+      )
+    }
+    for (const proc of observed) {
+      const mem = proc.memoryMb != null ? `  ${proc.memoryMb} MB` : ''
+      const age =
+        proc.ageSeconds != null ? `  ${formatAge(proc.ageSeconds)}` : ''
+      const cwd = proc.cwd ? `  ${proc.cwd}` : ''
+      lines.push(
+        `  observed   ${proc.harness.padEnd(10)} pid ${proc.pid}${mem}${age}${cwd}`
       )
     }
   }
@@ -278,7 +296,9 @@ export async function commandFleet(
     const api = await resolveApi(homeDir)
     const board = (await api?.executionBoard?.()) ?? null
     if (!board) {
-      out.log('The board is unavailable: no Projects credentials or the server is unreachable.')
+      out.log(
+        'The board is unavailable: no Projects credentials or the server is unreachable.'
+      )
       return 1
     }
     const self = rest.includes('--local') ? await local() : null

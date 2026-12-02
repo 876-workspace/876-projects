@@ -5,6 +5,7 @@ import {
   MAX_DAEMON_OUTPUT_TAIL_CHARS,
   daemonCommandResultSchema,
   daemonCommandStatusSchema,
+  delegateStartPayloadSchema,
   heavyJobPayloadSchema,
   remoteRepositoryUrlSchema,
   type AckDaemonCommandInput,
@@ -12,7 +13,9 @@ import {
   type DaemonCommand,
   type DaemonCommandResult,
   type ReportDaemonCommandResultInput,
+  type SubmitDelegateStartInput,
   type SubmitHeavyJobInput,
+  submitDelegateStartSchema,
   submitHeavyJobSchema,
 } from '@876/projects/contracts'
 import { getError, type ProjectsError } from '../../http/errors.js'
@@ -64,6 +67,16 @@ export function serializeDaemonCommand(
       runId: row.runId ?? '',
     }
   }
+  if (row.kind === 'delegate_start') {
+    return {
+      ...base,
+      kind: 'delegate_start',
+      executionId: row.executionId ?? '',
+      runId: row.runId ?? null,
+      payload: delegateStartPayloadSchema.parse(row.payload),
+      result: row.result ? daemonCommandResultSchema.parse(row.result) : null,
+    }
+  }
   return {
     ...base,
     kind: 'heavy_job',
@@ -99,12 +112,73 @@ function mapTransitionError(
   return getError('projects/daemon-command-conflict')
 }
 
+const DELEGATE_START_TTL_SECONDS = 300
+
 export async function submitDaemonCommand(
   organizationId: string,
-  rawInput: SubmitHeavyJobInput,
+  rawInput: SubmitHeavyJobInput | SubmitDelegateStartInput,
   callerExecutionId?: string,
   now = nowUnixSeconds()
 ): Promise<ServiceResult<DaemonCommand>> {
+  if ((rawInput as { kind?: unknown })?.kind === 'delegate_start') {
+    const input = submitDelegateStartSchema.parse(rawInput)
+    if (
+      callerExecutionId &&
+      input.requestedByExecutionId &&
+      input.requestedByExecutionId !== callerExecutionId
+    )
+      return { data: null, error: getError('projects/forbidden') }
+
+    const tenant = await resolveEnabledTenant(organizationId)
+    if (tenant.error) return tenant
+
+    const target = await resolveAvailableTargetMachine(
+      tenant.data.id,
+      input.machine,
+      now
+    )
+    if (target.error) return target
+
+    const execution = await repository.findExecutionById(
+      tenant.data.id,
+      input.executionId
+    )
+    if (!execution)
+      return { data: null, error: getError('projects/not-found') }
+
+    const payload = delegateStartPayloadSchema.parse({
+      executionId: input.executionId,
+      cwd: input.cwd,
+      ...(input.install !== undefined ? { install: input.install } : {}),
+      ...(input.worktree !== undefined ? { worktree: input.worktree } : {}),
+      ...(input.maxRuntimeMs !== undefined
+        ? { maxRuntimeMs: input.maxRuntimeMs }
+        : {}),
+      ...(input.reportPath !== undefined
+        ? { reportPath: input.reportPath }
+        : {}),
+      ...(input.grants !== undefined ? { grants: input.grants } : {}),
+      ...(input.capabilities !== undefined
+        ? { capabilities: input.capabilities }
+        : {}),
+    })
+    const row = await repository.createDaemonCommand({
+      id: generateId('daemonCommand'),
+      tenantId: tenant.data.id,
+      machineId: target.data.id,
+      machineLabel: target.data.label,
+      kind: 'delegate_start',
+      requestedByExecutionId:
+        callerExecutionId ?? input.requestedByExecutionId ?? null,
+      executionId: execution.id,
+      runId: input.runId ?? execution.runId,
+      payload,
+      now: BigInt(now),
+      expiresAt: BigInt(now + DELEGATE_START_TTL_SECONDS),
+    })
+    return { data: serializeDaemonCommand(row, now), error: null }
+  }
+
   const input = submitHeavyJobSchema.parse(rawInput)
   if (
     callerExecutionId &&
@@ -331,6 +405,7 @@ export async function reportDaemonCommandResult(
       error:
         input.error ??
         (input.status === 'busy' ? 'Target machine heavy queue is busy.' : null),
+      ...(input.delegation !== undefined ? { delegation: input.delegation } : {}),
     }
   }
 

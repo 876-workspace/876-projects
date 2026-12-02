@@ -1,4 +1,8 @@
-import type { DaemonCommandResult, HeavyJobPayload } from '@876/projects/contracts'
+import type {
+  DaemonCommandResult,
+  DelegateStartPayload,
+  HeavyJobPayload,
+} from '@876/projects/contracts'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 
@@ -24,16 +28,23 @@ export function findRepositoryByUrl(tenantId: string, url: string) {
   })
 }
 
+export function findExecutionById(tenantId: string, executionId: string) {
+  return prisma.execution.findFirst({
+    where: { tenantId, id: executionId },
+    select: { id: true, runId: true },
+  })
+}
+
 export function createDaemonCommand(input: {
   id: string
   tenantId: string
   machineId: string
   machineLabel: string | null
-  kind: 'heavy_job' | 'resume'
+  kind: 'heavy_job' | 'resume' | 'delegate_start'
   requestedByExecutionId: string | null
   executionId: string | null
   runId: string | null
-  payload: HeavyJobPayload | Record<string, unknown>
+  payload: HeavyJobPayload | DelegateStartPayload | Record<string, unknown>
   now: bigint
   expiresAt: bigint
 }) {

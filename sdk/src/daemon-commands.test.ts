@@ -9,6 +9,7 @@ import {
   daemonCommandSchema,
   isTerminalDaemonCommandStatus,
   reportDaemonCommandResultSchema,
+  submitDelegateStartSchema,
   submitHeavyJobSchema,
 } from './daemon-commands.js'
 
@@ -302,6 +303,59 @@ describe('daemon command schemas and remote heavy job validation', () => {
         exitCode: 0,
       }).success
     ).toBe(false)
+
+    const delegateSubmit = submitDelegateStartSchema.parse({
+      kind: 'delegate_start',
+      machine: 'foxy-boxy',
+      executionId: 'agex_remote_1',
+      runId: 'imprun_1',
+      cwd: '/root/projects/remote',
+      worktree: true,
+      grants: ['issue.update'],
+      requestedByExecutionId: 'agex_parent_1',
+    })
+    expect(delegateSubmit.machine).toBe('foxy-boxy')
+
+    const delegateCmd = daemonCommandSchema.parse({
+      object: 'daemon-command',
+      id: 'dcmd_del_1',
+      kind: 'delegate_start',
+      machineId: 'mach_2',
+      machineLabel: 'foxy-boxy',
+      status: 'succeeded',
+      executionId: 'agex_remote_1',
+      runId: 'imprun_1',
+      requestedByExecutionId: 'agex_parent_1',
+      payload: {
+        executionId: 'agex_remote_1',
+        cwd: '/root/projects/remote',
+        worktree: true,
+      },
+      result: {
+        exitCode: 0,
+        busy: false,
+        outputTail: null,
+        worktreeRemoved: null,
+        error: null,
+        delegation: {
+          ok: true,
+          executionId: 'agex_remote_1',
+          profile: 'codex',
+          state: 'queued',
+          queuedReason: 'INSUFFICIENT_MEMORY: 400 MB available, 1024 MB required',
+        },
+      },
+      createdAt: 100,
+      acknowledgedAt: 101,
+      startedAt: 101,
+      finishedAt: 102,
+      expiresAt: 400,
+    })
+    expect(delegateCmd.kind).toBe('delegate_start')
+    expect(delegateCmd.result?.delegation).toMatchObject({
+      ok: true,
+      state: 'queued',
+    })
   })
 })
 
@@ -421,5 +475,44 @@ describe('resources — delivery daemonCommands', () => {
       'dcmd_1'
     )
     expect(fetched.data).toEqual(finished)
+
+    const delegateCommand = {
+      object: 'daemon-command' as const,
+      id: 'dcmd_del_2',
+      kind: 'delegate_start' as const,
+      machineId: 'mach_2',
+      machineLabel: 'foxy-boxy',
+      status: 'pending' as const,
+      executionId: 'agex_remote_2',
+      runId: 'imprun_2',
+      requestedByExecutionId: 'agex_parent_2',
+      payload: {
+        executionId: 'agex_remote_2',
+        cwd: '/root/projects/remote',
+      },
+      result: null,
+      createdAt: 2000,
+      acknowledgedAt: null,
+      startedAt: null,
+      finishedAt: null,
+      expiresAt: 2300,
+    }
+    fetch.mockResolvedValueOnce(jsonResponse(delegateCommand, 201))
+    const submittedDelegate =
+      await client.delivery.daemonCommands.submitDelegateStart('org_1', {
+        machine: 'foxy-boxy',
+        executionId: 'agex_remote_2',
+        runId: 'imprun_2',
+        cwd: '/root/projects/remote',
+        requestedByExecutionId: 'agex_parent_2',
+      })
+    expect(submittedDelegate.data).toEqual(delegateCommand)
+    expect(fetch).toHaveBeenLastCalledWith(
+      'http://projects.test/v1/organizations/org_1/delivery/daemon/commands',
+      expect.objectContaining({
+        method: 'POST',
+        body: expect.stringContaining('"kind":"delegate_start"'),
+      })
+    )
   })
 })

@@ -76,6 +76,7 @@ describe('Usage page', () => {
             account({
               accountRef: 'a',
               label: 'account-2',
+              planLabel: 'Pro',
               machines: ['machine_1'],
               collector: { machineId: 'machine_1', expiresAt: NOW + 300 },
               windows: [
@@ -106,6 +107,7 @@ describe('Usage page', () => {
     )
     const [first, second] = screen.getAllByRole('article')
     expect(first).toHaveTextContent('account-2')
+    expect(within(first!).getByText('Pro')).toBeInTheDocument()
     expect(within(first!).getByText(/Fresh/)).toBeInTheDocument()
     expect(within(first!).getByTestId('collector')).toHaveTextContent(
       'Read by worker-1'

@@ -17,6 +17,10 @@ import {
   type ExecutionReport,
   type ExecutionReportSummary,
 } from '@876/projects/contracts'
+import {
+  executionConfigurationSchema,
+  type ExecutionConfiguration,
+} from '@876/projects/ai-runtime'
 import { formatProjectDecisionNumber } from '@876/projects/decision-mentions'
 import { runLifecycleCapabilities } from './delivery.lifecycle.js'
 import type {
@@ -884,6 +888,36 @@ export function serializeBriefRevision(
   }
 }
 
+/**
+ * Normalizes stored execution status values to the API contract enum.
+ * Session-end and sweep paths store British-spelled `'cancelled'` alongside
+ * `sessionOutcome: 'cancelled'`; the delivery execution contract uses `'canceled'`.
+ */
+export function normalizeExecutionStatus(status: string): string {
+  return status === 'cancelled' ? 'canceled' : status
+}
+
+/**
+ * Extracts the AI runtime configuration snapshot from `Execution.runtimeConfiguration`,
+ * stripping session-end keys (`changedPaths`, `acknowledgements`) written alongside it
+ * by `endSession`. Returns `null` when the column holds only session-end keys.
+ */
+export function extractRuntimeConfiguration(
+  raw: unknown
+): ExecutionConfiguration | null {
+  if (raw === null || raw === undefined) return null
+  if (typeof raw !== 'object' || Array.isArray(raw)) {
+    return executionConfigurationSchema.parse(raw)
+  }
+  const config: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (key === 'changedPaths' || key === 'acknowledgements') continue
+    config[key] = value
+  }
+  if (Object.keys(config).length === 0) return null
+  return executionConfigurationSchema.parse(config)
+}
+
 export function serializeExecution(row: ExecutionRow): SerializedExecution {
   const briefRevision =
     typeof row.briefRevision === 'number'
@@ -893,6 +927,8 @@ export function serializeExecution(row: ExecutionRow): SerializedExecution {
         : null
   return executionSchema.parse({
     ...row,
+    status: normalizeExecutionStatus(row.status),
+    runtimeConfiguration: extractRuntimeConfiguration(row.runtimeConfiguration),
     briefRevisionId: row.briefRevisionId ?? null,
     briefRevision,
     object: 'projects.execution',

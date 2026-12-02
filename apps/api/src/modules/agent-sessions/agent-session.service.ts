@@ -434,15 +434,18 @@ async function mapped(
   runId?: string
 ) {
   // Read one Run's tree, never the tenant's whole history.
-  const treeRunId = runId ?? (await repository.retrieve(tx, tenantId, id))?.runId
-  if (!treeRunId) return fail('agent-sessions/not-found', { param: 'sessionId' })
+  const treeRunId =
+    runId ?? (await repository.retrieve(tx, tenantId, id))?.runId
+  if (!treeRunId)
+    return fail('agent-sessions/not-found', { param: 'sessionId' })
   const rows = await repository.listRun(tx, tenantId, treeRunId)
   const result = findSession(await treeWithReports(tx, tenantId, rows), id)
   if (result) return result
   if (runId) {
     // The session moved Runs: read it by id, then its own Run's tree.
     const moved = await repository.retrieve(tx, tenantId, id)
-    if (moved && moved.runId !== runId) return mapped(tx, tenantId, id, moved.runId)
+    if (moved && moved.runId !== runId)
+      return mapped(tx, tenantId, id, moved.runId)
   }
   return fail('agent-sessions/not-found', { param: 'sessionId' })
 }
@@ -541,7 +544,9 @@ async function loadRuntimeInputs(
       startedAt: true,
       endedAt: true,
       safeAttributesJson: true,
-      modelCall: { select: { tokensIn: true, tokensOut: true, tokensCached: true } },
+      modelCall: {
+        select: { tokensIn: true, tokensOut: true, tokensCached: true },
+      },
     },
     orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
   })
@@ -1244,8 +1249,7 @@ async function onStandingIssue(
   row: SessionRow
 ): Promise<boolean> {
   const issueRecord = row.run.issue as
-    | { creatorActorId?: string | null }
-    | undefined
+    { creatorActorId?: string | null } | undefined
   if (issueRecord && 'creatorActorId' in issueRecord)
     return issueRecord.creatorActorId === UNPLANNED_ACTOR_ID
   return Boolean(
@@ -1438,29 +1442,29 @@ export async function start(
       // It leaves that parent and keeps its own children, which reference it.
       const reroot = Boolean(
         context &&
-          !input.unplanned &&
-          !input.parent &&
-          input.identity?.role === 'orchestrator' &&
-          existingByRef.parentExecutionId &&
-          // A worker delegated on a Brief stays under its orchestrator.
-          !existingByRef.briefId
+        !input.unplanned &&
+        !input.parent &&
+        input.identity?.role === 'orchestrator' &&
+        existingByRef.parentExecutionId &&
+        // A worker delegated on a Brief stays under its orchestrator.
+        !existingByRef.briefId
       )
       // A session that starts again naming an Issue other than its own moves
       // to it (an orchestrator the hook registered before it knew its Issue).
       // A worker delegated on a Brief or under a parent keeps its place.
       const assignsRoot = Boolean(
         context &&
-          !input.unplanned &&
-          !input.parent &&
-          !existingByRef.briefId &&
-          (!existingByRef.parentExecutionId || reroot)
+        !input.unplanned &&
+        !input.parent &&
+        !existingByRef.briefId &&
+        (!existingByRef.parentExecutionId || reroot)
       )
       const namesOtherWork = Boolean(
         context &&
-          assignsRoot &&
-          (context.issue
-            ? context.issue.id !== existingByRef.run.issueId
-            : context.project.id !== existingByRef.run.projectId)
+        assignsRoot &&
+        (context.issue
+          ? context.issue.id !== existingByRef.run.issueId
+          : context.project.id !== existingByRef.run.projectId)
       )
       const moved =
         context &&
@@ -1469,13 +1473,13 @@ export async function start(
           namesOtherWork ||
           (assignsRoot && (await onStandingIssue(tx, tenantId, existingByRef))))
           ? await resolveRootRun(
-            tx,
-            tenantId,
-            context,
-            input,
-            timestamp,
-            actorUserId
-          )
+              tx,
+              tenantId,
+              context,
+              input,
+              timestamp,
+              actorUserId
+            )
           : null
       const previousRunId = existingByRef.runId
       const previousIssueId = existingByRef.run.issueId
@@ -1517,21 +1521,31 @@ export async function start(
           timestamp
         )
       }
-      if (moved || (assignsRoot && input.stage && input.stage !== existingByRef.sessionStage)) {
+      if (
+        moved ||
+        (assignsRoot &&
+          input.stage &&
+          input.stage !== existingByRef.sessionStage)
+      ) {
         await recordStage(tx, {
           tenantId,
           projectId: moved?.projectId ?? existingByRef.run.projectId,
           issueId: moved?.issueId ?? existingByRef.run.issueId,
           runId: moved?.runId ?? existingByRef.runId,
           executionId: existingByRef.id,
-          stage: input.stage ?? (existingByRef.sessionStage as AgentSession['stage'] | null) ?? 'implementing',
+          stage:
+            input.stage ??
+            (existingByRef.sessionStage as AgentSession['stage'] | null) ??
+            'implementing',
           timestamp,
         })
       }
-      const plan = input.tasks ?? input.plan?.map((title) => ({
-        title,
-        status: 'pending' as const,
-      }))
+      const plan =
+        input.tasks ??
+        input.plan?.map((title) => ({
+          title,
+          status: 'pending' as const,
+        }))
       if (assignsRoot && plan) {
         const row = await repository.retrieve(tx, tenantId, existingByRef.id)
         if (row) await replaceTasks(tx, row, plan, timestamp)
@@ -1630,13 +1644,13 @@ export async function start(
     if (!runId) {
       if (!context) return fail('agent-sessions/project-required')
       const root = await resolveRootRun(
-            tx,
-            tenantId,
-            context,
-            input,
-            timestamp,
-            actorUserId
-          )
+        tx,
+        tenantId,
+        context,
+        input,
+        timestamp,
+        actorUserId
+      )
       runId = root.runId
       projectId = root.projectId
       issueId = root.issueId
@@ -1732,7 +1746,9 @@ export async function start(
         return {
           status,
           startedAt:
-            status === 'in-progress' || status === 'completed' ? timestamp : null,
+            status === 'in-progress' || status === 'completed'
+              ? timestamp
+              : null,
           completedAt: status === 'completed' ? timestamp : null,
         }
       })
@@ -1960,8 +1976,8 @@ export async function update(
       }
       const alreadyOnTargetIssue = Boolean(
         targetContext.issue &&
-          targetContext.issue.id === row.run.issueId &&
-          !row.assignedIssueId
+        targetContext.issue.id === row.run.issueId &&
+        !row.assignedIssueId
       )
       if (alreadyOnTargetIssue) {
         await adoptGoalForExistingIssue(tx, tenantId, targetContext)
@@ -2140,7 +2156,9 @@ export async function update(
           scopePaths: [],
           repository: null,
           branch: null,
-          join: reboundFromTaskIssue ? (input.join ?? true) : (input.join ?? false),
+          join: reboundFromTaskIssue
+            ? (input.join ?? true)
+            : (input.join ?? false),
           timestamp,
         })
       }
@@ -2227,18 +2245,23 @@ export async function end(
         where: {
           tenantId,
           executionId: id,
-          AND: [{
-            OR: [
-              { provider: { not: 'local' } },
-              { authority: 'projects' },
-              { pid: { not: null } },
-            ],
-          }],
+          AND: [
+            {
+              OR: [
+                { provider: { not: 'local' } },
+                { authority: 'projects' },
+                { pid: { not: null } },
+              ],
+            },
+          ],
           ...liveRuntimeBinding(cutoff),
         },
         select: { executionId: true },
       })
-      if (owner || (await liveObservedExecutionIds(tx, tenantId, cutoff)).has(id))
+      if (
+        owner ||
+        (await liveObservedExecutionIds(tx, tenantId, cutoff)).has(id)
+      )
         fail('agent-sessions/runtime-owned', { param: 'sessionId' })
     }
     if (input.outcome === 'completed' && row.role === 'orchestrator') {
@@ -2366,7 +2389,13 @@ export async function end(
           timestamp,
           id
         )
-        await releaseForExecutions(tx, tenantId, endedChildren, 'ended', timestamp)
+        await releaseForExecutions(
+          tx,
+          tenantId,
+          endedChildren,
+          'ended',
+          timestamp
+        )
         closedRunExecutions = endedChildren
       } else {
         await tx.run.update({
@@ -2473,9 +2502,23 @@ async function reconcileSessions(
   tenantId: string,
   timestamp: bigint
 ) {
-  const observed = await liveObservedExecutionIds(tx, tenantId, timestamp - ORPHAN_SILENCE_SECONDS)
-  const orphaned = await repository.reconcileOrphans(tx, tenantId, timestamp, observed)
-  const reconciled = await repository.reconcile(tx, tenantId, timestamp, observed)
+  const observed = await liveObservedExecutionIds(
+    tx,
+    tenantId,
+    timestamp - ORPHAN_SILENCE_SECONDS
+  )
+  const orphaned = await repository.reconcileOrphans(
+    tx,
+    tenantId,
+    timestamp,
+    observed
+  )
+  const reconciled = await repository.reconcile(
+    tx,
+    tenantId,
+    timestamp,
+    observed
+  )
   await releaseLapsed(tx, tenantId, timestamp)
   return [...orphaned, ...reconciled]
 }

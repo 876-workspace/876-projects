@@ -104,6 +104,8 @@ export const machineCapacitySchema = z
     maxWorkers: z.number().int().min(1).max(256),
     availableMb: z.number().min(0),
     pressure: z.number().min(0).max(100),
+    /** Memory (MB) used by observed external AI/MCP processes not managed by the dispatch queue. */
+    observedMemoryMb: z.number().min(0).optional(),
   })
   .strict()
 
@@ -206,9 +208,26 @@ export const executionBoardOrchestratorSchema = z.object({
   title: z.string().nullable(),
   runningWorkers: z.number().int().min(0),
   ageSeconds: z.number(),
+  memoryMb: z.number().int().min(0).nullable().optional(),
 })
 export type ExecutionBoardOrchestrator = z.infer<
   typeof executionBoardOrchestratorSchema
+>
+
+/** An AI or MCP process started outside eight76 observed on a machine. */
+export const executionBoardObservedProcessSchema = z.object({
+  pid: z.number().int().positive(),
+  harness: z.string(),
+  cwd: z.string().nullable(),
+  memoryMb: z.number().int().min(0).nullable(),
+  ageSeconds: z.number().min(0).nullable(),
+  account: z.string().nullable(),
+  executionId: z.string().nullable(),
+  protected: z.boolean(),
+  protectedReason: z.string().nullable(),
+})
+export type ExecutionBoardObservedProcess = z.infer<
+  typeof executionBoardObservedProcessSchema
 >
 
 export const executionBoardSchema = z.object({
@@ -218,6 +237,7 @@ export const executionBoardSchema = z.object({
       label: z.string(),
       online: z.boolean(),
       orchestrators: z.array(executionBoardOrchestratorSchema).optional(),
+      observedProcesses: z.array(executionBoardObservedProcessSchema).optional(),
       requests: z.array(executionRequestSchema),
     })
   ),
