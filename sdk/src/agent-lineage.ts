@@ -25,6 +25,20 @@ export function isLaunchedEnv(
         env[LAUNCHED_BY_ENV]?.trim() === 'eight76')
   )
 }
+const RESUME_SOURCES = new Set(['resume', 'restart', 'clear', 'compact'])
+/**
+ * True when the environment marks a launcher-started or explicitly delegated
+ * worker (delegation token, Brief, or `eight76` launch markers).
+ */
+export function isWorkerLaunchEnv(
+  env: Record<string, string | undefined>
+): boolean {
+  return Boolean(
+    isLaunchedEnv(env) ||
+      env.PROJECTS_DELEGATION_TOKEN?.trim() ||
+      env[BRIEF_ENV]?.trim()
+  )
+}
 export type HarnessKey =
   'claude-code' | 'codex' | 'cursor' | 'opencode' | 'agy' | 'gemini'
 export type NativeRef = {
@@ -300,6 +314,8 @@ export async function resolveLineage(
     homeDir: string
     selfNativeRef?: string
     selfHarnessPid?: number
+    /** Hook SessionStart source (`startup`, `resume`, `clear`, `compact`, `restart`). */
+    source?: string
   },
   io = processIO
 ): Promise<
@@ -320,22 +336,38 @@ export async function resolveLineage(
       executionId,
       ...brief,
     }
+  const workerEnv = isWorkerLaunchEnv(opts.env)
+  const isResumed = Boolean(opts.source && RESUME_SOURCES.has(opts.source))
+  // A resumed or restarted interactive session is never a delegated worker of
+  // an earlier session via inherited environment or ancestry.
+  if (isResumed && !workerEnv) return { kind: 'none', ...brief }
+
+  const selfRef = opts.selfNativeRef ? parseNativeRef(opts.selfNativeRef) : null
   const parent = parseParentSession(opts.env[PARENT_SESSION_ENV])
   const ancestor = await resolveAncestorEntry(
     opts.homeDir,
     { excludePid: opts.selfHarnessPid },
     io
   )
+  const sameHarnessParent = Boolean(
+    parent &&
+      'nativeRef' in parent &&
+      selfRef &&
+      parent.nativeRef.harness === selfRef.harness
+  )
   if (
     parent &&
-    (('nativeRef' in parent
-      ? formatNativeRef(parent.nativeRef) !== opts.selfNativeRef
-      : !executionId)) &&
+    ('nativeRef' in parent
+      ? formatNativeRef(parent.nativeRef) !== opts.selfNativeRef &&
+        (!sameHarnessParent || workerEnv)
+      : !executionId) &&
     // Hooks export their own ref for their shell's descendants. When the
     // process tree confirms that ref, the hook must match a launch intent.
-    (!ancestor || brief.briefId || ('nativeRef' in parent
-      ? formatNativeRef(parent.nativeRef) !== ancestor.nativeRef
-      : parent.executionId !== ancestor.executionId))
+    (!ancestor ||
+      brief.briefId ||
+      ('nativeRef' in parent
+        ? formatNativeRef(parent.nativeRef) !== ancestor.nativeRef
+        : parent.executionId !== ancestor.executionId))
   )
     return { kind: 'parent', parent, source: 'env', ...brief }
   if (ancestor && ancestor.nativeRef !== opts.selfNativeRef)

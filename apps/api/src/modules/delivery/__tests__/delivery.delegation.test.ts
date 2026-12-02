@@ -577,6 +577,30 @@ describe('delegation tokens', () => {
     expect(result.error?.code).toBe('projects/delegation-execution-terminal')
   })
 
+  it('returns a clear terminal error naming the ended launcher session when the creator is terminal', async () => {
+    repository.retrieveExecution.mockImplementation(async (_t, id) =>
+      id === 'agex_parent'
+        ? executionRow({
+            id: 'agex_parent',
+            parentExecutionId: null,
+            role: 'orchestrator',
+            status: 'cancelled',
+            sessionOutcome: 'cancelled',
+          })
+        : executionRow()
+    )
+    const result = await delegationService.issueDelegationToken(
+      'org_1',
+      'agex_child',
+      { createdByExecutionId: 'agex_parent' }
+    )
+    expect(result.data).toBeNull()
+    expect(result.error?.code).toBe('projects/delegation-execution-terminal')
+    expect(result.error?.message).toContain('agex_parent')
+    expect(result.error?.message).toContain('cancelled')
+    expect(repository.createDelegationToken).not.toHaveBeenCalled()
+  })
+
   it('verifies live tokens into scoped claims', async () => {
     repository.retrieveDelegationTokenByHash.mockResolvedValue(tokenRow())
     repository.retrieveExecution.mockResolvedValue(executionRow())

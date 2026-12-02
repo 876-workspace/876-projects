@@ -126,6 +126,41 @@ describe('eight76 fleet board', () => {
     const parsed = JSON.parse(lines.join('\n')) as ExecutionBoard
     expect(parsed.machines[0]!.orchestrators).toHaveLength(2)
   })
+
+  it('displays (no issue) when an orchestrator or request has no real Issue identifier', () => {
+    const unplannedBoard: ExecutionBoard = {
+      machines: [
+        {
+          machineId: 'hz-main',
+          label: 'hz-main',
+          online: true,
+          orchestrators: [
+            {
+              executionId: 'agex_orch_unplanned',
+              runId: 'run_bucket',
+              issueId: 'iss_inv235',
+              issueIdentifier: null,
+              harness: 'claude-code',
+              title: 'Claude Code session',
+              runningWorkers: 0,
+              ageSeconds: 30,
+            },
+          ],
+          requests: [
+            request({
+              key: 'agex_req_unplanned',
+              state: 'running',
+              issueId: 'iss_inv235',
+              issueIdentifier: null,
+            }),
+          ],
+        },
+      ],
+    }
+    const text = formatExecutionBoard(unplannedBoard)
+    expect(text).toContain('(no issue)')
+    expect(text).not.toContain('iss_inv235')
+  })
 })
 
 describe('--max-wait', () => {

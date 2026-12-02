@@ -344,7 +344,11 @@ beforeEach(() => {
   tx.runTask.updateMany.mockResolvedValue({ count: 0 })
   tx.runTaskAttempt.updateMany.mockResolvedValue({ count: 0 })
   tx.project.findFirst.mockResolvedValue({ id: 'project' })
-  tx.issue.findFirst.mockResolvedValue({ id: 'issue' })
+  tx.issue.findFirst.mockImplementation(({ where } = {}) =>
+    where?.creatorActorId === 'agent-sessions:standing'
+      ? null
+      : { id: 'issue' }
+  )
   tx.workflowState.findFirst.mockResolvedValue({ id: 'state', key: 'todo' })
   tx.workItemType.findFirst.mockResolvedValue({ id: 'type', key: 'task' })
   tx.execution.update.mockImplementation(({ where, data }) =>
@@ -1323,7 +1327,7 @@ Without Projects access, return report for orchestrator to save, then:
     expect(result.error?.code).toBe('agent-sessions/runtime-owned')
     expect(tx.machine.findMany).toHaveBeenCalledWith({
       where: { tenantId: 'tenant', lastHeartbeatAt: { gt: timestamp - 900n } },
-      select: { observedProcesses: true },
+      select: { id: true, observedProcesses: true },
     })
     expect(tx.execution.update).not.toHaveBeenCalled()
   })
@@ -2937,5 +2941,201 @@ describe('moving a no-Issue bucket session to a real Issue (PROJ-243)', () => {
     expect(child.data?.session.parentId).toBe('orch-native')
     expect(child.data?.session.runId).toBe('run-proj-243')
     expect(child.data?.session.issueKey).toBe('PROJ-243')
+  })
+
+  it('attaches an observed runtime binding with pid, pidStartTime, and machineId on hook/MCP start (PROJ-257)', async () => {
+    tx.machine.findUnique.mockResolvedValueOnce({ id: 'mch_hz' })
+    tx.executionRuntimeBinding.findUnique.mockResolvedValueOnce(null)
+    tx.executionRuntimeBinding.create.mockResolvedValueOnce({})
+    const result = await service.start('org', {
+      title: 'Claude Code session',
+      projectKey: 'PROJ',
+      unplanned: true,
+      nativeRef: 'claude-code:hook-1',
+      machineId: 'mch_hz',
+      pid: 4242,
+      pidStartTime: '123456',
+      identity: { harness: 'claude-code', source: 'observed' },
+    })
+    expect(result.error).toBeNull()
+    expect(tx.executionRuntimeBinding.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        provider: 'local',
+        authority: 'observed',
+        machineId: 'mch_hz',
+        pid: 4242,
+        pidStartTime: '123456',
+        runtimeStatus: 'running',
+        heartbeatAt: timestamp,
+      }),
+    })
+  })
+
+  it('leaves the standing no-Issue Run and shared Runs with another live root open when one root session ends', async () => {
+    rows.push(
+      row('unplanned-1', {
+        runId: 'standing-run',
+        run: {
+          ...row().run,
+          id: 'standing-run',
+          issueId: 'standing-issue',
+          issue: {
+            ...row().run.issue,
+            id: 'standing-issue',
+            identifier: 'INV-235',
+            creatorActorId: 'agent-sessions:standing',
+          },
+        } as SessionRow['run'],
+      })
+    )
+    const standingRes = await service.end('org', 'unplanned-1', {
+      outcome: 'completed',
+      summary: 'Done',
+    })
+    expect(standingRes.error).toBeNull()
+    expect(tx.run.update).not.toHaveBeenCalled()
+    expect(mocks.endClosedRunExecutions).not.toHaveBeenCalled()
+
+    rows.length = 0
+    rows.push(
+      row('orch-1', { runId: 'shared-run' }),
+      row('orch-2', { runId: 'shared-run' })
+    )
+    ;(
+      tx.execution as unknown as {
+        findFirst?: ReturnType<typeof vi.fn>
+      }
+    ).findFirst = vi.fn().mockResolvedValueOnce({ id: 'orch-2' })
+    try {
+      const sharedRes = await service.end('org', 'orch-1', {
+        outcome: 'completed',
+        summary: 'First finished',
+      })
+      expect(sharedRes.error).toBeNull()
+      expect(tx.run.update).not.toHaveBeenCalled()
+      expect(mocks.endClosedRunExecutions).not.toHaveBeenCalled()
+    } finally {
+      delete (tx.execution as unknown as { findFirst?: unknown }).findFirst
+    }
+  })
+
+  it('rebinds an unplanned root session and its open in-process sub-agents off the standing bucket when tasks carry a real issueId', async () => {
+    const standingRun = {
+      ...row().run,
+      id: 'standing-run',
+      projectId: 'project',
+      issueId: 'standing-issue',
+      issue: {
+        ...row().run.issue,
+        id: 'standing-issue',
+        identifier: 'INV-235',
+        creatorActorId: 'agent-sessions:standing',
+      },
+    } as SessionRow['run']
+    rows.push(
+      row('root-standing', {
+        runId: 'standing-run',
+        run: standingRun,
+      }),
+      row('sub-open', {
+        runId: 'standing-run',
+        parentExecutionId: 'root-standing',
+        delegationDepth: 1,
+        briefId: null,
+        run: standingRun,
+      })
+    )
+    mocks.resolveIssue.mockResolvedValue({
+      id: 'iss_real_252',
+      projectId: 'project',
+      identifier: 'PROJ-252',
+      creatorActorId: 'usr_1',
+      deletedAt: null,
+      archivedAt: null,
+    })
+    mocks.findOpenRunByIssue.mockResolvedValueOnce({
+      id: 'run-proj-252',
+      status: 'implementing',
+      startedAt: timestamp,
+    })
+    const findMany = vi.fn().mockResolvedValueOnce([{ id: 'sub-open' }])
+    const updateMany = vi.fn().mockResolvedValue({ count: 1 })
+    ;(
+      tx.execution as unknown as {
+        findMany?: typeof findMany
+        updateMany?: typeof updateMany
+      }
+    ).findMany = findMany
+    ;(
+      tx.execution as unknown as {
+        updateMany?: typeof updateMany
+      }
+    ).updateMany = updateMany
+    tx.execution.update.mockImplementation(async ({ where, data }) => {
+      const target = rows.find((entry) => entry.id === where.id)!
+      Object.assign(
+        target,
+        Object.fromEntries(
+          Object.entries(data).filter(([, value]) => value !== undefined)
+        )
+      )
+      if (data.runId === 'run-proj-252') {
+        target.run = {
+          ...target.run,
+          id: 'run-proj-252',
+          projectId: 'project',
+          issueId: 'iss_real_252',
+          issue: {
+            ...target.run.issue,
+            id: 'iss_real_252',
+            identifier: 'PROJ-252',
+            creatorActorId: 'usr_1',
+          },
+        } as SessionRow['run']
+      }
+      return target
+    })
+    try {
+      const updated = await service.update('org', 'root-standing', {
+        tasks: [
+          {
+            title: 'Fix session binding',
+            status: 'in_progress',
+            issueId: 'PROJ-252',
+          },
+        ],
+      })
+      expect(updated.error).toBeNull()
+      expect(updated.data?.runId).toBe('run-proj-252')
+      expect(updated.data?.issueKey).toBe('PROJ-252')
+      expect(updateMany).toHaveBeenCalledWith({
+        where: { tenantId: 'tenant', id: { in: ['sub-open'] } },
+        data: {
+          runId: 'run-proj-252',
+          assignedIssueId: null,
+          updatedAt: timestamp,
+        },
+      })
+      const claims = await import('../issue-claims/index.js')
+      expect(claims.releaseForExecutions).toHaveBeenCalledWith(
+        tx,
+        'tenant',
+        ['root-standing', 'sub-open'],
+        'moved',
+        timestamp
+      )
+      expect(claims.claimIssue).toHaveBeenCalledWith(
+        tx,
+        expect.objectContaining({
+          executionId: 'root-standing',
+          issueId: 'iss_real_252',
+          runId: 'run-proj-252',
+          join: true,
+        })
+      )
+    } finally {
+      delete (tx.execution as unknown as { findMany?: unknown }).findMany
+      delete (tx.execution as unknown as { updateMany?: unknown }).updateMany
+    }
   })
 })

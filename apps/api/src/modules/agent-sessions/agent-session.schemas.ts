@@ -90,6 +90,8 @@ export const startSchema = object({
   runRef: z.string().trim().min(1).max(200).optional(),
   t3Thread: z.boolean().optional(),
   machineId: z.string().trim().min(1).max(200).optional(),
+  pid: z.number().int().positive().optional(),
+  pidStartTime: z.string().trim().min(1).max(200).optional(),
   /** Which harness account runs the session; shown on its Issue claim. */
   accountLabel: z.string().trim().min(1).max(200).optional(),
   /** Name teammates see on this session's Issue claim; the claim's owner user is the caller. */
