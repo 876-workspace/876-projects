@@ -404,5 +404,28 @@ assert_dir_exists "$t7/tmp/vitest-fresh" "t7 keeps fresh Vitest folder"
 assert_dir_exists "$t7/tmp/other" "t7 keeps non-Vitest folders"
 assert_contains "$out7k" "$t7/tmp/vitest-open is open by a process" "t7 reports open folder kept"
 
+# ===========================================================================
+# Test 8: Orphaned agy --hub detection (and ignoring active hubs)
+# ===========================================================================
+t8="$tmp_root/t8"
+mkdir -p "$t8/proc" "$t8/wt/wt-dead" "$t8/wt/wt-live" "$t8/wt/wt-reused"
+printf '20000.00 20000.00\n' > "$t8/proc/uptime"
+write_meminfo "$t8/proc" 8192 6000 4096 100
+make_proc "$t8/proc" 1 0 S systemd 10 1 "/sbin/init"
+# Orphaned hub from a finished agy worker (ppid 1, dead exec id, MCP child under it: 90 + 180 = 270MB)
+make_proc "$t8/proc" 2100 1 S agy.real 90 100 "/root/.local/bin/agy.real --hub" "" "$t8/wt/wt-dead" "agex_finished_1"
+make_proc "$t8/proc" 2101 2100 S node 180 105 "node /root/projects/876-projects/mcp/dist/index.js" "" "$t8/wt/wt-dead" "agex_finished_1"
+# Active hub matched by live agy worker in the same cwd (must NOT be reported)
+make_proc "$t8/proc" 2200 1 S agy.real 200 200 "/root/.local/bin/agy.real --print active" "" "$t8/wt/wt-live" "agex_live_1"
+make_proc "$t8/proc" 2201 1 S agy.real 80 201 "/root/.local/bin/agy.real --hub" "" "$t8/wt/wt-live" "agex_live_1"
+# Orphaned hub whose old exec id is gone even though a different agy worker now runs in the same cwd
+make_proc "$t8/proc" 2300 1 S agy.real 150 300 "/root/.local/bin/agy.real --print newer" "" "$t8/wt/wt-reused" "agex_newer"
+make_proc "$t8/proc" 2301 1 S agy.real 70 150 "/root/.local/bin/agy.real --hub" "" "$t8/wt/wt-reused" "agex_older_gone"
+
+out8="$(run_reap "$t8/proc" "$t8/hub.log" "" "$t8/wt")"
+assert_contains "$out8" "WARN orphaned agy --hub pid 2100 (270MB, 1 child proc, 1 MCP, cwd $t8/wt/wt-dead, exec agex_finished_1)" "t8 reports orphaned agy --hub with tree RSS and MCP count"
+assert_contains "$out8" "WARN orphaned agy --hub pid 2301 (70MB, 0 child procs, cwd $t8/wt/wt-reused, exec agex_older_gone)" "t8 reports orphaned agy --hub whose execution ended even when cwd is reused"
+assert_not_contains "$out8" "pid 2201" "t8 does not report active agy --hub"
+
 printf '\nSummary: %d passed, %d failed\n' "$pass" "$fail"
 (( fail == 0 ))

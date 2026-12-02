@@ -98,6 +98,9 @@ import {
 } from './processes.js'
 import { guardedPath } from './guard-bin.js'
 import {
+  findWorkerAgyHubs,
+  harnessOf,
+  isAgyHubProcess,
   liveProcessGroup,
   readExecutionMatches,
   readProcfs,
@@ -287,6 +290,11 @@ export type EngineOptions = {
   readMeminfo?: () => Promise<string>
   /** Reads /proc/pressure/memory; tests inject it. */
   readPressure?: () => Promise<string>
+  /** Memory (MB) currently held by observed external AI/MCP processes not managed by this daemon. */
+  observedExternalMemoryMb?: (managed: {
+    executionIds: ReadonlySet<string>
+    pids: ReadonlySet<number>
+  }) => Promise<number> | number
   heavyIdleFloorMb?: () => Promise<number>
   /** The shared execution board: the server claims capacity before this machine's own checks. */
   admission?: ServerAdmission
@@ -307,6 +315,10 @@ export type EngineOptions = {
   oomKilled?: (target: OomTarget, sinceMs: number) => Promise<boolean>
   /** The process table, for the live-children check; tests inject it. */
   processTable?: () => Promise<ProcessTable>
+  /** Signals a PID or process group (-pid); tests inject it. */
+  signalProcess?: (pid: number, signal: NodeJS.Signals) => void
+  /** Reads a PID's kernel startTime before signaling; tests inject it. */
+  verifyProcessStartTime?: (pid: number) => Promise<string | null>
   /** When this machine booted (epoch ms); a process older than that did not survive a restart. */
   bootedAt?: number
   machine?: {
@@ -622,6 +634,39 @@ export class Engine {
     return process.platform === 'linux' ? readProcfs() : readPs()
   }
 
+  private isAgyWorker(entry: Entry): boolean {
+    if (entry.launch?.harness === 'agy') return true
+    const cmd = entry.launch?.command
+    return Boolean(cmd && cmd.length > 0 && harnessOf('', cmd) === 'agy')
+  }
+
+  private areOnlyManagedHubLeftovers(
+    entry: Entry,
+    members: readonly RawProcess[],
+    table: ProcessTable
+  ): boolean {
+    if (!entry.managed) return false
+    const nonLeader = members.filter(
+      (proc) => proc.pid !== entry.pid && proc.pid !== process.pid
+    )
+    if (nonLeader.length === 0) return false
+    const hubPids = new Set(
+      nonLeader.filter((proc) => isAgyHubProcess(proc)).map((proc) => proc.pid)
+    )
+    if (hubPids.size === 0) return false
+    const underHub = (proc: RawProcess): boolean => {
+      if (hubPids.has(proc.pid)) return true
+      let cur: RawProcess | undefined = proc
+      for (let hops = 0; hops < 16 && cur; hops += 1) {
+        if (hubPids.has(cur.ppid)) return true
+        if (cur.ppid <= 1 || cur.ppid === cur.pid) break
+        cur = table.get(cur.ppid)
+      }
+      return false
+    }
+    return nonLeader.every(underHub)
+  }
+
   private async liveMembers(
     entry: Entry,
     providedTable?: ProcessTable,
@@ -655,12 +700,35 @@ export class Engine {
       )
     }
     const tracked = this.trackedDescendants.get(entry.id)
-    const members = liveProcessGroup(table, entry.pid, entry.startTime, {
+    const groupMembers = liveProcessGroup(table, entry.pid, entry.startTime, {
       tracked,
       executionId: entry.managed ? entry.executionId : null,
       excludePid: process.pid,
       maxAgeSeconds,
     })
+    const byPid = new Map(groupMembers.map((proc) => [proc.pid, proc]))
+    if (entry.managed && this.isAgyWorker(entry)) {
+      const otherActiveCwds = new Set<string>()
+      for (const other of this.entries()) {
+        if (
+          other.id === entry.id ||
+          (other.phase !== 'running' && other.phase !== 'queued')
+        )
+          continue
+        if (other.cwd) otherActiveCwds.add(other.cwd.replace(/\/+$/, '') || '/')
+      }
+      const hubs = findWorkerAgyHubs(table, {
+        pid: entry.pid,
+        startTime: entry.startTime,
+        executionId: entry.executionId,
+        cwd: entry.cwd,
+        maxAgeSeconds,
+        excludePid: process.pid,
+        otherActiveCwds,
+      })
+      for (const proc of hubs) byPid.set(proc.pid, proc)
+    }
+    const members = [...byPid.values()]
     if (members.some((proc) => proc.pid !== entry.pid)) {
       let seen = tracked
       if (!seen) {
@@ -715,8 +783,9 @@ export class Engine {
 
   private signalMember(pid: number, signal: NodeJS.Signals) {
     if (pid <= 1 || pid === process.pid) return
+    const send = this.options.signalProcess ?? process.kill
     try {
-      process.kill(pid, signal)
+      send(pid, signal)
     } catch {
       /* Already gone. */
     }
@@ -730,6 +799,8 @@ export class Engine {
   ) {
     const state = this.stoppingEntries.get(entry.id)
     if (!state || !entry.pid) return
+    const send = this.options.signalProcess ?? process.kill
+    const verifyStart = this.options.verifyProcessStartTime ?? processStartTime
     const escalate = now >= state.deadline
     const sig: NodeJS.Signals = escalate ? 'SIGKILL' : 'SIGTERM'
     const sent = escalate ? state.killed : state.signaled
@@ -743,7 +814,7 @@ export class Engine {
         leader.startTime !== entry.startTime
       if (entry.managed && !leaderReused) {
         try {
-          process.kill(-entry.pid, sig)
+          send(-entry.pid, sig)
         } catch {
           if (await isProcessAlive(entry.pid, entry.startTime))
             this.signalMember(entry.pid, sig)
@@ -757,10 +828,10 @@ export class Engine {
       const key = `${proc.pid}:${proc.startTime}`
       if (sent.has(key)) continue
       sent.add(key)
-      if ((await processStartTime(proc.pid)) !== proc.startTime) continue
+      if ((await verifyStart(proc.pid)) !== proc.startTime) continue
       if (proc.pgid === proc.pid && proc.pid !== process.pid) {
         try {
-          process.kill(-proc.pid, sig)
+          send(-proc.pid, sig)
         } catch {
           this.signalMember(proc.pid, sig)
         }
@@ -1857,12 +1928,36 @@ export class Engine {
       .filter((entry) => entry?.phase === 'queued' && entry.id !== exceptId)
   }
 
+  private async readObservedExternalMemoryMb(
+    dead: ReadonlySet<Entry>
+  ): Promise<number> {
+    if (!this.options.observedExternalMemoryMb) return 0
+    const executionIds = new Set<string>()
+    const pids = new Set<number>()
+    for (const entry of this.entries()) {
+      if (!entry.managed || !this.isRunningWorker(entry) || dead.has(entry))
+        continue
+      if (entry.executionId) executionIds.add(entry.executionId)
+      if (entry.pid !== null) pids.add(entry.pid)
+    }
+    try {
+      const value = await this.options.observedExternalMemoryMb({
+        executionIds,
+        pids,
+      })
+      return Number.isFinite(value) && value > 0 ? Math.round(value) : 0
+    } catch {
+      return 0
+    }
+  }
+
   private checkCapacity(
     entry: Entry,
     availableMb: number,
     dead: ReadonlySet<Entry>,
     pressure: number,
-    heavyIdleFloorMb: number
+    heavyIdleFloorMb: number,
+    observedMb = 0
   ) {
     const now = this.now()
     const running = this.entries().filter(
@@ -1879,6 +1974,7 @@ export class Engine {
       minMemoryMb: Math.max(entry.launch!.minMemoryMb, heavyIdleFloorMb),
       availableMb,
       pressure,
+      observedMb,
       // A worker that just started has not used its memory yet.
       reservedMb:
         running
@@ -1996,6 +2092,7 @@ export class Engine {
       this.deadWorkerEntries(),
       memoryPressure(this.options.readPressure),
     ])
+    const observedMemoryMb = await this.readObservedExternalMemoryMb(dead)
     const live = this.entries()
       .filter(
         (entry) =>
@@ -2014,6 +2111,7 @@ export class Engine {
         maxWorkers: this.maxWorkers ?? 256,
         availableMb,
         pressure,
+        ...(observedMemoryMb > 0 ? { observedMemoryMb } : {}),
       },
       live,
     }
@@ -2228,6 +2326,7 @@ export class Engine {
             memoryPressure(this.options.readPressure),
             this.options.heavyIdleFloorMb?.() ?? DEFAULT_HEAVY_IDLE_FLOOR_MB,
           ])
+        const observedMb = await this.readObservedExternalMemoryMb(deadWorkers)
         if (this.stopped || this.options.machine?.isDraining) return
         if (entry.phase !== 'queued' || !entry.launch) return
 
@@ -2236,7 +2335,8 @@ export class Engine {
           availableMb,
           deadWorkers,
           pressure,
-          heavyIdleFloorMb
+          heavyIdleFloorMb,
+          observedMb
         )
         if (!capacity.admit) {
           await this.declineGrant(entry, capacity.reason)
@@ -2615,7 +2715,20 @@ export class Engine {
       return
     this.children.delete(entry.id)
     if (alive) {
-      if (
+      const onlyHubLeftovers = this.areOnlyManagedHubLeftovers(
+        latest,
+        members,
+        table
+      )
+      if (onlyHubLeftovers && !this.stoppingEntries.has(entry.id)) {
+        this.options.log(
+          `stopping managed worker agy --hub and its children for ${entry.id}: ${members
+            .filter((proc) => proc.pid !== entry.pid)
+            .map((proc) => `${proc.name}(${proc.pid})`)
+            .join(', ')}`
+        )
+        await this.beginStop(latest)
+      } else if (
         exit.signal !== null ||
         this.intents.has(entry.id) ||
         this.stoppingEntries.has(entry.id)
@@ -3278,6 +3391,17 @@ export class Engine {
               if (this.leftoverStopped.has(entry.id))
                 this.recordLeftoverProcesses(entry, members)
               await this.stopTick(entry, members, now, table)
+            } else if (
+              pending &&
+              this.areOnlyManagedHubLeftovers(entry, members, table)
+            ) {
+              this.options.log(
+                `stopping managed worker agy --hub and its children for ${entry.id}: ${members
+                  .filter((proc) => proc.pid !== entry.pid)
+                  .map((proc) => `${proc.name}(${proc.pid})`)
+                  .join(', ')}`
+              )
+              await this.beginStop(entry)
             } else if (
               pending &&
               now - pending.leaderExitedAt >= this.timing.leftoverGraceMs

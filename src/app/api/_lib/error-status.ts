@@ -127,6 +127,7 @@ const STATUS_BY_CODE: Readonly<Record<string, number>> = {
   'projects/plan-revision-conflict': 409,
   'plan/completed': 422,
   'projects/brief-phase-has-brief': 409,
+  'projects/brief-key-conflict': 409,
   'projects/brief-structure-locked': 409,
   'projects/brief-run-required': 409,
   'projects/brief-live-attempt': 409,

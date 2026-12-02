@@ -9,9 +9,11 @@ import {
   descendants,
   harnessOf,
   hasT3Ancestor,
+  isMcpServerProcess,
   isT3ServeProcess,
   liveProcessGroup,
   observe,
+  observedExternalMemoryMb,
   observedSignature,
   ProcessObserver,
   protectedReason,
@@ -739,5 +741,131 @@ describe('readExecutionMatches cost', () => {
       maxAgeSeconds: 5,
     })
     expect(members.map((proc) => proc.pid)).toEqual([2002])
+  })
+})
+
+describe('external processes and MCP servers (PROJ-256)', () => {
+  it('recognizes claude.exe and MCP server processes without misclassifying harness flags', () => {
+    expect(harnessOf('claude.exe', ['/opt/claude/bin/claude.exe', '--print'])).toBe(
+      'claude'
+    )
+    expect(
+      isMcpServerProcess('node', [
+        '/usr/bin/node',
+        '--conditions=react-server',
+        '/root/projects/876-projects/mcp/dist/index.js',
+      ])
+    ).toBe(true)
+    expect(
+      isMcpServerProcess('876-projects-mc', ['/usr/local/bin/876-projects-mcp'])
+    ).toBe(true)
+    expect(
+      isMcpServerProcess('claude.exe', [
+        '/opt/claude/bin/claude.exe',
+        '--mcp-config=/root/.claude/mcp.json',
+      ])
+    ).toBe(false)
+  })
+
+  it('includes MCP child and helper RSS in harness memory, reports standalone MCP servers, and computes external memory', () => {
+    const mb = 1024 * 1024
+    const table: ProcessTable = new Map([
+      [
+        1,
+        {
+          pid: 1, ppid: 0, startTime: '1', name: 'systemd', args: ['/sbin/init'],
+          cpuSeconds: 0, cpuPercent: null, rssBytes: 10 * mb, elapsedSeconds: 1000, cwd: '/', env: {},
+        },
+      ],
+      // Interactive claude with child 876 MCP server (250 MB + 180 MB = 430 MB)
+      [
+        100,
+        {
+          pid: 100, ppid: 1, startTime: '100', name: 'claude', args: ['claude'],
+          cpuSeconds: 1, cpuPercent: null, rssBytes: 250 * mb, elapsedSeconds: 300, cwd: '/root/projects/876', env: { HOME: home },
+        },
+      ],
+      [
+        101,
+        {
+          pid: 101, ppid: 100, startTime: '101', name: 'node',
+          args: ['node', '/root/projects/876-projects/mcp/dist/index.js'],
+          cpuSeconds: 1, cpuPercent: null, rssBytes: 180 * mb, elapsedSeconds: 299, cwd: '/root/projects/876', env: {},
+        },
+      ],
+      // Managed worker agy wrapper -> agy.real -> MCP server (5 + 300 + 200 = 505 MB)
+      [
+        200,
+        {
+          pid: 200, ppid: 1, startTime: '200', name: 'agy', args: ['agy', '--print', 'task'],
+          cpuSeconds: 0, cpuPercent: null, rssBytes: 5 * mb, elapsedSeconds: 120, cwd: '/root/wt/a',
+          env: { HOME: home, PROJECTS_EXECUTION_ID: 'agex_managed' },
+        },
+      ],
+      [
+        201,
+        {
+          pid: 201, ppid: 200, startTime: '201', name: 'agy.real', args: ['agy.real', '--print', 'task'],
+          cpuSeconds: 1, cpuPercent: null, rssBytes: 300 * mb, elapsedSeconds: 119, cwd: '/root/wt/a', env: {},
+        },
+      ],
+      [
+        202,
+        {
+          pid: 202, ppid: 201, startTime: '202', name: 'node',
+          args: ['node', '/root/projects/876-projects/mcp/dist/index.js'],
+          cpuSeconds: 1, cpuPercent: null, rssBytes: 200 * mb, elapsedSeconds: 118, cwd: '/root/wt/a', env: {},
+        },
+      ],
+      // Standalone orphaned MCP server under init (150 MB)
+      [
+        300,
+        {
+          pid: 300, ppid: 1, startTime: '300', name: 'node',
+          args: ['node', '/root/projects/876-projects/mcp/dist/index.js'],
+          cpuSeconds: 0, cpuPercent: null, rssBytes: 150 * mb, elapsedSeconds: 900, cwd: '/root/wt/orphan', env: {},
+        },
+      ],
+      // claude remote-control hosting a live claude.exe session (must not swallow claude.exe)
+      [
+        400,
+        {
+          pid: 400, ppid: 1, startTime: '400', name: 'claude',
+          args: ['claude', 'remote-control', '--name', 'orch'],
+          cpuSeconds: 0, cpuPercent: null, rssBytes: 90 * mb, elapsedSeconds: 500, cwd: '/', env: { HOME: home },
+        },
+      ],
+      [
+        401,
+        {
+          pid: 401, ppid: 400, startTime: '401', name: 'claude.exe',
+          args: ['/opt/claude/bin/claude.exe', '--print', '--sdk-url', 'https://example'],
+          cpuSeconds: 1, cpuPercent: null, rssBytes: 170 * mb, elapsedSeconds: 60, cwd: '/root/projects/876', env: { HOME: home },
+        },
+      ],
+    ])
+
+    const { processes } = observe(table, {
+      homeDir: home,
+      platform: 'linux',
+      now: 1_700_000_000_000,
+    })
+
+    expect(processes.map((p) => [p.pid, p.harness, p.rssBytes])).toEqual([
+      [100, 'claude', 430 * mb],
+      [200, 'agy', 505 * mb],
+      [300, 'mcp', 150 * mb],
+      [400, 'claude', 90 * mb],
+      [401, 'claude', 170 * mb],
+    ])
+    expect(processes[0]!.startedAt).toBe(1_700_000_000 - 300)
+
+    // External memory excludes managed worker (agex_managed / pid 200) and sums all external + MCP trees: 430 + 150 + 90 + 170 = 840 MB.
+    expect(
+      observedExternalMemoryMb(processes, {
+        executionIds: new Set(['agex_managed']),
+        pids: new Set([200]),
+      })
+    ).toBe(840)
   })
 })

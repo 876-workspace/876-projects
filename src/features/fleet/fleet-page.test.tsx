@@ -299,7 +299,7 @@ describe('FleetPage', () => {
     expect(screen.getByText('No statistics reported yet.')).toBeInTheDocument()
   })
 
-  it('shows accounts with buckets, a tilde on inferred windows, resets and stale flags, and the next-available list', () => {
+  it('shows accounts with buckets, plan label, reading age, a tilde on inferred windows, resets and stale flags, and the next-available list', () => {
     renderFleet(
       fleet({
         machines: [machine()],
@@ -307,12 +307,14 @@ describe('FleetPage', () => {
           account({
             label: 'account-2',
             accountRef: 'a',
+            planLabel: 'Max 20x',
             windows: [
               reading({
                 accountRef: 'a',
                 scopeModel: 'claude-sonnet',
                 state: 'exhausted',
                 resetsAt: NOW + 3600,
+                observedAt: NOW - 120,
                 windowMinutes: null,
               }),
             ],
@@ -336,8 +338,13 @@ describe('FleetPage', () => {
     expect(buckets[0]).toHaveTextContent('Out of quota')
     expect(buckets[0]).toHaveTextContent('~5-hour')
     expect(buckets[0]).toHaveTextContent('resets in 1h')
+    expect(buckets[0]).toHaveTextContent('read 2m ago')
     expect(buckets[1]).toHaveTextContent('Unknown')
     expect(buckets[1]).toHaveTextContent('stale')
+    expect(screen.getByText('Max 20x')).toBeInTheDocument()
+    expect(screen.getAllByTestId('account-reading-age')[0]).toHaveTextContent(
+      'read 2m ago'
+    )
     expect(screen.getByText('Stale')).toBeInTheDocument()
     expect(screen.getByTestId('next-available')).toHaveTextContent(
       /claude-sonnet: now on agy; account-2 at \d\d:\d\dZ/

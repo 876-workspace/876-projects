@@ -205,3 +205,37 @@ export function reconcilePullRequest(
     return serializeCodePullRequest(detail)
   })
 }
+
+/** Live from GitHub, names and counts only, never stored. */
+export function listPullRequestFiles(
+  organizationId: string,
+  repositoryId: string,
+  number: number
+) {
+  return guarded(async () => {
+    const tenant = await tenants.resolveTenant(organizationId)
+    if (!tenant) return getError('projects/tenant-not-found')
+    const connection = await repository.getConnectionState(
+      tenant.id,
+      repositoryId
+    )
+    if (!connection) return getError('projects/github-repository-not-connected')
+    if (!isConnectionActive(connection))
+      return getError('projects/github-integration-removed')
+    const row = await repository.getPullRequestDetail(
+      tenant.id,
+      repositoryId,
+      number
+    )
+    if (!row) return getError('projects/github-pull-request-not-found')
+    const provider = await createGitHubCodeProvider(connection)
+    const result = await provider.listChangedFiles(number, row.changedFiles)
+    return {
+      object: 'pull-request-files' as const,
+      pullRequestNumber: number,
+      files: result.files,
+      truncated: result.truncated,
+      limit: 300,
+    }
+  })
+}

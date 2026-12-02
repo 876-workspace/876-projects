@@ -17,9 +17,12 @@ import { isolateChangesetsForPackages } from './changesets.js'
 import { runCli } from './cli.js'
 import {
   cancelAndWaitChildOnDaemon,
+  collectBranchCommitsFromGit,
+  collectPrCommitFromGitHub,
   isOwnedRunTempPath,
   listRunTempPathsFromHost,
   listRunWorktreesFromHost,
+  parseGitHubPrUrl,
   parseRunFinalizeArgs,
   removeWorktreeSafely,
   resolveRunPlanFolderFromDisk,
@@ -2387,5 +2390,132 @@ describe('non-completed Run blocker', () => {
     expect(lines.find((l) => l.startsWith('receipt:'))).toContain('failed')
     expect(lines.find((l) => l.startsWith('receipt:'))).toContain('not completed')
     expect(lines.find((l) => l.startsWith('plan-folder:'))).toContain('Kept plans/demo')
+  })
+})
+
+describe('PR lookup and squash-merge commit collection', () => {
+  it('parses full GitHub PR URLs and owner/repo#number shorthands', () => {
+    expect(
+      parseGitHubPrUrl('https://github.com/876-workspace/876/pull/1093/files')
+    ).toEqual({
+      owner: '876-workspace',
+      repo: '876',
+      fullName: '876-workspace/876',
+      number: 1093,
+      remoteUrl: 'https://github.com/876-workspace/876',
+      canonicalUrl: 'https://github.com/876-workspace/876/pull/1093',
+    })
+    expect(parseGitHubPrUrl('876-workspace/876 #1093')).toEqual({
+      owner: '876-workspace',
+      repo: '876',
+      fullName: '876-workspace/876',
+      number: 1093,
+      remoteUrl: 'https://github.com/876-workspace/876',
+      canonicalUrl: 'https://github.com/876-workspace/876/pull/1093',
+    })
+  })
+
+  it('finds a squash-merge commit for --pr on main and skips local commits when cwd is a different repo', async () => {
+    const repo = makeTempDir('eight76-squash-repo-')
+    git(repo, 'init', '-b', 'main')
+    git(repo, 'config', 'user.email', 'test@876.test')
+    git(repo, 'config', 'user.name', 'Test')
+    git(repo, 'remote', 'add', 'origin', 'git@github.com:876-workspace/876.git')
+    writeFileSync(path.join(repo, 'README.md'), 'init\n')
+    git(repo, 'add', '.')
+    git(repo, 'commit', '-m', 'chore: initial commit')
+
+    // Simulate squash-merge commit directly on main after feature branch deletion
+    mkdirSync(path.join(repo, 'src'), { recursive: true })
+    writeFileSync(path.join(repo, 'src', 'fleet.ts'), 'export const ok = true\n')
+    git(repo, 'add', '.')
+    git(repo, 'commit', '-m', 'fix: fleet usage visibility (#1093)')
+    const squashSha = git(repo, 'rev-parse', 'HEAD')
+
+    // Same repo on main with workingBranch already gone: discovers squash commit by (#1093)
+    const found = await collectBranchCommitsFromGit(
+      repo,
+      { baseBranch: 'main', workingBranch: 'feat/fleet-usage' },
+      undefined,
+      { prUrl: 'https://github.com/876-workspace/876/pull/1093' }
+    )
+    expect(found).toHaveLength(1)
+    expect(found[0]).toMatchObject({
+      sha: squashSha,
+      remoteUrl: 'git@github.com:876-workspace/876.git',
+      paths: [{ path: 'src/fleet.ts', status: 'added' }],
+    })
+
+    // Different PR repository: must NOT collect commits from this local repo
+    const wrongRepo = await collectBranchCommitsFromGit(
+      repo,
+      null,
+      undefined,
+      { prUrl: 'https://github.com/876-workspace/876-projects/pull/1093' }
+    )
+    expect(wrongRepo).toEqual([])
+  })
+
+  it('collects squash-merge commit and changed paths via gh fallback for a PR in another repo', async () => {
+    const commits = await collectPrCommitFromGitHub(
+      'https://github.com/876-workspace/876/pull/1093',
+      async (args) => {
+        expect(args).toContain('876-workspace/876')
+        expect(args).toContain('1093')
+        return {
+          code: 0,
+          stdout: JSON.stringify({
+            state: 'MERGED',
+            mergeCommit: { oid: '3b19b1ef81234567890abcdef1234567890abcde' },
+            mergedAt: '2026-12-01T12:00:00Z',
+            files: [
+              { path: 'apps/core/src/a.ts', changeType: 'MODIFIED' },
+              { path: 'apps/core/src/b.ts', changeType: 'ADDED' },
+            ],
+          }),
+        }
+      }
+    )
+
+    expect(commits).toEqual([
+      {
+        sha: '3b19b1ef81234567890abcdef1234567890abcde',
+        parentSha: null,
+        committedAt: Math.floor(Date.parse('2026-12-01T12:00:00Z') / 1000),
+        remoteUrl: 'https://github.com/876-workspace/876',
+        paths: [
+          { path: 'apps/core/src/a.ts', status: 'modified' },
+          { path: 'apps/core/src/b.ts', status: 'added' },
+        ],
+      },
+    ])
+
+    // runFinalizeCommand wires collectPrCommit fallback when local branch commits are empty
+    const sandbox = makeTempDir('eight76-pr-fallback-')
+    const { api, finalizeCalls } = createFakeApi({
+      prState: 'merged',
+      openChildExecutionIds: [],
+    })
+    const lines: string[] = []
+    const code = await runFinalizeCommand(
+      ['--run', 'imprun_1', '--pr', '876-workspace/876 #1093', '--dry-run'],
+      {
+        api,
+        cwd: sandbox,
+        print: (line) => lines.push(line),
+        collectBranchCommits: () => [],
+        collectPrCommit: async (url) => {
+          expect(url).toBe('https://github.com/876-workspace/876/pull/1093')
+          return commits
+        },
+        listRunWorktrees: () => [],
+        listRunTempPaths: () => [],
+      }
+    )
+    expect(code).toBe(0)
+    expect(finalizeCalls[0]?.input.prUrl).toBe(
+      'https://github.com/876-workspace/876/pull/1093'
+    )
+    expect(finalizeCalls[0]?.input.commits).toEqual(commits)
   })
 })

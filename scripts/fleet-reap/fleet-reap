@@ -170,6 +170,7 @@ declare -A p_starttime=()
 declare -A p_exec_start_ms=()
 declare -A p_cmd=()
 declare -A p_cwd=()
+declare -A p_exec_id=()
 declare -a live_exec_ids=()
 uptime_sec=""
 
@@ -271,7 +272,10 @@ load_proc_table() {
         while IFS= read -r -d '' kv || [[ -n "$kv" ]]; do
           if [[ "$kv" == PROJECTS_EXECUTION_ID=* ]]; then
             local eid="${kv#PROJECTS_EXECUTION_ID=}"
-            [[ -n "$eid" ]] && live_exec_ids+=("$eid")
+            if [[ -n "$eid" ]]; then
+              live_exec_ids+=("$eid")
+              p_exec_id[$pid]="$eid"
+            fi
             break
           fi
         done < "$d/environ"
@@ -930,5 +934,108 @@ check_tmp_usage() {
   done < <(find "$tmp_dir" -maxdepth 1 -type d \( -name 'vitest*' -o -name '.vitest*' \) -mmin "+${tmp_stale_minutes}" 2>/dev/null)
 }
 check_tmp_usage
+
+# ---------------------------------------------------------------------------
+# 10. Orphaned agy --hub processes (and their MCP server children).
+#     An agy --hub is orphaned when its owning agy worker/session is gone:
+#     parent is not a live non-hub agy process, its PROJECTS_EXECUTION_ID (if
+#     present) has no live non-hub agy process, and no live non-hub agy runs
+#     in its cwd. Report-only so active interactive hubs are never killed.
+# ---------------------------------------------------------------------------
+is_agy_cmd() {
+  local cmd="${1:-}"
+  [[ "$cmd" =~ (^|[/[:space:]])(agy|agy\.real|agy2|agy3)([[:space:]]|$) ]]
+}
+
+is_agy_hub_cmd() {
+  local cmd="${1:-}"
+  is_agy_cmd "$cmd" && [[ "$cmd" =~ ([[:space:]]|^)--hub([[:space:]]|$) ]]
+}
+
+check_orphaned_agy_hubs() {
+  load_proc_table
+  (( ${#proc_pids[@]} > 0 )) || return 0
+
+  local -A live_agy_pids=()
+  local -A live_agy_cwds=()
+  local -A live_agy_execs=()
+  local live_agy_count=0
+  local pid cmd cwd eid
+
+  for pid in "${proc_pids[@]}"; do
+    [[ "${p_state[$pid]:-}" == "Z" ]] && continue
+    cmd="${p_cmd[$pid]:-}"
+    if is_agy_cmd "$cmd" && ! is_agy_hub_cmd "$cmd"; then
+      live_agy_pids[$pid]=1
+      live_agy_count=$((live_agy_count + 1))
+      cwd="${p_cwd[$pid]:-}"
+      [[ -n "$cwd" ]] && live_agy_cwds[$cwd]=1
+      eid="${p_exec_id[$pid]:-}"
+      [[ -n "$eid" ]] && live_agy_execs[$eid]=1
+    fi
+  done
+
+  local hub_pid ppid active
+  for hub_pid in "${proc_pids[@]}"; do
+    [[ "${p_state[$hub_pid]:-}" == "Z" ]] && continue
+    cmd="${p_cmd[$hub_pid]:-}"
+    is_agy_hub_cmd "$cmd" || continue
+
+    ppid="${p_ppid[$hub_pid]:-0}"
+    cwd="${p_cwd[$hub_pid]:-}"
+    eid="${p_exec_id[$hub_pid]:-}"
+    active=0
+
+    if [[ -n "${live_agy_pids[$ppid]:-}" ]]; then
+      active=1
+    elif [[ -n "$eid" ]]; then
+      [[ -n "${live_agy_execs[$eid]:-}" ]] && active=1
+    elif [[ -n "$cwd" ]]; then
+      [[ -n "${live_agy_cwds[$cwd]:-}" ]] && active=1
+    elif (( live_agy_count > 0 )); then
+      active=1
+    fi
+
+    (( active )) && continue
+
+    # Walk descendants to report total leaked RSS and MCP children under this hub.
+    local -a queue=("$hub_pid")
+    local -A seen=([$hub_pid]=1)
+    local head=0 cur child child_cmd
+    local tree_rss_kb="${p_rss_kb[$hub_pid]:-0}"
+    local child_count=0
+    local mcp_count=0
+
+    while (( head < ${#queue[@]} )); do
+      cur="${queue[$head]}"
+      head=$((head + 1))
+      for child in "${proc_pids[@]}"; do
+        [[ "${p_state[$child]:-}" == "Z" ]] && continue
+        [[ -n "${seen[$child]:-}" ]] && continue
+        if [[ "${p_ppid[$child]:-0}" == "$cur" ]]; then
+          seen[$child]=1
+          queue+=("$child")
+          child_count=$((child_count + 1))
+          tree_rss_kb=$(( tree_rss_kb + ${p_rss_kb[$child]:-0} ))
+          child_cmd="${p_cmd[$child]:-}"
+          if [[ "$child_cmd" =~ (dist/index\.js|src/index\.ts|876-projects-mcp|mcp-server) ]]; then
+            mcp_count=$((mcp_count + 1))
+          fi
+        fi
+      done
+    done
+
+    local rss_mb=$(( tree_rss_kb / 1024 ))
+    local child_label="${child_count} child proc"
+    (( child_count != 1 )) && child_label="${child_count} child procs"
+    local detail="${rss_mb}MB, ${child_label}"
+    (( mcp_count > 0 )) && detail+=", ${mcp_count} MCP"
+    [[ -n "$cwd" ]] && detail+=", cwd ${cwd}"
+    [[ -n "$eid" ]] && detail+=", exec ${eid}"
+    local cmd_snip="${cmd:0:100}"
+    say "WARN orphaned agy --hub pid ${hub_pid} (${detail}): ${cmd_snip}"
+  done
+}
+check_orphaned_agy_hubs
 
 exit 0
