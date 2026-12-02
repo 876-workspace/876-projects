@@ -249,9 +249,12 @@ async function authorizeGrantedWorkerRequest(
     )
   if (route === 'POST /delivery/daemon/commands')
     return (
-      allowed('execution.self.write') &&
-      input.body.kind === 'heavy_job' &&
-      input.body.requestedByExecutionId === grant.executionId
+      (allowed('execution.self.write') &&
+        input.body.kind === 'heavy_job' &&
+        input.body.requestedByExecutionId === grant.executionId) ||
+      (allowed('execution.delegate') &&
+        input.body.kind === 'delegate_start' &&
+        input.body.requestedByExecutionId === grant.executionId)
     )
   if (route === 'GET /delivery/daemon/commands/:commandId') {
     if (

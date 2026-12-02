@@ -439,19 +439,33 @@ describe('idle heavy queue (PROJ-225)', () => {
     swapFreeMb: 3000,
   }
 
-  it('decides on the idle floor and pressure only, even with swap full', () => {
+  it('decides on the idle floor, declared job memory, and pressure, even with swap full', () => {
     expect(decideHeavyAdmission(idle, 1536, 0).admit).toBe(false)
-    expect(decideIdleHeavyAdmission(idle, DEFAULT_HEAVY_IDLE_FLOOR_MB)).toEqual({
+    expect(
+      decideIdleHeavyAdmission(idle, DEFAULT_HEAVY_IDLE_FLOOR_MB, 1536)
+    ).toEqual({
       admit: true,
     })
     expect(
-      decideIdleHeavyAdmission({ ...idle, availableMb: 699 }, 700)
+      decideIdleHeavyAdmission({ ...idle, availableMb: 699 }, 700, 512)
     ).toMatchObject({ admit: false, reason: expect.stringContaining('700 MB floor') })
     expect(
-      decideIdleHeavyAdmission({ ...idle, swapFreeMb: 3 }, 700)
+      decideIdleHeavyAdmission({ ...idle, availableMb: 400 }, 700, 4096)
+    ).toMatchObject({
+      admit: false,
+      reason: expect.stringContaining('400 MB available'),
+    })
+    expect(
+      decideIdleHeavyAdmission({ ...idle, availableMb: 400 }, 700, 4096)
+    ).toMatchObject({
+      admit: false,
+      reason: expect.stringContaining('4096 MB required'),
+    })
+    expect(
+      decideIdleHeavyAdmission({ ...idle, swapFreeMb: 3 }, 700, 1536)
     ).toEqual({ admit: true })
     expect(
-      decideIdleHeavyAdmission({ ...idle, pressure: 25 }, 700)
+      decideIdleHeavyAdmission({ ...idle, pressure: 25 }, 700, 1536)
     ).toMatchObject({ admit: false, reason: expect.stringContaining('pressure') })
     expect(swapExhausted({ ...idle, swapTotalMb: 0, swapFreeMb: 0 })).toBe(false)
     expect(swapExhausted({ ...idle, swapTotalMb: undefined })).toBe(false)
@@ -460,6 +474,44 @@ describe('idle heavy queue (PROJ-225)', () => {
       swapFreeMb: 100,
     })
     expect(parseSwapMb('MemTotal: 1 kB\n')).toEqual({})
+  })
+
+  it('queues a 4 GB job or class-default job when host only has 400 MB available (PROJ-251)', async () => {
+    const { queue, setCapacity } = setup()
+    setCapacity({ ...idle, availableMb: 400 })
+    const big = await queue.enqueue(
+      request({ key: 'big-build', jobClass: 'build', memoryMb: 4096 })
+    )
+    expect(big).toMatchObject({
+      state: 'queued',
+      reason: expect.stringContaining('400 MB available'),
+    })
+    expect(big.reason).toContain('4096 MB required')
+
+    // Even above the 700 MB idle floor, 2000 MB is still not enough for a 4096 MB job.
+    setCapacity({ ...idle, availableMb: 2000 })
+    await queue.tick()
+    expect(queue.status(big.id)).toMatchObject({
+      state: 'queued',
+      reason: expect.stringContaining('4096 MB required'),
+    })
+
+    // Once available memory covers the job's declared memory, it admits.
+    setCapacity({ ...idle, availableMb: 4200 })
+    await queue.tick()
+    expect(queue.status(big.id).state).toBe('admitted')
+    await queue.finish(big.id)
+
+    // Without --memory, class default (build = 3072 MB) is also enforced on idle hosts.
+    setCapacity({ ...idle, availableMb: 900 })
+    const defaultBuild = await queue.enqueue(
+      request({ key: 'default-build', jobClass: 'build' })
+    )
+    expect(defaultBuild).toMatchObject({
+      state: 'queued',
+      reason: expect.stringContaining('3072 MB required'),
+    })
+    await queue.stop()
   })
 
   it('admits the oldest queued job when nothing heavy runs instead of deadlocking', async () => {
@@ -478,7 +530,7 @@ describe('idle heavy queue (PROJ-225)', () => {
     await queue.stop()
   })
 
-  it('admits the oldest of several jobs that queued while the machine was under the floor', async () => {
+  it('admits the oldest of several jobs that queued while the machine was under required memory', async () => {
     const { queue, setCapacity } = setup()
     setCapacity({ ...idle, availableMb: 500 })
     const jobs = [
@@ -488,7 +540,7 @@ describe('idle heavy queue (PROJ-225)', () => {
     ]
     expect(queue.status(jobs[0]!.id)).toMatchObject({
       state: 'queued',
-      reason: expect.stringContaining('700 MB floor'),
+      reason: expect.stringContaining('1536 MB required'),
     })
     setCapacity(idle)
     await queue.tick()

@@ -1,6 +1,7 @@
 import {
   ackDaemonCommandSchema,
   reportDaemonCommandResultSchema,
+  submitDelegateStartSchema,
   submitHeavyJobSchema,
 } from '@876/projects/contracts'
 import type { Request, Response } from 'express'
@@ -28,7 +29,10 @@ const callerExecutionId = (res: Response): string | undefined =>
 
 export async function submitDaemonCommand(req: Request, res: Response) {
   const { organizationId } = organizationParamsSchema.parse(req.params)
-  const body = submitHeavyJobSchema.parse(req.body)
+  const body =
+    (req.body as { kind?: unknown } | undefined)?.kind === 'delegate_start'
+      ? submitDelegateStartSchema.parse(req.body)
+      : submitHeavyJobSchema.parse(req.body)
   return sendProjectsResult(
     res,
     await service.submitDaemonCommand(

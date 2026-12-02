@@ -26,10 +26,17 @@ export type PostableLaunch = {
   accountRef?: string | null
 }
 
-export type AdmissionRound = { verdict(key: string): Verdict }
+export type AdmissionRound = {
+  verdict(key: string): Verdict
+  /** 1-based position among waiting requests reported by the board. */
+  position?(key: string): number | null
+}
 
 /** A round with no server answer: every launch falls back to the machine's own checks. */
-export const NO_ROUND: AdmissionRound = { verdict: () => ({ kind: 'none' }) }
+export const NO_ROUND: AdmissionRound = {
+  verdict: () => ({ kind: 'none' }),
+  position: () => null,
+}
 
 const LOG_EVERY_MS = 60_000
 
@@ -200,12 +207,15 @@ export class ServerAdmission {
 
 export function roundOf(result: ClaimResult): AdmissionRound {
   const verdicts = new Map<string, Verdict>()
-  for (const request of result.waiting)
+  const positions = new Map<string, number>()
+  result.waiting.forEach((request, index) => {
     verdicts.set(request.key, {
       kind: 'wait',
       code: request.reasonCode ?? 'MACHINE_AT_CAPACITY',
       detail: request.reasonDetail ?? 'waiting for the machine',
     })
+    positions.set(request.key, index + 1)
+  })
   for (const request of result.ended)
     verdicts.set(request.key, { kind: 'ended', state: request.state })
   if (result.claimed?.leaseId)
@@ -213,5 +223,8 @@ export function roundOf(result: ClaimResult): AdmissionRound {
       kind: 'granted',
       leaseId: result.claimed.leaseId,
     })
-  return { verdict: (key) => verdicts.get(key) ?? { kind: 'none' } }
+  return {
+    verdict: (key) => verdicts.get(key) ?? { kind: 'none' },
+    position: (key) => positions.get(key) ?? null,
+  }
 }

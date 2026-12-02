@@ -17,6 +17,8 @@ import type {
   DaemonPaths,
   DaemonProcessSummary,
   EventsNextParams,
+  LaunchAdmission,
+  LaunchAdmissionNumbers,
   LaunchParams,
   WatchRegisterParams,
 } from '@876/projects/agent-daemon'
@@ -44,6 +46,7 @@ import {
   DEFAULT_HEAVY_IDLE_FLOOR_MB,
   DEFAULT_MIN_MEMORY_MB,
   decideAdmission,
+  MEMORY_PRESSURE_LIMIT,
   memoryPressure,
   NEW_WORKER_RESERVE_MS,
 } from './queue.js'
@@ -528,6 +531,7 @@ export class Engine {
     }
   >()
   private readonly queuedReason = new Map<string, string>()
+  private readonly queuedAdmission = new Map<string, LaunchAdmission>()
   /** Per entry with a report path: the file's last change and when it stopped changing. */
   private readonly reportWatch = new Map<
     string,
@@ -1537,8 +1541,25 @@ export class Engine {
         'Machine is draining; new managed launches are refused. Use eight76 fleet drain <machine> --off to resume admission.'
       )
     const existing = this.byExecution(params.executionId)
-    if (existing && !this.retrying.delete(params.executionId))
-      return { accepted: true, state: existing.phase, warnings: [] }
+    if (existing && !this.retrying.delete(params.executionId)) {
+      const existingReason =
+        existing.phase === 'queued'
+          ? this.queuedReason.get(existing.id)
+          : undefined
+      const existingAdmission =
+        existing.phase === 'queued'
+          ? this.queuedAdmission.get(existing.id)
+          : existing.phase === 'running'
+            ? this.admittedSnapshot()
+            : undefined
+      return {
+        accepted: true,
+        state: existing.phase,
+        warnings: [],
+        ...(existingReason ? { queuedReason: existingReason } : {}),
+        ...(existingAdmission ? { admission: existingAdmission } : {}),
+      }
+    }
     const id = `exec:${params.executionId}`
     const profileEnv = extractModelCacheEnv(
       tapRuntime?.profileEnv ?? params.env
@@ -1612,13 +1633,29 @@ export class Engine {
     }
     await this.admitEntry(entry, undefined, round)
     const current = this.state.entries[id]!
+    const queuedReason =
+      current.phase === 'queued' ? this.queuedReason.get(id) : undefined
+    const admission: LaunchAdmission | undefined =
+      current.phase === 'queued'
+        ? (this.queuedAdmission.get(id) ?? {
+            machineId: this.options.machineId,
+            ...(this.options.machineLabel
+              ? { machineLabel: this.options.machineLabel }
+              : {}),
+            decision: 'queued',
+            reasonCode: queuedReason ? localReasonCode(queuedReason) : null,
+            reason: queuedReason ?? null,
+            queuePosition: this.queuePositionOf(id),
+          })
+        : current.phase === 'running'
+          ? this.admittedSnapshot()
+          : undefined
     return {
       accepted: true,
       state: current.phase,
       warnings: current.sharedTree ? [SHARED_TREE_WARNING(current.cwd)] : [],
-      ...(current.phase === 'queued' && this.queuedReason.get(id)
-        ? { queuedReason: this.queuedReason.get(id) }
-        : {}),
+      ...(queuedReason ? { queuedReason } : {}),
+      ...(admission ? { admission } : {}),
     }
   }
 
@@ -1646,6 +1683,8 @@ export class Engine {
     this.lastModelSuccessAt.delete(entry.id)
     this.lastLogStat.delete(entry.id)
     this.endedRemoteDeps.delete(executionId)
+    this.queuedReason.delete(entry.id)
+    this.queuedAdmission.delete(entry.id)
     this.sawHarnessEvent.delete(entry.id)
     this.worked.delete(entry.id)
     this.finalizing.delete(entry.id)
@@ -1707,7 +1746,208 @@ export class Engine {
     return count
   }
 
-  private async setQueuedReason(entry: Entry, reason: string) {
+  private queuePositionOf(entryId: string): number {
+    const queued = this.entries()
+      .filter((other) => other.phase === 'queued')
+      .sort(
+        (a, b) => a.registeredAt - b.registeredAt || a.id.localeCompare(b.id)
+      )
+    const index = queued.findIndex((other) => other.id === entryId)
+    return index >= 0 ? index + 1 : queued.length + 1
+  }
+
+  private admittedSnapshot(numbers?: LaunchAdmissionNumbers): LaunchAdmission {
+    return {
+      machineId: this.options.machineId,
+      ...(this.options.machineLabel
+        ? { machineLabel: this.options.machineLabel }
+        : {}),
+      decision: 'admitted',
+      reasonCode: null,
+      reason: null,
+      ...(numbers ? { numbers } : {}),
+    }
+  }
+
+  private buildCapacityNumbers(input: {
+    availableMb: number
+    requiredMb: number
+    dead: ReadonlySet<Entry>
+    pressure: number
+    parentExecutionId: string | null
+    exceptEntryId?: string
+  }): { reservedMb: number; workers: number; numbers: LaunchAdmissionNumbers } {
+    const now = this.now()
+    const running = this.entries().filter(
+      (other) =>
+        other.managed && this.isRunningWorker(other) && !input.dead.has(other)
+    )
+    const spawning = this.reservedSpawns(input.exceptEntryId ?? '')
+    const spawningReserve = spawning.reduce(
+      (total, other) =>
+        total + (other.launch?.minMemoryMb ?? DEFAULT_MIN_MEMORY_MB),
+      0
+    )
+    const reservedMb =
+      running
+        .filter(
+          (other) =>
+            other.spawnedAt !== null &&
+            now - other.spawnedAt < NEW_WORKER_RESERVE_MS
+        )
+        .reduce(
+          (total, other) =>
+            total + (other.launch?.minMemoryMb ?? DEFAULT_MIN_MEMORY_MB),
+          0
+        ) + spawningReserve
+    const workers = this.runningWorkerCount(input.dead) + spawning.length
+    const queuedEntries = this.entries().filter(
+      (other) => other.phase === 'queued'
+    )
+    const orchestratorQueued = input.parentExecutionId
+      ? queuedEntries.filter(
+          (other) =>
+            other.id !== input.exceptEntryId &&
+            other.parentExecutionId === input.parentExecutionId
+        ).length
+      : 0
+    return {
+      reservedMb,
+      workers,
+      numbers: {
+        availableMb: Math.max(0, input.availableMb - reservedMb),
+        requiredMb: input.requiredMb,
+        reservedMb,
+        workers,
+        maxWorkers: this.maxWorkers ?? null,
+        pressure: input.pressure,
+        pressureLimit: MEMORY_PRESSURE_LIMIT,
+        queuedCount: queuedEntries.length,
+        ...(input.parentExecutionId ? { orchestratorQueued } : {}),
+      },
+    }
+  }
+
+  /**
+   * Read-only admission preview for `delegate --dry-run`: evaluates draining,
+   * dependencies, fair share, memory pressure, worker slots, and available
+   * memory without creating an entry, posting to the board, or spawning.
+   */
+  async previewAdmission(params: {
+    parentExecutionId?: string
+    minMemoryMb?: number
+    after?: string[]
+  }): Promise<LaunchAdmission> {
+    await this.refreshMaxWorkers()
+    const [availableMb, deadWorkers, pressure, heavyIdleFloorMb] =
+      await Promise.all([
+        availableMemoryMb(this.options.readMeminfo),
+        this.deadWorkerEntries(),
+        memoryPressure(this.options.readPressure),
+        this.options.heavyIdleFloorMb?.() ?? DEFAULT_HEAVY_IDLE_FLOOR_MB,
+      ])
+    const requiredMb = Math.max(
+      params.minMemoryMb ?? DEFAULT_MIN_MEMORY_MB,
+      heavyIdleFloorMb
+    )
+    const { reservedMb, workers, numbers } = this.buildCapacityNumbers({
+      availableMb,
+      requiredMb,
+      dead: deadWorkers,
+      pressure,
+      parentExecutionId: params.parentExecutionId ?? null,
+    })
+    const base = {
+      machineId: this.options.machineId,
+      ...(this.options.machineLabel
+        ? { machineLabel: this.options.machineLabel }
+        : {}),
+      numbers,
+    }
+    if (this.options.machine?.isDraining) {
+      return {
+        ...base,
+        decision: 'rejected',
+        reasonCode: 'MACHINE_DRAINING',
+        reason: 'Machine is draining; new managed launches are refused.',
+      }
+    }
+    const queuePosition = (numbers.queuedCount ?? 0) + 1
+    if (params.after?.length) {
+      const waitingDeps: string[] = []
+      const remoteIds = params.after.filter((id) => !this.byExecution(id))
+      const remote = remoteIds.length
+        ? await this.resolveRemoteDependencies(remoteIds)
+        : new Map<string, DepLookup>()
+      for (const depId of params.after) {
+        const local = this.byExecution(depId)
+        if (local) {
+          if (!isTerminal(local)) waitingDeps.push(depId)
+          continue
+        }
+        const status = remote.get(depId)
+        if (status?.state === 'terminal') continue
+        if (status?.state === 'not_found') {
+          return {
+            ...base,
+            decision: 'rejected',
+            reasonCode: 'DEPENDENCY_PENDING',
+            reason: `Dependency ${depId} does not exist: ${status.reason}`,
+          }
+        }
+        waitingDeps.push(
+          status?.state === 'running'
+            ? depId
+            : `${depId} (cannot read from server: ${status?.reason ?? 'Projects API unreachable'})`
+        )
+      }
+      if (waitingDeps.length > 0) {
+        return {
+          ...base,
+          decision: 'queued',
+          reasonCode: 'DEPENDENCY_PENDING',
+          reason: `waiting for ${waitingDeps.join(', ')}`,
+          queuePosition,
+        }
+      }
+    }
+    const orchQueued = numbers.orchestratorQueued ?? 0
+    if (params.parentExecutionId && orchQueued > 0) {
+      return {
+        ...base,
+        decision: 'queued',
+        reasonCode: 'FAIR_SHARE',
+        reason: `orchestrator already has ${orchQueued} queued request${orchQueued === 1 ? '' : 's'} on this machine (limit 1)`,
+        queuePosition,
+      }
+    }
+    const capacity = decideAdmission({
+      minMemoryMb: requiredMb,
+      availableMb,
+      reservedMb,
+      pressure,
+      ...(this.maxWorkers ? { workers: { running: workers, max: this.maxWorkers } } : {}),
+      after: [],
+      isTerminal: () => true,
+    })
+    if (!capacity.admit) {
+      return {
+        ...base,
+        decision: 'queued',
+        reasonCode: localReasonCode(capacity.reason),
+        reason: capacity.reason,
+        queuePosition,
+      }
+    }
+    return this.admittedSnapshot(numbers)
+  }
+
+  private async setQueuedReason(
+    entry: Entry,
+    reason: string,
+    admission?: LaunchAdmission
+  ) {
+    if (admission) this.queuedAdmission.set(entry.id, admission)
     if (this.queuedReason.get(entry.id) === reason) return
     this.queuedReason.set(entry.id, reason)
     await this.record({
@@ -2071,7 +2311,16 @@ export class Engine {
           return
         }
         if (deps.status === 'wait') {
-          await this.setQueuedReason(entry, deps.reason)
+          await this.setQueuedReason(entry, deps.reason, {
+            machineId: this.options.machineId,
+            ...(this.options.machineLabel
+              ? { machineLabel: this.options.machineLabel }
+              : {}),
+            decision: 'queued',
+            reasonCode: 'DEPENDENCY_PENDING',
+            reason: deps.reason,
+            queuePosition: this.queuePositionOf(entry.id),
+          })
           continue
         }
 
@@ -2084,9 +2333,42 @@ export class Engine {
           return
         }
         if (verdict.kind === 'wait') {
+          const [availableMb, deadWorkers, pressure, heavyIdleFloorMb] =
+            await Promise.all([
+              availableMemoryMb(this.options.readMeminfo),
+              this.deadWorkerEntries(),
+              memoryPressure(this.options.readPressure),
+              this.options.heavyIdleFloorMb?.() ?? DEFAULT_HEAVY_IDLE_FLOOR_MB,
+            ])
+          const requiredMb = Math.max(
+            entry.launch.minMemoryMb,
+            heavyIdleFloorMb
+          )
+          const { numbers } = this.buildCapacityNumbers({
+            availableMb,
+            requiredMb,
+            dead: deadWorkers,
+            pressure,
+            parentExecutionId: entry.parentExecutionId,
+            exceptEntryId: entry.id,
+          })
+          const boardPos =
+            round?.position?.(entry.executionId ?? '') ??
+            this.queuePositionOf(entry.id)
           await this.setQueuedReason(
             entry,
-            `${verdict.code}: ${verdict.detail}`
+            `${verdict.code}: ${verdict.detail}`,
+            {
+              machineId: this.options.machineId,
+              ...(this.options.machineLabel
+                ? { machineLabel: this.options.machineLabel }
+                : {}),
+              decision: 'queued',
+              reasonCode: verdict.code,
+              reason: verdict.detail,
+              queuePosition: boardPos,
+              numbers,
+            }
           )
           continue
         }
@@ -2111,8 +2393,30 @@ export class Engine {
           heavyIdleFloorMb
         )
         if (!capacity.admit) {
+          const requiredMb = Math.max(
+            entry.launch.minMemoryMb,
+            heavyIdleFloorMb
+          )
+          const { numbers } = this.buildCapacityNumbers({
+            availableMb,
+            requiredMb,
+            dead: deadWorkers,
+            pressure,
+            parentExecutionId: entry.parentExecutionId,
+            exceptEntryId: entry.id,
+          })
           await this.declineGrant(entry, capacity.reason)
-          await this.setQueuedReason(entry, capacity.reason)
+          await this.setQueuedReason(entry, capacity.reason, {
+            machineId: this.options.machineId,
+            ...(this.options.machineLabel
+              ? { machineLabel: this.options.machineLabel }
+              : {}),
+            decision: 'queued',
+            reasonCode: localReasonCode(capacity.reason),
+            reason: capacity.reason,
+            queuePosition: this.queuePositionOf(entry.id),
+            numbers,
+          })
           continue
         }
 
@@ -2164,8 +2468,30 @@ export class Engine {
           heavyIdleFloorMb
         )
         if (!recheckCap.admit) {
+          const requiredMb = Math.max(
+            entry.launch.minMemoryMb,
+            heavyIdleFloorMb
+          )
+          const { numbers } = this.buildCapacityNumbers({
+            availableMb,
+            requiredMb,
+            dead: deadWorkers,
+            pressure,
+            parentExecutionId: entry.parentExecutionId,
+            exceptEntryId: entry.id,
+          })
           await this.declineGrant(entry, recheckCap.reason)
-          await this.setQueuedReason(entry, recheckCap.reason)
+          await this.setQueuedReason(entry, recheckCap.reason, {
+            machineId: this.options.machineId,
+            ...(this.options.machineLabel
+              ? { machineLabel: this.options.machineLabel }
+              : {}),
+            decision: 'queued',
+            reasonCode: localReasonCode(recheckCap.reason),
+            reason: recheckCap.reason,
+            queuePosition: this.queuePositionOf(entry.id),
+            numbers,
+          })
           continue
         }
         this.spawning.add(entry.id)
@@ -2398,6 +2724,7 @@ export class Engine {
       }
       this.children.set(entry.id, child)
       this.queuedReason.delete(entry.id)
+      this.queuedAdmission.delete(entry.id)
       this.clearDependencyTimers(entry.id)
       await this.options.outbox.enqueue(
         `ru:${entry.executionId}:starting:${child.pid}:${child.startTime}`,
@@ -3428,6 +3755,7 @@ export class Engine {
     )
       return
     this.queuedReason.delete(entry.id)
+    this.queuedAdmission.delete(entry.id)
     this.clearDependencyTimers(entry.id)
     this.scanOnlyEntries.delete(entry.id)
     this.clearStop(entry.id)
@@ -3969,6 +4297,12 @@ export class Engine {
       runtimeStatus: entry.runtimeStatus,
       ...(entry.observerRefused && entry.phase === 'running'
         ? { unobserved: true }
+        : {}),
+      ...(entry.phase === 'queued' && this.queuedReason.get(entry.id)
+        ? { queuedReason: this.queuedReason.get(entry.id) }
+        : {}),
+      ...(entry.phase === 'queued' && this.queuedAdmission.get(entry.id)
+        ? { admission: this.queuedAdmission.get(entry.id) }
         : {}),
       endReason: entry.endReason,
       reportId: entry.reportId ?? entry.recoveryReportId,

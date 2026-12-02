@@ -18,6 +18,7 @@ const {
   routeHealth,
 } = vi.hoisted(() => ({
   commandsRepo: {
+    findExecutionById: vi.fn(),
     findRepositoryById: vi.fn(),
     findRepositoryByUrl: vi.fn(),
     createDaemonCommand: vi.fn(),
@@ -120,6 +121,10 @@ beforeEach(() => {
         ? { id: 'cred_1', machineId: 'mach_1', revokedAt: null }
         : null
   )
+  commandsRepo.findExecutionById.mockResolvedValue({
+    id: 'agex_remote_1',
+    runId: 'imprun_1',
+  })
   commandsRepo.findRepositoryById.mockResolvedValue(null)
   commandsRepo.findRepositoryByUrl.mockResolvedValue(null)
   locksRepo.list.mockResolvedValue([])
@@ -201,15 +206,18 @@ describe('delivery daemon command channel HTTP contract', () => {
     expect(unknown.body.error.code).toBe('projects/machine-not-found')
 
     machineRepo.listMachines.mockResolvedValueOnce([
-      makeMachine({ id: 'mach_a', label: 'hz-build' }),
-      makeMachine({ id: 'mach_b', label: 'hz-build' }),
+      makeMachine({ id: 'mach_a', label: 'hz-build', osFingerprint: 'fp_a' }),
+      makeMachine({ id: 'mach_b', label: 'hz-build', osFingerprint: 'fp_b' }),
     ])
     const ambiguous = await request(app()).post(base).set(asPlatform()).send(submitBody)
     expect(ambiguous.status).toBe(409)
     expect(ambiguous.body.error.code).toBe('projects/machine-ambiguous')
 
     machineRepo.listMachines.mockResolvedValueOnce([
-      makeMachine({ sampledAt: BigInt(nowSec() - 500) }),
+      makeMachine({
+        sampledAt: BigInt(nowSec() - 500),
+        lastHeartbeatAt: BigInt(nowSec() - 500),
+      }),
     ])
     const offline = await request(app()).post(base).set(asPlatform()).send(submitBody)
     expect(offline.status).toBe(409)
@@ -476,5 +484,128 @@ describe('delivery daemon command channel HTTP contract', () => {
       .set(asPlatform())
     expect(missing.status).toBe(404)
     expect(missing.body.error.code).toBe('projects/daemon-command-not-found')
+  })
+
+  it('submits, polls, and records delegation result for delegate_start commands (PROJ-247)', async () => {
+    const now = BigInt(nowSec())
+    commandsRepo.createDaemonCommand.mockImplementationOnce(
+      async (input: Record<string, unknown>) => ({
+        ...input,
+        status: 'pending',
+        result: null,
+        createdAt: input.now,
+        acknowledgedAt: null,
+        startedAt: null,
+        finishedAt: null,
+        updatedAt: input.now,
+      })
+    )
+
+    const submitRes = await request(app())
+      .post(base)
+      .set(asPlatform())
+      .send({
+        kind: 'delegate_start',
+        machine: 'hz-build',
+        executionId: 'agex_remote_1',
+        cwd: '/root/projects/remote',
+        worktree: true,
+        requestedByExecutionId: 'agex_parent',
+      })
+    expect(submitRes.status).toBe(201)
+    expect(submitRes.body.data).toMatchObject({
+      object: 'daemon-command',
+      kind: 'delegate_start',
+      machineId: 'mach_1',
+      machineLabel: 'hz-build',
+      executionId: 'agex_remote_1',
+      runId: 'imprun_1',
+      payload: {
+        executionId: 'agex_remote_1',
+        cwd: '/root/projects/remote',
+        worktree: true,
+      },
+    })
+
+    const cmdRow = {
+      id: submitRes.body.data.id,
+      tenantId: 'ten_1',
+      machineId: 'mach_1',
+      machineLabel: 'hz-build',
+      kind: 'delegate_start',
+      status: 'pending',
+      executionId: 'agex_remote_1',
+      runId: 'imprun_1',
+      requestedByExecutionId: 'agex_parent',
+      payload: {
+        executionId: 'agex_remote_1',
+        cwd: '/root/projects/remote',
+        worktree: true,
+      },
+      result: null,
+      createdAt: now,
+      acknowledgedAt: null,
+      startedAt: null,
+      finishedAt: null,
+      expiresAt: now + 300n,
+      updatedAt: now,
+    }
+    commandsRepo.listPendingMachineCommands.mockResolvedValueOnce([cmdRow])
+    const pollRes = await request(app())
+      .get(`${base}?machineId=mach_1`)
+      .set(asPlatform())
+    expect(pollRes.status).toBe(200)
+    expect(pollRes.body.data.data).toHaveLength(1)
+    expect(pollRes.body.data.data[0].kind).toBe('delegate_start')
+
+    const delegationPayload = {
+      ok: true,
+      executionId: 'agex_remote_1',
+      profile: 'codex',
+      state: 'running',
+      admission: { decision: 'admitted', reasonCode: null, reason: null },
+    }
+    commandsRepo.retrieveDaemonCommand.mockResolvedValueOnce(cmdRow)
+    commandsRepo.recordDaemonCommandResult.mockResolvedValueOnce({
+      status: 'ok',
+      row: {
+        ...cmdRow,
+        status: 'succeeded',
+        finishedAt: now + 2n,
+        result: {
+          exitCode: 0,
+          busy: false,
+          outputTail: null,
+          worktreeRemoved: null,
+          error: null,
+          delegation: delegationPayload,
+        },
+      },
+    })
+    const resultRes = await request(app())
+      .post(`${base}/${cmdRow.id}/result`)
+      .set(asPlatform())
+      .set('x-876-machine-token', 'mach-secret')
+      .send({
+        machineId: 'mach_1',
+        status: 'succeeded',
+        exitCode: 0,
+        delegation: delegationPayload,
+      })
+    expect(resultRes.status).toBe(200)
+    expect(resultRes.body.data.result.delegation).toEqual(delegationPayload)
+
+    commandsRepo.findExecutionById.mockResolvedValueOnce(null)
+    const missingExec = await request(app())
+      .post(base)
+      .set(asPlatform())
+      .send({
+        kind: 'delegate_start',
+        machine: 'hz-build',
+        executionId: 'agex_missing',
+        cwd: '/root/projects/remote',
+      })
+    expect(missingExec.status).toBe(404)
+    expect(missingExec.body.error.code).toBe('projects/not-found')
   })
 })

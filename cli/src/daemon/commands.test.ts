@@ -1419,4 +1419,110 @@ describe('PROJ-244: eight76 wait return conditions', () => {
       reason: 'process-gone',
     })
   })
+
+  it('reports queued-to-admitted transitions in text mode and includes admission in --json output (PROJ-247)', async () => {
+    let poll = 0
+    const fakeClient = {
+      call: vi.fn(async (method: string) => {
+        if (method === 'status') {
+          poll += 1
+          return {
+            processes: [
+              {
+                executionId: 'agex_wait_adm',
+                phase: poll === 1 ? 'queued' : 'running',
+                managed: true,
+                queuedReason:
+                  poll === 1 ? '400 MB available, 1500 MB required' : null,
+                admission:
+                  poll === 1
+                    ? {
+                        machineLabel: 'hz-main',
+                        decision: 'queued',
+                        reasonCode: 'INSUFFICIENT_MEMORY',
+                        reason: '400 MB available, 1500 MB required',
+                        queuePosition: 1,
+                        numbers: { availableMb: 400, requiredMb: 1500 },
+                      }
+                    : null,
+              },
+            ],
+          }
+        }
+        if (method === 'events.next') {
+          if (poll < 2) return { event: null }
+          return {
+            event: {
+              seq: 1,
+              executionId: 'agex_wait_adm',
+              parentExecutionId: 'agex_p',
+              runtimeStatus: 'exited',
+              endReason: 'completed',
+              reportId: 'rep_adm',
+            },
+          }
+        }
+        return {}
+      }),
+    } as unknown as DaemonClient
+
+    const initialAdmission = {
+      machineLabel: 'hz-main',
+      decision: 'queued' as const,
+      reasonCode: 'INSUFFICIENT_MEMORY',
+      reason: '400 MB available, 1500 MB required',
+      queuePosition: 1,
+      numbers: { availableMb: 400, requiredMb: 1500 },
+    }
+    const textCode = await commandWait(
+      host(),
+      out,
+      ['agex_wait_adm', '--timeout', '5000'],
+      { client: fakeClient, api: null, pollMs: 20, admission: initialAdmission }
+    )
+    expect(textCode).toBe(0)
+    expect(lines.some((line) => line.includes('Admitted agex_wait_adm'))).toBe(
+      true
+    )
+
+    lines = []
+    const timeoutClient = {
+      call: vi.fn(async (method: string) => {
+        if (method === 'status') {
+          return {
+            processes: [
+              {
+                executionId: 'agex_wait_timeout',
+                phase: 'queued',
+                managed: true,
+                queuedReason: '400 MB available, 1500 MB required',
+                admission: initialAdmission,
+              },
+            ],
+          }
+        }
+        return { event: null }
+      }),
+    } as unknown as DaemonClient
+    const timeoutCode = await commandWait(
+      host(),
+      out,
+      ['agex_wait_timeout', '--timeout', '0', '--json'],
+      {
+        client: timeoutClient,
+        api: null,
+        pollMs: 20,
+        admission: initialAdmission,
+      }
+    )
+    expect(timeoutCode).toBe(2)
+    expect(JSON.parse(lines[0]!)).toMatchObject({
+      timedOut: true,
+      admission: {
+        decision: 'queued',
+        reasonCode: 'INSUFFICIENT_MEMORY',
+        numbers: { availableMb: 400, requiredMb: 1500 },
+      },
+    })
+  })
 })
