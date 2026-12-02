@@ -1,7 +1,6 @@
 'use client'
 
 import Link from 'next/link'
-import { useRouter, useSearchParams } from 'next/navigation'
 import type { ProjectRunsGrouped, ProjectRunItem } from '@876/projects'
 import { ProjectsCard } from '@/design-system/primitives/projects-card'
 import { ProjectsSectionHeader } from '@/design-system/primitives/projects-section-header'
@@ -28,124 +27,14 @@ export type ProjectRunsViewProps = {
   }
 }
 
-export function ProjectRunsView({
-  projectId,
-  data,
-  currentFilters,
-}: ProjectRunsViewProps) {
-  const router = useRouter()
-  const searchParams = useSearchParams()
-
-  function updateFilter(key: string, value: string) {
-    const params = new URLSearchParams(searchParams.toString())
-    if (value) {
-      params.set(key, value)
-    } else {
-      params.delete(key)
-    }
-    const qs = params.toString()
-    router.push(
-      `/projects/${encodeURIComponent(projectId)}/runs${qs ? `?${qs}` : ''}`
-    )
-  }
-
-  function clearFilters() {
-    router.push(`/projects/${encodeURIComponent(projectId)}/runs`)
-  }
-
-  const hasFilters = Boolean(
-    currentFilters.team || currentFilters.issue || currentFilters.agent
-  )
-
+export function ProjectRunsView({ data }: ProjectRunsViewProps) {
   return (
     <div className="flex flex-col gap-8">
       {data.truncated && (
         <p className="text-fg-muted text-sm" role="status">
-          More Runs exist than are shown. These are the newest Runs; narrow the
-          filters to see older ones.
+          More Runs exist than are shown. These are the newest Runs.
         </p>
       )}
-      {/* Filter Bar */}
-      <div className="border-line bg-surface flex flex-wrap items-center gap-3 rounded-lg border p-3">
-        <div className="flex flex-col gap-1">
-          <label
-            htmlFor="filter-team"
-            className="text-caption text-fg-muted font-medium"
-          >
-            Team
-          </label>
-          <select
-            id="filter-team"
-            value={currentFilters.team ?? ''}
-            onChange={(e) => updateFilter('team', e.target.value)}
-            className="border-line bg-surface text-fg h-9 min-h-[44px] min-w-36 rounded-sm border px-2.5 text-xs"
-          >
-            <option value="">All teams</option>
-            {data.availableTeams.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name} ({t.key})
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="flex flex-col gap-1">
-          <label
-            htmlFor="filter-issue"
-            className="text-caption text-fg-muted font-medium"
-          >
-            Issue
-          </label>
-          <select
-            id="filter-issue"
-            value={currentFilters.issue ?? ''}
-            onChange={(e) => updateFilter('issue', e.target.value)}
-            className="border-line bg-surface text-fg h-9 min-h-[44px] min-w-44 rounded-sm border px-2.5 text-xs"
-          >
-            <option value="">All issues</option>
-            {data.availableIssues.map((iss) => (
-              <option key={iss.id} value={iss.id}>
-                {iss.identifier}: {iss.title.slice(0, 30)}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="flex flex-col gap-1">
-          <label
-            htmlFor="filter-agent"
-            className="text-caption text-fg-muted font-medium"
-          >
-            Agent
-          </label>
-          <select
-            id="filter-agent"
-            value={currentFilters.agent ?? ''}
-            onChange={(e) => updateFilter('agent', e.target.value)}
-            className="border-line bg-surface text-fg h-9 min-h-[44px] min-w-36 rounded-sm border px-2.5 text-xs"
-          >
-            <option value="">All agents</option>
-            {data.availableAgents.map((ag) => (
-              <option key={ag} value={ag}>
-                {ag}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {hasFilters && (
-          <div className="flex items-end self-end pt-2">
-            <button
-              type="button"
-              onClick={clearFilters}
-              className="text-caption text-info inline-flex min-h-[44px] items-center hover:underline"
-            >
-              Clear filters
-            </button>
-          </div>
-        )}
-      </div>
-
       {/* Needs Attention Group */}
       {data.needsAttention.length > 0 && (
         <section
