@@ -93,7 +93,8 @@ export async function PlansData({
   projectId: string
   query: Partial<PlansQuery>
 }) {
-  const result = await projects.plans.list(orgId, projectId, query)
+  const effectiveQuery = { status: 'active' as const, ...query }
+  const result = await projects.plans.list(orgId, projectId, effectiveQuery)
   if (result.error)
     return (
       <ProjectsNotice
@@ -121,11 +122,11 @@ export async function PlansData({
     { key: 'updated', header: 'Updated' },
   ]
   const previousHref = query.starting_after
-    ? plansListHref(base, { ...query, starting_after: undefined })
+    ? plansListHref(base, { ...effectiveQuery, starting_after: undefined })
     : null
   const nextHref =
     result.data.has_more && rows.at(-1)
-      ? plansListHref(base, query, rows.at(-1)!.id)
+      ? plansListHref(base, effectiveQuery, rows.at(-1)!.id)
       : null
 
   return (
