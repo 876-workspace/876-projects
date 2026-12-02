@@ -1,11 +1,9 @@
-import Link from 'next/link'
 import { Plus } from '@/components/ui/icons'
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 
 import { IssueFilterBar } from '@/features/projects/components/issue-filter-bar'
 import { IssuesData } from '@/features/projects/components/issues-data'
-import { AgentSessionsData } from '@/features/delivery/components/agent-sessions-data'
 import { parseIssueFilters } from '@/features/projects/issue-filters'
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import {
@@ -13,7 +11,7 @@ import {
   loadWorkflowStateOptions,
   resolveIssueStatus,
 } from '@/features/projects/workflow-state-options'
-import { canAccess, canAccessModule } from '@/lib/auth/access-context'
+import { canAccess } from '@/lib/auth/access-context'
 import {
   requireAppAccess,
   requireProjectsContext,
@@ -47,7 +45,7 @@ export default async function IssuesPage({ searchParams }: Props) {
       loadMemberLabels(orgId),
     ])
   const states = stateOptions.states
-  const resolved = resolveIssueStatus(filters.values.status ?? 'all', states)
+  const resolved = resolveIssueStatus(filters.values.status ?? 'active', states)
   const statusOptions = buildIssueStatusOptions(stateOptions.scopedStates)
   const query = {
     ...filters.query,
@@ -102,7 +100,7 @@ export default async function IssuesPage({ searchParams }: Props) {
               value={resolved.headingValue}
               ariaLabel="Filter by workflow state"
               paramKey="status"
-              defaultValue="all"
+              defaultValue="active"
             />
             {canAccess(access, 'issues.create') ? (
               <ProjectsButton href="/issues/new">
@@ -113,28 +111,6 @@ export default async function IssuesPage({ searchParams }: Props) {
           </>
         }
       />
-      <nav aria-label="Issue views" className="projects-tab-rail">
-        <div className="projects-tab-track">
-          {(
-            [
-              { label: 'All', view: 'all' },
-              { label: 'My Issues', view: 'mine' },
-              { label: 'Created by me', view: 'created' },
-            ] as const
-          ).map((tab) => (
-            <Link
-              key={tab.view}
-              href={tab.view === 'all' ? '/issues' : `/issues?view=${tab.view}`}
-              aria-current={
-                (params.view ?? 'all') === tab.view ? 'page' : undefined
-              }
-              className="projects-tab"
-            >
-              {tab.label}
-            </Link>
-          ))}
-        </div>
-      </nav>
       <div className="mt-5">
         <ProjectsTableCard
           ariaLabel="Issues"
@@ -176,16 +152,6 @@ export default async function IssuesPage({ searchParams }: Props) {
           </Suspense>
         </ProjectsTableCard>
       </div>
-      {canAccessModule(access, 'delivery') &&
-      canAccess(access, 'delivery.view') ? (
-        <div className="mt-8">
-          <ProjectsTableCard title="Active now">
-            <Suspense fallback={null}>
-              <AgentSessionsData orgId={orgId} limit={5} />
-            </Suspense>
-          </ProjectsTableCard>
-        </div>
-      ) : null}
     </div>
   )
 }

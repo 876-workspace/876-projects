@@ -128,9 +128,14 @@ export async function IssuesData({
               issuesHref="/issues"
               properties={ungroupedProperties}
               userLabels={members.labels}
-              selectable={rows.length > 0}
+              projectLabels={Object.fromEntries(
+                (projectList.data?.data ?? []).map((project) => [
+                  project.id,
+                  project.name,
+                ])
+              )}
+              simplifiedColumns
               actions={actions}
-              densityKey="issues"
               constantNote={
                 singleFilteredStatus && rows.length >= 2
                   ? `Every issue is ${singleFilteredStatus}.`
@@ -157,9 +162,14 @@ export async function IssuesData({
                   issuesHref="/issues"
                   properties={groupedProperties}
                   userLabels={members.labels}
-                  selectable
+                  projectLabels={Object.fromEntries(
+                    (projectList.data?.data ?? []).map((project) => [
+                      project.id,
+                      project.name,
+                    ])
+                  )}
+                  simplifiedColumns
                   actions={actions}
-                  densityKey="issues"
                 />
               </section>
             ))}

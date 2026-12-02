@@ -22,7 +22,10 @@ import {
   ProjectsTable,
   ProjectsTableEmpty,
 } from '@/design-system/data/projects-table'
-import { useTableDensity, type TableDensity } from '@/design-system/data/table-density'
+import {
+  useTableDensity,
+  type TableDensity,
+} from '@/design-system/data/table-density'
 import { TableDensityToggle } from '@/design-system/data/table-density-toggle'
 import { WorkItemIcon } from '@/design-system/data/work-item-icon'
 import { WorkItemRow } from '@/design-system/data/work-item-row'
@@ -43,6 +46,7 @@ export function IssuesTable({
   issuesHref,
   showProject = false,
   userLabels = {},
+  projectLabels = {},
   emptyTitle = 'No issues yet',
   emptyDescription,
   emptyAction,
@@ -52,15 +56,18 @@ export function IssuesTable({
   density: fixedDensity = 'comfortable',
   densityKey,
   constantNote,
+  simplifiedColumns = false,
 }: {
   issues: readonly Issue[]
   issuesHref: string
   userLabels?: Readonly<Record<string, string>>
+  projectLabels?: Readonly<Record<string, string>>
   showProject?: boolean
   emptyTitle?: string
   emptyDescription?: string
   emptyAction?: React.ReactNode
   selectable?: boolean
+  simplifiedColumns?: boolean
   actions?: IssueActionsConfig
   properties?: readonly IssueDisplayProperty[]
   density?: TableDensity
@@ -204,9 +211,20 @@ export function IssuesTable({
           },
         ]
       : []),
-    ...(visible.has('identifier') ? [{ key: 'identifier', header: 'ID' }] : []),
+    ...(visible.has('identifier')
+      ? [
+          {
+            key: 'identifier',
+            header: simplifiedColumns ? '' : 'ID',
+            ariaLabel: 'ID',
+            className: simplifiedColumns ? 'w-px' : undefined,
+          },
+        ]
+      : []),
     { key: 'title', header: 'Title' },
-    ...(visible.has('status') ? [{ key: 'status', header: 'Status' }] : []),
+    ...(!simplifiedColumns && visible.has('status')
+      ? [{ key: 'status', header: 'Status' }]
+      : []),
     ...(visible.has('priority')
       ? [{ key: 'priority', header: 'Priority' }]
       : []),
@@ -224,13 +242,16 @@ export function IssuesTable({
       ? [{ key: 'subIssueProgress', header: 'Sub-issues' }]
       : []),
     ...(visible.has('updated') ? [{ key: 'updated', header: 'Updated' }] : []),
+    ...(simplifiedColumns && visible.has('status')
+      ? [{ key: 'status', header: 'Status' }]
+      : []),
     ...(actions ? [{ key: 'actions', header: '', ariaLabel: 'Actions' }] : []),
   ]
   const colSpan = columns.length
 
   return (
     <div data-slot="issues-table" onKeyDown={handleKeyDown}>
-      {(effectiveConstantNote || (densityKey && issues.length > 0)) ? (
+      {effectiveConstantNote || (densityKey && issues.length > 0) ? (
         <div className="border-divider hidden items-center justify-between gap-3 border-b px-4 py-2 sm:flex">
           <p className="text-fg-muted text-caption">
             {effectiveConstantNote ?? ''}
@@ -292,10 +313,22 @@ export function IssuesTable({
                     </td>
                   ) : null}
                   {visible.has('identifier') ? (
-                    <td className="text-caption font-mono whitespace-nowrap tabular-nums">
+                    <td
+                      className="text-caption w-px font-mono whitespace-nowrap tabular-nums"
+                      style={
+                        simplifiedColumns
+                          ? { width: '1%', paddingRight: 4 }
+                          : undefined
+                      }
+                    >
                       <Link
                         href={`${issuesHref}/${issue.identifier}`}
                         className="focus-visible:outline-info text-fg-muted hover:text-fg rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                        style={
+                          simplifiedColumns
+                            ? { color: 'var(--projects-fg-muted)' }
+                            : undefined
+                        }
                       >
                         {issue.identifier}
                       </Link>
@@ -313,7 +346,7 @@ export function IssuesTable({
                       title={
                         <Link
                           href={`${issuesHref}/${issue.identifier}`}
-                          className="focus-visible:outline-info text-fg text-body block max-w-[60ch] min-w-0 truncate rounded-sm font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                          className="focus-visible:outline-info text-fg text-body block max-w-[60ch] min-w-0 truncate rounded-sm font-normal hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
                         >
                           {issue.title}
                         </Link>
@@ -346,7 +379,7 @@ export function IssuesTable({
                       metadataClassName="flex flex-wrap gap-x-2 gap-y-0.5"
                     />
                   </td>
-                  {visible.has('status') ? (
+                  {!simplifiedColumns && visible.has('status') ? (
                     <td>
                       <StatusChip
                         hideNormalOnPhone
@@ -367,14 +400,21 @@ export function IssuesTable({
                         </StatusDot>
                       ) : (
                         <span className="text-fg-muted text-small">
-                          {formatIssuePriority(issue.priority)}
+                          {issue.priority === 'none'
+                            ? '—'
+                            : formatIssuePriority(issue.priority)}
                         </span>
                       )}
                     </td>
                   ) : null}
                   {visible.has('project') ? (
                     <td className="text-fg-muted text-caption font-mono">
-                      {issue.projectKey || 'No project'}
+                      {simplifiedColumns
+                        ? issue.projectId
+                          ? (projectLabels[issue.projectId] ??
+                            'Project unavailable')
+                          : 'No project'
+                        : issue.projectKey || 'No project'}
                     </td>
                   ) : null}
                   {visible.has('assignee') ? (
@@ -439,6 +479,18 @@ export function IssuesTable({
                   {visible.has('updated') ? (
                     <td className="projects-numeric text-fg-muted text-xs">
                       {formatDate(issue.updatedAt)}
+                    </td>
+                  ) : null}
+                  {simplifiedColumns && visible.has('status') ? (
+                    <td>
+                      <StatusChip
+                        hideNormalOnPhone
+                        tone={issueStatusTone(
+                          issue.state?.category ?? issue.status
+                        )}
+                      >
+                        {issue.state?.name ?? formatIssueStatus(issue.status)}
+                      </StatusChip>
                     </td>
                   ) : null}
                   {actions ? (
@@ -576,13 +628,16 @@ function mobileMetadata(
   userLabels: Readonly<Record<string, string>>
 ): string {
   if (legacyProperties)
-    return `${issue.identifier} · ${issue.state?.name ?? formatIssueStatus(issue.status)} · ${formatIssuePriority(issue.priority)}`
+    return `${issue.identifier} · ${issue.state?.name ?? formatIssueStatus(issue.status)} · ${issue.priority === 'none' ? '—' : formatIssuePriority(issue.priority)}`
 
   const parts: string[] = []
   if (visible.has('identifier')) parts.push(issue.identifier)
   if (visible.has('status'))
     parts.push(issue.state?.name ?? formatIssueStatus(issue.status))
-  if (visible.has('priority')) parts.push(formatIssuePriority(issue.priority))
+  if (visible.has('priority'))
+    parts.push(
+      issue.priority === 'none' ? '—' : formatIssuePriority(issue.priority)
+    )
   if (visible.has('project')) parts.push(issue.projectKey || 'No project')
   if (visible.has('assignee') && issue.assigneeUserId)
     parts.push(userLabels[issue.assigneeUserId] ?? issue.assigneeUserId)
