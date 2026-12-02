@@ -127,6 +127,33 @@ export async function listExecutionReports(
   }
 }
 
+/** Finished Executions with their reports and recorded diff paths, for Home. */
+export async function listRecentFinishedWork(
+  organizationId: string,
+  options: { limit: number; readableProjectIds?: string[] }
+): Promise<
+  ServiceResult<
+    Array<
+      repository.FinishedExecutionRow & { changedPaths: string[] }
+    >
+  >
+> {
+  const tenant = await resolveEnabledTenant(organizationId)
+  if (tenant.error !== null) return tenant
+  const rows = await repository.listRecentFinishedExecutions(
+    tenant.data.id,
+    options
+  )
+  const paths = await repository.listExecutionDiffPaths(
+    tenant.data.id,
+    rows.map((row) => row.id)
+  )
+  return {
+    data: rows.map((row) => ({ ...row, changedPaths: paths.get(row.id) ?? [] })),
+    error: null,
+  }
+}
+
 export function reportTitle(kind: ExecutionReportKind) {
   return `${kind.charAt(0).toUpperCase()}${kind.slice(1)} Report`
 }

@@ -1,7 +1,6 @@
 import { z } from 'zod'
 import { projectIdentitySchema } from './project-identity.js'
 
-import { executionReportSummarySchema } from './delivery-provenance-types.js'
 
 const count = z.number().int().nonnegative()
 
@@ -33,6 +32,33 @@ export type HomeDashboardProjectSummary = z.infer<
   typeof homeDashboardProjectSummarySchema
 >
 
+export const HOME_RECENT_WORK_OUTCOMES = [
+  'completed',
+  'partial',
+  'failed',
+  'cancelled',
+  'killed',
+] as const
+export const homeRecentWorkSchema = z.object({
+  executionId: z.string(),
+  /** The report shown for this work: the worker's own when it filed one. */
+  reportId: z.string().nullable(),
+  issueIdentifier: z.string(),
+  projectKey: z.string(),
+  title: z.string(),
+  outcome: z.enum(HOME_RECENT_WORK_OUTCOMES),
+  /** Why a killed worker was killed, such as `memory`. */
+  outcomeDetail: z.string().nullable(),
+  worker: z.string().nullable(),
+  /** False when 876 wrote the only report because the worker filed none. */
+  ownReport: z.boolean(),
+  summary: z.string(),
+  changedPaths: z.array(z.string()),
+  changedPathCount: count,
+  finishedAt: z.number().int().nonnegative(),
+})
+export type HomeRecentWork = z.infer<typeof homeRecentWorkSchema>
+
 export const homeDashboardSchema = z.object({
   object: z.literal('projects.home-dashboard'),
   generatedAt: z.number().int().nonnegative(),
@@ -43,7 +69,11 @@ export const homeDashboardSchema = z.object({
   }),
   myIssues: z.array(homeDashboardIssueSummarySchema),
   projects: z.array(homeDashboardProjectSummarySchema),
-  recentReports: z.array(executionReportSummarySchema),
+  recentWork: z.object({
+    items: z.array(homeRecentWorkSchema),
+    /** Workers cancelled while queued; they never ran, so they get no row. */
+    cancelledBeforeStart: count,
+  }),
 })
 export type HomeDashboard = z.infer<typeof homeDashboardSchema>
 
