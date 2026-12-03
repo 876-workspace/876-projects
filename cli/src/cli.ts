@@ -87,7 +87,11 @@ import {
   defaultWorkerCap,
   readCapacity,
 } from './daemon/queue.js'
-import { commandRun } from './daemon/run-command.js'
+import {
+  commandRun,
+  type DelegateParentSource,
+  startCallingSession,
+} from './daemon/run-command.js'
 import { describeApiError } from './api-error.js'
 import { claimContext, claimRefusalLine } from './claim-context.js'
 import { commandClaim, commandWaitIssue } from './claim-command.js'
@@ -1379,10 +1383,34 @@ async function commandDelegateInner(
     )
   }
 
-  let parentExecutionId = await withPhaseDeadline(
-    'finding the calling execution',
-    () => resolveCallingExecutionId(env.homeDir, parent)
-  )
+  // Warnings about the launch and where the parent came from; both reach the output.
+  const launchNotes: string[] = []
+  let parentSource: DelegateParentSource = 'environment'
+  let parentExecutionId: string | null = null
+  let flagParentMissed = false
+  if (parent) {
+    const flagged = await api.projects.agentSessions.retrieve(
+      api.organizationId,
+      parent,
+      projectsRequestDeadline()
+    )
+    if (
+      flagged.error?.code === 'agent-sessions/not-found' ||
+      (flagged.data && flagged.data.state === 'ended')
+    ) {
+      flagParentMissed = true
+    } else {
+      parentExecutionId = parent
+      parentSource = 'flag'
+    }
+  }
+  if (!parentExecutionId) {
+    parentExecutionId = await withPhaseDeadline(
+      'finding the calling execution',
+      () => resolveCallingExecutionId(env.homeDir)
+    )
+    parentSource = 'environment'
+  }
   const rawTarget =
     profile || harness || model || effort || account
       ? {
@@ -1468,34 +1496,55 @@ async function commandDelegateInner(
       }
       if (session.data && session.data.state !== 'ended')
         parentExecutionId = session.data.id
+        parentSource = 'native-session'
     }
   }
-  if (!parentExecutionId) {
-    if (!dryRun && !requestedMachine) {
-      const outage = await withPhaseDeadline('checking the Projects API', () =>
-        probeDelegationOutage(api)
-      )
-      if (outage) return offline(outage.message, localTarget)
-    }
-    return failDelegate(
-      out,
-      json,
-      'No calling execution found. Call projects_session start and retry, or pass --parent <executionId>.',
-      2
+  if (!parentExecutionId && !dryRun) {
+    const started = await withPhaseDeadline('starting a calling session', () =>
+      startCallingSession(api, { brief, issue, cwd, title: task })
     )
-  }
-  const authority = await withPhaseDeadline(
-    'verifying the launcher credential',
-    () =>
-      resolveLaunchCapabilities(
-        api,
-        parentExecutionId,
-        role === 'orchestrator',
-        grants
+    if ('outage' in started) return offline(started.outage, localTarget)
+    if (!started.executionId) {
+      return failDelegate(
+        out,
+        json,
+        'No calling session could be started: pass --issue <key> or --brief <id>, or --parent <executionId>.',
+        2
       )
-  )
-  if (authority.error) {
-    return failDelegate(out, json, authority.error, 1)
+    }
+    parentExecutionId = started.executionId
+    parentSource = 'started'
+  }
+  if (flagParentMissed)
+    launchNotes.push(
+      `Parent ${parent} not found or ended; using ${parentExecutionId ?? 'none'}.`
+    )
+  if (parentSource === 'started')
+    launchNotes.push(
+      `No calling session; started ${parentExecutionId} for this launch.`
+    )
+  if (parentExecutionId) {
+    const claimedParent = parentExecutionId
+    const authority = await withPhaseDeadline(
+      'verifying the launcher credential',
+      () =>
+        resolveLaunchCapabilities(
+          api,
+          claimedParent,
+          role === 'orchestrator',
+          grants
+        )
+    )
+    if (authority.error) {
+      return failDelegate(out, json, authority.error, 1)
+    }
+    if (authority.parentExecutionId) {
+      launchNotes.push(
+        `The launcher credential belongs to ${authority.parentExecutionId}, not ${claimedParent}; using ${authority.parentExecutionId}.`
+      )
+      parentExecutionId = authority.parentExecutionId
+      parentSource = 'environment'
+    }
   }
 
   let fleetCache: FleetStatus | null | undefined
@@ -1542,6 +1591,16 @@ async function commandDelegateInner(
     } catch {
       return null
     }
+  }
+  const parentLine = () =>
+    parentExecutionId ? `Parent: ${parentExecutionId} (${parentSource}).` : null
+  const lowQuotaNote = (quota: ReturnType<typeof quotaCheckIn>) => {
+    const labels = quota.accounts
+      .filter((account) => quota.underTenPercent.includes(account.accountRef))
+      .map((account) => account.label)
+    return labels.length
+      ? `Low quota on ${labels.join(', ')}; launching anyway.`
+      : null
   }
   const readQuota = async () => {
     const fleet = await readFleet()
@@ -1636,7 +1695,7 @@ async function commandDelegateInner(
             .call(
               'admission.preview',
               {
-                parentExecutionId,
+                parentExecutionId: parentExecutionId ?? undefined,
                 after: after.length ? after : undefined,
                 minMemoryMb: DEFAULT_MIN_MEMORY_MB,
               },
@@ -1665,7 +1724,6 @@ async function commandDelegateInner(
             availableMb: capacity.availableMb,
             minMemoryMb: DEFAULT_MIN_MEMORY_MB,
             pressure: capacity.pressure,
-            workers: { running: 0, max: maxWorkers },
           })
           const numbers = {
             availableMb: Math.floor(capacity.availableMb),
@@ -1739,7 +1797,13 @@ async function commandDelegateInner(
       model: previewModel ?? undefined,
       effort: previewEffort ?? undefined,
     })
-    const summary = formatDryRunPreview({
+    const dryWarnings = [
+      ...launchNotes,
+      ...(finalAdmission.warnings ?? []).map((warning) => warning.message),
+    ]
+    const dryParent = parentLine()
+    const summary = [
+      formatDryRunPreview({
       profile: previewProfile,
       route,
       machineLabel: targetMachine.label,
@@ -1748,7 +1812,10 @@ async function commandDelegateInner(
       cwd,
       admission: finalAdmission,
       autoPlacedReason: targetMachine.autoPlacedReason,
-    })
+    }),
+      ...(dryParent ? [`  ${dryParent}`] : []),
+      ...dryWarnings.map((warning) => `  warning: ${warning}`),
+    ].join('\n')
     if (json) {
       out.log(
         JSON.stringify(
@@ -1770,6 +1837,10 @@ async function commandDelegateInner(
                 : {}),
             },
             admission: finalAdmission,
+            ...(parentExecutionId
+              ? { parent: { id: parentExecutionId, source: parentSource } }
+              : {}),
+            ...(dryWarnings.length ? { warnings: dryWarnings } : {}),
             summary,
           },
           null,
@@ -1780,6 +1851,9 @@ async function commandDelegateInner(
       out.log(summary)
     }
     return 0
+  }
+  if (!parentExecutionId) {
+    return failDelegate(out, json, 'No calling session could be resolved.', 2)
   }
 
   const connectDaemon = () =>
@@ -2284,7 +2358,14 @@ async function commandDelegateInner(
   if (wait) {
     if (!json) {
       if (targetMachine.autoPlacedReason) out.log(targetMachine.autoPlacedReason)
-      for (const warning of startResult.warnings ?? []) out.log(warning)
+      const parentText = parentLine()
+      if (parentText) out.log(parentText)
+      for (const warning of [
+        ...launchNotes,
+        ...(admission.warnings ?? []).map((entry) => entry.message),
+        ...(startResult.warnings ?? []),
+      ])
+        out.log(warning)
       if (effectiveState === 'queued') {
         out.log(
           `Queued task ${created.taskId} on Brief ${briefKey} (${targetMachine.label}): ${formatAdmissionHold(admission)}.`
@@ -2309,7 +2390,15 @@ async function commandDelegateInner(
           : []),
         ...(json ? ['--json'] : []),
       ],
-      { readQuota, warnings: startResult.warnings ?? [], admission }
+      {
+        readQuota,
+        warnings: [
+          ...launchNotes,
+          ...(admission.warnings ?? []).map((entry) => entry.message),
+          ...(startResult.warnings ?? []),
+        ],
+        admission,
+      }
     )
   }
 
@@ -2317,9 +2406,6 @@ async function commandDelegateInner(
   if (!json) {
     if (targetMachine.autoPlacedReason) out.log(targetMachine.autoPlacedReason)
     if (startResult.chose) out.log(startResult.chose)
-    if (startResult.warnings?.length) {
-      for (const warning of startResult.warnings) out.log(warning)
-    }
   }
   const route = formatLaunchRoute({
     harness: startResult.harness ?? created.harness ?? target?.harness ?? pName,
@@ -2342,12 +2428,20 @@ async function commandDelegateInner(
     : baseSummary
 
   const quota = await readQuota()
+  const quotaNote = lowQuotaNote(quota)
+  const allWarnings = [
+    ...launchNotes,
+    ...(admission.warnings ?? []).map((entry) => entry.message),
+    ...(startResult.warnings ?? []),
+    ...(quotaNote ? [quotaNote] : []),
+  ]
   if (json) {
     out.log(
       JSON.stringify(
         {
           ...created,
           status: effectiveState === 'running' ? 'starting' : 'queued',
+          parent: { id: parentExecutionId, source: parentSource },
           profile: pName,
           machine: {
             id: targetMachine.id,
@@ -2360,9 +2454,7 @@ async function commandDelegateInner(
           admission,
           ...(holdText ? { queuedReason: holdText } : {}),
           ...(remoteCommandId ? { commandId: remoteCommandId } : {}),
-          ...(startResult.warnings?.length
-            ? { warnings: startResult.warnings }
-            : {}),
+          ...(allWarnings.length ? { warnings: allWarnings } : {}),
           summary,
           quota,
         },
@@ -2372,6 +2464,8 @@ async function commandDelegateInner(
     )
   } else {
     out.log(summary)
+    out.log(parentLine()!)
+    for (const warning of allWarnings) out.log(warning)
     out.log(quota.text)
   }
   return 0

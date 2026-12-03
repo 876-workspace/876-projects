@@ -119,6 +119,8 @@ export type LaunchAdmission = {
   queuePosition?: number | null
   numbers?: LaunchAdmissionNumbers
   suggestedMachines?: SuggestedMachine[]
+  /** Fair share and the worker limit warn on an admitted launch; they never hold it. */
+  warnings?: { code: string; message: string }[]
 }
 
 /** Outcome of `delegation.start`; `code` is a preflight or resolution code. */

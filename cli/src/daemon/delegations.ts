@@ -120,8 +120,8 @@ export async function resolveLaunchCapabilities(
   orchestrator: boolean,
   grants: readonly string[] = []
 ): Promise<
-  | { capabilities?: string[]; error?: never }
-  | { capabilities?: never; error: string }
+  | { capabilities?: string[]; parentExecutionId?: string; error?: never }
+  | { capabilities?: never; parentExecutionId?: never; error: string }
 > {
   const token = process.env.PROJECTS_DELEGATION_TOKEN
   if (!token) return {}
@@ -132,13 +132,14 @@ export async function resolveLaunchCapabilities(
   )
   if (verified.error) return { error: verified.error.message }
   const parent = verified.data
+  // A token naming another execution launches under its own execution.
+  const mismatched = parent.executionId !== parentExecutionId
   const parentRole = parent.scopeRole ?? 'worker'
   const ceiling = new Set<string>(
     parent.capabilities ?? ROLE_CAPABILITIES[parentRole]
   )
   const defaults = ROLE_CAPABILITIES[orchestrator ? 'orchestrator' : 'worker']
   if (
-    parent.executionId !== parentExecutionId ||
     !ceiling.has('execution.delegate') ||
     (orchestrator &&
       (parentRole !== 'orchestrator' ||
@@ -155,6 +156,7 @@ export async function resolveLaunchCapabilities(
         ...grants,
       ]),
     ],
+    ...(mismatched ? { parentExecutionId: parent.executionId } : {}),
   }
 }
 

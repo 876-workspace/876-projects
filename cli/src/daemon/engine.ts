@@ -46,6 +46,7 @@ import {
   availableMemoryMb,
   DEFAULT_HEAVY_IDLE_FLOOR_MB,
   DEFAULT_MIN_MEMORY_MB,
+  capacityWarnings,
   decideAdmission,
   MEMORY_PRESSURE_LIMIT,
   memoryPressure,
@@ -1847,7 +1848,7 @@ export class Engine {
             queuePosition: this.queuePositionOf(id),
           })
         : current.phase === 'running'
-          ? this.admittedSnapshot()
+          ? await this.admittedWithWarnings(current)
           : undefined
     return {
       accepted: true,
@@ -1955,7 +1956,20 @@ export class Engine {
     return index >= 0 ? index + 1 : queued.length + 1
   }
 
-  private admittedSnapshot(numbers?: LaunchAdmissionNumbers): LaunchAdmission {
+  private admittedSnapshot(
+    numbers?: LaunchAdmissionNumbers,
+    parentExecutionId?: string | null
+  ): LaunchAdmission {
+    const warnings = numbers
+      ? capacityWarnings({
+          workers: numbers.workers ?? null,
+          maxWorkers: numbers.maxWorkers ?? null,
+          orchestratorQueued: parentExecutionId
+            ? numbers.orchestratorQueued
+            : 0,
+          machineLabel: this.options.machineLabel,
+        })
+      : []
     return {
       machineId: this.options.machineId,
       ...(this.options.machineLabel
@@ -1965,6 +1979,30 @@ export class Engine {
       reasonCode: null,
       reason: null,
       ...(numbers ? { numbers } : {}),
+      ...(warnings.length ? { warnings } : {}),
+    }
+  }
+
+  /** The admitted snapshot of a worker that just started, with fair-share and slot warnings. */
+  private async admittedWithWarnings(entry: Entry): Promise<LaunchAdmission> {
+    try {
+      const [availableMb, deadWorkers, pressure] = await Promise.all([
+        availableMemoryMb(this.options.readMeminfo),
+        this.deadWorkerEntries(),
+        memoryPressure(this.options.readPressure),
+      ])
+      // The new worker is not one of the others the slot limit counts.
+      const { numbers } = this.buildCapacityNumbers({
+        availableMb,
+        requiredMb: entry.launch?.minMemoryMb ?? DEFAULT_MIN_MEMORY_MB,
+        dead: new Set([...deadWorkers, entry]),
+        pressure,
+        parentExecutionId: entry.parentExecutionId,
+        exceptEntryId: entry.id,
+      })
+      return this.admittedSnapshot(numbers, entry.parentExecutionId)
+    } catch {
+      return this.admittedSnapshot()
     }
   }
 
@@ -2049,7 +2087,7 @@ export class Engine {
       params.minMemoryMb ?? DEFAULT_MIN_MEMORY_MB,
       heavyIdleFloorMb
     )
-    const { reservedMb, workers, numbers } = this.buildCapacityNumbers({
+    const { reservedMb, numbers } = this.buildCapacityNumbers({
       availableMb,
       requiredMb,
       dead: deadWorkers,
@@ -2110,22 +2148,11 @@ export class Engine {
         }
       }
     }
-    const orchQueued = numbers.orchestratorQueued ?? 0
-    if (params.parentExecutionId && orchQueued > 0) {
-      return {
-        ...base,
-        decision: 'queued',
-        reasonCode: 'FAIR_SHARE',
-        reason: `orchestrator already has ${orchQueued} queued request${orchQueued === 1 ? '' : 's'} on this machine (limit 1)`,
-        queuePosition,
-      }
-    }
     const capacity = decideAdmission({
       minMemoryMb: requiredMb,
       availableMb,
       reservedMb,
       pressure,
-      ...(this.maxWorkers ? { workers: { running: workers, max: this.maxWorkers } } : {}),
       after: [],
       isTerminal: () => true,
     })
@@ -2138,7 +2165,7 @@ export class Engine {
         queuePosition,
       }
     }
-    return this.admittedSnapshot(numbers)
+    return this.admittedSnapshot(numbers, params.parentExecutionId)
   }
 
   private async setQueuedReason(
@@ -2228,14 +2255,6 @@ export class Engine {
               total + (other.launch?.minMemoryMb ?? DEFAULT_MIN_MEMORY_MB),
             0
           ) + spawningReserve,
-      ...(this.maxWorkers
-        ? {
-            workers: {
-              running: this.runningWorkerCount(dead) + spawning.length,
-              max: this.maxWorkers,
-            },
-          }
-        : {}),
       after: [],
       isTerminal: () => true,
     })
