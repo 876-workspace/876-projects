@@ -1,0 +1,148 @@
+{
+  "schemaVersion": 1,
+  "importedAt": 1796325140,
+  "project": "PROJ",
+  "planId": "wpg_01a23d524bd677e2a6dba65507730cd7",
+  "runId": "imprun_01a23d524c827387a4e3a7ff7240d7e5",
+  "issueId": "iss_01a23d46e5a077878d9cd9845642d0f6",
+  "goalId": "ms_73c29baf5bcf4b5ab06fde52f9310fa4",
+  "files": {
+    "plan.md": {
+      "kind": "plan",
+      "id": "wpg_01a23d524bd677e2a6dba65507730cd7",
+      "action": "created",
+      "base": {
+        "title": "Fleet setup and discovery",
+        "body": "# Fleet setup and discovery\n\nProject: PROJ\nIssue: PROJ-288\nGoal: Fleet machines, accounts and quotas\n\nOwner, 2026-12-03: every machine, harness installation and subscription should be a database record, and a\nfirst-time user's agent should set up 876 Projects from a setup skill: connect, set up every harness on every\nmachine, find every subscription, publish it all, check each harness with its cheapest model, and fill gaps.\nDeterministic commands come first; the agent fills only what they could not. The delegation service and agents\nboth keep the records current.\n\n## Summary\n\nMachines exist as records but keep operating system facts in JSON, and harness installations exist only inside\na JSON inventory. `eight76 setup` sets up MCP and hooks, but interactively, with no report and no check that a\nharness works. This plan adds the records, turns setup into a reported, non-interactive discovery run, adds\nharness checks that clean up after themselves, and writes the setup skill. Work happens on branch\n`feat/delegation-service-defaults` in `/root/wt/delegation-service`, after the delegation-service plan's workers.\n\n## Decisions\n\n- D01 Deterministic discovery first, agents fill gaps through the same records\n- D02 Harness installations as records, and machine facts as columns\n- D03 Harness checks with the cheapest model under a temporary Issue\n- D04 Standing approval to file public GitHub issues\n\n## Phases\n\n### Phase 1\nMachines and harness installation records. Brief 01. Covers PROJ-291.\n\n### Phase 2\nSetup discovery run. Brief 02. Covers PROJ-292 and the discovery part of PROJ-288. Runs after Phase 1.\n\n### Phase 3\nHarness checks during setup. Brief 03. Covers PROJ-293. Runs after Phase 2 and after the delegation-service\nplan's Phase 5, because it launches through the short delegate command.\n\n### Phase 4\nSetup skill. Brief 04. Covers PROJ-294. Runs after Phase 3.\n\n### Phase 5\nDocumentation. Brief 05.\n\n## Risks\n\n- Phase 1 adds a migration. Dev and production share the database; the migration is additive with a backfill\n  and drops nothing that is not copied first.\n- Harness checks spend a little quota on every installation; they use the cheapest model at the lowest effort\n  and run only when asked.\n\n## Verification\n\nScoped tests and typecheck per phase. Before the pull request, the orchestrator runs `eight76 setup --json` and\n`eight76 setup check --harness claude` on hz-main and confirms no test records remain.\n"
+      }
+    },
+    "plan.md#goal": {
+      "kind": "goal",
+      "id": "ms_73c29baf5bcf4b5ab06fde52f9310fa4",
+      "action": "unchanged"
+    },
+    "plan.md#issue": {
+      "kind": "issue",
+      "id": "iss_01a23d46e5a077878d9cd9845642d0f6",
+      "action": "updated"
+    },
+    "briefs/01-machine-and-harness-installation-records.md": {
+      "kind": "brief",
+      "id": "impbrf_01a23d524dbc7366a6d64e04cadbded8",
+      "action": "created",
+      "base": {
+        "title": "Machines and harness installation records",
+        "body": "# Machines and harness installation records\n\nIssue: PROJ-291\nRepository: /root/wt/delegation-service (branch feat/delegation-service-defaults). Edit only there. Do not commit.\nDecisions: D01, D02 in `plans/fleet-setup/decisions/`. Read `plans/delegation-service/` too: its account\ngrouping change (Phase 3) is already in this tree.\n\nRead `AGENTS.md`, `apps/api/README.md` and the Prisma rules it links before touching the schema.\n\n## Objective\n\nMachines carry their operating system facts as columns, every harness installed on a machine is a record, and\naccount installs point at their harness installation. The daemon and agents keep them current.\n\n## Current code\n\n- Schema: `model Machine` (`apps/api/prisma/schema/`, `projects_machines`) has `facts Json?`,\n  `inventories Json?`, `snapshot Json?`. `model AccountInstance` has `machineId`, `harnessKey`,\n  `configLocation`.\n- Facts shape: `machineFactsSchema` (`sdk/src/machines.ts`, line 121): `os`, `arch`, `kernel`, `cpuModel`,\n  `cpuCount`, `totalMemoryBytes`, `diskTotalBytes`, `diskFreeBytes`, `osFingerprint`, T3 fields. Collected by\n  `machineFacts` (`cli/src/daemon/machine.ts`, line 160) with Node `os`.\n- Inventory: `machineInventoriesSchema` (`sdk/src/machines.ts`, line 162) `tools[{ name, version }]`,\n  collected by `MachineInventory` (`cli/src/daemon/machine.ts`, line 474) and sent by `MachineMonitor`\n  (`cli/src/daemon/machine-monitor.ts`, lines 212 to 330) when changed or every 6 hours.\n- Harness detection: `detectTargets` (`cli/src/integration/setup.ts`, line 97) finds binaries and config.\n- Server: `apps/api/src/modules/delivery/delivery.machine-service.ts` and `delivery.machine-controller.ts`;\n  fleet response built there.\n- Agent tools: operations are registered in `mcp/src/operations/catalog.ts`; `machine` is not a resource.\n\n## Target shape\n\n1. **Machine columns.** Add `platform` (`linux`, `darwin`, `win32`), `osName` (for example `Ubuntu`),\n   `osVersion` (for example `24.04`), `arch`, `kernel`, `cpuModel`, `cpuCount`, `totalMemoryBytes`,\n   `diskTotalBytes`, `factsSource` (`daemon` | `setup` | `agent`). `osName` and `osVersion` come from\n   `/etc/os-release` on Linux, `sw_vers` values via `os.version()` on macOS, and `os.version()` on Windows;\n   null when unknown. The migration adds the columns, backfills them from `facts`, then drops `facts`;\n   `machineFactsSchema` gains `osName` and `osVersion` and `source`.\n2. **HarnessInstallation.** New model `HarnessInstallation` (`projects_harness_installations`): `id`,\n   `tenantId`, `machineId`, `harnessKey`, `binaryPath`, `version`, `mcpState`, `hooksState`, `source`,\n   `lastSeenAt`, `lastCheckAt`, `lastCheckResult` (`passed` | `failed` | null), `lastCheckDetail`, timestamps;\n   unique on `tenantId, machineId, harnessKey, binaryPath`; cascades with the machine.\n   `AccountInstance` gains nullable `harnessInstallationId`.\n3. **Daemon publishing.** The inventory adds `harnesses[{ harnessKey, binaryPath, version, mcpState,\n   hooksState }]` from the same detection `eight76 setup` uses. The server upserts installations on each\n   inventory it receives, sets `lastSeenAt`, and marks installations missing from it as not seen (keep the\n   row; reports need history). Account instances are linked by harness key and machine.\n4. **Agent access.** Add read operations `machine.list`, `machine.get`, `harness_installation.list`,\n   `harness_installation.get`, and write `harness_installation.upsert` (source `agent`, validated by the same\n   SDK schema, owner or organization visibility rules as machines) in `mcp/src/operations/catalog.ts`, with\n   the API routes they need.\n5. **Fleet response.** Machines in the fleet API include their columns and installations.\n\n## Constraints\n\nNo version fields. No compatibility readers for `facts` after the migration. Follow the repository's migration\nnaming and run the Prisma format and validate steps it documents. Do not apply the migration to any database.\n\n## Verification\n\n- Unit and integration tests for: the backfill (a machine with `facts` becomes columns), installation upsert\n  and not-seen marking, account instance linking, the new operations' authorization.\n- Run the scoped API tests for the delivery module, `pnpm --dir cli exec vitest run src/daemon/machine.test.ts src/daemon/machine-monitor.test.ts`,\n  the SDK machine tests, MCP catalog tests, and typecheck `apps/api`, `cli`, `sdk`, `mcp`. Report the commands\n  and results, and the migration name.\n\n## Deliverables\n\nSchema, migration, code, tests and the Execution Report.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/02-setup-discovery-run.md": {
+      "kind": "brief",
+      "id": "impbrf_01a23d524e1c76cdaf80906336a61300",
+      "action": "created",
+      "base": {
+        "title": "Setup discovery run",
+        "body": "# Setup discovery run\n\nIssue: PROJ-292 (also the discovery part of PROJ-288)\nRepository: /root/wt/delegation-service (branch feat/delegation-service-defaults). Edit only there. Do not commit.\nDecision: D01 in `plans/fleet-setup/decisions/`. Phase 1 added machine columns and harness installation records.\n\nRead `AGENTS.md` first. Never read token files.\n\n## Objective\n\n`eight76 setup` is a safe, reported discovery run an agent can call: it sets up every harness, finds\ninstallations and subscriptions, publishes them at once, and lists the gaps it could not fill.\n\n## Current code\n\n`setup` in `cli/src/integration/commands.ts` (line 226): ignores `--help`; prompts `Set up which? [all]`, and\nan empty answer keeps every detected harness; prints `ok <id>: mcp <state>, hooks <state>`; publishes nothing.\n`eight76 accounts detect` (`cli/src/daemon/accounts-command.ts`) finds installs and account references.\n`eight76 daemon install` installs the service.\n\n## Target shape\n\n1. `--help` and `-h` print usage and exit 0. Without a terminal, or with an empty or closed answer, setup\n   changes nothing unless `--yes` or `--harness` is given.\n2. Steps, in order, each reported as `{ step, status: ok | changed | gap | failed, detail, fix }`:\n\n   | Step | Does |\n   | --- | --- |\n   | `connect` | confirms credentials; gap with `eight76 connect` as the fix |\n   | `harnesses` | detects every catalog harness; sets up MCP and hooks for the chosen ones |\n   | `machine` | collects facts (Phase 1 columns), publishes them now |\n   | `installations` | publishes harness installations now |\n   | `accounts` | runs account detection, publishes accounts and installs; a gap for each install with low confidence, naming `eight76 accounts link` |\n   | `daemon` | installs and starts the daemon service if missing |\n\n3. `--json` prints `{ machine, steps[], gaps[] }`; text output prints one line per step and a gaps list.\n   Exit 0 when only gaps remain, 1 when a step failed.\n4. `eight76 machine report --stdin` reads a JSON object matching the machine facts schema (or a harness\n   installation) and publishes it with source `agent`; invalid input prints each schema error.\n\n## Verification\n\n- Tests for `--help`, the non-interactive rules, each step's report, `--json`, and `machine report` validation.\n- Run `pnpm --dir cli exec vitest run src/integration src/daemon/accounts-command.test.ts` plus files you touch\n  and `pnpm --dir cli typecheck`. Do not run setup against this machine's real harness config.\n\n## Deliverables\n\nCode, tests and the Execution Report.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/03-harness-checks.md": {
+      "kind": "brief",
+      "id": "impbrf_01a23d524e6e7068bfae1226f2090716",
+      "action": "created",
+      "base": {
+        "title": "Harness checks during setup",
+        "body": "# Harness checks during setup\n\nIssue: PROJ-293\nRepository: /root/wt/delegation-service (branch feat/delegation-service-defaults). Edit only there. Do not commit.\nDecision: D03 in `plans/fleet-setup/decisions/`. Builds on the short delegate command and launch confirmation\n(`plans/delegation-service/`, Phases 1 and 5) and on Phases 1 and 2 here.\n\nRead `AGENTS.md` first.\n\n## Objective\n\n`eight76 setup check` proves each harness installation can do real 876 work and leaves no test records.\n\n## Target shape\n\n1. Catalog: each launch harness in `sdk/src/ai-catalog/seed/harnesses/launch-profiles.ts` gets\n   `setupCheck: { model: string; effort: string | null } | null`. Fill it for installed harnesses with their\n   cheapest model at their lowest effort; confirm model ids with each harness's model listing\n   (`probes.models`) where it has one. Null for harnesses with no known cheap model.\n2. `eight76 setup check [--harness <h>] [--machine <label>] [--json]`:\n   - creates one Issue `Setup check` in the caller's project, labelled `setup-check`;\n   - for each installation, launches `eight76 delegate <harness> --model <m> --effort <e>` with the task\n     `Reply with the word ok, then end your session.` and confirms the session appears with that harness\n     and model (launch confirmation output);\n   - for harnesses whose catalog `liveCapabilities.subAgents` is `supported`, the task also asks for one\n     sub-agent that replies ok; confirm a child session appears under the worker;\n   - waits for each to end (up to 3 minutes), records `lastCheckAt`, `lastCheckResult`, `lastCheckDetail`\n     on the installation;\n   - deletes the Issue with its Run, sessions and executions (add a server delete path for Issues labelled\n     `setup-check` if the normal delete leaves them), and verifies none remain.\n3. Output: one line per installation (`passed`, or `failed: <reason>`), `--json` with the same.\n4. Failures to delete are reported as failures, never ignored.\n\n## Verification\n\n- Unit tests with a mocked API and launcher for: pass, failed launch, missing sub-agent, cleanup failure.\n- Run the scoped CLI and API tests and typecheck. One real run is left to the orchestrator.\n\n## Deliverables\n\nCode, tests and the Execution Report.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/04-setup-skill.md": {
+      "kind": "brief",
+      "id": "impbrf_01a23d524ec774b784a9d5c2de8f40aa",
+      "action": "created",
+      "base": {
+        "title": "Setup skill for first-time users",
+        "body": "# Setup skill for first-time users\n\nIssue: PROJ-294\nRepository: /root/wt/delegation-service (branch feat/delegation-service-defaults). Edit only there. Do not commit.\nDecisions: D01, D04 in `plans/fleet-setup/decisions/`. Phases 1 to 3 here are done; read their reports.\n\nRead `AGENTS.md`, `.agents/skills/delegation/SKILL.md` (format example) and `CONTRIBUTING.md`.\n\n## Objective\n\n`.agents/skills/876-setup/SKILL.md` tells an agent how to set up 876 Projects for a person, in order, using the\ncommands from Phases 1 to 3.\n\n## Content\n\n1. When to use it: a person asks to set up or repair 876 Projects on their machines.\n2. Steps, each with the command, what success looks like and what to do on a gap:\n   connect; `eight76 setup --yes --json` on this machine; repeat on each other machine the person names\n   (over SSH where they allow it, otherwise give them the commands); read gaps and fill them with\n   `eight76 machine report --stdin` or the harness installation tool, never by reformatting command output;\n   ask the person which installs share a subscription (`eight76 accounts link`) and which plans have lapsed\n   (`eight76 accounts disable`); `eight76 setup check`; confirm no `Setup check` Issue remains; install the\n   daemon.\n3. Rules: never read token files; never put emails, tokens or private paths in records or issues; cheapest\n   model checks only.\n4. Standing approval (D04): file issues on `raheemja/876-projects` for 876 Projects defects found during\n   setup, after searching open issues, using `.github/ISSUE_TEMPLATE/`; open pull requests only when the\n   person asks.\n5. Finish: a short summary to the person of machines, harnesses, subscriptions and gaps left.\n\nKeep it under 150 lines, plain words, commands in code blocks. Register it wherever the repository lists\nskills, and run `pnpm check:instructions`.\n\n## Verification\n\n`pnpm check:instructions` passes. Report the result.\n\n## Deliverables\n\nThe skill, any index entry, and the Execution Report.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/05-documentation.md": {
+      "kind": "brief",
+      "id": "impbrf_01a23d524f237648b88a0043baf50f9e",
+      "action": "created",
+      "base": {
+        "title": "Fleet setup documentation",
+        "body": "# Fleet setup documentation\n\nIssue: PROJ-288\nOutput: 876 Projects docs in the PROJ project, through the `docs.write` workflow. Change no repository file.\n\nRead the handbook, the merged code and the reports in `plans/fleet-setup/reports/`. Write Stripe-style pages:\nsetting up 876 Projects (the setup run and its report), machines and harness installations (what is recorded,\nsources, how agents correct them), and harness checks (what runs, what it costs, how test records are\nremoved). Every claim matches the code; name the files.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "decisions/D01-deterministic-discovery-first.md": {
+      "kind": "decision",
+      "id": "impdec_01a23d524f7371d6a5998459eda7f213",
+      "action": "created",
+      "base": {
+        "title": "Deterministic discovery first, agents fill gaps through the same records",
+        "body": "The owner asked whether the agent should run operating system commands and format the results, or whether\n876 should know the shape. Today the daemon already collects fixed machine facts with Node's `os` module\n(`machineFacts` in `cli/src/daemon/machine.ts`), which works on Linux, macOS and Windows without shell commands.\n\neight76 collects everything it can deterministically and publishes it in fixed schemas: machine facts,\nharness installations, account installs. Its setup report lists each gap with a reason and a fix. The agent\nfills a gap only through the same schemas (`eight76 machine report --stdin`, the harness installation write\ntool), and every record carries its source: `daemon`, `setup` or `agent`.\n\nFixed shapes make reporting reliable; the agent covers what the collector cannot see, such as a harness\ninstalled in an unusual place.",
+        "consequences": "Each record's source shows whether a person or agent must re-check it."
+      }
+    },
+    "decisions/D02-harness-installations-as-records.md": {
+      "kind": "decision",
+      "id": "impdec_01a23d524f8876ecb393af54b389b114",
+      "action": "created",
+      "base": {
+        "title": "Harness installations as records, and machine facts as columns",
+        "body": "`projects_machines` keeps operating system facts in `facts` JSON and installed tool versions in `inventories`\nJSON. `projects_account_instances` names a harness by key and config folder. Reports cannot ask which\nharnesses, versions or operating systems each person runs.\n\n- `projects_machines` gains columns: `platform`, `os_name`, `os_version`, `arch`, `kernel`, `cpu_model`,\n  `cpu_count`, `total_memory_bytes`, `disk_total_bytes`, `facts_source`. The migration copies them from\n  `facts`, then drops `facts`. Live metrics stay in `snapshot`.\n- New `projects_harness_installations`: one row per machine, harness and binary path, with version, MCP state,\n  hook state, `source`, `last_seen_at`, `last_check_at`, `last_check_result`, `last_check_detail`.\n- `projects_account_instances` gains `harness_installation_id`.\n\nThese are the facts the owner wants in reports; columns and a table make them queryable.",
+        "consequences": "The daemon publishes installations from its inventory; the fleet API returns them with each machine."
+      }
+    },
+    "decisions/D03-harness-checks-with-the-cheapest-model.md": {
+      "kind": "decision",
+      "id": "impdec_01a23d524f9d7772b67353cc55ce4599",
+      "action": "created",
+      "base": {
+        "title": "Harness checks with the cheapest model under a temporary Issue",
+        "body": "Setup should prove each harness installation works with 876 Projects, including sub-agents in the live view,\nwithout leaving test records.\n\nEach launch harness in the catalog gets `setupCheck: { model, effort }`: the cheapest model at the lowest effort\n(for example Claude Haiku at low effort, a small Codex model at low effort, Gemini Hydrogen at its lowest\nlevel). `eight76 setup check` creates one temporary Issue titled `Setup check`, launches each installation\nthrough the delegation service with a one-line task, confirms the session and, where the harness has\nsub-agents, one test sub-agent, records the result on the installation, then deletes the Issue with its Run,\nsessions and executions.\n\nThe check uses the same path as real work, so it proves what matters, and deleting the records keeps Projects\nclean.",
+        "consequences": "A check costs a few cheap model turns per installation; it runs only when asked."
+      }
+    },
+    "decisions/D04-standing-approval-for-public-issues.md": {
+      "kind": "decision",
+      "id": "impdec_01a23d524fae766eaf1898d938c966fc",
+      "action": "created",
+      "base": {
+        "title": "Standing approval to file public GitHub issues",
+        "body": "Setup runs on other people's machines; failures in 876 Projects itself should reach the maintainers.\n\nThe setup skill gives the agent standing approval to file issues on `raheemja/876-projects` for defects in\n876 Projects found during setup, using the repository's issue templates (`.github/ISSUE_TEMPLATE/`) and its\ncontributing rules. It opens pull requests only when the owner asks. Issues carry no secrets, tokens, emails or\nprivate paths.\n\nIssues are cheap for contributors and maintainers; pull requests need review.",
+        "consequences": "Duplicate issues are possible; the skill tells the agent to search open issues first."
+      }
+    },
+    "runbook.md": {
+      "kind": "runbook",
+      "id": "pdoc_01a23d524bfd759c88c06743c6658774",
+      "action": "unchanged",
+      "base": {
+        "body": "# Runbook\n\nWorktree: /root/wt/delegation-service, branch feat/delegation-service-defaults. Starts after the\ndelegation-service plan's workers free memory on hz-main.\n\n| Phase | Brief | Issue | Worker | Starts after | Status |\n| --- | --- | --- | --- | --- | --- |\n| Phase 1 | 01-machine-and-harness-installation-records | PROJ-291 | Codex, high-end model, medium effort | delegation-service Phase 2 reviewed | ready |\n| Phase 2 | 02-setup-discovery-run | PROJ-292 | Claude Sonnet, medium effort | Phase 1 reviewed | ready |\n| Phase 3 | 03-harness-checks | PROJ-293 | Claude Sonnet, medium effort | Phase 2 and delegation-service Phase 5 reviewed | ready |\n| Phase 4 | 04-setup-skill | PROJ-294 | Claude Sonnet, low effort | Phase 3 reviewed | ready |\n| Phase 5 | 05-documentation | PROJ-288 | Gemini Hydrogen, or Claude Sonnet low effort | Phase 4 merged | ready |\n"
+      }
+    }
+  }
+}
