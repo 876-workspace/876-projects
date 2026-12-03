@@ -64,6 +64,7 @@ export const harnessLaunchProfileSchema = z.strictObject({
   effortFlags: z.array(z.string()),
   valueFlags: z.array(z.string()),
   configEffortFlags: z.array(z.string()),
+  fullAccessFlags: z.array(z.string()),
   mcp: z
     .strictObject({
       paths: z.array(z.string()).min(1),

@@ -192,6 +192,48 @@ describe('accounts registry, salted refs, metadata readers, and API sync', () =>
     })
   })
 
+  it('reads the agy sign-in from its CLI log, and none when no log records it', async () => {
+    const logDir = join(home, '.gemini', 'antigravity-cli', 'log')
+    await mkdir(logDir, { recursive: true })
+    const read = () =>
+      readProviderAccountMetadata({ harness: 'agy', configDir: '~/.gemini', homeDir: home })
+    const signedIn = (email: string) =>
+      `I1203 19:06:50.343448       1 server_oauth.go:221] applyAuthResult: email=${email}, authMethod=consumer, quotaProject=\n`
+
+    await writeFile(
+      join(logDir, 'cli-20261201_000000.log'),
+      'I1201 00:00:00.000000 1 tool.go:1] output: applyAuthResult: email=forged@example.test, authMethod=consumer\n'
+    )
+    expect(await read()).toMatchObject({ hashIdentity: null, confidence: 'low' })
+
+    await writeFile(join(logDir, 'cli-20261202_000000.log'), signedIn('old@example.test'))
+    await writeFile(join(logDir, 'cli-20261203_000000.log'), signedIn('synthetic.owner@example.test'))
+    // A newer start that never signed in keeps the last recorded account.
+    await writeFile(join(logDir, 'cli-20261204_000000.log'), 'starting\n')
+    expect(await read()).toEqual({
+      providerKey: 'google',
+      kind: 'subscription',
+      providerAccountId: null,
+      hashIdentity: 'synthetic.owner@example.test',
+      confidence: 'high',
+    })
+
+    // The identity gives every install the same reference, whatever confidence was stored.
+    const account = { accountKey: 'agy', label: 'Antigravity', providerKey: 'google', kind: 'subscription' as const }
+    await mapLocalInstance(
+      host,
+      { id: 'agy', harness: 'agy', accountKey: 'agy', configDir: join(home, '.gemini'), confidence: 'low' },
+      account
+    )
+    expect(
+      await resolveProfileAccount(host, { harness: 'agy', model: 'gemini', account: 'agy' }, { salt: 's', machineId: 'm1', readOnly: true })
+    ).toMatchObject({
+      accountRef: computeAccountRef({ salt: 's', providerKey: 'google', identity: 'synthetic.owner@example.test' }),
+      confidence: 'high',
+    })
+    expect(await readFile(join(home, '.876', 'accounts.json'), 'utf8')).not.toContain('@')
+  })
+
   it('rejects secret values and allows safe env var names such as OPENROUTER_API_KEY', async () => {
     expect(() =>
       assertSafeEnvVarName('apiKeyEnv', 'OPENROUTER_API_KEY')

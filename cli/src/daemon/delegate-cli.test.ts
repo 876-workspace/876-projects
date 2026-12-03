@@ -123,8 +123,20 @@ describe('eight76 delegate CLI', () => {
     const code = await runCli(['delegate'], env, out)
     expect(code).toBe(2)
     expect(out.lines.join('\n')).toContain(
-      'Usage: eight76 delegate --task <text>|--brief <id> [--issue <key>] [--parent <id>]'
+      'Usage: eight76 delegate [<harness>] --task <text>|--brief <id> [--issue <key>] [--parent <id>]'
     )
+  })
+
+  it.each([
+    [['unknown', '--brief', 'brief_cli'], 'Unknown option for delegate: unknown.'],
+    [['--brief', 'brief_cli', 'codex'], 'Unknown option for delegate: codex.'],
+    [['codex', '--harness', 'agy', '--brief', 'brief_cli'], 'Unknown option for delegate: --harness agy.'],
+    [['codex', '--brief', 'brief_cli', '--account'], '--account needs a value.'],
+  ] satisfies [string[], string][])('rejects invalid delegate arguments %j', async (args, message) => {
+    const out = collector()
+    expect(await runCli(['delegate', ...args], env, out)).toBe(2)
+    expect(out.lines).toEqual([message])
+    expect(fakeApi.projects.delivery.delegations.create).not.toHaveBeenCalled()
   })
 
   it('launches through the daemon and prints launched summary', async () => {
@@ -398,14 +410,26 @@ describe('eight76 delegate CLI', () => {
     )
   })
 
-  it('prints daemon unreachable summary with native command when daemon cannot be reached', async () => {
+  it.each([
+    [['--profile', 'local'], []],
+    [[], ['codex']],
+    [['--harness', 'codex'], ['codex-cli']],
+  ] satisfies [string[], string[]][])('prints a native command with requested model and effort (%j, %j)', async (flags, positional) => {
     process.env.PROJECTS_EXECUTION_ID = 'agex_parent_root'
     await writeFile(join(tempHome, 'codex'), '#!/bin/sh\necho "codex 1.0.0"\n', {
       mode: 0o755,
     })
     env = { ...env, pathDirs: [tempHome, ...env.pathDirs] }
     await writeProfilesConfig(env, {
-      profiles: { local: { harness: 'codex', model: 'gpt-5', effort: 'medium' } },
+      profiles: {
+        local: {
+          harness: 'codex',
+          model: 'gpt-5',
+          effort: 'medium',
+          account: 'second',
+          env: { CODEX_HOME: tempHome },
+        },
+      },
     })
 
     fakeApi.projects.delivery.delegations.create.mockResolvedValueOnce({
@@ -439,10 +463,14 @@ describe('eight76 delegate CLI', () => {
     const code = await runCli(
       [
         'delegate',
-        '--task',
-        'Run unreachable test',
-        '--profile',
-        'local',
+        ...positional,
+        '--brief',
+        'brief_down',
+        ...flags,
+        '--account',
+        'second',
+        '--model',
+        'gpt-6.2-sol',
         '--effort',
         'high',
       ],
@@ -461,10 +489,23 @@ describe('eight76 delegate CLI', () => {
     expect(output).toContain('env -u PROJECTS_DELEGATION_TOKEN -u PROJECTS_EXECUTION_ID')
     expect(output).toContain('-u PROJECTS_PARENT_EXECUTION_ID -u PROJECTS_PARENT_SESSION')
     expect(output).toContain('PROJECTS_PARENT_SESSION=agex_parent_root')
-    expect(output).toMatch(/ codex exec .*--model gpt-5/)
+    expect(output).toMatch(/ codex exec .*--model gpt-6\.2-sol/)
     expect(output).toContain('model_reasoning_effort="high"')
+    expect(output).toContain(`CODEX_HOME=${tempHome}`)
     expect(output).toContain('projects_context')
     expect(output).toContain('Ship the down fix')
+    expect(fakeApi.projects.delivery.delegations.create).toHaveBeenCalledWith(
+      'org_test',
+      expect.objectContaining({
+        target: expect.objectContaining({
+          harness: 'codex',
+          account: 'second',
+          model: 'gpt-6.2-sol',
+          effort: 'high',
+        }),
+      }),
+      expect.anything()
+    )
   })
 
   it.each([
@@ -689,16 +730,10 @@ describe('eight76 delegate CLI', () => {
     expect(out.errors[0]).not.toContain('\n')
   })
 
-  it('refuses unknown or invalid profiles before creating an Execution on the API', async () => {
+  it('refuses unknown profiles before creating an Execution on the API', async () => {
     process.env.PROJECTS_EXECUTION_ID = 'agex_parent_root'
     await writeProfilesConfig(env, {
-      profiles: {
-        bad_access: {
-          harness: 'agy',
-          model: 'gemini-4-argon-high',
-          access: 'trusted',
-        },
-      },
+      profiles: {},
     })
 
     const missingOut = collector()
@@ -711,19 +746,6 @@ describe('eight76 delegate CLI', () => {
     ).toBe(1)
     expect(missingOut.lines.join('\n')).toContain(
       'Error [projects/profile-not-found]'
-    )
-    expect(fakeApi.projects.delivery.delegations.create).not.toHaveBeenCalled()
-
-    const badAccessOut = collector()
-    expect(
-      await runCli(
-        ['delegate', '--task', 'Check access', '--profile', 'bad_access'],
-        env,
-        badAccessOut
-      )
-    ).toBe(1)
-    expect(badAccessOut.lines.join('\n')).toContain(
-      'Error [projects/access-unsupported]'
     )
     expect(fakeApi.projects.delivery.delegations.create).not.toHaveBeenCalled()
   })

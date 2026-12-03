@@ -45,12 +45,15 @@ import {
 } from '@876/projects/runtime/tap'
 
 import { hostEnvironmentFromProcess, type HostEnvironment } from '../env.js'
+import { launchHarnessId } from '../harness.js'
 import {
   buildDelegatedHarnessCommand,
   forwardCodexMcpEnv,
   headlessAccessFor,
+  headlessAccessWarning,
   type DelegationSpec,
 } from '../harnesses/command.js'
+import { findBinary } from '../harnesses/shared.js'
 import {
   createLaunchProjectsClient,
   type LaunchProjectsClient,
@@ -580,7 +583,10 @@ export async function startDelegation(
 
   const target: TargetSpec = {
     profile: execution.rawProfile ?? undefined,
-    harness: (execution.harnessKey ?? undefined) as TargetSpec['harness'],
+    harness: execution.harnessKey
+      ? launchHarnessId(execution.harnessKey) ?? execution.harnessKey
+      : undefined,
+    account: snapshot?.requestedAccount,
     model: execution.rawModelIdentifier ?? undefined,
     effort: execution.rawReasoningEffort ?? undefined,
   }
@@ -656,6 +662,7 @@ export async function startDelegation(
   let eligibleCandidates: UsageCandidate[] = candidates
   const preflightOptions: RunPreflightOptions = {
     profile, profileName, cwd, env: host,
+    headless: true,
     skipWorkspaceInstallCheck: Boolean(
       options.worktree || profile.workspaceStrategy === 'worktree'
     ),
@@ -906,18 +913,16 @@ export async function startDelegation(
       )
     : async () => {}
 
-  const access = headlessAccessFor(profile.harness, profile.access)
-  if (access === 'trusted' && profile.access !== 'trusted')
-    options.log?.(
-      `${profile.harness} profile ${profileName} has ${profile.access ?? 'standard'} access; raised to trusted for headless launch ${executionId} (nobody is attached to approve writes)`
-    )
+  const access = headlessAccessFor(profile.harness)
+  const accessWarning = headlessAccessWarning(profile.harness)
+  if (accessWarning) warnings.push(accessWarning)
 
   const spec: DelegationSpec = {
     taskId: execution.taskId ?? executionId,
     briefId: brief.id,
     harness: profile.harness,
-    model: profile.model,
-    effort: profile.effort,
+    model: target.model ?? profile.model,
+    effort: target.effort ?? profile.effort,
     role: execution.role ?? undefined,
     access,
     cwd,
@@ -1002,6 +1007,26 @@ export async function startDelegation(
       },
       'crashed'
     )
+  }
+  if (host.platform === 'win32') {
+    const binary = await findBinary(
+      hostEnvironmentFromProcess(childEnv.env, host.platform),
+      launchProfile.binaries
+    )
+    if (!binary) {
+      await settleDelegation(engine, api, executionId, options.observerTokens)
+      return await failStartup(
+        {
+          ok: false,
+          executionId,
+          profile: profileName,
+          code: 'harness-unavailable',
+          error: `Harness binary not found for ${profile.harness}: ${launchProfile.binaries.join(', ')}`,
+        },
+        'crashed'
+      )
+    }
+    command[0] = binary
   }
 
   const launchTap: LaunchTapParams | undefined =

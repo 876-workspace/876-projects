@@ -45,14 +45,21 @@ export async function heartbeat(req: Request, res: Response) {
 
 export async function fleet(req: Request, res: Response) {
   const { organizationId } = organization.parse(req.params)
-  const { machine } = z
-    .object({ machine: z.string().min(1).max(200).optional() })
+  const { machine, includeDisabled } = z
+    .object({
+      machine: z.string().min(1).max(200).optional(),
+      includeDisabled: z.enum(['true', 'false']).optional(),
+    })
     .parse(req.query)
   return sendProjectsResult(
     res,
-    await service.fleetStatus(organizationId, machine, undefined, {
-      userId: getActorUserId(req, res),
-    })
+    await service.fleetStatus(
+      organizationId,
+      machine,
+      undefined,
+      { userId: getActorUserId(req, res) },
+      { includeDisabled: includeDisabled === 'true' }
+    )
   )
 }
 

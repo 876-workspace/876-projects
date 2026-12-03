@@ -1,4 +1,4 @@
-import { basename } from 'node:path'
+import { basename, win32 } from 'node:path'
 
 import {
   HARNESS_LAUNCH_PROFILES,
@@ -36,21 +36,15 @@ export type DelegatedCommandOptions = {
   args?: readonly string[]
 }
 
-export const TRUSTED_ACCESS_FLAGS: Partial<Record<HarnessId, string>> = {
-  claude: '--dangerously-skip-permissions',
-  codex: '--dangerously-bypass-approvals-and-sandbox',
+export function headlessAccessFor(harness: HarnessId): 'standard' | 'trusted' {
+  return HARNESS_LAUNCH_PROFILES[harness]?.fullAccessFlags?.length
+    ? 'trusted'
+    : 'standard'
 }
 
-/**
- * Headless Claude and Codex workers have no human attached to approve writes,
- * so headless launches always run with trusted write access.
- */
-export function headlessAccessFor(
-  harness: HarnessId,
-  access?: 'standard' | 'trusted'
-): 'standard' | 'trusted' {
-  if (TRUSTED_ACCESS_FLAGS[harness]) return 'trusted'
-  return access ?? 'standard'
+export function headlessAccessWarning(harness: HarnessId): string | undefined {
+  if (headlessAccessFor(harness) === 'standard')
+    return `${harness} has no full-access flag; it may stop at a permission prompt.`
 }
 
 function hasFlagOption(
@@ -126,9 +120,12 @@ export function buildDelegatedHarnessCommand(
         'MODEL_UNSUPPORTED',
         `${spec.harness} does not support model selection`
       )
-    options.push(flag, trimmedModel)
+    const model = spec.harness === 'opencode' && spec.effort
+      ? `${trimmedModel.split('#')[0]}#${spec.effort}`
+      : trimmedModel
+    options.push(flag, model)
   }
-  if (spec.effort) {
+  if (spec.effort && spec.harness !== 'opencode') {
     if (profile.effortFlags[0])
       options.push(profile.effortFlags[0], spec.effort)
     else if (profile.configEffortFlags[0])
@@ -136,26 +133,33 @@ export function buildDelegatedHarnessCommand(
         profile.configEffortFlags[0],
         `model_reasoning_effort=${JSON.stringify(spec.effort)}`
       )
-    else if (spec.harness === 'opencode') options.push('--variant', spec.effort)
     else
       throw new DelegationCommandError(
         'MODEL_UNSUPPORTED',
         `${spec.harness} does not support effort selection`
       )
   }
-  const extraArgs =
+  let extraArgs =
     spec.effort && commandOptions?.args
       ? omitEffortOptions(commandOptions.args, profile)
       : commandOptions?.args
+  if (spec.model && extraArgs)
+    extraArgs = profile.modelFlags.reduce(
+      (args, flag) => omitFlagOption(args, flag),
+      [...extraArgs]
+    )
   if (spec.access === 'trusted') {
-    const trustedFlag = TRUSTED_ACCESS_FLAGS[spec.harness]
+    const [trustedFlag, ...values] = profile.fullAccessFlags
     if (!trustedFlag) {
       throw new DelegationCommandError(
         'ACCESS_MODE_UNSUPPORTED',
         `${spec.harness} cannot represent trusted access`
       )
     }
-    if (!hasFlagOption(extraArgs, trustedFlag)) options.push(trustedFlag)
+    if (values.length && extraArgs)
+      extraArgs = omitFlagOption(extraArgs, trustedFlag)
+    if (!hasFlagOption(extraArgs, trustedFlag))
+      options.push(trustedFlag, ...values)
   }
   const tapFlags = hasFlagOption(extraArgs, '--output-format')
     ? omitFlagOption(profile.tap.flags, '--output-format')
@@ -184,11 +188,18 @@ export function buildDelegatedHarnessCommand(
  * named in `env_vars`. Without them the MCP falls back to the host operator
  * credential, losing delegated scoping, comment authorship and docs paths.
  */
+function commandBinaryName(command: readonly string[]): string {
+  const file = command[0] ?? ''
+  return process.platform === 'win32'
+    ? win32.basename(file).replace(/\.(cmd|exe|bat)$/i, '').toLowerCase()
+    : basename(file)
+}
+
 export function forwardCodexMcpEnv(
   command: readonly string[],
   names: readonly string[]
 ): string[] {
-  if (basename(command[0] ?? '') !== 'codex' || names.length === 0)
+  if (commandBinaryName(command) !== 'codex' || names.length === 0)
     return [...command]
   const list = names.map((name) => JSON.stringify(name)).join(',')
   return [
@@ -215,7 +226,7 @@ export function buildHarnessCommand(
 export function commandProfile(
   command: string[]
 ): HarnessLaunchProfile | undefined {
-  const binary = basename(command[0] ?? '')
+  const binary = commandBinaryName(command)
   return Object.values(HARNESS_LAUNCH_PROFILES).find((profile) =>
     profile.binaries.includes(binary)
   )

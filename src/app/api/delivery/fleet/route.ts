@@ -7,7 +7,10 @@ import { requireApiAccess } from '@/lib/auth/api-permission'
 import { projects } from '@/lib/clients/projects'
 import { AGENTS_FLAG } from '@/lib/features'
 
-const querySchema = z.strictObject({ machine: z.string().min(1).optional() })
+const querySchema = z.strictObject({
+  machine: z.string().min(1).optional(),
+  includeDisabled: z.stringbool().optional(),
+})
 
 export async function GET(request: Request) {
   const auth = await requireApiAccess({

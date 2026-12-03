@@ -90,7 +90,10 @@ import {
   recordUsage,
   usageSummary,
 } from './delivery.usage.js'
-import { buildUsageAccountLimits } from './delivery.quota-windows.js'
+import {
+  buildFleetAccounts,
+  buildUsageAccountLimits,
+} from './delivery.quota-windows.js'
 
 const observation = {
   source: 'live-event' as const,
@@ -610,6 +613,41 @@ describe('recordLimitSnapshots', () => {
         observedAtUpTo: 250n,
       })
     )
+  })
+})
+
+describe('buildFleetAccounts', () => {
+  const account = (accountRef: string, status: string) =>
+    ({
+      accountRef, status, label: accountRef, providerKey: 'google', kind: 'subscription', planLabel: null,
+      instances: [
+        { machineId: 'm1', harnessKey: 'agy', configLocation: '~/.gemini' },
+        { machineId: 'm2', harnessKey: 'agy', configLocation: '~/.gemini' },
+      ],
+    }) as never
+  const reading = (accountRef: string, observedAt: number) => ({
+    harnessKey: 'agy', accountRef, bucket: 'gemini', windowKind: 'weekly', windowMinutes: null,
+    scopeModel: null, usedPercent: 10, state: 'available', provenance: 'reported',
+    resetsAt: null, observedAt, observedOnMachineId: 'm1',
+  })
+  const params = {
+    accounts: [account('live', 'active'), account('lapsed', 'disabled')],
+    snapshots: [reading('lapsed', 200_000), reading('orphan-old', 100_000), reading('orphan-new', 199_000)],
+    suspendedRoutes: [],
+    now: 200_000,
+  }
+
+  it('leaves out disabled accounts and day-old readings with no account', () => {
+    const accounts = buildFleetAccounts(params)
+    expect(accounts.map((row) => row.accountRef)).toEqual(['live', 'orphan-new'])
+    expect(accounts[0]).toMatchObject({ machines: ['m1', 'm2'] })
+    expect(accounts[0]?.installs).toHaveLength(2)
+  })
+
+  it('lists disabled accounts on request', () => {
+    expect(
+      buildFleetAccounts({ ...params, includeDisabled: true }).map((row) => [row.accountRef, row.status])
+    ).toContainEqual(['lapsed', 'disabled'])
   })
 })
 

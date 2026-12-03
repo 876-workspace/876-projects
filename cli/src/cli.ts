@@ -21,6 +21,7 @@ import {
   type McpLoadAccount,
 } from './integration/mcp-loading.js'
 import type { HarnessDetection, HarnessId, HarnessMcpState } from './harness.js'
+import { launchHarnessId } from './harness.js'
 import { readCredentials } from './integration/credentials.js'
 import {
   syncAllHarnesses,
@@ -505,9 +506,7 @@ function usage(out: CliOutput): number {
   out.log(
     '       eight76 t3 connect --url <environment url> --pairing-code <code>'
   )
-  out.log(
-    '       eight76 delegate --task <text>|--brief <id> [--issue <key>] [--parent <id>] [--machine <label|id>] [--dry-run] [--role <role>] [--grant <cap,cap>] [--profile|--harness --model --effort] [--cwd] [--worktree] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--join] [--max-runtime <ms>] [--max-wait <duration>] [--wait [--timeout <ms>]] [--install] [--json]'
-  )
+  out.log(`       ${DELEGATE_USAGE}`)
   out.log(
     '       eight76 run <profile>|--harness <h> --model <m> --name <name> [--title <text>] [--cwd <dir>] [--brief <id>] [--issue <key>] [--allow-open-decisions] [--join] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--json] -- [prompt args]'
   )
@@ -881,7 +880,7 @@ export async function commandProfiles(
 }
 
 const DELEGATE_USAGE =
-  'Usage: eight76 delegate --task <text>|--brief <id> [--issue <key>] [--parent <id>] [--machine <label|id>] [--dry-run] [--role <role>] [--grant <cap,cap>] [--profile|--harness --model --effort] [--cwd] [--worktree] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--join] [--max-runtime <ms>] [--max-wait <duration>] [--wait [--timeout <ms>]] [--install] [--json]'
+  'eight76 delegate [<harness>] --task <text>|--brief <id> [--issue <key>] [--parent <id>] [--machine <label|id>] [--dry-run] [--role <role>] [--grant <cap,cap>] [--profile <name>|--harness <harness>] [--model <model>] [--effort <effort>] [--account <name>] [--cwd] [--worktree] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--join] [--max-runtime <ms>] [--max-wait <duration>] [--wait [--timeout <ms>]] [--install] [--json]'
 
 const REMOTE_DISPATCH_WAIT_MS = 15_000
 const REMOTE_POLL_DELAYS_MS = [25, 100, 250] as const
@@ -897,6 +896,7 @@ type ParsedDelegateArgs = {
   grants?: string[]
   profile?: string
   harness?: string
+  account?: string
   model?: string
   effort?: string
   cwd: string
@@ -953,6 +953,7 @@ function parseDelegateArgs(
   let grants: string[] | undefined
   let profile: string | undefined
   let harness: string | undefined
+  let account: string | undefined
   let model: string | undefined
   let effort: string | undefined
   let cwd = process.cwd()
@@ -980,7 +981,9 @@ function parseDelegateArgs(
     return next
   }
 
-  for (let i = 0; i < args.length; i++) {
+  const positionalHarness = launchHarnessId(args[0] ?? '')
+  harness = positionalHarness
+  for (let i = positionalHarness ? 1 : 0; i < args.length; i++) {
     const arg = args[i]!
     switch (arg) {
       case '--task': {
@@ -1053,7 +1056,16 @@ function parseDelegateArgs(
       case '--harness': {
         const value = takeValue(i)
         if (!value) return fail('--harness needs a value.')
-        harness = value
+        harness = launchHarnessId(value) ?? value
+        if (positionalHarness && harness !== positionalHarness)
+          return fail(`Unknown option for delegate: --harness ${value}.`)
+        i++
+        break
+      }
+      case '--account': {
+        const value = takeValue(i)?.trim()
+        if (!value) return fail('--account needs a value.')
+        account = value
         i++
         break
       }
@@ -1164,8 +1176,8 @@ function parseDelegateArgs(
     }
   }
 
-  if (!task && !brief) {
-    return fail(DELEGATE_USAGE)
+  if ((!task && !brief) || (account && !harness && !profile)) {
+    return fail(`Usage: ${DELEGATE_USAGE}`)
   }
 
   return {
@@ -1180,6 +1192,7 @@ function parseDelegateArgs(
       grants,
       profile,
       harness,
+      account,
       model,
       effort,
       cwd,
@@ -1319,7 +1332,7 @@ async function commandDelegateInner(
     return failDelegate(out, parsedArgs.json, parsedArgs.error, parsedArgs.code)
   }
   if (parsedArgs.value.help) {
-    out.log(DELEGATE_USAGE)
+    out.log(`Usage: ${DELEGATE_USAGE}`)
     return 0
   }
   const {
@@ -1332,6 +1345,7 @@ async function commandDelegateInner(
     grants,
     profile,
     harness,
+    account,
     model,
     effort,
     cwd,
@@ -1369,10 +1383,11 @@ async function commandDelegateInner(
     () => resolveCallingExecutionId(env.homeDir, parent)
   )
   const rawTarget =
-    profile || harness || model || effort
+    profile || harness || model || effort || account
       ? {
           ...(profile ? { profile } : {}),
           ...(harness ? { harness } : {}),
+          ...(account ? { account } : {}),
           ...(model ? { model } : {}),
           ...(effort ? { effort } : {}),
         }
@@ -1575,6 +1590,7 @@ async function commandDelegateInner(
           target,
           checkBinary: Boolean(target.profile),
           checkAuth: Boolean(target.profile),
+          headless: true,
         })
     )
     if (!profileCheck.ok) {
@@ -1992,6 +2008,7 @@ async function commandDelegateInner(
           1
         )
       }
+      const warnings: string[] = []
       const command = await buildNativeWorkerCommand({
         env,
         brief: {
@@ -2007,6 +2024,7 @@ async function commandDelegateInner(
         taskId: created.taskId,
         target,
         routed: created,
+        onWarning: (warning) => warnings.push(warning),
       })
       if (!command) {
         return failDelegate(
@@ -2020,6 +2038,7 @@ async function commandDelegateInner(
         `876 could not reach its local agent daemon, so no worker was started. The Brief ${briefKey} and the child task ${created.taskId} are recorded. Start the worker yourself with:`,
         command,
         `It joins the Brief when it calls projects_context. Run eight76 daemon start to let 876 launch and watch workers.`,
+        ...warnings,
       ].join('\n')
 
       const quota = await readQuota()
@@ -2042,6 +2061,7 @@ async function commandDelegateInner(
                 reason: 'local 876 daemon could not be reached',
               },
               summary,
+              ...(warnings.length ? { warnings } : {}),
               quota,
             },
             null,

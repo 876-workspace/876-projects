@@ -399,7 +399,8 @@ export async function fleetStatus(
   organizationId: string,
   machine?: string,
   now = nowUnixSeconds(),
-  viewer?: FleetViewer
+  viewer?: FleetViewer,
+  options: { includeDisabled?: boolean } = {}
 ): Promise<ServiceResult<FleetStatus>> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error) return tenant
@@ -517,6 +518,7 @@ export async function fleetStatus(
         accounts,
         snapshots: limits,
         suspendedRoutes,
+        includeDisabled: options.includeDisabled,
         now,
       }).map((account) => {
         const trend = trends.get(account.accountRef)

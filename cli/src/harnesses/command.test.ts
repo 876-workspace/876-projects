@@ -8,6 +8,8 @@ import {
   buildDelegatedHarnessCommand,
   extractHarnessIdentity,
   forwardCodexMcpEnv,
+  headlessAccessFor,
+  headlessAccessWarning,
   type DelegationSpec,
   injectWorkerPrompt,
 } from './command.js'
@@ -37,6 +39,55 @@ const commands: [HarnessId, string[]][] = [
 ]
 
 describe('catalog headless commands', () => {
+  const fullAccessCommands: [HarnessId, string[]][] = [
+    ['claude', ['--dangerously-skip-permissions']],
+    ['codex', ['--dangerously-bypass-approvals-and-sandbox']],
+    ['opencode', ['--auto']],
+    ['cline', ['--auto-approve', 'true']],
+    ['agy', ['--dangerously-skip-permissions']],
+    ['command-code', ['--yolo']],
+    ['muse', ['--yolo']],
+    ['grok', ['--always-approve']],
+  ]
+
+  it('covers every harness with cataloged full-access flags', () => {
+    expect(
+      Object.values(HARNESS_LAUNCH_PROFILES)
+        .filter((profile) => profile.fullAccessFlags.length)
+        .map((profile) => profile.id)
+    ).toEqual(fullAccessCommands.map(([harness]) => harness))
+  })
+
+  it.each(fullAccessCommands)('passes full-access arguments for %s', (harness, flags) => {
+    const command = buildDelegatedHarnessCommand(
+      { taskId: 'task', briefId: 'brief', harness, access: headlessAccessFor(harness) },
+      'assignment',
+      harness === 'cline' ? { args: ['--auto-approve', 'false'] } : undefined
+    )
+    const commandFlags = command.indexOf(flags[0]!)
+    expect(commandFlags).toBeGreaterThan(0)
+    expect(command.slice(commandFlags, commandFlags + flags.length)).toEqual(flags)
+    expect(command).not.toContain('false')
+    expect(injectWorkerPrompt(command, (prompt) => `Worker: ${prompt}`).at(-1))
+      .toBe('Worker: assignment')
+  })
+
+  it('reports a permission warning for a harness with no full-access flag', () => {
+    expect(headlessAccessFor('aider')).toBe('standard')
+    expect(headlessAccessWarning('aider')).toBe(
+      'aider has no full-access flag; it may stop at a permission prompt.'
+    )
+  })
+
+  it('puts OpenCode effort in the model variant', () => {
+    expect(buildDelegatedHarnessCommand(
+      {
+        taskId: 'task', briefId: 'brief', harness: 'opencode',
+        access: 'trusted', model: 'provider/model#low', effort: 'high',
+      },
+      'assignment'
+    )).toEqual(['opencode', 'run', '--model', 'provider/model#high', '--auto', 'assignment'])
+  })
   it.each(commands)(
     'preserves structured %s settings when injecting the worker protocol',
     (id) => {
@@ -381,7 +432,7 @@ describe('structured delegation commands', () => {
   it('rejects trusted access where it cannot be represented', () => {
     expect(() =>
       buildDelegatedHarnessCommand(
-        spec({ harness: 'opencode', access: 'trusted' }),
+        spec({ harness: 'cursor', access: 'trusted' }),
         'work'
       )
     ).toThrow(expect.objectContaining({ code: 'ACCESS_MODE_UNSUPPORTED' }))

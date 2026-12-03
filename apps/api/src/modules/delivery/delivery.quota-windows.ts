@@ -151,6 +151,7 @@ type AccountSummaryGroup = {
   planLabel: string | null
   status: AccountStatus
   machines: string[]
+  installs: { machineId: string; harnessKey: string; configLocation: string }[]
   tightestWindow: UsageLimitReading | null
   suspendedModels: string[]
   stale: boolean
@@ -205,11 +206,16 @@ function computeNextAvailableAt(params: {
   return knownResets.length > 0 ? Math.min(...knownResets) : null
 }
 
+const ORPHAN_READING_MAX_AGE_SECONDS = 24 * 60 * 60
+
 function buildGroupedAccounts(params: {
   accounts: AccountWithInstancesRow[]
   snapshots: QuotaSnapshotRow[]
   suspendedRoutes?: AgentRouteHealth[]
   includeEmptyAccounts: boolean
+  includeDisabled?: boolean
+  /** Leaves out references that have readings but no account row and nothing recent. */
+  dropOrphanReadings?: boolean
   now: number
 }): AccountSummaryGroup[] {
   const accountByRef = new Map<string, AccountWithInstancesRow>()
@@ -242,9 +248,19 @@ function buildGroupedAccounts(params: {
   const groups: AccountSummaryGroup[] = []
   for (const accountRef of refs) {
     const account = accountByRef.get(accountRef)
+    if (account?.status === 'disabled' && !params.includeDisabled) continue
     const windows = [...(windowsByRef.get(accountRef) ?? [])].sort((a, b) =>
       compareReadingsByTightness(a, b, params.now)
     )
+    if (
+      params.dropOrphanReadings &&
+      !account &&
+      windows.length > 0 &&
+      windows.every(
+        (window) => params.now - window.observedAt > ORPHAN_READING_MAX_AGE_SECONDS
+      )
+    )
+      continue
     const routes = (routesByRef.get(accountRef) ?? []).filter((route) =>
       route.reason !== 'quota' || !windows.some((window) =>
         window.harnessKey === route.harnessKey &&
@@ -320,6 +336,13 @@ function buildGroupedAccounts(params: {
       planLabel: account?.planLabel ?? null,
       status,
       machines,
+      installs: (account?.instances ?? []).map(
+        ({ machineId, harnessKey, configLocation }) => ({
+          machineId,
+          harnessKey,
+          configLocation,
+        })
+      ),
       tightestWindow: windows[0] ?? null,
       suspendedModels,
       stale,
@@ -340,11 +363,13 @@ export function buildFleetAccounts(params: {
   accounts: AccountWithInstancesRow[]
   snapshots: QuotaSnapshotRow[]
   suspendedRoutes: AgentRouteHealth[]
+  includeDisabled?: boolean
   now: number
 }): FleetAccount[] {
   return buildGroupedAccounts({
     ...params,
     includeEmptyAccounts: true,
+    dropOrphanReadings: true,
   })
 }
 

@@ -506,6 +506,16 @@ export const fleetAccountSchema = z.object({
   planLabel: z.string().nullable().optional(),
   status: accountStatusSchema,
   machines: z.array(z.string()),
+  /** The installs that read this account. */
+  installs: z
+    .array(
+      z.object({
+        machineId: z.string(),
+        harnessKey: z.string(),
+        configLocation: z.string(),
+      })
+    )
+    .optional(),
   tightestWindow: usageLimitReadingSchema.nullable(),
   suspendedModels: z.array(z.string()),
   stale: z.boolean(),
@@ -594,7 +604,15 @@ export function machinesSummary(fleet: FleetStatus): string {
   return `Machines: ${fleet.machines.map(machineSummary).join('; ') || 'none enrolled'}`
 }
 
+export function unlinkedInstallsNote(count: number | null): string {
+  return count === null ? '' : ` (${count} installs not linked)`
+}
+
 export function quotaCheckIn(accounts: readonly FleetAccount[], now = Math.floor(Date.now() / 1000)) {
+  const nameOf = (account: FleetAccount) => `${account.providerKey}\0${account.label}`
+  const entriesByName = new Map<string, number>()
+  for (const account of accounts)
+    entriesByName.set(nameOf(account), (entriesByName.get(nameOf(account)) ?? 0) + 1)
   const readings = accounts.map((account) => {
     const observedAt = account.windows.reduce<number | null>(
       (latest, row) => Math.max(latest ?? row.observedAt, row.observedAt), null
@@ -612,7 +630,9 @@ export function quotaCheckIn(accounts: readonly FleetAccount[], now = Math.floor
       }]
     }).sort((a, b) => a.remainingPercent - b.remainingPercent || b.observedAt - a.observedAt)
     return {
-      accountRef: account.accountRef, label: account.label, observedAt, windows,
+      accountRef: account.accountRef, label: account.label, paused: account.status === 'disabled', observedAt, windows,
+      /** How many entries share this label and provider; null when only this one does. */
+      unlinkedInstalls: entriesByName.get(nameOf(account))! > 1 ? entriesByName.get(nameOf(account))! : null,
       ...(observedAt === null ? { ageSeconds: null, stale: null } : usageReadingAge(observedAt, now)),
     }
   })
@@ -646,7 +666,7 @@ export function quotaCheckIn(accounts: readonly FleetAccount[], now = Math.floor
               )
               .join('; ')
           : account.observedAt === null ? 'no reading' : `remaining quota unknown · ${formatUsageReadingAge(account.observedAt, now)}`
-        return `${account.label}${underTenPercent.includes(account.accountRef) ? ' (under 10%)' : ''} · ${detail}`
+        return `${account.label}${underTenPercent.includes(account.accountRef) ? ' (under 10%)' : ''}${unlinkedInstallsNote(account.unlinkedInstalls)}${account.paused ? ' (paused)' : ''} · ${detail}`
       }),
     ].join('\n'),
   }

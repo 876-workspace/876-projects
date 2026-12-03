@@ -11,6 +11,7 @@ import {
   buildDelegatedHarnessCommand,
   forwardCodexMcpEnv,
   headlessAccessFor,
+  headlessAccessWarning,
 } from '../harnesses/command.js'
 import { findBinary } from '../harnesses/shared.js'
 import { buildChildEnv, OFFLINE_EXECUTION_ENV } from './child-env.js'
@@ -119,6 +120,7 @@ export async function launchOffline(
       target: { profile: profileName },
       checkBinary: true,
       checkAuth: true,
+      headless: !options.attach,
     })
     if (!profileCheck.ok) {
       throw new Error(profileCheck.message ?? 'Profile preflight failed.')
@@ -196,6 +198,8 @@ export async function launchOffline(
       if (!result.ok)
         throw new Error(result.error ?? 'Workspace install failed.')
     }
+    const accessWarning = headlessAccessWarning(profile.harness)
+    if (!options.attach && accessWarning) warn(accessWarning)
     let command = options.attach
       ? [binary]
       : buildDelegatedHarnessCommand(
@@ -203,7 +207,7 @@ export async function launchOffline(
             harness: profile.harness,
             model: profile.model,
             effort: profile.effort,
-            access: headlessAccessFor(profile.harness, profile.access),
+            access: headlessAccessFor(profile.harness),
             taskId: id,
             briefId: request.briefId ?? '',
           },

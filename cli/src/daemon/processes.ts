@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process'
 import { closeSync, openSync } from 'node:fs'
 import { mkdir, readdir, readFile, rm, stat } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import { join } from 'node:path'
 
 import {
@@ -20,6 +21,12 @@ export const KILL_GRACE_MS = 10_000
 export const WORKER_OOM_SCORE_ADJ = 500
 /** Enough output for the terminal event of a JSON-streaming harness. */
 const LOG_TAIL_BYTES = 16_000
+
+// Node cannot spawn .cmd or .bat files directly. Use cross-spawn's Windows
+// argument escaping for those shims without enabling shell mode for prompts.
+export const spawnHarnessProcess: typeof spawn = process.platform === 'win32'
+  ? createRequire(import.meta.url)('cross-spawn')
+  : spawn
 
 /** Set priority before exec so every descendant inherits the worker score. */
 export function managedCommand(command: string[], platform = process.platform) {
@@ -85,7 +92,7 @@ export async function spawnManaged(input: {
   )
   const log = openSync(input.logFile, 'a', 0o600)
   try {
-    const child = spawn(file!, args, {
+    const child = spawnHarnessProcess(file!, args, {
       cwd: input.cwd,
       env,
       detached: true,

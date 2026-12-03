@@ -12,7 +12,7 @@ import { usageReadingAge } from '@876/projects/usage-ledger'
 import { needsRootSandbox, rootSandboxSet } from './root-sandbox.js'
 import type { HostEnvironment } from '../env.js'
 import type { HarnessId } from '../harness.js'
-import { TRUSTED_ACCESS_FLAGS } from '../harnesses/command.js'
+import { headlessAccessFor } from '../harnesses/command.js'
 import { isValidModelToken } from '../model-token.js'
 import { inferAccountLabelFromEnv, resolveProfileAccount } from './accounts.js'
 import { createBucketMap, type BucketMap } from './buckets.js'
@@ -169,9 +169,9 @@ export function checkStandardAccessWarning(
   entry: Pick<LaunchProfileEntry, 'harness' | 'access' | 'runtime'>
 ): string | null {
   if (entry.runtime === 't3') return null
-  const trustedFlag = TRUSTED_ACCESS_FLAGS[entry.harness]
-  if (!trustedFlag || entry.access === 'trusted') return null
-  return `Warning: ${entry.harness} profile uses standard access (writes require interactive approval). Pass --access trusted to allow writes without approval (headless eight76 run launches pass ${trustedFlag} automatically).`
+  const flags = HARNESS_LAUNCH_PROFILES[entry.harness]?.fullAccessFlags
+  if (!flags?.length || entry.access === 'trusted') return null
+  return `Warning: ${entry.harness} profile uses standard access (writes require interactive approval). Pass --access trusted to allow writes without approval (headless eight76 run launches pass ${flags.join(' ')} automatically).`
 }
 
 export function checkMissingAccountWarning(
@@ -298,6 +298,7 @@ export class ProfileResolutionError extends Error {
 export interface TargetSpec {
   profile?: string
   harness?: HarnessId | string
+  account?: string
   model?: string
   effort?: string
   access?: 'standard' | 'trusted'
@@ -324,7 +325,7 @@ export interface ResolvedProfileResult {
   isAdHoc: boolean
   /**
    * The routes the usage step may choose from, the resolved one first. An
-   * explicit target has only itself; otherwise the role's other profiles follow.
+   * Routes for a requested harness and model can differ by install.
    */
   candidates: Array<{ name: string; profile: LaunchProfileEntry }>
 }
@@ -369,7 +370,7 @@ export function withRequestedEffort(
 export function resolveLaunchProfile(
   input: ResolveLaunchProfileInput
 ): ResolvedProfileResult {
-  const route = resolveRoute(input)
+  const { alternatives, ...route } = resolveRoute(input)
   const resolved = {
     ...route,
     profile: withRequestedEffort(
@@ -387,7 +388,10 @@ export function resolveLaunchProfile(
       (input.harnessOrder?.indexOf(input.profilesConfig.profiles[b]!.harness) ?? 0)),
   ])]
   const others = explicit
-    ? []
+    ? (alternatives ?? []).map(({ name, profile }) => ({
+        name,
+        profile: withRequestedEffort(name, profile, input.target?.effort),
+      }))
     : roleNames.flatMap((name) => {
         const profile = input.profilesConfig.profiles[name]
         const allowed = !input.rules || (profile && checkModelPolicy({
@@ -413,7 +417,9 @@ export function resolveLaunchProfile(
 
 function resolveRoute(
   input: ResolveLaunchProfileInput
-): Omit<ResolvedProfileResult, 'candidates'> {
+): Omit<ResolvedProfileResult, 'candidates'> & {
+  alternatives?: ResolvedProfileResult['candidates']
+} {
   const profiles = input.profilesConfig.profiles
 
   let policyChecked = 0
@@ -449,7 +455,7 @@ function resolveRoute(
   if (input.target?.profile) {
     const requestedName = input.target.profile
     const found = profiles[requestedName]
-    if (!found) {
+    if (!found || (input.target.account && found.account !== input.target.account)) {
       const available = Object.keys(profiles).join(', ') || 'none'
       throw new ProfileResolutionError(
         'profile-not-found',
@@ -458,9 +464,14 @@ function resolveRoute(
       )
     }
 
-    if (!routeAllowed(found.harness, found.model)) throw routeUnavailable()
+    const model = input.target.model ?? found.model
+    if (!routeAllowed(found.harness, model)) throw routeUnavailable()
 
-    return { profileName: requestedName, profile: found, isAdHoc: false }
+    return {
+      profileName: requestedName,
+      profile: { ...found, model },
+      isAdHoc: false,
+    }
   }
 
   // An explicit model without a harness must match a local profile.
@@ -478,14 +489,33 @@ function resolveRoute(
   // Case 2: Explicit target.harness (+ model)
   if (input.target?.harness) {
     const harness = input.target.harness
-    const targetModel = input.target.model
-    for (const [name, p] of Object.entries(profiles)) {
-      if (p.harness === harness) {
-        if (targetModel && p.model !== targetModel) continue
-        if (!routeAllowed(p.harness, p.model)) continue
-        return { profileName: name, profile: p, isAdHoc: false }
+    const { account, model: targetModel } = input.target
+    const matching = Object.entries(profiles).filter(
+      ([, profile]) =>
+        profile.harness === harness && (!account || profile.account === account)
+    )
+    const candidates: ResolvedProfileResult['candidates'] = []
+    for (const [name, profile] of matching) {
+      const model = targetModel ?? profile.model
+      if (!routeAllowed(harness, model)) continue
+      candidates.push({ name, profile: { ...profile, model } })
+      if (!targetModel) break
+    }
+    const [selected, ...alternatives] = candidates
+    if (selected) {
+      return {
+        profileName: selected.name,
+        profile: selected.profile,
+        isAdHoc: false,
+        alternatives,
       }
     }
+    if (matching.length) throw routeUnavailable()
+    if (account)
+      throw new ProfileResolutionError(
+        'profile-not-found',
+        `No local launch profile matches account "${account}" for "${harness}". Add one with eight76 profiles add.`
+      )
 
     // Ad-hoc profile
     const adHocModel =
@@ -493,8 +523,7 @@ function resolveRoute(
     const adHocProfile: LaunchProfileEntry = {
       harness: harness as HarnessId,
       model: adHocModel,
-      effort: input.target.effort,
-      access: input.target.access ?? 'standard',
+      access: headlessAccessFor(harness as HarnessId),
     }
     if (!routeAllowed(harness, adHocModel)) throw routeUnavailable()
     return {

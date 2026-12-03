@@ -7,6 +7,7 @@ import {
   type AccountVisibility,
 } from '@876/projects/accounts'
 import { LIMIT_STATES, type LimitState } from '@876/projects/usage-ledger'
+import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import type { HostEnvironment } from '../env.js'
 import {
@@ -24,6 +25,7 @@ import {
   syncAccountsToApi,
   upsertLocalAccount,
   writeAccountsConfig,
+  type LocalAccountEntry,
 } from './accounts.js'
 import { machineId } from './machine.js'
 import { readMachineCredential } from './machine-monitor.js'
@@ -105,7 +107,7 @@ function parseDurationSeconds(raw: string): number {
 
 function accountsUsage(out: AccountsOutput): number {
   out.log(
-    'Usage: eight76 accounts <list|add|map|detect|set-window> [options]'
+    'Usage: eight76 accounts <list|add|map|link|disable|enable|detect|set-window> [options]'
   )
   return 2
 }
@@ -114,6 +116,51 @@ async function resolveDefaultProjectApi(homeDir: string) {
   const { resolveDelegationApi } = await import('./delegations.js')
   const api = await resolveDelegationApi(homeDir)
   return api ? { projects: api.projects, organizationId: api.organizationId } : null
+}
+
+type AccountsApi = NonNullable<
+  Awaited<ReturnType<NonNullable<AccountsCommandDeps['resolveProjectApi']>>>
+>
+
+async function syncToApi(
+  api: AccountsApi,
+  options: { homeDir: string; machineId: string; salt: string; now: number }
+): Promise<void> {
+  await syncAccountsToApi({
+    ...options,
+    upsertAccount: async (input) =>
+      (
+        await api.projects.delivery.accounts.upsert(
+          api.organizationId,
+          input as never
+        )
+      ).data as never,
+    upsertInstance: async (input) =>
+      (
+        await api.projects.delivery.accounts.upsertInstance(
+          api.organizationId,
+          input as never
+        )
+      ).data as never,
+  })
+}
+
+function upsertServerAccount(
+  api: AccountsApi,
+  accountRef: string,
+  entry: LocalAccountEntry
+) {
+  return api.projects.delivery.accounts.upsert(api.organizationId, {
+    accountRef,
+    providerKey: entry.providerKey,
+    label: entry.label,
+    kind: entry.kind,
+    ...(entry.visibility ? { visibility: entry.visibility } : {}),
+    ...(entry.status ? { status: entry.status } : {}),
+    ...(entry.planLabel ? { planLabel: entry.planLabel } : {}),
+    ...(entry.renew ? { renew: entry.renew } : {}),
+    ...(entry.notes ? { notes: entry.notes } : {}),
+  } as never)
 }
 
 export async function commandAccounts(
@@ -254,19 +301,9 @@ export async function commandAccounts(
         if (resolved.accountRef) {
           const api = await getProjectApi(env.homeDir).catch(() => null)
           if (api) {
-            await api.projects.delivery.accounts
-              .upsert(api.organizationId, {
-                accountRef: resolved.accountRef,
-                providerKey: entry.providerKey,
-                label: entry.label,
-                kind: entry.kind,
-                ...(entry.visibility ? { visibility: entry.visibility } : {}),
-                ...(entry.status ? { status: entry.status } : {}),
-                ...(entry.planLabel ? { planLabel: entry.planLabel } : {}),
-                ...(entry.renew ? { renew: entry.renew } : {}),
-                ...(entry.notes ? { notes: entry.notes } : {}),
-              } as never)
-              .catch(() => null)
+            await upsertServerAccount(api, resolved.accountRef, entry).catch(
+              () => null
+            )
           }
         }
         if (json) {
@@ -401,25 +438,11 @@ export async function commandAccounts(
         if (salt && cred?.machineId) {
           const api = await getProjectApi(env.homeDir).catch(() => null)
           if (api) {
-            await syncAccountsToApi({
+            await syncToApi(api, {
               homeDir: env.homeDir,
               machineId: cred.machineId,
               salt,
               now: nowSeconds(),
-              upsertAccount: async (input) =>
-                (
-                  await api.projects.delivery.accounts.upsert(
-                    api.organizationId,
-                    input as never
-                  )
-                ).data as never,
-              upsertInstance: async (input) =>
-                (
-                  await api.projects.delivery.accounts.upsertInstance(
-                    api.organizationId,
-                    input as never
-                  )
-                ).data as never,
             }).catch(() => null)
           }
         }
@@ -440,6 +463,116 @@ export async function commandAccounts(
           )
         }
         return 0
+      }
+
+      case 'link': {
+        const accountKey = rest[0]?.startsWith('-') ? undefined : rest[0]
+        const linkFlag = flagValue(rest, '--link')
+        const parsed = z.uuid().safeParse(linkFlag)
+        if (!accountKey || (rest.includes('--link') && !parsed.success)) {
+          // TODO(guidance): help text saying that linking confirms both installs use the same sign-in, and to pass the printed link ID on the other machine.
+          out.log('Usage: eight76 accounts link <accountKey> [--link <linkId>] [--json]')
+          return 2
+        }
+        const config = await attachDetectedInstances(env)
+        const account = config.accounts[accountKey]
+        if (!account) {
+          out.log(
+            `Unknown account "${accountKey}". Add it first with eight76 accounts add or pass --provider.`
+          )
+          return 1
+        }
+        const requested = parsed.success ? parsed.data.toLowerCase() : undefined
+        if (
+          account.providerKey !== 'google' ||
+          account.kind !== 'subscription' ||
+          account.providerAccountId ||
+          account.accountRef ||
+          (account.linkId && requested && account.linkId !== requested)
+        ) {
+          out.log('The confirmed link requires an agy subscription without a provider ID or a conflicting account reference.')
+          return 2
+        }
+        const linkId = requested ?? account.linkId ?? randomUUID()
+        const linked = { ...account, linkId }
+        await upsertLocalAccount(env, linked)
+        const cred = await readMachineCredential(env.homeDir)
+        const salt = cred?.accountRefSalt ?? null
+        const resolved = await resolveAccountEntryRef({
+          homeDir: env.homeDir,
+          account: linked,
+          instance: Object.values(config.instances).find(
+            (item) => item.accountKey === accountKey
+          ),
+          salt,
+          machineId: cred?.machineId ?? null,
+        })
+        if (salt && cred?.machineId) {
+          const api = await getProjectApi(env.homeDir).catch(() => null)
+          if (api) {
+            await syncToApi(api, {
+              homeDir: env.homeDir,
+              machineId: cred.machineId,
+              salt,
+              now: nowSeconds(),
+            }).catch(() => null)
+          }
+        }
+        out.log(
+          json
+            ? JSON.stringify({ account: linked, linkId, accountRef: resolved.accountRef })
+            : `Link ID: ${linkId}`
+        )
+        return 0
+      }
+
+      case 'disable':
+      case 'enable': {
+        const accountKey = rest.find((arg) => !arg.startsWith('-'))
+        if (!accountKey) {
+          out.log(`Usage: eight76 accounts ${subcommand} <accountKey> [--json]`)
+          return 2
+        }
+        const config = await attachDetectedInstances(env)
+        const account = config.accounts[accountKey]
+        if (!account) {
+          out.log(
+            `Unknown account "${accountKey}". Add it first with eight76 accounts add or pass --provider.`
+          )
+          return 1
+        }
+        const status: AccountStatus = subcommand === 'disable' ? 'disabled' : 'active'
+        const entry = { ...account, status }
+        await upsertLocalAccount(env, entry)
+        const cred = await readMachineCredential(env.homeDir)
+        const resolved = await resolveAccountEntryRef({
+          homeDir: env.homeDir,
+          account: entry,
+          instance: Object.values(config.instances).find(
+            (item) => item.accountKey === accountKey
+          ),
+          salt: cred?.accountRefSalt ?? null,
+          machineId: cred?.machineId ?? null,
+        })
+        let synced = false
+        let failure: string | null = null
+        if (resolved.accountRef) {
+          const api = await getProjectApi(env.homeDir).catch(() => null)
+          if (api) {
+            const result = await upsertServerAccount(api, resolved.accountRef, entry)
+              .catch((error: unknown) => ({ data: null, error }))
+            synced = !result.error
+            failure = (result.error as { message?: string } | null)?.message ?? null
+          }
+        }
+        if (json) {
+          out.log(JSON.stringify({ account: entry, accountRef: resolved.accountRef, synced }))
+        } else {
+          // TODO(guidance): message for a status saved on this machine that has not reached the server.
+          out.log(`Account "${accountKey}" saved (status=${status}, synced=${synced}).`)
+          if (failure) out.log(failure)
+        }
+        return synced ? 0 : 1
       }
 
       case 'detect': {
@@ -482,32 +615,20 @@ export async function commandAccounts(
           if (salt && machineIdOpt) {
             const api = await getProjectApi(env.homeDir).catch(() => null)
             if (api) {
-              await syncAccountsToApi({
+              await syncToApi(api, {
                 homeDir: env.homeDir,
                 machineId: machineIdOpt,
                 salt,
                 now: nowSeconds(),
-                upsertAccount: async (input) =>
-                  (
-                    await api.projects.delivery.accounts.upsert(
-                      api.organizationId,
-                      input as never
-                    )
-                  ).data as never,
-                upsertInstance: async (input) =>
-                  (
-                    await api.projects.delivery.accounts.upsertInstance(
-                      api.organizationId,
-                      input as never
-                    )
-                  ).data as never,
               }).catch(() => null)
             }
           }
         }
 
         if (json) {
-          out.log(JSON.stringify({ proposed, applied: apply }, null, 2))
+          // The identity string only derives the reference; it is never printed.
+          const printable = proposed.map(({ hashIdentity: _identity, ...item }) => item)
+          out.log(JSON.stringify({ proposed: printable, applied: apply }, null, 2))
           return 0
         }
         if (proposed.length === 0) {

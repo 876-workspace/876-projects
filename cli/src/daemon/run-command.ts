@@ -30,10 +30,7 @@ import {
 
 import type { HostEnvironment } from '../env.js'
 import { catalogHarnessKey, type HarnessId } from '../harness.js'
-import {
-  forwardCodexMcpEnv,
-  TRUSTED_ACCESS_FLAGS,
-} from '../harnesses/command.js'
+import { forwardCodexMcpEnv } from '../harnesses/command.js'
 import {
   CHILD_SCOPED_VARS,
   MANAGED_TELEMETRY_VARS,
@@ -108,7 +105,6 @@ export type TapProvenance = 'stream' | 'transcript' | 'process'
 
 const TRANSCRIPT_HARNESSES = new Set<string>(['claude', 'codex'])
 
-export { TRUSTED_ACCESS_FLAGS }
 
 const HEADLESS_COMMAND_TOKENS = new Set([
   '-p',
@@ -344,10 +340,7 @@ export function buildInteractiveHarnessCommand(
       options.push('--variant', input.effort)
     }
   }
-  if (input.access === 'trusted') {
-    const flag = TRUSTED_ACCESS_FLAGS[input.harness]
-    if (flag) options.push(flag)
-  }
+  if (input.access === 'trusted') options.push(...profile.fullAccessFlags)
   const extraArgs = stripTapAndHeadlessArgs(input.extraArgs, profile)
   if (
     input.sessionId &&
