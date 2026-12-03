@@ -134,6 +134,12 @@ async function readKernelLog(sinceSeconds: number): Promise<string> {
   }
 }
 
+/** The last of what the harness printed, which is how a refused model shows up. */
+function noWorkOutput(tail: string | undefined): string {
+  const text = (tail ?? '').replace(/\s+/g, ' ').trim()
+  return text ? ` Last output: ${text.slice(-300)}` : ''
+}
+
 export function classifyExit(facts: ExitFacts): ExitClassification {
   if (facts.cause === 'dependency-failed')
     return {
@@ -228,8 +234,7 @@ export function classifyExit(facts: ExitFacts): ExitClassification {
       outcome: 'failed',
       runtimeStatus,
       endReason: 'no-work',
-      endDetail:
-        'Exited 0 without binding a session, recording activity, changing files or filing a report.',
+      endDetail: `Exited 0 without binding a session, recording activity, changing files or filing a report.${noWorkOutput(facts.outputTail)}`,
       endClass: 'crash',
       quota: null,
     }

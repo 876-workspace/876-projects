@@ -2259,6 +2259,9 @@ export async function end(
                 { pid: { not: null } },
               ],
             },
+            // A launch that never started a process has no owner to protect:
+            // it is cancelled here instead of waiting out the silence window.
+            { runtimeStatus: { not: 'pending' } },
           ],
           ...liveRuntimeBinding(cutoff),
         },

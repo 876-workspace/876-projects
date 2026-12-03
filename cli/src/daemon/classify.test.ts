@@ -136,6 +136,12 @@ describe('classifyExit', () => {
       endReason: 'no-work',
       endClass: 'crash',
     })
+    expect(
+      classifyExit({
+        ...noWork,
+        outputTail: 'Available models:\n  gemini-4-hydrogen-xhigh\n',
+      }).endDetail
+    ).toContain('Last output: Available models: gemini-4-hydrogen-xhigh')
     expect(classifyExit({ ...noWork, managed: false }).endReason).not.toBe(
       'no-work'
     )

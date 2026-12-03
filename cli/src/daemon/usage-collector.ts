@@ -221,6 +221,7 @@ export async function readHarnessUsage(
     machineId?: string
     t3Source?: T3UsageWindowSource
     fetch?: typeof fetch
+    accountModels?: (subject: { harness: string; env: Record<string, string> }, signal?: AbortSignal) => Promise<string[] | null>
   }
 ): Promise<UsageRead> {
   const label = subject.account ?? subject.accountRef
@@ -304,8 +305,11 @@ export async function readHarnessUsage(
     )
     if (result.timedOut) return failed
     if (result.exitCode !== 0) return failure(result)
-    const rows = readAgyUsage(result.stdout, ctx)
+    const accountModels = await deps.accountModels?.(subject, deps.signal).catch(() => null)
+    const rows = readAgyUsage(result.stdout, { ...ctx, ...(accountModels ? { accountModels } : {}) })
     if (rows.length) return read(rows)
+    // Every family was one the account cannot use: a verified empty reading.
+    if (accountModels?.length && readAgyUsage(result.stdout, ctx).length) return read([])
     try {
       const groups = JSON.parse(result.stdout).command?.data?.groups
       if (Array.isArray(groups) && groups.every((group) =>

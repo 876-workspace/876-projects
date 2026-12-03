@@ -332,6 +332,8 @@ export function readAgyUsage(
     buckets?: BucketMap
     observedAt: number
     confidence?: LimitConfidence
+    /** Models the account offers; a family none of them belongs to is left out. */
+    accountModels?: string[]
   }
 ): LedgerRow[] {
   let groups: Array<Record<string, unknown>> | undefined
@@ -351,6 +353,9 @@ export function readAgyUsage(
   if (!groups) return []
   const buckets = ctx.buckets ?? createBucketMap()
   const rows: LedgerRow[] = []
+  const usableBuckets = ctx.accountModels?.length
+    ? new Set(ctx.accountModels.map((model) => buckets.bucketOf('agy', model)))
+    : null
   for (const group of groups) {
     const name = typeof group.name === 'string' ? group.name : ''
     // A group names the models it shares; a model's bucket comes from the map.
@@ -372,6 +377,9 @@ export function readAgyUsage(
             ? buckets.bucketOf('agy', 'gemini-model')
             : slug(name))
       if (!bucket) continue
+      // A family the account has no model for is not usable: record nothing,
+      // so it never reads as available.
+      if (usableBuckets && !usableBuckets.has(bucket)) continue
       const fraction = entry.remaining_fraction
       if (
         entry.disabled === true ||

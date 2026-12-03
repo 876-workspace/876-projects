@@ -97,6 +97,13 @@ describe('usage-readers', () => {
       },
       usage: { input_tokens: 0, output_tokens: 0 },
     })
+    const hydrogenOnly = readAgyUsage(livePayload, {
+      accountRef: 'agy4',
+      observedAt: 2000,
+      accountModels: ['gemini-4-hydrogen-xhigh'],
+    })
+    expect(hydrogenOnly.filter((row) => row.bucket === 'claude')).toEqual([])
+    expect(hydrogenOnly.filter((row) => row.bucket === 'gemini').every((row) => row.state === 'available')).toBe(true)
     const rows = readAgyUsage(livePayload, { accountRef: 'agy-live', observedAt: 2000 })
     expect(rows).toEqual([
       expect.objectContaining({

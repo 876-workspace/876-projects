@@ -8,6 +8,7 @@ import { resolveProfileAccount } from './accounts.js'
 import { createBucketMap, readBucketOverrides, type BucketMap } from './buckets.js'
 import { isRouteSuspended, type LaunchProfileEntry } from './profiles.js'
 import { bucketStatus, normalizeLedgerRow, UsageLedger } from './usage-ledger.js'
+import type { HarnessId } from '../harness.js'
 import { readMachineCredential } from './machine-monitor.js'
 import { readHarnessUsage, spawnRunner, type RunCommand } from './usage-collector.js'
 import type { T3UsageWindowSource } from './usage-readers.js'
@@ -44,6 +45,8 @@ export type UsageReaderDeps = {
   t3Source?: T3UsageWindowSource
   fetch?: typeof fetch
   reader?: typeof readHarnessUsage
+  /** The models the account itself offers, so a quota family it cannot use is not shown as available. */
+  accountModels?: (subject: { harness: string; env: Record<string, string> }, signal?: AbortSignal) => Promise<string[] | null>
   /**
    * Asks the server which of these accounts this machine may read now (D02).
    * Returns null when the server cannot be asked; the machine then reads them itself.
@@ -190,8 +193,18 @@ export function createUsageDependencies(input: {
           return result.data ? new Set(result.data.granted) : null
         }
       : undefined
+  const accountModels: UsageReaderDeps['accountModels'] = async (subject, signal) => {
+    // Loaded here because preflight imports this module.
+    const { getHarnessModelListingProbe, parseModelsOutput } = await import('./preflight.js')
+    const probe = getHarnessModelListingProbe(subject.harness as HarnessId)
+    if (!probe) return null
+    const result = await run(probe.command, { env: subject.env, timeoutMs: 10_000, signal })
+    if (result.timedOut || result.exitCode !== 0) return null
+    const models = parseModelsOutput(result.stdout, probe.parser)
+    return models.length ? models : null
+  }
   return {
-    host, run, ledger, lease,
+    host, run, ledger, lease, accountModels,
     buckets: createBucketMap(readBucketOverrides(host.homeDir)),
     machineId: input.machineId,
     t3Source: input.t3Source,

@@ -896,7 +896,8 @@ if (args.includes('gpt-5.4')) {
       (op) =>
         op.kind === 'runtime-update' &&
         (op.body.runtimeStatus === 'startup_failed' ||
-          op.body.runtimeStatus === 'exited')
+          op.body.runtimeStatus === 'exited') &&
+        op.body.endReason === 'crashed'
     )
     expect(terminalUpdate?.body).toMatchObject({
       endReason: 'crashed',

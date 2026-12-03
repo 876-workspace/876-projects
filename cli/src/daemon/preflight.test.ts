@@ -168,6 +168,7 @@ describe('runPreflight', () => {
       now,
       probes: {
         probeVersion: async () => '1.0.0',
+        listModels: async () => ['gemini-3.8-flash-high'],
         probeMcp: async () => null,
       },
     })
@@ -366,10 +367,11 @@ describe('runPreflight', () => {
     expect(recovered.ok).toBe(true)
   })
 
-  it('allows an unknown model to launch with a warning and returns the model as typed', async () => {
+  it('refuses an agy model the account does not list and names the models it offers', async () => {
     const profile: LaunchProfileEntry = {
       harness: 'agy',
-      model: 'brand-new-unreleased-model',
+      account: 'agy4',
+      model: 'gemini-4-neon-high',
     }
     const result = await runPreflight({
       profile,
@@ -377,17 +379,56 @@ describe('runPreflight', () => {
       env: host,
       probes: {
         probeVersion: async () => '1.0.0',
-        listModels: async () => [
-          'gemini-3.8-flash-high',
-          'gemini-4-argon-high',
-        ],
+        listModels: async () => ['gemini-4-hydrogen-xhigh'],
+        probeMcp: async () => null,
+      },
+    })
+    expect(result.ok).toBe(false)
+    expect(result.code).toBe('invalid-model')
+    expect(result.message).toContain('"gemini-4-neon-high" is not available to the agy4 account')
+    expect(result.message).toContain('gemini-4-hydrogen-xhigh')
+
+    const served = await runPreflight({
+      profile: { ...profile, model: 'gemini-4-hydrogen-xhigh' },
+      cwd: tempDir,
+      env: host,
+      probes: {
+        probeVersion: async () => '1.0.0',
+        listModels: async () => ['gemini-4-hydrogen-xhigh'],
+        probeMcp: async () => null,
+      },
+    })
+    expect(served.ok).toBe(true)
+  })
+
+  it('refuses an unavailable model on a usage-only check too', async () => {
+    const result = await runPreflight({
+      profile: { harness: 'agy', account: 'agy4', model: 'gemini-4-neon-high' },
+      cwd: tempDir,
+      env: host,
+      usageOnly: true,
+      probes: {
+        probeVersion: async () => '1.0.0',
+        listModels: async () => ['gemini-4-hydrogen-xhigh'],
+      },
+    })
+    expect(result).toMatchObject({ ok: false, code: 'invalid-model' })
+  })
+
+  it('still launches an unknown model on a harness whose listing is not account-specific, with a warning', async () => {
+    const result = await runPreflight({
+      profile: { harness: 'codex', model: 'brand-new-unreleased-model' },
+      cwd: tempDir,
+      env: host,
+      probes: {
+        probeVersion: async () => '1.0.0',
+        listModels: async () => ['gpt-6.2-sol'],
         probeMcp: async () => null,
       },
     })
     expect(result.ok).toBe(true)
-    expect(result.code).toBeUndefined()
     expect(result.warning).toContain(
-      'model "brand-new-unreleased-model" is not in the known models for agy'
+      'model "brand-new-unreleased-model" is not in the known models for codex'
     )
     expect(result.warning).toContain('launching anyway')
 

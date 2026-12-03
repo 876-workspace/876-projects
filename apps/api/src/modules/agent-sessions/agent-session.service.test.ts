@@ -1362,6 +1362,25 @@ Without Projects access, return report for orchestrator to save, then:
     )
     expect(tx.run.update).not.toHaveBeenCalled()
   })
+  it('does not treat a pending launch with no process as an owned execution', async () => {
+    rows.push(row())
+    tx.executionRuntimeBinding.findFirst.mockResolvedValueOnce(null)
+    const result = await service.end('org', 'root', {
+      outcome: 'cancelled',
+      summary: 'Cancel',
+      onlyUnowned: true,
+    })
+    expect(result.data?.outcome).toBe('cancelled')
+    expect(tx.executionRuntimeBinding.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          AND: expect.arrayContaining([
+            { runtimeStatus: { not: 'pending' } },
+          ]),
+        }),
+      })
+    )
+  })
   it('refuses to cancel an execution named by a fresh observed process', async () => {
     rows.push(row())
     tx.executionRuntimeBinding.findFirst.mockResolvedValueOnce(null)

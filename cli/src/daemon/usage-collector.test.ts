@@ -146,6 +146,14 @@ describe('turn-free usage readers', () => {
       { env: subject.env, timeoutMs: 30_000, signal: undefined })
   })
 
+  it('records no agy quota family the account has no model for', async () => {
+    vi.mocked(deps.run).mockResolvedValue(output(await fixture('agy.json')))
+    expect(await readHarnessUsage(subject, {
+      ...deps,
+      accountModels: async () => ['gemini-4-hydrogen-xhigh'],
+    })).toEqual({ status: 'read', rows: [] })
+  })
+
   it('reads openrouter key/credits windows when apiKeyEnv is configured and never spends a probe', async () => {
     const fetchMock = vi.fn(async (url: string | URL | Request) => {
       const target = String(url)

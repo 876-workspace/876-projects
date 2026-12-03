@@ -733,6 +733,8 @@ interface ModelCacheRecord {
   harnessVersion?: string | null
   loginFingerprint?: string | null
   models?: string[]
+  /** Models the account itself listed, without catalog entries. */
+  accountModels?: string[]
   launchedModels?: string[]
 }
 
@@ -741,6 +743,10 @@ export interface ResolveHarnessModelsOptions {
   expectedModel?: string
   harnessVersion?: string | null
   probeVersion?: ProbeVersionFn
+  /** Set when the caller needs the models the account itself lists, without catalog entries. */
+  requireAccountListing?: boolean
+  /** Receives the models the account lists, or null when no listing was available. */
+  report?: { accountModels?: string[] | null }
 }
 
 async function probeHarnessModels(
@@ -870,9 +876,12 @@ export async function resolveHarnessModels(
     const accountMatches =
       !cachedData.account || cachedData.account === accountKey
 
+    const hasAccountListing =
+      !options.requireAccountListing || Array.isArray(cachedData.accountModels)
     if (
       hasFreshTtl &&
       hasModels &&
+      hasAccountListing &&
       versionMatches &&
       loginMatches &&
       harnessMatches &&
@@ -887,6 +896,11 @@ export async function resolveHarnessModels(
           ...getCatalogModelsForHarness(harnessId),
         ])
       )
+      if (options.report) {
+        options.report.accountModels = Array.isArray(cachedData.accountModels)
+          ? cachedData.accountModels
+          : null
+      }
       if (!options.expectedModel) {
         return merged
       }
@@ -932,6 +946,10 @@ export async function resolveHarnessModels(
   }
 
   const models = new Set<string>()
+  if (options.report) {
+    options.report.accountModels =
+      discovered && discovered.length > 0 ? [...discovered] : null
+  }
   let probeDiscoveredCount = 0
   if (discovered) {
     for (const m of discovered) {
@@ -979,6 +997,9 @@ export async function resolveHarnessModels(
             harnessVersion: versionForWrite,
             loginFingerprint,
             models: modelList,
+            ...(discovered && discovered.length > 0
+              ? { accountModels: [...discovered] }
+              : {}),
             ...(preservedLaunched.length > 0
               ? { launchedModels: preservedLaunched }
               : {}),
@@ -1165,6 +1186,8 @@ export async function validateHarnessModel(options: {
   profileEnv?: Record<string, string>
   harnessVersion?: string | null
   probeVersion?: ProbeVersionFn
+  /** Refuse a model the account's own listing does not contain, instead of warning. */
+  refuseUnavailable?: boolean
   listModels?: (
     harnessId: HarnessId,
     account?: string
@@ -1191,6 +1214,7 @@ export async function validateHarnessModel(options: {
     }
   }
   const resolvedModel = resolveHarnessModelAlias(options.harness, trimmed)
+  const report: { accountModels?: string[] | null } = {}
   const availableModels = await resolveHarnessModels(
     options.harness,
     options.account,
@@ -1199,6 +1223,9 @@ export async function validateHarnessModel(options: {
     options.profileEnv ?? {},
     {
       expectedModel: resolvedModel,
+      ...(options.refuseUnavailable
+        ? { requireAccountListing: true, report }
+        : {}),
       ...(options.harnessVersion !== undefined
         ? { harnessVersion: options.harnessVersion }
         : {}),
@@ -1213,6 +1240,26 @@ export async function validateHarnessModel(options: {
       return lower === resolvedLower || lower === trimmedLower
     })
   )
+  if (options.refuseUnavailable) {
+    const accountModels = report.accountModels
+    const accountHas = accountModels?.some((m) => {
+      const lower = m.toLowerCase()
+      return lower === resolvedLower || lower === trimmedLower
+    })
+    if (accountModels && accountModels.length > 0 && !accountHas) {
+      return {
+        ok: false,
+        code: 'invalid-model',
+        message: `Model "${trimmed}" is not available to the ${options.account ?? options.harness} account for ${options.harness}. The account offers: ${accountModels.join(', ')}. Pick a profile whose model the account offers, or fix the profile.`,
+        details: {
+          harness: options.harness,
+          model: trimmed,
+          ...(options.account ? { account: options.account } : {}),
+          available: accountModels,
+        },
+      }
+    }
+  }
   if (!matches) {
     const knownText =
       availableModels && availableModels.length > 0
@@ -1386,6 +1433,7 @@ export async function runPreflight(
         account: profile.account,
         host,
         profileEnv: profile.env ?? {},
+        refuseUnavailable: profile.harness === 'agy',
         listModels: probes.listModels,
         probeVersion: probes.probeVersion,
       })
@@ -1573,6 +1621,7 @@ export async function runPreflight(
     host,
     profileEnv: profile.env ?? {},
     harnessVersion,
+    refuseUnavailable: profile.harness === 'agy',
     listModels: probes.listModels,
   })
   if (!modelCheck.ok) {
