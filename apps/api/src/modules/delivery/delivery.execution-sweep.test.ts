@@ -4,6 +4,7 @@ import {
   ORPHAN_SILENCE_SECONDS,
   endClosedRunExecutions,
   endOrphanExecutions,
+  endSessionDescendants,
 } from './delivery.execution-sweep.js'
 
 function tx(
@@ -95,6 +96,27 @@ describe('execution sweep', () => {
     expect(update).toHaveBeenCalledWith(expect.objectContaining({
       where: expect.objectContaining({ runId: 'run' }),
     }))
+  })
+
+  it('ends only the open descendants of one session, never its Run (PROJ-261)', async () => {
+    const { client, update, findMany } = tx(['child'])
+    expect(await endSessionDescendants(client, 'tenant', 5_000n, 'orch')).toEqual(['child'])
+    expect(findMany.mock.calls[0]![0]).toMatchObject({
+      where: { tenantId: 'tenant', parentExecutionId: { in: ['orch'] } },
+    })
+    const write = update.mock.calls[0]![0] as { where: Record<string, unknown> }
+    expect(write.where).toMatchObject({
+      finishedAt: null,
+      sessionOutcome: null,
+      id: { in: ['child'] },
+    })
+    expect(write.where).not.toHaveProperty('runId')
+  })
+
+  it('ends nothing when the session has no workers', async () => {
+    const { client, update } = tx([])
+    expect(await endSessionDescendants(client, 'tenant', 5_000n, 'orch')).toEqual([])
+    expect(update).not.toHaveBeenCalled()
   })
 
   it('ends an execution nothing owns after 15 minutes as lost, with no report', async () => {

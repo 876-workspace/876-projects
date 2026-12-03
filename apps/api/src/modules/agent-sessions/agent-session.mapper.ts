@@ -873,19 +873,15 @@ export function sessionTree(
       runRoots.set(row.runId, row)
   }
   const rootIds = new Set<string>([...runRoots.values()].map((row) => row.id))
-  // The standing no-Issue Run holds every unplanned harness session on the
-  // project, each started by a different orchestrator. Its sessions share a
-  // Run, never a root: each one is its own root and owns only its own workers.
-  const onStandingRun = (row: SessionRow) =>
-    (row.run.issue as { creatorActorId?: string | null } | undefined)
-      ?.creatorActorId === UNPLANNED_ACTOR_ID
+  // Every top-level session is its own root, on the standing no-Issue Run and
+  // on a real Issue alike: sessions share a Run, never a root. A dead oldest
+  // session therefore never hides a live one, and ending one session leaves
+  // the others and their workers in place.
   for (const row of ordered) {
     if (
       !row.parentExecutionId &&
       row.delegationDepth === 0 &&
-      runRoots.has(row.runId) &&
-      runRoots.get(row.runId)!.id !== row.id &&
-      (onStandingRun(row) || !isLiveRow(row))
+      runRoots.has(row.runId)
     ) {
       rootIds.add(row.id)
     }

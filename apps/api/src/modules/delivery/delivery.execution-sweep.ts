@@ -184,6 +184,39 @@ export async function endClosedRunExecutions(
 }
 
 /**
+ * Ends the open descendants of one session, at every depth, and nothing else.
+ * Ending a session never ends another live session that shares its Run.
+ */
+export async function endSessionDescendants(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  timestamp: bigint,
+  sessionId: string
+): Promise<string[]> {
+  const descendants: string[] = []
+  const seen = new Set([sessionId])
+  let frontier = [sessionId]
+  while (frontier.length) {
+    const children = await tx.execution.findMany({
+      where: { tenantId, parentExecutionId: { in: frontier } },
+      select: { id: true },
+    })
+    frontier = children.map((child) => child.id).filter((id) => !seen.has(id))
+    for (const id of frontier) seen.add(id)
+    descendants.push(...frontier)
+  }
+  if (!descendants.length) return []
+  return endAll(
+    tx,
+    tenantId,
+    { tenantId, ...open, id: { in: descendants } },
+    timestamp,
+    'Auto-ended because its parent session ended.',
+    formatEndReason('auto-ended', 'The parent session ended while this was still open.')
+  )
+}
+
+/**
  * Ends executions no process owns. A session with no live runtime binding,
  * or an observed (local) binding whose heartbeat stopped, and no server
  * activity for 15 minutes is lost. Daemon-owned bindings keep their own lost

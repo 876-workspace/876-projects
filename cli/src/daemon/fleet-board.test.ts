@@ -127,7 +127,7 @@ describe('eight76 fleet board', () => {
     expect(parsed.machines[0]!.orchestrators).toHaveLength(2)
   })
 
-  it('displays (no issue) when an orchestrator or request has no real Issue identifier', () => {
+  it('displays no Issue yet when an orchestrator or request has no real Issue identifier', () => {
     const unplannedBoard: ExecutionBoard = {
       machines: [
         {
@@ -158,7 +158,7 @@ describe('eight76 fleet board', () => {
       ],
     }
     const text = formatExecutionBoard(unplannedBoard)
-    expect(text).toContain('(no issue)')
+    expect(text).toContain('no Issue yet')
     expect(text).not.toContain('iss_inv235')
   })
 })

@@ -2107,8 +2107,21 @@ export async function update(
           tenantId,
           [id, ...movedChildIds],
           'moved',
-          timestamp
+          timestamp,
+          moved.issueId
         )
+        // A claim the session already holds on the target (a defect it just
+        // claimed or created) stays, with its scope, on the target's Run.
+        if (typeof tx.issueClaim?.updateMany === 'function')
+          await tx.issueClaim.updateMany({
+            where: {
+              tenantId,
+              executionId: { in: [id, ...movedChildIds] },
+              issueId: moved.issueId,
+              releasedAt: null,
+            },
+            data: { runId: moved.runId, updatedAt: timestamp },
+          })
       }
       if (input.issueKey || reboundFromTaskIssue) {
         await claimIssue(tx, {
@@ -2166,6 +2179,35 @@ export async function update(
     return mapped(tx, tenantId, id, moved?.runId ?? row.runId)
   })
 }
+/**
+ * A top-level session still on the standing no-Issue bucket moves to the real
+ * Issue it just claimed or created. Any other session is left as it is.
+ */
+export async function moveBucketSessionToIssue(
+  organizationId: string,
+  sessionId: string,
+  issueKey: string,
+  actorUserId?: string | null
+): Promise<boolean> {
+  const candidate = await execute(organizationId, async (tx, tenantId) => {
+    const row = await lockedSession(tx, tenantId, sessionId)
+    return (
+      !row.parentExecutionId &&
+      !row.briefId &&
+      !row.finishedAt &&
+      (await onStandingIssue(tx, tenantId, row))
+    )
+  })
+  if (candidate.error !== null || !candidate.data) return false
+  const result = await update(
+    organizationId,
+    sessionId,
+    { issueKey, join: true },
+    { actorUserId }
+  )
+  return result.error === null
+}
+
 export async function end(
   organizationId: string,
   id: string,
@@ -2315,7 +2357,18 @@ export async function end(
               select: { id: true },
             })
           : null
-      if (!standing && !otherLiveRoot) {
+      if (standing || otherLiveRoot) {
+        // The Run stays open for the other live sessions; only this session's
+        // own workers end with it.
+        const endedChildren = await repository.endSessionDescendants(
+          tx,
+          tenantId,
+          timestamp,
+          id
+        )
+        await releaseForExecutions(tx, tenantId, endedChildren, 'ended', timestamp)
+        closedRunExecutions = endedChildren
+      } else {
         await tx.run.update({
           where: { id: row.runId },
           data: {

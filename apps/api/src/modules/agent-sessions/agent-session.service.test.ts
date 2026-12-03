@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   reconcile: vi.fn(),
   reconcileOrphans: vi.fn(),
   endClosedRunExecutions: vi.fn(),
+  endSessionDescendants: vi.fn(),
   findOpenByNativeRef: vi.fn(),
   replaceWorkers: vi.fn(),
   diagnoseInvalidWorkers: vi.fn(),
@@ -75,6 +76,7 @@ vi.mock('./agent-session.repository.js', () => ({
   reconcile: mocks.reconcile,
   reconcileOrphans: mocks.reconcileOrphans,
   endClosedRunExecutions: mocks.endClosedRunExecutions,
+  endSessionDescendants: mocks.endSessionDescendants,
   findOpenByNativeRef: mocks.findOpenByNativeRef,
   replaceTaskWorkers: mocks.replaceWorkers,
   diagnoseInvalidTaskWorkers: mocks.diagnoseInvalidWorkers,
@@ -222,6 +224,7 @@ const tx = {
   workflowState: { findFirst: vi.fn() },
   workItemType: { findFirst: vi.fn() },
   run: { update: vi.fn() },
+  issueClaim: { updateMany: vi.fn() },
   execution: { update: vi.fn() },
   machine: { findMany: vi.fn(), findUnique: vi.fn() },
   executionRuntimeBinding: {
@@ -253,6 +256,7 @@ beforeEach(() => {
   mocks.reconcile.mockResolvedValue([])
   mocks.reconcileOrphans.mockResolvedValue([])
   mocks.endClosedRunExecutions.mockResolvedValue([])
+  mocks.endSessionDescendants.mockResolvedValue([])
   tx.machine.findMany.mockResolvedValue([])
   tx.machine.findUnique.mockImplementation(async ({ where }) => ({ id: where.tenantId_id.id }))
   // The same rule the repository query applies: newest open row for the ref.
@@ -1357,6 +1361,21 @@ Without Projects access, return report for orchestrator to save, then:
     ).toHaveLength(1)
     expect((await service.retrieve('org', 'child')).data?.rootId).toBe('live')
   })
+  it('lists every live top-level session of one Run even when the oldest one ended (PROJ-261)', async () => {
+    rows.push(
+      row('dead-oldest', {
+        startedAt: 1n,
+        finishedAt: timestamp,
+        sessionOutcome: 'cancelled',
+      }),
+      row('live-a', { startedAt: 2n }),
+      row('live-b', { startedAt: 3n }),
+      row('worker-b', { parentExecutionId: 'live-b', delegationDepth: 1 })
+    )
+    const listed = (await service.list('org')).data?.sessions ?? []
+    expect(listed.map((session) => session.id).sort()).toEqual(['live-a', 'live-b'])
+    expect(listed.find((session) => session.id === 'live-b')!.children).toHaveLength(1)
+  })
   it('does not retain ended or lost roots because their workers are live', async () => {
     rows.push(
       row('ended', { finishedAt: timestamp, sessionOutcome: 'completed' }),
@@ -1403,19 +1422,27 @@ Without Projects access, return report for orchestrator to save, then:
       ],
       Number(timestamp) * 1000
     )
-    // Equal start timestamps use ids deterministically; choose the explicit root.
-    expect(sessions).toHaveLength(1)
-    expect(sessions[0]?.id).toBe('duplicate-root')
-    expect(sessions[0]?.children?.map((child) => child.id).sort()).toEqual([
-      'cycle-a',
-      'cycle-b',
-      'orphan',
+    // Every live top-level session is its own root. Equal start timestamps use
+    // ids deterministically for the Run root that repairs missing parents.
+    expect(sessions.map((session) => session.id).sort()).toEqual([
+      'duplicate-root',
       'root',
-      'unlinked',
     ])
+    const byId = new Map(sessions.map((session) => [session.id, session]))
     expect(
-      sessions[0]?.children?.every((child) => child.rootId === 'duplicate-root')
+      byId
+        .get('duplicate-root')!
+        .children?.map((child) => child.id)
+        .sort()
+    ).toEqual(['cycle-a', 'cycle-b', 'orphan', 'unlinked'])
+    expect(
+      byId.get('duplicate-root')!.children?.every(
+        (child) => child.rootId === 'duplicate-root'
+      )
     ).toBe(true)
+    expect(byId.get('root')!.children?.map((child) => child.id)).toEqual([
+      'cross-run',
+    ])
   })
   it('keeps deep fan-out under one root and never surfaces a worker-only Run', () => {
     const sessions = sessionTree([
@@ -2626,6 +2653,65 @@ describe('moving a no-Issue bucket session to a real Issue (PROJ-243)', () => {
       ...extra,
     })
 
+  it('moves a bucket session to the Issue it claimed or created, keeping that claim (PROJ-261)', async () => {
+    rows.push(standingRow('orch-claim'))
+    mocks.startLookups.mockResolvedValue({
+      project: { id: 'project-proj' },
+      goal: null,
+      issue: { id: 'issue-defect', creatorActorId: 'agent_x' },
+      state: null,
+      type: null,
+    })
+    mocks.findOpenRunByIssue.mockResolvedValue({
+      id: 'run-defect',
+      status: 'implementing',
+      startedAt: 1n,
+    })
+    tx.execution.update.mockImplementation(({ where, data }) => {
+      const target = rows.find((entry) => entry.id === where.id)!
+      Object.assign(
+        target,
+        Object.fromEntries(
+          Object.entries(data).filter(([, value]) => value !== undefined)
+        )
+      )
+      if (data.runId === 'run-defect') {
+        target.run = {
+          ...target.run,
+          id: 'run-defect',
+          projectId: 'project-proj',
+          issueId: 'issue-defect',
+          issue: {
+            id: 'issue-defect',
+            identifier: 'PROJ-300',
+            goalId: null,
+            creatorActorId: 'agent_x',
+          },
+        } as SessionRow['run']
+      }
+      return target
+    })
+    expect(
+      await service.moveBucketSessionToIssue('org', 'orch-claim', 'PROJ-300', 'usr_1')
+    ).toBe(true)
+    const claims = await import('../issue-claims/index.js')
+    expect(claims.releaseForExecutions).toHaveBeenCalledWith(
+      tx,
+      'tenant',
+      ['orch-claim'],
+      'moved',
+      expect.any(BigInt),
+      'issue-defect'
+    )
+    expect(tx.issueClaim.updateMany).toHaveBeenCalledWith({
+      where: expect.objectContaining({
+        executionId: { in: ['orch-claim'] },
+        issueId: 'issue-defect',
+      }),
+      data: expect.objectContaining({ runId: 'run-defect' }),
+    })
+  })
+
   it('moves a standing-bucket session to a real Issue via update so later children follow its new Run', async () => {
     const orch = standingRow('orch-bucket', {
       assignedTasks: [
@@ -2719,7 +2805,8 @@ describe('moving a no-Issue bucket session to a real Issue (PROJ-243)', () => {
       'tenant',
       ['orch-bucket'],
       'moved',
-      expect.any(BigInt)
+      expect.any(BigInt),
+      'issue-proj-243'
     )
     expect(claims.claimIssue).toHaveBeenCalledWith(
       tx,
@@ -3019,6 +3106,68 @@ describe('moving a no-Issue bucket session to a real Issue (PROJ-243)', () => {
     }
   })
 
+  it('ends only its own workers when another live session shares the Run (PROJ-261)', async () => {
+    rows.push(
+      row('orch-1', { runId: 'shared-run' }),
+      row('orch-2', { runId: 'shared-run' })
+    )
+    mocks.endSessionDescendants.mockResolvedValueOnce(['worker-1'])
+    ;(
+      tx.execution as unknown as { findFirst?: ReturnType<typeof vi.fn> }
+    ).findFirst = vi.fn().mockResolvedValueOnce({ id: 'orch-2' })
+    try {
+      const res = await service.end('org', 'orch-1', {
+        outcome: 'completed',
+        summary: 'First finished',
+      })
+      expect(res.error).toBeNull()
+      expect(mocks.endSessionDescendants).toHaveBeenCalledWith(
+        tx,
+        'tenant',
+        expect.any(BigInt),
+        'orch-1'
+      )
+      const claims = await import('../issue-claims/index.js')
+      expect(claims.releaseForExecutions).toHaveBeenCalledWith(
+        tx,
+        'tenant',
+        ['worker-1'],
+        'ended',
+        expect.any(BigInt)
+      )
+      expect(tx.run.update).not.toHaveBeenCalled()
+      expect(mocks.endClosedRunExecutions).not.toHaveBeenCalled()
+    } finally {
+      delete (tx.execution as unknown as { findFirst?: unknown }).findFirst
+    }
+  })
+
+  it('completes the Run only when no other live session remains (PROJ-261)', async () => {
+    rows.push(row('only', { runId: 'solo-run' }))
+    ;(
+      tx.execution as unknown as { findFirst?: ReturnType<typeof vi.fn> }
+    ).findFirst = vi.fn().mockResolvedValueOnce(null)
+    try {
+      const res = await service.end('org', 'only', {
+        outcome: 'completed',
+        summary: 'Done',
+      })
+      expect(res.error).toBeNull()
+      expect(tx.run.update).toHaveBeenCalled()
+      expect(mocks.endClosedRunExecutions).toHaveBeenCalled()
+      expect(mocks.endSessionDescendants).not.toHaveBeenCalled()
+    } finally {
+      delete (tx.execution as unknown as { findFirst?: unknown }).findFirst
+    }
+  })
+
+  it('leaves a session on a real Issue where it is when asked to leave the bucket (PROJ-261)', async () => {
+    rows.push(row('real-root'))
+    expect(
+      await service.moveBucketSessionToIssue('org', 'real-root', 'PROJ-1')
+    ).toBe(false)
+  })
+
   it('rebinds an unplanned root session and its open in-process sub-agents off the standing bucket when tasks carry a real issueId', async () => {
     const standingRun = {
       ...row().run,
@@ -3122,7 +3271,8 @@ describe('moving a no-Issue bucket session to a real Issue (PROJ-243)', () => {
         'tenant',
         ['root-standing', 'sub-open'],
         'moved',
-        timestamp
+        timestamp,
+        'iss_real_252'
       )
       expect(claims.claimIssue).toHaveBeenCalledWith(
         tx,

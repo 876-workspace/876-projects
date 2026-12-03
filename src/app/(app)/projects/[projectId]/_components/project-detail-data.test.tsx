@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   listUpdates: vi.fn(),
   listPins: vi.fn(),
   listIssues: vi.fn(),
+  listClaims: vi.fn(),
   listFields: vi.fn(),
   listFollowers: vi.fn(),
   memberLabels: vi.fn(),
@@ -25,6 +26,7 @@ vi.mock('@/lib/clients/projects', () => ({
     statusUpdates: { list: mocks.listUpdates },
     resourcePins: { list: mocks.listPins },
     issues: { list: mocks.listIssues },
+    agentSessions: { claims: mocks.listClaims },
     projectCustomFields: { list: mocks.listFields },
     followers: { list: mocks.listFollowers },
   },
@@ -51,10 +53,12 @@ vi.mock('@/features/projects/overview/project-overview', () => ({
     project: { name: string }
     canEdit: boolean
     drafts: unknown[]
+    activeIssues: { identifier: string }[]
   }) => (
     <div>
       Overview {props.project.name} edit={String(props.canEdit)} drafts=
-      {props.drafts.length}
+      {props.drafts.length} active=
+      {props.activeIssues.map((issue) => issue.identifier).join(',')}
     </div>
   ),
 }))
@@ -160,6 +164,7 @@ describe('ProjectDetailData', () => {
       data: { data: ISSUES, total_count: 2, has_more: false },
       error: null,
     })
+    mocks.listClaims.mockResolvedValue({ data: { claims: [] }, error: null })
     mocks.listFields.mockResolvedValue({ data: { data: [] }, error: null })
     mocks.memberLabels.mockResolvedValue({ labels: {}, error: null })
   })
@@ -170,6 +175,37 @@ describe('ProjectDetailData', () => {
     expect(markup).toContain('Work breakdown')
     expect(markup).toContain('Attachments')
     expect(markup).toContain('Project tabs')
+  })
+
+  it('lists only Issues with a live session or a genuine in-progress status as active work', async () => {
+    const issue = (id: string, status: string, extra = {}) => ({
+      ...ISSUES[0]!,
+      id,
+      identifier: id.toUpperCase(),
+      status,
+      ...extra,
+    })
+    mocks.listIssues.mockResolvedValue({
+      data: {
+        data: [
+          issue('working', 'in-progress'),
+          issue('claimed', 'in-review'),
+          issue('waiting', 'in-review'),
+          issue('queued', 'todo'),
+          issue('bucket', 'in-progress', {
+            creatorActorId: 'agent-sessions:standing',
+          }),
+        ],
+        total_count: 5,
+        has_more: false,
+      },
+      error: null,
+    })
+    mocks.listClaims.mockResolvedValue({
+      data: { claims: [{ issueId: 'claimed' }, { issueId: 'bucket' }] },
+      error: null,
+    })
+    expect(await render(true)).toContain('active=WORKING,CLAIMED')
   })
 
   it('loads agent drafts only for viewers who can edit', async () => {

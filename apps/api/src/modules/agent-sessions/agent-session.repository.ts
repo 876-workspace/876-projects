@@ -12,6 +12,7 @@ import { expirePendingAccessRequests } from '../delivery/index.js'
 import { produceChildLostNotice } from '../delivery/delivery.notice-service.js'
 import {
   endClosedRunExecutions,
+  endSessionDescendants,
   endOrphanExecutions,
 } from '../delivery/delivery.execution-sweep.js'
 
@@ -820,7 +821,7 @@ export async function reconcileOrphans(
     ...(await endOrphanExecutions(tx, tenantId, timestamp, observed)),
   ]
 }
-export { endClosedRunExecutions }
+export { endClosedRunExecutions, endSessionDescendants }
 export async function touch(tenantId: string, id: string) {
   const timestamp = BigInt(Math.floor(Date.now() / 1000))
   await prisma.execution.updateMany({

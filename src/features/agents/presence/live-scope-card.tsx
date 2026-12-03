@@ -188,6 +188,8 @@ export function LiveScopeCard({
             <span className="text-fg shrink-0 font-mono font-medium">
               {model.issueKey}
             </span>
+          ) : model.unplanned ? (
+            <span className="text-fg-muted shrink-0">No Issue yet</span>
           ) : null}
           {model.projectName ? (
             <span
