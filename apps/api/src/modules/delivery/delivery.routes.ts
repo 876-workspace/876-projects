@@ -72,6 +72,11 @@ export function createDeliveryRouter(): Router {
     machineOperator,
     executionRequests.board
   )
+  router.get(
+    '/delivery/execution-requests/queue',
+    machineOperator,
+    executionRequests.queue
+  )
   router.post(
     '/delivery/execution-requests/:key/cancel',
     machineOperator,

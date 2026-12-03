@@ -1,3 +1,4 @@
+import { failureMessageMatcher } from '@876/projects/ai-catalog/seed'
 import type { AgentEndReason } from '@876/projects/agent-end-reason'
 import {
   sanitizeActivityText,
@@ -127,17 +128,20 @@ export type WorkerEndInput = {
   outputTail: string
 }
 
+/** Quota, rate-limit and sign-in wording comes from the AI catalog. */
+function failureMatchers(harness?: string) {
+  const catalog = failureMessageMatcher(harness)
+  return {
+    usageLimit: catalog.matching(['quota', 'rate-limit']),
+    auth: catalog.matching(['auth']),
+  }
+}
+const ALL_FAILURES = failureMatchers()
+const USAGE_LIMIT = ALL_FAILURES.usageLimit
+const AUTH = ALL_FAILURES.auth
 /** Numeric codes only count next to HTTP or error wording, never bare. */
 const httpCode = (code: number, phrase: string) =>
   `(?:\\b(?:http(?:/[\\d.]+)?|status(?: code)?|error(?: code)?)\\W{0,3}${code}\\b|\\b${code}\\s+${phrase})`
-const USAGE_LIMIT = new RegExp(
-  `usage limit|usage_limit_reached|resource[_ ]exhausted|quota (?:reached|exceeded|exhausted)|reached (?:today's|your|the) (?:daily )?limit|reached your [\\w'’ -]{1,40}? limit|requires more credits|insufficient credits|rate[- ]limit(?:ed| exceeded| reached)|hit (?:the |a |your )?(?:rate |session |weekly |monthly |[\\w'’ -]{1,40}? )?limit|session limit reached|weekly limit reached|limit reached|out of (?:credits|tokens)|too many requests|${httpCode(429, 'too many requests')}`,
-  'i'
-)
-const AUTH = new RegExp(
-  `unauthori[sz]ed|unauthenticated|not logged in|log ?in required|please (?:log|sign) ?in|please (?:run )?(?:codex )?\\/?login|sign in required|invalid api key|oauth token has expired|authentication[_ ](?:failed|required|error)|token (?:expired|invalid)|refresh token|${httpCode(401, 'unauthori[sz]ed')}`,
-  'i'
-)
 const PERMISSION = new RegExp(
   `permission denied|not permitted|access denied|forbidden|${httpCode(403, 'forbidden')}`,
   'i'
@@ -156,9 +160,10 @@ export function isEight76RefusalLine(line: string): boolean {
   return EIGHT76_REFUSAL.test(line)
 }
 
-export function isQuotaOrAuthMessage(text: string): boolean {
+export function isQuotaOrAuthMessage(text: string, harness?: string): boolean {
   if (isEight76RefusalLine(text)) return false
-  return USAGE_LIMIT.test(text) || AUTH.test(text)
+  const { usageLimit, auth } = harness ? failureMatchers(harness) : ALL_FAILURES
+  return usageLimit.test(text) || auth.test(text)
 }
 
 const TERMINAL_EVENT =

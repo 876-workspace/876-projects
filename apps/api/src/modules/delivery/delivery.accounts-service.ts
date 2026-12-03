@@ -118,7 +118,7 @@ export async function listAccounts(
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error) return tenant
   const rows = (await repository.listAccounts(tenant.data.id, query)).filter(
-    (row) => canSee(viewer, row)
+    (row) => canSee(viewer, row, 'fleet')
   )
   return {
     data: {
@@ -137,7 +137,8 @@ export async function retrieveAccount(
   if (tenant.error) return tenant
   const row = await repository.findAccountByRef(tenant.data.id, accountRef)
   // Another user's private account is reported as absent, not as forbidden.
-  if (!row || !canSee(viewer, row)) return { data: null, error: getError('projects/account-not-found') }
+  if (!row || !canSee(viewer, row, 'fleet'))
+    return { data: null, error: getError('projects/account-not-found') }
   return { data: serializeAccountWithInstances(row), error: null }
 }
 

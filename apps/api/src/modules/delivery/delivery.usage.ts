@@ -751,7 +751,9 @@ export async function usageSummary(
   ])
 
   // Another user's private account and its usage are not part of this viewer's summary.
-  const visibleAccounts = accounts.filter((account) => canSee(viewer, account))
+  const visibleAccounts = accounts.filter((account) =>
+    canSee(viewer, account, 'fleet')
+  )
   const hiddenRefs = hiddenAccountRefs(viewer, accounts)
   const visibleSnapshots =
     hiddenRefs.size > 0

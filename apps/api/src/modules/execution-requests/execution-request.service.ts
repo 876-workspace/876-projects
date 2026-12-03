@@ -1077,6 +1077,43 @@ export async function moveExecutionRequest(
   return { data: (await serialize(tenantId, [after], now))[0]!, error: null }
 }
 
+/**
+ * Open execution requests owned by the viewer (personal queue).
+ * A named viewer sees only requests belonging to Runs they own; a service
+ * credential (`userId: null` or omitted) sees every open request in the tenant.
+ */
+export async function listExecutionRequests(
+  tenantId: string,
+  viewer: FleetViewer | undefined,
+  now: number
+): Promise<ExecutionRequest[]> {
+  const viewerUserId = viewer?.userId ?? null
+  const items = await prisma.runDispatchItem.findMany({
+    where: {
+      tenantId,
+      state: { notIn: [...TERMINAL_STATES] },
+      ...(viewerUserId !== null
+        ? { run: { createdByUserId: viewerUserId } }
+        : {}),
+    },
+    include: {
+      run: { select: { createdByUserId: true } },
+    },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+  })
+  const ownedItems =
+    viewerUserId !== null
+      ? items.filter((item) => {
+          const ownerUserId =
+            (item as { run?: { createdByUserId?: string | null } }).run
+              ?.createdByUserId ?? null
+          return ownerUserId === viewerUserId
+        })
+      : items
+  if (ownedItems.length === 0) return []
+  return serialize(tenantId, ownedItems, now)
+}
+
 /** Every open request by machine, as the viewer may see them. */
 export async function executionBoard(
   tenantId: string,
@@ -1101,7 +1138,7 @@ export async function executionBoard(
       },
       orderBy: [{ label: 'asc' }, { id: 'asc' }],
     })
-  ).filter((machine) => canSee(viewer, machine))
+  ).filter((machine) => canSee(viewer, machine, 'fleet'))
   const items = visibleMachines.length
     ? await prisma.runDispatchItem.findMany({
         where: {
