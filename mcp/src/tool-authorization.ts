@@ -14,7 +14,7 @@ import { documentWritingWarnings } from '@876/projects/document-quality'
 import { issueTargetDefinition, normalizeIssueTarget } from './issue-targets.js'
 import { callerExecutionId, holdsGrantedCapability } from './authorization.js'
 import { authorizeWorkMutation } from './work-authorization.js'
-import { withWorkSession } from './work-session.js'
+import { withLiveWorkSession } from './work-session.js'
 
 const STARTUP_OR_REPLAY_TOOLS = new Set([
   'run.create',
@@ -224,7 +224,7 @@ export function withToolAuthorization(
         return register(name, issueTarget.definition, (...args: unknown[]) => {
           if (issueTarget.target === 'issue' || issueTarget.target === 'ref')
             args[0] = normalizeIssueTarget(args[0], issueTarget.target)
-          return withWorkSession(
+          return withLiveWorkSession(
             args[1],
             () =>
               withToolErrorBoundary(async (): Promise<ToolResult> => {
@@ -400,7 +400,7 @@ export function withToolAuthorization(
                   ],
                 }
               })(args[0]),
-            config.organizationId
+            config
           )
         })
       }

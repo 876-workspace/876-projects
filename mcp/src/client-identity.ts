@@ -38,6 +38,11 @@ export type DiscoverClientIdentityOptions = {
   clientInfo?: ClientInfo
   binding?: SessionState | null
   nativeId?: string | null
+  /**
+   * The conversation started after this process did, so its binding is newer
+   * than the process flags and environment.
+   */
+  preferBinding?: boolean
   env?: NodeJS.ProcessEnv
   homeDir?: string
   startPid?: number
@@ -524,8 +529,10 @@ export async function discoverClientIdentity(
       : Promise.resolve(emptyIdentity),
   ])
 
+  const current = options.preferBinding ? options.binding : undefined
   const model =
     transcriptModel ??
+    nonEmpty(current?.model) ??
     ancestor?.model ??
     modelFromEnv(env) ??
     nonEmpty(options.binding?.model) ??
@@ -536,6 +543,7 @@ export async function discoverClientIdentity(
         : undefined)
 
   const reasoningEffort =
+    nonEmpty(current?.effort) ??
     ancestor?.reasoningEffort ??
     effortFromEnv(env) ??
     nonEmpty(options.binding?.effort) ??
