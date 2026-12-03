@@ -1049,39 +1049,14 @@ async function createRootSessionFromContext(
   projectId: string
   issueId: string
 }> {
-  const { project, state, type } = context
-  let issue = context.issue
-  if (!issue) {
-    issue = await createIssueInTransaction(
-      tx,
-      {
-        id: generateId('issue'),
-        tenantId,
-        projectId: project.id,
-        title: options.title,
-        description: options.summary ?? null,
-        goalId: context.goalId ?? null,
-        status: state!.key,
-        workflowStateId: state!.id,
-        typeKey: type!.key,
-        workItemTypeId: type!.id,
-        priority: 'none',
-        position: 0,
-        createdAt: options.timestamp,
-        updatedAt: options.timestamp,
-      },
-      { type: 'agent' }
-    )
-  }
-  await adoptGoalForExistingIssue(tx, tenantId, context)
-  const runId = await ensureActiveRunForSession(tx, tenantId, {
-    projectId: project.id,
-    issueId: issue.id,
-    existingIssue: Boolean(context.issue),
-    title: options.title,
-    timestamp: options.timestamp,
-    createdByUserId: options.createdByUserId,
-  })
+  const { runId, projectId, issueId } = await resolveRootRun(
+    tx,
+    tenantId,
+    context,
+    { title: options.title, summary: options.summary },
+    options.timestamp,
+    options.createdByUserId
+  )
   const executionId = generateId('execution')
   const created = await createExecutionInTransaction(
     {
@@ -1123,8 +1098,8 @@ async function createRootSessionFromContext(
   })
   await recordStage(tx, {
     tenantId,
-    projectId: project.id,
-    issueId: issue.id,
+    projectId,
+    issueId,
     runId,
     executionId,
     stage: options.stage ?? 'implementing',
@@ -1133,8 +1108,8 @@ async function createRootSessionFromContext(
   return {
     executionId,
     runId,
-    projectId: project.id,
-    issueId: issue.id,
+    projectId,
+    issueId,
   }
 }
 
@@ -1185,7 +1160,11 @@ async function standingIssue(
   return { id: issue.id, created: true }
 }
 
-/** The Run a new root session joins: the standing Issue's for unplanned starts. */
+/**
+ * The Run a new root session joins. A start naming neither an Issue nor a Goal
+ * joins the standing Issue's Run, as does every unplanned (hook) start: a
+ * session is never a reason to add an Issue to the backlog.
+ */
 async function resolveRootRun(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -1195,7 +1174,7 @@ async function resolveRootRun(
   createdByUserId?: string | null
 ): Promise<{ runId: string; projectId: string; issueId: string }> {
   const { project } = context
-  if (input.unplanned && !context.issue) {
+  if (!context.issue && (input.unplanned || !context.goalId)) {
     const standing = await standingIssue(tx, tenantId, context, timestamp)
     const runId = await ensureActiveRunForSession(tx, tenantId, {
       projectId: project.id,

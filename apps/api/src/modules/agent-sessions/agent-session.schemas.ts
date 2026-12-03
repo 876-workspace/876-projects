@@ -83,7 +83,7 @@ export const startSchema = object({
   parent: parentRefSchema.optional(),
   nativeRef: nativeRefSchema.optional(),
   briefId: z.string().min(1).optional(),
-  /** Hook-only: attach to the project's standing Issue instead of creating one. */
+  /** Hooks: join the project's standing Issue and never move a session off its own Issue. */
   unplanned: z.boolean().optional(),
   summary: z.string().optional(),
   threadRef: z.string().trim().min(1).max(200).optional(),
