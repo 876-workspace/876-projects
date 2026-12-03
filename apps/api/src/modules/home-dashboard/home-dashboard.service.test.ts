@@ -4,7 +4,7 @@ const mocks = vi.hoisted(() => ({
   listIssues: vi.fn(),
   listProjects: vi.fn(),
   listActiveWork: vi.fn(),
-  listExecutionReports: vi.fn(),
+  listRecentFinishedWork: vi.fn(),
   listWorkflowStates: vi.fn(),
 }))
 
@@ -12,7 +12,7 @@ vi.mock('../issues/index.js', () => ({ list: mocks.listIssues }))
 vi.mock('../projects/index.js', () => ({ list: mocks.listProjects }))
 vi.mock('../delivery/index.js', () => ({
   listActiveDeliveryScopes: mocks.listActiveWork,
-  listExecutionReports: mocks.listExecutionReports,
+  listRecentFinishedWork: mocks.listRecentFinishedWork,
 }))
 vi.mock('../work-structure/index.js', () => ({
   listWorkflowStates: mocks.listWorkflowStates,
@@ -184,7 +184,7 @@ beforeEach(() => {
   mocks.listIssues.mockResolvedValue(listResult([openIssue], 12))
   mocks.listProjects.mockResolvedValue(listResult([project], 1))
   mocks.listActiveWork.mockResolvedValue(listResult([scope(work)]))
-  mocks.listExecutionReports.mockResolvedValue(listResult([]))
+  mocks.listRecentFinishedWork.mockResolvedValue({ data: [], error: null })
 })
 
 describe('Home dashboard projection', () => {

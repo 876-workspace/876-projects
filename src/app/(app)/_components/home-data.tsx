@@ -47,7 +47,9 @@ export async function HomeData({
         summary={snapshot?.summary ?? EMPTY_SUMMARY}
         issues={snapshot?.myIssues ?? []}
         projects={snapshot?.projects ?? []}
-        reports={snapshot?.recentReports ?? []}
+        recentWork={
+          snapshot?.recentWork ?? { items: [], cancelledBeforeStart: 0 }
+        }
       />
     </div>
   )
