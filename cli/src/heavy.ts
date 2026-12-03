@@ -416,8 +416,8 @@ export function parseHeavyArgs(args: string[]): ParsedHeavyArgs {
     jobClass,
     key,
     maxWaitMs,
-    ...(memoryMb !== undefined ? { memoryMb } : {}),
-    lock,
+    ...(typeof memoryMb === 'number' ? { memoryMb } : {}),
+    ...(lock !== undefined ? { lock } : {}),
     ...(verify ? { verify } : {}),
     command,
   }

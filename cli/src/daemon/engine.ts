@@ -1152,7 +1152,7 @@ export class Engine {
                 {
                   pid,
                   startTime: liveStartTime,
-                  nativeRef: session.nativeRef ?? null,
+                  nativeRef: session.nativeRef ?? '',
                   cwd: '',
                   executionId: session.id,
                   ...(session.parentId

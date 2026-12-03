@@ -365,10 +365,7 @@ function barKindForItem(kind: string, status: string): TimelineBarKind {
 function barKindForTask(task: RunTask, status: string): TimelineBarKind {
   if (FAILED_STATUSES.has(status)) return 'failed'
   if (WAITING_STATUSES.has(status) && task.blockingReason) return 'approval'
-  if (task.taskClass === 'verification' || task.taskClass === 'review')
-    return 'verification'
-  if (task.taskClass === 'research' || task.taskClass === 'planning')
-    return 'thinking'
+  if (task.taskClass === 'verification') return 'verification'
   return 'work'
 }
 

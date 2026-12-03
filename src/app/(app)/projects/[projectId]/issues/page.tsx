@@ -205,7 +205,7 @@ export default async function ProjectIssuesPage({
                 filter: query.filter,
                 assignee: query.assignee,
                 team: query.teamId,
-                priority: query.priority,
+                priority: selectedPriority,
               })}
               canEdit={canCreate}
               newIssueHref={

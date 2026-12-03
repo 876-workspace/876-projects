@@ -1426,7 +1426,11 @@ async function commandDelegateInner(
     })
   }
   const localProfiles =
-    profile || dryRun ? await listProfiles(env).catch(() => ({})) : {}
+    profile || dryRun
+      ? await listProfiles(env).catch(
+          (): Record<string, LaunchProfileEntry> => ({})
+        )
+      : {}
   const localTarget = withProfileIdentity(rawTarget, localProfiles)
 
   if (!parentExecutionId) {
@@ -1617,7 +1621,7 @@ async function commandDelegateInner(
               {
                 parentExecutionId,
                 after: after.length ? after : undefined,
-                requiredMb: DEFAULT_MIN_MEMORY_MB,
+                minMemoryMb: DEFAULT_MIN_MEMORY_MB,
               },
               2000
             )

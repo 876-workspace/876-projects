@@ -561,6 +561,8 @@ export async function resolveProjectActor(
           projectId?: string | null
           runId?: string | null
           launchedByUserId?: string | null
+          scopeRole?: string | null
+          capabilities?: string[] | null
         }
       }
     | undefined

@@ -163,7 +163,8 @@ async function isEndableDirectChild(
 ): Promise<boolean> {
   const r = await client.agentSessions.retrieve(organizationId, childId)
   if (r.error || r.data.parentId !== parentId) return false
-  return !r.data.process || !LIVE_PROCESS_STATUSES.has(r.data.process.status)
+  const status = r.data.processStatus
+  return !status || !LIVE_PROCESS_STATUSES.has(status)
 }
 
 export const getCurrentSession = () => currentSession

@@ -1,15 +1,20 @@
 import { projects } from '@/lib/clients/projects'
 import { AgentsPage } from '@/features/agents/agents-page'
 import { Suspense } from 'react'
-import { ProjectsTableCard } from '@/design-system/data/projects-table-card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/design-system/data/card'
 
 export function ActiveNow({ orgId }: { orgId: string }) {
   return (
-    <ProjectsTableCard title="Active now">
-      <Suspense fallback={null}>
-        <AgentSessionsData orgId={orgId} limit={5} />
-      </Suspense>
-    </ProjectsTableCard>
+    <Card>
+      <CardHeader>
+        <CardTitle>Active now</CardTitle>
+      </CardHeader>
+      <CardContent className="px-0">
+        <Suspense fallback={null}>
+          <AgentSessionsData orgId={orgId} limit={5} />
+        </Suspense>
+      </CardContent>
+    </Card>
   )
 }
 

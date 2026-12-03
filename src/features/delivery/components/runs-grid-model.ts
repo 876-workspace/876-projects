@@ -357,7 +357,7 @@ export function buildRunsGridRows({
 }): RunsGridRow[] {
   const machineLabels: Record<string, string> = {}
   for (const machine of fleet?.machines ?? []) {
-    machineLabels[machine.id] = machine.name || machine.id
+    machineLabels[machine.id] = machine.label || machine.id
   }
 
   return sessions.map((session) => {

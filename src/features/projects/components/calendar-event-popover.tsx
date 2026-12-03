@@ -362,7 +362,7 @@ export function CalendarEventPopoverContent({
 
         {currentTab === 'details' ? (
           <div className="space-y-3">
-            {event?.location || recurrence || event?.meetingUrl ? (
+            {event && (event.location || recurrence || event.meetingUrl) ? (
               <FactList>
                 {event.location ? (
                   <FactRow

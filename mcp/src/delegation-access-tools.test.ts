@@ -74,7 +74,6 @@ describe('delegation access tools', () => {
           code: 'projects/invalid-request',
           message:
             'Access request is no longer pending or its credential is unavailable.',
-          status: 400,
         },
       })
 

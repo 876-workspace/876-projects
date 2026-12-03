@@ -80,7 +80,15 @@ function makeSession(overrides: Partial<AgentSession> = {}): AgentSession {
     lastActivityAt: '2026-11-30T10:03:00Z',
     endedAt: '2026-11-30T10:03:00Z',
     runtimeSummary: {
+      source: 'stream',
+      observerHealth: null,
+      openTurnStartedAt: null,
+      currentTool: null,
+      filesTouched: { count: 0, recent: [] },
       tokens: { in: 1200, out: 800, cached: 500 },
+      lastActivityAt: null,
+      waiting: null,
+      endClass: null,
     },
     ...overrides,
   }
@@ -117,16 +125,7 @@ const USAGE_SUMMARY: UsageSummary = {
       unpricedObservations: 0,
     },
   ],
-  totals: {
-    inputTokens: 14000,
-    cachedInputTokens: 2000,
-    cacheWriteTokens: 0,
-    outputTokens: 4000,
-    reasoningTokens: 0,
-    estimatedCost: 2.0,
-    currency: 'USD',
-    unpricedObservations: 0,
-  },
+  limits: [],
 }
 
 beforeEach(() => {
@@ -235,7 +234,7 @@ describe('RunsGrid', () => {
       />
     )
 
-    const table = container.querySelector('[data-slot="data-grid-table"]')!
+    const table = container.querySelector<HTMLElement>('[data-slot="data-grid-table"]')!
     expect(table).toBeInTheDocument()
     expect(within(table).getByText('1')).toBeInTheDocument()
     expect(within(table).getByText('2')).toBeInTheDocument()
@@ -248,7 +247,7 @@ describe('RunsGrid', () => {
       table.querySelectorAll('[data-slot="owner-chip"]').length
     ).toBeGreaterThanOrEqual(2)
 
-    const footer = container.querySelector('[data-slot="data-table-footer"]')!
+    const footer = container.querySelector<HTMLElement>('[data-slot="data-table-footer"]')!
     expect(footer).toHaveTextContent('2 runs (loaded page)')
     expect(footer).toHaveTextContent('Page avg 3m')
     expect(footer).toHaveTextContent('Page sum $2.00')

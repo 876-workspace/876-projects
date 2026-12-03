@@ -70,19 +70,20 @@ function makeIssue(overrides: Partial<Issue> = {}): Issue {
     description: null,
     status: 'in-progress',
     typeKey: 'task',
-    workKind: 'task',
+    workKind: null,
     type: null,
     state: {
       object: 'projects.workflow-state',
       id: 'st_1',
       tenantId: 'tnt_1',
-      teamId: null,
       key: 'in-progress',
       name: 'In progress',
       category: 'started',
-      color: null,
+      color: '#3b82f6',
+      description: null,
       position: 1,
       isDefault: false,
+      archivedAt: null,
       createdAt: 1700000000,
       updatedAt: 1700000000,
     },
@@ -217,7 +218,7 @@ describe('IssuesGrid', () => {
       </IssueSelectionProvider>
     )
 
-    const table = container.querySelector('[data-slot="data-grid-table"]')!
+    const table = container.querySelector<HTMLElement>('[data-slot="data-grid-table"]')!
     expect(table).toBeInTheDocument()
     const bodyRows = [...table.querySelectorAll('tbody tr')]
     expect(bodyRows).toHaveLength(2)
@@ -345,7 +346,7 @@ describe('Issues grid view switching and SavedViewsRail', () => {
       screen.getByRole('button', { name: 'Sort issues' })
     ).toBeInTheDocument()
 
-    const rail = container.querySelector('[data-slot="saved-views-rail"]')!
+    const rail = container.querySelector<HTMLElement>('[data-slot="saved-views-rail"]')!
     expect(rail).toBeInTheDocument()
     const activeSaved = within(rail).getByRole('link', { name: 'Active Bugs' })
     expect(activeSaved).toHaveAttribute('aria-current', 'page')

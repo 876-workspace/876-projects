@@ -233,7 +233,14 @@ type Call = {
 }
 
 /** Authorizer first, then the route guard, with the claims the key check sets. */
-async function send(token: string, call: Call) {
+async function send(
+  token: string,
+  call: Call
+): Promise<{
+  permitted: boolean
+  passed: boolean
+  locals: Record<string, unknown>
+}> {
   const permitted = await authorizeWorkerRequest({
     organizationId: 'org',
     token,
