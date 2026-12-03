@@ -135,11 +135,7 @@ const runtimeUpdates = () =>
     .filter((op) => op.kind === 'runtime-update')
     .map((op) => op.body as Record<string, unknown>)
 const ended = () =>
-  runtimeUpdates().find((body) =>
-    ['exited', 'startup_failed', 'cancelled', 'lost'].includes(
-      String(body.runtimeStatus)
-    )
-  )
+  runtimeUpdates().find((body) => body.endClass !== undefined)
 async function until<T>(read: () => T | undefined | false, ms = 5000) {
   const deadline = Date.now() + ms
   for (;;) {
@@ -359,6 +355,31 @@ describe('supervised launches', () => {
     })
   })
 
+  it('sends a worker exit code while its report read is still pending', async () => {
+    let finishReportRead!: () => void
+    const reportRead = new Promise<[]>((resolve) => {
+      finishReportRead = () => resolve([])
+    })
+    const { engine, outbox } = await createEngine({
+      api: () => ({ ...api(), reports: () => reportRead }),
+    })
+    try {
+      await launch(engine, outbox, sh('exit 7'))
+      const observed = await until(() =>
+        delivered.find((op) => op.key === 'ru:exe_1:process-exit')
+      )
+      expect(observed.body).toEqual({
+        runtimeStatus: 'exited',
+        exitObservation: true,
+        exitCode: 7,
+      })
+      expect(delivered.some((op) => op.kind === 'end-session')).toBe(false)
+    } finally {
+      finishReportRead()
+    }
+    expect(await until(ended)).toMatchObject({ exitCode: 7, endClass: 'crash' })
+  })
+
   it('classifies a signal death as killed', async () => {
     const { engine, outbox } = await createEngine({
       oomKilled: async () => false,
@@ -369,6 +390,9 @@ describe('supervised launches', () => {
       (body) => body.runtimeStatus === 'starting'
     )?.pid as number
     process.kill(pid, 'SIGKILL')
+    expect((await until(() =>
+      delivered.find((op) => op.key === 'ru:exe_1:process-exit')
+    )).body).toMatchObject({ runtimeStatus: 'exited', signal: 'SIGKILL' })
     expect(await until(ended)).toMatchObject({
       endClass: 'killed',
       signal: 'SIGKILL',

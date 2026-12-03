@@ -273,6 +273,29 @@ describe('supervised launch updates', () => {
     )
   })
 
+  it('records an exit observation before sending the classified exit notice', async () => {
+    const observed = await updateDelegationRuntime('org', 'child', {
+      runtimeStatus: 'exited',
+      exitObservation: true,
+      exitCode: 7,
+    })
+    expect(observed.data).toEqual({ updated: true })
+    expect(repository.updateProcessRuntime).toHaveBeenCalledWith(
+      expect.objectContaining({ runtimeStatus: 'exited', exitCode: 7 })
+    )
+    expect(notices()).toEqual([])
+
+    await updateDelegationRuntime('org', 'child', {
+      runtimeStatus: 'exited',
+      exitCode: 7,
+      endReason: 'crashed',
+      endClass: 'crash',
+    })
+    expect(notices()).toEqual([
+      expect.objectContaining({ kind: 'child.exited', recipientExecutionId: 'parent' }),
+    ])
+  })
+
   it('tells the parent a quota stop, with the limit text and reset time', async () => {
     await updateDelegationRuntime('org', 'child', {
       runtimeStatus: 'exited',
@@ -407,7 +430,6 @@ describe('supervised launch updates', () => {
 
   it.each([
     ['startup_failed', 'failed', 'execution.failed'],
-    ['lost', 'interrupted', 'execution.interrupted'],
   ] as const)(
     'moves a queued execution out of queued when runtimeStatus becomes %s so failed launches release worker slots',
     async (runtimeStatus, terminalStatus, eventType) => {
@@ -448,6 +470,29 @@ describe('supervised launch updates', () => {
       )
     }
   )
+
+  it('passes the reason for a lost process to the transactional runtime update', async () => {
+    repository.retrieveExecution.mockResolvedValue({
+      id: 'child',
+      runId: 'run',
+      parentExecutionId: 'parent',
+      status: 'queued',
+    })
+    const result = await updateDelegationRuntime('org', 'child', {
+      runtimeStatus: 'lost',
+      endReason: 'lost',
+      endDetail: 'Worker process disappeared.',
+    })
+    expect(result.data).toEqual({ updated: true })
+    expect(repository.updateProcessRuntime).toHaveBeenCalledWith(
+      expect.objectContaining({
+        executionId: 'child',
+        runtimeStatus: 'lost',
+        terminationReason: 'lost: Worker process disappeared.',
+      })
+    )
+    expect(repository.updateExecutionIfStatus).not.toHaveBeenCalled()
+  })
 
   it('does not overwrite an already-running execution via queued slot transition', async () => {
     repository.retrieveExecution.mockResolvedValue({

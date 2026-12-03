@@ -24,6 +24,7 @@ import { interruptAbandonedRuns } from '../delivery.recovery-service.js'
 import {
   withRunTransaction,
   createNumberedRun,
+  reopenCompletedRunForPlanImport,
 } from '../delivery.repository.js'
 
 describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
@@ -201,6 +202,65 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         },
       })
     }
+
+    it('holds a Plan Run open for ready Briefs and active phases, and can finalize it again after reopening', async () => {
+      const planId = `plan_${runId}`
+      const phaseId = `phase_${runId}`
+      const briefId = `brief_${runId}`
+      await prisma.plan.create({
+        data: {
+          id: planId, tenantId, projectId, key: 'verification',
+          title: 'Verification', kind: 'project', status: 'active',
+          createdAt: timestamp, updatedAt: timestamp,
+        },
+      })
+      await prisma.planPhase.create({
+        data: {
+          id: phaseId, tenantId, projectId, planId, number: 1,
+          title: 'Verification', status: 'active',
+          createdAt: timestamp, updatedAt: timestamp,
+        },
+      })
+      await prisma.run.update({ where: { id: runId }, data: { planId } })
+      await prisma.brief.create({
+        data: {
+          id: briefId, tenantId, phaseId, key: 'verify',
+          title: 'Verify the application', bodyMarkdown: 'Verify discovery.',
+          status: 'ready', scopePaths: [], forbiddenPaths: [],
+          createdAt: timestamp, updatedAt: timestamp,
+        },
+      })
+      const finish = (completionSummary: string) => completeRun(
+        organizationId, runId,
+        { result: 'completed', completionSummary },
+        'usr_operator'
+      )
+
+      expect((await finish('Premature completion.')).error?.blockers).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ kind: 'briefs', ids: [briefId] }),
+          expect.objectContaining({ kind: 'phases', ids: [phaseId] }),
+        ])
+      )
+      expect((await prisma.run.findUniqueOrThrow({ where: { id: runId } })).status).toBe('verifying')
+
+      await prisma.brief.update({ where: { id: briefId }, data: { status: 'completed' } })
+      await prisma.planPhase.update({ where: { id: phaseId }, data: { status: 'canceled' } })
+      expect((await finish('First completion.')).data?.status).toBe('completed')
+      const closed = await prisma.run.findUniqueOrThrow({ where: { id: runId } })
+      expect(await reopenCompletedRunForPlanImport(tenantId, closed, timestamp)).toBe(true)
+      expect(await prisma.run.findUniqueOrThrow({ where: { id: runId } })).toMatchObject({
+        status: 'implementing', result: null, completionSummary: null, completedAt: null,
+      })
+      expect((await prisma.plan.findUniqueOrThrow({ where: { id: planId } })).status).toBe('active')
+
+      await prisma.run.update({ where: { id: runId }, data: { status: 'verifying' } })
+      expect((await finish('Second completion.')).data?.status).toBe('completed')
+      expect(await prisma.deliveryEvent.count({
+        where: { tenantId, runId, eventType: 'delivery.finalized' },
+      })).toBe(2)
+      expect((await finish('Second completion.')).data?.completionSummary).toBe('Second completion.')
+    })
     it.each(['todo', 'in-review'])(
       'starts implementation from %s using the real software preset',
       async (status) => {
@@ -1055,6 +1115,16 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
     })
 
     it('reconciles stale Tasks, root, Issue, report and outbox in one finalization without Git artifacts', async () => {
+      await prisma.executionRuntimeBinding.create({
+        data: {
+          tenantId,
+          executionId,
+          authority: 'projects',
+          provider: '876-daemon',
+          runtimeStatus: 'connected',
+          runtimeUpdatedAt: timestamp,
+        },
+      })
       expect((await listRunReadiness(tenantId, [runId])).get(runId)).toBe(
         'not-ready'
       )
@@ -1073,6 +1143,9 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       expect(
         await prisma.execution.findUnique({ where: { id: executionId } })
       ).toMatchObject({ status: 'completed' })
+      expect(
+        await prisma.executionRuntimeBinding.findUnique({ where: { executionId } })
+      ).toMatchObject({ runtimeStatus: 'exited' })
       expect(
         await prisma.issue.findUnique({ where: { id: issueId } })
       ).toMatchObject({ status: 'done' })

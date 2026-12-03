@@ -15,6 +15,28 @@ const open = {
 
 const liveRuntimeStatuses = ['pending', 'starting', 'connected', 'running']
 
+export async function endRuntimeBindings(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  executionIds: string[],
+  timestamp: bigint,
+  runtimeStatus: 'exited' | 'cancelled' | 'lost',
+  terminationReason?: string
+): Promise<void> {
+  await tx.executionRuntimeBinding.updateMany({
+    where: {
+      tenantId,
+      executionId: { in: executionIds },
+      runtimeStatus: { in: liveRuntimeStatuses },
+    },
+    data: {
+      runtimeStatus,
+      runtimeUpdatedAt: timestamp,
+      ...(terminationReason !== undefined ? { terminationReason } : {}),
+    },
+  })
+}
+
 export function liveRuntimeBinding(
   cutoff: bigint
 ): Prisma.ExecutionRuntimeBindingWhereInput {
@@ -118,18 +140,14 @@ async function endAll(
     where: { tenantId, executionId: { in: endingIds }, status: 'pending' },
     data: { status: 'expired', decidedAt: timestamp },
   })
-  await tx.executionRuntimeBinding.updateMany({
-    where: {
-      tenantId,
-      executionId: { in: endingIds },
-      runtimeStatus: { in: liveRuntimeStatuses },
-    },
-    data: {
-      runtimeStatus: 'lost',
-      runtimeUpdatedAt: timestamp,
-      terminationReason,
-    },
-  })
+  await endRuntimeBindings(
+    tx,
+    tenantId,
+    endingIds,
+    timestamp,
+    'lost',
+    terminationReason
+  )
   return endingIds
 }
 

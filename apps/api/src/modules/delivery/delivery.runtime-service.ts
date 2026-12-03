@@ -450,14 +450,14 @@ export async function updateDelegationRuntime(
         description: `Cannot transition runtimeStatus from ${result.currentStatus} to ${input.runtimeStatus}.`,
       }),
     }
+  if (input.exitObservation)
+    return { data: { updated: true }, error: null }
   if (
-    (input.runtimeStatus === 'startup_failed' ||
-      input.runtimeStatus === 'lost') &&
+    input.runtimeStatus === 'startup_failed' &&
     execution.status === 'queued' &&
     repository.updateExecutionIfStatus
   ) {
-    const terminalStatus =
-      input.runtimeStatus === 'startup_failed' ? 'failed' : 'interrupted'
+    const terminalStatus = 'failed'
     await repository.updateExecutionIfStatus(
       tenant.data.id,
       executionId,

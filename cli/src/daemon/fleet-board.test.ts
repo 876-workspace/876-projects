@@ -55,9 +55,9 @@ describe('eight76 fleet board', () => {
   it('lists every request by machine with orchestrator, Issue, age and reason', () => {
     const text = formatExecutionBoard(board)
     expect(text).toContain('hz-main (online): 1 running, 1 waiting')
-    expect(text).toMatch(/running\s+PROJ-215\s+exe_orch 67m/)
+    expect(text).toMatch(/running\s+PROJ-215\s+a 67m\s+parent exe_orch/)
     expect(text).toMatch(
-      /queued\s+PROJ-216\s+exe_two 30s\s+MACHINE_AT_CAPACITY: 3 workers hold the machine's 3 slots/
+      /queued\s+PROJ-216\s+b 30s\s+parent exe_two\s+MACHINE_AT_CAPACITY: 3 workers hold the machine's 3 slots/
     )
     expect(text).toContain('foxy-boxy (offline): 0 running, 0 waiting')
   })

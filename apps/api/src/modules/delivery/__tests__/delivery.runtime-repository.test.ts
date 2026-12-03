@@ -42,6 +42,101 @@ describe('updateProcessRuntime', () => {
     mocks.tx.runDispatchAttempt.updateMany.mockResolvedValue({ count: 0 })
   })
 
+  it('records the daemon host and PID when the child connects before the spawn write', async () => {
+    mocks.tx.execution.findFirst.mockResolvedValueOnce({
+      id: 'agex_remote',
+      status: 'running',
+      runtimeBinding: {
+        authority: 'projects',
+        runtimeStatus: 'connected',
+        machineId: 'mch_parent',
+        heartbeatAt: 150n,
+      },
+    })
+    mocks.tx.runDispatchItem.findMany.mockResolvedValueOnce([{ id: 'rdi_1' }])
+
+    expect(await updateProcessRuntime({
+      tenantId: 'ten_1',
+      runId: 'run_1',
+      executionId: 'agex_remote',
+      runtimeStatus: 'starting',
+      pid: 123,
+      pidStartTime: '456',
+      machineId: 'mch_worker',
+      updatedAt: 200n,
+    })).toEqual({ kind: 'updated', runtimeStatus: 'connected' })
+    expect(mocks.tx.executionRuntimeBinding.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          machineId: 'mch_worker',
+          pid: 123,
+          pidStartTime: '456',
+          runtimeStatus: 'connected',
+        }),
+      })
+    )
+    expect(mocks.tx.runDispatchItem.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ machineId: 'mch_worker', state: 'running' }),
+      })
+    )
+  })
+
+  it('stores the exit code and signal after a report ended the binding', async () => {
+    mocks.tx.execution.findFirst.mockResolvedValueOnce({
+      id: 'agex_reported',
+      status: 'running',
+      reportResult: 'completed',
+      runtimeBinding: { runtimeStatus: 'exited', runtimeUpdatedAt: 150n },
+    })
+
+    expect(await updateProcessRuntime({
+      tenantId: 'ten_1',
+      runId: 'run_1',
+      executionId: 'agex_reported',
+      runtimeStatus: 'exited',
+      exitCode: null,
+      signal: 'SIGTERM',
+      updatedAt: 200n,
+    })).toEqual({ kind: 'updated', runtimeStatus: 'exited' })
+    expect(mocks.tx.executionRuntimeBinding.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          runtimeStatus: 'exited',
+          exitCode: null,
+          metadata: { signal: 'SIGTERM' },
+        }),
+      })
+    )
+    expect(mocks.tx.execution.update).not.toHaveBeenCalled()
+  })
+
+  it('repairs a live binding left by an older final report when its PID disappears', async () => {
+    mocks.tx.execution.findFirst.mockResolvedValueOnce({
+      id: 'agex_reported',
+      status: 'running',
+      reportResult: 'completed',
+      runtimeBinding: { runtimeStatus: 'connected', runtimeUpdatedAt: 150n },
+    })
+
+    expect(await updateProcessRuntime({
+      tenantId: 'ten_1',
+      runId: 'run_1',
+      executionId: 'agex_reported',
+      runtimeStatus: 'lost',
+      terminationReason: 'lost: worker process disappeared',
+      updatedAt: 200n,
+    })).toEqual({ kind: 'updated', runtimeStatus: 'exited' })
+    expect(mocks.tx.executionRuntimeBinding.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: {
+        runtimeStatus: 'exited',
+        runtimeUpdatedAt: 200n,
+        heartbeatAt: null,
+      } })
+    )
+    expect(mocks.tx.execution.update).not.toHaveBeenCalled()
+  })
+
   it('ends a launch cancelled while queued as a cancelled session', async () => {
     mocks.tx.execution.findFirst.mockResolvedValueOnce({
       id: 'agex_queued',

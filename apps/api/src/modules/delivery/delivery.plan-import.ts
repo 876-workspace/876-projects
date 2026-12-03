@@ -32,7 +32,10 @@ import {
 import type { PlanStatus } from '../plans/plan-status.js'
 import * as planPhasesService from '../plans/plan-phases.service.js'
 import * as deliveryService from './delivery.service.js'
-import { isTerminalRunStatus } from './delivery.lifecycle.js'
+import {
+  isCompletedRunStatus,
+  isTerminalRunStatus,
+} from './delivery.lifecycle.js'
 import * as planService from './delivery.plan-service.js'
 import { assertDecisionApprovalAllowed } from './delivery.decision-approval.js'
 import * as phaseService from './delivery.phase-service.js'
@@ -58,6 +61,35 @@ const TERMINAL_EXECUTION_STATUSES = new Set([
 
 const sameList = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((value, index) => value === b[index])
+
+type ImportedBrief = ReturnType<typeof parsePlanningFolder>['briefs'][number]
+
+function briefImportContent(brief: ImportedBrief) {
+  return {
+    title: brief.title,
+    body: brief.body,
+    size: brief.size,
+    parent: brief.parentKey,
+    parentSections: brief.parentSections,
+    scopePaths: brief.scopePaths,
+    forbiddenPaths: brief.forbiddenPaths,
+  }
+}
+
+function storedBriefImportContent(
+  brief: SerializedBrief,
+  parent: string | null
+) {
+  return {
+    title: brief.title,
+    body: brief.bodyMarkdown,
+    size: brief.size ?? null,
+    parent,
+    parentSections: brief.parentSections ?? [],
+    scopePaths: brief.scopePaths,
+    forbiddenPaths: brief.forbiddenPaths,
+  }
+}
 
 const VALID_IMPORTED_PLAN_STATUSES: ReadonlySet<string> = new Set<PlanStatus>([
   'draft',
@@ -634,23 +666,18 @@ export async function importPlanningFolder(
     }
   }
 
-  if (
-    existingPlan?.status === 'completed' ||
-    existingRunBySourceRef?.status === 'completed' ||
-    existingRunByPlan?.status === 'completed'
-  ) {
-    return { data: null, error: getError('plan/completed') }
-  }
-  if (existingPlan) {
-    const completedRun = await repository.findCompletedRunForPlan(
-      tenantId,
-      existingPlan.id
-    )
-    if (completedRun) {
-      return { data: null, error: getError('plan/completed') }
-    }
-  }
   const existingRun = existingRunBySourceRef ?? existingRunByPlan
+  const completedRun = existingPlan
+    ? await repository.findCompletedRunForPlan(tenantId, existingPlan.id)
+    : null
+  const reopeningRun =
+    existingRun && isCompletedRunStatus(existingRun.status) ? existingRun : null
+  if (
+    (completedRun && completedRun.id !== reopeningRun?.id) ||
+    (existingPlan?.status === 'completed' && !reopeningRun) ||
+    (reopeningRun && parsed.briefs.length === 0)
+  )
+    return { data: null, error: getError('plan/completed') }
 
   // Resolve links before validation so an existing Issue or Goal stays a reference.
   const goalSpec = planImportGoal(parsed, input.goal)
@@ -793,6 +820,76 @@ export async function importPlanningFolder(
     ]
   )
   if (completeness.error) return completeness
+
+  if (reopeningRun) {
+    const phaseNumbers = new Set(
+      parsed.briefs
+        .filter((brief) => !brief.isSharedRules && brief.letter === null)
+        .map((brief) => brief.number)
+    )
+    const phases = existingPlan
+      ? await planPhasesService.listPhases(
+          organizationId,
+          projectId,
+          existingPlan.id
+        )
+      : ({ data: [], error: null } as const)
+    if (phases.error) return { data: null, error: phases.error }
+    const phaseIds = new Map(
+      phases.data
+        .filter((phase) => phaseNumbers.has(phase.number))
+        .map((phase) => [phase.number, phase.id])
+    )
+    const briefs = await planService.listBriefsForImport(
+      organizationId,
+      reopeningRun.id,
+      [...phaseIds.values()]
+    )
+    if (briefs.error) return { data: null, error: briefs.error }
+    const storedByKey = new Map(briefs.data.map((brief) => [brief.key, brief]))
+    const storedById = new Map(briefs.data.map((brief) => [brief.id, brief]))
+    const assignedRoots = new Set(
+      briefs.data
+        .filter((brief) => brief.phaseId && !brief.parentBriefId)
+        .map((brief) => brief.phaseId)
+    )
+    const knownKeys = new Set([
+      ...storedByKey.keys(),
+      ...parsed.briefs.map((brief) => brief.key),
+    ])
+    const hasWork = parsed.briefs.some((brief) => {
+      const stored = storedByKey.get(brief.key)
+      if (!stored) {
+        const phaseId = brief.isSharedRules
+          ? undefined
+          : phaseIds.get(brief.number)
+        return !phaseId || !!brief.parentKey || !assignedRoots.has(phaseId)
+      }
+      const remoteParent = stored.parentBriefId
+        ? storedById.get(stored.parentBriefId)?.key ?? brief.parentKey
+        : null
+      const repo = briefImportContent(brief)
+      if (repo.parent && !knownKeys.has(repo.parent)) repo.parent = remoteParent
+      return resolveImportContent(
+        brief.path,
+        repo,
+        storedBriefImportContent(stored, remoteParent),
+        bases.get(brief.path),
+        input.prefer,
+        false
+      ).action === 'updated'
+    })
+    if (!hasWork) return { data: null, error: getError('plan/completed') }
+    if (
+      !input.dryRun &&
+      !(await repository.reopenCompletedRunForPlanImport(
+        tenantId,
+        reopeningRun,
+        BigInt(Math.floor(Date.now() / 1000))
+      ))
+    )
+      return { data: null, error: getError('plan/completed') }
+  }
 
   let planId: string | null = null
   let planRevisionId: string | null = null
@@ -1110,7 +1207,7 @@ export async function importPlanningFolder(
       !input.dryRun &&
       planId &&
       planRevisionId &&
-      !isTerminalRunStatus(existingRun.status) &&
+      (reopeningRun || !isTerminalRunStatus(existingRun.status)) &&
       (existingRun.planId === planId || existingRun.planId === null) &&
       existingRun.planRevisionId !== planRevisionId
     ) {
@@ -1462,15 +1559,7 @@ export async function importPlanningFolder(
 
   for (const brief of [...pass1, ...pass2]) {
     const existingBrief = existingBriefsByKey.get(brief.key)
-    const briefContent = {
-      title: brief.title,
-      body: brief.body,
-      size: brief.size,
-      parent: brief.parentKey,
-      parentSections: brief.parentSections,
-      scopePaths: brief.scopePaths,
-      forbiddenPaths: brief.forbiddenPaths,
-    }
+    const briefContent = briefImportContent(brief)
     if (!existingBrief) {
       const phaseId = brief.isSharedRules
         ? null
@@ -1602,15 +1691,11 @@ export async function importPlanningFolder(
         : null
       // An unknown parent leaves the stored parent alone.
       const repo = parentKnown ? briefContent : { ...briefContent, parent: remoteParent }
-      const resolved = await reconcileContent(brief.path, repo, {
-        title: existingBrief.title,
-        body: existingBrief.bodyMarkdown,
-        size: existingBrief.size ?? null,
-        parent: remoteParent,
-        parentSections: existingBrief.parentSections ?? [],
-        scopePaths: existingBrief.scopePaths,
-        forbiddenPaths: existingBrief.forbiddenPaths,
-      })
+      const resolved = await reconcileContent(
+        brief.path,
+        repo,
+        storedBriefImportContent(existingBrief, remoteParent)
+      )
       if (resolved.action === 'conflict') {
         items.push({
           path: brief.path,

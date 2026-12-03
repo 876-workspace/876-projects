@@ -138,7 +138,7 @@ export function decideClaim(input: {
   }
 
   if (capacity.pressure >= MEMORY_PRESSURE_LIMIT) {
-    const detail = `memory pressure ${capacity.pressure}% (limit <${MEMORY_PRESSURE_LIMIT}%)`
+    const detail = `memory pressure ${capacity.pressure}% (launches pause at ${MEMORY_PRESSURE_LIMIT}% or higher)`
     for (const request of eligible)
       waits.set(request.id, { code: 'MEMORY_PRESSURE', detail })
     return { winnerId: null, waits }

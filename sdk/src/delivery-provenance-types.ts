@@ -312,6 +312,8 @@ export const completionBlockerSchema = z.object({
     'reports',
     'orchestrator',
     'steps',
+    'briefs',
+    'phases',
     'tasks',
     'plan',
     'documentation',

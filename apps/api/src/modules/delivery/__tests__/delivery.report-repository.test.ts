@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({
   query: vi.fn(),
   execution: { findFirst: vi.fn(), update: vi.fn() },
+  bindings: { updateMany: vi.fn() },
   reports: {
     findFirst: vi.fn(),
     aggregate: vi.fn(),
@@ -17,6 +18,7 @@ vi.mock('../../../db/index.js', () => ({
       operation({
         $queryRaw: mocks.query,
         execution: mocks.execution,
+        executionRuntimeBinding: mocks.bindings,
         executionReport: mocks.reports,
       }),
     executionReport: mocks.reports,
@@ -109,6 +111,14 @@ describe('report repository transaction boundary', () => {
         reportResult: 'failed',
         updatedAt: 2n,
       },
+    })
+    expect(mocks.bindings.updateMany).toHaveBeenCalledWith({
+      where: {
+        tenantId: 'tenant_1',
+        executionId: { in: ['agex_1'] },
+        runtimeStatus: { in: ['pending', 'starting', 'connected', 'running'] },
+      },
+      data: { runtimeStatus: 'exited', runtimeUpdatedAt: 2n },
     })
   })
 

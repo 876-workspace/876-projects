@@ -37,3 +37,5 @@ export type {
 export * from './delivery.review-source.js'
 export * from './delivery.run-finalize.js'
 export * from './delivery.status-cascade.js'
+export { listOpenRunPlanWork } from './delivery.repository.js'
+export { endRuntimeBindings } from './delivery.execution-sweep.js'

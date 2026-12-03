@@ -11,6 +11,7 @@ import {
 } from 'node:fs/promises'
 import { uptime } from 'node:os'
 import { dirname, join } from 'node:path'
+import { setImmediate } from 'node:timers/promises'
 
 import type {
   DaemonEvent,
@@ -3676,7 +3677,7 @@ export class Engine {
             if (!this.isCurrentRunning(entry)) continue
           } else {
             const missingExit =
-              entry.managed &&
+              isWorker(entry) &&
               !this.intents.has(entry.id) &&
               !this.liveEvidence.has(entry.id)
                 ? {
@@ -3687,12 +3688,9 @@ export class Engine {
                 : { cause: 'exit' as const, known: false }
             if (!alive) {
               if (hasChild && !pending) {
-                // Allow one poll for the child callback to supply the real exit status.
-                this.pendingExits.set(entry.id, {
-                  ...missingExit,
-                  leaderExitedAt: now,
-                })
-                continue
+                // Let the child exit callback run before treating the status as missing.
+                await setImmediate()
+                pending = this.pendingExits.get(entry.id)
               }
               await this.markExited(entry, pending ?? missingExit)
               continue
@@ -4095,7 +4093,7 @@ export class Engine {
       ? runLogPath(this.options.paths.runs, executionId ?? entry.id)
       : null
     const outputTail = log ? await readLogTail(log) : null
-    const earlyFailure =
+    const startupEnd =
       entry.launch?.harness &&
       exit.cause === 'exit' &&
       exit.at - (entry.spawnedAt ?? entry.registeredAt) <= 90_000
@@ -4108,8 +4106,51 @@ export class Engine {
               model: entry.launch.model ?? '',
             },
             now: Math.floor(exit.at / 1000),
-          }).class !== 'none'
-        : false
+          }).class
+        : 'none'
+    const owesReport = isWorker(entry)
+    const sessionRead = executionId
+      ? (api?.session(executionId).catch(() => null) ?? Promise.resolve(null))
+      : Promise.resolve(null)
+    const ownedElsewhere = entry.managed
+      ? false
+      : await this.ownedByOtherProcess(entry, await sessionRead)
+    const mayRetryStartup =
+      this.options.onStartupFailure &&
+      (startupEnd === 'quota' ||
+        startupEnd === 'auth' ||
+        this.liveEvidence.has(entry.id))
+    if (
+      executionId &&
+      owesReport &&
+      !ownedElsewhere &&
+      !mayRetryStartup &&
+      ((exit.known && (exit.code !== null || exit.signal !== null)) ||
+        exit.cause === 'lost')
+    ) {
+      // Publish process evidence before waiting for a report or collecting artifacts.
+      const lost = exit.cause === 'lost'
+      const runtimeStatus = lost
+        ? 'lost'
+        : exit.cause === 'cancelled'
+          ? 'cancelled'
+          : 'exited'
+      await outbox.enqueue(`ru:${executionId}:process-exit`, executionId, {
+        kind: 'runtime-update',
+        body: {
+          runtimeStatus,
+          exitObservation: true,
+          exitCode: exit.code,
+          ...(exit.signal !== null ? { signal: exit.signal } : {}),
+          ...(lost ? { endReason: 'lost', endDetail: exit.detail } : {}),
+        },
+      })
+      void outbox.flush().catch((error) =>
+        this.options.log(
+          `could not report process exit for ${executionId}: ${String(error)}`
+        )
+      )
+    }
     const descendants = this.seenDescendantPids.get(entry.id)
     this.seenDescendantPids.delete(entry.id)
     // A build the kernel killed inside the worker usually takes the worker
@@ -4131,17 +4172,15 @@ export class Engine {
           )
         : false
     await this.stopTap(entry, exit, outputTail, oomKilled)
-    // Only workers owe a report; a root session ending needs none.
-    const owesReport = isWorker(entry)
     const workerReport =
       executionId && owesReport
-        ? earlyFailure || exit.cause === 'lost' || this.liveEvidence.has(entry.id)
-          ? this.workerReport((await api?.reports(executionId)) ?? null)
+        ? startupEnd !== 'none' ||
+          exit.cause === 'lost' ||
+          this.liveEvidence.has(entry.id)
+          ? this.workerReport((await api?.reports(executionId).catch(() => null)) ?? null)
           : await this.awaitWorkerReport(executionId)
         : null
-    const session = executionId
-      ? ((await api?.session(executionId)) ?? null)
-      : null
+    const session = await sessionRead
     const brief: BriefScope | null = entry.briefId
       ? ((await api?.briefScope(entry.briefId)) ?? null)
       : null
@@ -4191,6 +4230,7 @@ export class Engine {
       noWork:
         !connected &&
         !this.observers.has(entry.id) &&
+        !entry.observerRefused &&
         !this.worked.has(entry.id) &&
         (changes?.paths.length ?? 0) === 0 &&
         reportReady === null &&
@@ -4270,7 +4310,6 @@ export class Engine {
       )
     }
     let reportId = workerReport?.id ?? null
-    const ownedElsewhere = await this.ownedByOtherProcess(entry, session)
     if (executionId && !ownedElsewhere) {
       const quotaExit = classification.endReason === 'usage-limit'
       const startupFailure = classification.runtimeStatus === 'startup_failed'
@@ -4428,7 +4467,7 @@ export class Engine {
         reportId ?? this.state.entries[entry.id]?.recoveryReportId ?? null
       // The server also finalizes; end the session unless the server already
       // confirmed it ended (enqueue even when the read failed so the outbox retries).
-      if (!session || (session.endedAt == null && session.state !== 'ended'))
+      if (!session || (session.endedAt == null && session.outcome == null))
         await outbox.enqueue(`end:${executionId}`, executionId, {
           kind: 'end-session',
           body: {

@@ -168,7 +168,7 @@ describe('launch admission', () => {
     const result = await engine.launch(worker('exe_pressed'))
     expect(result).toMatchObject({
       state: 'queued',
-      queuedReason: 'memory pressure 42% (limit <20%)',
+      queuedReason: 'memory pressure 42% (launches pause at 20% or higher)',
     })
     psi = 'some avg10=1.00 avg60=1.00 avg300=1.00 total=1'
     await engine.admitQueued()

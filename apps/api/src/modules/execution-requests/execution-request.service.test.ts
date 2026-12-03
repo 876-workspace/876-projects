@@ -237,7 +237,7 @@ describe('execution-request.service (PROJ-246)', () => {
         ...baseItem,
         id: 'rdi_bind',
         taskId: 'agex_bind',
-        machineId: 'mch_online',
+        machineId: 'mch_offline',
         state: 'running',
         reasonCode: null,
         reasonDetail: null,
@@ -260,15 +260,33 @@ describe('execution-request.service (PROJ-246)', () => {
         reasonCode: null,
         reasonDetail: null,
       },
+      {
+        ...baseItem,
+        id: 'rdi_queued',
+        taskId: 'agex_queued',
+        machineId: 'mch_offline',
+        state: 'queued',
+        reasonCode: 'INSUFFICIENT_MEMORY',
+        reasonDetail: '900 MB available, 1500 MB required',
+      },
+      {
+        ...baseItem,
+        id: 'rdi_exited',
+        taskId: 'agex_exited',
+        machineId: 'mch_online',
+        state: 'running',
+      },
     ])
     mocks.prisma.executionRuntimeBinding.findMany.mockResolvedValueOnce([
       {
         executionId: 'agex_bind',
         machineId: 'mch_online',
+        runtimeStatus: 'connected',
         pid: 602,
         heartbeatAt: BigInt(now - 20),
         runtimeUpdatedAt: BigInt(now - 20),
       },
+      { executionId: 'agex_exited', machineId: 'mch_online', runtimeStatus: 'exited' },
     ])
     mocks.prisma.issue.findMany.mockResolvedValueOnce([
       { id: 'iss_244', identifier: 'PROJ-244' },
@@ -293,10 +311,12 @@ describe('execution-request.service (PROJ-246)', () => {
     expect(
       onlineMachine.requests.find((r) => r.key === 'agex_bind')
     ).toMatchObject({
+      machineId: 'mch_online',
       state: 'running',
       reasonCode: null,
       reasonDetail: null,
     })
+    expect(onlineMachine.requests.some((r) => r.key === 'agex_exited')).toBe(false)
     expect(
       onlineMachine.requests.find((r) => r.key === 'agex_unconfirmed')
     ).toMatchObject({
@@ -305,6 +325,11 @@ describe('execution-request.service (PROJ-246)', () => {
     })
 
     expect(offlineMachine.online).toBe(false)
+    expect(offlineMachine.requests.find((r) => r.key === 'agex_queued')).toMatchObject({
+      state: 'queued',
+      reasonCode: 'INSUFFICIENT_MEMORY',
+      reasonDetail: '900 MB available, 1500 MB required',
+    })
     expect(
       offlineMachine.requests.find((r) => r.key === 'agex_off')
     ).toMatchObject({
@@ -593,6 +618,7 @@ describe('execution-request.service (PROJ-246)', () => {
       {
         executionId: 'agex_started_bind',
         machineId: 'mch_online',
+        runtimeStatus: 'connected',
         pid: 902,
         heartbeatAt: BigInt(now - 15),
         runtimeUpdatedAt: BigInt(now - 15),
@@ -1162,7 +1188,7 @@ describe('execution-request.service (PROJ-246)', () => {
       leaseId: null,
       leaseExpiresAt: null,
       attemptCount: 0,
-      expiresAt: BigInt(now + 3000),
+      expiresAt: BigInt(now - 5),
       createdAt: BigInt(now - 30),
       updatedAt: BigInt(now - 30),
     }
@@ -1222,10 +1248,20 @@ describe('execution-request.service (PROJ-246)', () => {
     expect(claim.claimed).toBeNull()
     expect(mocks.tx.runDispatchItem.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
+        where: expect.objectContaining({
+          expiresAt: { lte: BigInt(now) },
+          taskId: { notIn: ['agex_managed', 'agex_wait'] },
+        }),
+        data: expect.objectContaining({ state: 'expired' }),
+      })
+    )
+    expect(mocks.tx.runDispatchItem.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
         where: expect.objectContaining({ id: 'rdi_wait' }),
         data: expect.objectContaining({
           state: 'queued',
           reasonCode: 'INSUFFICIENT_MEMORY',
+          expiresAt: BigInt(now + 7200),
           reasonDetail:
             '1200 MB available (600 MB used by observed external processes), 1500 MB required',
         }),

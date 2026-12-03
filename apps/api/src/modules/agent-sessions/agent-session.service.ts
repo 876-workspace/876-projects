@@ -32,6 +32,8 @@ import {
   readRunMilestones,
   readRunAttempts,
   expirePendingAccessRequests,
+  endRuntimeBindings,
+  listOpenRunPlanWork,
   isTerminalExecutionStatus,
 } from '../delivery/index.js'
 import { createIssueInTransaction, resolveIssue } from '../issues/index.js'
@@ -861,8 +863,10 @@ async function attachSessionRuntime(
     where: { executionId },
   })
   if (existing) {
+    // Managed process placement and PID come from the daemon that started it.
+    const daemonOwned = existing.authority === 'projects'
     const canRefreshHeartbeat =
-      existing.authority !== 'projects' &&
+      !daemonOwned &&
       ['starting', 'connected', 'running'].includes(existing.runtimeStatus)
     await tx.executionRuntimeBinding.update({
       where: { executionId },
@@ -871,9 +875,11 @@ async function attachSessionRuntime(
           ? { threadRef: input.threadRef }
           : {}),
         ...(input.runRef !== undefined ? { runRef: input.runRef } : {}),
-        ...(validMachineId !== undefined ? { machineId: validMachineId } : {}),
-        ...(input.pid !== undefined ? { pid: input.pid } : {}),
-        ...(input.pidStartTime !== undefined
+        ...(!daemonOwned && validMachineId !== undefined
+          ? { machineId: validMachineId }
+          : {}),
+        ...(!daemonOwned && input.pid !== undefined ? { pid: input.pid } : {}),
+        ...(!daemonOwned && input.pidStartTime !== undefined
           ? { pidStartTime: input.pidStartTime }
           : {}),
         ...(isT3 && existing.provider === 'local' ? { provider: 't3' } : {}),
@@ -2297,6 +2303,9 @@ export async function end(
       else if (final.result === 'partial') outcome = 'handed_off'
     }
     const status = outcome === 'handed_off' ? 'completed' : outcome
+    const terminationReason = input.endReason
+      ? formatEndReason(input.endReason, input.endDetail)
+      : undefined
     await tx.execution.update({
       where: { id },
       data: {
@@ -2304,14 +2313,7 @@ export async function end(
         finishedAt: timestamp,
         sessionOutcome: outcome,
         reportSummary: input.summary,
-        ...(input.endReason
-          ? {
-              terminationReason: formatEndReason(
-                input.endReason,
-                input.endDetail
-              ),
-            }
-          : {}),
+        ...(terminationReason !== undefined ? { terminationReason } : {}),
         ...(input.changedPaths !== undefined ||
         input.acknowledgements !== undefined
           ? {
@@ -2333,6 +2335,14 @@ export async function end(
         updatedAt: timestamp,
       },
     })
+    await endRuntimeBindings(
+      tx,
+      tenantId,
+      [id],
+      timestamp,
+      outcome === 'cancelled' ? 'cancelled' : 'exited',
+      terminationReason
+    )
     await expirePendingAccessRequests(tx, tenantId, [id], timestamp)
     // The claim ends with the session; the Issue status follows the report.
     await releaseForExecutions(tx, tenantId, [id], 'ended', timestamp)
@@ -2380,7 +2390,12 @@ export async function end(
               select: { id: true },
             })
           : null
-      if (standing || otherLiveRoot) {
+      // Open Briefs or phases keep the Run open: a root ending is not completion.
+      const openPlanWork =
+        !standing && !otherLiveRoot
+          ? await openRunPlanWork(tx, tenantId, row.runId)
+          : false
+      if (standing || otherLiveRoot || openPlanWork) {
         // The Run stays open for the other live sessions; only this session's
         // own workers end with it.
         const endedChildren = await repository.endSessionDescendants(
@@ -2495,6 +2510,21 @@ export function idleExpired(session: AgentSession, at = Date.now()): boolean {
         open(node.children)
     )
   return !open(session.children)
+}
+
+/** True when the Run still has a Brief or phase that is not terminal. */
+async function openRunPlanWork(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  runId: string
+): Promise<boolean> {
+  const run = await tx.run.findFirst({
+    where: { tenantId, id: runId },
+    select: { id: true, planId: true },
+  })
+  if (!run) return false
+  const open = await listOpenRunPlanWork(tenantId, run, tx)
+  return open.briefs.length > 0 || open.phases.length > 0
 }
 
 async function reconcileSessions(

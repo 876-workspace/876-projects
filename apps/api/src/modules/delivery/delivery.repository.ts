@@ -33,7 +33,10 @@ import {
 } from '../execution-requests/execution-request.policy.js'
 import {
   isTerminalExecutionStatus,
+  isCompletedRunStatus,
   isTerminalRunStatus,
+  BRIEF_RUN_COMPLETION_STATUSES,
+  PHASE_RUN_COMPLETION_STATUSES,
   TERMINAL_EXECUTION_STATUS_LIST,
   TERMINAL_RUN_STATUSES,
 } from './delivery.lifecycle.js'
@@ -556,14 +559,88 @@ export function listCompletionReportsByRun(tenantId: string, runId: string) {
   })
 }
 
+export async function listOpenRunPlanWork(
+  tenantId: string,
+  run: Pick<RunRow, 'id' | 'planId'>,
+  client: Prisma.TransactionClient = prisma
+) {
+  const [briefs, phases] = await Promise.all([
+    client.brief.findMany({
+      where: {
+        tenantId,
+        status: { notIn: [...BRIEF_RUN_COMPLETION_STATUSES] },
+        OR: [
+          { runId: run.id },
+          ...(run.planId
+            ? [{ runId: null, phase: { planId: run.planId } }]
+            : []),
+        ],
+      },
+      select: { id: true },
+      orderBy: { id: 'asc' },
+    }),
+    run.planId
+      ? client.planPhase.findMany({
+          where: {
+            tenantId,
+            planId: run.planId,
+            status: { notIn: [...PHASE_RUN_COMPLETION_STATUSES] },
+          },
+          select: { id: true },
+          orderBy: { id: 'asc' },
+        })
+      : [],
+  ])
+  return { briefs, phases }
+}
+
+export async function reopenCompletedRunForPlanImport(
+  tenantId: string,
+  previous: Pick<RunRow, 'id' | 'planId' | 'completedAt'>,
+  timestamp: bigint
+) {
+  return withRunTransaction(tenantId, previous.id, async (tx, run) => {
+    if (run.planId !== previous.planId) return false
+    if (!isCompletedRunStatus(run.status)) return !isTerminalRunStatus(run.status)
+    if (run.completedAt !== previous.completedAt) return false
+    if (run.planId)
+      await tx.plan.updateMany({
+        where: { tenantId, id: run.planId, status: 'completed' },
+        data: { status: 'active', updatedAt: timestamp },
+      })
+    await tx.run.update({
+      where: { tenantId, id: run.id },
+      data: {
+        status: 'implementing',
+        result: null,
+        completionSummary: null,
+        completedAt: null,
+        startedAt: run.startedAt ?? timestamp,
+        updatedAt: timestamp,
+      },
+    })
+    await recordEntityEvent(tx, {
+      tenantId,
+      entityType: 'run',
+      entityId: run.id,
+      actor: { type: 'system', id: null },
+      createdAt: timestamp,
+      type: 'status_changed',
+      from: 'completed',
+      to: 'implementing',
+    })
+    return true
+  })
+}
+
 export function retrieveRunFinalization(tenantId: string, runId: string) {
   return prisma.deliveryEvent.findFirst({
     where: {
       tenantId,
       runId,
-      id: `devt_finalization_${runId}`,
       eventType: 'delivery.finalized',
     },
+    orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
   })
 }
 
@@ -573,7 +650,7 @@ export async function getCompletionRequirements(
   projectId: string,
   run: RunRow
 ) {
-  const [taskAttempts, policy, repositoryChangeCount, entityLinks] =
+  const [taskAttempts, policy, repositoryChangeCount, entityLinks, openPlanWork] =
     await Promise.all([
       prisma.runTaskAttempt.findMany({
         where: {
@@ -593,6 +670,7 @@ export async function getCompletionRequirements(
         where: { tenantId, subjectType: 'run', subjectId: runId },
         select: { entityId: true, docsStatus: true, docsReason: true },
       }),
+      listOpenRunPlanWork(tenantId, run),
     ])
   const entityIds = entityLinks.map((link) => link.entityId)
   const staleLinks =
@@ -625,6 +703,7 @@ export async function getCompletionRequirements(
       status: task.status,
     })),
     policy,
+    openPlanWork,
     run,
     reconciliation,
     touchedEntities: entityLinks.map((link) => ({
@@ -2640,6 +2719,8 @@ export async function bindExecutionRuntime(params: {
           },
         },
       })
+      if (!existing && (execution.finishedAt || execution.reportResult))
+        return 'conflict' as const
       const {
         pid = null,
         pidStartTime = null,
@@ -2796,6 +2877,25 @@ export async function updateProcessRuntime(params: {
       if (!execution) return { kind: 'not-found' as const }
       const binding = execution.runtimeBinding
       const currentStatus = binding?.runtimeStatus ?? 'pending'
+      // Older reports could leave a live binding. Losing that PID does not
+      // change the already reported result.
+      const reportedLoss =
+        params.runtimeStatus === 'lost' && execution.reportResult != null
+      const requestedStatus = reportedLoss ? 'exited' : params.runtimeStatus
+      const terminationReason = reportedLoss
+        ? undefined
+        : params.terminationReason
+      if (
+        !binding &&
+        (execution.finishedAt || execution.reportResult) &&
+        !TERMINAL_PROCESS_STATUSES.has(requestedStatus ?? '')
+      )
+        return { kind: 'terminal' as const, currentStatus: 'exited' }
+      const observedExit =
+        params.exitCode !== undefined ||
+        params.signal !== undefined ||
+        terminationReason !== undefined
+      let nextStatus = requestedStatus ?? currentStatus
       if (TERMINAL_PROCESS_STATUSES.has(currentStatus)) {
         if (
           currentStatus === 'exited' &&
@@ -2821,20 +2921,40 @@ export async function updateProcessRuntime(params: {
           })
           return { kind: 'updated' as const, runtimeStatus: currentStatus }
         }
-        if (params.runtimeStatus === currentStatus && !params.heartbeat)
-          return { kind: 'updated' as const, runtimeStatus: currentStatus }
-        return { kind: 'terminal' as const, currentStatus }
+        if (
+          !params.heartbeat &&
+          (requestedStatus === currentStatus ||
+            (currentStatus === 'exited' &&
+              TERMINAL_PROCESS_STATUSES.has(requestedStatus ?? '') &&
+              observedExit))
+        ) {
+          if (
+            !observedExit &&
+            params.metadata === undefined &&
+            params.scopeViolations === undefined
+          )
+            return { kind: 'updated' as const, runtimeStatus: currentStatus }
+          nextStatus = currentStatus
+        } else {
+          return { kind: 'terminal' as const, currentStatus }
+        }
       }
-      const nextStatus = params.runtimeStatus ?? currentStatus
+      const daemonStart =
+        params.runtimeStatus === 'starting' &&
+        params.pid != null &&
+        params.machineId != null
       if (
-        params.runtimeStatus !== undefined &&
-        params.runtimeStatus !== currentStatus &&
-        !TERMINAL_PROCESS_STATUSES.has(params.runtimeStatus)
+        nextStatus !== currentStatus &&
+        !TERMINAL_PROCESS_STATUSES.has(nextStatus)
       ) {
         const fromRank = NON_TERMINAL_ORDER[currentStatus] ?? 0
-        const toRank = NON_TERMINAL_ORDER[params.runtimeStatus] ?? -1
-        if (toRank < fromRank)
-          return { kind: 'invalid-transition' as const, currentStatus }
+        const toRank = NON_TERMINAL_ORDER[nextStatus] ?? -1
+        if (toRank < fromRank) {
+          if (!daemonStart)
+            return { kind: 'invalid-transition' as const, currentStatus }
+          // A fast worker can connect before the daemon's spawn write arrives.
+          nextStatus = currentStatus
+        }
       }
       const existingMeta =
         binding?.metadata &&
@@ -2863,8 +2983,7 @@ export async function updateProcessRuntime(params: {
             ? params.updatedAt
             : null))
       const runtimeUpdatedAt =
-        params.runtimeStatus !== undefined &&
-        params.runtimeStatus !== currentStatus
+        nextStatus !== currentStatus || daemonStart
           ? params.updatedAt
           : (binding?.runtimeUpdatedAt ?? params.updatedAt)
       const data = {
@@ -2890,9 +3009,7 @@ export async function updateProcessRuntime(params: {
           : {}),
         ...(params.runRef !== undefined ? { runRef: params.runRef } : {}),
         ...(params.exitCode !== undefined ? { exitCode: params.exitCode } : {}),
-        ...(params.terminationReason !== undefined
-          ? { terminationReason: params.terminationReason }
-          : {}),
+        ...(terminationReason !== undefined ? { terminationReason } : {}),
         ...(hasMetaPatch ? { metadata: mergedMeta ?? Prisma.DbNull } : {}),
       }
       if (binding) {
@@ -2923,17 +3040,18 @@ export async function updateProcessRuntime(params: {
         execution.status
       )
       if (endedStatus && nextStatus !== currentStatus) {
+        const lost = nextStatus === 'lost'
         // A launch that ended before or while running must leave the open set,
         // or it keeps counting against the delegation limit forever.
         await tx.execution.update({
           where: { id: execution.id },
           data: {
             status: endedStatus,
-            ...(endedStatus === 'canceled'
+            ...(endedStatus === 'canceled' || lost
               ? {
-                  sessionOutcome: 'cancelled',
-                  ...(params.terminationReason !== undefined
-                    ? { terminationReason: params.terminationReason }
+                  sessionOutcome: lost ? 'failed' : 'cancelled',
+                  ...(terminationReason !== undefined
+                    ? { terminationReason }
                     : {}),
                 }
               : {}),
@@ -2981,7 +3099,7 @@ export async function updateProcessRuntime(params: {
           params.runtimeStatus === 'running')
       ) {
         const isStartingOnly =
-          params.runtimeStatus === 'starting' && params.heartbeat !== true
+          nextStatus === 'starting' && params.heartbeat !== true
         const leaseExpiresAt = params.updatedAt + BigInt(RUNNING_LEASE_SECONDS)
         const openItems = await tx.runDispatchItem.findMany({
           where: {
@@ -2999,6 +3117,7 @@ export async function updateProcessRuntime(params: {
             where: { id: { in: itemIds } },
             data: {
               state: isStartingOnly ? 'starting' : 'running',
+              ...(daemonStart ? { machineId: params.machineId } : {}),
               reasonCode: null,
               reasonDetail: null,
               leaseExpiresAt,
@@ -3032,7 +3151,7 @@ export function executionStatusForEndedRuntime(
 ): 'interrupted' | 'canceled' | 'failed' | null {
   if (executionStatus !== 'queued' && executionStatus !== 'running') return null
   if (runtimeStatus === 'cancelled') return 'canceled'
-  if (runtimeStatus === 'lost') return 'interrupted'
+  if (runtimeStatus === 'lost') return 'failed'
   if (runtimeStatus === 'startup_failed')
     return executionStatus === 'queued' ? 'interrupted' : 'failed'
   return null

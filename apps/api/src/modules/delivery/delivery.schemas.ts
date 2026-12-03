@@ -290,6 +290,9 @@ export const updateDelegationRuntimeBodySchema = z.strictObject({
   runtimeStatus: z.enum(RUNTIME_STATUSES).optional(),
   exitCode: z.number().int().nullable().optional(),
   signal: z.string().trim().min(1).max(64).nullable().optional(),
+  exitObservation: z.literal(true).optional().describe(
+    'Record the process exit before the daemon classifies the outcome and sends the exit notice.'
+  ),
   endReason: z.enum(AGENT_END_REASONS).nullable().optional(),
   endDetail: z.string().trim().min(1).max(900).nullable().optional(),
   endClass: z.enum(END_CLASSES).optional(),

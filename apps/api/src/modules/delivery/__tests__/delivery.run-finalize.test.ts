@@ -72,6 +72,7 @@ vi.mock('../delivery.repository.js', () => ({
   upsertCleanupReceipt: mocks.upsertCleanupReceipt,
   retrieveExecution: mocks.retrieveExecution,
   retrieveRunFinalization: mocks.retrieveRunFinalization,
+  listOpenRunPlanWork: async () => ({ briefs: [], phases: [] }),
   withRunTransaction: mocks.withRunTransaction,
   withRunCompletionWrite: mocks.withRunCompletionWrite,
 }))

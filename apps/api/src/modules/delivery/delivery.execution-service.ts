@@ -30,6 +30,7 @@ import {
   resolveLatestBriefAttemptId,
   roleForBriefKind,
 } from './brief-attempts.js'
+import { completedRunBriefLaunchError } from './delivery.brief-policy.js'
 import { getError, type ProjectsError } from '../../http/errors.js'
 import {
   BriefAttemptConflictError,
@@ -1669,7 +1670,9 @@ export async function joinBriefAttempt(
       }
   }
 
-  const immutable = assertRunMutable(run.data)
+  const immutable =
+    completedRunBriefLaunchError(storedBrief, run.data) ??
+    assertRunMutable(run.data)
   if (immutable !== null) return { data: null, error: immutable }
 
   const placementError = await validateBriefPlacement(

@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   reconcile: vi.fn(),
   reconcileOrphans: vi.fn(),
   endClosedRunExecutions: vi.fn(),
+  openPlanWork: vi.fn(),
   endSessionDescendants: vi.fn(),
   findOpenByNativeRef: vi.fn(),
   replaceWorkers: vi.fn(),
@@ -43,6 +44,8 @@ vi.mock('../delivery/index.js', async (importOriginal) => {
     recordDeliveryEvent: mocks.recordStage,
     isTerminalExecutionStatus: actual.isTerminalExecutionStatus,
     expirePendingAccessRequests: actual.expirePendingAccessRequests,
+    endRuntimeBindings: actual.endRuntimeBindings,
+    listOpenRunPlanWork: mocks.openPlanWork,
   }
 })
 vi.mock('../plans/index.js', () => ({
@@ -223,7 +226,7 @@ const tx = {
   issueEvent: { create: vi.fn() },
   workflowState: { findFirst: vi.fn() },
   workItemType: { findFirst: vi.fn() },
-  run: { update: vi.fn() },
+  run: { update: vi.fn(), findFirst: vi.fn() },
   issueClaim: { updateMany: vi.fn() },
   execution: { update: vi.fn() },
   machine: { findMany: vi.fn(), findUnique: vi.fn() },
@@ -256,6 +259,8 @@ beforeEach(() => {
   mocks.reconcile.mockResolvedValue([])
   mocks.reconcileOrphans.mockResolvedValue([])
   mocks.endClosedRunExecutions.mockResolvedValue([])
+  mocks.openPlanWork.mockResolvedValue({ briefs: [], phases: [] })
+  tx.run.findFirst.mockResolvedValue({ id: "run", planId: null })
   mocks.endSessionDescendants.mockResolvedValue([])
   tx.machine.findMany.mockResolvedValue([])
   tx.machine.findUnique.mockImplementation(async ({ where }) => ({
@@ -980,6 +985,17 @@ Without Projects access, return report for orchestrator to save, then:
     async (outcome) => {
       rows.push(row('root'))
       await service.end('org', 'root', { outcome, summary: 'Done' })
+      expect(tx.executionRuntimeBinding.updateMany).toHaveBeenCalledWith({
+        where: {
+          tenantId: 'tenant',
+          executionId: { in: ['root'] },
+          runtimeStatus: { in: ['pending', 'starting', 'connected', 'running'] },
+        },
+        data: {
+          runtimeStatus: outcome === 'cancelled' ? 'cancelled' : 'exited',
+          runtimeUpdatedAt: timestamp,
+        },
+      })
       const status = outcome === 'completed' ? 'completed' : 'skipped'
       expect(tx.runTask.updateMany).toHaveBeenCalledWith({
         where: {
@@ -1308,6 +1324,22 @@ Without Projects access, return report for orchestrator to save, then:
       )
     }
   )
+
+  it('leaves the run open when a Brief or phase is not terminal', async () => {
+    rows.push(row('root'))
+    tx.run.findFirst.mockResolvedValueOnce({ id: 'run', planId: 'plan' })
+    mocks.openPlanWork.mockResolvedValueOnce({
+      briefs: [{ id: 'brief_ready' }],
+      phases: [],
+    })
+    const result = await service.end('org', 'root', {
+      outcome: 'completed',
+      summary: 'Done',
+    })
+    expect(result.error).toBeNull()
+    expect(tx.run.update).not.toHaveBeenCalled()
+    expect(mocks.endClosedRunExecutions).not.toHaveBeenCalled()
+  })
 
   it('only cancels an unowned execution and leaves its run open', async () => {
     rows.push(row())
@@ -1794,6 +1826,30 @@ describe('session activity', () => {
         machineId: 'mach_start',
       }),
     })
+  })
+
+  it('keeps the managed worker machine and PID when session attachment reports different values', async () => {
+    tx.executionRuntimeBinding.findUnique.mockResolvedValueOnce({
+      authority: 'projects',
+      provider: '876-daemon',
+      runtimeStatus: 'connected',
+      machineId: 'mch_worker',
+      pid: 432,
+      pidStartTime: '789',
+    })
+    const result = await service.start('org', {
+      title: 'Managed worker',
+      projectKey: 'PRJ',
+      runRef: 'turn_worker',
+      machineId: 'mch_parent',
+      pid: 123,
+      pidStartTime: '456',
+    })
+
+    expect(result.error).toBeNull()
+    expect(tx.executionRuntimeBinding.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { runRef: 'turn_worker' } })
+    )
   })
 
   it('marks provider t3 from t3Thread ancestry and drops unknown machineId to avoid FK failure', async () => {

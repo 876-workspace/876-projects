@@ -47,11 +47,14 @@ describe('decideClaim', () => {
     const decision = decideClaim({
       waiting: [request('a')],
       occupancy: idle,
-      capacity: { ...capacity, pressure: 25 },
+      capacity: { ...capacity, pressure: 20 },
       now: 1020,
     })
     expect(decision.winnerId).toBeNull()
-    expect(decision.waits.get('a')?.code).toBe('MEMORY_PRESSURE')
+    expect(decision.waits.get('a')).toEqual({
+      code: 'MEMORY_PRESSURE',
+      detail: 'memory pressure 20% (launches pause at 20% or higher)',
+    })
   })
 
   it('counts memory promised to workers that have not started', () => {

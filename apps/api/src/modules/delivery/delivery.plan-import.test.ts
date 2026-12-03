@@ -46,6 +46,7 @@ const mocks = vi.hoisted(() => ({
   repositoryFindRunByPlan: vi.fn(),
   repositoryListRunsByIssue: vi.fn(),
   repositoryFindCompletedRunForPlan: vi.fn(),
+  repositoryReopenCompletedRunForPlanImport: vi.fn(),
   repositoryCountBriefExecutions: vi.fn(),
   repositoryListDependenciesByRun: vi.fn(),
   repositoryFindPlanDecisionBySourceRef: vi.fn(),
@@ -173,6 +174,7 @@ vi.mock('./delivery.repository.js', () => ({
   findRunByPlan: mocks.repositoryFindRunByPlan,
   listRunsByIssue: mocks.repositoryListRunsByIssue,
   findCompletedRunForPlan: mocks.repositoryFindCompletedRunForPlan,
+  reopenCompletedRunForPlanImport: mocks.repositoryReopenCompletedRunForPlanImport,
   countBriefExecutions: mocks.repositoryCountBriefExecutions,
   listDependenciesByRun: mocks.repositoryListDependenciesByRun,
   findBriefNoteBySourceRef: mocks.repositoryFindBriefNoteBySourceRef,
@@ -257,6 +259,7 @@ describe('delivery.plan-import', () => {
     mocks.repositoryFindRunByPlan.mockResolvedValue(null)
     mocks.repositoryListRunsByIssue.mockResolvedValue([])
     mocks.repositoryFindCompletedRunForPlan.mockResolvedValue(null)
+    mocks.repositoryReopenCompletedRunForPlanImport.mockResolvedValue(true)
     mocks.repositoryFindPlanDecisionBySourceRef.mockResolvedValue(null)
     mocks.repositoryRetrieveRunExecutionBySourceRef.mockResolvedValue(null)
     mocks.repositoryListImportedReports.mockResolvedValue([])
@@ -2330,6 +2333,91 @@ describe('delivery.plan-import', () => {
     expect(mocks.documentCreate).not.toHaveBeenCalled()
     expect(mocks.documentUpdate).not.toHaveBeenCalled()
   })
+
+  it.each(['new', 'changed'] as const)(
+    'reopens the same completed Run when importing a %s Brief',
+    async (change) => {
+      const run = {
+        id: 'run_done',
+        issueId: 'iss_1',
+        planId: 'plan_1',
+        planRevisionId: 'rev_1',
+        status: 'completed',
+        completedAt: 1234n,
+      }
+      mockFresh()
+      mocks.repositoryFindPlanBySourceRef.mockResolvedValue({
+        id: 'plan_1',
+        status: 'completed',
+        updatedAt: 1234n,
+      })
+      mocks.repositoryFindRunByPlan.mockResolvedValue(run)
+      mocks.repositoryFindCompletedRunForPlan.mockResolvedValue(run)
+      mocks.plansRetrieve.mockResolvedValue(ok({
+        page: { title: 'Delivery Plan', body: minimalFiles[0]!.content, currentRevisionId: 'rev_1' },
+      }))
+      mocks.planPhasesListPhases.mockResolvedValue(ok([
+        { id: 'phase_1', number: 1, title: 'Phase one' },
+      ]))
+      mocks.planServiceListBriefs.mockResolvedValue(ok([
+        {
+          id: 'brief_1',
+          key: '01-phase-one',
+          runId: run.id,
+          phaseId: 'phase_1',
+          stepId: 'step_1',
+          title: 'Phase one',
+          bodyMarkdown: '# Phase one\n\nOriginal work.',
+          status: 'completed',
+          scopePaths: [],
+          forbiddenPaths: [],
+        },
+      ]))
+      mocks.planServiceListSteps.mockResolvedValue(ok([
+        { id: 'step_1', key: 'phase-1', title: 'Phase one', sourceRef: 'phase_1' },
+      ]))
+      const input = {
+        folder: 'completed-plan',
+        files: [
+          minimalFiles[0]!,
+          {
+            path: 'briefs/01-phase-one.md',
+            content: `# Phase one\n\n${change === 'changed' ? 'Revised work.' : 'Original work.'}`,
+          },
+          ...(change === 'new' ? [minimalFiles[3]!] : []),
+        ],
+      }
+
+      const unchanged = await importPlanningFolder(orgId, projectId, {
+        folder: input.folder,
+        files: [
+          minimalFiles[0]!,
+          {
+            path: 'briefs/01-phase-one.md',
+            content: '# Phase one\n\nOriginal work.',
+          },
+        ],
+      })
+      expect(unchanged.error?.code).toBe('plan/completed')
+      expect(mocks.repositoryReopenCompletedRunForPlanImport).not.toHaveBeenCalled()
+
+      const preview = await importPlanningFolder(orgId, projectId, { ...input, dryRun: true })
+      expect(preview.error).toBeNull()
+      expect(mocks.repositoryReopenCompletedRunForPlanImport).not.toHaveBeenCalled()
+
+      const result = await importPlanningFolder(orgId, projectId, input)
+      expect(result.error).toBeNull()
+      expect(result.data?.runId).toBe(run.id)
+      expect(mocks.repositoryReopenCompletedRunForPlanImport).toHaveBeenCalledWith(
+        tenantId, run, expect.any(BigInt)
+      )
+      expect(mocks.deliveryCreateRun).not.toHaveBeenCalled()
+      expect(result.data?.items).toContainEqual(expect.objectContaining({
+        kind: 'brief',
+        action: change === 'new' ? 'created' : 'updated',
+      }))
+    }
+  )
 
   it('19. re-pins an active pinned Run to the new planRevisionId on re-import when plan.md changed', async () => {
     mocks.repositoryFindPlanBySourceRef.mockResolvedValue({

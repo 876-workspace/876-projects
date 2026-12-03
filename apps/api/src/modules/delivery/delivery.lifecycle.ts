@@ -56,6 +56,22 @@ export function isTerminalRunStatus(status: string): boolean {
   return TERMINAL_RUN_STATUSES.includes(status)
 }
 
+export function isCompletedRunStatus(status: string): boolean {
+  return status === 'completed'
+}
+
+export const BRIEF_RUN_COMPLETION_STATUSES = [
+  'completed',
+  'canceled',
+  'cancelled',
+  'skipped',
+] as const
+
+export const PHASE_RUN_COMPLETION_STATUSES = [
+  'done',
+  ...BRIEF_RUN_COMPLETION_STATUSES,
+] as const
+
 export function canTransitionRun(from: RunStatus, to: RunStatus): boolean {
   return (
     !isTerminalRunStatus(from) &&

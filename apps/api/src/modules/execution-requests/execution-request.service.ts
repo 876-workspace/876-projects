@@ -270,7 +270,8 @@ async function serialize(
     const waiting = (WAITING_STATES as readonly string[]).includes(item.state)
     const reasonCode = confirmedAlive
       ? null
-      : (lapsed || state === 'recovering' || waiting) && machineOffline
+      : (lapsed || state === 'recovering' || (waiting && !item.reasonCode)) &&
+          machineOffline
         ? 'MACHINE_OFFLINE'
         : state === 'recovering' &&
             item.reasonCode === 'MACHINE_OFFLINE' &&
@@ -407,7 +408,14 @@ export async function claimExecutionRequest(
       await tx.$queryRaw(
         Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended(${`execution-request:${tenantId}:${machineId}`}, 0))::text`
       )
-      await expireAndReconcile(tx, tenantId, machineId, live, now)
+      await expireAndReconcile(
+        tx,
+        tenantId,
+        machineId,
+        live,
+        input.keys ?? [],
+        now
+      )
 
       const holding = await tx.runDispatchItem.findMany({
         where: { tenantId, machineId, state: inStates(HOLDING_STATES) },
@@ -516,18 +524,24 @@ export async function claimExecutionRequest(
         const wait = decision.waits.get(row.id)
         if (!wait) continue
         const state = waitState(wait.code)
-        if (
-          row.state === state &&
-          row.reasonCode === wait.code &&
-          row.reasonDetail === wait.detail
-        )
-          continue
+        const renewExpiry =
+          input.keys !== undefined &&
+          row.expiresAt !== null &&
+          row.expiresAt <= BigInt(now + REQUEST_EXPIRY_SECONDS / 2)
+        const changed =
+          row.state !== state ||
+          row.reasonCode !== wait.code ||
+          row.reasonDetail !== wait.detail
+        if (!changed && !renewExpiry) continue
         await tx.runDispatchItem.updateMany({
           where: { id: row.id, state: inStates(WAITING_STATES) },
           data: {
             state,
             reasonCode: wait.code,
             reasonDetail: wait.detail,
+            ...(renewExpiry
+              ? { expiresAt: BigInt(now + REQUEST_EXPIRY_SECONDS) }
+              : {}),
             updatedAt: BigInt(now),
           },
         })
@@ -580,16 +594,18 @@ async function expireAndReconcile(
   tenantId: string,
   machineId: string,
   live: ReadonlyMap<string, { pid?: number | null; startTime?: string | null }>,
+  queuedKeys: readonly string[],
   now: number
 ) {
   const liveKeys = [...live.keys()]
+  const activeKeys = [...new Set([...liveKeys, ...queuedKeys])]
   await tx.runDispatchItem.updateMany({
     where: {
       tenantId,
       machineId,
       state: inStates(WAITING_STATES),
       expiresAt: { lte: BigInt(now) },
-      ...(liveKeys.length > 0 ? { taskId: { notIn: liveKeys } } : {}),
+      ...(activeKeys.length > 0 ? { taskId: { notIn: activeKeys } } : {}),
     },
     data: { state: 'expired', reasonCode: null, reasonDetail: null, updatedAt: BigInt(now) },
   })
@@ -1180,31 +1196,49 @@ export async function executionBoard(
     observedEntriesByMachine.set(canonicalId, entries)
   }
 
-  const onlineOpenItems = items.filter(
-    (item) =>
-      item.machineId !== null && online.has(canonicalIdOf(item.machineId))
+  const bindings = items.length
+    ? await prisma.executionRuntimeBinding.findMany({
+        where: {
+          tenantId,
+          executionId: { in: items.map((item) => item.taskId) },
+        },
+        select: {
+          executionId: true,
+          machineId: true,
+          pid: true,
+          runtimeStatus: true,
+          heartbeatAt: true,
+          runtimeUpdatedAt: true,
+        },
+      })
+    : []
+  const bindingByExec = new Map(
+    bindings.map((binding) => [binding.executionId, binding])
   )
+  const terminalRequestKeys = new Set(
+    bindings
+      .filter((binding) => TERMINAL_RUNTIME_STATUSES.has(binding.runtimeStatus))
+      .map((binding) => binding.executionId)
+  )
+  const openItems = items.flatMap((item) => {
+    if (terminalRequestKeys.has(item.taskId)) return []
+    const holdsSlot = (HOLDING_STATES as readonly string[]).includes(item.state)
+    const workerMachine = holdsSlot
+      ? bindingByExec.get(item.taskId)?.machineId
+      : null
+    if (!workerMachine || workerMachine === item.machineId) return [item]
+    return visibleMachineIds.has(workerMachine)
+      ? [{ ...item, machineId: workerMachine }]
+      : []
+  })
   const aliveExecutionKeys = new Set<string>()
   const requestPidsByMachine = new Map<string, Set<number>>()
-  if (onlineOpenItems.length > 0) {
+  if (openItems.length > 0) {
     const freshCutoff = BigInt(now - RUNNING_LEASE_SECONDS)
-    const bindings = await prisma.executionRuntimeBinding.findMany({
-      where: {
-        tenantId,
-        executionId: { in: onlineOpenItems.map((item) => item.taskId) },
-        runtimeStatus: { in: ['starting', 'connected', 'running'] },
-      },
-      select: {
-        executionId: true,
-        machineId: true,
-        pid: true,
-        heartbeatAt: true,
-        runtimeUpdatedAt: true,
-      },
-    })
-    const bindingByExec = new Map(bindings.map((b) => [b.executionId, b]))
-    for (const item of onlineOpenItems) {
-      const canonicalId = canonicalIdOf(item.machineId!)
+    for (const item of openItems) {
+      if (item.machineId === null) continue
+      const canonicalId = canonicalIdOf(item.machineId)
+      if (!online.has(canonicalId)) continue
       const observed = observedByMachine.get(canonicalId)
       const binding = bindingByExec.get(item.taskId)
       if (
@@ -1220,7 +1254,13 @@ export async function executionBoard(
         aliveExecutionKeys.add(item.taskId)
         continue
       }
-      if (!binding) continue
+      if (
+        !binding ||
+        !['starting', 'connected', 'running'].includes(binding.runtimeStatus) ||
+        ((WAITING_STATES as readonly string[]).includes(item.state) &&
+          binding.pid === null)
+      )
+        continue
       if (
         binding.machineId !== null &&
         canonicalIdOf(binding.machineId) !== canonicalId
@@ -1239,11 +1279,12 @@ export async function executionBoard(
     }
   }
 
-  const requests = await serialize(tenantId, items, now, {
+  const requests = await serialize(tenantId, openItems, now, {
     offlineMachines: offline,
     aliveExecutionKeys,
     canonicalMachineIds: aliasToCanonical,
   })
+  const allBoardRequestKeys = new Set(requests.map((request) => request.key))
 
   // Collect every live top-level agent session (orchestrator) on visible
   // machines, together with its Issue and running worker count, so
@@ -1380,9 +1421,6 @@ export async function executionBoard(
       }
 
       if (mappedTopLevel.length > 0) {
-        const allBoardRequestKeys = new Set(
-          requests.map((request) => request.key)
-        )
         const runningWorkerIdsByOrch = new Map<string, Set<string>>()
         for (const request of requests) {
           if (!(HOLDING_STATES as readonly string[]).includes(request.state))
@@ -1550,10 +1588,9 @@ export async function executionBoard(
         (request) => request.machineId === machine.id
       )
       const machineOrchestrators = orchestratorsByMachine.get(machine.id) ?? []
-      const representedExecIds = new Set<string>([
-        ...machineRequests.map((request) => request.key),
-        ...machineOrchestrators.map((orch) => orch.executionId),
-      ])
+      const orchestratorIds = new Set(
+        machineOrchestrators.map((orch) => orch.executionId)
+      )
       const representedPids = new Set<number>([
         ...(requestPidsByMachine.get(machine.id) ?? []),
         ...(orchestratorPidsByMachine.get(machine.id) ?? []),
@@ -1564,7 +1601,10 @@ export async function executionBoard(
         ? (observedEntriesByMachine.get(machine.id) ?? [])
             .filter(
               (proc) =>
-                !(proc.executionId && representedExecIds.has(proc.executionId)) &&
+                !(proc.executionId &&
+                  (orchestratorIds.has(proc.executionId) ||
+                    allBoardRequestKeys.has(proc.executionId) ||
+                    terminalRequestKeys.has(proc.executionId))) &&
                 !representedPids.has(proc.pid)
             )
             .map((proc) => ({

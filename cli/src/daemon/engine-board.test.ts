@@ -181,7 +181,7 @@ describe('the shared board in launch admission', () => {
         key: 'exe_c',
         leaseId: 'lease-2',
         code: 'MEMORY_PRESSURE',
-        detail: 'memory pressure 42% (limit <20%)',
+        detail: 'memory pressure 42% (launches pause at 20% or higher)',
       },
     ])
     expect(calls.acknowledged).toEqual([])

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({
   complete: vi.fn(),
   tasks: [] as { id: string; status: string; taskClass?: string | null }[],
+  openPlanWork: { briefs: [] as { id: string }[], phases: [] as { id: string }[] },
 }))
 
 vi.mock('../delivery.repository.js', () => ({
@@ -26,6 +27,7 @@ vi.mock('../delivery.repository.js', () => ({
         executions: [],
         reports: [],
         taskAttempts: mocks.tasks,
+        openPlanWork: mocks.openPlanWork,
         reconciliation: { performed: true },
       }),
       complete: mocks.complete,
@@ -67,6 +69,7 @@ describe('finishing a Run whose workers left tasks open', () => {
     vi.clearAllMocks()
     mocks.complete.mockResolvedValue({ id: 'run_1', result: 'completed' })
     mocks.tasks = [open('t1'), open('t2', 'in-progress'), open('t3', 'completed')]
+    mocks.openPlanWork = { briefs: [], phases: [] }
   })
 
   it('closes them as canceled and records them as unfinished for a server-side finalization', async () => {
@@ -103,5 +106,52 @@ describe('finishing a Run whose workers left tasks open', () => {
     })
     expect(result.error?.code).toBe('projects/completion-blocked')
     expect(mocks.complete).not.toHaveBeenCalled()
+  })
+
+  it('blocks successful finalization until the Briefs and phases are terminal', async () => {
+    mocks.tasks = []
+    mocks.openPlanWork = {
+      briefs: [{ id: 'ready_brief' }, { id: 'running_brief' }],
+      phases: [{ id: 'planned_phase' }],
+    }
+
+    const result = await completeRun(
+      'org_1',
+      'run_1',
+      { result: 'completed', completionSummary: 'Merged.' },
+      'usr_1'
+    )
+
+    expect(result.error).toMatchObject({
+      code: 'projects/completion-blocked',
+      blockers: [
+        { kind: 'briefs', ids: ['ready_brief', 'running_brief'] },
+        { kind: 'phases', ids: ['planned_phase'] },
+      ],
+    })
+    expect(mocks.complete).not.toHaveBeenCalled()
+  })
+
+  it('records an interrupted Run with open Briefs as canceled', async () => {
+    mocks.tasks = []
+    mocks.openPlanWork.briefs = [{ id: 'ready_brief' }]
+    mocks.complete.mockResolvedValue({
+      id: 'run_1',
+      status: 'canceled',
+      result: 'interrupted',
+    })
+
+    const result = await completeRun(
+      'org_1',
+      'run_1',
+      { result: 'interrupted', completionSummary: 'Runtime stopped.' },
+      'usr_1'
+    )
+
+    expect(result.data).toMatchObject({ status: 'canceled', result: 'interrupted' })
+    expect(mocks.complete).toHaveBeenCalledWith(
+      expect.any(BigInt),
+      expect.objectContaining({ terminalStatus: 'canceled' })
+    )
   })
 })

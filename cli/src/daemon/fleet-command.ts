@@ -132,7 +132,7 @@ export function formatExecutionBoard(board: ExecutionBoard): string {
         : ''
       const issueLabel = (request.issueIdentifier ?? 'no Issue yet').padEnd(10)
       lines.push(
-        `  ${request.state.padEnd(10)} ${issueLabel} ${request.orchestratorId} ${formatAge(request.ageSeconds)}${reason}`
+        `  ${request.state.padEnd(10)} ${issueLabel} ${request.key} ${formatAge(request.ageSeconds)}  parent ${request.orchestratorId}${reason}`
       )
     }
     for (const proc of observed) {

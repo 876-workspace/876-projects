@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import type { AgentSession } from '../types/agent-sessions.js'
 
 import {
+  childStatusOf,
   formatChildLines,
   formatDuration,
   formatHeadroom,
@@ -24,6 +26,20 @@ const child = (change: Partial<ChildStatus> = {}): ChildStatus => ({
 })
 
 describe('status lines', () => {
+  it('uses the ended session outcome when an old binding still says connected', () => {
+    const session = {
+      id: 'agex_child',
+      identity: { harness: { value: 'codex' }, model: { value: null } },
+      state: 'ended',
+      outcome: 'cancelled',
+      processStatus: 'connected',
+      startedAt: '2026-12-02T18:00:00Z',
+    } as AgentSession
+    expect(childStatusOf(session).status).toBe('cancelled')
+    expect(childStatusOf({ ...session, processStatus: 'lost' }).status).toBe('lost')
+    expect(childStatusOf({ ...session, state: 'active', outcome: null }).status).toBe('connected')
+  })
+
   it('formats durations', () => {
     expect(formatDuration(5_000)).toBe('5s')
     expect(formatDuration(125_000)).toBe('2m 5s')

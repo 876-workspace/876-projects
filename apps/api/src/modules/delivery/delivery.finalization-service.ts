@@ -428,8 +428,19 @@ export async function completeRun(
           }
         }
       }
+      const { openPlanWork } = completionState
+      const openBriefsOrPhases = Boolean(
+        openPlanWork?.briefs.length || openPlanWork?.phases.length
+      )
+      const terminalStatus =
+        openBriefsOrPhases && body.result !== 'completed'
+          ? body.result === 'failed'
+            ? 'failed'
+            : 'canceled'
+          : 'completed'
       const row = await store.complete(now(), {
-        result: body.result ?? undefined,
+        result: body.result,
+        terminalStatus,
         completionSummary: body.completionSummary ?? undefined,
         finalizingExecutionId: finalizerId,
         requestedFinalizerId: body.finalizingExecutionId ?? null,
@@ -447,6 +458,7 @@ export async function completeRun(
         },
         finalization,
         unresolvedWorkSnapshot: {
+          ...(openPlanWork ? { openPlanWork } : {}),
           tasks: [
             ...unfinishedTasks,
             ...(completionState.taskAttempts ?? []).filter(

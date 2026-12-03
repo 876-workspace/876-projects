@@ -49,7 +49,15 @@ export function childStatusOf(session: AgentSession): ChildStatus {
   const pending = (session.accessRequests ?? []).filter(
     (request) => request.status === 'pending'
   )
-  const rawStatus = session.processStatus ?? session.state
+  const processStatus = session.processStatus
+  const ended = session.endedAt != null || session.state === 'ended'
+  const rawStatus =
+    (ended || session.report?.status === 'final') &&
+    (processStatus == null || RUNNING.has(processStatus))
+      ? session.outcome === 'cancelled'
+        ? 'cancelled'
+        : 'exited'
+      : (processStatus ?? session.state)
   const status =
     rawStatus === 'running' &&
     session.runtime?.metadata?.unobserved === true

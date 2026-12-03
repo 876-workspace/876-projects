@@ -432,6 +432,31 @@ describe('delivery.managed-delegation-service', () => {
       expect(result.error?.code).toBe('projects/brief-closed')
     })
 
+    it('explains how to reopen the completed Run for a ready phase Brief', async () => {
+      repository.retrieveBrief.mockResolvedValueOnce({
+        id: 'brief_ready',
+        key: 'phase-work',
+        kind: 'implementation',
+        status: 'ready',
+        closedAt: null,
+        runId: 'run_done',
+        phaseId: 'phase_1',
+      })
+      shared.resolveRun.mockResolvedValueOnce({
+        data: { id: 'run_done', status: 'completed' },
+        error: null,
+      })
+
+      const result = await createDelegation('org_1', {
+        parentExecutionId: 'exec_parent',
+        briefId: 'brief_ready',
+      })
+
+      expect(result.error?.code).toBe('projects/run-immutable')
+      expect(result.error?.message).toContain('eight76 plans import <folder>')
+      expect(repository.createManagedDelegation).not.toHaveBeenCalled()
+    })
+
     it('rejects runId mismatch with projects/execution-brief-run-mismatch', async () => {
       repository.retrieveBrief.mockResolvedValueOnce({
         id: 'brief_other_run',

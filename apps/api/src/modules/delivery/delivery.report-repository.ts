@@ -2,6 +2,7 @@ import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import type { ExecutionReport } from '@876/projects/contracts'
 import type { ListExecutionReportsQuery } from './delivery.schemas.js'
+import { endRuntimeBindings } from './delivery.execution-sweep.js'
 import {
   deliveryEventData,
   type DeliveryEventDraft,
@@ -152,6 +153,15 @@ export async function withReportWrite<T>(
             updatedAt,
           },
         })
+        if (latest) {
+          await endRuntimeBindings(
+            tx,
+            tenantId,
+            [executionId],
+            updatedAt,
+            'exited'
+          )
+        }
       },
       txClient: tx,
     })

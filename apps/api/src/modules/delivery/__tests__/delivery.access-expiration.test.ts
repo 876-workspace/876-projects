@@ -203,6 +203,7 @@ describe('delegation access request expiration', () => {
       runId: 'run_1',
       executionId: 'agex_child',
       runtimeStatus: 'lost',
+      terminationReason: 'lost: worker process disappeared',
       updatedAt: 2000n,
     })
 
@@ -210,7 +211,9 @@ describe('delegation access request expiration', () => {
     expect(mocks.tx.execution.update).toHaveBeenCalledWith({
       where: { id: 'agex_child' },
       data: {
-        status: 'interrupted',
+        status: 'failed',
+        sessionOutcome: 'failed',
+        terminationReason: 'lost: worker process disappeared',
         finishedAt: 2000n,
         updatedAt: 2000n,
       },

@@ -43,6 +43,10 @@ export async function availableMemoryMb(
 /** Memory pressure at or above this percentage admits no new worker or heavy job. */
 export const MEMORY_PRESSURE_LIMIT = 20
 
+function memoryPressureReason(pressure: number): string {
+  return `memory pressure ${pressure}% (launches pause at ${MEMORY_PRESSURE_LIMIT}% or higher)`
+}
+
 export type Admission =
   | { admit: true }
   | {
@@ -73,7 +77,7 @@ export function decideAdmission(input: {
   if (input.pressure !== undefined && input.pressure >= MEMORY_PRESSURE_LIMIT)
     return {
       admit: false,
-      reason: `memory pressure ${input.pressure}% (limit <${MEMORY_PRESSURE_LIMIT}%)`,
+      reason: memoryPressureReason(input.pressure),
     }
   if (input.workers && input.workers.running >= input.workers.max)
     return {
@@ -187,7 +191,7 @@ export function decideIdleHeavyAdmission(
   if (capacity.pressure >= MEMORY_PRESSURE_LIMIT)
     return {
       admit: false,
-      reason: `memory pressure ${capacity.pressure}% (limit <${MEMORY_PRESSURE_LIMIT}%)`,
+      reason: memoryPressureReason(capacity.pressure),
     }
   // Full swap alone must not hold the queue: idle agents fill it for hours
   // while nothing heavy runs. Still require both the idle floor and the job's
@@ -239,7 +243,7 @@ export function decideHeavyAdmission(
   if (capacity.pressure >= MEMORY_PRESSURE_LIMIT)
     return {
       admit: false,
-      reason: `memory pressure ${capacity.pressure}% (limit <${MEMORY_PRESSURE_LIMIT}%)`,
+      reason: memoryPressureReason(capacity.pressure),
     }
   if (
     lease &&

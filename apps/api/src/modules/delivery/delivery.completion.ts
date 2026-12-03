@@ -78,6 +78,10 @@ export type RunCompletionState = {
   preferences?:
     readonly { key: string; value: unknown }[] | Record<string, unknown> | null
   steps?: readonly { id: string; status: string }[]
+  openPlanWork?: {
+    briefs: readonly { id: string }[]
+    phases: readonly { id: string }[]
+  }
   taskAttempts?: readonly {
     id: string
     status: string
@@ -230,6 +234,11 @@ export function resolveHardCompletionBlockers(
       execution.id !== finalizer?.id
   )
   const blockers: CompletionBlocker[] = []
+  for (const kind of ['briefs', 'phases'] as const) {
+    const items = state.openPlanWork?.[kind]
+    if (items?.length)
+      blockers.push({ kind, ids: items.map((item) => item.id) })
+  }
   if (active.length || (finalizingExecutionId && !finalizer))
     blockers.push({
       kind: 'executions',

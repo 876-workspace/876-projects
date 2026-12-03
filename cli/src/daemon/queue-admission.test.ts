@@ -77,7 +77,7 @@ describe('admission', () => {
     }
     expect(decideAdmission({ ...base, pressure: 35.5 })).toEqual({
       admit: false,
-      reason: 'memory pressure 35.5% (limit <20%)',
+      reason: 'memory pressure 35.5% (launches pause at 20% or higher)',
     })
     expect(decideAdmission({ ...base, pressure: 4 })).toEqual({ admit: true })
   })

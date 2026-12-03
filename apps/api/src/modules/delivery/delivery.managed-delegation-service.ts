@@ -60,6 +60,8 @@ import {
   formatOpenDecisionBlockerList,
 } from './delivery.status-cascade.js'
 
+import { completedRunBriefLaunchError } from './delivery.brief-policy.js'
+
 function now(): bigint {
   return BigInt(Math.floor(Date.now() / 1000))
 }
@@ -345,6 +347,8 @@ export async function createDelegation(
     } else if (brief.runId) {
       const run = await resolveRun(tenantId, brief.runId)
       if (run.error !== null) return run
+      const completed = completedRunBriefLaunchError(brief, run.data)
+      if (completed) return { data: null, error: completed }
       if (
         brief.phaseId &&
         assertRunMutable(run.data) !== null &&
@@ -403,7 +407,9 @@ export async function createDelegation(
       }
     }
 
-    const immutable = closedDelegationRunError(targetRun, parent.runId)
+    const immutable =
+      completedRunBriefLaunchError(brief, targetRun) ??
+      closedDelegationRunError(targetRun, parent.runId)
     if (immutable !== null) return { data: null, error: immutable }
 
     const placementError = await validateBriefPlacement(

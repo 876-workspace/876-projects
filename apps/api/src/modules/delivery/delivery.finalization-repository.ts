@@ -1,5 +1,9 @@
 import { Prisma } from '../../db/generated/prisma/client.js'
-import { endClosedRunExecutions } from './delivery.execution-sweep.js'
+import { generateId } from '../../platform/ids.js'
+import {
+  endClosedRunExecutions,
+  endRuntimeBindings,
+} from './delivery.execution-sweep.js'
 import {
   isSemanticTaskClass,
   tenantIdFromRow,
@@ -21,6 +25,7 @@ import { recordEntityEvent } from '../projects/project-activity.js'
 import { deliveryEventData } from './delivery.event-repository.js'
 import {
   expirePendingAccessRequests,
+  listOpenRunPlanWork,
   withRunTransaction,
 } from './delivery.repository.js'
 import type { RunCompletionState } from './delivery.completion.js'
@@ -74,6 +79,7 @@ export function withRunCompletionWrite<T>(
     complete(
       timestamp: bigint,
       patch?: Partial<CompleteRunInput> & {
+        terminalStatus?: 'completed' | 'canceled' | 'failed'
         requestedFinalizerId?: string | null
         humanUserId?: string | null
         unresolvedWorkSnapshot?: Prisma.InputJsonValue
@@ -205,7 +211,7 @@ export function withRunCompletionWrite<T>(
           )
         },
         state: async () => {
-          const [checks, criteria, executions, steps, taskAttempts, policy] =
+          const [checks, criteria, executions, steps, taskAttempts, policy, openPlanWork] =
             await Promise.all([
               tx.verification.findMany({
                 where: {
@@ -252,6 +258,7 @@ export function withRunCompletionWrite<T>(
               tx.projectDevelopmentPolicy.findFirst({
                 where: { tenantId, projectId: run.projectId },
               }),
+              listOpenRunPlanWork(tenantId, run, tx),
             ])
           // Open Docs requirements for the Run's changes; feeds the Tier 1 gate.
           const docsDebt = await docsDebtForRun(tenantId, run.projectId, runId)
@@ -264,6 +271,7 @@ export function withRunCompletionWrite<T>(
             criteria,
             executions,
             steps,
+            openPlanWork,
             policy,
             reports: [],
             taskAttempts: canonicalTaskAttempts(
@@ -276,6 +284,7 @@ export function withRunCompletionWrite<T>(
         complete: async (
           timestamp,
           patch?: Partial<CompleteRunInput> & {
+            terminalStatus?: 'completed' | 'canceled' | 'failed'
             requestedFinalizerId?: string | null
             humanUserId?: string | null
             unresolvedWorkSnapshot?: Prisma.InputJsonValue
@@ -283,6 +292,8 @@ export function withRunCompletionWrite<T>(
             finalization?: RunRow['finalization']
           }
         ) => {
+          const finalizationId = generateId('deliveryEvent')
+          const runStatus = patch?.terminalStatus ?? 'completed'
           if (patch?.cancelChildren) {
             const canceledChildren = await tx.execution.updateManyAndReturn({
               where: {
@@ -470,7 +481,7 @@ export function withRunCompletionWrite<T>(
             })
             await tx.executionReport.create({
               data: {
-                id: `exreport_finalize_${runId}`,
+                id: generateId('executionReport'),
                 tenantId,
                 executionId: root.id,
                 sequence: (report._max.sequence ?? 0) + 1,
@@ -487,18 +498,19 @@ export function withRunCompletionWrite<T>(
                 title: 'Delivery finalization',
                 summary: patch?.completionSummary ?? '',
                 bodyMarkdown: patch?.completionSummary ?? '',
-                sourceRef: `delivery-finalization:${runId}`,
+                sourceRef: `delivery-finalization:${finalizationId}`,
                 submittedAt: timestamp,
                 finalizedAt: timestamp,
                 createdAt: timestamp,
                 updatedAt: timestamp,
               },
             })
+            await endRuntimeBindings(tx, tenantId, [root.id], timestamp, 'exited')
           }
           const completed = await tx.run.update({
             where: { id: runId, tenantId },
             data: {
-              status: 'completed',
+              status: runStatus,
               result: patch?.result ?? run.result ?? null,
               completionSummary:
                 patch?.completionSummary ?? run.completionSummary ?? null,
@@ -518,7 +530,7 @@ export function withRunCompletionWrite<T>(
             createdAt: timestamp,
             type: 'status_changed',
             from: run.status,
-            to: 'completed',
+            to: runStatus,
             metadata: { result: patch?.result ?? run.result ?? null },
           })
           const event = deliveryEventData(
@@ -526,7 +538,7 @@ export function withRunCompletionWrite<T>(
             run.projectId,
             run.issueId,
             runId,
-            `devt_finalization_${runId}`,
+            `devt_finalization_${runId}_${finalizationId}`,
             {
               subjectType: 'run',
               subjectId: runId,
@@ -588,12 +600,16 @@ export function withRunCompletionWrite<T>(
                 'completed') as keyof typeof EXECUTION_STATUS_EVENTS
             ]
           for (const [eventType, subjectType, subjectId] of [
-            ['run.completed', 'run', runId],
+            [
+              runStatus === 'completed' ? 'run.completed' : 'run.status-changed',
+              'run',
+              runId,
+            ],
             ...(root ? [[rootEvent, 'execution', root.id] as const] : []),
           ] as const) {
             await tx.deliveryEvent.create({
               data: {
-                id: `devt_finalize_${subjectId}`,
+                id: generateId('deliveryEvent'),
                 tenantId,
                 projectId: run.projectId,
                 issueId: run.issueId,
@@ -610,21 +626,27 @@ export function withRunCompletionWrite<T>(
                 actorExecutionId: patch?.requestedFinalizerId ?? null,
                 occurredAt: timestamp,
                 createdAt: timestamp,
-                metadata: { result: completed.result },
+                metadata: {
+                  result: completed.result,
+                  ...(eventType === 'run.status-changed'
+                    ? { fromStatus: run.status, toStatus: runStatus }
+                    : {}),
+                },
               },
             })
-            await appendOutboxEvent(tx, {
-              tenantId,
-              type: eventType,
-              subjectType: 'work-item',
-              subjectId: run.issueId,
-              payload: {
-                runId,
-                executionId: root?.id ?? null,
-                issueId: run.issueId,
-                result: completed.result,
-              },
-            })
+            if (eventType !== 'run.status-changed')
+              await appendOutboxEvent(tx, {
+                tenantId,
+                type: eventType,
+                subjectType: 'work-item',
+                subjectId: run.issueId,
+                payload: {
+                  runId,
+                  executionId: root?.id ?? null,
+                  issueId: run.issueId,
+                  result: completed.result,
+                },
+              })
           }
           await appendOutboxEvent(tx, {
             tenantId,
