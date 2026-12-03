@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "importedAt": 1796267501,
+  "project": "PROJ",
+  "planId": "wpg_01a239cc5b7976448c49262386a5bd74",
+  "runId": "imprun_01a239caf781764199740112a029adb1",
+  "issueId": "iss_01a239988d5673269994d0eaf90d0f38",
+  "goalId": "ms_73c29baf5bcf4b5ab06fde52f9310fa4",
+  "files": {
+    "plan.md": {
+      "kind": "plan",
+      "id": "wpg_01a239cc5b7976448c49262386a5bd74",
+      "action": "unchanged",
+      "base": {
+        "title": "Session binding after a conversation is cleared",
+        "body": "# Session binding after a conversation is cleared\n\nProject: PROJ\nIssue: PROJ-278\nGoal: Fleet machines, accounts and quotas\n\n## Summary\n\nAfter `/clear`, Claude Code keeps the same MCP server process. That process keeps the conversation id it was started with, while hooks and shells use the new one. `projects_session start` then finds no session for the old id and opens a second one, reporting the model stored for the old conversation.\n\n## Current behaviour\n\n- `mcp/src/work-session.ts` takes the native id from the request thread or the process environment.\n- The SessionStart hook in `cli/src/integration/hook-run.ts` rewrites `~/.876/pids/<harness pid>.json` with the new conversation id on `clear`.\n- Observed on 2026-12-03: the pid entry held the new id while the MCP server bound sessions with the old one, twice in one Claude Code process.\n\n## Decisions\n\n- The harness process's pid entry is the live conversation id for Claude Code, because the hook is the only part told about a clear.\n- Launched workers, bound credentials and per-request thread identities keep their given identity.\n- The earlier conversation's session is not ended by the MCP server.\n\n## Phases\n\n### Phase 1\nLive conversation id in the MCP server, with tests. Brief 01.\n\n## Verification\n\nScoped MCP tests and typecheck, compared with `main` for failures that already exist. No deploy."
+      }
+    },
+    "plan.md#goal": {
+      "kind": "goal",
+      "id": "ms_73c29baf5bcf4b5ab06fde52f9310fa4",
+      "action": "unchanged"
+    },
+    "plan.md#issue": {
+      "kind": "issue",
+      "id": "iss_01a239988d5673269994d0eaf90d0f38",
+      "action": "updated"
+    },
+    "briefs/01-live-conversation-id.md": {
+      "kind": "brief",
+      "id": "impbrf_01a239cc5cd3770c962a38f36a196bcd",
+      "action": "unchanged",
+      "base": {
+        "title": "Live conversation id in the MCP server",
+        "body": "# Live conversation id in the MCP server\n\nIssue: PROJ-278\nReport: `plans/mcp-session-after-clear/reports/01-live-conversation-id-report.md`\nCheckout: `/root/wt/mcp-session-clear` (branch `fix/mcp-session-after-clear`, repository `raheemja/876-projects`). Work only here.\n\n## Objective\n\nAfter Claude Code clears or resumes a conversation inside the same process, the 876 MCP server binds sessions to the new conversation and opens no second session.\n\n## Current behaviour\n\n- `mcp/src/work-session.ts` (`withWorkSession`, `nativeWorkSessionKey`) takes the native id from the request `threadId` or from `nativeSessionIdFromEnv()`. The environment of a long-lived MCP process keeps the first conversation's id.\n- The SessionStart hook (`cli/src/integration/hook-run.ts`, `registerPid`) rewrites `~/.876/pids/<harness pid>.json` with the new `nativeSessionId` on `clear`. Helpers: `sdk/src/agent-lineage.ts` (`findHarnessPid`, `readPidEntry`, `processStartTime`, injectable `ProcessIO`).\n- `mcp/src/agent-session-tools.ts` caches the current session and the pid entry (`adoptPidSession`, `adoptSessionForRequest`, `setCurrentSession`, the `session.start` handler).\n\n## Requirements\n\n1. For Claude Code, when the pid entry of this MCP server's own Claude Code ancestor process is valid (pid and start time match) and names a different `nativeSessionId` than the environment, the entry's id is the native id everywhere the MCP server uses one: work authorization, local session state, `session.start`, delegation and guidance keys.\n2. The entry can change while the server runs. Read it when a request needs the native id, not only at startup. It may not exist yet when the server starts.\n3. When the native id changes, drop the process-wide current session and the per-connection caches tied to it, so the next call adopts the new conversation's session. Do not end the earlier session.\n4. After a change, `session.start` naming an Issue reuses or moves the session the hook already opened for the new conversation, following the existing bucket rules. It never creates a second root session for that conversation. The reported model comes from the new conversation.\n5. Keep the given identity, with no pid entry override, when: the request carries a `threadId`; the environment id comes from Codex or Muse variables; `PROJECTS_EXECUTION_ID`, `PROJECTS_CALLER_EXECUTION_ID` or `PROJECTS_DELEGATION_TOKEN` is set; a bound principal is configured; or the harness is not Claude Code.\n6. Keep the environment id when the entry is missing, unreadable, stale, for another harness, or holds a placeholder that is not a conversation id (an `agex_` id).\n7. Reuse the existing helpers. Add no new registry file, no new environment variable and no compatibility path.\n\n## Tests\n\nUse a temporary home directory and an injected `ProcessIO`; never read the real `~/.876`. Cover: a changed pid entry is picked up between two calls; each exclusion in requirement 5; each fallback in requirement 6; the cached current session is dropped on change; `session.start` with an Issue after a change creates no second root session.\n\n## Scope\n\n- `mcp/src/**`\n- `sdk/src/agent-lineage.ts`, `sdk/src/agent-session-state.ts` and their tests\n- `.changeset/mcp-session-after-clear.md` (patch for each package you change)\n- `plans/mcp-session-after-clear/reports/**`\n\nForbidden: `cli/**`, `apps/**`, `sdk/src/guidance/**`, `AGENTS.md`, `.agents/**`, every other file.\n\n## Constraints\n\nUse pnpm only. Do not commit, push, switch branches, stash, reset or deploy. Add no agent-facing text; where one is needed, leave `TODO(guidance)` with its purpose and list it in the report. Do not create run logs.\n\nThe host is short of memory. Run one command at a time, each through `eight76 heavy --class test --memory 1800M --max-wait 15m -- <command>`, with `NODE_OPTIONS=--max-old-space-size=1536` and `--maxWorkers=1` for tests.\n\n## Verification\n\n- `pnpm --filter @876/projects-mcp exec vitest run --maxWorkers=1 src/work-session src/agent-session-tools src/gateway src/server src/client-identity`\n- `pnpm --filter @876/projects exec vitest run --maxWorkers=1 src/agent-lineage src/agent-session-state`\n- `pnpm --filter @876/projects-mcp typecheck`\n\nTwo tests in that MCP set already fail on `main`: `server.test.ts` \"registers an inputSchema for every operation with rich metadata\" and `gateway/session.test.ts` \"lets a parent end its own direct child it did not start once no child process runs (PROJ-218)\". Report them and leave them.\n\n## Report\n\nWrite the report file with: summary, how it works now, changed files, each check as command, result, and observed, not-run or could-not-run-here, and known limitations.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "reports/01-live-conversation-id-report.md": {
+      "kind": "report",
+      "id": null,
+      "action": "staged"
+    }
+  }
+}
