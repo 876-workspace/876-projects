@@ -23,6 +23,7 @@ import { ROLE_CAPABILITIES } from '@876/projects/agent-authority'
 import { decodeRunFinalizationSnapshot } from '@876/projects/contracts'
 import { prisma } from '../../db/index.js'
 import { recordEntityEvent } from '../projects/project-activity.js'
+import { releaseForExecutions } from '../issue-claims/index.js'
 import { resolveWorkerTask } from '../run-tasks/run-task.worker.repository.js'
 import { deliveryEventData } from './delivery.event-repository.js'
 import { allocateDecisionNumber } from './delivery.decision-number.repository.js'
@@ -2947,6 +2948,15 @@ export async function updateProcessRuntime(params: {
           [execution.id],
           params.updatedAt
         )
+        // A later session-end request sees the execution as already ended.
+        if (endedStatus === 'canceled')
+          await releaseForExecutions(
+            tx,
+            params.tenantId,
+            [execution.id],
+            'ended',
+            params.updatedAt
+          )
       }
       // A launch by profile names no harness on the Execution; the daemon
       // reports it here so the live view never reads "Unknown harness".

@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => {
     run: { findFirst: vi.fn() },
     $queryRaw: vi.fn(),
     execution: { findFirst: vi.fn(), update: vi.fn() },
+    issueClaim: { updateMany: vi.fn(async () => ({ count: 1 })) },
     executionRuntimeBinding: {
       findUnique: vi.fn(),
       create: vi.fn(),
@@ -42,7 +43,7 @@ describe('updateProcessRuntime', () => {
     mocks.tx.runDispatchAttempt.updateMany.mockResolvedValue({ count: 0 })
   })
 
-  it('ends a launch cancelled while queued as a cancelled session', async () => {
+  it('ends a launch cancelled while queued and releases its scope claim', async () => {
     mocks.tx.execution.findFirst.mockResolvedValueOnce({
       id: 'agex_queued',
       status: 'queued',
@@ -50,7 +51,7 @@ describe('updateProcessRuntime', () => {
       runtimeBinding: null,
     })
 
-    await updateProcessRuntime({
+    const result = await updateProcessRuntime({
       tenantId: 'ten_1',
       runId: 'run_1',
       executionId: 'agex_queued',
@@ -59,8 +60,7 @@ describe('updateProcessRuntime', () => {
       updatedAt: 200n,
     })
 
-    // The end-session call that follows is refused once finishedAt is set, so
-    // this write is the only place the cancelled outcome can be recorded.
+    expect(result).toEqual({ kind: 'updated', runtimeStatus: 'cancelled' })
     expect(mocks.tx.execution.update).toHaveBeenCalledWith({
       where: { id: 'agex_queued' },
       data: {
@@ -70,6 +70,14 @@ describe('updateProcessRuntime', () => {
         finishedAt: 200n,
         updatedAt: 200n,
       },
+    })
+    expect(mocks.tx.issueClaim.updateMany).toHaveBeenCalledExactlyOnceWith({
+      where: {
+        tenantId: 'ten_1',
+        executionId: { in: ['agex_queued'] },
+        releasedAt: null,
+      },
+      data: { releasedAt: 200n, releaseReason: 'ended', updatedAt: 200n },
     })
   })
 

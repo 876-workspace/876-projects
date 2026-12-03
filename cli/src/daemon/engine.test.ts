@@ -227,6 +227,40 @@ describe('supervised launches', () => {
     void outbox
   })
 
+  it('sends the terminal updates before acknowledging a queued cancellation', async () => {
+    const daemonApi = api()
+    const reports = vi.spyOn(daemonApi, 'reports')
+    const { engine } = await createEngine({
+      api: () => daemonApi,
+      readPressure: async () => 'some avg10=42.00',
+    })
+    const launch = await engine.launch({
+      executionId: 'exe_queued',
+      parentExecutionId: 'exe_parent',
+      command: sh('exit 0'),
+      env: {},
+      cwd,
+    })
+    expect(launch.state).toBe('queued')
+
+    expect(await engine.cancel('exe_queued', 'retargeting')).toBe(true)
+
+    expect(ended()).toMatchObject({
+      runtimeStatus: 'cancelled',
+      endReason: 'canceled',
+    })
+    expect(delivered.find((op) => op.kind === 'end-session')).toMatchObject({
+      executionId: 'exe_queued',
+      body: { outcome: 'cancelled', endReason: 'canceled' },
+    })
+    expect(delivered.map((op) => op.kind)).toEqual([
+      'runtime-update',
+      'end-session',
+      'report',
+    ])
+    expect(reports).not.toHaveBeenCalled()
+  })
+
   it('queues a launch past the worker limit, says why, and starts it when a slot frees', async () => {
     const { engine, outbox } = await createEngine({
       maxWorkers: 1,
