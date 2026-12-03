@@ -468,4 +468,71 @@ describe('agent session resource', () => {
       decidedAt: 1700000500,
     })
   })
+  it('sends finding on claimOrCreate and parses created, claimed and not_recorded outcomes', async () => {
+    const baseInput = {
+      sessionId: 'agex_1',
+      projectKey: 'PROJ',
+      fingerprint: 'df1:0123456789ab',
+      normalized: 'org/repo | apps/api | ts2345 | tsc',
+      title: 'TS2345 in apps/api',
+      finding: 'owned_defect' as const,
+      evidence: 'tsc failed',
+    }
+    fetch.mockResolvedValueOnce(
+      response({
+        outcome: 'created',
+        issue: { id: 'iss_1', identifier: 'PROJ-9' },
+        claimId: 'iclm_1',
+        line: 'created and claimed PROJ-9',
+      })
+    )
+    const created = await client.agentSessions.claimOrCreate('org', baseInput)
+    expect(created.error).toBeNull()
+    expect(created.data).toEqual({
+      outcome: 'created',
+      issue: { id: 'iss_1', identifier: 'PROJ-9' },
+      claimId: 'iclm_1',
+      line: 'created and claimed PROJ-9',
+    })
+    expect(JSON.parse(fetch.mock.calls[0]![1]!.body as string)).toMatchObject({
+      finding: 'owned_defect',
+    })
+
+    const operationalLine =
+      'No Issue created: an operational failure is not a product defect. Record it in your Execution Report or as a blocker on your Run, and continue your work.'
+    fetch.mockResolvedValueOnce(
+      response({
+        outcome: 'not_recorded',
+        issue: null,
+        claimId: null,
+        line: operationalLine,
+      })
+    )
+    const notRecorded = await client.agentSessions.claimOrCreate('org', {
+      ...baseInput,
+      finding: 'operational',
+    })
+    expect(notRecorded.error).toBeNull()
+    expect(notRecorded.data).toEqual({
+      outcome: 'not_recorded',
+      issue: null,
+      claimId: null,
+      line: operationalLine,
+    })
+    expect(JSON.parse(fetch.mock.calls[1]![1]!.body as string)).toMatchObject({
+      finding: 'operational',
+    })
+
+    fetch.mockResolvedValueOnce(
+      response({
+        outcome: 'created',
+        issue: null,
+        claimId: null,
+        line: 'invalid created shape',
+      })
+    )
+    const invalid = await client.agentSessions.claimOrCreate('org', baseInput)
+    expect(invalid.data).toBeNull()
+    expect(invalid.error?.code).toBe('projects/invalid-response')
+  })
 })

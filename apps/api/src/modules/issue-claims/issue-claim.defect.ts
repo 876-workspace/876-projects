@@ -1,3 +1,5 @@
+import type { DefectClaimFinding } from '@876/projects'
+
 import { generateId } from '../../platform/ids.js'
 import type { Prisma } from '../../db/generated/prisma/client.js'
 import { createIssueInTransaction } from '../issues/index.js'
@@ -7,11 +9,22 @@ import {
   type ClaimRequest,
 } from './issue-claim.service.js'
 
+const NOT_RECORDED_LINE: Record<
+  Exclude<DefectClaimFinding, 'owned_defect'>,
+  string
+> = {
+  operational:
+    'No Issue created: an operational failure is not a product defect. Record it in your Execution Report or as a blocker on your Run, and continue your work.',
+  unverified:
+    'No Issue created: the cause is not confirmed. Record the command, result and evidence in your Execution Report and continue your work. Claim again with finding owned_defect when evidence shows a defect in software the Project owns.',
+}
+
 export type DefectClaimRequest = Omit<
   ClaimRequest,
   'issueId' | 'projectId'
 > & {
   projectId: string
+  finding: DefectClaimFinding
   fingerprint: { hash: string; normalized: string }
   title: string
   evidence: string
@@ -27,6 +40,12 @@ export type DefectClaimResult =
       outcome: 'created' | 'claimed'
       issue: { id: string; identifier: string }
       claimId: string
+    }
+  | {
+      outcome: 'not_recorded'
+      issue: null
+      claimId: null
+      line: string
     }
   | {
       outcome: 'refused'
@@ -79,7 +98,8 @@ function claimRequest(
   request: DefectClaimRequest,
   issueId: string
 ): ClaimRequest {
-  const { fingerprint, title, evidence, create, ...claim } = request
+  const { finding, fingerprint, title, evidence, create, ...claim } = request
+  void finding
   void fingerprint
   void title
   void evidence
@@ -146,6 +166,15 @@ export async function claimOrCreateDefect(
       if (!(error instanceof ClaimRefusedError)) throw error
       if (error.code === 'ISSUE_CLAIMED') await appendEvidence(tx, request, issue)
       return { outcome: 'refused', issue, error }
+    }
+  }
+
+  if (request.finding !== 'owned_defect') {
+    return {
+      outcome: 'not_recorded',
+      issue: null,
+      claimId: null,
+      line: NOT_RECORDED_LINE[request.finding],
     }
   }
 

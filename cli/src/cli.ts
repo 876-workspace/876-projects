@@ -495,7 +495,7 @@ function usage(out: CliOutput): number {
   out.log('       eight76 heavy queue [--json]')
   out.log('       eight76 wait <executionId> | --any | --issue <key> | --fleet [--on claim|execution|account|machine] [--timeout <ms>] [--inactivity-timeout <ms>] [--json]')
   out.log(
-    '       eight76 claim --fingerprint-from <command|test id|error text> --title <text> [--scope <glob>…] [--evidence <text>] [--project <key>] [--join] [--json]'
+    '       eight76 claim --fingerprint-from <command|test id|error text> --title <text> --finding <owned-defect|operational|unverified> [--scope <glob>…] [--evidence <text>] [--project <key>] [--join] [--json]'
   )
   out.log('       eight76 children [--parent <id>] [--json]')
   out.log('       eight76 reparent <executionId> [--parent <id>] [--json]')

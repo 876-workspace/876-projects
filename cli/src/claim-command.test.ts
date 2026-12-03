@@ -13,7 +13,9 @@ const api = (claimOrCreate: unknown) =>
     projects: { agentSessions: { claimOrCreate } },
   }) as never
 const context = { machineId: 'hz-main', repository: 'github.com/acme/repo', branch: 'main' }
-const base = ['--fingerprint-from', "TS2345 in apps/api/src/a.ts(10,5): Argument of type 'string'", '--title', 'TS2345 in apps/api', '--scope', 'apps/api/**', '--project', 'PROJ']
+const USAGE =
+  'Usage: eight76 claim --fingerprint-from <command|test id|error text> --title <text> --finding <owned-defect|operational|unverified> [--scope <glob>…] [--evidence <text>] [--project <key>] [--join] [--json]'
+const base = ['--fingerprint-from', "TS2345 in apps/api/src/a.ts(10,5): Argument of type 'string'", '--title', 'TS2345 in apps/api', '--finding', 'owned-defect', '--scope', 'apps/api/**', '--project', 'PROJ']
 
 describe('eight76 claim', () => {
   it('prints one line when claimed and sends the shared fingerprint', async () => {
@@ -26,17 +28,104 @@ describe('eight76 claim', () => {
     expect(code).toBe(0)
     expect(lines).toHaveLength(1)
     expect(lines[0]).toMatch(/^created and claimed PROJ-9 \(df1:[0-9a-f]{12}\)$/)
-    expect(claimOrCreate).toHaveBeenCalledWith('org_1', expect.objectContaining({ sessionId: 'ex_me', projectKey: 'PROJ', scope: ['apps/api/**'], repository: 'github.com/acme/repo', branch: 'main', machineId: 'hz-main', title: 'TS2345 in apps/api' }))
+    expect(claimOrCreate).toHaveBeenCalledWith('org_1', expect.objectContaining({ sessionId: 'ex_me', projectKey: 'PROJ', finding: 'owned_defect', scope: ['apps/api/**'], repository: 'github.com/acme/repo', branch: 'main', machineId: 'hz-main', title: 'TS2345 in apps/api' }))
   })
 
   it('gives the same fingerprint for the same failure from Linux and macOS paths', async () => {
     const hashes: string[] = []
     for (const path of ['/root/projects/876/apps/api/src/a.ts', '/Users/jo/code/876/apps/api/src/a.ts']) {
       const claimOrCreate = vi.fn(async () => ({ data: { outcome: 'claimed', issue: { id: 'i', identifier: 'P-1' }, claimId: 'c', line: 'claimed P-1' }, error: null }))
-      await commandClaim(env, logs().out, ['--fingerprint-from', `${path}(12,3): error TS2345: Argument`, '--title', 't', '--project', 'P'], { api: api(claimOrCreate), sessionId: 's', context, projectKey: null })
+      await commandClaim(env, logs().out, ['--fingerprint-from', `${path}(12,3): error TS2345: Argument`, '--title', 't', '--finding', 'owned-defect', '--project', 'P'], { api: api(claimOrCreate), sessionId: 's', context, projectKey: null })
       hashes.push((claimOrCreate.mock.calls[0] as any)[1].fingerprint)
     }
     expect(hashes[0]).toBe(hashes[1])
+  })
+
+  it.each([
+    ['owned-defect', 'owned_defect'],
+    ['operational', 'operational'],
+    ['unverified', 'unverified'],
+  ] as const)('maps --finding %s to %s', async (cliFlag, apiFinding) => {
+    const { out, lines } = logs()
+    const line =
+      apiFinding === 'owned_defect'
+        ? 'created and claimed PROJ-9'
+        : 'No Issue created: an operational failure is not a product defect. Record it in your Execution Report or as a blocker on your Run, and continue your work.'
+    const claimOrCreate = vi.fn(async () => ({
+      data:
+        apiFinding === 'owned_defect'
+          ? { outcome: 'created', issue: { id: 'i', identifier: 'PROJ-9' }, claimId: 'c', line }
+          : { outcome: 'not_recorded', issue: null, claimId: null, line },
+      error: null,
+    }))
+    const code = await commandClaim(
+      env,
+      out,
+      ['--fingerprint-from', 'failure text', '--title', 'Title', '--finding', cliFlag, '--project', 'PROJ'],
+      { api: api(claimOrCreate), sessionId: 'ex_me', context, projectKey: null }
+    )
+    expect(code).toBe(0)
+    expect(claimOrCreate).toHaveBeenCalledWith(
+      'org_1',
+      expect.objectContaining({ finding: apiFinding })
+    )
+    expect(lines[0]).toContain(line)
+  })
+
+  it('prints the line and exits 0 on not_recorded, also with --json', async () => {
+    const line =
+      'No Issue created: the cause is not confirmed. Record the command, result and evidence in your Execution Report and continue your work. Claim again with finding owned_defect when evidence shows a defect in software the Project owns.'
+    const claimOrCreate = vi.fn(async () => ({
+      data: { outcome: 'not_recorded', issue: null, claimId: null, line },
+      error: null,
+    }))
+    const plain = logs()
+    expect(
+      await commandClaim(
+        env,
+        plain.out,
+        ['--fingerprint-from', 'unknown failure', '--title', 'Unknown failure', '--finding', 'unverified', '--project', 'PROJ'],
+        { api: api(claimOrCreate), sessionId: 'ex_me', context, projectKey: null }
+      )
+    ).toBe(0)
+    expect(plain.lines[0]).toMatch(new RegExp(`^${line.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\(df1:[0-9a-f]{12}\\)$`))
+
+    const asJson = logs()
+    expect(
+      await commandClaim(
+        env,
+        asJson.out,
+        ['--fingerprint-from', 'unknown failure', '--title', 'Unknown failure', '--finding', 'unverified', '--project', 'PROJ', '--json'],
+        { api: api(claimOrCreate), sessionId: 'ex_me', context, projectKey: null }
+      )
+    ).toBe(0)
+    expect(JSON.parse(asJson.lines[0]!)).toMatchObject({
+      ok: true,
+      outcome: 'not_recorded',
+      issue: null,
+      claimId: null,
+      line,
+      fingerprint: expect.stringMatching(/^df1:[0-9a-f]{12}$/),
+    })
+  })
+
+  it.each([
+    ['missing --finding', ['--fingerprint-from', 'x', '--title', 'T', '--project', 'PROJ']],
+    ['underscore alias owned_defect', ['--fingerprint-from', 'x', '--title', 'T', '--finding', 'owned_defect', '--project', 'PROJ']],
+    ['unknown value', ['--fingerprint-from', 'x', '--title', 'T', '--finding', 'bug', '--project', 'PROJ']],
+  ])('prints the usage line and returns 2 on %s', async (_label, args) => {
+    const { out, lines } = logs()
+    const claimOrCreate = vi.fn()
+    expect(
+      await commandClaim(env, out, args, {
+        api: api(claimOrCreate),
+        sessionId: 's',
+        context,
+        projectKey: null,
+      })
+    ).toBe(2)
+    expect(lines).toEqual([USAGE])
+    expect(claimOrCreate).not.toHaveBeenCalled()
   })
 
   it('prints who holds the Issue and how to wait when refused', async () => {
@@ -58,7 +147,7 @@ describe('eight76 claim', () => {
     const noRepo = logs()
     expect(await commandClaim(env, noRepo.out, base, { api: api(vi.fn()), sessionId: 's', context: {}, projectKey: null })).toBe(1)
     const noProject = logs()
-    expect(await commandClaim(env, noProject.out, base.filter((_, i) => i < 6), { api: api(vi.fn()), sessionId: 's', context, projectKey: null })).toBe(1)
+    expect(await commandClaim(env, noProject.out, base.filter((_, i) => i < 8), { api: api(vi.fn()), sessionId: 's', context, projectKey: null })).toBe(1)
     expect(noProject.lines[0]).toContain('No project')
   })
 })

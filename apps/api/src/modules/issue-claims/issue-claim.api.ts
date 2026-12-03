@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import { getError } from '../../http/errors.js'
 import { withErrorField, type ServiceResult } from '../../http/result.js'
+import { DEFECT_CLAIM_FINDINGS } from '@876/projects'
+
 import { prisma } from '../../db/index.js'
 import type { Prisma } from '../../db/generated/prisma/client.js'
 import { resolveEnabledTenant } from '../delivery/index.js'
@@ -29,6 +31,7 @@ export const claimOrCreateSchema = z.strictObject({
   /** The readable normalized parts, kept on the fingerprint row. */
   normalized: text(1000),
   title: text(300),
+  finding: z.enum(DEFECT_CLAIM_FINDINGS),
   scope: z.array(text(500)).max(200).default([]),
   evidence: text(4000),
   join: z.boolean().optional(),
@@ -52,13 +55,20 @@ export const pathCheckSchema = z.strictObject({
 })
 export type PathCheckInput = z.infer<typeof pathCheckSchema>
 
-export type ClaimOrCreateResult = {
-  outcome: 'created' | 'claimed'
-  issue: { id: string; identifier: string }
-  claimId: string
-  /** `claimed PROJ-12`, ready to print. */
-  line: string
-}
+export type ClaimOrCreateResult =
+  | {
+      outcome: 'created' | 'claimed'
+      issue: { id: string; identifier: string }
+      claimId: string
+      /** `claimed PROJ-12`, ready to print. */
+      line: string
+    }
+  | {
+      outcome: 'not_recorded'
+      issue: null
+      claimId: null
+      line: string
+    }
 
 const now = () => BigInt(Math.floor(Date.now() / 1000))
 const transaction = <T>(work: (tx: Prisma.TransactionClient) => Promise<T>) =>
@@ -104,6 +114,7 @@ export async function claimOrCreate(
         organizationId,
         tenantId,
         projectId: project.id,
+        finding: input.finding,
         fingerprint: { hash: input.fingerprint, normalized: input.normalized },
         title: input.title,
         evidence: input.evidence,
@@ -136,6 +147,17 @@ export async function claimOrCreate(
           ...refused.options,
           details: { ...refused.options.details, issue: outcome.issue },
         }),
+      }
+    }
+    if (outcome.outcome === 'not_recorded') {
+      return {
+        data: {
+          outcome: 'not_recorded',
+          issue: null,
+          claimId: null,
+          line: outcome.line,
+        },
+        error: null,
       }
     }
     return {

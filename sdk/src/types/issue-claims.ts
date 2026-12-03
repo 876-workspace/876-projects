@@ -31,6 +31,13 @@ export const issueClaimLineSchema = issueClaimSchema.extend({
 })
 export type IssueClaimLine = z.infer<typeof issueClaimLineSchema>
 
+export const DEFECT_CLAIM_FINDINGS = [
+  'owned_defect',
+  'operational',
+  'unverified',
+] as const
+export type DefectClaimFinding = (typeof DEFECT_CLAIM_FINDINGS)[number]
+
 /** `issue.claim_or_create`: the caller's session claims the open Issue with this fingerprint, or creates and claims one. */
 export interface ClaimOrCreateInput {
   /** The caller's own session. */
@@ -42,6 +49,7 @@ export interface ClaimOrCreateInput {
   /** The readable normalized parts of the fingerprint. */
   normalized: string
   title: string
+  finding: DefectClaimFinding
   scope?: string[]
   /** One line of evidence; kept as a comment when another session already holds the Issue. */
   evidence: string
@@ -53,12 +61,26 @@ export interface ClaimOrCreateInput {
   /** Shown to teammates as the holder name. */
   holderName?: string
 }
-export const claimOrCreateResultSchema = z.object({
-  outcome: z.enum(['created', 'claimed']),
-  issue: z.object({ id: z.string(), identifier: z.string() }),
-  claimId: z.string(),
-  line: z.string(),
-})
+export const claimOrCreateResultSchema = z.discriminatedUnion('outcome', [
+  z.object({
+    outcome: z.literal('created'),
+    issue: z.object({ id: z.string(), identifier: z.string() }),
+    claimId: z.string(),
+    line: z.string(),
+  }),
+  z.object({
+    outcome: z.literal('claimed'),
+    issue: z.object({ id: z.string(), identifier: z.string() }),
+    claimId: z.string(),
+    line: z.string(),
+  }),
+  z.object({
+    outcome: z.literal('not_recorded'),
+    issue: z.null(),
+    claimId: z.null(),
+    line: z.string(),
+  }),
+])
 export type ClaimOrCreateResult = z.infer<typeof claimOrCreateResultSchema>
 
 export interface PathCheckInput {

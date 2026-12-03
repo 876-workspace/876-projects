@@ -122,6 +122,7 @@ export function issueCard(): GuidanceCard {
       'Issue = independently verifiable unit of work/result.',
       'Reuse an existing Issue when the assignment is the same.',
       'Do not create an Issue for ordinary conversation or for each tool call/file.',
+      'Do not create an Issue for a host, quota or network failure, a blocked step or an unexplained check failure; report it on the Run.',
       'Agent work reports belong to the session Execution and Run via the execution.report workflow, never a new Issue.',
     ].join('\n'),
   }

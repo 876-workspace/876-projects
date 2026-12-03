@@ -204,7 +204,7 @@ export async function claimOrCreateIssue(req: Request, res: Response) {
     actorUserId
   )
   // The first Issue a bucket session claims or creates becomes its Issue.
-  if (result.error === null)
+  if (result.error === null && result.data.issue !== null)
     await service.moveBucketSessionToIssue(
       params.data.organizationId,
       body.data.sessionId,

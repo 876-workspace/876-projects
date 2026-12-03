@@ -813,10 +813,11 @@ describe('agent sessions', () => {
       tx
     )
   })
-  it('root start creates a new issue, numbered run, execution and assigned tasks in one transaction', async () => {
+  it('root start under a Goal creates a new issue, numbered run, execution and assigned tasks in one transaction', async () => {
     vi.stubEnv('PROJECTS_PUBLIC_URL', 'https://projects.example.test/')
     const result = await service.start('org', {
       projectKey: 'PRJ',
+      goalId: 'goal_1',
       title: 'Build API',
       plan: ['Implement', 'Test'],
     })
@@ -2034,6 +2035,30 @@ describe('session activity', () => {
       ).toHaveLength(2)
     })
 
+    it('joins the standing Issue when a start names neither an Issue nor a Goal', async () => {
+      const result = await service.start('org', {
+        title: 'Investigate a failed release build',
+        projectKey: 'PRJ',
+      })
+      expect(result.error).toBeNull()
+      expect(mocks.issue).toHaveBeenCalledTimes(1)
+      expect(mocks.issue).toHaveBeenCalledWith(
+        tx,
+        expect.objectContaining({ title: 'Agent sessions without an Issue' }),
+        { type: 'agent', id: 'agent-sessions:standing' }
+      )
+    })
+
+    it('reuses the standing Issue for later starts that name no work', async () => {
+      standing = { id: 'standing' }
+      const result = await service.start('org', {
+        title: 'Retry after the quota reset',
+        projectKey: 'PRJ',
+      })
+      expect(result.error).toBeNull()
+      expect(mocks.issue).not.toHaveBeenCalled()
+    })
+
     it('moves the live unplanned session to the real Issue without a duplicate', async () => {
       rows.push(
         row('unplanned', {
@@ -2162,9 +2187,9 @@ describe('session activity', () => {
         tx,
         expect.objectContaining({
           projectId: 'project',
-          title: 'Storage work',
+          title: 'Agent sessions without an Issue',
         }),
-        { type: 'agent' }
+        { type: 'agent', id: 'agent-sessions:standing' }
       )
       // Every Issue lookup the start made is scoped to the project it was given.
       for (const [args] of tx.issue.findFirst.mock.calls)

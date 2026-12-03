@@ -295,6 +295,30 @@ describe('contextual guidance seed', () => {
     }
   })
 
+  it('tells agents which findings become Issues', () => {
+    const body = (slug: string) =>
+      systemGuidanceSeed.find((entry) => entry.artifact.slug === slug)!.revision
+        .bodyMarkdown
+    const rule = body('projects/work-management')
+    expect(rule).toContain('## Issue eligibility')
+    for (const finding of [
+      'Host configuration or permissions, low memory or disk',
+      'Quota or usage running out',
+      'Failed check or test with an unknown cause',
+      'Confirmed defect in software the Project owns',
+    ])
+      expect(rule).toContain(finding)
+    const card = body('projects/cards/where-work-goes')
+    expect(card).toContain('Confirmed defect outside your scope')
+    expect(card).toContain('never an issue')
+    expect(card).not.toContain('Out-of-scope bug: separate issue')
+    expect(body('projects/agent-defaults')).toContain(
+      'independently meaningful deliverable'
+    )
+    expect(body('projects/workflows')).not.toContain(
+      'otherwise the session creates one'
+    )
+  })
   it('no seeded text contains a trigger word', () => {
     const trigger = new RegExp(
       ['ultra' + 'code', 'ultra' + 'think'].join('|'),
