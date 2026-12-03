@@ -17,6 +17,7 @@ export type UpsertAccountParams = {
   visibility?: string
   providerKey: string
   label: string
+  displayName?: string | null
   kind: string
   planId?: string | null
   planLabel?: string | null
@@ -46,6 +47,7 @@ export async function upsertAccount(
         params.visibility ?? (params.ownerUserId ? 'private' : 'organization'),
       providerKey: params.providerKey,
       label: params.label,
+      displayName: params.displayName ?? null,
       kind: params.kind,
       planId: params.planId ?? null,
       planLabel: params.planLabel ?? null,
@@ -65,6 +67,9 @@ export async function upsertAccount(
         : {}),
       providerKey: params.providerKey,
       label: params.label,
+      ...(params.displayName !== undefined
+        ? { displayName: params.displayName }
+        : {}),
       kind: params.kind,
       ...(params.planId !== undefined ? { planId: params.planId } : {}),
       ...(params.planLabel !== undefined
@@ -138,6 +143,7 @@ export type UpdateAccountParams = {
   ownerUserId?: string | null
   visibility?: string
   label?: string
+  displayName?: string | null
   kind?: string
   planId?: string | null
   planLabel?: string | null
@@ -170,6 +176,9 @@ export async function updateAccountByRef(
         ? { visibility: params.visibility }
         : {}),
       ...(params.label !== undefined ? { label: params.label } : {}),
+      ...(params.displayName !== undefined
+        ? { displayName: params.displayName }
+        : {}),
       ...(params.kind !== undefined ? { kind: params.kind } : {}),
       ...(params.planId !== undefined ? { planId: params.planId } : {}),
       ...(params.planLabel !== undefined

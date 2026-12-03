@@ -103,6 +103,7 @@ export type MachineConfig = {
   label: string
   role: 'interactive' | 'agents'
   roots: string[]
+  fleet?: { showAccountNames?: boolean; readSignInFiles?: boolean }
   /** Most managed workers this machine runs at once; unset means the default for its size. */
   maxWorkers?: number
   /** Memory cap (MB) for each worker's systemd scope; unset means the default for its size. */
@@ -132,6 +133,10 @@ export async function machineConfig(homeDir: string): Promise<MachineConfig> {
     label: config.label || hostname(),
     role: config.role === 'interactive' ? 'interactive' : 'agents',
     roots: config.roots ?? [join(homeDir, 'projects')],
+    fleet: {
+      showAccountNames: config.fleet?.showAccountNames === true,
+      readSignInFiles: config.fleet?.readSignInFiles === true,
+    },
     ...(Number.isInteger(config.maxWorkers) && config.maxWorkers! > 0
       ? { maxWorkers: config.maxWorkers }
       : {}),

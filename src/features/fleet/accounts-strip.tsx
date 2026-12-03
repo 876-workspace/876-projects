@@ -1,4 +1,5 @@
 import type { FleetStatus } from '@876/projects/contracts'
+import { fleetAccountName } from '@876/projects/contracts'
 import { FleetBadge, type FleetTone } from './fleet-badge'
 import {
   accountIsStale,
@@ -67,16 +68,11 @@ export function AccountsStrip({
                   >
                     <header className="flex min-w-0 flex-wrap items-center gap-2">
                       <h3 className="text-fg text-heading min-w-0 truncate">
-                        {account.label}
+                        {fleetAccountName(account)}
                       </h3>
                       <span className="text-fg-muted text-caption">
-                        {account.providerKey}
+                        {account.label}
                       </span>
-                      {account.planLabel ? (
-                        <FleetBadge tone="neutral">
-                          {account.planLabel}
-                        </FleetBadge>
-                      ) : null}
                       {observedAt !== null ? (
                         <span
                           className="text-fg-muted text-caption"

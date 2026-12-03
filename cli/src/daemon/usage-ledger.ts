@@ -55,6 +55,7 @@ export type LedgerRowInput = Omit<
 export function normalizeLedgerRow(row: LedgerRowInput): LedgerRow {
   return {
     ...row,
+    bucket: row.harnessKey === 'agy' && row.bucket === 'argon' ? 'gemini' : row.bucket,
     scope: row.scope ?? 'account',
     rawId: row.rawId ?? null,
     unit: row.unit ?? null,
@@ -79,7 +80,8 @@ export function mergeRows(
 ): LedgerRow[] {
   const merged = new Map<string, LedgerRow>()
   for (const set of sets)
-    for (const row of set) {
+    for (const input of set) {
+      const row = normalizeLedgerRow(input)
       const known = merged.get(rowKey(row))
       if (!known || row.observedAt > known.observedAt ||
         (row.observedAt === known.observedAt && (!known.cleared || row.cleared)))

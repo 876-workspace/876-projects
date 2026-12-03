@@ -9,7 +9,10 @@ import type {
   UsageAccountLimits,
   UsageLimitReading,
 } from '@876/projects/contracts'
-import { currentUsageReadings, usageReadingAge } from '@876/projects/usage-ledger'
+import {
+  currentUsageReadings,
+  usageReadingAge,
+} from '@876/projects/usage-ledger'
 import {
   fromDbUnixSeconds,
   nullableFromDbUnixSeconds,
@@ -47,7 +50,10 @@ export function toUsageLimitReading(
   return {
     harnessKey: row.harnessKey,
     accountRef: row.accountRef,
-    bucket: row.bucket,
+    bucket:
+      row.harnessKey === 'agy' && row.bucket === 'argon'
+        ? 'gemini'
+        : row.bucket,
     windowKind: row.windowKind,
     windowMinutes: row.windowMinutes,
     scope: row.scope ?? 'account',
@@ -74,7 +80,9 @@ export function isWindowExhausted(
 ): boolean {
   return (
     reading.state === 'exhausted' &&
-    (reading.resetsAt === null ? !usageReadingAge(reading.observedAt, now).stale : reading.resetsAt > now)
+    (reading.resetsAt === null
+      ? !usageReadingAge(reading.observedAt, now).stale
+      : reading.resetsAt > now)
   )
 }
 
@@ -135,8 +143,11 @@ function dedupeSnapshotsByWindow(
     const reading = toUsageLimitReading(snap, now)
     const key = `${reading.harnessKey}\0${reading.accountRef}\0${reading.bucket}\0${reading.windowKind}\0${reading.scopeModel ?? ''}`
     const prev = latest.get(key)
-    if (!prev || reading.observedAt > prev.observedAt ||
-      (reading.observedAt === prev.observedAt && reading.cleared)) {
+    if (
+      !prev ||
+      reading.observedAt > prev.observedAt ||
+      (reading.observedAt === prev.observedAt && reading.cleared)
+    ) {
       latest.set(key, reading)
     }
   }
@@ -146,6 +157,7 @@ function dedupeSnapshotsByWindow(
 type AccountSummaryGroup = {
   accountRef: string
   label: string
+  displayName: string | null
   providerKey: string
   kind: AccountKind
   planLabel: string | null
@@ -231,7 +243,11 @@ function buildGroupedAccounts(params: {
   }
 
   const routesByRef = new Map<string, AgentRouteHealth[]>()
-  for (const route of params.suspendedRoutes ?? []) {
+  for (const original of params.suspendedRoutes ?? []) {
+    const route =
+      original.harnessKey === 'agy' && original.bucket === 'argon'
+        ? { ...original, bucket: 'gemini' }
+        : original
     if (route.status !== 'suspended' || !route.accountRef) continue
     const list = routesByRef.get(route.accountRef)
     if (list) list.push(route)
@@ -257,16 +273,21 @@ function buildGroupedAccounts(params: {
       !account &&
       windows.length > 0 &&
       windows.every(
-        (window) => params.now - window.observedAt > ORPHAN_READING_MAX_AGE_SECONDS
+        (window) =>
+          params.now - window.observedAt > ORPHAN_READING_MAX_AGE_SECONDS
       )
     )
       continue
-    const routes = (routesByRef.get(accountRef) ?? []).filter((route) =>
-      route.reason !== 'quota' || !windows.some((window) =>
-        window.harnessKey === route.harnessKey &&
-        (!route.bucket || window.bucket === route.bucket) &&
-        window.state === 'available' && window.observedAt > route.observedAt
-      )
+    const routes = (routesByRef.get(accountRef) ?? []).filter(
+      (route) =>
+        route.reason !== 'quota' ||
+        !windows.some(
+          (window) =>
+            window.harnessKey === route.harnessKey &&
+            (!route.bucket || window.bucket === route.bucket) &&
+            window.state === 'available' &&
+            window.observedAt > route.observedAt
+        )
     )
 
     const label = account?.label ?? accountRef
@@ -290,8 +311,8 @@ function buildGroupedAccounts(params: {
 
     const suspendedModels = [
       ...new Set(
-        routes.map((route) =>
-          route.model ?? (route.bucket ? `* (${route.bucket})` : '*')
+        routes.map(
+          (route) => route.model ?? (route.bucket ? `* (${route.bucket})` : '*')
         )
       ),
     ].sort()
@@ -315,9 +336,7 @@ function buildGroupedAccounts(params: {
     }
 
     const latestObservedAt =
-      windows.length > 0
-        ? Math.max(...windows.map((w) => w.observedAt))
-        : null
+      windows.length > 0 ? Math.max(...windows.map((w) => w.observedAt)) : null
     const stale =
       latestObservedAt === null
         ? kind !== 'api'
@@ -331,6 +350,7 @@ function buildGroupedAccounts(params: {
     groups.push({
       accountRef,
       label,
+      displayName: account?.displayName ?? null,
       providerKey,
       kind,
       planLabel: account?.planLabel ?? null,
@@ -353,8 +373,7 @@ function buildGroupedAccounts(params: {
 
   return groups.sort(
     (a, b) =>
-      a.label.localeCompare(b.label) ||
-      a.accountRef.localeCompare(b.accountRef)
+      a.label.localeCompare(b.label) || a.accountRef.localeCompare(b.accountRef)
   )
 }
 

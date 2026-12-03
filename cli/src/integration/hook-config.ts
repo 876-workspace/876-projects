@@ -86,6 +86,7 @@ const MATCHERS: Partial<
     PreToolUse: [
       { matcher: 'Bash' },
       { matcher: 'Agent|Task' },
+      { matcher: 'mcp__.*876.*__projects_session' },
       { matcher: 'Edit|MultiEdit|Write|NotebookEdit', pathCheck: true },
     ],
     SessionStart: { matcher: 'startup|resume|clear|compact' },
@@ -106,8 +107,7 @@ const MATCHERS: Partial<
   agy: {
     PostToolUse: { matcher: TODO_MATCHER_AGY },
     PreToolUse: {
-      matcher:
-        'write_to_file|replace_file_content|multi_replace_file_content',
+      matcher: 'write_to_file|replace_file_content|multi_replace_file_content',
       pathCheck: true,
     },
   },
@@ -162,7 +162,9 @@ function isOursFlat(entry: unknown, harness: HookHarness): boolean {
  * grouped `{matcher, hooks}` form (antigravity.google/docs/hooks.md).
  */
 function isGroupedEvent(harness: HookHarness, event: string): boolean {
-  return harness === 'agy' && (event === 'PostToolUse' || event === 'PreToolUse')
+  return (
+    harness === 'agy' && (event === 'PostToolUse' || event === 'PreToolUse')
+  )
 }
 
 /**

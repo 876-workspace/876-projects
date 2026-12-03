@@ -59,7 +59,8 @@ describe('accounts registry, salted refs, metadata readers, and API sync', () =>
         OPENAI_API_KEY: 'sk-proj-synthetic-secret-should-be-ignored-1234',
         tokens: {
           account_id: 'org_codex_1',
-          access_token: 'Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.sig_ignored',
+          access_token:
+            'Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.sig_ignored',
         },
       })
     )
@@ -72,9 +73,9 @@ describe('accounts registry, salted refs, metadata readers, and API sync', () =>
     ).toEqual({
       providerKey: 'openai',
       kind: 'subscription',
-      providerAccountId: 'org_codex_1',
-      hashIdentity: 'org_codex_1',
-      confidence: 'high',
+      providerAccountId: null,
+      hashIdentity: null,
+      confidence: 'low',
     })
 
     // Codex auth.json containing only a token/key falls back to unreadable (low confidence).
@@ -103,7 +104,9 @@ describe('accounts registry, salted refs, metadata readers, and API sync', () =>
     await mkdir(join(home, '.claude'), { recursive: true })
     await writeFile(
       join(home, '.claude', '.credentials.json'),
-      JSON.stringify({ claudeAiOauth: { accessToken: 'sk-ant-oat01-ignored-token' } })
+      JSON.stringify({
+        claudeAiOauth: { accessToken: 'sk-ant-oat01-ignored-token' },
+      })
     )
     expect(
       await readProviderAccountMetadata({
@@ -196,7 +199,11 @@ describe('accounts registry, salted refs, metadata readers, and API sync', () =>
     const logDir = join(home, '.gemini', 'antigravity-cli', 'log')
     await mkdir(logDir, { recursive: true })
     const read = () =>
-      readProviderAccountMetadata({ harness: 'agy', configDir: '~/.gemini', homeDir: home })
+      readProviderAccountMetadata({
+        harness: 'agy',
+        configDir: '~/.gemini',
+        homeDir: home,
+      })
     const signedIn = (email: string) =>
       `I1203 19:06:50.343448       1 server_oauth.go:221] applyAuthResult: email=${email}, authMethod=consumer, quotaProject=\n`
 
@@ -204,10 +211,19 @@ describe('accounts registry, salted refs, metadata readers, and API sync', () =>
       join(logDir, 'cli-20261201_000000.log'),
       'I1201 00:00:00.000000 1 tool.go:1] output: applyAuthResult: email=forged@example.test, authMethod=consumer\n'
     )
-    expect(await read()).toMatchObject({ hashIdentity: null, confidence: 'low' })
+    expect(await read()).toMatchObject({
+      hashIdentity: null,
+      confidence: 'low',
+    })
 
-    await writeFile(join(logDir, 'cli-20261202_000000.log'), signedIn('old@example.test'))
-    await writeFile(join(logDir, 'cli-20261203_000000.log'), signedIn('synthetic.owner@example.test'))
+    await writeFile(
+      join(logDir, 'cli-20261202_000000.log'),
+      signedIn('old@example.test')
+    )
+    await writeFile(
+      join(logDir, 'cli-20261203_000000.log'),
+      signedIn('synthetic.owner@example.test')
+    )
     // A newer start that never signed in keeps the last recorded account.
     await writeFile(join(logDir, 'cli-20261204_000000.log'), 'starting\n')
     expect(await read()).toEqual({
@@ -219,19 +235,40 @@ describe('accounts registry, salted refs, metadata readers, and API sync', () =>
     })
 
     // The identity gives every install the same reference, whatever confidence was stored.
-    const account = { accountKey: 'agy', label: 'Antigravity', providerKey: 'google', kind: 'subscription' as const }
+    const account = {
+      accountKey: 'agy',
+      label: 'Antigravity',
+      providerKey: 'google',
+      kind: 'subscription' as const,
+    }
     await mapLocalInstance(
       host,
-      { id: 'agy', harness: 'agy', accountKey: 'agy', configDir: join(home, '.gemini'), confidence: 'low' },
+      {
+        id: 'agy',
+        harness: 'agy',
+        accountKey: 'agy',
+        configDir: join(home, '.gemini'),
+        confidence: 'low',
+      },
       account
     )
     expect(
-      await resolveProfileAccount(host, { harness: 'agy', model: 'gemini', account: 'agy' }, { salt: 's', machineId: 'm1', readOnly: true })
+      await resolveProfileAccount(
+        host,
+        { harness: 'agy', model: 'gemini', account: 'agy' },
+        { salt: 's', machineId: 'm1', readOnly: true }
+      )
     ).toMatchObject({
-      accountRef: computeAccountRef({ salt: 's', providerKey: 'google', identity: 'synthetic.owner@example.test' }),
+      accountRef: computeAccountRef({
+        salt: 's',
+        providerKey: 'google',
+        identity: 'synthetic.owner@example.test',
+      }),
       confidence: 'high',
     })
-    expect(await readFile(join(home, '.876', 'accounts.json'), 'utf8')).not.toContain('@')
+    expect(
+      await readFile(join(home, '.876', 'accounts.json'), 'utf8')
+    ).not.toContain('@')
   })
 
   it('rejects secret values and allows safe env var names such as OPENROUTER_API_KEY', async () => {
@@ -266,9 +303,9 @@ describe('accounts registry, salted refs, metadata readers, and API sync', () =>
     })
     const fileStat = await stat(join(home, '.876', 'accounts.json'))
     expect(fileStat.mode & 0o777).toBe(0o600)
-    expect((await readAccountsConfig(home)).instances['or-default']?.apiKeyEnv).toBe(
-      'OPENROUTER_API_KEY'
-    )
+    expect(
+      (await readAccountsConfig(home)).instances['or-default']?.apiKeyEnv
+    ).toBe('OPENROUTER_API_KEY')
 
     await expect(
       upsertLocalAccount(host, {
@@ -302,14 +339,20 @@ describe('accounts registry, salted refs, metadata readers, and API sync', () =>
         await mkdir(join(dir, '.876'), { recursive: true })
         await writeFile(
           join(dir, '.876', 'machine-credential.json'),
-          JSON.stringify({ machineId: mId, credential: `cred-${mId}`, accountRefSalt: salt })
+          JSON.stringify({
+            machineId: mId,
+            credential: `cred-${mId}`,
+            accountRefSalt: salt,
+          })
         )
         await mkdir(join(dir, '.codex'), { recursive: true })
         await writeFile(
           join(dir, '.codex', 'auth.json'),
           JSON.stringify({ tokens: { account_id: 'shared-openai-acct' } })
         )
-        await mkdir(join(dir, '.local', 'share', 'opencode'), { recursive: true })
+        await mkdir(join(dir, '.local', 'share', 'opencode'), {
+          recursive: true,
+        })
         await mkdir(join(dir, '.claude'), { recursive: true })
       }
 
@@ -366,7 +409,11 @@ describe('accounts registry, salted refs, metadata readers, and API sync', () =>
     await mkdir(join(home, '.876'), { recursive: true })
     await writeFile(
       join(home, '.876', 'machine-credential.json'),
-      JSON.stringify({ machineId: 'hz1', credential: 'cred-hz1', accountRefSalt: salt })
+      JSON.stringify({
+        machineId: 'hz1',
+        credential: 'cred-hz1',
+        accountRefSalt: salt,
+      })
     )
     await mkdir(join(home, '.claude'), { recursive: true })
     await writeFile(
@@ -413,7 +460,11 @@ describe('accounts registry, salted refs, metadata readers, and API sync', () =>
     ])
     const uniqueRefs = new Set(detected.map((d) => d.accountRef))
     expect(uniqueRefs.size).toBe(7)
-    expect(detected.every((d) => typeof d.accountRef === 'string' && d.accountRef.length === 64)).toBe(true)
+    expect(
+      detected.every(
+        (d) => typeof d.accountRef === 'string' && d.accountRef.length === 64
+      )
+    ).toBe(true)
     expect(detected.find((d) => d.id === 'opencode')?.kind).toBe('install')
   })
 
@@ -422,7 +473,11 @@ describe('accounts registry, salted refs, metadata readers, and API sync', () =>
     await mkdir(join(home, '.876'), { recursive: true })
     await writeFile(
       join(home, '.876', 'machine-credential.json'),
-      JSON.stringify({ machineId: 'hz1', credential: 'cred-hz1', accountRefSalt: salt })
+      JSON.stringify({
+        machineId: 'hz1',
+        credential: 'cred-hz1',
+        accountRefSalt: salt,
+      })
     )
     await mkdir(join(home, '.claude-account2'), { recursive: true })
     await writeFile(
@@ -504,6 +559,9 @@ describe('accounts registry, salted refs, metadata readers, and API sync', () =>
     })
 
     expect(summary).toEqual({ accounts: 2, instances: 2, skipped: 0 })
+    expect(upsertAccount).toHaveBeenCalledWith(
+      expect.objectContaining({ displayName: null })
+    )
     const expectedClaudeRef = computeAccountRef({
       salt,
       providerKey: 'anthropic',

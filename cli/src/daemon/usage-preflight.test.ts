@@ -140,7 +140,7 @@ describe('usage preflight and ledger', () => {
     await deps.ledger.record([reading({ observedAt: 1200 })])
     const rows = await deps.ledger.read()
     expect(bucketStatus(rows, scope, 2000).state).toBe('available')
-    expect(bucketStatus(rows, { ...scope, bucket: 'argon' }, 2000).state).toBe('exhausted')
+    expect(bucketStatus(rows, { ...scope, bucket: 'gemini' }, 2000).state).toBe('exhausted')
     await deps.ledger.record([reading({ observedAt: 1950 })])
     expect(bucketStatus(await deps.ledger.read(), scope, 2000).state).toBe('exhausted')
   })

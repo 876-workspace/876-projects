@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import type { FleetAccount, FleetStatus } from '@876/projects/contracts'
+import { fleetAccountName } from '@876/projects/contracts'
 import { useLiveSnapshot } from '@/features/agents/polling/use-live-snapshot'
 import { defineTile, resolveDashboard } from '@/lib/dashboards/layout'
 import {
@@ -183,11 +184,9 @@ function AccountCard({
         >
           <header className="flex min-w-0 flex-wrap items-center gap-2">
             <h3 className="text-fg text-heading min-w-0 truncate">
-              {account.label}
+              {fleetAccountName(account)}
             </h3>
-            {account.planLabel ? (
-              <FleetBadge tone="neutral">{account.planLabel}</FleetBadge>
-            ) : null}
+            <span className="text-fg-muted text-caption">{account.label}</span>
             <FleetBadge tone={FRESHNESS_TONE[freshness]}>
               {FRESHNESS_LABEL[freshness]}
               {observedAt !== null ? ` · ${formatAge(now - observedAt)}` : ''}
