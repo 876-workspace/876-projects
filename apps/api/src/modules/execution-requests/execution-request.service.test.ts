@@ -53,6 +53,7 @@ vi.mock('../../db/index.js', () => ({ prisma: mocks.prisma }))
 import {
   claimExecutionRequest,
   executionBoard,
+  listExecutionRequests,
   postExecutionRequest,
 } from './execution-request.service.js'
 
@@ -1231,5 +1232,135 @@ describe('execution-request.service (PROJ-246)', () => {
         }),
       })
     )
+  })
+
+  it('lists only the viewer own open execution requests in personal queue mode when two owners have requests', async () => {
+    const aliceItem = {
+      id: 'rdi_alice',
+      tenantId,
+      runId: 'run_alice',
+      parentExecutionId: 'agex_orch_alice',
+      issueId: 'iss_alice',
+      taskId: 'agex_worker_alice',
+      briefId: 'brf_alice',
+      spec: { accountRef: 'acct_alice' },
+      policy: {},
+      state: 'queued',
+      reasonCode: 'MACHINE_AT_CAPACITY',
+      reasonDetail: '2 of 2 slots busy',
+      machineId: 'mch_shared',
+      memoryMb: 1500,
+      leaseId: null,
+      leaseExpiresAt: null,
+      attemptCount: 0,
+      expiresAt: BigInt(now + 600),
+      createdAt: BigInt(now - 30),
+      updatedAt: BigInt(now - 5),
+      run: { createdByUserId: 'usr_alice' },
+    }
+    const bobItem = {
+      ...aliceItem,
+      id: 'rdi_bob',
+      runId: 'run_bob',
+      parentExecutionId: 'agex_orch_bob',
+      issueId: 'iss_bob',
+      taskId: 'agex_worker_bob',
+      briefId: 'brf_bob',
+      spec: { accountRef: 'acct_bob' },
+      run: { createdByUserId: 'usr_bob' },
+    }
+    const unownedItem = {
+      ...aliceItem,
+      id: 'rdi_unowned',
+      runId: 'run_unowned',
+      parentExecutionId: 'agex_orch_unowned',
+      issueId: 'iss_unowned',
+      taskId: 'agex_worker_unowned',
+      briefId: 'brf_unowned',
+      spec: {},
+      run: { createdByUserId: null },
+    }
+
+    mocks.prisma.runDispatchItem.findMany.mockResolvedValueOnce([
+      aliceItem,
+      bobItem,
+      unownedItem,
+    ])
+    mocks.prisma.execution.findMany.mockResolvedValueOnce([
+      {
+        id: 'agex_worker_alice',
+        runId: 'run_alice',
+        assignedIssueId: 'iss_alice',
+        run: { issueId: 'iss_alice' },
+      },
+    ])
+    mocks.prisma.issue.findMany.mockResolvedValueOnce([
+      { id: 'iss_alice', identifier: 'PROJ-296', creatorActorId: 'usr_alice' },
+    ])
+
+    const aliceQueue = await listExecutionRequests(
+      tenantId,
+      { userId: 'usr_alice', organizationId: 'org_1' },
+      now
+    )
+    expect(mocks.prisma.runDispatchItem.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          tenantId,
+          run: { createdByUserId: 'usr_alice' },
+        }),
+      })
+    )
+    expect(aliceQueue.map((item) => item.key)).toEqual(['agex_worker_alice'])
+    expect(aliceQueue[0]).toMatchObject({
+      key: 'agex_worker_alice',
+      runId: 'run_alice',
+      issueIdentifier: 'PROJ-296',
+    })
+
+    // Bob sees only Bob's request.
+    mocks.prisma.runDispatchItem.findMany.mockResolvedValueOnce([
+      aliceItem,
+      bobItem,
+      unownedItem,
+    ])
+    mocks.prisma.execution.findMany.mockResolvedValueOnce([
+      {
+        id: 'agex_worker_bob',
+        runId: 'run_bob',
+        assignedIssueId: 'iss_bob',
+        run: { issueId: 'iss_bob' },
+      },
+    ])
+    mocks.prisma.issue.findMany.mockResolvedValueOnce([
+      { id: 'iss_bob', identifier: 'PROJ-297', creatorActorId: 'usr_bob' },
+    ])
+
+    const bobQueue = await listExecutionRequests(
+      tenantId,
+      { userId: 'usr_bob', organizationId: 'org_1' },
+      now
+    )
+    expect(bobQueue.map((item) => item.key)).toEqual(['agex_worker_bob'])
+
+    // A service credential sees every open request in the tenant.
+    mocks.prisma.runDispatchItem.findMany.mockResolvedValueOnce([
+      aliceItem,
+      bobItem,
+      unownedItem,
+    ])
+    mocks.prisma.execution.findMany.mockResolvedValueOnce([])
+    mocks.prisma.issue.findMany.mockResolvedValueOnce([])
+
+    const serviceQueue = await listExecutionRequests(
+      tenantId,
+      { userId: null },
+      now
+    )
+    expect(serviceQueue.map((item) => item.key)).toEqual([
+      'agex_worker_alice',
+      'agex_worker_bob',
+      'agex_worker_unowned',
+    ])
   })
 })
