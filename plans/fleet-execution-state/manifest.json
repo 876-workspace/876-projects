@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "importedAt": 1796260548,
+  "project": "PROJ",
+  "planId": "wpg_01a23978c79d77faa873ffd657a6c182",
+  "runId": "imprun_01a23978c8b474739e77a09a407451f5",
+  "issueId": "iss_01a238925147764392b4a67083753e3e",
+  "goalId": "ms_01a23978c7e27124be41f2613d952cab",
+  "files": {
+    "plan.md": {
+      "kind": "plan",
+      "id": "wpg_01a23978c79d77faa873ffd657a6c182",
+      "action": "created",
+      "base": {
+        "title": "Worker state, plan Run status and agy model checks",
+        "body": "# Worker state, plan Run status and agy model checks\n\nProject: PROJ\nIssue: PROJ-268\nGoal: Fleet shows machines, accounts and quotas\n\nOwner, 2026-12-03: \"fix those issues too\", about the defects filed while running INV-251.\n\n## Summary\n\nThree defects make an orchestrator unable to trust what 876 says about its workers. Finished workers stay\n`connected` and show as ghosts (PROJ-268). agy launches on an account without the requested model exit at\nonce and stay `pending` (PROJ-267). A plan Run closes while Briefs are still `ready`, and cannot reopen\n(PROJ-266). Each phase fixes one defect, with tests, on branch `fix/fleet-execution-state`.\n\n## Phases\n\n### Phase 1\nExecution process status follows the worker process. Brief 01. Covers PROJ-268.\n\n### Phase 2\nagy launches check the account's models and fail when the process exits. Brief 02. Covers PROJ-267.\nRuns after Phase 1, because both change how a worker exit is recorded.\n\n### Phase 3\nPlan Runs stay open while Briefs are ready, and a closed Run reopens on relaunch. Brief 03. Covers PROJ-266.\nRuns beside Phase 1; it touches the plans and runs modules only.\n\n### Phase 4\nDocumentation. Brief 04. Pages on worker state, launch checks and Run status, published with `docs.write`.\n"
+      }
+    },
+    "plan.md#goal": {
+      "kind": "goal",
+      "id": "ms_01a23978c7e27124be41f2613d952cab",
+      "action": "created"
+    },
+    "plan.md#issue": {
+      "kind": "issue",
+      "id": "iss_01a238925147764392b4a67083753e3e",
+      "action": "updated"
+    },
+    "briefs/01-execution-process-status.md": {
+      "kind": "brief",
+      "id": "impbrf_01a23978ca5475ba87a6182da83d0cd3",
+      "action": "created",
+      "base": {
+        "title": "Execution process status that follows the worker process",
+        "body": "# Execution process status that follows the worker process\n\nIssue: PROJ-268\nRepository: /root/wt/fleet-execution-state (branch fix/fleet-execution-state). Edit only there. Do not commit.\n\nRead `AGENTS.md`, then the handbook for the report. Read PROJ-268 and its two comments in 876 Projects.\n\n## Problem\n\nThe server stores an agent session and an execution process status separately. `projects_session end` ends\nthe session (`agent-sessions/ended`), but the process status stays `connected`. The fleet board,\n`eight76 children`, `eight76 wait` and `fleet-reap` read the process status, so finished workers show as\nghosts. On 2026-12-02 eight finished INV-251 workers stayed `connected` with no live process.\n\nRelated symptoms in the same issue:\n1. A worker launched with `eight76 delegate` on foxy-boxy is recorded with the parent's machine (hz-main).\n2. A worker queued for memory (`INSUFFICIENT_MEMORY`) drops off the fleet board.\n3. A hold reason reads `memory pressure 89.78% (limit <20%)`: the limit is inverted or mislabelled.\n\nStart from `apps/api/src/modules/agent-sessions/`, `apps/api/src/modules/delivery/delivery.repository.ts`,\n`cli/src/daemon/engine.ts`, `cli/src/daemon/wait-health.ts` and `sdk/src/agent-daemon/format.ts`.\n\n## Requirements\n\n1. Ending a session (any outcome) moves its execution's process status to a terminal value in the same\n   transaction. Final execution reports do the same.\n2. The daemon reports a worker's process exit (exit code or signal) to the server; the execution leaves\n   `connected` within one daemon tick, and a process gone without a report ends as `failed` with the reason.\n3. A worker records the machine it runs on, not its parent's.\n4. Queued workers appear on the board with their hold reason; the memory-pressure message states the real\n   threshold.\n5. Tests for each rule. Run the scoped API, CLI and SDK tests and typecheck; report the commands and results.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/02-agy-model-check.md": {
+      "kind": "brief",
+      "id": "impbrf_01a23978cafe7202a43afe18ab6c9eae",
+      "action": "created",
+      "base": {
+        "title": "agy launches that check the account's models",
+        "body": "# agy launches that check the account's models\n\nIssue: PROJ-267\nRepository: /root/wt/fleet-execution-state (branch fix/fleet-execution-state). Edit only there. Do not commit.\nPhase 1 changed how worker exits are recorded; build on it.\n\nRead `AGENTS.md`, then PROJ-267 and its root-cause comment in 876 Projects.\n\n## Problem\n\nThe agy4 account has only Gemini 4 Hydrogen models. The `agy4-neon` profile asks for `gemini-4-neon-high`;\nagy prints the model list and exits 0 within 3 seconds. `eight76 delegate` only warns that the model is\n\"not in the known models\", the execution stays `pending` forever, the board drops it, and `eight76 cancel`\ncannot end it.\n\n## Requirements\n\n1. Profiles that name a model the account cannot serve are refused at launch with a clear error. Find where\n   profiles and account models are defined (`eight76 profiles`, `eight76 accounts`); remove or repoint\n   `agy4-neon` and any similar profile.\n2. `eight76 delegate` checks the account's available models before launching and refuses an unavailable one.\n3. A worker that exits with no session and no report moves its execution to `failed` with the exit reason.\n4. `eight76 cancel` ends a `pending` execution.\n5. Quota display does not show a model family the account cannot use as available.\n6. Tests for each rule; run scoped tests and typecheck and report results.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/03-plan-run-status.md": {
+      "kind": "brief",
+      "id": "impbrf_01a23978cb7e7113a9661517eb70ffd4",
+      "action": "created",
+      "base": {
+        "title": "Plan Run status while Briefs are ready",
+        "body": "# Plan Run status while Briefs are ready\n\nIssue: PROJ-266\nRepository: /root/wt/fleet-execution-state (branch fix/fleet-execution-state). Edit only there. Do not commit.\nAnother worker edits agent-session and daemon code at the same time; stay in the plans, runs and briefs\nmodules and their tests.\n\nRead `AGENTS.md`, then PROJ-266 in 876 Projects.\n\n## Problem\n\nOn 2026-12-02 the INV-251 plan Run `plans/application-module-standard` became `completed` while several of\nits Briefs were still `ready`. After that the Briefs could not be launched and the Run could not be reopened,\nso the orchestrator had to write a new plan folder to carry the open work.\n\n## Requirements\n\n1. Find what completes a Run (final reports, Run-step completion, plan import) and make it complete only when\n   every Brief and phase of the Run is terminal (completed, cancelled or skipped).\n2. Launching a `ready` Brief of a completed Run reopens the Run to running, or is refused with a message that\n   names how to reopen it; pick one and state why in the report.\n3. Re-importing a plan with new or changed Briefs reopens a completed Run.\n4. Tests for each rule; run scoped tests and typecheck and report results.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/04-documentation.md": {
+      "kind": "brief",
+      "id": "impbrf_01a23978cbea70b6b55cb6535d09da7e",
+      "action": "created",
+      "base": {
+        "title": "Worker state, launch checks and Run status documentation",
+        "body": "# Worker state, launch checks and Run status documentation\n\nIssue: PROJ-268\nOutput: 876 Projects docs in the PROJ project, through the `docs.write` workflow. Change no repository file.\n\nRead the handbook, then the merged code and the reports in `plans/fleet-execution-state/reports/`.\nWrite Stripe-style pages: how an execution's process status moves from launch to exit; what the fleet board\nshows for queued, running and finished workers; how launches check account models; when a plan Run completes\nand how it reopens. Every claim matches the code; name the files.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    }
+  }
+}
