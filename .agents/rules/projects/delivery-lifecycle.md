@@ -5,6 +5,7 @@
 
 **Skip when:** making a small untracked edit with no plan, Run, Decision, or 876 Projects lifecycle step.
 
+- **Write the whole plan before the first worker.** Create the Goal and Issue in 876 Projects first. Then write `plan.md`, every phase's full Brief and every Decision, and import them before any worker starts. Never hold later Briefs back until an inventory, research or review is done. When reports change the plan, update the files and re-import so 876 Projects always holds the current plan.
 - **Import plans with the existing Issue and Goal.** Pass `--issue` and `--goal` (or set `Goal:` in `plan.md` / `goal` in `manifest.json`) when running `plan.import` or `eight76 plans import`, so the Plan, existing Issue, and Goal link together instead of creating duplicates.
 - **Issue status is live.** An Issue moves to In progress (`in-progress`) when a worker or orchestrator starts it, In review (`in-review`) when its PR opens or only owner-led verification remains, and Done (`done`) when its PR merges; back to To do or Canceled when work is abandoned. 876 makes these moves automatically (delegation start, a final completed report, a merged linked PR, finalize and reconcile); they only go forward, never touch Canceled Issues, and are recorded in Issue history with the actor.
 - **Statuses flow on their own.** Briefs, phases/Steps, Runs, Plans, Run-linked Issues, and Goals update server-side from final Execution Reports, Run completion, and Issue state transitions. Submit a final Execution Report and complete the Run instead of closing each layer by hand.
