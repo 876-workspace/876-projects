@@ -81,6 +81,7 @@ const flag = (args: string[], name: string) => {
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 const DEFAULT_WAIT_MS = 30 * 60_000
 const API_POLL_MS = 5000
+const CANCEL_TIMEOUT_MS = 30_000
 const TERMINAL = new Set(['exited', 'lost', 'startup_failed', 'cancelled'])
 
 const clientFor = (env: HostEnvironment) =>
@@ -1183,7 +1184,11 @@ export async function commandCancel(
   let daemonCancelled = false
   try {
     daemonCancelled = (
-      await clientFor(env).call('cancel', { executionId, reason })
+      await clientFor(env).call(
+        'cancel',
+        { executionId, reason },
+        CANCEL_TIMEOUT_MS
+      )
     ).cancelled
   } catch {
     // No daemon is running, or it did not answer: fall through to the server.

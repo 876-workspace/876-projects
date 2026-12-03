@@ -3283,10 +3283,11 @@ export class Engine {
     if (!entry || entry.phase === 'exited' || entry.phase === 'finalized')
       return false
     if (entry.phase === 'queued') {
-      await this.markExited(entry, {
-        cause: 'cancelled',
-        detail: reason ?? null,
-      })
+      await this.markExited(
+        entry,
+        { cause: 'cancelled', detail: reason ?? null },
+        { waitForFinalization: true }
+      )
       return true
     }
     this.intents.set(entry.id, { cause: 'cancelled', detail: reason ?? null })
@@ -3999,7 +4000,8 @@ export class Engine {
       signal?: string | null
       known?: boolean
       detail?: string | null
-    }
+    },
+    { waitForFinalization = false } = {}
   ) {
     const current = this.state.entries[entry.id]
     if (
@@ -4041,6 +4043,7 @@ export class Engine {
     this.notifyAdmission(entry)
     if (this.stopped) return
     void this.admitQueued()
+    if (waitForFinalization) return this.finalize(entry)
     void this.finalize(entry).catch((error) =>
       this.options.log(`finalize ${entry.id} failed: ${String(error)}`)
     )
@@ -4133,8 +4136,12 @@ export class Engine {
     await this.stopTap(entry, exit, outputTail, oomKilled)
     // Only workers owe a report; a root session ending needs none.
     const owesReport = isWorker(entry)
+    const cancelledBeforeSpawn =
+      exit.cause === 'cancelled' &&
+      entry.spawnedAt === null &&
+      entry.pid === null
     const workerReport =
-      executionId && owesReport
+      executionId && owesReport && !cancelledBeforeSpawn
         ? earlyFailure || exit.cause === 'lost' || this.liveEvidence.has(entry.id)
           ? this.workerReport((await api?.reports(executionId)) ?? null)
           : await this.awaitWorkerReport(executionId)
@@ -4348,7 +4355,8 @@ export class Engine {
           },
         })
       }
-      if (owesReport && !workerReport && !quotaExit) await queueRecoveryReport()
+      if (owesReport && !workerReport && !quotaExit && !cancelledBeforeSpawn)
+        await queueRecoveryReport()
       const artifacts = await this.options
         .sessionArtifacts?.(entry, session)
         .catch(() => null)
@@ -4424,8 +4432,6 @@ export class Engine {
         }
       )
       await outbox.flush()
-      reportId =
-        reportId ?? this.state.entries[entry.id]?.recoveryReportId ?? null
       // The server also finalizes; end the session unless the server already
       // confirmed it ended (enqueue even when the read failed so the outbox retries).
       if (!session || (session.endedAt == null && session.state !== 'ended'))
@@ -4448,7 +4454,11 @@ export class Engine {
             changedPaths: (changes?.paths ?? []).slice(0, 500),
           },
         })
+      // A retryable report write must not hold up release of a queued launch's claim.
+      if (owesReport && cancelledBeforeSpawn) await queueRecoveryReport()
       await outbox.flush()
+      reportId =
+        reportId ?? this.state.entries[entry.id]?.recoveryReportId ?? null
       // After the report and end of session, so a slow transcript never delays them.
       await this.usageCaptureState(entry.id).running
       await this.captureUsage(entry, session)
