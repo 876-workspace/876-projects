@@ -20,6 +20,11 @@ server are its agent interface.
 - **Presence.** Establish your session before other work: hooks, a launcher or
   `projects_context` provide it, otherwise call `projects_session start` once. Keep your
   plan in your harness's todo list; hooks sync it.
+- **Issues.** Create an Issue only for work this repository owns that has its own
+  deliverable and acceptance criteria and needs a durable change. Host, quota, network
+  and install failures, checks that fail for an unknown cause and agent mistakes go in
+  the Execution Report. Full rule: Issue eligibility in the guidance
+  `projects/work-management`.
 - **Delegation.** Start workers through `eight76 run --brief <id>`, `eight76 delegate` or the
   `delegate.start` workflow, never by launching a harness directly. Workers edit and
   report; only the orchestrator commits, after reviewing the diff.

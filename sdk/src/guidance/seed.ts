@@ -28,13 +28,12 @@ const guides = [
     name: 'Solo and delegated delivery',
     summary:
       'Solo, orchestrated and mixed delivery: what to organize in 876, how delegated work reports back, and who owns what.',
-    changeSummary:
-      'Describe delivery with the delegate.start workflow, native launches and recovery reports',
+    changeSummary: 'Keep sessions without an Issue on the standing record',
     body: `Projects supports solo, orchestrated and mixed work across Claude Code, Codex, opencode, Cursor, Gemini, Antigravity, T3 Code and other harnesses or CLIs.
 
 ## Solo
 
-Track code changes and release work in a session on a tracked project. Pass an Issue only when the user names one; otherwise the session creates one. Organize as you go: acceptance criteria on the Issue, a Goal when several Issues serve one result, a Plan for non-trivial work, Decisions for choices that matter. Send plan progress with projects_session update, verify the work, complete the Issue with projects_write resource issue action update, and finish with projects_session end. A separate report is optional unless requested. When you write a Plan and "plans in repo" allows it, write plans/<slug>/plan.md, its decisions and one report in the repository, then upload them with the plan.import workflow; see the guidance projects/planning-folder (projects_read resource guidance).
+Track code changes and release work in a session on a tracked project. Pass the Issue you work on when there is one. A session started with no Issue and no Goal stays on the Project's standing "Agent sessions without an Issue" record, so investigation and operational work add nothing to the backlog. When the work meets Issue eligibility (the guidance projects/work-management), find or create its Issue, then run projects_session start with that Issue to move the session onto it. Organize as you go: acceptance criteria on the Issue, a Goal when several Issues serve one result, a Plan for non-trivial work, Decisions for choices that matter. Send plan progress with projects_session update, verify the work, complete the Issue, when there is one, with projects_write resource issue action update, and finish with projects_session end. A separate report is optional unless requested. When you write a Plan and "plans in repo" allows it, write plans/<slug>/plan.md, its decisions and one report in the repository, then upload them with the plan.import workflow; see the guidance projects/planning-folder (projects_read resource guidance).
 
 ## Orchestrated
 
@@ -571,7 +570,9 @@ const cards = [
     name: 'Where work goes',
     summary: 'Put work in the right place.',
     rules: [
-      'New deliverable: sub-issue of the current parent. Out-of-scope bug: separate issue and related link.',
+      'Create an Issue only for owned work with its own deliverable and acceptance criteria that needs a durable change.',
+      'Under the current parent: sub-issue. Confirmed defect outside your scope: separate issue and related link.',
+      'Host, quota, network, install or merge failures, unexplained test failures, own mistakes: Execution Report or Run blocker, never an issue.',
       'Questions and decisions a person must answer: comments. Findings and verification: Execution Report. PR, branch and state: development links and Run fields.',
       'Several issues toward one result: goal.',
       'Worker assignments: Briefs. Retries reuse the Brief.',
@@ -1139,7 +1140,7 @@ Overview, User flow, Layout, States, Interactions, Responsive, Accessibility, Re
     enforcement: 'optional',
     scopeType: 'organization',
     workIntents: [],
-    changeSummary: 'Publish the 876 engineering handbook as a shared rule',
+    changeSummary: 'Add Issue eligibility',
     body: `# Managing work in 876 Projects
 
 **Read when:** deciding whether work needs an Issue or Plan, setting priority, creating or closing Issues, or commenting on a record.
@@ -1153,9 +1154,35 @@ Match the record to the size of the work.
 | Work                  | Record                                  |
 | --------------------- | --------------------------------------- |
 | Typo or one-line fix  | An Issue reference in the commit        |
-| Bug                   | Issue, evidence, verification           |
+| Confirmed defect      | Issue, evidence, verification           |
 | Complex feature       | Plan and Issues                         |
 | Multi-agent delivery  | Plan, Briefs and Reports                |
+
+## Issue eligibility
+
+Create an Issue only when the work passes all four tests:
+
+- It has a deliverable that means something on its own.
+- The Project owns the code or product it changes.
+- It needs a durable change or separately planned work.
+- You can state its acceptance criteria.
+
+Importance is not a test. An urgent finding can still belong somewhere other than the backlog.
+
+| Finding                                                                 | Record it in                                  |
+| ----------------------------------------------------------------------- | --------------------------------------------- |
+| Confirmed defect in software the Project owns                           | An Issue                                      |
+| Missing capability in a service another Project owns                    | An Issue in that Project                      |
+| Requested feature                                                       | An Issue                                      |
+| Host configuration or permissions, low memory or disk                   | The Execution Report of the affected Run      |
+| Quota or usage running out, provider outage, lost connection            | The Execution Report; fleet status shows it   |
+| Failed dependency install, merge conflict, blocked step                 | A blocker or task on the current Run          |
+| Failed check or test with an unknown cause                              | The Execution Report, until the cause is known |
+| Your own mistake, or something noticed in passing                       | The Execution Report, or nowhere              |
+
+A defect in the software that should handle one of these still qualifies. A worker running out of quota is not an Issue; 876 Projects showing that worker as running is.
+
+Sorting a finding never stops your assigned work. When you cannot confirm a cause, record the evidence in the Execution Report and continue.
 
 ## Priority
 
