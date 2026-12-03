@@ -32,7 +32,7 @@ export type RunResult = {
 }
 export type RunCommand = (
   command: string[],
-  options: { env: Record<string, string>; timeoutMs: number; stdin?: string; signal?: AbortSignal }
+  options: { env: Record<string, string>; timeoutMs: number; stdin?: string; signal?: AbortSignal; cwd?: string }
 ) => Promise<RunResult>
 
 type CommandOptions = Parameters<RunCommand>[1]
@@ -66,7 +66,7 @@ async function runStatusCommand(
         if (!stop.aborted) {
           exitCode = await new Promise<number | null>((resolve) => {
             const child = spawn(command[0]!, command.slice(1), {
-              env, signal: stop, killSignal: 'SIGKILL',
+              env, signal: stop, killSignal: 'SIGKILL', cwd: options.cwd,
               stdio: ['ignore', stdout.fd, stderr.fd],
             })
             child.on('error', () => {}) // close follows an abort or failed spawn
@@ -196,7 +196,7 @@ export type UsageSubject = {
   confidence?: LimitConfidence
 }
 
-const binaryOf = (harness: string): string =>
+export const binaryOf = (harness: string): string =>
   (HARNESS_LAUNCH_PROFILES as Record<string, { binaries: string[] }>)[harness]
     ?.binaries[0] ?? harness
 

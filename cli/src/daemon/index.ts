@@ -12,6 +12,8 @@ import { cliClientIdentity } from '../version.js'
 import { guardBinDir, installGuardBin } from './guard-bin.js'
 import { hostEnvironmentFromProcess } from '../env.js'
 import { createUsageDependencies } from './usage-preflight.js'
+import { createKeepAliveDeps } from './keepalive-command.js'
+import { KEEPALIVE_TICK_MS, runKeepAliveTick } from './keepalive.js'
 import {
   collectUsageSnapshot,
   usageRefreshDelay,
@@ -245,6 +247,32 @@ export async function runDaemon(
       .catch((error) => log(`Quota refresh failed: ${String(error)}`))
       .finally(() => {
         quotaRefresh = undefined
+      })
+  }
+  // Keep-alive pings run after each usage collection, never beside themselves.
+  let keepAliveTick: Promise<unknown> | undefined
+  let keepAliveLast = 0
+  const tickKeepAlive = () => {
+    if (keepAliveTick || Date.now() - keepAliveLast < KEEPALIVE_TICK_MS * 0.8) return
+    keepAliveLast = Date.now()
+    keepAliveTick = (async () => {
+      const connection = await delegationApi().catch(() => null)
+      const usage = await quotaDeps()
+      await runKeepAliveTick(
+        createKeepAliveDeps({
+          host: quotaHost,
+          usage,
+          stateDir: paths.dir,
+          projects: connection?.projects,
+          organizationId: connection?.organizationId,
+          userId: connection?.userId ?? undefined,
+          log: (message) => void log(message),
+        })
+      )
+    })()
+      .catch((error) => log(`Keep-alive failed: ${String(error)}`))
+      .finally(() => {
+        keepAliveTick = undefined
       })
   }
   const attacher = createTranscriptAttacher({
@@ -1024,6 +1052,7 @@ export async function runDaemon(
     refreshQuota()
     void quotaRefresh?.then(() => {
       if (quotaStop.signal.aborted) return
+      tickKeepAlive()
       quotaTimer = setTimeout(scheduleQuota, usageRefreshDelay())
       quotaTimer.unref()
     })

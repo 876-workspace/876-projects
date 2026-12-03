@@ -42,7 +42,7 @@ type ReaderState = {
 }
 export type UsageReaderState = Map<string, ReaderState>
 
-function profileEnvironment(profile: LaunchProfileEntry, home: string): Record<string, string> {
+export function profileEnvironment(profile: LaunchProfileEntry, home: string): Record<string, string> {
   const env = { ...profile.env }
   env.HOME = expandConfigLocation(env.HOME?.trim() || home, home)
   if (profile.harness === 'claude') {

@@ -503,6 +503,7 @@ function usage(out: CliOutput): number {
   out.log('       eight76 cancel <executionId> [--reason <text>]')
   out.log('       eight76 profiles <list|add|remove|check>')
   out.log('       eight76 accounts <list|add|map|detect|set-window>')
+  out.log('       eight76 keepalive status [--json]')
   out.log(
     '       eight76 t3 connect --url <environment url> --pairing-code <code>'
   )
@@ -2631,6 +2632,14 @@ export async function runCli(
   if (group === 'accounts') {
     const { commandAccounts } = await import('./daemon/accounts-command.js')
     return commandAccounts(
+      env,
+      out,
+      [command, ...rest].filter((v): v is string => typeof v === 'string')
+    )
+  }
+  if (group === 'keepalive') {
+    const { commandKeepAlive } = await import('./daemon/keepalive-command.js')
+    return commandKeepAlive(
       env,
       out,
       [command, ...rest].filter((v): v is string => typeof v === 'string')

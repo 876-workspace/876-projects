@@ -148,6 +148,8 @@ describe('PREFERENCE_CATALOG', () => {
       'delegation.autoFallback',
       'usage.tracking',
       'usage.caution',
+      'usage.keepAlive.allowed',
+      'usage.keepAlive.enabled',
       'usage.budget',
       'releases.requireStandardsCheck',
       'releases.readinessChecks',
