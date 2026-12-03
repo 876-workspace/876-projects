@@ -916,6 +916,115 @@ describe('execution-request.service (PROJ-246)', () => {
     ])
   })
 
+  it('does not count workers that ended on quota during launch as running (PROJ-299)', async () => {
+    mocks.prisma.machine.findMany.mockResolvedValueOnce([
+      {
+        id: 'mch_hz',
+        label: 'hz-main',
+        osFingerprint: 'fp_hz',
+        sampledAt: BigInt(now - 10),
+        lastHeartbeatAt: BigInt(now - 10),
+        updatedAt: BigInt(now - 10),
+        createdAt: 1000n,
+        ownerUserId: null,
+        visibility: 'organization',
+        // A stale process list still names both ended workers.
+        observedProcesses: [
+          { executionId: 'agex_q1', pid: 601 },
+          { executionId: 'agex_q2', pid: 602 },
+        ],
+        enrollments: [{ revokedAt: null }],
+      },
+    ])
+    const request = (id: string, task: string) => ({
+      id,
+      tenantId,
+      runId: 'run_299',
+      parentExecutionId: 'agex_orch_q',
+      issueId: 'iss_299',
+      taskId: task,
+      briefId: 'brf_q',
+      spec: {},
+      policy: {},
+      state: 'running',
+      reasonCode: null,
+      reasonDetail: null,
+      machineId: 'mch_hz',
+      memoryMb: 1500,
+      leaseId: `lease_${id}`,
+      leaseExpiresAt: BigInt(now + 300),
+      attemptCount: 1,
+      expiresAt: null,
+      createdAt: BigInt(now - 100),
+      updatedAt: BigInt(now - 20),
+    })
+    mocks.prisma.runDispatchItem.findMany.mockResolvedValueOnce([
+      request('rdi_q1', 'agex_q1'),
+      request('rdi_q2', 'agex_q2'),
+    ])
+    // First lookup: live bindings. Second: bindings the daemon reported ended.
+    mocks.prisma.executionRuntimeBinding.findMany
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([
+        { executionId: 'agex_q1' },
+        { executionId: 'agex_q2' },
+      ])
+    // No requests remain to serialize, so the first lookup is the orchestrators.
+    mocks.prisma.execution.findMany
+      .mockResolvedValueOnce([
+        {
+          id: 'agex_orch_q',
+          runId: 'run_299',
+          assignedIssueId: 'iss_299',
+          harnessKey: 'claude-code',
+          sessionTitle: 'Launch two workers',
+          startedAt: BigInt(now - 300),
+          createdAt: BigInt(now - 300),
+          lastServerActivityAt: BigInt(now - 10),
+          lastSessionUpdateAt: BigInt(now - 10),
+          assignedIssue: { id: 'iss_299', identifier: 'PROJ-299' },
+          run: {
+            issueId: 'iss_299',
+            issue: { id: 'iss_299', identifier: 'PROJ-299' },
+          },
+          runtimeBinding: {
+            machineId: 'mch_hz',
+            pid: 400,
+            harness: 'claude-code',
+            runtimeStatus: 'running',
+            heartbeatAt: BigInt(now - 5),
+            runtimeUpdatedAt: BigInt(now - 5),
+          },
+        },
+      ])
+      .mockResolvedValueOnce(
+        ['agex_q1', 'agex_q2'].map((id, index) => ({
+          id,
+          parentExecutionId: 'agex_orch_q',
+          startedAt: BigInt(now - 90),
+          createdAt: BigInt(now - 100),
+          lastServerActivityAt: BigInt(now - 10),
+          lastSessionUpdateAt: BigInt(now - 10),
+          runtimeBinding: {
+            machineId: 'mch_hz',
+            pid: 601 + index,
+            runtimeStatus: 'startup_failed',
+            heartbeatAt: BigInt(now - 15),
+            runtimeUpdatedAt: BigInt(now - 15),
+          },
+        }))
+      )
+    mocks.prisma.issue.findMany.mockResolvedValueOnce([
+      { id: 'iss_299', identifier: 'PROJ-299' },
+    ])
+
+    const board = await executionBoard(tenantId, { userId: 'usr_a' }, now)
+    const hz = board.machines.find((m) => m.machineId === 'mch_hz')!
+    expect(hz.orchestrators).toHaveLength(1)
+    expect(hz.orchestrators[0]!.runningWorkers).toBe(0)
+    expect(hz.requests).toEqual([])
+  })
+
   it('hides the standing no-Issue bucket identifier on the fleet board for orchestrators and requests', async () => {
     mocks.prisma.machine.findMany.mockResolvedValueOnce([
       {
