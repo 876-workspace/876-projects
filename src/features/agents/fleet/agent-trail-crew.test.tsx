@@ -40,6 +40,12 @@ it('says so when the plan has no steps', () => {
   expect(screen.getByText('No plan tasks reported.')).toBeInTheDocument()
 })
 
+it('shows current activity when the session has no plan', () => {
+  render(<AgentTrail tasks={[]} activity="Reading files" />)
+  expect(screen.getByText('Reading files')).toBeInTheDocument()
+  expect(screen.queryByText('No plan tasks reported.')).toBeNull()
+})
+
 function child(
   id: string,
   overrides: Partial<AgentSession> = {}

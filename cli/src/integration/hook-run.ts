@@ -687,7 +687,7 @@ export function subagentTitle(
     return (
       type && what ? `${type}: ${what}` : (what ?? type ?? 'subagent')
     ).slice(0, 200)
-  return (what ?? `${type ?? 'Agent'} sub-agent`).slice(0, 200)
+  return `${type ?? 'Agent'} sub-agent`.slice(0, 200)
 }
 
 /**
@@ -968,7 +968,9 @@ async function handle(
           id = reusable.id
           await api.update(id, {
             identity,
-            title: subagentTitle(info.agentType, description, harness),
+            title:
+              reusable.briefTitle ??
+              subagentTitle(info.agentType, description, harness),
           })
         } else {
           const machineId = await readMachineId(homeDir)

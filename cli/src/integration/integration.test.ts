@@ -61,7 +61,12 @@ function mockApi() {
   const calls: [string, ...unknown[]][] = []
   const open = new Set<string>()
   let n = 0
-  const workers: { id: string; parent: string; startedAt: number }[] = []
+  const workers: {
+    id: string
+    parent: string
+    startedAt: number
+    briefTitle?: string
+  }[] = []
   const api: HookSessionApi = {
     async start(input) {
       const id = `ses_${++n}`
@@ -75,7 +80,7 @@ function mockApi() {
     async listWorkers(parentId) {
       return workers
         .filter((w) => w.parent === parentId && open.has(w.id))
-        .map(({ id, startedAt }) => ({ id, startedAt }))
+        .map(({ id, startedAt, briefTitle }) => ({ id, startedAt, briefTitle }))
     },
     async isOpen(id) {
       return open.has(id)
@@ -211,7 +216,12 @@ describe('session binding', () => {
     open.add('old')
     workers.push(
       { id: 'old', parent: 'ses_root', startedAt: Date.now() - 3_600_000 },
-      { id: 'w1', parent: 'ses_root', startedAt: Date.now() - 1000 }
+      {
+        id: 'w1',
+        parent: 'ses_root',
+        startedAt: Date.now() - 1000,
+        briefTitle: 'Authoritative Brief title',
+      }
     )
     const payload = JSON.stringify({
       session_id: 'p',
@@ -225,6 +235,11 @@ describe('session binding', () => {
     })
     expect((await readState(h, 'p'))?.children).toEqual({ a1: 'w1' })
     expect(calls.some((c) => c[0] === 'start')).toBe(false)
+    expect(calls).toContainEqual([
+      'update',
+      'w1',
+      expect.objectContaining({ title: 'Authoritative Brief title' }),
+    ])
     await runHook(
       'claude-code',
       'SubagentStart',
@@ -535,7 +550,7 @@ describe('child sessions', () => {
     )
     expect(calls[1]).toMatchObject(['end', 'ses_1', { outcome: 'completed' }])
   })
-  it('titles a sub-agent from its description and type, with the model it was given, and ends it with an outcome on stop', async () => {
+  it('titles a sub-agent from its type, with the model it was given, and ends it with an outcome on stop', async () => {
     const h = home()
     const { api, calls, open } = mockApi()
     await writeState(h, 'p', { harness: 'claude-code', sessionId: 'ses_root' })
@@ -569,7 +584,7 @@ describe('child sessions', () => {
     expect(calls[0]).toMatchObject([
       'start',
       {
-        title: 'Find the retry loop',
+        title: 'Explore sub-agent',
         identity: { model: 'haiku', role: 'Explore' },
       },
     ])
@@ -2084,7 +2099,7 @@ describe('sub-agent visibility', () => {
       ...extra,
     })
 
-  it('parallel starts yield one Execution each, titled by launch description', async () => {
+  it('parallel starts yield one Execution each without exposing launch descriptions', async () => {
     const h = home()
     const { api, calls, open } = mockApi()
     await writeState(h, 'p', { harness: 'claude-code', sessionId: 'ses_root' })
@@ -2126,7 +2141,7 @@ describe('sub-agent visibility', () => {
     expect(new Set(Object.values(after?.children ?? {})).size).toBe(5)
     expect(after?.created).toHaveLength(5)
     expect(starts.map((c) => (c[1] as { title: string }).title).sort()).toEqual(
-      [0, 1, 2, 3, 4].map((n) => `Task ${n}`)
+      ids.map(() => 'general-purpose sub-agent')
     )
     expect(
       (starts[0]![1] as { identity: { model?: string } }).identity.model
@@ -2170,7 +2185,10 @@ describe('sub-agent visibility', () => {
       agentPayload('zz', { transcript_path: transcript }),
       deps
     )
-    expect(calls[0]).toMatchObject(['start', { title: 'Exact one' }])
+    expect(calls[0]).toMatchObject([
+      'start',
+      { title: 'general-purpose sub-agent' },
+    ])
   })
 
   it('does not adopt a child the hook created, and ends finished work', async () => {

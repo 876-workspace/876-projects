@@ -69,7 +69,9 @@ export interface HookSessionApi {
     }
   ): Promise<void>
   /** Open worker children of a parent session, with start time (ms). */
-  listWorkers(parentId: string): Promise<{ id: string; startedAt: number }[]>
+  listWorkers(
+    parentId: string
+  ): Promise<{ id: string; startedAt: number; briefTitle?: string }[]>
   /** Unseen notices for an execution, oldest first (the API fallback to the daemon). */
   unseenNotices(id: string, timeoutMs: number): Promise<ExecutionNotice[]>
   /** Marks notices seen; returns the ids the API confirmed. */
@@ -193,7 +195,11 @@ export function createHookClient(
             c.endedAt == null &&
             c.identity.role === 'worker'
         )
-        .map((c) => ({ id: c.id, startedAt: Date.parse(c.startedAt) }))
+        .map((c) => ({
+          id: c.id,
+          startedAt: Date.parse(c.startedAt),
+          briefTitle: c.assignment?.brief?.title,
+        }))
     },
     async unseenNotices(id, timeoutMs) {
       return unwrap(
