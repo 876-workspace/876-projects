@@ -57,7 +57,7 @@ export function registerClaimTools(
     'issue.claim_or_create',
     {
       description:
-        'Claim the open Issue for this failure, or create and claim one, so two agents never fix the same defect. A refused call names the Issue and holder: wait, join or pick other work.',
+        'Claim the open Issue for a confirmed defect in software the Project owns, or create and claim one, so two agents never fix the same defect. Do not use it for a host, quota, network or install failure, or a failed check with an unknown cause: record those in the Execution Report. A refused call names the Issue and holder: wait, join or pick other work.',
       inputSchema: issueClaimOrCreateSchema,
       outputSchema: z.object({
         outcome: z.enum(['created', 'claimed']),

@@ -669,7 +669,7 @@ export function registerProjectTools(
     'issue.create',
     {
       description:
-        'Create a work item using configured WorkItemTypes. Set typeKey when classified; omit only for the project default. workKind sets Task/Subtask intent (type is structural, labels are context).',
+        'Create a work item using configured WorkItemTypes, only for work the Project owns that has its own deliverable and acceptance criteria. Operational failures and incidental findings belong in the Execution Report. Set typeKey when classified; omit only for the project default. workKind sets Task/Subtask intent (type is structural, labels are context).',
       inputSchema: issueCreateSchema,
       outputSchema: issueCreateOutputSchema,
       annotations: CREATE_ANNOTATIONS,
