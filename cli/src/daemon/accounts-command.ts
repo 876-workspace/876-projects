@@ -25,6 +25,7 @@ import {
 } from './accounts.js'
 import { machineId } from './machine.js'
 import { readMachineCredential } from './machine-monitor.js'
+import { syncDiscoveredModelsToApi } from './model-catalog-sync.js'
 import { UsageLedger, type LedgerRowInput } from './usage-ledger.js'
 import { createUsageDependencies, type UsageStepDeps } from './usage-preflight.js'
 
@@ -44,6 +45,12 @@ export interface AccountsCommandDeps {
         }
         usage: {
           recordLimits: (orgId: string, body: never) => Promise<{ data: unknown; error: unknown }>
+        }
+        catalog?: {
+          recordDiscoveredModels?: (
+            orgId: string,
+            body: never
+          ) => Promise<{ data: unknown; error: unknown }>
         }
       }
     }
@@ -395,6 +402,20 @@ export async function commandAccounts(
                   )
                 ).data as never,
             }).catch(() => null)
+            if (api.projects.delivery.catalog?.recordDiscoveredModels) {
+              await syncDiscoveredModelsToApi({
+                host: env,
+                machineId: cred.machineId,
+                salt,
+                recordDiscoveredModels: async (input) =>
+                  (
+                    await api.projects.delivery.catalog!.recordDiscoveredModels!(
+                      api.organizationId,
+                      input as never
+                    )
+                  ).data as never,
+              }).catch(() => null)
+            }
           }
         }
 
@@ -476,6 +497,20 @@ export async function commandAccounts(
                     )
                   ).data as never,
               }).catch(() => null)
+              if (api.projects.delivery.catalog?.recordDiscoveredModels) {
+                await syncDiscoveredModelsToApi({
+                  host: env,
+                  machineId: machineIdOpt,
+                  salt,
+                  recordDiscoveredModels: async (input) =>
+                    (
+                      await api.projects.delivery.catalog!.recordDiscoveredModels!(
+                        api.organizationId,
+                        input as never
+                      )
+                    ).data as never,
+                }).catch(() => null)
+              }
             }
           }
         }

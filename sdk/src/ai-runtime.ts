@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { accountRefInputSchema } from './accounts.js'
 import { canonicalReasoningEffortSchema } from './delivery-enums.js'
 import { createListSchema } from './list-schema.js'
 
@@ -484,6 +485,97 @@ export const aiModelObservationListSchema = createListSchema(
 )
 export type AiModelObservationList = z.infer<
   typeof aiModelObservationListSchema
+>
+
+export const DISCOVERED_MODEL_SOURCES = ['probe', 'config', 'launch'] as const
+export const discoveredModelSourceSchema = z.enum(DISCOVERED_MODEL_SOURCES)
+export type DiscoveredModelSource = z.infer<typeof discoveredModelSourceSchema>
+
+export const DISCOVERED_MODEL_STATUSES = ['active', 'missing'] as const
+export const discoveredModelStatusSchema = z.enum(DISCOVERED_MODEL_STATUSES)
+export type DiscoveredModelStatus = z.infer<typeof discoveredModelStatusSchema>
+
+export const DISCOVERED_MODELS_SYNC_MODES = ['snapshot', 'merge'] as const
+export const discoveredModelsSyncModeSchema = z.enum(
+  DISCOVERED_MODELS_SYNC_MODES
+)
+export type DiscoveredModelsSyncMode = z.infer<
+  typeof discoveredModelsSyncModeSchema
+>
+
+export const aiDiscoveredHarnessModelSchema = z.strictObject({
+  object: z.literal('projects.ai-discovered-harness-model'),
+  id: z.string(),
+  tenantId: z.string(),
+  machineId: z.string(),
+  harnessKey: z.string(),
+  accountRef: z.string(),
+  rawModelIdentifier: z.string(),
+  canonicalModelKey: z.string().nullable(),
+  observationId: z.string().nullable(),
+  source: discoveredModelSourceSchema,
+  harnessVersion: z.string().nullable(),
+  loginFingerprint: z.string().nullable(),
+  configLocation: z.string().nullable(),
+  status: discoveredModelStatusSchema,
+  firstSeenAt: z.number(),
+  lastSeenAt: z.number(),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+})
+export type AiDiscoveredHarnessModel = z.infer<
+  typeof aiDiscoveredHarnessModelSchema
+>
+export const aiDiscoveredHarnessModelListSchema = createListSchema(
+  aiDiscoveredHarnessModelSchema
+)
+export type AiDiscoveredHarnessModelList = z.infer<
+  typeof aiDiscoveredHarnessModelListSchema
+>
+
+export const aiDiscoveredModelEntryInputSchema = z.strictObject({
+  rawModelIdentifier: z
+    .string()
+    .trim()
+    .min(1)
+    .max(AI_RAW_MODEL_IDENTIFIER_MAX)
+    .refine(
+      (value) => !value.startsWith('-') && !/[\s\0]/.test(value),
+      'rawModelIdentifier must be a single non-empty token not starting with "-".'
+    ),
+  source: discoveredModelSourceSchema.default('probe'),
+})
+export type AiDiscoveredModelEntryInput = z.input<
+  typeof aiDiscoveredModelEntryInputSchema
+>
+
+export const recordDiscoveredHarnessModelsInputSchema = z.strictObject({
+  machineId: z.string().trim().min(1).max(200),
+  harnessKey: z.string().trim().min(1).max(AI_HARNESS_KEY_MAX),
+  accountRef: accountRefInputSchema,
+  mode: discoveredModelsSyncModeSchema.default('snapshot'),
+  models: z.array(aiDiscoveredModelEntryInputSchema).max(500),
+  harnessVersion: z.string().trim().min(1).max(100).nullable().optional(),
+  loginFingerprint: z.string().trim().min(1).max(100).nullable().optional(),
+  configLocation: z.string().trim().min(1).max(500).nullable().optional(),
+  discoveredAt: z.number().int().nonnegative().optional(),
+})
+export type RecordDiscoveredHarnessModelsInput = z.input<
+  typeof recordDiscoveredHarnessModelsInputSchema
+>
+
+export const recordDiscoveredHarnessModelsResultSchema = z.strictObject({
+  object: z.literal('projects.ai-discovered-harness-models-sync'),
+  machineId: z.string(),
+  harnessKey: z.string(),
+  accountRef: z.string(),
+  recorded: z.number().int().nonnegative(),
+  markedMissing: z.number().int().nonnegative(),
+  observationsCreatedOrUpdated: z.number().int().nonnegative(),
+  items: z.array(aiDiscoveredHarnessModelSchema),
+})
+export type RecordDiscoveredHarnessModelsResult = z.infer<
+  typeof recordDiscoveredHarnessModelsResultSchema
 >
 
 // Lookup normalization only; the raw identifier is always preserved on the

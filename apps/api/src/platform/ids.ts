@@ -174,6 +174,7 @@ export const ENTITY_PREFIXES = {
   aiCatalogSource: 'aicsrc_',
   aiCatalogSyncRun: 'aicsr_',
   aiModelObservation: 'aiobs_',
+  aiDiscoveredHarnessModel: 'aidhm_',
   aiModelRoutePricing: 'aimrp_',
   executionUsage: 'agexu_',
   usageObservation: 'usgobs_',

@@ -72,6 +72,11 @@ export type MachineMonitorOptions = {
   log?: (message: string) => void
   /** Runs once the server has enrolled this machine, with the credential it issued. */
   onEnrolled?: (enrolled: MachineEnrollment) => Promise<void> | void
+  /** Runs non-blockingly after a machine heartbeat succeeds. */
+  onHeartbeat?: (info: {
+    machineId: string
+    accountRefSalt: string | null
+  }) => Promise<void> | void
   heavy?: MachineHeavyProvider
   /** Heavy-work statistics for the fleet page; sent when they change, at most every ten minutes. */
   heavyStats?: () => MachineHeavyStats | null
@@ -113,6 +118,7 @@ export class MachineMonitor {
     accepted: AcceptedT3Execution[]
   ) => Promise<void> | void
   private readonly onEnrolled?: MachineMonitorOptions['onEnrolled']
+  private readonly onHeartbeat?: MachineMonitorOptions['onHeartbeat']
   private readonly heavyState?: MachineHeavyProvider
   private readonly heavyStatsProvider?: () => MachineHeavyStats | null
   private readonly fleet?: MachineFleetHooks
@@ -131,6 +137,7 @@ export class MachineMonitor {
     this.probeT3Fn = options?.probeT3 ?? (() => probeT3())
     this.onAcceptedT3Executions = options?.onAcceptedT3Executions
     this.onEnrolled = options?.onEnrolled
+    this.onHeartbeat = options?.onHeartbeat
     this.heavyState = options?.heavy
     this.heavyStatsProvider = options?.heavyStats
     this.fleet = options?.fleet
@@ -303,6 +310,18 @@ export class MachineMonitor {
     this.inventories = inventories
     if (inventoryChanged) this.lastInventoryPublished = inventories.refreshedAt
     this.lastTick = Date.now()
+    if (this.onHeartbeat) {
+      void Promise.resolve(
+        this.onHeartbeat({
+          machineId: this.id,
+          accountRefSalt: this.accountRefSaltValue,
+        })
+      ).catch((error) => {
+        this.log(
+          `Post-heartbeat hook failed: ${error instanceof Error ? error.message : String(error)}`
+        )
+      })
+    }
   }
 
   /** Main checkouts of registered repositories found on this machine. */

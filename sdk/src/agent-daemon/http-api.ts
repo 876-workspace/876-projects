@@ -79,6 +79,7 @@ export const DAEMON_ENDPOINTS = {
   account: (accountRef: string) =>
     `/delivery/accounts/${encodeURIComponent(accountRef)}`,
   accountInstances: () => `/delivery/account-instances`,
+  discoveredModels: () => `/delivery/ai-catalog/discovered-models`,
 }
 
 const OFFLINE = { code: 'network/offline', message: 'Projects is unreachable.' }

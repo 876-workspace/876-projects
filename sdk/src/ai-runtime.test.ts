@@ -7,6 +7,7 @@ import {
   isLegacyReasoningEffort,
 } from './delivery-enums.js'
 import {
+  aiDiscoveredHarnessModelSchema,
   aiExecutionOptionSchema,
   aiHarnessModelSchema,
   aiModelObservationSchema,
@@ -15,6 +16,8 @@ import {
   isEffortSupported,
   normalizeRawModelIdentifier,
   normalizeSelectOptions,
+  recordDiscoveredHarnessModelsInputSchema,
+  recordDiscoveredHarnessModelsResultSchema,
   resolveCanonicalReasoningEffort,
 } from './ai-runtime.js'
 
@@ -259,5 +262,66 @@ describe('observations', () => {
       { value: 'low', label: null, canonicalValue: null },
       { value: 'high', label: null, canonicalValue: null },
     ])
+  })
+
+  it('validates per-machine and per-account discovered harness model contracts', () => {
+    const input = recordDiscoveredHarnessModelsInputSchema.parse({
+      machineId: 'machine_1',
+      harnessKey: 'codex',
+      accountRef: 'acct_hash_1',
+      models: [{ rawModelIdentifier: 'gpt-7-new' }],
+    })
+    expect(input.mode).toBe('snapshot')
+    expect(input.models[0]!.source).toBe('probe')
+
+    expect(
+      recordDiscoveredHarnessModelsInputSchema.safeParse({
+        machineId: 'machine_1',
+        harnessKey: 'codex',
+        accountRef: 'bad|ref',
+        models: [{ rawModelIdentifier: 'gpt-7-new' }],
+      }).success
+    ).toBe(false)
+
+    expect(
+      recordDiscoveredHarnessModelsInputSchema.safeParse({
+        machineId: 'machine_1',
+        harnessKey: 'codex',
+        accountRef: 'acct_hash_1',
+        models: [{ rawModelIdentifier: '--flag-injection' }],
+      }).success
+    ).toBe(false)
+
+    const item = aiDiscoveredHarnessModelSchema.parse({
+      object: 'projects.ai-discovered-harness-model',
+      id: 'aidhm_1',
+      tenantId: 'tnt_1',
+      machineId: 'machine_1',
+      harnessKey: 'codex-cli',
+      accountRef: 'acct_hash_1',
+      rawModelIdentifier: 'gpt-7-new',
+      canonicalModelKey: null,
+      observationId: 'aiobs_1',
+      source: 'probe',
+      harnessVersion: '1.2.0',
+      loginFingerprint: 'abc123',
+      configLocation: '~/.codex',
+      status: 'active',
+      firstSeenAt: 1790000000,
+      lastSeenAt: 1790000000,
+      createdAt: 1790000000,
+      updatedAt: 1790000000,
+    })
+    const result = recordDiscoveredHarnessModelsResultSchema.parse({
+      object: 'projects.ai-discovered-harness-models-sync',
+      machineId: 'machine_1',
+      harnessKey: 'codex-cli',
+      accountRef: 'acct_hash_1',
+      recorded: 1,
+      markedMissing: 0,
+      observationsCreatedOrUpdated: 1,
+      items: [item],
+    })
+    expect(result.items).toHaveLength(1)
   })
 })

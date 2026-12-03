@@ -19,8 +19,13 @@ import { createLaunchProjectsClient } from '../projects.js'
 import { createTranscriptAttacher } from './taps/attach.js'
 import { ObserverTokens } from './taps/observer-tokens.js'
 import { syncAccountsToApi } from './accounts.js'
+import { hostEnvironmentFromProcess } from '../env.js'
 import { machineConfig, machineId } from './machine.js'
 import { MachineMonitor } from './machine-monitor.js'
+import {
+  syncDiscoveredModelsToApi,
+  type PublishedDiscoveryState,
+} from './model-catalog-sync.js'
 import { ProcessObserver } from './observer.js'
 import {
   handleDelegationExit,
@@ -264,6 +269,43 @@ export async function runDaemon(
     },
     (message) => void log(message)
   )
+  const publishedDiscoveredModels = new Map<string, PublishedDiscoveryState>()
+  let lastModelSyncAt = 0
+  let pendingModelSync: Promise<void> | null = null
+  const triggerModelCatalogSync = (
+    machineIdValue: string,
+    salt: string | null,
+    force = false
+  ) => {
+    const client = api()
+    if (!salt || !client?.recordDiscoveredModels) return
+    const nowMs = Date.now()
+    if (!force && nowMs - lastModelSyncAt < 5 * 60_000) return
+    if (pendingModelSync) return
+    lastModelSyncAt = nowMs
+    pendingModelSync = syncDiscoveredModelsToApi({
+      host: {
+        ...hostEnvironmentFromProcess(
+          options.env ? { ...process.env, ...options.env } : process.env
+        ),
+        homeDir: options.homeDir,
+      },
+      machineId: machineIdValue,
+      salt,
+      recordDiscoveredModels: (input) => client.recordDiscoveredModels!(input),
+      lastPublished: publishedDiscoveredModels,
+      log: (message) => void log(message),
+    })
+      .then(() => undefined)
+      .catch((err) => {
+        void log(
+          `Discovered model catalog sync failed: ${err instanceof Error ? err.message : String(err)}`
+        )
+      })
+      .finally(() => {
+        pendingModelSync = null
+      })
+  }
   const machine: MachineMonitor = new MachineMonitor(
     options.homeDir,
     id,
@@ -311,19 +353,24 @@ export async function runDaemon(
       },
       onEnrolled: async (enrolled) => {
         const client = api()
-        if (!client?.upsertAccount || !client?.upsertAccountInstance) return
-        await syncAccountsToApi({
-          homeDir: options.homeDir,
-          machineId: enrolled.machineId,
-          salt: enrolled.accountRefSalt,
-          now: Math.floor(Date.now() / 1000),
-          upsertAccount: (input) => client.upsertAccount!(input),
-          upsertInstance: (input) => client.upsertAccountInstance!(input),
-        }).catch((err) => {
-          void log(
-            `Account sync after enrollment failed: ${err instanceof Error ? err.message : String(err)}`
-          )
-        })
+        if (client?.upsertAccount && client?.upsertAccountInstance) {
+          await syncAccountsToApi({
+            homeDir: options.homeDir,
+            machineId: enrolled.machineId,
+            salt: enrolled.accountRefSalt,
+            now: Math.floor(Date.now() / 1000),
+            upsertAccount: (input) => client.upsertAccount!(input),
+            upsertInstance: (input) => client.upsertAccountInstance!(input),
+          }).catch((err) => {
+            void log(
+              `Account sync after enrollment failed: ${err instanceof Error ? err.message : String(err)}`
+            )
+          })
+        }
+        triggerModelCatalogSync(enrolled.machineId, enrolled.accountRefSalt, true)
+      },
+      onHeartbeat: ({ machineId: heartbeatMachineId, accountRefSalt }) => {
+        triggerModelCatalogSync(heartbeatMachineId, accountRefSalt)
       },
     }
   )
@@ -486,6 +533,7 @@ export async function runDaemon(
             machine.settle(),
             heavy.stop(),
             offlineSync,
+            pendingModelSync,
           ]),
           new Promise<void>((resolve) => setTimeout(resolve, 2000)),
         ])

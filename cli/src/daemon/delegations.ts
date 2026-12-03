@@ -77,6 +77,7 @@ import { parseQuotaReset } from './quota.js'
 import { parseHarnessEnd } from './quota-parsers.js'
 import { createBucketMap, readBucketOverrides } from './buckets.js'
 import { resolveProfileAccount } from './accounts.js'
+import { reportProfileDiscoveryToApi } from './model-catalog-sync.js'
 import { createUsageDependencies, runUsageStep, usageAccountLabel, type UsageStepDeps } from './usage-preflight.js'
 import { readProfilesConfig } from './profiles.js'
 import { startT3Delegation } from './runtimes/t3.js'
@@ -523,6 +524,19 @@ export async function startDelegation(
       candidates: resolved.candidates,
       profiles: (await readProfilesConfig(host)).profiles,
       deps: usage,
+    },
+    onModelsDiscovered: async (discovery, discoveredProfile) => {
+      if (!discovery.refreshed) return
+      const recordDiscovered = projects.delivery.catalog?.recordDiscoveredModels
+      if (!recordDiscovered) return
+      await reportProfileDiscoveryToApi({
+        host,
+        profile: discoveredProfile,
+        discovery,
+        env: options.env,
+        recordDiscoveredModels: (payload) =>
+          recordDiscovered(organizationId, payload),
+      }).catch(() => undefined)
     },
     now, probes: options.probes,
   }

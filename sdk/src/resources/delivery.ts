@@ -41,12 +41,15 @@ import { z } from 'zod'
 import { planDryRunSchema, type PlanDryRun } from '../plans.js'
 import type { IssuePlan } from '../types.js'
 import {
+  aiDiscoveredHarnessModelListSchema,
   aiRuntimeOptionsResolutionSchema,
   aiModelObservationSchema,
   aiProviderModelListSchema,
+  recordDiscoveredHarnessModelsResultSchema,
   type AiObservationResolutionInput,
   aiCatalogUsageSummarySchema,
   type AiCatalogUsageKind,
+  type RecordDiscoveredHarnessModelsInput,
 } from '../ai-runtime.js'
 import type { Runtime } from '../runtime.js'
 import {
@@ -261,6 +264,9 @@ export type AiCatalogQuery = {
   harness?: string
   route?: string
   model?: string
+  machine?: string
+  account?: string
+  source?: string
   supportsReasoning?: boolean
   limit?: number
 }
@@ -280,6 +286,9 @@ function toAiCatalogQueryString(params?: AiCatalogQuery): string {
   if (params.harness) search.set('harness', params.harness)
   if (params.route) search.set('route', params.route)
   if (params.model) search.set('model', params.model)
+  if (params.machine) search.set('machine', params.machine)
+  if (params.account) search.set('account', params.account)
+  if (params.source) search.set('source', params.source)
   if (params.supportsReasoning !== undefined)
     search.set('supportsReasoning', params.supportsReasoning ? 'true' : 'false')
   if (typeof params.limit === 'number')
@@ -2623,6 +2632,36 @@ export function createDeliveryResource(
             signal: query.signal,
           },
           aiModelObservationListSchema
+        )
+      },
+      discoveredModels(
+        organizationId: string,
+        query: AiCatalogQuery & RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/ai-catalog/discovered-models${toAiCatalogQueryString(query)}`,
+            signal: query.signal,
+          },
+          aiDiscoveredHarnessModelListSchema
+        )
+      },
+      recordDiscoveredModels(
+        organizationId: string,
+        body: RecordDiscoveredHarnessModelsInput,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${base(organizationId)}/ai-catalog/discovered-models`,
+            body,
+            signal: options.signal,
+          },
+          recordDiscoveredHarnessModelsResultSchema
         )
       },
       harnessRoutes(organizationId: string, options: RequestOptions = {}) {

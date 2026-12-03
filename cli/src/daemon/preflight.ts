@@ -13,6 +13,7 @@ import {
   deriveHarnessAliases,
   type HarnessModelProbeParser,
 } from '@876/projects/ai-catalog/seed'
+import type { DiscoveredModelSource } from '@876/projects/ai-runtime'
 import { resolveMcpLaunch, type McpLaunch } from '../canonical.js'
 import { hostEnvironmentFromProcess, type HostEnvironment } from '../env.js'
 import type { HarnessId } from '../harness.js'
@@ -637,7 +638,39 @@ interface ModelCacheRecord {
   harnessVersion?: string | null
   loginFingerprint?: string | null
   models?: string[]
+  probedModels?: string[]
+  configuredModels?: string[]
   launchedModels?: string[]
+}
+
+export interface DiscoveredHarnessModelEntry {
+  rawModelIdentifier: string
+  source: DiscoveredModelSource
+}
+
+export interface HarnessModelDiscoveryResult {
+  harness: HarnessId
+  accountKey: string
+  harnessVersion: string | null
+  loginFingerprint: string | null
+  discoveredAt: number
+  /** Full merged model list (probed + configured + launched + static seed catalog) for preflight matching. */
+  allModels: string[]
+  /** Models actually discovered on this machine and account (excluding static compiled seed entries). */
+  discoveredModels: DiscoveredHarnessModelEntry[]
+  /** True when a listing probe succeeded with a full model list (suitable for snapshot sync). */
+  completeSnapshot: boolean
+  /** True when this call refreshed discovery data rather than serving a warm cache hit. */
+  refreshed: boolean
+}
+
+export interface RecordedLaunchedModel {
+  harness: HarnessId
+  accountKey: string
+  models: string[]
+  harnessVersion: string | null
+  loginFingerprint: string | null
+  recordedAt: number
 }
 
 export interface ResolveHarnessModelsOptions {
@@ -708,7 +741,28 @@ async function probeHarnessModels(
   }
 }
 
-export async function resolveHarnessModels(
+function buildDiscoveredEntries(input: {
+  probedModels: readonly string[]
+  configuredModels: readonly string[]
+  launchedModels: readonly string[]
+}): DiscoveredHarnessModelEntry[] {
+  const byId = new Map<string, DiscoveredModelSource>()
+  for (const model of input.configuredModels) {
+    if (isValidModelToken(model)) byId.set(model, 'config')
+  }
+  for (const model of input.launchedModels) {
+    if (isValidModelToken(model)) byId.set(model, 'launch')
+  }
+  for (const model of input.probedModels) {
+    if (isValidModelToken(model)) byId.set(model, 'probe')
+  }
+  return Array.from(byId.entries()).map(([rawModelIdentifier, source]) => ({
+    rawModelIdentifier,
+    source,
+  }))
+}
+
+export async function discoverHarnessModels(
   harnessId: HarnessId,
   account: string | undefined,
   host: HostEnvironment,
@@ -719,7 +773,7 @@ export async function resolveHarnessModels(
   /** The profile's env (for example HOME for a second agy account); the listing must see the same account. */
   profileEnv: Record<string, string> = {},
   options: ResolveHarnessModelsOptions = {}
-): Promise<string[] | null> {
+): Promise<HarnessModelDiscoveryResult> {
   const accountKey = resolveModelCacheAccountKey(
     harnessId,
     account,
@@ -757,14 +811,18 @@ export async function resolveHarnessModels(
     return currentVersion
   }
 
+  const listingProbe = getHarnessModelListingProbe(harnessId)
+  const catalogModels = getCatalogModelsForHarness(harnessId)
+
   if (cachedData && !options.forceRefresh) {
+    const resolvedVersion = await resolveVersion()
     const hasFreshTtl =
       typeof cachedData.cachedAt === 'number' &&
       Date.now() - cachedData.cachedAt < MODEL_CACHE_TTL_MS
     const hasModels =
       Array.isArray(cachedData.models) && cachedData.models.length > 0
     const versionMatches =
-      (cachedData.harnessVersion ?? null) === (await resolveVersion())
+      (cachedData.harnessVersion ?? null) === resolvedVersion
     const hasLoginKey = Object.hasOwn(cachedData, 'loginFingerprint')
     const loginMatches = !hasLoginKey
       ? loginFingerprint === null
@@ -782,29 +840,66 @@ export async function resolveHarnessModels(
       harnessMatches &&
       accountMatches
     ) {
+      const cachedLaunched = Array.isArray(cachedData.launchedModels)
+        ? cachedData.launchedModels.filter(isValidModelToken)
+        : []
       const merged = Array.from(
-        new Set([
-          ...cachedData.models!,
-          ...(Array.isArray(cachedData.launchedModels)
-            ? cachedData.launchedModels.filter(isValidModelToken)
-            : []),
-          ...getCatalogModelsForHarness(harnessId),
-        ])
+        new Set([...cachedData.models!, ...cachedLaunched, ...catalogModels])
       )
-      if (!options.expectedModel) {
-        return merged
-      }
-      const expectedLower = options.expectedModel.trim().toLowerCase()
-      const aliasLower = resolveHarnessModelAlias(
-        harnessId,
-        options.expectedModel
-      ).toLowerCase()
-      const found = merged.some((m) => {
-        const lower = m.toLowerCase()
-        return lower === expectedLower || lower === aliasLower
-      })
-      if (found) {
-        return merged
+      const hitExpected = (() => {
+        if (!options.expectedModel) return true
+        const expectedLower = options.expectedModel.trim().toLowerCase()
+        const aliasLower = resolveHarnessModelAlias(
+          harnessId,
+          options.expectedModel
+        ).toLowerCase()
+        return merged.some((m) => {
+          const lower = m.toLowerCase()
+          return lower === expectedLower || lower === aliasLower
+        })
+      })()
+      if (hitExpected) {
+        const hasStructuredProvenance =
+          Object.hasOwn(cachedData, 'probedModels') ||
+          Object.hasOwn(cachedData, 'configuredModels')
+        const cachedProbed = Array.isArray(cachedData.probedModels)
+          ? cachedData.probedModels.filter(isValidModelToken)
+          : []
+        const cachedConfigured = Array.isArray(cachedData.configuredModels)
+          ? cachedData.configuredModels.filter(isValidModelToken)
+          : []
+        let discoveredModels: DiscoveredHarnessModelEntry[]
+        let completeSnapshot = false
+        if (hasStructuredProvenance) {
+          completeSnapshot = cachedProbed.length > 0
+          discoveredModels = buildDiscoveredEntries({
+            probedModels: cachedProbed,
+            configuredModels: cachedConfigured,
+            launchedModels: cachedLaunched,
+          })
+        } else {
+          // Legacy Phase-1 cache file without provenance split: exclude static seed entries.
+          const catalogSet = new Set(catalogModels)
+          const nonCatalog = cachedData.models!.filter(
+            (m) => isValidModelToken(m) && !catalogSet.has(m)
+          )
+          discoveredModels = buildDiscoveredEntries({
+            probedModels: listingProbe ? nonCatalog : [],
+            configuredModels: listingProbe ? [] : nonCatalog,
+            launchedModels: cachedLaunched,
+          })
+        }
+        return {
+          harness: harnessId,
+          accountKey,
+          harnessVersion: resolvedVersion,
+          loginFingerprint,
+          discoveredAt: Math.floor((cachedData.cachedAt ?? Date.now()) / 1000),
+          allModels: merged,
+          discoveredModels,
+          completeSnapshot,
+          refreshed: false,
+        }
       }
       // Cache miss on unknown expectedModel: fall through to refresh once.
     }
@@ -819,7 +914,6 @@ export async function resolveHarnessModels(
       ? cachedData.launchedModels.filter(isValidModelToken)
       : []
 
-  const listingProbe = getHarnessModelListingProbe(harnessId)
   const hasProbe = Boolean(customRunner || listingProbe)
   let discovered: string[] | null = null
   if (customRunner) {
@@ -835,54 +929,53 @@ export async function resolveHarnessModels(
     discovered = await probeHarnessModels(listingProbe, host, profileEnv)
   }
 
-  const models = new Set<string>()
-  let probeDiscoveredCount = 0
-  if (discovered) {
-    for (const m of discovered) {
-      models.add(m)
-      probeDiscoveredCount++
-    }
-  }
-
-  if (!hasProbe || probeDiscoveredCount === 0) {
+  const probedModels = discovered ? Array.from(new Set(discovered)) : []
+  const configuredModels: string[] = []
+  if (!hasProbe || probedModels.length === 0) {
     const configuredDefault = await readConfiguredDefaultModel(
       harnessId,
       host.homeDir,
       profileEnv
     )
     if (configuredDefault) {
-      models.add(configuredDefault)
+      configuredModels.push(configuredDefault)
     }
   }
 
-  for (const lm of preservedLaunched) {
-    models.add(lm)
-  }
+  const models = new Set<string>([
+    ...probedModels,
+    ...configuredModels,
+    ...preservedLaunched,
+    ...catalogModels,
+  ])
 
-  // Also merge catalog models in the same single path
-  const catalogModels = getCatalogModelsForHarness(harnessId)
-  for (const cm of catalogModels) {
-    models.add(cm)
-  }
-
-  if (models.size === 0) {
-    return null
-  }
-
+  const nowMs = Date.now()
   const modelList = Array.from(models)
-  if (!hasProbe || probeDiscoveredCount > 0 || preservedLaunched.length > 0) {
+  const discoveredModels = buildDiscoveredEntries({
+    probedModels,
+    configuredModels,
+    launchedModels: preservedLaunched,
+  })
+  const completeSnapshot = hasProbe && probedModels.length > 0
+
+  if (
+    modelList.length > 0 &&
+    (!hasProbe || probedModels.length > 0 || preservedLaunched.length > 0)
+  ) {
     try {
       await mkdir(dirname(cacheFile), { recursive: true, mode: 0o700 })
       await writeFile(
         cacheFile,
         JSON.stringify(
           {
-            cachedAt: Date.now(),
+            cachedAt: nowMs,
             harness: harnessId,
             account: accountKey,
             harnessVersion: versionForWrite,
             loginFingerprint,
             models: modelList,
+            ...(probedModels.length > 0 ? { probedModels } : {}),
+            ...(configuredModels.length > 0 ? { configuredModels } : {}),
             ...(preservedLaunched.length > 0
               ? { launchedModels: preservedLaunched }
               : {}),
@@ -897,7 +990,40 @@ export async function resolveHarnessModels(
     }
   }
 
-  return modelList
+  return {
+    harness: harnessId,
+    accountKey,
+    harnessVersion: versionForWrite,
+    loginFingerprint,
+    discoveredAt: Math.floor(nowMs / 1000),
+    allModels: modelList,
+    discoveredModels,
+    completeSnapshot,
+    refreshed: true,
+  }
+}
+
+export async function resolveHarnessModels(
+  harnessId: HarnessId,
+  account: string | undefined,
+  host: HostEnvironment,
+  customRunner?: (
+    harnessId: HarnessId,
+    account?: string
+  ) => Promise<string[] | null>,
+  /** The profile's env (for example HOME for a second agy account); the listing must see the same account. */
+  profileEnv: Record<string, string> = {},
+  options: ResolveHarnessModelsOptions = {}
+): Promise<string[] | null> {
+  const result = await discoverHarnessModels(
+    harnessId,
+    account,
+    host,
+    customRunner,
+    profileEnv,
+    options
+  )
+  return result.allModels.length > 0 ? result.allModels : null
 }
 
 /**
@@ -912,9 +1038,9 @@ export async function recordLaunchedHarnessModel(options: {
   profileEnv?: Record<string, string>
   harnessVersion?: string | null
   probeVersion?: ProbeVersionFn
-}): Promise<void> {
+}): Promise<RecordedLaunchedModel | null> {
   const trimmed = options.model.trim()
-  if (!isValidModelToken(trimmed) || trimmed === 'default') return
+  if (!isValidModelToken(trimmed) || trimmed === 'default') return null
   const profileEnv = options.profileEnv ?? {}
   const accountKey = resolveModelCacheAccountKey(
     options.harness,
@@ -945,6 +1071,26 @@ export async function recordLaunchedHarnessModel(options: {
   )
   const resolved = resolveHarnessModelAlias(options.harness, trimmed)
   const toRecord = resolved !== trimmed ? [trimmed, resolved] : [trimmed]
+  const harnessVersion =
+    options.harnessVersion !== undefined
+      ? options.harnessVersion
+      : Object.hasOwn(existing, 'harnessVersion')
+        ? (existing.harnessVersion ?? null)
+        : await (options.probeVersion ?? probeHarnessVersion)(
+            options.harness,
+            options.host
+          )
+  const sameContext =
+    (existing.harnessVersion ?? null) === harnessVersion &&
+    (existing.loginFingerprint ?? null) === loginFingerprint
+  const existingProbed =
+    sameContext && Array.isArray(existing.probedModels)
+      ? existing.probedModels.filter(isValidModelToken)
+      : []
+  const existingConfigured =
+    sameContext && Array.isArray(existing.configuredModels)
+      ? existing.configuredModels.filter(isValidModelToken)
+      : []
   const launchedModels = Array.from(
     new Set([
       ...(Array.isArray(existing.launchedModels)
@@ -961,15 +1107,7 @@ export async function recordLaunchedHarnessModel(options: {
       ...toRecord,
     ])
   )
-  const harnessVersion =
-    options.harnessVersion !== undefined
-      ? options.harnessVersion
-      : Object.hasOwn(existing, 'harnessVersion')
-        ? (existing.harnessVersion ?? null)
-        : await (options.probeVersion ?? probeHarnessVersion)(
-            options.harness,
-            options.host
-          )
+  const nowMs = Date.now()
   try {
     await mkdir(dirname(cacheFile), { recursive: true, mode: 0o700 })
     await writeFile(
@@ -977,14 +1115,16 @@ export async function recordLaunchedHarnessModel(options: {
       JSON.stringify(
         {
           cachedAt:
-            typeof existing.cachedAt === 'number'
-              ? existing.cachedAt
-              : Date.now(),
+            typeof existing.cachedAt === 'number' ? existing.cachedAt : nowMs,
           harness: options.harness,
           account: accountKey,
           harnessVersion,
           loginFingerprint,
           models,
+          ...(existingProbed.length > 0 ? { probedModels: existingProbed } : {}),
+          ...(existingConfigured.length > 0
+            ? { configuredModels: existingConfigured }
+            : {}),
           launchedModels,
         },
         null,
@@ -994,6 +1134,14 @@ export async function recordLaunchedHarnessModel(options: {
     )
   } catch {
     // Ignore cache write errors
+  }
+  return {
+    harness: options.harness,
+    accountKey,
+    models: toRecord,
+    harnessVersion,
+    loginFingerprint,
+    recordedAt: Math.floor(nowMs / 1000),
   }
 }
 
@@ -1027,6 +1175,11 @@ export interface RunPreflightOptions {
   skipMcp?: boolean
   /** Standalone availability check; launch callers continue through all checks. */
   usageOnly?: boolean
+  /** Optional observer notified whenever harness models are resolved/discovered. */
+  onModelsDiscovered?: (
+    result: HarnessModelDiscoveryResult,
+    profile: LaunchProfileEntry
+  ) => void | Promise<void>
   probes?: {
     probeVersion?: ProbeVersionFn
     probeMcp?: ProbeMcpFn
@@ -1060,6 +1213,7 @@ export async function validateHarnessModel(options: {
   profileEnv?: Record<string, string>
   harnessVersion?: string | null
   probeVersion?: ProbeVersionFn
+  onDiscovered?: (result: HarnessModelDiscoveryResult) => void | Promise<void>
   listModels?: (
     harnessId: HarnessId,
     account?: string
@@ -1086,7 +1240,7 @@ export async function validateHarnessModel(options: {
     }
   }
   const resolvedModel = resolveHarnessModelAlias(options.harness, trimmed)
-  const availableModels = await resolveHarnessModels(
+  const discovery = await discoverHarnessModels(
     options.harness,
     options.account,
     options.host,
@@ -1100,6 +1254,15 @@ export async function validateHarnessModel(options: {
       ...(options.probeVersion ? { probeVersion: options.probeVersion } : {}),
     }
   )
+  if (options.onDiscovered) {
+    try {
+      await options.onDiscovered(discovery)
+    } catch {
+      // Discovery reporting must never fail model validation.
+    }
+  }
+  const availableModels =
+    discovery.allModels.length > 0 ? discovery.allModels : null
   const resolvedLower = resolvedModel.toLowerCase()
   const trimmedLower = trimmed.toLowerCase()
   const matches = Boolean(
@@ -1258,6 +1421,12 @@ export async function runPreflight(
         profileEnv: profile.env ?? {},
         listModels: probes.listModels,
         probeVersion: probes.probeVersion,
+        ...(options.onModelsDiscovered
+          ? {
+              onDiscovered: (result) =>
+                options.onModelsDiscovered!(result, profile),
+            }
+          : {}),
       })
       if (!modelCheck.ok) return modelCheck
       if (modelCheck.warning) warnings.push(modelCheck.warning)
@@ -1398,6 +1567,12 @@ export async function runPreflight(
     profileEnv: profile.env ?? {},
     harnessVersion,
     listModels: probes.listModels,
+    ...(options.onModelsDiscovered
+      ? {
+          onDiscovered: (result) =>
+            options.onModelsDiscovered!(result, profile),
+        }
+      : {}),
   })
   if (!modelCheck.ok) {
     return modelCheck

@@ -391,4 +391,32 @@ describe('machine monitor heartbeat integration', () => {
     )
     expect(saved.accountRefSalt).toBe('tenant_salt_synthetic_123')
   })
+
+  it('invokes onHeartbeat non-blockingly with machineId and accountRefSalt after heartbeat succeeds', async () => {
+    const dir = await home()
+    const onHeartbeat = vi.fn().mockRejectedValueOnce(new Error('sync offline'))
+    const log = vi.fn()
+    const api = {
+      enrollMachine: vi.fn(async (_input, credential) => ({
+        machineId: 'machine',
+        credential,
+        accountRefSalt: 'tenant_salt_hb',
+      })),
+      machineHeartbeat: vi
+        .fn()
+        .mockResolvedValue({ draining: false, repositories: [] }),
+    } as unknown as DaemonApi
+    const monitor = new MachineMonitor(dir, 'machine', () => api, undefined, {
+      ...noT3Options,
+      log,
+      onHeartbeat,
+    })
+    await expect(monitor.tick()).resolves.toBeUndefined()
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    expect(onHeartbeat).toHaveBeenCalledWith({
+      machineId: 'machine',
+      accountRefSalt: 'tenant_salt_hb',
+    })
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('sync offline'))
+  })
 })

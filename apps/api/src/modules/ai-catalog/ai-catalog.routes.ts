@@ -67,6 +67,16 @@ export function createAiCatalogRouter(): Router {
     [requireInternalKey, requireModules('delivery')],
     controller.listObservations
   )
+  router.get(
+    '/delivery/ai-catalog/discovered-models',
+    [requireInternalKey, requireModules('delivery')],
+    controller.listDiscoveredModels
+  )
+  router.post(
+    '/delivery/ai-catalog/discovered-models',
+    [requireInternalKey, requireModules('delivery')],
+    controller.recordDiscoveredModels
+  )
   router.post(
     '/delivery/ai-catalog/resolve',
     [requireInternalKey, requireModules('delivery')],

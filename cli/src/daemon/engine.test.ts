@@ -1042,4 +1042,43 @@ describe('Engine stream tap', () => {
     }
     expect(probeDefault).toHaveBeenCalledTimes(1)
   })
+
+  it('enqueues a discovered-models outbox sync when a launched unseen model starts under an accountRef', async () => {
+    const { engine, outbox } = await createEngine()
+    await engine.launch(
+      {
+        executionId: 'exe_unseen_1',
+        parentExecutionId: 'exe_parent',
+        command: sh('exit 0'),
+        env: {},
+        cwd,
+        harness: 'claude',
+        model: 'claude-unseen-9-0',
+        usageAccount: 'claude2',
+        account: join(home, '.claude-account2'),
+        accountRef: 'acct_ref_claude2',
+      },
+      {
+        profileEnv: { CLAUDE_CONFIG_DIR: join(home, '.claude-account2') },
+        harnessVersion: '2.9.0',
+      }
+    )
+    await engine.start()
+    await until(
+      () => engine.state.entries['exec:exe_unseen_1']?.phase === 'finalized'
+    )
+    await outbox.flush()
+
+    const synced = delivered.filter((op) => op.kind === 'discovered-models')
+    expect(synced).toHaveLength(1)
+    expect(synced[0]!.body).toMatchObject({
+      machineId: 'machine_test',
+      harnessKey: 'claude',
+      accountRef: 'acct_ref_claude2',
+      mode: 'merge',
+      harnessVersion: '2.9.0',
+      configLocation: '~/.claude-account2',
+      models: [{ rawModelIdentifier: 'claude-unseen-9-0', source: 'launch' }],
+    })
+  })
 })

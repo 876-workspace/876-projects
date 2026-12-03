@@ -27,10 +27,11 @@ model Machine {
   tenant          Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   enrollments     MachineEnrollment[]
   runtimeBindings ExecutionRuntimeBinding[]
-  limitSnapshots   AgentLimitSnapshot[]
-  accountInstances AccountInstance[]
-  sessionBindings RuntimeSessionBinding[]
-  commands        MachineCommand[]
+  limitSnapshots            AgentLimitSnapshot[]
+  accountInstances          AccountInstance[]
+  aiDiscoveredHarnessModels AiDiscoveredHarnessModel[]
+  sessionBindings           RuntimeSessionBinding[]
+  commands                  MachineCommand[]
 
   @@id([tenantId, id])
   @@map("projects_machines")

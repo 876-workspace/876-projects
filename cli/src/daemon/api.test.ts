@@ -334,6 +334,55 @@ describe('createDaemonApi deliver', () => {
       expect.anything()
     )
   })
+
+  it('records discovered models via direct call and outbox delivery', async () => {
+    const postMock = vi.fn().mockResolvedValue({
+      data: {
+        object: 'projects.ai-discovered-harness-models-sync',
+        machineId: 'm_1',
+        harnessKey: 'codex-cli',
+        accountRef: 'ref_1',
+        recorded: 1,
+        markedMissing: 0,
+        observationsCreatedOrUpdated: 1,
+        items: [],
+      },
+      error: null,
+    })
+    const api = createDaemonApi({ ...fakeHttp(), post: postMock })
+    const payload = {
+      machineId: 'm_1',
+      harnessKey: 'codex',
+      accountRef: 'ref_1',
+      mode: 'snapshot' as const,
+      models: [{ rawModelIdentifier: 'gpt-7-unseen', source: 'probe' as const }],
+    }
+    const direct = await api.recordDiscoveredModels!(payload)
+    expect(direct).toMatchObject({ machineId: 'm_1', recorded: 1 })
+    expect(postMock).toHaveBeenNthCalledWith(
+      1,
+      '/delivery/ai-catalog/discovered-models',
+      payload,
+      expect.anything()
+    )
+
+    const delivered = await api.deliver({
+      key: 'dm:m_1:codex:ref_1:gpt-7-unseen',
+      executionId: 'agex_1',
+      kind: 'discovered-models',
+      body: payload,
+      createdAt: 1,
+      attempts: 0,
+      nextAttemptAt: 0,
+    })
+    expect(delivered).toEqual({ ok: true })
+    expect(postMock).toHaveBeenNthCalledWith(
+      2,
+      '/delivery/ai-catalog/discovered-models',
+      payload,
+      expect.anything()
+    )
+  })
 })
 
 describe('createDaemonApi deliver runtime-events', () => {

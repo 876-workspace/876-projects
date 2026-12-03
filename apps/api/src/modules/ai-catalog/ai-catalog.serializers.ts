@@ -1,4 +1,5 @@
 import {
+  aiDiscoveredHarnessModelSchema,
   aiHarnessModelSchema,
   aiHarnessRouteSchema,
   aiHarnessSchema,
@@ -8,6 +9,7 @@ import {
   aiProviderSchema,
   aiRouteSchema,
   resolvedAiAttributionSchema,
+  type AiDiscoveredHarnessModel,
   type AiHarness,
   type AiHarnessModel,
   type AiHarnessRoute,
@@ -164,6 +166,26 @@ export type AiModelObservationRow = {
   updatedAt: DbTime
 }
 
+export type AiDiscoveredHarnessModelRow = {
+  id: string
+  tenantId: string
+  machineId: string
+  harnessKey: string
+  accountRef: string
+  rawModelIdentifier: string
+  canonicalModelKey: string | null
+  observationId: string | null
+  source: string
+  harnessVersion: string | null
+  loginFingerprint: string | null
+  configLocation: string | null
+  status: string
+  firstSeenAt: DbTime
+  lastSeenAt: DbTime
+  createdAt: DbTime
+  updatedAt: DbTime
+}
+
 export function serializeAiProvider(row: AiProviderRow): AiProvider {
   return aiProviderSchema.parse({
     ...row,
@@ -291,6 +313,31 @@ export function serializeAiModelObservation(
       row.resolvedAt == null ? null : fromDbUnixSeconds(row.resolvedAt),
     resolutionNote: row.resolutionNote ?? null,
     object: 'projects.ai-model-observation',
+    firstSeenAt: fromDbUnixSeconds(row.firstSeenAt),
+    lastSeenAt: fromDbUnixSeconds(row.lastSeenAt),
+    createdAt: fromDbUnixSeconds(row.createdAt),
+    updatedAt: fromDbUnixSeconds(row.updatedAt),
+  })
+}
+
+export function serializeAiDiscoveredHarnessModel(
+  row: AiDiscoveredHarnessModelRow
+): AiDiscoveredHarnessModel {
+  return aiDiscoveredHarnessModelSchema.parse({
+    object: 'projects.ai-discovered-harness-model',
+    id: row.id,
+    tenantId: row.tenantId,
+    machineId: row.machineId,
+    harnessKey: row.harnessKey,
+    accountRef: row.accountRef,
+    rawModelIdentifier: row.rawModelIdentifier,
+    canonicalModelKey: row.canonicalModelKey,
+    observationId: row.observationId,
+    source: row.source,
+    harnessVersion: row.harnessVersion,
+    loginFingerprint: row.loginFingerprint,
+    configLocation: row.configLocation,
+    status: row.status,
     firstSeenAt: fromDbUnixSeconds(row.firstSeenAt),
     lastSeenAt: fromDbUnixSeconds(row.lastSeenAt),
     createdAt: fromDbUnixSeconds(row.createdAt),

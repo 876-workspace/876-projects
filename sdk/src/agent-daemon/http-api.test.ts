@@ -51,6 +51,9 @@ describe('DAEMON_ENDPOINTS', () => {
     expect(DAEMON_ENDPOINTS.accountInstances()).toBe(
       '/delivery/account-instances'
     )
+    expect(DAEMON_ENDPOINTS.discoveredModels()).toBe(
+      '/delivery/ai-catalog/discovered-models'
+    )
   })
 
   it('preserves existing endpoints', () => {

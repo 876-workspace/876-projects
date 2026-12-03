@@ -3,7 +3,15 @@ import {
   AI_MODEL_KEY_MAX,
   AI_HARNESS_KEY_MAX,
   AI_ROUTE_KEY_MAX,
+  discoveredModelSourceSchema,
+  recordDiscoveredHarnessModelsInputSchema,
+  type RecordDiscoveredHarnessModelsInput,
 } from '@876/projects/ai-runtime'
+
+export {
+  recordDiscoveredHarnessModelsInputSchema,
+  type RecordDiscoveredHarnessModelsInput,
+}
 
 export const catalogParamsSchema = z.strictObject({
   organizationId: z.string().trim().min(1),
@@ -33,6 +41,9 @@ export const catalogListQuerySchema = z.strictObject({
   harness: catalogQueryValue,
   route: catalogQueryValue,
   model: catalogQueryValue,
+  machine: catalogQueryValue,
+  account: catalogQueryValue,
+  source: discoveredModelSourceSchema.optional(),
   supportsReasoning: z.enum(['true', 'false']).optional(),
   limit: z.coerce.number().int().min(1).max(200).optional(),
   starting_after: z.string().trim().min(1).max(200).optional(),

@@ -1,3 +1,4 @@
+import { CATALOG_LAUNCH_IDS } from '@876/projects/ai-catalog/seed'
 import {
   DELIVERY_PROVIDERS,
   DELIVERY_HARNESSES,
@@ -23,14 +24,21 @@ import type {
 import type { ServiceResult } from '../../http/result.js'
 import {
   aiProviderModelSchema,
+  recordDiscoveredHarnessModelsResultSchema,
   type AiObservationResolutionInput,
   type AiCatalogUsageKind,
+  type DiscoveredModelSource,
+  type RecordDiscoveredHarnessModelsInput,
+  type RecordDiscoveredHarnessModelsResult,
   aiCatalogUsageSummarySchema,
 } from '@876/projects/ai-runtime'
-import { nowUnixSeconds } from '../../platform/timestamps.js'
+import { generateId } from '../../platform/ids.js'
+import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import { getLogger } from '../../platform/logger.js'
 import { resolveEnabledTenant } from '../delivery/index.js'
+import { DISCOVERED_SOURCE_PRECEDENCE } from './ai-catalog.discovered-repository.js'
 import * as repository from './ai-catalog.repository.js'
+import { resolveCatalogModel } from './ai-catalog.resolver.js'
 import type {
   AiHarnessRouteRow,
   AiHarnessRow,
@@ -40,6 +48,7 @@ import type {
 } from './ai-catalog.serializers.js'
 import {
   serializeAiAttribution,
+  serializeAiDiscoveredHarnessModel,
   serializeAiHarness,
   serializeAiHarnessModel,
   serializeAiHarnessRoute,
@@ -280,6 +289,23 @@ export async function resolveAttribution(
   }
 }
 
+const LAUNCH_ID_TO_CATALOG_HARNESS: ReadonlyMap<string, string> = new Map(
+  Object.entries(CATALOG_LAUNCH_IDS).map(([catalogKey, launchId]) => [
+    launchId.toLowerCase(),
+    catalogKey,
+  ])
+)
+
+/**
+ * Normalizes a CLI launch harness id (e.g. `codex`, `agy`, `claude`, `grok`)
+ * or catalog harness key to its canonical catalog `AiHarness.key`.
+ */
+export function canonicalCatalogHarnessKey(raw: string): string {
+  const trimmed = raw.trim()
+  const lower = trimmed.toLowerCase()
+  return LAUNCH_ID_TO_CATALOG_HARNESS.get(lower) ?? resolveHarnessKey(trimmed)
+}
+
 function toRepositoryFilters(query: CatalogListQuery) {
   return {
     q: query.q,
@@ -293,6 +319,9 @@ function toRepositoryFilters(query: CatalogListQuery) {
     harnessKey: query.harness,
     routeKey: query.route,
     modelKey: query.model,
+    machineId: query.machine,
+    accountRef: query.account,
+    source: query.source,
     supportsReasoning:
       query.supportsReasoning === undefined
         ? undefined
@@ -393,6 +422,149 @@ export async function listObservations(
   })
   return {
     data: catalogPage(rows, query, (row) => serializeAiModelObservation(row)),
+    error: null,
+  }
+}
+
+export async function listDiscoveredModels(
+  organizationId: string,
+  query: CatalogListQuery
+) {
+  const tenantResolution = await requireTenant(organizationId)
+  if (tenantResolution.error !== null)
+    return { data: null, error: tenantResolution.error }
+  const filters = toRepositoryFilters(query)
+  const rows = await repository.listDiscoveredHarnessModelsFiltered({
+    ...filters,
+    ...(filters.harnessKey
+      ? { harnessKey: canonicalCatalogHarnessKey(filters.harnessKey) }
+      : {}),
+    tenantId: tenantResolution.data.id,
+  })
+  return {
+    data: catalogPage(rows, query, serializeAiDiscoveredHarnessModel),
+    error: null,
+  }
+}
+
+export async function recordDiscoveredModels(
+  organizationId: string,
+  input: RecordDiscoveredHarnessModelsInput
+): Promise<ServiceResult<RecordDiscoveredHarnessModelsResult>> {
+  const tenantResolution = await requireTenant(organizationId)
+  if (tenantResolution.error !== null)
+    return { data: null, error: tenantResolution.error }
+  const tenantId = tenantResolution.data.id
+  const now = nowUnixSeconds()
+  const discoveredAt = input.discoveredAt ?? now
+  if (discoveredAt > now + 60) {
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        description: 'Discovery timestamp is in the future.',
+      }),
+    }
+  }
+  const machine = await repository.findMachineForTenant(
+    tenantId,
+    input.machineId
+  )
+  if (!machine) {
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        message: 'Machine not found.',
+      }),
+    }
+  }
+  const harnessKey = canonicalCatalogHarnessKey(input.harnessKey)
+  const mode = input.mode ?? 'snapshot'
+  const deduped = new Map<string, DiscoveredModelSource>()
+  for (const entry of input.models) {
+    const raw = entry.rawModelIdentifier.trim()
+    const source: DiscoveredModelSource = entry.source ?? 'probe'
+    const existing = deduped.get(raw)
+    if (
+      !existing ||
+      DISCOVERED_SOURCE_PRECEDENCE[source] >
+        DISCOVERED_SOURCE_PRECEDENCE[existing]
+    ) {
+      deduped.set(raw, source)
+    }
+  }
+
+  const harnessVersion = input.harnessVersion ?? null
+  const loginFingerprint = input.loginFingerprint ?? null
+  const configLocation = input.configLocation ?? null
+  const nowDb = toDbUnixSeconds(now)
+  const seenDb = toDbUnixSeconds(discoveredAt)
+
+  const { rows, markedMissing, observationsCreatedOrUpdated } =
+    await repository.withCatalogTransaction(async () => {
+      const savedRows = []
+      let observations = 0
+      for (const [rawModelIdentifier, source] of deduped) {
+        const resolved = await resolveCatalogModel({
+          tenantId,
+          rawModelIdentifier,
+          harnessKey,
+          routeKey: null,
+          recordObservation: true,
+        })
+        if (!resolved.canonicalModelKey && resolved.observationId) {
+          observations += 1
+        }
+        const saved = await repository.upsertDiscoveredHarnessModel({
+          id: generateId('aiDiscoveredHarnessModel'),
+          tenantId,
+          machineId: input.machineId,
+          harnessKey,
+          accountRef: input.accountRef,
+          rawModelIdentifier,
+          canonicalModelKey: resolved.canonicalModelKey,
+          observationId: resolved.observationId,
+          source,
+          harnessVersion,
+          loginFingerprint,
+          configLocation,
+          firstSeenAt: seenDb,
+          lastSeenAt: seenDb,
+          createdAt: nowDb,
+          updatedAt: nowDb,
+        })
+        savedRows.push(saved)
+      }
+      const missingCount =
+        mode === 'snapshot' && deduped.size > 0
+          ? await repository.markMissingDiscoveredHarnessModels({
+              tenantId,
+              machineId: input.machineId,
+              harnessKey,
+              accountRef: input.accountRef,
+              activeRawModelIdentifiers: [...deduped.keys()],
+              harnessVersion,
+              loginFingerprint,
+              now: nowDb,
+            })
+          : 0
+      return {
+        rows: savedRows,
+        markedMissing: missingCount,
+        observationsCreatedOrUpdated: observations,
+      }
+    })
+
+  return {
+    data: recordDiscoveredHarnessModelsResultSchema.parse({
+      object: 'projects.ai-discovered-harness-models-sync',
+      machineId: input.machineId,
+      harnessKey,
+      accountRef: input.accountRef,
+      recorded: rows.length,
+      markedMissing,
+      observationsCreatedOrUpdated,
+      items: rows.map(serializeAiDiscoveredHarnessModel),
+    }),
     error: null,
   }
 }

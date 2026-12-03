@@ -10,6 +10,7 @@ import {
   HARNESS_MODEL_ALIASES,
   PREFLIGHT_ERROR_CODES,
   computeHarnessLoginFingerprint,
+  discoverHarnessModels,
   getCatalogModelsForHarness,
   getHarnessModelListingCommand,
   isValidModelToken,
@@ -913,6 +914,69 @@ describe('runPreflight', () => {
     const models = await resolveHarnessModels('claude', undefined, host)
     expect(models).toContain('claude-haiku-5-5')
     expect(models).toContain('claude-fable-5-1')
+  })
+
+  it('separates discovered models from compiled seed models, preserves probedModels across launched writes, and notifies onDiscovered', async () => {
+    const onDiscovered = vi.fn()
+    const check = await validateHarnessModel({
+      harness: 'codex',
+      model: 'gpt-7-fresh',
+      account: 'codex',
+      host,
+      harnessVersion: '1.3.0',
+      listModels: async () => ['gpt-6-astra', 'gpt-7-fresh'],
+      onDiscovered,
+    })
+    expect(check).toEqual({ ok: true, resolvedModel: 'gpt-7-fresh' })
+    expect(onDiscovered).toHaveBeenCalledWith(
+      expect.objectContaining({
+        harness: 'codex',
+        harnessVersion: '1.3.0',
+        completeSnapshot: true,
+        refreshed: true,
+        discoveredModels: [
+          { rawModelIdentifier: 'gpt-6-astra', source: 'probe' },
+          { rawModelIdentifier: 'gpt-7-fresh', source: 'probe' },
+        ],
+      })
+    )
+
+    // Recording a launched model preserves previously probed models in the cache
+    const recorded = await recordLaunchedHarnessModel({
+      harness: 'codex',
+      model: 'gpt-7-canary-launch',
+      account: 'codex',
+      host,
+      harnessVersion: '1.3.0',
+    })
+    expect(recorded).toMatchObject({
+      harness: 'codex',
+      models: ['gpt-7-canary-launch'],
+      harnessVersion: '1.3.0',
+    })
+
+    const cached = await discoverHarnessModels(
+      'codex',
+      'codex',
+      host,
+      async () => {
+        throw new Error('should serve from cache')
+      },
+      {},
+      { harnessVersion: '1.3.0' }
+    )
+    expect(cached.refreshed).toBe(false)
+    expect(cached.completeSnapshot).toBe(true)
+    expect(cached.discoveredModels).toEqual(
+      expect.arrayContaining([
+        { rawModelIdentifier: 'gpt-6-astra', source: 'probe' },
+        { rawModelIdentifier: 'gpt-7-fresh', source: 'probe' },
+        { rawModelIdentifier: 'gpt-7-canary-launch', source: 'launch' },
+      ])
+    )
+    expect(
+      cached.discoveredModels.some((m) => m.rawModelIdentifier === 'gpt-6-luna')
+    ).toBe(false)
   })
 
   describe('runWorkspaceInstall', () => {

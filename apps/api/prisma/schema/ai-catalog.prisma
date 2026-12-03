@@ -364,6 +364,45 @@ model AiModelObservation {
   @@map("projects_ai_model_observations")
 }
 
+// Harness models discovered on one enrolled machine under one account.
+// Tenant-scoped availability projection inside the AI Runtime Catalogue:
+// global AiModel and AiHarnessModel remain canonical while each machine and
+// account reports the exact raw model IDs its harness exposes (via listing
+// probes, local settings, or confirmed launches). Unknown IDs also link to
+// AiModelObservation without polluting global AiModel.
+model AiDiscoveredHarnessModel {
+  id                 String  @id
+  tenantId           String  @map("tenant_id")
+  machineId          String  @map("machine_id")
+  harnessKey         String  @map("harness_key")
+  accountRef         String  @map("account_ref")
+  rawModelIdentifier String  @map("raw_model_identifier")
+  canonicalModelKey  String? @map("canonical_model_key")
+  observationId      String? @map("observation_id")
+  /// How this model was discovered: `probe`, `config`, or `launch`.
+  source             String  @default("probe")
+  harnessVersion     String? @map("harness_version")
+  loginFingerprint   String? @map("login_fingerprint")
+  configLocation     String? @map("config_location")
+  /// `active` when present in the latest discovery; `missing` when a newer probe omits it.
+  status             String  @default("active")
+  firstSeenAt        BigInt  @map("first_seen_at")
+  lastSeenAt         BigInt  @map("last_seen_at")
+  createdAt          BigInt  @map("created_at")
+  updatedAt          BigInt  @map("updated_at")
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  machine Machine @relation(fields: [tenantId, machineId], references: [tenantId, id], onDelete: Cascade, map: "projects_ai_discovered_harness_models_machine_fkey")
+
+  @@unique([tenantId, machineId, harnessKey, accountRef, rawModelIdentifier], map: "projects_ai_discovered_harness_model_identity_key")
+  @@index([tenantId, machineId, harnessKey, accountRef])
+  @@index([tenantId, harnessKey, rawModelIdentifier])
+  @@index([tenantId, canonicalModelKey])
+  @@index([tenantId, accountRef])
+  @@index([tenantId, status])
+  @@map("projects_ai_discovered_harness_models")
+}
+
 // Time-versioned pricing per model + route (+ optional provider/service
 // tier) so historical cost reports stay reproducible after price changes.
 // Never stored on AiModel directly: pricing varies by route and date.

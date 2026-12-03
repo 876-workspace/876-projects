@@ -13,6 +13,10 @@ import type {
   UpsertAccountInput,
   UpsertAccountInstanceInput,
 } from '@876/projects/accounts'
+import type {
+  RecordDiscoveredHarnessModelsInput,
+  RecordDiscoveredHarnessModelsResult,
+} from '@876/projects/ai-runtime'
 import {
   createProjectsServiceCredential,
   type AgentSession,
@@ -140,6 +144,9 @@ export type DaemonApi = {
   upsertAccountInstance?(
     input: UpsertAccountInstanceInput
   ): Promise<AccountInstance | null>
+  recordDiscoveredModels?(
+    input: RecordDiscoveredHarnessModelsInput
+  ): Promise<RecordDiscoveredHarnessModelsResult | null>
 }
 
 export type RuntimeDeliveryClient = Pick<
@@ -502,6 +509,9 @@ export function createDaemonApi(
         case 'limits':
           path = DAEMON_ENDPOINTS.limits()
           break
+        case 'discovered-models':
+          path = DAEMON_ENDPOINTS.discoveredModels()
+          break
       }
       const result = await http.post<{ id?: string }>(
         path,
@@ -532,6 +542,14 @@ export function createDaemonApi(
     async upsertAccountInstance(input) {
       const result = await http.post<AccountInstance>(
         DAEMON_ENDPOINTS.accountInstances(),
+        input,
+        AbortSignal.timeout(WRITE_TIMEOUT_MS)
+      )
+      return result.error ? null : result.data
+    },
+    async recordDiscoveredModels(input) {
+      const result = await http.post<RecordDiscoveredHarnessModelsResult>(
+        DAEMON_ENDPOINTS.discoveredModels(),
         input,
         AbortSignal.timeout(WRITE_TIMEOUT_MS)
       )

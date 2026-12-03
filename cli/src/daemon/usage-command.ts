@@ -1,5 +1,6 @@
 import { machineId } from './machine.js'
 import { readProfilesConfig, type LaunchProfileEntry } from './profiles.js'
+import { reportProfileDiscoveryToApi } from './model-catalog-sync.js'
 import { resolveDelegationApi } from './delegations.js'
 import { resolveAccountTargetRef, resolveProfileAccount } from './accounts.js'
 import { normalizeLedgerRow } from './usage-ledger.js'
@@ -106,6 +107,23 @@ export async function commandUsage(
   const result = await runPreflight({
     profile, profileName: matching?.[0] ?? account, env: host, usageOnly: true,
     probes: deps.probes,
+    ...(api?.projects.delivery.catalog?.recordDiscoveredModels
+      ? {
+          onModelsDiscovered: async (discovery, discoveredProfile) => {
+            if (!discovery.refreshed) return
+            await reportProfileDiscoveryToApi({
+              host,
+              profile: discoveredProfile,
+              discovery,
+              recordDiscoveredModels: (payload) =>
+                api.projects.delivery.catalog.recordDiscoveredModels(
+                  api.organizationId,
+                  payload
+                ),
+            }).catch(() => undefined)
+          },
+        }
+      : {}),
     usage: { candidates: [{ name: matching?.[0] ?? account, profile }], profiles,
       deps: { ...usage, now, suspendedRoutes: fleet?.data?.suspendedRoutes } },
   })

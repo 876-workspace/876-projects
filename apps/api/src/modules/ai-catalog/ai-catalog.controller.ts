@@ -11,6 +11,7 @@ import {
   catalogListQuerySchema,
   catalogParamsSchema,
   harnessModelEntryParamsSchema,
+  recordDiscoveredHarnessModelsInputSchema,
   resolveAttributionBodySchema,
 } from './ai-catalog.schemas.js'
 
@@ -115,6 +116,26 @@ export async function listObservations(req: Request, res: Response) {
     res,
     await service.listObservations(params.organizationId, listQuery(req)),
     catalogUrl(params.organizationId, 'observations')
+  )
+}
+
+export async function listDiscoveredModels(req: Request, res: Response) {
+  const params = catalogParamsSchema.parse(req.params)
+  return sendProjectsList(
+    res,
+    await service.listDiscoveredModels(params.organizationId, listQuery(req)),
+    catalogUrl(params.organizationId, 'discovered-models')
+  )
+}
+
+export async function recordDiscoveredModels(req: Request, res: Response) {
+  const params = catalogParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await service.recordDiscoveredModels(
+      params.organizationId,
+      recordDiscoveredHarnessModelsInputSchema.parse(req.body)
+    )
   )
 }
 

@@ -67,6 +67,8 @@ import {
   type Spawned,
 } from './processes.js'
 import { descendants, readProcfs, type ProcessTable } from './observer.js'
+import { normalizeConfigLocation } from './accounts.js'
+import { buildLaunchedModelsPayload } from './model-catalog-sync.js'
 import { buildRecoveryReport } from './recovery-report.js'
 import { recordLaunchedHarnessModel } from './preflight.js'
 import { parseHarnessEnd, type QuotaParse } from './quota-parsers.js'
@@ -1080,20 +1082,49 @@ export class Engine {
       !entry.launch.account.startsWith('/')
         ? entry.launch.account
         : undefined)
-    const writePromise = recordLaunchedHarnessModel({
-      harness: entry.launch.harness as HarnessId,
-      model: entry.launch.model,
-      account: rawAccount ?? undefined,
-      host: {
-        ...hostEnvironmentFromProcess(),
-        homeDir: this.options.homeDir,
-      },
-      profileEnv: entry.launch.profileEnv ?? {},
-      harnessVersion:
-        entry.launch.harnessVersion !== undefined
-          ? entry.launch.harnessVersion
-          : (entry.launch.tap?.harnessVersion ?? undefined),
-    })
+    const writePromise = (async () => {
+      const recorded = await recordLaunchedHarnessModel({
+        harness: entry.launch!.harness as HarnessId,
+        model: entry.launch!.model!,
+        account: rawAccount ?? undefined,
+        host: {
+          ...hostEnvironmentFromProcess(),
+          homeDir: this.options.homeDir,
+        },
+        profileEnv: entry.launch!.profileEnv ?? {},
+        harnessVersion:
+          entry.launch!.harnessVersion !== undefined
+            ? entry.launch!.harnessVersion
+            : (entry.launch!.tap?.harnessVersion ?? undefined),
+      })
+      const accountRef = entry.launch!.accountRef
+      if (
+        recorded &&
+        this.options.machineId &&
+        accountRef &&
+        !accountRef.includes('|') &&
+        typeof this.options.outbox?.enqueue === 'function'
+      ) {
+        const configLocation = entry.launch!.account
+          ? normalizeConfigLocation(entry.launch!.account, this.options.homeDir)
+          : null
+        const payload = buildLaunchedModelsPayload({
+          machineId: this.options.machineId,
+          accountRef,
+          configLocation,
+          recorded,
+        })
+        await this.options.outbox.enqueue(
+          `dm:${this.options.machineId}:${recorded.harness}:${accountRef}:${recorded.models.join(',')}`,
+          entry.executionId ?? entry.id,
+          { kind: 'discovered-models', body: payload },
+          true
+        )
+        if (typeof this.options.outbox.flush === 'function') {
+          void this.options.outbox.flush()
+        }
+      }
+    })()
     this.modelRecorded.set(entry.id, writePromise)
     await writePromise
   }

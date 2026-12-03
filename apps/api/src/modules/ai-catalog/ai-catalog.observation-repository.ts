@@ -1,5 +1,6 @@
 import type { CatalogListFilters } from './ai-catalog.repository.js'
 import type { Prisma } from '../../db/generated/prisma/client.js'
+import { backfillDiscoveredModelsForResolution } from './ai-catalog.discovered-repository.js'
 import {
   db,
   withCatalogTransaction,
@@ -125,6 +126,14 @@ export async function reconcileObservation(input: {
           modelDeveloperOrgKey: model.developerOrgKey,
           modelProviderKey: model.providerKey,
         },
+      })
+      await backfillDiscoveredModelsForResolution({
+        tenantId: input.tenantId,
+        observationId: observation.id,
+        harnessKey: observation.harnessKey,
+        rawModelIdentifier: observation.rawModelIdentifier,
+        canonicalModelKey: model.key,
+        now: input.now,
       })
     }
     return row

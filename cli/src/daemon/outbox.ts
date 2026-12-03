@@ -1,6 +1,7 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 
+import type { RecordDiscoveredHarnessModelsInput } from '@876/projects/ai-runtime'
 import type { RuntimeEventIngest } from '@876/projects/runtime/envelope'
 
 export const OUTBOX_MAX_AGE_MS = 24 * 3_600_000
@@ -15,6 +16,7 @@ export type OutboxOp =
   | { kind: 'changes'; body: object }
   | { kind: 'usage'; body: object }
   | { kind: 'limits'; body: object }
+  | { kind: 'discovered-models'; body: RecordDiscoveredHarnessModelsInput }
   | {
       kind: 'runtime-events'
       body: { observerId: string; events: RuntimeEventIngest[] }

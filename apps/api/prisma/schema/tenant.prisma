@@ -7,9 +7,10 @@ model Tenant {
   developmentLinkbacks   DevelopmentLinkback[]
   docsPublicationBatches DocsPublicationBatch[]
   docsErrorAnnotations DocsErrorAnnotation[]
-  projectSources      ProjectSource[]
-  aiModelObservations AiModelObservation[]
-  aiModelAliases      AiModelAlias[]
+  projectSources            ProjectSource[]
+  aiModelObservations       AiModelObservation[]
+  aiDiscoveredHarnessModels AiDiscoveredHarnessModel[]
+  aiModelAliases            AiModelAlias[]
   id                  String               @id
   organizationId      String               @unique @map("organization_id")
   organizationSlug    String?              @unique @map("organization_slug")

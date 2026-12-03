@@ -7,6 +7,7 @@ import {
 } from './ai-catalog.transaction-repository.js'
 export { withCatalogTransaction } from './ai-catalog.transaction-repository.js'
 export * from './ai-catalog.observation-repository.js'
+export * from './ai-catalog.discovered-repository.js'
 import type {
   AiHarnessRouteRow,
   AiHarnessRow,
@@ -172,6 +173,9 @@ export type CatalogListFilters = {
   harnessKey?: string
   routeKey?: string
   modelKey?: string
+  machineId?: string
+  accountRef?: string
+  source?: string
   limit?: number
   startingAfter?: string
 }
