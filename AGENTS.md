@@ -31,7 +31,10 @@ server are its agent interface.
 - **Plans.** A non-trivial delivery gets a plan folder on its feature branch with `plan.md`,
   `decisions/`, `briefs/`, `reports/` and, when delegated, `runbook.md`. Import it with
   `eight76 plans import <folder> --project <key> --issue <key> --goal <key|name>` before the
-  first worker starts. Never edit an earlier run's plan; write a new one and link it.
+  first worker starts. Write the whole plan first: every phase's full Brief and every
+  Decision, never only the first phases. Then update the files as reports arrive and
+  re-import, so 876 Projects always holds the current plan. Never edit an earlier run's
+  plan; write a new one and link it.
   Plan folders are working material and are not published in this repository.
 - **Delivery lifecycle.** Statuses of Briefs, phases, Runs, Plans, linked Issues and Goals
   follow final Execution Reports and Run completion. An open Decision blocks only its own
