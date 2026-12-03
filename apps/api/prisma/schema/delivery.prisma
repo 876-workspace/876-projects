@@ -896,6 +896,7 @@ model Account {
   visibility  String  @default("private")
   providerKey String  @map("provider_key")
   label       String
+  displayName String? @map("display_name")
   /// `subscription`, `api`, or `install`.
   kind        String
   planId      String? @map("plan_id")

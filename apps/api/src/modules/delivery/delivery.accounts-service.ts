@@ -46,6 +46,7 @@ export function serializeAccount(row: repository.AccountRow): Account {
     visibility: row.visibility as Account['visibility'],
     providerKey: row.providerKey,
     label: row.label,
+    displayName: row.displayName,
     kind: row.kind as Account['kind'],
     planId: row.planId,
     planLabel: row.planLabel,
@@ -84,6 +85,12 @@ export async function upsertAccount(
 ): Promise<ServiceResult<Account>> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error) return tenant
+  if (input.displayName) {
+    const existing = await repository.findAccountByRef(tenant.data.id, input.accountRef)
+    if (!existing?.ownerUserId) {
+      return { data: null, error: getError('projects/forbidden') }
+    }
+  }
   const row = await repository.upsertAccount({
     id: generateId('account'),
     tenantId: tenant.data.id,
@@ -91,11 +98,12 @@ export async function upsertAccount(
     ...(input.ownerUserId !== undefined
       ? { ownerUserId: input.ownerUserId }
       : {}),
-    ...(input.visibility !== undefined
-      ? { visibility: input.visibility }
-      : {}),
+    ...(input.visibility !== undefined ? { visibility: input.visibility } : {}),
     providerKey: input.providerKey,
     label: input.label,
+    ...(input.displayName !== undefined
+      ? { displayName: input.displayName }
+      : {}),
     kind: input.kind,
     ...(input.planId !== undefined ? { planId: input.planId } : {}),
     ...(input.planLabel !== undefined ? { planLabel: input.planLabel } : {}),
@@ -164,10 +172,11 @@ export async function updateAccount(
     ...(input.ownerUserId !== undefined
       ? { ownerUserId: input.ownerUserId }
       : {}),
-    ...(input.visibility !== undefined
-      ? { visibility: input.visibility }
-      : {}),
+    ...(input.visibility !== undefined ? { visibility: input.visibility } : {}),
     ...(input.label !== undefined ? { label: input.label } : {}),
+    ...(input.displayName !== undefined
+      ? { displayName: input.displayName }
+      : {}),
     ...(input.kind !== undefined ? { kind: input.kind } : {}),
     ...(input.planId !== undefined ? { planId: input.planId } : {}),
     ...(input.planLabel !== undefined ? { planLabel: input.planLabel } : {}),

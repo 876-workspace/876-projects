@@ -31,6 +31,7 @@ import {
   type LimitConfidence,
 } from '@876/projects/usage-ledger'
 import type { HostEnvironment } from '../env.js'
+import { maskEmail, readAccountProfile } from './account-profile.js'
 import { readMachineCredential } from './machine-monitor.js'
 import { accountInstance } from './observer.js'
 import {
@@ -334,25 +335,12 @@ export async function readProviderAccountMetadata(input: {
   const resolvedDir = expandConfigLocation(input.configDir, input.homeDir)
 
   if (input.harness === 'codex' || providerKey === 'openai') {
-    const auth = await readJsonRecord(join(resolvedDir, 'auth.json'))
-    const tokens =
-      auth?.tokens && typeof auth.tokens === 'object'
-        ? (auth.tokens as Record<string, unknown>)
-        : null
-    const id = pickSafeId(
-      nonEmptyString(tokens?.account_id) ??
-        nonEmptyString(tokens?.accountId) ??
-        nonEmptyString(auth?.account_id) ??
-        nonEmptyString(auth?.accountId) ??
-        nonEmptyString(auth?.chatgpt_account_id),
-      'providerAccountId'
-    )
     return {
       providerKey,
       kind: 'subscription',
-      providerAccountId: id,
-      hashIdentity: id,
-      confidence: id ? 'high' : 'low',
+      providerAccountId: null,
+      hashIdentity: null,
+      confidence: 'low',
     }
   }
 
@@ -415,7 +403,9 @@ export async function readProviderAccountMetadata(input: {
       const loginStore = basename(file) === 'google_accounts.json'
       const opaqueId = pickSafeId(
         nonEmptyString(record.googleAccountId) ??
-          (loginStore ? nonEmptyString(record.accountId) ?? nonEmptyString(record.sub) : null),
+          (loginStore
+            ? (nonEmptyString(record.accountId) ?? nonEmptyString(record.sub))
+            : null),
         'providerAccountId'
       )
       if (opaqueId) {
@@ -427,7 +417,9 @@ export async function readProviderAccountMetadata(input: {
           confidence: 'high',
         }
       }
-      const active = loginStore ? pickSafeId(nonEmptyString(record.active), 'providerAccountId') : null
+      const active = loginStore
+        ? pickSafeId(nonEmptyString(record.active), 'providerAccountId')
+        : null
       if (active?.includes('@')) {
         return {
           providerKey,
@@ -883,14 +875,17 @@ export async function missingAccountConfig(
   profile: LaunchProfileEntry
 ): Promise<string | null> {
   const variable = ACCOUNT_CONFIG_VARIABLES[profile.harness]
-  if (!variable || profile.env?.[variable]?.trim() || profile.runtime === 't3') return null
+  if (!variable || profile.env?.[variable]?.trim() || profile.runtime === 't3')
+    return null
   const config = await readAccountsConfig(host.homeDir)
   const detected = await detectAccounts(host)
   const locations = new Set([
-    ...detected.filter((item) => item.harness === profile.harness).map((item) => item.configLocation),
-    ...Object.values(config.instances).filter((item) =>
-      item.harness === profile.harness && item.configDir
-    ).map((item) => normalizeConfigLocation(item.configDir!, host.homeDir)),
+    ...detected
+      .filter((item) => item.harness === profile.harness)
+      .map((item) => item.configLocation),
+    ...Object.values(config.instances)
+      .filter((item) => item.harness === profile.harness && item.configDir)
+      .map((item) => normalizeConfigLocation(item.configDir!, host.homeDir)),
   ])
   return locations.size > 1 ? variable : null
 }
@@ -901,6 +896,7 @@ export async function resolveAccountEntryRef(input: {
   instance?: LocalInstanceEntry
   salt?: string | null
   machineId?: string | null
+  readMetadata?: boolean
 }): Promise<{ accountRef: string | null; confidence: LimitConfidence }> {
   const cred =
     input.salt && input.machineId
@@ -910,7 +906,7 @@ export async function resolveAccountEntryRef(input: {
   const machineIdValue = input.machineId ?? cred?.machineId ?? null
 
   let metadata: ProviderAccountMetadata | null = null
-  if (input.instance?.configDir) {
+  if (input.instance?.configDir && input.readMetadata !== false) {
     metadata = await readProviderAccountMetadata({
       harness: input.instance.harness,
       configDir: input.instance.configDir,
@@ -938,7 +934,9 @@ export async function resolveAccountEntryRef(input: {
   if (input.account.linkId && salt && input.account.kind === 'subscription') {
     return {
       accountRef: computeLinkedAccountRef({
-        salt, providerKey: input.account.providerKey, linkId: input.account.linkId,
+        salt,
+        providerKey: input.account.providerKey,
+        linkId: input.account.linkId,
       }),
       confidence: 'high',
     }
@@ -977,7 +975,11 @@ export async function resolveProfileAccount(
     : null
   const fallbackLabel = profile.account ?? inferredLabel ?? profile.harness
   const config = await readAccountsConfig(host.homeDir)
-    .then((loaded) => options.readOnly ? loaded : attachDetectedInstances(host, loaded).catch(() => loaded))
+    .then((loaded) =>
+      options.readOnly
+        ? loaded
+        : attachDetectedInstances(host, loaded).catch(() => loaded)
+    )
     .catch(emptyAccountsConfig)
   const mergedEnv = { ...(options.env ?? {}), ...(profile.env ?? {}) }
   const dirFromEnv = accountInstance(profile.harness, mergedEnv, host.homeDir)
@@ -1000,8 +1002,11 @@ export async function resolveProfileAccount(
     (profile.account
       ? harnessInstances.find(
           (entry) =>
-            (entry.id === profile.account || entry.accountKey === profile.account) &&
-            (profile.runtime === 't3' || !profile.env?.[ACCOUNT_CONFIG_VARIABLES[profile.harness]!] || !entry.configDir)
+            (entry.id === profile.account ||
+              entry.accountKey === profile.account) &&
+            (profile.runtime === 't3' ||
+              !profile.env?.[ACCOUNT_CONFIG_VARIABLES[profile.harness]!] ||
+              !entry.configDir)
         )
       : undefined) ??
     (!profile.account && !inferredLabel
@@ -1136,6 +1141,8 @@ export async function syncAccountsToApi(options: {
     input: UpsertAccountInstanceInput
   ) => Promise<AccountInstance | null>
   now?: number
+  readSignInFiles?: boolean
+  showAccountNames?: boolean
 }): Promise<{ accounts: number; instances: number; skipped: number }> {
   const config = await readAccountsConfig(options.homeDir)
   const resolvedRefs = new Map<string, string>()
@@ -1153,22 +1160,34 @@ export async function syncAccountsToApi(options: {
       instance: firstInstance,
       salt: options.salt,
       machineId: options.machineId,
+      readMetadata: options.readSignInFiles === true,
     })
     const accountRef = resolved.accountRef
     if (!accountRef) {
       skipped += 1
       continue
     }
+    const profile =
+      options.readSignInFiles && firstInstance?.configDir
+        ? await readAccountProfile(
+            firstInstance.harness,
+            expandConfigLocation(firstInstance.configDir, options.homeDir)
+          )
+        : {}
     const result = await options.upsertAccount({
       accountRef,
       providerKey: account.providerKey,
       label: account.label,
       kind: account.kind,
+      displayName:
+        options.showAccountNames && profile.email
+          ? (maskEmail(profile.email) ?? null)
+          : null,
       ...(account.visibility ? { visibility: account.visibility } : {}),
       ...(account.status ? { status: account.status } : {}),
       ...(account.planId !== undefined ? { planId: account.planId } : {}),
-      ...(account.planLabel !== undefined
-        ? { planLabel: account.planLabel }
+      ...(account.planLabel !== undefined || profile.planLabel
+        ? { planLabel: account.planLabel ?? profile.planLabel }
         : {}),
       ...(account.renew !== undefined ? { renew: account.renew } : {}),
       ...(account.renewsAt !== undefined ? { renewsAt: account.renewsAt } : {}),
@@ -1195,6 +1214,7 @@ export async function syncAccountsToApi(options: {
           instance,
           salt: options.salt,
           machineId: options.machineId,
+          readMetadata: options.readSignInFiles === true,
         })
       ).accountRef
     if (!accountRef) {

@@ -167,7 +167,7 @@ describe('parseHarnessEnd', () => {
           }
         )
       )
-    ).toMatchObject({ class: 'quota', bucket: 'argon' })
+    ).toMatchObject({ class: 'quota', bucket: 'gemini' })
   })
 
   describe('live startup watch', () => {

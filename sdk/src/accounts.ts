@@ -24,6 +24,11 @@ export const accountRefInputSchema = z
   .max(200)
   .refine((value) => !value.includes('|'), 'accountRef must not contain "|".')
 
+const maskedAccountNameSchema = z
+  .string()
+  .max(200)
+  .regex(/^[^\s@…]{1,2}…@[^\s@…]+$/)
+
 export const accountSchema = z.object({
   id: z.string(),
   accountRef: z.string(),
@@ -31,6 +36,7 @@ export const accountSchema = z.object({
   visibility: accountVisibilitySchema,
   providerKey: z.string(),
   label: z.string(),
+  displayName: maskedAccountNameSchema.nullable().optional(),
   kind: accountKindSchema,
   planId: z.string().nullable(),
   planLabel: z.string().nullable(),
@@ -77,6 +83,7 @@ export const upsertAccountInputSchema = z.strictObject({
   visibility: accountVisibilitySchema.optional(),
   providerKey: z.string().trim().min(1).max(100),
   label: z.string().trim().min(1).max(200),
+  displayName: maskedAccountNameSchema.nullable().optional(),
   kind: accountKindSchema,
   planId: z.string().trim().min(1).max(200).nullable().optional(),
   planLabel: z.string().trim().min(1).max(200).nullable().optional(),
@@ -92,6 +99,7 @@ export const updateAccountInputSchema = z
     ownerUserId: z.string().trim().min(1).max(200).nullable().optional(),
     visibility: accountVisibilitySchema.optional(),
     label: z.string().trim().min(1).max(200).optional(),
+    displayName: maskedAccountNameSchema.nullable().optional(),
     kind: accountKindSchema.optional(),
     planId: z.string().trim().min(1).max(200).nullable().optional(),
     planLabel: z.string().trim().min(1).max(200).nullable().optional(),

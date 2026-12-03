@@ -619,7 +619,7 @@ describe('recordLimitSnapshots', () => {
 describe('buildFleetAccounts', () => {
   const account = (accountRef: string, status: string) =>
     ({
-      accountRef, status, label: accountRef, providerKey: 'google', kind: 'subscription', planLabel: null,
+      accountRef, status, label: accountRef, providerKey: 'google', kind: 'subscription', planLabel: 'Pro', displayName: 're…@example.com',
       instances: [
         { machineId: 'm1', harnessKey: 'agy', configLocation: '~/.gemini' },
         { machineId: 'm2', harnessKey: 'agy', configLocation: '~/.gemini' },
@@ -640,8 +640,18 @@ describe('buildFleetAccounts', () => {
   it('leaves out disabled accounts and day-old readings with no account', () => {
     const accounts = buildFleetAccounts(params)
     expect(accounts.map((row) => row.accountRef)).toEqual(['live', 'orphan-new'])
-    expect(accounts[0]).toMatchObject({ machines: ['m1', 'm2'] })
+    expect(accounts[0]).toMatchObject({ machines: ['m1', 'm2'], displayName: 're…@example.com', planLabel: 'Pro' })
     expect(accounts[0]?.installs).toHaveLength(2)
+  })
+
+  it('folds historical Argon snapshots into the Gemini window', () => {
+    const snapshots = [
+      { ...reading('live', 199_000), bucket: 'argon' },
+      reading('live', 199_001),
+    ]
+    const [account] = buildFleetAccounts({ ...params, snapshots })
+    expect(account?.windows).toHaveLength(1)
+    expect(account?.windows[0]).toMatchObject({ bucket: 'gemini', observedAt: 199_001 })
   })
 
   it('lists disabled accounts on request', () => {

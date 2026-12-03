@@ -12,7 +12,11 @@ import { cliClientIdentity } from '../version.js'
 import { guardBinDir, installGuardBin } from './guard-bin.js'
 import { hostEnvironmentFromProcess } from '../env.js'
 import { createUsageDependencies } from './usage-preflight.js'
-import { collectUsageSnapshot, usageRefreshDelay, type UsageReaderState } from './usage-snapshot.js'
+import {
+  collectUsageSnapshot,
+  usageRefreshDelay,
+  type UsageReaderState,
+} from './usage-snapshot.js'
 import { createBucketMap, readBucketOverrides } from './buckets.js'
 import {
   createLocalAccountQuotaChecker,
@@ -215,7 +219,9 @@ export async function runDaemon(
     if (options.usage) return options.usage
     const connection = await delegationApi().catch(() => null)
     return createUsageDependencies({
-      host: quotaHost, machineId: id, projects: connection?.projects,
+      host: quotaHost,
+      machineId: id,
+      projects: connection?.projects,
       organizationId: connection?.organizationId,
     })
   }
@@ -227,13 +233,19 @@ export async function runDaemon(
       const usage = await quotaDeps()
       await usage.ledger.read()
       await collectUsageSnapshot(usage, {
-        signal: quotaStop.signal, readerState: quotaReaders, runtimeDir: paths.dir, record: true,
+        signal: quotaStop.signal,
+        readerState: quotaReaders,
+        runtimeDir: paths.dir,
+        record: true,
       })
       if (!quotaStop.signal.aborted) {
         await running?.checkRunningWorkersQuota()
       }
-    })().catch((error) => log(`Quota refresh failed: ${String(error)}`))
-      .finally(() => { quotaRefresh = undefined })
+    })()
+      .catch((error) => log(`Quota refresh failed: ${String(error)}`))
+      .finally(() => {
+        quotaRefresh = undefined
+      })
   }
   const attacher = createTranscriptAttacher({
     homeDir: options.homeDir,
@@ -394,10 +406,13 @@ export async function runDaemon(
       onEnrolled: async (enrolled) => {
         const client = api()
         if (!client?.upsertAccount || !client?.upsertAccountInstance) return
+        const fleet = (await machineConfig(options.homeDir)).fleet
         await syncAccountsToApi({
           homeDir: options.homeDir,
           machineId: enrolled.machineId,
           salt: enrolled.accountRefSalt,
+          readSignInFiles: fleet?.readSignInFiles,
+          showAccountNames: fleet?.showAccountNames,
           now: Math.floor(Date.now() / 1000),
           upsertAccount: (input) => client.upsertAccount!(input),
           upsertInstance: (input) => client.upsertAccountInstance!(input),
@@ -461,7 +476,9 @@ export async function runDaemon(
     ? await installGuardBin(guardBinDir(options.homeDir), options.guardScript)
         .then(() => guardBinDir(options.homeDir))
         .catch((error: unknown) => {
-          void log(`could not install the heavy-command guard: ${String(error)}`)
+          void log(
+            `could not install the heavy-command guard: ${String(error)}`
+          )
           return undefined
         })
     : undefined
@@ -555,10 +572,18 @@ export async function runDaemon(
     onModelTurnSucceeded: async ({ launch }, observedAt) => {
       if (!launch?.harness || !launch.accountRef || !launch.model) return
       const usage = await quotaDeps()
-      const bucket = (usage.buckets ?? createBucketMap()).bucketOf(launch.harness, launch.model)
-      await usage.ledger.recordSuccessfulTurn({
-        harnessKey: launch.harness, accountRef: launch.accountRef, bucket,
-      }, observedAt)
+      const bucket = (usage.buckets ?? createBucketMap()).bucketOf(
+        launch.harness,
+        launch.model
+      )
+      await usage.ledger.recordSuccessfulTurn(
+        {
+          harnessKey: launch.harness,
+          accountRef: launch.accountRef,
+          bucket,
+        },
+        observedAt
+      )
     },
     checkAccountQuota: options.usage
       ? async (scope) => {
@@ -933,7 +958,10 @@ export async function runDaemon(
         !Array.isArray(params.paths) ||
         params.paths.length > 50
       )
-        throw new RequestError('bad-request', 'paths.check needs cwd and paths.')
+        throw new RequestError(
+          'bad-request',
+          'paths.check needs cwd and paths.'
+        )
       return pathIndex.check(params)
     },
     'claims.wait': async (params, context) => {
