@@ -1,3 +1,4 @@
+import type { ClaimOrCreateInput } from '@876/projects'
 import { fingerprintFromText } from '@876/projects/defect-fingerprint'
 import {
   createDaemonClient,
@@ -20,7 +21,22 @@ const flags = (args: string[], name: string) =>
   args.flatMap((arg, index) => (arg === name && args[index + 1] ? [args[index + 1]!] : []))
 
 const USAGE =
-  'Usage: eight76 claim --fingerprint-from <command|test id|error text> --title <text> [--scope <glob>…] [--evidence <text>] [--project <key>] [--join] [--json]'
+  'Usage: eight76 claim --fingerprint-from <command|test id|error text> --title <text> --finding <owned-defect|operational|unverified> [--scope <glob>…] [--evidence <text>] [--project <key>] [--join] [--json]'
+
+function parseFinding(
+  raw: string | undefined
+): ClaimOrCreateInput['finding'] | null {
+  switch (raw) {
+    case 'owned-defect':
+      return 'owned_defect'
+    case 'operational':
+      return 'operational'
+    case 'unverified':
+      return 'unverified'
+    default:
+      return null
+  }
+}
 
 export type ClaimDeps = {
   api?: DelegationApi | null
@@ -56,8 +72,9 @@ export async function commandClaim(
 ): Promise<number> {
   const source = flag(args, '--fingerprint-from')
   const title = flag(args, '--title')
+  const finding = parseFinding(flag(args, '--finding'))
   const json = args.includes('--json')
-  if (!source?.trim() || !title?.trim()) {
+  if (!source?.trim() || !title?.trim() || !finding) {
     out.log(USAGE)
     return 2
   }
@@ -103,6 +120,7 @@ export async function commandClaim(
       fingerprint: fingerprint.hash,
       normalized: fingerprint.normalized,
       title: title.trim(),
+      finding,
       scope: flags(args, '--scope'),
       evidence,
       ...(args.includes('--join') ? { join: true } : {}),

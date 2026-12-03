@@ -23,6 +23,11 @@ export const issueClaimOrCreateSchema = z.object({
       'A `df1:` defect fingerprint, or the failing command, test id or error text to fingerprint (then repository is required).'
     ),
   title: z.string().trim().min(1).max(300),
+  finding: z
+    .enum(['owned_defect', 'operational', 'unverified'])
+    .describe(
+      'owned_defect: evidence shows a defect in software the Project owns. operational: a host, quota, network, provider, install or session failure. unverified: the cause is not confirmed. Only owned_defect creates a new Issue.'
+    ),
   scope: z
     .array(z.string().trim().min(1).max(500))
     .max(200)
@@ -59,12 +64,26 @@ export function registerClaimTools(
       description:
         'Claim the open Issue for a confirmed defect in software the Project owns, or create and claim one, so two agents never fix the same defect. Do not use it for a host, quota, network or install failure, or a failed check with an unknown cause: record those in the Execution Report. A refused call names the Issue and holder: wait, join or pick other work.',
       inputSchema: issueClaimOrCreateSchema,
-      outputSchema: z.object({
-        outcome: z.enum(['created', 'claimed']),
-        issue: z.object({ id: z.string(), identifier: z.string() }),
-        claimId: z.string(),
-        line: z.string(),
-      }),
+      outputSchema: z.discriminatedUnion('outcome', [
+        z.object({
+          outcome: z.literal('created'),
+          issue: z.object({ id: z.string(), identifier: z.string() }),
+          claimId: z.string(),
+          line: z.string(),
+        }),
+        z.object({
+          outcome: z.literal('claimed'),
+          issue: z.object({ id: z.string(), identifier: z.string() }),
+          claimId: z.string(),
+          line: z.string(),
+        }),
+        z.object({
+          outcome: z.literal('not_recorded'),
+          issue: z.null(),
+          claimId: z.null(),
+          line: z.string(),
+        }),
+      ]),
       annotations: {
         readOnlyHint: false,
         destructiveHint: false,
@@ -105,6 +124,7 @@ export function registerClaimTools(
           fingerprint,
           normalized,
           title: args.title,
+          finding: args.finding,
           evidence: args.evidence,
           ...(args.scope ? { scope: args.scope } : {}),
           ...(args.join ? { join: true } : {}),

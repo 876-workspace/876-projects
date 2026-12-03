@@ -887,6 +887,10 @@ export type {
   PathCheckInput,
   PathCheckResult,
 } from './types.js'
+export {
+  DEFECT_CLAIM_FINDINGS,
+  type DefectClaimFinding,
+} from './types/issue-claims.js'
 export * from './branch-name.js'
 export * from './repository-identity.js'
 export * from './layout-rules.js'

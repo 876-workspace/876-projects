@@ -156,6 +156,7 @@ const request = (n: number, patch: Partial<DefectClaimRequest> = {}): DefectClai
   organizationId: 'org_1',
   tenantId: 't_1',
   projectId: 'p_1',
+  finding: 'owned_defect',
   fingerprint: { hash: 'df1:aaaaaaaaaaaa', normalized: 'org/repo | apps/api | ts2345 | tsc' },
   title: 'TS2345 in apps/api',
   evidence: `session ${n} saw it`,
@@ -274,5 +275,202 @@ describe('claimOrCreateDefect', () => {
     )
     expect(result).toMatchObject({ outcome: 'refused', issue: { identifier: 'PROJ-1' } })
     expect(world.created).toBe(1)
+  })
+
+  const OPERATIONAL_LINE =
+    'No Issue created: an operational failure is not a product defect. Record it in your Execution Report or as a blocker on your Run, and continue your work.'
+  const UNVERIFIED_LINE =
+    'No Issue created: the cause is not confirmed. Record the command, result and evidence in your Execution Report and continue your work. Claim again with finding owned_defect when evidence shows a defect in software the Project owns.'
+
+  it.each([
+    {
+      caseName: 'host permission failure (EACCES on /dev/null)',
+      finding: 'operational' as const,
+      fingerprint: { hash: 'df1:111111111111', normalized: 'org/repo | /dev/null | eacces | node' },
+      title: 'EACCES opening /dev/null on host',
+      evidence: 'Error: EACCES: permission denied, open /dev/null',
+      expectedOutcome: 'not_recorded' as const,
+      expectedIssues: 0,
+      expectedLine: OPERATIONAL_LINE,
+    },
+    {
+      caseName: 'provider quota exhaustion',
+      finding: 'operational' as const,
+      fingerprint: { hash: 'df1:222222222222', normalized: 'org/repo | provider | quota | codex' },
+      title: 'Provider usage quota exhausted',
+      evidence: 'HTTP 429 usage limit reached on provider account',
+      expectedOutcome: 'not_recorded' as const,
+      expectedIssues: 0,
+      expectedLine: OPERATIONAL_LINE,
+    },
+    {
+      caseName: 'host out of memory',
+      finding: 'operational' as const,
+      fingerprint: { hash: 'df1:333333333333', normalized: 'org/repo | host | oom | vitest' },
+      title: 'Worker killed by host OOM killer',
+      evidence: 'SIGKILL (exit 137) under memory pressure',
+      expectedOutcome: 'not_recorded' as const,
+      expectedIssues: 0,
+      expectedLine: OPERATIONAL_LINE,
+    },
+    {
+      caseName: 'temporary MCP outage',
+      finding: 'operational' as const,
+      fingerprint: { hash: 'df1:444444444444', normalized: 'org/repo | mcp | econnrefused | eight76' },
+      title: 'Temporary Projects MCP connection refusal',
+      evidence: 'connect ECONNREFUSED 127.0.0.1:4030 during restart',
+      expectedOutcome: 'not_recorded' as const,
+      expectedIssues: 0,
+      expectedLine: OPERATIONAL_LINE,
+    },
+    {
+      caseName: 'unknown test failure',
+      finding: 'unverified' as const,
+      fingerprint: { hash: 'df1:555555555555', normalized: 'org/repo | apps/api | unknown | vitest' },
+      title: 'Unexplained failure in checkout test',
+      evidence: 'vitest exited 1 without clear root cause yet',
+      expectedOutcome: 'not_recorded' as const,
+      expectedIssues: 0,
+      expectedLine: UNVERIFIED_LINE,
+    },
+    {
+      caseName: 'confirmed product defect',
+      finding: 'owned_defect' as const,
+      fingerprint: { hash: 'df1:666666666666', normalized: 'org/repo | apps/api | ts2345 | tsc' },
+      title: 'TS2345 in apps/api controller',
+      evidence: 'Argument of type string is not assignable to number in owned handler',
+      expectedOutcome: 'created' as const,
+      expectedIssues: 1,
+      expectedLine: null,
+    },
+    {
+      caseName: 'project-owned deploy script that changes host permissions',
+      finding: 'owned_defect' as const,
+      fingerprint: { hash: 'df1:777777777777', normalized: 'org/repo | scripts/deploy.sh | chmod | deploy' },
+      title: 'scripts/deploy.sh strips execute permission on host bin directory',
+      evidence: 'scripts/deploy.sh runs chmod 600 on shared directory during release',
+      expectedOutcome: 'created' as const,
+      expectedIssues: 1,
+      expectedLine: null,
+    },
+  ])(
+    'enforces finding eligibility for $caseName',
+    async ({
+      finding,
+      fingerprint,
+      title,
+      evidence,
+      expectedOutcome,
+      expectedIssues,
+      expectedLine,
+    }) => {
+      const store = createStore()
+      store.addExecution('ex_1')
+      const result = await claimOrCreateDefect(
+        store.tx,
+        request(1, { finding, fingerprint, title, evidence })
+      )
+      expect(result.outcome).toBe(expectedOutcome)
+      expect(world.created).toBe(expectedIssues)
+      expect(world.issues).toHaveLength(expectedIssues)
+      if (expectedOutcome === 'not_recorded') {
+        expect(result).toEqual({
+          outcome: 'not_recorded',
+          issue: null,
+          claimId: null,
+          line: expectedLine,
+        })
+        expect(store.fingerprints).toHaveLength(0)
+        expect(store.claims).toHaveLength(0)
+        expect(store.comments).toHaveLength(0)
+      } else {
+        expect(result).toMatchObject({
+          outcome: 'created',
+          issue: { identifier: 'PROJ-1' },
+        })
+        expect(store.fingerprints).toHaveLength(1)
+        expect(store.claims).toHaveLength(1)
+      }
+    }
+  )
+
+  it('claims an existing open matching Issue even when finding is operational', async () => {
+    const store = createStore()
+    store.addExecution('ex_1')
+    store.addExecution('ex_2')
+    await claimOrCreateDefect(store.tx, request(1, { finding: 'owned_defect' }))
+    store.claims[0]!.releasedAt = 1500n
+    const claimed = await claimOrCreateDefect(
+      store.tx,
+      request(2, { finding: 'operational' })
+    )
+    expect(claimed).toMatchObject({
+      outcome: 'claimed',
+      issue: { identifier: 'PROJ-1' },
+    })
+    expect(world.created).toBe(1)
+    expect(store.claims).toHaveLength(2)
+  })
+
+  it('creates nothing when replaying a not_recorded call', async () => {
+    const store = createStore()
+    store.addExecution('ex_1')
+    store.addExecution('ex_2')
+    const first = await claimOrCreateDefect(
+      store.tx,
+      request(1, { finding: 'operational' })
+    )
+    const replay = await claimOrCreateDefect(
+      store.tx,
+      request(2, { finding: 'operational' })
+    )
+    const unverifiedReplay = await claimOrCreateDefect(
+      store.tx,
+      request(2, { finding: 'unverified' })
+    )
+    expect(first).toEqual({
+      outcome: 'not_recorded',
+      issue: null,
+      claimId: null,
+      line: OPERATIONAL_LINE,
+    })
+    expect(replay).toEqual(first)
+    expect(unverifiedReplay).toEqual({
+      outcome: 'not_recorded',
+      issue: null,
+      claimId: null,
+      line: UNVERIFIED_LINE,
+    })
+    expect(world.created).toBe(0)
+    expect(store.fingerprints).toHaveLength(0)
+    expect(store.claims).toHaveLength(0)
+    expect(store.comments).toHaveLength(0)
+  })
+
+  it('gives one Issue for concurrent and repeated owned_defect calls', async () => {
+    const store = createStore()
+    for (let n = 1; n <= 5; n += 1) store.addExecution(`ex_${n}`)
+    const concurrent = await Promise.all(
+      Array.from({ length: 5 }, (_, index) =>
+        store.serialized(() =>
+          claimOrCreateDefect(
+            store.tx,
+            request(index + 1, { finding: 'owned_defect' })
+          )
+        )
+      )
+    )
+    expect(concurrent.filter((r) => r.outcome === 'created')).toHaveLength(1)
+    expect(concurrent.filter((r) => r.outcome === 'refused')).toHaveLength(4)
+    const repeatedSameCaller = await claimOrCreateDefect(
+      store.tx,
+      request(1, { finding: 'owned_defect' })
+    )
+    expect(repeatedSameCaller).toMatchObject({
+      outcome: 'claimed',
+      issue: { identifier: 'PROJ-1' },
+    })
+    expect(world.created).toBe(1)
+    expect(store.fingerprints).toHaveLength(1)
   })
 })

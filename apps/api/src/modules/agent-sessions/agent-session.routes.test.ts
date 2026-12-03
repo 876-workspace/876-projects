@@ -10,9 +10,21 @@ const service = vi.hoisted(() => ({
   retrieve: vi.fn(),
   update: vi.fn(),
   end: vi.fn(),
+  moveBucketSessionToIssue: vi.fn(),
+}))
+const issueClaims = vi.hoisted(() => ({
+  claimOrCreate: vi.fn(),
 }))
 
 vi.mock('./agent-session.service.js', () => service)
+vi.mock('../issue-claims/issue-claim.api.js', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../issue-claims/issue-claim.api.js')>()
+  return {
+    ...actual,
+    claimOrCreate: issueClaims.claimOrCreate,
+  }
+})
 vi.mock('../../http/internal-auth.js', () => ({
   requireInternalKey: (_req: unknown, _res: unknown, next: () => void) =>
     next(),
@@ -252,4 +264,109 @@ describe('rebind placement owner check (PROJ-243)', () => {
       })
     )
   })
+})
+
+describe('claimOrCreateIssue controller finding validation and bucket binding', () => {
+  const validPayload = {
+    sessionId: 'agex_1',
+    projectKey: 'PROJ',
+    fingerprint: 'df1:0123456789ab',
+    normalized: 'org/repo | apps/api | ts2345 | tsc',
+    title: 'TS2345 in apps/api',
+    finding: 'owned_defect',
+    evidence: 'tsc failed on owned handler',
+  }
+
+  function mockRes() {
+    const state: { status: number; body: Record<string, any> } = {
+      status: 0,
+      body: {},
+    }
+    const res = {
+      locals: {},
+      status(code: number) {
+        state.status = code
+        return this
+      },
+      json(payload: Record<string, any>) {
+        state.body = payload
+        return this
+      },
+    }
+    return { res, state }
+  }
+
+  it.each([
+    ['missing finding', { ...validPayload, finding: undefined }],
+    [
+      'hyphenated alias owned-defect',
+      { ...validPayload, finding: 'owned-defect' },
+    ],
+    ['unknown finding kind', { ...validPayload, finding: 'bug' }],
+  ])('rejects %s with HTTP 400 naming finding', async (_label, body) => {
+    const payload = { ...body }
+    if (payload.finding === undefined) delete payload.finding
+    const { res, state } = mockRes()
+    await controller.claimOrCreateIssue(
+      { params: { organizationId: 'org' }, body: payload } as never,
+      res as never
+    )
+    expect(state.status).toBe(400)
+    expect(state.body.error).toMatchObject({
+      code: 'projects/invalid-request',
+      param: 'finding',
+    })
+    expect(issueClaims.claimOrCreate).not.toHaveBeenCalled()
+    expect(service.moveBucketSessionToIssue).not.toHaveBeenCalled()
+  })
+
+  it('does not call moveBucketSessionToIssue when outcome is not_recorded', async () => {
+    const line =
+      'No Issue created: an operational failure is not a product defect. Record it in your Execution Report or as a blocker on your Run, and continue your work.'
+    issueClaims.claimOrCreate.mockResolvedValueOnce({
+      data: { outcome: 'not_recorded', issue: null, claimId: null, line },
+      error: null,
+    })
+    const { res, state } = mockRes()
+    await controller.claimOrCreateIssue(
+      {
+        params: { organizationId: 'org' },
+        body: { ...validPayload, finding: 'operational' },
+      } as never,
+      res as never
+    )
+    expect(state.status).toBe(200)
+    expect(state.body).toEqual({
+      data: { outcome: 'not_recorded', issue: null, claimId: null, line },
+      error: null,
+    })
+    expect(service.moveBucketSessionToIssue).not.toHaveBeenCalled()
+  })
+
+  it.each(['created', 'claimed'] as const)(
+    'calls moveBucketSessionToIssue when outcome is %s',
+    async (outcome) => {
+      issueClaims.claimOrCreate.mockResolvedValueOnce({
+        data: {
+          outcome,
+          issue: { id: 'iss_1', identifier: 'PROJ-12' },
+          claimId: 'iclm_1',
+          line: `${outcome === 'created' ? 'created and claimed' : 'claimed'} PROJ-12`,
+        },
+        error: null,
+      })
+      const { res, state } = mockRes()
+      await controller.claimOrCreateIssue(
+        { params: { organizationId: 'org' }, body: validPayload } as never,
+        res as never
+      )
+      expect(state.status).toBe(200)
+      expect(service.moveBucketSessionToIssue).toHaveBeenCalledWith(
+        'org',
+        'agex_1',
+        'PROJ-12',
+        null
+      )
+    }
+  )
 })
