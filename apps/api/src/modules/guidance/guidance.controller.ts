@@ -241,9 +241,42 @@ export async function forRepository(req: Request, res: Response) {
   )
 }
 
+/**
+ * A proposal is a draft revision that nobody publishes without the owner, so
+ * agent credentials may send one: a delegated worker or orchestrator token
+ * (capability `guidance.propose`, checked on the worker route) or a machine
+ * service credential holding the `guidance.draft` scope. Only a verified
+ * operator is checked for the permission; publishing keeps requiring it.
+ */
+const proposalForbiddenMessage =
+  'This credential cannot propose a guidance revision. It needs the guidance.draft scope (service credentials) or the guidance.propose capability (agent credentials). An owner grants guidance.draft to the service app in the organization settings, or issues the agent a credential with guidance.propose.'
+
+async function authorizeProposal(
+  req: Request,
+  res: Response
+): Promise<GuidanceActor | null> {
+  const delegation = res.locals?.projectsDelegation
+  if (res.locals?.projectsAuth?.role === 'worker' && delegation?.executionId)
+    return { actorId: String(delegation.executionId) }
+  const decision = await authorizeAnyProjectsScope(req, ['guidance.draft'])
+  if (!decision.ok) return null
+  const { operator, appId, scopes } = decision.principal
+  if (!scopes.has('guidance.draft')) return null
+  if (operator && !operator.permissions.has('guidance.draft')) return null
+  return {
+    actorId: appId,
+    serviceAppId: appId,
+    operatorId: operator?.userId ?? null,
+    operatorName: operator?.displayName ?? null,
+  }
+}
+
 export async function proposeUpstream(req: Request, res: Response) {
-  const actor = await authorizeGuidance(req, 'guidance.draft')
-  if (!actor) return sendProjectsError(res, 'projects/forbidden')
+  const actor = await authorizeProposal(req, res)
+  if (!actor)
+    return sendProjectsError(res, 'projects/forbidden', {
+      message: proposalForbiddenMessage,
+    })
   const p = params.extend({ guidanceId: z.string().min(1) }).parse(req.params)
   const body = guidanceProposeUpstreamInputSchema.parse(req.body)
   return sendProjectsResult(

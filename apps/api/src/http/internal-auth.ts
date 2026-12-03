@@ -114,6 +114,8 @@ export async function requireInternalKey(
                       ? 'issue.transition'
                       : 'issue.transition.assigned'
                     : 'issue.create'
+              : route.startsWith('/guidance/') && route.endsWith('/proposals')
+                ? 'guidance.propose'
               : route.startsWith('/delivery/') && req.method === 'GET'
                 ? route.startsWith('/delivery/executions/') ||
                   route.startsWith('/delivery/agent-sessions/')
@@ -193,7 +195,15 @@ export async function requireInternalKey(
         res,
         decision.reason === 'forbidden'
           ? 'projects/forbidden'
-          : 'projects/unauthorized'
+          : 'projects/unauthorized',
+        decision.reason === 'forbidden' &&
+          route.startsWith('/guidance/') &&
+          route.endsWith('/proposals')
+          ? {
+              message:
+                'This credential cannot propose a guidance revision. It needs the guidance.draft scope (service credentials) or the guidance.propose capability (agent credentials). An owner grants guidance.draft to the service app in the organization settings, or issues the agent a credential with guidance.propose.',
+            }
+          : undefined
       )
     res.locals.projectsAuth = {
       userId: decision.principal.operator?.userId ?? null,
