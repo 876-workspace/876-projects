@@ -1,3 +1,6 @@
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { HARNESS_LAUNCH_PROFILES } from '@876/projects/ai-catalog/seed'
 
@@ -10,7 +13,15 @@ import {
   forwardCodexMcpEnv,
   type DelegationSpec,
   injectWorkerPrompt,
+  leanClaudeSettings,
 } from './command.js'
+
+const claudeConfigDir = mkdtempSync(join(tmpdir(), 'claude-config-'))
+writeFileSync(
+  join(claudeConfigDir, 'settings.json'),
+  JSON.stringify({ enabledPlugins: { 'a@x': true, 'b@y': true } })
+)
+const leanSettings = leanClaudeSettings(claudeConfigDir)
 
 const commands: [HarnessId, string[]][] = [
   ['claude', ['claude', '-p', 'Fix auth']],
@@ -302,7 +313,8 @@ describe('structured delegation commands', () => {
           effort: 'low',
           access: 'trusted',
         }),
-        'work'
+        'work',
+        { claudeConfigDir }
       )
     ).toEqual([
       'claude',
@@ -315,6 +327,8 @@ describe('structured delegation commands', () => {
       '--output-format',
       'stream-json',
       '--verbose',
+      '--settings',
+      leanSettings,
       'work',
     ])
   })
@@ -322,6 +336,7 @@ describe('structured delegation commands', () => {
   it('adds Claude stream flags and a single --session-id when provided', () => {
     const command = buildDelegatedHarnessCommand(spec({ harness: 'claude' }), 'work', {
       nativeSessionId: '11111111-1111-4111-8111-111111111111',
+      claudeConfigDir,
     })
     expect(command).toEqual([
       'claude',
@@ -331,6 +346,8 @@ describe('structured delegation commands', () => {
       '--verbose',
       '--session-id',
       '11111111-1111-4111-8111-111111111111',
+      '--settings',
+      leanSettings,
       'work',
     ])
     expect(command.filter((arg) => arg === '--session-id')).toHaveLength(1)
@@ -340,6 +357,7 @@ describe('structured delegation commands', () => {
     const command = buildDelegatedHarnessCommand(spec({ harness: 'claude' }), 'work', {
       nativeSessionId: '11111111-1111-4111-8111-111111111111',
       args: ['--output-format', 'text'],
+      claudeConfigDir,
     })
     expect(command.filter((arg) => arg === '--output-format')).toHaveLength(1)
     expect(command).toContain('text')
@@ -350,10 +368,32 @@ describe('structured delegation commands', () => {
       '--verbose',
       '--session-id',
       '11111111-1111-4111-8111-111111111111',
+      '--settings',
+      leanSettings,
       '--output-format',
       'text',
       'work',
     ])
+  })
+
+  it('builds lean Claude settings from the config dir', () => {
+    expect(JSON.parse(leanSettings)).toEqual({
+      enabledPlugins: { 'a@x': false, 'b@y': false },
+      autoMemoryEnabled: false,
+      claudeMdExcludes: [join(claudeConfigDir, 'CLAUDE.md')],
+    })
+    expect(JSON.parse(leanClaudeSettings('/nonexistent-dir')).enabledPlugins).toEqual({})
+  })
+
+  it('keeps a caller --settings and leaves other harnesses alone', () => {
+    const own = buildDelegatedHarnessCommand(spec({ harness: 'claude' }), 'work', {
+      args: ['--settings', '{}'],
+      claudeConfigDir,
+    })
+    expect(own.filter((arg) => arg === '--settings')).toHaveLength(1)
+    expect(
+      buildDelegatedHarnessCommand(spec({ harness: 'codex' }), 'work')
+    ).not.toContain('--settings')
   })
 
   it('adds --json for Codex and ignores nativeSessionId when unsupported', () => {

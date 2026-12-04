@@ -15,3 +15,13 @@ Issue status is live: an Issue moves to In progress (`in-progress`) when a worke
 
 Write each worker a Brief that names its scope, the files it may touch and the checks it must
 run. Workers never commit or push; the orchestrator reviews the full diff before committing.
+
+## Write Briefs the worker can act on alone
+
+- A Brief is self-contained: quote the few rules, Decisions and facts the worker needs, and name
+  exact files and functions. Never tell a worker to read another Brief, a whole report, the plan or
+  every Decision.
+- Never ask a worker to open generated contracts (for example `apps/billing-api/contracts/v1/openapi.json`);
+  name the package script that regenerates them.
+- A sub-agent or worker prompt is only the Brief pointer.
+- Verification and documentation Briefs run at low effort; implementation Briefs at medium.
