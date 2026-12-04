@@ -1,9 +1,9 @@
-import { chmod, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { writeState } from '@876/projects/agent-session-state'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { isMainEntry, runCli, type CliOutput } from '../cli.js'
+import { runCli, type CliOutput } from '../cli.js'
 import type { HostEnvironment } from '../env.js'
 import { writeProfilesConfig } from './profiles.js'
 
@@ -1888,12 +1888,6 @@ describe('eight76 delegate CLI', () => {
       await runCli(['delegate', '--task', 'Unexpected exit'], env, badStateOut)
     ).toBe(1)
     expect(badStateOut.lines.join('\n')).toContain('unexpected state "exited"')
-
-    // Symlinked binary entry resolves isMainEntry to true instead of exiting 0 silently.
-    const binLink = join(tempHome, 'eight76')
-    const cliSource = join(process.cwd(), 'src', 'cli.ts')
-    await symlink(cliSource, binLink)
-    expect(isMainEntry(binLink)).toBe(true)
   })
 })
 

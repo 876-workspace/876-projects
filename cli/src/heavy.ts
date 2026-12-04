@@ -25,23 +25,22 @@ import type { FleetStatus } from '@876/projects'
 import { processStartTime, resolveAncestorEntry } from '@876/projects/agent-lineage'
 import type { HostEnvironment } from './env.js'
 import type { CliOutput } from './cli.js'
-import { resolveVerificationApi, type HeavyVerificationApi } from './daemon/api.js'
+import type { HeavyVerificationApi } from './daemon/api.js'
 import {
   computeVerificationFingerprint,
   type VerificationFingerprintResult,
 } from './daemon/fingerprint.js'
-import { machineConfig, machineId } from './daemon/machine.js'
-import { managedCommand, terminateGroup, settleManagedGroup } from './daemon/processes.js'
-import { isHolderAlive, readLocalHeavyCheck } from './daemon/proc-scan.js'
-import { OperationLease, resolveLockHttp } from './daemon/operation-lock.js'
-import { MEMORY_PRESSURE_LIMIT, memoryReserveMb } from './daemon/queue.js'
+import { MEMORY_PRESSURE_LIMIT, memoryReserveMb } from './daemon/memory-limits.js'
+import type { OperationLease } from './daemon/operation-lock.js'
+import { isHolderAlive } from './daemon/proc-stat.js'
+import type { readLocalHeavyCheck } from './daemon/proc-scan.js'
 import {
   HEAVY_KEY_PATTERN,
-  inspectLocalRepoCommit,
   parseRemoteHeavyCommand,
-} from './daemon/remote-job.js'
+} from './daemon/remote-command.js'
+import type { inspectLocalRepoCommit } from './daemon/remote-job.js'
 import { formatElapsedAge, formatHostBusyBlock } from './guard/busy.js'
-import { commandHeavyStats } from './heavy-stats.js'
+import type { commandHeavyStats } from './heavy-stats.js'
 
 const CLASSES: HeavyClass[] = ['check', 'test', 'build', 'install', 'deploy', 'migrate']
 const REMOTE_CLASSES: RemoteHeavyJobClass[] = ['check', 'test', 'build']
@@ -69,6 +68,7 @@ export type VerifyLevel = (typeof VERIFY_LEVELS)[number]
 export const MAX_VERIFY_OUTPUT_BYTES = 65_536
 const ANSI_ESCAPE_PATTERN = /\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~]|\][^\x07\x1B]*(?:\x07|\x1B\\))/g
 const QUEUE_STATUS_TIMEOUT_MS = 10_000
+const FLEET_READ_TIMEOUT_MS = 8_000
 /** A queued `eight76 heavy` prints why it still waits at least this often. */
 export const HEAVY_WAIT_REPORT_MS = 60_000
 const QUEUE_STATUS_BACKOFF_MS = 500
@@ -82,6 +82,22 @@ function isTransientStatusError(error: unknown): boolean {
 }
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/*
+ * A queued job waits inside this process, so a static import here costs memory
+ * for the whole wait. The API client, the queue, process control and the
+ * machine config load only on the paths that use them, never while waiting.
+ */
+const loadMachine = () => import('./daemon/machine.js')
+const loadOperationLock = () => import('./daemon/operation-lock.js')
+
+async function readThisMachineId(homeDir: string): Promise<string> {
+  return (await loadMachine()).machineId(homeDir)
+}
+
+async function resolveHttp(homeDir: string): Promise<DaemonHttpApi | null> {
+  return (await loadOperationLock()).resolveLockHttp(homeDir)
+}
 
 export type VerifyOutputCapture = {
   outputDigest: string
@@ -433,6 +449,7 @@ export async function runHeavyCommand(command: string[], options: {
   stderrStream?: Pick<NodeJS.WriteStream, 'write'>
   onOutputCapture?: (capture: VerifyOutputCapture) => void
 }) {
+  const { managedCommand, terminateGroup, settleManagedGroup } = await import('./daemon/processes.js')
   const [file, ...args] = managedCommand(command)
   const capturing = Boolean(options.captureOutput)
   const child = spawn(file!, args, {
@@ -613,11 +630,13 @@ async function resolveVerifyTarget(
 ): Promise<VerifyTarget | null> {
   if (!verifyExecId) return null
   try {
-    const api = dependencies.verificationApi ?? (await resolveVerificationApi(env.homeDir))
+    const api =
+      dependencies.verificationApi ??
+      (await (await import('./daemon/api.js')).resolveVerificationApi(env.homeDir))
     if (!api) return null
     const [runId, resolvedMachineId] = await Promise.all([
       api.resolveRunId(verifyExecId),
-      (dependencies.machineId ?? machineId)(env.homeDir).catch(() => null),
+      (dependencies.machineId ?? readThisMachineId)(env.homeDir).catch(() => null),
     ])
     if (!runId) return null
     return { api, runId, machineId: resolvedMachineId, executionId: verifyExecId }
@@ -832,7 +851,7 @@ async function commandHeavyCheck(
       ...(parsed.memoryMb !== undefined ? { costMb: parsed.memoryMb } : {}),
     })
   } catch {
-    const localCheck = dependencies.localCheck ?? readLocalHeavyCheck
+    const localCheck = dependencies.localCheck ?? (await import('./daemon/proc-scan.js')).readLocalHeavyCheck
     result = await localCheck({
       homeDir: env.homeDir,
       ...(parsed.jobClass ? { jobClass: parsed.jobClass } : {}),
@@ -876,11 +895,11 @@ async function otherMachineNotes(
   if (!result.queued.some((job) => REMOTE_CLASSES.includes(job.jobClass as RemoteHeavyJobClass)))
     return notes
   try {
-    const http = dependencies.http ?? (await resolveLockHttp(env.homeDir))
+    const http = dependencies.http ?? (await resolveHttp(env.homeDir))
     if (!http) return notes
     const fleet = await http.get<FleetStatus>('/delivery/fleet', AbortSignal.timeout(5_000))
     if (fleet.error || !fleet.data) return notes
-    const id = await (dependencies.machineId ?? machineId)(env.homeDir).catch(() => null)
+    const id = await (dependencies.machineId ?? readThisMachineId)(env.homeDir).catch(() => null)
     for (const job of result.queued) {
       const note = describeOtherMachines(fleet.data, job, { id, label: result.machine })
       if (note) notes.set(job.id, note)
@@ -889,6 +908,26 @@ async function otherMachineNotes(
     /* The suggestion is advice; the queue works without it. */
   }
   return notes
+}
+
+/**
+ * The same notes for a job that is still waiting. The daemon reads the fleet,
+ * so the waiting process never loads the API client.
+ */
+async function waitingNotes(
+  env: HostEnvironment,
+  client: DaemonClient,
+  dependencies: HeavyDependencies
+): Promise<Map<string, string>> {
+  const check = await client.call('heavy.check', {})
+  if (dependencies.http) return otherMachineNotes(env, check, dependencies)
+  const { fleet, machineId } = await client.call('heavy.fleet', {}, FLEET_READ_TIMEOUT_MS)
+  if (!fleet) return new Map()
+  return otherMachineNotes(env, check, {
+    ...dependencies,
+    http: { get: async () => ({ data: fleet, error: null }) } as unknown as DaemonHttpApi,
+    machineId: async () => machineId,
+  })
 }
 
 async function commandHeavyQueue(
@@ -983,7 +1022,9 @@ async function commandHeavyRemote(
 ): Promise<number> {
   let repo: Awaited<ReturnType<typeof inspectLocalRepoCommit>>
   try {
-    repo = await (dependencies.inspectRepo ?? inspectLocalRepoCommit)(
+    const inspect =
+      dependencies.inspectRepo ?? (await import('./daemon/remote-job.js')).inspectLocalRepoCommit
+    repo = await inspect(
       dependencies.cwd ?? process.cwd(),
       parsed.commit
     )
@@ -992,7 +1033,7 @@ async function commandHeavyRemote(
     return 1
   }
 
-  const http = dependencies.http ?? (await resolveLockHttp(env.homeDir))
+  const http = dependencies.http ?? (await resolveHttp(env.homeDir))
   if (!http) {
     out.log('Remote heavy jobs require Projects credentials.')
     return 1
@@ -1129,7 +1170,8 @@ export async function commandHeavy(env: HostEnvironment, out: CliOutput, args: s
   try { parsed = parseHeavyArgs(args) }
   catch (error) { out.log((error as Error).message); return 1 }
   if (parsed.mode === 'stats') {
-    return (dependencies.stats ?? commandHeavyStats)(env, out, parsed.args)
+    const stats = dependencies.stats ?? (await import('./heavy-stats.js')).commandHeavyStats
+    return stats(env, out, parsed.args)
   }
   if (parsed.mode === 'check') {
     return commandHeavyCheck(env, out, parsed, dependencies)
@@ -1160,9 +1202,9 @@ export async function commandHeavy(env: HostEnvironment, out: CliOutput, args: s
     }
   }
 
-  const verifyTarget = parsed.verify
-    ? await resolveVerifyTarget(env, verifyExecId, dependencies)
-    : null
+  // Resolved once the wait is over: it loads the API client.
+  const resolveTarget = async () =>
+    parsed.verify ? resolveVerifyTarget(env, verifyExecId, dependencies) : null
 
   try {
     if (process.env.PROJECTS_DAEMON === 'off' && !dependencies.client) throw new Error('disabled')
@@ -1176,7 +1218,7 @@ export async function commandHeavy(env: HostEnvironment, out: CliOutput, args: s
       out,
       dependencies,
       fpResult,
-      verifyTarget,
+      verifyTarget: await resolveTarget(),
     })
     return executed.exitCode
   }
@@ -1198,7 +1240,8 @@ export async function commandHeavy(env: HostEnvironment, out: CliOutput, args: s
   }) => {
     const machine =
       status.machine ??
-      (await machineConfig(env.homeDir)
+      (await loadMachine()
+        .then(({ machineConfig }) => machineConfig(env.homeDir))
         .then((cfg) => cfg.label)
         .catch(() => hostname()))
     const holder = status.holder
@@ -1227,10 +1270,7 @@ export async function commandHeavy(env: HostEnvironment, out: CliOutput, args: s
   // Not awaited: a slow fleet read must never delay admission.
   const reportOtherMachines = async () => {
     if (!REMOTE_CLASSES.includes(parsed.jobClass as RemoteHeavyJobClass)) return
-    const http = dependencies.http ?? (await resolveLockHttp(env.homeDir))
-    if (!http) return
-    const check = await client.call('heavy.check', {})
-    const note = (await otherMachineNotes(env, check, { ...dependencies, http })).get(id!)
+    const note = (await waitingNotes(env, client, dependencies)).get(id!)
     if (note && stillQueued) out.log(`${parsed.key} ${note}`)
   }
   const noteOtherMachines = () => {
@@ -1358,7 +1398,7 @@ export async function commandHeavy(env: HostEnvironment, out: CliOutput, args: s
         const recorded = await createCouldNotRunVerification({
           verify: parsed.verify,
           command: parsed.command,
-          verifyTarget,
+          verifyTarget: await resolveTarget(),
           fpResult,
           startedAtMs: waitStartedAt,
           reason: detail,
@@ -1371,13 +1411,14 @@ export async function commandHeavy(env: HostEnvironment, out: CliOutput, args: s
     out.log(`Admitted ${parsed.key}`)
     if (parsed.lock) {
       if (!executionId) { out.log('An operation lock requires a current Execution.'); return 75 }
-      const http = await resolveLockHttp(env.homeDir)
+      const http = await resolveHttp(env.homeDir)
       if (!http) { out.log('Operation lock unavailable: no Projects credentials.'); return 75 }
-      const acquired = await OperationLease.acquire(http, { scope: parsed.lock, holderExecutionId: executionId,
-        machineId: await machineId(env.homeDir), ttlSeconds: 90 })
+      const acquired = await (await loadOperationLock()).OperationLease.acquire(http, { scope: parsed.lock, holderExecutionId: executionId,
+        machineId: await readThisMachineId(env.homeDir), ttlSeconds: 90 })
       if (acquired.error) { out.log(`Operation lock refused: ${acquired.error.code}`); return 75 }
       lease = acquired.data!
     }
+    const verifyTarget = await resolveTarget()
     // The owner is the command wrapper; descendants inherit its OOM score.
     const executed = await executeCheckedCommand({
       run,

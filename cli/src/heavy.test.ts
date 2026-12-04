@@ -1417,4 +1417,26 @@ describe('heavy queue on other machines (PROJ-249)', () => {
     })
     expect(out.log).toHaveBeenCalledWith('web:typecheck could run now on box-b')
   })
+
+  it('asks the daemon for the fleet while waiting and starts nothing until admitted', async () => {
+    const run = vi.fn(async () => 0)
+    let polls = 0
+    const call = vi.fn(async (method: string) => {
+      if (method === 'heavy.enqueue') return { id: 'job', state: 'queued', reason: 'waiting' }
+      if (method === 'heavy.check') return check
+      if (method === 'heavy.fleet') return { fleet: { machines: [machine('b', 'box-b')] }, machineId: 'own' }
+      if (method === 'heavy.status') {
+        expect(run).not.toHaveBeenCalled()
+        return ++polls < 2 ? { id: 'job', state: 'queued', reason: 'waiting' } : { id: 'job', state: 'admitted' }
+      }
+      if (method === 'heavy.started') return { accepted: true }
+      return {}
+    })
+    const out = { log: vi.fn() }
+    expect(await commandHeavy(env, out, ['--class', 'check', '--key', 'web:typecheck', '--', 'node'], {
+      client: { call } as unknown as DaemonClient, run,
+    })).toBe(0)
+    expect(out.log).toHaveBeenCalledWith('web:typecheck could run now on box-b')
+    expect(run).toHaveBeenCalledOnce()
+  })
 })

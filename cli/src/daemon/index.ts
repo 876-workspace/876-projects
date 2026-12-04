@@ -8,7 +8,9 @@ import {
   DAEMON_PROTOCOL,
 } from '@876/projects/agent-daemon'
 
+import type { FleetStatus } from '@876/projects'
 import { cliClientIdentity } from '../version.js'
+import { resolveLockHttp } from './operation-lock.js'
 import { guardBinDir, installGuardBin } from './guard-bin.js'
 import { hostEnvironmentFromProcess } from '../env.js'
 import { createUsageDependencies } from './usage-preflight.js'
@@ -889,6 +891,14 @@ export async function runDaemon(
         params.verifyResult
       )
       return { released: true }
+    },
+    'heavy.fleet': async () => {
+      const http = await resolveLockHttp(options.homeDir, options.env)
+      const read = await http?.get<FleetStatus>(
+        '/delivery/fleet',
+        AbortSignal.timeout(5_000)
+      )
+      return { fleet: read?.data ?? null, machineId: id }
     },
     'heavy.check': async (params) => {
       if (
