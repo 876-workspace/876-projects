@@ -35,3 +35,10 @@ Run, and record each command and result in the report:
 
 The completed code and tests, and the report: each Requirement of Brief 01 with done or not done, changed
 files, and every check with its result.
+
+## Environment
+
+- node is not on PATH in some shells. Prefix commands with
+  `export PATH=/root/.local/share/fnm/node-versions/v22.23.2/installation/bin:$PATH;`.
+- If the 876-projects MCP tools are unavailable, skip steps that need them and say so in the report.
+- Judge each typecheck by its own exit code; never read `$?` after piping into `tail`.

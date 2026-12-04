@@ -14,6 +14,19 @@ fi
 repo="${PROJECTS_REPO_DIR:-$recorded}"
 entry="$repo/cli/dist/cli.js"
 
+# A harness started without a shell profile has no fnm on PATH: use the fnm
+# default, then the newest fnm install, then /usr/local/bin.
+if ! command -v node >/dev/null 2>&1; then
+  fnm_root="${HOME:-}/.local/share/fnm"
+  newest="$(printf '%s\n' "$fnm_root"/node-versions/*/installation/bin | sort -V | tail -n 1)"
+  for dir in "$fnm_root/aliases/default/bin" "$newest" /usr/local/bin; do
+    if [[ -x "$dir/node" ]]; then
+      export PATH="$dir:$PATH"
+      break
+    fi
+  done
+fi
+
 if [[ "${1:-}" == hook ]]; then
   # A missing build or a slow API must never block the harness: fail open.
   [[ -f "$entry" ]] || exit 0
