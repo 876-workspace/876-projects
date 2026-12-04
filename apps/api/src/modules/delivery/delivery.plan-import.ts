@@ -504,6 +504,7 @@ export async function importPlanningFolder(
   input: PlanImportInput & {
     expectRunId?: string
     expectPlanId?: string | null
+    createdByUserId?: string | null
     /**
      * The server-verified person behind the request. Missing or null means
      * "not a person" (fail closed): under a `human` approval policy an
@@ -1188,6 +1189,7 @@ export async function importPlanningFolder(
           deliveryService.createRun(organizationId, issueId, {
             title: parsed.plan.title,
             sourceRef: runSourceRef,
+            createdByUserId: input.createdByUserId,
             ...(planId ? { planId } : {}),
             ...(planRevisionId ? { planRevisionId } : {}),
             executionPattern: 'orchestrated',

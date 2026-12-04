@@ -223,7 +223,7 @@ const tx = {
   issueEvent: { create: vi.fn() },
   workflowState: { findFirst: vi.fn() },
   workItemType: { findFirst: vi.fn() },
-  run: { update: vi.fn() },
+  run: { update: vi.fn(), updateMany: vi.fn() },
   issueClaim: { updateMany: vi.fn() },
   execution: { update: vi.fn() },
   machine: { findMany: vi.fn(), findUnique: vi.fn() },
@@ -806,6 +806,8 @@ describe('agent sessions', () => {
     await service.start(
       'org',
       { projectKey: 'PRJ', title: 'Build API' },
+      null,
+      undefined,
       'usr_launcher'
     )
     expect(mocks.run).toHaveBeenCalledWith(
@@ -813,6 +815,49 @@ describe('agent sessions', () => {
       tx
     )
   })
+  it.each([null, 'usr_original'])(
+    'keeps the first creator when two sessions join a Run with creator %s',
+    async (priorCreator) => {
+      const run = {
+        id: 'run',
+        status: 'implementing',
+        startedAt: timestamp,
+        createdByUserId: priorCreator,
+      }
+      mocks.findOpenRunByIssue.mockResolvedValue(run)
+      const writtenUsers: string[] = []
+      tx.run.updateMany.mockImplementation(async ({ where, data }) => {
+        if (where.createdByUserId !== run.createdByUserId) return { count: 0 }
+        run.createdByUserId = data.createdByUserId
+        writtenUsers.push(data.createdByUserId)
+        return { count: 1 }
+      })
+
+      for (const creator of ['usr_first', 'usr_second']) {
+        const started = await service.start(
+          'org',
+          { issueKey: 'PRJ-215', title: 'Build API', join: true },
+          null,
+          undefined,
+          creator
+        )
+        expect(started.error).toBeNull()
+        expect(started.data?.session.runId).toBe(run.id)
+        expect(tx.run.updateMany).toHaveBeenCalledWith({
+          where: {
+            tenantId: 'tenant',
+            id: run.id,
+            createdByUserId: null,
+            status: { notIn: expect.arrayContaining(['completed', 'canceled', 'failed']) },
+          },
+          data: { createdByUserId: creator },
+        })
+      }
+      expect(mocks.run).not.toHaveBeenCalled()
+      expect(writtenUsers).toEqual(priorCreator === null ? ['usr_first'] : [])
+      expect(run.createdByUserId).toBe(priorCreator ?? 'usr_first')
+    }
+  )
   it('root start under a Goal creates a new issue, numbered run, execution and assigned tasks in one transaction', async () => {
     vi.stubEnv('PROJECTS_PUBLIC_URL', 'https://projects.example.test/')
     const result = await service.start('org', {
@@ -2776,9 +2821,13 @@ describe('moving a no-Issue bucket session to a real Issue (PROJ-243)', () => {
         'org',
         'orch-claim',
         'PROJ-300',
-        'usr_1'
+        'usr_1',
+        'usr_launcher'
       )
     ).toBe(true)
+    expect(tx.run.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { createdByUserId: 'usr_launcher' } })
+    )
     const claims = await import('../issue-claims/index.js')
     expect(claims.releaseForExecutions).toHaveBeenCalledWith(
       tx,
@@ -2856,7 +2905,11 @@ describe('moving a no-Issue bucket session to a real Issue (PROJ-243)', () => {
         title: 'Fix session rebinding',
         stage: 'planning',
       },
-      { actorUserId: 'usr_1', canWriteProject: async () => true }
+      {
+        actorUserId: 'usr_1',
+        createdByUserId: 'usr_launcher',
+        canWriteProject: async () => true,
+      }
     )
     expect(moved.error).toBeNull()
     expect(moved.data?.id).toBe('orch-bucket')
@@ -2865,6 +2918,9 @@ describe('moving a no-Issue bucket session to a real Issue (PROJ-243)', () => {
     expect(moved.data?.issueId).toBe('issue-proj-243')
     expect(moved.data?.issueKey).toBe('PROJ-243')
     expect(moved.data?.unplanned).toBeUndefined()
+    expect(tx.run.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { createdByUserId: 'usr_launcher' } })
+    )
 
     expect(tx.runTask.updateMany).toHaveBeenCalledWith({
       where: expect.objectContaining({

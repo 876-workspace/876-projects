@@ -1,5 +1,6 @@
 import { agentSessionActivity } from '../modules/agent-sessions/agent-session.activity.js'
 import type { NextFunction, Request, RequestHandler, Response } from 'express'
+import { findExecutionRunCreator } from '../modules/delivery/delivery.repository.js'
 
 import { SessionIdentityUnavailable } from '../platform/identity-unavailable.js'
 import { providers } from '../providers/index.js'
@@ -56,6 +57,21 @@ export function getActorUserId(req: Request, res: Response): string | null {
   if (res.locals.projectsAuth?.role !== 'service') return null
   const attested = req.header('x-actor-user-id')?.trim()
   return attested || null
+}
+
+export async function resolveRunCreatorUserId(
+  req: Request,
+  res: Response
+): Promise<string | null> {
+  const actor = getActorUserId(req, res)
+  if (actor !== null) return actor
+
+  const { organizationId } = req.params
+  const delegated = res.locals.projectsDelegation as
+    | { executionId: string }
+    | undefined
+  if (!delegated || typeof organizationId !== 'string') return null
+  return findExecutionRunCreator(organizationId, delegated.executionId)
 }
 
 function readBearerToken(req: Request): string | null {

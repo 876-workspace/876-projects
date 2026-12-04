@@ -1,8 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
 
-vi.mock('../../db/index.js', () => ({ prisma: {} }))
+const countGoals = vi.hoisted(() => vi.fn())
+vi.mock('../../db/index.js', () => ({
+  prisma: { goal: { count: countGoals } },
+}))
 
 import {
+  countOpenGoals,
   executionMetricSql,
   issueMetricSql,
   projectWhere,
@@ -23,6 +27,46 @@ const base: CalcInput = {
 const window = { from: 1_000, to: 2_000 }
 
 const text = (sql: { sql: string }) => sql.sql.replace(/\s+/g, ' ')
+
+describe('open Goal access', () => {
+  it('returns zero for a Project outside the caller’s readable Projects', async () => {
+    const result = await countOpenGoals({
+      ...base,
+      scope: { type: 'project', id: 'prj_private' },
+      access: {
+        projectIds: ['prj_public'],
+        allowShared: false,
+        teamIds: undefined,
+      },
+    })
+
+    expect(result).toEqual({ value: 0, series: null, breakdown: null })
+    expect(countGoals).not.toHaveBeenCalled()
+  })
+
+  it('counts open Goals in a Project the restricted caller can read', async () => {
+    countGoals.mockResolvedValueOnce(3)
+    const result = await countOpenGoals({
+      ...base,
+      scope: { type: 'project', id: 'prj_public' },
+      access: {
+        projectIds: ['prj_public'],
+        allowShared: false,
+        teamIds: undefined,
+      },
+    })
+
+    expect(result).toEqual({ value: 3, series: null, breakdown: null })
+    expect(countGoals).toHaveBeenCalledWith({
+      where: {
+        tenantId: 'ten_1',
+        deletedAt: null,
+        status: 'open',
+        projectId: 'prj_public',
+      },
+    })
+  })
+})
 
 describe('issue metric SQL', () => {
   it('counts non-deleted open Issues by workflow category, never by status key', () => {

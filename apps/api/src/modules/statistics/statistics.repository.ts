@@ -443,6 +443,13 @@ export async function countProjects(
 /* --------------------------------- Goals --------------------------------- */
 
 export async function countOpenGoals(input: CalcInput): Promise<CalcResult> {
+  if (
+    input.scope.type === 'project' &&
+    input.access &&
+    !input.access.projectIds.includes(input.scope.id)
+  )
+    return { value: 0, series: null, breakdown: null }
+
   const value = await prisma.goal.count({
     where: {
       tenantId: input.tenantId,

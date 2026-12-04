@@ -20,6 +20,7 @@ import {
   getActorUserId,
   getSessionPrincipal,
   getSessionUserId,
+  resolveRunCreatorUserId,
 } from '../../http/session-auth.js'
 
 import {
@@ -332,12 +333,11 @@ export async function listRuns(req: Request, res: Response) {
 export async function createRun(req: Request, res: Response) {
   const params = issueRunsParamsSchema.parse(req.params)
   const parsed = createRunBodySchema.parse(req.body)
-  const callerUserId = getActorUserId(req, res)
+  const createdByUserId =
+    parsed.createdByUserId ?? (await resolveRunCreatorUserId(req, res))
   const result = await service.createRun(params.organizationId, params.issueRef, {
     ...parsed,
-    ...(parsed.createdByUserId === undefined && callerUserId
-      ? { createdByUserId: callerUserId }
-      : {}),
+    createdByUserId,
   })
   if (result.error !== null) return sendProjectsResult(res, result)
   return sendProjectsResult(
@@ -1141,6 +1141,7 @@ export async function importPlan(req: Request, res: Response) {
     await importPlanningFolder(params.organizationId, params.projectId, {
       ...body,
       verifiedPersonId: agentCaller(req, res) ? null : getSessionUserId(res),
+      createdByUserId: await resolveRunCreatorUserId(req, res),
     })
   )
 }
@@ -1666,7 +1667,8 @@ export async function createDelegation(req: Request, res: Response) {
       params.organizationId,
       body,
       callerPrincipal,
-      getActorUserId(req, res)
+      getActorUserId(req, res),
+      await resolveRunCreatorUserId(req, res)
     ),
     201
   )
