@@ -9,7 +9,11 @@ import type {
   UsageAccountLimits,
   UsageLimitReading,
 } from '@876/projects/contracts'
-import { currentUsageReadings, usageReadingAge } from '@876/projects/usage-ledger'
+import {
+  currentUsageReadings,
+  usageReadingAge,
+  type UsageUnreadableReason,
+} from '@876/projects/usage-ledger'
 import {
   fromDbUnixSeconds,
   nullableFromDbUnixSeconds,
@@ -35,6 +39,9 @@ export type QuotaSnapshotRow = {
   confidence?: string | null
   resetsAt: bigint | number | null
   observedAt: bigint | number
+  receivedAt?: bigint | number | null
+  unreadableReason?: string | null
+  unreadableAt?: bigint | number | null
   observedOnMachineId: string | null
 }
 
@@ -47,7 +54,10 @@ export function toUsageLimitReading(
   return {
     harnessKey: row.harnessKey,
     accountRef: row.accountRef,
-    bucket: row.bucket,
+    bucket:
+      row.harnessKey === 'agy' && row.bucket === 'argon'
+        ? 'gemini'
+        : row.bucket,
     windowKind: row.windowKind,
     windowMinutes: row.windowMinutes,
     scope: row.scope ?? 'account',
@@ -64,6 +74,15 @@ export function toUsageLimitReading(
     resetsAt,
     resetsIn: resetsAt === null ? null : Math.max(0, resetsAt - now),
     observedAt: fromDbUnixSeconds(row.observedAt),
+    ...(row.receivedAt != null
+      ? { receivedAt: fromDbUnixSeconds(row.receivedAt) }
+      : {}),
+    ...(row.unreadableReason && row.unreadableAt != null
+      ? {
+          unreadableReason: row.unreadableReason as UsageUnreadableReason,
+          unreadableAt: fromDbUnixSeconds(row.unreadableAt),
+        }
+      : {}),
     observedOnMachineId: row.observedOnMachineId ?? null,
   }
 }
@@ -74,7 +93,9 @@ export function isWindowExhausted(
 ): boolean {
   return (
     reading.state === 'exhausted' &&
-    (reading.resetsAt === null ? !usageReadingAge(reading.observedAt, now).stale : reading.resetsAt > now)
+    (reading.resetsAt === null
+      ? !usageReadingAge(reading.observedAt, now).stale
+      : reading.resetsAt > now)
   )
 }
 
@@ -135,8 +156,11 @@ function dedupeSnapshotsByWindow(
     const reading = toUsageLimitReading(snap, now)
     const key = `${reading.harnessKey}\0${reading.accountRef}\0${reading.bucket}\0${reading.windowKind}\0${reading.scopeModel ?? ''}`
     const prev = latest.get(key)
-    if (!prev || reading.observedAt > prev.observedAt ||
-      (reading.observedAt === prev.observedAt && reading.cleared)) {
+    if (
+      !prev ||
+      reading.observedAt > prev.observedAt ||
+      (reading.observedAt === prev.observedAt && reading.cleared)
+    ) {
       latest.set(key, reading)
     }
   }
@@ -146,11 +170,13 @@ function dedupeSnapshotsByWindow(
 type AccountSummaryGroup = {
   accountRef: string
   label: string
+  displayName: string | null
   providerKey: string
   kind: AccountKind
   planLabel: string | null
   status: AccountStatus
   machines: string[]
+  installs: { machineId: string; harnessKey: string; configLocation: string }[]
   tightestWindow: UsageLimitReading | null
   suspendedModels: string[]
   stale: boolean
@@ -205,11 +231,16 @@ function computeNextAvailableAt(params: {
   return knownResets.length > 0 ? Math.min(...knownResets) : null
 }
 
+const ORPHAN_READING_MAX_AGE_SECONDS = 24 * 60 * 60
+
 function buildGroupedAccounts(params: {
   accounts: AccountWithInstancesRow[]
   snapshots: QuotaSnapshotRow[]
   suspendedRoutes?: AgentRouteHealth[]
   includeEmptyAccounts: boolean
+  includeDisabled?: boolean
+  /** Leaves out references that have readings but no account row and nothing recent. */
+  dropOrphanReadings?: boolean
   now: number
 }): AccountSummaryGroup[] {
   const accountByRef = new Map<string, AccountWithInstancesRow>()
@@ -225,7 +256,11 @@ function buildGroupedAccounts(params: {
   }
 
   const routesByRef = new Map<string, AgentRouteHealth[]>()
-  for (const route of params.suspendedRoutes ?? []) {
+  for (const original of params.suspendedRoutes ?? []) {
+    const route =
+      original.harnessKey === 'agy' && original.bucket === 'argon'
+        ? { ...original, bucket: 'gemini' }
+        : original
     if (route.status !== 'suspended' || !route.accountRef) continue
     const list = routesByRef.get(route.accountRef)
     if (list) list.push(route)
@@ -242,15 +277,30 @@ function buildGroupedAccounts(params: {
   const groups: AccountSummaryGroup[] = []
   for (const accountRef of refs) {
     const account = accountByRef.get(accountRef)
+    if (account?.status === 'disabled' && !params.includeDisabled) continue
     const windows = [...(windowsByRef.get(accountRef) ?? [])].sort((a, b) =>
       compareReadingsByTightness(a, b, params.now)
     )
-    const routes = (routesByRef.get(accountRef) ?? []).filter((route) =>
-      route.reason !== 'quota' || !windows.some((window) =>
-        window.harnessKey === route.harnessKey &&
-        (!route.bucket || window.bucket === route.bucket) &&
-        window.state === 'available' && window.observedAt > route.observedAt
+    if (
+      params.dropOrphanReadings &&
+      !account &&
+      windows.length > 0 &&
+      windows.every(
+        (window) =>
+          params.now - window.observedAt > ORPHAN_READING_MAX_AGE_SECONDS
       )
+    )
+      continue
+    const routes = (routesByRef.get(accountRef) ?? []).filter(
+      (route) =>
+        route.reason !== 'quota' ||
+        !windows.some(
+          (window) =>
+            window.harnessKey === route.harnessKey &&
+            (!route.bucket || window.bucket === route.bucket) &&
+            window.state === 'available' &&
+            window.observedAt > route.observedAt
+        )
     )
 
     const label = account?.label ?? accountRef
@@ -274,8 +324,8 @@ function buildGroupedAccounts(params: {
 
     const suspendedModels = [
       ...new Set(
-        routes.map((route) =>
-          route.model ?? (route.bucket ? `* (${route.bucket})` : '*')
+        routes.map(
+          (route) => route.model ?? (route.bucket ? `* (${route.bucket})` : '*')
         )
       ),
     ].sort()
@@ -299,9 +349,7 @@ function buildGroupedAccounts(params: {
     }
 
     const latestObservedAt =
-      windows.length > 0
-        ? Math.max(...windows.map((w) => w.observedAt))
-        : null
+      windows.length > 0 ? Math.max(...windows.map((w) => w.observedAt)) : null
     const stale =
       latestObservedAt === null
         ? kind !== 'api'
@@ -315,11 +363,19 @@ function buildGroupedAccounts(params: {
     groups.push({
       accountRef,
       label,
+      displayName: account?.displayName ?? null,
       providerKey,
       kind,
       planLabel: account?.planLabel ?? null,
       status,
       machines,
+      installs: (account?.instances ?? []).map(
+        ({ machineId, harnessKey, configLocation }) => ({
+          machineId,
+          harnessKey,
+          configLocation,
+        })
+      ),
       tightestWindow: windows[0] ?? null,
       suspendedModels,
       stale,
@@ -330,8 +386,7 @@ function buildGroupedAccounts(params: {
 
   return groups.sort(
     (a, b) =>
-      a.label.localeCompare(b.label) ||
-      a.accountRef.localeCompare(b.accountRef)
+      a.label.localeCompare(b.label) || a.accountRef.localeCompare(b.accountRef)
   )
 }
 
@@ -340,11 +395,13 @@ export function buildFleetAccounts(params: {
   accounts: AccountWithInstancesRow[]
   snapshots: QuotaSnapshotRow[]
   suspendedRoutes: AgentRouteHealth[]
+  includeDisabled?: boolean
   now: number
 }): FleetAccount[] {
   return buildGroupedAccounts({
     ...params,
     includeEmptyAccounts: true,
+    dropOrphanReadings: true,
   })
 }
 

@@ -139,7 +139,7 @@ export function createUsageDependencies(input: {
                 {
                   snapshots: rows
                     .slice(i, i + 50)
-                    .map((row) => ({
+                    .map(({ receivedAt: _receivedAt, ...row }) => ({
                       ...row,
                       observedOnMachineId: input.machineId,
                     })),

@@ -11,6 +11,7 @@ import {
   limitProvenanceSchema,
   limitStateSchema,
   usageLimitReadingSchema,
+  usageUnreadableReasonSchema,
 } from './usage-ledger.js'
 import {
   briefPhaseContextSchema,
@@ -7125,7 +7126,22 @@ export type RunFinalizeClientWorkItem = z.infer<
   typeof runFinalizeClientWorkItemSchema
 >
 
+/**
+ * A merge the orchestrator confirmed with its own GitHub CLI and clone. Used
+ * only when GitHub reconcile gives no pull request state.
+ */
+const runFinalizeMergeEvidenceSchema = z.strictObject({
+  prUrl: z.string().min(1).max(2000),
+  state: z.literal('merged'),
+  mergeCommitSha: z.string().regex(/^[0-9a-fA-F]{7,64}$/),
+  mergedAt: z.number().int().positive(),
+  source: z.literal('client-gh'),
+})
+
 export const runFinalizeInputSchema = z.strictObject({
+  mergeEvidence: runFinalizeMergeEvidenceSchema.nullable().optional(),
+  prTitle: z.string().max(2000).nullable().optional(),
+  prBody: z.string().max(100000).nullable().optional(),
   plan: z
     .strictObject({
       folder: z.string().min(1).max(200),
@@ -7276,6 +7292,9 @@ export const limitSnapshotInputSchema = z.strictObject({
   confidence: limitConfidenceSchema.default('medium'),
   resetsAt: z.number().int().nullable(),
   observedAt: z.number().int(),
+  /** Marks this reading as the last good one before a failed read. */
+  unreadableReason: usageUnreadableReasonSchema.optional(),
+  unreadableAt: z.number().int().optional(),
 })
 export type LimitSnapshotInput = z.input<typeof limitSnapshotInputSchema>
 

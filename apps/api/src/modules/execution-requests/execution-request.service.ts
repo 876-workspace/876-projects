@@ -4,8 +4,11 @@ import type {
   ClaimExecutionRequest,
   ClaimResult,
   ExecutionBoard,
+  ExecutionBoardClaim,
+  ExecutionBoardMachine,
   ExecutionBoardObservedProcess,
   ExecutionBoardOrchestrator,
+  ExecutionBoardRequest,
   ExecutionRequest,
   FinishExecutionRequest,
   MoveExecutionRequest,
@@ -13,12 +16,16 @@ import type {
   ReleaseExecutionRequest,
 } from '@876/projects/contracts'
 import { randomUUID } from 'node:crypto'
-import { Prisma, type RunDispatchItem } from '../../db/generated/prisma/client.js'
+import {
+  Prisma,
+  type RunDispatchItem,
+} from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import { getError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import {
   canSee,
+  redactPrivateMachine,
   type FleetViewer,
 } from '../delivery/delivery.fleet-access.js'
 import { ORPHAN_SILENCE_SECONDS } from '../delivery/delivery.execution-sweep.js'
@@ -37,6 +44,7 @@ import {
   decideClaim,
   exitState,
   HOLDING_STATES,
+  MEMORY_PRESSURE_LIMIT,
   REQUEST_EXPIRY_SECONDS,
   RESERVATION_LEASE_SECONDS,
   RUNNING_LEASE_SECONDS,
@@ -181,10 +189,7 @@ function isBoardMachineOnline(
   now: number
 ): boolean {
   const freshAt = latestTimestamp(machine.lastHeartbeatAt, machine.sampledAt)
-  return (
-    freshAt !== null &&
-    now - Number(freshAt) <= MACHINE_ONLINE_SECONDS
-  )
+  return freshAt !== null && now - Number(freshAt) <= MACHINE_ONLINE_SECONDS
 }
 
 type SerializeContext = {
@@ -224,7 +229,8 @@ async function serialize(
     return {
       item,
       runId: execution?.runId ?? item.runId,
-      issueId: execution?.assignedIssueId ?? execution?.run.issueId ?? item.issueId,
+      issueId:
+        execution?.assignedIssueId ?? execution?.run.issueId ?? item.issueId,
     }
   })
   const issueIds = [...new Set(resolved.map((entry) => entry.issueId))]
@@ -251,9 +257,7 @@ async function serialize(
       machineId !== null && (offlineMachines?.has(machineId) ?? false)
     const open = !(TERMINAL_STATES as readonly string[]).includes(item.state)
     const confirmedAlive =
-      !machineOffline &&
-      open &&
-      (aliveExecutionKeys?.has(item.taskId) ?? false)
+      !machineOffline && open && (aliveExecutionKeys?.has(item.taskId) ?? false)
     const lapsed =
       !confirmedAlive &&
       (HOLDING_STATES as readonly string[]).includes(item.state) &&
@@ -326,7 +330,8 @@ export async function postExecutionRequest(
     },
   })
   const runId = execution?.runId ?? run.id
-  const issueId = execution?.assignedIssueId ?? execution?.run.issueId ?? run.issueId
+  const issueId =
+    execution?.assignedIssueId ?? execution?.run.issueId ?? run.issueId
   const spec: RequestSpec = {
     after: input.after,
     join: input.join ?? false,
@@ -463,7 +468,9 @@ export async function claimExecutionRequest(
         occupancy: {
           holding: holding.length,
           unstartedMb: holding
-            .filter((row) => row.state === 'reserved' || row.state === 'starting')
+            .filter(
+              (row) => row.state === 'reserved' || row.state === 'starting'
+            )
             .reduce((sum, row) => sum + (row.memoryMb ?? 0), 0),
           observedMb,
         },
@@ -591,7 +598,12 @@ async function expireAndReconcile(
       expiresAt: { lte: BigInt(now) },
       ...(liveKeys.length > 0 ? { taskId: { notIn: liveKeys } } : {}),
     },
-    data: { state: 'expired', reasonCode: null, reasonDetail: null, updatedAt: BigInt(now) },
+    data: {
+      state: 'expired',
+      reasonCode: null,
+      reasonDetail: null,
+      updatedAt: BigInt(now),
+    },
   })
   // A lease nobody renewed stops counting as held until the machine says
   // what it is really running — unless another online machine already reports
@@ -675,7 +687,8 @@ async function expireAndReconcile(
         const alive =
           observed.executionIds.has(item.taskId) ||
           (binding !== undefined &&
-            (binding.machineId === null || binding.machineId === item.machineId) &&
+            (binding.machineId === null ||
+              binding.machineId === item.machineId) &&
             ((lastBeat !== null && lastBeat > freshCutoff) ||
               (binding.pid !== null && observed.pids.has(binding.pid))))
         if (alive) {
@@ -769,7 +782,9 @@ async function expireAndReconcile(
       }
       continue
     }
-    const attempt = await tx.runDispatchAttempt.findFirst({ where: attemptWhere })
+    const attempt = await tx.runDispatchAttempt.findFirst({
+      where: attemptWhere,
+    })
     const started = attempt?.workerPid != null || row.state === 'running'
     // The machine reports its real processes: a running request with no
     // process is gone; one that never started goes back in line.
@@ -787,7 +802,11 @@ async function expireAndReconcile(
       })
       await tx.runDispatchAttempt.updateMany({
         where: attemptWhere,
-        data: { status: 'machine-lost', finishedAt: BigInt(now), summary: 'machine lost' },
+        data: {
+          status: 'machine-lost',
+          finishedAt: BigInt(now),
+          summary: 'machine lost',
+        },
       })
     } else if (
       row.state === 'recovering' ||
@@ -806,7 +825,11 @@ async function expireAndReconcile(
       })
       await tx.runDispatchAttempt.updateMany({
         where: attemptWhere,
-        data: { status: 'machine-lost', finishedAt: BigInt(now), summary: 'reservation lapsed before the process started' },
+        data: {
+          status: 'machine-lost',
+          finishedAt: BigInt(now),
+          summary: 'reservation lapsed before the process started',
+        },
       })
     }
   }
@@ -905,7 +928,10 @@ export async function acknowledgeExecutionRequest(
   const item = await findOnMachine(tenantId, machineId, key)
   if (!item) return { acknowledged: false }
   const leaseExpiresAt = BigInt(
-    now + (input.phase === 'running' ? RUNNING_LEASE_SECONDS : RESERVATION_LEASE_SECONDS)
+    now +
+      (input.phase === 'running'
+        ? RUNNING_LEASE_SECONDS
+        : RESERVATION_LEASE_SECONDS)
   )
   const moved = await prisma.runDispatchItem.updateMany({
     where: {
@@ -961,7 +987,11 @@ export async function releaseExecutionRequest(
   if (moved.count === 0) return { released: false }
   await prisma.runDispatchAttempt.updateMany({
     where: { itemId: item.id, leaseId: input.leaseId },
-    data: { status: 'released', finishedAt: BigInt(now), summary: input.reasonDetail },
+    data: {
+      status: 'released',
+      finishedAt: BigInt(now),
+      summary: input.reasonDetail,
+    },
   })
   return { released: true }
 }
@@ -979,7 +1009,12 @@ export async function finishExecutionRequest(
   if ((TERMINAL_STATES as readonly string[]).includes(item.state))
     return { finished: true }
   const holding = (HOLDING_STATES as readonly string[]).includes(item.state)
-  if (holding && input.leaseId && item.leaseId && input.leaseId !== item.leaseId)
+  if (
+    holding &&
+    input.leaseId &&
+    item.leaseId &&
+    input.leaseId !== item.leaseId
+  )
     return { finished: false }
   const moved = await prisma.runDispatchItem.updateMany({
     where: { id: item.id, state: item.state },
@@ -994,7 +1029,11 @@ export async function finishExecutionRequest(
   })
   if (moved.count === 0) return { finished: false }
   await prisma.runDispatchAttempt.updateMany({
-    where: { itemId: item.id, attemptNumber: item.attemptCount, finishedAt: null },
+    where: {
+      itemId: item.id,
+      attemptNumber: item.attemptCount,
+      finishedAt: null,
+    },
     data: {
       status: input.exitClass,
       finishedAt: BigInt(now),
@@ -1026,10 +1065,16 @@ export async function cancelExecutionRequest(
     },
   })
   await prisma.runDispatchAttempt.updateMany({
-    where: { itemId: item.id, attemptNumber: item.attemptCount, finishedAt: null },
+    where: {
+      itemId: item.id,
+      attemptNumber: item.attemptCount,
+      finishedAt: null,
+    },
     data: { status: 'cancelled', finishedAt: BigInt(now) },
   })
-  const after = await prisma.runDispatchItem.findUniqueOrThrow({ where: { id: item.id } })
+  const after = await prisma.runDispatchItem.findUniqueOrThrow({
+    where: { id: item.id },
+  })
   return { data: (await serialize(tenantId, [after], now))[0]!, error: null }
 }
 
@@ -1055,7 +1100,8 @@ export async function moveExecutionRequest(
     return {
       data: null,
       error: getError('projects/invalid-request', {
-        message: 'The request has no such machine or account in its route list.',
+        message:
+          'The request has no such machine or account in its route list.',
       }),
     }
   const nextSpec = {
@@ -1073,11 +1119,81 @@ export async function moveExecutionRequest(
       updatedAt: BigInt(now),
     },
   })
-  const after = await prisma.runDispatchItem.findUniqueOrThrow({ where: { id: item.id } })
+  const after = await prisma.runDispatchItem.findUniqueOrThrow({
+    where: { id: item.id },
+  })
   return { data: (await serialize(tenantId, [after], now))[0]!, error: null }
 }
 
-/** Every open request by machine, as the viewer may see them. */
+/**
+ * Open execution requests owned by the viewer (personal queue).
+ * A named viewer sees only requests belonging to Runs they own; a service
+ * credential (`userId: null` or omitted) sees every open request in the tenant.
+ */
+export async function listExecutionRequests(
+  tenantId: string,
+  viewer: FleetViewer | undefined,
+  now: number
+): Promise<ExecutionRequest[]> {
+  const viewerUserId = viewer?.userId ?? null
+  const items = await prisma.runDispatchItem.findMany({
+    where: {
+      tenantId,
+      state: { notIn: [...TERMINAL_STATES] },
+      ...(viewerUserId !== null
+        ? { run: { createdByUserId: viewerUserId } }
+        : {}),
+    },
+    include: {
+      run: { select: { createdByUserId: true } },
+    },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+  })
+  const ownedItems =
+    viewerUserId !== null
+      ? items.filter((item) => {
+          const ownerUserId =
+            (item as { run?: { createdByUserId?: string | null } }).run
+              ?.createdByUserId ?? null
+          return ownerUserId === viewerUserId
+        })
+      : items
+  if (ownedItems.length === 0) return []
+  return serialize(tenantId, ownedItems, now)
+}
+
+/** Account refs are 64 characters; the board shows the first 12. */
+const BOARD_ACCOUNT_REF_LENGTH = 12
+
+/** The default worker cap the daemon uses unless machine.json sets `maxWorkers`: half the cores, 2 GB of RAM each. */
+function defaultWorkerCapFor(totalMb: number, cores: number): number {
+  const reserveMb = totalMb <= 4096 ? 768 : 1536
+  return Math.max(
+    1,
+    Math.min(Math.floor(cores / 2), Math.floor((totalMb - reserveMb) / 2048))
+  )
+}
+
+function boardRequest(
+  request: ExecutionRequest,
+  owners: ReadonlyMap<string, { userId: string | null; name: string | null }>
+): ExecutionBoardRequest {
+  const { leaseId: _leaseId, attemptNumber: _attemptNumber, ...rest } = request
+  const owner = owners.get(request.orchestratorId)
+  return {
+    ...rest,
+    accountRef: request.accountRef
+      ? request.accountRef.slice(0, BOARD_ACCOUNT_REF_LENGTH)
+      : null,
+    ownerUserId: owner?.userId ?? null,
+    ownerName: owner?.name ?? null,
+  }
+}
+
+/**
+ * Every open request by machine across the organization. Another member's
+ * private machine appears only as a redacted count (see `redactPrivateMachine`).
+ */
 export async function executionBoard(
   tenantId: string,
   viewer: FleetViewer | undefined,
@@ -1097,11 +1213,14 @@ export async function executionBoard(
         ownerUserId: true,
         visibility: true,
         observedProcesses: true,
+        snapshot: true,
+        facts: true,
+        draining: true,
         enrollments: { select: { revokedAt: true } },
       },
       orderBy: [{ label: 'asc' }, { id: 'asc' }],
     })
-  ).filter((machine) => canSee(viewer, machine))
+  ).filter((machine) => canSee(viewer, machine, 'board'))
   const items = visibleMachines.length
     ? await prisma.runDispatchItem.findMany({
         where: {
@@ -1223,7 +1342,10 @@ export async function executionBoard(
     })
     const endedExecutionIds = new Set(endedBindings.map((b) => b.executionId))
     for (const item of onlineOpenItems) {
-      if (endedExecutionIds.has(item.taskId) && !bindingByExec.has(item.taskId)) {
+      if (
+        endedExecutionIds.has(item.taskId) &&
+        !bindingByExec.has(item.taskId)
+      ) {
         endedRequestIds.add(item.id)
         continue
       }
@@ -1235,7 +1357,8 @@ export async function executionBoard(
         (binding.machineId === null ||
           canonicalIdOf(binding.machineId) === canonicalId)
       ) {
-        const pidSet = requestPidsByMachine.get(canonicalId) ?? new Set<number>()
+        const pidSet =
+          requestPidsByMachine.get(canonicalId) ?? new Set<number>()
         pidSet.add(binding.pid)
         requestPidsByMachine.set(canonicalId, pidSet)
       }
@@ -1304,6 +1427,7 @@ export async function executionBoard(
         run: {
           select: {
             issueId: true,
+            createdByUserId: true,
             issue: {
               select: { id: true, identifier: true, creatorActorId: true },
             },
@@ -1456,10 +1580,7 @@ export async function executionBoard(
           if (!child.parentExecutionId || allBoardRequestKeys.has(child.id))
             continue
           const binding = child.runtimeBinding
-          if (
-            binding?.machineId &&
-            !visibleMachineIds.has(binding.machineId)
-          )
+          if (binding?.machineId && !visibleMachineIds.has(binding.machineId))
             continue
           const obsMachine = observedMachineByExecution.get(child.id)
           const childMachineId =
@@ -1553,6 +1674,7 @@ export async function executionBoard(
             ? bytesToMemoryMb(matchedObserved.rssBytes)
             : null
           const list = orchestratorsByMachine.get(machineId) ?? []
+          const runOwnerId = exec.run.createdByUserId ?? null
           list.push({
             executionId: exec.id,
             runId: exec.runId,
@@ -1562,6 +1684,8 @@ export async function executionBoard(
             title: exec.sessionTitle ?? null,
             runningWorkers,
             ageSeconds: Math.max(0, now - startedAt),
+            ownerUserId: runOwnerId,
+            ownerName: null,
             ...(memoryMb !== null ? { memoryMb } : {}),
           })
           orchestratorsByMachine.set(machineId, list)
@@ -1570,11 +1694,82 @@ export async function executionBoard(
     }
   }
 
+  // Live Issue claims across the organization: who holds which Issue. A
+  // claim never names a machine or account, so it is safe for every member.
+  const liveClaims = await prisma.issueClaim.findMany({
+    where: { tenantId, ...liveClaimWhere },
+    select: {
+      executionId: true,
+      ownerUserId: true,
+      ownerName: true,
+      startedAt: true,
+      lastHeartbeatAt: true,
+      issue: { select: { identifier: true, creatorActorId: true } },
+    },
+    orderBy: [{ startedAt: 'asc' }, { id: 'asc' }],
+  })
+  const claims: ExecutionBoardClaim[] = liveClaims.map((claim) => ({
+    issueIdentifier:
+      (claim.issue as { creatorActorId?: string | null }).creatorActorId ===
+      UNPLANNED_ACTOR_ID
+        ? null
+        : claim.issue.identifier,
+    executionId: claim.executionId,
+    ownerUserId: claim.ownerUserId,
+    ownerName: claim.ownerName,
+    claimedAt: Number(claim.startedAt),
+    expiresAt: null,
+  }))
+  const nameByUser = new Map<string, string>()
+  const ownerByExecution = new Map<
+    string,
+    { userId: string | null; name: string | null }
+  >()
+  for (const claim of liveClaims) {
+    if (claim.ownerUserId && claim.ownerName)
+      nameByUser.set(claim.ownerUserId, claim.ownerName)
+    ownerByExecution.set(claim.executionId, {
+      userId: claim.ownerUserId,
+      name: claim.ownerName,
+    })
+  }
+  const missingOwnerIds = [
+    ...new Set(
+      requests
+        .map((request) => request.orchestratorId)
+        .filter((id) => !ownerByExecution.has(id))
+    ),
+  ]
+  if (missingOwnerIds.length > 0) {
+    const parents = await prisma.execution.findMany({
+      where: { tenantId, id: { in: missingOwnerIds } },
+      select: { id: true, run: { select: { createdByUserId: true } } },
+    })
+    for (const parent of parents) {
+      const userId = parent.run.createdByUserId ?? null
+      ownerByExecution.set(parent.id, {
+        userId,
+        name: userId ? (nameByUser.get(userId) ?? null) : null,
+      })
+    }
+  }
+  for (const list of orchestratorsByMachine.values()) {
+    for (const orch of list) {
+      const owner = ownerByExecution.get(orch.executionId)
+      if (owner) {
+        orch.ownerUserId = owner.userId
+        orch.ownerName = owner.name
+      } else if (orch.ownerUserId) {
+        orch.ownerName = nameByUser.get(orch.ownerUserId) ?? null
+      }
+    }
+  }
+
   return {
-    machines: machines.map((machine) => {
-      const machineRequests = requests.filter(
-        (request) => request.machineId === machine.id
-      )
+    machines: machines.map((machine): ExecutionBoardMachine => {
+      const machineRequests = requests
+        .filter((request) => request.machineId === machine.id)
+        .map((request) => boardRequest(request, ownerByExecution))
       const machineOrchestrators = orchestratorsByMachine.get(machine.id) ?? []
       const representedExecIds = new Set<string>([
         ...machineRequests.map((request) => request.key),
@@ -1590,8 +1785,9 @@ export async function executionBoard(
         ? (observedEntriesByMachine.get(machine.id) ?? [])
             .filter(
               (proc) =>
-                !(proc.executionId && representedExecIds.has(proc.executionId)) &&
-                !representedPids.has(proc.pid)
+                !(
+                  proc.executionId && representedExecIds.has(proc.executionId)
+                ) && !representedPids.has(proc.pid)
             )
             .map((proc) => ({
               pid: proc.pid,
@@ -1599,25 +1795,77 @@ export async function executionBoard(
               cwd: proc.cwd,
               memoryMb: bytesToMemoryMb(proc.rssBytes),
               ageSeconds:
-                proc.startedAt !== null ? Math.max(0, now - proc.startedAt) : null,
-              account: proc.account,
+                proc.startedAt !== null
+                  ? Math.max(0, now - proc.startedAt)
+                  : null,
               executionId: proc.executionId,
               protected: proc.protected,
               protectedReason: proc.protectedReason,
             }))
             .sort(
-              (a, b) =>
-                (b.memoryMb ?? -1) - (a.memoryMb ?? -1) || a.pid - b.pid
+              (a, b) => (b.memoryMb ?? -1) - (a.memoryMb ?? -1) || a.pid - b.pid
             )
         : []
+      const machineOnline = online.has(machine.id)
+      if (!canSee(viewer, machine, 'fleet')) {
+        // Another member's private machine: a count, nothing else.
+        const running = machineRequests.filter((request) =>
+          (HOLDING_STATES as readonly string[]).includes(request.state)
+        ).length
+        return {
+          ...redactPrivateMachine({
+            machineId: machine.id,
+            runningCount: running + machineOrchestrators.length,
+          }),
+          online: machineOnline,
+          requests: [],
+        } satisfies ExecutionBoardMachine
+      }
+      const snapshot = machine.snapshot as {
+        availableMemoryBytes?: number
+        memoryPressure?: number | null
+      } | null
+      const facts = machine.facts as {
+        cpuCount?: number
+        totalMemoryBytes?: number
+      } | null
+      const freeMemoryMb =
+        machineOnline && typeof snapshot?.availableMemoryBytes === 'number'
+          ? Math.floor(snapshot.availableMemoryBytes / 1024 / 1024)
+          : null
+      const holding = machineRequests.filter((request) =>
+        (HOLDING_STATES as readonly string[]).includes(request.state)
+      ).length
+      const slotsFree =
+        typeof facts?.cpuCount === 'number' &&
+        typeof facts.totalMemoryBytes === 'number'
+          ? Math.max(
+              0,
+              defaultWorkerCapFor(
+                facts.totalMemoryBytes / 1024 / 1024,
+                facts.cpuCount
+              ) - holding
+            )
+          : null
+      const underPressure =
+        (snapshot?.memoryPressure ?? 0) >= MEMORY_PRESSURE_LIMIT
       return {
         machineId: machine.id,
         label: machine.label,
-        online: online.has(machine.id),
+        online: machineOnline,
+        freeMemoryMb,
+        slotsFree,
+        acceptingWork:
+          machineOnline &&
+          !machine.draining &&
+          !underPressure &&
+          (slotsFree === null || slotsFree > 0),
         orchestrators: machineOrchestrators,
         observedProcesses,
         requests: machineRequests,
-      }
+      } satisfies ExecutionBoardMachine
     }),
+    generatedAt: new Date(now * 1000).toISOString(),
+    claims,
   }
 }

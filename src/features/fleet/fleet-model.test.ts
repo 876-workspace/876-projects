@@ -89,6 +89,25 @@ describe('quota buckets', () => {
     expect(passed.window.startsWith('~')).toBe(true)
   })
 
+  it('says why a window cannot be read after a later read failed', () => {
+    expect(bucketView(reading({ observedAt: NOW - 60 }), NOW).status).toBe(
+      'fresh'
+    )
+    expect(bucketView(reading({ observedAt: NOW - 700 }), NOW).status).toBe(
+      'stale'
+    )
+    expect(
+      bucketView(
+        reading({
+          observedAt: NOW - 60,
+          unreadableReason: 'auth-required',
+          unreadableAt: NOW - 30,
+        }),
+        NOW
+      ).status
+    ).toBe('unreadable: sign-in required')
+  })
+
   it('reads an old available reading as unknown and flags it stale', () => {
     const view = bucketView(reading({ observedAt: NOW - 4000 }), NOW)
     expect(view).toMatchObject({ state: 'unknown', stale: true })

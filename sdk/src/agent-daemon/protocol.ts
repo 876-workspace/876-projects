@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 
 import type { AgentEndReason, StoredEndReason } from '../agent-end-reason.js'
-import type { CleanupReport } from '../machines.js'
+import type { CleanupReport, FleetStatus } from '../machines.js'
 import type { ExecutionNotice } from '../notices.js'
 import type { TapLevel } from '../runtime/tap.js'
 import type { RuntimeStatus } from '../types/agent-sessions.js'
@@ -119,6 +119,8 @@ export type LaunchAdmission = {
   queuePosition?: number | null
   numbers?: LaunchAdmissionNumbers
   suggestedMachines?: SuggestedMachine[]
+  /** Fair share and the worker limit warn on an admitted launch; they never hold it. */
+  warnings?: { code: string; message: string }[]
 }
 
 /** Outcome of `delegation.start`; `code` is a preflight or resolution code. */
@@ -229,12 +231,7 @@ export type EventsNextParams = {
 }
 
 export type HeavyClass =
-  | 'check'
-  | 'test'
-  | 'build'
-  | 'install'
-  | 'deploy'
-  | 'migrate'
+  'check' | 'test' | 'build' | 'install' | 'deploy' | 'migrate'
 export type HeavyProvenance = 'queued' | 'guarded' | 'observed'
 export type HeavyHolder = {
   pid: number
@@ -357,7 +354,12 @@ export type DaemonMethods = {
   'heavy.enqueue': { params: HeavyRequest; result: HeavyStatus }
   'heavy.status': { params: { id: string }; result: HeavyStatus }
   'heavy.started': {
-    params: { id: string; pid: number; startTime: string; verificationId?: string }
+    params: {
+      id: string
+      pid: number
+      startTime: string
+      verificationId?: string
+    }
     result: { accepted: boolean }
   }
   'heavy.finish': {
@@ -365,6 +367,11 @@ export type DaemonMethods = {
     result: { released: true }
   }
   'heavy.check': { params: HeavyCheckParams; result: HeavyCheckResult }
+  /** The fleet as the daemon reads it, for a queued job's note about other machines. */
+  'heavy.fleet': {
+    params: Record<string, never>
+    result: { fleet: FleetStatus | null; machineId: string }
+  }
   ping: {
     params: Record<string, never>
     result: {
@@ -486,6 +493,8 @@ export type DaemonMethods = {
     params: { runId?: string | null }
     result: CleanupReport
   }
+  /** Checks every tracked process now; dead ones end as lost before the reply. */
+  sweep: { params: Record<string, never>; result: { swept: true } }
   /** Rechecks the safe-to-stop rule for one process and stops it if allowed. */
   'fleet.stop': {
     params: { pid: number; startTime: string; requestedBy?: string }

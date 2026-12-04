@@ -1,4 +1,11 @@
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  writeFile,
+} from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -7,7 +14,11 @@ import { runCli } from '../cli.js'
 import type { HostEnvironment } from '../env.js'
 import { writeCredentials } from '../integration/credentials.js'
 import { runDaemon } from './index.js'
-import { readOfflineExecution } from './offline-executions.js'
+import {
+  newOfflineExecutionId,
+  readOfflineExecution,
+  saveOfflineExecution,
+} from './offline-executions.js'
 import { isProcessAlive } from './watcher.js'
 
 const origin = 'https://projects.test'
@@ -136,7 +147,43 @@ describe('offline eight76 launches', () => {
     await rm(home, { recursive: true, force: true })
   })
 
+  it.each([
+    ['0', 'exited', 0, null],
+    [null, 'lost', undefined, undefined],
+    ['137', 'exited', null, 'SIGKILL'],
+    ['invalid', 'lost', undefined, undefined],
+  ])(
+    'syncs a dead offline worker with exit file %s',
+    async (content, runtimeStatus, exitCode, signal) => {
+      const id = newOfflineExecutionId()
+      await saveOfflineExecution(home, {
+        id,
+        organizationId: 'org_1',
+        request: { task: 'Work' },
+        parent: { executionId: 'agex_original' },
+        harness: 'codex',
+        model: 'gpt-5',
+        effort: null,
+        cwd: home,
+        startedAt: Date.now(),
+        pid: 99999999,
+        pidStartTime: null,
+      })
+      if (content !== null) {
+        await mkdir(join(state, 'runs'), { recursive: true })
+        await writeFile(join(state, 'runs', `${id}.exit`), content)
+      }
+      apiState = 'healthy'
+      expect(await cli('offline', 'sync')).toBe(0)
+      const update = calls.find(({ path }) => path.endsWith('/runtime-update'))
+      expect(update?.body).toMatchObject({ runtimeStatus })
+      expect(update?.body.exitCode).toBe(exitCode)
+      expect(update?.body.signal).toBe(signal)
+    }
+  )
+
   it('does not start an offline delegate whose predecessors cannot be checked', async () => {
+    vi.stubEnv('PROJECTS_EXECUTION_ID', 'agex_caller')
     const code = await cli(
       'delegate',
       '--task',
@@ -155,13 +202,14 @@ describe('offline eight76 launches', () => {
       {
         ok: false,
         error:
-          'Projects is unavailable. Cannot check --after dependencies. Retry when Projects is reachable.',
+          'A local 876 daemon is required to queue a delegation with --after.',
       },
     ])
     expect(await readdir(state).catch(() => [])).not.toContain('runs')
   })
 
-  it('launches delegate without a registered parent on 402 and syncs once the parent is supplied', async () => {
+  it('launches delegate on 402 and syncs once the parent is supplied', async () => {
+    vi.stubEnv('PROJECTS_EXECUTION_ID', 'agex_caller')
     expect(
       await cli(
         'delegate',
@@ -183,7 +231,7 @@ describe('offline eight76 launches', () => {
       pid: expect.any(Number),
       startedAt: expect.any(Number),
       request: { task: 'Fix a defect' },
-      parent: {},
+      parent: { executionId: 'agex_caller' },
     })
     expect(await readFile(logFile, 'utf8')).toContain('Fix a defect')
     apiState = 'healthy'
@@ -207,6 +255,30 @@ describe('offline eight76 launches', () => {
       calls.filter(({ path }) => path.endsWith('/delegations'))
     ).toHaveLength(1)
   })
+
+  it.skipIf(process.platform !== 'linux')(
+    'records the signal when waiting for a killed worker',
+    async () => {
+      vi.stubEnv('PROJECTS_EXECUTION_ID', 'agex_caller')
+      await writeFile(join(home, 'codex'), '#!/bin/sh\nkill -KILL $$\n', {
+        mode: 0o700,
+      })
+      expect(
+        await cli(
+          'delegate',
+          '--task',
+          'Work',
+          ...launchTarget(),
+          '--wait',
+          '--json'
+        )
+      ).toBe(1)
+      const { localExecutionId } = JSON.parse(lines[0]!)
+      expect(
+        (await readOfflineExecution(home, localExecutionId))?.exit
+      ).toEqual({ code: null, signal: 'SIGKILL' })
+    }
+  )
 
   it('replays run on the next command with its original parent, Brief and idempotency key', async () => {
     apiState = 'offline'
@@ -312,8 +384,8 @@ describe('offline eight76 launches', () => {
       )
     ).toBe(1)
     expect(lines).toEqual([
-      'Error: Parent execution was not found.',
-      'Error: Parent execution was not found.',
+      'Error [projects/execution-parent-not-found]: Parent execution was not found.',
+      'Error [projects/execution-parent-not-found]: Parent execution was not found.',
     ])
     await expect(readdir(state)).rejects.toMatchObject({ code: 'ENOENT' })
   })

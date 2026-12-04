@@ -2,6 +2,7 @@ import type { Request, Response } from 'express'
 import { z } from 'zod'
 import {
   accountRefInputSchema,
+  keepAliveSettingsSchema,
   listAccountsQuerySchema,
   updateAccountInputSchema,
   upsertAccountInputSchema,
@@ -23,7 +24,20 @@ export async function upsertAccount(req: Request, res: Response) {
     res,
     await service.upsertAccount(
       organizationId,
-      upsertAccountInputSchema.parse(req.body)
+      upsertAccountInputSchema.parse(req.body),
+      getActorUserId(req, res)
+    )
+  )
+}
+
+export async function claimAccount(req: Request, res: Response) {
+  const { organizationId, accountRef } = accountParams.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await service.claimAccount(
+      organizationId,
+      accountRef,
+      getActorUserId(req, res)
     )
   )
 }
@@ -58,6 +72,19 @@ export async function updateAccount(req: Request, res: Response) {
       organizationId,
       accountRef,
       updateAccountInputSchema.parse(req.body)
+    )
+  )
+}
+
+export async function updateAccountKeepAlive(req: Request, res: Response) {
+  const { organizationId, accountRef } = accountParams.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await service.updateAccountKeepAlive(
+      organizationId,
+      accountRef,
+      keepAliveSettingsSchema.parse(req.body),
+      getActorUserId(req, res)
     )
   )
 }

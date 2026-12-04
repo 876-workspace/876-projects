@@ -681,6 +681,7 @@ export async function createDelegation(
   if (policy.error !== null) return { data: null, error: policy.error }
   const requestedEffort = body.target?.effort ?? null
   const requestedProfile = body.target?.profile ?? null
+  const requestedAccount = body.target?.account ?? null
 
   const attribution = await attributeExecutionRuntime(tenantId, {
     harnessKey: requestedHarness,
@@ -696,9 +697,10 @@ export async function createDelegation(
   })
 
   const bindingMetadata: Prisma.InputJsonObject | null =
-    requestedProfile || (body.after && body.after.length > 0)
+    requestedProfile || requestedAccount || (body.after && body.after.length > 0)
       ? {
           ...(requestedProfile ? { profile: requestedProfile } : {}),
+          ...(requestedAccount ? { requestedAccount } : {}),
           ...(body.after && body.after.length > 0 ? { after: body.after } : {}),
         }
       : null

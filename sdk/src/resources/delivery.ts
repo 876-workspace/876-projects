@@ -26,9 +26,11 @@ import {
 } from './machines.js'
 import {
   accountInstanceSchema,
+  accountKeepAliveResultSchema,
   accountListSchema,
   accountSchema,
   accountWithInstancesSchema,
+  type KeepAliveSettings,
   type ListAccountsQuery,
   type UpdateAccountInput,
   type UpsertAccountInput,
@@ -2052,8 +2054,7 @@ export function createDeliveryResource(
             method: 'GET',
             path: `${base(organizationId)}/accounts`,
             query: query as
-              | Record<string, string | number | boolean | undefined>
-              | undefined,
+              Record<string, string | number | boolean | undefined> | undefined,
             signal: options.signal,
           },
           accountListSchema
@@ -2086,6 +2087,38 @@ export function createDeliveryResource(
             method: 'PATCH',
             path: `${base(organizationId)}/accounts/${encodeURIComponent(accountRef)}`,
             body,
+            signal: options.signal,
+          },
+          accountSchema
+        )
+      },
+      updateKeepAlive(
+        organizationId: string,
+        accountRef: string,
+        body: KeepAliveSettings,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'PUT',
+            path: `${base(organizationId)}/accounts/${encodeURIComponent(accountRef)}/keep-alive`,
+            body,
+            signal: options.signal,
+          },
+          accountKeepAliveResultSchema
+        )
+      },
+      claim(
+        organizationId: string,
+        accountRef: string,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${base(organizationId)}/accounts/${encodeURIComponent(accountRef)}/claim`,
             signal: options.signal,
           },
           accountSchema

@@ -7,6 +7,7 @@ import {
   type AccountVisibility,
 } from '@876/projects/accounts'
 import { LIMIT_STATES, type LimitState } from '@876/projects/usage-ledger'
+import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import type { HostEnvironment } from '../env.js'
 import {
@@ -24,28 +25,50 @@ import {
   syncAccountsToApi,
   upsertLocalAccount,
   writeAccountsConfig,
+  type LocalAccountEntry,
 } from './accounts.js'
+import {
+  commandAccountKeepAlive,
+  type AccountKeepAliveDeps,
+} from './accounts-keepalive-command.js'
 import { machineId } from './machine.js'
 import { readMachineCredential } from './machine-monitor.js'
 import { UsageLedger, type LedgerRowInput } from './usage-ledger.js'
-import { createUsageDependencies, type UsageStepDeps } from './usage-preflight.js'
+import {
+  createUsageDependencies,
+  type UsageStepDeps,
+} from './usage-preflight.js'
 
 export interface AccountsOutput {
   log(message: string): void
 }
 
 export interface AccountsCommandDeps {
+  keepAlive?: AccountKeepAliveDeps
   now?: () => number
   usage?: UsageStepDeps
   resolveProjectApi?: (homeDir: string) => Promise<{
     projects: {
       delivery: {
         accounts: {
-          upsert: (orgId: string, body: never) => Promise<{ data: unknown; error: unknown }>
-          upsertInstance: (orgId: string, body: never) => Promise<{ data: unknown; error: unknown }>
+          upsert: (
+            orgId: string,
+            body: never
+          ) => Promise<{ data: unknown; error: unknown }>
+          upsertInstance: (
+            orgId: string,
+            body: never
+          ) => Promise<{ data: unknown; error: unknown }>
+          claim: (
+            orgId: string,
+            accountRef: string
+          ) => Promise<{ data: unknown; error: unknown }>
         }
         usage: {
-          recordLimits: (orgId: string, body: never) => Promise<{ data: unknown; error: unknown }>
+          recordLimits: (
+            orgId: string,
+            body: never
+          ) => Promise<{ data: unknown; error: unknown }>
         }
       }
     }
@@ -105,7 +128,7 @@ function parseDurationSeconds(raw: string): number {
 
 function accountsUsage(out: AccountsOutput): number {
   out.log(
-    'Usage: eight76 accounts <list|add|map|detect|set-window> [options]'
+    'Usage: eight76 accounts <list|add|map|link|claim|disable|enable|detect|set-window|keepalive> [options]'
   )
   return 2
 }
@@ -113,7 +136,58 @@ function accountsUsage(out: AccountsOutput): number {
 async function resolveDefaultProjectApi(homeDir: string) {
   const { resolveDelegationApi } = await import('./delegations.js')
   const api = await resolveDelegationApi(homeDir)
-  return api ? { projects: api.projects, organizationId: api.organizationId } : null
+  return api
+    ? { projects: api.projects, organizationId: api.organizationId }
+    : null
+}
+
+type AccountsApi = NonNullable<
+  Awaited<ReturnType<NonNullable<AccountsCommandDeps['resolveProjectApi']>>>
+>
+
+async function syncToApi(
+  api: AccountsApi,
+  options: { homeDir: string; machineId: string; salt: string; now: number }
+): Promise<void> {
+  const { machineConfig } = await import('./machine.js')
+  const fleet = (await machineConfig(options.homeDir)).fleet
+  await syncAccountsToApi({
+    ...options,
+    readSignInFiles: fleet?.readSignInFiles,
+    showAccountNames: fleet?.showAccountNames,
+    upsertAccount: async (input) =>
+      (
+        await api.projects.delivery.accounts.upsert(
+          api.organizationId,
+          input as never
+        )
+      ).data as never,
+    upsertInstance: async (input) =>
+      (
+        await api.projects.delivery.accounts.upsertInstance(
+          api.organizationId,
+          input as never
+        )
+      ).data as never,
+  })
+}
+
+function upsertServerAccount(
+  api: AccountsApi,
+  accountRef: string,
+  entry: LocalAccountEntry
+) {
+  return api.projects.delivery.accounts.upsert(api.organizationId, {
+    accountRef,
+    providerKey: entry.providerKey,
+    label: entry.label,
+    kind: entry.kind,
+    ...(entry.visibility ? { visibility: entry.visibility } : {}),
+    ...(entry.status ? { status: entry.status } : {}),
+    ...(entry.planLabel ? { planLabel: entry.planLabel } : {}),
+    ...(entry.renew ? { renew: entry.renew } : {}),
+    ...(entry.notes ? { notes: entry.notes } : {}),
+  } as never)
 }
 
 export async function commandAccounts(
@@ -192,26 +266,32 @@ export async function commandAccounts(
           return 2
         }
         const label = flagValue(rest, '--label') ?? accountKey
-        const kindRaw = (flagValue(rest, '--kind') ?? 'subscription') as AccountKind
+        const kindRaw = (flagValue(rest, '--kind') ??
+          'subscription') as AccountKind
         if (!ACCOUNT_KINDS.includes(kindRaw)) {
-          out.log(`Invalid kind "${kindRaw}". Expected: ${ACCOUNT_KINDS.join(', ')}.`)
+          out.log(
+            `Invalid kind "${kindRaw}". Expected: ${ACCOUNT_KINDS.join(', ')}.`
+          )
           return 2
         }
-        const statusRaw = flagValue(rest, '--status') as AccountStatus | undefined
+        const statusRaw = flagValue(rest, '--status') as
+          AccountStatus | undefined
         if (statusRaw && !ACCOUNT_STATUSES.includes(statusRaw)) {
-          out.log(`Invalid status "${statusRaw}". Expected: ${ACCOUNT_STATUSES.join(', ')}.`)
+          out.log(
+            `Invalid status "${statusRaw}". Expected: ${ACCOUNT_STATUSES.join(', ')}.`
+          )
           return 2
         }
         const visibilityRaw = flagValue(rest, '--visibility') as
-          | AccountVisibility
-          | undefined
+          AccountVisibility | undefined
         if (visibilityRaw && !ACCOUNT_VISIBILITIES.includes(visibilityRaw)) {
           out.log(
             `Invalid visibility "${visibilityRaw}". Expected: ${ACCOUNT_VISIBILITIES.join(', ')}.`
           )
           return 2
         }
-        const providerAccountId = flagValue(rest, '--provider-account-id') ?? null
+        const providerAccountId =
+          flagValue(rest, '--provider-account-id') ?? null
         const explicitRef = flagValue(rest, '--account-ref') ?? null
         const planLabel = flagValue(rest, '--plan') ?? null
         const renew = flagValue(rest, '--renew') ?? null
@@ -219,7 +299,8 @@ export async function commandAccounts(
         assertNoSecretText('accountKey', accountKey)
         assertNoSecretText('providerKey', providerKey)
         assertNoSecretText('label', label)
-        if (providerAccountId) assertNoSecretText('providerAccountId', providerAccountId)
+        if (providerAccountId)
+          assertNoSecretText('providerAccountId', providerAccountId)
         if (explicitRef) assertNoSecretText('accountRef', explicitRef)
 
         const entry = {
@@ -254,19 +335,9 @@ export async function commandAccounts(
         if (resolved.accountRef) {
           const api = await getProjectApi(env.homeDir).catch(() => null)
           if (api) {
-            await api.projects.delivery.accounts
-              .upsert(api.organizationId, {
-                accountRef: resolved.accountRef,
-                providerKey: entry.providerKey,
-                label: entry.label,
-                kind: entry.kind,
-                ...(entry.visibility ? { visibility: entry.visibility } : {}),
-                ...(entry.status ? { status: entry.status } : {}),
-                ...(entry.planLabel ? { planLabel: entry.planLabel } : {}),
-                ...(entry.renew ? { renew: entry.renew } : {}),
-                ...(entry.notes ? { notes: entry.notes } : {}),
-              } as never)
-              .catch(() => null)
+            await upsertServerAccount(api, resolved.accountRef, entry).catch(
+              () => null
+            )
           }
         }
         if (json) {
@@ -295,10 +366,20 @@ export async function commandAccounts(
         }
         const configDir = flagValue(rest, '--config-dir') ?? null
         let linkId: string | undefined
-        if (rest.includes('--link-id') || rest.includes('--confirm-same-login')) {
+        if (
+          rest.includes('--link-id') ||
+          rest.includes('--confirm-same-login')
+        ) {
           const parsed = z.uuid().safeParse(flagValue(rest, '--link-id'))
-          if (!parsed.success || !rest.includes('--confirm-same-login') || harness !== 'agy' || !configDir) {
-            out.log('For agy account linking, pass --config-dir, --link-id <uuid> and --confirm-same-login.')
+          if (
+            !parsed.success ||
+            !rest.includes('--confirm-same-login') ||
+            harness !== 'agy' ||
+            !configDir
+          ) {
+            out.log(
+              'For agy account linking, pass --config-dir, --link-id <uuid> and --confirm-same-login.'
+            )
             return 2
           }
           linkId = parsed.data.toLowerCase()
@@ -327,7 +408,8 @@ export async function commandAccounts(
         const config = await readAccountsConfig(env.homeDir)
         let account = config.accounts[accountKey]
         const providerFlag = flagValue(rest, '--provider')
-        const explicitProviderId = flagValue(rest, '--provider-account-id') ?? null
+        const explicitProviderId =
+          flagValue(rest, '--provider-account-id') ?? null
         if (explicitProviderId) {
           assertNoSecretText('providerAccountId', explicitProviderId)
         }
@@ -339,43 +421,64 @@ export async function commandAccounts(
             })
           : null
 
-        if (linkId && (explicitProviderId || metadata?.hashIdentity || account?.providerAccountId ||
-          account?.accountRef || (account && (account.kind !== 'subscription' || account.providerKey !== metadata?.providerKey)) ||
-          (providerFlag && providerFlag !== metadata?.providerKey) ||
-          (flagValue(rest, '--kind') && flagValue(rest, '--kind') !== 'subscription') ||
-          (account?.linkId && account.linkId !== linkId))) {
-          out.log('The confirmed link requires an agy subscription without a provider ID or a conflicting account reference.')
+        if (
+          linkId &&
+          (explicitProviderId ||
+            metadata?.hashIdentity ||
+            account?.providerAccountId ||
+            account?.accountRef ||
+            (account &&
+              (account.kind !== 'subscription' ||
+                account.providerKey !== metadata?.providerKey)) ||
+            (providerFlag && providerFlag !== metadata?.providerKey) ||
+            (flagValue(rest, '--kind') &&
+              flagValue(rest, '--kind') !== 'subscription') ||
+            (account?.linkId && account.linkId !== linkId))
+        ) {
+          out.log(
+            'The confirmed link requires an agy subscription without a provider ID or a conflicting account reference.'
+          )
           return 2
         }
         if (!account) {
           const providerKey =
-            providerFlag ?? metadata?.providerKey ?? defaultProviderForHarness(harness)
+            providerFlag ??
+            metadata?.providerKey ??
+            defaultProviderForHarness(harness)
           const kindRaw = flagValue(rest, '--kind') as AccountKind | undefined
           if (kindRaw && !ACCOUNT_KINDS.includes(kindRaw)) {
-            out.log(`Invalid kind "${kindRaw}". Expected: ${ACCOUNT_KINDS.join(', ')}.`)
+            out.log(
+              `Invalid kind "${kindRaw}". Expected: ${ACCOUNT_KINDS.join(', ')}.`
+            )
             return 2
           }
           const kind: AccountKind =
             kindRaw ??
             (apiKeyEnv || harness === 'openrouter'
               ? 'api'
-              : metadata?.kind ?? 'subscription')
+              : (metadata?.kind ?? 'subscription'))
           account = {
             accountKey,
             label: flagValue(rest, '--label') ?? accountKey,
             providerKey,
             kind,
             ...((explicitProviderId ?? metadata?.providerAccountId)
-              ? { providerAccountId: explicitProviderId ?? metadata?.providerAccountId }
+              ? {
+                  providerAccountId:
+                    explicitProviderId ?? metadata?.providerAccountId,
+                }
               : {}),
           }
         }
         if (linkId) account = { ...account, linkId }
 
         const confidence =
-          explicitProviderId || metadata?.providerAccountId || account.providerAccountId
+          explicitProviderId ||
+          metadata?.providerAccountId ||
+          account.providerAccountId
             ? 'high'
-            : metadata?.confidence ?? (account.kind === 'install' ? 'high' : 'low')
+            : (metadata?.confidence ??
+              (account.kind === 'install' ? 'high' : 'low'))
 
         const instanceEntry = {
           id: instanceId,
@@ -387,7 +490,11 @@ export async function commandAccounts(
           ...(t3InstanceId ? { t3InstanceId } : {}),
           confidence,
         }
-        await mapLocalInstance(env, instanceEntry, linkId || !config.accounts[accountKey] ? account : undefined)
+        await mapLocalInstance(
+          env,
+          instanceEntry,
+          linkId || !config.accounts[accountKey] ? account : undefined
+        )
 
         const cred = await readMachineCredential(env.homeDir)
         const salt = cred?.accountRefSalt ?? null
@@ -401,25 +508,11 @@ export async function commandAccounts(
         if (salt && cred?.machineId) {
           const api = await getProjectApi(env.homeDir).catch(() => null)
           if (api) {
-            await syncAccountsToApi({
+            await syncToApi(api, {
               homeDir: env.homeDir,
               machineId: cred.machineId,
               salt,
               now: nowSeconds(),
-              upsertAccount: async (input) =>
-                (
-                  await api.projects.delivery.accounts.upsert(
-                    api.organizationId,
-                    input as never
-                  )
-                ).data as never,
-              upsertInstance: async (input) =>
-                (
-                  await api.projects.delivery.accounts.upsertInstance(
-                    api.organizationId,
-                    input as never
-                  )
-                ).data as never,
             }).catch(() => null)
           }
         }
@@ -430,7 +523,10 @@ export async function commandAccounts(
               account,
               instance: instanceEntry,
               ...(resolved.accountRef
-                ? { accountRef: resolved.accountRef, confidence: resolved.confidence }
+                ? {
+                    accountRef: resolved.accountRef,
+                    confidence: resolved.confidence,
+                  }
                 : {}),
             })
           )
@@ -442,12 +538,194 @@ export async function commandAccounts(
         return 0
       }
 
+      case 'link': {
+        const accountKey = rest[0]?.startsWith('-') ? undefined : rest[0]
+        const linkFlag = flagValue(rest, '--link')
+        const parsed = z.uuid().safeParse(linkFlag)
+        if (!accountKey || (rest.includes('--link') && !parsed.success)) {
+          // TODO(guidance): help text saying that linking confirms both installs use the same sign-in, and to pass the printed link ID on the other machine.
+          out.log(
+            'Usage: eight76 accounts link <accountKey> [--link <linkId>] [--json]'
+          )
+          return 2
+        }
+        const config = await attachDetectedInstances(env)
+        const account = config.accounts[accountKey]
+        if (!account) {
+          out.log(
+            `Unknown account "${accountKey}". Add it first with eight76 accounts add or pass --provider.`
+          )
+          return 1
+        }
+        const requested = parsed.success ? parsed.data.toLowerCase() : undefined
+        if (
+          account.providerKey !== 'google' ||
+          account.kind !== 'subscription' ||
+          account.providerAccountId ||
+          account.accountRef ||
+          (account.linkId && requested && account.linkId !== requested)
+        ) {
+          out.log(
+            'The confirmed link requires an agy subscription without a provider ID or a conflicting account reference.'
+          )
+          return 2
+        }
+        const linkId = requested ?? account.linkId ?? randomUUID()
+        const linked = { ...account, linkId }
+        await upsertLocalAccount(env, linked)
+        const cred = await readMachineCredential(env.homeDir)
+        const salt = cred?.accountRefSalt ?? null
+        const resolved = await resolveAccountEntryRef({
+          homeDir: env.homeDir,
+          account: linked,
+          instance: Object.values(config.instances).find(
+            (item) => item.accountKey === accountKey
+          ),
+          salt,
+          machineId: cred?.machineId ?? null,
+        })
+        if (salt && cred?.machineId) {
+          const api = await getProjectApi(env.homeDir).catch(() => null)
+          if (api) {
+            await syncToApi(api, {
+              homeDir: env.homeDir,
+              machineId: cred.machineId,
+              salt,
+              now: nowSeconds(),
+            }).catch(() => null)
+          }
+        }
+        out.log(
+          json
+            ? JSON.stringify({
+                account: linked,
+                linkId,
+                accountRef: resolved.accountRef,
+              })
+            : `Link ID: ${linkId}`
+        )
+        return 0
+      }
+
+      case 'claim': {
+        const accountKey = rest.find((arg) => !arg.startsWith('-'))
+        if (!accountKey) {
+          out.log('Usage: eight76 accounts claim <accountKey> [--json]')
+          return 2
+        }
+        const config = await attachDetectedInstances(env)
+        const account = config.accounts[accountKey]
+        if (!account) {
+          out.log(
+            `Unknown account "${accountKey}". Add it first with eight76 accounts add or pass --provider.`
+          )
+          return 1
+        }
+        const cred = await readMachineCredential(env.homeDir)
+        const resolved = await resolveAccountEntryRef({
+          homeDir: env.homeDir,
+          account,
+          instance: Object.values(config.instances).find(
+            (item) => item.accountKey === accountKey
+          ),
+          salt: cred?.accountRefSalt ?? null,
+          machineId: cred?.machineId ?? null,
+        })
+        const api = resolved.accountRef
+          ? await getProjectApi(env.homeDir).catch(() => null)
+          : null
+        if (!resolved.accountRef || !api) {
+          out.log(
+            `Could not claim "${accountKey}": no account reference or no 876 connection.`
+          )
+          return 1
+        }
+        const claimed = (await api.projects.delivery.accounts.claim(
+          api.organizationId,
+          resolved.accountRef
+        )) as { error?: { message?: string } | null }
+        if (claimed.error) {
+          out.log(claimed.error.message ?? `Could not claim "${accountKey}".`)
+          return 1
+        }
+        out.log(
+          json
+            ? JSON.stringify({ accountRef: resolved.accountRef, claimed: true })
+            : `Account "${accountKey}" is yours.`
+        )
+        return 0
+      }
+
+      case 'disable':
+      case 'enable': {
+        const accountKey = rest.find((arg) => !arg.startsWith('-'))
+        if (!accountKey) {
+          out.log(`Usage: eight76 accounts ${subcommand} <accountKey> [--json]`)
+          return 2
+        }
+        const config = await attachDetectedInstances(env)
+        const account = config.accounts[accountKey]
+        if (!account) {
+          out.log(
+            `Unknown account "${accountKey}". Add it first with eight76 accounts add or pass --provider.`
+          )
+          return 1
+        }
+        const status: AccountStatus =
+          subcommand === 'disable' ? 'disabled' : 'active'
+        const entry = { ...account, status }
+        await upsertLocalAccount(env, entry)
+        const cred = await readMachineCredential(env.homeDir)
+        const resolved = await resolveAccountEntryRef({
+          homeDir: env.homeDir,
+          account: entry,
+          instance: Object.values(config.instances).find(
+            (item) => item.accountKey === accountKey
+          ),
+          salt: cred?.accountRefSalt ?? null,
+          machineId: cred?.machineId ?? null,
+        })
+        let synced = false
+        let failure: string | null = null
+        if (resolved.accountRef) {
+          const api = await getProjectApi(env.homeDir).catch(() => null)
+          if (api) {
+            const result = await upsertServerAccount(
+              api,
+              resolved.accountRef,
+              entry
+            ).catch((error: unknown) => ({ data: null, error }))
+            synced = !result.error
+            failure =
+              (result.error as { message?: string } | null)?.message ?? null
+          }
+        }
+        if (json) {
+          out.log(
+            JSON.stringify({
+              account: entry,
+              accountRef: resolved.accountRef,
+              synced,
+            })
+          )
+        } else {
+          // TODO(guidance): message for a status saved on this machine that has not reached the server.
+          out.log(
+            `Account "${accountKey}" saved (status=${status}, synced=${synced}).`
+          )
+          if (failure) out.log(failure)
+        }
+        return synced ? 0 : 1
+      }
+
       case 'detect': {
         const apply = rest.includes('--apply')
         const cred = await readMachineCredential(env.homeDir)
         const salt = flagValue(rest, '--salt') ?? cred?.accountRefSalt ?? null
         const machineIdOpt =
-          flagValue(rest, '--machine-id') ?? cred?.machineId ?? (apply ? await machineId(env.homeDir) : null)
+          flagValue(rest, '--machine-id') ??
+          cred?.machineId ??
+          (apply ? await machineId(env.homeDir) : null)
         const proposed = await detectAccounts(env, {
           salt,
           machineId: machineIdOpt,
@@ -482,32 +760,24 @@ export async function commandAccounts(
           if (salt && machineIdOpt) {
             const api = await getProjectApi(env.homeDir).catch(() => null)
             if (api) {
-              await syncAccountsToApi({
+              await syncToApi(api, {
                 homeDir: env.homeDir,
                 machineId: machineIdOpt,
                 salt,
                 now: nowSeconds(),
-                upsertAccount: async (input) =>
-                  (
-                    await api.projects.delivery.accounts.upsert(
-                      api.organizationId,
-                      input as never
-                    )
-                  ).data as never,
-                upsertInstance: async (input) =>
-                  (
-                    await api.projects.delivery.accounts.upsertInstance(
-                      api.organizationId,
-                      input as never
-                    )
-                  ).data as never,
               }).catch(() => null)
             }
           }
         }
 
         if (json) {
-          out.log(JSON.stringify({ proposed, applied: apply }, null, 2))
+          // The identity string only derives the reference; it is never printed.
+          const printable = proposed.map(
+            ({ hashIdentity: _identity, ...item }) => item
+          )
+          out.log(
+            JSON.stringify({ proposed: printable, applied: apply }, null, 2)
+          )
           return 0
         }
         if (proposed.length === 0) {
@@ -520,7 +790,9 @@ export async function commandAccounts(
           )
         }
         if (apply) {
-          out.log(`Saved ${proposed.length} detected entries to ~/.876/accounts.json.`)
+          out.log(
+            `Saved ${proposed.length} detected entries to ~/.876/accounts.json.`
+          )
         }
         return 0
       }
@@ -628,7 +900,10 @@ export async function commandAccounts(
             })
             await usageDeps.ledger.record([row])
           } else {
-            const ledger = new UsageLedger({ homeDir: env.homeDir, now: () => now * 1000 })
+            const ledger = new UsageLedger({
+              homeDir: env.homeDir,
+              now: () => now * 1000,
+            })
             await ledger.record([row])
           }
         }
@@ -642,6 +917,9 @@ export async function commandAccounts(
         }
         return 0
       }
+
+      case 'keepalive':
+        return await commandAccountKeepAlive(env, out, rest, deps.keepAlive)
 
       default:
         return accountsUsage(out)

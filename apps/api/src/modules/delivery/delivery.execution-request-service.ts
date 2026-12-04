@@ -162,3 +162,21 @@ export async function board(
     error: null,
   }
 }
+
+export async function listQueue(
+  organizationId: string,
+  viewer: FleetViewer
+): Promise<ServiceResult<{ requests: ExecutionRequest[] }>> {
+  const tenant = await resolveEnabledTenant(organizationId)
+  if (tenant.error) return tenant
+  return {
+    data: {
+      requests: await requests.listExecutionRequests(
+        tenant.data.id,
+        viewer,
+        nowUnixSeconds()
+      ),
+    },
+    error: null,
+  }
+}

@@ -17,7 +17,6 @@ import { resolveMcpLaunch, type McpLaunch } from '../canonical.js'
 import { hostEnvironmentFromProcess, type HostEnvironment } from '../env.js'
 import type { HarnessId } from '../harness.js'
 import { harnessConfigPaths } from '../harnesses/adapters.js'
-import { TRUSTED_ACCESS_FLAGS } from '../harnesses/command.js'
 import { findBinary } from '../harnesses/shared.js'
 import { isValidModelToken } from '../model-token.js'
 import { registrationStatus } from '../registration.js'
@@ -25,12 +24,14 @@ import { nonInteractiveGitEnv } from './git-env.js'
 import { accountInstance } from './observer.js'
 import { missingAccountConfig } from './accounts.js'
 import { parseHarnessEnd } from './quota-parsers.js'
+import { spawnHarnessProcess } from './processes.js'
 import {
   checkSecretLookingEnv,
   ProfileResolutionError,
   readProfilesConfig,
-  withRequestedEffort,
+  resolveLaunchProfile,
   type LaunchProfileEntry,
+  type TargetSpec,
 } from './profiles.js'
 import {
   runEligibilityStep,
@@ -77,9 +78,8 @@ export const probeHeadlessLaunch: ProbeHeadlessLaunchFn = async (
   isRoot
 ) => {
   const harness = profile.harness as HarnessId
-  const flag = TRUSTED_ACCESS_FLAGS[harness]
-  const binary = HARNESS_LAUNCH_PROFILES[harness]?.binaries[0]
-  if (!flag || !binary) return null
+  const launch = HARNESS_LAUNCH_PROFILES[harness]
+  if (!launch?.fullAccessFlags.length) return null
   const profileEnv = headlessProfileEnv(profile, isRoot)
   const path = [
     ...(profileEnv.PATH?.split(host.pathSeparator) ?? []),
@@ -88,6 +88,11 @@ export const probeHeadlessLaunch: ProbeHeadlessLaunchFn = async (
   ]
     .filter(Boolean)
     .join(host.pathSeparator)
+  const env = { ...process.env, ...profileEnv, PATH: path }
+  const binary = host.platform === 'win32'
+    ? await findBinary(hostEnvironmentFromProcess(env, host.platform), launch.binaries)
+    : launch.binaries[0]
+  if (!binary) return null
   return await new Promise<string | null>((resolvePromise) => {
     let output = ''
     let settled = false
@@ -106,8 +111,8 @@ export const probeHeadlessLaunch: ProbeHeadlessLaunchFn = async (
     timer.unref?.()
     let child: ReturnType<typeof nodeSpawn> | undefined
     try {
-      child = nodeSpawn(binary, [flag, '--version'], {
-        env: { ...process.env, ...profileEnv, PATH: path },
+      child = spawnHarnessProcess(binary, [...launch.fullAccessFlags, '--version'], {
+        env,
         stdio: ['ignore', 'pipe', 'pipe'],
       })
     } catch (error) {
@@ -158,10 +163,18 @@ export async function probeHarnessVersion(
   ]
     .filter(Boolean)
     .join(host.pathSeparator)
+  const env = { ...process.env, ...(profileEnv ?? {}), PATH: path }
+  const binary = host.platform === 'win32'
+    ? await findBinary(
+        hostEnvironmentFromProcess(env, host.platform),
+        HARNESS_LAUNCH_PROFILES[harnessId].binaries
+      )
+    : command[0]
+  if (!binary) return null
   let child: ReturnType<typeof nodeSpawn>
   try {
-    child = nodeSpawn(command[0], command.slice(1), {
-      env: { ...process.env, ...(profileEnv ?? {}), PATH: path },
+    child = spawnHarnessProcess(binary, command.slice(1), {
+      env,
       stdio: ['ignore', 'pipe', 'pipe'],
     })
   } catch {
@@ -1094,6 +1107,7 @@ export async function recordLaunchedHarnessModel(options: {
 }
 
 export interface RunPreflightOptions {
+  headless?: boolean
   profile: LaunchProfileEntry
   profileName?: string
   /** The machine's label, named in a signed-out failure. */
@@ -1412,8 +1426,8 @@ export async function runPreflight(
     }
   }
   const accessMode = profile.access ?? 'standard'
-  if (accessMode === 'trusted') {
-    if (profile.harness !== 'codex' && profile.harness !== 'claude') {
+  if (!options.headless && accessMode === 'trusted') {
+    if (!HARNESS_LAUNCH_PROFILES[profile.harness]?.fullAccessFlags.length) {
       const detail = `${profile.harness} cannot represent trusted access`
       return {
         ok: false,
@@ -1464,7 +1478,7 @@ export async function runPreflight(
     }
   }
 
-  if (options.probeHeadlessLaunch && TRUSTED_ACCESS_FLAGS[profile.harness]) {
+  if (options.probeHeadlessLaunch && HARNESS_LAUNCH_PROFILES[profile.harness]?.fullAccessFlags.length) {
     const refusal = await (probes.probeLaunch ?? probeHeadlessLaunch)(
       profile,
       host,
@@ -1790,45 +1804,32 @@ export async function checkProfileMcpTools(
  */
 export async function checkLocalProfileBeforeLaunch(options: {
   env: HostEnvironment
-  target?: {
-    profile?: string
-    harness?: string
-    model?: string
-    effort?: string
-  }
+  target?: TargetSpec
   cwd?: string
   profiles?: Record<string, LaunchProfileEntry>
   checkBinary?: boolean
   checkAuth?: boolean
+  headless?: boolean
 }): Promise<PreflightResult> {
   const { env, target } = options
   if (!target?.profile && !target?.harness) return { ok: true }
   const profiles = options.profiles ?? (await readProfilesConfig(env)).profiles
   let profile: LaunchProfileEntry
   let profileName: string
-  if (target.profile) {
-    const found = profiles[target.profile]
-    if (!found) {
-      const available = Object.keys(profiles).join(', ') || 'none'
-      return {
-        ok: false,
-        code: 'profile-not-found',
-        message: `No launch profile named "${target.profile}" on this machine. Available: ${available}. Add one with eight76 profiles add.`,
-        details: { profile: target.profile, profiles: Object.keys(profiles) },
-      }
-    }
+  if (target.profile || target.account) {
     try {
-      profile = withRequestedEffort(target.profile, found, target.effort)
+      const selected = resolveLaunchProfile({ target, profilesConfig: { profiles } })
+      profile = selected.profile
+      profileName = selected.profileName
     } catch (error) {
       if (!(error instanceof ProfileResolutionError)) throw error
       return {
         ok: false,
-        code: 'invalid-model',
+        code: error.code === 'profile-not-found' ? error.code : 'invalid-model',
         message: error.message,
         details: error.details,
       }
     }
-    profileName = target.profile
   } else {
     const harness = target.harness!
     if (!Object.hasOwn(HARNESS_LAUNCH_PROFILES, harness)) {
@@ -1879,9 +1880,9 @@ export async function checkLocalProfileBeforeLaunch(options: {
   }
   const accessMode = profile.access ?? 'standard'
   if (
+    !options.headless &&
     accessMode === 'trusted' &&
-    profile.harness !== 'codex' &&
-    profile.harness !== 'claude'
+    !HARNESS_LAUNCH_PROFILES[profile.harness]?.fullAccessFlags.length
   ) {
     const detail = `${profile.harness} cannot represent trusted access`
     return {

@@ -1,0 +1,206 @@
+{
+  "schemaVersion": 1,
+  "importedAt": 1796325607,
+  "project": "PROJ",
+  "planId": "wpg_01a23d57c72b758991debd4981ec7ba0",
+  "runId": "imprun_01a23d57c7b271a294fb74cf35655ccf",
+  "issueId": "iss_01a23d54851e71c89d0928521618b20d",
+  "goalId": "ms_73c29baf5bcf4b5ab06fde52f9310fa4",
+  "files": {
+    "plan.md": {
+      "kind": "plan",
+      "id": "wpg_01a23d57c72b758991debd4981ec7ba0",
+      "action": "unchanged",
+      "base": {
+        "title": "Usage window keep-alive, account details and organization views",
+        "body": "# Usage window keep-alive, account details and organization views\n\nIssues: PROJ-297 (keep-alive), PROJ-295 (account names and plan details), PROJ-296 (organization board and live view, personal queue).\nGoal: Fleet machines, accounts and quotas.\nRepository: raheemja/876-projects, worktree /root/wt/delegation-service, branch feat/delegation-service-defaults.\nFollows plans/delegation-service (Phase 3 there groups accounts by account reference; this plan builds on it).\n\n## Outcome\n\n- Each subscription keeps a 5-hour usage window running all the time, if its owner turns the keep-alive on. It's off by default for every organization.\n- Fleet lists each account by masked account name and plan, not by config folder names like \"agy2\".\n- The board and the live view show everyone in the organization. The queue and the Fleet page show only the viewer's own launches, machines and subscriptions.\n- The board JSON says who owns each item, which Issues are claimed, and when it was built.\n\n## Facts this plan rests on (checked 2026-12-03)\n\n- Three cron scripts on hz-main run every 5 minutes: `/usr/local/bin/claude-window-keepalive`, `codex-window-keepalive` and `agy-window-keepalive`. They use `window-active` (a Python script that reads `/root/.876/daemon/usage.json`) to decide without a model call.\n- The Claude script pings only the `claude` account. claude2 was paused on 2026-11-24, and claude3 was never added.\n- The agy script has pinged nothing since `gemini-3.8-flash-low` was withdrawn. `agy models` now offers `gemini-4-hydrogen-low` and no Claude models.\n- Google folded the separate Argon bucket into the general Gemini quota.\n- The agy and agy4 subscriptions have lapsed. agy2 and agy3 are the only active Gemini accounts.\n- `cli/src/daemon/buckets.json` already lists buckets per harness, with a `probeModel`. It still has the `argon` bucket and the withdrawn Gemini model.\n- The usage reader (`cli/src/daemon/usage-preflight.ts`) already takes a server lease per account reference, so one machine reads a shared subscription.\n- Board visibility is `canSee(viewer, {ownerUserId, visibility})` in `apps/api/src/modules/delivery/delivery.fleet-access.ts`. Private machines of other members are hidden.\n\n## Phases\n\n### Phase 1\nQuota buckets and ping models. Brief 01. Covers PROJ-297. Runs after delegation-service Phase 3 is in the branch.\n\n### Phase 2\nKeep-alive in the daemon. Brief 02. Covers PROJ-297. Runs after Phase 1.\n\n### Phase 3\nAccount names and plan details. Brief 03. Covers PROJ-295. Runs beside Phases 1 and 2.\n\n### Phase 4\nOrganization board and live view, personal queue. Brief 04. Covers PROJ-296. Runs beside the others.\n\n### Phase 5\nRetire the keep-alive cron scripts. Brief 05. Orchestrator task after Phase 2 runs on both machines for 24 hours.\n\n### Phase 7\nFleet page design and logos. Brief 07. Covers PROJ-295. Runs after Phase 3; UI work.\n\n### Phase 6\nDocumentation. Brief 06. Published with `docs.write`.\n\n## Decisions\n\nAll accepted by the owner on 2026-12-03.\n\n- D01 Keep-alive runs in the daemon, off by default, turned on per person\n- D02 Decide from the usage ledger, ping once per bucket\n- D03 Buckets and ping models come from the bucket catalog\n- D04 One machine pings a shared subscription\n- D05 Account names are masked and opt-in\n- D06 Board and live view are organization-wide; queue and Fleet are personal\n- D07 Board JSON is for agents\n\n## Worker routing\n\nCodex `gpt-6.2-sol` medium first. When Codex is out, claude3 Sonnet medium. When both are out, the orchestrator's own Agent sub-agents (Sonnet, medium). Documentation goes to Gemini Hydrogen on agy2 or agy3. Launch only through `eight76 delegate --brief`.\n\n## Verification\n\n- `pnpm --filter @876/projects-cli test`, `pnpm --filter @876/projects-sdk test`, and the API delivery tests touched.\n- `pnpm typecheck` at the root.\n- On hz-main, with the preference on: after a window ends, the daemon log shows one ping per active bucket, and the next usage reading shows a running window.\n- With the preference off, no ping in 24 hours.\n- `eight76 fleet board --json` shows `ownerUserId`, claims and `generatedAt`."
+      }
+    },
+    "plan.md#goal": {
+      "kind": "goal",
+      "id": "ms_73c29baf5bcf4b5ab06fde52f9310fa4",
+      "action": "unchanged"
+    },
+    "plan.md#issue": {
+      "kind": "issue",
+      "id": "iss_01a23d54851e71c89d0928521618b20d",
+      "action": "updated"
+    },
+    "briefs/01-quota-buckets-and-ping-models.md": {
+      "kind": "brief",
+      "id": "impbrf_01a23d57c8f3762eafacd53ba9290f10",
+      "action": "unchanged",
+      "base": {
+        "title": "Quota buckets and ping models",
+        "body": "# Quota buckets and ping models\n\nIssue: PROJ-297. Decisions: D03.\nRepository: /root/wt/delegation-service (branch feat/delegation-service-defaults). Edit only there. Do not commit.\nRead `AGENTS.md`, `cli/README.md` and the plan `plans/keepalive-and-organization-views/plan.md` first.\nNever open or read token files: `oauth_creds.json`, `antigravity-oauth-token`, `.credentials.json`, or token fields in `auth.json`.\nWrite your report to `plans/keepalive-and-organization-views/reports/` and finish with the execution report.\n\n## Objective\nThe bucket catalog lists the real quota buckets of 2026-12-03 and a working ping model and effort for each.\n\n## Current code\n- `cli/src/daemon/buckets.json`: rows `{harness, models, bucket, windows, probeModel?}`. Rows: agy claude (probe `claude-sonnet-5-5-low`), agy argon (`gemini-4-argon-*`, `gemini-pro-orchestrator-*`, weekly only), agy gemini (probe `gemini-3.8-flash-low`, withdrawn), codex (no probe), claude (no probe).\n- `cli/src/daemon/buckets.ts`: zod `rowSchema`, `SEED_BUCKET_ROWS`, `readBucketOverrides(homeDir)` reads `~/.876/buckets.json` first.\n\n## Target shape\n1. Rename `probeModel` to `ping: {model: string, effort?: 'low'|'medium'|'high'}` (no compatibility alias). Update every reader (`grep -rn probeModel cli sdk apps`).\n2. Rows:\n\n| Harness | Bucket | Models | Windows | Ping |\n|---------|--------|--------|---------|------|\n| claude | claude | `*` | five_hour, weekly | `{model: 'claude-haiku-5-5', effort: 'low'}` |\n| codex | codex | `*` | five_hour, weekly | `{model: 'gpt-6-luna', effort: 'low'}` |\n| agy | gemini | `gemini-*`, `gemini-pro-orchestrator-*` | five_hour, weekly | `{model: 'gemini-4-hydrogen-low'}` |\n| agy | claude | `claude-*`, `gpt-oss-*` | five_hour, weekly | `{model: 'claude-sonnet-5-5-low'}` |\n\n   Delete the `argon` row. Argon models fall into `gemini` via `gemini-*`.\n3. Add `isPingModelOffered(row, offeredModels: string[]): boolean` in `buckets.ts`, used by Phase 2. For agy, offered models come from `agy models` (first column), cached for 24 hours in the daemon state folder.\n4. Any code that reports an `argon` bucket (usage reader, fleet quota windows, web labels) maps it to `gemini`: `grep -rni argon cli sdk apps web --include=*.ts --include=*.tsx`.\n\n## Tests\n- `buckets.test.ts`: the seed parses; `gemini-4-argon-high` resolves to bucket `gemini`; an override row still wins; `isPingModelOffered` true and false.\n- Run `pnpm --filter @876/projects-cli test -- buckets` and the typecheck.\n\n## Out of scope\nSending pings (Phase 2).\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/02-keepalive-in-the-daemon.md": {
+      "kind": "brief",
+      "id": "impbrf_01a23d57c947738db865e94acf46a01d",
+      "action": "unchanged",
+      "base": {
+        "title": "Keep-alive in the daemon",
+        "body": "# Keep-alive in the daemon\n\nIssue: PROJ-297. Decisions: D01, D02, D04.\nRepository: /root/wt/delegation-service (branch feat/delegation-service-defaults). Edit only there. Do not commit.\nRead `AGENTS.md`, `cli/README.md` and the plan `plans/keepalive-and-organization-views/plan.md` first.\nNever open or read token files: `oauth_creds.json`, `antigravity-oauth-token`, `.credentials.json`, or token fields in `auth.json`.\nWrite your report to `plans/keepalive-and-organization-views/reports/` and finish with the execution report.\n\n## Objective\nWith both preferences on, the daemon starts each active subscription's next 5-hour window with one ping per bucket when the last ends. With either off, it never pings.\n\n## Current code\n- Reference behaviour (port it, don't call it): `/usr/local/bin/window-active` (Python), `/usr/local/bin/claude-window-keepalive`, `codex-window-keepalive`, `agy-window-keepalive`. Read them in full.\n- Usage ledger: `/root/.876/daemon/usage.json`, written by the usage reader in `cli/src/daemon/usage-preflight.ts`. That file also has `lease(accountRefs)` (line about 51 and 178), which returns the refs this machine may read.\n- Accounts: `cli/src/daemon/accounts.ts` (status `active`, `exhausted`, `suspended`, `disabled`; config dir per account).\n- Preferences: `sdk/src/preferences/catalog.ts` (entries with `key`, scope, default), read through `sdk/src/delegation-policy.ts`.\n- Buckets: `cli/src/daemon/buckets.ts` after Phase 1 (`ping`, `isPingModelOffered`).\n- Exit classes for the ping result: `cli/src/daemon/request-exit-class.ts`, `cli/src/end-reason.ts`.\n\n## Target shape\n1. Preferences in the catalog: `usage.keepAlive.allowed` (organization scope, boolean, default false) and `usage.keepAlive.enabled` (user scope, boolean, default false). Describe them in plain words.\n2. `cli/src/daemon/keepalive.ts`:\n   - `decideKeepAlive(input): {action: 'ping'|'skip'|'read-first', reason: string}`. Pure. Input: the bucket's latest ledger reading (used percent, reset time, read time), the last pings for this account and bucket, and now. Rules from D02: running when used > 0 and reset in the future; running when a ping succeeded within 5 hours and no reading contradicts it; `read-first` when the reading is older than 30 minutes; at most one ping per 15 minutes, 3 per 4 hours, and 1 per 5 hours without a fresh reading.\n   - `buildPingCommand(harness, account, ping)`: no tools, no MCP, no hooks, empty working folder under the daemon state folder, 120 s timeout, prompt `ping`, system prompt `Reply with exactly: pong`. Claude: `--safe-mode --strict-mcp-config --tools \"\" --system-prompt … -p ping --model <m> --effort low --output-format json` with `CLAUDE_CONFIG_DIR` of the account. Codex: `codex exec` with the account's `CODEX_HOME`, `-m <m>`, `-c model_reasoning_effort=low`, read-only sandbox, `--skip-git-repo-check`. agy: `agy -p ping --model <m>` with the account's home. Copy the working flags from the cron scripts.\n   - `runKeepAliveTick(deps)`: does nothing unless both preferences are true for the account owner. Takes the lease for active account refs; for each leased account and each bucket of its harness whose ping model is offered, decides; on `read-first`, asks the usage reader for that account, then decides again; on `ping`, runs the command and records `{at, account, bucket, model, outcome, pong: boolean}` in `keepalive.json` in the daemon state folder (keep the last 50 per account and bucket). A `quota-exhausted` outcome marks the bucket and isn't retried until its reset.\n3. Schedule the tick every 5 minutes in the daemon, after usage collection, never in parallel with itself.\n4. `eight76 keepalive status`: per account (masked name if present, else harness and plan) and bucket, the decision and reason now, last ping and outcome. `--json` too.\n\n## Tests\n- `keepalive.test.ts`: decision table (idle slide, running, stale reading, rate limits, exhausted until reset); the tick does nothing when either preference is false; pings only leased refs; skips `disabled` and `suspended`; one ping per bucket; a missing ping model is skipped.\n- Command building for each harness (no real model call in tests).\n\n## Verification on hz-main (orchestrator)\nSet both preferences for the owner, restart the daemon, watch `eight76 keepalive status` for an hour.\n\n## Out of scope\nRemoving the cron scripts (Phase 5).\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/03-account-names-and-plan-details.md": {
+      "kind": "brief",
+      "id": "impbrf_01a23d57c99871bf88c72f55a05a5726",
+      "action": "unchanged",
+      "base": {
+        "title": "Account names and plan details",
+        "body": "# Account names and plan details\n\nIssue: PROJ-295. Decisions: D05.\nRepository: /root/wt/delegation-service (branch feat/delegation-service-defaults). Edit only there. Do not commit.\nRead `AGENTS.md`, `cli/README.md` and the plan `plans/keepalive-and-organization-views/plan.md` first.\nNever open or read token files: `oauth_creds.json`, `antigravity-oauth-token`, `.credentials.json`, or token fields in `auth.json`.\nWrite your report to `plans/keepalive-and-organization-views/reports/` and finish with the execution report.\nAnother worker may edit `cli/src/daemon/keepalive.ts` and `buckets.*`. Don't edit those.\n\n## Objective\nFleet shows each account as a masked name and plan label when its owner opts in, and as harness and plan otherwise. Never config folder names alone.\n\n## Current code\n- `cli/src/daemon/accounts.ts`: accounts with name (config folder alias), harness, config dir and account ref.\n- Account ref helpers: `computeAccountRef`, `computeLinkedAccountRef`, `computeInstallAccountRef`.\n- Server: the `Account` Prisma model; Fleet accounts in `apps/api/src/modules/delivery/delivery.quota-windows.ts` (`buildFleetAccounts`).\n- Web Fleet page: search `web` for the accounts table (`grep -rn \"buildFleetAccounts\\|fleet.*accounts\" web/src | head`).\n\n## Target shape\n1. `readAccountProfile(harness, configDir): {email?: string, planLabel?: string}` in `cli/src/daemon/account-profile.ts`. Read only non-secret fields:\n   - claude: `<config>/.claude.json` `oauthAccount.emailAddress` and the subscription type field next to it.\n   - codex: the `id_token` claims are a token, so don't decode it. Use the email and plan fields the usage response already returns (check `usage-preflight.ts` readers); if none, leave empty.\n   - agy: `agy` account metadata outside the token file, if any; otherwise the usage reader's account fields.\n   If a field isn't available without opening a token, leave it empty. List what you found per harness in the report.\n2. `maskEmail(email)`: first two characters of the local part, `…`, `@`, domain. Pure, tested.\n3. User preference `fleet.showAccountNames` (default false). When true, the daemon sends `displayName` (masked) and `planLabel`; when false it sends `planLabel` only. The full email is never sent or logged.\n4. Prisma: `displayName String?` and `planLabel String?` on `Account`, with a migration. API and SDK schemas carry them.\n5. Fleet page and `eight76 fleet status`: show `displayName · planLabel` or `<Harness> · planLabel`, with the alias in small text.\n\n## Tests\n`maskEmail`; profile readers with fixture folders; the API returns the fields; the flag off sends no name.\n\n## Out of scope\nLinking accounts across machines (delegation-service Phase 3).\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/04-organization-board-and-personal-queue.md": {
+      "kind": "brief",
+      "id": "impbrf_01a23d57c9ed70a3901b0b61df0a4c04",
+      "action": "unchanged",
+      "base": {
+        "title": "Organization board and live view, personal queue",
+        "body": "# Organization board and live view, personal queue\n\nIssue: PROJ-296. Decisions: D06, D07.\nRepository: /root/wt/delegation-service (branch feat/delegation-service-defaults). Edit only there. Do not commit.\nRead `AGENTS.md`, `cli/README.md` and the plan `plans/keepalive-and-organization-views/plan.md` first.\nNever open or read token files: `oauth_creds.json`, `antigravity-oauth-token`, `.credentials.json`, or token fields in `auth.json`.\nWrite your report to `plans/keepalive-and-organization-views/reports/` and finish with the execution report.\nAnother worker may edit daemon keep-alive and account files. Don't edit `cli/src/daemon/keepalive.ts`, `buckets.*`, `account-profile.ts`.\n\n## Objective\nThe board and live view show every member's work on shared machines, with owners and Issue claims. The queue and Fleet show only the viewer's own. The board JSON serves agents.\n\n## Current code\n- `apps/api/src/modules/delivery/delivery.fleet-access.ts`: `canSee(viewer, {ownerUserId, visibility})`.\n- Board assembly: `grep -rn \"observedProcesses\" apps/api/src sdk/src cli/src | grep -v test` (server builder, SDK schema, `cli/src/daemon/fleet-command.ts` and `admission-board.ts` for the CLI output).\n- Board JSON today: `machines[]` with `machineId, label, online, orchestrators[], observedProcesses[], requests[]`; requests carry full 64-character `accountRef`, `leaseId`, `attemptNumber`; processes carry `account` as a config path. No owner, no claims, no time.\n- Queue endpoint: `apps/api/src/modules/execution-requests/`.\n- Live view page: `web/src` (`grep -rln \"live view\\|LiveView\" web/src`).\n\n## Target shape\n1. `canSee` gets a mode: `'fleet'` (today's rule) and `'board'`. In board mode, a member sees all organization members' items; another member's private machine is returned as `{machineId, label: 'Private machine', private: true, runningCount}` with no processes or requests.\n2. Board JSON (SDK schema and server builder):\n   - top-level `generatedAt` (ISO) and `claims[]` `{issueIdentifier, executionId, ownerUserId, ownerName, claimedAt, expiresAt}` for Issues with a live execution;\n   - per machine `freeMemoryMb`, `slotsFree`, `acceptingWork` (false when memory pressure or full);\n   - `ownerUserId`, `ownerName` on orchestrators and requests;\n   - `accountRef` shortened to 12 characters; drop `leaseId`, `attemptNumber` and process `account` paths (use the account display name or harness).\n3. Queue: the list endpoint and `eight76 queue` return only the viewer's requests.\n4. Fleet page and `eight76 fleet status`: only the viewer's machines and accounts (fleet mode).\n5. Live view: organization-wide like the board, each row showing its owner.\n6. `eight76 fleet board` text: one line per machine with free memory and slots, then each orchestrator with owner and Issue.\n\n## Tests\n`canSee` both modes; board builder with two members and a private machine; queue filtering; JSON schema snapshot.\n\n## Out of scope\nClaim expiry rules (tracked separately).\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/05-retire-keepalive-crons.md": {
+      "kind": "brief",
+      "id": "impbrf_01a23d57ca4172228b868839cb66e768",
+      "action": "unchanged",
+      "base": {
+        "title": "Retire the keep-alive cron scripts",
+        "body": "# Retire the keep-alive cron scripts\n\nIssue: PROJ-297. Decisions: D01.\nOrchestrator task, not a worker. Run on hz-main after Phase 2 has run on both machines for 24 hours with pings recorded.\n\n## Steps\n1. `crontab -l` on hz-main: remove the lines for `claude-window-keepalive`, `codex-window-keepalive`, `agy-window-keepalive`.\n2. Check `/etc/cron.d/` for the same and remove them.\n3. Delete `/usr/local/bin/{claude,codex,agy}-window-keepalive`, `window-active`, `keepalive-status`, and `codex-keepalive-models.json` once nothing references them (`grep -rl window-active /usr/local/bin /etc/cron* /etc/systemd`). Keep `usage-sync` if anything else uses it.\n4. Remove `/var/run/usage-keepalive` and rotate away `/var/log/*-window-keepalive.log`.\n5. Confirm `eight76 keepalive status` still shows running windows the next day.\n6. Record the change on PROJ-297.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/06-documentation.md": {
+      "kind": "brief",
+      "id": "impbrf_01a23d57ca98743a856508dd98f34375",
+      "action": "unchanged",
+      "base": {
+        "title": "Documentation",
+        "body": "# Documentation\n\nIssues: PROJ-297, PROJ-295, PROJ-296.\nRepository: /root/wt/delegation-service (branch feat/delegation-service-defaults). Edit only there. Do not commit.\nRead `AGENTS.md`, `cli/README.md` and the plan `plans/keepalive-and-organization-views/plan.md` first.\nNever open or read token files: `oauth_creds.json`, `antigravity-oauth-token`, `.credentials.json`, or token fields in `auth.json`.\nWrite your report to `plans/keepalive-and-organization-views/reports/` and finish with the execution report.\n\n## Objective\nPages in 876 Projects explain the keep-alive, account names, and the board, live view, queue and Fleet scopes, written from the merged code.\n\n## Steps\n1. Read the merged diff of Phases 1 to 4.\n2. Write pages: \"Keep usage windows running\" (preferences, what is pinged, cost, how to check), \"Account names in Fleet\" (what is read, masking, opt-in), \"Board, live view, queue and Fleet\" (who sees what, board JSON fields with an example).\n3. Publish with the `docs.write` workflow to the PROJ project. No docs files in the repository.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "decisions/D01-keepalive-in-the-daemon.md": {
+      "kind": "decision",
+      "id": "impdec_01a23d57cae670ad977b24c87b56b0a4",
+      "action": "unchanged",
+      "base": {
+        "title": "Keep-alive runs in the daemon, off by default, turned on per person",
+        "body": "Three cron scripts on one machine keep windows running. They drifted: one account of three is pinged, and the Gemini script pings nothing. Nobody else can use them.\n\nThe eight76 daemon owns the keep-alive. An organization preference `usage.keepAlive.allowed` (default `false`) gates it, and a personal preference `usage.keepAlive.enabled` (default `false`) turns it on for one person's accounts. Both must be true. The owner sets both for themselves.\n\nEvery machine already runs the daemon and has the usage ledger. A preference reaches every machine without editing scripts.",
+        "consequences": "The crons are removed in Phase 5, after the daemon feature runs on both machines."
+      }
+    },
+    "decisions/D02-decide-from-the-ledger.md": {
+      "kind": "decision",
+      "id": "impdec_01a23d57cafe75a19a75b58c66e7c3b4",
+      "action": "unchanged",
+      "base": {
+        "title": "Decide from the usage ledger, ping once per bucket",
+        "body": "A ping costs quota. An idle agy or Codex window reports 0% used with a reset that slides to \"read time + 5 h\", so a future reset alone doesn't prove a window is running.\n\nThe daemon decides from the usage ledger, without a model call, using the rules in `window-active`: a window is running when used > 0 and its reset is in the future, or a ping was sent in the last 5 hours and the ledger agrees. When the reading is older than 30 minutes, read that account first and decide again. Limits: 15 minutes between pings for one bucket, 3 per 4 hours, and once per 5 hours with no fresh reading. The ping sends `ping` with a system prompt that asks for `pong`, with no tools, MCP, hooks or project files, and records the outcome (ok, quota-exhausted, auth, error) in the ledger.\n\nThese rules already run on hz-main without waste. Porting them keeps the behaviour and drops the Python.",
+        "consequences": "The decision function is pure and tested with ledger fixtures."
+      }
+    },
+    "decisions/D03-buckets-and-ping-models-from-the-catalog.md": {
+      "kind": "decision",
+      "id": "impdec_01a23d57cb1771d38be73cbcd129a6b8",
+      "action": "unchanged",
+      "base": {
+        "title": "Buckets and ping models come from the bucket catalog",
+        "body": "`cli/src/daemon/buckets.json` lists buckets per harness with a `probeModel`. It still lists the separate Argon bucket and a withdrawn Gemini model.\n\n`probeModel` becomes the ping model and effort for each bucket:\n\n| Harness | Bucket | Ping model | Effort |\n|---------|--------|-----------|--------|\n| claude | claude | claude-haiku-5-5 | low |\n| codex | codex | gpt-6-luna | low |\n| agy | gemini (Argon folded in) | gemini-4-hydrogen-low | low (in the model name) |\n| agy | claude | claude-sonnet-5-5-low, only if `agy models` still offers it | low |\n\nThe `argon` row is removed, and its models move into the `gemini` row. A bucket whose ping model isn't offered is skipped and logged once a day, never retried every 5 minutes. A user override in `~/.876/buckets.json` still wins.\n\nA merged bucket or a withdrawn model is a data change, not code.",
+        "consequences": "On 2026-12-03 `agy models` listed no Claude models. The agy Claude row stays, but it is skipped until the model is offered again."
+      }
+    },
+    "decisions/D04-one-machine-pings-a-shared-subscription.md": {
+      "kind": "decision",
+      "id": "impdec_01a23d57cb2a7402bf3798daf8bb4553",
+      "action": "unchanged",
+      "base": {
+        "title": "One machine pings a shared subscription",
+        "body": "hz-main and foxy-boxy share the same subscriptions. Both daemons would ping the same window.\n\nThe keep-alive takes the same server lease per account reference that the usage reader takes (`lease` in `cli/src/daemon/usage-preflight.ts`). The machine holding the lease decides and pings. Accounts with status `disabled` or `suspended` are never pinged.",
+        "consequences": "Pinging depends on account references matching across machines, which delegation-service Phase 3 fixes for agy."
+      }
+    },
+    "decisions/D05-account-names-masked-and-opt-in.md": {
+      "kind": "decision",
+      "id": "impdec_01a23d57cb3f7686bc05f938ccd5cfd2",
+      "action": "unchanged",
+      "base": {
+        "title": "Account names are masked and opt-in",
+        "body": "Fleet lists accounts as config folder names (\"agy2\", \"claude3\"). The owner wants account details. Another product was publicly criticised in late 2026 for showing users' account emails.\n\nThe daemon reads the account email and plan only from non-secret metadata in each harness's sign-in files (never a token field, never `oauth_creds.json`, `antigravity-oauth-token` or `.credentials.json`). It sends a masked name (`ra…@gmail.com`: the first two characters of the local part, then the domain) and a plan label (for example \"Max 20x\", \"Pro\", \"Google AI Ultra\"). The full email never leaves the machine. Sending names is off until the person turns on `fleet.showAccountNames`. Without it, accounts show the harness and plan only.",
+        "consequences": "The account record gets `displayName` and `planLabel`. The ref stays the identity."
+      }
+    },
+    "decisions/D06-organization-board-personal-queue.md": {
+      "kind": "decision",
+      "id": "impdec_01a23d57cb517533afb50502c60c1a5e",
+      "action": "unchanged",
+      "base": {
+        "title": "Board and live view are organization-wide; queue and Fleet are personal",
+        "body": "The board exists so orchestrators from several people don't collide on shared machines. Today it hides other members' private machines, so it can't do that.\n\nThe board and the live view list the work of every member of the organization on machines shared with it, with each item's owner. Another member's private machine appears as \"private machine\" with its running count only. The queue lists only the viewer's own launch requests. The Fleet page lists only the viewer's own machines, subscriptions and harnesses.",
+        "consequences": "`canSee` gains a board view mode. The queue endpoint filters by the viewer."
+      }
+    },
+    "decisions/D07-board-json-for-agents.md": {
+      "kind": "decision",
+      "id": "impdec_01a23d57cb63772f940b0d6bf097db94",
+      "action": "unchanged",
+      "base": {
+        "title": "Board JSON is for agents",
+        "body": "`eight76 fleet board --json` returns machines, orchestrators, observed processes and requests, with full 64-character account hashes, config paths and lease ids. It has no owner, no claims and no time of generation. People use the live view, not the board.\n\nThe board JSON gains `generatedAt`, `ownerUserId` and `ownerName` on every orchestrator and request, and a top-level `claims[]` (`issueIdentifier`, `executionId`, `ownerName`, `claimedAt`, `expiresAt`). Account references are shortened to 12 characters, and `leaseId`, `attemptNumber` and config paths are dropped. Each machine gets `freeMemoryMb`, `slotsFree` and `acceptingWork`. The text form stays short for terminals.",
+        "consequences": "Agents decide where to launch and what is taken from one call."
+      }
+    },
+    "runbook.md": {
+      "kind": "runbook",
+      "id": "pdoc_01a23d57c74872949b4cdcba1d820556",
+      "action": "unchanged",
+      "base": {
+        "body": "# Runbook\n\n| # | Phase | Worker | Status | Execution | Notes |\n|---|-------|--------|--------|-----------|-------|\n| 1 | Quota buckets and ping models | Codex sol medium; else claude3 Sonnet medium | waiting for delegation-service Phase 3 | | |\n| 2 | Keep-alive in the daemon | Codex sol medium; else claude3 Sonnet medium | blocked by 1 | | |\n| 3 | Account names and plan details | Codex sol medium; else claude3 Sonnet medium | waiting for delegation-service Phase 3 | | |\n| 4 | Organization board and personal queue | Codex sol medium; else claude3 Sonnet medium | ready | | |\n| 5 | Retire the keep-alive crons | orchestrator | blocked by 2 | | |\n| 7 | Fleet page design and logos | claude3 Sonnet medium; else my Sonnet sub-agent | blocked by 3 | | owner feedback 2026-12-03 |\n| 6 | Documentation | Gemini Hydrogen (agy2 or agy3) | blocked by 1 to 5 | | |\n\nLimit: two workers on hz-main at once (memory). foxy-boxy needs its eight76 rebuilt and its checkout repointed before it takes workers.\n"
+      }
+    },
+    "briefs/07-fleet-page-design-and-logos.md": {
+      "kind": "brief",
+      "id": "impbrf_01a23d58d13070cd8e9752075a2f6685",
+      "action": "updated",
+      "base": {
+        "title": "Fleet page design and logos",
+        "body": "# Fleet page design and logos\n\nIssue: PROJ-295. Decisions: D05.\nRepository: /root/wt/delegation-service (branch feat/delegation-service-defaults). Edit only there. Do not commit.\nRead `AGENTS.md`, `.agents/rules/frontend/index.md` and its matching rows first.\nWrite your report to `plans/keepalive-and-organization-views/reports/` and finish with the execution report.\n\n## Objective\nThe owner, 2026-12-03, on the phone Fleet page: \"the design is ugly, could be better. Add logos too. Also the wrong Antigravity logo is being used.\" Each account card is compact, has its harness and provider logo, and reads well on a phone.\n\n## Current code\n- Page: `src/features/fleet/usage-page.tsx` (541 lines). Accounts are grouped under a bare provider heading (\"anthropic\"). Each card: alias name (\"claude2\"), freshness pill, \"Out of quota\" pill, \"On hz-main, foxy-boxy\", a \"Collector\" pill plus \"Read by foxy-boxy\", then one block per window with a sparkline, a bar, \"29% left\" and \"Resets in 2h47m · read 5m ago\". Empty windows print \"No changes recorded\", \"No percent\", \"No reset known\".\n- Logos: `src/ai/branding/react/ai-brand-icon.tsx`; SVGs in `src/ai/branding/assets/{harnesses,providers,models}`; sources in `assets/sources.json`.\n- `harnesses/antigravity.svg` is the monochrome lobe-icons glyph (lobe-icons 1.95.1). It is not the Antigravity product mark the owner expects.\n\n## Target shape\n1. Correct Antigravity logo: take Google Antigravity's official product icon (coloured) from its official site or press kit, or the lobe-icons coloured variant (`antigravity-color.svg`) if it matches the official one. Set `monochrome: false`, the source URL and `verifiedAt` in `sources.json`. Check every other harness and provider logo the page shows against its official mark the same way, and list what you checked in the report.\n2. Provider section headings: provider logo plus proper name (\"Anthropic\", \"OpenAI\", \"Google\"), not lowercase ids.\n3. Account card:\n   - Header row: harness logo (24 px), account name (masked display name when Phase 3 provides it, otherwise the alias), plan label in muted text. One status chip on the right: \"Out of quota\" (red), \"Stale 1d\" (amber) or nothing when fresh. The freshness time moves into the footer.\n   - Windows as compact rows: label (\"5-hour\", \"Weekly\"), a slim bar coloured by remaining share (over 50% neutral, 20–50% amber, under 20% red), \"29% left\" right-aligned, and a second line \"Resets in 2h 47m\". Sparkline only on wide screens.\n   - A window with no data is one muted line: \"5-hour · no reading yet\". Never \"No percent\", \"No changes recorded\" or \"No reset known\".\n   - Footer, muted, one line: \"hz-main, foxy-boxy · read by foxy-boxy 5m ago\". Drop the \"Collector\" pill.\n   - Disabled or lapsed accounts collapse into a \"Paused accounts\" group at the end of their provider.\n4. Phone first: at 390 px wide a card shows no more than about half its current height, and nothing sits under the bottom navigation or the floating add button (add bottom padding).\n5. Follow the app's existing tokens, components and dark mode. No new UI library.\n\n## Tests and checks\n- Update `src/features/fleet/fleet-board-pages.test.tsx` and add cases: the empty window line, the status chip choice, the paused group.\n- `ai-brand-icon.test.tsx` still passes.\n- Screenshots with Playwright at 390×844 and 1280×800, light and dark, saved under `plans/keepalive-and-organization-views/reports/`.\n\n## Out of scope\nReading account names (Phase 3); keep-alive status display (later).\n\n## Already changed by the orchestrator\nPhone dock height (owner, 2026-12-03: the bottom bar floats higher than before). `--console-dock-bottom` in `src/design-system/theme/tokens.css` was `safe-area + 12px` (about 46 px on an iPhone home-screen view); it is now `max(12px, safe-area - 12px)` (about 22 px). Check it on the 390×844 screenshots with a 34 px bottom inset, and confirm the dock, search button and add button line up and page content still clears them.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    }
+  }
+}

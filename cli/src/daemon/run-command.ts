@@ -30,10 +30,7 @@ import {
 
 import type { HostEnvironment } from '../env.js'
 import { catalogHarnessKey, type HarnessId } from '../harness.js'
-import {
-  forwardCodexMcpEnv,
-  TRUSTED_ACCESS_FLAGS,
-} from '../harnesses/command.js'
+import { forwardCodexMcpEnv } from '../harnesses/command.js'
 import {
   CHILD_SCOPED_VARS,
   MANAGED_TELEMETRY_VARS,
@@ -107,8 +104,6 @@ export type RunArgs = {
 export type TapProvenance = 'stream' | 'transcript' | 'process'
 
 const TRANSCRIPT_HARNESSES = new Set<string>(['claude', 'codex'])
-
-export { TRUSTED_ACCESS_FLAGS }
 
 const HEADLESS_COMMAND_TOKENS = new Set([
   '-p',
@@ -344,10 +339,7 @@ export function buildInteractiveHarnessCommand(
       options.push('--variant', input.effort)
     }
   }
-  if (input.access === 'trusted') {
-    const flag = TRUSTED_ACCESS_FLAGS[input.harness]
-    if (flag) options.push(flag)
-  }
+  if (input.access === 'trusted') options.push(...profile.fullAccessFlags)
   const extraArgs = stripTapAndHeadlessArgs(input.extraArgs, profile)
   if (
     input.sessionId &&
@@ -957,9 +949,9 @@ async function runAttached(
   return 0
 }
 
-async function createParentOrchestratorExecution(
+export async function createParentOrchestratorExecution(
   api: DelegationApi,
-  args: RunArgs,
+  args: Pick<RunArgs, 'brief' | 'issue' | 'cwd' | 'name'>,
   title: string | undefined,
   callerNativeRef?: string
 ): Promise<{ executionId: string | null } | { outage: string }> {
@@ -969,6 +961,7 @@ async function createParentOrchestratorExecution(
   let projectId: string | undefined
   let projectKey: string | undefined
   let issueKey: string | undefined
+  let briefTitle: string | undefined
 
   if (args.brief && api.projects?.delivery?.briefs?.retrieve) {
     const briefRes = await api.projects.delivery.briefs
@@ -977,6 +970,7 @@ async function createParentOrchestratorExecution(
     if (briefRes?.error && isProjectsApiUnavailable(briefRes.error)) {
       return { outage: briefRes.error.message }
     }
+    briefTitle = briefRes?.data?.title
     const runId = briefRes?.data?.runId
     if (runId && api.projects?.delivery?.runs?.retrieve) {
       const runRes = await api.projects.delivery.runs
@@ -1012,7 +1006,7 @@ async function createParentOrchestratorExecution(
   const started = await startSession(
     api.organizationId,
     {
-      title: (title ?? args.name).slice(0, 200),
+      title: (title ?? briefTitle ?? args.name).slice(0, 200),
       stage: 'implementing',
       ...(projectId ? { projectId } : {}),
       ...(!projectId && projectKey ? { projectKey } : {}),
@@ -1277,7 +1271,9 @@ export async function commandRun(
       parentExecutionId,
       clientRequestId: id,
       ...(args.join ? { join: true } : {}),
-      ...(args.brief || args.issue ? await claimContext(env.homeDir, args.cwd) : {}),
+      ...(args.brief || args.issue
+        ? await claimContext(env.homeDir, args.cwd)
+        : {}),
     },
     projectsRequestDeadline()
   )
@@ -1328,5 +1324,36 @@ export async function commandRun(
     client,
     deps,
     authority.capabilities
+  )
+}
+
+/** Where a delegate launch found its parent session. */
+export type DelegateParentSource =
+  'flag' | 'environment' | 'native-session' | 'started'
+
+/**
+ * Starts an orchestrator session for a caller that has none, on the Brief's
+ * Issue or the given Issue, titled from the Brief; bound to the caller's
+ * harness session when the hook exported one.
+ */
+export async function startCallingSession(
+  api: DelegationApi,
+  input: { brief?: string; issue?: string; cwd: string; title: string }
+): Promise<{ executionId: string | null } | { outage: string }> {
+  const caller = parseParentSession(process.env[PARENT_SESSION_ENV]?.trim())
+  const callerNativeRef =
+    caller && 'nativeRef' in caller
+      ? formatNativeRef(caller.nativeRef)
+      : undefined
+  return createParentOrchestratorExecution(
+    api,
+    {
+      brief: input.brief,
+      issue: input.issue,
+      cwd: input.cwd,
+      name: input.title,
+    },
+    undefined,
+    callerNativeRef
   )
 }

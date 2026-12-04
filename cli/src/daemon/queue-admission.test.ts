@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   availableMemoryMb,
+  capacityWarnings,
   decideAdmission,
   defaultWorkerCap,
   defaultWorkerMemoryMaxMb,
@@ -38,22 +39,33 @@ describe('admission', () => {
     expect(decision).toEqual({ admit: false, reason: 'waiting for agex_b' })
   })
 
-  it('queues past the machine limit and says why', () => {
+  it('admits at the machine limit and warns instead of holding', () => {
     const base = {
       minMemoryMb: 100,
       availableMb: 5000,
       after: [],
       isTerminal: () => true,
     }
+    expect(decideAdmission(base)).toEqual({ admit: true })
     expect(
-      decideAdmission({ ...base, workers: { running: 2, max: 2 } })
-    ).toEqual({
-      admit: false,
-      reason: '2 workers running, this machine allows 2',
-    })
+      capacityWarnings({ workers: 2, maxWorkers: 2, orchestratorQueued: 0 })
+    ).toEqual([
+      {
+        code: 'MACHINE_AT_CAPACITY',
+        message: '2 workers running, this machine allows 2; launching anyway.',
+      },
+    ])
     expect(
-      decideAdmission({ ...base, workers: { running: 1, max: 2 } })
-    ).toEqual({ admit: true })
+      capacityWarnings({ workers: 1, maxWorkers: 2, orchestratorQueued: 0 })
+    ).toEqual([])
+    expect(
+      capacityWarnings({ workers: 0, maxWorkers: 2, orchestratorQueued: 2 })
+    ).toEqual([
+      expect.objectContaining({
+        code: 'FAIR_SHARE',
+        message: expect.stringContaining('already has 2 queued requests'),
+      }),
+    ])
   })
 
   it('counts memory promised to workers that just started', () => {
@@ -77,7 +89,7 @@ describe('admission', () => {
     }
     expect(decideAdmission({ ...base, pressure: 35.5 })).toEqual({
       admit: false,
-      reason: 'memory pressure 35.5% (limit <20%)',
+      reason: 'memory pressure 35.5% (launches pause at 20% or higher)',
     })
     expect(decideAdmission({ ...base, pressure: 4 })).toEqual({ admit: true })
   })
@@ -85,7 +97,8 @@ describe('admission', () => {
   it('reads memory pressure from PSI, and 0 where there is none', async () => {
     expect(
       await memoryPressure(
-        async () => 'some avg10=27.31 avg60=3.00 avg300=1.00 total=1\nfull avg10=9.00'
+        async () =>
+          'some avg10=27.31 avg60=3.00 avg300=1.00 total=1\nfull avg10=9.00'
       )
     ).toBe(27.31)
     expect(

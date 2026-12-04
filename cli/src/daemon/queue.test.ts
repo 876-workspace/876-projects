@@ -916,3 +916,47 @@ describe('heavy wait reason memory (PROJ-249)', () => {
     ).toEqual({ admit: false, reason: '0 MB available, 2560 MB required' })
   })
 })
+
+describe('queued clients’ own memory', () => {
+  it('drops a cancelled waiter from the queue without ever admitting it', async () => {
+    const { queue, alive, setCapacity } = setup({ sampleWaiter: async () => 0 })
+    setCapacity({ availableMb: 100 })
+    const first = await queue.enqueue(request({ key: 'a:test', ownerPid: 1 }))
+    const second = await queue.enqueue(request({ key: 'b:test', ownerPid: 2 }))
+
+    alive.mockImplementation((async (pid: number) => pid !== 1) as never)
+    setCapacity({ availableMb: 4000 })
+    await queue.tick()
+
+    expect(queue.snapshot().map((job) => job.id)).toEqual([second.id])
+    expect(queue.status(second.id).state).toBe('admitted')
+    expect(queue.status(first.id).state).not.toBe('admitted')
+  })
+
+  it('does not count a waiting process as memory in use', async () => {
+    const sampleWaiter = vi.fn(async () => 200)
+    const { queue, setCapacity } = setup({ sampleWaiter })
+    setCapacity({ availableMb: 700, totalMb: 16_384, cores: 8 })
+
+    const blocked = await queue.enqueue(request({ memoryMb: 1000 }))
+    expect(blocked.state).toBe('queued')
+    expect(blocked.reason).toBe('900 MB available, 1000 MB required')
+
+    setCapacity({ availableMb: 800 })
+    await queue.tick()
+    expect(queue.status(blocked.id).state).toBe('admitted')
+  })
+
+  it('credits nothing for jobs the daemon queued for itself', async () => {
+    const sampleWaiter = vi.fn(async () => 5000)
+    const { queue, setCapacity } = setup({ sampleWaiter })
+    setCapacity({ availableMb: 500 })
+
+    const status = await queue.enqueue(
+      request({ ownerPid: process.pid, memoryMb: 1000 })
+    )
+
+    expect(status.state).toBe('queued')
+    expect(sampleWaiter).not.toHaveBeenCalled()
+  })
+})

@@ -2125,6 +2125,41 @@ describe('Rule 4: Run completed -> Issue + Plan (+ Goal)', () => {
 })
 
 describe('Rule 5 (D03): Issue state change & Goal attachment -> Goal', () => {
+  it('completes a Goal only when its last open Issue closes', async () => {
+    seedGoal({ id: 'ms_last', status: 'open' })
+    seedIssue({
+      id: 'iss_first',
+      goalId: 'ms_last',
+      status: 'done',
+      category: 'completed',
+    })
+    const last = seedIssue({
+      id: 'iss_last',
+      goalId: 'ms_last',
+      status: 'in-review',
+      category: 'started',
+    })
+    const options = { organizationId: ORG_ID, allowReopen: false }
+
+    const open = await cascade.cascadeGoalStatusForIssue(
+      TENANT_ID,
+      'iss_first',
+      options
+    )
+    expect(open).toMatchObject({ updated: false, nextStatus: 'open' })
+
+    last.status = 'done'
+    last.category = 'completed'
+    const done = await cascade.cascadeGoalStatusForIssue(
+      TENANT_ID,
+      'iss_last',
+      options
+    )
+
+    expect(done).toMatchObject({ updated: true, nextStatus: 'completed' })
+    expect(mocks.store.goals.get('ms_last')!.status).toBe('completed')
+  })
+
   it('completes Goal when every member Issue is completed or canceled with at least one completed', async () => {
     seedGoal({ id: 'ms_mix', status: 'open' })
     seedIssue({

@@ -24,6 +24,7 @@ function profile<Id extends string>(
     effortFlags: [],
     valueFlags: [],
     configEffortFlags: [],
+    fullAccessFlags: [],
     mcp: null,
     hooks: null,
     tap: { mode: 'process', flags: [] },
@@ -63,6 +64,8 @@ const verified = {
 export const HARNESS_LAUNCH_PROFILES = {
   claude: profile('claude', ['-p'], positional, {
     ...verified,
+    fullAccessFlags: ['--dangerously-skip-permissions'],
+    notes: 'Full-access flag documented by claude --help.',
     tap: {
       mode: 'stream',
       flags: ['--output-format', 'stream-json', '--verbose'],
@@ -112,6 +115,8 @@ export const HARNESS_LAUNCH_PROFILES = {
   }),
   codex: profile('codex', ['exec'], positional, {
     ...verified,
+    fullAccessFlags: ['--dangerously-bypass-approvals-and-sandbox'],
+    notes: 'Full-access flag documented by codex exec --help.',
     tap: { mode: 'stream', flags: ['--json'] },
     liveCapabilities: {
       activity: 'partial',
@@ -158,6 +163,9 @@ export const HARNESS_LAUNCH_PROFILES = {
   }),
   opencode: profile('opencode', ['run'], positional, {
     ...verified,
+    fullAccessFlags: ['--auto'],
+    notes:
+      'opencode run --help documents --auto for permissions without an explicit denial and provider/model#variant for effort.',
     tap: { mode: 'hooks', flags: [] },
     liveCapabilities: {
       activity: 'supported',
@@ -208,6 +216,8 @@ export const HARNESS_LAUNCH_PROFILES = {
   }),
   cline: profile('cline', [], positional, {
     ...verified,
+    fullAccessFlags: ['--auto-approve', 'true'],
+    notes: 'cline --help documents --auto-approve with a boolean value.',
     liveCapabilities: {
       activity: 'unverified',
       dynamicTitle: 'none',
@@ -251,6 +261,8 @@ export const HARNESS_LAUNCH_PROFILES = {
         readOnly: [['-h'], ['models'], ['agent'], ['agents'], ['mcp', 'list']],
       },
       source: 'agy --help; https://antigravity.google/docs/mcp.md',
+      fullAccessFlags: ['--dangerously-skip-permissions'],
+      notes: 'Full-access flag verified with agy --help.',
       effortFlags: ['--effort'],
       modelFlags: ['--model'],
       mcp: json('.gemini/config/mcp_config.json'),
@@ -281,6 +293,7 @@ export const HARNESS_LAUNCH_PROFILES = {
         readOnly: [['-h'], ['-v'], ['--list-models'], ['status']],
       },
       source: 'command-code --help; https://commandcode.ai/docs',
+      fullAccessFlags: ['--yolo'],
       effortFlags: ['--effort'],
       mcp: json('.commandcode/mcp.json'),
       valueFlags: [
@@ -292,7 +305,7 @@ export const HARNESS_LAUNCH_PROFILES = {
         '--name',
       ],
       notes:
-        'Installed CLI help and bundled MCP loader verified; hook format not yet integrated.',
+        'Full-access flag verified with command-code --help. Bundled MCP loader verified; hook format not yet integrated.',
     }
   ),
   muse: profile('muse', ['exec'], positional, {
@@ -309,6 +322,7 @@ export const HARNESS_LAUNCH_PROFILES = {
       ],
     },
     source: 'muse exec --help',
+    fullAccessFlags: ['--yolo'],
     modelFlags: ['--model'],
     effortFlags: ['--reasoning-effort', '--effort'],
     valueFlags: [
@@ -328,7 +342,7 @@ export const HARNESS_LAUNCH_PROFILES = {
       forbiddenKeys: ['mcp_servers'],
     },
     notes:
-      'Installed CLI help and bundled migrate documentation verified; hook format not yet integrated. New settings require schema_version: 1.',
+      'Full-access flag verified with muse exec --help. Bundled migrate documentation verified; hook format not yet integrated. New settings require schema_version: 1.',
   }),
   cursor: profile('cursor', ['-p'], positional, {
     binaries: ['cursor-agent', 'agent'],
@@ -412,6 +426,8 @@ export const HARNESS_LAUNCH_PROFILES = {
   }),
   grok: profile('grok', [], flag('-p', '--single'), {
     source: 'https://docs.x.ai/build/cli/reference',
+    fullAccessFlags: ['--always-approve'],
+    notes: 'Full-access flag verified with grok --help.',
     effortFlags: ['--effort'],
     mcp: {
       paths: ['.grok/config.toml'],

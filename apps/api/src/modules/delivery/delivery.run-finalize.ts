@@ -7,8 +7,6 @@ import {
 import { parsePlanningFolder } from '@876/projects/planning-folder'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
-import { advanceForDeliverySafely } from '../issues/index.js'
-import { cascadeGoalStatusForIssueSafely } from './delivery.status-cascade.js'
 import * as codeService from '../code/code.service.js'
 import * as developmentLinks from '../development-links/development-links.service.js'
 import * as docsUnits from '../docs/docs.units.js'
@@ -21,6 +19,8 @@ import {
   TRANSITIONS_TO_VERIFYING,
 } from './delivery.lifecycle.js'
 import { importPlanningFolder } from './delivery.plan-import.js'
+import { closeDeliveredIssues } from './delivery.run-closeout.js'
+import { endOpenRunSessions } from './delivery.run-closeout.repository.js'
 import * as repository from './delivery.repository.js'
 import {
   buildCleanupRecovery,
@@ -437,6 +437,17 @@ export async function finalizeRun(
     }
   }
 
+  // The orchestrator's own merge confirmation counts only for the pull request
+  // being finalized.
+  const mergeEvidence =
+    input.mergeEvidence &&
+    linkedPrUrl &&
+    normalizePrUrlInput(input.mergeEvidence.prUrl).toLowerCase() ===
+      normalizePrUrlInput(linkedPrUrl).toLowerCase()
+      ? input.mergeEvidence
+      : null
+  let commitsNote: string | null = null
+
   if (input.commits && input.commits.length > 0) {
     if (dryRun) {
       linkedCommits = input.commits.length
@@ -455,7 +466,12 @@ export async function finalizeRun(
           commitBody
         )
         if (res.error) {
-          linksFailed = res.error.message
+          if (
+            mergeEvidence &&
+            res.error.code === 'projects/repository-not-found'
+          )
+            commitsNote = 'commits not linked: no registered repository'
+          else linksFailed = res.error.message
           break
         }
         linkedCommits++
@@ -504,6 +520,7 @@ export async function finalizeRun(
           reconcileNote = `stored PR state used (${reconciled.error?.code ?? 'reconcile failed'})`
         } else if (
           reconciled.error &&
+          !mergeEvidence &&
           reconciled.error.code !==
             'projects/github-repository-not-connected' &&
           reconciled.error.code !== 'projects/github-integration-removed'
@@ -525,6 +542,17 @@ export async function finalizeRun(
       }
     }
   }
+
+  // GitHub reconcile wins whenever it answers; the orchestrator's evidence
+  // fills in only when it gives no state.
+  const confirmedByClient =
+    mergeEvidence !== null && !(prStateFromReconcile && prState !== null)
+  if (confirmedByClient) {
+    prState = 'merged'
+    prStateFromReconcile = false
+  }
+  const mergeConfirmed =
+    prState === 'merged' && (prStateFromReconcile || confirmedByClient)
 
   // Step 4 prep (also tells Step 3 whether commits/paths were already recorded on the Run)
   const storedPaths = await repository.listRunChangedPaths(tenantId, run.id)
@@ -610,13 +638,15 @@ export async function finalizeRun(
     storedPaths.length > 0 ||
     prChangedPaths.length > 0
   ) {
-    const prStateLabel = prState
-      ? `${prState} (${prStateFromReconcile ? 'reconciled' : 'stored, not reconciled'})`
-      : 'unknown'
+    const prStateLabel = confirmedByClient
+      ? `merged (client-gh, merge commit ${mergeEvidence!.mergeCommitSha})`
+      : prState
+        ? `${prState} (${prStateFromReconcile ? 'reconciled' : 'stored, not reconciled'})`
+        : 'unknown'
     steps.push({
       name: 'links',
       status: 'done',
-      detail: `Commits linked: ${linkedCommits}; PR state: ${prStateLabel}${reconcileNote ? `; ${reconcileNote}` : ''}.`,
+      detail: `Commits linked: ${linkedCommits}; PR state: ${prStateLabel}${[reconcileNote, commitsNote].map((note) => (note ? `; ${note}` : '')).join('')}.`,
     })
   } else {
     steps.push({
@@ -701,30 +731,61 @@ export async function finalizeRun(
     }
   }
 
-  // Steps 5-8: client-side work list & step records (plus Run completion on reconciled merged PR)
+  // Issues and Goals: close what the merged pull request delivers
+  if (mergeConfirmed) {
+    steps.push(
+      ...(await closeDeliveredIssues({
+        organizationId,
+        tenantId,
+        runId: run.id,
+        runIssueId: run.issueId,
+        prTitle: input.prTitle,
+        prBody: input.prBody,
+        mergeSource: confirmedByClient ? 'client-gh' : 'GitHub reconcile',
+        dryRun,
+      }))
+    )
+  } else {
+    const detail = `Merge not confirmed (PR state: ${prState ?? 'unknown'}${input.mergeEvidence && !mergeEvidence ? '; merge evidence names a different pull request' : ''}).`
+    steps.push(
+      { name: 'issues', status: 'skipped', detail },
+      { name: 'goals', status: 'skipped', detail }
+    )
+  }
+
+  // Sessions and Run completion on a confirmed merge, then the client work list
   const runExecutions = await repository.listExecutionsByRun(tenantId, run.id)
   const ownExecutions = runExecutions.filter((e) => e.runId === run.id)
+  const openSessionIds = ownExecutions
+    .filter((e) => !isTerminalExecutionStatus(e.status))
+    .map((e) => e.id)
+  const runningRoot = ownExecutions.find(
+    (e) =>
+      e.parentExecutionId === null &&
+      e.status === 'running' &&
+      (e.role === undefined ||
+        e.role === 'implementer' ||
+        e.role === 'orchestrator')
+  )
 
   let currentRunStatus: string = run.status
   let completionBlocker: string | null = null
-  if (!dryRun && prState === 'merged' && prStateFromReconcile) {
-    const [advanced] = await advanceForDeliverySafely(
-      organizationId,
-      [run.issueId],
-      'done',
-      { type: 'system', id: 'run-finalize' }
+  const endedSessionIds: string[] = []
+  const endSessions = async (keepIds: readonly string[]) => {
+    endedSessionIds.push(
+      ...(await endOpenRunSessions(tenantId, run.id, keepIds, now()))
     )
-    if (advanced?.moved)
-      await cascadeGoalStatusForIssueSafely(tenantId, run.issueId, {
-        organizationId,
-      })
   }
-  if (
-    !dryRun &&
-    prState === 'merged' &&
-    prStateFromReconcile &&
-    !isTerminalRunStatus(currentRunStatus)
-  ) {
+  if (!dryRun && mergeConfirmed) {
+    // Open sessions would block completion; the finalizing root stays open so
+    // completion can close it with the Run.
+    await endSessions(
+      runningRoot && !isTerminalRunStatus(currentRunStatus)
+        ? [runningRoot.id]
+        : []
+    )
+  }
+  if (!dryRun && mergeConfirmed && !isTerminalRunStatus(currentRunStatus)) {
     const hops = TRANSITIONS_TO_VERIFYING[currentRunStatus] ?? []
     for (const nextStatus of hops) {
       const transitionRes = await updateRun(organizationId, run.id, {
@@ -744,21 +805,18 @@ export async function finalizeRun(
           ? `PR #${effectivePrNumber}`
           : 'merged PR'
       const completionSummary = `Completed on merged PR ${prLabel}.`
-      const runningRoot = ownExecutions.find(
-        (e) =>
-          e.parentExecutionId === null &&
-          e.status === 'running' &&
-          (e.role === undefined ||
-            e.role === 'implementer' ||
-            e.role === 'orchestrator')
-      )
       const completeRes = await completeRun(
         organizationId,
         run.id,
         {
           result: 'completed',
           completionSummary,
-          ...(runningRoot ? { finalizingExecutionId: runningRoot.id } : {}),
+          ...(runningRoot
+            ? {
+                finalizingExecutionId: runningRoot.id,
+                recordOpenTasksUnfinished: true,
+              }
+            : {}),
         },
         null,
         false,
@@ -772,9 +830,34 @@ export async function finalizeRun(
         completionBlocker = `Run ${run.id} could not be completed: ${completeRes.error.message}${blockerDetails}`
       } else {
         currentRunStatus = completeRes.data.status
+        if (runningRoot) endedSessionIds.push(runningRoot.id)
       }
     }
+    if (currentRunStatus !== 'completed') await endSessions([])
   }
+
+  steps.push(
+    !mergeConfirmed
+      ? {
+          name: 'sessions',
+          status: 'skipped',
+          detail: 'Merge not confirmed; sessions left open.',
+        }
+      : dryRun
+        ? {
+            name: 'sessions',
+            status: 'skipped',
+            detail: `Dry run: would end ${openSessionIds.length} open session(s).`,
+          }
+        : {
+            name: 'sessions',
+            status: 'done',
+            detail:
+              endedSessionIds.length > 0
+                ? `Ended ${endedSessionIds.length} open session(s): ${endedSessionIds.join(', ')}.`
+                : 'No open sessions on the Run.',
+          }
+  )
 
   const runCompleted = currentRunStatus === 'completed'
   const runNotCompletedBlocker: string | null = runCompleted
@@ -782,7 +865,7 @@ export async function finalizeRun(
     : (completionBlocker ??
       (isTerminalRunStatus(currentRunStatus)
         ? `Run ${run.id} is ${currentRunStatus} (not completed); refusing cleanup receipt and plan-folder removal.`
-        : prState === 'merged' && !prStateFromReconcile
+        : prState === 'merged' && !mergeConfirmed
           ? `Run ${run.id} is ${currentRunStatus} (not completed): PR state is stored (not reconciled); refusing cleanup receipt and plan-folder removal.`
           : `Run ${run.id} is ${currentRunStatus} (not completed): PR is not merged (PR state: ${prState ?? 'unknown'}); complete the Run or merge the PR before finalizing.`))
 
@@ -826,8 +909,7 @@ export async function finalizeRun(
     planFolder &&
     planSafelyRecorded &&
     runCompleted &&
-    ((prState === 'merged' && prStateFromReconcile) ||
-      input.removePlanFolder === true)
+    (mergeConfirmed || input.removePlanFolder === true)
   )
 
   const clientWork: RunFinalizeClientWorkItem[] = [
@@ -911,13 +993,13 @@ export async function finalizeRun(
         ? planFolderBlockedReason
         : shouldRemovePlanFolder
           ? `Pending client deletion of ${planFolder}.`
-          : prState === 'merged' && !prStateFromReconcile
+          : prState === 'merged' && !mergeConfirmed
             ? 'PR state is stored (not reconciled) and --remove-plan-folder was not passed.'
             : 'PR is not merged and --remove-plan-folder was not passed.',
     }
   )
 
-  // Step 9: receipt
+  // Receipt
   const remainingSet = new Set<string>(input.remaining ?? [])
   for (const nonOwnedId of nonOwnedOpenChildExecutionIds) {
     remainingSet.add(`execution:${nonOwnedId}`)

@@ -1,16 +1,35 @@
 import { describe, expect, it } from 'vitest'
-import { createBucketMap, inferWindowKind, suspectBucketPairs, windowKindFromMinutes } from './buckets.js'
+import {
+  createBucketMap,
+  inferWindowKind,
+  SEED_BUCKET_ROWS,
+  suggestedPings,
+  suspectBucketPairs,
+  windowKindFromMinutes,
+} from './buckets.js'
 import { isRouteSuspended } from './profiles.js'
 import type { AgentRouteHealth } from '@876/projects/route-health'
 
 describe('quota buckets', () => {
-  it('maps sibling Claude models together and Argon separately', () => {
+  it('maps sibling Claude models together and Argon into Gemini', () => {
     const buckets = createBucketMap()
     expect(buckets.bucketOf('agy', 'claude-sonnet-5-5-high')).toBe('claude')
     expect(buckets.bucketOf('agy', 'claude-opus-5-5')).toBe('claude')
-    expect(buckets.bucketOf('agy', 'gemini-4-argon-high')).toBe('argon')
+    expect(buckets.bucketOf('agy', 'gemini-4-argon-high')).toBe('gemini')
     expect(buckets.bucketOf('agy', 'gemini-3.8-flash-low')).toBe('gemini')
     expect(buckets.bucketOf('unlisted', 'model')).toBe('unlisted')
+  })
+
+  it('parses the seed and lists the suggested ping of each bucket', () => {
+    expect(SEED_BUCKET_ROWS).toHaveLength(4)
+    expect(suggestedPings(createBucketMap(), 'agy')).toEqual([
+      { bucket: 'gemini', model: 'gemini-4-hydrogen-low' },
+      { bucket: 'claude', model: 'claude-sonnet-5-5-low' },
+    ])
+    expect(suggestedPings(createBucketMap(), 'claude')).toEqual([
+      { bucket: 'claude', model: 'claude-haiku-5-5', effort: 'low' },
+    ])
+    expect(suggestedPings(createBucketMap(), 'opencode')).toEqual([])
   })
 
   it('accepts open bucket/window names and gives overrides precedence', () => {
@@ -39,6 +58,6 @@ describe('quota buckets', () => {
     expect(inferWindowKind(buckets.windowsOf('agy', 'claude'), 300 * 60)).toEqual({ kind: 'five_hour', inferred: true })
     expect(inferWindowKind(buckets.windowsOf('agy', 'claude'), 300 * 60 + 1)).toEqual({ kind: 'weekly', inferred: true })
     expect(suspectBucketPairs([{ bucket: 'claude', resetsAt: 100 }, { bucket: 'argon', resetsAt: 102 }, { bucket: 'gemini', resetsAt: 105 }])).toEqual([['claude', 'argon']])
-    expect(buckets.bucketOf('agy', 'gemini-4-argon-high')).toBe('argon')
+    expect(buckets.bucketOf('agy', 'gemini-4-argon-high')).toBe('gemini')
   })
 })

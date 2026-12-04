@@ -8,11 +8,24 @@ import {
   DAEMON_PROTOCOL,
 } from '@876/projects/agent-daemon'
 
+import type { FleetStatus } from '@876/projects'
 import { cliClientIdentity } from '../version.js'
+import { resolveLockHttp } from './operation-lock.js'
 import { guardBinDir, installGuardBin } from './guard-bin.js'
 import { hostEnvironmentFromProcess } from '../env.js'
 import { createUsageDependencies } from './usage-preflight.js'
-import { collectUsageSnapshot, usageRefreshDelay, type UsageReaderState } from './usage-snapshot.js'
+import { createKeepAliveDeps } from './keepalive-command.js'
+import {
+  KEEPALIVE_TICK_MS,
+  collectAccountModels,
+  createKeepAliveRunner,
+} from './keepalive.js'
+import {
+  collectUsageSnapshot,
+  usageWakeDelay,
+  wakeChangedSignIns,
+  type UsageReaderState,
+} from './usage-snapshot.js'
 import { createBucketMap, readBucketOverrides } from './buckets.js'
 import {
   createLocalAccountQuotaChecker,
@@ -80,6 +93,9 @@ import { syncOfflineExecutions } from './offline-executions.js'
 
 const LOG_ROTATE_BYTES = 5 * 1024 * 1024
 const LOG_KEPT = 2
+
+/** How often a signed-out account's sign-in file is checked for a change. */
+const SIGN_IN_CHECK_MS = 15_000
 
 /** Appends to `daemon.log`, rotating at 5 MB and keeping two old files. */
 export function createLogger(file: string, now: () => number = Date.now) {
@@ -215,25 +231,57 @@ export async function runDaemon(
     if (options.usage) return options.usage
     const connection = await delegationApi().catch(() => null)
     return createUsageDependencies({
-      host: quotaHost, machineId: id, projects: connection?.projects,
+      host: quotaHost,
+      machineId: id,
+      projects: connection?.projects,
       organizationId: connection?.organizationId,
     })
   }
   const quotaStop = new AbortController()
   const quotaReaders: UsageReaderState = new Map()
   let quotaRefresh: Promise<unknown> | undefined
+  let quotaNextReadAt: number | null = null
   const refreshQuota = () => {
     quotaRefresh ??= (async () => {
       const usage = await quotaDeps()
       await usage.ledger.read()
-      await collectUsageSnapshot(usage, {
-        signal: quotaStop.signal, readerState: quotaReaders, runtimeDir: paths.dir, record: true,
+      const { nextReadAt } = await collectUsageSnapshot(usage, {
+        signal: quotaStop.signal,
+        readerState: quotaReaders,
+        runtimeDir: paths.dir,
+        record: true,
       })
+      quotaNextReadAt = nextReadAt
       if (!quotaStop.signal.aborted) {
         await running?.checkRunningWorkersQuota()
       }
-    })().catch((error) => log(`Quota refresh failed: ${String(error)}`))
-      .finally(() => { quotaRefresh = undefined })
+    })()
+      .catch((error) => log(`Quota refresh failed: ${String(error)}`))
+      .finally(() => {
+        quotaRefresh = undefined
+      })
+  }
+  // Keep-alive pings run after each usage collection, never beside themselves.
+  const keepAlive = createKeepAliveRunner(
+    async () => {
+      const connection = await delegationApi().catch(() => null)
+      return createKeepAliveDeps({
+        host: quotaHost,
+        usage: await quotaDeps(),
+        stateDir: paths.dir,
+        projects: connection?.projects,
+        organizationId: connection?.organizationId,
+        userId: connection?.userId ?? undefined,
+        log: (message) => void log(message),
+      })
+    },
+    { log: (message) => void log(message) }
+  )
+  let keepAliveLast = 0
+  const tickKeepAlive = () => {
+    if (Date.now() - keepAliveLast < KEEPALIVE_TICK_MS * 0.8) return
+    keepAliveLast = Date.now()
+    void keepAlive.tick()
   }
   const attacher = createTranscriptAttacher({
     homeDir: options.homeDir,
@@ -360,6 +408,7 @@ export async function runDaemon(
         onCommands: (commands) => void runMachineCommands(commands),
       },
       log: (message) => void log(message),
+      readAccountModels: () => collectAccountModels(quotaHost, paths.dir),
       onAcceptedT3Executions: async (accepted) => {
         let queued = false
         for (const item of accepted) {
@@ -394,10 +443,13 @@ export async function runDaemon(
       onEnrolled: async (enrolled) => {
         const client = api()
         if (!client?.upsertAccount || !client?.upsertAccountInstance) return
+        const fleet = (await machineConfig(options.homeDir)).fleet
         await syncAccountsToApi({
           homeDir: options.homeDir,
           machineId: enrolled.machineId,
           salt: enrolled.accountRefSalt,
+          readSignInFiles: fleet?.readSignInFiles,
+          showAccountNames: fleet?.showAccountNames,
           now: Math.floor(Date.now() / 1000),
           upsertAccount: (input) => client.upsertAccount!(input),
           upsertInstance: (input) => client.upsertAccountInstance!(input),
@@ -461,7 +513,9 @@ export async function runDaemon(
     ? await installGuardBin(guardBinDir(options.homeDir), options.guardScript)
         .then(() => guardBinDir(options.homeDir))
         .catch((error: unknown) => {
-          void log(`could not install the heavy-command guard: ${String(error)}`)
+          void log(
+            `could not install the heavy-command guard: ${String(error)}`
+          )
           return undefined
         })
     : undefined
@@ -531,6 +585,7 @@ export async function runDaemon(
           .catch(() => undefined)
       },
     },
+    onLaunchWaiting: (accountRef) => void keepAlive.launchWaiting(accountRef),
     sessionArtifacts: createSessionArtifacts({
       homeDir: options.homeDir,
       api,
@@ -555,10 +610,18 @@ export async function runDaemon(
     onModelTurnSucceeded: async ({ launch }, observedAt) => {
       if (!launch?.harness || !launch.accountRef || !launch.model) return
       const usage = await quotaDeps()
-      const bucket = (usage.buckets ?? createBucketMap()).bucketOf(launch.harness, launch.model)
-      await usage.ledger.recordSuccessfulTurn({
-        harnessKey: launch.harness, accountRef: launch.accountRef, bucket,
-      }, observedAt)
+      const bucket = (usage.buckets ?? createBucketMap()).bucketOf(
+        launch.harness,
+        launch.model
+      )
+      await usage.ledger.recordSuccessfulTurn(
+        {
+          harnessKey: launch.harness,
+          accountRef: launch.accountRef,
+          bucket,
+        },
+        observedAt
+      )
     },
     checkAccountQuota: options.usage
       ? async (scope) => {
@@ -681,6 +744,7 @@ export async function runDaemon(
   let stopLocalTools: () => void = () => {}
   let stopOfflineSync: () => void = () => {}
   let quotaTimer: ReturnType<typeof setTimeout> | undefined
+  let stopSignInChecks: () => void = () => {}
   let offlineSync: Promise<boolean | void> | undefined
   const tickOffline = () => {
     offlineSync ??= syncOfflineExecutions(
@@ -703,6 +767,8 @@ export async function runDaemon(
       try {
         stopOfflineSync()
         clearTimeout(quotaTimer)
+        keepAlive.stop()
+        stopSignInChecks()
         quotaStop.abort()
         stopLocalTools()
         commandChannel.stop()
@@ -826,6 +892,14 @@ export async function runDaemon(
       )
       return { released: true }
     },
+    'heavy.fleet': async () => {
+      const http = await resolveLockHttp(options.homeDir, options.env)
+      const read = await http?.get<FleetStatus>(
+        '/delivery/fleet',
+        AbortSignal.timeout(5_000)
+      )
+      return { fleet: read?.data ?? null, machineId: id }
+    },
     'heavy.check': async (params) => {
       if (
         params.jobClass !== undefined &&
@@ -933,7 +1007,10 @@ export async function runDaemon(
         !Array.isArray(params.paths) ||
         params.paths.length > 50
       )
-        throw new RequestError('bad-request', 'paths.check needs cwd and paths.')
+        throw new RequestError(
+          'bad-request',
+          'paths.check needs cwd and paths.'
+        )
       return pathIndex.check(params)
     },
     'claims.wait': async (params, context) => {
@@ -960,6 +1037,10 @@ export async function runDaemon(
           'notices.seen needs executionId and ids.'
         )
       return noticesCache.seen(params.executionId, params.ids)
+    },
+    sweep: async () => {
+      await running.sweepNow()
+      return { swept: true as const }
     },
     'fleet.cleanup': (params) =>
       cleanup.pass(params.runId ? 'run' : 'manual', params.runId ?? null),
@@ -996,11 +1077,22 @@ export async function runDaemon(
     refreshQuota()
     void quotaRefresh?.then(() => {
       if (quotaStop.signal.aborted) return
-      quotaTimer = setTimeout(scheduleQuota, usageRefreshDelay())
+      tickKeepAlive()
+      quotaTimer = setTimeout(
+        scheduleQuota,
+        usageWakeDelay(quotaNextReadAt, Math.floor(Date.now() / 1000))
+      )
       quotaTimer.unref()
     })
   }
   scheduleQuota()
+  const signInTimer = setInterval(() => {
+    void wakeChangedSignIns(quotaReaders).then((woken) => {
+      if (woken && !quotaStop.signal.aborted) refreshQuota()
+    })
+  }, SIGN_IN_CHECK_MS)
+  signInTimer.unref()
+  stopSignInChecks = () => clearInterval(signInTimer)
   const offlineTimer = setInterval(tickOffline, 30_000)
   offlineTimer.unref()
   stopOfflineSync = () => clearInterval(offlineTimer)

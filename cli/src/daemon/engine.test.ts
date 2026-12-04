@@ -261,8 +261,8 @@ describe('supervised launches', () => {
     expect(reports).not.toHaveBeenCalled()
   })
 
-  it('queues a launch past the worker limit, says why, and starts it when a slot frees', async () => {
-    const { engine, outbox } = await createEngine({
+  it('admits a launch past the worker limit with a capacity warning', async () => {
+    const { engine } = await createEngine({
       maxWorkers: 1,
       timing: { ...TIMING, admissionMs: 30 },
     })
@@ -277,31 +277,26 @@ describe('supervised launches', () => {
     const second = await engine.launch({
       executionId: 'exe_2',
       parentExecutionId: 'exe_parent',
-      command: sh('exit 0'),
+      command: sh('sleep 30'),
       env: {},
       cwd,
     })
     expect(second).toMatchObject({
-      state: 'queued',
-      queuedReason: '1 workers running, this machine allows 1',
+      state: 'running',
+      admission: {
+        decision: 'admitted',
+        warnings: expect.arrayContaining([
+          expect.objectContaining({ code: 'MACHINE_AT_CAPACITY' }),
+        ]),
+      },
     })
     await engine.cancel('exe_1')
-    await outbox.flush()
-    // Only the second worker exits 0; it can start once the first one's slot frees.
-    const deadline = Date.now() + 5000
-    while (
-      !runtimeUpdates().some((body) => body.exitCode === 0) &&
-      Date.now() < deadline
-    ) {
-      await pause(30)
-      await outbox.flush()
-    }
-    expect(runtimeUpdates().some((body) => body.exitCode === 0)).toBe(true)
+    await engine.cancel('exe_2')
   })
 
   it('re-reads the worker cap on each admission pass', async () => {
     let cap: number | undefined = 1
-    const { engine, outbox } = await createEngine({
+    const { engine } = await createEngine({
       maxWorkers: cap,
       maxWorkersProvider: async () => cap,
     })
@@ -316,34 +311,28 @@ describe('supervised launches', () => {
     const second = await engine.launch({
       executionId: 'exe_2',
       parentExecutionId: 'exe_parent',
-      command: sh('exit 0'),
+      command: sh('sleep 30'),
       env: {},
       cwd,
     })
     expect(second).toMatchObject({
-      state: 'queued',
-      queuedReason: '1 workers running, this machine allows 1',
+      state: 'running',
+      admission: {
+        decision: 'admitted',
+        warnings: expect.arrayContaining([
+          expect.objectContaining({ code: 'MACHINE_AT_CAPACITY' }),
+        ]),
+      },
     })
     cap = 2
-    await engine.admitQueued()
-    const started = () =>
-      delivered.some(
-        (op) =>
-          op.executionId === 'exe_2' &&
-          (op.body as { runtimeStatus?: string }).runtimeStatus === 'starting'
-      )
-    const deadline = Date.now() + 2000
-    while (!started() && Date.now() < deadline) {
-      await pause(20)
-      await outbox.flush()
-    }
-    expect(started()).toBe(true)
     expect(await engine.headroom()).toMatchObject({ maxWorkers: 2 })
+    await engine.cancel('exe_1')
+    await engine.cancel('exe_2')
     await stop(engine)
   })
 
-  it('starts a queued worker as soon as another one frees a slot', async () => {
-    const { engine, outbox } = await createEngine({
+  it('starts another worker without waiting for a slot', async () => {
+    const { engine } = await createEngine({
       maxWorkers: 1,
       timing: {
         ...TIMING,
@@ -363,25 +352,21 @@ describe('supervised launches', () => {
     const second = await engine.launch({
       executionId: 'exe_2',
       parentExecutionId: 'exe_parent',
-      command: sh('exit 0'),
+      command: sh('sleep 30'),
       env: {},
       cwd,
     })
-    expect(second.state).toBe('queued')
-    const started = () =>
-      delivered.some(
-        (op) =>
-          op.executionId === 'exe_2' &&
-          (op.body as { runtimeStatus?: string }).runtimeStatus === 'starting'
-      )
-    expect(started()).toBe(false)
+    expect(second).toMatchObject({
+      state: 'running',
+      admission: {
+        decision: 'admitted',
+        warnings: expect.arrayContaining([
+          expect.objectContaining({ code: 'MACHINE_AT_CAPACITY' }),
+        ]),
+      },
+    })
     await engine.cancel('exe_1')
-    const deadline = Date.now() + 1500
-    while (!started() && Date.now() < deadline) {
-      await pause(20)
-      await outbox.flush()
-    }
-    expect(started()).toBe(true)
+    await engine.cancel('exe_2')
   })
 
   it('classifies a failing exit as error', async () => {
@@ -908,6 +893,57 @@ describe('reboot recovery', () => {
         /* Already gone. */
       }
     }
+  })
+
+  it('sweepNow ends a dead adopted process as lost and leaves a live one', async () => {
+    const live = spawn('sleep', ['30'], { detached: true, stdio: 'ignore' })
+    live.unref()
+    const state = emptyState()
+    state.entries['exec:exe_gone'] = {
+      ...orphan(Date.now()),
+      pid: live.pid!,
+      startTime: (await processStartTime(live.pid!))!,
+    }
+    const { engine, outbox } = await createEngine(
+      { oomKilled: async () => false },
+      state
+    )
+    try {
+      await engine.start()
+      await engine.sweepNow()
+      expect(ended()).toBeUndefined()
+      process.kill(live.pid!, 'SIGKILL')
+      await pause(50)
+      await engine.sweepNow()
+      await outbox.flush()
+      expect(await until(ended)).toMatchObject({
+        runtimeStatus: 'lost',
+        endReason: 'lost',
+      })
+    } finally {
+      try {
+        process.kill(live.pid!, 'SIGKILL')
+      } catch {
+        /* Already gone. */
+      }
+    }
+  })
+
+  it('does not send API updates when a sweep finds no changes', async () => {
+    const daemonApi = api()
+    const session = vi.spyOn(daemonApi, 'session')
+    const reports = vi.spyOn(daemonApi, 'reports')
+    const { engine, outbox } = await createEngine({ api: () => daemonApi })
+    await engine.start()
+    await outbox.flush()
+    delivered.length = 0
+    session.mockClear()
+    reports.mockClear()
+    await engine.sweepNow()
+    await outbox.flush()
+    expect(delivered).toEqual([])
+    expect(session).not.toHaveBeenCalled()
+    expect(reports).not.toHaveBeenCalled()
   })
 
   it('binds T3-hosted observed processes with provider t3 and resolves missing threadRef by cwd', async () => {
@@ -2079,7 +2115,7 @@ describe('PROJ-180: Execution ends only when its process and descendants exit', 
     })
   })
 
-  it('reports a live managed worker whose observer registration was refused as running (unobserved) and exits cleanly as exited, not startup_failed', async () => {
+  it('reports a refused observer as unobserved and a clean exit with no work', async () => {
     const unobservedApi = (): DaemonApi =>
       ({
         async session() {
@@ -2166,7 +2202,8 @@ describe('PROJ-180: Execution ends only when its process and descendants exit', 
       const end = await until(ended, 5000)
       expect(end).toMatchObject({
         runtimeStatus: 'exited',
-        endClass: 'ok',
+        endClass: 'crash',
+        endReason: 'no-work',
         exitCode: 0,
       })
     } finally {

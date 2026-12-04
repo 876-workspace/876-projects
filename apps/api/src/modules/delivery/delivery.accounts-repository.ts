@@ -1,5 +1,8 @@
+import { machineInventoryReportSchema } from '@876/projects/contracts'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
+
+const ACCOUNT_MODEL_REPORT_MAX_AGE_SECONDS = 24 * 3600
 
 export type AccountRow = Prisma.AccountGetPayload<Record<string, never>>
 export type AccountInstanceRow = Prisma.AccountInstanceGetPayload<
@@ -17,6 +20,7 @@ export type UpsertAccountParams = {
   visibility?: string
   providerKey: string
   label: string
+  displayName?: string | null
   kind: string
   planId?: string | null
   planLabel?: string | null
@@ -46,6 +50,7 @@ export async function upsertAccount(
         params.visibility ?? (params.ownerUserId ? 'private' : 'organization'),
       providerKey: params.providerKey,
       label: params.label,
+      displayName: params.displayName ?? null,
       kind: params.kind,
       planId: params.planId ?? null,
       planLabel: params.planLabel ?? null,
@@ -65,6 +70,9 @@ export async function upsertAccount(
         : {}),
       providerKey: params.providerKey,
       label: params.label,
+      ...(params.displayName !== undefined
+        ? { displayName: params.displayName }
+        : {}),
       kind: params.kind,
       ...(params.planId !== undefined ? { planId: params.planId } : {}),
       ...(params.planLabel !== undefined
@@ -134,10 +142,49 @@ export async function findAccountByRef(
   })
 }
 
+export async function listReportedAccountModels(
+  account: AccountWithInstancesRow,
+  now: number
+): Promise<string[]> {
+  if (!account.instances.length) return []
+  const machines = await prisma.machine.findMany({
+    where: {
+      tenantId: account.tenantId,
+      id: { in: account.instances.map(({ machineId }) => machineId) },
+      ...(account.ownerUserId ? { ownerUserId: account.ownerUserId } : {}),
+    },
+    select: { id: true, inventories: true },
+  })
+  const models = new Set<string>()
+  for (const machine of machines) {
+    const inventory = machineInventoryReportSchema.safeParse(
+      machine.inventories
+    ).data
+    if (
+      !inventory ||
+      now - inventory.refreshedAt >= ACCOUNT_MODEL_REPORT_MAX_AGE_SECONDS
+    )
+      continue
+    for (const report of inventory.accountModels ?? []) {
+      if (
+        report.accountRef !== account.accountRef ||
+        !account.instances.some(
+          ({ machineId, harnessKey }) =>
+            machineId === machine.id && harnessKey === report.harnessKey
+        )
+      )
+        continue
+      for (const model of report.models) models.add(model)
+    }
+  }
+  return [...models].sort()
+}
+
 export type UpdateAccountParams = {
   ownerUserId?: string | null
   visibility?: string
   label?: string
+  displayName?: string | null
   kind?: string
   planId?: string | null
   planLabel?: string | null
@@ -147,6 +194,7 @@ export type UpdateAccountParams = {
   renewsAt?: bigint | null
   renew?: string | null
   notes?: string | null
+  keepAlive?: Prisma.InputJsonValue
   now: bigint
 }
 
@@ -170,6 +218,9 @@ export async function updateAccountByRef(
         ? { visibility: params.visibility }
         : {}),
       ...(params.label !== undefined ? { label: params.label } : {}),
+      ...(params.displayName !== undefined
+        ? { displayName: params.displayName }
+        : {}),
       ...(params.kind !== undefined ? { kind: params.kind } : {}),
       ...(params.planId !== undefined ? { planId: params.planId } : {}),
       ...(params.planLabel !== undefined
@@ -185,6 +236,9 @@ export async function updateAccountByRef(
       ...(params.renewsAt !== undefined ? { renewsAt: params.renewsAt } : {}),
       ...(params.renew !== undefined ? { renew: params.renew } : {}),
       ...(params.notes !== undefined ? { notes: params.notes } : {}),
+      ...(params.keepAlive !== undefined
+        ? { keepAlive: params.keepAlive }
+        : {}),
       updatedAt: params.now,
     },
   })

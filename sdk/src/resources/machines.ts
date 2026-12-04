@@ -43,14 +43,21 @@ export function createFleetResource(
   return {
     retrieve(
       organizationId: string,
-      query: RequestOptions & { machine?: string } = {}
+      query: RequestOptions & {
+        machine?: string
+        /** Also list accounts the owner has disabled. */
+        includeDisabled?: boolean
+      } = {}
     ) {
       return request(
         runtime,
         {
           method: 'GET',
           path: `${base(organizationId)}/fleet`,
-          query: query.machine ? { machine: query.machine } : undefined,
+          query: {
+            ...(query.machine ? { machine: query.machine } : {}),
+            ...(query.includeDisabled ? { includeDisabled: 'true' } : {}),
+          },
           signal: query.signal,
         },
         fleetStatusSchema

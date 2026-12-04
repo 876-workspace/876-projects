@@ -1,8 +1,6 @@
-import { execFile } from 'node:child_process'
 import fs from 'node:fs'
 import { lstat, readdir, realpath, rm, unlink } from 'node:fs/promises'
 import path from 'node:path'
-import { promisify } from 'node:util'
 
 import {
   type CleanupReceipt,
@@ -17,6 +15,7 @@ import {
   type DaemonClient,
 } from '@876/projects/agent-daemon'
 
+import { resolveCallingExecutionId } from './daemon/commands.js'
 import type { HostEnvironment } from './env.js'
 import {
   classifyWorktree,
@@ -35,6 +34,12 @@ import { resolveDelegationApi } from './daemon/delegations.js'
 import { Journal } from './daemon/journal.js'
 import { readProcfs } from './daemon/observer.js'
 import { readFolder } from './plans.js'
+import {
+  defaultRunGh,
+  readPullRequestMerge,
+  removeMergedBranchWorktrees,
+  type GhRunner,
+} from './run-finalize-merge.js'
 import { RUN_TEMP_KINDS } from './run-temp.js'
 
 export type RunFinalizePlanFolder = {
@@ -154,6 +159,9 @@ export type RunFinalizeCommandDeps = {
     executionIds: string[]
   ) => Promise<string[]> | string[]
   removeTempPath?: (targetPath: string) => Promise<void> | void
+  runGh?: GhRunner
+  /** The session running this command, resolved the way every command does. */
+  resolveCallingExecutionId?: () => Promise<string | null>
   removePlanFolder?: (
     relativePath: string,
     runId: string
@@ -163,7 +171,8 @@ export type RunFinalizeCommandDeps = {
 }
 
 export type ParsedRunFinalizeArgs = {
-  runId: string
+  /** Absent only with `--pr`: the calling session's Run is used. */
+  runId?: string
   prUrl?: string
   planFolder?: string
   removePlanFolder: boolean
@@ -171,13 +180,16 @@ export type ParsedRunFinalizeArgs = {
 }
 
 export const RUN_FINALIZE_USAGE =
-  'Usage: eight76 run finalize --run <id> [--pr <url>] [--plan <folder>] [--remove-plan-folder] [--dry-run]'
+  "Usage: eight76 run finalize [--run <id>] [--pr <url>] [--plan <folder>] [--remove-plan-folder] [--dry-run] (pass --run, --pr or both; without --run the calling session's Run is used)"
 
 const STEP_ORDER = [
   'plan-import',
   'decisions',
   'links',
   'docs-check',
+  'issues',
+  'goals',
+  'sessions',
   'children',
   'worktrees',
   'temp',
@@ -654,8 +666,6 @@ export function resolveRunPlanFolderFromDisk(
   }
 }
 
-const execFileAsync = promisify(execFile)
-
 export type ParsedGitHubPrUrl = {
   owner: string
   repo: string
@@ -926,24 +936,6 @@ export async function collectBranchCommitsFromGit(
   return []
 }
 
-type GhRunner = (
-  args: string[]
-) => Promise<{ code: number; stdout: string }>
-
-async function defaultRunGh(
-  args: string[]
-): Promise<{ code: number; stdout: string }> {
-  try {
-    const { stdout } = await execFileAsync('gh', args, {
-      timeout: 10_000,
-      maxBuffer: 2 * 1024 * 1024,
-    })
-    return { code: 0, stdout }
-  } catch {
-    return { code: 1, stdout: '' }
-  }
-}
-
 export async function collectPrCommitFromGitHub(
   prUrl: string,
   runGh: GhRunner = defaultRunGh
@@ -1189,9 +1181,9 @@ export async function cancelAndWaitChildOnDaemon(
       detail: `Execution ${executionId} is not a child execution (parentExecutionId is null).`,
     }
   }
-  if (TERMINAL_EXECUTION_STATUSES.has(execRes.data.status)) {
-    return { status: 'already-exited' }
-  }
+  // Finalize ends sessions server-side before this step, so a closed record can
+  // still have a live local process that needs stopping.
+  const closed = TERMINAL_EXECUTION_STATUSES.has(execRes.data.status)
 
   const makeDaemon = options.createDaemonClient ?? createDaemonClient
   const daemon = makeDaemon(daemonPaths(homeDir, process.env).socket)
@@ -1199,6 +1191,7 @@ export async function cancelAndWaitChildOnDaemon(
   try {
     statusRes = await daemon.call('status', {}, 2000)
   } catch {
+    if (closed) return { status: 'already-exited' }
     return {
       status: 'failed',
       detail: 'local agent daemon is not reachable',
@@ -1206,6 +1199,9 @@ export async function cancelAndWaitChildOnDaemon(
   }
 
   const proc = statusRes.processes.find((p) => p.executionId === executionId)
+  if (closed && (!proc?.managed || proc.phase === 'finalized')) {
+    return { status: 'already-exited' }
+  }
   if (!proc) {
     return {
       status: 'not-owned',
@@ -1309,12 +1305,12 @@ export function parseRunFinalizeArgs(
     }
   }
 
-  if (!runId?.trim()) {
-    return { error: RUN_FINALIZE_USAGE }
+  if (!runId?.trim() && !prUrl?.trim()) {
+    return { error: `Pass --run <id>, or --pr <url>. ${RUN_FINALIZE_USAGE}` }
   }
 
   return {
-    runId: runId.trim(),
+    ...(runId?.trim() ? { runId: runId.trim() } : {}),
     ...(prUrl ? { prUrl: prUrl.trim() } : {}),
     ...(planFolder ? { planFolder: planFolder.trim() } : {}),
     removePlanFolder,
@@ -1354,6 +1350,25 @@ async function collectSelfAndAncestors(
   return { excluded, incomplete: !reachedRoot }
 }
 
+/**
+ * Whether the pull request belongs to the repository being cleaned. A remote
+ * that names no GitHub repository counts only when the merge commit was found
+ * in it.
+ */
+async function isPullRequestRepository(
+  repoRoot: string,
+  prUrl: string | undefined,
+  mergeCommitFound: boolean
+): Promise<boolean> {
+  const remote = await runGit(repoRoot, ['remote', 'get-url', 'origin'])
+  const local =
+    remote.code === 0 ? extractGitHubRepoSlug(remote.stdout) : null
+  const pr = prUrl ? parseGitHubPrUrl(prUrl) : null
+  return local && pr
+    ? local === pr.fullName.toLowerCase()
+    : mergeCommitFound
+}
+
 export async function runFinalizeCommand(
   args: string[],
   deps: RunFinalizeCommandDeps
@@ -1385,12 +1400,31 @@ export async function runFinalizeCommand(
   const selfExecutionId =
     (deps.selfExecutionId !== undefined
       ? deps.selfExecutionId
-      : process.env.PROJECTS_EXECUTION_ID
+      : ((await deps.resolveCallingExecutionId?.().catch(() => null)) ??
+        process.env.PROJECTS_EXECUTION_ID)
     )?.trim() || null
 
+  let runId = parsed.runId
+  if (!runId) {
+    const session = selfExecutionId
+      ? await deps.api
+          .getExecution(deps.api.organizationId, selfExecutionId)
+          .catch(() => null)
+      : null
+    runId = session?.data?.runId
+    if (!runId) {
+      deps.print(
+        'No Run found for the calling session: pass --run <id>. ' +
+          RUN_FINALIZE_USAGE
+      )
+      return 1
+    }
+    deps.print(`Using the calling session's Run ${runId}.`)
+  }
+
   const resolvedPlan = deps.resolvePlanFolder
-    ? await deps.resolvePlanFolder(parsed.runId, parsed.planFolder)
-    : resolveRunPlanFolderFromDisk(repoRoot, parsed.runId, parsed.planFolder)
+    ? await deps.resolvePlanFolder(runId, parsed.planFolder)
+    : resolveRunPlanFolderFromDisk(repoRoot, runId, parsed.planFolder)
 
   if (resolvedPlan.error) {
     deps.print(`Error: ${resolvedPlan.error}`)
@@ -1405,7 +1439,7 @@ export async function runFinalizeCommand(
   } | null = null
   if (deps.api.getRun) {
     const runRes = await deps.api
-      .getRun(deps.api.organizationId, parsed.runId)
+      .getRun(deps.api.organizationId, runId)
       .catch(() => null)
     if (runRes && !runRes.error) {
       runMeta = runRes.data
@@ -1416,8 +1450,18 @@ export async function runFinalizeCommand(
     ? (parseGitHubPrUrl(parsed.prUrl)?.canonicalUrl ?? parsed.prUrl)
     : undefined
 
+  const pullRequest = normalizedPrUrl
+    ? await readPullRequestMerge({
+        prUrl: normalizedPrUrl,
+        repoRoot,
+        dryRun: parsed.dryRun,
+        print: deps.print,
+        ...(deps.runGh ? { runGh: deps.runGh } : {}),
+      })
+    : null
+
   let commits = deps.collectBranchCommits
-    ? await deps.collectBranchCommits(parsed.runId, runMeta)
+    ? await deps.collectBranchCommits(runId, runMeta)
     : await collectBranchCommitsFromGit(repoRoot, runMeta, runGit, {
         prUrl: normalizedPrUrl,
       })
@@ -1426,7 +1470,7 @@ export async function runFinalizeCommand(
       ? await deps.collectPrCommit(normalizedPrUrl)
       : deps.collectBranchCommits
         ? []
-        : await collectPrCommitFromGitHub(normalizedPrUrl)
+        : await collectPrCommitFromGitHub(normalizedPrUrl, deps.runGh)
   }
 
   const initialInput: RunFinalizeInput = {
@@ -1447,6 +1491,9 @@ export async function runFinalizeCommand(
           ? { planFolder: parsed.planFolder }
           : {}),
     ...(normalizedPrUrl ? { prUrl: normalizedPrUrl } : {}),
+    ...(pullRequest?.evidence ? { mergeEvidence: pullRequest.evidence } : {}),
+    ...(pullRequest?.title ? { prTitle: pullRequest.title } : {}),
+    ...(pullRequest?.body ? { prBody: pullRequest.body } : {}),
     ...(commits.length > 0 ? { commits } : {}),
     removePlanFolder: parsed.removePlanFolder,
     dryRun: parsed.dryRun,
@@ -1454,7 +1501,7 @@ export async function runFinalizeCommand(
 
   const firstRes = await deps.api.finalize(
     deps.api.organizationId,
-    parsed.runId,
+    runId,
     initialInput
   )
   if (firstRes.error) {
@@ -1482,14 +1529,14 @@ export async function runFinalizeCommand(
     !hasChildrenWork && serverStepByName.get('children')?.status !== 'done'
 
   for (const item of initial.clientWork) {
-    if (item.runId !== parsed.runId) {
+    if (item.runId !== runId) {
       if (item.step === 'children') {
         childrenUnsettled = true
       }
       clientSteps.push({
         name: item.step,
         status: 'failed',
-        detail: `Refused client work for wrong run ${item.runId} (expected ${parsed.runId}).`,
+        detail: `Refused client work for wrong run ${item.runId} (expected ${runId}).`,
       })
       continue
     }
@@ -1602,12 +1649,12 @@ export async function runFinalizeCommand(
           let outcome: RunFinalizeChildCancelResult
           try {
             outcome = deps.cancelAndWaitChild
-              ? await deps.cancelAndWaitChild(parsed.runId, childId)
+              ? await deps.cancelAndWaitChild(runId, childId)
               : deps.homeDir
                 ? await cancelAndWaitChildOnDaemon(
                     deps.homeDir,
                     deps.api,
-                    parsed.runId,
+                    runId,
                     childId,
                     DEFAULT_CHILD_EXIT_TIMEOUT_MS,
                     deps.createDaemonClient
@@ -1692,7 +1739,7 @@ export async function runFinalizeCommand(
         })
         continue
       }
-      const owned = worktrees.filter((wt) => wt.runId === parsed.runId)
+      const owned = worktrees.filter((wt) => wt.runId === runId)
       if (childrenUnsettled) {
         for (const wt of owned) {
           if (wt.exists !== false) addRemaining(wt.path)
@@ -1772,6 +1819,50 @@ export async function runFinalizeCommand(
           })
         }
       }
+
+      // The head branch of a merged pull request is finished work, whoever
+      // created its worktrees.
+      const headBranch = pullRequest?.headBranch
+      const baseBranch = pullRequest?.baseBranch
+      if (
+        pullRequest?.merged &&
+        initial.prState === 'merged' &&
+        headBranch &&
+        baseBranch &&
+        (await isPullRequestRepository(
+          repoRoot,
+          normalizedPrUrl,
+          pullRequest.evidence !== null
+        ))
+      ) {
+        const step = clientSteps[clientSteps.length - 1]!
+        if (childrenUnsettled) {
+          step.detail = `${step.detail} Merged branch ${headBranch}: kept, child executions still running.`
+          continue
+        }
+        const cleanup = await removeMergedBranchWorktrees({
+          repoRoot,
+          headBranch,
+          headOid: pullRequest.headOid,
+          baseBranch,
+          dryRun: parsed.dryRun,
+          ...(deps.homeDir ? { homeDir: deps.homeDir } : {}),
+          ownExecutionIds: new Set(selfExecutionId ? [selfExecutionId] : []),
+          protectedPaths: new Set(
+            owned.filter((wt) => wt.sharedWithOtherRun).map((wt) => wt.path)
+          ),
+          removeWorktree: deps.removeWorktree ?? removeWorktreeSafely,
+        })
+        for (const removedPath of cleanup.removed) {
+          if (!parsed.dryRun) remainingSet.delete(removedPath)
+        }
+        for (const kept of cleanup.kept) {
+          if (kept.reason !== 'main checkout') addRemaining(kept.path)
+        }
+        step.detail = `${step.detail} ${cleanup.detail}`
+        if (step.status === 'skipped' && cleanup.removed.length > 0)
+          step.status = parsed.dryRun ? 'skipped' : 'done'
+      }
     } else if (item.step === 'temp') {
       let candidates: string[]
       try {
@@ -1791,7 +1882,7 @@ export async function runFinalizeCommand(
         continue
       }
       const ownedTemp = candidates.filter((candidate) =>
-        isOwnedRunTempPath(candidate, parsed.runId, item.executionIds, tmpRoot)
+        isOwnedRunTempPath(candidate, runId, item.executionIds, tmpRoot)
       )
       if (childrenUnsettled) {
         for (const tempPath of ownedTemp) {
@@ -1905,7 +1996,13 @@ export async function runFinalizeCommand(
         })
       } else {
         const validated = validatePlanFolderPath(repoRoot, item.folder)
-        if (!validated.ok) {
+        if (!fs.existsSync(repoRoot)) {
+          clientSteps.push({
+            name: 'plan-folder',
+            status: 'done',
+            detail: `Plan folder ${item.folder} was removed with its merged worktree.`,
+          })
+        } else if (!validated.ok) {
           addRemaining(item.folder)
           clientSteps.push({
             name: 'plan-folder',
@@ -1916,7 +2013,7 @@ export async function runFinalizeCommand(
           try {
             const outcome = await deps.removePlanFolder(
               validated.relativePath,
-              parsed.runId
+              runId
             )
             if (outcome.status === 'refused') {
               addRemaining(validated.relativePath)
@@ -1957,7 +2054,7 @@ export async function runFinalizeCommand(
         } else {
           const ownership = inspectPlanFolderOwnership(
             validated.absolutePath,
-            parsed.runId
+            runId
           )
           const importedThisRun =
             plan?.relativePath === validated.relativePath &&
@@ -1967,14 +2064,14 @@ export async function runFinalizeCommand(
             clientSteps.push({
               name: 'plan-folder',
               status: 'failed',
-              detail: `Refused to delete ${validated.relativePath}: belongs to run ${ownership.conflictRunId}, not ${parsed.runId}.`,
+              detail: `Refused to delete ${validated.relativePath}: belongs to run ${ownership.conflictRunId}, not ${runId}.`,
             })
           } else if (!ownership.matches && !importedThisRun) {
             addRemaining(validated.relativePath)
             clientSteps.push({
               name: 'plan-folder',
               status: 'failed',
-              detail: `Refused to delete ${validated.relativePath}: folder is not registered to run ${parsed.runId}.`,
+              detail: `Refused to delete ${validated.relativePath}: folder is not registered to run ${runId}.`,
             })
           } else {
             try {
@@ -2037,14 +2134,14 @@ export async function runFinalizeCommand(
 
   if (!parsed.dryRun && !serverReceiptRefused) {
     const recovery = buildRunFinalizeRecovery(
-      parsed.runId,
+      runId,
       finalSteps,
       remaining
     )
     try {
       const saved = await deps.api.upsertCleanupReceipt(
         deps.api.organizationId,
-        parsed.runId,
+        runId,
         {
           steps: finalSteps,
           remaining,
@@ -2121,5 +2218,10 @@ export async function commandRunFinalize(
     cwd: process.cwd(),
     homeDir: env.homeDir,
     print: (line) => out.log(line),
+    // A parent override names another session, not the calling one.
+    resolveCallingExecutionId: () =>
+      resolveCallingExecutionId(env.homeDir, undefined, {
+        env: { ...process.env, PROJECTS_PARENT_EXECUTION_ID: undefined },
+      }),
   })
 }

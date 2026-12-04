@@ -125,7 +125,10 @@ function SelectedSessionDetails({
           {session.summary}
         </p>
       ) : null}
-      <AgentTrail tasks={session.tasks ?? []} />
+      <AgentTrail
+        tasks={session.tasks ?? []}
+        activity={session.parentId ? (session.activity?.text ?? session.runtimeSummary?.currentTool?.name ?? session.note) : null}
+      />
       <AgentCrew session={session} now={now} />
       <SessionTimeline executionId={session.id} />
     </section>

@@ -11,6 +11,7 @@ import {
   currentUsageReadings,
   SUCCESSFUL_TURN_WINDOW,
   usageReadingAge,
+  type UsageUnreadableReason,
 } from '@876/projects/usage-ledger'
 
 /** API reads are reused for this long. */
@@ -38,6 +39,11 @@ export type LedgerRow = {
   usedPercent: number | null
   resetsAt: number | null
   observedAt: number
+  /** When the shared ledger stored the reading. */
+  receivedAt?: number
+  /** Set while the latest read after this reading failed. */
+  unreadableReason?: UsageUnreadableReason
+  unreadableAt?: number
 }
 
 export type LedgerRowInput = Omit<
@@ -55,6 +61,7 @@ export type LedgerRowInput = Omit<
 export function normalizeLedgerRow(row: LedgerRowInput): LedgerRow {
   return {
     ...row,
+    bucket: row.harnessKey === 'agy' && row.bucket === 'argon' ? 'gemini' : row.bucket,
     scope: row.scope ?? 'account',
     rawId: row.rawId ?? null,
     unit: row.unit ?? null,
@@ -73,17 +80,24 @@ export const rowKey = (row: LedgerRow): string =>
     row.scopeModel ?? '',
   ])
 
-/** The newest reading per key wins. */
+/** The newest reading per key wins; at one time, the one with the latest failed read. */
 export function mergeRows(
   ...sets: ReadonlyArray<readonly LedgerRow[]>
 ): LedgerRow[] {
   const merged = new Map<string, LedgerRow>()
   for (const set of sets)
-    for (const row of set) {
+    for (const input of set) {
+      const row = normalizeLedgerRow(input)
       const known = merged.get(rowKey(row))
-      if (!known || row.observedAt > known.observedAt ||
-        (row.observedAt === known.observedAt && (!known.cleared || row.cleared)))
+      if (!known || row.observedAt > known.observedAt)
         merged.set(rowKey(row), row)
+      else if (row.observedAt === known.observedAt) {
+        const wins = (!known.cleared || row.cleared) &&
+          (row.unreadableAt ?? 0) >= (known.unreadableAt ?? 0)
+        const [kept, other] = wins ? [row, known] : [known, row]
+        const receivedAt = kept.receivedAt ?? other.receivedAt
+        merged.set(rowKey(row), receivedAt === undefined ? kept : { ...kept, receivedAt })
+      }
     }
   return [...merged.values()]
 }

@@ -17,12 +17,44 @@ export const ACCOUNT_STATUSES = [
 export const accountStatusSchema = z.enum(ACCOUNT_STATUSES)
 export type AccountStatus = z.infer<typeof accountStatusSchema>
 
+/** Per-account policy. Suggestions are never defaults for the model or effort. */
+export const keepAliveSettingsSchema = z.strictObject({
+  enabled: z.boolean(),
+  policy: z.enum(['after-reset', 'schedule', 'before-work']),
+  model: z.string().trim().min(1).max(200).nullable(),
+  effort: z.string().trim().min(1).max(100).nullable(),
+  schedule: z.array(z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/)).max(1440),
+})
+export type KeepAliveSettings = z.infer<typeof keepAliveSettingsSchema>
+
+export const DEFAULT_KEEP_ALIVE_SETTINGS: KeepAliveSettings = {
+  enabled: false,
+  policy: 'after-reset',
+  model: null,
+  effort: null,
+  schedule: [],
+}
+
+export const accountKeepAliveResultSchema = z.object({
+  keepAlive: keepAliveSettingsSchema,
+  /** False when the server has no offered models recorded for the account, so the model was saved unchecked. */
+  offeredModelsRecorded: z.boolean(),
+})
+export type AccountKeepAliveResult = z.infer<
+  typeof accountKeepAliveResultSchema
+>
+
 export const accountRefInputSchema = z
   .string()
   .trim()
   .min(1)
   .max(200)
   .refine((value) => !value.includes('|'), 'accountRef must not contain "|".')
+
+const maskedAccountNameSchema = z
+  .string()
+  .max(200)
+  .regex(/^[^\s@…]{1,2}…@[^\s@…]+$/)
 
 export const accountSchema = z.object({
   id: z.string(),
@@ -31,6 +63,7 @@ export const accountSchema = z.object({
   visibility: accountVisibilitySchema,
   providerKey: z.string(),
   label: z.string(),
+  displayName: maskedAccountNameSchema.nullable().optional(),
   kind: accountKindSchema,
   planId: z.string().nullable(),
   planLabel: z.string().nullable(),
@@ -42,6 +75,7 @@ export const accountSchema = z.object({
   renewsAt: z.number().int().nullable(),
   renew: z.string().nullable(),
   notes: z.string().nullable(),
+  keepAlive: keepAliveSettingsSchema.optional(),
   createdAt: z.number().int(),
   updatedAt: z.number().int(),
 })
@@ -77,6 +111,7 @@ export const upsertAccountInputSchema = z.strictObject({
   visibility: accountVisibilitySchema.optional(),
   providerKey: z.string().trim().min(1).max(100),
   label: z.string().trim().min(1).max(200),
+  displayName: maskedAccountNameSchema.nullable().optional(),
   kind: accountKindSchema,
   planId: z.string().trim().min(1).max(200).nullable().optional(),
   planLabel: z.string().trim().min(1).max(200).nullable().optional(),
@@ -92,6 +127,7 @@ export const updateAccountInputSchema = z
     ownerUserId: z.string().trim().min(1).max(200).nullable().optional(),
     visibility: accountVisibilitySchema.optional(),
     label: z.string().trim().min(1).max(200).optional(),
+    displayName: maskedAccountNameSchema.nullable().optional(),
     kind: accountKindSchema.optional(),
     planId: z.string().trim().min(1).max(200).nullable().optional(),
     planLabel: z.string().trim().min(1).max(200).nullable().optional(),

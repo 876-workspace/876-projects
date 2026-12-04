@@ -77,7 +77,16 @@ function SessionDetails({
           {session.summary}
         </p>
       ) : null}
-      <AgentTrail tasks={session.tasks ?? []} />
+      <AgentTrail
+        tasks={session.tasks ?? []}
+        activity={
+          session.parentId
+            ? (session.activity?.text ??
+              session.runtimeSummary?.currentTool?.name ??
+              session.note)
+            : null
+        }
+      />
       <AgentCrew session={session} now={now} />
       <SessionTimeline executionId={session.id} />
     </section>
@@ -167,7 +176,7 @@ export function AgentsPage({
     initialSelectedId ?? null
   )
   const [groupByMachine, setGroupByMachine] = useState(false)
-  const [scope, setScope] = useState<LiveViewScope>('me')
+  const [scope, setScope] = useState<LiveViewScope>('organization')
   const [detail, setDetail] = useState<AgentSession | null>(null)
   const [detailError, setDetailError] = useState(false)
   const query = agentSessionsQuery(filters)
@@ -351,7 +360,7 @@ export function AgentsPage({
                   onClick={() => setScope(value)}
                   className="ds-segment"
                 >
-                  {value === 'me' ? 'Me' : 'Organization'}
+                  {value === 'me' ? 'Mine' : 'Organization'}
                 </button>
               ))}
             </div>
@@ -388,7 +397,10 @@ export function AgentsPage({
             filters={chipRow}
           />
         ) : showFilters ? (
-          <div className="mb-4 flex flex-col gap-2.5" aria-label="Agent filters">
+          <div
+            className="mb-4 flex flex-col gap-2.5"
+            aria-label="Agent filters"
+          >
             <div className="flex flex-wrap items-center justify-end gap-2">
               {controls}
             </div>
@@ -396,159 +408,159 @@ export function AgentsPage({
           </div>
         ) : null}
         <div className="space-y-5">
-        {live.failed || live.authRequired ? (
-          <Callout
-            tone="negative"
-            role="alert"
-            label="Agents could not be refreshed"
-          >
-            {live.authRequired
-              ? live.status === 403
-                ? 'Agents are not enabled for this workspace, or you do not have access.'
-                : 'Sign in again to view agents.'
-              : 'Showing the last available sessions.'}
-          </Callout>
-        ) : null}
-        {hasHiddenSessions ? (
-          <p className="text-fg-muted text-sm">
-            <Link
-              href="/settings/personal-agents"
-              className="text-fg focus-visible:outline-info hover:underline focus-visible:outline-2"
+          {live.failed || live.authRequired ? (
+            <Callout
+              tone="negative"
+              role="alert"
+              label="Agents could not be refreshed"
             >
-              Some sessions are hidden by your live view settings.
-            </Link>
-          </p>
-        ) : null}
-        {roots.length ? (
-          groupByMachine ? (
-            <div className="space-y-5">
-              {groupSessionsByMachine(roots, fleet.data?.machines ?? []).map(
-                (group) => (
-                  <section
-                    key={group.id ?? 'none'}
-                    aria-label={`Sessions on ${group.label}`}
-                    data-testid="machine-group"
-                    className="space-y-1"
-                  >
-                    <h2 className="text-fg-muted flex items-center gap-2 text-xs font-medium">
-                      {group.label}
-                      {group.state ? (
-                        <FleetBadge
-                          tone={group.state === 'Online' ? 'good' : 'warn'}
-                          dot
-                        >
-                          {group.state}
-                        </FleetBadge>
-                      ) : null}
-                    </h2>
-                    <ul className="space-y-3">
-                      {group.sessions.map((session) => (
-                        <AgentSessionRow
-                          key={session.id}
-                          session={session}
-                          now={live.now}
-                          onSelect={selectSession}
-                        />
-                      ))}
-                    </ul>
-                  </section>
-                )
-              )}
-            </div>
-          ) : (
-            <div className="space-y-6">
-              {groupSessionsByUser(
-                roots,
-                fleet.data?.machines ?? [],
-                viewer,
-                scope,
-                live.now
-              ).map((user) => (
-                <section
-                  key={user.userId}
-                  aria-label={`Agents of ${user.label}`}
-                  data-testid="user-group"
-                  className="space-y-4"
-                >
-                  <h2 className="text-fg flex flex-wrap items-center gap-2 text-sm font-semibold">
-                    {user.label}
-                    <span className="text-fg-muted text-xs font-normal">
-                      {user.running} running
-                      {user.stalled ? ` · ${user.stalled} stalled` : ''}
-                    </span>
-                  </h2>
-                  {user.projects.map((project) => (
+              {live.authRequired
+                ? live.status === 403
+                  ? 'Agents are not enabled for this workspace, or you do not have access.'
+                  : 'Sign in again to view agents.'
+                : 'Showing the last available sessions.'}
+            </Callout>
+          ) : null}
+          {hasHiddenSessions ? (
+            <p className="text-fg-muted text-sm">
+              <Link
+                href="/settings/personal-agents"
+                className="text-fg focus-visible:outline-info hover:underline focus-visible:outline-2"
+              >
+                Some sessions are hidden by your live view settings.
+              </Link>
+            </p>
+          ) : null}
+          {roots.length ? (
+            groupByMachine ? (
+              <div className="space-y-5">
+                {groupSessionsByMachine(roots, fleet.data?.machines ?? []).map(
+                  (group) => (
                     <section
-                      key={project.key}
-                      aria-label={`${project.key} agents`}
-                      className="space-y-3"
+                      key={group.id ?? 'none'}
+                      aria-label={`Sessions on ${group.label}`}
+                      data-testid="machine-group"
+                      className="space-y-1"
                     >
-                      <h3 className="text-fg-muted text-xs font-medium">
-                        {project.key}
-                      </h3>
-                      {project.machines.map((machineGroup) => (
-                        <section
-                          key={machineGroup.id ?? 'none'}
-                          aria-label={`Sessions on ${machineGroup.label}`}
-                          className="space-y-1"
-                        >
-                          <h4 className="text-fg-muted text-xs">
-                            {machineGroup.label}
-                          </h4>
-                          <ul className="space-y-3">
-                            {machineGroup.sessions.map((session) => (
-                              <AgentSessionRow
-                                key={session.id}
-                                session={session}
-                                now={live.now}
-                                onSelect={selectSession}
-                              />
-                            ))}
-                          </ul>
-                        </section>
-                      ))}
+                      <h2 className="text-fg-muted flex items-center gap-2 text-xs font-medium">
+                        {group.label}
+                        {group.state ? (
+                          <FleetBadge
+                            tone={group.state === 'Online' ? 'good' : 'warn'}
+                            dot
+                          >
+                            {group.state}
+                          </FleetBadge>
+                        ) : null}
+                      </h2>
+                      <ul className="space-y-3">
+                        {group.sessions.map((session) => (
+                          <AgentSessionRow
+                            key={session.id}
+                            session={session}
+                            now={live.now}
+                            onSelect={selectSession}
+                          />
+                        ))}
+                      </ul>
                     </section>
-                  ))}
-                </section>
-              ))}
-            </div>
-          )
-        ) : !live.failed ? (
-          <Card>
-            <CardContent>
-              <Empty>
-                <EmptyHeader>
-                  <EmptyTitle>No agents running.</EmptyTitle>
-                  <EmptyDescription>
-                    Agents appear here when an AI agent calls session_start
-                    through the 876 Projects MCP.
-                  </EmptyDescription>
-                </EmptyHeader>
-              </Empty>
-            </CardContent>
-          </Card>
-        ) : null}
-        {selectedId ? (
-          <Card>
-            <CardContent>
-              {detailError ? (
-                <Callout
-                  tone="negative"
-                  role="alert"
-                  label="Agent session could not be loaded"
-                >
-                  Select the session again to retry.
-                </Callout>
-              ) : detail ? (
-                <SessionDetails session={detail} now={live.now} />
-              ) : (
-                <p role="status" className="text-fg-muted text-sm">
-                  Loading agent session…
-                </p>
-              )}
-            </CardContent>
-          </Card>
-        ) : null}
+                  )
+                )}
+              </div>
+            ) : (
+              <div className="space-y-6">
+                {groupSessionsByUser(
+                  roots,
+                  fleet.data?.machines ?? [],
+                  viewer,
+                  scope,
+                  live.now
+                ).map((user) => (
+                  <section
+                    key={user.userId}
+                    aria-label={`Agents of ${user.label}`}
+                    data-testid="user-group"
+                    className="space-y-4"
+                  >
+                    <h2 className="text-fg flex flex-wrap items-center gap-2 text-sm font-semibold">
+                      {user.label}
+                      <span className="text-fg-muted text-xs font-normal">
+                        {user.running} running
+                        {user.stalled ? ` · ${user.stalled} stalled` : ''}
+                      </span>
+                    </h2>
+                    {user.projects.map((project) => (
+                      <section
+                        key={project.key}
+                        aria-label={`${project.key} agents`}
+                        className="space-y-3"
+                      >
+                        <h3 className="text-fg-muted text-xs font-medium">
+                          {project.key}
+                        </h3>
+                        {project.machines.map((machineGroup) => (
+                          <section
+                            key={machineGroup.id ?? 'none'}
+                            aria-label={`Sessions on ${machineGroup.label}`}
+                            className="space-y-1"
+                          >
+                            <h4 className="text-fg-muted text-xs">
+                              {machineGroup.label}
+                            </h4>
+                            <ul className="space-y-3">
+                              {machineGroup.sessions.map((session) => (
+                                <AgentSessionRow
+                                  key={session.id}
+                                  session={session}
+                                  now={live.now}
+                                  onSelect={selectSession}
+                                />
+                              ))}
+                            </ul>
+                          </section>
+                        ))}
+                      </section>
+                    ))}
+                  </section>
+                ))}
+              </div>
+            )
+          ) : !live.failed ? (
+            <Card>
+              <CardContent>
+                <Empty>
+                  <EmptyHeader>
+                    <EmptyTitle>No agents running.</EmptyTitle>
+                    <EmptyDescription>
+                      Agents appear here when an AI agent calls session_start
+                      through the 876 Projects MCP.
+                    </EmptyDescription>
+                  </EmptyHeader>
+                </Empty>
+              </CardContent>
+            </Card>
+          ) : null}
+          {selectedId ? (
+            <Card>
+              <CardContent>
+                {detailError ? (
+                  <Callout
+                    tone="negative"
+                    role="alert"
+                    label="Agent session could not be loaded"
+                  >
+                    Select the session again to retry.
+                  </Callout>
+                ) : detail ? (
+                  <SessionDetails session={detail} now={live.now} />
+                ) : (
+                  <p role="status" className="text-fg-muted text-sm">
+                    Loading agent session…
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+          ) : null}
         </div>
       </div>
     </FleetFactsProvider>

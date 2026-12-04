@@ -32,15 +32,16 @@ describe('decideClaim', () => {
     expect(decision.waits.get('b')?.code).toBe('MACHINE_AT_CAPACITY')
   })
 
-  it('waits for the machine slots with MACHINE_AT_CAPACITY', () => {
+  it('admits at the slot limit and warns with MACHINE_AT_CAPACITY', () => {
     const decision = decideClaim({
       waiting: [request('a')],
       occupancy: { holding: 3, unstartedMb: 0 },
       capacity,
       now: 1020,
     })
-    expect(decision.winnerId).toBeNull()
-    expect(decision.waits.get('a')?.code).toBe('MACHINE_AT_CAPACITY')
+    expect(decision.winnerId).toBe('a')
+    expect(decision.waits.has('a')).toBe(false)
+    expect(decision.warnings.get('a')?.[0]?.code).toBe('MACHINE_AT_CAPACITY')
   })
 
   it('admits nothing under memory pressure', () => {
@@ -64,23 +65,24 @@ describe('decideClaim', () => {
     expect(decision.waits.get('a')?.code).toBe('INSUFFICIENT_MEMORY')
   })
 
-  it('holds a second request of one orchestrator behind its first (fair share)', () => {
+  it('warns with FAIR_SHARE on a second request of one orchestrator without holding it', () => {
     const decision = decideClaim({
       waiting: [
         request('a', { orchestratorId: 'same' }),
         request('b', { orchestratorId: 'same', createdAt: 1001 }),
-        request('c', { orchestratorId: 'other', createdAt: 1002 }),
       ],
       occupancy: { holding: 0, unstartedMb: 0 },
-      capacity: { ...capacity, maxWorkers: 1 },
+      capacity,
       now: 1020,
     })
     expect(decision.winnerId).toBe('a')
-    expect(decision.waits.get('b')?.code).toBe('FAIR_SHARE')
-    expect(decision.waits.get('b')?.detail).toContain('1 queued request')
-    expect(decision.waits.get('b')?.detail).toContain('limit 1')
-    expect(decision.waits.get('c')?.code).toBe('MACHINE_AT_CAPACITY')
-    expect(decision.waits.get('c')?.detail).toMatch(/1 workers.*1 slots/)
+    expect(decision.warnings.has('a')).toBe(false)
+    expect(decision.warnings.get('b')?.[0]?.code).toBe('FAIR_SHARE')
+    expect(decision.warnings.get('b')?.[0]?.detail).toContain(
+      '1 queued request'
+    )
+    // It is not held for fair share: it only waits for the request admitted first.
+    expect(decision.waits.get('b')?.code).not.toBe('FAIR_SHARE')
   })
 
   it('does not block the line on a request that cannot run', () => {
@@ -105,7 +107,10 @@ describe('decideClaim', () => {
     const now = 1000 + AGING_SECONDS + 1
     const starving = request('big', { memoryMb: 3500 })
     const tight = decideClaim({
-      waiting: [starving, request('small', { createdAt: 1500, memoryMb: 1000 })],
+      waiting: [
+        starving,
+        request('small', { createdAt: 1500, memoryMb: 1000 }),
+      ],
       occupancy: { holding: 1, unstartedMb: 0 },
       capacity: { ...capacity, availableMb: 3400 },
       now,
@@ -116,7 +121,10 @@ describe('decideClaim', () => {
     expect(tight.waits.get('small')?.detail).toContain('older request')
     // Without the aging limit the small request simply runs.
     const young = decideClaim({
-      waiting: [starving, request('small', { createdAt: 1500, memoryMb: 1000 })],
+      waiting: [
+        starving,
+        request('small', { createdAt: 1500, memoryMb: 1000 }),
+      ],
       occupancy: { holding: 1, unstartedMb: 0 },
       capacity: { ...capacity, availableMb: 3400 },
       now: 1400,
@@ -135,7 +143,13 @@ describe('request states', () => {
   it('maps exit classes to terminal states', () => {
     expect(exitState('completed')).toBe('completed')
     expect(exitState('cancelled')).toBe('cancelled')
-    for (const exit of ['oom', 'quota', 'auth', 'machine-lost', 'unknown'] as const)
+    for (const exit of [
+      'oom',
+      'quota',
+      'auth',
+      'machine-lost',
+      'unknown',
+    ] as const)
       expect(exitState(exit)).toBe('failed')
   })
 })

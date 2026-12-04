@@ -53,6 +53,7 @@ vi.mock('../../db/index.js', () => ({ prisma: mocks.prisma }))
 import {
   claimExecutionRequest,
   executionBoard,
+  listExecutionRequests,
   postExecutionRequest,
 } from './execution-request.service.js'
 
@@ -62,6 +63,16 @@ describe('execution-request.service (PROJ-246)', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    // clearAllMocks keeps unconsumed `mockResolvedValueOnce` values; drop them so tests cannot leak into each other.
+    for (const mock of [
+      mocks.prisma.execution.findMany,
+      mocks.prisma.issue.findMany,
+      mocks.prisma.machine.findMany,
+      mocks.prisma.runDispatchItem.findMany,
+      mocks.prisma.executionRuntimeBinding.findMany,
+      mocks.prisma.issueClaim.findMany,
+    ])
+      mock.mockReset()
     mocks.tx.$queryRaw.mockResolvedValue([])
     mocks.tx.runDispatchItem.findMany.mockResolvedValue([])
     mocks.tx.runDispatchItem.updateMany.mockResolvedValue({ count: 0 })
@@ -885,7 +896,18 @@ describe('execution-request.service (PROJ-246)', () => {
     expect(board.machines.map((m) => m.machineId)).toEqual([
       'mch_foxy',
       'mch_hz_live',
+      'mch_private',
     ])
+    // Another member's private machine shows a count and nothing else.
+    expect(board.machines.find((m) => m.machineId === 'mch_private')).toEqual({
+      machineId: 'mch_private',
+      label: 'Private machine',
+      private: true,
+      runningCount: 1,
+      online: expect.any(Boolean),
+      requests: [],
+    })
+    expect(typeof board.generatedAt).toBe('string')
 
     const hz = board.machines.find((m) => m.machineId === 'mch_hz_live')!
     expect(hz.orchestrators).toEqual([
@@ -898,6 +920,8 @@ describe('execution-request.service (PROJ-246)', () => {
         title: 'Fix fleet board',
         runningWorkers: 2,
         ageSeconds: 600,
+        ownerUserId: null,
+        ownerName: null,
       },
     ])
 
@@ -912,6 +936,8 @@ describe('execution-request.service (PROJ-246)', () => {
         title: 'Queue hold reason',
         runningWorkers: 0,
         ageSeconds: 120,
+        ownerUserId: null,
+        ownerName: null,
       },
     ])
   })
@@ -1021,7 +1047,7 @@ describe('execution-request.service (PROJ-246)', () => {
     const board = await executionBoard(tenantId, { userId: 'usr_a' }, now)
     const hz = board.machines.find((m) => m.machineId === 'mch_hz')!
     expect(hz.orchestrators).toHaveLength(1)
-    expect(hz.orchestrators[0]!.runningWorkers).toBe(0)
+    expect(hz.orchestrators![0]!.runningWorkers).toBe(0)
     expect(hz.requests).toEqual([])
   })
 
@@ -1233,7 +1259,6 @@ describe('execution-request.service (PROJ-246)', () => {
         cwd: '/root/projects/876',
         memoryMb: 420,
         ageSeconds: 600,
-        account: '~/.claude',
         executionId: null,
         protected: true,
         protectedReason: 'attached terminal session',
@@ -1244,7 +1269,6 @@ describe('execution-request.service (PROJ-246)', () => {
         cwd: '/root/projects/876',
         memoryMb: 180,
         ageSeconds: 300,
-        account: null,
         executionId: null,
         protected: false,
         protectedReason: null,
@@ -1340,5 +1364,299 @@ describe('execution-request.service (PROJ-246)', () => {
         }),
       })
     )
+  })
+
+  it('shows every member on the board with owners and claims, and redacts another member private machine', async () => {
+    const machine = (over: Record<string, unknown>) => ({
+      osFingerprint: null,
+      sampledAt: BigInt(now - 10),
+      lastHeartbeatAt: BigInt(now - 10),
+      updatedAt: BigInt(now - 10),
+      createdAt: BigInt(now - 1000),
+      observedProcesses: [],
+      snapshot: { availableMemoryBytes: 4096 * 1024 * 1024, memoryPressure: 0 },
+      facts: { cpuCount: 8, totalMemoryBytes: 16384 * 1024 * 1024 },
+      draining: false,
+      enrollments: [{ revokedAt: null }],
+      ...over,
+    })
+    mocks.prisma.machine.findMany.mockResolvedValueOnce([
+      machine({
+        id: 'mch_shared',
+        label: 'hz-main',
+        ownerUserId: 'usr_a',
+        visibility: 'organization',
+      }),
+      machine({
+        id: 'mch_bob_private',
+        label: 'bob-laptop',
+        ownerUserId: 'usr_b',
+        visibility: 'private',
+        observedProcesses: [{ pid: 9, executionId: null, harness: 'claude' }],
+      }),
+    ])
+    mocks.prisma.runDispatchItem.findMany.mockResolvedValueOnce([
+      {
+        id: 'rdi_bob',
+        tenantId,
+        runId: 'run_bob',
+        parentExecutionId: 'agex_orch_bob',
+        issueId: 'iss_bob',
+        taskId: 'agex_worker_bob',
+        briefId: 'brf_bob',
+        spec: { accountRef: 'a'.repeat(64) },
+        policy: {},
+        state: 'queued',
+        reasonCode: 'MACHINE_AT_CAPACITY',
+        reasonDetail: null,
+        machineId: 'mch_shared',
+        memoryMb: 1500,
+        leaseId: 'lease_secret',
+        leaseExpiresAt: null,
+        attemptCount: 2,
+        expiresAt: null,
+        createdAt: BigInt(now - 60),
+        updatedAt: BigInt(now - 5),
+      },
+    ])
+    mocks.prisma.issue.findMany.mockResolvedValue([
+      { id: 'iss_bob', identifier: 'PROJ-300', creatorActorId: 'usr_b' },
+    ])
+    mocks.prisma.issueClaim.findMany.mockResolvedValue([
+      {
+        executionId: 'agex_orch_bob',
+        ownerUserId: 'usr_b',
+        ownerName: 'Bob',
+        startedAt: BigInt(now - 600),
+        lastHeartbeatAt: BigInt(now - 5),
+        issue: { identifier: 'PROJ-300', creatorActorId: 'usr_b' },
+      },
+    ])
+    mocks.prisma.execution.findMany.mockImplementation(
+      async (args: {
+        where: { parentExecutionId?: unknown; id?: unknown }
+      }) => {
+        if (args.where.parentExecutionId === null)
+          return [
+            {
+              id: 'agex_orch_bob',
+              runId: 'run_bob',
+              assignedIssueId: 'iss_bob',
+              harnessKey: 'codex',
+              sessionTitle: null,
+              startedAt: BigInt(now - 600),
+              createdAt: BigInt(now - 600),
+              lastServerActivityAt: BigInt(now - 5),
+              lastSessionUpdateAt: null,
+              assignedIssue: {
+                id: 'iss_bob',
+                identifier: 'PROJ-300',
+                creatorActorId: 'usr_b',
+              },
+              run: {
+                issueId: 'iss_bob',
+                createdByUserId: 'usr_b',
+                issue: null,
+              },
+              runtimeBinding: {
+                machineId: 'mch_shared',
+                pid: 5,
+                harness: 'codex',
+                runtimeStatus: 'running',
+                heartbeatAt: BigInt(now - 5),
+                runtimeUpdatedAt: BigInt(now - 5),
+              },
+            },
+          ]
+        if (args.where.id)
+          return [
+            {
+              id: 'agex_worker_bob',
+              runId: 'run_bob',
+              assignedIssueId: 'iss_bob',
+              run: { issueId: 'iss_bob' },
+            },
+          ]
+        return []
+      }
+    )
+
+    const board = await executionBoard(
+      tenantId,
+      { userId: 'usr_a', organizationId: 'org_1' },
+      now
+    )
+    expect(board.generatedAt).toBe(new Date(now * 1000).toISOString())
+    expect(board.claims).toEqual([
+      {
+        issueIdentifier: 'PROJ-300',
+        executionId: 'agex_orch_bob',
+        ownerUserId: 'usr_b',
+        ownerName: 'Bob',
+        claimedAt: now - 600,
+        expiresAt: null,
+      },
+    ])
+    const shared = board.machines.find((m) => m.machineId === 'mch_shared')!
+    expect(shared).toMatchObject({
+      freeMemoryMb: 4096,
+      slotsFree: 4,
+      acceptingWork: true,
+    })
+    expect(shared.orchestrators).toEqual([
+      expect.objectContaining({
+        executionId: 'agex_orch_bob',
+        ownerUserId: 'usr_b',
+        ownerName: 'Bob',
+      }),
+    ])
+    expect(shared.requests).toHaveLength(1)
+    expect(shared.requests[0]).toMatchObject({
+      accountRef: 'a'.repeat(12),
+      ownerUserId: 'usr_b',
+      ownerName: 'Bob',
+    })
+    expect(shared.requests[0]).not.toHaveProperty('leaseId')
+    expect(shared.requests[0]).not.toHaveProperty('attemptNumber')
+    expect(
+      board.machines.find((m) => m.machineId === 'mch_bob_private')
+    ).toEqual({
+      machineId: 'mch_bob_private',
+      label: 'Private machine',
+      private: true,
+      runningCount: 0,
+      online: true,
+      requests: [],
+    })
+  })
+
+  it('lists only the viewer own open execution requests in personal queue mode when two owners have requests', async () => {
+    const aliceItem = {
+      id: 'rdi_alice',
+      tenantId,
+      runId: 'run_alice',
+      parentExecutionId: 'agex_orch_alice',
+      issueId: 'iss_alice',
+      taskId: 'agex_worker_alice',
+      briefId: 'brf_alice',
+      spec: { accountRef: 'acct_alice' },
+      policy: {},
+      state: 'queued',
+      reasonCode: 'MACHINE_AT_CAPACITY',
+      reasonDetail: '2 of 2 slots busy',
+      machineId: 'mch_shared',
+      memoryMb: 1500,
+      leaseId: null,
+      leaseExpiresAt: null,
+      attemptCount: 0,
+      expiresAt: BigInt(now + 600),
+      createdAt: BigInt(now - 30),
+      updatedAt: BigInt(now - 5),
+      run: { createdByUserId: 'usr_alice' },
+    }
+    const bobItem = {
+      ...aliceItem,
+      id: 'rdi_bob',
+      runId: 'run_bob',
+      parentExecutionId: 'agex_orch_bob',
+      issueId: 'iss_bob',
+      taskId: 'agex_worker_bob',
+      briefId: 'brf_bob',
+      spec: { accountRef: 'acct_bob' },
+      run: { createdByUserId: 'usr_bob' },
+    }
+    const unownedItem = {
+      ...aliceItem,
+      id: 'rdi_unowned',
+      runId: 'run_unowned',
+      parentExecutionId: 'agex_orch_unowned',
+      issueId: 'iss_unowned',
+      taskId: 'agex_worker_unowned',
+      briefId: 'brf_unowned',
+      spec: {},
+      run: { createdByUserId: null },
+    }
+
+    mocks.prisma.runDispatchItem.findMany.mockResolvedValueOnce([
+      aliceItem,
+      bobItem,
+      unownedItem,
+    ])
+    mocks.prisma.execution.findMany.mockResolvedValueOnce([
+      {
+        id: 'agex_worker_alice',
+        runId: 'run_alice',
+        assignedIssueId: 'iss_alice',
+        run: { issueId: 'iss_alice' },
+      },
+    ])
+    mocks.prisma.issue.findMany.mockResolvedValueOnce([
+      { id: 'iss_alice', identifier: 'PROJ-296', creatorActorId: 'usr_alice' },
+    ])
+
+    const aliceQueue = await listExecutionRequests(
+      tenantId,
+      { userId: 'usr_alice', organizationId: 'org_1' },
+      now
+    )
+    expect(mocks.prisma.runDispatchItem.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          tenantId,
+          run: { createdByUserId: 'usr_alice' },
+        }),
+      })
+    )
+    expect(aliceQueue.map((item) => item.key)).toEqual(['agex_worker_alice'])
+    expect(aliceQueue[0]).toMatchObject({
+      key: 'agex_worker_alice',
+      runId: 'run_alice',
+      issueIdentifier: 'PROJ-296',
+    })
+
+    // Bob sees only Bob's request.
+    mocks.prisma.runDispatchItem.findMany.mockResolvedValueOnce([
+      aliceItem,
+      bobItem,
+      unownedItem,
+    ])
+    mocks.prisma.execution.findMany.mockResolvedValueOnce([
+      {
+        id: 'agex_worker_bob',
+        runId: 'run_bob',
+        assignedIssueId: 'iss_bob',
+        run: { issueId: 'iss_bob' },
+      },
+    ])
+    mocks.prisma.issue.findMany.mockResolvedValueOnce([
+      { id: 'iss_bob', identifier: 'PROJ-297', creatorActorId: 'usr_bob' },
+    ])
+
+    const bobQueue = await listExecutionRequests(
+      tenantId,
+      { userId: 'usr_bob', organizationId: 'org_1' },
+      now
+    )
+    expect(bobQueue.map((item) => item.key)).toEqual(['agex_worker_bob'])
+
+    // A service credential sees every open request in the tenant.
+    mocks.prisma.runDispatchItem.findMany.mockResolvedValueOnce([
+      aliceItem,
+      bobItem,
+      unownedItem,
+    ])
+    mocks.prisma.execution.findMany.mockResolvedValueOnce([])
+    mocks.prisma.issue.findMany.mockResolvedValueOnce([])
+
+    const serviceQueue = await listExecutionRequests(
+      tenantId,
+      { userId: null },
+      now
+    )
+    expect(serviceQueue.map((item) => item.key)).toEqual([
+      'agex_worker_alice',
+      'agex_worker_bob',
+      'agex_worker_unowned',
+    ])
   })
 })

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { AgentSession } from '@876/projects'
 import { daemonPaths } from '@876/projects/agent-daemon'
@@ -168,7 +168,7 @@ describe('launch admission', () => {
     const result = await engine.launch(worker('exe_pressed'))
     expect(result).toMatchObject({
       state: 'queued',
-      queuedReason: 'memory pressure 42% (limit <20%)',
+      queuedReason: 'memory pressure 42% (launches pause at 20% or higher)',
     })
     psi = 'some avg10=1.00 avg60=1.00 avg300=1.00 total=1'
     await engine.admitQueued()
@@ -186,16 +186,19 @@ describe('launch admission', () => {
   })
 
   it('holds a launch that waits for an Execution this daemon never saw', async () => {
+    const onLaunchWaiting = vi.fn()
     const engine = await createEngine({
       api: apiWith({ exe_elsewhere: {} }),
+      onLaunchWaiting,
     })
     const result = await engine.launch(
-      worker('exe_held', { after: ['exe_elsewhere'] })
+      worker('exe_held', { after: ['exe_elsewhere'], accountRef: 'ref-held' })
     )
     expect(result).toMatchObject({
       state: 'queued',
       queuedReason: 'waiting for exe_elsewhere',
     })
+    expect(onLaunchWaiting).toHaveBeenCalledExactlyOnceWith('ref-held')
   })
 
   it('holds a launch when a dependency cannot be read, says why, and fails after the stated limit', async () => {
@@ -285,16 +288,20 @@ describe('launch admission', () => {
     await engine.register(await attach('exe_attached', 'exe_parent'))
     const result = await engine.launch(worker('exe_launched'))
     expect(result).toMatchObject({
-      state: 'queued',
-      queuedReason: '1 workers running, this machine allows 1',
+      state: 'running',
+      admission: {
+        decision: 'admitted',
+        warnings: [expect.objectContaining({ code: 'MACHINE_AT_CAPACITY' })],
+      },
     })
+    await engine.cancel('exe_launched')
     expect(await engine.headroom()).toMatchObject({
       workers: 1,
       maxWorkers: 1,
     })
   })
 
-  it('admits a queued worker when the occupying process dies before its journal is finalized', async () => {
+  it('launches past the slot limit while the occupying process dies', async () => {
     const engine = await createEngine({
       maxWorkers: 1,
       timing: { ...TIMING, pollMs: 60_000 },
@@ -309,15 +316,10 @@ describe('launch admission', () => {
         await attach('exe_occupying', 'exe_parent', { pid, startTime })
       )
       expect(await engine.launch(worker('exe_next'))).toMatchObject({
-        state: 'queued',
+        state: 'running',
       })
       child.kill('SIGKILL')
       await exited
-      expect(engine.state.entries[`pid:${pid}:${startTime}`]?.phase).toBe('running')
-      expect(await engine.headroom()).toMatchObject({ workers: 0, maxWorkers: 1 })
-
-      await engine.admitQueued()
-
       expect(engine.state.entries['exec:exe_next']?.phase).toBe('running')
       await engine.cancel('exe_next')
     } finally {
@@ -506,37 +508,6 @@ describe('launch admission', () => {
     expect(entry.phase).toBe('queued')
   })
 
-  it('does not exceed maxWorkers when an attached worker registers while a dependency check is in flight', async () => {
-    const gate = deferred<SessionLookupResult>()
-    const engine = await createEngine({
-      maxWorkers: 1,
-      api: apiWith(
-        { exe_attached: {} },
-        {
-          onLookup: async () => gate.promise,
-        }
-      ),
-    })
-
-    const launchPromise = engine.launch(
-      worker('exe_cap_race', { after: ['dep_slow'] })
-    )
-    await new Promise((resolve) => setTimeout(resolve, 25))
-    await engine.register(await attach('exe_attached', 'exe_parent'))
-
-    gate.resolve({
-      status: 'found',
-      session: makeSession({ endedAt: '2026-11-24T00:00:00Z' as never }),
-    })
-    const result = await launchPromise
-
-    expect(result).toMatchObject({
-      state: 'queued',
-      queuedReason: '1 workers running, this machine allows 1',
-    })
-    expect(engine.state.entries['exec:exe_cap_race']!.pid).toBeNull()
-  })
-
   it('deduplicates, parallelizes, and caches terminal remote dependency lookups without stalling unrelated launches', async () => {
     const counts = new Map<string, number>()
     let dep1Terminal = false
@@ -635,20 +606,21 @@ describe('launch admission', () => {
       },
     })
     expect(
-      engine.processes().find((child) => child.executionId === 'exe_short_struct')
-        ?.admission
+      engine
+        .processes()
+        .find((child) => child.executionId === 'exe_short_struct')?.admission
     ).toMatchObject({
       decision: 'queued',
       reasonCode: 'INSUFFICIENT_MEMORY',
     })
 
-    // Preview while parent already has a queued launch reports FAIR_SHARE without mutating state.
+    // A parent that already has a queued launch is held for memory, never for fair share.
     const fairSharePreview = await engine.previewAdmission({
       parentExecutionId: 'exe_parent',
     })
     expect(fairSharePreview).toMatchObject({
       decision: 'queued',
-      reasonCode: 'FAIR_SHARE',
+      reasonCode: 'INSUFFICIENT_MEMORY',
       numbers: {
         orchestratorQueued: 1,
       },

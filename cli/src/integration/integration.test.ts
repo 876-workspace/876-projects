@@ -61,7 +61,12 @@ function mockApi() {
   const calls: [string, ...unknown[]][] = []
   const open = new Set<string>()
   let n = 0
-  const workers: { id: string; parent: string; startedAt: number }[] = []
+  const workers: {
+    id: string
+    parent: string
+    startedAt: number
+    briefTitle?: string
+  }[] = []
   const api: HookSessionApi = {
     async start(input) {
       const id = `ses_${++n}`
@@ -75,7 +80,7 @@ function mockApi() {
     async listWorkers(parentId) {
       return workers
         .filter((w) => w.parent === parentId && open.has(w.id))
-        .map(({ id, startedAt }) => ({ id, startedAt }))
+        .map(({ id, startedAt, briefTitle }) => ({ id, startedAt, briefTitle }))
     },
     async isOpen(id) {
       return open.has(id)
@@ -95,6 +100,93 @@ function mockApi() {
   }
   return { api, calls, open, workers }
 }
+
+describe('Claude sub-agent session calls', () => {
+  it('rebinds start and task updates to the execution created at SubagentStart', async () => {
+    const h = home()
+    const { api, calls } = mockApi()
+    await writeState(h, 'p', { harness: 'claude-code', sessionId: 'root' })
+    const deps = { homeDir: h, env: {}, api }
+    const start = await runHook(
+      'claude-code',
+      'SubagentStart',
+      JSON.stringify({
+        session_id: 'p',
+        agent_id: 'agent-a',
+        agent_type: 'reviewer',
+      }),
+      deps
+    )
+    expect(JSON.parse(start).hookSpecificOutput).toEqual({
+      hookEventName: 'SubagentStart',
+      additionalContext: expect.stringMatching(
+        /session ses_1.*Do not start another session.*tasks in projects_session update/
+      ),
+    })
+    const invoke = (input: object) =>
+      runHook(
+        'claude-code',
+        'PreToolUse',
+        JSON.stringify({
+          session_id: 'p',
+          agent_id: 'agent-a',
+          tool_name: 'mcp__876-projects__projects_session',
+          tool_input: input,
+        }),
+        deps
+      )
+    const tasks = [{ title: 'Review changes', status: 'in_progress' }]
+    const rebound = JSON.parse(
+      await invoke({
+        action: 'start',
+        parent: 'root',
+        issue: 'PROJ-1',
+        title: 'Review',
+        stage: 'reviewing',
+        tasks,
+      })
+    )
+    expect(rebound.hookSpecificOutput).toEqual({
+      hookEventName: 'PreToolUse',
+      updatedInput: {
+        action: 'update',
+        session: 'ses_1',
+        title: 'Review',
+        stage: 'reviewing',
+        tasks,
+      },
+    })
+    const update = JSON.parse(await invoke({ action: 'update', tasks }))
+    expect(update.hookSpecificOutput.updatedInput).toEqual({
+      action: 'update',
+      session: 'ses_1',
+      tasks,
+    })
+    expect(calls.filter(([kind]) => kind === 'start')).toHaveLength(1)
+    expect(
+      JSON.parse(await invoke({ action: 'end' })).hookSpecificOutput
+        .updatedInput
+    ).toEqual({ action: 'end', session: 'ses_1' })
+    await runHook(
+      'claude-code',
+      'PostToolUse',
+      JSON.stringify({
+        session_id: 'p',
+        agent_id: 'agent-a',
+        tool_name: 'Read',
+        tool_input: { file_path: '/tmp/source.ts' },
+      }),
+      deps
+    )
+    expect(calls).toContainEqual([
+      'update',
+      'ses_1',
+      {
+        activity: expect.objectContaining({ source: 'tool' }),
+      },
+    ])
+  })
+})
 
 describe('session binding', () => {
   it('child projects_session start does not rebind the caller', async () => {
@@ -124,7 +216,12 @@ describe('session binding', () => {
     open.add('old')
     workers.push(
       { id: 'old', parent: 'ses_root', startedAt: Date.now() - 3_600_000 },
-      { id: 'w1', parent: 'ses_root', startedAt: Date.now() - 1000 }
+      {
+        id: 'w1',
+        parent: 'ses_root',
+        startedAt: Date.now() - 1000,
+        briefTitle: 'Authoritative Brief title',
+      }
     )
     const payload = JSON.stringify({
       session_id: 'p',
@@ -138,6 +235,11 @@ describe('session binding', () => {
     })
     expect((await readState(h, 'p'))?.children).toEqual({ a1: 'w1' })
     expect(calls.some((c) => c[0] === 'start')).toBe(false)
+    expect(calls).toContainEqual([
+      'update',
+      'w1',
+      expect.objectContaining({ title: 'Authoritative Brief title' }),
+    ])
     await runHook(
       'claude-code',
       'SubagentStart',
@@ -448,7 +550,7 @@ describe('child sessions', () => {
     )
     expect(calls[1]).toMatchObject(['end', 'ses_1', { outcome: 'completed' }])
   })
-  it('titles a sub-agent from its description and type, with the model it was given, and ends it with an outcome on stop', async () => {
+  it('titles a sub-agent from its type, with the model it was given, and ends it with an outcome on stop', async () => {
     const h = home()
     const { api, calls, open } = mockApi()
     await writeState(h, 'p', { harness: 'claude-code', sessionId: 'ses_root' })
@@ -482,7 +584,7 @@ describe('child sessions', () => {
     expect(calls[0]).toMatchObject([
       'start',
       {
-        title: 'Explore: Find the retry loop',
+        title: 'Explore sub-agent',
         identity: { model: 'haiku', role: 'Explore' },
       },
     ])
@@ -1093,7 +1195,9 @@ describe('setup', () => {
     const fresh = mergeHooks('claude-code', undefined, ['eight76'])
     expect(
       (fresh.PostToolUse as { matcher?: string }[]).map((e) => e.matcher)
-    ).toContain('TodoWrite|TaskCreate|TaskUpdate|mcp__.*876.*__projects_session')
+    ).toContain(
+      'TodoWrite|TaskCreate|TaskUpdate|mcp__.*876.*__projects_session'
+    )
     expect(staleHookMatchers('claude-code', fresh)).toEqual([])
     const stale = JSON.parse(JSON.stringify(fresh))
     stale.PostToolUse[0].matcher =
@@ -1104,31 +1208,53 @@ describe('setup', () => {
   })
   it('installs the edit path check for Claude and agy, and replaces or removes it cleanly', () => {
     const pathCheck = (hooks: Record<string, unknown[]>) =>
-      (hooks.PreToolUse as { matcher?: string; hooks: { command: string; timeout: number; async?: boolean }[] }[])
-        .filter((e) => e.hooks.some((h) => h.command.endsWith('hook path-check')))
+      (
+        hooks.PreToolUse as {
+          matcher?: string
+          hooks: { command: string; timeout: number; async?: boolean }[]
+        }[]
+      ).filter((e) =>
+        e.hooks.some((h) => h.command.endsWith('hook path-check'))
+      )
     const claude = mergeHooks('claude-code', undefined, ['eight76'])
     expect(pathCheck(claude)).toEqual([
       {
         matcher: 'Edit|MultiEdit|Write|NotebookEdit',
-        hooks: [{ type: 'command', command: 'eight76 hook path-check', timeout: 2 }],
+        hooks: [
+          { type: 'command', command: 'eight76 hook path-check', timeout: 2 },
+        ],
       },
     ])
     // Installing again replaces it; it never doubles.
-    expect(pathCheck(mergeHooks('claude-code', claude, ['node', '/x/cli.js']))).toHaveLength(1)
     expect(
-      pathCheck(mergeHooks('claude-code', claude, ['node', '/x/cli.js']))[0]!.hooks[0]!.command
+      pathCheck(mergeHooks('claude-code', claude, ['node', '/x/cli.js']))
+    ).toHaveLength(1)
+    expect(
+      pathCheck(mergeHooks('claude-code', claude, ['node', '/x/cli.js']))[0]!
+        .hooks[0]!.command
     ).toBe('node /x/cli.js hook path-check')
     const agy = mergeHooks('agy', undefined, ['eight76'])
     expect(pathCheck(agy)).toEqual([
       {
-        matcher: 'write_to_file|replace_file_content|multi_replace_file_content',
-        hooks: [{ type: 'command', command: 'eight76 hook path-check', timeout: 2 }],
+        matcher:
+          'write_to_file|replace_file_content|multi_replace_file_content',
+        hooks: [
+          { type: 'command', command: 'eight76 hook path-check', timeout: 2 },
+        ],
       },
     ])
     // The entry counts as ours: a foreign hook next to it survives, ours is the one removed.
-    const foreign = { matcher: 'Edit', hooks: [{ type: 'command', command: 'lint' }] }
-    const mixed = { ...claude, PreToolUse: [...(claude.PreToolUse as unknown[]), foreign] }
-    expect(hooksPresent('claude-code', { PreToolUse: [pathCheck(mixed)[0]] })).toBe(true)
+    const foreign = {
+      matcher: 'Edit',
+      hooks: [{ type: 'command', command: 'lint' }],
+    }
+    const mixed = {
+      ...claude,
+      PreToolUse: [...(claude.PreToolUse as unknown[]), foreign],
+    }
+    expect(
+      hooksPresent('claude-code', { PreToolUse: [pathCheck(mixed)[0]] })
+    ).toBe(true)
     expect(hooksPresent('claude-code', { PreToolUse: [foreign] })).toBe(false)
   })
   it('hook templates stay in sync with the generator', () => {
@@ -1299,7 +1425,11 @@ describe('automatic harness lifecycle', () => {
   it('injects guidance at session start only and keeps prompts as silent activity', async () => {
     const h = home()
     const { api, calls } = mockApi()
-    const deps = { homeDir: h, env: { PROJECTS_EXECUTION_ID: 'ses_p', PROJECTS_LAUNCHED_BY: 'eight76' }, api }
+    const deps = {
+      homeDir: h,
+      env: { PROJECTS_EXECUTION_ID: 'ses_p', PROJECTS_LAUNCHED_BY: 'eight76' },
+      api,
+    }
     const start = await runHook(
       'claude-code',
       'SessionStart',
@@ -1385,7 +1515,11 @@ describe('automatic harness lifecycle', () => {
       })
       await runHook('claude-code', 'UserPromptSubmit', prompt('bound'), {
         homeDir: h,
-        env: { PROJECTS_PROJECT_KEY: 'WEB', PROJECTS_EXECUTION_ID: 'ses_x', PROJECTS_LAUNCHED_BY: 'eight76' },
+        env: {
+          PROJECTS_PROJECT_KEY: 'WEB',
+          PROJECTS_EXECUTION_ID: 'ses_x',
+          PROJECTS_LAUNCHED_BY: 'eight76',
+        },
         api,
       })
       for (const harness of ['codex', 'opencode'] as const)
@@ -1403,7 +1537,10 @@ describe('automatic harness lifecycle', () => {
     const { api, calls } = mockApi()
     const deps = {
       homeDir: h,
-      env: { PROJECTS_EXECUTION_ID: 'agex_worker', PROJECTS_LAUNCHED_BY: 'eight76' },
+      env: {
+        PROJECTS_EXECUTION_ID: 'agex_worker',
+        PROJECTS_LAUNCHED_BY: 'eight76',
+      },
       api,
     }
     const output = await runHook(
@@ -1804,7 +1941,8 @@ describe('automatic harness lifecycle', () => {
         [
           'start',
           {
-            title: 'reviewer',
+            title:
+              harness === 'claude-code' ? 'reviewer sub-agent' : 'reviewer',
             parent: { sessionId: 'root' },
             nativeRef: `${harness}:root#child`,
             identity: {
@@ -1961,7 +2099,7 @@ describe('sub-agent visibility', () => {
       ...extra,
     })
 
-  it('parallel starts yield one Execution each, titled by launch description', async () => {
+  it('parallel starts yield one Execution each without exposing launch descriptions', async () => {
     const h = home()
     const { api, calls, open } = mockApi()
     await writeState(h, 'p', { harness: 'claude-code', sessionId: 'ses_root' })
@@ -2003,7 +2141,7 @@ describe('sub-agent visibility', () => {
     expect(new Set(Object.values(after?.children ?? {})).size).toBe(5)
     expect(after?.created).toHaveLength(5)
     expect(starts.map((c) => (c[1] as { title: string }).title).sort()).toEqual(
-      [0, 1, 2, 3, 4].map((n) => `general-purpose: Task ${n}`)
+      ids.map(() => 'general-purpose sub-agent')
     )
     expect(
       (starts[0]![1] as { identity: { model?: string } }).identity.model
@@ -2049,7 +2187,7 @@ describe('sub-agent visibility', () => {
     )
     expect(calls[0]).toMatchObject([
       'start',
-      { title: 'general-purpose: Exact one' },
+      { title: 'general-purpose sub-agent' },
     ])
   })
 
@@ -2149,6 +2287,7 @@ describe('sub-agent visibility', () => {
     expect(flat('PreToolUse')).toEqual([
       ['Bash', false],
       ['Agent|Task', false],
+      ['mcp__.*876.*__projects_session', false],
       ['Edit|MultiEdit|Write|NotebookEdit', false],
     ])
     expect(flat('PostToolUse').map(([, a]) => a)).toEqual([false, true, false])
@@ -2211,7 +2350,7 @@ describe('sub-agent visibility', () => {
     expect(starts[1]![1]).toMatchObject({
       parent: { sessionId: 'ses_1' },
       nativeRef: 'claude-code:p#sub1',
-      title: 'Explore',
+      title: 'Explore sub-agent',
     })
     open.add('ses_1')
     open.add('ses_2')
@@ -2437,7 +2576,11 @@ describe('agy native checklist sync', () => {
   it('syncs the agy plan to the worker session through the hook', async () => {
     const h = home()
     const { api, calls } = mockApi()
-    const deps = { homeDir: h, env: { PROJECTS_EXECUTION_ID: 'ses_w', PROJECTS_LAUNCHED_BY: 'eight76' }, api }
+    const deps = {
+      homeDir: h,
+      env: { PROJECTS_EXECUTION_ID: 'ses_w', PROJECTS_LAUNCHED_BY: 'eight76' },
+      api,
+    }
     const payload = (event: string, extra: object = {}) =>
       JSON.stringify({
         conversationId: 'conv-1',

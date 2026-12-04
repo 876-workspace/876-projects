@@ -1,6 +1,13 @@
 import type { ProjectsClient } from './client.js'
-import type { ExecutionBoard, ExecutionRequest } from './execution-requests.js'
-import { quotaCheckIn, type FleetStatus } from './machines.js'
+import type {
+  ExecutionBoard,
+  ExecutionBoardRequest,
+} from './execution-requests.js'
+import {
+  quotaCheckIn,
+  unlinkedInstallsNote,
+  type FleetStatus,
+} from './machines.js'
 import type { IssueClaimLine } from './types/issue-claims.js'
 
 /**
@@ -179,8 +186,8 @@ function accountEntries(fleet: FleetStatus, now: number): FleetDigestEntry[] {
     return {
       key: `account:${reading.accountRef}`,
       section: 'account' as const,
-      value: `${signedOut ? 'auth' : exhausted ? 'exhausted' : 'ok'}|${bucket}|${reset ?? ''}|${reading.stale ? 's' : ''}`,
-      line: `${reading.label} ${state}`,
+      value: `${signedOut ? 'auth' : exhausted ? 'exhausted' : 'ok'}|${bucket}|${reset ?? ''}|${reading.stale ? 's' : ''}${reading.unlinkedInstalls ? `|${reading.unlinkedInstalls}` : ''}`,
+      line: `${reading.label}${unlinkedInstallsNote(reading.unlinkedInstalls)} ${state}`,
     }
   })
 }
@@ -208,7 +215,10 @@ function claimEntries(
   }))
 }
 
-function requestLine(request: ExecutionRequest, labels: Map<string, string>) {
+function requestLine(
+  request: ExecutionBoardRequest,
+  labels: Map<string, string>
+) {
   const where = request.machineId
     ? (labels.get(request.machineId) ?? request.machineId)
     : 'no machine'

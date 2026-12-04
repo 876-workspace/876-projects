@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process'
 import { closeSync, openSync } from 'node:fs'
 import { mkdir, readdir, readFile, rm, stat } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import { join } from 'node:path'
 
 import {
@@ -21,10 +22,40 @@ export const WORKER_OOM_SCORE_ADJ = 500
 /** Enough output for the terminal event of a JSON-streaming harness. */
 const LOG_TAIL_BYTES = 16_000
 
+// Node cannot spawn .cmd or .bat files directly. Use cross-spawn's Windows
+// argument escaping for those shims without enabling shell mode for prompts.
+export const spawnHarnessProcess: typeof spawn =
+  process.platform === 'win32'
+    ? createRequire(import.meta.url)('cross-spawn')
+    : spawn
+
 /** Set priority before exec so every descendant inherits the worker score. */
 export function managedCommand(command: string[], platform = process.platform) {
   return platform === 'linux'
-    ? ['/bin/sh', '-c', `echo ${WORKER_OOM_SCORE_ADJ} > /proc/self/oom_score_adj || exit 75; exec "$@"`, 'eight76-job', ...command]
+    ? [
+        '/bin/sh',
+        '-c',
+        `echo ${WORKER_OOM_SCORE_ADJ} > /proc/self/oom_score_adj || exit 75; exec "$@"`,
+        'eight76-job',
+        ...command,
+      ]
+    : command
+}
+
+export function managedCommandWithExitFile(
+  command: string[],
+  exitFile: string,
+  platform = process.platform
+) {
+  return platform === 'linux'
+    ? [
+        '/bin/sh',
+        '-c',
+        `echo ${WORKER_OOM_SCORE_ADJ} > /proc/self/oom_score_adj || exit 75; exit_file=$1; shift; "$@"; code=$?; printf '%s\n' "$code" > "$exit_file.tmp" && mv -f "$exit_file.tmp" "$exit_file"; exit "$code"`,
+        'eight76-job',
+        exitFile,
+        ...command,
+      ]
     : command
 }
 
@@ -54,6 +85,8 @@ export function scopedWorkerCommand(
 
 export const runLogPath = (runsDir: string, executionId: string) =>
   join(runsDir, `${executionId}.log`)
+export const runExitPath = (runsDir: string, executionId: string) =>
+  join(runsDir, `${executionId}.exit`)
 
 export type Spawned = {
   pid: number
@@ -68,12 +101,15 @@ export async function spawnManaged(input: {
   cwd: string
   env: Record<string, string>
   logFile: string
+  exitFile?: string
   unref?: boolean
   inheritEnv?: false
   /** Names the worker's systemd scope; without it the worker stays in the daemon's cgroup. */
   scope?: { unit: string; support?: ScopeSupport; memoryMaxMb?: number | null }
 }): Promise<Spawned> {
-  const wrapped = managedCommand(input.command)
+  const wrapped = input.exitFile
+    ? managedCommandWithExitFile(input.command, input.exitFile)
+    : managedCommand(input.command)
   const [file, ...args] = input.scope
     ? scopedWorkerCommand(wrapped, input.scope.unit, input.scope.support, {
         memoryMaxMb: input.scope.memoryMaxMb ?? null,
@@ -85,7 +121,7 @@ export async function spawnManaged(input: {
   )
   const log = openSync(input.logFile, 'a', 0o600)
   try {
-    const child = spawn(file!, args, {
+    const child = spawnHarnessProcess(file!, args, {
       cwd: input.cwd,
       env,
       detached: true,
@@ -132,7 +168,11 @@ export function terminateGroup(pid: number, graceMs = KILL_GRACE_MS) {
 export async function settleManagedGroup(pid: number, graceMs = KILL_GRACE_MS) {
   if (process.platform === 'win32') return
   const alive = async () => {
-    try { process.kill(-pid, 0) } catch { return false }
+    try {
+      process.kill(-pid, 0)
+    } catch {
+      return false
+    }
     if (process.platform !== 'linux') return true
     // A zombie cannot perform work and must be reaped by its own parent.
     for (const name of await readdir('/proc')) {
@@ -141,7 +181,9 @@ export async function settleManagedGroup(pid: number, graceMs = KILL_GRACE_MS) {
         const stat = await readFile(`/proc/${name}/stat`, 'utf8')
         const fields = stat.slice(stat.lastIndexOf(')') + 2).split(/\s+/)
         if (Number(fields[2]) === pid && fields[0] !== 'Z') return true
-      } catch { /* Exited during the scan. */ }
+      } catch {
+        /* Exited during the scan. */
+      }
     }
     return false
   }

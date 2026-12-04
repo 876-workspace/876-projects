@@ -109,6 +109,20 @@ export async function board(req: Request, res: Response) {
   const { organizationId } = organization.parse(req.params)
   return sendProjectsResult(
     res,
-    await service.board(organizationId, { userId: getActorUserId(req, res) })
+    await service.board(organizationId, {
+      userId: getActorUserId(req, res),
+      organizationId,
+    })
+  )
+}
+
+export async function queue(req: Request, res: Response) {
+  const { organizationId } = organization.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await service.listQueue(organizationId, {
+      userId: getActorUserId(req, res),
+      organizationId,
+    })
   )
 }

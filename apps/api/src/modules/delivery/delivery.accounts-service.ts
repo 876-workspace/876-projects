@@ -1,12 +1,16 @@
-import type {
-  Account,
-  AccountInstance,
-  AccountList,
-  AccountWithInstances,
-  ListAccountsQuery,
-  UpdateAccountInput,
-  UpsertAccountInput,
-  UpsertAccountInstanceInput,
+import {
+  DEFAULT_KEEP_ALIVE_SETTINGS,
+  keepAliveSettingsSchema,
+  type Account,
+  type AccountInstance,
+  type AccountKeepAliveResult,
+  type AccountList,
+  type AccountWithInstances,
+  type KeepAliveSettings,
+  type ListAccountsQuery,
+  type UpdateAccountInput,
+  type UpsertAccountInput,
+  type UpsertAccountInstanceInput,
 } from '@876/projects/contracts'
 import { getError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
@@ -38,6 +42,11 @@ export function serializeAccountInstance(
   }
 }
 
+function readKeepAlive(value: unknown): KeepAliveSettings {
+  const parsed = keepAliveSettingsSchema.safeParse(value)
+  return parsed.success ? parsed.data : DEFAULT_KEEP_ALIVE_SETTINGS
+}
+
 export function serializeAccount(row: repository.AccountRow): Account {
   return {
     id: row.id,
@@ -46,6 +55,7 @@ export function serializeAccount(row: repository.AccountRow): Account {
     visibility: row.visibility as Account['visibility'],
     providerKey: row.providerKey,
     label: row.label,
+    displayName: row.displayName,
     kind: row.kind as Account['kind'],
     planId: row.planId,
     planLabel: row.planLabel,
@@ -55,6 +65,7 @@ export function serializeAccount(row: repository.AccountRow): Account {
     renewsAt: nullableFromDbUnixSeconds(row.renewsAt),
     renew: row.renew,
     notes: row.notes,
+    keepAlive: readKeepAlive(row.keepAlive),
     createdAt: fromDbUnixSeconds(row.createdAt),
     updatedAt: fromDbUnixSeconds(row.updatedAt),
   }
@@ -80,10 +91,30 @@ function nullableTimestamp(
 
 export async function upsertAccount(
   organizationId: string,
-  input: UpsertAccountInput
+  input: UpsertAccountInput,
+  actorUserId?: string | null
 ): Promise<ServiceResult<Account>> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error) return tenant
+  let clearDisplayName = false
+  if (input.displayName !== undefined) {
+    const existing = await repository.findAccountByRef(
+      tenant.data.id,
+      input.accountRef
+    )
+    if (input.displayName === null) {
+      // A name is cleared on an owned account, and by the owner when the caller is a user; anyone else leaves it as it is.
+      clearDisplayName = Boolean(
+        existing?.ownerUserId &&
+        (!actorUserId || existing.ownerUserId === actorUserId)
+      )
+    } else if (
+      !existing?.ownerUserId ||
+      (actorUserId && existing.ownerUserId !== actorUserId)
+    ) {
+      return { data: null, error: getError('projects/forbidden') }
+    }
+  }
   const row = await repository.upsertAccount({
     id: generateId('account'),
     tenantId: tenant.data.id,
@@ -91,11 +122,12 @@ export async function upsertAccount(
     ...(input.ownerUserId !== undefined
       ? { ownerUserId: input.ownerUserId }
       : {}),
-    ...(input.visibility !== undefined
-      ? { visibility: input.visibility }
-      : {}),
+    ...(input.visibility !== undefined ? { visibility: input.visibility } : {}),
     providerKey: input.providerKey,
     label: input.label,
+    ...(typeof input.displayName === 'string' || clearDisplayName
+      ? { displayName: input.displayName }
+      : {}),
     kind: input.kind,
     ...(input.planId !== undefined ? { planId: input.planId } : {}),
     ...(input.planLabel !== undefined ? { planLabel: input.planLabel } : {}),
@@ -110,6 +142,30 @@ export async function upsertAccount(
   return { data: serializeAccount(row), error: null }
 }
 
+/** Makes the caller the owner of an account nobody owns; repeating it is harmless. */
+export async function claimAccount(
+  organizationId: string,
+  accountRef: string,
+  actorUserId: string | null
+): Promise<ServiceResult<Account>> {
+  const tenant = await resolveEnabledTenant(organizationId)
+  if (tenant.error) return tenant
+  if (!actorUserId) return { data: null, error: getError('projects/forbidden') }
+  const existing = await repository.findAccountByRef(tenant.data.id, accountRef)
+  if (!existing)
+    return { data: null, error: getError('projects/account-not-found') }
+  if (existing.ownerUserId === actorUserId)
+    return { data: serializeAccount(existing), error: null }
+  if (existing.ownerUserId)
+    return { data: null, error: getError('projects/forbidden') }
+  const row = await repository.updateAccountByRef(tenant.data.id, accountRef, {
+    ownerUserId: actorUserId,
+    now: toDbUnixSeconds(nowUnixSeconds()),
+  })
+  if (!row) return { data: null, error: getError('projects/account-not-found') }
+  return { data: serializeAccount(row), error: null }
+}
+
 export async function listAccounts(
   organizationId: string,
   query: ListAccountsQuery = {},
@@ -118,7 +174,7 @@ export async function listAccounts(
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error) return tenant
   const rows = (await repository.listAccounts(tenant.data.id, query)).filter(
-    (row) => canSee(viewer, row)
+    (row) => canSee(viewer, row, 'fleet')
   )
   return {
     data: {
@@ -137,7 +193,8 @@ export async function retrieveAccount(
   if (tenant.error) return tenant
   const row = await repository.findAccountByRef(tenant.data.id, accountRef)
   // Another user's private account is reported as absent, not as forbidden.
-  if (!row || !canSee(viewer, row)) return { data: null, error: getError('projects/account-not-found') }
+  if (!row || !canSee(viewer, row, 'fleet'))
+    return { data: null, error: getError('projects/account-not-found') }
   return { data: serializeAccountWithInstances(row), error: null }
 }
 
@@ -163,10 +220,11 @@ export async function updateAccount(
     ...(input.ownerUserId !== undefined
       ? { ownerUserId: input.ownerUserId }
       : {}),
-    ...(input.visibility !== undefined
-      ? { visibility: input.visibility }
-      : {}),
+    ...(input.visibility !== undefined ? { visibility: input.visibility } : {}),
     ...(input.label !== undefined ? { label: input.label } : {}),
+    ...(input.displayName !== undefined
+      ? { displayName: input.displayName }
+      : {}),
     ...(input.kind !== undefined ? { kind: input.kind } : {}),
     ...(input.planId !== undefined ? { planId: input.planId } : {}),
     ...(input.planLabel !== undefined ? { planLabel: input.planLabel } : {}),
@@ -186,6 +244,57 @@ export async function updateAccount(
   })
   if (!row) return { data: null, error: getError('projects/account-not-found') }
   return { data: serializeAccount(row), error: null }
+}
+
+export async function updateAccountKeepAlive(
+  organizationId: string,
+  accountRef: string,
+  input: KeepAliveSettings,
+  actorUserId: string | null
+): Promise<ServiceResult<AccountKeepAliveResult>> {
+  const tenant = await resolveEnabledTenant(organizationId)
+  if (tenant.error) return tenant
+  const existing = await repository.findAccountByRef(tenant.data.id, accountRef)
+  const viewer = { userId: actorUserId }
+  if (!existing || !canSee(viewer, existing, 'fleet'))
+    return { data: null, error: getError('projects/account-not-found') }
+  // Pings spend the owner's quota, so a user other than the owner cannot set them.
+  if (
+    actorUserId &&
+    existing.ownerUserId &&
+    existing.ownerUserId !== actorUserId
+  )
+    return { data: null, error: getError('projects/forbidden') }
+  const now = nowUnixSeconds()
+  const offeredModels = input.model
+    ? await repository.listReportedAccountModels(existing, now)
+    : []
+  if (
+    input.model &&
+    offeredModels.length &&
+    !offeredModels.includes(input.model)
+  ) {
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        message: `Model ${input.model} is not offered. Offered models: ${offeredModels.join(', ')}.`,
+        param: 'model',
+        details: { offeredModels },
+      }),
+    }
+  }
+  const row = await repository.updateAccountByRef(tenant.data.id, accountRef, {
+    keepAlive: input,
+    now: toDbUnixSeconds(now),
+  })
+  if (!row) return { data: null, error: getError('projects/account-not-found') }
+  return {
+    data: {
+      keepAlive: readKeepAlive(row.keepAlive),
+      offeredModelsRecorded: offeredModels.length > 0,
+    },
+    error: null,
+  }
 }
 
 export async function upsertAccountInstance(

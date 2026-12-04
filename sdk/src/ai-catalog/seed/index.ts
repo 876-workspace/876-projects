@@ -122,3 +122,4 @@ export {
 export * from './types.js'
 export * from './harnesses/launch-profile.js'
 export * from './harnesses/launch-profiles.js'
+export * from './harnesses/failure-messages.js'

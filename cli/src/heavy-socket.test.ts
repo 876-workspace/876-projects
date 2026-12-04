@@ -11,6 +11,7 @@ import { commandHeavy } from './heavy.js'
 import { runDaemon, type RunningDaemon } from './daemon/index.js'
 import type { DaemonApi, HeavyVerificationApi } from './daemon/api.js'
 import { ProcScanner } from './daemon/proc-scan.js'
+import { ProcessObserver } from './daemon/observer.js'
 
 const execFileAsync = promisify(execFile)
 
@@ -21,9 +22,21 @@ afterEach(async () => {
   daemon = null
   if (home) await rm(home, { recursive: true, force: true })
   vi.unstubAllEnvs()
+  vi.restoreAllMocks()
 })
 
 describe('heavy command over the daemon socket', () => {
+  it('answers a fleet read with no fleet when the machine has no credentials', async () => {
+    home = await mkdtemp(join(tmpdir(), 'eight76-heavy-fleet-'))
+    const env = { PROJECTS_DAEMON_DIR: join(home, 'daemon') }
+    daemon = await runDaemon({ homeDir: home, env, version: 'test', api: () => null })
+    const client = createDaemonClient(daemonPaths(home, env).socket)
+    expect(await client.call('heavy.fleet', {})).toEqual({
+      fleet: null,
+      machineId: expect.any(String),
+    })
+  })
+
   it.each([
     {
       constraint: 'the configured idle floor',
@@ -37,8 +50,8 @@ describe('heavy command over the daemon socket', () => {
       constraint: 'memory pressure',
       availableMb: 900,
       pressure: 20,
-      workerReason: 'memory pressure 20% (limit <20%)',
-      heavyReason: 'memory pressure 20% (limit <20%)',
+      workerReason: 'memory pressure 20% (launches pause at 20% or higher)',
+      heavyReason: 'memory pressure 20% (launches pause at 20% or higher)',
     },
   ])('holds worker launches and accepts heavy work under $constraint', async ({
     availableMb,
@@ -50,6 +63,8 @@ describe('heavy command over the daemon socket', () => {
     await mkdir(join(home, '.876'))
     await writeFile(join(home, '.876', 'machine.json'), '{"heavyIdleFloorMb":900}')
     const env = { PROJECTS_DAEMON_DIR: join(home, 'daemon') }
+    // Launch admission subtracts AI processes found on the real host.
+    vi.spyOn(ProcessObserver.prototype, 'externalMemoryMb').mockResolvedValue(0)
     daemon = await runDaemon({
       homeDir: home,
       env,

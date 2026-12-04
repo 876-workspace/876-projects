@@ -50,6 +50,18 @@ const root = row({
 })
 
 describe('titleCandidates', () => {
+  it('uses the linked Brief for a sub-agent even when it matches the Run', () => {
+    const worker = row({
+      sessionTitle: 'Explore sub-agent',
+      brief: { id: 'b', title: RUN },
+    })
+    expect(titleCandidates(worker, [root])[0]).toBe(RUN)
+    expect(titleCandidates(row({
+      sessionTitle: 'Self-reported title',
+      nativeRef: 'claude-code:session#agent',
+      brief: { id: 'b', title: RUN },
+    }), [root])[0]).toBe(RUN)
+  })
   it('keeps the Run title for the root', () => {
     expect(titleCandidates(root)[0]).toBe(RUN)
   })
@@ -1086,10 +1098,32 @@ describe('sessionTree on the standing no-Issue Run (PROJ-245)', () => {
 
   it('shows every live top-level session of a real Issue Run on its own', () => {
     const roots = sessionTree([
-      row({ id: 'first', parentExecutionId: null, delegationDepth: 0, startedAt: 1n, finishedAt: 5n, sessionOutcome: 'cancelled' }),
-      row({ id: 'second', parentExecutionId: null, delegationDepth: 0, startedAt: 2n }),
-      row({ id: 'third', parentExecutionId: null, delegationDepth: 0, startedAt: 3n }),
-      row({ id: 'worker', parentExecutionId: 'third', delegationDepth: 1, startedAt: 4n }),
+      row({
+        id: 'first',
+        parentExecutionId: null,
+        delegationDepth: 0,
+        startedAt: 1n,
+        finishedAt: 5n,
+        sessionOutcome: 'cancelled',
+      }),
+      row({
+        id: 'second',
+        parentExecutionId: null,
+        delegationDepth: 0,
+        startedAt: 2n,
+      }),
+      row({
+        id: 'third',
+        parentExecutionId: null,
+        delegationDepth: 0,
+        startedAt: 3n,
+      }),
+      row({
+        id: 'worker',
+        parentExecutionId: 'third',
+        delegationDepth: 1,
+        startedAt: 4n,
+      }),
     ])
     expect(roots.map((s) => s.id).sort()).toEqual(['first', 'second', 'third'])
     const byId = new Map(roots.map((s) => [s.id, s]))

@@ -62,6 +62,61 @@ describe('eight76 fleet board', () => {
     expect(text).toContain('foxy-boxy (offline): 0 running, 0 waiting')
   })
 
+  it('prints free memory and slots per machine, owners, claims and a private machine count', () => {
+    const text = formatExecutionBoard({
+      generatedAt: '2026-12-04T00:00:00.000Z',
+      claims: [
+        {
+          issueIdentifier: 'PROJ-300',
+          executionId: 'agex_bob',
+          ownerUserId: 'usr_b',
+          ownerName: 'Bob',
+          claimedAt: 1,
+          expiresAt: null,
+        },
+      ],
+      machines: [
+        {
+          machineId: 'hz-main',
+          label: 'hz-main',
+          online: true,
+          freeMemoryMb: 4096,
+          slotsFree: 1,
+          acceptingWork: true,
+          orchestrators: [
+            {
+              executionId: 'agex_bob',
+              runId: 'r',
+              issueId: 'i',
+              issueIdentifier: 'PROJ-300',
+              harness: 'codex',
+              title: null,
+              runningWorkers: 0,
+              ageSeconds: 60,
+              ownerUserId: 'usr_b',
+              ownerName: 'Bob',
+            },
+          ],
+          requests: [],
+        },
+        {
+          machineId: 'mch_priv',
+          label: 'Private machine',
+          private: true,
+          runningCount: 2,
+          online: true,
+          requests: [],
+        },
+      ],
+    })
+    expect(text).toContain(
+      'hz-main (online): 4096 MB free, 1 slot free, 0 running, 0 waiting, 1 orchestrator'
+    )
+    expect(text).toMatch(/orchestrator\s+PROJ-300\s+agex_bob 60s.*Bob$/m)
+    expect(text).toContain('Private machine mch_priv (online): 2 running')
+    expect(text).toMatch(/claim PROJ-300\s+agex_bob\s+Bob/)
+  })
+
   it('prints the board through the command, and says so when the server is unreachable', async () => {
     const lines: string[] = []
     const out = { log: (message: string) => void lines.push(message) }
@@ -197,7 +252,6 @@ describe('eight76 fleet board', () => {
               cwd: '/root/projects/876',
               memoryMb: 430,
               ageSeconds: 720,
-              account: '~/.claude',
               executionId: null,
               protected: true,
               protectedReason: 'attached terminal session',
@@ -208,7 +262,6 @@ describe('eight76 fleet board', () => {
               cwd: '/root/wt/orphan',
               memoryMb: 180,
               ageSeconds: 3600,
-              account: null,
               executionId: null,
               protected: false,
               protectedReason: null,

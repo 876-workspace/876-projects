@@ -8,6 +8,7 @@ export interface HostEnvironment {
   pathDirs: string[]
   platform: NodeJS.Platform
   pathSeparator: string
+  pathExt?: string
 }
 
 export function hostEnvironmentFromProcess(
@@ -26,5 +27,6 @@ export function hostEnvironmentFromProcess(
       .filter((entry) => entry.length > 0),
     platform,
     pathSeparator,
+    ...(platform === 'win32' ? { pathExt: env.PATHEXT ?? env.PathExt } : {}),
   }
 }

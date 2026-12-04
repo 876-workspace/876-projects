@@ -112,6 +112,70 @@ describe('eight76 accounts CLI commands', () => {
     expect(new Set(unlinked).size).toBe(2)
   })
 
+  it('joins two machines installs with accounts link and the printed link ID', async () => {
+    const salt = 'tenant-salt'
+    const otherHome = join(home, 'machine2')
+    let linkId: string | undefined
+    const refs: string[] = []
+    for (const [index, homeDir] of [home, otherHome].entries()) {
+      const host = { ...env, homeDir }
+      await mkdir(join(homeDir, '.876'), { recursive: true })
+      await writeFile(
+        join(homeDir, '.876', 'machine-credential.json'),
+        JSON.stringify({ machineId: `m${index}`, credential: 'c', accountRefSalt: salt })
+      )
+      await mkdir(join(homeDir, '.gemini'), { recursive: true })
+      const out = collector()
+      expect(
+        await commandAccounts(
+          host,
+          collector(),
+          ['add', 'agy', '--provider', 'google'],
+          { resolveProjectApi: async () => null }
+        )
+      ).toBe(0)
+      expect(
+        await commandAccounts(host, out, ['link', 'agy', ...(linkId ? ['--link', linkId] : [])], {
+          resolveProjectApi: async () => null,
+        })
+      ).toBe(0)
+      linkId ??= /^Link ID: (.+)$/.exec(out.lines[0]!)![1]
+      expect(out.lines).toEqual([`Link ID: ${linkId}`])
+      refs.push((await resolveProfileAccount(host, { harness: 'agy', model: 'gemini', account: 'agy' }, { readOnly: true })).accountRef)
+    }
+    const expected = computeLinkedAccountRef({ providerKey: 'google', salt, linkId: linkId! })
+    expect(refs).toEqual([expected, expected])
+    expect(await commandAccounts(env, collector(), ['link', 'agy', '--link', 'nope'])).toBe(2)
+    expect(
+      await commandAccounts(env, collector(), ['link', 'agy', '--link', 'c60508cf-2030-4b1f-b961-2a83c848a12f'])
+    ).toBe(2)
+    expect(await commandAccounts(env, collector(), ['link', 'missing'])).toBe(1)
+  })
+
+  it('disables and enables an account locally and on the server', async () => {
+    await seedOwnerAccountsFixture(home)
+    const upsert = vi.fn(async (_org: string, body: unknown) => ({ data: body, error: null }))
+    const resolveProjectApi = (async () => ({
+      organizationId: 'org_1',
+      projects: { delivery: { accounts: { upsert } } },
+    })) as never
+    await commandAccounts(env, collector(), ['add', 'claude', '--provider', 'anthropic'], {
+      resolveProjectApi: async () => null,
+    })
+    for (const [command, status] of [['disable', 'disabled'], ['enable', 'active']] as const) {
+      expect(await commandAccounts(env, collector(), [command, 'claude'], { resolveProjectApi })).toBe(0)
+      expect((await readAccountsConfig(home)).accounts.claude?.status).toBe(status)
+      expect(upsert).toHaveBeenLastCalledWith('org_1', expect.objectContaining({ providerKey: 'anthropic', status }))
+    }
+    const offline = collector()
+    expect(
+      await commandAccounts(env, offline, ['disable', 'claude'], { resolveProjectApi: async () => null })
+    ).toBe(1)
+    expect(offline.lines).toEqual(['Account "claude" saved (status=disabled, synced=false).'])
+    expect(await commandAccounts(env, collector(), ['disable', 'missing'], { resolveProjectApi })).toBe(1)
+    expect(upsert).toHaveBeenCalledTimes(2)
+  })
+
   it('adds, maps (including OpenRouter apiKeyEnv), lists, and syncs accounts cleanly', async () => {
     await mkdir(join(home, '.876'), { recursive: true })
     await writeFile(

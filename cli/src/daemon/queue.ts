@@ -17,16 +17,18 @@ import { Costs, DEFAULT_COST_MB, repositoryKey } from './costs.js'
 import {
   HEAVY_SAMPLE_MS,
   ProcScanner,
+  processPrivateRssMb,
   processTreeRssMb,
   type ObservedBusyTree,
   parseSwapMb,
 } from './proc-scan.js'
+import { MEMORY_PRESSURE_LIMIT, memoryReserveMb } from './memory-limits.js'
 import { isProcessAlive } from './watcher.js'
 
 export const DEFAULT_MIN_MEMORY_MB = 1500
 export const ADMISSION_RECHECK_MS = 15_000
 export const COMPLETED_STATUS_TTL_MS = 60_000
-export { HEAVY_SAMPLE_MS }
+export { HEAVY_SAMPLE_MS, MEMORY_PRESSURE_LIMIT, memoryReserveMb }
 
 export async function availableMemoryMb(
   readMeminfo: () => Promise<string> = () => readFile('/proc/meminfo', 'utf8')
@@ -40,8 +42,38 @@ export async function availableMemoryMb(
   return Math.floor(freemem() / 1024 / 1024)
 }
 
-/** Memory pressure at or above this percentage admits no new worker or heavy job. */
-export const MEMORY_PRESSURE_LIMIT = 20
+function memoryPressureReason(pressure: number): string {
+  return `memory pressure ${pressure}% (launches pause at ${MEMORY_PRESSURE_LIMIT}% or higher)`
+}
+
+export type CapacityWarning = { code: string; message: string }
+
+/** Fair share and the worker limit warn on an admitted launch; they never hold it. */
+export function capacityWarnings(input: {
+  workers: number | null
+  maxWorkers: number | null
+  orchestratorQueued: number | null | undefined
+  machineLabel?: string | null
+}): CapacityWarning[] {
+  const on = input.machineLabel ? input.machineLabel : 'this machine'
+  const warnings: CapacityWarning[] = []
+  const queued = input.orchestratorQueued ?? 0
+  if (queued > 0)
+    warnings.push({
+      code: 'FAIR_SHARE',
+      message: `This orchestrator already has ${queued} queued request${queued === 1 ? '' : 's'} on ${on}; launching anyway.`,
+    })
+  if (
+    input.maxWorkers !== null &&
+    input.workers !== null &&
+    input.workers >= input.maxWorkers
+  )
+    warnings.push({
+      code: 'MACHINE_AT_CAPACITY',
+      message: `${input.workers} workers running, ${on} allows ${input.maxWorkers}; launching anyway.`,
+    })
+  return warnings
+}
 
 export type Admission =
   | { admit: true }
@@ -52,7 +84,7 @@ export type Admission =
       classLimited?: true
     }
 
-/** Dependencies, the machine's worker limit and memory admission shared with managed worker launches. */
+/** Dependencies and memory admission shared with managed worker launches. The worker limit only warns. */
 export function decideAdmission(input: {
   minMemoryMb: number
   availableMb: number
@@ -62,8 +94,6 @@ export function decideAdmission(input: {
   reservedMb?: number
   /** Memory held by observed external AI/MCP processes started outside eight76. */
   observedMb?: number
-  /** The machine's worker limit and how many managed workers run now. */
-  workers?: { running: number; max: number }
   /** Memory pressure (PSI `some avg10`, percent); swapping machines report it before MemAvailable drops. */
   pressure?: number
 }): Admission {
@@ -73,12 +103,7 @@ export function decideAdmission(input: {
   if (input.pressure !== undefined && input.pressure >= MEMORY_PRESSURE_LIMIT)
     return {
       admit: false,
-      reason: `memory pressure ${input.pressure}% (limit <${MEMORY_PRESSURE_LIMIT}%)`,
-    }
-  if (input.workers && input.workers.running >= input.workers.max)
-    return {
-      admit: false,
-      reason: `${input.workers.running} workers running, this machine allows ${input.workers.max}`,
+      reason: memoryPressureReason(input.pressure),
     }
   const observedMb = Math.max(0, input.observedMb ?? 0)
   const availableMb = Math.max(
@@ -129,8 +154,6 @@ export type Capacity = {
   swapTotalMb?: number
   swapFreeMb?: number
 }
-export const memoryReserveMb = (totalMb: number) =>
-  totalMb <= 4096 ? 768 : 1536
 
 /** PSI `some avg10` for memory, in percent; 0 where the kernel has no PSI. */
 export async function memoryPressure(
@@ -187,7 +210,7 @@ export function decideIdleHeavyAdmission(
   if (capacity.pressure >= MEMORY_PRESSURE_LIMIT)
     return {
       admit: false,
-      reason: `memory pressure ${capacity.pressure}% (limit <${MEMORY_PRESSURE_LIMIT}%)`,
+      reason: memoryPressureReason(capacity.pressure),
     }
   // Full swap alone must not hold the queue: idle agents fill it for hours
   // while nothing heavy runs. Still require both the idle floor and the job's
@@ -239,7 +262,7 @@ export function decideHeavyAdmission(
   if (capacity.pressure >= MEMORY_PRESSURE_LIMIT)
     return {
       admit: false,
-      reason: `memory pressure ${capacity.pressure}% (limit <${MEMORY_PRESSURE_LIMIT}%)`,
+      reason: memoryPressureReason(capacity.pressure),
     }
   if (
     lease &&
@@ -253,7 +276,10 @@ export function decideHeavyAdmission(
     }
   const cap = heavyConcurrencyLimit(capacity, costMb)
   if (running >= cap)
-    return { admit: false, reason: `${running} heavy jobs running (limit ${cap})` }
+    return {
+      admit: false,
+      reason: `${running} heavy jobs running (limit ${cap})`,
+    }
   const availableMb = Math.floor(
     capacity.availableMb - memoryReserveMb(capacity.totalMb) - reservedMb
   )
@@ -432,6 +458,8 @@ export class HeavyQueue {
   private stopped = false
   private lastSampleAt = -Infinity
   private lastCapacity: Capacity | null = null
+  /** Private memory of the processes waiting in this queue, from the last tick. */
+  private waitingMb = 0
   private psiSamplesSinceFlush = 0
   private readonly activities = new Set<Promise<void>>()
   private readonly scanner: ProcScanner | null
@@ -443,10 +471,10 @@ export class HeavyQueue {
       capacity?: () => Promise<Capacity>
       alive?: typeof isProcessAlive
       sample?: typeof processTreeRssMb
+      /** Private memory of one waiting client process. */
+      sampleWaiter?: typeof processPrivateRssMb
       scanner?: ProcScanner
-      matchSignature?: (
-        argv: readonly string[]
-      ) => HeavySignatureMatch | null
+      matchSignature?: (argv: readonly string[]) => HeavySignatureMatch | null
       activity?: (
         executionId: string,
         text: string,
@@ -714,7 +742,9 @@ export class HeavyQueue {
       const capacity =
         this.lastCapacity ?? (await (this.options.capacity ?? readCapacity)())
       const durationMs =
-        job.startedAt !== undefined ? Math.max(0, now - job.startedAt) : undefined
+        job.startedAt !== undefined
+          ? Math.max(0, now - job.startedAt)
+          : undefined
       await this.options.costs.record(
         job.costKey,
         job.peakMb,
@@ -771,9 +801,7 @@ export class HeavyQueue {
         ? { executionId: job.request.executionId }
         : {}),
       waitedMs: Math.max(0, now - job.enqueuedAt),
-      ...(job.status.holder?.key
-        ? { behindKey: job.status.holder.key }
-        : {}),
+      ...(job.status.holder?.key ? { behindKey: job.status.holder.key } : {}),
       ...(job.status.reason ? { reason: job.status.reason } : {}),
     }))
 
@@ -791,6 +819,7 @@ export class HeavyQueue {
     }))
 
     const holders = this.buildHolders(active, observed)
+    const admissionCapacity = this.withoutWaiting(capacity)
     const checkCostMb =
       params.costMb ??
       (params.jobClass
@@ -816,14 +845,14 @@ export class HeavyQueue {
     const decision =
       pending.length > 0
         ? decideHeavyAdmission(
-            capacity,
+            admissionCapacity,
             checkCostMb,
             active.length + observed.length,
             reserved,
             checkLease
           )
         : await this.admission(
-            capacity,
+            admissionCapacity,
             checkCostMb,
             active.length + observed.length,
             reserved,
@@ -898,9 +927,7 @@ export class HeavyQueue {
       position: job.status.position ?? 1,
       who: job.who,
       waitedMs: Math.max(0, now - job.enqueuedAt),
-      ...(job.status.holder?.key
-        ? { behindKey: job.status.holder.key }
-        : {}),
+      ...(job.status.holder?.key ? { behindKey: job.status.holder.key } : {}),
     }))
     const reserveMb = memoryReserveMb(
       this.lastCapacity?.totalMb ?? totalmem() / 1024 / 1024
@@ -985,6 +1012,40 @@ export class HeavyQueue {
           heavyClassRank(a.request.jobClass) -
             heavyClassRank(b.request.jobClass)
       )
+  }
+
+  /**
+   * What the queued clients themselves hold. Each only waits for admission, so
+   * counting it as memory in use would let the queue block itself. Jobs the
+   * daemon queues for itself name the daemon as owner and are not waiters.
+   */
+  private async queuedClientsMb(): Promise<number> {
+    const owners = new Map<string, HeavyRequest>()
+    for (const { request } of [
+      ...this.sortedPending(),
+      ...this.waiters.values(),
+    ]) {
+      if (request.ownerPid === process.pid) continue
+      owners.set(`${request.ownerPid}:${request.ownerStartTime}`, request)
+    }
+    const sample = this.options.sampleWaiter ?? processPrivateRssMb
+    const sizes = await Promise.all(
+      [...owners.values()].map((request) =>
+        sample(request.ownerPid, request.ownerStartTime).catch(() => 0)
+      )
+    )
+    return sizes.reduce((sum, mb) => sum + Math.max(0, mb), 0)
+  }
+
+  /** Capacity as admission sees it: waiting clients' memory counts as available. */
+  private withoutWaiting(capacity: Capacity): Capacity {
+    return {
+      ...capacity,
+      availableMb: Math.min(
+        capacity.totalMb,
+        capacity.availableMb + this.waitingMb
+      ),
+    }
   }
 
   private buildHolders(
@@ -1096,7 +1157,9 @@ export class HeavyQueue {
           {
             ...existing.status,
             ...(verificationId ? { verificationId } : {}),
-            ...(options.verifyResult ? { verifyResult: options.verifyResult } : {}),
+            ...(options.verifyResult
+              ? { verifyResult: options.verifyResult }
+              : {}),
           },
           options.now
         )
@@ -1125,7 +1188,9 @@ export class HeavyQueue {
             ? { retryAfterSec: options.retryAfterSec }
             : {}),
           ...(verificationId ? { verificationId } : {}),
-          ...(options.verifyResult ? { verifyResult: options.verifyResult } : {}),
+          ...(options.verifyResult
+            ? { verifyResult: options.verifyResult }
+            : {}),
         },
         options.now
       )
@@ -1248,7 +1313,9 @@ export class HeavyQueue {
         })
         this.jobs.delete(id)
         const durationMs =
-          job.startedAt !== undefined ? Math.max(0, now - job.startedAt) : undefined
+          job.startedAt !== undefined
+            ? Math.max(0, now - job.startedAt)
+            : undefined
         if (job.peakMb > 0)
           await this.options.costs.record(
             job.costKey,
@@ -1269,7 +1336,9 @@ export class HeavyQueue {
     }
 
     for (const [waiterId, waiter] of this.waiters) {
-      if (!(await alive(waiter.request.ownerPid, waiter.request.ownerStartTime))) {
+      if (
+        !(await alive(waiter.request.ownerPid, waiter.request.ownerStartTime))
+      ) {
         this.waiters.delete(waiterId)
         continue
       }
@@ -1316,6 +1385,8 @@ export class HeavyQueue {
         (runningByClass.get(job.request.jobClass) ?? 0) + 1
       )
     const pending = this.sortedPending()
+    this.waitingMb = await this.queuedClientsMb()
+    const admissionCapacity = this.withoutWaiting(capacity)
     const machine = this.machineName()
     let blockedBy: Job | undefined
     let queuedCount = 0
@@ -1337,8 +1408,20 @@ export class HeavyQueue {
         runningOfClass: runningByClass.get(job.request.jobClass) ?? 0,
       }
       const decision = blockedBy
-        ? decideHeavyAdmission(capacity, job.costMb, running, reserved, lease)
-        : await this.admission(capacity, job.costMb, running, reserved, lease)
+        ? decideHeavyAdmission(
+            admissionCapacity,
+            job.costMb,
+            running,
+            reserved,
+            lease
+          )
+        : await this.admission(
+            admissionCapacity,
+            job.costMb,
+            running,
+            reserved,
+            lease
+          )
       const fallbackBlockedHolder: HeavyHolder | undefined = blockedBy
         ? {
             pid: blockedBy.request.ownerPid,
@@ -1440,7 +1523,8 @@ export class HeavyQueue {
       if (job.status.state === 'admitted') {
         const displayMb = job.rssMb > 0 ? job.rssMb : job.costMb
         const text = `running ${job.request.key} (${(displayMb / 1024).toFixed(1)} GB)`
-        const sameRunningKey = job.lastActivityKey === `admitted:${job.request.key}`
+        const sameRunningKey =
+          job.lastActivityKey === `admitted:${job.request.key}`
         if (
           sameRunningKey &&
           Math.abs((job.lastActivityRssMb ?? 0) - displayMb) < 256

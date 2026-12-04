@@ -1,0 +1,105 @@
+import { describe, expect, it, vi } from 'vitest'
+import { confirmLaunch } from './launch-confirmation.js'
+
+function clock() {
+  let t = 0
+  return { now: () => t, sleep: async (ms: number) => void (t += ms) }
+}
+
+describe('confirmLaunch', () => {
+  it('returns running with the pid once the process is running', async () => {
+    const retrieve = vi
+      .fn()
+      .mockResolvedValueOnce({ data: { processStatus: 'starting' } })
+      .mockResolvedValue({
+        data: {
+          processStatus: 'running',
+          runtime: { pid: 42, machineId: 'm' },
+        },
+      })
+    const result = await confirmLaunch({
+      retrieve,
+      timeoutMs: 5000,
+      local: true,
+      pidAlive: () => true,
+      ...clock(),
+    })
+    expect(result).toMatchObject({ status: 'running', pid: 42, machine: 'm' })
+  })
+
+  it('treats a missing local pid as not running', async () => {
+    const result = await confirmLaunch({
+      retrieve: async () => ({
+        data: { processStatus: 'running', runtime: { pid: 42 } },
+      }),
+      timeoutMs: 2000,
+      local: true,
+      pidAlive: () => false,
+      ...clock(),
+    })
+    expect(result.status).toBe('unconfirmed')
+  })
+
+  it('trusts the recorded pid on another machine', async () => {
+    const result = await confirmLaunch({
+      retrieve: async () => ({
+        data: { processStatus: 'running', runtime: { pid: 42 } },
+      }),
+      timeoutMs: 2000,
+      local: false,
+      pidAlive: () => false,
+      ...clock(),
+    })
+    expect(result.status).toBe('running')
+  })
+
+  it.each([
+    [
+      {
+        launchFailed: true,
+        endReason: { reason: 'startup_failed', detail: 'no model' },
+      },
+      'startup_failed: no model',
+    ],
+    [
+      { processStatus: 'startup_failed', summary: 'Never connected' },
+      'Never connected',
+    ],
+    [
+      {
+        processStatus: 'exited',
+        endReason: { reason: 'crashed', detail: null },
+      },
+      'crashed',
+    ],
+    [{ state: 'ended', summary: 'Ended early' }, 'Ended early'],
+  ])('reports a failed start for %j', async (session, reason) => {
+    const result = await confirmLaunch({
+      retrieve: async () => ({ data: session }),
+      timeoutMs: 5000,
+      local: true,
+      ...clock(),
+    })
+    expect(result).toEqual({ status: 'failed', reason })
+  })
+
+  it('times out unconfirmed and keeps polling through errors', async () => {
+    const retrieve = vi.fn().mockRejectedValue(new Error('offline'))
+    const result = await confirmLaunch({
+      retrieve,
+      timeoutMs: 2000,
+      local: true,
+      ...clock(),
+    })
+    expect(result).toMatchObject({ status: 'unconfirmed' })
+    expect(retrieve.mock.calls.length).toBeGreaterThan(1)
+  })
+
+  it('skips the check when the timeout is 0', async () => {
+    const retrieve = vi.fn()
+    expect(
+      await confirmLaunch({ retrieve, timeoutMs: 0, local: true })
+    ).toEqual({ status: 'skipped' })
+    expect(retrieve).not.toHaveBeenCalled()
+  })
+})

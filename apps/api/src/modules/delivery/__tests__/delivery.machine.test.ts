@@ -334,6 +334,23 @@ describe('delivery.machine enrollment and fleet routes', () => {
     expect(result.status).toBe(400)
     expect(repository.recordMachineHeartbeat).not.toHaveBeenCalled()
   })
+  it('persists account model lists in authenticated machine inventories', async () => {
+    const inventories = {
+      refreshedAt: 1000,
+      tools: [],
+      checkouts: [],
+      credentials: [],
+      accountModels: [{ accountRef: 'acct-ref', harnessKey: 'codex', models: ['gpt-6-luna'] }],
+    }
+    await request(app())
+      .post(`${base}/machines/machine/heartbeat`)
+      .set('x-876-machine-token', 'synthetic-credential')
+      .send({ inventories })
+      .expect(200)
+    expect(repository.recordMachineHeartbeat).toHaveBeenCalledWith(
+      'tenant', 'machine', { inventories }, expect.any(BigInt)
+    )
+  })
   it('serializes learnedLimits from heavy snapshot and attaches non-expired OperationLocks matched by machineId', async () => {
     const gb = 1024 ** 3
     const baseSnapshot = {

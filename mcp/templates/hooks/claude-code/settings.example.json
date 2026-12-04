@@ -22,6 +22,16 @@
         ]
       },
       {
+        "matcher": "mcp__.*876.*__projects_session",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "eight76 hook claude-code PreToolUse",
+            "timeout": 10
+          }
+        ]
+      },
+      {
         "matcher": "Edit|MultiEdit|Write|NotebookEdit",
         "hooks": [
           {

@@ -9,10 +9,10 @@
   },
   "harnesses/antigravity": {
     "source": "lobe-icons",
-    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/antigravity.svg",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/antigravity-color.svg",
     "license": "MIT",
-    "monochrome": true,
-    "verifiedAt": "2026-10-12"
+    "monochrome": false,
+    "verifiedAt": "2026-12-04"
   },
   "harnesses/chatgpt-web": {
     "source": "manual",
@@ -20,7 +20,9 @@
   },
   "harnesses/claude-code": {
     "source": "manual",
-    "monochrome": false
+    "monochrome": false,
+    "verifiedAt": "2026-12-04",
+    "sourceUrl": "https://claude.ai/favicon.svg"
   },
   "harnesses/cline": {
     "source": "lobe-icons",
@@ -34,7 +36,7 @@
     "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/codex-color.svg",
     "license": "MIT",
     "monochrome": false,
-    "verifiedAt": "2026-10-31"
+    "verifiedAt": "2026-12-04"
   },
   "harnesses/command-code": {
     "source": "lobe-icons",
@@ -75,16 +77,16 @@
     "monochrome": true,
     "verifiedAt": "2026-10-12"
   },
-  "harnesses/hermes-agent": {
-    "source": "manual",
-    "monochrome": true
-  },
   "harnesses/grok-build": {
     "source": "lobe-icons",
     "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/grok.svg",
     "license": "MIT",
     "monochrome": true,
     "verifiedAt": "2026-10-12"
+  },
+  "harnesses/hermes-agent": {
+    "source": "manual",
+    "monochrome": true
   },
   "harnesses/junie": {
     "source": "lobe-icons",
@@ -131,7 +133,9 @@
   },
   "harnesses/opencode": {
     "source": "manual",
-    "monochrome": false
+    "monochrome": false,
+    "verifiedAt": "2026-12-04",
+    "sourceUrl": "https://opencode.ai/favicon.svg"
   },
   "harnesses/openhands": {
     "source": "lobe-icons",
@@ -185,7 +189,10 @@
   },
   "providers/anthropic": {
     "source": "manual",
-    "monochrome": false
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/anthropic.svg",
+    "license": "MIT",
+    "monochrome": false,
+    "verifiedAt": "2026-12-04"
   },
   "providers/cohere": {
     "source": "lobe-icons",
@@ -199,8 +206,11 @@
     "monochrome": false
   },
   "providers/google": {
-    "source": "manual",
-    "monochrome": false
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/google-color.svg",
+    "license": "MIT",
+    "monochrome": false,
+    "verifiedAt": "2026-12-04"
   },
   "providers/meta": {
     "source": "manual",
@@ -227,11 +237,16 @@
   },
   "providers/openai": {
     "source": "manual",
-    "monochrome": true
+    "monochrome": true,
+    "verifiedAt": "2026-12-04",
+    "sourceUrl": "https://openai.com/favicon.svg"
   },
   "providers/openrouter": {
-    "source": "manual",
-    "monochrome": true
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/openrouter.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-04"
   },
   "providers/qwen": {
     "source": "manual",

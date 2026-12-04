@@ -46,6 +46,7 @@ import {
   availableMemoryMb,
   DEFAULT_HEAVY_IDLE_FLOOR_MB,
   DEFAULT_MIN_MEMORY_MB,
+  capacityWarnings,
   decideAdmission,
   MEMORY_PRESSURE_LIMIT,
   memoryPressure,
@@ -290,6 +291,7 @@ export type EngineOptions = {
   log: (message: string) => void
   now?: () => number
   timing?: Partial<EngineTiming>
+  onScan?: () => void
   readMeminfo?: () => Promise<string>
   /** Reads /proc/pressure/memory; tests inject it. */
   readPressure?: () => Promise<string>
@@ -353,6 +355,8 @@ export type EngineOptions = {
     outputTail: string
   ) => Promise<void>
   onModelTurnSucceeded?: (entry: Entry, observedAt: number) => Promise<void>
+  /** Called on each admission pass for a launch that stays queued or held. */
+  onLaunchWaiting?: (accountRef: string) => void
   /** Checks whether a running worker's account+bucket hit its quota limit. */
   checkAccountQuota?: AccountQuotaChecker
   tap?: EngineTapOptions
@@ -394,7 +398,11 @@ export type AdmissionWaitResult = {
 /** Maps the machine's own refusal text to the board's reason code. */
 export function localReasonCode(
   reason: string
-): 'MEMORY_PRESSURE' | 'MACHINE_AT_CAPACITY' | 'INSUFFICIENT_MEMORY' | 'DEPENDENCY_PENDING' {
+):
+  | 'MEMORY_PRESSURE'
+  | 'MACHINE_AT_CAPACITY'
+  | 'INSUFFICIENT_MEMORY'
+  | 'DEPENDENCY_PENDING' {
   if (reason.startsWith('waiting for')) return 'DEPENDENCY_PENDING'
   if (reason.startsWith('memory pressure')) return 'MEMORY_PRESSURE'
   if (/workers? running/.test(reason)) return 'MACHINE_AT_CAPACITY'
@@ -1274,6 +1282,12 @@ export class Engine {
     )
   }
 
+  /** Runs the liveness poll and the registry scan now; dead unheld processes end as lost. */
+  async sweepNow() {
+    await this.poll()
+    await this.scan()
+  }
+
   stop() {
     this.stopped = true
     for (const timer of this.timers) clearInterval(timer)
@@ -1420,7 +1434,10 @@ export class Engine {
       params.t3Thread || known?.t3Thread || params.threadRef || known?.threadRef
     )
     let resolvedSession: AgentSession | null | undefined
-    if (params.executionId && (!known || known.executionId !== params.executionId)) {
+    if (
+      params.executionId &&
+      (!known || known.executionId !== params.executionId)
+    ) {
       resolvedSession =
         (await this.options.api()?.session(params.executionId)) ?? null
       if (
@@ -1847,7 +1864,7 @@ export class Engine {
             queuePosition: this.queuePositionOf(id),
           })
         : current.phase === 'running'
-          ? this.admittedSnapshot()
+          ? await this.admittedWithWarnings(current)
           : undefined
     return {
       accepted: true,
@@ -1955,7 +1972,20 @@ export class Engine {
     return index >= 0 ? index + 1 : queued.length + 1
   }
 
-  private admittedSnapshot(numbers?: LaunchAdmissionNumbers): LaunchAdmission {
+  private admittedSnapshot(
+    numbers?: LaunchAdmissionNumbers,
+    parentExecutionId?: string | null
+  ): LaunchAdmission {
+    const warnings = numbers
+      ? capacityWarnings({
+          workers: numbers.workers ?? null,
+          maxWorkers: numbers.maxWorkers ?? null,
+          orchestratorQueued: parentExecutionId
+            ? numbers.orchestratorQueued
+            : 0,
+          machineLabel: this.options.machineLabel,
+        })
+      : []
     return {
       machineId: this.options.machineId,
       ...(this.options.machineLabel
@@ -1965,6 +1995,30 @@ export class Engine {
       reasonCode: null,
       reason: null,
       ...(numbers ? { numbers } : {}),
+      ...(warnings.length ? { warnings } : {}),
+    }
+  }
+
+  /** The admitted snapshot of a worker that just started, with fair-share and slot warnings. */
+  private async admittedWithWarnings(entry: Entry): Promise<LaunchAdmission> {
+    try {
+      const [availableMb, deadWorkers, pressure] = await Promise.all([
+        availableMemoryMb(this.options.readMeminfo),
+        this.deadWorkerEntries(),
+        memoryPressure(this.options.readPressure),
+      ])
+      // The new worker is not one of the others the slot limit counts.
+      const { numbers } = this.buildCapacityNumbers({
+        availableMb,
+        requiredMb: entry.launch?.minMemoryMb ?? DEFAULT_MIN_MEMORY_MB,
+        dead: new Set([...deadWorkers, entry]),
+        pressure,
+        parentExecutionId: entry.parentExecutionId,
+        exceptEntryId: entry.id,
+      })
+      return this.admittedSnapshot(numbers, entry.parentExecutionId)
+    } catch {
+      return this.admittedSnapshot()
     }
   }
 
@@ -2049,7 +2103,7 @@ export class Engine {
       params.minMemoryMb ?? DEFAULT_MIN_MEMORY_MB,
       heavyIdleFloorMb
     )
-    const { reservedMb, workers, numbers } = this.buildCapacityNumbers({
+    const { reservedMb, numbers } = this.buildCapacityNumbers({
       availableMb,
       requiredMb,
       dead: deadWorkers,
@@ -2110,22 +2164,11 @@ export class Engine {
         }
       }
     }
-    const orchQueued = numbers.orchestratorQueued ?? 0
-    if (params.parentExecutionId && orchQueued > 0) {
-      return {
-        ...base,
-        decision: 'queued',
-        reasonCode: 'FAIR_SHARE',
-        reason: `orchestrator already has ${orchQueued} queued request${orchQueued === 1 ? '' : 's'} on this machine (limit 1)`,
-        queuePosition,
-      }
-    }
     const capacity = decideAdmission({
       minMemoryMb: requiredMb,
       availableMb,
       reservedMb,
       pressure,
-      ...(this.maxWorkers ? { workers: { running: workers, max: this.maxWorkers } } : {}),
       after: [],
       isTerminal: () => true,
     })
@@ -2138,7 +2181,7 @@ export class Engine {
         queuePosition,
       }
     }
-    return this.admittedSnapshot(numbers)
+    return this.admittedSnapshot(numbers, params.parentExecutionId)
   }
 
   private async setQueuedReason(
@@ -2146,6 +2189,8 @@ export class Engine {
     reason: string,
     admission?: LaunchAdmission
   ) {
+    if (entry.launch?.accountRef)
+      this.options.onLaunchWaiting?.(entry.launch.accountRef)
     if (admission) this.queuedAdmission.set(entry.id, admission)
     if (this.queuedReason.get(entry.id) === reason) return
     this.queuedReason.set(entry.id, reason)
@@ -2228,14 +2273,6 @@ export class Engine {
               total + (other.launch?.minMemoryMb ?? DEFAULT_MIN_MEMORY_MB),
             0
           ) + spawningReserve,
-      ...(this.maxWorkers
-        ? {
-            workers: {
-              running: this.runningWorkerCount(dead) + spawning.length,
-              max: this.maxWorkers,
-            },
-          }
-        : {}),
       after: [],
       isTerminal: () => true,
     })
@@ -2468,9 +2505,11 @@ export class Engine {
     const entry = this.byExecution(executionId)
     if (!entry) return { state: 'unknown', reason: null }
     if (entry.phase === 'queued')
-      return { state: 'queued', reason: this.queuedReason.get(entry.id) ?? null }
-    if (entry.phase === 'running')
-      return { state: 'running', reason: null }
+      return {
+        state: 'queued',
+        reason: this.queuedReason.get(entry.id) ?? null,
+      }
+    if (entry.phase === 'running') return { state: 'running', reason: null }
     return { state: 'ended', reason: entry.exit?.detail ?? null }
   }
 
@@ -2902,25 +2941,12 @@ export class Engine {
         }
       )
       const env = JSON.parse(rawEnv) as Record<string, string>
-      const deadWorkers = await this.deadWorkerEntries()
-      // The limit may have changed while admission waited for the server or disk.
-      await this.refreshMaxWorkers()
       if (
         this.stopped ||
         this.options.machine?.isDraining ||
         entry.phase !== 'queued'
       )
         return
-      const running =
-        this.runningWorkerCount(deadWorkers) +
-        this.reservedSpawns(entry.id).length
-      if (this.maxWorkers && running >= this.maxWorkers) {
-        await this.setQueuedReason(
-          entry,
-          `${running} workers running, this machine allows ${this.maxWorkers}`
-        )
-        return
-      }
       const childEnv: Record<string, string> = {
         ...(this.options.paths.dir && !env?.PROJECTS_DAEMON_DIR
           ? { PROJECTS_DAEMON_DIR: this.options.paths.dir }
@@ -3299,6 +3325,7 @@ export class Engine {
 
   private async scan() {
     if (this.stopped || this.scanning) return
+    this.options.onScan?.()
     this.scanning = true
     try {
       for (const registered of await scanPidRegistry(this.options.homeDir)) {
@@ -3359,7 +3386,10 @@ export class Engine {
       if (this.stopped) return
       await this.admitQueued()
       if (this.stopped) return
-      if (this.now() - this.lastOrphanReconcileAt >= this.timing.orphanReconcileMs) {
+      if (
+        this.now() - this.lastOrphanReconcileAt >=
+        this.timing.orphanReconcileMs
+      ) {
         this.lastOrphanReconcileAt = this.now()
         await this.reconcileOrphanedSessions()
         if (this.stopped) return
@@ -3400,9 +3430,7 @@ export class Engine {
 
   private activityOf(entry: Entry): number {
     return (
-      this.lastActivityAt.get(entry.id) ??
-      entry.spawnedAt ??
-      entry.registeredAt
+      this.lastActivityAt.get(entry.id) ?? entry.spawnedAt ?? entry.registeredAt
     )
   }
 
@@ -3446,8 +3474,7 @@ export class Engine {
         : {}),
       buckets: createBucketMap(readBucketOverrides(this.options.homeDir)),
     })
-    classification.endReason =
-      parsed.class === 'auth' ? 'auth' : 'usage-limit'
+    classification.endReason = parsed.class === 'auth' ? 'auth' : 'usage-limit'
     classification.endClass = parsed.class === 'auth' ? 'auth' : 'quota'
     classification.outcome = 'failed'
     classification.endDetail = parsed.evidence
@@ -3515,8 +3542,7 @@ export class Engine {
     if (!result?.exhausted || !this.isCurrentRunning(entry)) return false
     const buckets = createBucketMap(readBucketOverrides(this.options.homeDir))
     const bucket =
-      result.bucket ??
-      buckets.bucketOf(harness, entry.launch.model)
+      result.bucket ?? buckets.bucketOf(harness, entry.launch.model)
     await this.handleLiveQuotaOrAuth(
       entry,
       {
@@ -3622,8 +3648,7 @@ export class Engine {
               !isEight76RefusalLine(parsed.evidence) &&
               (inStartupWindow
                 ? parsed.class === 'quota' || parsed.class === 'auth'
-                : parsed.class === 'quota' &&
-                  (sawEvent || unchangedPolls >= 1))
+                : parsed.class === 'quota' && (sawEvent || unchangedPolls >= 1))
             if (liveHit) {
               await this.handleLiveQuotaOrAuth(entry, parsed, tail, now)
               continue
@@ -3936,8 +3961,7 @@ export class Engine {
         {
           class: 'quota',
           evidence:
-            session.runtimeSummary.waiting.detail ??
-            'Account quota exhausted.',
+            session.runtimeSummary.waiting.detail ?? 'Account quota exhausted.',
         },
         '',
         now
@@ -4142,7 +4166,9 @@ export class Engine {
       entry.pid === null
     const workerReport =
       executionId && owesReport && !cancelledBeforeSpawn
-        ? earlyFailure || exit.cause === 'lost' || this.liveEvidence.has(entry.id)
+        ? earlyFailure ||
+          exit.cause === 'lost' ||
+          this.liveEvidence.has(entry.id)
           ? this.workerReport((await api?.reports(executionId)) ?? null)
           : await this.awaitWorkerReport(executionId)
         : null
@@ -4231,8 +4257,7 @@ export class Engine {
     ) {
       classification.endReason =
         liveEvidence.class === 'auth' ? 'auth' : 'usage-limit'
-      classification.endClass =
-        liveEvidence.class === 'auth' ? 'auth' : 'quota'
+      classification.endClass = liveEvidence.class === 'auth' ? 'auth' : 'quota'
       classification.outcome = 'failed'
       classification.endDetail = liveEvidence.evidence
       if (liveEvidence.class === 'quota')
@@ -4313,7 +4338,9 @@ export class Engine {
                 launchCommand: entry.launch?.command ?? null,
               }
             : {}),
-          ...(quotaExit ? { quotaAttempt: (entry.startupAttempts ?? []).length } : {}),
+          ...(quotaExit
+            ? { quotaAttempt: (entry.startupAttempts ?? []).length }
+            : {}),
         })
         await outbox.enqueue(`report:${report.sourceRef}`, executionId, {
           kind: 'report',

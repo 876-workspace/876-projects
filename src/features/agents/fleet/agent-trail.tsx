@@ -38,11 +38,21 @@ function Marker({ status }: { status: AgentSessionTask['status'] }) {
 }
 
 /** The session's plan as a trail: each step with where it stands, the current one marked. */
-export function AgentTrail({ tasks }: { tasks: readonly AgentSessionTask[] }) {
+export function AgentTrail({
+  tasks,
+  activity,
+}: {
+  tasks: readonly AgentSessionTask[]
+  activity?: string | null
+}) {
   const steps = [...tasks].sort((a, b) => a.position - b.position)
   const done = steps.filter((step) => step.status === 'done').length
   if (steps.length === 0)
-    return <p className="text-fg-muted text-sm">No plan tasks reported.</p>
+    return (
+      <p className="text-fg-muted text-sm">
+        {activity || 'No plan tasks reported.'}
+      </p>
+    )
   return (
     <section aria-label="Plan progress" className="space-y-2">
       <p className="text-fg-muted text-xs tabular-nums">
