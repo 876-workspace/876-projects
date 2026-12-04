@@ -220,7 +220,7 @@ function present(
     if (read.dropped.length === 0) return view
     return {
       ...view,
-      display: read.display as typeof view.display,
+      display: { ...read.display },
       invalidParts: read.dropped,
     }
   }

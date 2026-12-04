@@ -83,17 +83,19 @@ export function filterTreeOf(
   definition: ReportDefinition,
   values: Readonly<Record<string, string>>
 ): FilterNode | undefined {
-  const nodes: FilterNode[] = definition.filters.flatMap((filter) => {
-    const parts = (values[filter.key] ?? '')
-      .split(',')
-      .map((part) => part.trim())
-      .filter(Boolean)
-    if (parts.length === 0) return []
-    const list = parts.map((part) => typed(filter, part))
-    if (list.length > 1 && filter.operators.includes('in'))
-      return [{ field: filter.key, op: 'in' as const, value: list }]
-    return [{ field: filter.key, op: 'eq' as const, value: list[0]! }]
-  })
+  const nodes: FilterNode[] = definition.filters.flatMap(
+    (filter): FilterNode[] => {
+      const parts = (values[filter.key] ?? '')
+        .split(',')
+        .map((part) => part.trim())
+        .filter(Boolean)
+      if (parts.length === 0) return []
+      const list = parts.map((part) => typed(filter, part))
+      if (list.length > 1 && filter.operators.includes('in'))
+        return [{ field: filter.key, op: 'in' as const, value: list }]
+      return [{ field: filter.key, op: 'eq' as const, value: list[0]! }]
+    }
+  )
   if (nodes.length === 0) return undefined
   return nodes.length === 1 ? nodes[0] : { and: nodes }
 }

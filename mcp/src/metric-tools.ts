@@ -133,7 +133,8 @@ export function registerMetricTools(
   server.registerTool(
     'metric.list',
     {
-      description: 'TODO(guidance): description of the metric definitions list',
+      description:
+        'List the registered metrics with their keys, names, units and the scopes and breakdowns each one supports. Read it before metric.get to pick valid keys.',
       inputSchema: metricListSchema,
       outputSchema: z.object({ metrics: z.array(metricDefinitionSchema) }),
       annotations: ANNOTATIONS,
@@ -151,7 +152,7 @@ export function registerMetricTools(
     'metric.get',
     {
       description:
-        'TODO(guidance): description of the batch metric calculation',
+        'Calculate up to 12 metrics in one call for one scope and time window. Each result carries the value, an optional comparison with an earlier period, and an optional time series or breakdown.',
       inputSchema: metricGetSchema,
       outputSchema: z.object({ results: z.array(metricResultSchema) }),
       annotations: ANNOTATIONS,

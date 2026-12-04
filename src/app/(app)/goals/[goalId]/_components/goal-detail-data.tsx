@@ -53,6 +53,10 @@ export async function GoalDetailData({
     )
 
   const { goal, summary, planning } = workspaceResult.data
+  // Server Components evaluate once per request, so capturing request time
+  // here is stable; the render-purity rule targets client re-renders.
+  // eslint-disable-next-line react-hooks/purity -- request-time capture in Server Component
+  const now = Math.floor(Date.now() / 1000)
   const previewResult = issueRef
     ? await projects.issues.retrieve(orgId, issueRef)
     : null
@@ -127,7 +131,7 @@ export async function GoalDetailData({
         metrics={metrics}
         nextIssues={nextIssues}
         childGoalRecords={childGoalRecords}
-        now={Math.floor(Date.now() / 1000)}
+        now={now}
         events={events.data?.data ?? []}
         fields={fields.data?.data ?? []}
         fieldValues={values.data?.data ?? []}

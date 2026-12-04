@@ -130,7 +130,7 @@ export function serializeSavedView(row: SavedView) {
     name: row.name,
     description: row.description,
     filters: row.filters,
-    display: (asRecord(row.display) ?? {}) as Record<string, never>,
+    display: (asRecord(row.display) ?? {}) as Record<string, unknown>,
     position: row.position,
     visibility: row.visibility as 'personal' | 'shared',
     ownerUserId: row.ownerUserId,

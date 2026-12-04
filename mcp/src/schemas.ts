@@ -870,12 +870,21 @@ export const metricListSchema = z.object({}).strict()
 
 export const metricGetSchema = z
   .object({
-    // TODO(guidance): Parameter description for metric.get keys (passed as refs, at most 12).
-    keys: z.array(z.string().trim().min(1)).min(1).max(12),
-    // TODO(guidance): Parameter description for metric.get scope (organization, or a type with an id).
-    scope: metricScopeSchema,
-    // TODO(guidance): Parameter description for metric.get window (applies to every key).
-    window: metricWindowSchema.optional(),
+    keys: z
+      .array(z.string().trim().min(1))
+      .min(1)
+      .max(12)
+      .describe(
+        'Metric keys from metric.list, passed as refs. Between 1 and 12 keys.'
+      ),
+    scope: metricScopeSchema.describe(
+      'What to measure: the whole organization ({ type: "organization" }), or a project, goal, team or user with its id ({ type: "project", id }).'
+    ),
+    window: metricWindowSchema
+      .describe(
+        'The time window, applied to every key in the call. Omit it to use each metric default.'
+      )
+      .optional(),
     compare: comparisonModeSchema.optional(),
     granularity: z.union([granularitySchema, z.literal('auto')]).optional(),
     breakdown: z.string().trim().min(1).optional(),

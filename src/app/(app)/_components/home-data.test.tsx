@@ -51,13 +51,13 @@ it.each([
   }
 )
 
-it('loads one metric batch per scope, a 7-day failure window, and fails soft', async () => {
+it('loads one metric batch per scope, a failure window of today, and fails soft', async () => {
   render(await HomeData({ canViewDelivery: true, agentsEnabled: true }))
   const scopes = mocks.metrics.mock.calls.map(([, query]) => query.scope.type)
   expect(scopes).toEqual(['user', 'organization', 'organization'])
   expect(mocks.metrics.mock.calls[2][1].metrics[0].window).toEqual({
     kind: 'period',
-    period: 'last-7-days',
+    period: 'today',
   })
 })
 
