@@ -3,7 +3,7 @@
 import * as React from 'react'
 
 import { cn } from '@/lib/utils'
-import type { MetricResult } from '@/lib/metrics/result'
+import type { MetricResult } from '@876/projects/metrics'
 import type { ChartSize } from '@/components/ui/dashboard/charts/model'
 import { DashboardTile } from '@/design-system/data/dashboard-tile'
 import { Trend } from '@/design-system/data/dashboard-charts/trend'

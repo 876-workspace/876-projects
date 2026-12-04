@@ -3,7 +3,7 @@
 import * as React from 'react'
 
 import { cn } from '@/lib/utils'
-import type { MetricResult } from '@/lib/metrics/result'
+import type { MetricResult } from '@876/projects/metrics'
 import type { ChartSize } from '@/components/ui/dashboard/charts/model'
 import { DashboardTile } from '@/design-system/data/dashboard-tile'
 import { RankedList } from '@/design-system/data/dashboard-charts/ranked-list'
@@ -132,7 +132,9 @@ export function TabbedRankedListTile({
         </div>
         {(activeTab.metricLabel || action) && (
           <div className="text-small text-fg-muted flex shrink-0 items-center gap-3">
-            {activeTab.metricLabel ? <span>{activeTab.metricLabel}</span> : null}
+            {activeTab.metricLabel ? (
+              <span>{activeTab.metricLabel}</span>
+            ) : null}
             {action}
           </div>
         )}

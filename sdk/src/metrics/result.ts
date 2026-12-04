@@ -1,11 +1,12 @@
 import { z } from 'zod'
 
-import { granularitySchema, relativePeriodKeySchema } from '../reports/periods'
+import { granularitySchema, relativePeriodKeySchema } from './periods.js'
 import {
+  metricDefinitionSchema,
   metricTemporalSchema,
   metricUnitSchema,
   type MetricDirection,
-} from './definition'
+} from './definition.js'
 
 const integerStringSchema = z.string().regex(/^-?\d+$/)
 const timestampSchema = z.number().int().nonnegative()
@@ -81,6 +82,14 @@ export const metricQueryResponseSchema = z.strictObject({
   data: z.array(metricResultSchema),
 })
 
+export const metricDefinitionListResponseSchema = z.strictObject({
+  object: z.literal('list'),
+  data: z.array(metricDefinitionSchema),
+})
+
+export type MetricDefinitionListResponse = z.infer<
+  typeof metricDefinitionListResponseSchema
+>
 export type MetricResultWindow = z.infer<typeof metricResultWindowSchema>
 export type MetricGroup = z.infer<typeof metricGroupSchema>
 export type MetricResultOk = z.infer<typeof metricResultOkSchema>

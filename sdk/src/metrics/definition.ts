@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { granularitySchema, relativePeriodKeySchema } from '../reports/periods'
+import { granularitySchema, relativePeriodKeySchema } from './periods.js'
 
 const kebabKeySchema = z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/)
 
@@ -11,7 +11,13 @@ export const metricUnitSchema = z.enum([
   'duration',
 ])
 export const metricTemporalSchema = z.enum(['flow', 'snapshot', 'cohort'])
-export const statisticScopeSchema = z.enum(['organization', 'platform'])
+export const statisticScopeSchema = z.enum([
+  'organization',
+  'project',
+  'goal',
+  'team',
+  'user',
+])
 export const metricDirectionSchema = z.enum([
   'up-is-good',
   'down-is-good',
@@ -62,9 +68,6 @@ export function defineMetric<const T extends MetricDefinition>(
     )
   const parsed = metricDefinitionSchema.parse(definition) as T
   const label = `Metric "${parsed.key}"`
-
-  if (parsed.unit === 'money' && parsed.scopes.includes('platform'))
-    throw new Error(`${label} is money and cannot have the platform scope.`)
 
   const keys = parsed.dimensions.map((dimension) => dimension.key)
   if (new Set(keys).size !== keys.length)

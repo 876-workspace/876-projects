@@ -16,7 +16,7 @@ export type ProjectsOperatorClient = ProjectsClient & {
   integrationClients: ReturnType<typeof createIntegrationClientsResource>
   webhookEndpoints: ReturnType<typeof createWebhookEndpointsResource>
   importJobs: ReturnType<typeof createImportJobsResource>
-  metrics: ReturnType<typeof createIntegrationMetricsResource>
+  integrationMetrics: ReturnType<typeof createIntegrationMetricsResource>
 }
 
 /**
@@ -41,7 +41,7 @@ export function createProjectsOperatorClient(
     integrationClients: createIntegrationClientsResource(adminRuntime),
     webhookEndpoints: createWebhookEndpointsResource(adminRuntime),
     importJobs: createImportJobsResource(adminRuntime),
-    metrics: createIntegrationMetricsResource(adminRuntime),
+    integrationMetrics: createIntegrationMetricsResource(adminRuntime),
   }
 }
 

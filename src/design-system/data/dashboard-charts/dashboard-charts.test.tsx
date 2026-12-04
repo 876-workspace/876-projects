@@ -3,7 +3,7 @@ import '@testing-library/jest-dom/vitest'
 import { render, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
-import type { MetricGroup, MetricResultOk } from '@/lib/metrics/result'
+import type { MetricGroup, MetricResultOk } from '@876/projects/metrics'
 
 import {
   appEnrollments,

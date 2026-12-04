@@ -161,6 +161,9 @@ export const projects = {
   get homeDashboard() {
     return getServiceClient().homeDashboard
   },
+  get metrics() {
+    return getServiceClient().metrics
+  },
   get projectTemplates() {
     return getServiceClient().projectTemplates
   },
