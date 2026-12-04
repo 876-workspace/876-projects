@@ -15,3 +15,5 @@ Notes:
 - `/tmp` was full (tmpfs at 100%), so tests could not write. I cleared `/tmp/node-compile-cache` and `/tmp/tsx-0`, which are caches.
 - Tests ran through temporary vitest configs in the scratchpad that resolve `@876/projects/*` to this worktree's `sdk/src`. They are deleted.
 - I ran Prettier on `metric-tools.ts` and `filters.ts`.
+
+- Lint fix (15b): replaced `Record<string, any>` with `Record<string, unknown>` in `mockRes` in `agent-session.routes.test.ts` (lines 344 and 354). The test file cannot load in this worktree without the `@876/projects` source alias (`./reports` export not resolved), so it was not run to a pass; tsc reports no errors in the file.

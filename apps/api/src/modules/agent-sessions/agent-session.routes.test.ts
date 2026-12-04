@@ -341,7 +341,7 @@ describe('claimOrCreateIssue controller finding validation and bucket binding', 
   }
 
   function mockRes() {
-    const state: { status: number; body: Record<string, any> } = {
+    const state: { status: number; body: Record<string, unknown> } = {
       status: 0,
       body: {},
     }
@@ -351,7 +351,7 @@ describe('claimOrCreateIssue controller finding validation and bucket binding', 
         state.status = code
         return this
       },
-      json(payload: Record<string, any>) {
+      json(payload: Record<string, unknown>) {
         state.body = payload
         return this
       },
