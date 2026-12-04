@@ -25,7 +25,6 @@ import {
 } from '@/design-system/data/detail-card'
 import { FactList, FactRow } from '@/design-system/data/fact-row'
 import { HatchBar } from '@/design-system/data/hatch-bar'
-import { InsightCard } from '@/design-system/data/insight-card'
 import { ListRow, ListRowGroup } from '@/design-system/data/list-row'
 import { MaskedValue } from '@/design-system/data/masked-value'
 import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
@@ -42,7 +41,6 @@ import {
 import { NativeSelect } from '@/design-system/forms/native-select'
 import { DestinationIcon } from '@/design-system/navigation/destination-icon'
 import { Badge } from '@/design-system/primitives/badge'
-import { Button } from '@/design-system/primitives/button'
 import { DeltaPill } from '@/design-system/primitives/delta-pill'
 import { IconTile } from '@/design-system/primitives/icon-tile'
 
@@ -255,15 +253,6 @@ export function DataLayoutSpecimens() {
               meta="8 routes"
             />
           </ListRowGroup>
-
-          <InsightCard
-            chip="Delivery insight"
-            title="Cycle time down 18% this sprint"
-            action={<Button variant="secondary">Inspect runs</Button>}
-          >
-            Median time from brief import to merged pull request dropped from
-            4.2h to 3.4h across active runs.
-          </InsightCard>
         </div>
       </div>
     </div>
