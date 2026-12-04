@@ -1185,6 +1185,7 @@ export async function executionBoard(
       item.machineId !== null && online.has(canonicalIdOf(item.machineId))
   )
   const aliveExecutionKeys = new Set<string>()
+  const endedRequestIds = new Set<string>()
   const requestPidsByMachine = new Map<string, Set<number>>()
   if (onlineOpenItems.length > 0) {
     const freshCutoff = BigInt(now - RUNNING_LEASE_SECONDS)
@@ -1203,7 +1204,29 @@ export async function executionBoard(
       },
     })
     const bindingByExec = new Map(bindings.map((b) => [b.executionId, b]))
+    // The daemon reported these workers' end (quota, usage limit, crash). A
+    // stale process list or a request whose finish never landed must not keep
+    // them running on the board (PROJ-299).
+    const endedBindings = await prisma.executionRuntimeBinding.findMany({
+      where: {
+        tenantId,
+        executionId: {
+          in: onlineOpenItems
+            .filter(
+              (item) => item.state === 'running' || item.state === 'recovering'
+            )
+            .map((item) => item.taskId),
+        },
+        runtimeStatus: { in: [...TERMINAL_RUNTIME_STATUSES] },
+      },
+      select: { executionId: true },
+    })
+    const endedExecutionIds = new Set(endedBindings.map((b) => b.executionId))
     for (const item of onlineOpenItems) {
+      if (endedExecutionIds.has(item.taskId) && !bindingByExec.has(item.taskId)) {
+        endedRequestIds.add(item.id)
+        continue
+      }
       const canonicalId = canonicalIdOf(item.machineId!)
       const observed = observedByMachine.get(canonicalId)
       const binding = bindingByExec.get(item.taskId)
@@ -1239,11 +1262,16 @@ export async function executionBoard(
     }
   }
 
-  const requests = await serialize(tenantId, items, now, {
-    offlineMachines: offline,
-    aliveExecutionKeys,
-    canonicalMachineIds: aliasToCanonical,
-  })
+  const requests = await serialize(
+    tenantId,
+    items.filter((item) => !endedRequestIds.has(item.id)),
+    now,
+    {
+      offlineMachines: offline,
+      aliveExecutionKeys,
+      canonicalMachineIds: aliasToCanonical,
+    }
+  )
 
   // Collect every live top-level agent session (orchestrator) on visible
   // machines, together with its Issue and running worker count, so
@@ -1443,11 +1471,9 @@ export async function executionBoard(
             (observedByMachine.get(childMachineId)?.pids.has(binding.pid) ??
               false)
           const isObserved = obsMachine !== undefined || observedPid
-          if (
-            !isObserved &&
-            binding &&
-            TERMINAL_RUNTIME_STATUSES.has(binding.runtimeStatus)
-          )
+          // An ended worker never counts, even while a stale process list
+          // still names it (PROJ-299).
+          if (binding && TERMINAL_RUNTIME_STATUSES.has(binding.runtimeStatus))
             continue
           const lastBeat = latestOf(
             binding?.heartbeatAt,
