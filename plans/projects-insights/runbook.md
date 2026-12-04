@@ -6,10 +6,11 @@ Worktree `/root/wt/projects-insights`, branch `feat/projects-insights` from `ori
 
 | Phase | Issue | Brief | Worker | Starts after | Status |
 | --- | --- | --- | --- | --- | --- |
-| 1 Metric registry and batch query | PROJ-305 | 01 | claude2-sonnet-high | none | Running, agex_01a241265761751a8deaab46170a7140 |
-| 2 My Work assigned, created and agent work | PROJ-303 | 02 | claude2-sonnet-high | none | Running, agex_01a2412671f47349a414ad0928fe3f8d |
-| 3 Insight tiles | PROJ-306 | 03 | agy-neon high | 1 committed | Not started |
-| 4 List status view headings | PROJ-309 | 04 | agy-neon high | 1 committed (parallel with 3) | Not started |
+| 1 Metric registry and batch query | PROJ-305 | 01 | claude3-sonnet-high | none | Committed 4c8d625ff |
+| 2 My Work assigned, created and agent work | PROJ-303 | 02 | claude3-sonnet-high | none | Committed 2caa0b645 |
+| Run creator on every path (corrective) | PROJ-303 | 18 | codex-sol | 1, 2 committed | Not started |
+| 3 Insight tiles | PROJ-306 | 03 | codex-terra-high | 1 committed | Running |
+| 4 List status view headings | PROJ-309 | 04 | codex-sol | 1 committed (parallel with 3) | Running |
 | 5 Project overview | PROJ-307 | 05 | agy-neon high | 1, 3 | Not started |
 | 6 Home and My Work headline insights | PROJ-308 | 06 | agy-neon high | 2, 3 (parallel with 5) | Not started |
 | 7 Flow metrics | PROJ-316 | 07 | agy-neon high | 1 | Not started |
