@@ -16,11 +16,7 @@ import { NativeSelect } from '@/design-system/forms/native-select'
 import { Badge } from '@/design-system/primitives/badge'
 import { formatDate } from '@/features/projects/format-date'
 import { decisionRecordHref } from './decision-link'
-import {
-  DECISION_STATUS_LABEL,
-  decisionStatusLabel,
-  decisionStatusTone,
-} from './decision-status'
+import { decisionStatusLabel, decisionStatusTone } from './decision-status'
 
 export type DecisionLogProps = {
   projectId: string
@@ -36,7 +32,6 @@ export function DecisionLog({
   titleView,
   description,
 }: DecisionLogProps) {
-  const [statuses, setStatuses] = useState<string[]>([])
   const [planId, setPlanId] = useState('')
   const [query, setQuery] = useState('')
   const plans = useMemo(() => {
@@ -47,7 +42,6 @@ export function DecisionLog({
   }, [decisions])
   const trimmed = query.trim().toLowerCase()
   const visible = decisions.filter((item) => {
-    if (statuses.length > 0 && !statuses.includes(item.status)) return false
     if (planId !== '' && item.planId !== planId) return false
     if (!trimmed) return true
     return (
@@ -59,29 +53,12 @@ export function DecisionLog({
     )
   })
 
-  function toggle(status: string) {
-    setStatuses((current) =>
-      current.includes(status)
-        ? current.filter((value) => value !== status)
-        : [...current, status]
-    )
-  }
-
   function clearFilters() {
-    setStatuses([])
     setPlanId('')
+    setQuery('')
   }
 
   const activeChips: ActiveFilterChip[] = []
-  if (statuses.length > 0) {
-    activeChips.push({
-      id: 'status',
-      field: 'Status',
-      value: statuses.map(decisionStatusLabel).join(', '),
-      onRemove: () => setStatuses([]),
-      removeLabel: 'Remove status filter',
-    })
-  }
   if (planId) {
     const planLabel = plans.find(([id]) => id === planId)?.[1] ?? planId
     activeChips.push({
@@ -109,26 +86,7 @@ export function DecisionLog({
       activeCount={activeChips.length}
       onClear={activeChips.length > 0 ? clearFilters : undefined}
     >
-      <fieldset className="space-y-1.5">
-        <legend className="text-fg-muted text-caption mb-1 font-medium">
-          Status
-        </legend>
-        {Object.keys(DECISION_STATUS_LABEL).map((status) => (
-          <label
-            key={status}
-            className="text-fg text-small flex cursor-pointer items-center gap-2 py-0.5"
-          >
-            <input
-              type="checkbox"
-              checked={statuses.includes(status)}
-              onChange={() => toggle(status)}
-              className="accent-primary size-4 rounded"
-            />
-            <span>{decisionStatusLabel(status)}</span>
-          </label>
-        ))}
-      </fieldset>
-
+      {searchControl}
       <FilterField label="Plan" htmlFor="decision-log-plan">
         <NativeSelect
           id="decision-log-plan"
@@ -159,14 +117,12 @@ export function DecisionLog({
         <ResourceToolbar
           titleView={titleView}
           description={description}
-          search={searchControl}
           controls={filterControl}
           filters={chipRow}
         />
       ) : (
         <div className="mb-4 space-y-2.5">
           <div className="flex flex-wrap items-center gap-2">
-            <div className="min-w-0 flex-1 sm:max-w-xs">{searchControl}</div>
             {filterControl}
           </div>
           {chipRow}

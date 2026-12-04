@@ -4,7 +4,6 @@ import {
   type IssueStatus,
   type ProjectStatus,
 } from '@876/projects/contracts'
-import type { StatusFilterOption } from '@/components/ui/components/status-filter-heading'
 
 /**
  * The status filter vocabulary, shared by every host that lists projects or
@@ -31,7 +30,7 @@ export function goalQueryStatus(
   return status === 'active' ? 'open' : status
 }
 
-export const PROJECT_STATUS_OPTIONS: StatusFilterOption[] = [
+export const PROJECT_STATUS_OPTIONS = [
   { value: 'all', label: 'All projects', headingLabel: 'All Projects' },
   { value: 'active', label: 'Active', headingLabel: 'Active Projects' },
   { value: 'planned', label: 'Planned', headingLabel: 'Planned Projects' },
@@ -44,7 +43,11 @@ export const PROJECT_STATUS_OPTIONS: StatusFilterOption[] = [
   { value: 'canceled', label: 'Canceled', headingLabel: 'Canceled Projects' },
 ]
 
-export const ISSUE_STATUS_OPTIONS: StatusFilterOption[] = [
+export const PROJECT_STATUS_VIEWS = PROJECT_STATUS_OPTIONS.filter(
+  (option) => option.value !== 'planned'
+).map(({ value, label }) => ({ value, label }))
+
+export const ISSUE_STATUS_OPTIONS = [
   { value: 'all', label: 'All issues', headingLabel: 'All Issues' },
   { value: 'active', label: 'Active', headingLabel: 'Active Issues' },
   { value: 'backlog', label: 'Backlog', headingLabel: 'Backlog Issues' },

@@ -7,18 +7,21 @@ import {
   FilterField,
   ListFilterMenu,
   ListMenuButton,
+  UrlSearchControl,
   type ActiveFilterChip,
 } from '@/components/patterns/list-filter-menu'
+import { buildParamsUrl } from '@/components/patterns/filter-href'
 import { Callout } from '@/design-system/data/callout'
 import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
 import {
   ViewHeading,
-  type ViewHeadingOption,
+  type ViewHeadingSection,
 } from '@/design-system/data/view-heading'
 import { Input } from '@/design-system/forms/input'
 import { NativeSelect } from '@/design-system/forms/native-select'
 import type { DropdownAction } from '@/design-system/layout/floating-actions'
 import { Button } from '@/design-system/primitives/button'
+import type { ViewPreference } from '@/lib/personalization/views'
 import { request } from '@/lib/client/request'
 
 export type FilterOption = { value: string; label: string }
@@ -35,7 +38,9 @@ export type FilterSpec = {
  * and a left-aligned active filter chip row underneath.
  */
 export function InitiativeFilterBar({
-  views,
+  sections,
+  preference,
+  search,
   activeViewId,
   filters,
   display,
@@ -43,7 +48,9 @@ export function InitiativeFilterBar({
   savedFilters,
   savedDisplay,
 }: {
-  views?: readonly ViewHeadingOption[]
+  sections: readonly ViewHeadingSection[]
+  preference?: ViewPreference
+  search: string
   activeViewId?: string
   filters: readonly FilterSpec[]
   display: readonly FilterSpec[]
@@ -60,24 +67,18 @@ export function InitiativeFilterBar({
 
   function updateParam(param: string, value: string, defaultValue = 'all') {
     const params = new URLSearchParams(searchParams.toString())
-    params.delete('after')
-    params.delete('before')
     if (!value || value === defaultValue) {
       params.delete(param)
     } else {
       params.set(param, value)
     }
-    const qs = params.toString()
-    router.push(`/initiatives${qs ? `?${qs}` : ''}`)
+    router.push(buildParamsUrl('/initiatives', params))
   }
 
   function clearFilters() {
     const params = new URLSearchParams(searchParams.toString())
     for (const spec of filters) params.delete(spec.param)
-    params.delete('after')
-    params.delete('before')
-    const qs = params.toString()
-    router.push(`/initiatives${qs ? `?${qs}` : ''}`)
+    router.push(buildParamsUrl('/initiatives', params))
   }
 
   const activeChips: ActiveFilterChip[] = []
@@ -115,6 +116,12 @@ export function InitiativeFilterBar({
         onClear={activeChips.length > 0 ? clearFilters : undefined}
         contentClassName="w-[min(24rem,calc(100vw-2rem))]"
       >
+        <UrlSearchControl
+          basePath="/initiatives"
+          key={search}
+          initialValue={search}
+          placeholder="Search initiatives"
+        />
         {filters.map((spec) => (
           <FilterField key={spec.param} label={spec.label}>
             <NativeSelect
@@ -169,17 +176,15 @@ export function InitiativeFilterBar({
     <>
       <ResourceToolbar
         titleView={
-          views && views.length > 1 ? (
-            <ViewHeading
-              label="Initiatives"
-              paramKey="view"
-              basePath="/initiatives"
-              value={activeViewId}
-              views={views}
-            />
-          ) : (
-            <h1 className="text-title text-fg">Initiatives</h1>
-          )
+          <ViewHeading
+            titleDropdown
+            label="Initiatives"
+            basePath="/initiatives"
+            resource="initiatives.status"
+            initialPreference={preference}
+            value={activeViewId}
+            sections={sections}
+          />
         }
         description="Strategic outcomes that group Projects, with progress and health rolled up."
         controls={controls}
@@ -222,7 +227,11 @@ export function InitiativeFilterBar({
             className="w-56"
             autoFocus
           />
-          <Button type="submit" size="sm" disabled={pending || !viewName.trim()}>
+          <Button
+            type="submit"
+            size="sm"
+            disabled={pending || !viewName.trim()}
+          >
             Save
           </Button>
           <Button

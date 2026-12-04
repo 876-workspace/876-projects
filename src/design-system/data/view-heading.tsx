@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { CheckIcon, ChevronDown, SearchIcon, Star } from '@/components/ui/icons'
 import type { ViewPreference } from '@/lib/personalization/views'
+import { buildFilterHref } from '@/components/patterns/filter-href'
 import { cn } from '@/lib/utils'
 import { useViewPreference } from './use-view-preference'
 import {
@@ -33,6 +34,8 @@ export type ViewHeadingSection = {
 }
 
 export type ViewHeadingProps = {
+  /** Place the selector in the page title on every screen size. */
+  titleDropdown?: boolean
   /** The fallback resource name, e.g. "Users", "Organizations", "Requests". */
   label: string
   /** The currently active view value (defaults to reading from URL searchParams). */
@@ -58,6 +61,7 @@ export type ViewHeadingProps = {
 }
 
 export function ViewHeading({
+  titleDropdown = false,
   label,
   value,
   views,
@@ -102,7 +106,6 @@ export function ViewHeading({
       {label}
     </h1>
   )
-
   if (allViews.length < 2) return heading
 
   const preferred = preference.defaultViewRef?.startsWith('system:')
@@ -114,17 +117,15 @@ export function ViewHeading({
     allViews.find((option) => option.value === candidate) ??
     allViews.find((option) => option.value === defaultView)
 
-  const currentView = selected ? viewLabel(selected, label) : label
-
   function hrefFor(option: ViewHeadingOption) {
     if (option.href) return option.href
-    const params = new URLSearchParams(searchParams)
-    params.delete('after')
-    params.delete('before')
-    if (!resource && option.value === defaultView) params.delete(paramKey)
-    else params.set(paramKey, option.value)
-    const query = params.toString()
-    return `${basePath ?? pathname}${query ? `?${query}` : ''}`
+    return buildFilterHref(
+      basePath ?? pathname,
+      searchParams,
+      paramKey,
+      option.value,
+      resource ? undefined : defaultView
+    )
   }
 
   const shouldShowSearch = searchable ?? allViews.length >= 8
@@ -155,46 +156,80 @@ export function ViewHeading({
     }))
     .filter((section) => section.views.length > 0)
 
+  const currentView = selected ? viewLabel(selected, label) : label
+  const title =
+    !selected || selected.label === label
+      ? label
+      : currentView !== selected.label
+        ? selected.label
+        : `${label}: ${selected.label}`
+
+  const trigger = (
+    <DropdownMenuTrigger
+      aria-label={`Change ${label.toLowerCase()} view`}
+      className={cn(
+        'group inline-flex items-center gap-1.5 outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus)',
+        titleDropdown
+          ? 'hover:bg-hover min-h-11 max-w-full rounded-md text-left md:min-h-9'
+          : 'bg-filled hover:bg-filled-hover text-small text-fg rounded-pill h-(--console-control-sm) shrink-0 px-3 font-medium whitespace-nowrap transition-colors max-md:hidden'
+      )}
+    >
+      <span className="truncate">{titleDropdown ? title : currentView}</span>
+      <ChevronDown
+        aria-hidden="true"
+        className="text-fg-muted size-3.5 shrink-0 transition-transform duration-200 group-data-[popup-open]:rotate-180"
+      />
+    </DropdownMenuTrigger>
+  )
   const chipViews = displaySections.flatMap((section) => section.views)
 
   return (
     <div
       data-slot="view-heading"
-      className="flex min-w-0 flex-col gap-3 md:flex-row md:flex-wrap md:items-center md:gap-x-3 md:gap-y-2"
+      className={cn(
+        'min-w-0',
+        !titleDropdown &&
+          'flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center md:gap-x-3 md:gap-y-2'
+      )}
     >
-      {heading}
-
-      <nav aria-label={`${label} views`} className="ds-chip-row md:hidden">
-        {chipViews.map((option) =>
-          option.disabled ? null : (
-            <Link
-              key={option.value}
-              href={hrefFor(option)}
-              aria-current={
-                selected?.value === option.value ? 'true' : undefined
-              }
-              className="ds-chip gap-1.5 outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus)"
-            >
-              {viewLabel(option, label)}
-              {option.count !== undefined ? (
-                <span className="tabular-nums opacity-70">{option.count}</span>
-              ) : null}
-            </Link>
-          )
-        )}
-      </nav>
-
+      {titleDropdown ? null : (
+        <>
+          {heading}
+          <nav aria-label={`${label} views`} className="ds-chip-row md:hidden">
+            {chipViews.map((option) =>
+              option.disabled ? null : (
+                <Link
+                  key={option.value}
+                  href={hrefFor(option)}
+                  aria-current={
+                    selected?.value === option.value ? 'true' : undefined
+                  }
+                  className="ds-chip gap-1.5 outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus)"
+                >
+                  {viewLabel(option, label)}
+                  {option.count !== undefined ? (
+                    <span className="tabular-nums opacity-70">
+                      {option.count}
+                    </span>
+                  ) : null}
+                </Link>
+              )
+            )}
+          </nav>
+        </>
+      )}
       <DropdownMenu>
-        <DropdownMenuTrigger
-          aria-label={`Change ${label.toLowerCase()} view`}
-          className="group bg-filled hover:bg-filled-hover text-small text-fg rounded-pill inline-flex h-(--console-control-sm) shrink-0 items-center gap-1.5 px-3 font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus) max-md:hidden"
-        >
-          {currentView}
-          <ChevronDown
-            aria-hidden="true"
-            className="text-fg-muted size-3.5 shrink-0 transition-transform duration-200 group-data-[popup-open]:rotate-180"
-          />
-        </DropdownMenuTrigger>
+        {titleDropdown ? (
+          <h1
+            data-slot="view-heading-title"
+            aria-label={title}
+            className="text-title text-fg min-w-0"
+          >
+            {trigger}
+          </h1>
+        ) : (
+          trigger
+        )}
         <DropdownMenuContent
           align="start"
           className="w-[min(280px,calc(100vw-32px))] max-w-80 rounded-xl p-1.5 sm:w-68 sm:p-2"
@@ -273,7 +308,9 @@ export function ViewHeading({
                           </span>
                         )}
                       </DropdownMenuItem>
-                      {resource && !option.disabled ? (
+                      {resource &&
+                      !option.disabled &&
+                      (!titleDropdown || !option.href) ? (
                         <DropdownMenuItem
                           aria-label={`${preference.favoriteViewRefs.includes(`system:${option.value}`) ? 'Remove' : 'Add'} ${option.label} ${preference.favoriteViewRefs.includes(`system:${option.value}`) ? 'from' : 'to'} favorites`}
                           disabled={pending}
@@ -310,7 +347,7 @@ export function ViewHeading({
               </div>
             ))
           )}
-          {resource && selected ? (
+          {resource && selected && (!titleDropdown || !selected.href) ? (
             <>
               <DropdownMenuSeparator className="my-1" />
               <DropdownMenuItem
@@ -335,8 +372,7 @@ export function ViewHeading({
 }
 
 /**
- * A view's short name for a chip or the selector. The page title already says
- * what the list is, so "Suspended Users" under "Users" reads "Suspended".
+ * A view label with the repeated resource name removed.
  */
 export function viewLabel(
   option: ViewHeadingOption,

@@ -14,13 +14,11 @@ import {
 const labels = { owners: { user_1: 'Ada' }, teams: { team_1: 'Platform' } }
 
 describe('Initiative list filters', () => {
-  it('ships the six default views, Active first', () => {
+  it('defaults to Active and retains the three secondary views', () => {
     expect(DEFAULT_VIEWS.map((view) => view.label)).toEqual([
       'Active',
       'At risk',
       'Off track',
-      'Planned',
-      'Completed',
       'Owned by me',
     ])
     expect(resolveList({}, DEFAULT_VIEWS, 'u').filters.status).toEqual([
@@ -33,8 +31,7 @@ describe('Initiative list filters', () => {
       resolveList({ status: 'planned' }, DEFAULT_VIEWS, 'u').filters.status
     ).toEqual(['planned'])
     expect(
-      resolveList({ view: 'active', status: 'all' }, DEFAULT_VIEWS, 'u').filters
-        .status
+      resolveList({ status: 'all' }, DEFAULT_VIEWS, 'u').filters.status
     ).toEqual([])
   })
 

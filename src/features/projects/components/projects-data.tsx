@@ -1,3 +1,4 @@
+import type { ViewPreference } from '@/lib/personalization/views'
 import type {
   ProjectViewFilter,
   SavedViewDisplay,
@@ -53,9 +54,11 @@ function splitCsv(val?: string): string[] | undefined {
 export async function ProjectsData({
   status = 'active',
   queryParams = {},
+  preference,
 }: {
   status?: ProjectFilterStatus
   queryParams?: PortfolioQueryParams
+  preference?: ViewPreference
 }) {
   const access = await requireAppAccess({
     module: 'projects',
@@ -105,12 +108,6 @@ export async function ProjectsData({
       initialColumns = display.properties as PortfolioColumnKey[]
     }
   } else {
-    const statusParam = queryParams.status ?? status
-    if (statusParam && statusParam !== 'all') {
-      rawFilters.status = splitCsv(statusParam)
-    } else if (statusParam === 'all') {
-      rawFilters.status = ['all']
-    }
     const healthList = splitCsv(queryParams.health)
     if (healthList) rawFilters.health = healthList
     const leadList = splitCsv(queryParams.lead)
@@ -149,6 +146,10 @@ export async function ProjectsData({
     }
   }
 
+  if (!selectedSavedView || queryParams.status !== undefined) {
+    rawFilters.status = status === 'active' ? ['planned', 'active'] : [status]
+  }
+
   const portfolioResult = await projects.projects.portfolio(orgId, {
     filters: rawFilters,
     ...(queryParams.cursor ? { cursor: queryParams.cursor } : {}),
@@ -165,16 +166,10 @@ export async function ProjectsData({
     )
   }
 
-  let activeViewId = 'active'
-  if (selectedSavedView) {
-    activeViewId = selectedSavedView.id
-  } else if (queryParams.blocked === 'true') {
-    activeViewId = 'blocked'
-  } else if (queryParams.health === 'at-risk,off-track') {
-    activeViewId = 'at-risk'
-  } else if ((queryParams.status ?? status) === 'all') {
-    activeViewId = 'all'
-  }
+  const activeViewId =
+    queryParams.status === undefined
+      ? (selectedSavedView?.id ?? status)
+      : status
 
   const nextCursor = portfolioResult.data.nextCursor
   const nextParams = new URLSearchParams(
@@ -194,6 +189,7 @@ export async function ProjectsData({
         availableCustomers={portfolioResult.data.availableCustomers}
         savedViews={savedViews}
         activeViewId={activeViewId}
+        preference={preference}
         appliedFilters={portfolioResult.data.appliedFilters}
         initialLayout={initialLayout}
         initialGroupBy={initialGroupBy}

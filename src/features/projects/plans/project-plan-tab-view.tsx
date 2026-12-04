@@ -71,6 +71,7 @@ export type ProjectPlanTabViewProps = {
   supportingPlans: Plan[]
   issuePlans: Plan[]
   allCandidates: PlanSummary[]
+  filtered?: boolean
   canEdit: boolean
 }
 
@@ -113,6 +114,7 @@ export function ProjectPlanTabView({
   supportingPlans,
   issuePlans,
   allCandidates,
+  filtered = false,
   canEdit,
 }: ProjectPlanTabViewProps) {
   const base = `/projects/${encodeURIComponent(projectId)}/plans`
@@ -248,12 +250,16 @@ export function ProjectPlanTabView({
         ) : (
           <Card className="p-6 text-center">
             <p className="text-fg-muted text-sm">
-              No primary plan set for this project.
+              {filtered
+                ? 'No primary plan matches this view.'
+                : 'No primary plan set for this project.'}
             </p>
-            <p className="text-fg-muted mt-1 text-xs">
-              Create a plan or designate an existing plan as primary to guide
-              delivery.
-            </p>
+            {!filtered ? (
+              <p className="text-fg-muted mt-1 text-xs">
+                Create a plan or designate an existing plan as primary to guide
+                delivery.
+              </p>
+            ) : null}
           </Card>
         )}
       </section>

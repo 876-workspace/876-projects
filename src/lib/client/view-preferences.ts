@@ -1,4 +1,5 @@
 import {
+  viewPreferenceCookie,
   viewPreferenceSchema,
   type ViewPreference,
 } from '@/lib/personalization/views'
@@ -45,6 +46,10 @@ export async function updateViewPreference(
   }
   const validated = viewPreferenceSchema.parse(next)
   if (typeof window !== 'undefined') {
+    if (resource.endsWith('.status')) {
+      const encoded = encodeURIComponent(JSON.stringify(validated))
+      document.cookie = `${viewPreferenceCookie(resource)}=${encoded}; Path=/; Max-Age=31536000; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`
+    }
     try {
       window.localStorage.setItem(
         `${STORAGE_PREFIX}${resource}`,

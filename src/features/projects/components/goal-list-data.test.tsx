@@ -68,6 +68,19 @@ describe('GoalListData', () => {
     expect(markup).not.toContain('<h2')
   })
 
+  it.each([
+    ['active', 'open'],
+    ['completed', 'completed'],
+    ['canceled', 'canceled'],
+    ['all', undefined],
+  ] as const)(
+    'loads the matching %s lifecycle view',
+    async (filterStatus, status) => {
+      await GoalListData({ filterStatus })
+      expect(mocks.listGoals).toHaveBeenLastCalledWith('org_1', { status })
+    }
+  )
+
   it('keeps the count footer', async () => {
     const markup = renderToStaticMarkup(
       await GoalListData({ filterStatus: 'active' })
@@ -102,7 +115,13 @@ describe('GoalListData', () => {
       data: {
         data: [
           { ...GOAL, summary: 'Ship every launch gate before November.' },
-          { ...GOAL, id: 'goal-2', key: 'M2', name: 'Follow-up', summary: null },
+          {
+            ...GOAL,
+            id: 'goal-2',
+            key: 'M2',
+            name: 'Follow-up',
+            summary: null,
+          },
         ],
       },
       error: null,

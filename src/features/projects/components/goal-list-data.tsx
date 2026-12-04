@@ -6,7 +6,12 @@ import { formatDate } from '@/features/projects/format-date'
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
-import type { GoalFilterStatus } from '@/features/projects/goal-filters'
+import type { ViewPreference } from '@/lib/personalization/views'
+import { GoalFilterBar } from './goal-filter-bar'
+import {
+  goalQueryStatus,
+  type GoalFilterStatus,
+} from '@/features/projects/goal-filters'
 import { Badge } from '@/design-system/primitives/badge'
 import type { StatusTone } from '@/features/projects/status-tones'
 import {
@@ -33,7 +38,6 @@ import {
   EmptyTitle,
 } from '@/design-system/data/empty'
 import { RecordTableRow } from '@/components/patterns/record-table-row'
-import type { GoalStatus } from '@/types/planning'
 import { Callout } from '@/design-system/data/callout'
 import { buttonVariants } from '@/design-system/primitives/button'
 
@@ -49,11 +53,12 @@ function goalLabel(status: string): string {
 
 export async function GoalListData({
   project,
-  status,
+  filterStatus,
+  preference,
 }: {
   project?: string
-  status?: GoalStatus
   filterStatus: GoalFilterStatus
+  preference?: ViewPreference
 }) {
   const { orgId } = await requireProjectsContext()
   const [projectList, members] = await Promise.all([
@@ -61,6 +66,7 @@ export async function GoalListData({
     loadMemberLabels(orgId),
   ])
 
+  const status = goalQueryStatus(filterStatus)
   const goals = project
     ? await projects.goals.list(orgId, project, { status })
     : await projects.goals.listAll(orgId, { status })
@@ -96,6 +102,12 @@ export async function GoalListData({
 
   return (
     <div className="flex flex-col gap-3">
+      <GoalFilterBar
+        projects={projectList.data?.data ?? []}
+        project={project}
+        status={filterStatus}
+        preference={preference}
+      />
       {loadError ? (
         <Callout
           tone="negative"

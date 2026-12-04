@@ -33,7 +33,9 @@ export async function IssuesData({
   const { orgId, userId } = await requireProjectsContext()
   const [result, members, stateOptions, labels, projectList] =
     await Promise.all([
-      projects.issues.list(orgId, query),
+      query.statusIds?.length === 0
+        ? { data: null, error: null }
+        : projects.issues.list(orgId, query),
       loadMemberLabels(orgId),
       loadWorkflowStateOptions(orgId),
       projects.labels.list(orgId),
@@ -59,7 +61,12 @@ export async function IssuesData({
       </Callout>
     )
   const filtered = Boolean(
-    query.q || query.status || query.priority || query.assignee || query.creator
+    query.q ||
+    query.status ||
+    query.statusIds ||
+    query.priority ||
+    query.assignee ||
+    query.creator
   )
   const groups =
     groupBy === 'none'

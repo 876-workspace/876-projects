@@ -100,15 +100,18 @@ describe('GoalFilterBar', () => {
   it('shows the single Filter button, ViewHeading views, and no Apply button', () => {
     renderBar({ project: 'prj_1', status: 'active' })
 
-    expect(screen.getByRole('button', { name: /Filter.*1/ })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Active' })).toHaveAttribute(
-      'aria-current',
-      'true'
-    )
+    expect(
+      screen.getByRole('button', { name: /Filter.*1/ })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: 'Goals: Active' })
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('navigation')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Apply' })).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: /Filter/ }))
     expect(screen.getByLabelText('Project')).toHaveValue('prj_1')
+    expect(screen.queryByLabelText('Status')).toBeNull()
   })
 
   it('navigates when the project filter changes inside the Filter menu', () => {
@@ -122,17 +125,22 @@ describe('GoalFilterBar', () => {
     expect(mocks.push).toHaveBeenCalledWith('/goals?project=prj_1')
   })
 
-  it('links view options that preserve the project filter', () => {
+  it('links all status views and preserves the project filter', () => {
+    mocks.search = 'project=prj_1&cursor=p1'
     renderBar({ project: 'prj_1', status: 'active' })
 
-    expect(screen.getByRole('link', { name: 'Completed' })).toHaveAttribute(
-      'href',
-      '/goals?project=prj_1&status=completed'
-    )
-    expect(screen.getByRole('link', { name: 'Active' })).toHaveAttribute(
-      'href',
-      '/goals?project=prj_1'
-    )
+    fireEvent.click(screen.getByRole('button', { name: 'Change goals view' }))
+    for (const [label, value] of [
+      ['Completed', 'completed'],
+      ['Active', 'active'],
+      ['Canceled', 'canceled'],
+      ['All statuses', 'all'],
+    ]) {
+      expect(screen.getByRole('menuitem', { name: label })).toHaveAttribute(
+        'href',
+        `/goals?project=prj_1&status=${value}`
+      )
+    }
   })
 
   it('renders an active chip and Clear all only while a filter is applied', () => {

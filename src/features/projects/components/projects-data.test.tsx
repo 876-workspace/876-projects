@@ -118,10 +118,34 @@ describe('ProjectsData', () => {
     )
 
     expect(mocks.listPortfolio).toHaveBeenCalledWith('org_1', {
-      filters: { v: 1, status: ['active'], blocked: true, activeRun: true },
+      filters: {
+        v: 1,
+        status: ['planned', 'active'],
+        blocked: true,
+        activeRun: true,
+      },
     })
     expect(markup).toContain('Alpha')
   })
+
+  it.each(['paused', 'completed', 'canceled', 'all'] as const)(
+    'queries the server portfolio for %s before rendering records',
+    async (status) => {
+      mocks.listPortfolio.mockResolvedValue({
+        data: {
+          items: [],
+          availableTeams: [],
+          availableCustomers: [],
+          appliedFilters: { v: 1 },
+        },
+        error: null,
+      })
+      await ProjectsData({ status, queryParams: { status, q: 'Alpha' } })
+      expect(mocks.listPortfolio).toHaveBeenCalledWith('org_1', {
+        filters: { v: 1, status: [status], q: 'Alpha' },
+      })
+    }
+  )
 
   it('says when more Projects match and links to the next set', async () => {
     mocks.listPortfolio.mockResolvedValue({

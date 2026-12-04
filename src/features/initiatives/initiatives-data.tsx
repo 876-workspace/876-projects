@@ -2,12 +2,14 @@ import type { InitiativeRollup } from '@876/projects/contracts'
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
+import { resolveListView } from '@/lib/personalization/list-view'
 import { resolveTeamActorMembershipId } from '@/lib/teams/actor'
 
 import { InitiativeFilterBar, type FilterSpec } from './initiative-filter-bar'
 import {
   DEFAULT_VIEWS,
   GROUP_OPTIONS,
+  INITIATIVE_STATUS_VIEWS,
   SORT_OPTIONS,
   TARGET_OPTIONS,
   groupInitiatives,
@@ -18,11 +20,9 @@ import {
   toServerQuery,
 } from './initiative-filters'
 import { InitiativeList } from './initiative-list'
-import {
-  HEALTH_LABEL,
-  PRIORITY_LABEL,
-  STATUS_LABEL,
-} from './initiative-display'
+import { HEALTH_LABEL, PRIORITY_LABEL } from './initiative-display'
+import { toSearchParams } from '@/components/patterns/filter-href'
+import { DataTablePagination } from '@/design-system/data/data-table-pagination'
 import { Callout } from '@/design-system/data/callout'
 import { buttonVariants } from '@/design-system/primitives/button'
 import Link from 'next/link'
@@ -51,6 +51,16 @@ export async function InitiativesData({
   canEdit: boolean
 }) {
   const { orgId, userId } = await requireProjectsContext()
+  const query = toSearchParams(params)
+  const explicitStatus = query.get('status') ?? undefined
+  const viewId = query.get('view')
+  const cursor = query.get('cursor') ?? undefined
+  const statusView = await resolveListView(
+    'initiatives.status',
+    explicitStatus,
+    INITIATIVE_STATUS_VIEWS,
+    'active'
+  )
   const membershipId = await resolveTeamActorMembershipId(orgId, userId)
 
   const [
@@ -75,15 +85,32 @@ export async function InitiativesData({
     ...DEFAULT_VIEWS,
     ...(viewsResult.data?.data ?? []).map(savedViewToView),
   ]
-  const resolved = resolveList(params, views, userId)
+  const selectedView = views.find(
+    (view) => view.id !== 'active' && view.id === viewId
+  )
+  const resolved = resolveList(
+    explicitStatus !== undefined || !selectedView
+      ? { ...params, status: statusView.value }
+      : params,
+    views,
+    userId
+  )
   // eslint-disable-next-line react-hooks/purity -- request-time capture in Server Component
   const now = Math.floor(Date.now() / 1000)
 
   const listResult = await projects.initiatives.list(orgId, {
     ...toServerQuery(resolved.filters, now),
     limit: PAGE_SIZE,
+    startingAfter: cursor,
   })
   const loaded = listResult.data?.data ?? []
+  const last = loaded.at(-1)
+  const href = (after?: string) => {
+    const next = new URLSearchParams(query)
+    if (after) next.set('cursor', after)
+    else next.delete('cursor')
+    return next.size ? `/initiatives?${next}` : '/initiatives'
+  }
   const items = loaded.filter((item) => matchesFilters(item, resolved.filters))
   const ids = items.map((item) => item.id)
 
@@ -124,12 +151,6 @@ export async function InitiativesData({
   const f = resolved.filters
   const first = (values: string[]) => (values.length === 1 ? values[0]! : 'all')
   const specs: FilterSpec[] = [
-    {
-      param: 'status',
-      label: 'Status',
-      value: first(f.status),
-      options: options(STATUS_LABEL),
-    },
     {
       param: 'health',
       label: 'Health',
@@ -241,12 +262,26 @@ export async function InitiativesData({
   return (
     <div className="flex flex-col">
       <InitiativeFilterBar
-        views={views.map((view) => ({
-          value: view.id,
-          label: view.label,
-          href: `/initiatives?view=${encodeURIComponent(view.id)}`,
-        }))}
-        activeViewId={resolved.view.id}
+        sections={[
+          { label: 'Status', views: INITIATIVE_STATUS_VIEWS },
+          {
+            label: 'Other views',
+            views: views
+              .filter((view) => view.saved || !view.filters.status)
+              .map((view) => ({
+                value: view.id,
+                label: view.label,
+                href: `/initiatives?view=${encodeURIComponent(view.id)}`,
+              })),
+          },
+        ]}
+        activeViewId={
+          explicitStatus !== undefined
+            ? statusView.value
+            : (selectedView?.id ?? statusView.value)
+        }
+        preference={statusView.preference}
+        search={f.q ?? ''}
         filters={specs}
         display={display}
         canEdit={canEdit}
@@ -287,11 +322,15 @@ export async function InitiativesData({
             ) : undefined
           }
         />
-        {listResult.data?.has_more ? (
-          <p className="text-fg-muted text-caption mt-3">
-            Showing the first {PAGE_SIZE} Initiatives. Narrow the view to find
-            another.
-          </p>
+        {cursor || listResult.data?.has_more ? (
+          <DataTablePagination
+            ariaLabel="Initiatives pagination"
+            countLabel={`${items.length} ${items.length === 1 ? 'initiative' : 'initiatives'} on this page`}
+            previousHref={cursor ? href() : null}
+            nextHref={listResult.data?.has_more && last ? href(last.id) : null}
+            previousLabel="First page"
+            nextLabel="Next initiatives"
+          />
         ) : null}
       </div>
     </div>

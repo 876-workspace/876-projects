@@ -1,86 +1,71 @@
 'use client'
 
-import type { ChangeEvent } from 'react'
-
+import { planKindSchema } from '@876/projects/contracts'
 import { planKindLabel } from '../mappers.js'
-import { NativeSelect } from '@/design-system/forms/native-select'
-import { buttonVariants } from '@/design-system/primitives/button'
-import Link from 'next/link'
+import {
+  UrlFilterMenu,
+  UrlSearchControl,
+} from '@/components/patterns/list-filter-menu'
+import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { ViewHeading } from '@/design-system/data/view-heading'
+import type { ViewPreference } from '@/lib/personalization/views'
 
-const STATUS_OPTIONS = [
-  { value: 'all', label: 'All statuses' },
-  { value: 'active', label: 'Active' },
-  { value: 'draft', label: 'Drafts' },
-  { value: 'completed', label: 'Completed' },
-  { value: 'superseded', label: 'Superseded' },
-] as const
-
-const KIND_VALUES = [
-  'exploration',
-  'project',
-  'goal-plan',
-  'implementation',
-] as const
-
-function submitOnChange(event: ChangeEvent<HTMLSelectElement>) {
-  event.currentTarget.form?.requestSubmit()
-}
+import { PLAN_STATUS_VIEWS } from '../plan-status-views'
 
 export function PlanFilterBar({
   base,
   status,
   kind,
-  goalId,
-  limit,
-  clearHref,
+  query,
+  preference,
 }: {
   base: string
   status: string
-  kind: string
-  goalId?: string
-  limit?: string
-  clearHref: string
+  kind?: string
+  query?: string
+  preference?: ViewPreference
 }) {
-  const filtered = status !== 'all' || kind !== 'all'
   return (
-    <form action={base} className="flex flex-wrap items-center gap-2">
-      {goalId ? <input type="hidden" name="goalId" value={goalId} /> : null}
-      {limit ? <input type="hidden" name="limit" value={limit} /> : null}
-      <NativeSelect
-        name="status"
-        defaultValue={status}
-        onChange={submitOnChange}
-        className="w-36"
-        aria-label="Status"
-      >
-        {STATUS_OPTIONS.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </NativeSelect>
-      <NativeSelect
-        name="kind"
-        defaultValue={kind}
-        onChange={submitOnChange}
-        className="w-40"
-        aria-label="Kind"
-      >
-        <option value="all">All kinds</option>
-        {KIND_VALUES.map((value) => (
-          <option key={value} value={value}>
-            {planKindLabel(value)}
-          </option>
-        ))}
-      </NativeSelect>
-      {filtered ? (
-        <Link
-          href={clearHref}
-          className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+    <ResourceToolbar
+      titleView={
+        <ViewHeading
+          titleDropdown
+          label="Plans"
+          basePath={base}
+          resource="plans.status"
+          value={status}
+          views={PLAN_STATUS_VIEWS}
+          initialPreference={preference}
+        />
+      }
+      controls={
+        <UrlFilterMenu
+          basePath={base}
+          values={{ kind }}
+          fields={[
+            {
+              kind: 'select',
+              paramKey: 'kind',
+              defaultValue: '',
+              label: 'Kind',
+              options: [
+                { value: '', label: 'All kinds' },
+                ...planKindSchema.options.map((value) => ({
+                  value,
+                  label: planKindLabel(value),
+                })),
+              ],
+            },
+          ]}
         >
-          Clear
-        </Link>
-      ) : null}
-    </form>
+          <UrlSearchControl
+            basePath={base}
+            key={query}
+            initialValue={query}
+            placeholder="Search plans"
+          />
+        </UrlFilterMenu>
+      }
+    />
   )
 }
