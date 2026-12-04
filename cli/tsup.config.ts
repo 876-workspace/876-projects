@@ -55,7 +55,7 @@ const base = {
 } satisfies Options
 
 export default defineConfig([
-  { ...base, entry: { cli: 'src/cli.ts', index: 'src/index.ts' } },
+  { ...base, entry: { cli: 'src/bin.ts', index: 'src/index.ts' } },
   // The always-on daemon is its own self-contained bundle: sharing chunks with
   // the CLI would load every Projects resource module into its memory.
   {

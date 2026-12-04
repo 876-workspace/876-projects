@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 
 import type { AgentEndReason, StoredEndReason } from '../agent-end-reason.js'
-import type { CleanupReport } from '../machines.js'
+import type { CleanupReport, FleetStatus } from '../machines.js'
 import type { ExecutionNotice } from '../notices.js'
 import type { TapLevel } from '../runtime/tap.js'
 import type { RuntimeStatus } from '../types/agent-sessions.js'
@@ -367,6 +367,11 @@ export type DaemonMethods = {
     result: { released: true }
   }
   'heavy.check': { params: HeavyCheckParams; result: HeavyCheckResult }
+  /** The fleet as the daemon reads it, for a queued job's note about other machines. */
+  'heavy.fleet': {
+    params: Record<string, never>
+    result: { fleet: FleetStatus | null; machineId: string }
+  }
   ping: {
     params: Record<string, never>
     result: {

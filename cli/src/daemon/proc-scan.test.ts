@@ -13,6 +13,7 @@ import {
   isHolderAlive,
   observedKeyFromArgv,
   parseProcessStat,
+  processPrivateRssMb,
   processTreeRssMb,
   readLocalHeavyCheck,
   sanitizeHeavyKey,
@@ -448,5 +449,25 @@ describe('interactive sessions (PROJ-249)', () => {
     })
     const scan = await new ProcScanner({ proc, homeDir: proc }).scan()
     expect(scan.busyTrees.map((tree) => tree.pid)).toEqual([401])
+  })
+})
+
+describe('processPrivateRssMb', () => {
+  it('reads only the anonymous memory of the named process instance', async () => {
+    const proc = await mkdtemp(join(tmpdir(), 'proc-private-'))
+    await mkdir(join(proc, '42'))
+    await writeFile(
+      join(proc, '42', 'stat'),
+      `42 (node) S 1 ${Array(17).fill('0').join(' ')} 555 0 0\n`
+    )
+    await writeFile(
+      join(proc, '42', 'status'),
+      'VmRSS:\t  81920 kB\nRssAnon:\t  40960 kB\n'
+    )
+
+    expect(await processPrivateRssMb(42, '555', proc)).toBe(40)
+    expect(await processPrivateRssMb(42, '556', proc)).toBe(0)
+    expect(await processPrivateRssMb(43, '555', proc)).toBe(0)
+    await rm(proc, { recursive: true, force: true })
   })
 })

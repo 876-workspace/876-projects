@@ -1,6 +1,5 @@
 import { existsSync, realpathSync } from 'node:fs'
 import { hostname } from 'node:os'
-import { fileURLToPath } from 'node:url'
 import {
   nativeSessionIdFromEnv,
   readState,
@@ -15,12 +14,9 @@ import {
 import { parseWaitDurationMs } from './daemon/wait-health.js'
 import { inspectMcpBuildCurrency } from './api-version.js'
 import { findStaleMcpServers, formatStaleMcpServers } from './mcp-processes.js'
-import {
-  agentToolsBuildCommand,
-  staleCliBuildWarning,
-} from './build-currency.js'
+import { agentToolsBuildCommand } from './build-currency.js'
 import { HARNESS_LAUNCH_PROFILES } from '@876/projects/ai-catalog/seed'
-import { hostEnvironmentFromProcess, type HostEnvironment } from './env.js'
+import type { HostEnvironment } from './env.js'
 import { discoverHarnesses } from './harnesses/index.js'
 import {
   probeMcpLoadingAccounts,
@@ -2866,41 +2862,4 @@ export async function runCli(
     default:
       return usage(out)
   }
-}
-
-export function isMainEntry(entry: string | undefined): boolean {
-  if (!entry) return false
-  if (entry.endsWith('/cli.js')) return true
-  try {
-    return realpathSync(entry) === realpathSync(fileURLToPath(import.meta.url))
-  } catch {
-    return false
-  }
-}
-
-const isMain = isMainEntry(process.argv[1])
-if (isMain) {
-  // Hooks stay silent; every other command warns once when this build predates
-  // the sources.
-  if (process.argv[2] !== 'hook') {
-    const warning = staleCliBuildWarning()
-    if (warning) console.error(warning)
-  }
-  const out: CliOutput = {
-    log: (message: string) => console.log(message),
-    error: (message: string) => console.error(message),
-  }
-  void runCli(process.argv.slice(2), hostEnvironmentFromProcess(), out).then(
-    (code) => {
-      process.exitCode = code
-      // A harness may leave stdin open; hooks must never linger.
-      // The edit check keeps its code: 2 blocks the edit.
-      if (process.argv[2] === 'hook')
-        process.exit(process.argv[3] === 'path-check' ? code : 0)
-    },
-    (error) => {
-      console.error('eight76 failed:', error)
-      process.exitCode = 1
-    }
-  )
 }

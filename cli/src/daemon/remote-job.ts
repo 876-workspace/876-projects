@@ -16,9 +16,6 @@ import {
   REMOTE_HEAVY_CLASSES,
   REMOTE_HEAVY_SCRIPTS,
   remoteHeavyJobClassSchema,
-  remoteHeavyScriptSchema,
-  remoteHeavyTargetSchema,
-  workspaceFilterSchema,
   type HeavyJobPayload,
   type RemoteHeavyJobClass,
   type RemoteHeavyScript,
@@ -28,9 +25,26 @@ import { nonInteractiveGitEnv } from './git-env.js'
 import { machineConfig, warmCheckouts } from './machine.js'
 import { managedCommand, settleManagedGroup, terminateGroup } from './processes.js'
 import { HeavyQueue } from './queue.js'
+import {
+  CONTROL_OR_SHELL_META,
+  HEAVY_KEY_PATTERN,
+  parseRemoteHeavyCommand,
+  validateRemoteHeavyCommandSpec,
+  validateRemoteTarget,
+  validateWorkspaceFilter,
+  type RemoteHeavyCommandSpec,
+} from './remote-command.js'
 
 const execFile = promisify(nodeExecFile)
 
+export {
+  HEAVY_KEY_PATTERN,
+  parseRemoteHeavyCommand,
+  validateRemoteHeavyCommandSpec,
+  validateRemoteTarget,
+  validateWorkspaceFilter,
+  type RemoteHeavyCommandSpec,
+}
 export {
   DEFAULT_REMOTE_HEAVY_MAX_WAIT_MS,
   DEFAULT_SCRIPT_JOB_CLASS,
@@ -43,22 +57,12 @@ export {
 }
 
 export const DEFAULT_REMOTE_JOB_TIMEOUT_MS = 30 * 60_000
-export const HEAVY_KEY_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9:._/-]{0,119}$/
-
 const COMMIT_REF_HEX_PATTERN = /^[0-9a-f]{7,64}$/i
-const CONTROL_OR_SHELL_META = /[\0\r\n\t\s;|&$`(){}<>'"\\~!*?]/
-const MAX_TARGETS = 20
 const MAX_ERROR_CHARS = 1_000
 const GIT_TIMEOUT_MS = 60_000
 const QUEUE_POLL_MS = 250
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
-
-export type RemoteHeavyCommandSpec = {
-  script: RemoteHeavyScript
-  workspaceFilter: string | null
-  targets: string[]
-}
 
 export type RemoteHeavyJobRequest = {
   id: string
@@ -97,21 +101,6 @@ export type RemoteHeavyJobContext = {
   log?: (message: string) => void
 }
 
-function assertNoHiddenSegments(token: string, label: string) {
-  if (CONTROL_OR_SHELL_META.test(token) || token.includes('..')) {
-    throw new Error(`Invalid ${label}`)
-  }
-  const segments = token.split('/')
-  if (
-    segments.some(
-      (segment) =>
-        segment.length === 0 || (segment.startsWith('.') && segment !== '.')
-    )
-  ) {
-    throw new Error(`Invalid ${label}: unsafe path segment`)
-  }
-}
-
 /** Validate a full Git commit SHA (40-char SHA-1 or 64-char SHA-256 hex). */
 export function validateCommitSha(sha: string): string {
   const parsed = commitShaSchema.safeParse(sha)
@@ -119,100 +108,6 @@ export function validateCommitSha(sha: string): string {
     throw new Error('Invalid commit SHA: expected full 40- or 64-character hex hash')
   }
   return parsed.data
-}
-
-/** Validate a pnpm workspace filter without parent traversal or shell metacharacters. */
-export function validateWorkspaceFilter(token: string): string {
-  const parsed = workspaceFilterSchema.safeParse(token)
-  if (!parsed.success) {
-    throw new Error(`Invalid workspace filter: ${token}`)
-  }
-  assertNoHiddenSegments(parsed.data, 'workspace filter')
-  return parsed.data
-}
-
-/** Validate a positional test target filter without leading flags, traversal, or metacharacters. */
-export function validateRemoteTarget(target: string): string {
-  const parsed = remoteHeavyTargetSchema.safeParse(target)
-  if (!parsed.success) {
-    throw new Error(`Invalid test target filter: ${target}`)
-  }
-  assertNoHiddenSegments(parsed.data, 'test target filter')
-  return parsed.data
-}
-
-/** Validate and normalize a structured remote heavy command specification. */
-export function validateRemoteHeavyCommandSpec(input: {
-  script: string
-  workspaceFilter?: string | null
-  targets?: readonly string[]
-}): RemoteHeavyCommandSpec {
-  const scriptParsed = remoteHeavyScriptSchema.safeParse(input.script)
-  if (!scriptParsed.success) {
-    throw new Error('Remote heavy jobs only allow root scripts: typecheck, test, or build')
-  }
-  const script = scriptParsed.data
-  const workspaceFilter =
-    input.workspaceFilter !== undefined && input.workspaceFilter !== null
-      ? validateWorkspaceFilter(input.workspaceFilter)
-      : null
-  const rawTargets = input.targets ?? []
-  if (rawTargets.length > 0 && script !== 'test') {
-    throw new Error('Extra target filters are only allowed with the test script')
-  }
-  if (rawTargets.length > MAX_TARGETS) {
-    throw new Error(`Too many test target filters (maximum ${MAX_TARGETS})`)
-  }
-  const targets = rawTargets.map((target) => validateRemoteTarget(target))
-  return { script, workspaceFilter, targets }
-}
-
-/** Parse a CLI command vector into a validated root script specification. */
-export function parseRemoteHeavyCommand(
-  command: readonly string[]
-): RemoteHeavyCommandSpec {
-  if (command.length === 0) {
-    throw new Error('Remote heavy command cannot be empty')
-  }
-  let index = 0
-  let usesPnpm = false
-  if (command[0] === 'pnpm') {
-    usesPnpm = true
-    index = 1
-  }
-  let workspaceFilter: string | null = null
-  while (index < command.length) {
-    const token = command[index]!
-    let rawFilter: string | undefined
-    if (token === '--filter' || token === '-F') {
-      rawFilter = command[index + 1]
-      if (!rawFilter) throw new Error(`Missing value for ${token}`)
-      index += 2
-    } else if (token.startsWith('--filter=')) {
-      rawFilter = token.slice('--filter='.length)
-      index += 1
-    } else if (token.startsWith('-F=')) {
-      rawFilter = token.slice('-F='.length)
-      index += 1
-    } else {
-      break
-    }
-    if (workspaceFilter !== null) {
-      throw new Error('Only one --filter workspace filter is allowed for remote heavy jobs')
-    }
-    workspaceFilter = rawFilter
-  }
-  if (usesPnpm && command[index] === 'run') {
-    index += 1
-  }
-  const script = command[index]
-  if (!script) {
-    throw new Error('Remote heavy command must specify typecheck, test, or build')
-  }
-  index += 1
-  const tail = command.slice(index)
-  const extraArgs = tail[0] === '--' ? tail.slice(1) : tail
-  return validateRemoteHeavyCommandSpec({ script, workspaceFilter, targets: extraArgs })
 }
 
 /** Reconstruct the safe pnpm argv vector for an allowlisted remote heavy payload. */

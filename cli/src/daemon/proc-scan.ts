@@ -13,6 +13,13 @@ import { Costs, DEFAULT_COST_MB } from './costs.js'
 import { accountInstance, harnessOf } from './observer.js'
 import { machineConfig } from './machine.js'
 import { matchCommandArgv, tryLoadSignatures } from '../guard/signatures.js'
+import {
+  isHolderAlive,
+  parseProcessStat,
+  type ParsedProcessStat,
+} from './proc-stat.js'
+
+export { isHolderAlive, parseProcessStat, type ParsedProcessStat }
 
 export const HEAVY_SAMPLE_MS = 2000
 export const BUSY_HEAVY_MIN_RSS_MB = 1024
@@ -66,35 +73,6 @@ const SHELL_NAMES = new Set([
   'csh',
 ])
 
-export type ParsedProcessStat = {
-  name: string
-  state: string
-  parent: number
-  cpuTicks: number
-  startTime: string
-  rssPages: number
-}
-
-/** Linux stat fields after comm: state, ppid, …, utime, stime, …, starttime, …, rss. */
-export function parseProcessStat(text: string): ParsedProcessStat {
-  const open = text.indexOf('(')
-  const close = text.lastIndexOf(')')
-  const name = open >= 0 && close > open ? text.slice(open + 1, close) : ''
-  const fields = text.slice(close + 2).trim().split(/\s+/)
-  const utime = Number(fields[11] ?? 0)
-  const stime = Number(fields[12] ?? 0)
-  return {
-    name,
-    state: fields[0] ?? '',
-    parent: Number(fields[1]),
-    cpuTicks:
-      (Number.isFinite(utime) ? utime : 0) +
-      (Number.isFinite(stime) ? stime : 0),
-    startTime: fields[19] ?? '',
-    rssPages: Number(fields[21] ?? 0),
-  }
-}
-
 /** Read the tree RSS from procfs, including grandchildren, without spawning ps. */
 export async function processTreeRssMb(
   pid: number,
@@ -136,21 +114,20 @@ export async function processTreeRssMb(
   )
 }
 
-/** True while pid exists with the exact startTime and is not a zombie. */
-export async function isHolderAlive(
+/**
+ * One process's private (anonymous) resident memory, without its descendants
+ * or the file pages it shares. 0 when the process is gone or not measurable.
+ */
+export async function processPrivateRssMb(
   pid: number,
   startTime: string,
   proc = '/proc'
-): Promise<boolean> {
-  if (!Number.isSafeInteger(pid) || pid <= 0 || !startTime) return false
-  try {
-    const stat = parseProcessStat(
-      await readFile(join(proc, String(pid), 'stat'), 'utf8')
-    )
-    return stat.state !== 'Z' && stat.startTime === startTime
-  } catch {
-    return false
-  }
+): Promise<number> {
+  if (!(await isHolderAlive(pid, startTime, proc))) return 0
+  const status = await readFile(join(proc, String(pid), 'status'), 'utf8').catch(
+    () => ''
+  )
+  return Number(/^RssAnon:\s+(\d+) kB/m.exec(status)?.[1] ?? 0) / 1024
 }
 
 /** Sanitize a heavy key to the daemon's allowed key pattern. */
