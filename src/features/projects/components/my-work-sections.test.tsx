@@ -11,6 +11,8 @@ import {
   MyWorkAssigned,
   MyWorkCreated,
   MyWorkEvents,
+  MyWorkHeadline,
+  MyWorkNextIssues,
   MyWorkReminders,
 } from './my-work-sections.js'
 import type { MyWorkResult } from '@/types/issues'
@@ -435,5 +437,101 @@ describe('MyWorkReminders', () => {
       screen.getByText('Due 2 hours before the due date')
     ).toBeInTheDocument()
     expect(screen.queryByText(/notify|email|sent/i)).not.toBeInTheDocument()
+  })
+})
+
+describe('MyWorkHeadline', () => {
+  const metric = (key: string, value: string) => ({
+    object: 'metric-result' as const,
+    status: 'ok' as const,
+    key,
+    unit: 'count' as const,
+    temporal: 'snapshot' as const,
+    window: { kind: 'as-of' as const, asOf: 1, timezone: 'UTC' },
+    comparisonWindow: null,
+    granularity: null,
+    groups: [
+      { currency: null, value, previous: null, series: null, breakdown: null },
+    ],
+    computedAt: 1,
+    dataAsOf: 1,
+  })
+  const metrics = Promise.resolve({
+    byKey: {
+      'issues-in-progress': metric('issues-in-progress', '4'),
+      'issues-overdue': metric('issues-overdue', '2'),
+    },
+    error: null,
+  })
+
+  it('shows counts equal to the section totals', async () => {
+    const items = [issue()]
+    render(
+      await MyWorkHeadline({
+        myWork: loaded(
+          myWork({
+            assigned: { items, totalCount: 73, hasMore: true },
+            agentWork: {
+              items: [agentIssue('running')],
+              totalCount: 9,
+              hasMore: true,
+            },
+          })
+        ),
+        metrics,
+      })
+    )
+    expect(screen.getByRole('region', { name: 'Assigned' })).toHaveTextContent(
+      '73'
+    )
+    expect(
+      screen.getByRole('region', { name: 'Agents working' })
+    ).toHaveTextContent('9')
+    expect(
+      screen.getByRole('region', { name: 'In progress' })
+    ).toHaveTextContent('4')
+    expect(screen.getByRole('region', { name: 'Overdue' })).toHaveTextContent(
+      '2'
+    )
+  })
+
+  it('shows unavailable states instead of zero when data failed', async () => {
+    render(
+      await MyWorkHeadline({
+        myWork: loaded(
+          myWork({
+            sectionErrors: {
+              assigned: { code: 'x', message: 'Assigned failed' },
+            },
+          })
+        ),
+        metrics: Promise.resolve({
+          byKey: {},
+          error: 'Metrics could not be loaded',
+        }),
+      })
+    )
+    expect(screen.getByRole('region', { name: 'Assigned' })).toHaveTextContent(
+      'Assigned failed'
+    )
+    expect(screen.getByRole('region', { name: 'Overdue' })).toHaveTextContent(
+      'Metrics could not be loaded'
+    )
+  })
+})
+
+describe('MyWorkNextIssues', () => {
+  it('states that there is nothing to resolve', async () => {
+    render(
+      await MyWorkNextIssues({
+        suggestions: Promise.resolve({
+          status: 'ok',
+          suggestions: [],
+          cycles: [],
+        }),
+      })
+    )
+
+    expect(screen.getByText('No dependencies to resolve.')).toBeInTheDocument()
   })
 })

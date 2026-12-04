@@ -43,10 +43,13 @@ beforeEach(() => {
 })
 
 describe('metric runners', () => {
-  it('has a runner for every registered metric and no others', () =>
+  it('has a runner for every organization metric and no others', () =>
     expect(Object.keys(metricRunners).sort()).toEqual(
       projectsMetricRegistry
         .list()
+        .filter((definition) =>
+          definition.scopes.some((scope) => scope !== 'platform')
+        )
         .map((definition) => definition.key)
         .sort()
     ))

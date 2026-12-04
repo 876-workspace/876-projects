@@ -4,7 +4,8 @@ import { Markdown } from '@/components/ui/components/markdown'
 import type { ReactNode } from 'react'
 import { GOAL_LOWER } from '@/lib/goal-term'
 import { IssueSubIssues } from './issue-sub-issues'
-import { Section, SectionHeader } from '@/components/patterns/section'
+import { SubIssueProgress } from './sub-issue-progress'
+import { InsightTile, InsightZeroSummary } from '@/design-system/insights'
 import { Card, CardContent } from '@/design-system/data/card'
 
 /**
@@ -26,61 +27,34 @@ export function IssueOverview({
 }) {
   const goalWord = GOAL_LOWER
   const isContainer = (issue.type?.hierarchyLevel ?? 0) > 1
-  const completed = subIssues.filter(
-    (subIssue) => subIssue.state?.category === 'completed'
-  ).length
-  const active = subIssues.filter(
-    (subIssue) => subIssue.state?.category === 'in-progress'
-  ).length
   const blocked = subIssues.filter((subIssue) => subIssue.blocked).length
 
   return (
     <div className="space-y-5">
       {isContainer ? (
-        <Section aria-label="Container work summary" className="min-w-0">
-          <SectionHeader
-            title="Progress"
-            detail={
-              subIssues.length
-                ? `${completed} / ${subIssues.length} complete · ${Math.round((completed / subIssues.length) * 100)}%`
-                : 'No child work yet'
-            }
-          />
-          <Card>
-            <CardContent>
-              {subIssues.length ? (
-                <div
-                  role="progressbar"
-                  aria-label="Child work completed"
-                  aria-valuemin={0}
-                  aria-valuemax={subIssues.length}
-                  aria-valuenow={completed}
-                  className="bg-filled mt-2 h-1.5 overflow-hidden rounded-full"
-                >
-                  <div
-                    className="bg-good h-full rounded-full"
-                    style={{
-                      width: `${(completed / subIssues.length) * 100}%`,
-                    }}
-                  />
-                </div>
-              ) : null}
-              <ul className="text-fg-muted text-caption mt-3 flex flex-wrap gap-x-4 gap-y-1">
-                <li className="text-good">{completed} done</li>
-                <li className="text-info">{active} active</li>
+        <section aria-label="Container work summary" className="min-w-0">
+          <InsightTile title="Progress" state={{ kind: 'ready' }}>
+            {subIssues.length ? (
+              <>
+                <SubIssueProgress
+                  label="Child work completed"
+                  subIssues={subIssues}
+                />
                 {blocked ? (
-                  <li className="text-warn">{blocked} blocked</li>
+                  <p className="text-warn text-caption">{blocked} blocked</p>
                 ) : null}
-              </ul>
-              <IssueSubIssues
-                issue={issue}
-                subIssues={subIssues}
-                goalWord={goalWord}
-                canEdit={canEdit}
-              />
-            </CardContent>
-          </Card>
-        </Section>
+              </>
+            ) : (
+              <InsightZeroSummary>No child work yet</InsightZeroSummary>
+            )}
+            <IssueSubIssues
+              issue={issue}
+              subIssues={subIssues}
+              goalWord={goalWord}
+              canEdit={canEdit}
+            />
+          </InsightTile>
+        </section>
       ) : null}
       {issue.summary ? (
         <p className="text-fg text-small max-w-[78ch] leading-6">

@@ -134,7 +134,11 @@ import {
 import { createPortalRouter } from '../modules/portal/portal.routes.js'
 import { requireContactPortalAccess } from '../modules/portal/portal-auth.js'
 import { createHomeDashboardRouter } from '../modules/home-dashboard/index.js'
-import { createStatisticsRouter } from '../modules/statistics/index.js'
+import {
+  createPlatformStatisticsRouter,
+  createStatisticsRouter,
+} from '../modules/statistics/index.js'
+import { createSuggestionsRouter } from '../modules/suggestions/index.js'
 import { createTeamsRouter } from '../modules/teams/index.js'
 import { createLinearCompatRouter } from '../modules/linear-compat/index.js'
 import type { TeamEntitlementResolver } from '@876/projects/providers'
@@ -162,6 +166,7 @@ export function buildRoutes(
   router.use(createLocalAuthRouter())
   router.use(createAuthMethodsRouter())
   router.use(createServiceTokenRouter())
+  router.use('/v1/platform', createPlatformStatisticsRouter())
   router.use('/v1/host', createHostServicesRouter())
   router.use(
     '/v1/organizations/:organizationId/teams',
@@ -229,6 +234,7 @@ export function buildRoutes(
   )
   router.use('/v1/organizations/:organizationId', createHomeDashboardRouter())
   router.use('/v1/organizations/:organizationId', createStatisticsRouter())
+  router.use('/v1/organizations/:organizationId', createSuggestionsRouter())
   router.use('/v1/organizations/:organizationId', createHarnessSessionRouter())
   router.use('/v1/organizations/:organizationId', createAgentSessionRouter())
   router.use('/v1/organizations/:organizationId', createAgentCaptureRouter())

@@ -43,7 +43,11 @@ export type StatisticsAccess = {
   permissions: readonly string[] | null
 }
 
-function unavailable(key: string, code: string, message: string): MetricResult {
+export function unavailable(
+  key: string,
+  code: string,
+  message: string
+): MetricResult {
   return {
     object: 'metric-result',
     status: 'unavailable',
@@ -52,7 +56,7 @@ function unavailable(key: string, code: string, message: string): MetricResult {
   }
 }
 
-function invalid(key: string, message: string): MetricResult {
+export function invalid(key: string, message: string): MetricResult {
   return unavailable(key, 'metrics/invalid-request', message)
 }
 
@@ -63,13 +67,16 @@ export function listDefinitions(
   return projectsMetricRegistry
     .list()
     .filter((definition) =>
+      definition.scopes.some((scope) => scope !== 'platform')
+    )
+    .filter((definition) =>
       (definition.requires?.modules ?? []).every((module) =>
         modules.includes(module)
       )
     )
 }
 
-type Windows = {
+export type Windows = {
   period: ReportPeriod | null
   comparison: ReportPeriod | null
   resultWindow: MetricResultWindow
@@ -80,7 +87,7 @@ type Windows = {
 }
 
 /** Resolves the request's windows, or explains why they are invalid. */
-function resolveWindows(
+export function resolveWindows(
   definition: MetricDefinition,
   request: MetricRequest,
   timezone: string,
@@ -185,17 +192,25 @@ function mergeGroup(
     previous: previous ? String(previous.value) : null,
     series:
       spine && current.series
-        ? spine.map((bucket, index) => ({
-            start: bucket.start,
-            end: bucket.end,
-            value: String(current.series![index] ?? 0),
-            // A running window is compared over its elapsed span only, so
-            // later buckets have no previous value rather than a zero.
-            previous:
-              previous?.series?.[index] === undefined
-                ? null
-                : String(previous.series[index]),
-          }))
+        ? spine.flatMap((bucket, index) => {
+            const value = current.series![index]
+            // A bucket the calculation leaves out is omitted, never shown as zero.
+            if (value === null) return []
+            const before = previous?.series?.[index]
+            return [
+              {
+                start: bucket.start,
+                end: bucket.end,
+                value: String(value ?? 0),
+                // A running window is compared over its elapsed span only, so
+                // later buckets have no previous value rather than a zero.
+                previous:
+                  before === undefined || before === null
+                    ? null
+                    : String(before),
+              },
+            ]
+          })
         : null,
     breakdown: request.breakdown
       ? (current.breakdown ?? []).map((row) => ({
@@ -281,6 +296,10 @@ async function queryOne(
             spine: windows.comparisonSpine,
             // A comparison only describes the same total, never a breakdown.
             breakdown: null,
+          }).catch((error: unknown) => {
+            // A comparison period with nothing to measure or no history has no previous value.
+            if (error instanceof MetricUnavailableError) return null
+            throw error
           })
         : Promise.resolve(null),
     ])

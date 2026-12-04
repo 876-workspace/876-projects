@@ -1,4 +1,10 @@
 import {
+  comparisonModeSchema,
+  granularitySchema,
+  metricScopeSchema,
+  metricWindowSchema,
+} from '@876/projects/metrics'
+import {
   planContentPatchSchema,
   planDryRunSchema,
   briefKindSchema,
@@ -466,7 +472,9 @@ export const issuesListSchema = z
     limit: boundedLimit(100, 25, 'issues'),
     startingAfter: trimmedString
       .optional()
-      .describe('Issue ID cursor from a previous page; returns issues after it.'),
+      .describe(
+        'Issue ID cursor from a previous page; returns issues after it.'
+      ),
   })
   .strict()
 
@@ -857,6 +865,22 @@ export const capturePromoteSchema = z
   .strict()
 
 export const workItemTypesListSchema = z.object({}).strict()
+
+export const metricListSchema = z.object({}).strict()
+
+export const metricGetSchema = z
+  .object({
+    // TODO(guidance): Parameter description for metric.get keys (passed as refs, at most 12).
+    keys: z.array(z.string().trim().min(1)).min(1).max(12),
+    // TODO(guidance): Parameter description for metric.get scope (organization, or a type with an id).
+    scope: metricScopeSchema,
+    // TODO(guidance): Parameter description for metric.get window (applies to every key).
+    window: metricWindowSchema.optional(),
+    compare: comparisonModeSchema.optional(),
+    granularity: z.union([granularitySchema, z.literal('auto')]).optional(),
+    breakdown: z.string().trim().min(1).optional(),
+  })
+  .strict()
 
 export const workflowStatesListSchema = z
   .object({
@@ -2915,8 +2939,12 @@ const decisionPlanField = trimmedString
   .optional()
   .describe('Plan id or key, required when decision is a number such as D04.')
 
-const decisionProjectField = trimmedString.optional().describe('Project id or key.')
-const decisionLookupField = deliveryRunRef('Decision ID, PROJ#0010 or 0010 within the project.')
+const decisionProjectField = trimmedString
+  .optional()
+  .describe('Project id or key.')
+const decisionLookupField = deliveryRunRef(
+  'Decision ID, PROJ#0010 or 0010 within the project.'
+)
 
 export const decisionsListSchema = z
   .object({

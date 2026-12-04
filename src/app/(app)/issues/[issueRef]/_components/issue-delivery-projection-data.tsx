@@ -69,14 +69,15 @@ function evidenceParts(projection: IssueDeliveryProjection) {
 export async function IssueDeliveryProjectionData({
   orgId,
   issueRef,
+  request,
 }: {
   orgId: string
   issueRef: string
+  /** A read already started by the page, so it is not made twice. */
+  request?: ReturnType<typeof projects.delivery.issueProjection.forIssue>
 }) {
-  const result = await projects.delivery.issueProjection.forIssue(
-    orgId,
-    issueRef
-  )
+  const result = await (request ??
+    projects.delivery.issueProjection.forIssue(orgId, issueRef))
   if (result.error?.code === 'projects/delivery-disabled') return null
   if (result.error)
     return (

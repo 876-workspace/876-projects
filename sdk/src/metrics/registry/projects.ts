@@ -55,7 +55,7 @@ export const projectsActive = defineMetric({
   key: 'projects-active',
   name: 'Active Projects',
   description: 'How many Projects are planned or under way.',
-  scopes: ['organization', 'team'],
+  scopes: ['organization', 'team', 'platform'],
   dimensions: [{ key: 'status', label: 'Status' }],
   direction: 'neutral',
   inclusion:

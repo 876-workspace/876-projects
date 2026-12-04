@@ -42,6 +42,7 @@ const ISSUE_SKELETON_COLUMNS: DataTableSkeletonColumn[] = [
 
 const ISSUE_STATUS_VIEWS = [
   { value: 'active', label: 'Active issues' },
+  { value: 'started', label: 'In progress issues' },
   { value: 'completed', label: 'Completed issues' },
   { value: 'canceled', label: 'Canceled issues' },
   { value: 'all', label: 'All issues' },

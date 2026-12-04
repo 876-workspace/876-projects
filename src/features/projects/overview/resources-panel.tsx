@@ -9,6 +9,15 @@ import { projectOverviewClient } from './project-client.js'
 import { Button } from '@/design-system/primitives/button'
 import { Input } from '@/design-system/forms/input'
 import { NativeSelect } from '@/design-system/forms/native-select'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/design-system/overlays/dialog'
+import { Tabs } from '@base-ui/react/tabs'
 
 function targetHref(pin: ResourcePin): string | null {
   if (pin.url) return pin.url
@@ -167,94 +176,132 @@ export function ResourcesPanel({
         </ul>
       )}
       {canEdit ? (
-        <div className="flex flex-col gap-3 pt-1">
-          <form
-            className="flex flex-wrap items-end gap-2"
-            onSubmit={async (event) => {
-              event.preventDefault()
-              if (
-                await run(() =>
-                  projectOverviewClient.pinLink(
-                    projectId,
-                    url.trim(),
-                    title.trim() || undefined
-                  )
-                )
-              ) {
-                setUrl('')
-                setTitle('')
-              }
-            }}
+        <Dialog>
+          <DialogTrigger
+            render={<Button size="sm" variant="secondary" className="w-fit" />}
           >
-            <label className="text-caption flex min-w-0 flex-1 flex-col gap-1">
-              Link URL
-              <Input
-                type="url"
-                required
-                value={url}
-                placeholder="https://"
-                onChange={(event) => setUrl(event.target.value)}
-                className="max-sm:min-h-11"
-              />
-            </label>
-            <label className="text-caption flex min-w-0 flex-col gap-1">
-              Title (optional)
-              <Input
-                value={title}
-                onChange={(event) => setTitle(event.target.value)}
-                className="max-sm:min-h-11"
-              />
-            </label>
-            <Button type="submit" size="sm" className="max-sm:min-h-11">
-              Pin link
-            </Button>
-          </form>
-          <form
-            className="flex flex-wrap items-end gap-2"
-            onSubmit={async (event) => {
-              event.preventDefault()
-              if (
-                await run(() =>
-                  projectOverviewClient.pinRecord(
-                    projectId,
-                    targetType,
-                    targetId.trim()
-                  )
-                )
-              )
-                setTargetId('')
-            }}
-          >
-            <label className="text-caption flex flex-col gap-1">
-              Record type
-              <NativeSelect
-                value={targetType}
-                onChange={(event) =>
-                  setTargetType(event.target.value as typeof targetType)
-                }
-                className="max-sm:min-h-11"
-              >
-                <option value="issue">Issue</option>
-                <option value="goal">Goal</option>
-                <option value="project">Project</option>
-                <option value="plan">Plan</option>
-                <option value="software-entity">Software entity</option>
-              </NativeSelect>
-            </label>
-            <label className="text-caption flex min-w-0 flex-1 flex-col gap-1">
-              Record ID
-              <Input
-                required
-                value={targetId}
-                onChange={(event) => setTargetId(event.target.value)}
-                className="max-sm:min-h-11"
-              />
-            </label>
-            <Button type="submit" size="sm" className="max-sm:min-h-11">
-              Pin record
-            </Button>
-          </form>
-        </div>
+            Add resource
+          </DialogTrigger>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Add resource</DialogTitle>
+              <DialogDescription>
+                Pin a link or a Projects record.
+              </DialogDescription>
+            </DialogHeader>
+            {error ? (
+              <p role="alert" className="text-bad text-caption">
+                {error}
+              </p>
+            ) : null}
+            <Tabs.Root defaultValue="link" className="flex flex-col gap-3">
+              <Tabs.List className="border-line flex gap-2 border-b">
+                <Tabs.Tab
+                  value="link"
+                  className="text-small min-h-11 px-2 data-active:font-semibold data-active:underline"
+                >
+                  Link
+                </Tabs.Tab>
+                <Tabs.Tab
+                  value="record"
+                  className="text-small min-h-11 px-2 data-active:font-semibold data-active:underline"
+                >
+                  Projects record
+                </Tabs.Tab>
+              </Tabs.List>
+              <Tabs.Panel value="link">
+                <form
+                  className="flex flex-wrap items-end gap-2"
+                  onSubmit={async (event) => {
+                    event.preventDefault()
+                    if (
+                      await run(() =>
+                        projectOverviewClient.pinLink(
+                          projectId,
+                          url.trim(),
+                          title.trim() || undefined
+                        )
+                      )
+                    ) {
+                      setUrl('')
+                      setTitle('')
+                    }
+                  }}
+                >
+                  <label className="text-caption flex min-w-0 flex-1 flex-col gap-1">
+                    Link URL
+                    <Input
+                      type="url"
+                      required
+                      value={url}
+                      placeholder="https://"
+                      onChange={(event) => setUrl(event.target.value)}
+                      className="max-sm:min-h-11"
+                    />
+                  </label>
+                  <label className="text-caption flex min-w-0 flex-col gap-1">
+                    Title (optional)
+                    <Input
+                      value={title}
+                      onChange={(event) => setTitle(event.target.value)}
+                      className="max-sm:min-h-11"
+                    />
+                  </label>
+                  <Button type="submit" size="sm" className="max-sm:min-h-11">
+                    Pin link
+                  </Button>
+                </form>
+              </Tabs.Panel>
+              <Tabs.Panel value="record">
+                <form
+                  className="flex flex-wrap items-end gap-2"
+                  onSubmit={async (event) => {
+                    event.preventDefault()
+                    if (
+                      await run(() =>
+                        projectOverviewClient.pinRecord(
+                          projectId,
+                          targetType,
+                          targetId.trim()
+                        )
+                      )
+                    )
+                      setTargetId('')
+                  }}
+                >
+                  <label className="text-caption flex flex-col gap-1">
+                    Record type
+                    <NativeSelect
+                      value={targetType}
+                      onChange={(event) =>
+                        setTargetType(event.target.value as typeof targetType)
+                      }
+                      className="max-sm:min-h-11"
+                    >
+                      <option value="issue">Issue</option>
+                      <option value="goal">Goal</option>
+                      <option value="project">Project</option>
+                      <option value="plan">Plan</option>
+                      <option value="software-entity">Software entity</option>
+                    </NativeSelect>
+                  </label>
+                  <label className="text-caption flex min-w-0 flex-1 flex-col gap-1">
+                    Record ID
+                    <Input
+                      required
+                      value={targetId}
+                      onChange={(event) => setTargetId(event.target.value)}
+                      className="max-sm:min-h-11"
+                    />
+                  </label>
+                  <Button type="submit" size="sm" className="max-sm:min-h-11">
+                    Pin record
+                  </Button>
+                </form>
+              </Tabs.Panel>
+            </Tabs.Root>
+          </DialogContent>
+        </Dialog>
       ) : null}
       {error ? (
         <p role="alert" className="text-bad text-caption">

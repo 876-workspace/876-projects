@@ -184,7 +184,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       const rows = await retrieveAiRetries(tenantId, query)
       expect(rows[0]).toMatchObject({
         executions: 3,
-        retryExecutions: 1,
+        retries: 1,
         failed: 1,
         quotaExhausted: 0,
         killed: 0,

@@ -23,7 +23,7 @@ vi.mock('@/features/delivery/components/report-library-data', () => ({
 vi.mock('@/features/delivery/components/report-library-filters', () => ({
   ReportLibraryFilters: () => (
     <div>
-      <h1>Run reports</h1>
+      <h1>Execution reports</h1>
       <div>Filters</div>
     </div>
   ),
@@ -55,7 +55,7 @@ describe('Delivery Report route', () => {
       })
     )
     expect(
-      screen.getByRole('heading', { name: 'Run reports' })
+      screen.getByRole('heading', { name: 'Execution reports' })
     ).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Reports' })).toHaveAttribute(
       'href',

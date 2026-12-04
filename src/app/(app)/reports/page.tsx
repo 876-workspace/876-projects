@@ -1,103 +1,33 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 
-import { HealthReportData } from '@/features/reports/components/health-report-data'
-import { ReportLinks } from '@/features/reports/components/report-links'
-import { CsvExportLink } from '@/features/reports/components/csv-export-link'
-import { ReportPeriodNav } from '@/features/reports/components/report-period-nav'
-import { WorkReportData } from '@/features/reports/components/work-report-data'
-import { csvExportHref } from '@/features/reports/report-query'
+import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { Page } from '@/design-system/layout/page'
+import { ReportsCenterData } from '@/features/reports/center/reports-center-data'
+import { ReportViewerSkeleton } from '@/features/reports/viewer/report-viewer-skeleton'
 import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
-import { resolvePeriod } from '@/lib/period'
-import {
-  DataTableSkeleton,
-  type DataTableSkeletonColumn,
-} from '@/design-system/data/data-table-skeleton'
-import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
-import { Page } from '@/design-system/layout/page'
 
 export const metadata: Metadata = { title: 'Reports' }
 
-const HEALTH_SKELETON_COLUMNS: DataTableSkeletonColumn[] = [
-  { label: 'Project' },
-  { label: 'Health', cell: 'badge' },
-  { label: 'Progress' },
-  { label: 'Overdue' },
-  { label: 'Budget used' },
-]
-
-const WORK_SKELETON_COLUMNS: DataTableSkeletonColumn[] = [
-  { label: 'Project' },
-  { label: 'Completed' },
-  { label: 'Overdue' },
-]
-
-type Props = {
-  searchParams: Promise<{ from?: string; to?: string }>
-}
-
-export default async function ReportsPage({ searchParams }: Props) {
-  await requireAppAccess({ module: 'reports', permission: 'projects.view' })
+export default async function ReportsPage() {
+  const access = await requireAppAccess({
+    module: 'reports',
+    permission: 'projects.view',
+  })
   const { orgId, userId } = await requireProjectsContext()
-  const period = resolvePeriod(await searchParams)
 
   return (
     <Page>
       <ResourceToolbar
         title="Reports"
-        description="Project health and work analytics for the selected period."
-        controls={
-          <>
-            <ReportPeriodNav
-              basePath="/reports"
-              from={period.from}
-              to={period.to}
-            />
-            <CsvExportLink
-              href={csvExportHref('work', { period })}
-              download="work-report.csv"
-              label="Export"
-            />
-          </>
-        }
+        description="Every analytical report, grouped by category."
       />
-
-      <div className="flex flex-col gap-5">
-        <ReportLinks current={null} period={period} />
-
-        <Suspense
-          fallback={<DataTableSkeleton columns={HEALTH_SKELETON_COLUMNS} />}
-        >
-          <HealthReportData
-            orgId={orgId}
-            userId={userId}
-            projectHrefBase="/projects"
-            exportHref={csvExportHref('health')}
-          />
-        </Suspense>
-
-        <section aria-labelledby="reports-work" className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 id="reports-work" className="text-fg text-heading font-medium">
-              Work in this period
-            </h2>
-            <CsvExportLink
-              href={csvExportHref('work', { period })}
-              download="work-report.csv"
-            />
-          </div>
-          <Suspense
-            fallback={
-              <DataTableSkeleton columns={WORK_SKELETON_COLUMNS} rows={4} />
-            }
-          >
-            <WorkReportData orgId={orgId} userId={userId} period={period} />
-          </Suspense>
-        </section>
-      </div>
+      <Suspense fallback={<ReportViewerSkeleton />}>
+        <ReportsCenterData orgId={orgId} userId={userId} access={access} />
+      </Suspense>
     </Page>
   )
 }

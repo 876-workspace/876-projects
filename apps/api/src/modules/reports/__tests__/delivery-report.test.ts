@@ -5,7 +5,6 @@ const { tenantsMock, repositoryMock } = vi.hoisted(() => ({
   repositoryMock: {
     retrieveReportProject: vi.fn(),
     retrieveReportReleaseUnit: vi.fn(),
-    listReportProjects: vi.fn(),
     listDeliveryDeployments: vi.fn(),
     listDeliveryChangeEntriesWithMergeTimes: vi.fn(),
     listDeliveryRegressionBugs: vi.fn(),
@@ -15,7 +14,7 @@ const { tenantsMock, repositoryMock } = vi.hoisted(() => ({
 vi.mock('../../tenants/index.js', () => tenantsMock)
 vi.mock('../reports.repository.js', () => repositoryMock)
 
-import { getDeliveryReport } from '../delivery-report.service.js'
+import { loadDeliveryMetrics } from '../delivery-report.service.js'
 
 const DAY = 86_400
 const FROM = 1_700_000_000
@@ -28,9 +27,6 @@ describe('delivery-report service', () => {
       id: 'ten_1',
       organizationId: 'org_1',
     })
-    repositoryMock.listReportProjects.mockResolvedValue([
-      { id: 'prj_1', tenantId: 'ten_1', name: 'Web', key: 'WEB', archivedAt: null },
-    ])
     repositoryMock.retrieveReportProject.mockResolvedValue({
       id: 'prj_1',
       tenantId: 'ten_1',
@@ -159,12 +155,10 @@ describe('delivery-report service', () => {
       },
     ])
 
-    const result = await getDeliveryReport('org_1', { from: FROM, to: TO })
+    const result = await loadDeliveryMetrics('ten_1', { from: FROM, to: TO })
 
     expect(result.error).toBeNull()
     expect(result.data).toEqual({
-      object: 'projects.delivery-report',
-      period: { from: FROM, to: TO },
       // 3 succeeded / 2 weeks = 1.5
       deploymentFrequency: { value: 1.5, sampleSize: 3, reason: null },
       // median([3600, 7200, 14400]) = 7200
@@ -221,7 +215,7 @@ describe('delivery-report service', () => {
       },
     ])
 
-    const result = await getDeliveryReport('org_1', { from: FROM, to: TO })
+    const result = await loadDeliveryMetrics('ten_1', { from: FROM, to: TO })
 
     expect(result.error).toBeNull()
     expect(result.data?.changeFailureRate).toEqual({
@@ -255,7 +249,7 @@ describe('delivery-report service', () => {
       },
     ])
 
-    const result = await getDeliveryReport('org_1', { from: FROM, to: TO })
+    const result = await loadDeliveryMetrics('ten_1', { from: FROM, to: TO })
 
     expect(result.error).toBeNull()
     expect(result.data).toMatchObject({
@@ -283,7 +277,7 @@ describe('delivery-report service', () => {
   })
 
   it('resolves projectId and unit filters and passes them to repository', async () => {
-    const result = await getDeliveryReport('org_1', {
+    const result = await loadDeliveryMetrics('ten_1', {
       from: FROM,
       to: TO,
       projectId: 'WEB',
@@ -301,17 +295,20 @@ describe('delivery-report service', () => {
       '@876/web',
       'prj_1'
     )
-    expect(repositoryMock.listDeliveryDeployments).toHaveBeenCalledWith('ten_1', {
-      projectId: 'prj_1',
-      releaseUnitId: 'unit_1',
-      readableProjectIds: undefined,
-    })
+    expect(repositoryMock.listDeliveryDeployments).toHaveBeenCalledWith(
+      'ten_1',
+      {
+        projectId: 'prj_1',
+        releaseUnitId: 'unit_1',
+        readableProjectIds: undefined,
+      }
+    )
   })
 
   it('returns not found error when unit filter does not exist', async () => {
     repositoryMock.retrieveReportReleaseUnit.mockResolvedValue(null)
 
-    const result = await getDeliveryReport('org_1', {
+    const result = await loadDeliveryMetrics('ten_1', {
       from: FROM,
       to: TO,
       unit: 'missing-unit',

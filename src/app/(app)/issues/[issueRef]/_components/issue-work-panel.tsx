@@ -7,6 +7,7 @@ import { useState } from 'react'
 import { RailSection } from '@/components/patterns/rail-section'
 import { IssueRefRow } from '@/features/projects/components/issue-ref-row'
 import { GOAL_LOWER, GOAL_SINGULAR } from '@/lib/goal-term'
+import { SubIssueProgress } from './sub-issue-progress'
 
 export function IssueWorkPanel({
   issue,
@@ -67,20 +68,10 @@ export function IssueWorkPanel({
         </dl>
         {subIssues.length && !isContainer ? (
           <>
-            <div
-              role="progressbar"
-              aria-label="Sub-items completed"
-              aria-valuemin={0}
-              aria-valuemax={subIssues.length}
-              aria-valuenow={completed}
-              className="bg-filled h-1.5 overflow-hidden rounded-full"
-            >
-              <div
-                className="bg-good h-full rounded-full"
-                style={{ width: `${(completed / subIssues.length) * 100}%` }}
-              />
-            </div>
-            <p className="text-fg-muted text-xs">{summary}</p>
+            <SubIssueProgress
+              label="Sub-items completed"
+              subIssues={subIssues}
+            />
             <div className="space-y-0.5">
               {visibleSubIssues.map((subIssue) => (
                 <IssueRefRow

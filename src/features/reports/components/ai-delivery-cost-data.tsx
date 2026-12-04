@@ -15,10 +15,7 @@ import {
   previousPeriodOf,
   toUsageSummaryRange,
 } from '../dashboard-metrics'
-import {
-  DashboardKpiStrip,
-  type DashboardKpiItem,
-} from './dashboard-kpi-strip'
+import { DashboardKpiStrip, type DashboardKpiItem } from './dashboard-kpi-strip'
 import {
   TabbedRankedListTile,
   type RankedListTab,
@@ -90,7 +87,8 @@ function summarizeGroups(groups: readonly UsageSummaryGroup[]) {
   let hasPriced = false
 
   for (const group of groups) {
-    input += group.inputTokens + group.cachedInputTokens + group.cacheWriteTokens
+    input +=
+      group.inputTokens + group.cachedInputTokens + group.cacheWriteTokens
     output += group.outputTokens + group.reasoningTokens
     total += groupTokens(group)
     unpriced += group.unpricedObservations

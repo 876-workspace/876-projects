@@ -51,10 +51,7 @@ import {
   buildCountRankedMetric,
   buildTrendMetric,
 } from '../dashboard-metrics'
-import {
-  DashboardKpiStrip,
-  type DashboardKpiItem,
-} from './dashboard-kpi-strip'
+import { DashboardKpiStrip, type DashboardKpiItem } from './dashboard-kpi-strip'
 import { TabbedRankedListTile } from './tabbed-ranked-list-tile'
 import { TabbedTrendTile } from './tabbed-trend-tile'
 
@@ -183,7 +180,6 @@ export function DeployedReportView({
   title,
   description,
   periodNav,
-  subnav,
 }: {
   items: CurrentDeployments['items']
   projectNames?: Record<string, string>
@@ -198,7 +194,6 @@ export function DeployedReportView({
   title?: string
   description?: string
   periodNav?: ReactNode
-  subnav?: ReactNode
 }) {
   const [tab, setTab] = useState<'current' | 'shipped'>('current')
   const [editionFilter, setEditionFilter] = useState<string>('all')
@@ -264,7 +259,10 @@ export function DeployedReportView({
     const timestamps = items.map(
       (item) => item.deployment.finishedAt ?? item.deployment.startedAt
     )
-    const { granularity, buckets } = bucketTimestampsByPeriod(timestamps, period)
+    const { granularity, buckets } = bucketTimestampsByPeriod(
+      timestamps,
+      period
+    )
     const trend = buildTrendMetric({
       key: 'deployments-timeline',
       unit: 'count',
@@ -553,7 +551,6 @@ export function DeployedReportView({
       )}
 
       <div className="space-y-5">
-        {subnav}
         {freeze ? (
           <Callout tone="warning" role="status">
             {formatFreezeBanner(freeze)}

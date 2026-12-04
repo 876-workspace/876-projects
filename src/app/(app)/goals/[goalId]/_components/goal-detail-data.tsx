@@ -2,13 +2,16 @@ import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 
 import { GoalDetailView } from '@/app/(app)/goals/[goalId]/_components/goal-detail'
+import { goalMetricQuery } from '@/app/(app)/goals/[goalId]/_components/goal-insights'
 import { ClientVisibleToggle } from '@/features/collaboration/components/client-visible-toggle'
 import { FollowData } from '@/features/collaboration/components/follow-data'
 import { PlansData } from '@/features/collaboration/components/plans-data'
 import { AttachmentsData } from '@/features/projects/components/attachments-data'
 import { GoalComments } from '@/features/projects/components/goal-comments'
 import { GoalCustomFieldsForm } from '@/features/projects/components/goal-custom-fields-form'
+import { loadHeadlineMetrics } from '@/features/projects/load-headline-metrics'
 import { loadMemberLabels } from '@/features/projects/member-labels'
+import { loadNextIssues } from '@/features/projects/load-next-issues'
 import { projects } from '@/lib/clients/projects'
 import { GOAL_LOWER } from '@/lib/goal-term'
 import { getGoalVisibility, listGoalCommentVisibility } from '@/lib/visibility'
@@ -62,6 +65,9 @@ export async function GoalDetailData({
     members,
     goalVisible,
     commentVisibility,
+    metrics,
+    projectGoals,
+    nextIssues,
   ] = await Promise.all([
     projects.projects.retrieve(orgId, goal.projectId),
     projects.goals.comments.list(orgId, goal.id),
@@ -73,7 +79,20 @@ export async function GoalDetailData({
     canEdit
       ? listGoalCommentVisibility(orgId, goal.id)
       : Promise.resolve({} as Readonly<Record<string, boolean>>),
+    loadHeadlineMetrics(orgId, goalMetricQuery(goal.id)),
+    // Child target dates are not in the summary. A failure only drops that check.
+    summary?.childGoals.length
+      ? projects.goals.list(orgId, goal.projectId)
+      : Promise.resolve(null),
+    loadNextIssues(orgId, { scope: 'goal', id: goal.id }),
   ])
+  const childIds = new Set(summary?.childGoals.map((child) => child.id))
+  const foundChildren = (projectGoals?.data?.data ?? []).filter((item) =>
+    childIds.has(item.id)
+  )
+  // A child that could not be read is unchecked, never reported as on track.
+  const childGoalRecords =
+    summary && foundChildren.length === childIds.size ? foundChildren : null
 
   const enrichmentError =
     projectResult.error ??
@@ -99,13 +118,16 @@ export async function GoalDetailData({
 
       <GoalDetailView
         goal={goal}
-
         previewIssue={previewResult?.data ?? null}
         projectName={project?.name ?? goal.projectId}
         projectKey={project?.key ?? 'PROJECT'}
         summary={summary}
         issues={workspaceResult.data.issues.items}
         planning={planning}
+        metrics={metrics}
+        nextIssues={nextIssues}
+        childGoalRecords={childGoalRecords}
+        now={Math.floor(Date.now() / 1000)}
         events={events.data?.data ?? []}
         fields={fields.data?.data ?? []}
         fieldValues={values.data?.data ?? []}

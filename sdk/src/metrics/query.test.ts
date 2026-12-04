@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest'
 
 import { defineMetric } from './definition.js'
 import { flow } from './definition.test.js'
-import { metricQuerySchema, validateMetricRequest } from './query.js'
+import {
+  metricQuerySchema,
+  platformMetricQuerySchema,
+  validateMetricRequest,
+} from './query.js'
 
 const flowMetric = defineMetric(flow)
 const snapshotMetric = defineMetric({
@@ -141,5 +145,50 @@ describe('metricQuerySchema', () => {
     expect(
       metricQuerySchema.safeParse({ ...base, timezone: 'Not/AZone' }).success
     ).toBe(false)
+  })
+})
+
+describe('platformMetricQuerySchema', () => {
+  const base = {
+    scope: { type: 'platform' },
+    metrics: [{ key: 'users-active' }],
+  }
+
+  it('accepts a platform scope with plain period requests', () => {
+    expect(platformMetricQuerySchema.safeParse(base).success).toBe(true)
+    expect(
+      platformMetricQuerySchema.safeParse({
+        ...base,
+        timezone: 'UTC',
+        metrics: [
+          {
+            key: 'users-active',
+            window: { kind: 'period', period: 'last-7-days' },
+            compare: 'previous-period',
+          },
+        ],
+      }).success
+    ).toBe(true)
+  })
+
+  it.each([
+    ['a breakdown', { key: 'users-active', breakdown: 'organization' }],
+    ['a filter', { key: 'users-active', filters: { a: 'b' } }],
+    ['a series', { key: 'users-active', granularity: 'day' }],
+  ])('refuses %s', (_name, metric) => {
+    expect(
+      platformMetricQuerySchema.safeParse({ ...base, metrics: [metric] })
+        .success
+    ).toBe(false)
+  })
+
+  it('refuses any other scope, and the organization query refuses platform', () => {
+    expect(
+      platformMetricQuerySchema.safeParse({
+        ...base,
+        scope: { type: 'organization' },
+      }).success
+    ).toBe(false)
+    expect(metricQuerySchema.safeParse(base).success).toBe(false)
   })
 })

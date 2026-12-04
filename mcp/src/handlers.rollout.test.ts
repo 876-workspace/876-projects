@@ -129,77 +129,32 @@ const mockTimeSummary = {
   },
 }
 
-const mockWorkReport = {
-  object: 'projects.work-report' as const,
-  period: { from: 1788400000, to: 1789000000 },
-  byState: [{ key: 'todo', label: 'To do', count: 2 }],
-  byType: [{ key: 'task', label: 'Task', count: 2 }],
-  byAssignee: [{ key: 'usr_1', label: 'User 1', count: 1 }],
-  overdue: 1,
-  total: 2,
+type Cells = Record<string, string | number | boolean | null>
+
+/** A run result holding the given rows, as the report endpoint answers. */
+function reportResult(key: string, rows: Cells[]) {
+  return {
+    object: 'report-result' as const,
+    report: { key, name: key, generatedAt: 1789000000 },
+    context: {
+      scope: { type: 'organization' as const },
+      timezone: 'UTC',
+      period: null,
+      filters: null,
+      group: [],
+      sort: [],
+    },
+    columns: [],
+    rows: rows.map((cells) => ({ cells })),
+    totals: [],
+    warnings: [],
+    totalCount: rows.length,
+    hasMore: false,
+    nextCursor: null,
+  }
 }
 
-const mockHealthReport = {
-  object: 'projects.health-report' as const,
-  data: [
-    {
-      projectId: 'prj_console',
-      name: 'Console',
-      health: 'on-track' as const,
-      progressPercent: 50,
-      overdue: 1,
-      openItems: 3,
-      budgetConsumedPercent: null,
-    },
-  ],
-}
-
-const mockTimeReport = {
-  object: 'projects.time-report' as const,
-  groupBy: 'project' as const,
-  period: { from: 1788400000, to: 1789000000 },
-  data: [
-    {
-      key: 'prj_console',
-      label: 'Console',
-      billableMinutes: 60,
-      nonBillableMinutes: 0,
-    },
-  ],
-}
-
-const mockBudgetReport = {
-  object: 'projects.budget-variance-report' as const,
-  period: { from: 1788400000, to: 1789000000 },
-  data: [
-    {
-      projectId: 'prj_console',
-      name: 'Console',
-      currency: null,
-      budgetMinor: null,
-      actualCostMinor: null,
-      varianceMinor: null,
-      budgetMinutes: null,
-      actualMinutes: 60,
-    },
-  ],
-}
-
-const mockWorkloadReport = {
-  object: 'projects.workload-report' as const,
-  period: { from: 1788400000, to: 1789000000 },
-  data: [
-    {
-      userId: 'usr_1',
-      label: 'User 1',
-      assignedOpenItems: 2,
-      plannedMinutes: 120,
-      loggedMinutes: 60,
-      capacityMinutes: 480,
-      utilisationPercent: 12.5,
-    },
-  ],
-}
+const PERIOD = { key: 'custom', from: 1788400000, to: 1789000000 }
 
 const mockTemplate = {
   object: 'projects.project-template' as const,
@@ -464,77 +419,117 @@ describe('rollout read handlers', () => {
     expect(rejected.isError).toBe(true)
   })
 
+  const answerRun = (key: string, rows: Cells[]) =>
+    vi
+      .spyOn(client.reports, 'runAll')
+      .mockResolvedValue({ data: reportResult(key, rows), error: null })
+
   it('report.get_work forwards the window and project', async () => {
-    const spy = vi
-      .spyOn(client.reports, 'work')
-      .mockResolvedValue({ data: mockWorkReport, error: null })
+    const spy = answerRun('issue-summary', [
+      { status: 'todo', type: 'task', assignee: 'usr_1', issues: 2 },
+    ])
+    vi.spyOn(client.metrics, 'query').mockResolvedValue({
+      data: {
+        object: 'list',
+        data: [
+          {
+            object: 'metric-result',
+            status: 'ok',
+            key: 'issues-overdue',
+            groups: [{ value: '1' }],
+          },
+        ],
+      },
+      error: null,
+    } as never)
     const result = await handleReportWork(client, config, {
       from: 1788400000,
       to: 1789000000,
       projectId: 'prj_console',
     })
     expect(spy).toHaveBeenCalledWith('org_test_123', {
-      from: 1788400000,
-      to: 1789000000,
-      projectId: 'prj_console',
+      key: 'issue-summary',
+      scope: { type: 'project', id: 'prj_console' },
+      period: PERIOD,
+      group: ['status', 'type', 'assignee'],
     })
     expect(textOf(result)).toContain('Work report')
   })
 
   it('report.get_health lists project health rows', async () => {
-    const spy = vi
-      .spyOn(client.reports, 'health')
-      .mockResolvedValue({ data: mockHealthReport, error: null })
+    const spy = answerRun('project-health', [
+      { project: 'prj_console', 'project-name': 'Console', health: 'on-track' },
+    ])
     const result = await handleReportHealth(client, config, {})
-    expect(spy).toHaveBeenCalledWith('org_test_123')
+    expect(spy).toHaveBeenCalledWith('org_test_123', {
+      key: 'project-health',
+      scope: { type: 'organization' },
+    })
     expect(textOf(result)).toContain('Console')
   })
 
   it('report.get_time forwards groupBy and window', async () => {
-    const spy = vi
-      .spyOn(client.reports, 'time')
-      .mockResolvedValue({ data: mockTimeReport, error: null })
+    const spy = answerRun('time-summary', [
+      {
+        project: 'prj_console',
+        'project-name': 'Console',
+        'billable-minutes': 60,
+        'non-billable-minutes': 0,
+      },
+    ])
     const result = await handleReportTime(client, config, {
       groupBy: 'project',
       from: 1788400000,
       to: 1789000000,
     })
     expect(spy).toHaveBeenCalledWith('org_test_123', {
-      groupBy: 'project',
-      from: 1788400000,
-      to: 1789000000,
+      key: 'time-summary',
+      scope: { type: 'organization' },
+      period: PERIOD,
+      group: ['project'],
     })
     expect(textOf(result)).toContain('Time report by project')
   })
 
   it('report.get_budget_variance forwards the window', async () => {
-    const spy = vi
-      .spyOn(client.reports, 'budgetVariance')
-      .mockResolvedValue({ data: mockBudgetReport, error: null })
+    const spy = answerRun('budget-variance', [
+      {
+        project: 'prj_console',
+        'project-name': 'Console',
+        'actual-minutes': 60,
+      },
+    ])
     const result = await handleReportBudgetVariance(client, config, {
       from: 1788400000,
       to: 1789000000,
     })
     expect(spy).toHaveBeenCalledWith('org_test_123', {
-      from: 1788400000,
-      to: 1789000000,
+      key: 'budget-variance',
+      scope: { type: 'organization' },
+      period: PERIOD,
     })
     expect(textOf(result)).toContain('Console')
   })
 
-  it('report.get_workload forwards the window and project', async () => {
-    const spy = vi
-      .spyOn(client.reports, 'workload')
-      .mockResolvedValue({ data: mockWorkloadReport, error: null })
+  it('report.get_workload shows planned minutes as unavailable', async () => {
+    const spy = answerRun('workload', [
+      {
+        user: 'usr_1',
+        'user-label': 'usr_1',
+        'planned-minutes': null,
+        'logged-minutes': 60,
+      },
+    ])
     const result = await handleReportWorkload(client, config, {
       from: 1788400000,
       to: 1789000000,
     })
     expect(spy).toHaveBeenCalledWith('org_test_123', {
-      from: 1788400000,
-      to: 1789000000,
+      key: 'workload',
+      scope: { type: 'organization' },
+      period: PERIOD,
     })
-    expect(textOf(result)).toContain('usr_1')
+    expect(textOf(result)).toContain('planned:unavailable')
   })
 
   it('template.list and template.get read project templates', async () => {
@@ -738,7 +733,7 @@ describe('rollout read handlers', () => {
       data: null,
       error: { code: 'projects/tenant-not-found', message: 'Missing.' },
     })
-    vi.spyOn(client.reports, 'health').mockResolvedValueOnce({
+    vi.spyOn(client.reports, 'runAll').mockResolvedValueOnce({
       data: null,
       error: { code: 'projects/tenant-not-found', message: 'Missing.' },
     })

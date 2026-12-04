@@ -169,6 +169,8 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   'context.guidance': read('projects.read'),
   'guidance.get': read('projects.read'),
   // ---- Worker-callable reads ----
+  'metric.get': read('projects.read'),
+  'metric.list': read('projects.read'),
   'planning_capability.get': read('projects.read'),
   'plan_exhibit.get': read('projects.read'),
   'development_policy.get': read('projects.read'),

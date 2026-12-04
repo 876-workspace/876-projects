@@ -98,4 +98,29 @@ describe('Metrics resource', () => {
 
     expect(result.error?.code).toBe('projects/invalid-response')
   })
+
+  it('posts a platform query to the platform route', async () => {
+    const { client, fetch } = setup({ object: 'list', data: [] })
+    const body = {
+      scope: { type: 'platform' as const },
+      metrics: [{ key: 'users-active' }],
+    }
+
+    const result = await client.metrics.platformQuery(body)
+
+    expect(result.error).toBeNull()
+    const url = new URL(String(fetch.mock.calls[0][0]))
+    expect(url.pathname).toBe('/v1/platform/metrics/query')
+    expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toEqual(body)
+  })
+
+  it('lists the platform definitions', async () => {
+    const { client, fetch } = setup({ object: 'list', data: [] })
+
+    await client.metrics.platformDefinitions()
+
+    const url = new URL(String(fetch.mock.calls[0][0]))
+    expect(url.pathname).toBe('/v1/platform/metrics/definitions')
+    expect(fetch.mock.calls[0][1]?.method).toBe('GET')
+  })
 })

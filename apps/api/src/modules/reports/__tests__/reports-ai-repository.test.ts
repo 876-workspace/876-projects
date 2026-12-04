@@ -54,8 +54,9 @@ it('uses fixed usage columns with bound project and orchestrator restriction', (
 it('keeps retry period outside the historical ordinal window', () => {
   const query = buildAiRetryQuery('tenant', { from: 100, to: 200 })
   expect(query.text.indexOf('row_number()')).toBeLessThan(
-    query.text.lastIndexOf('WHERE created_at')
+    query.text.lastIndexOf('WHERE a.created_at')
   )
+  expect(query.text).toContain('HAVING count(*) > 1')
   expect(query.text).toContain('PARTITION BY e.brief_id')
   expect(query.values).toContain('tenant')
 })
@@ -65,4 +66,14 @@ it('scopes orchestration children to tenant and run', () => {
   expect(query.text).toContain('child.run_id = e.run_id')
   expect(query.text).toContain('child.parent_execution_id = e.id')
   expect(query.values).toContain('tenant')
+})
+
+it('limits a user filter to the Runs that user created', () => {
+  const query = buildAiOverviewQuery(
+    'tenant',
+    { from: 100, to: 200, userId: 'usr_1' },
+    ['prj_1']
+  )
+  expect(query.text).toContain('r.created_by_user_id')
+  expect(query.values).toContain('usr_1')
 })

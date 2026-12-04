@@ -123,7 +123,8 @@ export function serializeSavedView(row: SavedView) {
     object: 'projects.saved-view' as const,
     id: row.id,
     tenantId: row.tenantId,
-    subjectType: row.subjectType as 'issue' | 'project' | 'initiative',
+    subjectType: row.subjectType as
+      'issue' | 'project' | 'initiative' | 'report' | 'dashboard',
     scopeType: row.scopeType as 'tenant' | 'project' | 'initiative' | 'team',
     scopeId: row.scopeId,
     name: row.name,

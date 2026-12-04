@@ -1,45 +1,21 @@
 import { credentialHeaders } from '../credential-headers.js'
+import {
+  reportDefinitionListResponseSchema,
+  reportResultSchema,
+} from '../reports/result.js'
+import { REPORT_MAX_LIMIT, type ReportRunQuery } from '../reports/query.js'
+import {
+  reportQueryToSearchParams,
+  type ReportExportQuery,
+} from '../reports/url.js'
 import { request } from '../request.js'
 import type { Runtime } from '../runtime.js'
-import type { z } from 'zod'
-import {
-  aiDeliveryOverviewSchema,
-  aiDeliveryResultReportSchema,
-  aiDeliveryUsageReportSchema,
-  aiOrchestrationReportSchema,
-  aiDeliveryRetryReportSchema,
-} from '../delivery-provenance-types.js'
-import {
-  budgetVarianceReportSchema,
-  deliveryReportSchema,
-  healthReportSchema,
-  timeReportSchema,
-  workloadReportSchema,
-  workReportSchema,
-  type BudgetVarianceReport,
-  type DeliveryReport,
-  type GetBudgetVarianceReportQuery,
-  type GetDeliveryReportQuery,
-  type GetHealthReportQuery,
-  type GetTimeReportQuery,
-  type GetWorkloadReportQuery,
-  type GetWorkReportQuery,
-  type HealthReport,
-  type RequestOptions,
-  type Result,
-  type TimeReport,
-  type WorkloadReport,
-  type WorkReport,
-} from '../types.js'
+import type { RequestOptions, Result } from '../types.js'
 
 type ReportRequestOptions = RequestOptions & { actorMembershipId?: string }
 
 function root(organizationId: string) {
-  return `/v1/organizations/${encodeURIComponent(organizationId)}`
-}
-
-function formatSuffix(format: string | undefined): string {
-  return format === 'csv' ? '&format=csv' : ''
+  return `/v1/organizations/${encodeURIComponent(organizationId)}/reports`
 }
 
 function actorHeaders(actorMembershipId: string | undefined) {
@@ -51,8 +27,7 @@ function actorHeaders(actorMembershipId: string | undefined) {
 async function requestText(
   runtime: Runtime,
   path: string,
-  signal?: AbortSignal,
-  actorMembershipId?: string
+  options: ReportRequestOptions
 ): Promise<Result<string>> {
   const credential = await credentialHeaders(runtime)
   if (!credential || credential.error)
@@ -68,9 +43,9 @@ async function requestText(
     headers: {
       ...credential.data,
       ...(runtime.requestId ? { 'x-request-id': runtime.requestId } : {}),
-      ...actorHeaders(actorMembershipId),
+      ...actorHeaders(options.actorMembershipId),
     },
-    signal,
+    signal: options.signal,
   })
   if (!response.ok) {
     try {
@@ -102,257 +77,87 @@ async function requestText(
 }
 
 export function createReportsResource(runtime: Runtime) {
-  async function work(
-    organizationId: string,
-    query: GetWorkReportQuery & ReportRequestOptions & { format: 'csv' }
-  ): Promise<Result<string>>
-  async function work(
-    organizationId: string,
-    query: GetWorkReportQuery & ReportRequestOptions
-  ): Promise<Result<WorkReport>>
-  async function work(
-    organizationId: string,
-    query: GetWorkReportQuery & ReportRequestOptions
-  ): Promise<Result<WorkReport | string>> {
-    const { projectId, from, to, format, signal, actorMembershipId } = query
-    const search = new URLSearchParams()
-    if (projectId !== undefined) search.set('projectId', projectId)
-    search.set('from', String(from))
-    search.set('to', String(to))
-    const path = `${root(organizationId)}/reports/work?${search.toString()}${formatSuffix(format)}`
-    if (format === 'csv')
-      return requestText(runtime, path, signal, actorMembershipId)
-    return request(
+  function send<T>(
+    method: 'GET' | 'POST',
+    path: string,
+    body: unknown,
+    options: ReportRequestOptions,
+    schema: Parameters<typeof request<T>>[2]
+  ) {
+    return request<T>(
       runtime,
       {
-        method: 'GET',
+        method,
         path,
-        signal,
-        ...(actorMembershipId
-          ? { headers: actorHeaders(actorMembershipId) }
+        ...(body === undefined ? {} : { body }),
+        signal: options.signal,
+        ...(options.actorMembershipId
+          ? { headers: actorHeaders(options.actorMembershipId) }
           : {}),
       },
-      workReportSchema
+      schema
     )
   }
 
-  async function health(
+  function run(
     organizationId: string,
-    query: GetHealthReportQuery & ReportRequestOptions & { format: 'csv' }
-  ): Promise<Result<string>>
-  async function health(
-    organizationId: string,
-    query?: GetHealthReportQuery & ReportRequestOptions
-  ): Promise<Result<HealthReport>>
-  async function health(
-    organizationId: string,
-    query: GetHealthReportQuery & ReportRequestOptions = {}
-  ): Promise<Result<HealthReport | string>> {
-    const { format, signal, actorMembershipId } = query
-    const path = `${root(organizationId)}/reports/health${format === 'csv' ? '?format=csv' : ''}`
-    if (format === 'csv')
-      return requestText(runtime, path, signal, actorMembershipId)
-    return request(
-      runtime,
-      {
-        method: 'GET',
-        path,
-        signal,
-        ...(actorMembershipId
-          ? { headers: actorHeaders(actorMembershipId) }
-          : {}),
-      },
-      healthReportSchema
+    query: ReportRunQuery,
+    options: ReportRequestOptions = {}
+  ) {
+    return send(
+      'POST',
+      `${root(organizationId)}/run`,
+      query,
+      options,
+      reportResultSchema
     )
   }
 
-  async function time(
-    organizationId: string,
-    query: GetTimeReportQuery & ReportRequestOptions & { format: 'csv' }
-  ): Promise<Result<string>>
-  async function time(
-    organizationId: string,
-    query: GetTimeReportQuery & ReportRequestOptions
-  ): Promise<Result<TimeReport>>
-  async function time(
-    organizationId: string,
-    query: GetTimeReportQuery & ReportRequestOptions
-  ): Promise<Result<TimeReport | string>> {
-    const { groupBy, from, to, projectId, format, signal, actorMembershipId } =
-      query
-    const search = new URLSearchParams()
-    search.set('groupBy', groupBy)
-    search.set('from', String(from))
-    search.set('to', String(to))
-    if (projectId !== undefined) search.set('projectId', projectId)
-    const path = `${root(organizationId)}/reports/time?${search.toString()}${formatSuffix(format)}`
-    if (format === 'csv')
-      return requestText(runtime, path, signal, actorMembershipId)
-    return request(
-      runtime,
-      {
-        method: 'GET',
-        path,
-        signal,
-        ...(actorMembershipId
-          ? { headers: actorHeaders(actorMembershipId) }
-          : {}),
-      },
-      timeReportSchema
-    )
-  }
-
-  async function budgetVariance(
-    organizationId: string,
-    query: GetBudgetVarianceReportQuery &
-      ReportRequestOptions & { format: 'csv' }
-  ): Promise<Result<string>>
-  async function budgetVariance(
-    organizationId: string,
-    query: GetBudgetVarianceReportQuery & ReportRequestOptions
-  ): Promise<Result<BudgetVarianceReport>>
-  async function budgetVariance(
-    organizationId: string,
-    query: GetBudgetVarianceReportQuery & ReportRequestOptions
-  ): Promise<Result<BudgetVarianceReport | string>> {
-    const { from, to, format, signal, actorMembershipId } = query
-    const search = new URLSearchParams()
-    search.set('from', String(from))
-    search.set('to', String(to))
-    const path = `${root(organizationId)}/reports/budget-variance?${search.toString()}${formatSuffix(format)}`
-    if (format === 'csv')
-      return requestText(runtime, path, signal, actorMembershipId)
-    return request(
-      runtime,
-      {
-        method: 'GET',
-        path,
-        signal,
-        ...(actorMembershipId
-          ? { headers: actorHeaders(actorMembershipId) }
-          : {}),
-      },
-      budgetVarianceReportSchema
-    )
-  }
-
-  async function workload(
-    organizationId: string,
-    query: GetWorkloadReportQuery & ReportRequestOptions & { format: 'csv' }
-  ): Promise<Result<string>>
-  async function workload(
-    organizationId: string,
-    query: GetWorkloadReportQuery & ReportRequestOptions
-  ): Promise<Result<WorkloadReport>>
-  async function workload(
-    organizationId: string,
-    query: GetWorkloadReportQuery & ReportRequestOptions
-  ): Promise<Result<WorkloadReport | string>> {
-    const { from, to, projectId, format, signal, actorMembershipId } = query
-    const search = new URLSearchParams()
-    search.set('from', String(from))
-    search.set('to', String(to))
-    if (projectId !== undefined) search.set('projectId', projectId)
-    const path = `${root(organizationId)}/reports/workload?${search.toString()}${formatSuffix(format)}`
-    if (format === 'csv')
-      return requestText(runtime, path, signal, actorMembershipId)
-    return request(
-      runtime,
-      {
-        method: 'GET',
-        path,
-        signal,
-        ...(actorMembershipId
-          ? { headers: actorHeaders(actorMembershipId) }
-          : {}),
-      },
-      workloadReportSchema
-    )
-  }
-
-  async function delivery(
-    organizationId: string,
-    query: GetDeliveryReportQuery & ReportRequestOptions & { format: 'csv' }
-  ): Promise<Result<string>>
-  async function delivery(
-    organizationId: string,
-    query: GetDeliveryReportQuery & ReportRequestOptions
-  ): Promise<Result<DeliveryReport>>
-  async function delivery(
-    organizationId: string,
-    query: GetDeliveryReportQuery & ReportRequestOptions
-  ): Promise<Result<DeliveryReport | string>> {
-    const { from, to, projectId, unit, format, signal, actorMembershipId } =
-      query
-    const search = new URLSearchParams()
-    search.set('from', String(from))
-    search.set('to', String(to))
-    if (projectId !== undefined) search.set('projectId', projectId)
-    if (unit !== undefined) search.set('unit', unit)
-    const path = `${root(organizationId)}/reports/delivery?${search.toString()}${formatSuffix(format)}`
-    if (format === 'csv')
-      return requestText(runtime, path, signal, actorMembershipId)
-    return request(
-      runtime,
-      {
-        method: 'GET',
-        path,
-        signal,
-        ...(actorMembershipId
-          ? { headers: actorHeaders(actorMembershipId) }
-          : {}),
-      },
-      deliveryReportSchema
-    )
-  }
-
-  function aiReport<T>(name: string, schema: z.ZodType<T>) {
-    async function retrieve(
-      orgId: string,
-      query: GetWorkReportQuery & RequestOptions & { format: 'csv' }
-    ): Promise<Result<string>>
-    async function retrieve(
-      orgId: string,
-      query: GetWorkReportQuery & RequestOptions
-    ): Promise<Result<T>>
-    async function retrieve(
-      orgId: string,
-      query: GetWorkReportQuery & RequestOptions
-    ): Promise<Result<T | string>> {
-      const search = new URLSearchParams({
-        from: String(query.from),
-        to: String(query.to),
-      })
-      if (query.projectId) search.set('projectId', query.projectId)
-      const path = `${root(orgId)}/reports/ai-delivery/${name}?${search}${formatSuffix(query.format)}`
-      if (query.format === 'csv')
-        return requestText(runtime, path, query.signal)
-      return request(
-        runtime,
-        { method: 'GET', path, signal: query.signal },
-        schema
-      )
-    }
-    return retrieve
-  }
   return {
-    work,
-    health,
-    time,
-    budgetVariance,
-    workload,
-    delivery,
-    aiDelivery: {
-      results: aiReport('results', aiDeliveryResultReportSchema),
-      overview: aiReport('overview', aiDeliveryOverviewSchema),
-      orchestration: aiReport('orchestration', aiOrchestrationReportSchema),
-      retries: aiReport('retries', aiDeliveryRetryReportSchema),
-      usage: {
-        model: aiReport('usage/model', aiDeliveryUsageReportSchema),
-        provider: aiReport('usage/provider', aiDeliveryUsageReportSchema),
-        harness: aiReport('usage/harness', aiDeliveryUsageReportSchema),
-        route: aiReport('usage/route', aiDeliveryUsageReportSchema),
-      },
+    run,
+    /** Follows the cursor so the result holds every row the query matches. */
+    async runAll(
+      organizationId: string,
+      query: Omit<ReportRunQuery, 'limit' | 'cursor'>,
+      options: ReportRequestOptions = {}
+    ) {
+      const paged = { ...query, limit: REPORT_MAX_LIMIT }
+      const first = await run(organizationId, paged, options)
+      if (first.error !== null) return first
+      const rows = [...first.data.rows]
+      let cursor = first.data.nextCursor
+      while (cursor !== null) {
+        const next = await run(organizationId, { ...paged, cursor }, options)
+        // A page that fails fails the whole read; a partial report is never shown.
+        if (next.error !== null) return next
+        rows.push(...next.data.rows)
+        cursor = next.data.nextCursor
+      }
+      return {
+        data: { ...first.data, rows, hasMore: false, nextCursor: null },
+        error: null,
+      }
+    },
+    definitions(organizationId: string, options: ReportRequestOptions = {}) {
+      return send(
+        'GET',
+        `${root(organizationId)}/definitions`,
+        undefined,
+        options,
+        reportDefinitionListResponseSchema
+      )
+    },
+    /** The CSV of every row the query matches. */
+    export(
+      organizationId: string,
+      query: ReportExportQuery,
+      options: ReportRequestOptions = {}
+    ) {
+      return requestText(
+        runtime,
+        `${root(organizationId)}/export?${reportQueryToSearchParams(query)}`,
+        options
+      )
     },
   }
 }

@@ -349,20 +349,38 @@ function addReleaseMocks(client: ReturnType<typeof createClient>['client']) {
 
   client.reports = {
     ...(client.reports ?? {}),
-    delivery: vi.fn().mockResolvedValue({
+    runAll: vi.fn().mockResolvedValue({
       data: {
-        object: 'projects.delivery-report',
-        period: { from: NOW - 1209600, to: NOW },
-        deploymentFrequency: { value: 2.5, sampleSize: 5, reason: null },
-        leadTimeSeconds: { value: 3600, sampleSize: 4, reason: null },
-        changeFailureRate: { value: 0.2, sampleSize: 5, reason: null },
-        timeToRestoreSeconds: {
-          value: null,
-          sampleSize: 1,
-          reason: 'Not enough deployments yet',
-        },
-        weeklySeries: [
-          { weekStart: NOW - 1209600, deployments: 5, failures: 1 },
+        rows: [
+          {
+            cells: {
+              'week-start': NOW - 1209600,
+              deployments: 5,
+              failures: 1,
+            },
+          },
+        ],
+        totals: [
+          {
+            currency: null,
+            cells: {
+              'deployment-frequency': 2.5,
+              'deployment-frequency-samples': 5,
+              'lead-time': 3600,
+              'lead-time-samples': 4,
+              'change-failure-rate': 0.2,
+              'change-failure-rate-samples': 5,
+              'time-to-restore': null,
+              'time-to-restore-samples': 1,
+            },
+          },
+        ],
+        warnings: [
+          {
+            code: 'reports/insufficient-data',
+            column: 'time-to-restore',
+            message: 'Not enough deployments yet',
+          },
         ],
       },
       error: null,
@@ -613,15 +631,16 @@ describe('release MCP tool handlers', () => {
       unit: '@876/billing',
     })
     expect(result.isError).toBeUndefined()
-    expect(client.reports.delivery).toHaveBeenCalledWith(
-      config.organizationId,
-      {
+    expect(client.reports.runAll).toHaveBeenCalledWith(config.organizationId, {
+      key: 'delivery',
+      scope: { type: 'project', id: 'prj_1' },
+      period: {
+        key: 'custom',
         from: Math.floor(Date.parse('2026-10-01T00:00:00Z') / 1000),
         to: Math.floor(Date.parse('2026-10-15T00:00:00Z') / 1000),
-        projectId: 'prj_1',
-        unit: '@876/billing',
-      }
-    )
+      },
+      filters: { field: 'release-unit', op: 'eq', value: '@876/billing' },
+    })
     expect((result.content[0] as { text: string }).text).toContain(
       'Deploys per week: 2.5/wk'
     )

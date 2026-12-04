@@ -278,3 +278,162 @@ describe('saved view validation', () => {
     )
   })
 })
+
+describe('saved reports', () => {
+  const modules = async () => ['projects', 'reports', 'issues']
+  const owner = {
+    userId: 'usr_alice',
+    permissions: ['projects.view', 'projects.edit', 'issues.view'],
+    modules,
+  }
+  const other = {
+    userId: 'usr_bob',
+    permissions: ['projects.edit', 'issues.view'],
+    modules,
+  }
+  const spec = { key: 'issue-details', scope: { type: 'organization' } }
+  const body = {
+    subjectType: 'report' as const,
+    scopeType: 'tenant' as const,
+    name: 'My issues',
+    filters: spec,
+  }
+  const row = (extra: Record<string, unknown> = {}) => ({
+    id: 'view_r',
+    tenantId: 'ten_a',
+    subjectType: 'report',
+    scopeType: 'tenant',
+    scopeId: null,
+    name: 'My issues',
+    description: null,
+    filters: spec,
+    display: { view: 'table', pinned: false },
+    position: 0,
+    visibility: 'personal',
+    ownerUserId: 'usr_alice',
+    createdAt: 1n,
+    updatedAt: 1n,
+    ...extra,
+  })
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    tenantsMod.resolveTenant.mockResolvedValue(tenant)
+    repository.createSavedView.mockImplementation(async (created) => ({
+      ...created,
+      updatedAt: created.createdAt,
+    }))
+  })
+
+  it('saves a valid report spec with a default display', async () => {
+    const result = await views.createView('org_a', body, owner)
+
+    expect(result.error).toBeNull()
+    expect(result.data?.display).toEqual({ view: 'table', pinned: false })
+  })
+
+  it.each([
+    ['a bad column', { filters: { ...spec, columns: ['salary'] } }, 'filters'],
+    ['an unknown report', { filters: { ...spec, key: 'nope' } }, 'filters'],
+    ['a list display', { display: { layout: 'list' as const } }, 'display'],
+    ['a project view scope', { scopeType: 'project' as const }, 'scopeType'],
+  ])('refuses %s', async (_name, change, param) => {
+    const result = await views.createView(
+      'org_a',
+      { ...body, ...change },
+      owner
+    )
+
+    expect(result.error?.param).toBe(param)
+    expect(repository.createSavedView).not.toHaveBeenCalled()
+  })
+
+  it('refuses a report the caller cannot run', async () => {
+    const result = await views.createView('org_a', body, {
+      ...owner,
+      permissions: ['projects.view'],
+    })
+
+    expect(result.error?.code).toBe('projects/forbidden')
+  })
+
+  it('keeps a pin personal', async () => {
+    const result = await views.createView(
+      'org_a',
+      {
+        ...body,
+        visibility: 'shared',
+        filters: { key: 'issue-details' },
+        display: { view: 'table', pinned: true, pinOf: { type: 'report' } },
+      },
+      owner
+    )
+
+    expect(result.error?.param).toBe('visibility')
+  })
+
+  it('does not let another user read a personal report', async () => {
+    repository.retrieveSavedView.mockResolvedValue(row())
+    repository.listSavedViews.mockResolvedValue([row()])
+
+    expect(
+      (await views.retrieveView('org_a', 'view_r', other)).error?.code
+    ).toBe('projects/saved-view-not-found')
+    expect((await views.listViews('org_a', {}, other)).data).toEqual([])
+    expect((await views.listViews('org_a', {}, owner)).data).toHaveLength(1)
+  })
+
+  it('shows a shared report only to an identified person who can run it', async () => {
+    repository.listSavedViews.mockResolvedValue([row({ visibility: 'shared' })])
+    const seen = async (viewer: Parameters<typeof views.listViews>[2]) =>
+      (await views.listViews('org_a', {}, viewer)).data?.length
+
+    expect(await seen(other)).toBe(1)
+    expect(await seen({ ...other, permissions: ['projects.view'] })).toBe(0)
+    expect(await seen({ ...other, modules: async () => ['reports'] })).toBe(0)
+    expect(await seen({ ...other, userId: null })).toBe(0)
+  })
+
+  it('lets only the owner rename or delete a shared report', async () => {
+    repository.retrieveSavedView.mockResolvedValue(
+      row({ visibility: 'shared' })
+    )
+
+    expect(
+      (await views.updateView('org_a', 'view_r', { name: 'x' }, other)).error
+        ?.code
+    ).toBe('projects/forbidden')
+    expect((await views.removeView('org_a', 'view_r', other)).error?.code).toBe(
+      'projects/forbidden'
+    )
+    expect(repository.updateSavedView).not.toHaveBeenCalled()
+    expect(repository.deleteSavedView).not.toHaveBeenCalled()
+  })
+
+  it('drops parts that no longer validate when read, and says which', async () => {
+    repository.retrieveSavedView.mockResolvedValue(
+      row({ filters: { ...spec, columns: ['title', 'salary'] } })
+    )
+
+    const result = await views.retrieveView('org_a', 'view_r', owner)
+
+    expect(result.data).toMatchObject({
+      filters: { ...spec, columns: ['title'] },
+      invalidParts: ['column "salary"'],
+    })
+  })
+
+  it('validates a replaced query on update', async () => {
+    repository.retrieveSavedView.mockResolvedValue(row())
+
+    const result = await views.updateView(
+      'org_a',
+      'view_r',
+      { filters: { ...spec, columns: ['salary'] } },
+      owner
+    )
+
+    expect(result.error?.param).toBe('filters')
+    expect(repository.updateSavedView).not.toHaveBeenCalled()
+  })
+})

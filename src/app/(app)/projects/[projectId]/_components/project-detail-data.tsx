@@ -9,14 +9,64 @@ import { ProjectCustomFieldsPanel } from '@/features/projects/components/project
 import { WorkBreakdownData } from '@/features/projects/components/work-breakdown-data'
 import { loadActivityAgentMap } from '@/features/projects/load-activity-agents'
 import { loadMemberLabels } from '@/features/projects/member-labels'
+import { loadNextIssues } from '@/features/projects/load-next-issues'
 import { ProjectOverview } from '@/features/projects/overview/project-overview'
 import { projects } from '@/lib/clients/projects'
+import type { MetricRequest } from '@876/projects/metrics'
+import type { ProjectMetrics } from '@/features/projects/overview/headline-grid'
 
 import { ProjectInitiativeChips } from '@/features/initiatives/project-initiative-chips'
 import { ProjectTabsData } from './project-tabs.js'
 import { ProjectActionsMenu } from '@/features/projects/components/project-actions-menu'
 import { Callout } from '@/design-system/data/callout'
 import { Card, CardContent } from '@/design-system/data/card'
+
+const HEADLINE_METRICS = [
+  { key: 'issues-open' },
+  { key: 'issues-in-progress' },
+  { key: 'issues-blocked' },
+  { key: 'issues-overdue' },
+  { key: 'issues-unassigned' },
+  {
+    key: 'issues-completed',
+    window: { kind: 'period', period: 'last-30-days' },
+    compare: 'previous-period',
+  },
+  {
+    key: 'executions-running',
+  },
+  {
+    key: 'executions-failed',
+    window: { kind: 'period', period: 'last-30-days' },
+  },
+] as const satisfies MetricRequest[]
+
+/** One metric batch for the Project. A failed batch is returned, never thrown. */
+async function loadProjectMetrics(
+  orgId: string,
+  projectId: string
+): Promise<ProjectMetrics> {
+  try {
+    const result = await projects.metrics.query(orgId, {
+      scope: { type: 'project', id: projectId },
+      metrics: [...HEADLINE_METRICS],
+    })
+    if (result.error || !result.data)
+      return {
+        status: 'error',
+        message: result.error?.message ?? 'The numbers could not be loaded.',
+      }
+    return { status: 'ok', results: result.data.data }
+  } catch (error) {
+    return {
+      status: 'error',
+      message:
+        error instanceof Error
+          ? error.message
+          : 'The numbers could not be loaded.',
+    }
+  }
+}
 
 export async function ProjectDetailData({
   orgId,
@@ -41,6 +91,8 @@ export async function ProjectDetailData({
     claimsResult,
     membersResult,
     projectFieldsResult,
+    metricsResult,
+    nextIssues,
   ] = await Promise.all([
     projects.projects.overview(orgId, projectId),
     projects.projects.progress.history(orgId, projectId, { days: 30 }),
@@ -55,6 +107,8 @@ export async function ProjectDetailData({
     projects.agentSessions.claims(orgId, { projectId, limit: 200 }),
     loadMemberLabels(orgId),
     projects.projectCustomFields.list(orgId),
+    loadProjectMetrics(orgId, projectId),
+    loadNextIssues(orgId, { scope: 'project', id: projectId }),
   ])
 
   if (overviewResult.error?.code === 'projects/project-not-found') notFound()
@@ -102,6 +156,11 @@ export async function ProjectDetailData({
       id: issue.id,
       identifier: issue.identifier,
       title: issue.title,
+      assignee: issue.assigneeUserId
+        ? (membersResult.labels[issue.assigneeUserId] ?? 'Unknown member')
+        : claimedIssueIds.has(issue.id)
+          ? 'Agent'
+          : null,
     }))
 
   return (
@@ -144,7 +203,8 @@ export async function ProjectDetailData({
         agentActors={agentActors}
         activeIssues={activeIssues}
         now={now}
-        blockedIssues={overview.totals.blockedIssues}
+        metrics={metricsResult}
+        nextIssues={nextIssues}
         actions={
           <>
             <SubscribeButton subjectType="project" subjectId={project.id} />

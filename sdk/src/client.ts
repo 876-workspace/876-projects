@@ -73,6 +73,7 @@ import { createNotificationsResource } from './resources/notifications.js'
 import { createWorkflowStatesResource } from './resources/workflow-states.js'
 import { createHomeDashboardResource } from './resources/home-dashboard.js'
 import { createMetricsResource } from './resources/metrics.js'
+import { createSuggestionsResource } from './resources/suggestions.js'
 import { createWorkflowsResource } from './resources/workflows.js'
 import { createWorkItemTypesResource } from './resources/work-item-types.js'
 import {
@@ -126,6 +127,7 @@ function createBaseProjectsClient(runtime: Runtime) {
     workflowStates: createWorkflowStatesResource(runtime),
     homeDashboard: createHomeDashboardResource(runtime),
     metrics: createMetricsResource(runtime),
+    suggestions: createSuggestionsResource(runtime),
     workflows: createWorkflowsResource(runtime),
     automationRules: createAutomationRulesResource(runtime),
     notifications: createNotificationsResource(runtime),

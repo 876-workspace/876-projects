@@ -21,9 +21,8 @@ vi.mock('@/lib/clients/projects', () => ({
   },
 }))
 
-const { AiDeliveryCostDashboardData } = await import(
-  './ai-delivery-cost-data.js'
-)
+const { AiDeliveryCostDashboardData } =
+  await import('./ai-delivery-cost-data.js')
 
 const PERIOD = {
   from: Date.UTC(2026, 10, 1) / 1000,
@@ -163,9 +162,7 @@ describe('AiDeliveryCostDashboardData', () => {
     expect(
       container.querySelector('[data-slot="hatch-columns"]')
     ).toBeInTheDocument()
-    expect(
-      screen.getByRole('link', { name: 'Core Platform' })
-    ).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Core Platform' })).toHaveAttribute(
       'href',
       `/reports/ai-delivery?from=${PERIOD.from}&to=${PERIOD.to}&projectId=prj_1`
     )

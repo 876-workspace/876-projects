@@ -31,8 +31,8 @@ export type CalcBreakdownRow = { key: string; label: string; value: number }
 
 export type CalcResult = {
   value: number
-  /** One count per spine bucket, in spine order. */
-  series: number[] | null
+  /** One value per spine bucket, in spine order; `null` leaves a bucket out. */
+  series: (number | null)[] | null
   breakdown: CalcBreakdownRow[] | null
 }
 

@@ -175,6 +175,14 @@ export const PROJECTS_NAVIGATION: readonly ProductNavigationGroup[] = [
     key: 'insights',
     entries: [
       {
+        key: 'dashboards',
+        title: 'Dashboards',
+        href: '/dashboards',
+        icon: 'dashboard',
+        colorClassName: 'text-sky-500 dark:text-sky-400',
+        requires: { permission: 'dashboard.view' },
+      },
+      {
         key: 'reports',
         title: 'Reports',
         href: '/reports',

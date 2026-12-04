@@ -2,6 +2,11 @@ import { createMetricRegistry } from '../registry.js'
 import { executionsFailed, executionsRunning } from './executions.js'
 import { goalsOpen } from './goals.js'
 import {
+  executionsRecorded,
+  organizationsActive,
+  usersActive,
+} from './platform.js'
+import {
   issuesBlocked,
   issuesCompleted,
   issuesCreated,
@@ -11,6 +16,13 @@ import {
   issuesOverdue,
   issuesUnassigned,
   issuesUnestimated,
+  issueCycleTime,
+  issueLeadTime,
+  issueReopenRate,
+  issuesReopened,
+  scopeAdded,
+  scopeRemoved,
+  timeInStatus,
 } from './issues.js'
 import {
   projectCompletion,
@@ -31,6 +43,13 @@ export const projectsMetricRegistry = createMetricRegistry(
     issuesUnestimated,
     issuesCreated,
     issuesCompleted,
+    issueCycleTime,
+    issueLeadTime,
+    issuesReopened,
+    issueReopenRate,
+    scopeAdded,
+    scopeRemoved,
+    timeInStatus,
     projectScope,
     projectCompletion,
     projectsActive,
@@ -38,6 +57,9 @@ export const projectsMetricRegistry = createMetricRegistry(
     goalsOpen,
     executionsRunning,
     executionsFailed,
+    organizationsActive,
+    usersActive,
+    executionsRecorded,
   ] as const,
   {
     categories: [
@@ -45,6 +67,7 @@ export const projectsMetricRegistry = createMetricRegistry(
       { key: 'projects', label: 'Projects' },
       { key: 'goals', label: 'Goals' },
       { key: 'executions', label: 'Agent sessions' },
+      { key: 'platform', label: 'Platform' },
     ],
   }
 )

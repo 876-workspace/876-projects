@@ -222,6 +222,7 @@ describe('client / runtime', () => {
       'scopeBaselines',
       'software',
       'statusUpdates',
+      'suggestions',
       'taskLists',
       'teamCycles',
       'teamTriage',

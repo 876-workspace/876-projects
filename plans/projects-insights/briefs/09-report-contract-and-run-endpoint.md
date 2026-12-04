@@ -103,3 +103,7 @@ Report the real output of each:
 ## Deliverables
 
 Write `plans/projects-insights/reports/09-report-contract-and-run-endpoint.md` (Summary, Changes, Changed files, Verification table, Deviations, Known limitations). Start the report with the defect table: each reported defect, confirmed or not, with evidence.
+
+## Continuation (2026-12-04)
+
+An earlier worker ran out of quota partway through this Brief, and its partial changes are already in the working tree. Read them, keep what is right, and finish the Brief. This replaces the Brief's verification rules: don't run typecheck, lint or `eight76 heavy`, because the orchestrator runs those on hostbox. You may run your own test files directly with `node_modules/.bin/vitest run <path>`. Don't commit.

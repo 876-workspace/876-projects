@@ -10,6 +10,7 @@ export type InsightSegment = {
   label: string
   value: number
   tone?: ToneName
+  onSelect?: () => void
 }
 export type InsightBreakdownProps =
   | { segments: InsightSegment[]; result?: never }
@@ -54,7 +55,17 @@ export function InsightBreakdown(props: InsightBreakdownProps) {
                 aria-hidden="true"
                 className="mr-2 inline-block size-2 rounded-full bg-(--tone)"
               />
-              {s.label}
+              {'onSelect' in s && s.onSelect ? (
+                <button
+                  type="button"
+                  className="underline"
+                  onClick={s.onSelect}
+                >
+                  {s.label}
+                </button>
+              ) : (
+                s.label
+              )}
             </span>
             <span className="shrink-0 tabular-nums">
               {result

@@ -232,19 +232,188 @@ describe('permission gating', () => {
   })
 })
 
-describe('blocked issues under Needs attention', () => {
-  it('names the blocked issue count in words', () => {
-    renderOverview({ blockedIssues: 3 })
-    const panel = screen.getByRole('region', { name: 'Needs attention' })
-    expect(within(panel).getByText('3 blocked issues.')).toBeInTheDocument()
+function okResult(key: string, value: string, previous: string | null = null) {
+  return {
+    object: 'metric-result',
+    status: 'ok',
+    key,
+    unit: 'count',
+    temporal: 'snapshot',
+    window: { kind: 'as-of', asOf: NOW, timezone: 'UTC' },
+    comparisonWindow: previous
+      ? { kind: 'period', period: 'last-30-days' }
+      : null,
+    granularity: null,
+    groups: [
+      { currency: null, value, previous, series: null, breakdown: null },
+    ],
+    computedAt: NOW,
+    dataAsOf: NOW,
+  }
+}
+
+function metricsOf(values: Record<string, string>) {
+  return {
+    status: 'ok' as const,
+    results: Object.entries(values).map(([key, value]) =>
+      okResult(key, value, key === 'issues-completed' ? '5' : null)
+    ),
+  } as never
+}
+
+const ALL_METRICS = {
+  'issues-open': '12',
+  'issues-in-progress': '4',
+  'issues-blocked': '3',
+  'issues-overdue': '2',
+  'issues-completed': '10',
+}
+
+describe('headline grid', () => {
+  it('shows each count and links it to the Issues list for the Project', () => {
+    renderOverview({ metrics: metricsOf(ALL_METRICS) })
+    const grid = screen.getByLabelText('Headline numbers')
+    const open = within(grid).getByRole('link', { name: /^Open: 12/ })
+    expect(open).toHaveAttribute('href', expect.stringContaining('/issues?'))
+    expect(open.getAttribute('href')).toContain('project=prj_1')
+    const progress = within(grid).getByRole('link', { name: /^In progress: 4/ })
+    expect(progress.getAttribute('href')).toContain('status=started')
+    expect(
+      within(grid)
+        .getByRole('link', { name: /^Blocked: 3/ })
+        .getAttribute('href')
+    ).toContain('f=')
+    expect(
+      within(grid)
+        .getByRole('link', { name: /^Overdue: 2/ })
+        .getAttribute('href')
+    ).toContain('f=')
+    const done = within(grid).getByRole('link', {
+      name: /^Completed in 30 days: 10/,
+    })
+    expect(done.getAttribute('href')).toContain('status=completed')
+    expect(within(grid).getByText(/\+100% vs/)).toBeInTheDocument()
   })
 
-  it('uses the singular for one and shows nothing for none', () => {
-    const view = renderOverview({ blockedIssues: 1 })
-    expect(screen.getByText('1 blocked issue.')).toBeInTheDocument()
+  it('shows the unavailable state, never 0, when a metric or the batch fails', () => {
+    const view = renderOverview({
+      metrics: {
+        status: 'ok',
+        results: [
+          okResult('issues-open', '12'),
+          {
+            object: 'metric-result',
+            status: 'unavailable',
+            key: 'issues-blocked',
+            error: { code: 'metrics/forbidden', message: 'Forbidden' },
+          },
+        ],
+      } as never,
+    })
+    const grid = screen.getByLabelText('Headline numbers')
+    expect(within(grid).getByText("You don't have access")).toBeInTheDocument()
+    expect(within(grid).queryByText('0')).toBeNull()
     view.unmount()
-    renderOverview({ blockedIssues: 0 })
-    expect(screen.queryByText(/blocked issue/)).toBeNull()
+    renderOverview({ metrics: { status: 'error', message: 'down' } })
+    const failed = screen.getByLabelText('Headline numbers')
+    expect(
+      within(failed).getAllByText('The numbers could not be loaded')
+    ).toHaveLength(5)
+    expect(within(failed).queryByText('0')).toBeNull()
+  })
+})
+
+describe('needs attention', () => {
+  it('lists blocked Issues and failed Runs as links', () => {
+    renderOverview({
+      metrics: metricsOf(ALL_METRICS),
+      progress: {
+        ...PROGRESS,
+        runs: { active: 0, completed: 1, failed: 2 },
+      } as never,
+    })
+    const panel = screen.getByRole('region', { name: 'Needs attention' })
+    expect(
+      within(panel).getByRole('link', { name: /3 blocked Issues/ })
+    ).toBeInTheDocument()
+    expect(
+      within(panel).getByRole('link', { name: /2 failed Runs/ })
+    ).toHaveAttribute('href', '/projects/prj_1/runs')
+  })
+
+  it('uses the singular and says nothing needs attention when nothing does', () => {
+    const view = renderOverview({
+      metrics: metricsOf({ ...ALL_METRICS, 'issues-blocked': '1' }),
+    })
+    expect(screen.getByText(/1 blocked Issue$/)).toBeInTheDocument()
+    view.unmount()
+    renderOverview({
+      metrics: metricsOf({ ...ALL_METRICS, 'issues-blocked': '0' }),
+    })
+    expect(screen.getByText('Nothing needs attention.')).toBeInTheDocument()
+  })
+})
+
+describe('active work', () => {
+  const issues = Array.from({ length: 7 }, (_, index) => ({
+    id: `i${index}`,
+    identifier: `ALP-${index + 1}`,
+    title: `Task ${index + 1}`,
+    assignee: index === 0 ? 'Ada' : null,
+  }))
+
+  it('shows key, title and assignee, capped at 5 with See all', () => {
+    renderOverview({ activeIssues: issues })
+    const panel = screen.getByRole('region', { name: 'Active work' })
+    expect(within(panel).getAllByRole('listitem')).toHaveLength(5)
+    expect(within(panel).getByText(/ALP-1 Task 1/)).toBeInTheDocument()
+    expect(within(panel).getByText('Ada')).toBeInTheDocument()
+    expect(
+      within(panel).getByRole('link', { name: 'See all 7' })
+    ).toBeInTheDocument()
+  })
+})
+
+describe('scope chart tile and layout order', () => {
+  it('titles the chart tile and drops the explanatory sentence', () => {
+    renderOverview({
+      history: {
+        object: 'projects.project-progress-history',
+        schemaVersion: 1,
+        projectId: 'prj_1',
+        basis: 'work-progress',
+        points: [
+          { date: 0, scope: 4, completed: 1 },
+          { date: 86400, scope: 5, completed: 2 },
+        ],
+      },
+    })
+    expect(
+      screen.getByRole('region', { name: 'Scope and completed, last 30 days' })
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/Dashed line is scope/)).toBeNull()
+  })
+
+  it('orders the left column progress to updates and the right column resources to activity', () => {
+    renderOverview({ metrics: metricsOf(ALL_METRICS) })
+    const position = (node: HTMLElement) => node
+    const order = (names: string[]) =>
+      names.map((name) => position(screen.getByRole('region', { name })))
+    const left = order(['Needs attention', 'Active work'])
+    expect(
+      left[0]!.compareDocumentPosition(left[1]!) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+    const headline = screen.getByLabelText('Headline numbers')
+    expect(
+      headline.compareDocumentPosition(left[0]!) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+    const updates = screen.getByRole('link', { name: 'All updates' })
+    expect(
+      left[1]!.compareDocumentPosition(updates) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
   })
 })
 
@@ -331,11 +500,44 @@ describe('updates, provenance and drafts', () => {
 })
 
 describe('progress', () => {
-  it('labels the bar Work progress, has no overall number, and handles null ratios', () => {
+  it('labels the chart series and its endpoints', () => {
+    renderOverview({
+      history: {
+        object: 'projects.project-progress-history',
+        schemaVersion: 1,
+        projectId: 'prj_1',
+        basis: 'work-progress',
+        points: [
+          { date: 0, scope: 4, completed: 1 },
+          { date: 86400, scope: 5, completed: 2 },
+        ],
+      },
+    })
+    expect(screen.getByText('┄ Scope')).toBeInTheDocument()
+    expect(screen.getByText('━ Completed')).toBeInTheDocument()
+    expect(screen.getByText('1/1/1970')).toBeInTheDocument()
+    expect(screen.getByText('1/2/1970')).toBeInTheDocument()
+  })
+  it('uses the singular estimate label and summarizes empty runs', () => {
+    renderOverview({
+      progress: {
+        ...PROGRESS,
+        work: {
+          ...PROGRESS.work,
+          estimate: { ...PROGRESS.work.estimate, unestimated: 1 },
+        },
+        runs: { active: 0, completed: 0, failed: 0 },
+      } as never,
+    })
+    expect(screen.getByText(/1 Issue has no estimate/)).toBeInTheDocument()
+    expect(screen.getByText('No runs yet')).toBeInTheDocument()
+  })
+  it('shows contract counts and handles empty progress', () => {
     const { unmount } = renderOverview()
-    expect(
-      screen.getByRole('progressbar', { name: 'Work progress' })
-    ).toHaveAttribute('aria-valuenow', '25')
+    expect(screen.getByRole('meter', { name: 'Completed' })).toHaveAttribute(
+      'aria-valuenow',
+      '25'
+    )
     expect(screen.queryByText(/Project complete/i)).toBeNull()
     unmount()
     renderOverview({
@@ -351,8 +553,8 @@ describe('progress', () => {
         },
       } as never,
     })
-    expect(screen.queryByRole('progressbar')).toBeNull()
-    expect(screen.getAllByText('Nothing to measure').length).toBeGreaterThan(0)
+    expect(screen.queryByRole('meter')).toBeNull()
+    expect(screen.getByText('Nothing to measure yet')).toBeInTheDocument()
     expect(screen.queryByText('0%')).toBeNull()
   })
 
@@ -375,13 +577,30 @@ describe('progress', () => {
       error: null,
     })
     renderOverview()
-    fireEvent.click(
-      screen.getByRole('button', { name: '1 Completed, show records' })
-    )
+    fireEvent.click(screen.getByRole('button', { name: 'Completed' }))
     expect(
       await screen.findByRole('link', { name: 'ALP-1 Fix it' })
     ).toHaveAttribute('href', '/issues/ALP-1')
     expect(mocks.drilldown).toHaveBeenCalledWith('prj_1', 'work', 'completed')
+  })
+})
+
+describe('resources', () => {
+  it('opens the pin forms for editors', async () => {
+    renderOverview()
+    expect(screen.queryByLabelText('Link URL')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Add resource' }))
+    expect(await screen.findByLabelText('Link URL')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('tab', { name: 'Projects record' }))
+    expect(await screen.findByLabelText('Record ID')).toBeInTheDocument()
+  })
+
+  it('does not offer pin forms to readers', () => {
+    renderOverview({ canEdit: false })
+    expect(
+      screen.queryByRole('button', { name: 'Add resource' })
+    ).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Link URL')).not.toBeInTheDocument()
   })
 })
 
@@ -481,6 +700,24 @@ describe('teams, members and label revisions', () => {
       await screen.findByText(
         'Expected revision 3 but the current revision is 4.'
       )
+    ).toBeInTheDocument()
+  })
+})
+
+describe('next Issue suggestions', () => {
+  it('sits below Needs attention', () => {
+    renderOverview({
+      nextIssues: { status: 'ok', suggestions: [], cycles: [] },
+    })
+    const attention = screen.getByRole('region', { name: 'Needs attention' })
+    const next = screen.getByRole('region', {
+      name: 'Unblocks the most work',
+    })
+    expect(
+      attention.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+    expect(
+      within(next).getByText('No dependencies to resolve.')
     ).toBeInTheDocument()
   })
 })

@@ -9,8 +9,13 @@ import type {
 import Link from 'next/link'
 import { useState } from 'react'
 
-import { formatRatio, summarizeWorkGraph } from './overview-model.js'
+import { formatRatio } from './overview-model.js'
 import { projectOverviewClient } from './project-client.js'
+import {
+  InsightProgress,
+  InsightTile,
+  InsightZeroSummary,
+} from '@/design-system/insights'
 import {
   Dialog,
   DialogContent,
@@ -157,7 +162,10 @@ export function WorkGraph({ history }: { history: ProjectProgressHistory }) {
   const { points } = history
   const width = 240
   const height = 56
-  const max = Math.max(1, ...points.map((point) => point.scope))
+  const max = Math.max(
+    1,
+    ...points.flatMap((point) => [point.scope, point.completed])
+  )
   const x = (index: number) =>
     points.length <= 1 ? 0 : (index / (points.length - 1)) * width
   const y = (value: number) => height - (value / max) * height
@@ -166,120 +174,142 @@ export function WorkGraph({ history }: { history: ProjectProgressHistory }) {
   return (
     <figure className="flex flex-col gap-1">
       {points.length > 1 ? (
-        <svg
-          role="img"
-          aria-label="Work graph: scope and completed Issues over time"
-          viewBox={`0 0 ${width} ${height}`}
-          className="h-14 w-full max-w-sm"
-        >
-          <polyline
-            points={line('scope')}
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeDasharray="4 3"
-            className="text-fg-muted"
-          />
-          <polyline
-            points={line('completed')}
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            className="text-fg"
-          />
-        </svg>
+        <div className="flex max-w-sm gap-2">
+          <div className="text-fg-muted text-caption flex flex-col justify-between">
+            <span>{max}</span>
+            <span>0</span>
+          </div>
+          <svg
+            role="img"
+            aria-label="Work graph: scope and completed Issues over time"
+            viewBox={`0 0 ${width} ${height}`}
+            className="h-14 w-full max-w-sm"
+          >
+            <polyline
+              points={line('scope')}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeDasharray="4 3"
+              className="text-fg-muted"
+            />
+            <polyline
+              points={line('completed')}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              className="text-fg"
+            />
+          </svg>
+        </div>
       ) : null}
-      <figcaption className="text-fg-muted text-caption">
-        {summarizeWorkGraph(history)} Dashed line is scope, solid line is
-        completed.
-      </figcaption>
+      {points.length > 1 ? (
+        <>
+          <div className="text-fg-muted text-caption flex max-w-sm justify-between">
+            <span>
+              {new Date(points[0].date * 1000).toLocaleDateString('en', {
+                timeZone: 'UTC',
+              })}
+            </span>
+            <span>
+              {new Date(
+                points[points.length - 1].date * 1000
+              ).toLocaleDateString('en', { timeZone: 'UTC' })}
+            </span>
+          </div>
+          <figcaption className="text-fg-muted text-caption flex gap-4">
+            <span>┄ Scope</span>
+            <span>━ Completed</span>
+          </figcaption>
+        </>
+      ) : (
+        <figcaption className="text-fg-muted text-caption">
+          Not enough history yet.
+        </figcaption>
+      )}
     </figure>
   )
 }
 
+export type OpenDrilldown = (
+  dimension: ProgressDimension,
+  bucket: string,
+  title: string
+) => void
+
 /**
- * Four separate summaries. There is deliberately no overall percentage and
- * the bar is labelled "Work progress", not Project completion.
+ * The work bar. There is deliberately no overall percentage and the bar is
+ * labelled "Work progress", not Project completion.
  */
-export function ProgressPanel({
-  projectId,
+export function ProgressTile({
   progress,
-  history,
+  open,
 }: {
-  projectId: string
   progress: ProjectProgress
-  history: ProjectProgressHistory | null
+  open: OpenDrilldown
 }) {
-  const [target, setTarget] = useState<Open | null>(null)
-  const open = (dimension: ProgressDimension, bucket: string, title: string) =>
-    setTarget({ dimension, bucket, title })
-  const { work, runs, verification, documentation } = progress
-  const ratio = work.countRatio
+  const { work } = progress
   return (
-    <section aria-label="Progress" className="flex flex-col gap-4">
-      <h2 className="text-fg text-small font-semibold">Progress</h2>
-      <div className="flex flex-col gap-1.5">
-        <div className="flex items-baseline justify-between gap-2">
-          <h3 id="work-progress-label" className="text-small font-medium">
-            Work progress
-          </h3>
-          <span className="text-fg-muted text-caption">
-            {ratio === null
-              ? 'Nothing to measure'
-              : `${work.completed} of ${work.total} Issues (${formatRatio(ratio)})`}
-          </span>
-        </div>
-        {ratio === null ? null : (
-          <div
-            role="progressbar"
-            aria-labelledby="work-progress-label"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Math.round(ratio * 100)}
-            aria-valuetext={`${work.completed} of ${work.total} Issues completed`}
-            className="bg-fg/[0.08] h-1.5 overflow-hidden rounded-full"
-          >
-            <div
-              className="bg-good h-full rounded-full"
-              style={{ width: `${Math.round(ratio * 100)}%` }}
-            />
-          </div>
-        )}
-        <div className="flex flex-wrap gap-1">
-          <Count
-            label="Completed"
-            value={work.completed}
-            onOpen={() => open('work', 'completed', 'Completed Work')}
-          />
-          <Count
-            label="In progress"
-            value={work.started}
-            onOpen={() => open('work', 'started', 'Work in progress')}
-          />
-          <Count
-            label="Not started"
-            value={work.notStarted}
-            onOpen={() => open('work', 'notStarted', 'Work not started')}
-          />
-          <Count
-            label="Canceled"
-            value={work.canceled}
-            onOpen={() => open('work', 'canceled', 'Canceled Work')}
-          />
-        </div>
-        <p className="text-fg-muted text-caption">
-          Estimate:{' '}
-          {work.estimate.ratio === null
-            ? 'Nothing to measure'
-            : `${formatRatio(work.estimate.ratio)} of estimated points done`}
-          {work.estimate.unestimated > 0
-            ? ` · ${work.estimate.unestimated} Issues unestimated`
-            : ''}
-        </p>
-      </div>
-      <div className="grid gap-3 sm:grid-cols-3">
-        <div>
-          <h3 className="text-small font-medium">Runs</h3>
+    <InsightTile title="Progress" state={{ kind: 'ready' }}>
+      <InsightProgress
+        completed={work.completed}
+        total={work.total}
+        segments={[
+          {
+            key: 'completed',
+            label: 'Completed',
+            value: work.completed,
+            onSelect: () => open('work', 'completed', 'Completed Work'),
+          },
+          {
+            key: 'started',
+            label: 'In progress',
+            value: work.started,
+            onSelect: () => open('work', 'started', 'Work in progress'),
+          },
+          {
+            key: 'notStarted',
+            label: 'Not started',
+            value: work.notStarted,
+            onSelect: () => open('work', 'notStarted', 'Work not started'),
+          },
+        ]}
+      />
+      <button
+        type="button"
+        className="text-fg-muted text-caption underline"
+        onClick={() => open('work', 'canceled', 'Canceled Work')}
+      >
+        Canceled {work.canceled}
+      </button>
+      <p className="text-fg-muted text-caption">
+        Estimated:{' '}
+        {work.estimate.ratio === null
+          ? 'Nothing to measure'
+          : `${formatRatio(work.estimate.ratio)} of points done`}
+        {work.estimate.unestimated > 0
+          ? ` · ${work.estimate.unestimated} ${work.estimate.unestimated === 1 ? 'Issue has' : 'Issues have'} no estimate`
+          : ''}
+      </p>
+    </InsightTile>
+  )
+}
+
+/** Runs, verification and docs as three compact tiles; an all-zero group is one line. */
+export function DeliveryRow({
+  progress,
+  open,
+}: {
+  progress: ProjectProgress
+  open: OpenDrilldown
+}) {
+  const { runs, verification, documentation } = progress
+  return (
+    <div className="grid gap-4 sm:grid-cols-3">
+      <InsightTile title="Runs" size="compact" state={{ kind: 'ready' }}>
+        {runs.active + runs.completed + runs.failed === 0 ? (
+          <InsightZeroSummary>No runs yet</InsightZeroSummary>
+        ) : (
           <div className="flex flex-wrap gap-1">
             <Count
               label="Active"
@@ -297,9 +327,17 @@ export function ProgressPanel({
               onOpen={() => open('runs', 'failed', 'Failed Runs')}
             />
           </div>
-        </div>
-        <div>
-          <h3 className="text-small font-medium">Verification</h3>
+        )}
+      </InsightTile>
+      <InsightTile
+        title="Verification"
+        size="compact"
+        state={{ kind: 'ready' }}
+      >
+        {verification.verified + verification.pending + verification.failed ===
+        0 ? (
+          <InsightZeroSummary>No verification yet</InsightZeroSummary>
+        ) : (
           <div className="flex flex-wrap gap-1">
             <Count
               label="Verified"
@@ -321,9 +359,12 @@ export function ProgressPanel({
               }
             />
           </div>
-        </div>
-        <div>
-          <h3 className="text-small font-medium">Docs</h3>
+        )}
+      </InsightTile>
+      <InsightTile title="Docs" size="compact" state={{ kind: 'ready' }}>
+        {documentation.current + documentation.pending === 0 ? (
+          <InsightZeroSummary>No docs tracked</InsightZeroSummary>
+        ) : (
           <div className="flex flex-wrap gap-1">
             <Count
               label="Current"
@@ -336,14 +377,40 @@ export function ProgressPanel({
               onOpen={() => open('documentation', 'pending', 'Docs pending')}
             />
           </div>
-        </div>
-      </div>
-      {history ? <WorkGraph history={history} /> : null}
-      <DrilldownDialog
-        projectId={projectId}
-        target={target}
-        onClose={() => setTarget(null)}
-      />
-    </section>
+        )}
+      </InsightTile>
+    </div>
   )
+}
+
+/** Scope and completed Issues over the last 30 days. */
+export function ScopeChartTile({
+  history,
+}: {
+  history: ProjectProgressHistory
+}) {
+  return (
+    <InsightTile
+      title="Scope and completed, last 30 days"
+      size="wide"
+      state={{ kind: 'ready' }}
+    >
+      <WorkGraph history={history} />
+    </InsightTile>
+  )
+}
+
+/** Holds which drill-down is open; render `dialog` once beside the sections that call `open`. */
+export function useDrilldown(projectId: string) {
+  const [target, setTarget] = useState<Open | null>(null)
+  const open: OpenDrilldown = (dimension, bucket, title) =>
+    setTarget({ dimension, bucket, title })
+  const dialog = (
+    <DrilldownDialog
+      projectId={projectId}
+      target={target}
+      onClose={() => setTarget(null)}
+    />
+  )
+  return { open, dialog }
 }

@@ -73,3 +73,7 @@ Report the real output of each:
 ## Deliverables
 
 Write `plans/projects-insights/reports/10-reports-center-and-viewer.md` (Summary, Changes, Changed files, Verification table, Deviations, Known limitations).
+
+## Checks (2026-12-04)
+
+Don't run typecheck, lint or `eight76 heavy`, because the orchestrator runs those on hostbox. You may run your own test files directly with `node_modules/.bin/vitest run <path>`. Don't commit.

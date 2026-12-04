@@ -28,20 +28,6 @@ export type ReportProjectRow = {
   archivedAt: Timestamp | null
 }
 
-export type ReportIssueRow = {
-  id: string
-  tenantId: string
-  projectId: string
-  identifier: string
-  title: string
-  status: string
-  typeKey: string
-  assigneeUserId: string | null
-  estimate: number | null
-  dueDate: Timestamp | null
-  deletedAt: Timestamp | null
-}
-
 export type ReportTimeEntryRow = {
   id: string
   tenantId: string
@@ -83,79 +69,7 @@ export type ReportBillingRow = {
 
 export type CountRow = { key: string; label: string; count: number }
 
-export type WorkReport = {
-  object: 'projects.work-report'
-  period: ReportPeriod
-  byState: CountRow[]
-  byType: CountRow[]
-  byAssignee: CountRow[]
-  overdue: number
-  total: number
-}
-
 export type ProjectHealth = 'on-track' | 'at-risk' | 'off-track' | 'unknown'
-
-export type ProjectHealthRow = {
-  projectId: string
-  name: string
-  health: ProjectHealth
-  progressPercent: number | null
-  overdue: number
-  openItems: number
-  budgetConsumedPercent: number | null
-}
-
-export type HealthReport = {
-  object: 'projects.health-report'
-  data: ProjectHealthRow[]
-}
-
-export type TimeReportRow = {
-  key: string
-  label: string
-  billableMinutes: number
-  nonBillableMinutes: number
-}
-
-export type TimeReport = {
-  object: 'projects.time-report'
-  groupBy: 'project' | 'user' | 'issue'
-  period: ReportPeriod
-  data: TimeReportRow[]
-}
-
-export type BudgetVarianceRow = {
-  projectId: string
-  name: string
-  currency: string | null
-  budgetMinor: string | null
-  actualCostMinor: string | null
-  varianceMinor: string | null
-  budgetMinutes: number | null
-  actualMinutes: number
-}
-
-export type BudgetVarianceReport = {
-  object: 'projects.budget-variance-report'
-  period: ReportPeriod
-  data: BudgetVarianceRow[]
-}
-
-export type WorkloadRow = {
-  userId: string
-  label: string
-  assignedOpenItems: number
-  plannedMinutes: number
-  loggedMinutes: number
-  capacityMinutes: number | null
-  utilisationPercent: number | null
-}
-
-export type WorkloadReport = {
-  object: 'projects.workload-report'
-  period: ReportPeriod
-  data: WorkloadRow[]
-}
 
 export type SerializedCapacity = {
   object: 'projects.member-capacity'
@@ -193,21 +107,6 @@ export function isDeletedRow(row: { deletedAt: Timestamp | null }): boolean {
   return row.deletedAt !== null && row.deletedAt !== undefined
 }
 
-const CLOSED_ISSUE_STATUSES = new Set(['done', 'canceled'])
-
-export function isOpenIssue(row: Pick<ReportIssueRow, 'status'>): boolean {
-  return !CLOSED_ISSUE_STATUSES.has(row.status)
-}
-
-export function isOverdueIssue(
-  row: Pick<ReportIssueRow, 'status' | 'dueDate'>,
-  now: number
-): boolean {
-  if (!isOpenIssue(row)) return false
-  if (row.dueDate === null || row.dueDate === undefined) return false
-  return Number(row.dueDate) < now
-}
-
 export function countBy(
   keys: string[],
   labels: Map<string, string>
@@ -239,14 +138,6 @@ export function classifyHealth(input: {
     return 'off-track'
   if (input.overdue > 0 || input.budgetOverThreshold) return 'at-risk'
   return 'on-track'
-}
-
-export function progressPercentFor(
-  total: number,
-  closed: number
-): number | null {
-  if (total === 0) return null
-  return Math.floor((closed * 100) / total)
 }
 
 const SECONDS_PER_WEEK = 604800
@@ -340,104 +231,6 @@ export function toCsv(
   return `${lines.join('\r\n')}\r\n`
 }
 
-export function workReportToCsv(report: WorkReport): string {
-  const rows: Array<Array<string | number | null>> = []
-  for (const row of report.byState)
-    rows.push(['state', row.key, row.label, row.count])
-  for (const row of report.byType)
-    rows.push(['type', row.key, row.label, row.count])
-  for (const row of report.byAssignee)
-    rows.push(['assignee', row.key, row.label, row.count])
-  rows.push(['summary', 'total', 'Total issues', report.total])
-  rows.push(['summary', 'overdue', 'Overdue issues', report.overdue])
-  return toCsv(['section', 'key', 'label', 'count'], rows)
-}
-
-export function healthReportToCsv(report: HealthReport): string {
-  return toCsv(
-    [
-      'projectId',
-      'name',
-      'health',
-      'progressPercent',
-      'overdue',
-      'openItems',
-      'budgetConsumedPercent',
-    ],
-    report.data.map((row) => [
-      row.projectId,
-      row.name,
-      row.health,
-      row.progressPercent,
-      row.overdue,
-      row.openItems,
-      row.budgetConsumedPercent,
-    ])
-  )
-}
-
-export function timeReportToCsv(report: TimeReport): string {
-  return toCsv(
-    ['key', 'label', 'billableMinutes', 'nonBillableMinutes'],
-    report.data.map((row) => [
-      row.key,
-      row.label,
-      row.billableMinutes,
-      row.nonBillableMinutes,
-    ])
-  )
-}
-
-export function budgetVarianceReportToCsv(
-  report: BudgetVarianceReport
-): string {
-  return toCsv(
-    [
-      'projectId',
-      'name',
-      'currency',
-      'budgetMinor',
-      'actualCostMinor',
-      'varianceMinor',
-      'budgetMinutes',
-      'actualMinutes',
-    ],
-    report.data.map((row) => [
-      row.projectId,
-      row.name,
-      row.currency,
-      row.budgetMinor,
-      row.actualCostMinor,
-      row.varianceMinor,
-      row.budgetMinutes,
-      row.actualMinutes,
-    ])
-  )
-}
-
-export function workloadReportToCsv(report: WorkloadReport): string {
-  return toCsv(
-    [
-      'userId',
-      'label',
-      'assignedOpenItems',
-      'plannedMinutes',
-      'loggedMinutes',
-      'capacityMinutes',
-      'utilisationPercent',
-    ],
-    report.data.map((row) => [
-      row.userId,
-      row.label,
-      row.assignedOpenItems,
-      row.plannedMinutes,
-      row.loggedMinutes,
-      row.capacityMinutes,
-      row.utilisationPercent,
-    ])
-  )
-}
-
 export type DeliveryMetricFigure = {
   value: number | null
   sampleSize: number
@@ -450,9 +243,7 @@ export type DeliveryWeeklyPoint = {
   failures: number
 }
 
-export type DeliveryReport = {
-  object: 'projects.delivery-report'
-  period: ReportPeriod
+export type DeliveryMetrics = {
   deploymentFrequency: DeliveryMetricFigure
   leadTimeSeconds: DeliveryMetricFigure
   changeFailureRate: DeliveryMetricFigure
@@ -489,22 +280,4 @@ export type DeliveryRegressionBugRow = {
   id: string
   introducedInReleaseId: string
   createdAt: bigint | number
-}
-
-export function deliveryReportToCsv(report: DeliveryReport): string {
-  const rows = [
-    ['deploymentFrequency', report.deploymentFrequency],
-    ['leadTimeSeconds', report.leadTimeSeconds],
-    ['changeFailureRate', report.changeFailureRate],
-    ['timeToRestoreSeconds', report.timeToRestoreSeconds],
-  ] as const
-  return toCsv(
-    ['metric', 'value', 'sampleSize', 'reason'],
-    rows.map(([metric, figure]) => [
-      metric,
-      figure.value,
-      figure.sampleSize,
-      figure.reason,
-    ])
-  )
 }

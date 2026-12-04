@@ -8,7 +8,7 @@ import {
 } from './index.js'
 
 describe('projectsMetricRegistry', () => {
-  const definitions = projectsMetricRegistry.list()
+  const definitions: MetricDefinition[] = projectsMetricRegistry.list()
 
   it.each(definitions.map((definition) => [definition.key, definition]))(
     '%s parses as a metric definition',
@@ -16,8 +16,12 @@ describe('projectsMetricRegistry', () => {
       expect(metricDefinitionSchema.safeParse(definition).success).toBe(true)
       expect(definition.owner).toBe('projects')
       expect(definition.inclusion.length).toBeGreaterThan(20)
-      expect(definition.requires?.modules.length).toBeGreaterThan(0)
-      expect((definition as MetricDefinition).drilldown).toBeUndefined()
+      if (
+        !definition.scopes.includes('platform') ||
+        definition.scopes.length > 1
+      )
+        expect(definition.requires?.modules.length).toBeGreaterThan(0)
+      expect(definition.drilldown).toBeUndefined()
     }
   )
 
@@ -35,6 +39,13 @@ describe('projectsMetricRegistry', () => {
       'issues-unestimated',
       'issues-created',
       'issues-completed',
+      'issue-cycle-time',
+      'issue-lead-time',
+      'issues-reopened',
+      'issue-reopen-rate',
+      'scope-added',
+      'scope-removed',
+      'time-in-status',
       'project-scope',
       'project-completion',
       'projects-active',
@@ -42,6 +53,9 @@ describe('projectsMetricRegistry', () => {
       'goals-open',
       'executions-running',
       'executions-failed',
+      'organizations-active',
+      'users-active',
+      'executions-recorded',
     ])
     expect(scopes('issues-open')).toEqual(all)
     expect(scopes('issues-unassigned')).toEqual([
@@ -51,13 +65,38 @@ describe('projectsMetricRegistry', () => {
       'team',
     ])
     expect(scopes('project-scope')).toEqual(['project'])
-    expect(scopes('projects-active')).toEqual(['organization', 'team'])
+    expect(scopes('projects-active')).toEqual([
+      'organization',
+      'platform',
+      'team',
+    ])
     expect(scopes('goals-open')).toEqual(['organization', 'project'])
     expect(scopes('executions-failed')).toEqual([
       'organization',
       'project',
       'user',
     ])
+  })
+
+  it('exposes only counts at platform scope, never split by organization', () => {
+    const platform = definitions.filter((definition) =>
+      definition.scopes.includes('platform')
+    )
+    expect(platform.map((definition) => definition.key).sort()).toEqual([
+      'executions-recorded',
+      'issues-created',
+      'organizations-active',
+      'projects-active',
+      'users-active',
+    ])
+    for (const definition of platform) {
+      expect(definition.unit).toBe('count')
+      expect(
+        definition.dimensions.some((dimension) =>
+          /organi[sz]ation/.test(dimension.key)
+        )
+      ).toBe(false)
+    }
   })
 
   it('registers no money metric', () =>

@@ -3,10 +3,7 @@ import '@testing-library/jest-dom/vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import {
-  buildCountRankedMetric,
-  buildTrendMetric,
-} from '../dashboard-metrics'
+import { buildCountRankedMetric, buildTrendMetric } from '../dashboard-metrics'
 import { DashboardKpiStrip } from './dashboard-kpi-strip'
 import { ReportBreadcrumb } from './report-breadcrumb'
 import { TabbedRankedListTile } from './tabbed-ranked-list-tile'
@@ -63,7 +60,10 @@ describe('Phase 6 shared dashboard components', () => {
               { key: 'm1', label: 'GPT Sol', value: 8 },
               { key: 'm2', label: 'Gemini Neon', value: 2 },
             ]),
-            rowHrefs: { m1: '/reports/runs?modelKey=m1', m2: '/reports/runs?modelKey=m2' },
+            rowHrefs: {
+              m1: '/reports/runs?modelKey=m1',
+              m2: '/reports/runs?modelKey=m2',
+            },
           },
           {
             key: 'harnesses',
@@ -150,20 +150,15 @@ describe('Phase 6 shared dashboard components', () => {
     ).toBeInTheDocument()
   })
 
-  it('renders desktop breadcrumb preserving period and phone back link', () => {
-    render(
-      <ReportBreadcrumb
-        current="Time report"
-        period={{ from: 100, to: 200 }}
-      />
-    )
+  it('renders desktop breadcrumb and phone back link', () => {
+    render(<ReportBreadcrumb current="Time report" />)
 
     expect(screen.getByRole('link', { name: 'Reports' })).toHaveAttribute(
       'href',
-      '/reports?from=100&to=200'
+      '/reports'
     )
     expect(
       screen.getByRole('link', { name: 'Back to Reports' })
-    ).toHaveAttribute('href', '/reports?from=100&to=200')
+    ).toHaveAttribute('href', '/reports')
   })
 })

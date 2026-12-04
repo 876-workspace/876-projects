@@ -1,15 +1,19 @@
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
+import { goalWhere } from './datasets/goals.js'
+import {
+  and,
+  issueSource,
+  OPEN_CATEGORIES,
+  type IssuePredicate,
+} from './datasets/issues.js'
+import { projectScopeWhere } from './datasets/projects.js'
 import type {
   CalcBreakdownRow,
   CalcInput,
   CalcResult,
-  ReadAccess,
 } from './statistics.types.js'
 
-/** Workflow categories that count as open work. */
-export const OPEN_CATEGORIES = ['backlog', 'unstarted', 'started'] as const
-export const WEEK_SECONDS = 7 * 24 * 60 * 60
 /** Execution statuses that count as a failure. `canceled` is not one. */
 export const FAILED_EXECUTION_STATUSES = [
   'failed',
@@ -18,17 +22,6 @@ export const FAILED_EXECUTION_STATUSES = [
   'quota-exhausted',
 ] as const
 export const RUNNING_EXECUTION_STATUSES = ['queued', 'running'] as const
-
-export type IssuePredicate =
-  | 'open'
-  | 'in-progress'
-  | 'blocked'
-  | 'overdue'
-  | 'due-soon'
-  | 'unassigned'
-  | 'unestimated'
-  | 'created'
-  | 'completed'
 
 export type ExecutionPredicate = 'running' | 'failed'
 export type ProjectPredicate = 'active' | 'at-risk'
@@ -53,7 +46,7 @@ function label(key: string): string {
   return `${words.slice(0, 1).toUpperCase()}${words.slice(1)}`
 }
 
-function rows(
+export function rows(
   found: readonly { key: string; n: number }[],
   limit: number
 ): CalcBreakdownRow[] {
@@ -63,12 +56,12 @@ function rows(
     .slice(0, limit)
 }
 
-function thresholds(spine: readonly { start: number; end: number }[]) {
+export function thresholds(spine: readonly { start: number; end: number }[]) {
   return [...spine.map((bucket) => bucket.start), spine[spine.length - 1]!.end]
 }
 
 /** Splits `width_bucket` indexes (1-based) into one count per spine bucket. */
-function seriesFrom(
+export function seriesFrom(
   found: readonly { idx: number; n: number }[],
   length: number
 ): number[] {
@@ -83,133 +76,11 @@ function seriesFrom(
 const sum = (values: readonly number[]) =>
   values.reduce((total, value) => total + value, 0)
 
-const and = (conditions: readonly Prisma.Sql[]) =>
-  Prisma.join(conditions as Prisma.Sql[], ' AND ')
-
 /* -------------------------------- Issues -------------------------------- */
 
 const ISSUE_DIMENSIONS: Record<string, Prisma.Sql> = {
   'status-category': Prisma.raw('ws.category'),
   priority: Prisma.raw('i.priority'),
-}
-
-function issueAccess(access: ReadAccess | null): Prisma.Sql[] {
-  if (!access) return []
-  const projectIds = [...access.projectIds]
-  const workspace = access.allowShared
-    ? Prisma.sql`i.project_id IS NULL`
-    : access.teamIds !== undefined
-      ? Prisma.sql`(i.project_id IS NULL AND i.team_id = ANY(${[...access.teamIds]}::text[]))`
-      : Prisma.sql`FALSE`
-  const conditions = [
-    Prisma.sql`(i.project_id = ANY(${projectIds}::text[]) OR ${workspace})`,
-  ]
-  if (access.teamIds !== undefined)
-    conditions.push(
-      Prisma.sql`(i.team_id IS NULL OR i.team_id = ANY(${[...access.teamIds]}::text[]))`
-    )
-  return conditions
-}
-
-function issueScope(scope: CalcInput['scope']): Prisma.Sql[] {
-  switch (scope.type) {
-    case 'organization':
-      return []
-    case 'project':
-      return [Prisma.sql`i.project_id = ${scope.id}`]
-    case 'goal':
-      return [Prisma.sql`i.goal_id = ${scope.id}`]
-    case 'team':
-      return [Prisma.sql`i.team_id = ${scope.id}`]
-    case 'user':
-      return [Prisma.sql`i.assignee_user_id = ${scope.id}`]
-  }
-}
-
-const openCategory = Prisma.sql`ws.category = ANY(${[...OPEN_CATEGORIES]}::text[])`
-
-function issuePredicate(
-  predicate: IssuePredicate,
-  input: CalcInput
-): { conditions: Prisma.Sql[]; dateColumn: Prisma.Sql | null } {
-  const now = input.now
-  switch (predicate) {
-    case 'open':
-      return { conditions: [openCategory], dateColumn: null }
-    case 'in-progress':
-      return {
-        conditions: [Prisma.sql`ws.category = 'started'`],
-        dateColumn: null,
-      }
-    case 'blocked':
-      // A "blocks" relation points from the blocker (source) to the blocked Issue (target).
-      return {
-        conditions: [
-          openCategory,
-          Prisma.sql`EXISTS (
-            SELECT 1
-            FROM projects_issue_relations r
-            JOIN projects_issues blocker
-              ON blocker.id = r.source_issue_id AND blocker.tenant_id = r.tenant_id
-            JOIN projects_workflow_states blocker_state
-              ON blocker_state.id = blocker.workflow_state_id
-              AND blocker_state.tenant_id = blocker.tenant_id
-            WHERE r.tenant_id = i.tenant_id
-              AND r.target_issue_id = i.id
-              AND r.type = 'blocks'
-              AND blocker.deleted_at IS NULL
-              AND blocker_state.category = ANY(${[...OPEN_CATEGORIES]}::text[])
-          )`,
-        ],
-        dateColumn: null,
-      }
-    case 'overdue':
-      return {
-        conditions: [
-          openCategory,
-          Prisma.sql`i.due_date IS NOT NULL AND i.due_date < ${now}::bigint`,
-        ],
-        dateColumn: null,
-      }
-    case 'due-soon':
-      return {
-        conditions: [
-          openCategory,
-          Prisma.sql`i.due_date >= ${now}::bigint AND i.due_date < ${now + WEEK_SECONDS}::bigint`,
-        ],
-        dateColumn: null,
-      }
-    case 'unassigned':
-      return {
-        conditions: [openCategory, Prisma.sql`i.assignee_user_id IS NULL`],
-        dateColumn: null,
-      }
-    case 'unestimated':
-      return {
-        conditions: [openCategory, Prisma.sql`i.estimate IS NULL`],
-        dateColumn: null,
-      }
-    case 'created':
-      return { conditions: [], dateColumn: Prisma.raw('i.created_at') }
-    case 'completed':
-      return {
-        conditions: [Prisma.sql`ws.category = 'completed'`],
-        dateColumn: Prisma.raw('i.completed_at'),
-      }
-  }
-}
-
-function withWindow(
-  conditions: Prisma.Sql[],
-  dateColumn: Prisma.Sql | null,
-  input: CalcInput
-): Prisma.Sql[] {
-  if (!dateColumn) return conditions
-  if (!input.window) throw new Error('A flow metric needs a window.')
-  return [
-    ...conditions,
-    Prisma.sql`${dateColumn} >= ${input.window.from}::bigint AND ${dateColumn} < ${input.window.to}::bigint`,
-  ]
 }
 
 function filterConditions(
@@ -225,20 +96,11 @@ function filterConditions(
 
 /** The SQL behind one Issue metric, exposed so tests can read it without a database. */
 export function issueMetricSql(input: CalcInput, predicate: IssuePredicate) {
-  const { conditions, dateColumn } = issuePredicate(predicate, input)
-  const where = and([
-    Prisma.sql`i.tenant_id = ${input.tenantId}`,
-    Prisma.sql`i.deleted_at IS NULL`,
-    ...issueScope(input.scope),
-    ...issueAccess(input.access),
-    ...filterConditions(input, ISSUE_DIMENSIONS),
-    ...withWindow(conditions, dateColumn, input),
-  ])
-  const from = Prisma.sql`
-    FROM projects_issues i
-    JOIN projects_workflow_states ws
-      ON ws.id = i.workflow_state_id AND ws.tenant_id = i.tenant_id
-    WHERE ${where}`
+  const { from, dateColumn } = issueSource(
+    input,
+    predicate,
+    filterConditions(input, ISSUE_DIMENSIONS)
+  )
 
   return {
     total: Prisma.sql`SELECT count(*)::int AS n ${from}`,
@@ -391,18 +253,7 @@ export function projectWhere(
     and.push({ status: { in: ['planned', 'active'] } })
   if (healthFilter && predicate === 'at-risk')
     and.push({ health: { in: ['at-risk', 'off-track'] } })
-  // The Team that owns a Project is its lead Team.
-  if (input.scope.type === 'team')
-    and.push({
-      teams: {
-        some: {
-          tenantId: input.tenantId,
-          teamId: input.scope.id,
-          role: 'lead',
-        },
-      },
-    })
-  if (input.access) and.push({ id: { in: [...input.access.projectIds] } })
+  and.push(...projectScopeWhere(input))
   if (and.length > 0) where.AND = and
 
   return where
@@ -451,16 +302,7 @@ export async function countOpenGoals(input: CalcInput): Promise<CalcResult> {
     return { value: 0, series: null, breakdown: null }
 
   const value = await prisma.goal.count({
-    where: {
-      tenantId: input.tenantId,
-      deletedAt: null,
-      status: 'open',
-      ...(input.scope.type === 'project'
-        ? { projectId: input.scope.id }
-        : input.access
-          ? { projectId: { in: [...input.access.projectIds] } }
-          : {}),
-    },
+    where: { ...goalWhere(input), status: 'open' },
   })
 
   return { value, series: null, breakdown: null }

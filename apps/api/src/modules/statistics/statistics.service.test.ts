@@ -386,10 +386,22 @@ describe('queryMetrics', () => {
   })
 })
 
+describe('organization queries and platform metrics', () => {
+  it('refuses a platform-only metric at organization scope', async () => {
+    const [result] = await query({
+      scope: open,
+      metrics: [{ key: 'users-active' }],
+    })
+    expect(result).toMatchObject({ status: 'unavailable', key: 'users-active' })
+  })
+})
+
 describe('listDefinitions', () => {
   it('lists only definitions whose modules are on', () => {
     const all = listDefinitions(ALL_MODULES)
-    expect(all).toHaveLength(projectsMetricRegistry.list().length)
+    // Platform-only metrics are not organization metrics.
+    expect(all).toHaveLength(projectsMetricRegistry.list().length - 3)
+    expect(all.some((d) => d.key === 'users-active')).toBe(false)
     const withoutDelivery = listDefinitions(['projects', 'issues', 'goals'])
     expect(withoutDelivery.some((d) => d.category === 'executions')).toBe(false)
     expect(withoutDelivery.some((d) => d.key === 'issues-open')).toBe(true)

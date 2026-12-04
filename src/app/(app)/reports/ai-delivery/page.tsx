@@ -11,7 +11,6 @@ import {
 } from '@/features/reports/components/ai-delivery-data'
 import { AiDeliveryFilters } from '@/features/reports/components/ai-delivery-filters'
 import { ReportBreadcrumb } from '@/features/reports/components/report-breadcrumb'
-import { ReportLinks } from '@/features/reports/components/report-links'
 import { ReportPeriodNav } from '@/features/reports/components/report-period-nav'
 import { aiDeliveryProjectSchema } from '@/types/reporting'
 import {
@@ -76,7 +75,7 @@ export default async function AiDeliveryPage({ searchParams }: Props) {
 
   return (
     <Page>
-      <ReportBreadcrumb current="AI runs" period={period} />
+      <ReportBreadcrumb current="AI runs" />
       <Suspense
         fallback={
           <ResourceToolbar
@@ -94,12 +93,6 @@ export default async function AiDeliveryPage({ searchParams }: Props) {
       </Suspense>
 
       <div className="flex flex-col gap-5">
-        <ReportLinks
-          current="ai-delivery"
-          period={period}
-          projectId={period.projectId}
-        />
-
         <p className="text-fg-muted text-small">
           Executions and runs are counted by creation time; reports by
           submission time. {'Result'}s show their current state. Retry counts

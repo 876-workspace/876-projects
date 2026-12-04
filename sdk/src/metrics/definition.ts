@@ -17,6 +17,7 @@ export const statisticScopeSchema = z.enum([
   'goal',
   'team',
   'user',
+  'platform',
 ])
 export const metricDirectionSchema = z.enum([
   'up-is-good',
@@ -88,6 +89,21 @@ export function defineMetric<const T extends MetricDefinition>(
     if (parsed.defaultPeriod === null)
       throw new Error(
         `${label} is a ${parsed.temporal} and needs a defaultPeriod.`
+      )
+  }
+
+  if (parsed.scopes.includes('platform')) {
+    // Platform scope spans every organization: counts only, never a money
+    // amount and never a split by organization.
+    if (parsed.unit !== 'count')
+      throw new Error(`${label} has a platform scope and must be a count.`)
+    if (
+      parsed.dimensions.some((dimension) =>
+        /organi[sz]ation/.test(dimension.key)
+      )
+    )
+      throw new Error(
+        `${label} has a platform scope and must not break down by organization.`
       )
   }
 

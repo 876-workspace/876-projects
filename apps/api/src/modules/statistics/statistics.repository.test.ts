@@ -106,6 +106,31 @@ describe('issue metric SQL', () => {
     expect(sql).toContain('blocker_state.category = ANY(')
   })
 
+  it('also reads a blocked Issue as the successor of an open dependency predecessor', () => {
+    const sql = text(issueMetricSql(base, 'blocked').total)
+    expect(sql).toContain('projects_issue_dependencies d')
+    expect(sql).toContain('d.successor_issue_id = i.id')
+    expect(sql).toContain('predecessor.id = d.predecessor_issue_id')
+    expect(sql).toContain('predecessor.deleted_at IS NULL')
+    expect(sql).toContain('predecessor_state.category = ANY(')
+  })
+
+  it.each([
+    'open',
+    'in-progress',
+    'blocked',
+    'overdue',
+    'due-soon',
+    'unassigned',
+    'unestimated',
+    'created',
+    'completed',
+  ] as const)('excludes archived Issues from the %s metric', (predicate) => {
+    const sql = text(issueMetricSql({ ...base, window }, predicate).total)
+    expect(sql).toContain('i.archived_at IS NULL')
+    expect(sql).toContain('i.deleted_at IS NULL')
+  })
+
   it('uses now for overdue and a seven day span for due soon', () => {
     const overdue = issueMetricSql(base, 'overdue').total
     expect(text(overdue)).toContain('i.due_date < ')

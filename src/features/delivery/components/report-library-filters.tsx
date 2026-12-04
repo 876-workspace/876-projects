@@ -87,7 +87,7 @@ export async function ReportLibraryFilters({
   return (
     <>
       <ResourceToolbar
-        title="Run reports"
+        title="Execution reports"
         description="Submission history across all dates, newest first."
         controls={
           <ListFilterMenu

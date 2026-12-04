@@ -1,3 +1,15 @@
+import {
+  budgetVarianceReportQuery,
+  healthReportQuery,
+  timeReportQuery,
+  toBudgetVarianceReport,
+  toHealthReport,
+  toTimeReport,
+  toWorkloadReport,
+  toWorkReport,
+  workloadReportQuery,
+  workReportQuery,
+} from '@876/projects/reports'
 import type {
   CreateIssueInput,
   CreateProjectInput,
@@ -2043,18 +2055,26 @@ export async function handleReportWork(
         .join(', '),
     })
 
-  const result = await client.reports.work(config.organizationId, {
-    from: parsed.data.from,
-    to: parsed.data.to,
-    ...(parsed.data.projectId !== undefined
-      ? { projectId: parsed.data.projectId }
-      : {}),
-  })
+  const period = { from: parsed.data.from, to: parsed.data.to }
+  const query = workReportQuery(period, parsed.data.projectId)
+  const [result, metrics] = await Promise.all([
+    client.reports.runAll(config.organizationId, query),
+    client.metrics.query(config.organizationId, {
+      scope: query.scope,
+      metrics: [{ key: 'issues-overdue' }],
+    }),
+  ])
   if (result.error !== null) return toolError(result.error)
+  if (metrics.error !== null) return toolError(metrics.error)
+  const overdue = metrics.data.data[0]!
+  // An unavailable count is an error, never a zero.
+  if (overdue.status !== 'ok') return toolError(overdue.error)
 
-  return toolSuccess(formatWorkReport(result.data), {
-    report: result.data,
-  })
+  const report = {
+    ...toWorkReport(result.data, period),
+    overdue: Number(overdue.groups[0]!.value),
+  }
+  return toolSuccess(formatWorkReport(report), { report })
 }
 
 export async function handleReportHealth(
@@ -2071,12 +2091,14 @@ export async function handleReportHealth(
         .join(', '),
     })
 
-  const result = await client.reports.health(config.organizationId)
+  const result = await client.reports.runAll(
+    config.organizationId,
+    healthReportQuery()
+  )
   if (result.error !== null) return toolError(result.error)
 
-  return toolSuccess(formatHealthReport(result.data), {
-    report: result.data,
-  })
+  const report = toHealthReport(result.data)
+  return toolSuccess(formatHealthReport(report), { report })
 }
 
 export async function handleReportTime(
@@ -2093,19 +2115,15 @@ export async function handleReportTime(
         .join(', '),
     })
 
-  const result = await client.reports.time(config.organizationId, {
-    groupBy: parsed.data.groupBy,
-    from: parsed.data.from,
-    to: parsed.data.to,
-    ...(parsed.data.projectId !== undefined
-      ? { projectId: parsed.data.projectId }
-      : {}),
-  })
+  const period = { from: parsed.data.from, to: parsed.data.to }
+  const result = await client.reports.runAll(
+    config.organizationId,
+    timeReportQuery(parsed.data.groupBy, period, parsed.data.projectId)
+  )
   if (result.error !== null) return toolError(result.error)
 
-  return toolSuccess(formatTimeReport(result.data), {
-    report: result.data,
-  })
+  const report = toTimeReport(result.data, parsed.data.groupBy, period)
+  return toolSuccess(formatTimeReport(report), { report })
 }
 
 export async function handleReportBudgetVariance(
@@ -2122,15 +2140,15 @@ export async function handleReportBudgetVariance(
         .join(', '),
     })
 
-  const result = await client.reports.budgetVariance(config.organizationId, {
-    from: parsed.data.from,
-    to: parsed.data.to,
-  })
+  const period = { from: parsed.data.from, to: parsed.data.to }
+  const result = await client.reports.runAll(
+    config.organizationId,
+    budgetVarianceReportQuery(period)
+  )
   if (result.error !== null) return toolError(result.error)
 
-  return toolSuccess(formatBudgetVarianceReport(result.data), {
-    report: result.data,
-  })
+  const report = toBudgetVarianceReport(result.data, period)
+  return toolSuccess(formatBudgetVarianceReport(report), { report })
 }
 
 export async function handleReportWorkload(
@@ -2147,18 +2165,15 @@ export async function handleReportWorkload(
         .join(', '),
     })
 
-  const result = await client.reports.workload(config.organizationId, {
-    from: parsed.data.from,
-    to: parsed.data.to,
-    ...(parsed.data.projectId !== undefined
-      ? { projectId: parsed.data.projectId }
-      : {}),
-  })
+  const period = { from: parsed.data.from, to: parsed.data.to }
+  const result = await client.reports.runAll(
+    config.organizationId,
+    workloadReportQuery(period, parsed.data.projectId)
+  )
   if (result.error !== null) return toolError(result.error)
 
-  return toolSuccess(formatWorkloadReport(result.data), {
-    report: result.data,
-  })
+  const report = toWorkloadReport(result.data, period)
+  return toolSuccess(formatWorkloadReport(report), { report })
 }
 
 export async function handleTemplatesList(
@@ -3245,7 +3260,10 @@ export async function resolveDecisionRef(
 ): Promise<Decision | ToolResult> {
   const trimmed = decision.trim()
   const qualified = /^([\w-]+)#(\d+)$/.exec(trimmed)
-  const projectRef = qualified?.[1] ?? project ?? (!plan ? config.principal?.grant.projectId : undefined)
+  const projectRef =
+    qualified?.[1] ??
+    project ??
+    (!plan ? config.principal?.grant.projectId : undefined)
   if (projectRef && (qualified || /^#?\d+$/.test(trimmed))) {
     const result = await client.delivery.decisions.byProjectNumber(
       config.organizationId,
@@ -3421,7 +3439,13 @@ export async function handleDecisionsGet(
   const parsed = decisionsGetSchema.safeParse(args)
   if (!parsed.success) return invalidArguments(parsed.error)
   const { decision, plan, project } = parsed.data
-  const result = await resolveDecisionRef(client, config, decision, plan, project)
+  const result = await resolveDecisionRef(
+    client,
+    config,
+    decision,
+    plan,
+    project
+  )
   if ('content' in result) return result
   const refsResult = await client.delivery.decisions.references.list(
     config.organizationId,
@@ -3463,7 +3487,11 @@ export async function handleDecisionsUpdate(
   if ('content' in resolved) return resolved
   if (input.supersededById && isNumberRef(input.supersededById)) {
     const replacement = await resolveDecisionRef(
-      client, config, input.supersededById, plan, project ?? resolved.projectId ?? undefined
+      client,
+      config,
+      input.supersededById,
+      plan,
+      project ?? resolved.projectId ?? undefined
     )
     if ('content' in replacement) return replacement
     input.supersededById = replacement.id

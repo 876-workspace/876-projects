@@ -8,6 +8,7 @@ import {
 } from '@/design-system/data/dashboard-charts/metric-results.fixture'
 import {
   InsightBreakdown,
+  InsightList,
   InsightProgress,
   InsightTile,
   InsightValue,
@@ -73,6 +74,17 @@ describe('InsightTile', () => {
     expect(screen.getByRole('status')).toHaveTextContent('—No access')
     expect(screen.queryByText('12')).not.toBeInTheDocument()
   })
+})
+
+it('opens an interactive breakdown segment', () => {
+  const select = vi.fn()
+  render(
+    <InsightBreakdown
+      segments={[{ key: 'done', label: 'Done', value: 2, onSelect: select }]}
+    />
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+  expect(select).toHaveBeenCalledTimes(1)
 })
 
 describe('metricInsight', () => {
@@ -197,4 +209,28 @@ it('renders fractional segment values', () => {
     />
   )
   expect(screen.getByText(/1\.5 · 75%/)).toBeInTheDocument()
+})
+
+describe('InsightList', () => {
+  const rows = ['a', 'b', 'c'].map((key) => ({
+    key,
+    href: `/x/${key}`,
+    title: `Row ${key}`,
+  }))
+  it('caps the rows and links to see all only when given a destination', () => {
+    const { rerender } = render(
+      <InsightList rows={rows} maxItems={2} seeAllHref="/x" />
+    )
+    expect(screen.getAllByRole('listitem')).toHaveLength(2)
+    expect(screen.getByRole('link', { name: 'See all 3' })).toHaveAttribute(
+      'href',
+      '/x'
+    )
+    rerender(<InsightList rows={rows} maxItems={2} />)
+    expect(screen.queryByRole('link', { name: /See all/ })).toBeNull()
+  })
+  it('shows the empty message', () => {
+    render(<InsightList rows={[]} emptyMessage="Nothing needs attention." />)
+    expect(screen.getByText('Nothing needs attention.')).toBeInTheDocument()
+  })
 })

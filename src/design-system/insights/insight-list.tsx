@@ -1,15 +1,19 @@
 import type { ToneName } from '@/design-system/primitives/tone'
+import { InsightListTooltipLink } from './insight-list-tooltip-link'
 export type InsightListRow = {
   key: string
   href: string
   title: string
   meta?: string
   tone?: ToneName
+  /** Shown on hover and focus of the row. */
+  tooltip?: string
 }
 export type InsightListProps = {
   rows: InsightListRow[]
   maxItems?: number
-  seeAllHref: string
+  /** Shown as "See all N" under the rows; leave out when there is nowhere to go. */
+  seeAllHref?: string
   emptyMessage?: string
 }
 export function InsightList({
@@ -23,12 +27,14 @@ export function InsightList({
   return (
     <div data-console-ds data-slot="insight-list">
       <ul>
-        {rows.slice(0, Math.max(0, maxItems)).map((row) => (
-          <li key={row.key}>
-            <a
-              href={row.href}
-              className="text-small flex min-h-11 items-center justify-between gap-2"
-            >
+        {rows.slice(0, Math.max(0, maxItems)).map((row) => {
+          const link = {
+            href: row.href,
+            className:
+              'text-small flex min-h-11 items-center justify-between gap-2',
+          }
+          const content = (
+            <>
               <span data-tone={row.tone} className="min-w-0 truncate">
                 {row.tone && (
                   <span
@@ -47,16 +53,29 @@ export function InsightList({
               {row.meta && (
                 <span className="text-fg-muted shrink-0">{row.meta}</span>
               )}
-            </a>
-          </li>
-        ))}
+            </>
+          )
+          return (
+            <li key={row.key}>
+              {row.tooltip ? (
+                <InsightListTooltipLink {...link} tooltip={row.tooltip}>
+                  {content}
+                </InsightListTooltipLink>
+              ) : (
+                <a {...link}>{content}</a>
+              )}
+            </li>
+          )
+        })}
       </ul>
-      <a
-        href={seeAllHref}
-        className="text-small inline-flex min-h-11 items-center underline"
-      >
-        See all {rows.length}
-      </a>
+      {seeAllHref && (
+        <a
+          href={seeAllHref}
+          className="text-small inline-flex min-h-11 items-center underline"
+        >
+          See all {rows.length}
+        </a>
+      )}
     </div>
   )
 }

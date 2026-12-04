@@ -116,12 +116,30 @@ describe('defineMetric', () => {
     ).toEqual(scopes)
   })
 
-  it('rejects the retired platform scope', () => {
+  it('accepts the platform scope on a count metric without an organization split', () => {
+    expect(
+      defineMetric({
+        ...flow,
+        unit: 'count',
+        currencyMode: 'none',
+        scopes: ['platform'],
+        dimensions: [{ key: 'status', label: 'Status' }],
+      }).scopes
+    ).toEqual(['platform'])
+  })
+
+  it('rejects a platform money metric and a platform split by organization', () => {
+    expect(() =>
+      defineMetric({ ...flow, unit: 'money', scopes: ['platform'] })
+    ).toThrow('has a platform scope and must be a count')
     expect(() =>
       defineMetric({
         ...flow,
+        unit: 'count',
+        currencyMode: 'none',
         scopes: ['platform'],
-      } as unknown as MetricDefinition)
-    ).toThrow()
+        dimensions: [{ key: 'organization-name', label: 'Organization' }],
+      })
+    ).toThrow('must not break down by organization')
   })
 })

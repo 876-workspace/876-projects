@@ -42,7 +42,7 @@ describe('Delivery Report route', () => {
       })
     )
     expect(
-      screen.getByRole('link', { name: 'Run reports' })
+      screen.getByRole('link', { name: 'Execution reports' })
     ).toHaveAttribute('href', '/reports/runs')
   })
   it('does not resolve data after access is denied', async () => {

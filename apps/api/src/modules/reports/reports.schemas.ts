@@ -1,5 +1,4 @@
 import { z } from 'zod'
-import { aiDeliveryUsageReportSchema } from '@876/projects/contracts'
 
 export const organizationParamsSchema = z.strictObject({
   organizationId: z.string().trim().min(1),
@@ -11,71 +10,6 @@ export const capacityParamsSchema = z.strictObject({
 })
 
 const unixSecondsSchema = z.number().int().nonnegative()
-
-const formatSchema = z.enum(['json', 'csv']).default('json')
-
-const periodQuerySchema = z.strictObject({
-  from: z.coerce.number().int().nonnegative(),
-  to: z.coerce.number().int().nonnegative(),
-  format: formatSchema.optional(),
-})
-
-export const workReportQuerySchema = z.strictObject({
-  projectId: z.string().trim().min(1).optional(),
-  from: z.coerce.number().int().nonnegative(),
-  to: z.coerce.number().int().nonnegative(),
-  format: formatSchema.optional(),
-})
-export type WorkReportQuery = z.infer<typeof workReportQuerySchema>
-
-// AI reports follow the existing half-open [from, to) reporting period.
-export const aiDeliveryReportQuerySchema = workReportQuerySchema.refine(
-  (query) => query.to > query.from,
-  { message: 'to must be after from' }
-)
-export type AiDeliveryReportQuery = z.infer<typeof aiDeliveryReportQuerySchema>
-
-export const aiDeliveryUsageParamsSchema = organizationParamsSchema.extend({
-  dimension: aiDeliveryUsageReportSchema.shape.dimension,
-})
-
-export const healthReportQuerySchema = z.strictObject({
-  format: formatSchema.optional(),
-})
-export type HealthReportQuery = z.infer<typeof healthReportQuerySchema>
-
-export const TIME_REPORT_GROUPS = ['project', 'user', 'issue'] as const
-export const timeReportGroupSchema = z.enum(TIME_REPORT_GROUPS)
-export type TimeReportGroup = z.infer<typeof timeReportGroupSchema>
-
-export const timeReportQuerySchema = z.strictObject({
-  groupBy: timeReportGroupSchema,
-  from: z.coerce.number().int().nonnegative(),
-  to: z.coerce.number().int().nonnegative(),
-  projectId: z.string().trim().min(1).optional(),
-  format: formatSchema.optional(),
-})
-export type TimeReportQuery = z.infer<typeof timeReportQuerySchema>
-
-export const budgetVarianceQuerySchema = periodQuerySchema
-export type BudgetVarianceQuery = z.infer<typeof budgetVarianceQuerySchema>
-
-export const workloadQuerySchema = z.strictObject({
-  from: z.coerce.number().int().nonnegative(),
-  to: z.coerce.number().int().nonnegative(),
-  projectId: z.string().trim().min(1).optional(),
-  format: formatSchema.optional(),
-})
-export type WorkloadQuery = z.infer<typeof workloadQuerySchema>
-
-export const deliveryReportQuerySchema = z.strictObject({
-  projectId: z.string().trim().min(1).optional(),
-  unit: z.string().trim().min(1).optional(),
-  from: z.coerce.number().int().nonnegative(),
-  to: z.coerce.number().int().nonnegative(),
-  format: formatSchema.optional(),
-})
-export type DeliveryReportQuery = z.infer<typeof deliveryReportQuerySchema>
 
 export type ReportPeriod = { from: number; to: number }
 

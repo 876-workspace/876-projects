@@ -100,6 +100,14 @@ export function pagingFor(op: Operation): {
 
 type Json = Record<string, unknown>
 
+/** Operations that take every ref in one call, by the input field they fill. */
+const BATCH_REF_PARAMS: Readonly<Record<string, string>> = {
+  'metric.get': 'keys',
+}
+
+/** Operations whose own text is already compact; summary view keeps it. */
+const OWN_TEXT_OPERATIONS = new Set(['metric.get', 'metric.list'])
+
 /** The cursor to continue a list: an explicit nextCursor, or the last record's id when more remain. */
 function nextCursorOf(structured: unknown): string | undefined {
   if (typeof structured !== 'object' || structured === null) return undefined
@@ -195,7 +203,9 @@ export async function handleRead(
     ...(args.fields ? { fields: args.fields } : {}),
     ...(limit !== undefined ? { limit } : {}),
   }
-  if (args.refs?.length) {
+  const batchParam = BATCH_REF_PARAMS[op.id]
+  if (batchParam && args.refs?.length) input[batchParam] = args.refs
+  if (!batchParam && args.refs?.length) {
     if (args.refs.length > MAX_REFS)
       return withFirstLine(
         gatewayError('validation/batch-too-large', BATCH_TOO_LARGE),
@@ -282,7 +292,10 @@ export async function handleRead(
       withNotAuthorizedText(raw, action, args.resource),
       readFirstLine(args.resource, action, { count: 0 })
     )
-  const projected = projectResult(raw, projection)
+  const projected =
+    OWN_TEXT_OPERATIONS.has(op.id) && !args.fields?.length
+      ? raw
+      : projectResult(raw, projection)
   const cursor = paging.cursor ? nextCursorOf(raw.structuredContent) : undefined
   let result: CallToolResult = projected
   if (cursor) {

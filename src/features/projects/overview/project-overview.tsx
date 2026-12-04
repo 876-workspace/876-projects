@@ -23,8 +23,22 @@ import { formatProjectStatus } from '@/features/projects/status-badges'
 
 import { ActivityList } from './activity-list.js'
 import { HealthBadge } from './health-badge.js'
-import { formatPrecisionDate, sinceLastUpdate } from './overview-model.js'
-import { ProgressPanel } from './progress-panel.js'
+import {
+  HeadlineGrid,
+  metricCount,
+  type ProjectMetrics,
+} from './headline-grid.js'
+import {
+  formatPrecisionDate,
+  projectIssuesHref,
+  sinceLastUpdate,
+} from './overview-model.js'
+import {
+  DeliveryRow,
+  ProgressTile,
+  ScopeChartTile,
+  useDrilldown,
+} from './progress-panel.js'
 import {
   ConflictAndErrors,
   ProjectNameEditor,
@@ -35,6 +49,15 @@ import { ReadinessPanel } from './readiness-panel.js'
 import { ResourcesPanel } from './resources-panel.js'
 import { UpdatesPanel } from './updates-panel.js'
 import { useProjectMutation } from './use-project-mutation.js'
+import {
+  InsightList,
+  InsightTile,
+  type InsightListRow,
+} from '@/design-system/insights'
+import {
+  NextIssuesTile,
+  type NextIssuesState,
+} from '@/features/projects/components/next-issues-tile'
 import { NativeSelect } from '@/design-system/forms/native-select'
 import {
   Sheet,
@@ -43,7 +66,13 @@ import {
   SheetTrigger,
 } from '@/design-system/overlays/sheet'
 
-export type ActiveIssue = { id: string; identifier: string; title: string }
+export type ActiveIssue = {
+  id: string
+  identifier: string
+  title: string
+  /** A person's name or the agent holding the Issue; null when nobody is. */
+  assignee: string | null
+}
 
 export type ProjectOverviewProps = {
   project: Project
@@ -61,53 +90,88 @@ export type ProjectOverviewProps = {
   agentActors?: Readonly<Record<string, ActivityAgentIdentity>>
   activeIssues: readonly ActiveIssue[]
   now: number
-  /** Open Issues held up by a blocker that is not done. */
-  blockedIssues?: number
+  /** The metric batch for this Project; a failed batch is passed down, never thrown. */
+  metrics?: ProjectMetrics
+  /** Ready Issues that unblock the most work. */
+  nextIssues?: NextIssuesState
   /** Follow and the actions menu, supplied by the server page. */
   actions?: ReactNode
 }
 
 type Health = 'on-track' | 'at-risk' | 'off-track'
 
+function attentionRows({
+  project,
+  progress,
+  metrics,
+  now,
+}: {
+  project: Project
+  progress: ProjectProgress
+  metrics: ProjectMetrics | undefined
+  now: number
+}): InsightListRow[] {
+  const id = encodeURIComponent(project.id)
+  const rows: InsightListRow[] = []
+  if (project.health === 'at-risk')
+    rows.push({
+      key: 'health',
+      href: `/projects/${id}/updates`,
+      title: 'Health is At risk',
+      tone: 'warning',
+    })
+  if (project.health === 'off-track')
+    rows.push({
+      key: 'health',
+      href: `/projects/${id}/updates`,
+      title: 'Health is Off track',
+      tone: 'negative',
+    })
+  const blocked = metricCount(metrics, 'issues-blocked')
+  if (blocked !== null && blocked > 0)
+    rows.push({
+      key: 'blocked',
+      href: projectIssuesHref(project.id, 'blocked', now),
+      title: `${blocked} blocked ${blocked === 1 ? 'Issue' : 'Issues'}`,
+      tone: 'warning',
+    })
+  if (progress.runs.failed > 0)
+    rows.push({
+      key: 'runs',
+      href: `/projects/${id}/runs`,
+      title: `${progress.runs.failed} failed ${progress.runs.failed === 1 ? 'Run' : 'Runs'}`,
+      tone: 'negative',
+    })
+  if (progress.verification.failed > 0)
+    rows.push({
+      key: 'verification',
+      href: `/projects/${id}/verification`,
+      title: `${progress.verification.failed} failed verification ${progress.verification.failed === 1 ? 'check' : 'checks'}`,
+      tone: 'negative',
+    })
+  return rows
+}
+
 function AttentionPanel({
   project,
   progress,
   latest,
+  metrics,
   now,
-  blockedIssues,
 }: {
   project: Project
   progress: ProjectProgress
   latest: StatusUpdate | null
+  metrics: ProjectMetrics | undefined
   now: number
-  blockedIssues: number
 }) {
   const deltas = sinceLastUpdate(latest, progress)
-  const items: string[] = []
-  if (project.health === 'at-risk') items.push('Health is At risk.')
-  if (project.health === 'off-track') items.push('Health is Off track.')
-  if (blockedIssues > 0)
-    items.push(
-      `${blockedIssues} blocked ${blockedIssues === 1 ? 'issue' : 'issues'}.`
-    )
-  if (progress.runs.failed > 0)
-    items.push(`${progress.runs.failed} failed Runs.`)
-  if (progress.verification.failed > 0)
-    items.push(`${progress.verification.failed} failed verification checks.`)
   return (
-    <section aria-label="Needs attention" className="flex flex-col gap-2">
-      <h2 className="text-fg text-small font-semibold">Needs attention</h2>
-      {items.length === 0 ? (
-        <p className="text-fg-muted text-small">
-          Nothing is flagged as blocked or at risk.
-        </p>
-      ) : (
-        <ul className="text-small list-disc pl-5">
-          {items.map((item) => (
-            <li key={item}>{item}</li>
-          ))}
-        </ul>
-      )}
+    <InsightTile title="Needs attention" state={{ kind: 'ready' }}>
+      <InsightList
+        rows={attentionRows({ project, progress, metrics, now })}
+        emptyMessage="Nothing needs attention."
+      />
       <div>
         <h3 className="text-small font-medium">Since last update</h3>
         {deltas === null ? (
@@ -132,13 +196,40 @@ function AttentionPanel({
           </ul>
         )}
       </div>
-    </section>
+    </InsightTile>
+  )
+}
+
+function ActiveWorkPanel({
+  projectId,
+  issues,
+  now,
+}: {
+  projectId: string
+  issues: readonly ActiveIssue[]
+  now: number
+}) {
+  return (
+    <InsightTile title="Active work" state={{ kind: 'ready' }}>
+      <InsightList
+        rows={issues.map((issue) => ({
+          key: issue.id,
+          href: `/issues/${encodeURIComponent(issue.identifier)}`,
+          title: `${issue.identifier} ${issue.title}`,
+          meta: issue.assignee ?? 'Unassigned',
+        }))}
+        maxItems={5}
+        seeAllHref={projectIssuesHref(projectId, 'in-progress', now)}
+        emptyMessage="No work is in progress."
+      />
+    </InsightTile>
   )
 }
 
 export function ProjectOverview(props: ProjectOverviewProps) {
   const { project, canEdit, memberLabels, now } = props
   const mutation = useProjectMutation(project)
+  const drilldown = useDrilldown(project.id)
   const [composerOpen, setComposerOpen] = useState(false)
   const [composerHealth, setComposerHealth] = useState<Health | null>(null)
   const latest = props.updates[0] ?? null
@@ -252,6 +343,29 @@ export function ProjectOverview(props: ProjectOverviewProps) {
 
       <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="flex min-w-0 flex-col gap-6">
+          <ProgressTile progress={props.progress} open={drilldown.open} />
+          <HeadlineGrid
+            projectId={project.id}
+            metrics={props.metrics}
+            now={now}
+          />
+          {props.history ? <ScopeChartTile history={props.history} /> : null}
+          <AttentionPanel
+            project={project}
+            progress={props.progress}
+            latest={latest}
+            metrics={props.metrics}
+            now={now}
+          />
+          {props.nextIssues ? (
+            <NextIssuesTile state={props.nextIssues} />
+          ) : null}
+          <ActiveWorkPanel
+            projectId={project.id}
+            issues={props.activeIssues}
+            now={now}
+          />
+          <DeliveryRow progress={props.progress} open={drilldown.open} />
           <UpdatesPanel
             projectId={project.id}
             canEdit={canEdit}
@@ -275,42 +389,6 @@ export function ProjectOverview(props: ProjectOverviewProps) {
               All updates
             </Link>
           </p>
-          <ProgressPanel
-            projectId={project.id}
-            progress={props.progress}
-            history={props.history}
-          />
-          <AttentionPanel
-            project={project}
-            progress={props.progress}
-            latest={latest}
-            now={now}
-            blockedIssues={props.blockedIssues ?? 0}
-          />
-          <section aria-label="Active work" className="flex flex-col gap-2">
-            <h2 className="text-fg text-small font-semibold">Active work</h2>
-            {props.activeIssues.length === 0 ? (
-              <p className="text-fg-muted text-small">
-                No work is in progress.
-              </p>
-            ) : (
-              <ul className="divide-line divide-y">
-                {props.activeIssues.map((issue) => (
-                  <li key={issue.id}>
-                    <Link
-                      href={`/issues/${encodeURIComponent(issue.identifier)}`}
-                      className="text-small flex min-h-11 items-center gap-2 md:min-h-8"
-                    >
-                      <span className="text-fg-muted shrink-0">
-                        {issue.identifier}
-                      </span>
-                      <span className="truncate">{issue.title}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
         </div>
         <div className="flex min-w-0 flex-col gap-6">
           <ResourcesPanel
@@ -331,6 +409,7 @@ export function ProjectOverview(props: ProjectOverviewProps) {
           />
         </div>
       </div>
+      {drilldown.dialog}
     </div>
   )
 }

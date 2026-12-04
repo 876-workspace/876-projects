@@ -121,7 +121,7 @@ describe('IssueImplementationData', () => {
     mocks.listRuns.mockResolvedValue(list([]))
 
     await renderRuns()
-    expect(screen.getByText(/No Runs yet/)).toBeInTheDocument()
+    expect(screen.getByText(/Runs appear here/)).toBeInTheDocument()
   })
 
   it('lists runs newest first and links each run to its existing detail page', async () => {

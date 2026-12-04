@@ -13,7 +13,7 @@ import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
 import { Skeleton } from '@/design-system/data/skeleton'
 import { Page } from '@/design-system/layout/page'
 
-export const metadata: Metadata = { title: 'Run reports' }
+export const metadata: Metadata = { title: 'Execution reports' }
 
 export default async function DeliveryReportLibraryPage({
   searchParams,
@@ -25,11 +25,11 @@ export default async function DeliveryReportLibraryPage({
 
   return (
     <Page>
-      <ReportBreadcrumb current="Run reports" />
+      <ReportBreadcrumb current="Execution reports" />
       <Suspense
         fallback={
           <ResourceToolbar
-            title="Run reports"
+            title="Execution reports"
             description="Submission history across all dates, newest first."
           />
         }
@@ -42,7 +42,7 @@ export default async function DeliveryReportLibraryPage({
             fallback={
               <div
                 className="p-card grid gap-4"
-                aria-label="Loading run reports"
+                aria-label="Loading execution reports"
                 aria-hidden="true"
               >
                 <Skeleton className="h-10" />

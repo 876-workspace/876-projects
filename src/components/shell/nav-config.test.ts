@@ -124,6 +124,7 @@ describe('Projects navigation access binding', () => {
       '/issues',
       '/board',
       '/inbox',
+      '/dashboards',
       '/reports',
       '/labels',
       '/settings/users',
@@ -154,7 +155,7 @@ describe('Projects navigation access binding', () => {
       resolveNavigation(navConfig, context(['dashboard.view'])).flatMap(
         (group) => group.entries.map(({ href }) => href)
       )
-    ).toEqual(['/'])
+    ).toEqual(['/', '/dashboards'])
   })
 
   it('removes entries whose permission is absent', () => {

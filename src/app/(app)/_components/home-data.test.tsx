@@ -1,6 +1,12 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { render } from '@testing-library/react'
-const mocks = vi.hoisted(() => ({ dashboard: vi.fn(), sessions: vi.fn() }))
+const mocks = vi.hoisted(() => ({
+  dashboard: vi.fn(),
+  sessions: vi.fn(),
+  myWork: vi.fn(),
+  metrics: vi.fn(),
+  views: vi.fn(),
+}))
 vi.mock('@/lib/auth/require-projects-context', () => ({
   requireProjectsContext: async () => ({ orgId: 'org', userId: 'user' }),
 }))
@@ -8,6 +14,9 @@ vi.mock('@/lib/clients/projects', () => ({
   projects: {
     homeDashboard: { retrieve: mocks.dashboard },
     agentSessions: { list: mocks.sessions },
+    myWork: { retrieve: mocks.myWork },
+    metrics: { query: mocks.metrics },
+    savedViews: { list: mocks.views },
   },
 }))
 vi.mock('@/features/home/home-dashboard', () => ({
@@ -17,6 +26,12 @@ import { HomeData } from './home-data.js'
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.dashboard.mockResolvedValue({ data: null, error: null })
+  mocks.views.mockResolvedValue({ data: { data: [] }, error: null })
+  mocks.myWork.mockResolvedValue({ data: null, error: null })
+  mocks.metrics.mockResolvedValue({
+    data: null,
+    error: { code: 'x', message: 'down' },
+  })
   mocks.sessions.mockResolvedValue({ data: { sessions: [] }, error: null })
 })
 it.each([
@@ -35,3 +50,19 @@ it.each([
     else expect(mocks.sessions).not.toHaveBeenCalled()
   }
 )
+
+it('loads one metric batch per scope, a 7-day failure window, and fails soft', async () => {
+  render(await HomeData({ canViewDelivery: true, agentsEnabled: true }))
+  const scopes = mocks.metrics.mock.calls.map(([, query]) => query.scope.type)
+  expect(scopes).toEqual(['user', 'organization', 'organization'])
+  expect(mocks.metrics.mock.calls[2][1].metrics[0].window).toEqual({
+    kind: 'period',
+    period: 'last-7-days',
+  })
+})
+
+it('shows the default Home when no dashboard is chosen or the read fails', async () => {
+  mocks.views.mockResolvedValue({ data: null, error: { code: 'x', message: 'down' } })
+  render(await HomeData({ canViewDelivery: true, agentsEnabled: true }))
+  expect(mocks.dashboard).toHaveBeenCalled()
+})

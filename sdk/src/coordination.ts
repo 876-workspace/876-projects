@@ -3,6 +3,16 @@ import { z } from 'zod'
 import { createListSchema } from './list-schema.js'
 import { issueFilterSchema } from './issue-filters.js'
 import { reactionsFieldSchema } from './reactions.js'
+import {
+  savedDashboardDisplayShapeSchema,
+  savedDashboardFiltersSchema,
+  type SavedDashboardDisplay,
+} from './dashboards.js'
+import {
+  savedReportDisplaySchema,
+  savedReportSpecSchema,
+  type SavedReportDisplay,
+} from './reports/saved.js'
 
 export const COORDINATION_SUBJECT_TYPES = ['project', 'initiative'] as const
 export const coordinationSubjectTypeSchema = z.enum(COORDINATION_SUBJECT_TYPES)
@@ -371,6 +381,8 @@ export const SAVED_VIEW_SUBJECT_TYPES = [
   'issue',
   'project',
   'initiative',
+  'report',
+  'dashboard',
 ] as const
 export const savedViewSubjectTypeSchema = z.enum(SAVED_VIEW_SUBJECT_TYPES)
 export type SavedViewSubjectType = z.infer<typeof savedViewSubjectTypeSchema>
@@ -435,6 +447,12 @@ export const savedViewDisplaySchema = z.strictObject({
 })
 export type SavedViewDisplay = z.infer<typeof savedViewDisplaySchema>
 
+/** A stored display: list, report and dashboard views each use their own keys. */
+export const savedViewRecordDisplaySchema = savedViewDisplaySchema.extend({
+  ...savedReportDisplaySchema.partial().shape,
+  ...savedDashboardDisplayShapeSchema.partial().shape,
+})
+
 export function savedViewFilterSchemaFor(
   subjectType: SavedViewSubjectType
 ): z.ZodType<unknown> {
@@ -445,6 +463,10 @@ export function savedViewFilterSchemaFor(
       return projectViewFilterSchema
     case 'initiative':
       return initiativeViewFilterSchema
+    case 'report':
+      return savedReportSpecSchema
+    case 'dashboard':
+      return savedDashboardFiltersSchema
   }
 }
 
@@ -458,7 +480,9 @@ export const savedViewSchema = z.object({
   name: z.string(),
   description: z.string().nullable(),
   filters: z.unknown(),
-  display: savedViewDisplaySchema,
+  display: savedViewRecordDisplaySchema,
+  /** Report and dashboard views: the saved parts that were dropped. */
+  invalidParts: z.array(z.string()).optional(),
   position: z.number().int(),
   visibility: savedViewVisibilitySchema,
   ownerUserId: z.string(),
@@ -476,7 +500,7 @@ export interface CreateSavedViewInput {
   name: string
   description?: string | null
   filters: unknown
-  display?: SavedViewDisplay
+  display?: SavedViewDisplay | SavedReportDisplay | SavedDashboardDisplay
   position?: number
   visibility?: 'personal' | 'shared'
 }
@@ -484,7 +508,7 @@ export interface UpdateSavedViewInput {
   name?: string
   description?: string | null
   filters?: unknown
-  display?: SavedViewDisplay
+  display?: SavedViewDisplay | SavedReportDisplay | SavedDashboardDisplay
   position?: number
   visibility?: 'personal' | 'shared'
 }

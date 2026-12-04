@@ -3439,8 +3439,6 @@ export interface CreateInvoiceDraftInput {
   to: number
 }
 
-export type ReportFormat = 'json' | 'csv'
-
 export const reportPeriodSchema = z.object({
   from: z.number(),
   to: z.number(),
@@ -3534,7 +3532,8 @@ export const workloadRowSchema = z.object({
   userId: z.string(),
   label: z.string(),
   assignedOpenItems: z.number(),
-  plannedMinutes: z.number(),
+  /** `null` while Issue estimates are points rather than durations. */
+  plannedMinutes: z.number().nullable(),
   loggedMinutes: z.number(),
   capacityMinutes: z.number().nullable(),
   utilisationPercent: z.number().nullable(),
@@ -3588,46 +3587,6 @@ export type MemberCapacity = z.infer<typeof memberCapacitySchema>
 
 export const memberCapacityListSchema = createListSchema(memberCapacitySchema)
 export type MemberCapacityList = z.infer<typeof memberCapacityListSchema>
-
-export interface GetWorkReportQuery {
-  projectId?: string
-  from: number
-  to: number
-  format?: ReportFormat
-}
-
-export interface GetHealthReportQuery {
-  format?: ReportFormat
-}
-
-export interface GetTimeReportQuery {
-  groupBy: TimeReportGroup
-  from: number
-  to: number
-  projectId?: string
-  format?: ReportFormat
-}
-
-export interface GetBudgetVarianceReportQuery {
-  from: number
-  to: number
-  format?: ReportFormat
-}
-
-export interface GetWorkloadReportQuery {
-  from: number
-  to: number
-  projectId?: string
-  format?: ReportFormat
-}
-
-export interface GetDeliveryReportQuery {
-  from: number
-  to: number
-  projectId?: string
-  unit?: string
-  format?: ReportFormat
-}
 
 export interface ListCapacitiesQuery {
   userId?: string

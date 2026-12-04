@@ -69,17 +69,12 @@ export function buildVocabularyMetrics(
   const liveIssues = issues.filter(isLiveIssue)
   const liveGoals = goals.filter(isLiveGoal)
 
-  const withGoal = liveIssues.filter(
-    (issue) => issue.goalId !== null
-  ).length
+  const withGoal = liveIssues.filter((issue) => issue.goalId !== null).length
 
   const issuesByGoal = new Map<string, number>()
   for (const issue of liveIssues) {
     if (issue.goalId === null) continue
-    issuesByGoal.set(
-      issue.goalId,
-      (issuesByGoal.get(issue.goalId) ?? 0) + 1
-    )
+    issuesByGoal.set(issue.goalId, (issuesByGoal.get(issue.goalId) ?? 0) + 1)
   }
   let withZeroIssues = 0
   let withSingleIssue = 0

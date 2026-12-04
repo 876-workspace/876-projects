@@ -55,10 +55,33 @@ export const metricQuerySchema = z.strictObject({
   metrics: z.array(metricRequestSchema).min(1).max(12),
 })
 
+/**
+ * A platform query counts across every organization. It takes no breakdown,
+ * filter or series, so it can only ever return plain counts.
+ */
+export const platformMetricQuerySchema = z.strictObject({
+  scope: z.strictObject({ type: z.literal('platform') }),
+  timezone: metricQuerySchema.shape.timezone,
+  metrics: z
+    .array(
+      metricRequestSchema
+        .omit({
+          breakdown: true,
+          filters: true,
+          granularity: true,
+          limit: true,
+        })
+        .strict()
+    )
+    .min(1)
+    .max(12),
+})
+
 export type MetricScope = z.infer<typeof metricScopeSchema>
 export type MetricWindowRequest = z.infer<typeof metricWindowSchema>
 export type MetricRequest = z.infer<typeof metricRequestSchema>
 export type MetricQuery = z.infer<typeof metricQuerySchema>
+export type PlatformMetricQuery = z.infer<typeof platformMetricQuerySchema>
 export type MetricRequestError = { code: string; message: string }
 export type MetricRequestResult =
   | { data: MetricRequest; error: null }

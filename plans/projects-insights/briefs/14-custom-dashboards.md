@@ -68,3 +68,11 @@ Report the real output of each:
 ## Deliverables
 
 Write `plans/projects-insights/reports/14-custom-dashboards.md` (Summary, Changes, Changed files, Verification table, Deviations, Known limitations).
+
+## Checks (2026-12-04)
+
+Don't run typecheck, lint or `eight76 heavy`, because the orchestrator runs those on hostbox. You may run your own test files directly with `node_modules/.bin/vitest run <path>`. Don't commit. If your quota runs low, write a partial report first, saying what's done and what's left.
+
+## Continuation (2026-12-04, second worker)
+
+An earlier worker ran out of quota after about 6 minutes, and its partial changes are in the working tree. Keep what is right and finish the Brief.

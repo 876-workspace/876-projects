@@ -125,6 +125,9 @@ export const projects = {
   get projects() {
     return getServiceClient().projects
   },
+  get suggestions() {
+    return getServiceClient().suggestions
+  },
   get teams() {
     return getServiceClient().teams
   },

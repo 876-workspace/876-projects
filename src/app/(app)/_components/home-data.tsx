@@ -1,16 +1,13 @@
+import Link from 'next/link'
+
+import { DashboardData } from '@/features/insights/dashboard-data'
+import { loadHomeDashboard } from '@/features/insights/load'
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
+import { loadHeadlineMetrics } from '@/features/projects/load-headline-metrics'
 import { HomeDashboard } from '@/features/home/home-dashboard'
 import { Callout } from '@/design-system/data/callout'
 import { Card, CardContent } from '@/design-system/data/card'
-
-const EMPTY_SUMMARY = {
-  mine: 0,
-  open: 0,
-  activeRuns: 0,
-  activeExecutions: 0,
-  dueSoon: 0,
-}
 
 export async function HomeData({
   canViewDelivery,
@@ -20,10 +17,56 @@ export async function HomeData({
   agentsEnabled: boolean
 }) {
   const { orgId, userId } = await requireProjectsContext()
-  const result = await projects.homeDashboard.retrieve(orgId, {
-    assigneeUserId: userId,
-    includeDelivery: canViewDelivery,
-  })
+  // A chosen dashboard replaces the default Home; none, or a failed read, keeps it.
+  const chosen = await loadHomeDashboard(orgId, userId)
+  if (chosen)
+    return (
+      <div className="flex min-w-0 flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-heading text-fg font-medium">{chosen.name}</h2>
+          <Link
+            href={`/dashboards/${encodeURIComponent(chosen.id)}`}
+            className="text-small inline-flex min-h-11 items-center underline"
+          >
+            Edit dashboard
+          </Link>
+        </div>
+        <DashboardData orgId={orgId} userId={userId} dashboard={chosen} />
+      </div>
+    )
+  const user = { type: 'user' as const, id: userId }
+  const organization = { type: 'organization' as const }
+  const [result, myWork, userMetrics, organizationMetrics, weekMetrics] =
+    await Promise.all([
+      projects.homeDashboard.retrieve(orgId, {
+        assigneeUserId: userId,
+        includeDelivery: canViewDelivery,
+      }),
+      projects.myWork.retrieve(orgId, userId),
+      loadHeadlineMetrics(orgId, {
+        scope: user,
+        metrics: [
+          { key: 'issues-open' },
+          { key: 'issues-in-progress' },
+          { key: 'issues-blocked' },
+          { key: 'issues-overdue' },
+          { key: 'issues-due-soon' },
+        ],
+      }),
+      loadHeadlineMetrics(orgId, {
+        scope: organization,
+        metrics: [{ key: 'executions-running' }],
+      }),
+      loadHeadlineMetrics(orgId, {
+        scope: organization,
+        metrics: [
+          {
+            key: 'executions-failed',
+            window: { kind: 'period', period: 'last-7-days' },
+          },
+        ],
+      }),
+    ])
   const sessions =
     canViewDelivery && agentsEnabled
       ? await projects.agentSessions.list(orgId, { state: 'live', limit: 5 })
@@ -46,8 +89,12 @@ export async function HomeData({
         initialSessions={sessions.data?.sessions ?? []}
         initialNow={snapshot?.generatedAt ?? null}
         initialStatus={sessions.error ? 'error' : 'ok'}
-        summary={snapshot?.summary ?? EMPTY_SUMMARY}
-        issues={snapshot?.myIssues ?? []}
+        metrics={{
+          user: userMetrics,
+          organization: organizationMetrics,
+          organizationWeek: weekMetrics,
+        }}
+        myWork={myWork}
         projects={snapshot?.projects ?? []}
         recentWork={
           snapshot?.recentWork ?? { items: [], cancelledBeforeStart: 0 }

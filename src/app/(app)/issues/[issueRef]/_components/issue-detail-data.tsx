@@ -425,16 +425,10 @@ export async function IssueDetailData({
                 </div>
               }
             >
-              <div className="space-y-6">
-                <IssueDeliveryProjectionData
-                  orgId={orgId}
-                  issueRef={issue.identifier}
-                />
-                <IssueImplementationData
-                  orgId={orgId}
-                  issueRef={issue.identifier}
-                />
-              </div>
+              <IssueDeliverySections
+                orgId={orgId}
+                issueRef={issue.identifier}
+              />
             </Suspense>
           ) : null}
           {section === 'discussion' ? (
@@ -585,6 +579,31 @@ export async function IssueDetailData({
           </Suspense>
         </IssueDetailsRail>
       </div>
+    </div>
+  )
+}
+
+function IssueDeliverySections({
+  orgId,
+  issueRef,
+}: {
+  orgId: string
+  issueRef: string
+}) {
+  const projection = projects.delivery.issueProjection.forIssue(orgId, issueRef)
+  return (
+    <div className="space-y-6">
+      <IssueImplementationData
+        orgId={orgId}
+        issueRef={issueRef}
+        projection={projection}
+      >
+        <IssueDeliveryProjectionData
+          orgId={orgId}
+          issueRef={issueRef}
+          request={projection}
+        />
+      </IssueImplementationData>
     </div>
   )
 }
