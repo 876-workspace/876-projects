@@ -184,6 +184,35 @@ export async function endClosedRunExecutions(
 }
 
 /**
+ * Ends the open sessions of a Run whose pull request merged, so nothing of the
+ * delivered work stays on the board. No report is written.
+ */
+export async function endRunExecutions(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  timestamp: bigint,
+  runId: string,
+  keepIds: readonly string[] = []
+): Promise<string[]> {
+  return endAll(
+    tx,
+    tenantId,
+    {
+      tenantId,
+      runId,
+      ...open,
+      ...(keepIds.length ? { id: { notIn: [...keepIds] } } : {}),
+    },
+    timestamp,
+    'Auto-ended because its pull request merged and the Run was finalized.',
+    formatEndReason(
+      'auto-ended',
+      'The pull request merged and the Run was finalized.'
+    )
+  )
+}
+
+/**
  * Ends the open descendants of one session, at every depth, and nothing else.
  * Ending a session never ends another live session that shares its Run.
  */

@@ -15,6 +15,19 @@ repo="${PROJECTS_REPO_DIR:-$recorded}"
 
 export INIT_CWD="${INIT_CWD:-$PWD}"
 
+# A harness started without a shell profile has no fnm on PATH: use the fnm
+# default, then the newest fnm install, then /usr/local/bin.
+if ! command -v node >/dev/null 2>&1; then
+  fnm_root="${HOME:-}/.local/share/fnm"
+  newest="$(printf '%s\n' "$fnm_root"/node-versions/*/installation/bin | sort -V | tail -n 1)"
+  for dir in "$fnm_root/aliases/default/bin" "$newest" /usr/local/bin; do
+    if [[ -x "$dir/node" ]]; then
+      export PATH="$dir:$PATH"
+      break
+    fi
+  done
+fi
+
 cd "$repo/mcp" || exit 1
 if [[ ! -f dist/index.js ]]; then
   echo "876-projects-mcp: no build at $repo/mcp/dist/index.js; run: pnpm --dir $repo agent-tools:build" >&2

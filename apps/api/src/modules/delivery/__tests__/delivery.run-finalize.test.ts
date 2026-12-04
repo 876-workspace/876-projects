@@ -36,6 +36,9 @@ const mocks = vi.hoisted(() => ({
   cascadeRunCompletedSafely: vi.fn(),
   advanceForDeliverySafely: vi.fn(),
   cascadeGoalStatusForIssueSafely: vi.fn(),
+  resolveIssue: vi.fn(),
+  listGoalLabels: vi.fn(),
+  endOpenRunSessions: vi.fn(),
 }))
 
 vi.mock('../delivery.service.js', () => ({
@@ -80,6 +83,12 @@ vi.mock('../../issues/index.js', () => ({
   createIssueTransaction: (tx: unknown) => tx,
   transitionForDelivery: mocks.transitionForDelivery,
   advanceForDeliverySafely: mocks.advanceForDeliverySafely,
+  resolveIssue: mocks.resolveIssue,
+}))
+
+vi.mock('../delivery.run-closeout.repository.js', () => ({
+  listGoalLabels: mocks.listGoalLabels,
+  endOpenRunSessions: mocks.endOpenRunSessions,
 }))
 
 vi.mock('../../docs/index.js', () => ({
@@ -150,7 +159,14 @@ describe('delivery.run-finalize', () => {
       error: null,
     })
     mocks.resolveRun.mockResolvedValue({ data: makeRun(), error: null })
-    mocks.advanceForDeliverySafely.mockResolvedValue([])
+    mocks.advanceForDeliverySafely.mockImplementation(
+      async (_orgId: string, refs: string[]) =>
+        refs.map(() => ({ moved: true, from: 'in-review', to: 'done' }))
+    )
+    mocks.resolveIssue.mockResolvedValue(null)
+    mocks.listGoalLabels.mockResolvedValue([])
+    mocks.endOpenRunSessions.mockResolvedValue([])
+    mocks.cascadeGoalStatusForIssueSafely.mockResolvedValue(null)
     mocks.updateRun.mockImplementation(
       async (_orgId: string, _runId: string, body: { status?: string }) => ({
         data: makeRun({ status: body.status ?? 'verifying' }),
@@ -291,6 +307,9 @@ describe('delivery.run-finalize', () => {
       'decisions',
       'links',
       'docs-check',
+      'issues',
+      'goals',
+      'sessions',
       'children',
       'worktrees',
       'temp',
@@ -300,7 +319,9 @@ describe('delivery.run-finalize', () => {
     expect(
       first.data?.steps.slice(0, 4).every((s) => s.status === 'done')
     ).toBe(true)
-    expect(first.data?.steps[8]?.status).toBe('done')
+    expect(first.data?.steps.find((s) => s.name === 'receipt')?.status).toBe(
+      'done'
+    )
     expect(first.data?.clientWork).toEqual([
       {
         step: 'children',
@@ -1160,5 +1181,298 @@ describe('delivery.run-finalize', () => {
         ],
       })
     )
+  })
+
+  describe('closing out a merged pull request', () => {
+    const PR_URL = 'https://github.com/876/repo/pull/99'
+    const evidence = {
+      prUrl: PR_URL,
+      state: 'merged' as const,
+      mergeCommitSha: '3b19b1ef81234567890abcdef1234567890abcde',
+      mergedAt: 1700001234,
+      source: 'client-gh' as const,
+    }
+    const issues: Record<
+      string,
+      {
+        id: string
+        identifier: string
+        goalId: string | null
+        deletedAt: null
+        category: 'open' | 'completed' | 'canceled'
+      }
+    > = {}
+
+    beforeEach(() => {
+      const seed = (
+        id: string,
+        identifier: string,
+        goalId: string | null,
+        category: 'open' | 'completed' | 'canceled' = 'open'
+      ) => {
+        issues[id] = { id, identifier, goalId, deletedAt: null, category }
+      }
+      seed(ISSUE_ID, 'PROJ-1', 'ms_1')
+      seed('iss_phase', 'PROJ-2', 'ms_1')
+      seed('iss_named', 'INV-37', null)
+      seed('iss_canceled', 'INV-41', null, 'canceled')
+      mocks.resolveIssue.mockImplementation(
+        async (_tenantId: string, ref: string) =>
+          issues[ref] ??
+          Object.values(issues).find((issue) => issue.identifier === ref) ??
+          null
+      )
+      mocks.advanceForDeliverySafely.mockImplementation(
+        async (_orgId: string, refs: string[]) =>
+          refs.map((ref) =>
+            issues[ref]?.category === 'open'
+              ? { moved: true, from: 'in-review', to: 'done' }
+              : { moved: false, reason: 'not-forward' }
+          )
+      )
+      mocks.listGoalLabels.mockResolvedValue([{ id: 'ms_1', key: 'close-out' }])
+      mocks.cascadeGoalStatusForIssueSafely.mockResolvedValue({
+        updated: true,
+        previousStatus: 'open',
+        nextStatus: 'completed',
+      })
+      mocks.reconcilePullRequest.mockResolvedValue({
+        data: null,
+        error: getError('projects/github-repository-not-connected'),
+      })
+      mocks.resolveChangeRepository.mockResolvedValue(null)
+      mocks.devLinksCreate.mockResolvedValue({
+        data: { id: 'dl_1', state: null },
+        error: null,
+      })
+      mocks.listExecutionsByRun.mockResolvedValue([])
+    })
+
+    const step = (
+      result: Awaited<ReturnType<typeof finalizeRun>>,
+      name: string
+    ) => result.data?.steps.find((s) => s.name === name)
+
+    it('accepts client merge evidence when no repository is registered', async () => {
+      mocks.recordCommit.mockResolvedValue({
+        data: null,
+        error: getError('projects/repository-not-found'),
+      })
+
+      const result = await finalizeRun(ORG_ID, RUN_ID, {
+        prUrl: PR_URL,
+        mergeEvidence: evidence,
+        commits: [{ sha: evidence.mergeCommitSha, committedAt: 1, paths: [] }],
+      })
+
+      expect(result.data?.prState).toBe('merged')
+      expect(step(result, 'links')?.status).toBe('done')
+      expect(step(result, 'links')?.detail).toContain(
+        `merged (client-gh, merge commit ${evidence.mergeCommitSha})`
+      )
+      expect(step(result, 'issues')?.detail).toContain(
+        'Merge confirmed by client-gh.'
+      )
+      expect(mocks.completeRun).toHaveBeenCalled()
+      expect(step(result, 'receipt')?.status).toBe('done')
+    })
+
+    it('accepts client merge evidence when the provider call fails', async () => {
+      mocks.resolveChangeRepository.mockResolvedValue({ id: 'repo_1' })
+      mocks.reconcilePullRequest.mockResolvedValue({
+        data: null,
+        error: getError('projects/internal-error'),
+      })
+
+      const result = await finalizeRun(ORG_ID, RUN_ID, {
+        prUrl: PR_URL,
+        mergeEvidence: evidence,
+      })
+
+      expect(result.data?.prState).toBe('merged')
+      expect(step(result, 'links')?.status).toBe('done')
+      expect(step(result, 'links')?.detail).toContain('reconcile unavailable')
+    })
+
+    it('lets GitHub reconcile override client evidence', async () => {
+      mocks.resolveChangeRepository.mockResolvedValue({ id: 'repo_1' })
+      mocks.reconcilePullRequest.mockResolvedValue({
+        data: { state: 'open' },
+        error: null,
+      })
+
+      const result = await finalizeRun(ORG_ID, RUN_ID, {
+        prUrl: PR_URL,
+        mergeEvidence: evidence,
+      })
+
+      expect(result.data?.prState).toBe('open')
+      expect(step(result, 'issues')?.status).toBe('skipped')
+      expect(step(result, 'sessions')?.status).toBe('skipped')
+      expect(mocks.advanceForDeliverySafely).not.toHaveBeenCalled()
+      expect(mocks.endOpenRunSessions).not.toHaveBeenCalled()
+      expect(mocks.completeRun).not.toHaveBeenCalled()
+    })
+
+    it('ignores evidence for a different pull request', async () => {
+      const result = await finalizeRun(ORG_ID, RUN_ID, {
+        prUrl: PR_URL,
+        mergeEvidence: {
+          ...evidence,
+          prUrl: 'https://github.com/876/repo/pull/100',
+        },
+      })
+
+      expect(result.data?.prState).toBeNull()
+      expect(step(result, 'issues')?.detail).toContain('different pull request')
+      expect(mocks.advanceForDeliverySafely).not.toHaveBeenCalled()
+    })
+
+    it('closes the Run and PR-named Issues and reports closed and unknown keys', async () => {
+      const result = await finalizeRun(ORG_ID, RUN_ID, {
+        prUrl: PR_URL,
+        mergeEvidence: evidence,
+        prTitle: 'Close out INV-37 and PROJ-1',
+        // PROJ-2 is a phase Issue; it closes because the body names it.
+        prBody: 'Also PROJ-2, INV-41 and NOPE-999. Not a key: proj-5.',
+      })
+
+      expect(mocks.advanceForDeliverySafely).toHaveBeenCalledWith(
+        ORG_ID,
+        [ISSUE_ID, 'iss_named', 'iss_phase', 'iss_canceled'],
+        'done',
+        { type: 'system', id: 'run-finalize' }
+      )
+      expect(step(result, 'issues')).toEqual({
+        name: 'issues',
+        status: 'done',
+        detail:
+          'Merge confirmed by client-gh. Moved to Done: PROJ-1, INV-37, PROJ-2; already closed: INV-41; unresolved: NOPE-999.',
+      })
+      expect(step(result, 'goals')?.detail).toContain('Completed: close-out')
+      // Two Issues share one Goal, which is evaluated once.
+      expect(mocks.cascadeGoalStatusForIssueSafely).toHaveBeenCalledTimes(1)
+    })
+
+    it('leaves open the Issues the pull request names as not delivered', async () => {
+      const result = await finalizeRun(ORG_ID, RUN_ID, {
+        prUrl: PR_URL,
+        mergeEvidence: evidence,
+        prTitle: 'Close out INV-37',
+        prBody: '## Follow-up\n- PROJ-1\n- PROJ-2\n- NOPE-999',
+      })
+
+      expect(mocks.advanceForDeliverySafely).toHaveBeenCalledWith(
+        ORG_ID,
+        [ISSUE_ID, 'iss_named'],
+        'done',
+        { type: 'system', id: 'run-finalize' }
+      )
+      expect(step(result, 'issues')?.detail).toContain(
+        'Left open (named as not delivered): PROJ-2, NOPE-999.'
+      )
+    })
+
+    it('reports an Issue it could not close as a failed step', async () => {
+      mocks.advanceForDeliverySafely.mockImplementation(
+        async (_orgId: string, refs: string[]) =>
+          refs.map(() => ({ moved: false, reason: 'error' }))
+      )
+
+      const result = await finalizeRun(ORG_ID, RUN_ID, {
+        prUrl: PR_URL,
+        mergeEvidence: evidence,
+        prTitle: 'PROJ-2',
+      })
+
+      expect(step(result, 'issues')?.status).toBe('failed')
+      expect(step(result, 'issues')?.detail).toContain(
+        'could not close: PROJ-1, PROJ-2'
+      )
+      expect(mocks.cascadeGoalStatusForIssueSafely).not.toHaveBeenCalled()
+    })
+
+    it('ends open sessions after the Issues close and keeps the finalizing root for completion', async () => {
+      mocks.listExecutionsByRun.mockResolvedValue([
+        {
+          id: 'agex_root',
+          runId: RUN_ID,
+          parentExecutionId: null,
+          status: 'running',
+        },
+        {
+          id: 'agex_child',
+          runId: RUN_ID,
+          parentExecutionId: 'agex_root',
+          status: 'running',
+        },
+      ])
+      mocks.endOpenRunSessions.mockResolvedValueOnce(['agex_child'])
+
+      const result = await finalizeRun(ORG_ID, RUN_ID, {
+        prUrl: PR_URL,
+        mergeEvidence: evidence,
+      })
+
+      expect(mocks.endOpenRunSessions).toHaveBeenCalledTimes(1)
+      expect(mocks.endOpenRunSessions).toHaveBeenCalledWith(
+        TENANT_ID,
+        RUN_ID,
+        ['agex_root'],
+        expect.any(BigInt)
+      )
+      expect(
+        mocks.advanceForDeliverySafely.mock.invocationCallOrder[0]!
+      ).toBeLessThan(mocks.endOpenRunSessions.mock.invocationCallOrder[0]!)
+      expect(step(result, 'sessions')?.detail).toBe(
+        'Ended 2 open session(s): agex_child, agex_root.'
+      )
+      expect(
+        result.data?.clientWork.find((w) => w.step === 'children')
+      ).toMatchObject({ openChildExecutionIds: ['agex_child'] })
+    })
+
+    it('ends the finalizing root too when the Run cannot be completed', async () => {
+      mocks.listExecutionsByRun.mockResolvedValue([
+        {
+          id: 'agex_root',
+          runId: RUN_ID,
+          parentExecutionId: null,
+          status: 'running',
+        },
+      ])
+      mocks.completeRun.mockResolvedValue({
+        data: null,
+        error: getError('projects/completion-blocked'),
+      })
+
+      await finalizeRun(ORG_ID, RUN_ID, {
+        prUrl: PR_URL,
+        mergeEvidence: evidence,
+      })
+
+      expect(mocks.endOpenRunSessions).toHaveBeenLastCalledWith(
+        TENANT_ID,
+        RUN_ID,
+        [],
+        expect.any(BigInt)
+      )
+    })
+
+    it('changes nothing in a dry run', async () => {
+      const result = await finalizeRun(ORG_ID, RUN_ID, {
+        prUrl: PR_URL,
+        mergeEvidence: evidence,
+        prTitle: 'INV-37',
+        dryRun: true,
+      })
+
+      expect(step(result, 'issues')?.detail).toContain(
+        'Dry run: would close PROJ-1, INV-37'
+      )
+      expect(mocks.advanceForDeliverySafely).not.toHaveBeenCalled()
+      expect(mocks.cascadeGoalStatusForIssueSafely).not.toHaveBeenCalled()
+      expect(mocks.endOpenRunSessions).not.toHaveBeenCalled()
+    })
   })
 })

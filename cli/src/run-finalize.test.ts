@@ -64,6 +64,8 @@ afterEach(() => {
   }
 })
 
+const noGh = async () => ({ code: 1, stdout: '', missing: true })
+
 function createFakeApi(
   options: {
     prState?: 'open' | 'merged' | 'closed' | null
@@ -273,7 +275,16 @@ function createFakeApi(
 
 describe('parseRunFinalizeArgs and CLI routing', () => {
   it('parses valid flags, rejects missing --run or unknown options, and handles --help', () => {
-    expect(parseRunFinalizeArgs([])).toHaveProperty('error')
+    expect(parseRunFinalizeArgs([])).toMatchObject({
+      error: expect.stringContaining('Pass --run <id>'),
+    })
+    expect(
+      parseRunFinalizeArgs(['--pr', 'https://github.com/876/repo/pull/42'])
+    ).toEqual({
+      prUrl: 'https://github.com/876/repo/pull/42',
+      removePlanFolder: false,
+      dryRun: false,
+    })
     expect(parseRunFinalizeArgs(['--run'])).toHaveProperty('error')
     expect(parseRunFinalizeArgs(['--run', 'imprun_1', '--bogus'])).toHaveProperty(
       'error'
@@ -308,7 +319,7 @@ describe('parseRunFinalizeArgs and CLI routing', () => {
       { log: (line) => lines.push(line) }
     )
     expect(code).toBe(0)
-    expect(lines[0]).toContain('Usage: eight76 run finalize --run <id>')
+    expect(lines[0]).toContain('Usage: eight76 run finalize [--run <id>]')
   })
 })
 
@@ -692,7 +703,7 @@ describe('real git worktrees safety', () => {
 })
 
 describe('runFinalizeCommand end-to-end with fake API', () => {
-  it('calls workflow once, performs steps 5-8 locally, posts receipt back, prints 9 lines, and is safe to run twice', async () => {
+  it('calls workflow once, performs steps 5-8 locally, posts receipt back, prints one line per step, and is safe to run twice', async () => {
     const sandbox = makeTempDir('eight76-e2e-')
     const repo = path.join(sandbox, 'repo')
     const fakeTmp = path.join(sandbox, 'tmp')
@@ -733,6 +744,7 @@ describe('runFinalizeCommand end-to-end with fake API', () => {
       ['--run', 'imprun_1', '--pr', 'https://github.com/876/repo/pull/42'],
       {
         api,
+        runGh: noGh,
         cwd: repo,
         tmpRoot: fakeTmp,
         selfExecutionId: 'agex_root',
@@ -759,13 +771,20 @@ describe('runFinalizeCommand end-to-end with fake API', () => {
     expect(existsSync(otherRunDir)).toBe(true)
     // Plan folder deleted because PR is merged
     expect(existsSync(path.join(repo, 'plans', 'demo'))).toBe(false)
-    // Prints 9 lines (one per step)
-    expect(lines).toHaveLength(9)
-    expect(lines.map((l) => l.split(':')[0])).toEqual([
+    // Prints one line per step
+    expect(lines.filter((l) => !l.includes('merge evidence'))).toHaveLength(12)
+    expect(
+      lines
+        .filter((l) => !l.includes('merge evidence'))
+        .map((l) => l.split(':')[0])
+    ).toEqual([
       'plan-import',
       'decisions',
       'links',
       'docs-check',
+      'issues',
+      'goals',
+      'sessions',
       'children',
       'worktrees',
       'temp',
@@ -794,7 +813,7 @@ describe('runFinalizeCommand end-to-end with fake API', () => {
       }
     )
     expect(code2).toBe(0)
-    expect(lines2).toHaveLength(9)
+    expect(lines2).toHaveLength(12)
     expect(lines2.find((l) => l.startsWith('plan-folder:'))).toContain(
       'already removed'
     )
@@ -884,7 +903,7 @@ describe('runFinalizeCommand end-to-end with fake API', () => {
     expect(removeWorktree).not.toHaveBeenCalled()
     expect(existsSync(dryRunTempDir)).toBe(true)
     expect(existsSync(path.join(repo, 'plans', 'demo'))).toBe(true)
-    expect(lines).toHaveLength(9)
+    expect(lines).toHaveLength(12)
     expect(lines.find((l) => l.startsWith('receipt:'))).toContain('skipped')
   })
 
@@ -2501,6 +2520,7 @@ describe('PR lookup and squash-merge commit collection', () => {
       ['--run', 'imprun_1', '--pr', '876-workspace/876 #1093', '--dry-run'],
       {
         api,
+        runGh: noGh,
         cwd: sandbox,
         print: (line) => lines.push(line),
         collectBranchCommits: () => [],
@@ -2517,5 +2537,257 @@ describe('PR lookup and squash-merge commit collection', () => {
       'https://github.com/876-workspace/876/pull/1093'
     )
     expect(finalizeCalls[0]?.input.commits).toEqual(commits)
+  })
+})
+
+describe('close-out on merge', () => {
+  const PR_URL = 'https://github.com/876/repo/pull/42'
+
+  function commit(cwd: string, file: string) {
+    writeFileSync(path.join(cwd, file), `${file}\n`)
+    git(cwd, 'add', '.')
+    git(cwd, 'commit', '-m', file)
+    return git(cwd, 'rev-parse', 'HEAD')
+  }
+
+  /** A clone whose `feat` branch was squash-merged into the remote's main. */
+  function mergedRepo() {
+    const sandbox = makeTempDir('eight76-merge-')
+    const remote = path.join(sandbox, 'origin.git')
+    const repo = path.join(sandbox, 'repo')
+    mkdirSync(remote, { recursive: true })
+    mkdirSync(repo, { recursive: true })
+    git(remote, 'init', '--bare', '-b', 'main')
+    git(repo, 'init', '-b', 'main')
+    git(repo, 'config', 'user.email', 'test@876.test')
+    git(repo, 'config', 'user.name', 'Test')
+    commit(repo, 'README.md')
+    git(repo, 'remote', 'add', 'origin', remote)
+    git(repo, 'push', '-u', 'origin', 'main')
+    const worktree = path.join(sandbox, 'wt-feat')
+    git(repo, 'worktree', 'add', '-b', 'feat', worktree)
+    const headOid = commit(worktree, 'feature.txt')
+    git(repo, 'merge', '--squash', 'feat')
+    git(repo, 'commit', '-m', 'feature (#42)')
+    const mergeSha = git(repo, 'rev-parse', 'HEAD')
+    git(repo, 'push', 'origin', 'main')
+    return { sandbox, repo, worktree, headOid, mergeSha }
+  }
+
+  function ghReturning(fields: Record<string, unknown>) {
+    return async () => ({
+      code: 0,
+      stdout: JSON.stringify({
+        state: 'MERGED',
+        mergedAt: '2026-12-04T12:00:00Z',
+        baseRefName: 'main',
+        headRefName: 'feat',
+        title: 'Close PROJ-1',
+        body: 'Also INV-37.',
+        ...fields,
+      }),
+    })
+  }
+
+  async function finalize(
+    fixture: ReturnType<typeof mergedRepo>,
+    options: {
+      runGh?: Parameters<typeof runFinalizeCommand>[1]['runGh']
+      args?: string[]
+    } = {}
+  ) {
+    const fake = createFakeApi({
+      prState: 'merged',
+      openChildExecutionIds: [],
+      executions: {
+        agex_root: {
+          id: 'agex_root',
+          runId: 'imprun_1',
+          parentExecutionId: null,
+          status: 'running',
+        },
+      },
+    })
+    const lines: string[] = []
+    const code = await runFinalizeCommand(
+      options.args ?? ['--run', 'imprun_1', '--pr', PR_URL],
+      {
+        api: fake.api,
+        cwd: fixture.repo,
+        selfExecutionId: 'agex_root',
+        runGh:
+          options.runGh ??
+          ghReturning({
+            mergeCommit: { oid: fixture.mergeSha },
+            headRefOid: fixture.headOid,
+          }),
+        print: (line) => lines.push(line),
+        collectBranchCommits: () => [],
+        collectPrCommit: () => [],
+        listRunWorktrees: () => [],
+        listRunTempPaths: () => [],
+      }
+    )
+    const worktrees = lines.find((l) => l.startsWith('worktrees:'))
+    return { ...fake, lines, code, worktrees }
+  }
+
+  const branches = (repo: string) =>
+    git(repo, 'branch', '--format=%(refname:short)').split('\n')
+
+  it('sends verified merge evidence and removes the clean head-branch worktree and branch', async () => {
+    const fixture = mergedRepo()
+
+    const result = await finalize(fixture)
+
+    expect(result.code).toBe(0)
+    expect(result.finalizeCalls[0]?.input).toMatchObject({
+      mergeEvidence: {
+        prUrl: PR_URL,
+        state: 'merged',
+        mergeCommitSha: fixture.mergeSha,
+        mergedAt: Date.parse('2026-12-04T12:00:00Z') / 1000,
+        source: 'client-gh',
+      },
+      prTitle: 'Close PROJ-1',
+      prBody: 'Also INV-37.',
+    })
+    expect(existsSync(fixture.worktree)).toBe(false)
+    expect(branches(fixture.repo)).toEqual(['main'])
+    expect(result.worktrees).toContain('worktrees: done')
+    expect(result.worktrees).toContain('Deleted the local branch.')
+  })
+
+  it('keeps a dirty head-branch worktree and its branch', async () => {
+    const fixture = mergedRepo()
+    writeFileSync(path.join(fixture.worktree, 'uncommitted.txt'), 'wip\n')
+
+    const result = await finalize(fixture)
+
+    expect(existsSync(fixture.worktree)).toBe(true)
+    expect(branches(fixture.repo)).toContain('feat')
+    expect(result.worktrees).toContain('(dirty)')
+    expect(result.receiptUpserts[0]?.remaining).toContain(fixture.worktree)
+  })
+
+  it('keeps a local branch with commits made after the merged head', async () => {
+    const fixture = mergedRepo()
+    commit(fixture.worktree, 'later.txt')
+
+    const result = await finalize(fixture)
+
+    expect(existsSync(fixture.worktree)).toBe(false)
+    expect(branches(fixture.repo)).toContain('feat')
+    expect(result.worktrees).toContain('commits outside the merge')
+  })
+
+  it('changes nothing in a dry run', async () => {
+    const fixture = mergedRepo()
+
+    const result = await finalize(fixture, {
+      args: ['--run', 'imprun_1', '--pr', PR_URL, '--dry-run'],
+    })
+
+    expect(existsSync(fixture.worktree)).toBe(true)
+    expect(branches(fixture.repo)).toContain('feat')
+    expect(result.worktrees).toContain('would remove')
+  })
+
+  it('sends no evidence when the merge commit is not on the base branch', async () => {
+    const fixture = mergedRepo()
+    const unmerged = commit(fixture.worktree, 'elsewhere.txt')
+
+    const result = await finalize(fixture, {
+      runGh: ghReturning({ mergeCommit: { oid: unmerged } }),
+    })
+
+    expect(result.finalizeCalls[0]?.input.mergeEvidence).toBeUndefined()
+    expect(result.lines.join('\n')).toContain('is not on origin/main')
+  })
+
+  it.each([
+    [{ code: 1, stdout: '', missing: true }, 'gh is not installed'],
+    [
+      { code: 4, stdout: '', stderr: 'run gh auth login' },
+      'gh is not authenticated',
+    ],
+  ])('says why gh gave no evidence and continues', async (failure, reason) => {
+    const fixture = mergedRepo()
+
+    const result = await finalize(fixture, { runGh: async () => failure })
+
+    expect(result.lines.join('\n')).toContain(reason)
+    expect(result.finalizeCalls[0]?.input.mergeEvidence).toBeUndefined()
+    expect(existsSync(fixture.worktree)).toBe(true)
+  })
+
+  it("uses the calling session's Run when --run is omitted", async () => {
+    const fixture = mergedRepo()
+
+    const result = await finalize(fixture, { args: ['--pr', PR_URL] })
+
+    expect(result.finalizeCalls[0]?.runId).toBe('imprun_1')
+  })
+
+  it('names --run when the calling session has no Run', async () => {
+    const { api, finalizeCalls } = createFakeApi()
+    const lines: string[] = []
+
+    const code = await runFinalizeCommand(['--pr', PR_URL], {
+      api,
+      cwd: makeTempDir('eight76-no-run-'),
+      selfExecutionId: null,
+      runGh: noGh,
+      print: (line) => lines.push(line),
+    })
+
+    expect(code).toBe(1)
+    expect(lines[0]).toContain('pass --run <id>')
+    expect(finalizeCalls).toEqual([])
+  })
+
+  it('stops a live local worker whose session record is already closed', async () => {
+    const { api } = createFakeApi({
+      executions: {
+        agex_child1: {
+          id: 'agex_child1',
+          runId: 'imprun_1',
+          parentExecutionId: 'agex_root',
+          status: 'canceled',
+        },
+      },
+    })
+    const calls: string[] = []
+
+    const outcome = await cancelAndWaitChildOnDaemon(
+      makeTempDir('eight76-closed-child-'),
+      api,
+      'imprun_1',
+      'agex_child1',
+      500,
+      {
+        createDaemonClient: () =>
+          ({
+            call: async (method: string) => {
+              calls.push(method)
+              if (method === 'status')
+                return {
+                  processes: [
+                    {
+                      executionId: 'agex_child1',
+                      managed: true,
+                      phase: 'running',
+                    },
+                  ],
+                }
+              if (method === 'cancel') return { cancelled: true }
+              return { event: { type: 'exited' } }
+            },
+          }) as unknown as DaemonClient,
+      }
+    )
+
+    expect(outcome).toEqual({ status: 'stopped' })
+    expect(calls).toContain('cancel')
   })
 })

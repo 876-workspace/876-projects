@@ -523,7 +523,7 @@ function usage(out: CliOutput): number {
     '       eight76 run <profile>|--harness <h> --model <m> --name <name> [--title <text>] [--cwd <dir>] [--brief <id>] [--issue <key>] [--allow-open-decisions] [--join] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--json] -- [prompt args]'
   )
   out.log(
-    '       eight76 run finalize --run <id> [--pr <url>] [--plan <folder>] [--remove-plan-folder] [--dry-run]'
+    '       eight76 run finalize [--run <id>] [--pr <url>] [--plan <folder>] [--remove-plan-folder] [--dry-run]'
   )
   out.log(
     '       guidance sync [--channel canary]          Write the shared rules and skills that apply to this repository'
