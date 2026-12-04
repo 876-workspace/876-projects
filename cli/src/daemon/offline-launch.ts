@@ -208,7 +208,10 @@ export async function launchOffline(
             briefId: request.briefId ?? '',
           },
           prompt,
-          { args: profile.args }
+          {
+            args: profile.args,
+            claudeConfigDir: profile.env?.CLAUDE_CONFIG_DIR,
+          }
         )
     if (!options.attach) {
       command[0] = binary

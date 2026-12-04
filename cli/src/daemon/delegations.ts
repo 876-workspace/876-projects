@@ -942,6 +942,7 @@ export async function startDelegation(
   const command = buildDelegatedHarnessCommand(spec, prompt, {
     nativeSessionId,
     args: profile.args,
+    claudeConfigDir: profile.env?.CLAUDE_CONFIG_DIR,
   })
   const liveCapture = await resolveLiveCaptureLevel(
     projects,

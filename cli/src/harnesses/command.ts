@@ -1,4 +1,6 @@
-import { basename } from 'node:path'
+import { readFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { basename, join } from 'node:path'
 
 import {
   HARNESS_LAUNCH_PROFILES,
@@ -33,6 +35,8 @@ export class DelegationCommandError extends Error {
 
 export type DelegatedCommandOptions = {
   nativeSessionId?: string
+  /** The worker's Claude config dir; defaults to CLAUDE_CONFIG_DIR, then ~/.claude. */
+  claudeConfigDir?: string
   args?: readonly string[]
 }
 
@@ -104,6 +108,31 @@ function omitEffortOptions(
   return result
 }
 
+/**
+ * Headless Claude workers keep the login, hooks, MCP servers and the
+ * repository's CLAUDE.md, but skip the account's orchestrator context: every
+ * enabled plugin, auto memory and the user-level CLAUDE.md. Passed as
+ * `--settings` JSON, which Claude Code layers over the user settings.
+ */
+export function leanClaudeSettings(configDir: string): string {
+  let enabled: Record<string, unknown> = {}
+  try {
+    const parsed = JSON.parse(
+      readFileSync(join(configDir, 'settings.json'), 'utf8')
+    ) as { enabledPlugins?: Record<string, unknown> }
+    enabled = parsed.enabledPlugins ?? {}
+  } catch {
+    // No readable settings: nothing to disable.
+  }
+  return JSON.stringify({
+    enabledPlugins: Object.fromEntries(
+      Object.keys(enabled).map((name) => [name, false])
+    ),
+    autoMemoryEnabled: false,
+    claudeMdExcludes: [join(configDir, 'CLAUDE.md')],
+  })
+}
+
 /** Build a headless command without silently dropping requested settings. */
 export function buildDelegatedHarnessCommand(
   spec: DelegationSpec,
@@ -167,6 +196,13 @@ export function buildDelegatedHarnessCommand(
     !hasFlagOption(extraArgs, profile.tap.sessionIdFlag)
   ) {
     options.push(profile.tap.sessionIdFlag, commandOptions.nativeSessionId)
+  }
+  if (spec.harness === 'claude' && !hasFlagOption(extraArgs, '--settings')) {
+    const configDir =
+      commandOptions?.claudeConfigDir ||
+      process.env.CLAUDE_CONFIG_DIR?.trim() ||
+      join(homedir(), '.claude')
+    options.push('--settings', leanClaudeSettings(configDir))
   }
   if (extraArgs?.length) options.push(...extraArgs)
   return [
