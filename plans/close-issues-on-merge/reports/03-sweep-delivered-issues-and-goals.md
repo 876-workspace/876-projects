@@ -157,3 +157,16 @@ These returned no member Issues to this credential.
 2. Complete the eligible Goals with a credential that can update Goals.
 3. Sweep the other projects with a credential that can list them.
 4. Confirm the partial-evidence Issues, starting with those covered by 876-projects #12 and PROJ-203, PROJ-204 and PROJ-209.
+
+## Closed by the orchestrator after this report
+
+The worker credential cannot change status or read INV, so the orchestrator applied the evidence:
+
+- PROJ-299 (#13), PROJ-88 (876 #994), PROJ-202 (876 #1070).
+- PROJ-282, 283, 284, 285, 286, 287, 295, 296, 300: delivered in 876-projects #12; each Brief's report is on main.
+- INV-122 (876 #1009), INV-266, INV-267, INV-270 (876 #1102).
+- Left open: PROJ-281 and PROJ-297 (documentation and cron Briefs remain), PROJ-301 (continuation Brief has no
+  report), INV-268 (Invoice screen deferred), INV-269 (phase 7c remained at merge), INV-259 (claimed).
+- The six Goals whose members are all Canceled stay open: Goal status cannot be set through the API. Phase 4
+  adds Goal status and makes the cascade cancel them.
+- All closes are stamped with today's time; Phase 4's `statusChangedAt` re-stamps them with the merge dates.
