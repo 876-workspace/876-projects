@@ -2,20 +2,6 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-/**
- * Composed report views and the exact module set each destination page must
- * guard on: the reports module plus every source domain the view materially
- * exposes (see get*Report in src/server/modules/reports).
- */
-const COMPOSED_REPORTS: Record<string, string[]> = {
-  time: ['reports', 'time-tracking'],
-  work: ['reports', 'issues'],
-  workload: ['reports', 'issues', 'time-tracking'],
-  'budget-variance': ['reports', 'project-finance', 'time-tracking'],
-  deployed: ['reports', 'projects'],
-  delivery: ['reports', 'projects'],
-}
-
 function guardCallOf(page: string): string {
   const source = readFileSync(join(process.cwd(), `src/${page}`), 'utf8')
   const call = source.match(/requireAppAccess\(\s*\{([\s\S]*?)\}\s*\)/)
@@ -41,25 +27,22 @@ function guardedPermissionOf(page: string): string {
   return permission[1]!
 }
 
-describe('Composed report guards', () => {
-  it('requires reports plus the source domain on composed report views', () => {
-    for (const [view, modules] of Object.entries(COMPOSED_REPORTS)) {
-      const page = `app/(app)/reports/${view}/page.tsx`
-      expect(guardedModulesOf(page)).toEqual(modules)
-      expect(guardedPermissionOf(page)).toBe('projects.view')
-    }
+describe('Report page guards', () => {
+  const guarded: Array<[string, string[], string]> = [
+    ['page.tsx', ['reports'], 'projects.view'],
+    ['deployed/page.tsx', ['reports', 'projects'], 'projects.view'],
+    ['ai-delivery/page.tsx', ['delivery'], 'delivery.view'],
+  ]
+
+  it.each(guarded)('guards %s', (page, modules, permission) => {
+    const path = `app/(app)/reports/${page}`
+    expect(guardedModulesOf(path)).toEqual(modules)
+    expect(guardedPermissionOf(path)).toBe(permission)
   })
 
-  it('keeps single-module guards on the index and AI runs views', () => {
-    expect(guardedModulesOf('app/(app)/reports/page.tsx')).toEqual(['reports'])
-    expect(guardedPermissionOf('app/(app)/reports/page.tsx')).toBe(
-      'projects.view'
-    )
-    expect(guardedModulesOf('app/(app)/reports/ai-delivery/page.tsx')).toEqual([
-      'delivery',
+  it('requires the reports module on the viewer', () => {
+    expect(guardedModulesOf('app/(app)/reports/[key]/page.tsx')).toEqual([
+      'reports',
     ])
-    expect(guardedPermissionOf('app/(app)/reports/ai-delivery/page.tsx')).toBe(
-      'delivery.view'
-    )
   })
 })

@@ -488,7 +488,6 @@ export type {
   BaselineDetail,
   BaselineComparisonItem,
   BaselineComparison,
-  ReportFormat,
   ReportPeriod,
   CountRow,
   WorkReport,
@@ -507,12 +506,6 @@ export type {
   DeliveryReport,
   MemberCapacity,
   MemberCapacityList,
-  GetWorkReportQuery,
-  GetHealthReportQuery,
-  GetTimeReportQuery,
-  GetBudgetVarianceReportQuery,
-  GetWorkloadReportQuery,
-  GetDeliveryReportQuery,
   ListCapacitiesQuery,
   CreateCapacityInput,
   UpdateCapacityInput,
@@ -555,6 +548,10 @@ export type {
   CalendarEntry,
   Calendar,
   MyWorkIssue,
+  MyWorkAgentIssue,
+  MyWorkIssueSection,
+  MyWorkAgentIssueSection,
+  MyWorkStatusCategory,
   MyWork,
   GetGanttQuery,
   CreateBaselineInput,
@@ -867,8 +864,10 @@ export * from './branch-name.js'
 export * from './layout-rules.js'
 export * from './goal-details.js'
 export * from './coordination.js'
+export * from './dashboards.js'
 export * from './initiatives.js'
 export * from './home-dashboard.js'
+export * from './suggestions.js'
 export type {
   RunStatus,
   RunStrategy,

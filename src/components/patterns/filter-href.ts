@@ -1,4 +1,5 @@
 const PAGINATION_CURSOR_PARAMS = [
+  'page',
   'after',
   'before',
   'cursor',
@@ -9,7 +10,7 @@ const PAGINATION_CURSOR_PARAMS = [
 export type FilterQueryInput =
   URLSearchParams | Readonly<Record<string, string | string[] | undefined>>
 
-function toSearchParams(input: FilterQueryInput): URLSearchParams {
+export function toSearchParams(input: FilterQueryInput): URLSearchParams {
   if (input instanceof URLSearchParams) {
     return new URLSearchParams(input.toString())
   }
@@ -39,14 +40,19 @@ export function buildFilterHref(
   defaultValue?: string
 ): string {
   const params = toSearchParams(currentParams)
-  for (const cursor of PAGINATION_CURSOR_PARAMS) {
-    params.delete(cursor)
-  }
   if (value === defaultValue) {
     params.delete(paramKey)
   } else {
     params.set(paramKey, value)
   }
+  return buildParamsUrl(basePath, params)
+}
+
+export function buildParamsUrl(
+  basePath: string,
+  params: URLSearchParams
+): string {
+  for (const cursor of PAGINATION_CURSOR_PARAMS) params.delete(cursor)
   const query = params.toString()
   return query ? `${basePath}?${query}` : basePath
 }

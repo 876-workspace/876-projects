@@ -2,13 +2,27 @@ import type {
   AiDeliveryOverview,
   AiDeliveryUsageReport,
   AiDeliveryUsageRow,
-  AiDeliveryRetryRow,
   AiOrchestrationReport,
   AiDeliveryResultReport,
 } from '@876/projects/contracts'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
-import type { AiDeliveryReportQuery } from './reports.schemas.js'
+
+/** A half-open [from, to) period, optionally one Project or one Run creator. */
+export type AiReportFilter = {
+  from: number
+  to: number
+  projectId?: string
+  userId?: string
+}
+
+/** The Run conditions of a filter and the caller's read limit, aliased `r`. */
+function runFilterSql(query: AiReportFilter, readableProjectIds?: string[]) {
+  const creator = query.userId
+    ? Prisma.sql`AND r.created_by_user_id = ${query.userId}`
+    : Prisma.empty
+  return Prisma.sql`${projectFilterSql(query.projectId, readableProjectIds)} ${creator}`
+}
 
 function projectFilterSql(
   queryProjectId: string | undefined,
@@ -32,10 +46,10 @@ function projectFilterSql(
 // status is observed at query time. Run dates do not suppress later executions.
 export function buildAiOverviewQuery(
   tenantId: string,
-  query: AiDeliveryReportQuery,
+  query: AiReportFilter,
   readableProjectIds?: string[]
 ) {
-  const project = projectFilterSql(query.projectId, readableProjectIds)
+  const project = runFilterSql(query, readableProjectIds)
   return Prisma.sql`
     WITH runs AS (
       SELECT r.* FROM projects_runs r
@@ -80,7 +94,7 @@ export function buildAiOverviewQuery(
 
 export async function retrieveAiOverview(
   tenantId: string,
-  query: AiDeliveryReportQuery,
+  query: AiReportFilter,
   readableProjectIds?: string[]
 ) {
   const rows = await prisma.$queryRaw<AiDeliveryOverview['totals'][]>(
@@ -111,14 +125,14 @@ const usageColumns: Record<AiUsageDimension, Prisma.Sql> = {
 
 export function buildAiUsageQuery(
   tenantId: string,
-  query: AiDeliveryReportQuery,
+  query: AiReportFilter,
   dimension: AiUsageDimension,
   orchestratorsOnly = false,
   readableProjectIds?: string[]
 ) {
   const key = usageColumns[dimension]
   if (!key) throw new Error('Unsupported AI usage dimension')
-  const project = projectFilterSql(query.projectId, readableProjectIds)
+  const project = runFilterSql(query, readableProjectIds)
   return Prisma.sql`
     SELECT COALESCE(${key}, 'unknown') AS key,
       COALESCE(${key}, 'unknown') AS label,
@@ -151,7 +165,7 @@ export function buildAiUsageQuery(
 
 export function retrieveAiUsage(
   tenantId: string,
-  query: AiDeliveryReportQuery,
+  query: AiReportFilter,
   dimension: AiUsageDimension,
   orchestratorsOnly = false,
   readableProjectIds?: string[]
@@ -167,50 +181,114 @@ export function retrieveAiUsage(
   )
 }
 
+export type AiRetryRow = {
+  issueId: string
+  identifier: string
+  title: string
+  projectId: string
+  executions: number
+  retries: number
+  quotaExhausted: number
+  failed: number
+  killed: number
+}
+
+/** Issues with more than one Execution in the period. */
 export function buildAiRetryQuery(
   tenantId: string,
-  query: AiDeliveryReportQuery,
+  query: AiReportFilter,
   readableProjectIds?: string[]
 ) {
-  const project = projectFilterSql(query.projectId, readableProjectIds)
+  const project = runFilterSql(query, readableProjectIds)
   return Prisma.sql`
     WITH attempts AS (
-      SELECT e.*,
+      SELECT e.status, e.created_at, r.issue_id, r.project_id,
         CASE WHEN e.brief_id IS NULL THEN 1
           ELSE row_number() OVER (PARTITION BY e.brief_id ORDER BY e.created_at, e.id) END AS attempt
       FROM projects_executions e
       JOIN projects_runs r ON r.id = e.run_id AND r.tenant_id = ${tenantId}
       WHERE e.tenant_id = ${tenantId} ${project}
     )
-    SELECT model_key AS "modelKey", harness_key AS "harnessKey",
+    SELECT a.issue_id AS "issueId", i.identifier, i.title, i.project_id AS "projectId",
       count(*)::integer AS executions,
-      count(*) FILTER (WHERE attempt > 1)::integer AS "retryExecutions",
-      count(*) FILTER (WHERE status = 'quota-exhausted')::integer AS "quotaExhausted",
-      count(*) FILTER (WHERE status = 'failed')::integer AS failed,
-      count(*) FILTER (WHERE status = 'killed')::integer AS killed
-    FROM attempts
-    WHERE created_at >= ${BigInt(query.from)} AND created_at < ${BigInt(query.to)}
-    GROUP BY model_key, harness_key
-    ORDER BY executions DESC, model_key ASC NULLS LAST, harness_key ASC NULLS LAST
+      count(*) FILTER (WHERE a.attempt > 1)::integer AS retries,
+      count(*) FILTER (WHERE a.status = 'quota-exhausted')::integer AS "quotaExhausted",
+      count(*) FILTER (WHERE a.status = 'failed')::integer AS failed,
+      count(*) FILTER (WHERE a.status = 'killed')::integer AS killed
+    FROM attempts a
+    JOIN projects_issues i ON i.id = a.issue_id AND i.tenant_id = ${tenantId}
+    WHERE a.created_at >= ${BigInt(query.from)} AND a.created_at < ${BigInt(query.to)}
+      AND i.deleted_at IS NULL AND i.archived_at IS NULL
+    GROUP BY a.issue_id, i.identifier, i.title, i.project_id
+    HAVING count(*) > 1
+    ORDER BY executions DESC, i.identifier ASC
   `
 }
 
 export function retrieveAiRetries(
   tenantId: string,
-  query: AiDeliveryReportQuery,
+  query: AiReportFilter,
   readableProjectIds?: string[]
 ) {
-  return prisma.$queryRaw<AiDeliveryRetryRow[]>(
+  return prisma.$queryRaw<AiRetryRow[]>(
     buildAiRetryQuery(tenantId, query, readableProjectIds)
+  )
+}
+
+export type AiExecutionRow = {
+  id: string
+  createdAt: bigint | number
+  status: string
+  role: string
+  modelKey: string | null
+  harnessKey: string | null
+  routeKey: string | null
+  projectId: string
+  identifier: string | null
+  runId: string
+  startedAt: bigint | number | null
+  finishedAt: bigint | number | null
+  accepted: boolean
+  reportResult: string | null
+}
+
+export function buildAiExecutionListQuery(
+  tenantId: string,
+  query: AiReportFilter,
+  readableProjectIds?: string[]
+) {
+  const project = runFilterSql(query, readableProjectIds)
+  return Prisma.sql`
+    SELECT e.id, e.created_at AS "createdAt", e.status, e.role,
+      e.model_key AS "modelKey", e.harness_key AS "harnessKey", e.route_key AS "routeKey",
+      r.project_id AS "projectId", i.identifier, e.run_id AS "runId",
+      e.started_at AS "startedAt", e.finished_at AS "finishedAt", e.accepted,
+      e.report_result AS "reportResult"
+    FROM projects_executions e
+    JOIN projects_runs r ON r.id = e.run_id AND r.tenant_id = ${tenantId}
+    LEFT JOIN projects_issues i ON i.id = r.issue_id AND i.tenant_id = ${tenantId}
+    WHERE e.tenant_id = ${tenantId} ${project}
+      AND e.created_at >= ${BigInt(query.from)} AND e.created_at < ${BigInt(query.to)}
+    ORDER BY e.created_at DESC, e.id
+  `
+}
+
+export function listAiExecutions(
+  tenantId: string,
+  query: AiReportFilter,
+  readableProjectIds?: string[]
+) {
+  return prisma.$queryRaw<AiExecutionRow[]>(
+    buildAiExecutionListQuery(tenantId, query, readableProjectIds)
   )
 }
 
 export function buildAiOrchestrationQuery(
   tenantId: string,
-  query: AiDeliveryReportQuery,
+  query: AiReportFilter,
   readableProjectIds?: string[]
 ) {
-  const project = projectFilterSql(query.projectId, readableProjectIds)
+  const project = runFilterSql(query, readableProjectIds)
   return Prisma.sql`
     WITH orchestrators AS (
       SELECT e.id, e.run_id, (
@@ -231,7 +309,7 @@ export function buildAiOrchestrationQuery(
 
 export async function retrieveAiOrchestration(
   tenantId: string,
-  query: AiDeliveryReportQuery,
+  query: AiReportFilter,
   readableProjectIds?: string[]
 ) {
   const rows = await prisma.$queryRaw<AiOrchestrationReport['totals'][]>(
@@ -244,12 +322,12 @@ export async function retrieveAiOrchestration(
 
 export function buildAiGoalQuery(
   tenantId: string,
-  query: AiDeliveryReportQuery,
+  query: AiReportFilter,
   subject: 'executions' | 'reports',
   readableProjectIds?: string[]
 ) {
   const reports = subject === 'reports'
-  const project = projectFilterSql(query.projectId, readableProjectIds)
+  const project = runFilterSql(query, readableProjectIds)
   const reportJoin = reports
     ? Prisma.sql`JOIN projects_execution_reports p ON p.execution_id = e.id AND p.tenant_id = ${tenantId}`
     : Prisma.empty
@@ -274,7 +352,7 @@ export function buildAiGoalQuery(
 
 export async function retrieveAiResults(
   tenantId: string,
-  query: AiDeliveryReportQuery,
+  query: AiReportFilter,
   readableProjectIds?: string[]
 ) {
   const [executions, reports] = await Promise.all([

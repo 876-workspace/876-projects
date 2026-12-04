@@ -183,6 +183,8 @@ describe('operation registry', () => {
         'lifecycle.get',
         'lifecycle.list',
         'lifecycle.update',
+        'metric.get',
+        'metric.list',
         'phase_note.resolve',
         'plan.reconcile',
         'setting.get',
@@ -420,7 +422,8 @@ describe('registrar helpers', () => {
             ['get', 'update', 'delete'].includes(op.action) && !op.refParam
         )
         .map((op) => op.id)
-      // Two identifying fields, or none: a ref cannot fill them.
+      // Two identifying fields, none, or a list of keys (`metric.get`): a single
+      // ref cannot fill them.
       expect(
         missing.filter((id) => registry.get(id)!.route !== 'cli').sort()
       ).toEqual([
@@ -430,6 +433,7 @@ describe('registrar helpers', () => {
         'github_issue.get',
         'github_issue.update',
         'knowledge_source.update',
+        'metric.get',
         'plan_exhibit.get',
         'planning_capability.get',
         'preference.get',

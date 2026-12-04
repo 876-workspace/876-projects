@@ -83,7 +83,7 @@ const DEFAULT_HIDDEN_COLUMNS: readonly RunsGridColumnKey[] = RUNS_GRID_COLUMNS
 
 const RUNS_DROPDOWN_ACTIONS: DropdownAction[] = [
   { label: 'AI catalogue', href: '/runs/ai-catalog' },
-  { label: 'Run reports', href: '/reports/runs' },
+  { label: 'Execution reports', href: '/reports/runs' },
 ]
 
 export type RunsProjectOption = {

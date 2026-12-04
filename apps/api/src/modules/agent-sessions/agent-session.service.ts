@@ -51,6 +51,7 @@ import { recordEndCheckpointSafely } from '../plans/index.js'
 import { missingChangesetNotices } from '../releases/index.js'
 import { createRunTaskInTransaction } from '../run-tasks/index.js'
 import { UNPLANNED_ACTOR_ID } from '../delivery/delivery.lifecycle.js'
+import { setOpenRunCreatorIfMissing } from '../delivery/delivery.repository.js'
 import * as repository from './agent-session.repository.js'
 import {
   sessionInclude,
@@ -917,7 +918,8 @@ async function attachSessionRuntime(
 async function startOnBrief(
   organizationId: string,
   briefId: string,
-  input: StartAgentSessionInput
+  input: StartAgentSessionInput,
+  createdByUserId?: string | null
 ): Promise<ServiceResult<AgentSessionStartResult>> {
   // Dynamic import: the delivery service imports this module for parents.
   const { joinBriefAttempt } =
@@ -934,10 +936,14 @@ async function startOnBrief(
     ...(input.join !== undefined ? { join: input.join } : {}),
   })
   if (joined.error) return { data: null, error: joined.error }
-  const id = joined.data.execution.id
-  if (hasRuntimeAttachment(input)) {
+  const { id, runId } = joined.data.execution
+  const attachRuntime = hasRuntimeAttachment(input)
+  if (attachRuntime || createdByUserId) {
     const attached = await execute(organizationId, async (tx, tenantId) => {
-      await attachSessionRuntime(tx, tenantId, id, input, now())
+      if (createdByUserId)
+        await setOpenRunCreatorIfMissing(tx, tenantId, runId, createdByUserId)
+      if (attachRuntime)
+        await attachSessionRuntime(tx, tenantId, id, input, now())
       return true
     })
     if (attached.error) return { data: null, error: attached.error }
@@ -980,6 +986,13 @@ async function ensureActiveRunForSession(
       (await repository.findOpenRunByIssue?.(tx, tenantId, options.issueId)) ??
       null
     if (openRun) {
+      if (options.createdByUserId)
+        await setOpenRunCreatorIfMissing(
+          tx,
+          tenantId,
+          openRun.id,
+          options.createdByUserId
+        )
       if (openRun.status === 'proposed' || openRun.startedAt == null) {
         await tx.run.update({
           where: { id: openRun.id },
@@ -1348,7 +1361,8 @@ export async function start(
   organizationId: string,
   input: StartAgentSessionInput,
   actorUserId?: string | null,
-  canWriteExistingProject?: (projectId: string) => Promise<boolean>
+  canWriteExistingProject?: (projectId: string) => Promise<boolean>,
+  createdByUserId = actorUserId
 ): Promise<ServiceResult<AgentSessionStartResult>> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error)
@@ -1376,7 +1390,7 @@ export async function start(
         })
         return null
       })
-    return startOnBrief(organizationId, input.briefId, input)
+    return startOnBrief(organizationId, input.briefId, input, createdByUserId)
   }
   let context: StartContext | null = null
   const hasExplicitParentSessionId = Boolean(
@@ -1457,7 +1471,7 @@ export async function start(
               context,
               input,
               timestamp,
-              actorUserId
+              createdByUserId
             )
           : null
       const previousRunId = existingByRef.runId
@@ -1598,7 +1612,7 @@ export async function start(
               nativeRef: input.parent.nativeRef,
               role: 'orchestrator',
               timestamp,
-              createdByUserId: actorUserId,
+              createdByUserId,
             }
           )
           parent = (await repository.retrieve(
@@ -1628,13 +1642,20 @@ export async function start(
         context,
         input,
         timestamp,
-        actorUserId
+        createdByUserId
       )
       runId = root.runId
       projectId = root.projectId
       issueId = root.issueId
     }
     if (parent) {
+      if (createdByUserId && parent.run.createdByUserId === null)
+        await setOpenRunCreatorIfMissing(
+          tx,
+          tenantId,
+          parent.runId,
+          createdByUserId
+        )
       const roots = sessionTree(
         await repository.listRun(tx, tenantId, parent.runId)
       )
@@ -1896,9 +1917,14 @@ export async function update(
   input: UpdateAgentSessionInput,
   options?: {
     actorUserId?: string | null
+    createdByUserId?: string | null
     canWriteProject?: (projectId: string) => Promise<boolean>
   }
 ) {
+  const createdByUserId =
+    options?.createdByUserId === undefined
+      ? options?.actorUserId
+      : options.createdByUserId
   const hasPlacement =
     input.issueKey !== undefined ||
     input.projectId !== undefined ||
@@ -2008,7 +2034,7 @@ export async function update(
             goalId: input.goalId,
           },
           timestamp,
-          options?.actorUserId
+          createdByUserId
         )
       }
     } else if (
@@ -2048,7 +2074,7 @@ export async function update(
             title: input.title ?? row.sessionTitle ?? 'Agent session',
           },
           timestamp,
-          options?.actorUserId
+          createdByUserId
         )
         reboundFromTaskIssue = true
         break
@@ -2184,7 +2210,8 @@ export async function moveBucketSessionToIssue(
   organizationId: string,
   sessionId: string,
   issueKey: string,
-  actorUserId?: string | null
+  actorUserId?: string | null,
+  createdByUserId = actorUserId
 ): Promise<boolean> {
   const candidate = await execute(organizationId, async (tx, tenantId) => {
     const row = await lockedSession(tx, tenantId, sessionId)
@@ -2200,7 +2227,7 @@ export async function moveBucketSessionToIssue(
     organizationId,
     sessionId,
     { issueKey, join: true },
-    { actorUserId }
+    { actorUserId, createdByUserId }
   )
   return result.error === null
 }

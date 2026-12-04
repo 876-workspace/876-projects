@@ -173,3 +173,30 @@ describe('coordination resources', () => {
     )
   })
 })
+
+describe('saved views actor', () => {
+  beforeEach(() => requestMock.mockReset())
+
+  it('names the acting user and permissions only when given', async () => {
+    const views = createSavedViewsResource(runtime)
+    await views.list('org_1', {
+      subjectType: 'report',
+      actorUserId: 'usr_1',
+      actorPermissions: ['issues.view', 'projects.edit'],
+    })
+
+    expect(requestMock).toHaveBeenCalledWith(
+      expect.anything(),
+      {
+        method: 'GET',
+        path: `${base}/views?subjectType=report`,
+        signal: undefined,
+        headers: {
+          'x-actor-user-id': 'usr_1',
+          'x-actor-permissions': 'issues.view,projects.edit',
+        },
+      },
+      savedViewListSchema
+    )
+  })
+})

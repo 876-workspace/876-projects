@@ -76,6 +76,7 @@ type Props = {
   members: readonly MemberOption[]
   states?: readonly StateOption[]
   statusOptions?: readonly StatusOption[]
+  statusInHeading?: boolean
   defaultStatus?: string
   filter?: IssueFilter
   display?: IssueDisplayState
@@ -149,6 +150,7 @@ export function IssueFilterBar({
   members,
   states = [],
   statusOptions,
+  statusInHeading = false,
   defaultStatus = action === '/board' ? 'active' : 'all',
   filter,
   display = DEFAULT_ISSUE_DISPLAY,
@@ -347,7 +349,10 @@ export function IssueFilterBar({
 
   function clearAllHref() {
     const params = new URLSearchParams(searchParams.toString())
-    for (const key of CLEARABLE_FILTER_PARAMS) params.delete(key)
+    for (const key of CLEARABLE_FILTER_PARAMS) {
+      if (key !== 'status' || !statusInHeading) params.delete(key)
+    }
+    params.delete('cursor')
     const query = params.toString()
     return query ? `${action}?${query}` : action
   }
@@ -372,6 +377,7 @@ export function IssueFilterBar({
 
   const chips: ActiveFilterChip[] = []
   if (
+    !statusInHeading &&
     statusOptions &&
     statusOptions.length > 0 &&
     values.status &&
@@ -612,9 +618,10 @@ export function IssueFilterBar({
         clearHref={chips.length > 0 ? clearHref : undefined}
         contentClassName="w-[min(24rem,calc(100vw-2rem))]"
       >
+        {statusInHeading ? searchControl : null}
         <FilterFields
           current={current}
-          statusOptions={statusOptions}
+          statusOptions={statusInHeading ? undefined : statusOptions}
           projects={projects}
           labels={labels}
           members={members}
@@ -769,7 +776,7 @@ export function IssueFilterBar({
       <ResourceToolbar
         titleView={titleView}
         description={description}
-        search={searchControl}
+        search={statusInHeading ? undefined : searchControl}
         controls={controls}
         primaryLabel={primaryLabel}
         primaryHref={primaryHref}
@@ -783,7 +790,7 @@ export function IssueFilterBar({
       <ResourceToolbar
         title={title}
         description={description}
-        search={searchControl}
+        search={statusInHeading ? undefined : searchControl}
         controls={controls}
         primaryLabel={primaryLabel}
         primaryHref={primaryHref}
@@ -796,7 +803,9 @@ export function IssueFilterBar({
     <div className="mb-4 space-y-2.5">
       <div className="flex flex-wrap items-center gap-2">
         {controls}
-        <div className="min-w-0 flex-1 sm:max-w-xs">{searchControl}</div>
+        {statusInHeading ? null : (
+          <div className="min-w-0 flex-1 sm:max-w-xs">{searchControl}</div>
+        )}
       </div>
       {activeFilterChips}
     </div>

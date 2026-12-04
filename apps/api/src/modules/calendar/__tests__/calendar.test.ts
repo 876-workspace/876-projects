@@ -82,7 +82,7 @@ const {
     createMember: vi.fn(),
     removeMember: vi.fn(),
   },
-  workStructureRepo: { seedPreset: vi.fn() },
+  workStructureRepo: { seedPreset: vi.fn(), listAllWorkflowStates: vi.fn() },
   goalDetailsRepo: {
     goalProgress: vi.fn(),
     listGoalComments: vi.fn(),
@@ -214,7 +214,9 @@ const {
     listCalendarProjects: vi.fn(),
     listCalendarGoals: vi.fn(),
     listCalendarIssues: vi.fn(),
-    listAssignedIssues: vi.fn(),
+    listAssignedMyWorkIssues: vi.fn(),
+    listCreatedMyWorkIssues: vi.fn(),
+    listAgentWorkMyWorkIssues: vi.fn(),
     retrieveIssueDueDate: vi.fn(),
     retrieveGoalTargetDate: vi.fn(),
     retrieveEventStart: vi.fn(),
@@ -480,6 +482,26 @@ async function requestJson(method: string, path: string, body?: unknown) {
   }
 }
 
+const noRows = { rows: [], totalCount: 0 }
+
+function workflowState(id: string, name: string, category: string) {
+  return {
+    id,
+    tenantId: 'prjten_cal_1',
+    teamId: null,
+    key: id,
+    name,
+    category,
+    color: 'gray',
+    description: null,
+    isDefault: false,
+    position: 0,
+    archivedAt: null,
+    createdAt: 1787767200n,
+    updatedAt: 1787767200n,
+  }
+}
+
 beforeEach(() => {
   setProvidersForTest({
     work: { ...providers.work, workClient, resolveProjectsCalendarId },
@@ -513,7 +535,18 @@ beforeEach(() => {
   calendarRepo.listCalendarProjects.mockResolvedValue([])
   calendarRepo.listCalendarGoals.mockResolvedValue([])
   calendarRepo.listCalendarIssues.mockResolvedValue([])
-  calendarRepo.listAssignedIssues.mockResolvedValue([])
+  calendarRepo.listAssignedMyWorkIssues.mockResolvedValue(noRows)
+  calendarRepo.listCreatedMyWorkIssues.mockResolvedValue(noRows)
+  calendarRepo.listAgentWorkMyWorkIssues.mockResolvedValue(noRows)
+  workStructureRepo.listAllWorkflowStates.mockResolvedValue({
+    states: [
+      workflowState('wfs_backlog', 'Backlog', 'backlog'),
+      workflowState('wfs_started', 'Doing', 'started'),
+      workflowState('wfs_done', 'Shipped', 'completed'),
+      workflowState('wfs_canceled', 'Dropped', 'canceled'),
+    ],
+    teams: [],
+  })
   workClient.mockReturnValue({
     calendars: workCalendars,
     events: {
@@ -1650,30 +1683,36 @@ describe('calendar read model', () => {
 })
 
 describe('my work', () => {
-  function issueSummary(overrides: Record<string, unknown> = {}) {
+  function issueRow(overrides: Record<string, unknown> = {}) {
     return {
       id: 'iss_cal_a',
       projectId: 'prj_cal_1',
+      projectKey: 'CAL',
       identifier: 'CAL-1',
       title: 'My work item',
       status: 'in-progress',
+      workflowStateId: 'wfs_started',
+      priority: 'high',
       dueDate: null,
       plannedStartDate: null,
       plannedFinishDate: null,
+      updatedAt: 1788000000n,
       ...overrides,
     }
   }
 
+  function agentRow(overrides: Record<string, unknown> = {}) {
+    return issueRow({
+      execution: { id: 'agex_1', status: 'running', startedAt: 1788000100n },
+      ...overrides,
+    })
+  }
+
   function seedMyWork() {
-    calendarRepo.listAssignedIssues.mockResolvedValue([
-      issueSummary(),
-      issueSummary({ id: 'iss_cal_b', identifier: 'CAL-2', status: 'done' }),
-      issueSummary({
-        id: 'iss_cal_c',
-        identifier: 'CAL-3',
-        status: 'canceled',
-      }),
-    ])
+    calendarRepo.listAssignedMyWorkIssues.mockResolvedValue({
+      rows: [issueRow()],
+      totalCount: 1,
+    })
     calendarRepo.listEventLinks.mockResolvedValue([
       eventLink({ eventId: 'prjev_future' }),
       eventLink({ eventId: 'prjev_past' }),
@@ -1747,10 +1786,15 @@ describe('my work', () => {
     expect(response.body.data.object).toBe('my-work')
     expect(response.body.data.userId).toBe('usr_1')
     expect(
-      response.body.data.assignedIssues.map(
+      response.body.data.assigned.items.map(
         (issue: { identifier: string }) => issue.identifier
       )
     ).toEqual(['CAL-1'])
+    expect(response.body.data.modules).toEqual({
+      issues: true,
+      calendar: true,
+    })
+    expect(response.body.data.sectionErrors).toEqual({})
     expect(
       response.body.data.upcomingEvents.map((event: { id: string }) => event.id)
     ).toEqual(['prjev_future'])
@@ -1761,17 +1805,217 @@ describe('my work', () => {
     ).toEqual(['prjrem_mine'])
   })
 
-  it('excludes closed work items even when the store leaks them', async () => {
+  it('reads each Issue section for the user with the open workflow states only', async () => {
     seedMyWork()
+    await requestJson('GET', '/v1/organizations/org_cal_1/my-work?userId=usr_1')
+
+    const access = { readableProjectIds: null, allowUnassignedWorkspace: true }
+    for (const section of [
+      calendarRepo.listAssignedMyWorkIssues,
+      calendarRepo.listCreatedMyWorkIssues,
+      calendarRepo.listAgentWorkMyWorkIssues,
+    ]) {
+      expect(section).toHaveBeenCalledTimes(1)
+      const [tenantId, userId, openStateIds, scope] = section.mock.calls[0]!
+      expect(tenantId).toBe('prjten_cal_1')
+      expect(userId).toBe('usr_1')
+      expect([...openStateIds].sort()).toEqual(['wfs_backlog', 'wfs_started'])
+      expect(scope).toEqual(access)
+    }
+  })
+
+  it('reports workflow category and the state name, so a renamed state still counts as open', async () => {
+    seedMyWork()
+    workStructureRepo.listAllWorkflowStates.mockResolvedValue({
+      states: [
+        workflowState('wfs_started', 'Underway (renamed)', 'started'),
+        workflowState('wfs_done', 'Shipped', 'completed'),
+      ],
+      teams: [],
+    })
     const response = await requestJson(
       'GET',
       '/v1/organizations/org_cal_1/my-work?userId=usr_1'
     )
-    const statuses = response.body.data.assignedIssues.map(
-      (issue: { status: string }) => issue.status
+
+    expect(calendarRepo.listAssignedMyWorkIssues.mock.calls[0]![2]).toEqual([
+      'wfs_started',
+    ])
+    expect(response.body.data.assigned.items).toMatchObject([
+      {
+        identifier: 'CAL-1',
+        status: 'Underway (renamed)',
+        statusCategory: 'started',
+        projectKey: 'CAL',
+        priority: 'high',
+        updatedAt: 1788000000,
+      },
+    ])
+  })
+
+  it('drops a row whose state is a completed category, even if the store returns it', async () => {
+    seedMyWork()
+    calendarRepo.listAssignedMyWorkIssues.mockResolvedValue({
+      rows: [
+        issueRow(),
+        issueRow({
+          id: 'iss_cal_b',
+          identifier: 'CAL-2',
+          workflowStateId: 'wfs_done',
+        }),
+      ],
+      totalCount: 2,
+    })
+    const response = await requestJson(
+      'GET',
+      '/v1/organizations/org_cal_1/my-work?userId=usr_1'
     )
-    expect(statuses).not.toContain('done')
-    expect(statuses).not.toContain('canceled')
+
+    expect(
+      response.body.data.assigned.items.map(
+        (issue: { identifier: string }) => issue.identifier
+      )
+    ).toEqual(['CAL-1'])
+  })
+
+  it('shows Issues created by me or by an agent I launched in their own section', async () => {
+    seedMyWork()
+    calendarRepo.listCreatedMyWorkIssues.mockResolvedValue({
+      rows: [
+        issueRow({ id: 'iss_mine', identifier: 'CAL-5' }),
+        issueRow({ id: 'iss_agent', identifier: 'CAL-6' }),
+      ],
+      totalCount: 2,
+    })
+    const response = await requestJson(
+      'GET',
+      '/v1/organizations/org_cal_1/my-work?userId=usr_1'
+    )
+
+    expect(response.body.data.created).toMatchObject({
+      totalCount: 2,
+      hasMore: false,
+    })
+    expect(
+      response.body.data.created.items.map(
+        (issue: { identifier: string }) => issue.identifier
+      )
+    ).toEqual(['CAL-5', 'CAL-6'])
+    expect(response.body.data.assigned.items).toHaveLength(1)
+  })
+
+  it('shows the Issue a running Execution of mine is working on, with that Execution', async () => {
+    seedMyWork()
+    calendarRepo.listAgentWorkMyWorkIssues.mockResolvedValue({
+      rows: [agentRow({ id: 'iss_agent', identifier: 'CAL-7' })],
+      totalCount: 1,
+    })
+    const response = await requestJson(
+      'GET',
+      '/v1/organizations/org_cal_1/my-work?userId=usr_1'
+    )
+
+    expect(response.body.data.agentWork.items).toMatchObject([
+      {
+        identifier: 'CAL-7',
+        execution: { id: 'agex_1', status: 'running', startedAt: 1788000100 },
+      },
+    ])
+  })
+
+  it('says when a section holds more than it shows', async () => {
+    seedMyWork()
+    calendarRepo.listAssignedMyWorkIssues.mockResolvedValue({
+      rows: [issueRow()],
+      totalCount: 73,
+    })
+    const response = await requestJson(
+      'GET',
+      '/v1/organizations/org_cal_1/my-work?userId=usr_1'
+    )
+
+    expect(response.body.data.assigned).toMatchObject({
+      totalCount: 73,
+      hasMore: true,
+    })
+  })
+
+  it('passes the readable projects into the queries instead of filtering afterwards', async () => {
+    seedMyWork()
+    const { getMyWork } = await import('../calendar.service.js')
+    const result = await getMyWork(
+      'org_cal_1',
+      'usr_1',
+      ['issues'],
+      undefined,
+      {
+        readableProjectIds: ['prj_cal_1'],
+        allowUnassignedWorkspace: false,
+      }
+    )
+
+    expect(result.error).toBeNull()
+    expect(calendarRepo.listAssignedMyWorkIssues.mock.calls[0]![3]).toEqual({
+      readableProjectIds: ['prj_cal_1'],
+      allowUnassignedWorkspace: false,
+    })
+  })
+
+  it('keeps the other sections when one Issue section fails', async () => {
+    seedMyWork()
+    calendarRepo.listCreatedMyWorkIssues.mockRejectedValue(new Error('boom'))
+    const response = await requestJson(
+      'GET',
+      '/v1/organizations/org_cal_1/my-work?userId=usr_1'
+    )
+
+    expect(response.status).toBe(200)
+    expect(response.body.data.assigned.items).toHaveLength(1)
+    expect(response.body.data.created).toEqual({
+      items: [],
+      totalCount: 0,
+      hasMore: false,
+    })
+    expect(response.body.data.sectionErrors.created).toEqual({
+      code: 'projects/internal-error',
+      message: 'Something went wrong. Please try again.',
+    })
+    expect(response.body.data.sectionErrors).not.toHaveProperty('assigned')
+    expect(response.body.data.sectionErrors).not.toHaveProperty('agentWork')
+  })
+
+  it('reports every Issue section as failed when workflow states cannot be read', async () => {
+    seedMyWork()
+    workStructureRepo.listAllWorkflowStates.mockRejectedValue(new Error('down'))
+    const response = await requestJson(
+      'GET',
+      '/v1/organizations/org_cal_1/my-work?userId=usr_1'
+    )
+
+    expect(response.status).toBe(200)
+    expect(Object.keys(response.body.data.sectionErrors).sort()).toEqual([
+      'agentWork',
+      'assigned',
+      'created',
+    ])
+    expect(response.body.data.assigned.items).toEqual([])
+    expect(calendarRepo.listAssignedMyWorkIssues).not.toHaveBeenCalled()
+  })
+
+  it('reports the issues module as off without querying Issues', async () => {
+    seedMyWork()
+    disableModules('issues')
+    const response = await requestJson(
+      'GET',
+      '/v1/organizations/org_cal_1/my-work?userId=usr_1'
+    )
+
+    expect(response.body.data.modules).toEqual({
+      issues: false,
+      calendar: true,
+    })
+    expect(calendarRepo.listAssignedMyWorkIssues).not.toHaveBeenCalled()
+    expect(response.body.data.assigned.items).toEqual([])
   })
 
   it('excludes other users reminders and past events', async () => {
@@ -1812,7 +2056,7 @@ describe('my work', () => {
 
     expect(response.status).toBe(200)
     expect(
-      response.body.data.assignedIssues.map((issue: { id: string }) => issue.id)
+      response.body.data.assigned.items.map((issue: { id: string }) => issue.id)
     ).toEqual(['iss_cal_a'])
     expect(
       response.body.data.dueReminders.map(
@@ -1837,11 +2081,12 @@ describe('my work', () => {
     )
 
     expect(response.status).toBe(200)
-    expect(calendarRepo.listAssignedIssues).toHaveBeenCalledWith(
-      'prjten_cal_1',
-      'usr_1'
-    )
-    expect(response.body.data.assignedIssues).toHaveLength(1)
+    expect(calendarRepo.listAssignedMyWorkIssues).toHaveBeenCalledTimes(1)
+    expect(response.body.data.modules).toEqual({
+      issues: true,
+      calendar: false,
+    })
+    expect(response.body.data.assigned.items).toHaveLength(1)
     expect(response.body.data.upcomingEvents).toEqual([])
     expect(response.body.data.dueReminders).toEqual([])
     expect(workEvents.list).not.toHaveBeenCalled()
@@ -1860,7 +2105,7 @@ describe('my work', () => {
     )
 
     expect(response.status).toBe(200)
-    expect(response.body.data.assignedIssues).toHaveLength(1)
+    expect(response.body.data.assigned.items).toHaveLength(1)
     expect(
       response.body.data.upcomingEvents.map((event: { id: string }) => event.id)
     ).toEqual(['prjev_future'])

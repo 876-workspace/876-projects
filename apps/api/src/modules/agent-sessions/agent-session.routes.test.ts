@@ -1,8 +1,9 @@
 import express from 'express'
 import request from 'supertest'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { errorHandler } from '../../http/error-handler.js'
 import { getError } from '../../http/errors.js'
+import * as deliveryRepository from '../delivery/delivery.repository.js'
 
 const service = vi.hoisted(() => ({
   start: vi.fn(),
@@ -33,13 +34,26 @@ vi.mock('../../http/module-access.js', () => ({
   requireModules: () => (_req: unknown, _res: unknown, next: () => void) =>
     next(),
 }))
+vi.mock('../software/project-access.js', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../software/project-access.js')>()
+  return {
+    ...actual,
+    requireProjectAccessVia:
+      () => (_req: unknown, _res: unknown, next: () => void) =>
+        next(),
+  }
+})
 
 import * as controller from './agent-session.controller.js'
 import { createAgentSessionRouter } from './agent-session.routes.js'
 
-function createApp() {
+function createApp(locals: Record<string, unknown> = {}) {
   const app = express()
-  app.use(express.json())
+  app.use(express.json(), (_req, res, next) => {
+    Object.assign(res.locals, locals)
+    next()
+  })
   app.use('/v1/organizations/:organizationId', createAgentSessionRouter())
   app.use(errorHandler)
   return app
@@ -48,6 +62,55 @@ function createApp() {
 const basePath = '/v1/organizations/org/delivery/agent-sessions'
 
 beforeEach(() => vi.clearAllMocks())
+afterEach(() => vi.restoreAllMocks())
+
+describe('agent session Run creator', () => {
+  const delegated = { projectsDelegation: { executionId: 'agex_worker' } }
+  const sessionResult = { data: { id: 'agex_worker' }, error: null }
+
+  it('passes the delegated Run creator to start while preserving the claim actor', async () => {
+    vi.spyOn(
+      deliveryRepository,
+      'findExecutionRunCreator'
+    ).mockResolvedValueOnce('usr_launcher')
+    service.start.mockResolvedValueOnce(sessionResult)
+    const body = { title: 'Build API', projectKey: 'PRJ' }
+
+    const result = await request(createApp(delegated)).post(basePath).send(body)
+
+    expect(result.status).toBe(201)
+    expect(service.start).toHaveBeenCalledWith(
+      'org',
+      body,
+      null,
+      expect.any(Function),
+      'usr_launcher'
+    )
+  })
+
+  it('passes the delegated Run creator when a task update names an Issue', async () => {
+    vi.spyOn(
+      deliveryRepository,
+      'findExecutionRunCreator'
+    ).mockResolvedValueOnce('usr_launcher')
+    service.update.mockResolvedValueOnce(sessionResult)
+    const body = {
+      tasks: [{ title: 'Build API', issueId: 'PROJ-303', status: 'pending' }],
+    }
+
+    const result = await request(createApp(delegated))
+      .post(`${basePath}/agex_worker/update`)
+      .send(body)
+
+    expect(result.status).toBe(200)
+    expect(service.update).toHaveBeenCalledWith(
+      'org',
+      'agex_worker',
+      { tasks: [expect.objectContaining(body.tasks[0])] },
+      { createdByUserId: 'usr_launcher' }
+    )
+  })
+})
 
 describe('agent session HTTP 4xx field reporting', () => {
   it('names the failing field and reason for invalid update payloads (Zod validation)', async () => {
@@ -278,7 +341,7 @@ describe('claimOrCreateIssue controller finding validation and bucket binding', 
   }
 
   function mockRes() {
-    const state: { status: number; body: Record<string, any> } = {
+    const state: { status: number; body: Record<string, unknown> } = {
       status: 0,
       body: {},
     }
@@ -288,7 +351,7 @@ describe('claimOrCreateIssue controller finding validation and bucket binding', 
         state.status = code
         return this
       },
-      json(payload: Record<string, any>) {
+      json(payload: Record<string, unknown>) {
         state.body = payload
         return this
       },
@@ -356,16 +419,29 @@ describe('claimOrCreateIssue controller finding validation and bucket binding', 
         error: null,
       })
       const { res, state } = mockRes()
+      Object.assign(res.locals, {
+        projectsDelegation: { executionId: 'agex_1' },
+      })
+      vi.spyOn(
+        deliveryRepository,
+        'findExecutionRunCreator'
+      ).mockResolvedValueOnce('usr_launcher')
       await controller.claimOrCreateIssue(
         { params: { organizationId: 'org' }, body: validPayload } as never,
         res as never
       )
       expect(state.status).toBe(200)
+      expect(issueClaims.claimOrCreate).toHaveBeenCalledWith(
+        'org',
+        { ...validPayload, scope: [] },
+        null
+      )
       expect(service.moveBucketSessionToIssue).toHaveBeenCalledWith(
         'org',
         'agex_1',
         'PROJ-12',
-        null
+        null,
+        'usr_launcher'
       )
     }
   )

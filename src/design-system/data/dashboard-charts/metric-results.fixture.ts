@@ -3,7 +3,7 @@ import type {
   MetricResult,
   MetricResultOk,
   MetricResultUnavailable,
-} from '@/lib/metrics/result'
+} from '@876/projects/metrics'
 
 /*
  * Fixture MetricResults for the Console dashboard tile specimens. They follow

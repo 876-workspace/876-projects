@@ -1,5 +1,9 @@
 'use client'
 
+import { ListFilterMenu } from '@/components/patterns/list-filter-menu'
+import { buildParamsUrl } from '@/components/patterns/filter-href'
+import { PROJECT_STATUS_VIEWS } from '@/features/projects/status-options'
+import type { ViewPreference } from '@/lib/personalization/views'
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -39,7 +43,6 @@ import { NativeSelect } from '@/design-system/forms/native-select'
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from '@/design-system/data/card'
@@ -110,6 +113,7 @@ export type ProjectsPortfolioViewProps = {
   availableCustomers: string[]
   savedViews: SavedView[]
   activeViewId: string
+  preference?: ViewPreference
   appliedFilters: ProjectViewFilter
   initialLayout?: PortfolioLayout
   initialGroupBy?: PortfolioGroupBy
@@ -193,6 +197,7 @@ export function ProjectsPortfolioView({
   people,
   savedViews,
   activeViewId,
+  preference,
   appliedFilters,
   initialLayout = 'list',
   initialGroupBy = 'none',
@@ -200,6 +205,7 @@ export function ProjectsPortfolioView({
 }: ProjectsPortfolioViewProps) {
   const router = useRouter()
   const searchParams = useSearchParams()
+  const selectedSavedId = searchParams.get('view') ?? activeViewId
 
   const layout = initialLayout
   const groupBy = initialGroupBy
@@ -231,8 +237,7 @@ export function ProjectsPortfolioView({
         params.set(k, v)
       }
     }
-    const qs = params.toString()
-    const href = `/projects${qs ? `?${qs}` : ''}`
+    const href = buildParamsUrl('/projects', params)
     if (options?.replace) {
       router.replace(href)
     } else {
@@ -362,7 +367,7 @@ export function ProjectsPortfolioView({
         }
       )
       if (!res.ok) throw new Error('Failed to delete view')
-      if (activeViewId === viewId) {
+      if (selectedSavedId === viewId) {
         router.push('/projects')
       }
       router.refresh()
@@ -380,7 +385,7 @@ export function ProjectsPortfolioView({
   const sections: ViewHeadingSection[] = [
     {
       label: 'DEFAULT VIEWS',
-      views: [{ value: 'active', label: 'Active', href: '/projects' }],
+      views: PROJECT_STATUS_VIEWS,
     },
     ...(savedViews.length > 0
       ? [
@@ -396,7 +401,7 @@ export function ProjectsPortfolioView({
       : []),
   ]
 
-  const activeSavedIdx = savedViews.findIndex((v) => v.id === activeViewId)
+  const activeSavedIdx = savedViews.findIndex((v) => v.id === selectedSavedId)
   const activeSavedView =
     activeSavedIdx >= 0 ? savedViews[activeSavedIdx] : undefined
 
@@ -454,22 +459,27 @@ export function ProjectsPortfolioView({
       <ResourceToolbar
         titleView={
           <ViewHeading
+            titleDropdown
             label="Projects"
             basePath="/projects"
             defaultValue="active"
+            resource="projects.status"
+            initialPreference={preference}
             value={activeViewId}
             sections={sections}
           />
         }
-        search={
-          <InlineSearchInput
-            id="portfolio-q"
-            value={searchText}
-            onChange={(next) => setSearchText(next)}
-            placeholder="Search projects"
-            ariaLabel="Search projects"
-            className="w-full md:w-56"
-          />
+        controls={
+          <ListFilterMenu>
+            <InlineSearchInput
+              id="portfolio-q"
+              value={searchText}
+              onChange={(next) => setSearchText(next)}
+              placeholder="Search projects"
+              ariaLabel="Search projects"
+              className="w-full"
+            />
+          </ListFilterMenu>
         }
         primaryLabel="New project"
         primaryHref="/projects/new"

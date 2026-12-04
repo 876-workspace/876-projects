@@ -29,12 +29,14 @@ const workErrorToProjects = (
   ...args: Parameters<typeof providers.work.workErrorToProjects>
 ) => providers.work.workErrorToProjects(...args)
 import {
+  fromDbUnixSeconds,
   nowUnixSeconds,
   nullableFromDbUnixSeconds,
   toDbUnixSeconds,
 } from '../../platform/timestamps.js'
 import * as projects from '../projects/index.js'
 import * as tenants from '../tenants/index.js'
+import { listVisibleWorkflowStates } from '../work-structure/index.js'
 import * as repository from './calendar.repository.js'
 import type {
   CalendarIssueRow,
@@ -60,7 +62,9 @@ import {
   type SerializedDueReminder,
   type SerializedEvent,
   type SerializedMyWork,
+  type SerializedMyWorkAgentIssue,
   type SerializedMyWorkIssue,
+  type SerializedMyWorkSection,
   type SerializedReminder,
 } from './calendar.serializers.js'
 import type {
@@ -1187,25 +1191,76 @@ export async function getCalendar(
   return { data: { object: 'calendar', entries }, error: null }
 }
 
-function toMyWorkIssue(row: CalendarIssueRow): SerializedMyWorkIssue {
+type OpenWorkflowState = {
+  name: string
+  category: SerializedMyWorkIssue['statusCategory']
+}
+
+const OPEN_WORKFLOW_CATEGORIES = ['backlog', 'unstarted', 'started'] as const
+
+function isOpenCategory(
+  category: string
+): category is SerializedMyWorkIssue['statusCategory'] {
+  return (OPEN_WORKFLOW_CATEGORIES as readonly string[]).includes(category)
+}
+
+function toMyWorkIssue(
+  row: repository.MyWorkIssueRow,
+  states: ReadonlyMap<string, OpenWorkflowState>
+): SerializedMyWorkIssue | null {
+  const state = states.get(row.workflowStateId)
+  // A row whose state is not open was reclassified after the query; skip it.
+  if (!state) return null
   return {
     object: 'projects.my-work-issue',
     id: row.id,
     projectId: row.projectId,
+    projectKey: row.projectKey,
     identifier: row.identifier,
     title: row.title,
-    status: row.status,
+    status: state.name,
+    statusCategory: state.category,
+    priority: row.priority,
     dueDate: nullableFromDbUnixSeconds(row.dueDate),
     plannedStartDate: nullableFromDbUnixSeconds(row.plannedStartDate),
     plannedFinishDate: nullableFromDbUnixSeconds(row.plannedFinishDate),
+    updatedAt: fromDbUnixSeconds(row.updatedAt),
   }
 }
+
+function toMyWorkSection<Row extends repository.MyWorkIssueRow, Item>(
+  section: repository.MyWorkSectionRows<Row>,
+  states: ReadonlyMap<string, OpenWorkflowState>,
+  build: (row: Row, issue: SerializedMyWorkIssue) => Item
+): SerializedMyWorkSection<Item> {
+  const items = section.rows.flatMap((row) => {
+    const issue = toMyWorkIssue(row, states)
+    return issue ? [build(row, issue)] : []
+  })
+  return {
+    items,
+    totalCount: section.totalCount,
+    hasMore: section.totalCount > items.length,
+  }
+}
+
+const emptyMyWorkSection = <T>(): SerializedMyWorkSection<T> => ({
+  items: [],
+  totalCount: 0,
+  hasMore: false,
+})
+
+export type MyWorkAccess = repository.MyWorkAccess
 
 export async function getMyWork(
   organizationId: string,
   userId: string,
   modules: readonly string[],
-  now?: number
+  now?: number,
+  access: MyWorkAccess = {
+    readableProjectIds: null,
+    allowUnassignedWorkspace: true,
+  }
 ): Promise<ServiceResult<SerializedMyWork>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error || !resolved.tenant)
@@ -1214,16 +1269,89 @@ export async function getMyWork(
   const moment = now ?? nowUnixSeconds()
   const issuesEnabled = modules.includes('issues')
   const calendarEnabled = modules.includes('calendar')
+  const sectionErrors: SerializedMyWork['sectionErrors'] = {}
 
-  const assigned = issuesEnabled
-    ? await repository.listAssignedIssues(tenantId, userId)
-    : []
-  const assignedIssues = assigned
-    .filter((row) => row.status !== 'done' && row.status !== 'canceled')
-    .map(toMyWorkIssue)
+  let assigned = emptyMyWorkSection<SerializedMyWorkIssue>()
+  let created = emptyMyWorkSection<SerializedMyWorkIssue>()
+  let agentWork = emptyMyWorkSection<SerializedMyWorkAgentIssue>()
+
+  if (issuesEnabled) {
+    // Open means workflow category backlog, unstarted or started: states may
+    // be renamed, so never compare `status` strings.
+    const workflow = await listVisibleWorkflowStates(organizationId).catch(
+      () => ({ data: null, error: getError('projects/internal-error') })
+    )
+    if (workflow.error) {
+      const error = toClientError(workflow.error)
+      sectionErrors.assigned = error
+      sectionErrors.created = error
+      sectionErrors.agentWork = error
+    } else {
+      const openStates = new Map<string, OpenWorkflowState>()
+      for (const state of workflow.data)
+        if (isOpenCategory(state.category))
+          openStates.set(state.id, {
+            name: state.name,
+            category: state.category,
+          })
+      const openStateIds = [...openStates.keys()]
+      const [assignedResult, createdResult, agentResult] =
+        await Promise.allSettled([
+          repository.listAssignedMyWorkIssues(
+            tenantId,
+            userId,
+            openStateIds,
+            access
+          ),
+          repository.listCreatedMyWorkIssues(
+            tenantId,
+            userId,
+            openStateIds,
+            access
+          ),
+          repository.listAgentWorkMyWorkIssues(
+            tenantId,
+            userId,
+            openStateIds,
+            access
+          ),
+        ])
+      const failure = {
+        code: 'projects/internal-error',
+        message: 'Something went wrong. Please try again.',
+      }
+      if (assignedResult.status === 'fulfilled')
+        assigned = toMyWorkSection(
+          assignedResult.value,
+          openStates,
+          (_row, issue) => issue
+        )
+      else sectionErrors.assigned = failure
+      if (createdResult.status === 'fulfilled')
+        created = toMyWorkSection(
+          createdResult.value,
+          openStates,
+          (_row, issue) => issue
+        )
+      else sectionErrors.created = failure
+      if (agentResult.status === 'fulfilled')
+        agentWork = toMyWorkSection(
+          agentResult.value,
+          openStates,
+          (row, issue) => ({
+            ...issue,
+            execution: {
+              id: row.execution.id,
+              status: row.execution.status,
+              startedAt: nullableFromDbUnixSeconds(row.execution.startedAt),
+            },
+          })
+        )
+      else sectionErrors.agentWork = failure
+    }
+  }
 
   const upcomingEvents: SerializedMyWork['upcomingEvents'] = []
-  const sectionErrors: NonNullable<SerializedMyWork['sectionErrors']> = {}
   if (calendarEnabled) {
     const events = await listEvents(organizationId, {})
     if (events.error) {
@@ -1263,9 +1391,12 @@ export async function getMyWork(
     data: {
       object: 'my-work',
       userId,
-      assignedIssues,
+      assigned,
+      created,
+      agentWork,
       upcomingEvents,
       dueReminders,
+      modules: { issues: issuesEnabled, calendar: calendarEnabled },
       sectionErrors,
     },
     error: null,

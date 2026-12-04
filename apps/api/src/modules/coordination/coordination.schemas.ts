@@ -1,9 +1,11 @@
+import { savedReportDisplaySchema } from '@876/projects/reports'
 import {
   RESOURCE_PIN_INTERNAL_TARGET_TYPES,
   SAVED_VIEW_SCOPE_TYPES,
   SAVED_VIEW_SUBJECT_TYPES,
   STATUS_UPDATE_HEALTHS,
   STATUS_UPDATE_SOURCES,
+  savedDashboardDisplayShapeSchema,
   savedViewDisplaySchema,
 } from '@876/projects/contracts'
 import { z } from 'zod'
@@ -104,6 +106,13 @@ export const updateResourcePinBodySchema = z
     message: 'At least one field must be provided',
   })
 
+// Which of the shapes applies depends on the subject type; the service checks.
+const savedViewBodyDisplaySchema = z.union([
+  savedViewDisplaySchema,
+  savedReportDisplaySchema,
+  savedDashboardDisplayShapeSchema,
+])
+
 export const listSavedViewsQuerySchema = z.strictObject({
   subjectType: z.enum(SAVED_VIEW_SUBJECT_TYPES).optional(),
   scopeType: z.enum(SAVED_VIEW_SCOPE_TYPES).optional(),
@@ -118,7 +127,7 @@ export const createSavedViewBodySchema = z.strictObject({
   description: z.string().trim().max(1000).nullable().optional(),
   // Validated per subject type in the service.
   filters: z.unknown(),
-  display: savedViewDisplaySchema.optional(),
+  display: savedViewBodyDisplaySchema.optional(),
   position: position.optional(),
   visibility: z.enum(['personal', 'shared']).optional(),
 })
@@ -128,7 +137,7 @@ export const updateSavedViewBodySchema = z
     name: z.string().trim().min(1).max(120).optional(),
     description: z.string().trim().max(1000).nullable().optional(),
     filters: z.unknown().optional(),
-    display: savedViewDisplaySchema.optional(),
+    display: savedViewBodyDisplaySchema.optional(),
     position: position.optional(),
     visibility: z.enum(['personal', 'shared']).optional(),
   })

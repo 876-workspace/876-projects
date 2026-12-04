@@ -13,6 +13,7 @@ import { registerRecordAttachmentTools } from './record-attachments-tools.js'
 import { registerGuidanceTools } from './guidance-tools.js'
 import { registerPreferenceTools } from './preference-tools.js'
 import { registerReviewTools } from './review-tools.js'
+import { registerMetricTools } from './metric-tools.js'
 import type { AgentFeatures } from '@876/projects/agent-configuration'
 import { DEFAULT_FEATURES } from './feature-policy.js'
 import { registerPlanningTools } from './planning-tools.js'
@@ -1876,6 +1877,7 @@ export function registerProjectTools(
   )
 
   registerReviewTools(server, client, config)
+  registerMetricTools(server, client, config)
 
   // Releases & Deployments tools (06c)
   server.registerTool(

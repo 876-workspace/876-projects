@@ -2,7 +2,11 @@ import type { Metadata } from 'next'
 import { Suspense } from 'react'
 
 import { GoalListData } from '@/features/projects/components/goal-list-data'
-import { parseGoalFilters } from '@/features/projects/goal-filters'
+import { resolveListView } from '@/lib/personalization/list-view'
+import {
+  GOAL_FILTER_OPTIONS,
+  parseGoalFilters,
+} from '@/features/projects/goal-filters'
 import { requireAppAccess } from '@/lib/auth/require-projects-context'
 import {
   DataTableSkeleton,
@@ -26,7 +30,14 @@ type Props = { searchParams: Promise<GoalSearchParams> }
 
 export default async function GoalsPage({ searchParams }: Props) {
   await requireAppAccess({ module: 'goals', permission: 'projects.view' })
-  const filters = parseGoalFilters(await searchParams)
+  const params = await searchParams
+  const selected = await resolveListView(
+    'goals.status',
+    Array.isArray(params.status) ? params.status[0] : params.status,
+    GOAL_FILTER_OPTIONS,
+    'active'
+  )
+  const filters = parseGoalFilters({ ...params, status: selected.value })
 
   return (
     <Page>
@@ -44,8 +55,8 @@ export default async function GoalsPage({ searchParams }: Props) {
       >
         <GoalListData
           project={filters.project}
-          status={filters.status}
           filterStatus={filters.filterStatus}
+          preference={selected.preference}
         />
       </Suspense>
     </Page>

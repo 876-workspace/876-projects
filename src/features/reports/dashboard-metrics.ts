@@ -1,11 +1,12 @@
-import type { MetricDirection, MetricUnit } from '@/lib/metrics/definition'
 import {
   metricChangeBasisPoints,
   metricChangeTone,
+  type Granularity,
+  type MetricDirection,
   type MetricResult,
   type MetricResultOk,
-} from '@/lib/metrics/result'
-import type { Granularity } from '@/lib/reports/periods'
+  type MetricUnit,
+} from '@876/projects/metrics'
 import { describeChange } from '@/components/ui/dashboard/charts/model'
 import type { ReportPeriod } from '@/types/reporting'
 
@@ -117,12 +118,17 @@ export function buildCountRankedMetric(
     preserveOrder?: boolean
   } = {}
 ): MetricResultOk {
-  const filtered = rows.filter((row) => Number.isFinite(row.value) && row.value > 0)
+  const filtered = rows.filter(
+    (row) => Number.isFinite(row.value) && row.value > 0
+  )
   const ordered = options.preserveOrder
     ? filtered
-    : [...filtered].sort((a, b) => b.value - a.value || a.label.localeCompare(b.label))
+    : [...filtered].sort(
+        (a, b) => b.value - a.value || a.label.localeCompare(b.label)
+      )
   const total =
-    options.denominator ?? ordered.reduce((sum, row) => sum + Math.round(row.value), 0)
+    options.denominator ??
+    ordered.reduce((sum, row) => sum + Math.round(row.value), 0)
 
   return {
     ...makeBaseResult(key, 'count', options.period),
@@ -148,7 +154,9 @@ export function buildDurationRankedMetric(
   rows: readonly RankedEntry[],
   options: { period?: ReportPeriod; denominatorMinutes?: number } = {}
 ): MetricResultOk {
-  const filtered = rows.filter((row) => Number.isFinite(row.value) && row.value > 0)
+  const filtered = rows.filter(
+    (row) => Number.isFinite(row.value) && row.value > 0
+  )
   const ordered = [...filtered].sort(
     (a, b) => b.value - a.value || a.label.localeCompare(b.label)
   )
@@ -180,7 +188,9 @@ export function buildPercentRankedMetric(
   rows: readonly RankedEntry[],
   options: { period?: ReportPeriod; denominatorPercent?: number } = {}
 ): MetricResultOk {
-  const filtered = rows.filter((row) => Number.isFinite(row.value) && row.value >= 0)
+  const filtered = rows.filter(
+    (row) => Number.isFinite(row.value) && row.value >= 0
+  )
   const ordered = [...filtered].sort(
     (a, b) => b.value - a.value || a.label.localeCompare(b.label)
   )
@@ -261,7 +271,10 @@ export function buildTrendMetric({
   buckets: readonly TrendBucketInput[]
 }): MetricResultOk {
   const sorted = [...buckets].sort((a, b) => a.start - b.start)
-  const total = sorted.reduce((sum, bucket) => sum + Math.round(bucket.value), 0)
+  const total = sorted.reduce(
+    (sum, bucket) => sum + Math.round(bucket.value),
+    0
+  )
   const hasAnyPrevious = sorted.some(
     (bucket) => bucket.previous !== null && bucket.previous !== undefined
   )
@@ -367,7 +380,9 @@ export function bucketTimestampsByPeriod(
   if (valid.length === 0) return { granularity: 'day', buckets: [] }
 
   const minTs = period?.from ?? Math.min(...valid)
-  const maxTs = period ? Math.max(period.from, period.to - 1) : Math.max(...valid)
+  const maxTs = period
+    ? Math.max(period.from, period.to - 1)
+    : Math.max(...valid)
   const spanDays = Math.max(1, Math.ceil((maxTs - minTs + 1) / 86_400))
   const granularity: 'day' | 'week' = spanDays > 45 ? 'week' : 'day'
   const step = granularity === 'week' ? 7 * 86_400 : 86_400

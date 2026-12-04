@@ -2214,6 +2214,7 @@ describe('delivery.plan-import', () => {
     const result = await importPlanningFolder(orgId, projectId, {
       folder: 'fresh-plan',
       files: [{ path: 'plan.md', content: '# Fresh Plan\n\nBody.' }],
+      createdByUserId: 'usr_importer',
     })
 
     expect(result.error).toBeNull()
@@ -2223,6 +2224,7 @@ describe('delivery.plan-import', () => {
       expect.objectContaining({
         planId: 'plan_new',
         planRevisionId: 'prv_initial_1',
+        createdByUserId: 'usr_importer',
         sourceRef: 'plan-import:prj_test:plan:fresh-plan',
       })
     )

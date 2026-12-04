@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   listFields: vi.fn(),
   listFollowers: vi.fn(),
   memberLabels: vi.fn(),
+  nextIssues: vi.fn(),
 }))
 
 vi.mock('@/lib/clients/projects', () => ({
@@ -29,6 +30,7 @@ vi.mock('@/lib/clients/projects', () => ({
     agentSessions: { claims: mocks.listClaims },
     projectCustomFields: { list: mocks.listFields },
     followers: { list: mocks.listFollowers },
+    suggestions: { nextIssues: mocks.nextIssues },
   },
 }))
 
@@ -54,11 +56,13 @@ vi.mock('@/features/projects/overview/project-overview', () => ({
     canEdit: boolean
     drafts: unknown[]
     activeIssues: { identifier: string }[]
+    nextIssues: { status: string }
   }) => (
     <div>
       Overview {props.project.name} edit={String(props.canEdit)} drafts=
       {props.drafts.length} active=
-      {props.activeIssues.map((issue) => issue.identifier).join(',')}
+      {props.activeIssues.map((issue) => issue.identifier).join(',')} next=
+      {props.nextIssues.status}
     </div>
   ),
 }))
@@ -167,12 +171,21 @@ describe('ProjectDetailData', () => {
     mocks.listClaims.mockResolvedValue({ data: { claims: [] }, error: null })
     mocks.listFields.mockResolvedValue({ data: { data: [] }, error: null })
     mocks.memberLabels.mockResolvedValue({ labels: {}, error: null })
+    mocks.nextIssues.mockResolvedValue({
+      data: { data: [], cycles: [] },
+      error: null,
+    })
   })
 
   it('renders the overview dashboard from the overview payload', async () => {
     const markup = await render(true)
     expect(markup).toContain('Overview Alpha')
     expect(markup).toContain('Work breakdown')
+    expect(markup).toContain('ok')
+    expect(mocks.nextIssues).toHaveBeenCalledWith('org_1', {
+      scope: 'project',
+      id: 'project_1',
+    })
     expect(markup).toContain('Attachments')
     expect(markup).toContain('Project tabs')
   })

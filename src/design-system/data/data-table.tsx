@@ -71,6 +71,11 @@ interface DataTableProps<TData extends RowData> {
    * falling back to Console's phone list below `md`.
    */
   variant?: 'default' | 'grid'
+  /**
+   * `'rows'` replaces the table with one compact row per record below `md`.
+   * `'scroll'` keeps the table, scrolling sideways with its first column fixed.
+   */
+  phoneLayout?: 'rows' | 'scroll'
   /** Prepend a 1-based row number gutter (`#`) on desktop. */
   numberedRows?: boolean
   /** Starting 1-based offset for row numbers (defaults to 0, first row = 1). */
@@ -269,6 +274,7 @@ function DataTable<TData extends RowData>({
   rowClassName,
   layout = 'table',
   variant = 'default',
+  phoneLayout = 'rows',
   numberedRows = false,
   rowNumberOffset = 0,
   stickyHeader,
@@ -898,7 +904,14 @@ function DataTable<TData extends RowData>({
       )
     ) : (
       <>
-        <div className="max-md:hidden">
+        <div
+          data-phone-layout={phoneLayout}
+          className={
+            phoneLayout === 'scroll'
+              ? 'max-md:overflow-x-auto max-md:[&_td:first-child]:bg-panel max-md:[&_td:first-child]:sticky max-md:[&_td:first-child]:left-0 max-md:[&_th:first-child]:bg-panel max-md:[&_th:first-child]:sticky max-md:[&_th:first-child]:left-0 max-md:[&_th:first-child]:z-[1]'
+              : 'max-md:hidden'
+          }
+        >
           {isGridVariant ? (
             <div
               data-console-ds
@@ -927,44 +940,46 @@ function DataTable<TData extends RowData>({
         </div>
 
         {/* Phone: no headers, one compact row per record. */}
-        <div data-slot="data-table-rows" className="md:hidden">
-          {!hasVisibleRows && emptyState ? (
-            <div className="px-3.5 py-8">{emptyState}</div>
-          ) : renderedSections ? (
-            <div className="divide-divider divide-y">
-              {renderedSections.map((section) => (
-                <section key={section.key} aria-label={section.label}>
-                  <div className="bg-filled/70 text-caption text-fg-muted flex items-center justify-between px-3.5 py-1.5 font-medium">
-                    <span>{section.label}</span>
-                    <span className="tabular-nums">
-                      {section.count ?? section.tableRows.length}
-                    </span>
+        {phoneLayout === 'scroll' ? null : (
+          <div data-slot="data-table-rows" className="md:hidden">
+            {!hasVisibleRows && emptyState ? (
+              <div className="px-3.5 py-8">{emptyState}</div>
+            ) : renderedSections ? (
+              <div className="divide-divider divide-y">
+                {renderedSections.map((section) => (
+                  <section key={section.key} aria-label={section.label}>
+                    <div className="bg-filled/70 text-caption text-fg-muted flex items-center justify-between px-3.5 py-1.5 font-medium">
+                      <span>{section.label}</span>
+                      <span className="tabular-nums">
+                        {section.count ?? section.tableRows.length}
+                      </span>
+                    </div>
+                    <ul className="m-0 list-none p-0">
+                      {section.tableRows.map((row) => renderPhoneRow(row))}
+                    </ul>
+                  </section>
+                ))}
+              </div>
+            ) : (
+              <ul className="m-0 list-none p-0">
+                {sortedRows.map((row) => renderPhoneRow(row))}
+              </ul>
+            )}
+            {showFooter && (footerSummary || phoneFooterMetrics) ? (
+              <div
+                data-slot="data-table-phone-footer"
+                className="border-divider text-caption text-fg-muted flex flex-wrap items-center justify-between gap-2 border-t px-3.5 py-2 tabular-nums"
+              >
+                {footerSummary ? <span>{footerSummary}</span> : null}
+                {phoneFooterMetrics ? (
+                  <div className="flex flex-wrap items-center gap-3">
+                    {phoneFooterMetrics}
                   </div>
-                  <ul className="m-0 list-none p-0">
-                    {section.tableRows.map((row) => renderPhoneRow(row))}
-                  </ul>
-                </section>
-              ))}
-            </div>
-          ) : (
-            <ul className="m-0 list-none p-0">
-              {sortedRows.map((row) => renderPhoneRow(row))}
-            </ul>
-          )}
-          {showFooter && (footerSummary || phoneFooterMetrics) ? (
-            <div
-              data-slot="data-table-phone-footer"
-              className="border-divider text-caption text-fg-muted flex flex-wrap items-center justify-between gap-2 border-t px-3.5 py-2 tabular-nums"
-            >
-              {footerSummary ? <span>{footerSummary}</span> : null}
-              {phoneFooterMetrics ? (
-                <div className="flex flex-wrap items-center gap-3">
-                  {phoneFooterMetrics}
-                </div>
-              ) : null}
-            </div>
-          ) : null}
-        </div>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        )}
       </>
     )
 

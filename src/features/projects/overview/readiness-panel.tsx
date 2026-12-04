@@ -8,6 +8,7 @@ import { readinessChecks } from './overview-model.js'
 import { DrilldownDialog } from './progress-panel.js'
 import { useProjectMutation } from './use-project-mutation.js'
 import { Button } from '@/design-system/primitives/button'
+import { InsightTile } from '@/design-system/insights'
 import {
   Dialog,
   DialogContent,
@@ -41,8 +42,7 @@ export function ReadinessPanel({
   const remaining = checks.filter((check) => check.remaining > 0)
   const done = project.status === 'completed' || project.status === 'canceled'
   return (
-    <section aria-label="Completion readiness" className="flex flex-col gap-2">
-      <h2 className="text-fg text-small font-semibold">Completion readiness</h2>
+    <InsightTile title="Completion readiness" state={{ kind: 'ready' }}>
       <p className="text-fg-muted text-caption">
         {remaining.length === 0
           ? 'Nothing is outstanding. Completing the Project is still your decision.'
@@ -54,7 +54,13 @@ export function ReadinessPanel({
             key={check.id}
             className="flex min-h-11 items-center justify-between gap-2 py-1"
           >
-            <span className="text-small">
+            <span
+              className={
+                check.remaining === 0
+                  ? 'text-small text-fg-muted'
+                  : 'text-small'
+              }
+            >
               <span aria-hidden="true">
                 {check.remaining === 0 ? '✓ ' : '! '}
               </span>
@@ -137,6 +143,6 @@ export function ReadinessPanel({
         target={target}
         onClose={() => setTarget(null)}
       />
-    </section>
+    </InsightTile>
   )
 }

@@ -1,18 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  budgetVarianceReportToCsv,
   capacityMinutesForPeriod,
   classifyHealth,
   escapeCsvCell,
   guardCsvCell,
-  healthReportToCsv,
   rangesOverlap,
-  timeReportToCsv,
   toCsv,
   utilisationPercentFor,
-  workloadReportToCsv,
-  workReportToCsv,
 } from '../reports.serializers.js'
 
 describe('escapeCsvCell', () => {
@@ -195,106 +190,5 @@ describe('capacityMinutesForPeriod', () => {
     expect(
       capacityMinutesForPeriod(2400, { from: 1000, to: 1000 + 302400 })
     ).toBe(1200)
-  })
-})
-
-describe('report csv encoders', () => {
-  it('encodes a work report with section rows and a summary', () => {
-    const csv = workReportToCsv({
-      object: 'projects.work-report',
-      period: { from: 1, to: 2 },
-      byState: [{ key: 'todo', label: 'todo', count: 2 }],
-      byType: [],
-      byAssignee: [],
-      overdue: 1,
-      total: 2,
-    })
-    expect(csv).toContain('section,key,label,count')
-    expect(csv).toContain('state,todo,todo,2')
-    expect(csv).toContain('summary,total,Total issues,2')
-  })
-
-  it('encodes a health report with one row per project', () => {
-    const csv = healthReportToCsv({
-      object: 'projects.health-report',
-      data: [
-        {
-          projectId: 'prj_1',
-          name: 'Alpha, "Inc"',
-          health: 'at-risk',
-          progressPercent: 50,
-          overdue: 1,
-          openItems: 2,
-          budgetConsumedPercent: null,
-        },
-      ],
-    })
-    expect(csv).toContain(
-      'projectId,name,health,progressPercent,overdue,openItems,budgetConsumedPercent'
-    )
-    expect(csv).toContain('"Alpha, ""Inc"""')
-  })
-
-  it('encodes a time report with minute columns', () => {
-    const csv = timeReportToCsv({
-      object: 'projects.time-report',
-      groupBy: 'user',
-      period: { from: 1, to: 2 },
-      data: [
-        {
-          key: 'usr_1',
-          label: 'usr_1',
-          billableMinutes: 60,
-          nonBillableMinutes: 30,
-        },
-      ],
-    })
-    expect(csv).toContain('key,label,billableMinutes,nonBillableMinutes')
-    expect(csv).toContain('usr_1,usr_1,60,30')
-  })
-
-  it('encodes a budget variance report with money as strings', () => {
-    const csv = budgetVarianceReportToCsv({
-      object: 'projects.budget-variance-report',
-      period: { from: 1, to: 2 },
-      data: [
-        {
-          projectId: 'prj_1',
-          name: 'Alpha',
-          currency: 'USD',
-          budgetMinor: '10000',
-          actualCostMinor: '12500',
-          varianceMinor: '2500',
-          budgetMinutes: null,
-          actualMinutes: 120,
-        },
-      ],
-    })
-    expect(csv).toContain(
-      'projectId,name,currency,budgetMinor,actualCostMinor,varianceMinor,budgetMinutes,actualMinutes'
-    )
-    expect(csv).toContain('prj_1,Alpha,USD,10000,12500,2500,,120')
-  })
-
-  it('encodes a workload report with utilisation columns', () => {
-    const csv = workloadReportToCsv({
-      object: 'projects.workload-report',
-      period: { from: 1, to: 2 },
-      data: [
-        {
-          userId: 'usr_1',
-          label: 'usr_1',
-          assignedOpenItems: 2,
-          plannedMinutes: 5,
-          loggedMinutes: 60,
-          capacityMinutes: 2400,
-          utilisationPercent: 3,
-        },
-      ],
-    })
-    expect(csv).toContain(
-      'userId,label,assignedOpenItems,plannedMinutes,loggedMinutes,capacityMinutes,utilisationPercent'
-    )
-    expect(csv).toContain('usr_1,usr_1,2,5,60,2400,3')
   })
 })

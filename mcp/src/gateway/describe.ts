@@ -22,7 +22,11 @@ import {
 } from './messages.js'
 import { withFirstLine } from './projection.js'
 import { credentialRefusal, gatewayError, toolFor } from './resolve.js'
-import { operationSummary, resourceSummary } from './summaries.js'
+import {
+  OPERATION_EXAMPLES,
+  operationSummary,
+  resourceSummary,
+} from './summaries.js'
 import {
   registerGatewayTool,
   sortActions,
@@ -210,7 +214,9 @@ export async function handleDescribe(
       describeResourceHeading(resource, resourceSummary(resource)),
       ...ordered.map((action) => {
         const op = ops.find((candidate) => candidate.action === action)!
-        return describeActionLine(action, op.effect, summary(op))
+        const line = describeActionLine(action, op.effect, summary(op))
+        const example = OPERATION_EXAMPLES[op.id]
+        return example ? `${line}\n  Example: ${example}` : line
       }),
     ].join('\n')
     return done(
@@ -225,6 +231,9 @@ export async function handleDescribe(
             effect: op.effect,
             summary: summary(op),
             use: toolFor(op),
+            ...(OPERATION_EXAMPLES[op.id]
+              ? { example: OPERATION_EXAMPLES[op.id] }
+              : {}),
           }
         }),
       },
@@ -274,15 +283,23 @@ function operationResult(
 ): CallToolResult {
   const schema = compactInputSchema(op)
   const tool = toolFor(op)
+  const example = OPERATION_EXAMPLES[op.id]
   return done(
-    describeOperation(op.id, op.effect, summary, tool, schema, EXAMPLE_NONE),
+    describeOperation(
+      op.id,
+      op.effect,
+      summary,
+      tool,
+      schema,
+      example ?? EXAMPLE_NONE
+    ),
     {
       id: op.id,
       effect: op.effect,
       summary,
       use: tool,
       inputSchema: JSON.parse(schema) as unknown,
-      example: null,
+      example: example ?? null,
     },
     resource,
     action

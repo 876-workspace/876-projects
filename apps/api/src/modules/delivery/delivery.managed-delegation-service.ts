@@ -131,7 +131,7 @@ async function openOrFindRunForIssue(
   tenantId: string,
   issue: NonNullable<Awaited<ReturnType<typeof resolveIssue>>>,
   title: string,
-  actorUserId: string | null | undefined,
+  createdByUserId: string | null | undefined,
   timestamp: bigint
 ): Promise<RunRow | null> {
   const issueRuns = await repository.listRunsByIssue(tenantId, issue.id)
@@ -145,7 +145,7 @@ async function openOrFindRunForIssue(
     issueId: issue.id,
     projectId: issue.projectId,
     title,
-    createdByUserId: actorUserId ?? null,
+    createdByUserId: createdByUserId ?? null,
     timestamp,
   })
 }
@@ -223,7 +223,8 @@ export async function createDelegation(
   organizationId: string,
   body: CreateDelegationBody & { allowOpenDecisions?: boolean },
   callerPrincipal?: DelegationCallerPrincipal | null,
-  actorUserId?: string | null
+  actorUserId?: string | null,
+  createdByUserId = actorUserId
 ): Promise<ServiceResult<DelegationStatus>> {
   if (
     callerPrincipal &&
@@ -361,7 +362,7 @@ export async function createDelegation(
         tenantId,
         effectiveIssue,
         brief.title,
-        actorUserId,
+        createdByUserId,
         timestamp
       )
       if (issueRun) {
@@ -394,7 +395,7 @@ export async function createDelegation(
               tenantId,
               effectiveIssue,
               brief.title,
-              actorUserId,
+              createdByUserId,
               timestamp
             )
             if (issueRun) targetRun = issueRun
@@ -489,7 +490,7 @@ export async function createDelegation(
         effectiveIssue,
         body.title?.trim() ||
           deriveTaskBriefTitle(taskText, effectiveIssue.title),
-        actorUserId,
+        createdByUserId,
         timestamp
       )
       if (issueRun) {
@@ -514,7 +515,7 @@ export async function createDelegation(
               taskIssue,
               body.title?.trim() ||
                 deriveTaskBriefTitle(taskText, taskIssue.title),
-              actorUserId,
+              createdByUserId,
               timestamp
             )
             if (issueRun) resolvedTargetRun = issueRun
@@ -771,6 +772,13 @@ export async function createDelegation(
       // The Issue claim, its conflict checks and the status move share the
       // delegation's transaction: a refused claim creates no worker.
       afterCreate: async (tx) => {
+        if (createdByUserId && targetRun.createdByUserId === null)
+          await repository.setOpenRunCreatorIfMissing(
+            tx,
+            tenantId,
+            targetRun.id,
+            createdByUserId
+          )
         if (targetIsStanding) return
         const claimedProjectId = effectiveIssue?.projectId ?? targetRun.projectId
         await claimIssue(tx, {

@@ -1,4 +1,10 @@
 import {
+  comparisonModeSchema,
+  granularitySchema,
+  metricScopeSchema,
+  metricWindowSchema,
+} from '@876/projects/metrics'
+import {
   planContentPatchSchema,
   planDryRunSchema,
   briefKindSchema,
@@ -466,7 +472,9 @@ export const issuesListSchema = z
     limit: boundedLimit(100, 25, 'issues'),
     startingAfter: trimmedString
       .optional()
-      .describe('Issue ID cursor from a previous page; returns issues after it.'),
+      .describe(
+        'Issue ID cursor from a previous page; returns issues after it.'
+      ),
   })
   .strict()
 
@@ -857,6 +865,31 @@ export const capturePromoteSchema = z
   .strict()
 
 export const workItemTypesListSchema = z.object({}).strict()
+
+export const metricListSchema = z.object({}).strict()
+
+export const metricGetSchema = z
+  .object({
+    keys: z
+      .array(z.string().trim().min(1))
+      .min(1)
+      .max(12)
+      .describe(
+        'Metric keys from metric.list, passed as refs. Between 1 and 12 keys.'
+      ),
+    scope: metricScopeSchema.describe(
+      'What to measure: the whole organization ({ type: "organization" }), or a project, goal, team or user with its id ({ type: "project", id }).'
+    ),
+    window: metricWindowSchema
+      .describe(
+        'The time window, applied to every key in the call. Omit it to use each metric default.'
+      )
+      .optional(),
+    compare: comparisonModeSchema.optional(),
+    granularity: z.union([granularitySchema, z.literal('auto')]).optional(),
+    breakdown: z.string().trim().min(1).optional(),
+  })
+  .strict()
 
 export const workflowStatesListSchema = z
   .object({
@@ -2915,8 +2948,12 @@ const decisionPlanField = trimmedString
   .optional()
   .describe('Plan id or key, required when decision is a number such as D04.')
 
-const decisionProjectField = trimmedString.optional().describe('Project id or key.')
-const decisionLookupField = deliveryRunRef('Decision ID, PROJ#0010 or 0010 within the project.')
+const decisionProjectField = trimmedString
+  .optional()
+  .describe('Project id or key.')
+const decisionLookupField = deliveryRunRef(
+  'Decision ID, PROJ#0010 or 0010 within the project.'
+)
 
 export const decisionsListSchema = z
   .object({

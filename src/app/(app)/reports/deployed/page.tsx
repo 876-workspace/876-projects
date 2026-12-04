@@ -3,7 +3,6 @@ import { Suspense, type ReactNode } from 'react'
 
 import { DeployedReportView } from '@/features/reports/components/deployed-report-view'
 import { ReportBreadcrumb } from '@/features/reports/components/report-breadcrumb'
-import { ReportLinks } from '@/features/reports/components/report-links'
 import { ReportPeriodNav } from '@/features/reports/components/report-period-nav'
 import {
   requireAppAccess,
@@ -31,14 +30,12 @@ async function DeployedReportData({
   defaultFromDate,
   defaultToDate,
   periodNav,
-  subnav,
 }: {
   orgId: string
   period: ReportPeriod
   defaultFromDate: string
   defaultToDate: string
   periodNav: ReactNode
-  subnav: ReactNode
 }) {
   const [currentResult, projectsResult] = await Promise.all([
     projects.deployments.current(orgId),
@@ -54,7 +51,6 @@ async function DeployedReportData({
           controls={periodNav}
         />
         <div className="flex flex-col gap-5">
-          {subnav}
           <Callout
             tone="negative"
             role="alert"
@@ -81,7 +77,6 @@ async function DeployedReportData({
       title="What's deployed"
       description={DESCRIPTION}
       periodNav={periodNav}
-      subnav={subnav}
     />
   )
 }
@@ -104,11 +99,10 @@ export default async function DeployedReportPage({ searchParams }: Props) {
       to={period.to}
     />
   )
-  const subnav = <ReportLinks current="deployed" period={period} />
 
   return (
     <Page>
-      <ReportBreadcrumb current="What's deployed" period={period} />
+      <ReportBreadcrumb current="What's deployed" />
       <Suspense
         fallback={
           <>
@@ -118,7 +112,6 @@ export default async function DeployedReportPage({ searchParams }: Props) {
               controls={periodNav}
             />
             <div className="flex flex-col gap-5">
-              {subnav}
               <Skeleton className="h-64" />
             </div>
           </>
@@ -130,7 +123,6 @@ export default async function DeployedReportPage({ searchParams }: Props) {
           defaultFromDate={defaultFromDate}
           defaultToDate={defaultToDate}
           periodNav={periodNav}
-          subnav={subnav}
         />
       </Suspense>
     </Page>

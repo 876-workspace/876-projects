@@ -1,6 +1,9 @@
 import { render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type { ReportRunQuery } from '@876/projects/reports'
+import { reportResult } from '@/test/report-results'
+
 const mocks = vi.hoisted(() => ({
   overview: vi.fn(),
   usageModel: vi.fn(),
@@ -9,27 +12,32 @@ const mocks = vi.hoisted(() => ({
   usageRoute: vi.fn(),
   orchestration: vi.fn(),
   retries: vi.fn(),
-  results: vi.fn(),
+  executionResults: vi.fn(),
+  reportResults: vi.fn(),
 }))
 
-vi.mock('@/lib/clients/projects', () => ({
-  projects: {
-    reports: {
-      aiDelivery: {
-        overview: mocks.overview,
-        usage: {
-          model: mocks.usageModel,
-          provider: mocks.usageProvider,
-          harness: mocks.usageHarness,
-          route: mocks.usageRoute,
-        },
-        orchestration: mocks.orchestration,
-        retries: mocks.retries,
-        results: mocks.results,
-      },
-    },
-  },
-}))
+vi.mock('@/lib/clients/projects', () => {
+  // Routes each run query to the mock of the section that sends it.
+  const run = (orgId: string, query: ReportRunQuery) => {
+    const section =
+      query.key === 'execution-summary'
+        ? query.filters
+          ? mocks.reportResults
+          : query.group
+            ? mocks.executionResults
+            : mocks.overview
+        : {
+            'model-usage': mocks.usageModel,
+            'provider-usage': mocks.usageProvider,
+            'harness-usage': mocks.usageHarness,
+            'route-usage': mocks.usageRoute,
+            orchestration: mocks.orchestration,
+            'execution-retries': mocks.retries,
+          }[query.key]!
+    return section(orgId, query)
+  }
+  return { projects: { reports: { run, runAll: run } } }
+})
 
 const {
   AiDeliveryOverviewData,
@@ -60,68 +68,64 @@ async function renderAnalytics() {
 
 const PERIOD = { from: 100, to: 200 }
 
+const answer = (...args: Parameters<typeof reportResult>) => ({
+  data: reportResult(...args),
+  error: null,
+})
+
+const MODEL_ROW = {
+  key: 'model-a',
+  label: 'Model A',
+  executions: 3,
+  completed: 2,
+  failed: 1,
+  'final-reports': 1,
+  orchestrator: 0,
+  implementer: 2,
+  reviewer: 1,
+  researcher: 0,
+  verifier: 0,
+  'average-duration-ms': 1234,
+  'distinct-runs': 2,
+  'distinct-issues': 1,
+}
+
 function ok() {
   for (const mock of [
     mocks.usageProvider,
     mocks.usageHarness,
     mocks.usageRoute,
   ])
-    mock.mockResolvedValue({ data: { rows: [] }, error: null })
-  mocks.overview.mockResolvedValue({
-    data: { totals: { executions: 3, completedExecutions: 2 } },
-    error: null,
-  })
-  mocks.usageModel.mockResolvedValue({
-    data: {
-      rows: [
+    mock.mockResolvedValue(answer([]))
+  mocks.overview.mockResolvedValue(
+    answer([], {
+      totals: [
         {
-          key: 'model-a',
-          label: 'Model A',
-          executions: 3,
-          completed: 2,
-          failed: 1,
-          finalReports: 1,
-          orchestrator: 0,
-          implementer: 2,
-          reviewer: 1,
-          researcher: 0,
-          verifier: 0,
-          averageDurationMs: 1234,
-          distinctRuns: 2,
-          distinctIssues: 1,
+          currency: null,
+          cells: { records: 3, executions: 3, 'completed-executions': 2 },
         },
       ],
-    },
-    error: null,
-  })
-  mocks.orchestration.mockResolvedValue({
-    data: {
-      totals: { executions: 1, childExecutions: 2 },
-      models: [],
-      harnesses: [],
-    },
-    error: null,
-  })
-  mocks.retries.mockResolvedValue({
-    data: {
-      rows: [
-        {
-          modelKey: 'model-a',
-          harnessKey: 'codex-cli',
-          executions: 3,
-          retryExecutions: 1,
-        },
+    })
+  )
+  mocks.usageModel.mockResolvedValue(answer([MODEL_ROW]))
+  mocks.orchestration.mockResolvedValue(
+    answer([], {
+      totals: [
+        { currency: null, cells: { executions: 1, 'child-executions': 2 } },
       ],
-    },
-    error: null,
-  })
-  mocks.results.mockResolvedValue({
-    data: {
-      executions: [{ role: 'implementer', status: 'completed', count: 2 }],
-      reports: [{ role: 'implementer', result: 'completed', count: 1 }],
-    },
-    error: null,
-  })
+    })
+  )
+  mocks.retries.mockResolvedValue(
+    answer([
+      { issue: 'iss_1', identifier: 'ALPHA-1', title: 'First', executions: 3 },
+    ])
+  )
+  mocks.executionResults.mockResolvedValue(
+    answer([{ role: 'implementer', outcome: 'completed', records: 2 }])
+  )
+  mocks.reportResults.mockResolvedValue(
+    answer([{ role: 'implementer', outcome: 'completed', records: 1 }])
+  )
 }
 
 beforeEach(() => {
@@ -133,17 +137,14 @@ describe('AiDeliveryData', () => {
   it('reads every aggregate over the period the page asked for', async () => {
     await renderAnalytics()
 
-    for (const call of [
-      mocks.overview,
-      mocks.usageModel,
-      mocks.usageProvider,
-      mocks.usageHarness,
-      mocks.usageRoute,
-      mocks.orchestration,
-      mocks.retries,
-      mocks.results,
-    ])
-      expect(call).toHaveBeenCalledWith('org_1', { from: 100, to: 200 })
+    for (const call of Object.values(mocks))
+      expect(call).toHaveBeenCalledWith(
+        'org_1',
+        expect.objectContaining({
+          scope: { type: 'organization' },
+          period: { key: 'custom', from: 100, to: 200 },
+        })
+      )
   })
 
   it('renders server aggregates without client-side reduction', async () => {
@@ -188,11 +189,9 @@ describe('AiDeliveryData', () => {
   })
 
   it('renders empty states as text rather than empty tables', async () => {
-    mocks.retries.mockResolvedValue({ data: { rows: [] }, error: null })
-    mocks.results.mockResolvedValue({
-      data: { executions: [], reports: [] },
-      error: null,
-    })
+    mocks.retries.mockResolvedValue(answer([]))
+    mocks.executionResults.mockResolvedValue(answer([]))
+    mocks.reportResults.mockResolvedValue(answer([]))
 
     await renderAnalytics()
 
@@ -202,19 +201,11 @@ describe('AiDeliveryData', () => {
 })
 
 it('links provider and route usage to supported report filters and preserves unknown attribution', async () => {
-  const model = (await mocks.usageModel()).data.rows[0]
-  mocks.usageProvider.mockResolvedValue({
-    data: { rows: [{ ...model, key: 'openai', label: 'OpenAI' }] },
-    error: null,
-  })
-  mocks.usageRoute.mockResolvedValue({
-    data: { rows: [{ ...model, key: 'direct', label: 'Direct' }] },
-    error: null,
-  })
-  mocks.usageHarness.mockResolvedValue({
-    data: { rows: [{ ...model, key: 'unknown', label: 'Unknown' }] },
-    error: null,
-  })
+  const row = (key: string, label: string) =>
+    answer([{ ...MODEL_ROW, key, label }])
+  mocks.usageProvider.mockResolvedValue(row('openai', 'OpenAI'))
+  mocks.usageRoute.mockResolvedValue(row('direct', 'Direct'))
+  mocks.usageHarness.mockResolvedValue(row('unknown', 'Unknown'))
   await renderAnalytics()
   expect(screen.getByRole('link', { name: 'OpenAI' })).toHaveAttribute(
     'href',
@@ -248,10 +239,10 @@ it('preserves project scope in CSV and report-history links', async () => {
       dimension: 'model',
     })
   )
-  expect(mocks.usageModel).toHaveBeenCalledWith('org_1', {
-    ...PERIOD,
-    projectId: 'prj_1',
-  })
+  expect(mocks.usageModel).toHaveBeenCalledWith(
+    'org_1',
+    expect.objectContaining({ scope: { type: 'project', id: 'prj_1' } })
+  )
   expect(screen.getByRole('link', { name: 'Model A' })).toHaveAttribute(
     'href',
     '/reports/runs?modelKey=model-a&projectId=prj_1'

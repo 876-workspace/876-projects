@@ -5,16 +5,21 @@ import type { AiDeliveryUsageRow } from '@876/projects'
 import type { AiDeliveryReportQuery, AiDeliveryExport } from '@/types/reporting'
 import { CsvExportLink } from '@/features/reports/components/csv-export-link'
 import { aiDeliveryExportHref } from '../report-query.js'
+import { aiReportQueries } from '../ai-report-queries.js'
+import {
+  overviewTotals,
+  toOrchestration,
+  toResultRows,
+  toRetryRows,
+  toUsageRow,
+} from '../ai-report-rows.js'
 import { projects } from '@/lib/clients/projects'
 import {
   buildCountRankedMetric,
   computeDelta,
   previousPeriodOf,
 } from '../dashboard-metrics'
-import {
-  DashboardKpiStrip,
-  type DashboardKpiItem,
-} from './dashboard-kpi-strip'
+import { DashboardKpiStrip, type DashboardKpiItem } from './dashboard-kpi-strip'
 import { TabbedRankedListTile } from './tabbed-ranked-list-tile'
 import {
   Card,
@@ -104,20 +109,19 @@ export async function AiDeliveryOverviewData({
 }) {
   const prev = previousPeriodOf(period)
   const [overview, previousOverview] = await Promise.all([
-    projects.reports.aiDelivery.overview(orgId, period),
+    projects.reports.run(orgId, aiReportQueries.overview(period)),
     prev
-      ? projects.reports.aiDelivery.overview(orgId, {
-          ...period,
-          from: prev.from,
-          to: prev.to,
-        })
+      ? projects.reports.run(
+          orgId,
+          aiReportQueries.overview({ ...period, ...prev })
+        )
       : Promise.resolve(null),
   ])
 
-  const totals = overview.error ? null : overview.data.totals
+  const totals = overview.error ? null : overviewTotals(overview.data)
   const prevTotals =
     previousOverview && !previousOverview.error
-      ? previousOverview.data.totals
+      ? overviewTotals(previousOverview.data)
       : null
 
   const kpis: DashboardKpiItem[] = totals
@@ -212,7 +216,7 @@ export async function AiDeliveryOverviewData({
             {overview.error.message}
           </Callout>
         ) : (
-          <MetricTable totals={overview.data.totals} />
+          <MetricTable totals={overviewTotals(overview.data)} />
         )}
       </Section>
     </div>
@@ -228,11 +232,11 @@ export async function AiDeliveryUsageData({
   period: AiDeliveryReportQuery
   dimension: 'model' | 'provider' | 'harness' | 'route'
 }) {
-  const result = await projects.reports.aiDelivery.usage[dimension](
+  const result = await projects.reports.runAll(
     orgId,
-    period
+    aiReportQueries.usage(dimension, period)
   )
-  const rows = result.error ? [] : result.data.rows
+  const rows = result.error ? [] : result.data.rows.map(toUsageRow)
   const rankedByExecutions = buildCountRankedMetric(
     `ai-usage-${dimension}-executions`,
     rows.map((row) => ({
@@ -307,7 +311,7 @@ export async function AiDeliveryUsageData({
           </Callout>
         ) : (
           <UsageTable
-            rows={result.data.rows}
+            rows={rows}
             dimension={dimension}
             projectId={period.projectId}
           />
@@ -324,10 +328,13 @@ export async function AiDeliveryOrchestrationData({
   orgId: string
   period: AiDeliveryReportQuery
 }) {
-  const orchestration = await projects.reports.aiDelivery.orchestration(
+  const result = await projects.reports.runAll(
     orgId,
-    period
+    aiReportQueries.orchestration(period)
   )
+  const orchestration = result.error
+    ? { error: result.error, data: null }
+    : { error: null, data: toOrchestration(result.data) }
   const modelsMetric =
     !orchestration.error && orchestration.data.models.length > 0
       ? buildCountRankedMetric(
@@ -421,8 +428,7 @@ export async function AiDeliveryOrchestrationData({
 }
 
 const RETRY_COLUMNS = [
-  { key: 'model', header: 'Model' },
-  { key: 'harness', header: 'Harness' },
+  { key: 'issue', header: 'Issue' },
   { key: 'executions', header: 'Executions', className: 'text-right' },
   { key: 'retries', header: 'Retries', className: 'text-right' },
   { key: 'quota', header: 'Quota exhausted', className: 'text-right' },
@@ -437,7 +443,11 @@ export async function AiDeliveryRetriesData({
   orgId: string
   period: AiDeliveryReportQuery
 }) {
-  const retries = await projects.reports.aiDelivery.retries(orgId, period)
+  const retries = await projects.reports.runAll(
+    orgId,
+    aiReportQueries.retries(period)
+  )
+  const rows = retries.error ? [] : toRetryRows(retries.data)
   return (
     <Section title="Retries" report="retries" period={period}>
       {retries.error ? (
@@ -448,11 +458,11 @@ export async function AiDeliveryRetriesData({
         >
           {retries.error.message}
         </Callout>
-      ) : retries.data.rows.length === 0 ? (
+      ) : rows.length === 0 ? (
         <p className="text-fg-muted text-small px-card">No retries</p>
       ) : (
         <Table>
-          <TableCaption className="sr-only">Retries by model</TableCaption>
+          <TableCaption className="sr-only">Retried Issues</TableCaption>
           <TableHeader>
             <TableRow>
               {RETRY_COLUMNS.map((column) => (
@@ -463,32 +473,31 @@ export async function AiDeliveryRetriesData({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {retries.data.rows.map((row, index) => (
-              <TableRow
-                key={`${row.modelKey ?? 'unknown'}-${row.harnessKey ?? 'unknown'}-${index}`}
-              >
+            {rows.map((row) => (
+              <TableRow key={row.issueId}>
                 <TableCell className="text-fg">
-                  {row.modelKey ?? 'Unknown'}
+                  <Link
+                    href={`/issues/${row.identifier}`}
+                    className={linkClass}
+                  >
+                    {row.identifier}
+                  </Link>{' '}
+                  {row.title}
                 </TableCell>
-                <TableCell className="text-fg">
-                  {row.harnessKey ?? 'Unknown'}
-                </TableCell>
-                <TableCell className="text-right tabular-nums">
-                  {row.executions}
-                </TableCell>
-                <TableCell className="text-right tabular-nums">
-                  {row.retryExecutions}
-                </TableCell>
-                {[row.quotaExhausted, row.failed, row.killed].map(
-                  (count, cellIndex) => (
-                    <TableCell
-                      key={cellIndex}
-                      className="text-right tabular-nums"
-                    >
-                      {count}
-                    </TableCell>
-                  )
-                )}
+                {[
+                  row.executions,
+                  row.retries,
+                  row.quotaExhausted,
+                  row.failed,
+                  row.killed,
+                ].map((count, cellIndex) => (
+                  <TableCell
+                    key={cellIndex}
+                    className="text-right tabular-nums"
+                  >
+                    {count}
+                  </TableCell>
+                ))}
               </TableRow>
             ))}
           </TableBody>
@@ -505,20 +514,27 @@ export async function AiDeliveryResultsData({
   orgId: string
   period: AiDeliveryReportQuery
 }) {
-  const results = await projects.reports.aiDelivery.results(orgId, period)
+  const [executionResults, reportResults] = await Promise.all([
+    projects.reports.runAll(orgId, aiReportQueries.executionResults(period)),
+    projects.reports.runAll(orgId, aiReportQueries.reportResults(period)),
+  ])
+  const error = executionResults.error ?? reportResults.error
+  const executions = executionResults.error
+    ? []
+    : toResultRows(executionResults.data)
+  const reports = reportResults.error ? [] : toResultRows(reportResults.data)
   const plural = 'Results'
   return (
     <Section title={plural} report="results" period={period}>
-      {results.error ? (
+      {error ? (
         <Callout
           tone="negative"
           role="alert"
           label={`${plural} could not be loaded`}
         >
-          {results.error.message}
+          {error.message}
         </Callout>
-      ) : results.data.executions.length === 0 &&
-        results.data.reports.length === 0 ? (
+      ) : executions.length === 0 && reports.length === 0 ? (
         <p className="text-fg-muted text-small px-card">
           No {plural.toLowerCase()}
         </p>
@@ -528,16 +544,13 @@ export async function AiDeliveryResultsData({
             <h3 className="text-fg text-small font-medium">
               Executions by status{' '}
               <span className="text-fg-muted font-normal tabular-nums">
-                {results.data.executions.reduce(
-                  (sum, row) => sum + row.count,
-                  0
-                )}
+                {executions.reduce((sum, row) => sum + row.count, 0)}
               </span>
             </h3>
             <ul className="text-small flex flex-col gap-1">
-              {results.data.executions.map((row, index) => (
+              {executions.map((row, index) => (
                 <li
-                  key={`execution-${row.status ?? 'unknown'}-${row.role}-${index}`}
+                  key={`execution-${row.outcome ?? 'unknown'}-${row.role}-${index}`}
                   className="text-fg flex flex-wrap gap-x-2"
                 >
                   <span>{row.role}</span>
@@ -547,7 +560,7 @@ export async function AiDeliveryResultsData({
                     {row.routeKey ?? 'Unknown route'}
                   </span>
                   <span className="text-fg-muted">
-                    · {row.status ?? 'unknown status'}
+                    · {row.outcome ?? 'unknown status'}
                   </span>
                   <span className="tabular-nums">{row.count}</span>
                 </li>
@@ -558,13 +571,13 @@ export async function AiDeliveryResultsData({
             <h3 className="text-fg text-small font-medium">
               Reports by {'Result'.toLowerCase()}{' '}
               <span className="text-fg-muted font-normal tabular-nums">
-                {results.data.reports.reduce((sum, row) => sum + row.count, 0)}
+                {reports.reduce((sum, row) => sum + row.count, 0)}
               </span>
             </h3>
             <ul className="text-small flex flex-col gap-1">
-              {results.data.reports.map((row, index) => (
+              {reports.map((row, index) => (
                 <li
-                  key={`report-${row.result ?? 'unknown'}-${row.role}-${index}`}
+                  key={`report-${row.outcome ?? 'unknown'}-${row.role}-${index}`}
                   className="text-fg flex flex-wrap gap-x-2"
                 >
                   <span>{row.role}</span>
@@ -574,7 +587,7 @@ export async function AiDeliveryResultsData({
                     {row.routeKey ?? 'Unknown route'}
                   </span>
                   <span className="text-fg-muted">
-                    · {row.result ?? `no ${'Result'.toLowerCase()} yet`}
+                    · {row.outcome ?? `no ${'Result'.toLowerCase()} yet`}
                   </span>
                   <span className="tabular-nums">{row.count}</span>
                   <span>{row.accepted ? 'Accepted' : 'Not accepted'}</span>

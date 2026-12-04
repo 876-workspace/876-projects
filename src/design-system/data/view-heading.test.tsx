@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ViewHeading, viewLabel } from './view-heading'
@@ -91,22 +91,30 @@ describe('ViewHeading', () => {
     )
   })
 
-  it('titles the page, not the view, and offers the views as phone chips', () => {
-    navigation.params = new URLSearchParams('status=suspended&q=raheem')
-    render(<ViewHeading label="Users" options={options} basePath="/users" />)
+  it('preserves the separate selector layout for existing callers', () => {
+    render(<ViewHeading label="Users" options={options} />)
+    expect(screen.getByRole('heading', { name: 'Users' })).toBeVisible()
+    expect(
+      screen.getByRole('navigation', { name: 'Users views' })
+    ).toBeInTheDocument()
+  })
 
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
-      /^Users$/
+  it('shows the selected view in the heading without a phone chip row', () => {
+    navigation.params = new URLSearchParams('status=suspended&q=raheem')
+    render(
+      <ViewHeading
+        titleDropdown
+        label="Users"
+        options={options}
+        basePath="/users"
+      />
     )
-    const chips = screen.getByRole('navigation', { name: 'Users views' })
-    const links = within(chips).getAllByRole('link')
-    expect(links.map((link) => link.textContent)).toEqual([
-      'All',
-      'Active',
-      'Suspended8',
-    ])
-    expect(links[2]).toHaveAttribute('aria-current', 'true')
-    expect(links[0]).toHaveAttribute('href', '/users?status=all&q=raheem')
+
+    expect(
+      screen.getByRole('heading', { name: 'Suspended Users' })
+    ).toBeVisible()
+    expect(screen.queryByRole('navigation', { name: 'Users views' })).toBeNull()
+    expect(screen.queryByRole('link')).toBeNull()
   })
 
   it('renders a plain page title when there is one view or none', () => {

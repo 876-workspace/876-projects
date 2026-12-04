@@ -32,13 +32,13 @@ const { layoutsRepo, projectCustomFieldsRepo, tenantsRepo, repository } =
       createCapacity: vi.fn(),
       updateCapacity: vi.fn(),
       softDeleteCapacity: vi.fn(),
-      listReportProjects: vi.fn(),
+      listReportProjectNames: vi.fn(),
+      listReportIssueIdentifiers: vi.fn(),
+      listReportBillings: vi.fn(),
       retrieveReportProject: vi.fn(),
-      listReportIssues: vi.fn(),
       listReportTimeEntries: vi.fn(),
       listReportBudgets: vi.fn(),
       listReportRates: vi.fn(),
-      retrieveReportBilling: vi.fn(),
       retrieveReportReleaseUnit: vi.fn(),
       listDeliveryDeployments: vi.fn(),
       listDeliveryChangeEntriesWithMergeTimes: vi.fn(),
@@ -245,78 +245,33 @@ beforeEach(() => {
   tenantsRepo.retrieveByOrganization.mockResolvedValue(tenant)
   repository.listCapacities.mockResolvedValue([])
   repository.retrieveCapacity.mockResolvedValue(null)
-  repository.listReportProjects.mockResolvedValue([])
   repository.retrieveReportProject.mockResolvedValue(null)
-  repository.listReportIssues.mockResolvedValue([])
   repository.listReportTimeEntries.mockResolvedValue([])
   repository.listReportBudgets.mockResolvedValue([])
   repository.listReportRates.mockResolvedValue([])
-  repository.retrieveReportBilling.mockResolvedValue(null)
+  repository.listReportProjectNames.mockResolvedValue([])
+  repository.listReportIssueIdentifiers.mockResolvedValue([])
+  repository.listReportBillings.mockResolvedValue([])
 })
 
 describe('reports routes', () => {
-  it('serves the work report as JSON with the canonical object', async () => {
+  it('runs a report over HTTP', async () => {
     const response = await requestRaw(
-      'GET',
-      '/v1/organizations/org_rep_1/reports/work?from=1787800000&to=1788100000'
+      'POST',
+      '/v1/organizations/org_rep_1/reports/run',
+      { key: 'time-details', scope: { type: 'organization' } }
     )
     expect(response.status).toBe(200)
-    expect(JSON.parse(response.text)).toEqual({
-      data: {
-        object: 'projects.work-report',
-        period: { from: 1787800000, to: 1788100000 },
-        byState: [],
-        byType: [],
-        byAssignee: [],
-        overdue: 0,
-        total: 0,
-      },
-      error: null,
+    expect(JSON.parse(response.text).data).toMatchObject({
+      object: 'report-result',
+      report: { key: 'time-details' },
+      rows: [],
+      totalCount: 0,
+      hasMore: false,
     })
   })
 
-  it('serves the work report as CSV with a header row', async () => {
-    const response = await requestRaw(
-      'GET',
-      '/v1/organizations/org_rep_1/reports/work?from=1787800000&to=1788100000&format=csv'
-    )
-    expect(response.status).toBe(200)
-    expect(response.contentType).toContain('text/csv')
-    expect(response.text.split('\r\n')[0]).toBe('section,key,label,count')
-  })
-
-  it('serves the health report as CSV', async () => {
-    repository.listReportProjects.mockResolvedValue([
-      {
-        id: 'prj_alpha',
-        tenantId: tenant.id,
-        name: 'Alpha',
-        key: 'ALPHA',
-        archivedAt: null,
-      },
-    ])
-    const response = await requestRaw(
-      'GET',
-      '/v1/organizations/org_rep_1/reports/health?format=csv'
-    )
-    expect(response.status).toBe(200)
-    expect(response.contentType).toContain('text/csv')
-    expect(response.text).toContain(
-      'projectId,name,health,progressPercent,overdue,openItems,budgetConsumedPercent'
-    )
-    expect(response.text).toContain('prj_alpha,Alpha,unknown,,0,0,')
-  })
-
-  it('quotes commas and guards formulas in time CSV output', async () => {
-    repository.listReportProjects.mockResolvedValue([
-      {
-        id: 'prj_alpha',
-        tenantId: tenant.id,
-        name: '=HYPERLINK("http://evil.example", "click"), team',
-        key: 'ALPHA',
-        archivedAt: null,
-      },
-    ])
+  it('exports a report as CSV with a header row', async () => {
     repository.listReportTimeEntries.mockResolvedValue([
       {
         id: 'tme_1',
@@ -330,31 +285,41 @@ describe('reports routes', () => {
         deletedAt: null,
       },
     ])
+    repository.listReportProjectNames.mockResolvedValue([
+      { id: 'prj_alpha', name: '=HYPERLINK("http://evil.example"), team' },
+    ])
     const response = await requestRaw(
       'GET',
-      '/v1/organizations/org_rep_1/reports/time?groupBy=project&from=1787800000&to=1788100000&format=csv'
+      '/v1/organizations/org_rep_1/reports/export?key=time-details&scope=organization&columns=project-name,minutes'
     )
     expect(response.status).toBe(200)
-    expect(response.text).toContain(
-      `"\'=HYPERLINK(""http://evil.example"", ""click""), team"`
+    expect(response.contentType).toContain('text/csv')
+    expect(response.text).toBe(
+      'Project,Minutes\r\n"\'=HYPERLINK(""http://evil.example""), team",60\r\n'
     )
   })
 
-  it('rejects requests without the internal key', async () => {
+  it('lists the definitions of the modules that are on', async () => {
     const response = await requestRaw(
       'GET',
-      '/v1/organizations/org_rep_1/reports/health',
-      undefined,
-      { 'x-876-service-token': 'wrong-key' }
+      '/v1/organizations/org_rep_1/reports/definitions'
     )
-    expect(response.status).toBe(401)
-    expect(JSON.parse(response.text).error.code).toBe('projects/unauthorized')
+    expect(response.status).toBe(200)
+    const keys = JSON.parse(response.text).data.data.map(
+      (definition: { key: string }) => definition.key
+    )
+    expect(keys).toContain('time-details')
   })
 
-  it('maps an invalid groupBy to a 400 invalid request', async () => {
+  it('refuses an unknown column with an invalid request', async () => {
     const response = await requestRaw(
-      'GET',
-      '/v1/organizations/org_rep_1/reports/time?groupBy=day&from=1787800000&to=1788100000'
+      'POST',
+      '/v1/organizations/org_rep_1/reports/run',
+      {
+        key: 'time-details',
+        scope: { type: 'organization' },
+        columns: ['secret'],
+      }
     )
     expect(response.status).toBe(400)
     expect(JSON.parse(response.text).error.code).toBe(
@@ -362,14 +327,35 @@ describe('reports routes', () => {
     )
   })
 
-  it('maps an invalid period to 422 over HTTP', async () => {
+  it('refuses export parameters that are not a query', async () => {
     const response = await requestRaw(
       'GET',
-      '/v1/organizations/org_rep_1/reports/workload?from=1788100000&to=1788100000'
+      '/v1/organizations/org_rep_1/reports/export?key=time-details&scope=organization&format=csv'
     )
-    expect(response.status).toBe(422)
-    expect(JSON.parse(response.text).error.code).toBe('projects/invalid-period')
+    expect(response.status).toBe(400)
   })
+
+  it('rejects requests without the internal key', async () => {
+    const response = await requestRaw(
+      'GET',
+      '/v1/organizations/org_rep_1/reports/definitions',
+      undefined,
+      { 'x-876-service-token': 'wrong-key' }
+    )
+    expect(response.status).toBe(401)
+    expect(JSON.parse(response.text).error.code).toBe('projects/unauthorized')
+  })
+
+  it.each(['work', 'health', 'time', 'ai-delivery/overview'])(
+    'no longer serves the %s report route',
+    async (route) => {
+      const response = await requestRaw(
+        'GET',
+        `/v1/organizations/org_rep_1/reports/${route}`
+      )
+      expect(response.status).toBe(404)
+    }
+  )
 
   it('creates capacity with a 201 status', async () => {
     repository.createCapacity.mockImplementation(
@@ -456,34 +442,5 @@ describe('reports routes', () => {
       id: 'cap_1',
       deleted: true,
     })
-  })
-
-  it('serves delivery report JSON and CSV via /reports/delivery', async () => {
-    repository.listDeliveryDeployments.mockResolvedValue([])
-    repository.listDeliveryChangeEntriesWithMergeTimes.mockResolvedValue([])
-    repository.listDeliveryRegressionBugs.mockResolvedValue([])
-
-    const jsonResponse = await requestRaw(
-      'GET',
-      '/v1/organizations/org_rep_1/reports/delivery?from=1700000000&to=1701209600'
-    )
-    expect(jsonResponse.status).toBe(200)
-    expect(JSON.parse(jsonResponse.text).data).toMatchObject({
-      object: 'projects.delivery-report',
-      deploymentFrequency: {
-        value: null,
-        sampleSize: 0,
-        reason: 'Not enough deployments yet',
-      },
-    })
-
-    const csvResponse = await requestRaw(
-      'GET',
-      '/v1/organizations/org_rep_1/reports/delivery?from=1700000000&to=1701209600&format=csv'
-    )
-    expect(csvResponse.status).toBe(200)
-    expect(csvResponse.contentType).toContain('text/csv')
-    expect(csvResponse.text).toContain('metric,value,sampleSize,reason')
-    expect(csvResponse.text).toContain('deploymentFrequency')
   })
 })

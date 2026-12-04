@@ -2,7 +2,10 @@ import type { Request, Response } from 'express'
 import { z } from 'zod'
 import { getError } from '../../http/errors.js'
 import { parseRequestInput, sendProjectsResult } from '../../http/result.js'
-import { getActorUserId } from '../../http/session-auth.js'
+import {
+  getActorUserId,
+  resolveRunCreatorUserId,
+} from '../../http/session-auth.js'
 import {
   getRequestProjectAccessScope,
   isPlainService,
@@ -44,9 +47,15 @@ export async function start(req: Request, res: Response) {
       async (projectId) => {
         const actor = await resolveProjectActor(req, res)
         if (isPlainService(actor)) return !actor.operatorRead
-        const access = await resolveProjectScope(params.data.organizationId, projectId, actor, 'write')
+        const access = await resolveProjectScope(
+          params.data.organizationId,
+          projectId,
+          actor,
+          'write'
+        )
         return access.error === null
-      }
+      },
+      await resolveRunCreatorUserId(req, res)
     ),
     201
   )
@@ -120,33 +129,41 @@ export async function update(req: Request, res: Response) {
       }),
     })
   const hasTaskIssue = Boolean(body.data.tasks?.some((task) => task.issueId))
+  if (!hasPlacement && !hasTaskIssue)
+    return sendProjectsResult(
+      res,
+      await service.update(
+        params.data.organizationId,
+        params.data.sessionId,
+        body.data
+      )
+    )
+
+  const createdByUserId = await resolveRunCreatorUserId(req, res)
   return sendProjectsResult(
     res,
-    hasPlacement || (!isDelegated && hasTaskIssue)
-      ? await service.update(
-          params.data.organizationId,
-          params.data.sessionId,
-          body.data,
-          {
-            actorUserId: getActorUserId(req, res),
-            canWriteProject: async (projectId) => {
-              const actor = await resolveProjectActor(req, res)
-              if (isPlainService(actor)) return !actor.operatorRead
-              const access = await resolveProjectScope(
-                params.data.organizationId,
-                projectId,
-                actor,
-                'write'
-              )
-              return access.error === null
-            },
-          }
-        )
-      : await service.update(
-          params.data.organizationId,
-          params.data.sessionId,
-          body.data
-        )
+    await service.update(
+      params.data.organizationId,
+      params.data.sessionId,
+      body.data,
+      isDelegated
+        ? { createdByUserId }
+        : {
+          actorUserId: getActorUserId(req, res),
+          createdByUserId,
+          canWriteProject: async (projectId) => {
+            const actor = await resolveProjectActor(req, res)
+            if (isPlainService(actor)) return !actor.operatorRead
+            const access = await resolveProjectScope(
+              params.data.organizationId,
+              projectId,
+              actor,
+              'write'
+            )
+            return access.error === null
+          },
+        }
+    )
   )
 }
 export async function end(req: Request, res: Response) {
@@ -209,7 +226,8 @@ export async function claimOrCreateIssue(req: Request, res: Response) {
       params.data.organizationId,
       body.data.sessionId,
       result.data.issue.identifier,
-      actorUserId
+      actorUserId,
+      await resolveRunCreatorUserId(req, res)
     )
   return sendProjectsResult(res, result)
 }

@@ -699,7 +699,7 @@ export function formatWorkloadReport(report: WorkloadReport): string {
   const header = `${report.data.length} member${report.data.length === 1 ? '' : 's'}:`
   const lines = report.data.map(
     (row) =>
-      `@${row.userId.padEnd(18)} open:${row.assignedOpenItems} logged:${row.loggedMinutes}m planned:${row.plannedMinutes}m`
+      `@${row.userId.padEnd(18)} open:${row.assignedOpenItems} logged:${row.loggedMinutes}m planned:${row.plannedMinutes === null ? 'unavailable' : `${row.plannedMinutes}m`}`
   )
   return [header, ...lines].join('\n')
 }

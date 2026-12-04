@@ -198,22 +198,39 @@ export type SerializedCalendar = {
 export type SerializedMyWorkIssue = {
   object: 'projects.my-work-issue'
   id: string
-  projectId: string
+  projectId: string | null
+  projectKey: string | null
   identifier: string
   title: string
   status: string
+  statusCategory: 'backlog' | 'unstarted' | 'started'
+  priority: string
   dueDate: number | null
   plannedStartDate: number | null
   plannedFinishDate: number | null
+  updatedAt: number
+}
+
+export type SerializedMyWorkAgentIssue = SerializedMyWorkIssue & {
+  execution: { id: string; status: string; startedAt: number | null }
+}
+
+export type SerializedMyWorkSection<T> = {
+  items: T[]
+  totalCount: number
+  hasMore: boolean
 }
 
 export type SerializedMyWork = {
   object: 'my-work'
   userId: string
-  assignedIssues: SerializedMyWorkIssue[]
+  assigned: SerializedMyWorkSection<SerializedMyWorkIssue>
+  created: SerializedMyWorkSection<SerializedMyWorkIssue>
+  agentWork: SerializedMyWorkSection<SerializedMyWorkAgentIssue>
   upcomingEvents: SerializedEvent[]
   dueReminders: SerializedDueReminder[]
-  sectionErrors?: MyWork['sectionErrors']
+  modules: { issues: boolean; calendar: boolean }
+  sectionErrors: MyWork['sectionErrors']
 }
 
 export type SerializedEventTombstone = {

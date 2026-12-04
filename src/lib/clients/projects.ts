@@ -125,6 +125,9 @@ export const projects = {
   get projects() {
     return getServiceClient().projects
   },
+  get suggestions() {
+    return getServiceClient().suggestions
+  },
   get teams() {
     return getServiceClient().teams
   },
@@ -160,6 +163,9 @@ export const projects = {
   },
   get homeDashboard() {
     return getServiceClient().homeDashboard
+  },
+  get metrics() {
+    return getServiceClient().metrics
   },
   get projectTemplates() {
     return getServiceClient().projectTemplates

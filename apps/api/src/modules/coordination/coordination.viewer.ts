@@ -6,6 +6,8 @@
 export type CoordinationViewer = {
   userId: string | null
   permissions: readonly string[] | null
+  /** The organization's enabled modules; report views are checked against them. */
+  modules?: () => Promise<readonly string[] | null>
 }
 
 export function canEditProjects(viewer: CoordinationViewer): boolean {

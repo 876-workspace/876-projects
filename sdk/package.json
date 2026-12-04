@@ -178,6 +178,18 @@
       "import": "./dist/project-reads.js",
       "default": "./dist/project-reads.js"
     },
+    "./reports": {
+      "projects-source": "./src/reports/index.ts",
+      "types": "./dist/reports/index.d.ts",
+      "import": "./dist/reports/index.js",
+      "default": "./dist/reports/index.js"
+    },
+    "./metrics": {
+      "projects-source": "./src/metrics/index.ts",
+      "types": "./dist/metrics/index.d.ts",
+      "import": "./dist/metrics/index.js",
+      "default": "./dist/metrics/index.js"
+    },
     "./project-progress": {
       "projects-source": "./src/project-progress.ts",
       "types": "./dist/project-progress.d.ts",

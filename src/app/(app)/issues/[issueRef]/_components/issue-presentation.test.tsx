@@ -142,8 +142,8 @@ describe('IssueOverview', () => {
     )
 
     expect(markup).toContain('Container work summary')
-    expect(markup).toContain('1 / 2 complete')
-    expect(markup).toContain('role="progressbar"')
+    expect(markup).toContain('1 of 2 done')
+    expect(markup).toContain('role="meter"')
   })
 
   it('groups child work by goal', () => {

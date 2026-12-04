@@ -3,7 +3,11 @@ import type { Request, Response } from 'express'
 import type { CoordinationSubjectType } from './coordination.subject.js'
 
 import { sendProjectsList, sendProjectsResult } from '../../http/result.js'
-import { getSessionUserId } from '../../http/session-auth.js'
+import { requestModules } from '../../http/module-access.js'
+import {
+  getSessionPrincipal,
+  getSessionUserId,
+} from '../../http/session-auth.js'
 import {
   createResourcePinBodySchema,
   createSavedViewBodySchema,
@@ -55,12 +59,22 @@ export function viewerFrom(req: Request, res: Response): CoordinationViewer {
   const raw = req.header('x-actor-permissions')
   return {
     userId: sessionOrHeaderUserId(req, res),
-    permissions: raw
-      ? raw
-          .split(',')
-          .map((entry) => entry.trim())
-          .filter(Boolean)
-      : null,
+    // A present but empty header means no permissions, not unrestricted.
+    permissions:
+      raw !== undefined
+        ? raw
+            .split(',')
+            .map((entry) => entry.trim())
+            .filter(Boolean)
+        : null,
+  }
+}
+
+function savedViewerFrom(req: Request, res: Response): CoordinationViewer {
+  return {
+    ...viewerFrom(req, res),
+    modules: async () =>
+      getSessionPrincipal(res)?.modules ?? (await requestModules(req)),
   }
 }
 
@@ -276,7 +290,11 @@ export async function listViews(req: Request, res: Response) {
   const query = listSavedViewsQuerySchema.parse(req.query)
   return sendProjectsList(
     res,
-    await views.listViews(params.organizationId, query, viewerFrom(req, res)),
+    await views.listViews(
+      params.organizationId,
+      query,
+      savedViewerFrom(req, res)
+    ),
     `/v1/organizations/${params.organizationId}/views`
   )
 }
@@ -286,7 +304,11 @@ export async function createView(req: Request, res: Response) {
   const body = createSavedViewBodySchema.parse(req.body)
   return sendProjectsResult(
     res,
-    await views.createView(params.organizationId, body, viewerFrom(req, res)),
+    await views.createView(
+      params.organizationId,
+      body,
+      savedViewerFrom(req, res)
+    ),
     201
   )
 }
@@ -298,7 +320,7 @@ export async function retrieveView(req: Request, res: Response) {
     await views.retrieveView(
       params.organizationId,
       params.viewId,
-      viewerFrom(req, res)
+      savedViewerFrom(req, res)
     )
   )
 }
@@ -312,7 +334,7 @@ export async function updateView(req: Request, res: Response) {
       params.organizationId,
       params.viewId,
       body,
-      viewerFrom(req, res)
+      savedViewerFrom(req, res)
     )
   )
 }
@@ -324,7 +346,7 @@ export async function removeView(req: Request, res: Response) {
     await views.removeView(
       params.organizationId,
       params.viewId,
-      viewerFrom(req, res)
+      savedViewerFrom(req, res)
     )
   )
 }

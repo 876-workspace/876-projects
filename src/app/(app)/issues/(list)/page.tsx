@@ -8,17 +8,14 @@ import { IssuesViewLayout } from '@/features/projects/components/issues-grid-con
 import { SavedViewsRail } from '@/features/projects/saved-views/saved-views-rail'
 import { parseIssueFilters } from '@/features/projects/issue-filters'
 import { loadMemberLabels } from '@/features/projects/member-labels'
-import {
-  buildIssueStatusOptions,
-  loadWorkflowStateOptions,
-  resolveIssueStatus,
-} from '@/features/projects/workflow-state-options'
+import { loadWorkflowStateOptions } from '@/features/projects/workflow-state-options'
 import { canAccess } from '@/lib/auth/access-context'
 import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
+import { resolveListView } from '@/lib/personalization/list-view'
 import { Callout } from '@/design-system/data/callout'
 import {
   DataTableSkeleton,
@@ -43,6 +40,14 @@ const ISSUE_SKELETON_COLUMNS: DataTableSkeletonColumn[] = [
   { label: 'Updated' },
 ]
 
+const ISSUE_STATUS_VIEWS = [
+  { value: 'active', label: 'Active issues' },
+  { value: 'started', label: 'In progress issues' },
+  { value: 'completed', label: 'Completed issues' },
+  { value: 'canceled', label: 'Canceled issues' },
+  { value: 'all', label: 'All issues' },
+]
+
 type Props = { searchParams: Promise<IssueSearchParams> }
 
 export default async function IssuesPage({ searchParams }: Props) {
@@ -53,17 +58,29 @@ export default async function IssuesPage({ searchParams }: Props) {
   const { orgId, userId } = await requireProjectsContext()
   const params = await searchParams
   const filters = parseIssueFilters(params)
-  const [stateOptions, projectList, labelList, memberResult, savedViewsResult] =
-    await Promise.all([
-      loadWorkflowStateOptions(orgId),
-      projects.projects.list(orgId, { limit: 100 }),
-      projects.labels.list(orgId),
-      loadMemberLabels(orgId),
-      projects.savedViews.list(orgId, {
-        subjectType: 'issue',
-        scopeType: 'tenant',
-      }),
-    ])
+  const [
+    stateOptions,
+    projectList,
+    labelList,
+    memberResult,
+    savedViewsResult,
+    statusView,
+  ] = await Promise.all([
+    loadWorkflowStateOptions(orgId),
+    projects.projects.list(orgId, { limit: 100 }),
+    projects.labels.list(orgId),
+    loadMemberLabels(orgId),
+    projects.savedViews.list(orgId, {
+      subjectType: 'issue',
+      scopeType: 'tenant',
+    }),
+    resolveListView(
+      'issues.status',
+      params.status,
+      ISSUE_STATUS_VIEWS,
+      'active'
+    ),
+  ])
   const savedViews = savedViewsResult.data?.data ?? []
   const activeSavedView =
     params.view &&
@@ -75,12 +92,20 @@ export default async function IssuesPage({ searchParams }: Props) {
   const parsedSavedFilter = activeSavedView?.filters
     ? issueFilterSchema.safeParse(activeSavedView.filters)
     : null
-  const states = stateOptions.states
-  const resolved = resolveIssueStatus(filters.values.status ?? 'active', states)
-  const statusOptions = buildIssueStatusOptions(stateOptions.scopedStates)
+  const statusIds =
+    statusView.value === 'all'
+      ? undefined
+      : stateOptions.scopedStates
+          .filter((state) =>
+            statusView.value === 'active'
+              ? ['backlog', 'unstarted', 'started'].includes(state.category)
+              : state.category === statusView.value
+          )
+          .map((state) => state.id)
   const query = {
     ...filters.query,
-    status: resolved.queryStatus,
+    status: undefined,
+    statusIds,
     ...(params.view === 'mine' ? { assignee: userId } : {}),
     ...(params.view === 'created' ? { creator: userId } : {}),
     ...(!filters.filter && parsedSavedFilter?.success
@@ -91,7 +116,7 @@ export default async function IssuesPage({ searchParams }: Props) {
     {
       label: 'DEFAULT VIEWS',
       views: [
-        { value: 'all', label: 'All Issues', href: '/issues' },
+        { value: 'all', label: 'Workspace', href: '/issues' },
         { value: 'mine', label: 'My Issues', href: '/issues?view=mine' },
         {
           value: 'created',
@@ -119,7 +144,7 @@ export default async function IssuesPage({ searchParams }: Props) {
   const paginationHref = `/issues${pagingParams.size ? `?${pagingParams}` : ''}`
   const values = {
     ...filters.values,
-    status: resolved.headingValue,
+    status: undefined,
     ...(params.view === 'mine' ? { assignee: userId } : {}),
   }
   const chromeError =
@@ -133,13 +158,11 @@ export default async function IssuesPage({ searchParams }: Props) {
       label,
     })
   )
-  const activeState = statusOptions.find(
-    (option) => option.value === resolved.headingValue
-  )
-  const description =
-    resolved.headingValue === 'all'
-      ? 'Every issue in this organization, whatever its state.'
-      : `Issues in ${activeState?.label ?? resolved.headingValue}.`
+  const selectedView =
+    activeSavedView?.id ??
+    (params.view === 'mine' || params.view === 'created'
+      ? params.view
+      : undefined)
   const canCreate = canAccess(access, 'issues.create')
 
   return (
@@ -152,15 +175,25 @@ export default async function IssuesPage({ searchParams }: Props) {
         <IssueFilterBar
           titleView={
             <ViewHeading
+              titleDropdown
               label="Issues"
-              paramKey="view"
               basePath="/issues"
-              defaultValue="all"
-              value={params.view ?? 'all'}
-              sections={viewSections}
+              resource="issues.status"
+              initialPreference={statusView.preference}
+              value={
+                params.status === undefined
+                  ? (selectedView ?? statusView.value)
+                  : statusView.value
+              }
+              sections={[
+                { label: 'Status', views: ISSUE_STATUS_VIEWS },
+                ...viewSections.map((section) => ({
+                  ...section,
+                  views: section.views.filter((view) => view.value !== 'all'),
+                })),
+              ]}
             />
           }
-          description={description}
           primaryLabel={canCreate ? 'New issue' : undefined}
           primaryHref={canCreate ? '/issues/new' : undefined}
           action="/issues"
@@ -173,7 +206,7 @@ export default async function IssuesPage({ searchParams }: Props) {
             key: state.key,
             label: state.name,
           }))}
-          statusOptions={statusOptions}
+          statusInHeading
           defaultStatus="active"
           filter={filters.filter}
           display={filters.display}

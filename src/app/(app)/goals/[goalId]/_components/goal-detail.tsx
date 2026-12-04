@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import type {
+  Goal,
   Issue,
   GoalCustomField,
   GoalCustomFieldValue,
@@ -10,13 +11,23 @@ import type {
   GoalIssueSummary,
 } from '@876/projects/contracts'
 import { formatDate } from '@/features/projects/format-date'
-import { GoalChildList } from '@/features/projects/goal-detail'
+import type { HeadlineMetrics } from '@/features/projects/headline-metrics'
+import {
+  NextIssuesTile,
+  type NextIssuesState,
+} from '@/features/projects/components/next-issues-tile'
+import {
+  GoalAttentionTile,
+  GoalChildGoalsTile,
+  GoalHeadlineGrid,
+  GoalProgressTile,
+  GoalTargetTile,
+} from './goal-insights'
 import type { ReactNode } from 'react'
 
 import { DetailHero } from '@/components/patterns/detail/detail-hero'
 import { FactList, FactRow } from '@/design-system/data/fact-row'
 import { GOAL_SINGULAR } from '@/lib/goal-term'
-import { HatchBar } from '@/design-system/data/hatch-bar'
 import { Badge } from '@/design-system/primitives/badge'
 import { CheckCircle, FlagIcon, Minus } from '@/components/ui/icons'
 import { IconTile } from '@/design-system/primitives/icon-tile'
@@ -50,6 +61,10 @@ export function GoalDetailView({
   summary,
   issues,
   planning,
+  metrics,
+  nextIssues,
+  childGoalRecords,
+  now,
   events,
   fields,
   fieldValues,
@@ -66,6 +81,10 @@ export function GoalDetailView({
   summary: GoalSummary | null
   issues: readonly GoalIssueSummary[]
   planning: GoalPlanning | null
+  metrics: HeadlineMetrics
+  nextIssues?: NextIssuesState
+  childGoalRecords: readonly Goal[] | null
+  now: number
   events: readonly GoalEvent[]
   fields: readonly GoalCustomField[]
   fieldValues: readonly GoalCustomFieldValue[]
@@ -156,28 +175,20 @@ export function GoalDetailView({
       />
 
       <div className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_280px] lg:gap-6">
-        <div className="flex min-w-0 flex-col gap-6">
-          <Section aria-label={`${goalNoun} progress`}>
-            <SectionHeader
-              title="Progress"
-              detail={
-                summary
-                  ? `${summary.completedIssueCount} of ${summary.issueCount} issues complete · ${summary.progressPercent}%`
-                  : 'Progress unavailable'
-              }
-            />
-            <Card>
-              <CardContent>
-                <HatchBar
-                  value={summary?.progressPercent ?? 0}
-                  tone={summary ? 'positive' : 'neutral'}
-                  label={`${goalNoun} progress`}
-                />
-              </CardContent>
-            </Card>
-          </Section>
-
-          {summary ? <GoalChildList childGoals={summary.childGoals} /> : null}
+        <div className="flex min-w-0 flex-col gap-4">
+          <GoalProgressTile goal={goal} summary={summary} now={now} />
+          <GoalHeadlineGrid goal={goal} metrics={metrics} now={now} />
+          <GoalTargetTile goal={goal} now={now} />
+          <GoalAttentionTile
+            goal={goal}
+            metrics={metrics}
+            childGoals={childGoalRecords}
+            now={now}
+          />
+          {nextIssues ? <NextIssuesTile state={nextIssues} /> : null}
+          {summary ? (
+            <GoalChildGoalsTile childGoals={summary.childGoals} />
+          ) : null}
 
           <Section aria-labelledby="goal-issues">
             <SectionHeader

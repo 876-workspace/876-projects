@@ -1,10 +1,10 @@
 import * as React from 'react'
 
-import type { MetricDirection } from '@/lib/metrics/definition'
 import {
   metricChangeBasisPoints,
   metricChangeTone,
-} from '@/lib/metrics/result'
+  type MetricDirection,
+} from '@876/projects/metrics'
 import { cn } from '@/lib/utils'
 import {
   type ChartResultProps,

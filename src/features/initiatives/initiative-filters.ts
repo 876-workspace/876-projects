@@ -62,6 +62,11 @@ export type InitiativeView = {
   saved: boolean
 }
 
+export const INITIATIVE_STATUS_VIEWS = [
+  { value: 'all', label: 'All initiatives' },
+  ...Object.entries(STATUS_LABEL).map(([value, label]) => ({ value, label })),
+]
+
 export const DEFAULT_VIEWS: readonly InitiativeView[] = [
   {
     id: 'active',
@@ -79,18 +84,6 @@ export const DEFAULT_VIEWS: readonly InitiativeView[] = [
     id: 'off-track',
     label: 'Off track',
     filters: { health: ['off-track'] },
-    saved: false,
-  },
-  {
-    id: 'planned',
-    label: 'Planned',
-    filters: { status: ['planned'] },
-    saved: false,
-  },
-  {
-    id: 'completed',
-    label: 'Completed',
-    filters: { status: ['completed'] },
     saved: false,
   },
   {

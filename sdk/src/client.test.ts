@@ -191,6 +191,7 @@ describe('client / runtime', () => {
       'knowledge',
       'labels',
       'layouts',
+      'metrics',
       'modules',
       'myWork',
       'notifications',
@@ -221,6 +222,7 @@ describe('client / runtime', () => {
       'scopeBaselines',
       'software',
       'statusUpdates',
+      'suggestions',
       'taskLists',
       'teamCycles',
       'teamTriage',
@@ -362,7 +364,7 @@ describe('client / runtime', () => {
       'guidanceAdmin',
       'importJobs',
       'integrationClients',
-      'metrics',
+      'integrationMetrics',
       'webhookEndpoints',
     ]
     expect(Object.keys(operatorClient).sort()).toEqual(

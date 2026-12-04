@@ -348,6 +348,34 @@ export async function createNumberedRun(
   return row as RunRow
 }
 
+export async function findExecutionRunCreator(
+  organizationId: string,
+  executionId: string
+): Promise<string | null> {
+  const execution = await prisma.execution.findFirst({
+    where: { id: executionId, tenant: { organizationId } },
+    select: { run: { select: { createdByUserId: true } } },
+  })
+  return execution?.run.createdByUserId ?? null
+}
+
+export async function setOpenRunCreatorIfMissing(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  runId: string,
+  createdByUserId: string
+): Promise<void> {
+  await tx.run.updateMany({
+    where: {
+      tenantId,
+      id: runId,
+      createdByUserId: null,
+      status: { notIn: [...TERMINAL_RUN_STATUSES] },
+    },
+    data: { createdByUserId },
+  })
+}
+
 /**
  * Returns the newest non-terminal Run on `issueId`, or atomically opens a new
  * `implementing` Run on that Issue under the Issue row lock so concurrent

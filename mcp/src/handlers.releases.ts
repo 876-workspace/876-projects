@@ -1,4 +1,5 @@
 import type { z } from 'zod'
+import { deliveryReportQuery, toDeliveryReport } from '@876/projects/reports'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 
 import { getCurrentSession } from './agent-session-tools.js'
@@ -449,12 +450,12 @@ export async function handleReportDelivery(
 ): Promise<ToolResult> {
   const parsed = parseInput(reportDeliveryInputSchema, args)
   if (parsed.error) return parsed.error
-  const res = await client.reports.delivery(config.organizationId, {
-    from: parsed.data.from,
-    to: parsed.data.to,
-    ...(parsed.data.projectId ? { projectId: parsed.data.projectId } : {}),
-    ...(parsed.data.unit ? { unit: parsed.data.unit } : {}),
-  })
+  const period = { from: parsed.data.from, to: parsed.data.to }
+  const res = await client.reports.runAll(
+    config.organizationId,
+    deliveryReportQuery(period, parsed.data.projectId, parsed.data.unit)
+  )
   if (res.error !== null) return toolError(res.error)
-  return toolSuccess(formatDeliveryReport(res.data), res.data)
+  const report = toDeliveryReport(res.data, period)
+  return toolSuccess(formatDeliveryReport(report), report)
 }

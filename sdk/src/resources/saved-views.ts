@@ -7,7 +7,30 @@ import {
   type ListSavedViewsQuery,
   type UpdateSavedViewInput,
 } from '../coordination.js'
-import { deletedSchema, type RequestOptions } from '../types.js'
+import { deletedSchema, type ActorRequestOptions } from '../types.js'
+
+/**
+ * Service callers name the acting user and the permissions they hold. Without a
+ * user, no report view is readable and no view can be created.
+ */
+export interface SavedViewRequestOptions extends ActorRequestOptions {
+  actorPermissions?: readonly string[]
+}
+
+function actorHeaders({
+  actorUserId,
+  actorPermissions,
+}: SavedViewRequestOptions) {
+  if (!actorUserId && !actorPermissions) return {}
+  return {
+    headers: {
+      ...(actorUserId ? { 'x-actor-user-id': actorUserId } : {}),
+      ...(actorPermissions
+        ? { 'x-actor-permissions': actorPermissions.join(',') }
+        : {}),
+    },
+  }
+}
 
 function root(organizationId: string) {
   return `/v1/organizations/${encodeURIComponent(organizationId)}/views`
@@ -26,15 +49,16 @@ export function createSavedViewsResource(runtime: Runtime) {
   return {
     list(
       organizationId: string,
-      query: ListSavedViewsQuery & RequestOptions = {}
+      query: ListSavedViewsQuery & SavedViewRequestOptions = {}
     ) {
-      const { signal, ...params } = query
+      const { signal, actorUserId, actorPermissions, ...params } = query
       return request(
         runtime,
         {
           method: 'GET',
           path: `${root(organizationId)}${toQueryString(params)}`,
           signal,
+          ...actorHeaders({ actorUserId, actorPermissions }),
         },
         savedViewListSchema
       )
@@ -42,7 +66,7 @@ export function createSavedViewsResource(runtime: Runtime) {
     create(
       organizationId: string,
       input: CreateSavedViewInput,
-      options: RequestOptions = {}
+      options: SavedViewRequestOptions = {}
     ) {
       return request(
         runtime,
@@ -51,6 +75,7 @@ export function createSavedViewsResource(runtime: Runtime) {
           path: root(organizationId),
           body: input,
           signal: options.signal,
+          ...actorHeaders(options),
         },
         savedViewSchema
       )
@@ -58,7 +83,7 @@ export function createSavedViewsResource(runtime: Runtime) {
     retrieve(
       organizationId: string,
       viewId: string,
-      options: RequestOptions = {}
+      options: SavedViewRequestOptions = {}
     ) {
       return request(
         runtime,
@@ -66,6 +91,7 @@ export function createSavedViewsResource(runtime: Runtime) {
           method: 'GET',
           path: `${root(organizationId)}/${encodeURIComponent(viewId)}`,
           signal: options.signal,
+          ...actorHeaders(options),
         },
         savedViewSchema
       )
@@ -74,7 +100,7 @@ export function createSavedViewsResource(runtime: Runtime) {
       organizationId: string,
       viewId: string,
       input: UpdateSavedViewInput,
-      options: RequestOptions = {}
+      options: SavedViewRequestOptions = {}
     ) {
       return request(
         runtime,
@@ -83,6 +109,7 @@ export function createSavedViewsResource(runtime: Runtime) {
           path: `${root(organizationId)}/${encodeURIComponent(viewId)}`,
           body: input,
           signal: options.signal,
+          ...actorHeaders(options),
         },
         savedViewSchema
       )
@@ -90,7 +117,7 @@ export function createSavedViewsResource(runtime: Runtime) {
     delete(
       organizationId: string,
       viewId: string,
-      options: RequestOptions = {}
+      options: SavedViewRequestOptions = {}
     ) {
       return request(
         runtime,
@@ -98,6 +125,7 @@ export function createSavedViewsResource(runtime: Runtime) {
           method: 'DELETE',
           path: `${root(organizationId)}/${encodeURIComponent(viewId)}`,
           signal: options.signal,
+          ...actorHeaders(options),
         },
         deletedSchema
       )

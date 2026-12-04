@@ -4,6 +4,7 @@ import { render } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
+  defaultViewRef: undefined as string | undefined,
   dataProps: [] as Array<{ status: string }>,
 }))
 
@@ -11,6 +12,17 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/projects',
   useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+}))
+
+vi.mock('next/headers', () => ({
+  cookies: async () => ({
+    get: () => ({
+      value: JSON.stringify({
+        defaultViewRef: mocks.defaultViewRef ?? null,
+        favoriteViewRefs: [],
+      }),
+    }),
+  }),
 }))
 
 vi.mock('@/lib/auth/require-projects-context', () => ({
@@ -34,6 +46,7 @@ function renderPage(status?: string) {
 
 beforeEach(() => {
   mocks.dataProps.length = 0
+  mocks.defaultViewRef = undefined
 })
 
 describe('ProjectsPage status filter', () => {
@@ -49,6 +62,14 @@ describe('ProjectsPage status filter', () => {
 
     expect(mocks.dataProps).toHaveLength(1)
     expect(mocks.dataProps[0].status).toBe('all')
+  })
+
+  it('uses the personal default only when status is absent', async () => {
+    mocks.defaultViewRef = 'system:completed'
+    const element = render(await renderPage())
+    expect(mocks.dataProps.at(-1)?.status).toBe('completed')
+    element.rerender(await renderPage('all'))
+    expect(mocks.dataProps.at(-1)?.status).toBe('all')
   })
 
   it('keeps a chosen project status', async () => {

@@ -10,7 +10,7 @@ import {
 import { Page, PageBack } from '@/design-system/layout/page'
 import { Skeleton } from '@/design-system/data/skeleton'
 
-export const metadata: Metadata = { title: 'Run report' }
+export const metadata: Metadata = { title: 'Execution report' }
 
 export default async function DeliveryReportPage({
   params,
@@ -23,17 +23,17 @@ export default async function DeliveryReportPage({
   const { orgId, userId } = await requireProjectsContext()
   return (
     <Page>
-      <PageBack href="/reports/runs" label="Run reports" />
+      <PageBack href="/reports/runs" label="Execution reports" />
       <p className="text-fg-muted text-caption font-medium max-md:hidden">
         <Link href="/reports/runs" className="hover:text-fg">
-          Run reports
+          Execution reports
         </Link>
       </p>
       <Suspense
         fallback={
           <div
             className="grid gap-4"
-            aria-label="Loading run report"
+            aria-label="Loading execution report"
             aria-hidden="true"
           >
             <Skeleton className="h-10" />

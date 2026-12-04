@@ -59,6 +59,7 @@ export const RESOURCE_SUMMARIES: Readonly<Record<string, string>> = {
   knowledge_source: 'A repository file that owns an ADR or glossary',
   label: 'A label for Issues',
   lifecycle: 'States and transitions of a lifecycle entity',
+  metric: 'A registered statistic calculated for a scope',
   phase_note: 'A note on a plan phase',
   plan: 'A plan for a Goal or delivery',
   plan_artifact: 'A file or exhibit attached to a plan',
@@ -97,6 +98,13 @@ export const RESOURCE_SUMMARIES: Readonly<Record<string, string>> = {
   workflow: 'Multi-step operations you run with projects_workflow',
   workflow_state: 'A workflow state for Issues',
   workspace: 'The current workspace',
+}
+
+/** Worked calls shown by projects_describe, by operation id. */
+export const OPERATION_EXAMPLES: Readonly<Record<string, string>> = {
+  'metric.get':
+    'projects_read {"resource":"metric","action":"get","refs":["issues-completed","issue-cycle-time"],"filter":{"scope":{"type":"project","id":"prj_123"},"window":{"kind":"period","period":"last-30-days"},"compare":"previous-period"}}',
+  'metric.list': 'projects_read {"resource":"metric","action":"list"}',
 }
 
 export const MISSING_RESOURCE_SUMMARY = 'TODO(guidance): resource summary'

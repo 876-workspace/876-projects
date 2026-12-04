@@ -1,4 +1,8 @@
-import type { StatusUpdate } from '@876/projects/contracts'
+import {
+  encodeIssueFilterParam,
+  type IssueFilter,
+  type StatusUpdate,
+} from '@876/projects/contracts'
 import {
   projectProgressSchema,
   type ProjectProgress,
@@ -285,4 +289,64 @@ export function readinessChecks(progress: ProjectProgress): ReadinessCheck[] {
       bucket: 'pending',
     },
   ]
+}
+
+export type ProjectIssueView =
+  'open' | 'in-progress' | 'blocked' | 'overdue' | 'completed'
+
+function issueFilter(children: IssueFilter['root']['children']): IssueFilter {
+  return { v: 1, root: { kind: 'group', op: 'and', children } }
+}
+
+/** The Issues list for one Project and view; every headline count links here. */
+export function projectIssuesHref(
+  projectId: string,
+  view: ProjectIssueView,
+  now: number
+): string {
+  const params = new URLSearchParams({ project: projectId })
+  switch (view) {
+    case 'open':
+      params.set('status', 'active')
+      break
+    case 'in-progress':
+      params.set('status', 'started')
+      break
+    case 'completed':
+      params.set('status', 'completed')
+      break
+    case 'blocked':
+      params.set('status', 'active')
+      params.set(
+        'f',
+        encodeIssueFilterParam(
+          issueFilter([
+            {
+              kind: 'condition',
+              field: 'blocked',
+              operator: 'is',
+              value: true,
+            },
+          ])
+        )
+      )
+      break
+    case 'overdue':
+      params.set('status', 'active')
+      params.set(
+        'f',
+        encodeIssueFilterParam(
+          issueFilter([
+            {
+              kind: 'condition',
+              field: 'dueDate',
+              operator: 'before',
+              value: now,
+            },
+          ])
+        )
+      )
+      break
+  }
+  return `/issues?${params.toString()}`
 }

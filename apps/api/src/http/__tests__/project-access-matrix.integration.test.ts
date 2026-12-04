@@ -111,6 +111,7 @@ function extractMountedRoutes(): ExtractedRoute[] {
 const NON_PROJECT_ORG_GET_ROUTES = new Set<string>([
   '/v1/organizations/:organizationId/module-state',
   '/v1/organizations/:organizationId/preferences',
+  '/v1/organizations/:organizationId/reports/definitions',
   '/v1/organizations/:organizationId/work-item-types',
   '/v1/organizations/:organizationId/work-item-types/:id',
   '/v1/organizations/:organizationId/workflow-states',
@@ -1817,99 +1818,12 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
         },
       },
       {
-        routeTemplate: '/v1/organizations/:organizationId/reports/work',
+        routeTemplate: '/v1/organizations/:organizationId/reports/export',
         path: () =>
-          `/v1/organizations/${ORG_ID}/reports/work?from=${Number(now) - 100}&to=${Number(now) + 7200}`,
-        checkLeak: (text, hidden) => {
-          expect(text).not.toContain(hidden.id)
-        },
-      },
-      {
-        routeTemplate: '/v1/organizations/:organizationId/reports/health',
-        path: () => `/v1/organizations/${ORG_ID}/reports/health`,
+          `/v1/organizations/${ORG_ID}/reports/export?key=project-health&scope=organization`,
         checkLeak: (text, hidden, hiddenName) => {
           expect(text).not.toContain(hidden.id)
           expect(text).not.toContain(hiddenName)
-        },
-      },
-      {
-        routeTemplate: '/v1/organizations/:organizationId/reports/time',
-        path: () =>
-          `/v1/organizations/${ORG_ID}/reports/time?from=${Number(now) - 100}&to=${Number(now) + 7200}&groupBy=project`,
-        checkLeak: (text, hidden, hiddenName) => {
-          expect(text).not.toContain(hidden.id)
-          expect(text).not.toContain(hiddenName)
-        },
-      },
-      {
-        routeTemplate:
-          '/v1/organizations/:organizationId/reports/budget-variance',
-        path: () =>
-          `/v1/organizations/${ORG_ID}/reports/budget-variance?from=${Number(now) - 100}&to=${Number(now) + 7200}`,
-        checkLeak: (text, hidden, hiddenName) => {
-          expect(text).not.toContain(hidden.id)
-          expect(text).not.toContain(hiddenName)
-        },
-      },
-      {
-        routeTemplate: '/v1/organizations/:organizationId/reports/workload',
-        path: () =>
-          `/v1/organizations/${ORG_ID}/reports/workload?from=${Number(now) - 100}&to=${Number(now) + 7200}`,
-        checkLeak: (text, hidden) => {
-          expect(text).not.toContain(hidden.id)
-        },
-      },
-      {
-        routeTemplate: '/v1/organizations/:organizationId/reports/delivery',
-        path: () =>
-          `/v1/organizations/${ORG_ID}/reports/delivery?from=${Number(now) - 100}&to=${Number(now) + 7200}`,
-        checkLeak: (text, hidden) => {
-          expect(text).not.toContain(hidden.id)
-        },
-      },
-      {
-        routeTemplate:
-          '/v1/organizations/:organizationId/reports/ai-delivery/overview',
-        path: () =>
-          `/v1/organizations/${ORG_ID}/reports/ai-delivery/overview?from=${Number(now) - 100}&to=${Number(now) + 7200}`,
-        checkLeak: (text, hidden) => {
-          expect(text).not.toContain(hidden.id)
-        },
-      },
-      {
-        routeTemplate:
-          '/v1/organizations/:organizationId/reports/ai-delivery/usage/:dimension',
-        path: () =>
-          `/v1/organizations/${ORG_ID}/reports/ai-delivery/usage/model?from=${Number(now) - 100}&to=${Number(now) + 7200}`,
-        checkLeak: (text, hidden) => {
-          expect(text).not.toContain(hidden.id)
-        },
-      },
-      {
-        routeTemplate:
-          '/v1/organizations/:organizationId/reports/ai-delivery/results',
-        path: () =>
-          `/v1/organizations/${ORG_ID}/reports/ai-delivery/results?from=${Number(now) - 100}&to=${Number(now) + 7200}`,
-        checkLeak: (text, hidden) => {
-          expect(text).not.toContain(hidden.id)
-        },
-      },
-      {
-        routeTemplate:
-          '/v1/organizations/:organizationId/reports/ai-delivery/orchestration',
-        path: () =>
-          `/v1/organizations/${ORG_ID}/reports/ai-delivery/orchestration?from=${Number(now) - 100}&to=${Number(now) + 7200}`,
-        checkLeak: (text, hidden) => {
-          expect(text).not.toContain(hidden.id)
-        },
-      },
-      {
-        routeTemplate:
-          '/v1/organizations/:organizationId/reports/ai-delivery/retries',
-        path: () =>
-          `/v1/organizations/${ORG_ID}/reports/ai-delivery/retries?from=${Number(now) - 100}&to=${Number(now) + 7200}`,
-        checkLeak: (text, hidden) => {
-          expect(text).not.toContain(hidden.id)
         },
       },
       {
@@ -2239,15 +2153,13 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
       expect(agentDetail.text).not.toContain(prv.entityId)
       expect(agentDetail.text).not.toContain(PRV_NAME)
 
-      // Reports queried with an explicit hidden projectId return 404.
-      for (const reportPath of [
-        `/v1/organizations/${ORG_ID}/reports/work?from=${Number(now) - 100}&to=${Number(now) + 7200}&projectId=${prv.id}`,
-        `/v1/organizations/${ORG_ID}/reports/ai-delivery/overview?from=${Number(now) - 100}&to=${Number(now) + 7200}&projectId=${prv.id}`,
-      ]) {
+      // A report scoped to an explicit hidden Project is refused.
+      for (const key of ['issue-details', 'execution-summary']) {
+        const reportPath = `/v1/organizations/${ORG_ID}/reports/export?key=${key}&scope=project&scopeId=${prv.id}`
         const res = await request(app)
           .get(reportPath)
           .set(headersFor('member'))
-        expect(res.status, `member explicit PRV ${reportPath}`).toBe(404)
+        expect(res.status, `member explicit PRV ${reportPath}`).toBe(403)
       }
     }, 60_000)
 

@@ -8,9 +8,10 @@ import {
   queryModels,
   listHarnessModels,
   reconcileObservation,
+  resolveCatalogLabels,
 } from '../ai-catalog.service.js'
 import { reconcileExactObservations } from '../ai-catalog.reconciliation.js'
-import { getAiUsage } from '../../reports/reports.service.js'
+import { retrieveAiUsage } from '../../reports/reports.ai-repository.js'
 import { resolveCatalogModel } from '../ai-catalog.resolver.js'
 import * as executions from '../../delivery/delivery.execution-service.js'
 import * as runs from '../../delivery/delivery.service.js'
@@ -700,15 +701,15 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         where: { key: modelA },
         data: { name: 'Reconciled private model label' },
       })
-      const report = await getAiUsage(
-        orgA,
+      const usage = await retrieveAiUsage(
+        execution.data.tenantId,
         { from: Number(stamp), to: Math.floor(Date.now() / 1000) + 1 },
         'canonical-model'
       )
-      expect(report.error).toBeNull()
-      expect(report.data?.rows).toMatchObject([
-        { key: modelA, label: 'Reconciled private model label', executions: 1 },
-      ])
+      expect(usage).toMatchObject([{ key: modelA, executions: 1 }])
+      expect(
+        (await resolveCatalogLabels('canonical-model', [modelA])).get(modelA)
+      ).toBe('Reconciled private model label')
       const resolved = await prisma.aiModelObservation.findUniqueOrThrow({
         where: { id: observation.id },
       })

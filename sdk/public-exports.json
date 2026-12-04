@@ -38,6 +38,8 @@
     "./integration",
     "./issue-state",
     "./layout-rules",
+    "./metrics",
+    "./reports",
     "./operator",
     "./portal",
     "./post-display-title",

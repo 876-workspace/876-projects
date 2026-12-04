@@ -66,6 +66,7 @@ describe('ProjectsPortfolioView search and filter navigation', () => {
     try {
       renderPortfolio('status=all')
 
+      fireEvent.click(screen.getByRole('button', { name: 'Filter' }))
       fireEvent.change(screen.getByLabelText('Search projects'), {
         target: { value: 'console' },
       })
@@ -87,10 +88,28 @@ describe('ProjectsPortfolioView search and filter navigation', () => {
     }
   })
 
-  it('does not show the removed portfolio filters', () => {
+  it('puts all five lifecycle choices in the heading and keeps search in Filter', () => {
     renderPortfolio('q=console')
     expect(screen.queryByLabelText('Status')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Filter' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Filter' })).toBeVisible()
+    expect(screen.queryByRole('navigation')).toBeNull()
+    expect(
+      screen.getByRole('heading', { name: 'Projects: Active' })
+    ).toBeVisible()
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Change projects view' })
+    )
+    for (const name of [
+      'All projects',
+      'Active',
+      'Paused',
+      'Completed',
+      'Canceled',
+    ])
+      expect(screen.getByRole('menuitem', { name })).toBeInTheDocument()
+    expect(
+      screen.getByRole('menuitem', { name: 'All projects' })
+    ).toHaveAttribute('href', '/projects?q=console&status=all')
     expect(screen.queryByLabelText('Overdue')).toBeNull()
   })
 })

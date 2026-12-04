@@ -1,14 +1,13 @@
 import { getError } from '../../http/errors.js'
 import { fromDbUnixSeconds } from '../../platform/timestamps.js'
-import type { ServiceResult } from '../delivery/delivery.service.js'
-import * as tenants from '../tenants/index.js'
+import type { ServiceResult } from '../../http/result.js'
 import * as repository from './reports.repository.js'
-import { toReportPeriod, type DeliveryReportQuery } from './reports.schemas.js'
+import { toReportPeriod } from './reports.schemas.js'
 import type {
   DeliveryDeploymentRow,
   DeliveryMetricFigure,
   DeliveryRegressionBugRow,
-  DeliveryReport,
+  DeliveryMetrics,
   DeliveryWeeklyPoint,
 } from './reports.serializers.js'
 
@@ -92,7 +91,7 @@ export function computeDeliveryMetrics(
     mergedAt: bigint | number | null
   }>,
   regressionBugs: DeliveryRegressionBugRow[]
-): Omit<DeliveryReport, 'object' | 'period'> {
+): DeliveryMetrics {
   const ordered = [...allDeployments].sort((a, b) => {
     const diff = deploymentTime(a) - deploymentTime(b)
     return diff !== 0 ? diff : a.id.localeCompare(b.id)
@@ -116,8 +115,9 @@ export function computeDeliveryMetrics(
   const terminalInPeriod = inPeriod.filter((row) => row.status !== 'started')
 
   const weeks = (to - from) / WEEK_SECONDS
-  const deploymentFrequency = makeFigure(succeededInPeriod.length, () =>
-    Math.round((succeededInPeriod.length / weeks) * 100) / 100
+  const deploymentFrequency = makeFigure(
+    succeededInPeriod.length,
+    () => Math.round((succeededInPeriod.length / weeks) * 100) / 100
   )
 
   const bugsByRelease = new Map<string, DeliveryRegressionBugRow[]>()
@@ -146,7 +146,11 @@ export function computeDeliveryMetrics(
   const leadTimes: number[] = []
   for (const entry of changeEntries) {
     const firstDeployAt = firstSucceededByRelease.get(entry.releaseId)
-    if (firstDeployAt === undefined || firstDeployAt < from || firstDeployAt >= to) {
+    if (
+      firstDeployAt === undefined ||
+      firstDeployAt < from ||
+      firstDeployAt >= to
+    ) {
       continue
     }
     const originAt = fromDbUnixSeconds(entry.mergedAt ?? entry.createdAt)
@@ -189,45 +193,42 @@ export function computeDeliveryMetrics(
   }
 }
 
-export async function getDeliveryReport(
-  organizationId: string,
-  query: DeliveryReportQuery,
-  access?: repository.ReportReadAccess
-): Promise<ServiceResult<DeliveryReport>> {
+export type DeliveryMetricsQuery = {
+  from: number
+  to: number
+  projectId?: string
+  unit?: string
+  /** `undefined` when the caller may read every Project. */
+  readableProjectIds?: string[]
+}
+
+/** The delivery figures of one Project, or of every Project the caller reads. */
+export async function loadDeliveryMetrics(
+  tenantId: string,
+  query: DeliveryMetricsQuery
+): Promise<ServiceResult<DeliveryMetrics>> {
   const period = toReportPeriod(query)
   if (!period) return { data: null, error: getError('projects/invalid-period') }
-
-  const tenant = await tenants.resolveTenant(organizationId)
-  if (!tenant) return { data: null, error: getError('projects/tenant-not-found') }
 
   let projectId: string | undefined
   if (query.projectId) {
     const project = await repository.retrieveReportProject(
-      tenant.id,
+      tenantId,
       query.projectId,
-      access
+      query.readableProjectIds
+        ? { readableProjectIds: query.readableProjectIds }
+        : undefined
     )
     if (!project)
       return { data: null, error: getError('projects/project-not-found') }
     projectId = project.id
   }
-
-  const directProjectIds =
-    access && !Array.isArray(access) ? access.readableProjectIds : undefined
-  const readableProjectIds = !projectId
-    ? directProjectIds !== undefined
-      ? directProjectIds
-      : access !== undefined
-        ? (await repository.listReportProjects(tenant.id, access)).map(
-            (project) => project.id
-          )
-        : undefined
-    : undefined
+  const readableProjectIds = projectId ? undefined : query.readableProjectIds
 
   let releaseUnitId: string | undefined
   if (query.unit) {
     const unit = await repository.retrieveReportReleaseUnit(
-      tenant.id,
+      tenantId,
       query.unit,
       projectId
     )
@@ -245,7 +246,7 @@ export async function getDeliveryReport(
     releaseUnitId = unit.id
   }
 
-  const deployments = await repository.listDeliveryDeployments(tenant.id, {
+  const deployments = await repository.listDeliveryDeployments(tenantId, {
     projectId,
     releaseUnitId,
     readableProjectIds,
@@ -253,24 +254,18 @@ export async function getDeliveryReport(
 
   const releaseIds = Array.from(new Set(deployments.map((d) => d.releaseId)))
   const [changeEntries, regressionBugs] = await Promise.all([
-    repository.listDeliveryChangeEntriesWithMergeTimes(tenant.id, releaseIds),
-    repository.listDeliveryRegressionBugs(tenant.id, releaseIds),
+    repository.listDeliveryChangeEntriesWithMergeTimes(tenantId, releaseIds),
+    repository.listDeliveryRegressionBugs(tenantId, releaseIds),
   ])
 
-  const metrics = computeDeliveryMetrics(
-    period.from,
-    period.to,
-    deployments,
-    changeEntries,
-    regressionBugs
-  )
-
   return {
-    data: {
-      object: 'projects.delivery-report',
-      period,
-      ...metrics,
-    },
+    data: computeDeliveryMetrics(
+      period.from,
+      period.to,
+      deployments,
+      changeEntries,
+      regressionBugs
+    ),
     error: null,
   }
 }

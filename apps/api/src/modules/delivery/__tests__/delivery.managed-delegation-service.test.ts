@@ -31,6 +31,7 @@ const {
     listBriefExecutions: vi.fn(),
     listRunsByIssue: vi.fn(),
     findOrCreateOpenRunForIssue: vi.fn(),
+    setOpenRunCreatorIfMissing: vi.fn(),
     createManagedDelegation: vi.fn(),
     listDelegationSnapshotsByParent: vi.fn(),
     countOpenChildren: vi.fn(),
@@ -317,6 +318,18 @@ describe('delivery.managed-delegation-service', () => {
     })
 
     it('records the caller and a display name as the owner of the worker\'s Issue claim', async () => {
+      shared.resolveRun.mockResolvedValueOnce({
+        data: {
+          id: 'run_parent',
+          tenantId: 'tnt_1',
+          status: 'implementing',
+          issueId: 'iss_1',
+          delegationMaxDepth: 3,
+          projectId: 'prj_1',
+          createdByUserId: null,
+        },
+        error: null,
+      })
       repository.findDelegationSnapshotBySourceRef.mockResolvedValueOnce(null)
       let afterCreate: ((tx: unknown) => Promise<void>) | undefined
       repository.createManagedDelegation.mockImplementationOnce(
@@ -348,10 +361,17 @@ describe('delivery.managed-delegation-service', () => {
           holderName: 'Ada Lovelace',
         },
         null,
-        'user_ada'
+        'user_ada',
+        'usr_run_creator'
       )
       const tx = {}
       await afterCreate!(tx)
+      expect(repository.setOpenRunCreatorIfMissing).toHaveBeenCalledWith(
+        tx,
+        'tnt_1',
+        'run_parent',
+        'usr_run_creator'
+      )
       const claims = await import('../../issue-claims/index.js')
       expect(claims.claimIssue).toHaveBeenCalledWith(
         tx,
@@ -932,6 +952,7 @@ describe('delivery.managed-delegation-service', () => {
           task: 'Check why INV-235 held PROJ-244 workers and fix PROJ-244.',
         },
         null,
+        null,
         'usr_owner'
       )
 
@@ -962,6 +983,7 @@ describe('delivery.managed-delegation-service', () => {
           projectId: 'prj_proj',
           issueId: 'iss_proj244',
           runId: 'run_proj244_new',
+          ownerUserId: null,
         })
       )
       expect(issues.advanceForDeliverySafely).toHaveBeenCalledWith(

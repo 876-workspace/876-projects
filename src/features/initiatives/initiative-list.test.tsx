@@ -1,13 +1,24 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }))
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  usePathname: () => '/initiatives',
+  useSearchParams: () => new URLSearchParams('health=at-risk&cursor=p1'),
+}))
 
 import { makeInitiative, makeRollup } from './fixtures'
 import { InitiativeList } from './initiative-list'
-import { InitiativeViewTabs } from './initiative-view-tabs'
+import { InitiativeFilterBar } from './initiative-filter-bar'
+import { INITIATIVE_STATUS_VIEWS } from './initiative-filters'
 
 afterEach(cleanup)
 
@@ -90,30 +101,33 @@ describe('InitiativeList mobile cards', () => {
   })
 })
 
-describe('InitiativeViewTabs', () => {
-  it('is a tablist with one selected, focusable tab', () => {
-    render(
-      <InitiativeViewTabs
-        activeId="at-risk"
-        panelId="panel"
-        tabs={[
-          { id: 'active', label: 'Active', href: '/initiatives?view=active' },
-          {
-            id: 'at-risk',
-            label: 'At risk',
-            href: '/initiatives?view=at-risk',
-          },
-        ]}
-      />
-    )
-    expect(
-      screen.getByRole('tablist', { name: 'Initiative views' })
-    ).toBeInTheDocument()
-    const tabs = screen.getAllByRole('tab')
-    expect(tabs[1]).toHaveAttribute('aria-selected', 'true')
-    expect(tabs[1]).toHaveAttribute('tabindex', '0')
-    expect(tabs[0]).toHaveAttribute('aria-selected', 'false')
-    expect(tabs[0]).toHaveAttribute('tabindex', '-1')
-    expect(tabs[1]).toHaveAttribute('aria-controls', 'panel')
-  })
+it('presents the Initiative status views in its heading, without tabs', () => {
+  render(
+    <InitiativeFilterBar
+      sections={[{ label: 'Status', views: INITIATIVE_STATUS_VIEWS }]}
+      filters={[]}
+      display={[]}
+      search=""
+    />
+  )
+  expect(
+    screen.getByRole('heading', { name: 'Initiatives: Active' })
+  ).toBeVisible()
+  expect(screen.queryByRole('tablist')).toBeNull()
+  expect(screen.queryByRole('navigation')).toBeNull()
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Change initiatives view' })
+  )
+  for (const name of [
+    'All initiatives',
+    'Proposed',
+    'Planned',
+    'Active',
+    'Completed',
+    'Canceled',
+  ])
+    expect(screen.getByRole('menuitem', { name })).toBeInTheDocument()
+  expect(
+    screen.getByRole('menuitem', { name: 'All initiatives' })
+  ).toHaveAttribute('href', '/initiatives?health=at-risk&status=all')
 })

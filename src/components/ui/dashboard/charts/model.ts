@@ -1,16 +1,16 @@
 import type { TileSize } from '@/lib/dashboards/layout'
-import type { MetricUnit } from '@/lib/metrics/definition'
 import type {
+  Granularity,
   MetricGroup,
   MetricResult,
   MetricResultOk,
-} from '@/lib/metrics/result'
+  MetricUnit,
+} from '@876/projects/metrics'
 import {
   currencyMinorUnitDigits,
   formatMoney,
   formatMinorUnits,
 } from '@876/projects/shared/core/lib/money/index'
-import type { Granularity } from '@/lib/reports/periods'
 
 /*
  * Pure shaping shared by the Invoice and Console chart styles. Charts receive a

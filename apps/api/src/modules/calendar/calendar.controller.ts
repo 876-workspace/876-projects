@@ -11,6 +11,8 @@ import {
   getSessionUserId,
 } from '../../http/session-auth.js'
 import {
+  actorFromRequest,
+  canReadSharedScope,
   getRequestProjectAccessScope,
   resolveProjectActor,
   resolveProjectScope,
@@ -274,20 +276,27 @@ export async function getMyWork(req: Request, res: Response) {
   const modules =
     getSessionPrincipal(res)?.modules ?? (await requestModules(req))
   if (!modules) return sendProjectsError(res, 'projects/identity-unavailable')
+  const scope = getRequestProjectAccessScope(res)
+  const restricted = scope && !scope.unrestricted ? scope : null
+  // Issue sections filter by readable project inside their queries, so
+  // counts and the 50-row limit only cover what the caller may see.
   const result = await service.getMyWork(
     params.organizationId,
     query.userId,
-    modules
+    modules,
+    undefined,
+    {
+      readableProjectIds: restricted ? [...restricted.readableIds] : null,
+      allowUnassignedWorkspace: restricted
+        ? canReadSharedScope(actorFromRequest(req, res))
+        : true,
+    }
   )
-  const scope = getRequestProjectAccessScope(res)
-  if (result.error === null && scope && !scope.unrestricted) {
+  if (result.error === null && restricted) {
     result.data = {
       ...result.data,
-      assignedIssues: result.data.assignedIssues.filter((issue) =>
-        scope.readableIds.has(issue.projectId)
-      ),
       upcomingEvents: result.data.upcomingEvents.filter((event) =>
-        scope.readableIds.has(event.projectId)
+        restricted.readableIds.has(event.projectId)
       ),
     }
   }

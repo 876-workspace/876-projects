@@ -42,6 +42,10 @@ vi.mock(
   '../../modules/automation/automation.service.js',
   () => automationService
 )
+// Organization scoping looks the tenant up before the handler; none exists here.
+vi.mock('../../modules/tenants/index.js', () => ({
+  resolveTenant: vi.fn(async () => null),
+}))
 
 const { createIssuesRouter } =
   await import('../../modules/issues/issues.routes.js')
@@ -144,6 +148,10 @@ function allowSession(
       appId: 'app_projects',
       modules,
       permissions,
+      // Without these, project scoping falls back to the identity directory.
+      membershipId: 'mem_session',
+      organizationRole: 'member',
+      memberType: 'member',
     },
   })
 }
@@ -512,9 +520,13 @@ describe('session tier', () => {
       sessionHeaders()
     )
     expect(allowed.status).toBe(200)
-    expect(calendarService.getMyWork).toHaveBeenCalledWith(ORG, USER, [
-      'issues',
-    ])
+    expect(calendarService.getMyWork).toHaveBeenCalledWith(
+      ORG,
+      USER,
+      ['issues'],
+      undefined,
+      expect.any(Object)
+    )
   })
 
   it('serves composed surfaces to any one of the listed permissions', async () => {
@@ -526,9 +538,13 @@ describe('session tier', () => {
       sessionHeaders()
     )
     expect(response.status).toBe(200)
-    expect(calendarService.getMyWork).toHaveBeenCalledWith(ORG, USER, [
-      'delivery',
-    ])
+    expect(calendarService.getMyWork).toHaveBeenCalledWith(
+      ORG,
+      USER,
+      ['delivery'],
+      undefined,
+      expect.any(Object)
+    )
   })
 
   it('denies composed surfaces when none of the listed permissions is held', async () => {

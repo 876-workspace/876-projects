@@ -13,3 +13,7 @@ export const viewPreferenceSchema = z.strictObject({
   favoriteViewRefs: z.array(viewRefSchema).max(100),
 })
 export type ViewPreference = z.infer<typeof viewPreferenceSchema>
+
+export function viewPreferenceCookie(resource: string) {
+  return `projects-view-${resource}`
+}

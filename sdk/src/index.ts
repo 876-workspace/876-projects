@@ -25,6 +25,7 @@ export * from './ai-runtime.js'
 export * from './ai-execution-runtime.js'
 export * from './goal-details.js'
 export * from './coordination.js'
+export * from './dashboards.js'
 export * from './reactions.js'
 export * from './project-execution.js'
 export * from './project-reads.js'
@@ -591,7 +592,6 @@ export type {
   BaselineDetail,
   BaselineComparisonItem,
   BaselineComparison,
-  ReportFormat,
   ReportPeriod,
   CountRow,
   WorkReport,
@@ -610,12 +610,6 @@ export type {
   DeliveryReport,
   MemberCapacity,
   MemberCapacityList,
-  GetWorkReportQuery,
-  GetHealthReportQuery,
-  GetTimeReportQuery,
-  GetBudgetVarianceReportQuery,
-  GetWorkloadReportQuery,
-  GetDeliveryReportQuery,
   ListCapacitiesQuery,
   CreateCapacityInput,
   UpdateCapacityInput,
@@ -678,6 +672,10 @@ export type {
   CalendarEntry,
   Calendar,
   MyWorkIssue,
+  MyWorkAgentIssue,
+  MyWorkIssueSection,
+  MyWorkAgentIssueSection,
+  MyWorkStatusCategory,
   MyWork,
   GetGanttQuery,
   CreateBaselineInput,

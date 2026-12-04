@@ -12,6 +12,9 @@ import { ViewHeading } from '@/design-system/data/view-heading'
 import { Page } from '@/design-system/layout/page'
 import { ProjectBreadcrumb } from '../_components/project-breadcrumb.js'
 import { ProjectTabs } from '../_components/project-tabs.js'
+import { resolveListView } from '@/lib/personalization/list-view'
+import { DECISION_STATUSES } from '@876/projects/contracts'
+import { DECISION_STATUS_LABEL } from '@/features/decisions/decision-status'
 import { DecisionLog } from '@/features/decisions/decision-log'
 import { DecisionInboxView } from '@/features/projects/decisions/decision-inbox-view'
 
@@ -23,14 +26,21 @@ export async function generateMetadata({
   return projectMetadata(params, 'Decisions')
 }
 
-const ALL_STATUSES = ['proposed', 'accepted', 'rejected', 'superseded']
+const STATUS_VIEWS = [
+  { value: 'inbox', label: 'Inbox' },
+  { value: 'all', label: 'All decisions' },
+  ...Object.entries(DECISION_STATUS_LABEL).map(([value, label]) => ({
+    value,
+    label,
+  })),
+]
 
 export default async function ProjectDecisionsPage({
   params,
   searchParams,
 }: {
   params: Promise<{ projectId: string }>
-  searchParams: Promise<{ view?: string }>
+  searchParams: Promise<{ status?: string }>
 }) {
   await requireAppAccess({
     module: 'delivery',
@@ -38,7 +48,14 @@ export default async function ProjectDecisionsPage({
   })
   const { orgId } = await requireProjectsContext()
   const { projectId } = await params
-  const showLog = (await searchParams).view === 'all'
+  const { status } = await searchParams
+  const selected = await resolveListView(
+    'decisions.status',
+    status,
+    STATUS_VIEWS,
+    'inbox'
+  )
+  const showLog = selected.value !== 'inbox'
 
   const projectResult = await projects.projects.retrieve(orgId, projectId)
   if (projectResult.error?.code === 'projects/project-not-found') notFound()
@@ -60,21 +77,21 @@ export default async function ProjectDecisionsPage({
   const base = `/projects/${encodeURIComponent(projectId)}/decisions`
   const titleView = (
     <ViewHeading
+      titleDropdown
       label={`${projectResult.data.name} Decisions`}
-      paramKey="view"
       basePath={base}
       defaultValue="inbox"
-      value={showLog ? 'all' : 'inbox'}
-      views={[
-        { value: 'inbox', label: 'Inbox', href: base },
-        { value: 'all', label: 'All decisions', href: `${base}?view=all` },
-      ]}
+      resource="decisions.status"
+      initialPreference={selected.preference}
+      value={selected.value}
+      views={STATUS_VIEWS}
     />
   )
 
   if (showLog) {
     const all = await projects.delivery.decisions.listForProject(orgId, id, {
-      status: ALL_STATUSES,
+      status:
+        selected.value === 'all' ? [...DECISION_STATUSES] : [selected.value],
     })
     if (all.error || !all.data) {
       return (

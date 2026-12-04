@@ -15,13 +15,7 @@ import {
 } from '@/design-system/overlays/popover'
 import { cn } from '@/lib/utils'
 
-const CURSOR_PARAMS = [
-  'after',
-  'before',
-  'cursor',
-  'starting_after',
-  'startingAfter',
-] as const
+import { buildParamsUrl } from './filter-href'
 
 export const TOOLBAR_CONTROL_TRIGGER_CLASS =
   'border-line bg-raised text-fg hover:bg-hover rounded-pill text-small inline-flex h-(--console-control-sm) cursor-pointer items-center justify-center gap-1.5 border px-3.5 font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus)'
@@ -263,22 +257,18 @@ export type UrlFilterField =
       placeholder?: string
     }
 
-function buildParamsUrl(basePath: string, params: URLSearchParams): string {
-  for (const cursor of CURSOR_PARAMS) params.delete(cursor)
-  const query = params.toString()
-  return query ? `${basePath}?${query}` : basePath
-}
-
 export function UrlFilterMenu({
   basePath,
   fields,
   values,
   label = 'Filter',
+  children,
 }: {
   basePath: string
   fields: readonly UrlFilterField[]
   values?: Readonly<Record<string, string | undefined>>
   label?: string
+  children?: ReactNode
 }) {
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -331,6 +321,7 @@ export function UrlFilterMenu({
       activeCount={activeCount}
       onClear={activeCount > 0 ? clearAll : undefined}
     >
+      {children}
       {fields.map((field) => {
         const val = currentValue(field)
         if (field.kind === 'select') {

@@ -1,6 +1,6 @@
 import * as React from 'react'
 
-import type { MetricResult } from '@/lib/metrics/result'
+import type { MetricResult } from '@876/projects/metrics'
 import { cn } from '@/lib/utils'
 import {
   type ChartSize,

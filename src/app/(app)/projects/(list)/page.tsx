@@ -1,7 +1,8 @@
 import {
   isProjectStatus,
-  type ProjectFilterStatus,
+  PROJECT_STATUS_VIEWS,
 } from '@/features/projects/status-options'
+import { resolveListView } from '@/lib/personalization/list-view'
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 
@@ -33,9 +34,17 @@ type Props = { searchParams: Promise<PortfolioQueryParams> }
 export default async function ProjectsPage({ searchParams }: Props) {
   await requireAppAccess({ module: 'projects', permission: 'projects.view' })
   const params = await searchParams
-  const { status } = params
-  const selectedStatus: ProjectFilterStatus =
-    status === 'all' ? 'all' : isProjectStatus(status) ? status : 'active'
+  const selected = await resolveListView(
+    'projects.status',
+    params.status,
+    PROJECT_STATUS_VIEWS,
+    'active'
+  )
+  const status = isProjectStatus(selected.value)
+    ? selected.value
+    : selected.value === 'all'
+      ? 'all'
+      : 'active'
 
   return (
     <Page>
@@ -51,7 +60,11 @@ export default async function ProjectsPage({ searchParams }: Props) {
           </>
         }
       >
-        <ProjectsData status={selectedStatus} queryParams={params} />
+        <ProjectsData
+          status={status}
+          queryParams={params}
+          preference={selected.preference}
+        />
       </Suspense>
     </Page>
   )

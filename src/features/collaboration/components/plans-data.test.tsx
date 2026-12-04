@@ -39,10 +39,13 @@ vi.mock('./plan-documents-data.js', () => ({
 
 vi.mock('next/navigation', () => ({
   notFound: mocks.notFound,
+  usePathname: () => '/projects/prj_1/plans',
+  useSearchParams: () => new URLSearchParams('kind=project&starting_after=p1'),
   useRouter: () => ({ push: vi.fn(), back: vi.fn(), refresh: vi.fn() }),
 }))
 
 import { PlanData, PlansData, serializePlansQuery } from './plans-data.js'
+import { PlanFilterBar } from './plan-filter-bar'
 import { planKindLabel } from '../mappers.js'
 
 function makePlan(overrides?: Partial<Plan>): Plan {
@@ -118,6 +121,33 @@ beforeEach(() => {
   mocks.labels.mockResolvedValue({ labels: { usr_1: 'Ada' }, error: null })
 })
 
+describe('Plan status heading', () => {
+  it('offers every lifecycle choice and clears the cursor on All plans', () => {
+    render(
+      <PlanFilterBar
+        base="/projects/prj_1/plans"
+        status="active"
+        kind="project"
+      />
+    )
+    expect(screen.getByRole('heading', { name: 'Plans: Active' })).toBeVisible()
+    expect(screen.queryByRole('navigation')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Change plans view' }))
+    for (const name of [
+      'All plans',
+      'Draft',
+      'Active',
+      'Completed',
+      'Superseded',
+    ])
+      expect(screen.getByRole('menuitem', { name })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'All plans' })).toHaveAttribute(
+      'href',
+      '/projects/prj_1/plans?kind=project&status=all'
+    )
+  })
+})
+
 describe('PlansData list', () => {
   it('renders an empty state without pagination', async () => {
     mocks.list.mockResolvedValue(listEnvelope([], false))
@@ -143,7 +173,7 @@ describe('PlansData list', () => {
       listEnvelope([summaryOf(first), summaryOf(second)], true)
     )
     render(await PlansData({ orgId: 'org_1', projectId: 'prj_1', query: {} }))
-    const next = screen.getByRole('link', { name: 'Next plans' })
+    const next = screen.getByRole('button', { name: 'Next plans' })
     expect(next.getAttribute('href') ?? '').toContain('starting_after=plan_2')
   })
 
@@ -174,7 +204,7 @@ describe('PlansData list', () => {
         },
       })
     )
-    const next = screen.getByRole('link', { name: 'Next plans' })
+    const next = screen.getByRole('button', { name: 'Next plans' })
     const href = next.getAttribute('href') ?? ''
     expect(href).toContain('status=active')
     expect(href).toContain('kind=goal-plan')

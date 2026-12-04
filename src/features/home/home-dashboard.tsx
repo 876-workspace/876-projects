@@ -5,20 +5,28 @@ import { ProjectMark } from '@/features/projects/project-mark'
 import { useCallback } from 'react'
 import type {
   AgentSession,
+  MyWork,
+  MyWorkAgentIssue,
+  MyWorkIssue,
   HomeDashboard as HomeDashboardData,
   HomeRecentWork,
-  HomeDashboardIssueSummary,
   HomeDashboardProjectSummary,
 } from '@876/projects/contracts'
-import {
-  ChartBarIcon,
-  FolderIcon,
-  InboxIcon,
-  SignalIcon,
-} from '@/components/ui/icons'
-import { Stat } from '@/design-system/data/stat'
+import { ChartBarIcon, FolderIcon, SignalIcon } from '@/components/ui/icons'
 import { Badge } from '@/design-system/primitives/badge'
-import { cn } from '../../lib/utils.js'
+import { formatDate } from '@876/projects/shared/core/lib/timestamps'
+import { InsightGrid } from '@/design-system/insights'
+import {
+  HeadlineTile,
+  countTileProps,
+  sumTileProps,
+} from '@/features/projects/components/headline-tile'
+import {
+  headlineMetric,
+  metricCount,
+  type HeadlineMetrics,
+} from '@/features/projects/headline-metrics'
+import type { MyWorkResult } from '@/types/issues'
 
 import { useLiveSnapshot } from '@/features/agents/polling/use-live-snapshot'
 import { formatCompactRelativeTime as relativeActivity } from '@/features/agents/polling/relative-time'
@@ -46,133 +54,187 @@ const PROJECT_LIMIT = 5
 const RECENT_WORK_LIMIT = 6
 const pollInterval = () => 60_000
 
-type HomeSummary = { mine: number; open: number; dueSoon: number }
 export type HomeDashboardProps = {
   canViewDelivery: boolean
   initialSessions: AgentSession[]
   initialNow: number | null
   initialStatus?: 'ok' | 'error'
-  summary: HomeSummary
-  issues: HomeDashboardIssueSummary[]
+  metrics: HomeHeadlineMetrics
+  myWork: MyWorkResult
   projects: HomeDashboardProjectSummary[]
   recentWork: HomeDashboardRecentWork
 }
 type HomeDashboardRecentWork = HomeDashboardData['recentWork']
 
-function issueOrder(
-  a: HomeDashboardIssueSummary,
-  b: HomeDashboardIssueSummary
-): number {
-  const active = Number(b.startedAt !== null) - Number(a.startedAt !== null)
-  const blocked = Number(b.blocked) - Number(a.blocked)
-  const due = Number(b.dueDate !== null) - Number(a.dueDate !== null)
-  const priority =
-    ['urgent', 'high', 'medium', 'low', 'none'].indexOf(a.priority) -
-    ['urgent', 'high', 'medium', 'low', 'none'].indexOf(b.priority)
-  return active || blocked || due || priority || b.updatedAt - a.updatedAt
+export type HomeHeadlineMetrics = {
+  user: HeadlineMetrics
+  organization: HeadlineMetrics
+  /** The organization's failed Executions today. */
+  organizationToday: HeadlineMetrics
 }
 
-function SummaryStrip({ summary }: { summary: HomeSummary }) {
-  const cells = [
-    { label: 'Mine', value: summary.mine, href: '/issues' },
-    { label: 'Open', value: summary.open, href: '/issues' },
-    { label: 'Due soon', value: summary.dueSoon, href: '/issues' },
+function HomeHeadline({ metrics }: { metrics: HomeHeadlineMetrics }) {
+  const { user, organization, organizationToday } = metrics
+  const inProgress = metricCount(headlineMetric(user, 'issues-in-progress'))
+  const blocked = headlineMetric(user, 'issues-blocked')
+  const overdue = headlineMetric(user, 'issues-overdue')
+  const attention = sumTileProps([blocked, overdue], 'needs attention')
+  const needs =
+    attention.state.kind === 'ready' ? BigInt(attention.value ?? 0) : 0n
+  const blockedCount = metricCount(blocked) ?? 0n
+  const overdueCount = metricCount(overdue) ?? 0n
+  const running = metricCount(
+    headlineMetric(organization, 'workers-confirmed-running')
+  )
+  const queued = metricCount(headlineMetric(organization, 'executions-queued'))
+  const failed = metricCount(
+    headlineMetric(organizationToday, 'executions-failed')
+  )
+  const fleet = [
+    running === null ? null : `${running} running`,
+    queued === null ? null : `${queued} queued`,
+    failed === null ? null : `${failed} failed today`,
   ]
+    .filter(Boolean)
+    .join(' · ')
+  const open = headlineMetric(user, 'issues-open')
   return (
-    <section className="min-w-0 lg:col-span-12">
-      <Card className="gap-0 py-0">
-        <div className="divide-divider grid grid-cols-1 divide-y sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-          {cells.map(({ label, value, href }) => (
-            <div key={label} className="px-card min-w-0 py-5">
-              <Link
-                href={href}
-                className="block rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus)"
-              >
-                <Stat
-                  label={label}
-                  value={
-                    <span className={value === 0 ? 'text-fg-muted' : undefined}>
-                      {value}
-                    </span>
-                  }
-                />
-              </Link>
-            </div>
-          ))}
-        </div>
-      </Card>
+    <section aria-label="Headline insights" className="min-w-0 lg:col-span-12">
+      <InsightGrid className="grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 [&>[data-size=standard]]:col-span-1">
+        <HeadlineTile
+          title="My open work"
+          {...countTileProps(open, 'open work')}
+          context={
+            inProgress === null ? undefined : `${inProgress} in progress`
+          }
+          href="/my-work"
+        />
+        <HeadlineTile
+          title="Needs attention"
+          {...attention}
+          tone={needs > 0n ? 'warning' : undefined}
+          context={
+            needs > 0n
+              ? [
+                  blockedCount > 0n ? `${blockedCount} blocked` : null,
+                  overdueCount > 0n ? `${overdueCount} overdue` : null,
+                ]
+                  .filter(Boolean)
+                  .join(', ')
+              : undefined
+          }
+          href="/issues?view=mine"
+        />
+        <HeadlineTile
+          title="Due this week"
+          {...countTileProps(
+            headlineMetric(user, 'issues-due-soon'),
+            'due work'
+          )}
+          href="/issues?view=mine"
+        />
+        <HeadlineTile
+          title="Active agents"
+          {...countTileProps(
+            headlineMetric(organization, 'executions-running'),
+            'agents'
+          )}
+          context={fleet || undefined}
+          href="/agents"
+        />
+      </InsightGrid>
     </section>
   )
 }
 
-function MyWork({ issues }: { issues: HomeDashboardIssueSummary[] }) {
-  const rows = [...issues].sort(issueOrder).slice(0, ISSUE_LIMIT)
+type HomeWorkRow = MyWorkIssue | MyWorkAgentIssue
+
+function homeWorkRows(myWork: MyWork): HomeWorkRow[] {
+  const rows: HomeWorkRow[] = myWork.assigned.items.slice(0, ISSUE_LIMIT)
+  const seen = new Set(rows.map((row) => row.id))
+  for (const item of myWork.agentWork.items) {
+    if (rows.length >= ISSUE_LIMIT) break
+    if (!seen.has(item.id)) rows.push(item)
+  }
+  return rows
+}
+
+const STATUS_CATEGORY_LABEL: Record<MyWorkIssue['statusCategory'], string> = {
+  backlog: 'Backlog',
+  unstarted: 'Not started',
+  started: 'In progress',
+}
+
+function MyWorkBody({ myWork }: { myWork: MyWorkResult }) {
+  if (myWork.error)
+    return (
+      <Callout tone="negative" role="alert" label="My work could not be loaded">
+        {myWork.error.message}
+      </Callout>
+    )
+  const data = myWork.data
+  if (!data.modules.issues)
+    return (
+      <p className="text-fg-muted text-small">
+        Issues are turned off for this organization.
+      </p>
+    )
+  const failure = data.sectionErrors.assigned
+  if (failure)
+    return (
+      <Callout
+        tone="negative"
+        role="alert"
+        label="Assigned work could not be loaded"
+      >
+        {failure.message}
+      </Callout>
+    )
+  const rows = homeWorkRows(data)
+  if (rows.length === 0)
+    return (
+      <p className="text-fg-muted text-small">
+        {data.created.items.length || data.agentWork.items.length
+          ? "Nothing assigned to you. Your agents' work is on My Work."
+          : 'Nothing assigned to you.'}
+      </p>
+    )
+  return (
+    <ul className="divide-line divide-y">
+      {rows.map((issue) => (
+        <li key={issue.id}>
+          <Link
+            href={`/issues/${encodeURIComponent(issue.identifier)}`}
+            className="focus-visible:outline-info flex min-h-11 min-w-0 items-center gap-3 rounded-sm py-2 focus-visible:outline-2 focus-visible:outline-offset-2"
+          >
+            <span className="text-fg-muted text-caption shrink-0 font-mono">
+              {issue.identifier}
+            </span>
+            <span className="text-fg text-small min-w-0 flex-1 truncate font-medium">
+              {issue.title}
+            </span>
+            {issue.projectKey ? (
+              <span className="text-fg-muted text-caption shrink-0 font-mono">
+                {issue.projectKey}
+              </span>
+            ) : null}
+            <span className="text-fg-muted text-caption shrink-0">
+              {issue.dueDate === null
+                ? STATUS_CATEGORY_LABEL[issue.statusCategory]
+                : `Due ${formatDate(issue.dueDate)}`}
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function MyWorkSection({ myWork }: { myWork: MyWorkResult }) {
   return (
     <Section className="lg:col-span-5">
-      <SectionHeader title="My work" href="/issues" />
-      <Card>
-        <CardContent>
-          {rows.length ? (
-            <ul className="divide-line divide-y">
-              {rows.map((issue) => (
-                <li key={issue.id}>
-                  <Link
-                    href={`/issues/${issue.identifier}`}
-                    className="focus-visible:outline-info flex min-h-14 min-w-0 items-center gap-3 rounded-sm py-2 focus-visible:outline-2 focus-visible:outline-offset-2"
-                  >
-                    <span
-                      className={cn(
-                        'size-1.5 shrink-0 rounded-full',
-                        issue.blocked
-                          ? 'bg-warn'
-                          : issue.startedAt
-                            ? 'bg-info'
-                            : 'bg-fg-muted'
-                      )}
-                      aria-hidden="true"
-                    />
-                    <span className="min-w-0 flex-1">
-                      <span className="text-fg text-small block truncate font-medium">
-                        {issue.title}
-                      </span>
-                      <span className="text-fg-muted text-caption mt-0.5 block truncate">
-                        {issue.identifier} · {issue.status}
-                        {issue.dueDate
-                          ? ` · Due ${new Date(issue.dueDate * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
-                          : ''}
-                      </span>
-                    </span>
-                    {issue.priority === 'urgent' ||
-                    issue.priority === 'high' ? (
-                      <span className="text-bad text-caption shrink-0 font-medium capitalize">
-                        {issue.priority}
-                      </span>
-                    ) : null}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <Empty>
-              <EmptyHeader>
-                <EmptyMedia variant="icon">{<InboxIcon />}</EmptyMedia>
-                <EmptyTitle>You&apos;re clear</EmptyTitle>
-                <EmptyDescription>Nothing is assigned to you.</EmptyDescription>
-              </EmptyHeader>
-              <EmptyContent>
-                {
-                  <Link
-                    href={'/issues'}
-                    className={buttonVariants({ variant: 'ghost', size: 'sm' })}
-                  >
-                    Browse open work
-                  </Link>
-                }
-              </EmptyContent>
-            </Empty>
-          )}
-        </CardContent>
-      </Card>
+      <SectionHeader title="My work" href="/my-work" />
+      <MyWorkBody myWork={myWork} />
     </Section>
   )
 }
@@ -374,7 +436,7 @@ export function RecentWork({
                     href={'/reports/runs'}
                     className={buttonVariants({ variant: 'ghost', size: 'sm' })}
                   >
-                    Browse reports
+                    Browse execution reports
                   </Link>
                 }
               </EmptyContent>
@@ -396,8 +458,8 @@ export function HomeDashboard({
   initialSessions,
   initialNow,
   initialStatus = 'ok',
-  summary,
-  issues,
+  metrics,
+  myWork,
   projects,
   recentWork,
 }: HomeDashboardProps) {
@@ -434,8 +496,8 @@ export function HomeDashboard({
     isLiveSession(session, agents.now)
   )
   return (
-    <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-12">
-      <SummaryStrip summary={summary} />
+    <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-12">
+      <HomeHeadline metrics={metrics} />
       <Section className="lg:col-span-7">
         <SectionHeader
           title="Agents"
@@ -500,7 +562,7 @@ export function HomeDashboard({
           </Card>
         )}
       </Section>
-      <MyWork issues={issues} />
+      <MyWorkSection myWork={myWork} />
       <ActiveProjects projects={projects} active={agents.data} />
       <RecentWork recentWork={recentWork} now={agents.now} />
     </div>

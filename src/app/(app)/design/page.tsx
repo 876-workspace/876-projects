@@ -59,6 +59,7 @@ import tokens from '@/design-system/theme/tokens.json'
 import { cn } from '@/lib/utils'
 
 import { DataLayoutSpecimens } from './_components/data-layout-specimens'
+import { InsightSpecimens } from './_components/insight-specimens'
 import { FormSpecimens } from './_components/form-specimens'
 import { OverlaySpecimens } from './_components/overlay-specimens'
 
@@ -499,6 +500,10 @@ export default function DesignPage() {
 
       <Section title="Data, layout and navigation">
         <DataLayoutSpecimens />
+      </Section>
+
+      <Section title="Insights">
+        <InsightSpecimens />
       </Section>
     </Page>
   )

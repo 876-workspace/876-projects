@@ -26,9 +26,6 @@ vi.mock('@/features/reports/components/ai-delivery-filters', () => ({
     </div>
   ),
 }))
-vi.mock('@/features/reports/components/report-links', () => ({
-  ReportLinks: () => <div>Report navigation</div>,
-}))
 vi.mock('@/features/reports/components/ai-delivery-cost-data', () => ({
   AiDeliveryCostDashboardData: (props: {
     orgId: string

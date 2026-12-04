@@ -43,6 +43,7 @@ export const DESTINATIONS = {
   board: { icon: 'board', tone: 'teal' },
   inbox: { icon: 'issues', tone: 'pink' },
   reports: { icon: 'reports', tone: 'green' },
+  dashboards: { icon: 'dashboard', tone: 'blue' },
   labels: { icon: 'labels', tone: 'pink' },
   members: { icon: 'members', tone: 'blue' },
   settings: { icon: 'settings', tone: 'slate' },
