@@ -32,6 +32,9 @@ without PATH. Work happens on branch `fix/close-issues-on-merge` in `/root/wt/cl
 ### Phase 1
 Close-out on merge in finalize, rule text and wrapper node lookup. Brief 01. Covers PROJ-323.
 
+### Phase 3
+Sweep of delivered Issues and Goals across all projects. Brief 03. Runs now, beside Phase 1.
+
 ### Phase 2
 Documentation of the close-out step. Brief 02. Runs after Phase 1 is reviewed.
 

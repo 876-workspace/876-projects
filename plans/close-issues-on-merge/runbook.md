@@ -8,3 +8,4 @@ and `fleet-reap` before each launch.
 | --- | --- | --- | --- | --- | --- |
 | Phase 1 | 01-close-out-on-merge | PROJ-323 | claude3 Sonnet high | plan import | ready |
 | Phase 2 | 02-close-out-documentation | PROJ-323 | Gemini Hydrogen; Gemini weekly quota is out, so claude3 Sonnet high | Phase 1 reviewed | ready |
+| Phase 3 | 03-sweep-delivered-issues-and-goals | PROJ-323 | claude3 Sonnet low | owner request 2026-12-04 | ready |
