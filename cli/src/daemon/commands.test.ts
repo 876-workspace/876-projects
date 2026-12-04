@@ -127,7 +127,7 @@ describe('daemon commands', () => {
     await launch('agex_w', [process.execPath, '-e', ''])
     expect(
       await commandWait(host(), out, ['agex_w', '--timeout', '5000'])
-    ).toBe(0)
+    ).toBe(1)
     expect(lines).toHaveLength(1)
     expect(lines[0]).toMatch(/^agex_w startup_failed reason=\S+ report=none$/)
   })
@@ -142,7 +142,7 @@ describe('daemon commands', () => {
         '--timeout',
         '5000',
       ])
-    ).toBe(0)
+    ).toBe(1)
     expect(lines[0]).toMatch(/^agex_any /)
   })
 
@@ -643,7 +643,7 @@ describe('daemon commands', () => {
         '--timeout',
         '5000',
       ])
-    ).toBe(0)
+    ).toBe(1)
     expect(lines[0]).toMatch(/^agex_after_drop /)
   })
 
@@ -801,7 +801,7 @@ describe('PROJ-244: eight76 wait return conditions', () => {
       ['agex_quota_connected', '--timeout', '5000', '--json'],
       { api: quotaApi, pollMs: 50 }
     )
-    expect(code).toBe(0)
+    expect(code).toBe(3)
     expect(JSON.parse(lines[0]!)).toMatchObject({
       executionId: 'agex_quota_connected',
       runtimeStatus: 'stalled',
@@ -818,7 +818,7 @@ describe('PROJ-244: eight76 wait return conditions', () => {
       ['agex_quota_connected', '--timeout', '5000'],
       { api: quotaApi, pollMs: 50 }
     )
-    expect(textCode).toBe(0)
+    expect(textCode).toBe(3)
     expect(lines[0]).toBe(
       'agex_quota_connected stalled reason=quota-exhausted report=none\nIndividual quota reached'
     )
@@ -875,7 +875,7 @@ describe('PROJ-244: eight76 wait return conditions', () => {
       }
     )
 
-    expect(code).toBe(0)
+    expect(code).toBe(3)
     expect(JSON.parse(lines[0]!)).toMatchObject({
       executionId,
       runtimeStatus: 'stalled',
@@ -921,7 +921,7 @@ describe('PROJ-244: eight76 wait return conditions', () => {
       ],
       { api: stalledApi, pollMs: 50 }
     )
-    expect(code).toBe(0)
+    expect(code).toBe(1)
     expect(JSON.parse(lines[0]!)).toMatchObject({
       executionId: 'agex_silent',
       runtimeStatus: 'stalled',
@@ -960,7 +960,7 @@ describe('PROJ-244: eight76 wait return conditions', () => {
       ],
       { api: null, pollMs: 50 }
     )
-    expect(activeCode).toBe(0)
+    expect(activeCode).toBe(1)
     const activeParsed = JSON.parse(lines[0]!)
     expect(activeParsed.waitReason).not.toBe('inactivity-timeout')
 
@@ -996,7 +996,7 @@ describe('PROJ-244: eight76 wait return conditions', () => {
       ['agex_no_inactivity', '--timeout', '3000', '--json'],
       { api: null, pollMs: 50 }
     )
-    expect(envCode).toBe(0)
+    expect(envCode).toBe(1)
     expect(JSON.parse(lines[0]!)).toMatchObject({
       executionId: 'agex_no_inactivity',
       runtimeStatus: 'stalled',
@@ -1040,7 +1040,7 @@ describe('PROJ-244: eight76 wait return conditions', () => {
         pollMs: 50,
       }
     )
-    expect(code).toBe(0)
+    expect(code).toBe(1)
     expect(JSON.parse(lines[0]!)).toMatchObject({
       executionId: 'agex_dead_local',
       runtimeStatus: 'lost',
@@ -1276,7 +1276,7 @@ describe('PROJ-244: eight76 wait return conditions', () => {
       [executionId, '--timeout', '5000', '--json'],
       { api: trackingApi, pollMs: 50 }
     )
-    expect(code).toBe(0)
+    expect(code).toBe(3)
     const parsed = JSON.parse(lines[0]!)
     expect(parsed).toMatchObject({
       executionId,
@@ -1358,7 +1358,7 @@ describe('PROJ-244: eight76 wait return conditions', () => {
       }
     )
 
-    expect(code).toBe(0)
+    expect(code).toBe(3)
     expect(seenScope).toMatchObject({
       harness: 'agy',
       accountRef: 'acct_agy3',
@@ -1410,7 +1410,7 @@ describe('PROJ-244: eight76 wait return conditions', () => {
         pollMs: 50,
       }
     )
-    expect(code).toBe(0)
+    expect(code).toBe(1)
     expect(JSON.parse(lines[0]!)).toMatchObject({
       executionId: 'agex_missing_local',
       runtimeStatus: 'lost',

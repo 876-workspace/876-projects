@@ -352,6 +352,7 @@ describe('daemon command schemas and remote heavy job validation', () => {
       expiresAt: 400,
     })
     expect(delegateCmd.kind).toBe('delegate_start')
+    if (delegateCmd.kind !== 'delegate_start') throw new Error('unreachable')
     expect(delegateCmd.result?.delegation).toMatchObject({
       ok: true,
       state: 'queued',

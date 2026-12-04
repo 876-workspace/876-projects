@@ -126,7 +126,7 @@ describe('Fleet overview', () => {
 })
 
 describe('Usage page', () => {
-  it('shows each account once under its provider with freshness, collector and recorded history', () => {
+  it('shows each account once under its provider with its windows, history and footer', () => {
     const { container } = render(
       <UsagePage
         generatedAt={NOW}
@@ -140,7 +140,11 @@ describe('Usage page', () => {
               machines: ['machine_1'],
               collector: { machineId: 'machine_1', expiresAt: NOW + 300 },
               windows: [
-                reading({ accountRef: 'a', usedPercent: 25, resetsAt: NOW + 7200 }),
+                reading({
+                  accountRef: 'a',
+                  usedPercent: 25,
+                  resetsAt: NOW + 7200,
+                }),
                 reading({
                   accountRef: 'a',
                   windowKind: 'weekly',
@@ -174,12 +178,9 @@ describe('Usage page', () => {
     const [first, second] = screen.getAllByRole('article')
     expect(first).toHaveTextContent('account-2')
     expect(within(first!).getByText('Pro')).toBeInTheDocument()
-    expect(within(first!).getByText(/Fresh/)).toBeInTheDocument()
-    expect(within(first!).getByTestId('collector')).toHaveTextContent(
-      'Read by worker-1'
-    )
-    expect(within(first!).getByTestId('instances')).toHaveTextContent(
-      'On worker-1'
+    expect(within(first!).queryByTestId('status-chip')).toBeNull()
+    expect(within(first!).getByTestId('account-footer')).toHaveTextContent(
+      'worker-1 · read by worker-1 1m ago'
     )
     const windows = within(first!).getAllByTestId('usage-window')
     expect(windows[0]).toHaveTextContent('75% left')
@@ -188,13 +189,19 @@ describe('Usage page', () => {
       within(windows[0]!).getByRole('img', { name: '5-hour change history' })
     ).toBeInTheDocument()
     // No percent reported: nothing is invented, and no line is drawn.
-    expect(windows[1]).toHaveTextContent('No percent')
-    expect(within(windows[1]!).getByTestId('no-history')).toBeInTheDocument()
+    expect(windows[1]).toHaveTextContent('Weekly · no reading yet')
+    expect(within(windows[1]!).queryByRole('img')).toBeNull()
     expect(second).toHaveTextContent('agy-3')
-    expect(second).toHaveTextContent('No reading')
-    expect(within(second!).getByTestId('collector')).toHaveTextContent(
-      'No machine is reading this account'
+    expect(second).toHaveTextContent('No reading yet')
+    expect(within(second!).getByTestId('account-footer')).toHaveTextContent(
+      'no machine is reading it'
     )
+    for (const text of ['No percent', 'No changes recorded', 'No reset known'])
+      expect(container).not.toHaveTextContent(text)
+    expect(
+      screen.getByRole('heading', { name: 'Anthropic' })
+    ).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Google' })).toBeInTheDocument()
     expect(screen.getAllByRole('region', { name: /Provider/ })).toHaveLength(2)
 
     fireEvent.click(screen.getByRole('button', { name: /Filter/ }))
@@ -203,6 +210,67 @@ describe('Usage page', () => {
     })
     expect(screen.getAllByRole('region', { name: /Provider/ })).toHaveLength(1)
     expect(screen.getByLabelText('Remove provider filter')).toBeInTheDocument()
+  })
+
+  it('chooses one status chip: out of quota before stale, none when fresh', () => {
+    render(
+      <UsagePage
+        generatedAt={NOW}
+        initialFleet={fleet({
+          accounts: [
+            account({
+              accountRef: 'a',
+              label: 'a-spent',
+              status: 'exhausted',
+              windows: [reading({ observedAt: NOW - 86_400 })],
+            }),
+            account({
+              accountRef: 'b',
+              label: 'b-old',
+              windows: [reading({ observedAt: NOW - 86_400 })],
+            }),
+            account({
+              accountRef: 'c',
+              label: 'c-fresh',
+              displayName: 'ra…@example.com',
+              windows: [reading()],
+            }),
+          ],
+        })}
+      />
+    )
+    const [spent, old, fresh] = screen.getAllByRole('article')
+    expect(within(spent!).getByTestId('status-chip')).toHaveTextContent(
+      'Out of quota'
+    )
+    expect(within(old!).getByTestId('status-chip')).toHaveTextContent(
+      'Stale 1d'
+    )
+    expect(within(fresh!).queryByTestId('status-chip')).toBeNull()
+    expect(
+      within(fresh!).getByRole('heading', { name: 'ra…@example.com' })
+    ).toBeInTheDocument()
+    expect(fresh).toHaveTextContent('c-fresh')
+  })
+
+  it('collapses disabled accounts into a group at the end of their provider', () => {
+    render(
+      <UsagePage
+        generatedAt={NOW}
+        initialFleet={fleet({
+          accounts: [
+            account({ accountRef: 'a', label: 'a-off', status: 'disabled' }),
+            account({ accountRef: 'b', label: 'b-on' }),
+          ],
+        })}
+      />
+    )
+    const paused = screen.getByTestId('paused-accounts')
+    expect(paused).not.toHaveAttribute('open')
+    expect(paused).toHaveTextContent('Paused accounts (1)')
+    expect(paused).toHaveTextContent('a-off')
+    expect(paused).not.toHaveTextContent('b-on')
+    expect(screen.getAllByRole('article')[0]).toHaveTextContent('b-on')
   })
 
   it('says so when no account reports', () => {
@@ -280,7 +348,10 @@ describe('Queue page', () => {
             account({
               accountRef: 'acct_1',
               label: 'codex-main',
-              tightestWindow: reading({ usedPercent: 55, resetsAt: NOW + 3600 }),
+              tightestWindow: reading({
+                usedPercent: 55,
+                resetsAt: NOW + 3600,
+              }),
             }),
           ],
         })}

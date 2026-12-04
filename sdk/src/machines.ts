@@ -5,7 +5,14 @@ import {
 } from './types/operation-locks.js'
 import { accountKindSchema, accountStatusSchema } from './accounts.js'
 import { agentRouteHealthSchema } from './route-health.js'
-import { formatUsageReadingAge, usageLimitReadingSchema, usageReadingAge } from './usage-ledger.js'
+import {
+  formatResetDuration,
+  formatUsageReadingAge,
+  formatUsageWindowStatus,
+  usageWindowStatus,
+  usageLimitReadingSchema,
+  usageReadingAge,
+} from './usage-ledger.js'
 
 const bytes = z.number().finite().nonnegative()
 export const MACHINE_HEAVY_CLASSES = [
@@ -200,6 +207,22 @@ export const machineInventoriesSchema = z
   })
   .strict()
 
+export const machineInventoryReportSchema = machineInventoriesSchema.extend({
+  accountModels: z
+    .array(
+      z.strictObject({
+        accountRef: z.string().min(1).max(200),
+        harnessKey: z.string().min(1).max(100),
+        models: z.array(z.string().trim().min(1).max(200)).min(1).max(500),
+      })
+    )
+    .max(100)
+    .optional(),
+})
+export type MachineInventoryReport = z.infer<
+  typeof machineInventoryReportSchema
+>
+
 export const OBSERVED_HARNESSES = [
   'claude',
   'codex',
@@ -380,7 +403,9 @@ export const collectionLeaseSchema = z.object({
     })
   ),
 })
-export type CollectionLeaseRequest = z.infer<typeof collectionLeaseRequestSchema>
+export type CollectionLeaseRequest = z.infer<
+  typeof collectionLeaseRequestSchema
+>
 export type CollectionLease = z.infer<typeof collectionLeaseSchema>
 /** Paths one managed checkout has changed and not committed; paths only, never content. */
 export const checkoutReportSchema = z.object({
@@ -398,7 +423,7 @@ export const machineHeartbeatSchema = z
     sampledAt: z.number().int().nonnegative().optional(),
     snapshot: machineSnapshotSchema.optional(),
     facts: machineFactsSchema.optional(),
-    inventories: machineInventoriesSchema.optional(),
+    inventories: machineInventoryReportSchema.optional(),
     /** The full set of observed harness processes, sent when it changes. */
     processes: z.array(observedProcessSchema).max(500).optional(),
     /** Observed processes the safe-to-stop rule allows stopping, sent when the set changes. */
@@ -501,11 +526,22 @@ export const fleetAccountHistorySchema = z.object({
 export const fleetAccountSchema = z.object({
   accountRef: z.string(),
   label: z.string(),
+  displayName: z.string().nullable().optional(),
   providerKey: z.string(),
   kind: accountKindSchema,
   planLabel: z.string().nullable().optional(),
   status: accountStatusSchema,
   machines: z.array(z.string()),
+  /** The installs that read this account. */
+  installs: z
+    .array(
+      z.object({
+        machineId: z.string(),
+        harnessKey: z.string(),
+        configLocation: z.string(),
+      })
+    )
+    .optional(),
   tightestWindow: usageLimitReadingSchema.nullable(),
   suspendedModels: z.array(z.string()),
   stale: z.boolean(),
@@ -550,6 +586,24 @@ export type MachineHeavySnapshot = z.infer<typeof machineHeavySnapshotSchema>
 export type MachineSnapshot = z.infer<typeof machineSnapshotSchema>
 export type ObservedProcess = z.infer<typeof observedProcessSchema>
 export type FleetAccount = z.infer<typeof fleetAccountSchema>
+
+export function fleetAccountName(account: FleetAccount): string {
+  const harness = account.installs?.[0]?.harnessKey ?? account.providerKey
+  const name =
+    (
+      { claude: 'Claude', codex: 'Codex', agy: 'Antigravity' } as Record<
+        string,
+        string
+      >
+    )[harness] ?? harness
+  return [
+    name,
+    account.planLabel,
+    account.displayName && `· ${account.displayName}`,
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
 export type FleetAgent = z.infer<typeof fleetAgentSchema>
 export type MachineInventories = z.infer<typeof machineInventoriesSchema>
 export type EnrollMachine = z.input<typeof enrollMachineSchema>
@@ -594,59 +648,126 @@ export function machinesSummary(fleet: FleetStatus): string {
   return `Machines: ${fleet.machines.map(machineSummary).join('; ') || 'none enrolled'}`
 }
 
-export function quotaCheckIn(accounts: readonly FleetAccount[], now = Math.floor(Date.now() / 1000)) {
+export function unlinkedInstallsNote(count: number | null): string {
+  return count === null ? '' : ` (${count} installs not linked)`
+}
+
+export function quotaCheckIn(
+  accounts: readonly FleetAccount[],
+  now = Math.floor(Date.now() / 1000)
+) {
+  const nameOf = (account: FleetAccount) =>
+    `${account.providerKey}\0${account.label}`
+  const entriesByName = new Map<string, number>()
+  for (const account of accounts)
+    entriesByName.set(
+      nameOf(account),
+      (entriesByName.get(nameOf(account)) ?? 0) + 1
+    )
   const readings = accounts.map((account) => {
     const observedAt = account.windows.reduce<number | null>(
-      (latest, row) => Math.max(latest ?? row.observedAt, row.observedAt), null
+      (latest, row) => Math.max(latest ?? row.observedAt, row.observedAt),
+      null
     )
-    const windows = account.windows.flatMap((row) => {
-      if (row.resetsAt !== null && row.resetsAt <= now) return []
-      const remaining = row.state === 'exhausted' ? 0
-        : row.usedPercent !== null ? 100 - row.usedPercent
-        : row.used !== null && row.limit !== null && row.limit > 0
-          ? 100 * (1 - row.used / row.limit) : null
-      return remaining === null ? [] : [{
-        bucket: row.bucket, windowKind: row.windowKind, scopeModel: row.scopeModel,
-        remainingPercent: Math.max(0, Math.min(100, remaining)),
-        observedAt: row.observedAt, ...usageReadingAge(row.observedAt, now),
-      }]
-    }).sort((a, b) => a.remainingPercent - b.remainingPercent || b.observedAt - a.observedAt)
+    const windows = account.windows
+      .flatMap((row) => {
+        if (row.resetsAt !== null && row.resetsAt <= now) return []
+        const remaining =
+          row.state === 'exhausted'
+            ? 0
+            : row.usedPercent !== null
+              ? 100 - row.usedPercent
+              : row.used !== null && row.limit !== null && row.limit > 0
+                ? 100 * (1 - row.used / row.limit)
+                : null
+        return remaining === null
+          ? []
+          : [
+              {
+                bucket: row.bucket,
+                windowKind: row.windowKind,
+                scopeModel: row.scopeModel,
+                remainingPercent: Math.max(0, Math.min(100, remaining)),
+                observedAt: row.observedAt,
+                ...(row.receivedAt === undefined
+                  ? {}
+                  : { receivedAt: row.receivedAt }),
+                ...usageWindowStatus(row, now),
+                ...usageReadingAge(row.observedAt, now),
+              },
+            ]
+      })
+      .sort(
+        (a, b) =>
+          a.remainingPercent - b.remainingPercent || b.observedAt - a.observedAt
+      )
     return {
-      accountRef: account.accountRef, label: account.label, observedAt, windows,
-      ...(observedAt === null ? { ageSeconds: null, stale: null } : usageReadingAge(observedAt, now)),
+      accountRef: account.accountRef,
+      label: `${fleetAccountName(account)} (${account.label})`,
+      paused: account.status === 'disabled',
+      observedAt,
+      windows,
+      /** Every window with its status, including those with nothing left to quote. */
+      windowLines: account.windows
+        .filter((row) => !row.cleared)
+        .map((row) => {
+          const quoted = windows.find(
+            (window) =>
+              window.bucket === row.bucket &&
+              window.windowKind === row.windowKind &&
+              window.scopeModel === row.scopeModel
+          )
+          const value = quoted
+            ? `${Number(quoted.remainingPercent.toFixed(1))}% left`
+            : row.resetsAt !== null && row.resetsAt <= now
+              ? 'needs verification'
+              : 'remaining unknown'
+          const scope = row.scopeModel ? ` (${row.scopeModel})` : ''
+          return {
+            order: quoted?.remainingPercent ?? Infinity,
+            text: `${value} in ${row.bucket}/${row.windowKind}${scope} · ${new Date(row.observedAt * 1000).toISOString()} (${formatResetDuration(Math.max(0, now - row.observedAt))} ago, ${formatUsageWindowStatus(row, now)})`,
+          }
+        })
+        .sort((a, b) => a.order - b.order)
+        .map((line) => line.text),
+      /** How many entries share this label and provider; null when only this one does. */
+      unlinkedInstalls:
+        entriesByName.get(nameOf(account))! > 1
+          ? entriesByName.get(nameOf(account))!
+          : null,
+      ...(observedAt === null
+        ? { ageSeconds: null, stale: null }
+        : usageReadingAge(observedAt, now)),
     }
   })
   const latestObservedAt = readings.reduce<number | null>(
-    (latest, account) => account.observedAt === null ? latest : Math.max(latest ?? account.observedAt, account.observedAt), null
+    (latest, account) =>
+      account.observedAt === null
+        ? latest
+        : Math.max(latest ?? account.observedAt, account.observedAt),
+    null
   )
-  const underTenPercent = readings.filter((account) =>
-    account.windows.some((window) => window.remainingPercent < 10)
-  ).map((account) => account.accountRef)
+  const underTenPercent = readings
+    .filter((account) =>
+      account.windows.some((window) => window.remainingPercent < 10)
+    )
+    .map((account) => account.accountRef)
   return {
     latestObservedAt,
-    ...(latestObservedAt === null ? { ageSeconds: null, stale: null } : usageReadingAge(latestObservedAt, now)),
+    ...(latestObservedAt === null
+      ? { ageSeconds: null, stale: null }
+      : usageReadingAge(latestObservedAt, now)),
     accounts: readings,
     underTenPercent,
     text: [
-      latestObservedAt === null ? 'Quota readings unavailable.'
+      latestObservedAt === null
+        ? 'Quota readings unavailable.'
         : `Latest quota reading ${formatUsageReadingAge(latestObservedAt, now)}.`,
       ...readings.map((account) => {
-        const perBucket: typeof account.windows = []
-        const seenBuckets = new Set<string>()
-        for (const window of account.windows) {
-          if (seenBuckets.has(window.bucket)) continue
-          seenBuckets.add(window.bucket)
-          perBucket.push(window)
-        }
-        const detail = perBucket.length
-          ? perBucket
-              .map(
-                (window) =>
-                  `${Number(window.remainingPercent.toFixed(1))}% left in ${window.bucket}/${window.windowKind} · ${formatUsageReadingAge(window.observedAt, now)}`
-              )
-              .join('; ')
-          : account.observedAt === null ? 'no reading' : `remaining quota unknown · ${formatUsageReadingAge(account.observedAt, now)}`
-        return `${account.label}${underTenPercent.includes(account.accountRef) ? ' (under 10%)' : ''} · ${detail}`
+        const detail = account.windowLines.length
+          ? account.windowLines.join('; ')
+          : 'no reading'
+        return `${account.label}${underTenPercent.includes(account.accountRef) ? ' (under 10%)' : ''}${unlinkedInstallsNote(account.unlinkedInstalls)}${account.paused ? ' (paused)' : ''} · ${detail}`
       }),
     ].join('\n'),
   }

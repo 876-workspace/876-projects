@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { UsageRead } from './usage-collector.js'
 import { bucketStatus, normalizeLedgerRow, UsageLedger } from './usage-ledger.js'
 import type { LaunchProfileEntry } from './profiles.js'
-import { collectUsageSnapshot, formatUsageSnapshot, usageRefreshDelay, type UsageReaderState } from './usage-snapshot.js'
+import { collectUsageSnapshot, formatUsageSnapshot, usageRefreshDelay, usageWakeDelay, wakeChangedSignIns, type UsageReaderState } from './usage-snapshot.js'
 import type { UsageReaderDeps } from './usage-preflight.js'
 
 const row = normalizeLedgerRow({
@@ -82,16 +82,19 @@ describe('usage snapshots', () => {
     expect(lease).not.toHaveBeenCalled()
   })
 
-  it('avoids reading a spent account until five minutes before reset', async () => {
-    await deps.ledger.record([row, {
-      ...row, windowKind: 'five_hour', state: 'available', usedPercent: 20,
-    }])
-    reader.mockResolvedValue({ status: 'read', rows: [{ ...row, observedAt: 1700 }] })
-    const paused = await collectUsageSnapshot(deps, { profiles, readerState: state, now: () => 1699 })
-    expect(reader).not.toHaveBeenCalled()
-    expect(paused.snapshot.accounts[0]).toMatchObject({ collectorHealth: 'paused', quota: 'exhausted' })
-    await collectUsageSnapshot(deps, { profiles, readerState: state, now: () => 1700 })
-    expect(reader).toHaveBeenCalledOnce()
+  it('reads a spent account on every cycle and marks it available as soon as the provider does', async () => {
+    await deps.ledger.record([row])
+    reader.mockResolvedValueOnce({ status: 'read', rows: [{ ...row, observedAt: 1100 }] })
+    const spent = await collectUsageSnapshot(deps, { profiles, readerState: state, now: () => 1100, record: true })
+    expect(spent.snapshot.accounts[0]).toMatchObject({ quota: 'exhausted' })
+    reader.mockResolvedValueOnce({ status: 'read', rows: [
+      { ...row, state: 'available', usedPercent: 0, observedAt: 1400 },
+    ] })
+    const reopened = await collectUsageSnapshot(deps, { profiles, readerState: state, now: () => 1400, record: true })
+    expect(reader).toHaveBeenCalledTimes(2)
+    expect(reopened.snapshot.accounts[0]).toMatchObject({ quota: 'available' })
+    const { harnessKey, accountRef, bucket } = row
+    expect(bucketStatus(await deps.ledger.cached(), { harnessKey, accountRef, bucket }, 1401)).toMatchObject({ state: 'available' })
   })
 
   it('reads an account with another available bucket and labels an expired window', async () => {
@@ -111,36 +114,116 @@ describe('usage snapshots', () => {
     expect(formatUsageSnapshot(snapshot)).not.toContain('100% used')
   })
 
-  it('refreshes available buckets without advancing a deferred bucket returned by the same status command', async () => {
-    const available = { ...row, bucket: 'claude', state: 'available' as const, usedPercent: 20 }
-    await deps.ledger.record([row, available])
-    reader.mockResolvedValue({ status: 'read', rows: [
-      { ...row, observedAt: 1600 },
-      { ...available, observedAt: 1600, usedPercent: 25 },
-    ] })
-    const { readings, snapshot } = await collectUsageSnapshot(deps, { profiles, readerState: state, now: () => 1600 })
-    expect(reader).toHaveBeenCalledOnce()
-    expect(readings).toEqual([{ ...available, observedAt: 1600, usedPercent: 25 }])
-    expect(snapshot.accounts[0]?.windows).toMatchObject([
-      { bucket: 'gemini', observedAt: 1000 },
-      { bucket: 'claude', observedAt: 1600 },
-    ])
+  const at = (now: number) => collectUsageSnapshot(deps, { profiles, readerState: state, now: () => now, record: true })
+
+  it('backs a failing reader off 5, 10 and then 15 minutes, keeping the last good reading and the error', async () => {
+    await deps.ledger.record([{ ...row, state: 'available', usedPercent: 20, resetsAt: 90_000 }])
+    reader.mockResolvedValue({ status: 'failed' })
+    let now = 1100
+    for (const [index, wait] of [300, 600, 900, 900, 900].entries()) {
+      const { snapshot, nextReadAt } = await at(now)
+      expect(reader).toHaveBeenCalledTimes(index + 1)
+      expect(nextReadAt).toBe(now + wait)
+      expect(snapshot.accounts[0]).toMatchObject({
+        lastError: { reason: 'reader-failed', at: now },
+        windows: [{ usedPercent: 20, observedAt: 1000, status: 'unreadable', reason: 'reader-failed' }],
+      })
+      await at(now + wait - 1)
+      expect(reader).toHaveBeenCalledTimes(index + 1)
+      now += wait
+    }
+    expect((await deps.ledger.cached())[0]).toMatchObject({ observedAt: 1000, unreadableReason: 'reader-failed' })
+    reader.mockResolvedValue({ status: 'read', rows: [{ ...row, state: 'available', observedAt: now, resetsAt: 90_000 }] })
+    const recovered = await at(now)
+    expect(recovered.snapshot.accounts[0]).toMatchObject({ lastError: null, windows: [{ status: 'fresh', reason: null }] })
   })
 
-  it('backs off failing readers independently and stops retrying a signed-out installation', async () => {
-    profiles.other = { ...profiles.gemini!, account: 'agy2', env: { HOME: join(home, 'agy2-home') } }
-    reader.mockImplementation(async (subject) => subject.accountRef === 'agy1'
-      ? { status: 'auth-required' } : { status: 'failed' })
-    const first = await collectUsageSnapshot(deps, { profiles, readerState: state, now: () => 1000 })
-    expect(first.snapshot.accounts).toMatchObject([
-      { authentication: 'auth-required', collectorHealth: 'healthy', quota: 'unknown', freshness: 'stale' },
-      { authentication: 'unknown', collectorHealth: 'failing', quota: 'unknown', freshness: 'stale' },
-    ])
-    await collectUsageSnapshot(deps, { profiles, readerState: state, now: () => 1299 })
+  it('retries a signed-out account every 15 minutes', async () => {
+    reader.mockResolvedValue({ status: 'auth-required' })
+    const first = await at(1000)
+    expect(first.nextReadAt).toBe(1900)
+    expect(first.snapshot.accounts[0]).toMatchObject({ authentication: 'auth-required', collectorHealth: 'healthy' })
+    await at(1899)
+    expect(reader).toHaveBeenCalledOnce()
+    await at(1900)
     expect(reader).toHaveBeenCalledTimes(2)
-    await collectUsageSnapshot(deps, { profiles, readerState: state, now: () => 1300 })
+  })
+
+  it('reads a signed-out account at once when its sign-in file changes', async () => {
+    profiles = { codex: { harness: 'codex', account: 'codex', model: 'gpt', env: { HOME: home } } }
+    await mkdir(join(home, '.codex'))
+    const signIn = join(home, '.codex', 'auth.json')
+    await writeFile(signIn, '')
+    await utimes(signIn, 500, 500)
+    reader.mockResolvedValue({ status: 'auth-required' })
+    await at(1000)
+    expect(await wakeChangedSignIns(state)).toBe(false)
+    await at(1010)
+    expect(reader).toHaveBeenCalledOnce()
+    await utimes(signIn, 600, 600)
+    expect(await wakeChangedSignIns(state)).toBe(true)
+    expect(await wakeChangedSignIns(state)).toBe(false)
+    await at(1020)
+    expect(reader).toHaveBeenCalledTimes(2)
+    await utimes(signIn, 700, 700)
+    await at(1030)
     expect(reader).toHaveBeenCalledTimes(3)
-    expect(reader.mock.lastCall?.[0].accountRef).toBe('agy2')
+  })
+
+  it('wakes just after a reset time and reads then, even while a failed read is backing off', async () => {
+    await deps.ledger.record([{ ...row, resetsAt: 1700 }])
+    reader.mockResolvedValue({ status: 'failed' })
+    await at(1100)
+    await at(1400)
+    expect(reader).toHaveBeenCalledTimes(2)
+    const waiting = await at(1650)
+    expect(waiting.nextReadAt).toBe(1705)
+    expect(usageWakeDelay(waiting.nextReadAt, 1650, () => 0.5)).toBe(55_000)
+    await at(1705)
+    expect(reader).toHaveBeenCalledTimes(3)
+  })
+
+  it('obeys the retry time of a rate-limited read, past a reset, and keeps the last reading', async () => {
+    await deps.ledger.record([{ ...row, resetsAt: 1700 }])
+    reader.mockResolvedValue({ status: 'rate-limited', retryAt: 5000 })
+    const { snapshot } = await at(1100)
+    expect(snapshot.accounts[0]).toMatchObject({
+      lastError: { reason: 'rate-limited', at: 1100 },
+      windows: [{ observedAt: 1000, usedPercent: 100, status: 'unreadable', reason: 'rate-limited' }],
+    })
+    expect(formatUsageSnapshot(snapshot)).toContain('unreadable: rate-limited')
+    await at(4999)
+    expect(reader).toHaveBeenCalledOnce()
+    await at(5000)
+    expect(reader).toHaveBeenCalledTimes(2)
+  })
+
+  it('reads an install that has no launch profile in that install\'s environment', async () => {
+    await mkdir(join(home, '.codex-account2'))
+    await writeFile(join(home, '.codex-account2', 'auth.json'), '')
+    await mkdir(join(home, '.claude-scratch'))
+    reader.mockResolvedValue({ status: 'read', rows: [] })
+    const { snapshot } = await collectUsageSnapshot(deps, { now: () => 1000 })
+    expect(reader).toHaveBeenCalledOnce()
+    expect(reader.mock.lastCall?.[0]).toMatchObject({
+      harness: 'codex', env: { HOME: home, CODEX_HOME: join(home, '.codex-account2') },
+    })
+    expect(snapshot.accounts).toMatchObject([{ harness: 'codex', profiles: [] }])
+  })
+
+  it('reports each window fresh under two collection intervals and stale after', async () => {
+    await deps.ledger.record([
+      { ...row, state: 'available', resetsAt: 90_000, observedAt: 1000 },
+      { ...row, windowKind: 'five_hour', state: 'available', resetsAt: 90_000, observedAt: 1500 },
+    ])
+    const { snapshot } = await collectUsageSnapshot(deps, { profiles: {}, now: () => 1600 })
+    expect(snapshot.accounts).toEqual([])
+    const view = await collectUsageSnapshot(deps, {
+      profiles, now: () => 1600, readerState: new Map(), runtimeDir: join(home, 'runtime'),
+      signal: AbortSignal.abort(),
+    })
+    expect(view.snapshot.accounts[0]?.windows.map((window) => [window.windowKind, window.status]))
+      .toEqual([['weekly', 'stale'], ['five_hour', 'fresh']])
   })
 
   it('runs at most one reader across overlapping snapshots', async () => {

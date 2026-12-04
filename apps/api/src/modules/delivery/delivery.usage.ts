@@ -471,6 +471,11 @@ export async function recordLimitSnapshots(
       resetsAt:
         snapshot.cleared || snapshot.resetsAt === null ? null : toDbUnixSeconds(snapshot.resetsAt),
       observedAt: toDbUnixSeconds(snapshot.observedAt),
+      receivedAt: toDbUnixSeconds(nowUnixSeconds()),
+      unreadableReason: snapshot.unreadableReason ?? null,
+      unreadableAt: snapshot.unreadableReason
+        ? toDbUnixSeconds(snapshot.unreadableAt ?? snapshot.observedAt)
+        : null,
     }
     // No machine in the key: a reading taken on one machine answers the others.
     // A missing scopeModel is null, never "any": undefined would match every row.
@@ -494,11 +499,28 @@ export async function recordLimitSnapshots(
         limit: true,
         resetsAt: true,
         observedOnMachineId: true,
+        unreadableAt: true,
       },
     })
     // An older reading (another session on the same account) never replaces a newer one.
     if (existing && (existing.observedAt > values.observedAt ||
       (existing.observedAt === values.observedAt && existing.cleared && !values.cleared))) continue
+    // A failed read after the stored reading marks it; its times do not move.
+    if (
+      existing &&
+      existing.observedAt === values.observedAt &&
+      values.unreadableAt !== null &&
+      (existing.unreadableAt === null || existing.unreadableAt < values.unreadableAt)
+    ) {
+      await prisma.agentLimitSnapshot.updateMany({
+        where: { id: existing.id, tenantId, observedAt: values.observedAt },
+        data: {
+          unreadableReason: values.unreadableReason,
+          unreadableAt: values.unreadableAt,
+        },
+      })
+      continue
+    }
     const observed = values.cleared ? { observedAt: { lte: values.observedAt } } : {
       OR: [
         { observedAt: { lt: values.observedAt } },
@@ -521,6 +543,9 @@ export async function recordLimitSnapshots(
           data: {
             observedAt: values.observedAt,
             observedOnMachineId: values.observedOnMachineId,
+            receivedAt: values.receivedAt,
+            unreadableReason: values.unreadableReason,
+            unreadableAt: values.unreadableAt,
           },
         })
     } else if (existing) {
@@ -751,7 +776,9 @@ export async function usageSummary(
   ])
 
   // Another user's private account and its usage are not part of this viewer's summary.
-  const visibleAccounts = accounts.filter((account) => canSee(viewer, account))
+  const visibleAccounts = accounts.filter((account) =>
+    canSee(viewer, account, 'fleet')
+  )
   const hiddenRefs = hiddenAccountRefs(viewer, accounts)
   const visibleSnapshots =
     hiddenRefs.size > 0

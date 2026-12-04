@@ -8,6 +8,7 @@ import {
   writeFile,
 } from 'node:fs/promises'
 import { join } from 'node:path'
+import { constants } from 'node:os'
 
 import {
   isProjectsApiUnavailable,
@@ -25,6 +26,7 @@ import { withSessionStateLock } from '@876/projects/agent-session-state'
 import { resolveDelegationApi, type DelegationApi } from './delegations.js'
 import { isProcessAlive } from './watcher.js'
 import { OFFLINE_EXECUTION_ENV } from './child-env.js'
+import { runExitPath } from './processes.js'
 
 type ParentHint = {
   executionId?: string
@@ -49,6 +51,28 @@ export type OfflineExecution = {
   exit?: { code: number | null; signal: string | null }
   executionId?: string
   resolvedParentId?: string
+}
+
+export async function readExitFile(
+  path: string
+): Promise<OfflineExecution['exit'] | null> {
+  let content: string
+  try {
+    content = (await readFile(path, 'utf8')).trim()
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
+    throw error
+  }
+  if (!/^\d+$/.test(content)) return null
+  const code = Number(content)
+  if (!Number.isSafeInteger(code) || code > 255) return null
+  if (code > 128) {
+    const signal = Object.entries(constants.signals).find(
+      ([, value]) => value === code - 128
+    )?.[0]
+    return signal ? { code: null, signal } : null
+  }
+  return { code, signal: null }
 }
 
 const stateDir = (homeDir: string, env: NodeJS.ProcessEnv) =>
@@ -247,6 +271,15 @@ async function syncExecution(
     executionId = result.data.id
   }
 
+  if (!record.exit) {
+    const exit = await readExitFile(
+      runExitPath(daemonPaths(homeDir, env).runs, record.id)
+    )
+    if (exit) {
+      record.exit = exit
+      await saveOfflineExecution(homeDir, record, env)
+    }
+  }
   const alive =
     !record.exit &&
     record.pidStartTime !== null &&

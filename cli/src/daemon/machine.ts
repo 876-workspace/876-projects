@@ -25,6 +25,7 @@ import { promisify } from 'node:util'
 import type {
   MachineFacts,
   MachineHeavySnapshot,
+  MachineInventoryReport,
   MachineInventories,
   MachineSnapshot,
 } from '@876/projects'
@@ -103,6 +104,7 @@ export type MachineConfig = {
   label: string
   role: 'interactive' | 'agents'
   roots: string[]
+  fleet?: { showAccountNames?: boolean; readSignInFiles?: boolean }
   /** Most managed workers this machine runs at once; unset means the default for its size. */
   maxWorkers?: number
   /** Memory cap (MB) for each worker's systemd scope; unset means the default for its size. */
@@ -132,6 +134,10 @@ export async function machineConfig(homeDir: string): Promise<MachineConfig> {
     label: config.label || hostname(),
     role: config.role === 'interactive' ? 'interactive' : 'agents',
     roots: config.roots ?? [join(homeDir, 'projects')],
+    fleet: {
+      showAccountNames: config.fleet?.showAccountNames === true,
+      readSignInFiles: config.fleet?.readSignInFiles === true,
+    },
     ...(Number.isInteger(config.maxWorkers) && config.maxWorkers! > 0
       ? { maxWorkers: config.maxWorkers }
       : {}),
@@ -473,16 +479,20 @@ export async function warmCheckouts(
 
 export class MachineInventory {
   private tools: MachineInventories['tools'] | null = null
+  private accountModels: MachineInventoryReport['accountModels']
   private refreshed = 0
   constructor(
     private readonly homeDir: string,
     private readonly roots: string[],
     private readonly now = Date.now,
-    private readonly probe = toolVersion
+    private readonly probe = toolVersion,
+    private readonly readAccountModels?: () => Promise<
+      MachineInventoryReport['accountModels']
+    >
   ) {}
   async collect(
     repositories: { id: string; url: string | null }[]
-  ): Promise<MachineInventories> {
+  ): Promise<MachineInventoryReport> {
     if (!this.tools || this.now() - this.refreshed >= VERSION_REFRESH_MS) {
       const tools: MachineInventories['tools'] = []
       for (let i = 0; i < MACHINE_TOOLS.length; i += 2)
@@ -495,6 +505,9 @@ export class MachineInventory {
           ))
         )
       this.tools = tools
+      this.accountModels = await this.readAccountModels?.().catch(
+        () => undefined
+      )
       this.refreshed = this.now()
     }
     return {
@@ -502,6 +515,7 @@ export class MachineInventory {
       tools: this.tools,
       credentials: await credentialInventory(this.homeDir),
       checkouts: await warmCheckouts(this.roots, repositories),
+      ...(this.accountModels ? { accountModels: this.accountModels } : {}),
     }
   }
 }

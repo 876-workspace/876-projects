@@ -45,6 +45,21 @@ export const WELL_KNOWN_LIMIT_SCOPES = [
 ] as const
 export type WellKnownLimitScope = (typeof WELL_KNOWN_LIMIT_SCOPES)[number]
 
+/** Why the latest read of a window's account produced no new reading. */
+export const USAGE_UNREADABLE_REASONS = [
+  'auth-required',
+  'rate-limited',
+  'reader-failed',
+] as const
+export const usageUnreadableReasonSchema = z.enum(USAGE_UNREADABLE_REASONS)
+export type UsageUnreadableReason = z.infer<typeof usageUnreadableReasonSchema>
+
+export const USAGE_WINDOW_STATUSES = ['fresh', 'stale', 'unreadable'] as const
+export type UsageWindowStatus = (typeof USAGE_WINDOW_STATUSES)[number]
+
+/** How often a collector reads each account. */
+export const USAGE_COLLECTION_INTERVAL_SECONDS = 5 * 60
+
 /** Single quota window reading returned inside account-grouped fleet and usage summaries. */
 export const usageLimitReadingSchema = z.object({
   harnessKey: z.string(),
@@ -64,7 +79,13 @@ export const usageLimitReadingSchema = z.object({
   confidence: limitConfidenceSchema,
   resetsAt: z.number().int().nullable(),
   resetsIn: z.number().int().nullable(),
+  /** When the provider produced the reading. */
   observedAt: z.number().int(),
+  /** When Projects stored the reading. */
+  receivedAt: z.number().int().optional(),
+  /** Set while the latest read after this reading failed. */
+  unreadableReason: usageUnreadableReasonSchema.optional(),
+  unreadableAt: z.number().int().optional(),
   observedOnMachineId: z.string().nullable(),
   cleared: z.literal(true).optional(),
 })
@@ -75,6 +96,42 @@ export const USAGE_READING_STALE_SECONDS = 15 * 60
 export function usageReadingAge(observedAt: number, now: number) {
   const ageSeconds = Math.max(0, now - observedAt)
   return { ageSeconds, stale: ageSeconds > USAGE_READING_STALE_SECONDS }
+}
+
+type WindowFreshness = {
+  observedAt: number
+  unreadableReason?: UsageUnreadableReason
+  unreadableAt?: number
+}
+
+/**
+ * A window's status, from when the provider produced its reading: `fresh` while
+ * younger than two collection intervals, `unreadable` while a later read failed.
+ */
+export function usageWindowStatus(
+  reading: WindowFreshness,
+  now: number
+): { status: UsageWindowStatus; reason: UsageUnreadableReason | null } {
+  if (
+    reading.unreadableReason &&
+    (reading.unreadableAt ?? reading.observedAt) >= reading.observedAt
+  )
+    return { status: 'unreadable', reason: reading.unreadableReason }
+  return {
+    status:
+      now - reading.observedAt < 2 * USAGE_COLLECTION_INTERVAL_SECONDS
+        ? 'fresh'
+        : 'stale',
+    reason: null,
+  }
+}
+
+export function formatUsageWindowStatus(
+  reading: WindowFreshness,
+  now: number
+): string {
+  const { status, reason } = usageWindowStatus(reading, now)
+  return reason ? `${status}: ${reason}` : status
 }
 
 export function formatUsageReadingAge(observedAt: number, now: number): string {

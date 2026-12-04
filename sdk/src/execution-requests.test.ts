@@ -12,34 +12,164 @@ import {
 describe('execution request contracts', () => {
   it('names the states, reasons and exit classes the board shows', () => {
     expect(EXECUTION_REQUEST_STATES).toEqual([
-      'requested', 'queued', 'blocked', 'reserved', 'starting', 'running',
-      'recovering', 'completed', 'failed', 'cancelled', 'expired',
+      'requested',
+      'queued',
+      'blocked',
+      'reserved',
+      'starting',
+      'running',
+      'recovering',
+      'completed',
+      'failed',
+      'cancelled',
+      'expired',
     ])
     for (const code of [
-      'MACHINE_AT_CAPACITY', 'MEMORY_PRESSURE', 'INSUFFICIENT_MEMORY',
-      'DEPENDENCY_PENDING', 'ISSUE_CLAIMED', 'SCOPE_CONFLICT',
-      'OPERATION_LOCK_HELD', 'ACCOUNT_AUTH_REQUIRED', 'MACHINE_OFFLINE',
+      'MACHINE_AT_CAPACITY',
+      'MEMORY_PRESSURE',
+      'INSUFFICIENT_MEMORY',
+      'DEPENDENCY_PENDING',
+      'ISSUE_CLAIMED',
+      'SCOPE_CONFLICT',
+      'OPERATION_LOCK_HELD',
+      'ACCOUNT_AUTH_REQUIRED',
+      'MACHINE_OFFLINE',
     ])
       expect(EXECUTION_REQUEST_REASONS).toContain(code)
     expect(EXECUTION_EXIT_CLASSES).toEqual([
-      'completed', 'failed', 'cancelled', 'quota', 'auth', 'oom',
-      'external-kill', 'machine-lost', 'unknown',
+      'completed',
+      'failed',
+      'cancelled',
+      'quota',
+      'auth',
+      'oom',
+      'external-kill',
+      'machine-lost',
+      'unknown',
     ])
   })
 
   it('refuses unknown fields and a machine with no slot', () => {
     const post = {
-      key: 'exe_1', runId: 'r', parentExecutionId: 'o', briefId: 'b',
-      machineId: 'm', memoryMb: 1500,
+      key: 'exe_1',
+      runId: 'r',
+      parentExecutionId: 'o',
+      briefId: 'b',
+      machineId: 'm',
+      memoryMb: 1500,
     }
-    expect(postExecutionRequestSchema.parse(post)).toMatchObject({ after: [], routes: [] })
-    expect(() => postExecutionRequestSchema.parse({ ...post, extra: 1 })).toThrow()
+    expect(postExecutionRequestSchema.parse(post)).toMatchObject({
+      after: [],
+      routes: [],
+    })
+    expect(() =>
+      postExecutionRequestSchema.parse({ ...post, extra: 1 })
+    ).toThrow()
     expect(() =>
       claimExecutionRequestSchema.parse({
         capacity: { maxWorkers: 0, availableMb: 1, pressure: 0 },
       })
     ).toThrow()
-    expect(() => finishExecutionRequestSchema.parse({ exitClass: 'quota-ish' })).toThrow()
+    expect(() =>
+      finishExecutionRequestSchema.parse({ exitClass: 'quota-ish' })
+    ).toThrow()
+  })
+
+  it('keeps the board JSON shape: owner, claims, generatedAt, capacity; no lease or process account paths', () => {
+    const request = {
+      id: 'i',
+      key: 'k',
+      state: 'queued',
+      reasonCode: null,
+      reasonDetail: null,
+      machineId: 'm',
+      orchestratorId: 'o',
+      runId: 'r',
+      issueId: 'iss',
+      issueIdentifier: 'PROJ-1',
+      memoryMb: 1500,
+      accountRef: 'abcdef123456',
+      ageSeconds: 3,
+      expiresAt: null,
+      leaseId: 'lease_secret',
+      attemptNumber: 2,
+      ownerUserId: 'usr_b',
+      ownerName: 'Bob',
+    }
+    const board = executionBoardSchema.parse({
+      generatedAt: '2026-12-04T00:00:00.000Z',
+      claims: [
+        {
+          issueIdentifier: 'PROJ-1',
+          executionId: 'o',
+          ownerUserId: 'usr_b',
+          ownerName: 'Bob',
+          claimedAt: 1,
+          expiresAt: null,
+        },
+      ],
+      machines: [
+        {
+          machineId: 'm',
+          label: 'hz-main',
+          online: true,
+          freeMemoryMb: 2048,
+          slotsFree: 2,
+          acceptingWork: true,
+          observedProcesses: [
+            {
+              pid: 4,
+              harness: 'claude',
+              cwd: null,
+              memoryMb: 1,
+              ageSeconds: 1,
+              account: '/root/.claude',
+              executionId: null,
+              protected: false,
+              protectedReason: null,
+            },
+          ],
+          requests: [request],
+        },
+        {
+          machineId: 'p',
+          label: 'Private machine',
+          private: true,
+          runningCount: 1,
+          online: true,
+          requests: [],
+        },
+      ],
+    })
+    expect(Object.keys(board).sort()).toEqual([
+      'claims',
+      'generatedAt',
+      'machines',
+    ])
+    expect(Object.keys(board.machines[0]!.requests[0]!).sort()).toEqual(
+      [
+        'accountRef',
+        'ageSeconds',
+        'expiresAt',
+        'id',
+        'issueId',
+        'issueIdentifier',
+        'key',
+        'machineId',
+        'memoryMb',
+        'orchestratorId',
+        'ownerName',
+        'ownerUserId',
+        'reasonCode',
+        'reasonDetail',
+        'runId',
+        'state',
+      ].sort()
+    )
+    expect(board.machines[0]!.observedProcesses![0]).not.toHaveProperty(
+      'account'
+    )
+    expect(board.machines[1]).toMatchObject({ private: true, runningCount: 1 })
   })
 
   it('parses execution boards with and without live orchestrators', () => {
@@ -66,10 +196,14 @@ describe('execution request contracts', () => {
       ],
     })
     expect(withOrchestrators.machines[0]!.orchestrators).toHaveLength(1)
-    expect(withOrchestrators.machines[0]!.orchestrators![0]!.runningWorkers).toBe(2)
+    expect(
+      withOrchestrators.machines[0]!.orchestrators![0]!.runningWorkers
+    ).toBe(2)
 
     const withoutOrchestrators = executionBoardSchema.parse({
-      machines: [{ machineId: 'mch_2', label: 'foxy-boxy', online: false, requests: [] }],
+      machines: [
+        { machineId: 'mch_2', label: 'foxy-boxy', online: false, requests: [] },
+      ],
     })
     expect(withoutOrchestrators.machines[0]!.orchestrators).toBeUndefined()
 

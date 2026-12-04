@@ -896,6 +896,7 @@ model Account {
   visibility  String  @default("private")
   providerKey String  @map("provider_key")
   label       String
+  displayName String? @map("display_name")
   /// `subscription`, `api`, or `install`.
   kind        String
   planId      String? @map("plan_id")
@@ -909,6 +910,8 @@ model Account {
   renewsAt    BigInt? @map("renews_at")
   renew       String?
   notes       String?
+  /// Keep-alive setting; null reads as off with no model.
+  keepAlive   Json?   @map("keep_alive")
   createdAt   BigInt  @map("created_at")
   updatedAt   BigInt  @map("updated_at")
 
@@ -1099,7 +1102,13 @@ model AgentLimitSnapshot {
   /// `high`, `medium`, or `low`.
   confidence          String  @default("medium")
   resetsAt            BigInt? @map("resets_at")
+  /// When the provider produced the reading.
   observedAt          BigInt  @map("observed_at")
+  /// When the reading was stored; null for rows written before it was recorded.
+  receivedAt          BigInt? @map("received_at")
+  /// `auth-required`, `rate-limited` or `reader-failed` while a later read failed.
+  unreadableReason    String? @map("unreadable_reason")
+  unreadableAt        BigInt? @map("unreadable_at")
 
   tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   machine Machine @relation(fields: [tenantId, observedOnMachineId], references: [tenantId, id], onDelete: Restrict)

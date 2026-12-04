@@ -1,8 +1,4 @@
-import type {
-  ExecutionBoard,
-  FleetStatus,
-  Machine,
-} from '@876/projects'
+import type { ExecutionBoard, FleetStatus, Machine } from '@876/projects'
 import type {
   LaunchAdmission,
   LaunchAdmissionNumbers,
@@ -11,12 +7,18 @@ import type {
 
 import { localReasonCode } from './engine.js'
 import {
+  capacityWarnings,
   DEFAULT_MIN_MEMORY_MB,
   defaultWorkerCap,
   MEMORY_PRESSURE_LIMIT,
 } from './queue.js'
 
-const HOLDING_STATES = new Set(['reserved', 'starting', 'running', 'recovering'])
+const HOLDING_STATES = new Set([
+  'reserved',
+  'starting',
+  'running',
+  'recovering',
+])
 const WAITING_STATES = new Set(['requested', 'queued', 'blocked'])
 
 function stripTrailingSlashes(value: string): string {
@@ -28,10 +30,7 @@ function stripTrailingSlashes(value: string): string {
 export function estimateMachineMaxWorkers(machine: Machine): number | null {
   const facts = machine.facts
   if (!facts || !facts.totalMemoryBytes || !facts.cpuCount) return null
-  return defaultWorkerCap(
-    facts.totalMemoryBytes / 1024 / 1024,
-    facts.cpuCount
-  )
+  return defaultWorkerCap(facts.totalMemoryBytes / 1024 / 1024, facts.cpuCount)
 }
 
 export type MachineCapacityEvaluation = {
@@ -149,30 +148,12 @@ export function evaluateMachineAdmission(
       queuePosition,
     }
   }
-  if (options.parentExecutionId && cap.orchestratorQueued > 0) {
-    return {
-      ...base,
-      decision: 'queued',
-      reasonCode: 'FAIR_SHARE',
-      reason: `orchestrator already has ${cap.orchestratorQueued} queued request${cap.orchestratorQueued === 1 ? '' : 's'} on ${machine.label} (limit 1)`,
-      queuePosition,
-    }
-  }
   if (cap.pressure !== null && cap.pressure >= MEMORY_PRESSURE_LIMIT) {
     return {
       ...base,
       decision: 'queued',
       reasonCode: 'MEMORY_PRESSURE',
-      reason: `memory pressure ${cap.pressure}% (limit <${MEMORY_PRESSURE_LIMIT}%)`,
-      queuePosition,
-    }
-  }
-  if (cap.maxWorkers !== null && cap.workers >= cap.maxWorkers) {
-    return {
-      ...base,
-      decision: 'queued',
-      reasonCode: 'MACHINE_AT_CAPACITY',
-      reason: `${cap.workers} workers running, ${machine.label} allows ${cap.maxWorkers}`,
+      reason: `memory pressure ${cap.pressure}% (launches pause at ${MEMORY_PRESSURE_LIMIT}% or higher)`,
       queuePosition,
     }
   }
@@ -188,11 +169,18 @@ export function evaluateMachineAdmission(
       queuePosition,
     }
   }
+  const warnings = capacityWarnings({
+    workers: cap.workers,
+    maxWorkers: cap.maxWorkers,
+    orchestratorQueued: options.parentExecutionId ? cap.orchestratorQueued : 0,
+    machineLabel: machine.label,
+  })
   return {
     ...base,
     decision: 'admitted',
     reasonCode: null,
     reason: null,
+    ...(warnings.length ? { warnings } : {}),
   }
 }
 
@@ -218,12 +206,17 @@ export function suggestMachinesWithRoom(
       machine.label === options.excludeMachineLabel
     )
       continue
-    const cap = evaluateMachineCapacity(machine, board, options.parentExecutionId)
+    const cap = evaluateMachineCapacity(
+      machine,
+      board,
+      options.parentExecutionId
+    )
     if (cap.pressure !== null && cap.pressure >= MEMORY_PRESSURE_LIMIT) continue
-    if (cap.maxWorkers !== null && cap.workers >= cap.maxWorkers) continue
-    if (cap.effectiveAvailableMb === null || cap.effectiveAvailableMb < requiredMb)
+    if (
+      cap.effectiveAvailableMb === null ||
+      cap.effectiveAvailableMb < requiredMb
+    )
       continue
-    if (options.parentExecutionId && cap.orchestratorQueued > 0) continue
     candidates.push({
       machineId: machine.id,
       label: machine.label,
@@ -241,7 +234,10 @@ export function suggestMachinesWithRoom(
   )
 }
 
-export function pathMatchesMachine(targetCwd: string, machine: Machine): boolean {
+export function pathMatchesMachine(
+  targetCwd: string,
+  machine: Machine
+): boolean {
   const normalizedTarget = stripTrailingSlashes(targetCwd)
   if (!normalizedTarget) return false
   const matches = (candidate: string | null | undefined) => {
@@ -348,7 +344,8 @@ export async function resolveDelegateTargetMachine(input: {
 
   if (!input.localCwdExists && input.fleet) {
     const remoteOnline = input.fleet.machines.filter(
-      (machine) => machine.online && !machine.draining && !isLocalMachine(machine)
+      (machine) =>
+        machine.online && !machine.draining && !isLocalMachine(machine)
     )
     const matchedMachines: Machine[] = []
     for (const machine of remoteOnline) {
@@ -458,6 +455,9 @@ export function normalizeQueuedAdmission(input: {
       : {}),
     ...(input.admission?.numbers ? { numbers: input.admission.numbers } : {}),
     ...(suggested?.length ? { suggestedMachines: suggested } : {}),
+    ...(input.admission?.warnings?.length
+      ? { warnings: input.admission.warnings }
+      : {}),
   }
 }
 
@@ -485,7 +485,7 @@ export function formatAdmissionHold(admission: LaunchAdmission): string {
     !detail.includes('%')
   ) {
     extraParts.push(
-      `memory pressure ${numbers.pressure}% (limit <${numbers.pressureLimit ?? MEMORY_PRESSURE_LIMIT}%)`
+      `memory pressure ${numbers.pressure}% (launches pause at ${numbers.pressureLimit ?? MEMORY_PRESSURE_LIMIT}% or higher)`
     )
   } else if (
     code === 'MACHINE_AT_CAPACITY' &&
@@ -507,7 +507,9 @@ export function formatAdmissionHold(admission: LaunchAdmission): string {
     ? `${detail} (${extraParts.join(', ')})`
     : detail
   const queueSuffix =
-    admission.queuePosition != null ? ` (queue #${admission.queuePosition})` : ''
+    admission.queuePosition != null
+      ? ` (queue #${admission.queuePosition})`
+      : ''
   return code
     ? `${code}: ${combinedDetail}${queueSuffix}`
     : `${combinedDetail}${queueSuffix}`

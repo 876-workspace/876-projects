@@ -45,12 +45,15 @@ import {
 } from '@876/projects/runtime/tap'
 
 import { hostEnvironmentFromProcess, type HostEnvironment } from '../env.js'
+import { launchHarnessId } from '../harness.js'
 import {
   buildDelegatedHarnessCommand,
   forwardCodexMcpEnv,
   headlessAccessFor,
+  headlessAccessWarning,
   type DelegationSpec,
 } from '../harnesses/command.js'
+import { findBinary } from '../harnesses/shared.js'
 import {
   createLaunchProjectsClient,
   type LaunchProjectsClient,
@@ -117,8 +120,8 @@ export async function resolveLaunchCapabilities(
   orchestrator: boolean,
   grants: readonly string[] = []
 ): Promise<
-  | { capabilities?: string[]; error?: never }
-  | { capabilities?: never; error: string }
+  | { capabilities?: string[]; parentExecutionId?: string; error?: never }
+  | { capabilities?: never; parentExecutionId?: never; error: string }
 > {
   const token = process.env.PROJECTS_DELEGATION_TOKEN
   if (!token) return {}
@@ -129,13 +132,14 @@ export async function resolveLaunchCapabilities(
   )
   if (verified.error) return { error: verified.error.message }
   const parent = verified.data
+  // A token naming another execution launches under its own execution.
+  const mismatched = parent.executionId !== parentExecutionId
   const parentRole = parent.scopeRole ?? 'worker'
   const ceiling = new Set<string>(
     parent.capabilities ?? ROLE_CAPABILITIES[parentRole]
   )
   const defaults = ROLE_CAPABILITIES[orchestrator ? 'orchestrator' : 'worker']
   if (
-    parent.executionId !== parentExecutionId ||
     !ceiling.has('execution.delegate') ||
     (orchestrator &&
       (parentRole !== 'orchestrator' ||
@@ -152,6 +156,7 @@ export async function resolveLaunchCapabilities(
         ...grants,
       ]),
     ],
+    ...(mismatched ? { parentExecutionId: parent.executionId } : {}),
   }
 }
 
@@ -281,7 +286,10 @@ function activeDelegations(engine: Engine): Map<string, ActiveDelegation> {
 }
 
 const LIVE_CAPTURE_CACHE_TTL_SECONDS = 60
-const liveCaptureCache = new Map<string, { level: TapLevel; expiresAt: number }>()
+const liveCaptureCache = new Map<
+  string,
+  { level: TapLevel; expiresAt: number }
+>()
 
 /** Clears the cached project live-capture policy levels (used in tests). */
 export function clearLiveCaptureCache(): void {
@@ -580,7 +588,10 @@ export async function startDelegation(
 
   const target: TargetSpec = {
     profile: execution.rawProfile ?? undefined,
-    harness: (execution.harnessKey ?? undefined) as TargetSpec['harness'],
+    harness: execution.harnessKey
+      ? (launchHarnessId(execution.harnessKey) ?? execution.harnessKey)
+      : undefined,
+    account: snapshot?.requestedAccount,
     model: execution.rawModelIdentifier ?? undefined,
     effort: execution.rawReasoningEffort ?? undefined,
   }
@@ -655,7 +666,11 @@ export async function startDelegation(
   )
   let eligibleCandidates: UsageCandidate[] = candidates
   const preflightOptions: RunPreflightOptions = {
-    profile, profileName, cwd, env: host,
+    profile,
+    profileName,
+    cwd,
+    env: host,
+    headless: true,
     skipWorkspaceInstallCheck: Boolean(
       options.worktree || profile.workspaceStrategy === 'worktree'
     ),
@@ -693,11 +708,16 @@ export async function startDelegation(
       candidates,
       deps: usage,
     },
-    now, probes: options.probes,
+    now,
+    probes: options.probes,
   }
   let preflight: PreflightResult = await runPreflight(preflightOptions)
-  if (!preflight.ok && preflight.code === 'workspace-not-installed' &&
-    options.install && (await runWorkspaceInstall(cwd)).ok)
+  if (
+    !preflight.ok &&
+    preflight.code === 'workspace-not-installed' &&
+    options.install &&
+    (await runWorkspaceInstall(cwd)).ok
+  )
     preflight = await runPreflight(preflightOptions)
   if (!preflight.ok)
     return await failStartup(
@@ -799,7 +819,8 @@ export async function startDelegation(
         {
           ok: false,
           executionId,
-          error: 'A local process profile is required to queue a delegation with --after.',
+          error:
+            'A local process profile is required to queue a delegation with --after.',
         },
         'crashed'
       )
@@ -906,18 +927,16 @@ export async function startDelegation(
       )
     : async () => {}
 
-  const access = headlessAccessFor(profile.harness, profile.access)
-  if (access === 'trusted' && profile.access !== 'trusted')
-    options.log?.(
-      `${profile.harness} profile ${profileName} has ${profile.access ?? 'standard'} access; raised to trusted for headless launch ${executionId} (nobody is attached to approve writes)`
-    )
+  const access = headlessAccessFor(profile.harness)
+  const accessWarning = headlessAccessWarning(profile.harness)
+  if (accessWarning) warnings.push(accessWarning)
 
   const spec: DelegationSpec = {
     taskId: execution.taskId ?? executionId,
     briefId: brief.id,
     harness: profile.harness,
-    model: profile.model,
-    effort: profile.effort,
+    model: target.model ?? profile.model,
+    effort: target.effort ?? profile.effort,
     role: execution.role ?? undefined,
     access,
     cwd,
@@ -952,9 +971,7 @@ export async function startDelegation(
   )
 
   const apiBaseUrl =
-    api.baseUrl ??
-    options.env?.PROJECTS_API_URL ??
-    process.env.PROJECTS_API_URL
+    api.baseUrl ?? options.env?.PROJECTS_API_URL ?? process.env.PROJECTS_API_URL
   const hasCustomHome = Boolean(
     profile.env?.HOME && resolve(profile.env.HOME) !== resolve(options.homeDir)
   )
@@ -1003,6 +1020,26 @@ export async function startDelegation(
       },
       'crashed'
     )
+  }
+  if (host.platform === 'win32') {
+    const binary = await findBinary(
+      hostEnvironmentFromProcess(childEnv.env, host.platform),
+      launchProfile.binaries
+    )
+    if (!binary) {
+      await settleDelegation(engine, api, executionId, options.observerTokens)
+      return await failStartup(
+        {
+          ok: false,
+          executionId,
+          profile: profileName,
+          code: 'harness-unavailable',
+          error: `Harness binary not found for ${profile.harness}: ${launchProfile.binaries.join(', ')}`,
+        },
+        'crashed'
+      )
+    }
+    command[0] = binary
   }
 
   const launchTap: LaunchTapParams | undefined =

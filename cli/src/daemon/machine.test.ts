@@ -239,21 +239,25 @@ describe('daemon machine identity and sampling', () => {
   it('handles missing tools without exposing command errors', async () => {
     expect(await toolVersion('876-test-nonexistent-command')).toBeNull()
   })
-  it('refreshes all tool probes after six hours and caches them between heartbeats', async () => {
+  it('refreshes tool probes and account models after six hours', async () => {
     const home = await mkdtemp(join(tmpdir(), '876-machine-'))
     directories.push(home)
     let now = 1_000_000
     const probe = vi.fn().mockResolvedValue('synthetic 1.0')
-    const inventory = new MachineInventory(home, [], () => now, probe)
-    expect((await inventory.collect([])).tools).toHaveLength(
-      MACHINE_TOOLS.length
-    )
+    const models = [{ accountRef: 'acct-ref', harnessKey: 'codex', models: ['gpt-6-luna'] }]
+    const readAccountModels = vi.fn(async () => models)
+    const inventory = new MachineInventory(home, [], () => now, probe, readAccountModels)
+    const first = await inventory.collect([])
+    expect(first.tools).toHaveLength(MACHINE_TOOLS.length)
+    expect(first.accountModels).toEqual(models)
     now += 6 * 3_600_000 - 1
     await inventory.collect([])
     expect(probe).toHaveBeenCalledTimes(MACHINE_TOOLS.length)
+    expect(readAccountModels).toHaveBeenCalledTimes(1)
     now += 1
     await inventory.collect([])
     expect(probe).toHaveBeenCalledTimes(MACHINE_TOOLS.length * 2)
+    expect(readAccountModels).toHaveBeenCalledTimes(2)
   })
   it('reports registered warm checkouts, including dirty state and detached HEAD', async () => {
     const root = await mkdtemp(join(tmpdir(), '876-machine-checkout-'))

@@ -102,6 +102,8 @@ export type Wait = { code: ReasonCode; detail: string }
 export type ClaimDecision = {
   winnerId: string | null
   waits: Map<string, Wait>
+  /** Notes on a request that is not held: fair share and a full slot limit warn, never hold. */
+  warnings: Map<string, Wait[]>
 }
 
 export function decideClaim(input: {
@@ -112,24 +114,24 @@ export function decideClaim(input: {
 }): ClaimDecision {
   const { capacity, occupancy, now } = input
   const waits = new Map<string, Wait>()
+  const warnings = new Map<string, Wait[]>()
+  const warn = (id: string, wait: Wait) =>
+    warnings.set(id, [...(warnings.get(id) ?? []), wait])
   const ordered = [...input.waiting].sort(
     (a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id)
   )
 
-  // Fair share: only an orchestrator's oldest waiting request is queued.
+  // Fair share warns: every request of an orchestrator stays eligible.
   const queuedByOrchestrator = new Map<string, number>()
   const eligible: WaitingRequest[] = []
   for (const request of ordered) {
     const ahead = queuedByOrchestrator.get(request.orchestratorId) ?? 0
-    if (ahead > 0) {
-      queuedByOrchestrator.set(request.orchestratorId, ahead + 1)
-      waits.set(request.id, {
+    queuedByOrchestrator.set(request.orchestratorId, ahead + 1)
+    if (ahead > 0)
+      warn(request.id, {
         code: 'FAIR_SHARE',
         detail: `orchestrator already has ${ahead} queued request${ahead === 1 ? '' : 's'} on this machine (limit 1)`,
       })
-      continue
-    }
-    queuedByOrchestrator.set(request.orchestratorId, 1)
     if (request.gate) {
       waits.set(request.id, request.gate)
       continue
@@ -138,16 +140,16 @@ export function decideClaim(input: {
   }
 
   if (capacity.pressure >= MEMORY_PRESSURE_LIMIT) {
-    const detail = `memory pressure ${capacity.pressure}% (limit <${MEMORY_PRESSURE_LIMIT}%)`
+    const detail = `memory pressure ${capacity.pressure}% (launches pause at ${MEMORY_PRESSURE_LIMIT}% or higher)`
     for (const request of eligible)
       waits.set(request.id, { code: 'MEMORY_PRESSURE', detail })
-    return { winnerId: null, waits }
+    return { winnerId: null, waits, warnings }
   }
   if (occupancy.holding >= capacity.maxWorkers) {
+    // A full slot limit warns; memory still decides whether a worker starts.
     const detail = `${occupancy.holding} workers hold the machine's ${capacity.maxWorkers} slots`
     for (const request of eligible)
-      waits.set(request.id, { code: 'MACHINE_AT_CAPACITY', detail })
-    return { winnerId: null, waits }
+      warn(request.id, { code: 'MACHINE_AT_CAPACITY', detail })
   }
 
   const observedMb = Math.max(0, occupancy.observedMb ?? 0)
@@ -185,16 +187,13 @@ export function decideClaim(input: {
         barrier = request
       continue
     }
-    // Fits, but another request already won this call.
+    // Fits, but another request already won this call; it is claimed next round.
     waits.set(request.id, {
       code: 'MACHINE_AT_CAPACITY',
-      detail:
-        occupancy.holding + 1 >= capacity.maxWorkers
-          ? `${occupancy.holding + 1} workers hold the machine's ${capacity.maxWorkers} slots`
-          : 'another request was admitted first',
+      detail: 'another request was admitted first',
     })
   }
-  return { winnerId, waits }
+  return { winnerId, waits, warnings }
 }
 
 /** The request state a wait puts a request in: a gate on the work itself blocks it, a full machine only queues it. */

@@ -11,6 +11,7 @@ import {
   limitProvenanceSchema,
   limitStateSchema,
   usageLimitReadingSchema,
+  usageUnreadableReasonSchema,
 } from './usage-ledger.js'
 import {
   briefPhaseContextSchema,
@@ -7275,6 +7276,9 @@ export const limitSnapshotInputSchema = z.strictObject({
   confidence: limitConfidenceSchema.default('medium'),
   resetsAt: z.number().int().nullable(),
   observedAt: z.number().int(),
+  /** Marks this reading as the last good one before a failed read. */
+  unreadableReason: usageUnreadableReasonSchema.optional(),
+  unreadableAt: z.number().int().optional(),
 })
 export type LimitSnapshotInput = z.input<typeof limitSnapshotInputSchema>
 

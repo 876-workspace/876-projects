@@ -1,3 +1,4 @@
+import { usageWindowStatus } from '@876/projects/usage-ledger'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { usageSummaryQuerySchema, limitSnapshotInputSchema } from '@876/projects'
@@ -90,7 +91,10 @@ import {
   recordUsage,
   usageSummary,
 } from './delivery.usage.js'
-import { buildUsageAccountLimits } from './delivery.quota-windows.js'
+import {
+  buildFleetAccounts,
+  buildUsageAccountLimits,
+} from './delivery.quota-windows.js'
 
 const observation = {
   source: 'live-event' as const,
@@ -481,7 +485,10 @@ describe('recordLimitSnapshots', () => {
     })
     expect(m.snapshotUpdate).toHaveBeenCalledWith({
       where: expect.objectContaining({ id: 'lmtsnap_1' }),
-      data: { observedAt: 9n, observedOnMachineId: 'other' },
+      data: {
+        observedAt: 9n, observedOnMachineId: 'other', receivedAt: expect.any(BigInt),
+        unreadableReason: null, unreadableAt: null,
+      },
     })
     expect(m.recordReading).not.toHaveBeenCalled()
   })
@@ -501,7 +508,9 @@ describe('recordLimitSnapshots', () => {
   it('offers history a changed reading and finds an account-wide window by null, never any', async () => {
     m.snapshotFind.mockResolvedValueOnce(null)
     const { scopeModel: _omitted, ...withoutScope } = snapshot
-    await recordLimitSnapshots('org', { snapshots: [withoutScope] })
+    await recordLimitSnapshots('org', {
+      snapshots: [withoutScope as typeof snapshot],
+    })
     expect(m.snapshotFind).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({ scopeModel: null }),
@@ -511,6 +520,27 @@ describe('recordLimitSnapshots', () => {
       expect.objectContaining({ scopeModel: null, accountRef: snapshot.accountRef }),
       expect.objectContaining({ usedPercent: 10, observedAt: 5n })
     )
+  })
+
+  it('marks the stored reading unreadable without making it look newer', async () => {
+    m.snapshotFind.mockResolvedValueOnce({ id: 'lmtsnap_1', observedAt: 5n, cleared: false, unreadableAt: null })
+    await recordLimitSnapshots('org', {
+      snapshots: [{ ...snapshot, unreadableReason: 'auth-required', unreadableAt: 800 }],
+    })
+    expect(m.snapshotUpdate).toHaveBeenCalledExactlyOnceWith({
+      where: { id: 'lmtsnap_1', tenantId: 't1', observedAt: 5n },
+      data: { unreadableReason: 'auth-required', unreadableAt: 800n },
+    })
+    expect(m.recordReading).not.toHaveBeenCalled()
+  })
+
+  it('reports a window by when the provider produced it, whenever it was stored', () => {
+    const [account] = buildUsageAccountLimits({
+      accounts: [], now: 5000,
+      snapshots: [{ ...snapshot, observedAt: 5, receivedAt: 4999n }],
+    })
+    expect(account?.windows[0]).toMatchObject({ observedAt: 5, receivedAt: 4999 })
+    expect(usageWindowStatus(account!.windows[0]!, 5000).status).toBe('stale')
   })
 
   it('keeps a newer reading when an older one arrives', async () => {
@@ -610,6 +640,51 @@ describe('recordLimitSnapshots', () => {
         observedAtUpTo: 250n,
       })
     )
+  })
+})
+
+describe('buildFleetAccounts', () => {
+  const account = (accountRef: string, status: string) =>
+    ({
+      accountRef, status, label: accountRef, providerKey: 'google', kind: 'subscription', planLabel: 'Pro', displayName: 're…@example.com',
+      instances: [
+        { machineId: 'm1', harnessKey: 'agy', configLocation: '~/.gemini' },
+        { machineId: 'm2', harnessKey: 'agy', configLocation: '~/.gemini' },
+      ],
+    }) as never
+  const reading = (accountRef: string, observedAt: number) => ({
+    harnessKey: 'agy', accountRef, bucket: 'gemini', windowKind: 'weekly', windowMinutes: null,
+    scopeModel: null, usedPercent: 10, state: 'available', provenance: 'reported',
+    resetsAt: null, observedAt, observedOnMachineId: 'm1',
+  })
+  const params = {
+    accounts: [account('live', 'active'), account('lapsed', 'disabled')],
+    snapshots: [reading('lapsed', 200_000), reading('orphan-old', 100_000), reading('orphan-new', 199_000)],
+    suspendedRoutes: [],
+    now: 200_000,
+  }
+
+  it('leaves out disabled accounts and day-old readings with no account', () => {
+    const accounts = buildFleetAccounts(params)
+    expect(accounts.map((row) => row.accountRef)).toEqual(['live', 'orphan-new'])
+    expect(accounts[0]).toMatchObject({ machines: ['m1', 'm2'], displayName: 're…@example.com', planLabel: 'Pro' })
+    expect(accounts[0]?.installs).toHaveLength(2)
+  })
+
+  it('folds historical Argon snapshots into the Gemini window', () => {
+    const snapshots = [
+      { ...reading('live', 199_000), bucket: 'argon' },
+      reading('live', 199_001),
+    ]
+    const [account] = buildFleetAccounts({ ...params, snapshots })
+    expect(account?.windows).toHaveLength(1)
+    expect(account?.windows[0]).toMatchObject({ bucket: 'gemini', observedAt: 199_001 })
+  })
+
+  it('lists disabled accounts on request', () => {
+    expect(
+      buildFleetAccounts({ ...params, includeDisabled: true }).map((row) => [row.accountRef, row.status])
+    ).toContainEqual(['lapsed', 'disabled'])
   })
 })
 

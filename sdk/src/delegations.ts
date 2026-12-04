@@ -40,6 +40,7 @@ export type DelegationWorkState = z.infer<typeof delegationWorkStateSchema>
 export const delegationTargetSchema = z.strictObject({
   profile: z.string().trim().min(1).max(100).optional(),
   harness: z.string().trim().min(1).max(100).optional(),
+  account: z.string().trim().min(1).max(200).optional(),
   model: z.string().trim().min(1).max(200).optional(),
   effort: z.string().trim().min(1).max(50).optional(),
 })
@@ -94,6 +95,7 @@ export const delegationStatusSchema = z.object({
   status: delegationStatusValueSchema,
   workState: delegationWorkStateSchema,
   profile: z.string().optional(),
+  requestedAccount: z.string().optional(),
   harness: z.string().optional(),
   model: z.string().optional(),
   summary: z.string().optional(),
@@ -494,6 +496,11 @@ export function toDelegationStatus(
   const profile = resolveProfile(execution, resolvedBinding)
   const goal = resolveGoal(resolvedBinding)
   const after = resolveAfter(resolvedBinding)
+  const metadata = resolvedBinding?.metadata
+  const requestedAccount =
+    metadata && typeof metadata === 'object' && 'requestedAccount' in metadata
+      ? metadata.requestedAccount
+      : undefined
   const harness =
     resolvedBinding?.harness ??
     execution.harnessKey ??
@@ -551,6 +558,7 @@ export function toDelegationStatus(
     status,
     workState,
     ...(profile !== undefined ? { profile } : {}),
+    ...(typeof requestedAccount === 'string' ? { requestedAccount } : {}),
     ...(harness !== undefined ? { harness } : {}),
     ...(model !== undefined ? { model } : {}),
     ...(summary !== undefined ? { summary } : {}),

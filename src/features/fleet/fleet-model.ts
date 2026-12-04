@@ -5,6 +5,8 @@ import {
   type FleetStatus,
   type Machine,
   type UsageLimitReading,
+  usageWindowStatus,
+  type UsageUnreadableReason,
 } from '@876/projects/contracts'
 
 /** A reading older than this is no longer a fresh observation. */
@@ -139,6 +141,21 @@ export function bucketState(
   return { state: reading.state, inferred: false }
 }
 
+const UNREADABLE_LABEL: Record<UsageUnreadableReason, string> = {
+  'auth-required': 'sign-in required',
+  'rate-limited': 'rate limited',
+  'reader-failed': 'read failed',
+}
+
+/** `fresh`, `stale` or why the window can't be read, for the line under it. */
+export function windowStatusLabel(
+  reading: UsageLimitReading,
+  now: number
+): string {
+  const { status, reason } = usageWindowStatus(reading, now)
+  return reason ? `unreadable: ${UNREADABLE_LABEL[reason]}` : status
+}
+
 export type BucketView = {
   key: string
   bucket: string
@@ -152,6 +169,8 @@ export type BucketView = {
   provenance: string
   observedAt: number
   stale: boolean
+  /** `fresh`, `stale` or why the window can't be read. */
+  status: string
 }
 
 export function windowLabel(
@@ -191,6 +210,7 @@ export function bucketView(
     provenance: inferred ? 'inferred' : reading.provenance,
     observedAt: reading.observedAt,
     stale: now - reading.observedAt > STALE_READING_SECONDS,
+    status: windowStatusLabel(reading, now),
   }
 }
 

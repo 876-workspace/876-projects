@@ -38,7 +38,7 @@ describe('usage-readers', () => {
       .toEqual([
         expect.objectContaining({ bucket: 'claude', state: 'exhausted', usedPercent: 100 }),
         expect.objectContaining({ bucket: 'gemini', state: 'available', usedPercent: 50 }),
-        expect.objectContaining({ bucket: 'argon', state: 'available', usedPercent: 25 }),
+        expect.objectContaining({ bucket: 'gemini', state: 'available', usedPercent: 25 }),
       ])
   })
 

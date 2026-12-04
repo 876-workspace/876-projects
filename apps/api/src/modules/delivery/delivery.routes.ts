@@ -72,6 +72,11 @@ export function createDeliveryRouter(): Router {
     machineOperator,
     executionRequests.board
   )
+  router.get(
+    '/delivery/execution-requests/queue',
+    machineOperator,
+    executionRequests.queue
+  )
   router.post(
     '/delivery/execution-requests/:key/cancel',
     machineOperator,
@@ -119,6 +124,16 @@ export function createDeliveryRouter(): Router {
     '/delivery/accounts/:accountRef',
     machineOperator,
     accounts.updateAccount
+  )
+  router.put(
+    '/delivery/accounts/:accountRef/keep-alive',
+    machineOperator,
+    accounts.updateAccountKeepAlive
+  )
+  router.post(
+    '/delivery/accounts/:accountRef/claim',
+    machineOperator,
+    accounts.claimAccount
   )
   router.post(
     '/delivery/account-instances',

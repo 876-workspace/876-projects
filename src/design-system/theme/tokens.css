@@ -238,8 +238,11 @@
   --console-dock-active: color-mix(in oklab, var(--console-fg) 7%, transparent);
   --console-dock-active-fg: var(--console-accent-fg);
   --console-dock-badge: var(--console-pink);
-  --console-dock-bottom: calc(
-    var(--console-safe-bottom) + var(--console-dock-gap)
+  /* Sit on the home indicator area, not above it: the full inset plus a gap
+     floated the dock about 46px up in home-screen and full-screen views. */
+  --console-dock-bottom: max(
+    var(--console-dock-gap),
+    calc(var(--console-safe-bottom) - 12px)
   );
   --console-dock-clearance: calc(
     var(--console-dock-bottom) + var(--console-dock-height) + 16px

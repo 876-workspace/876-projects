@@ -12,12 +12,25 @@ import type {
   CompleteRunInput,
   AiObservationResolutionInput,
   AiModelObservation,
+  AccountKeepAliveResult,
+  KeepAliveSettings,
   DocsApplyPatchResult,
 } from '@876/projects/contracts'
 
 import { request } from './request.js'
 
 export const deliveryClient = {
+  readAccountKeepAlive(accountRef: string) {
+    return request<{ keepAlive: KeepAliveSettings }>(
+      `/api/delivery/accounts/${encodeURIComponent(accountRef)}/keep-alive`
+    )
+  },
+  updateAccountKeepAlive(accountRef: string, setting: KeepAliveSettings) {
+    return request<AccountKeepAliveResult>(
+      `/api/delivery/accounts/${encodeURIComponent(accountRef)}/keep-alive`,
+      { method: 'PUT', body: JSON.stringify(setting) }
+    )
+  },
   reviewDecision(
     decisionId: string,
     input: { status: 'accepted' | 'rejected'; note?: string }

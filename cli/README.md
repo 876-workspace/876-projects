@@ -99,6 +99,9 @@ the limit during admission and reports it in `eight76 daemon status`.
 Remove `maxWorkers` to restore the machine's default. Lowering the limit lets
 running workers finish and queues new launches until a slot is available.
 Managed launches from `eight76 run` and `eight76 delegate` share this limit.
+To opt in to reading non-token sign-in metadata, set `fleet.readSignInFiles`
+to `true` in the same file. Set `fleet.showAccountNames` to `true` as well to
+send masked account names to Fleet. Both settings default to false.
 For interactive work, the `eight76 run --attach` option starts a tmux session
 directly and registers it with the daemon for observation.
 Queued launches survive daemon restarts and can start when capacity and their

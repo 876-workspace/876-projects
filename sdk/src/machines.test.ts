@@ -70,6 +70,30 @@ it('dates each account quota reading, including low stale readings and exactly 1
   expect(multiBucket.text).toContain('85% left in gemini/five_hour')
 })
 
+it('explains entries that share a label and provider', () => {
+  const account: FleetAccount = {
+    accountRef: 'one', label: 'agy', providerKey: 'google', kind: 'subscription', status: 'active',
+    machines: [], tightestWindow: null, suspendedModels: [], nextAvailableAt: null, stale: true, windows: [],
+  }
+  const checkIn = quotaCheckIn(
+    [account, { ...account, accountRef: 'two' }, { ...account, accountRef: 'three', label: 'agy2' }],
+    1000
+  )
+  expect(checkIn.text.split('\n').slice(1)).toEqual([
+    'agy (2 installs not linked) · no reading',
+    'agy (2 installs not linked) · no reading',
+    'agy2 · no reading',
+  ])
+})
+
+it('marks a disabled account as paused', () => {
+  const account: FleetAccount = {
+    accountRef: 'one', label: 'agy', providerKey: 'google', kind: 'subscription', status: 'disabled',
+    machines: [], tightestWindow: null, suspendedModels: [], nextAvailableAt: null, stale: true, windows: [],
+  }
+  expect(quotaCheckIn([account], 1000).text).toContain('agy (paused) · no reading')
+})
+
 function buildSnapshot(
   overrides: Partial<MachineSnapshot> = {}
 ): MachineSnapshot {

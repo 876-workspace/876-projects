@@ -6,7 +6,11 @@ import {
   currentUsageReadings,
   formatLimitQuantity,
   formatResetDuration,
+  formatUsageWindowStatus,
+  USAGE_COLLECTION_INTERVAL_SECONDS,
   usageReadingAge,
+  usageWindowStatus,
+  type UsageUnreadableReason,
 } from '@876/projects/usage-ledger'
 
 import { expandConfigLocation, missingAccountConfig, resolveProfileAccount } from './accounts.js'
@@ -15,11 +19,16 @@ import { accountInstance } from './observer.js'
 import { readProfilesConfig, type LaunchProfileEntry } from './profiles.js'
 import { isLiveReading, mergeRows, rowKey, type LedgerRow } from './usage-ledger.js'
 import { readHarnessUsage, type UsageRead } from './usage-collector.js'
+import { discoveredInstalls, signInFiles, signInStamp } from './usage-installs.js'
 import type { UsageReaderDeps } from './usage-preflight.js'
 
-export const USAGE_REFRESH_MS = 5 * 60_000
-const REFRESH_SECONDS = USAGE_REFRESH_MS / 1000
-const MAX_BACKOFF_SECONDS = 60 * 60
+export const USAGE_REFRESH_MS = USAGE_COLLECTION_INTERVAL_SECONDS * 1000
+const REFRESH_SECONDS = USAGE_COLLECTION_INTERVAL_SECONDS
+const MAX_BACKOFF_SECONDS = 15 * 60
+const SIGN_IN_RETRY_SECONDS = 15 * 60
+/** How long after a reset time the provider is read again. */
+const RESET_READ_DELAY_SECONDS = 5
+const MIN_WAKE_MS = 5_000
 const READER_TIMEOUT_MS: Record<string, number> = {
   agy: 15_000, claude: 15_000, codex: 20_000, openrouter: 10_000,
 }
@@ -27,6 +36,12 @@ const nowSeconds = () => Math.floor(Date.now() / 1000)
 
 export function usageRefreshDelay(random = Math.random): number {
   return Math.round(USAGE_REFRESH_MS * (0.9 + random() * 0.2))
+}
+
+/** The next collection: the normal cadence, or sooner when a retry or reset falls due. */
+export function usageWakeDelay(nextReadAt: number | null, now: number, random = Math.random): number {
+  const delay = usageRefreshDelay(random)
+  return nextReadAt === null ? delay : Math.min(delay, Math.max(MIN_WAKE_MS, (nextReadAt - now) * 1000))
 }
 
 type Authentication = 'authenticated' | 'auth-required' | 'unknown'
@@ -39,10 +54,29 @@ type ReaderState = {
   health: Exclude<CollectorHealth, 'paused'>
   failures: number
   retryAt: number
+  attemptedAt: number
+  lastError: { reason: UsageUnreadableReason; at: number } | null
+  /** Watched while signed out; a change makes the account due at once. */
+  signIn: { files: string[]; stamp: string } | null
 }
 export type UsageReaderState = Map<string, ReaderState>
 
-function profileEnvironment(profile: LaunchProfileEntry, home: string): Record<string, string> {
+async function wakeOnSignIn(state: ReaderState): Promise<boolean> {
+  if (!state.signIn) return false
+  const stamp = await signInStamp(state.signIn.files)
+  if (stamp === state.signIn.stamp) return false
+  state.signIn.stamp = stamp
+  state.retryAt = 0
+  return true
+}
+
+/** Makes signed-out accounts whose sign-in file changed due; true when any did. */
+export async function wakeChangedSignIns(states: UsageReaderState): Promise<boolean> {
+  const woken = await Promise.all([...states.values()].map(wakeOnSignIn))
+  return woken.includes(true)
+}
+
+export function profileEnvironment(profile: LaunchProfileEntry, home: string): Record<string, string> {
   const env = { ...profile.env }
   env.HOME = expandConfigLocation(env.HOME?.trim() || home, home)
   if (profile.harness === 'claude') {
@@ -55,20 +89,32 @@ function profileEnvironment(profile: LaunchProfileEntry, home: string): Record<s
 }
 
 function readerState(previous: ReaderState | undefined, result: UsageRead, now: number): ReaderState {
+  const base = { attemptedAt: now, signIn: null }
+  const authentication = previous?.authentication ?? 'unknown'
+  const failures = (previous?.failures ?? 0) + 1
+  const backoff = now + Math.min(MAX_BACKOFF_SECONDS, REFRESH_SECONDS * failures)
   switch (result.status) {
-    case 'read': return { authentication: 'authenticated', health: 'healthy', failures: 0, retryAt: 0 }
-    case 'auth-required': return { authentication: 'auth-required', health: 'healthy', failures: 0, retryAt: Infinity }
-    case 'unsupported': return { authentication: 'unknown', health: 'unsupported', failures: 0, retryAt: Infinity }
-    case 'failed': {
-      const failures = (previous?.failures ?? 0) + 1
-      return {
-        authentication: previous?.authentication ?? 'unknown',
-        health: 'failing',
-        failures,
-        retryAt: now + Math.min(MAX_BACKOFF_SECONDS, REFRESH_SECONDS * 2 ** (failures - 1)),
-      }
+    case 'read': return { ...base, authentication: 'authenticated', health: 'healthy', failures: 0, retryAt: 0, lastError: null }
+    case 'auth-required': return {
+      ...base, authentication: 'auth-required', health: 'healthy', failures: 0,
+      retryAt: now + SIGN_IN_RETRY_SECONDS, lastError: { reason: 'auth-required', at: now },
+    }
+    case 'unsupported': return { ...base, authentication: 'unknown', health: 'unsupported', failures: 0, retryAt: Infinity, lastError: null }
+    case 'rate-limited': return {
+      ...base, authentication, health: 'failing', failures,
+      retryAt: result.retryAt ?? backoff, lastError: { reason: 'rate-limited', at: now },
+    }
+    case 'failed': return {
+      ...base, authentication, health: 'failing', failures,
+      retryAt: backoff, lastError: { reason: 'reader-failed', at: now },
     }
   }
+}
+
+/** A reset that passed since the last attempt is read without waiting out a failure. */
+function resetSinceAttempt(state: ReaderState, rows: readonly LedgerRow[], now: number): boolean {
+  return state.lastError?.reason === 'reader-failed' && rows.some((row) =>
+    row.resetsAt !== null && row.resetsAt > state.attemptedAt && row.resetsAt <= now)
 }
 
 function freshness(observedAt: number | null, now: number): Freshness {
@@ -91,13 +137,6 @@ function accountQuota(rows: readonly LedgerRow[], now: number): Quota {
     ? 'exhausted' : 'unknown'
 }
 
-function deferredBuckets(rows: readonly LedgerRow[], now: number): Set<string> {
-  return new Set(rows.filter((row) =>
-    row.scopeModel === null && row.state === 'exhausted' &&
-    row.resetsAt !== null && row.resetsAt > now + REFRESH_SECONDS
-  ).map((row) => row.bucket))
-}
-
 /** A complete read supersedes previous windows, including windows it no longer reports. */
 function reconcileUsage(previous: readonly LedgerRow[], result: UsageRead, now: number): LedgerRow[] {
   if (result.status !== 'read') return result.status === 'failed' ? result.rows ?? [] : []
@@ -107,10 +146,23 @@ function reconcileUsage(previous: readonly LedgerRow[], result: UsageRead, now: 
     ...result.rows,
     ...previous.filter((row) => !row.cleared && row.provenance !== 'manual' &&
       row.observedAt <= now && !returned.has(rowKey(row))
-    ).map((row): LedgerRow => ({
+    ).map(({ unreadableReason: _reason, unreadableAt: _at, receivedAt: _received, ...row }): LedgerRow => ({
       ...row, cleared: true, observedAt: now, used: null, limit: null, usedPercent: null, resetsAt: null,
     })),
   ]
+}
+
+/** The last good readings a failed read could not replace, marked with why. */
+function unreadableRows(
+  previous: readonly LedgerRow[],
+  next: readonly LedgerRow[],
+  error: ReaderState['lastError']
+): LedgerRow[] {
+  if (!error) return []
+  const replaced = new Set(next.map(rowKey))
+  return currentUsageReadings(previous)
+    .filter((row) => isLiveReading(row) && row.observedAt <= error.at && !replaced.has(rowKey(row)))
+    .map((row) => ({ ...row, unreadableReason: error.reason, unreadableAt: error.at }))
 }
 
 export async function collectUsageSnapshot(deps: UsageReaderDeps, options: {
@@ -124,6 +176,12 @@ export async function collectUsageSnapshot(deps: UsageReaderDeps, options: {
 } = {}) {
   const now = options.now ?? nowSeconds
   const profiles = options.profiles ?? (await readProfilesConfig(deps.host)).profiles
+  // Naming profiles reads only those; otherwise every install found here is read too.
+  const installs = options.profiles ? [] : await discoveredInstalls(deps.host)
+  const sources: [string | null, LaunchProfileEntry][] = [
+    ...Object.entries(profiles),
+    ...installs.map((profile): [null, LaunchProfileEntry] => [null, profile]),
+  ]
   const groups = new Map<string, {
     profiles: string[]
     profile: LaunchProfileEntry
@@ -133,19 +191,22 @@ export async function collectUsageSnapshot(deps: UsageReaderDeps, options: {
     configRequired: string | null
     canRead: boolean
   }>()
-  for (const [name, profile] of Object.entries(profiles)) {
+  for (const [name, profile] of sources) {
     const env = profileEnvironment(profile, deps.host.homeDir)
     const configRequired = await missingAccountConfig(deps.host, profile)
     const resolved = await resolveProfileAccount(deps.host, { ...profile, env }, { readOnly: true })
     const location = accountInstance(profile.harness, env, deps.host.homeDir)
     const key = JSON.stringify([profile.harness, resolved.accountRef,
       resolved.confidence === 'low' ? location : null])
+    if (name === null && [...groups.values()].some((entry) =>
+      entry.profile.harness === profile.harness && entry.location === location)) continue
     const existing = groups.get(key)
     const canRead = !configRequired && (profile.runtime !== 't3' ||
       Boolean(resolved.instance?.t3InstanceId && deps.t3Source))
-    const entry = { profiles: [...existing?.profiles ?? [], name], profile, resolved, env, location, configRequired, canRead }
+    const names = name === null ? [] : [name]
+    const entry = { profiles: [...existing?.profiles ?? [], ...names], profile, resolved, env, location, configRequired, canRead }
     if (!existing || (!existing.canRead && canRead)) groups.set(key, entry)
-    else existing.profiles.push(name)
+    else existing.profiles.push(...names)
   }
 
   const read = deps.reader ?? readHarnessUsage
@@ -157,6 +218,8 @@ export async function collectUsageSnapshot(deps: UsageReaderDeps, options: {
       options.signal
     ).catch(() => null)
   const readings: LedgerRow[] = []
+  const marks: LedgerRow[] = []
+  const wakeTimes: number[] = []
   const accounts = []
   const dir = options.runtimeDir ?? daemonPaths(deps.host.homeDir, process.env).dir
   const lock = join(dir, 'usage-reader.lock')
@@ -172,18 +235,19 @@ export async function collectUsageSnapshot(deps: UsageReaderDeps, options: {
       let state = options.readerState?.get(key)
       let status: UsageRead['status'] | 'paused' = 'paused'
       let next: LedgerRow[] = []
+      let marked: LedgerRow[] = []
       let verifiedEmptyAt: number | null = null
       const disabled = resolved.account?.status === 'disabled'
       const current = currentUsageReadings(previous).filter(isLiveReading)
-      const deferred = options.readerState || options.reuseFresh ? deferredBuckets(current, startedAt) : new Set<string>()
-      const hasDueBucket = !current.length || current.some((row) =>
-        !deferred.has(row.bucket) &&
-        (!options.reuseFresh || freshness(row.observedAt, startedAt) !== 'fresh' || quotaOf(row, startedAt) === 'unknown')
-      )
+      // A spent window is read like any other: the provider may reopen it early.
+      const hasDueBucket = !current.length || !options.reuseFresh || current.some((row) =>
+        freshness(row.observedAt, startedAt) !== 'fresh' || quotaOf(row, startedAt) === 'unknown')
       // Another machine holds this account's lease: it reads, this one does not.
       const heldElsewhere = leased !== null && !leased.has(resolved.accountRef)
       const paused = !locked || options.signal?.aborted || configRequired || disabled || !hasDueBucket || heldElsewhere
-      if (!paused && (state?.retryAt ?? 0) <= startedAt) {
+      if (state) await wakeOnSignIn(state)
+      const due = !state || state.retryAt <= startedAt || resetSinceAttempt(state, current, startedAt)
+      if (!paused && due) {
         const timeoutMs = READER_TIMEOUT_MS[profile.harness] ?? 15_000
         const deadline = AbortSignal.timeout(timeoutMs)
         const signal = options.signal ? AbortSignal.any([options.signal, deadline]) : deadline
@@ -197,28 +261,33 @@ export async function collectUsageSnapshot(deps: UsageReaderDeps, options: {
             }, { ...deps, now: startedAt, timeoutMs, signal }).catch(() => ({ status: 'failed' as const }))
         if (!options.signal?.aborted) {
           status = result.status
-          state = readerState(state, result, now())
+          state = readerState(state, result, startedAt)
+          if (result.status === 'auth-required') {
+            // Stamped after the read, so a file the reader rewrote does not wake it.
+            const files = signInFiles(profile.harness, env)
+            state.signIn = { files, stamp: await signInStamp(files) }
+          }
           options.readerState?.set(key, state)
           if (result.status === 'read' && result.complete !== false && result.rows.length === 0)
             verifiedEmptyAt = startedAt
           next = reconcileUsage(previous, result, startedAt)
-          // Status commands return the whole account. Keep held buckets' last
-          // observation unless a complete response drops a window entirely.
-          const known = new Set(previous.filter((row) => !row.cleared).map(rowKey))
-          next = next.filter((row) =>
-            row.cleared || !deferred.has(row.bucket) || !known.has(rowKey(row))
-          )
+          marked = unreadableRows(previous, next, state.lastError)
           readings.push(...next)
+          marks.push(...marked)
         }
       }
       const observedAt = now()
-      const merged = mergeRows(previous, next).filter((row) => row.provenance !== 'probed')
+      if (state && state.retryAt > observedAt && Number.isFinite(state.retryAt)) wakeTimes.push(state.retryAt)
+      const merged = mergeRows(previous, next, marked).filter((row) => row.provenance !== 'probed')
       const rows = currentUsageReadings(merged).filter((row) => row.windowKind !== 'successful_turn')
       const windows = rows.map((row) => {
         const needsVerification = row.resetsAt !== null && row.resetsAt <= observedAt
+        if (!disabled && row.resetsAt !== null && row.resetsAt > observedAt)
+          wakeTimes.push(row.resetsAt + RESET_READ_DELAY_SECONDS)
         return {
           ...row, ...usageReadingAge(row.observedAt, observedAt),
           freshness: freshness(row.observedAt, observedAt), quota: quotaOf(row, observedAt),
+          ...usageWindowStatus(row, observedAt),
           state: needsVerification ? 'needs-verification' as const : row.state,
         }
       })
@@ -229,18 +298,21 @@ export async function collectUsageSnapshot(deps: UsageReaderDeps, options: {
         account: resolved.label, accountRef: resolved.accountRef, harness: profile.harness,
         profiles: entry.profiles, status, configRequired, observedAt: latest,
         authentication: state?.authentication ?? 'unknown' as const,
+        lastError: state?.lastError ?? null,
         collectorHealth: health, freshness: freshness(latest, observedAt), quota: accountQuota(rows, observedAt),
         ageSeconds: latest === null ? null : usageReadingAge(latest, observedAt).ageSeconds,
         stale: latest === null ? null : usageReadingAge(latest, observedAt).stale,
         windows,
       })
     }
-    if (locked && options.record && !options.signal?.aborted) await deps.ledger.record(readings)
+    if (locked && options.record && !options.signal?.aborted) await deps.ledger.record([...readings, ...marks])
   } finally {
     if (locked) await rm(lock, { force: true })
   }
   return {
     readings,
+    /** The earliest retry or reset worth waking for, or null. */
+    nextReadAt: wakeTimes.length ? Math.min(...wakeTimes) : null,
     snapshot: { generatedAt: new Date(now() * 1000).toISOString(), accounts },
   }
 }
@@ -249,14 +321,14 @@ export function formatUsageSnapshot(snapshot: Awaited<ReturnType<typeof collectU
   return [
     `Quota snapshot ${snapshot.generatedAt}`,
     ...snapshot.accounts.flatMap((account) => [
-      `${account.account} (${account.harness}) [${account.profiles.join(', ')}] · auth ${account.authentication} · quota ${account.quota} · ${account.freshness} · collector ${account.collectorHealth}${account.configRequired ? ` · set ${account.configRequired}` : ''}`,
+      `${account.account} (${account.harness}) [${account.profiles.join(', ') || 'no launch profile'}] · auth ${account.authentication} · quota ${account.quota} · ${account.freshness} · collector ${account.collectorHealth}${account.lastError ? ` · last error ${account.lastError.reason}` : ''}${account.configRequired ? ` · set ${account.configRequired}` : ''}`,
       ...account.windows.map((window) => {
         const reading = window.state === 'needs-verification'
           ? 'needs verification'
           : `${formatLimitQuantity(window)} · ${window.quota}`
-        return `  ${window.bucket}/${window.windowKind}: ${reading} · ${new Date(window.observedAt * 1000).toISOString()} (${formatResetDuration(window.ageSeconds)} ago, ${window.freshness})`
+        return `  ${window.bucket}/${window.windowKind}: ${reading} · ${new Date(window.observedAt * 1000).toISOString()} (${formatResetDuration(window.ageSeconds)} ago, ${formatUsageWindowStatus(window, window.observedAt + window.ageSeconds)})`
       }),
     ]),
-    ...(snapshot.accounts.length ? [] : ['No launch profiles configured.']),
+    ...(snapshot.accounts.length ? [] : ['No accounts found.']),
   ].join('\n')
 }

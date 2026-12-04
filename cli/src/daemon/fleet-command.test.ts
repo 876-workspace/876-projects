@@ -206,7 +206,8 @@ describe('eight76 fleet status', () => {
       }
     )
     expect(code).toBe(0)
-    expect(call).not.toHaveBeenCalled()
+    expect(call).toHaveBeenCalledTimes(1)
+    expect(call).toHaveBeenCalledWith("sweep", {}, 2000)
     expect(logs.join('\n')).toContain('Machines: none enrolled')
   })
 
@@ -229,5 +230,51 @@ describe('eight76 fleet status', () => {
     expect(code).toBe(0)
     expect(logs[0]).toContain('server is unreachable')
     expect(logs[1]).toContain('worker-2: workers 1 of 2')
+  })
+})
+
+describe('board refresh', () => {
+  const run = async (call: () => Promise<unknown>, order: string[]) => {
+    const logs: string[] = []
+    const code = await commandFleet(
+      '/home/u',
+      { log: (message) => logs.push(message) },
+      ['board', '--json'],
+      {
+        client: {
+          call: async (method: string) => {
+            order.push(method)
+            return call()
+          },
+        } as unknown as DaemonClient,
+        resolveApi: async () =>
+          ({
+            executionBoard: async () => {
+              order.push('board')
+              return { machines: [], claims: [] }
+            },
+          }) as unknown as DaemonApi,
+        local: async () => ({ id: 'machine-self', label: 'worker-2' }),
+      }
+    )
+    return { code, logs }
+  }
+
+  it('asks the daemon to sweep before reading the board', async () => {
+    const order: string[] = []
+    const { code, logs } = await run(async () => ({ swept: true }), order)
+    expect(code).toBe(0)
+    expect(order).toEqual(['sweep', 'board'])
+    expect(logs).not.toContain('Local daemon not running; board may be stale.')
+  })
+
+  it('notes a stopped daemon and still prints the board', async () => {
+    const order: string[] = []
+    const { code, logs } = await run(async () => {
+      throw new Error('ECONNREFUSED')
+    }, order)
+    expect(code).toBe(0)
+    expect(logs[0]).toBe('Local daemon not running; board may be stale.')
+    expect(order).toEqual(['sweep', 'board'])
   })
 })

@@ -11,6 +11,7 @@ import {
   createBucketMap,
   type BucketMap,
 } from './buckets.js'
+import { parseQuotaReset } from './quota.js'
 import { parseHarnessEnd } from './quota-parsers.js'
 import {
   normalizeLedgerRow,
@@ -32,7 +33,7 @@ export type RunResult = {
 }
 export type RunCommand = (
   command: string[],
-  options: { env: Record<string, string>; timeoutMs: number; stdin?: string; signal?: AbortSignal }
+  options: { env: Record<string, string>; timeoutMs: number; stdin?: string; signal?: AbortSignal; cwd?: string }
 ) => Promise<RunResult>
 
 type CommandOptions = Parameters<RunCommand>[1]
@@ -47,7 +48,7 @@ async function readTail(file: FileHandle, limit: number): Promise<string> {
 async function runStatusCommand(
   host: HostEnvironment,
   command: string[],
-  { signal, timeoutMs }: CommandOptions,
+  { signal, timeoutMs, cwd }: CommandOptions,
   env: NodeJS.ProcessEnv,
 ): Promise<RunResult> {
   const runtime = daemonPaths(host.homeDir, process.env).dir
@@ -66,7 +67,7 @@ async function runStatusCommand(
         if (!stop.aborted) {
           exitCode = await new Promise<number | null>((resolve) => {
             const child = spawn(command[0]!, command.slice(1), {
-              env, signal: stop, killSignal: 'SIGKILL',
+              env, signal: stop, killSignal: 'SIGKILL', cwd,
               stdio: ['ignore', stdout.fd, stderr.fd],
             })
             child.on('error', () => {}) // close follows an abort or failed spawn
@@ -196,14 +197,31 @@ export type UsageSubject = {
   confidence?: LimitConfidence
 }
 
-const binaryOf = (harness: string): string =>
+export const binaryOf = (harness: string): string =>
   (HARNESS_LAUNCH_PROFILES as Record<string, { binaries: string[] }>)[harness]
     ?.binaries[0] ?? harness
 
 export type UsageRead =
   | { status: 'read'; rows: LedgerRow[]; complete?: false }
   | { status: 'auth-required' | 'unsupported' }
+  /** The provider limited the read itself; `retryAt` is the time it gave. */
+  | { status: 'rate-limited'; retryAt: number | null }
   | { status: 'failed'; rows?: LedgerRow[] }
+
+const READ_LIMITED_RE =
+  /too many requests|rate[ _-]?limit(?:ed|[ _-]exceeded|[ _-]error)|\b(?:HTTP|status)(?: status)?(?: code)?:?\s*429\b/i
+/** A spent quota is a reading, not a limit on reading it. */
+const QUOTA_SPENT_RE = /quota|usage[ _-]limit|hit your|RESOURCE_EXHAUSTED/i
+
+/** When a `Retry-After` value or a rate-limit message says to read again. */
+function readRetryAt(text: string, now: number): number | null {
+  const seconds = /^\s*(\d+)\s*$/.exec(text) ??
+    /retry-after["']?\s*[:=]\s*["']?(\d+)\b/i.exec(text)
+  if (seconds) return now + Number(seconds[1])
+  const date = Date.parse(text)
+  if (Number.isFinite(date)) return Math.floor(date / 1000)
+  return parseQuotaReset(text, now)
+}
 
 const read = (rows: LedgerRow[]): UsageRead => ({ status: 'read', rows })
 const failed = { status: 'failed' } as const
@@ -242,6 +260,9 @@ export async function readHarnessUsage(
       buckets: deps.buckets,
     })
     if (parsed.class === 'auth') return { status: 'auth-required' }
+    const output = `${result.stdout}\n${result.stderr}`
+    if (READ_LIMITED_RE.test(output) && !QUOTA_SPENT_RE.test(output))
+      return { status: 'rate-limited', retryAt: readRetryAt(output, deps.now) }
     if (parsed.class !== 'quota') return failed
     return { status: 'failed', rows: [
       normalizeLedgerRow({
@@ -266,6 +287,7 @@ export async function readHarnessUsage(
   ) {
     const fetcher = deps.fetch ?? fetch
     let authRequired = false
+    let limited: { retryAt: number | null } | null = null
     const env = { ...process.env, ...subject.env }
     if (subject.harness === 'openrouter' && subject.apiKeyEnv && !env[subject.apiKeyEnv])
       return { status: 'auth-required' }
@@ -285,11 +307,19 @@ export async function readHarnessUsage(
           ? AbortSignal.any([deps.signal, init.signal]) : deps.signal ?? init?.signal
         const response = await fetcher(url, { ...init, signal })
         if (response.status === 401) authRequired = true
+        if (response.status === 429) {
+          const header = response.headers.get('retry-after')
+          limited = { retryAt: header ? readRetryAt(header, deps.now) : null }
+        }
         return response
       },
     })
     if (deps.signal?.aborted) return failed
-    if (!optional.length) return authRequired ? { status: 'auth-required' } : failed
+    if (!optional.length) {
+      if (authRequired) return { status: 'auth-required' }
+      const rateLimit = limited as { retryAt: number | null } | null
+      return rateLimit ? { status: 'rate-limited', ...rateLimit } : failed
+    }
     // Independent endpoints and T3 observations can return partial results.
     return {
       status: 'read',

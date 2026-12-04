@@ -177,8 +177,8 @@ describe('runPreflight', () => {
 
   it('fails with access-unsupported when trusted access is requested for unsupported harness', async () => {
     const profile: LaunchProfileEntry = {
-      harness: 'agy',
-      model: 'gemini-3.8-flash-high',
+      harness: 'aider',
+      model: 'test-model',
       access: 'trusted',
     }
     const result = await runPreflight({
@@ -194,7 +194,7 @@ describe('runPreflight', () => {
     expect(result.ok).toBe(false)
     expect(result.code).toBe('access-unsupported')
     expect(result.message).toBe(
-      'Profile fast-trusted needs trusted access, which agy cannot provide here (agy cannot represent trusted access). Choose another profile or access mode.'
+      'Profile fast-trusted needs trusted access, which aider cannot provide here (aider cannot represent trusted access). Choose another profile or access mode.'
     )
   })
 
@@ -1150,8 +1150,8 @@ describe('runPreflight', () => {
         target: { profile: 'agy_trusted' },
         profiles: {
           agy_trusted: {
-            harness: 'agy',
-            model: 'gemini-4-argon-high',
+            harness: 'cursor',
+            model: 'auto',
             access: 'trusted',
           },
         },

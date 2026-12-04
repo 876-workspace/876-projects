@@ -1,4 +1,7 @@
-import type { ExecutionRequest, Machine } from '@876/projects/contracts'
+import type {
+  ExecutionBoardRequest as ExecutionRequest,
+  Machine,
+} from '@876/projects/contracts'
 import { FleetBadge } from './fleet-badge'
 import { formatMb } from './fleet-model'
 import { formatAge, REQUEST_STATE_LABEL } from './fleet-view-model'

@@ -366,7 +366,14 @@ describe('resolveParentSessionExecution (PROJ-210)', () => {
   })
 
   it('finds the live session for a ref anywhere in a session tree', () => {
-    const tree = [
+    type Node = {
+      id: string
+      nativeRef: string
+      state: string
+      endedAt: unknown
+      children?: Node[]
+    }
+    const tree: Node[] = [
       {
         id: 'root',
         nativeRef: 'codex:x',

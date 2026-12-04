@@ -96,6 +96,12 @@ export function formatExecutionBoard(board: ExecutionBoard): string {
   if (board.machines.length === 0) return 'No machines.'
   const lines: string[] = []
   for (const machine of board.machines) {
+    if (machine.private) {
+      lines.push(
+        `${machine.label} ${machine.machineId} (${machine.online ? 'online' : 'offline'}): ${machine.runningCount ?? 0} running`
+      )
+      continue
+    }
     const orchestrators = machine.orchestrators ?? []
     const observed = machine.observedProcesses ?? []
     const running = machine.requests.filter((request) =>
@@ -114,16 +120,26 @@ export function formatExecutionBoard(board: ExecutionBoard): string {
       observed.length > 0
         ? `, ${observed.length} observed${observedMemoryMb > 0 ? ` (${observedMemoryMb} MB)` : ''}`
         : ''
+    const capacity = [
+      machine.freeMemoryMb != null ? `${machine.freeMemoryMb} MB free` : null,
+      machine.slotsFree != null
+        ? `${machine.slotsFree} slot${machine.slotsFree === 1 ? '' : 's'} free`
+        : null,
+      machine.acceptingWork === false ? 'not accepting work' : null,
+    ]
+      .filter(Boolean)
+      .join(', ')
     lines.push(
-      `${machine.label} (${machine.online ? 'online' : 'offline'}): ${running} running, ${waiting} waiting${orchSummary}${observedSummary}`
+      `${machine.label} (${machine.online ? 'online' : 'offline'}): ${capacity ? `${capacity}, ` : ''}${running} running, ${waiting} waiting${orchSummary}${observedSummary}`
     )
     for (const orch of orchestrators) {
       const workers = `${orch.runningWorkers} running worker${orch.runningWorkers === 1 ? '' : 's'}`
       const harness = orch.harness ? `  [${orch.harness}]` : ''
       const issueLabel = (orch.issueIdentifier ?? 'no Issue yet').padEnd(10)
       const mem = orch.memoryMb != null ? `  ${orch.memoryMb} MB` : ''
+      const owner = orch.ownerName ? `  ${orch.ownerName}` : ''
       lines.push(
-        `  orchestrator ${issueLabel} ${orch.executionId} ${formatAge(orch.ageSeconds)}  ${workers}${harness}${mem}`
+        `  orchestrator ${issueLabel} ${orch.executionId} ${formatAge(orch.ageSeconds)}  ${workers}${harness}${mem}${owner}`
       )
     }
     for (const request of machine.requests) {
@@ -131,8 +147,9 @@ export function formatExecutionBoard(board: ExecutionBoard): string {
         ? `  ${request.reasonCode}${request.reasonDetail ? `: ${request.reasonDetail}` : ''}`
         : ''
       const issueLabel = (request.issueIdentifier ?? 'no Issue yet').padEnd(10)
+      const owner = request.ownerName ? `  ${request.ownerName}` : ''
       lines.push(
-        `  ${request.state.padEnd(10)} ${issueLabel} ${request.orchestratorId} ${formatAge(request.ageSeconds)}${reason}`
+        `  ${request.state.padEnd(10)} ${issueLabel} ${request.orchestratorId} ${formatAge(request.ageSeconds)}${reason}${owner}`
       )
     }
     for (const proc of observed) {
@@ -144,6 +161,12 @@ export function formatExecutionBoard(board: ExecutionBoard): string {
         `  observed   ${proc.harness.padEnd(10)} pid ${proc.pid}${mem}${age}${cwd}`
       )
     }
+  }
+  for (const claim of board.claims ?? []) {
+    const holder = claim.ownerName ?? claim.ownerUserId ?? 'unknown'
+    lines.push(
+      `claim ${(claim.issueIdentifier ?? 'no Issue yet').padEnd(10)} ${claim.executionId}  ${holder}`
+    )
   }
   return lines.join('\n')
 }
@@ -175,12 +198,23 @@ export async function commandFleet(
   }
   const [action, ...rest] = args
 
+  // Ask the local daemon to check its processes first, so a dead worker is not
+  // shown as running. A daemon that is down or slow only costs a note.
+  const refreshFromDaemon = async () => {
+    try {
+      await client().call('sweep', {}, 2000)
+    } catch {
+      out.log('Local daemon not running; board may be stale.')
+    }
+  }
+
   if (action === 'status') {
     if (rest.some((flag) => flag !== '--local' && flag !== '--json')) {
       out.log(USAGE)
       return 1
     }
     if (!rest.includes('--local')) {
+      await refreshFromDaemon()
       const fleet = await (dependencies.readFleet ?? readServerFleet)(homeDir)
       if (fleet) {
         out.log(
@@ -293,6 +327,7 @@ export async function commandFleet(
   }
 
   if (action === 'board') {
+    await refreshFromDaemon()
     const api = await resolveApi(homeDir)
     const board = (await api?.executionBoard?.()) ?? null
     if (!board) {
@@ -304,6 +339,7 @@ export async function commandFleet(
     const self = rest.includes('--local') ? await local() : null
     const shown: ExecutionBoard = self
       ? {
+          ...board,
           machines: board.machines.filter(
             (machine) =>
               machine.machineId === self.id || machine.label === self.label
@@ -312,7 +348,7 @@ export async function commandFleet(
       : board
     out.log(
       rest.includes('--json')
-        ? JSON.stringify(shown, null, 2)
+        ? JSON.stringify(shown)
         : formatExecutionBoard(shown)
     )
     return 0

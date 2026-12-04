@@ -7,6 +7,12 @@ import {
 } from '@876/projects/agent-session-state'
 import { CANONICAL_PROJECTS_MCP } from './canonical.js'
 import { withPhaseDeadline } from './daemon/phase-deadline.js'
+import {
+  confirmLaunch,
+  DEFAULT_CONFIRM_TIMEOUT_MS,
+  type LaunchConfirmation,
+} from './daemon/launch-confirmation.js'
+import { parseWaitDurationMs } from './daemon/wait-health.js'
 import { inspectMcpBuildCurrency } from './api-version.js'
 import { findStaleMcpServers, formatStaleMcpServers } from './mcp-processes.js'
 import {
@@ -21,6 +27,7 @@ import {
   type McpLoadAccount,
 } from './integration/mcp-loading.js'
 import type { HarnessDetection, HarnessId, HarnessMcpState } from './harness.js'
+import { launchHarnessId } from './harness.js'
 import { readCredentials } from './integration/credentials.js'
 import {
   syncAllHarnesses,
@@ -86,7 +93,11 @@ import {
   defaultWorkerCap,
   readCapacity,
 } from './daemon/queue.js'
-import { commandRun } from './daemon/run-command.js'
+import {
+  commandRun,
+  type DelegateParentSource,
+  startCallingSession,
+} from './daemon/run-command.js'
 import { describeApiError } from './api-error.js'
 import { claimContext, claimRefusalLine } from './claim-context.js'
 import { commandClaim, commandWaitIssue } from './claim-command.js'
@@ -493,7 +504,9 @@ function usage(out: CliOutput): number {
     '       eight76 heavy [--class check|test|build|deploy|migrate] [--memory <size>] [--key <key>] [--max-wait 20m] [--lock <scope>] [--on <machine>] [--commit <sha>] [--verify <name> [--kind <kind>] [--level <level>]] -- command…'
   )
   out.log('       eight76 heavy queue [--json]')
-  out.log('       eight76 wait <executionId> | --any | --issue <key> | --fleet [--on claim|execution|account|machine] [--timeout <ms>] [--inactivity-timeout <ms>] [--json]')
+  out.log(
+    '       eight76 wait <executionId> | --any | --issue <key> | --fleet [--on claim|execution|account|machine] [--timeout <ms>] [--inactivity-timeout <ms>] [--json]'
+  )
   out.log(
     '       eight76 claim --fingerprint-from <command|test id|error text> --title <text> --finding <owned-defect|operational|unverified> [--scope <glob>…] [--evidence <text>] [--project <key>] [--join] [--json]'
   )
@@ -503,11 +516,13 @@ function usage(out: CliOutput): number {
   out.log('       eight76 profiles <list|add|remove|check>')
   out.log('       eight76 accounts <list|add|map|detect|set-window>')
   out.log(
+    '       eight76 accounts keepalive <account> [--enable|--disable] [--policy after-reset|schedule|before-work] [--model <m>] [--effort <e>] [--at HH:MM ...] [--json]'
+  )
+  out.log('       eight76 keepalive status [--json]')
+  out.log(
     '       eight76 t3 connect --url <environment url> --pairing-code <code>'
   )
-  out.log(
-    '       eight76 delegate --task <text>|--brief <id> [--issue <key>] [--parent <id>] [--machine <label|id>] [--dry-run] [--role <role>] [--grant <cap,cap>] [--profile|--harness --model --effort] [--cwd] [--worktree] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--join] [--max-runtime <ms>] [--max-wait <duration>] [--wait [--timeout <ms>]] [--install] [--json]'
-  )
+  out.log(`       ${DELEGATE_USAGE}`)
   out.log(
     '       eight76 run <profile>|--harness <h> --model <m> --name <name> [--title <text>] [--cwd <dir>] [--brief <id>] [--issue <key>] [--allow-open-decisions] [--join] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--json] -- [prompt args]'
   )
@@ -881,7 +896,7 @@ export async function commandProfiles(
 }
 
 const DELEGATE_USAGE =
-  'Usage: eight76 delegate --task <text>|--brief <id> [--issue <key>] [--parent <id>] [--machine <label|id>] [--dry-run] [--role <role>] [--grant <cap,cap>] [--profile|--harness --model --effort] [--cwd] [--worktree] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--join] [--max-runtime <ms>] [--max-wait <duration>] [--wait [--timeout <ms>]] [--install] [--json]'
+  'eight76 delegate [<harness>] --task <text>|--brief <id> [--issue <key>] [--parent <id>] [--machine <label|id>] [--dry-run] [--role <role>] [--grant <cap,cap>] [--profile <name>|--harness <harness>] [--model <model>] [--effort <effort>] [--account <name>] [--cwd] [--worktree] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--join] [--max-runtime <ms>] [--max-wait <duration>] [--confirm-timeout <duration>] [--wait [--timeout <ms>]] [--install] [--json]'
 
 const REMOTE_DISPATCH_WAIT_MS = 15_000
 const REMOTE_POLL_DELAYS_MS = [25, 100, 250] as const
@@ -897,6 +912,7 @@ type ParsedDelegateArgs = {
   grants?: string[]
   profile?: string
   harness?: string
+  account?: string
   model?: string
   effort?: string
   cwd: string
@@ -912,6 +928,7 @@ type ParsedDelegateArgs = {
   maxWaitMs?: number
   timeoutMs: number
   inactivityRaw?: string
+  confirmTimeoutMs: number
   install: boolean
   json: boolean
   dryRun: boolean
@@ -937,6 +954,7 @@ function parseDelegateArgs(
         join: false,
         wait: false,
         timeoutMs: 600000,
+        confirmTimeoutMs: DEFAULT_CONFIRM_TIMEOUT_MS,
         install: false,
         json,
         dryRun: false,
@@ -953,6 +971,7 @@ function parseDelegateArgs(
   let grants: string[] | undefined
   let profile: string | undefined
   let harness: string | undefined
+  let account: string | undefined
   let model: string | undefined
   let effort: string | undefined
   let cwd = process.cwd()
@@ -968,6 +987,7 @@ function parseDelegateArgs(
   let maxWaitMs: number | undefined
   let timeoutMs = 600000
   let inactivityRaw: string | undefined
+  let confirmTimeoutMs = DEFAULT_CONFIRM_TIMEOUT_MS
   let install = false
   let dryRun = false
 
@@ -980,7 +1000,9 @@ function parseDelegateArgs(
     return next
   }
 
-  for (let i = 0; i < args.length; i++) {
+  const positionalHarness = launchHarnessId(args[0] ?? '')
+  harness = positionalHarness
+  for (let i = positionalHarness ? 1 : 0; i < args.length; i++) {
     const arg = args[i]!
     switch (arg) {
       case '--task': {
@@ -1053,7 +1075,16 @@ function parseDelegateArgs(
       case '--harness': {
         const value = takeValue(i)
         if (!value) return fail('--harness needs a value.')
-        harness = value
+        harness = launchHarnessId(value) ?? value
+        if (positionalHarness && harness !== positionalHarness)
+          return fail(`Unknown option for delegate: --harness ${value}.`)
+        i++
+        break
+      }
+      case '--account': {
+        const value = takeValue(i)?.trim()
+        if (!value) return fail('--account needs a value.')
+        account = value
         i++
         break
       }
@@ -1139,6 +1170,17 @@ function parseDelegateArgs(
         i++
         break
       }
+      case '--confirm-timeout': {
+        const value = takeValue(i)
+        const parsed = value ? parseWaitDurationMs(value) : null
+        if (!value || parsed === null)
+          return fail(
+            '--confirm-timeout needs a duration such as 30s or 2m, or 0 to turn the check off.'
+          )
+        confirmTimeoutMs = parsed
+        i++
+        break
+      }
       case '--worktree':
         worktree = true
         break
@@ -1164,8 +1206,8 @@ function parseDelegateArgs(
     }
   }
 
-  if (!task && !brief) {
-    return fail(DELEGATE_USAGE)
+  if ((!task && !brief) || (account && !harness && !profile)) {
+    return fail(`Usage: ${DELEGATE_USAGE}`)
   }
 
   return {
@@ -1180,6 +1222,7 @@ function parseDelegateArgs(
       grants,
       profile,
       harness,
+      account,
       model,
       effort,
       cwd,
@@ -1195,6 +1238,7 @@ function parseDelegateArgs(
       maxWaitMs,
       timeoutMs,
       inactivityRaw,
+      confirmTimeoutMs,
       install,
       json,
       dryRun,
@@ -1319,7 +1363,7 @@ async function commandDelegateInner(
     return failDelegate(out, parsedArgs.json, parsedArgs.error, parsedArgs.code)
   }
   if (parsedArgs.value.help) {
-    out.log(DELEGATE_USAGE)
+    out.log(`Usage: ${DELEGATE_USAGE}`)
     return 0
   }
   const {
@@ -1332,6 +1376,7 @@ async function commandDelegateInner(
     grants,
     profile,
     harness,
+    account,
     model,
     effort,
     cwd,
@@ -1347,6 +1392,7 @@ async function commandDelegateInner(
     maxWaitMs,
     timeoutMs,
     inactivityRaw,
+    confirmTimeoutMs,
     install,
     json,
     dryRun,
@@ -1364,15 +1410,40 @@ async function commandDelegateInner(
     )
   }
 
-  let parentExecutionId = await withPhaseDeadline(
-    'finding the calling execution',
-    () => resolveCallingExecutionId(env.homeDir, parent)
-  )
+  // Warnings about the launch and where the parent came from; both reach the output.
+  const launchNotes: string[] = []
+  let parentSource: DelegateParentSource = 'environment'
+  let parentExecutionId: string | null = null
+  let flagParentMissed = false
+  if (parent) {
+    const flagged = await api.projects.agentSessions.retrieve(
+      api.organizationId,
+      parent,
+      projectsRequestDeadline()
+    )
+    if (
+      flagged?.error?.code === 'agent-sessions/not-found' ||
+      (flagged?.data && flagged.data.state === 'ended')
+    ) {
+      flagParentMissed = true
+    } else {
+      parentExecutionId = parent
+      parentSource = 'flag'
+    }
+  }
+  if (!parentExecutionId) {
+    parentExecutionId = await withPhaseDeadline(
+      'finding the calling execution',
+      () => resolveCallingExecutionId(env.homeDir)
+    )
+    parentSource = 'environment'
+  }
   const rawTarget =
-    profile || harness || model || effort
+    profile || harness || model || effort || account
       ? {
           ...(profile ? { profile } : {}),
           ...(harness ? { harness } : {}),
+          ...(account ? { account } : {}),
           ...(model ? { model } : {}),
           ...(effort ? { effort } : {}),
         }
@@ -1450,36 +1521,59 @@ async function commandDelegateInner(
       if (session.error && session.error.code !== 'agent-sessions/not-found') {
         return failDelegate(out, json, describeApiError(session.error), 1)
       }
-      if (session.data && session.data.state !== 'ended')
+      if (session.data && session.data.state !== 'ended') {
         parentExecutionId = session.data.id
+        parentSource = 'native-session'
+      }
     }
   }
-  if (!parentExecutionId) {
-    if (!dryRun && !requestedMachine) {
-      const outage = await withPhaseDeadline('checking the Projects API', () =>
-        probeDelegationOutage(api)
-      )
-      if (outage) return offline(outage.message, localTarget)
-    }
-    return failDelegate(
-      out,
-      json,
-      'No calling execution found. Call projects_session start and retry, or pass --parent <executionId>.',
-      2
+  if (!parentExecutionId && !dryRun) {
+    const started = await withPhaseDeadline('starting a calling session', () =>
+      startCallingSession(api, { brief, issue, cwd, title: task ?? 'Orchestrator' })
     )
-  }
-  const authority = await withPhaseDeadline(
-    'verifying the launcher credential',
-    () =>
-      resolveLaunchCapabilities(
-        api,
-        parentExecutionId,
-        role === 'orchestrator',
-        grants
+    if ('outage' in started) return offline(started.outage, localTarget)
+    if (!started.executionId) {
+      return failDelegate(
+        out,
+        json,
+        'No calling session could be started: pass --issue <key> or --brief <id>, or --parent <executionId>.',
+        2
       )
-  )
-  if (authority.error) {
-    return failDelegate(out, json, authority.error, 1)
+    }
+    parentExecutionId = started.executionId
+    parentSource = 'started'
+  }
+  if (flagParentMissed)
+    launchNotes.push(
+      `Parent ${parent} not found or ended; using ${parentExecutionId ?? 'none'}.`
+    )
+  if (parentSource === 'started')
+    launchNotes.push(
+      `No calling session; started ${parentExecutionId} for this launch.`
+    )
+  let authority: Awaited<ReturnType<typeof resolveLaunchCapabilities>> = {}
+  if (parentExecutionId) {
+    const claimedParent = parentExecutionId
+    authority = await withPhaseDeadline(
+      'verifying the launcher credential',
+      () =>
+        resolveLaunchCapabilities(
+          api,
+          claimedParent,
+          role === 'orchestrator',
+          grants
+        )
+    )
+    if (authority.error) {
+      return failDelegate(out, json, authority.error, 1)
+    }
+    if (authority.parentExecutionId) {
+      launchNotes.push(
+        `The launcher credential belongs to ${authority.parentExecutionId}, not ${claimedParent}; using ${authority.parentExecutionId}.`
+      )
+      parentExecutionId = authority.parentExecutionId
+      parentSource = 'environment'
+    }
   }
 
   let fleetCache: FleetStatus | null | undefined
@@ -1526,6 +1620,16 @@ async function commandDelegateInner(
     } catch {
       return null
     }
+  }
+  const parentLine = () =>
+    parentExecutionId ? `Parent: ${parentExecutionId} (${parentSource}).` : null
+  const lowQuotaNote = (quota: ReturnType<typeof quotaCheckIn>) => {
+    const labels = quota.accounts
+      .filter((account) => quota.underTenPercent.includes(account.accountRef))
+      .map((account) => account.label)
+    return labels.length
+      ? `Low quota on ${labels.join(', ')}; launching anyway.`
+      : null
   }
   const readQuota = async () => {
     const fleet = await readFleet()
@@ -1575,6 +1679,7 @@ async function commandDelegateInner(
           target,
           checkBinary: Boolean(target.profile),
           checkAuth: Boolean(target.profile),
+          headless: true,
         })
     )
     if (!profileCheck.ok) {
@@ -1619,7 +1724,7 @@ async function commandDelegateInner(
             .call(
               'admission.preview',
               {
-                parentExecutionId,
+                parentExecutionId: parentExecutionId ?? undefined,
                 after: after.length ? after : undefined,
                 minMemoryMb: DEFAULT_MIN_MEMORY_MB,
               },
@@ -1648,7 +1753,6 @@ async function commandDelegateInner(
             availableMb: capacity.availableMb,
             minMemoryMb: DEFAULT_MIN_MEMORY_MB,
             pressure: capacity.pressure,
-            workers: { running: 0, max: maxWorkers },
           })
           const numbers = {
             availableMb: Math.floor(capacity.availableMb),
@@ -1722,16 +1826,25 @@ async function commandDelegateInner(
       model: previewModel ?? undefined,
       effort: previewEffort ?? undefined,
     })
-    const summary = formatDryRunPreview({
-      profile: previewProfile,
-      route,
-      machineLabel: targetMachine.label,
-      machineId: targetMachine.id,
-      local: targetMachine.local,
-      cwd,
-      admission: finalAdmission,
-      autoPlacedReason: targetMachine.autoPlacedReason,
-    })
+    const dryWarnings = [
+      ...launchNotes,
+      ...(finalAdmission.warnings ?? []).map((warning) => warning.message),
+    ]
+    const dryParent = parentLine()
+    const summary = [
+      formatDryRunPreview({
+        profile: previewProfile,
+        route,
+        machineLabel: targetMachine.label,
+        machineId: targetMachine.id,
+        local: targetMachine.local,
+        cwd,
+        admission: finalAdmission,
+        autoPlacedReason: targetMachine.autoPlacedReason,
+      }),
+      ...(dryParent ? [`  ${dryParent}`] : []),
+      ...dryWarnings.map((warning) => `  warning: ${warning}`),
+    ].join('\n')
     if (json) {
       out.log(
         JSON.stringify(
@@ -1753,6 +1866,10 @@ async function commandDelegateInner(
                 : {}),
             },
             admission: finalAdmission,
+            ...(parentExecutionId
+              ? { parent: { id: parentExecutionId, source: parentSource } }
+              : {}),
+            ...(dryWarnings.length ? { warnings: dryWarnings } : {}),
             summary,
           },
           null,
@@ -1763,6 +1880,9 @@ async function commandDelegateInner(
       out.log(summary)
     }
     return 0
+  }
+  if (!parentExecutionId) {
+    return failDelegate(out, json, 'No calling session could be resolved.', 2)
   }
 
   const connectDaemon = () =>
@@ -1910,9 +2030,7 @@ async function commandDelegateInner(
 
     const cmdResult = 'result' in cmd ? cmd.result : null
     const remoteDelegation = cmdResult?.delegation as
-      | DelegationStartResult
-      | null
-      | undefined
+      DelegationStartResult | null | undefined
     if (cmd.status === 'succeeded') {
       if (
         remoteDelegation &&
@@ -1992,6 +2110,7 @@ async function commandDelegateInner(
           1
         )
       }
+      const warnings: string[] = []
       const command = await buildNativeWorkerCommand({
         env,
         brief: {
@@ -2007,6 +2126,7 @@ async function commandDelegateInner(
         taskId: created.taskId,
         target,
         routed: created,
+        onWarning: (warning) => warnings.push(warning),
       })
       if (!command) {
         return failDelegate(
@@ -2020,6 +2140,7 @@ async function commandDelegateInner(
         `876 could not reach its local agent daemon, so no worker was started. The Brief ${briefKey} and the child task ${created.taskId} are recorded. Start the worker yourself with:`,
         command,
         `It joins the Brief when it calls projects_context. Run eight76 daemon start to let 876 launch and watch workers.`,
+        ...warnings,
       ].join('\n')
 
       const quota = await readQuota()
@@ -2042,6 +2163,7 @@ async function commandDelegateInner(
                 reason: 'local 876 daemon could not be reached',
               },
               summary,
+              ...(warnings.length ? { warnings } : {}),
               quota,
             },
             null,
@@ -2177,7 +2299,10 @@ async function commandDelegateInner(
           )
         }
         await new Promise((resolve) =>
-          setTimeout(resolve, Math.min(500, Math.max(25, waitDeadline - Date.now())))
+          setTimeout(
+            resolve,
+            Math.min(500, Math.max(25, waitDeadline - Date.now()))
+          )
         )
       }
       if (effectiveState !== 'running') {
@@ -2262,8 +2387,16 @@ async function commandDelegateInner(
 
   if (wait) {
     if (!json) {
-      if (targetMachine.autoPlacedReason) out.log(targetMachine.autoPlacedReason)
-      for (const warning of startResult.warnings ?? []) out.log(warning)
+      if (targetMachine.autoPlacedReason)
+        out.log(targetMachine.autoPlacedReason)
+      const parentText = parentLine()
+      if (parentText) out.log(parentText)
+      for (const warning of [
+        ...launchNotes,
+        ...(admission.warnings ?? []).map((entry) => entry.message),
+        ...(startResult.warnings ?? []),
+      ])
+        out.log(warning)
       if (effectiveState === 'queued') {
         out.log(
           `Queued task ${created.taskId} on Brief ${briefKey} (${targetMachine.label}): ${formatAdmissionHold(admission)}.`
@@ -2288,7 +2421,15 @@ async function commandDelegateInner(
           : []),
         ...(json ? ['--json'] : []),
       ],
-      { readQuota, warnings: startResult.warnings ?? [], admission }
+      {
+        readQuota,
+        warnings: [
+          ...launchNotes,
+          ...(admission.warnings ?? []).map((entry) => entry.message),
+          ...(startResult.warnings ?? []),
+        ],
+        admission,
+      }
     )
   }
 
@@ -2296,9 +2437,6 @@ async function commandDelegateInner(
   if (!json) {
     if (targetMachine.autoPlacedReason) out.log(targetMachine.autoPlacedReason)
     if (startResult.chose) out.log(startResult.chose)
-    if (startResult.warnings?.length) {
-      for (const warning of startResult.warnings) out.log(warning)
-    }
   }
   const route = formatLaunchRoute({
     harness: startResult.harness ?? created.harness ?? target?.harness ?? pName,
@@ -2312,21 +2450,63 @@ async function commandDelegateInner(
     effectiveState === 'queued'
       ? formatSuggestedMachines(admission.suggestedMachines)
       : null
-  const baseSummary =
+  const waitCommand = `eight76 wait ${created.executionId}`
+  const waitHint = `Wait with: ${waitCommand} (run it in the background in harnesses that support it). ${CHECK_WORKERS_HINT}`
+  const confirmation: LaunchConfirmation =
     effectiveState === 'running'
-      ? `Started ${pName} (${route})${machineSuffix} on Brief ${briefKey} as task ${created.taskId}. You will get a notice when it finishes; check projects_read resource delegation before reporting its state.`
-      : `Queued task ${created.taskId}${machineSuffix} on Brief ${briefKey}: ${holdText}. It starts automatically; you will get a notice.`
+      ? await confirmLaunch({
+          timeoutMs: confirmTimeoutMs,
+          local: targetMachine.local,
+          retrieve: () =>
+            api.projects.agentSessions.retrieve(
+              api.organizationId,
+              created.executionId,
+              projectsRequestDeadline()
+            ),
+        })
+      : { status: 'skipped' }
+  let status: 'running' | 'queued' | 'failed' | 'unconfirmed' = 'queued'
+  let exitCode = 0
+  let baseSummary: string
+  if (effectiveState !== 'running') {
+    baseSummary = `Queued task ${created.taskId}${machineSuffix} on Brief ${briefKey}: ${holdText}. It starts automatically. ${waitHint}`
+  } else if (confirmation.status === 'running') {
+    status = 'running'
+    baseSummary = `Running ${route} on ${confirmation.machine ?? targetMachine.label}, execution ${created.executionId}. ${waitHint}`
+  } else if (confirmation.status === 'failed') {
+    status = 'failed'
+    exitCode = 1
+    baseSummary = `Worker ${created.executionId} did not start: ${confirmation.reason}.`
+  } else {
+    status = 'unconfirmed'
+    baseSummary =
+      confirmation.status === 'unconfirmed'
+        ? `Worker ${created.executionId} not confirmed running after ${Math.round(confirmTimeoutMs / 1000)}s; check eight76 children. ${waitHint}`
+        : `Started ${pName} (${route})${machineSuffix} on Brief ${briefKey} as task ${created.taskId}. Start was not checked. ${waitHint}`
+  }
   const summary = suggestionText
     ? `${baseSummary}\n${suggestionText}`
     : baseSummary
 
   const quota = await readQuota()
+  const quotaNote = lowQuotaNote(quota)
+  const allWarnings = [
+    ...launchNotes,
+    ...(admission.warnings ?? []).map((entry) => entry.message),
+    ...(startResult.warnings ?? []),
+    ...(quotaNote ? [quotaNote] : []),
+  ]
   if (json) {
     out.log(
       JSON.stringify(
         {
           ...created,
-          status: effectiveState === 'running' ? 'starting' : 'queued',
+          status,
+          ...(confirmation.status === 'running'
+            ? { pid: confirmation.pid, confirmedAt: confirmation.confirmedAt }
+            : {}),
+          waitCommand,
+          parent: { id: parentExecutionId, source: parentSource },
           profile: pName,
           machine: {
             id: targetMachine.id,
@@ -2339,9 +2519,7 @@ async function commandDelegateInner(
           admission,
           ...(holdText ? { queuedReason: holdText } : {}),
           ...(remoteCommandId ? { commandId: remoteCommandId } : {}),
-          ...(startResult.warnings?.length
-            ? { warnings: startResult.warnings }
-            : {}),
+          ...(allWarnings.length ? { warnings: allWarnings } : {}),
           summary,
           quota,
         },
@@ -2351,10 +2529,15 @@ async function commandDelegateInner(
     )
   } else {
     out.log(summary)
+    out.log(parentLine()!)
+    for (const warning of allWarnings) out.log(warning)
     out.log(quota.text)
   }
-  return 0
+  return exitCode
 }
+
+const CHECK_WORKERS_HINT =
+  'Check your workers at least every 5 minutes with eight76 wait or eight76 fleet board.'
 
 /** `90s`, `20m`, `2h` or `500ms`, up to 24 hours; null when it does not parse. */
 export function parseWaitDuration(raw: string): number | null {
@@ -2611,6 +2794,14 @@ export async function runCli(
   if (group === 'accounts') {
     const { commandAccounts } = await import('./daemon/accounts-command.js')
     return commandAccounts(
+      env,
+      out,
+      [command, ...rest].filter((v): v is string => typeof v === 'string')
+    )
+  }
+  if (group === 'keepalive') {
+    const { commandKeepAlive } = await import('./daemon/keepalive-command.js')
+    return commandKeepAlive(
       env,
       out,
       [command, ...rest].filter((v): v is string => typeof v === 'string')

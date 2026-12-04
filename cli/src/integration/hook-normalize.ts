@@ -16,6 +16,12 @@ export const HOOK_HARNESSES: HookHarness[] = [
 
 export type HookEvent =
   | {
+      kind: 'pre-session'
+      nativeId: string
+      agentId: string
+      toolInput: unknown
+    }
+  | {
       kind: 'delegate-launch'
       nativeId: string
       payload: unknown
@@ -251,6 +257,19 @@ export function normalizeHookPayload(
       // alias. The prompt is deliberately not read.
       const toolName = str(p.tool_name)
       const toolUseId = str(p.tool_use_id)
+      const agentId = str(p.agent_id) ?? str(p.agentId)
+      if (
+        harness === 'claude-code' &&
+        toolName &&
+        agentId &&
+        isProjectsTool(toolName, 'projects_session')
+      )
+        return {
+          kind: 'pre-session',
+          nativeId,
+          agentId,
+          toolInput: p.tool_input,
+        }
       if (harness === 'claude-code' && toolName === 'Bash' && toolUseId)
         return {
           kind: 'delegate-launch',

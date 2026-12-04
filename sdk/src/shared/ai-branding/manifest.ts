@@ -19,12 +19,12 @@ export const AI_BRAND_MANIFEST: AiBrandManifest = {
     category: 'harnesses',
     file: 'harnesses/antigravity.svg',
     url: '/harnesses/antigravity.svg',
-    monochrome: true,
+    monochrome: false,
     source: 'lobe-icons',
     sourceUrl:
-      'https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/antigravity.svg',
+      'https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/antigravity-color.svg',
     license: 'MIT',
-    verifiedAt: '2026-10-12',
+    verifiedAt: '2026-12-04',
   },
   'harnesses/chatgpt-web': {
     iconKey: 'harnesses/chatgpt-web',
@@ -41,6 +41,8 @@ export const AI_BRAND_MANIFEST: AiBrandManifest = {
     url: '/harnesses/claude-code.svg',
     monochrome: false,
     source: 'manual',
+    sourceUrl: 'https://claude.ai/favicon.svg',
+    verifiedAt: '2026-12-04',
   },
   'harnesses/cline': {
     iconKey: 'harnesses/cline',
@@ -64,7 +66,7 @@ export const AI_BRAND_MANIFEST: AiBrandManifest = {
     sourceUrl:
       'https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/codex-color.svg',
     license: 'MIT',
-    verifiedAt: '2026-10-31',
+    verifiedAt: '2026-12-04',
   },
   'harnesses/command-code': {
     iconKey: 'harnesses/command-code',
@@ -134,14 +136,6 @@ export const AI_BRAND_MANIFEST: AiBrandManifest = {
     license: 'MIT',
     verifiedAt: '2026-10-12',
   },
-  'harnesses/hermes-agent': {
-    iconKey: 'harnesses/hermes-agent',
-    category: 'harnesses',
-    file: 'harnesses/hermes-agent.svg',
-    url: '/harnesses/hermes-agent.svg',
-    monochrome: true,
-    source: 'manual',
-  },
   'harnesses/grok-build': {
     iconKey: 'harnesses/grok-build',
     category: 'harnesses',
@@ -153,6 +147,14 @@ export const AI_BRAND_MANIFEST: AiBrandManifest = {
       'https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/grok.svg',
     license: 'MIT',
     verifiedAt: '2026-10-12',
+  },
+  'harnesses/hermes-agent': {
+    iconKey: 'harnesses/hermes-agent',
+    category: 'harnesses',
+    file: 'harnesses/hermes-agent.svg',
+    url: '/harnesses/hermes-agent.svg',
+    monochrome: true,
+    source: 'manual',
   },
   'harnesses/junie': {
     iconKey: 'harnesses/junie',
@@ -237,6 +239,8 @@ export const AI_BRAND_MANIFEST: AiBrandManifest = {
     url: '/harnesses/opencode.svg',
     monochrome: false,
     source: 'manual',
+    sourceUrl: 'https://opencode.ai/favicon.svg',
+    verifiedAt: '2026-12-04',
   },
   'harnesses/openhands': {
     iconKey: 'harnesses/openhands',
@@ -333,6 +337,10 @@ export const AI_BRAND_MANIFEST: AiBrandManifest = {
     url: '/providers/anthropic.svg',
     monochrome: false,
     source: 'manual',
+    sourceUrl:
+      'https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/anthropic.svg',
+    license: 'MIT',
+    verifiedAt: '2026-12-04',
   },
   'providers/cohere': {
     iconKey: 'providers/cohere',
@@ -360,7 +368,11 @@ export const AI_BRAND_MANIFEST: AiBrandManifest = {
     file: 'providers/google.svg',
     url: '/providers/google.svg',
     monochrome: false,
-    source: 'manual',
+    source: 'lobe-icons',
+    sourceUrl:
+      'https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/google-color.svg',
+    license: 'MIT',
+    verifiedAt: '2026-12-04',
   },
   'providers/meta': {
     iconKey: 'providers/meta',
@@ -413,6 +425,8 @@ export const AI_BRAND_MANIFEST: AiBrandManifest = {
     url: '/providers/openai.svg',
     monochrome: true,
     source: 'manual',
+    sourceUrl: 'https://openai.com/favicon.svg',
+    verifiedAt: '2026-12-04',
   },
   'providers/openrouter': {
     iconKey: 'providers/openrouter',
@@ -420,7 +434,11 @@ export const AI_BRAND_MANIFEST: AiBrandManifest = {
     file: 'providers/openrouter.svg',
     url: '/providers/openrouter.svg',
     monochrome: true,
-    source: 'manual',
+    source: 'lobe-icons',
+    sourceUrl:
+      'https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/openrouter.svg',
+    license: 'MIT',
+    verifiedAt: '2026-12-04',
   },
   'providers/qwen': {
     iconKey: 'providers/qwen',

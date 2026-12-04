@@ -1,7 +1,9 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import type { FleetAccount, FleetStatus } from '@876/projects/contracts'
+import type { FleetStatus } from '@876/projects/contracts'
+import { AI_PROVIDERS } from '@876/projects/shared/ai-branding/identity'
+import { AiBrandIcon } from '@/ai/branding/react/ai-brand-icon'
 import { useLiveSnapshot } from '@/features/agents/polling/use-live-snapshot'
 import { defineTile, resolveDashboard } from '@/lib/dashboards/layout'
 import {
@@ -25,20 +27,14 @@ import {
   type ActiveFilterChip,
 } from '@/components/patterns/list-filter-menu'
 import { NativeSelect } from '@/design-system/forms/native-select'
-import { FleetBadge, type FleetTone } from './fleet-badge'
+import { AccountCard } from './account-card'
 import { FLEET_REFRESH_MS } from './fleet-data'
 import { fetchFleet } from './fleet-page'
-import { machineLabel } from './fleet-model'
 import {
-  collectorOf,
-  formatAge,
-  FRESHNESS_LABEL,
   freshnessOf,
   groupByProvider,
-  sparklinePath,
+  type ProviderGroup,
   windowUsages,
-  type Freshness,
-  type WindowUsage,
 } from './fleet-view-model'
 import { Card, CardContent } from '@/design-system/data/card'
 import { Callout } from '@/design-system/data/callout'
@@ -85,151 +81,75 @@ const USAGE_DASHBOARD = resolveDashboard(
   { permissions: [], modules: [] }
 )
 
-const FRESHNESS_TONE: Record<Freshness, FleetTone> = {
-  fresh: 'good',
-  aging: 'warn',
-  stale: 'bad',
-  none: 'neutral',
-}
-
-function usageBarTone(usedPercent: number): 'negative' | 'warning' | 'info' {
-  if (usedPercent >= 90) return 'negative'
-  if (usedPercent >= 75) return 'warning'
-  return 'info'
-}
-
-function Sparkline({ values, label }: { values: number[]; label: string }) {
-  const path = sparklinePath(values)
-  if (!path)
-    return (
-      <span className="text-fg-muted text-caption" data-testid="no-history">
-        No changes recorded
-      </span>
-    )
+function providerIdentity(key: string) {
   return (
-    <svg
-      role="img"
-      aria-label={label}
-      viewBox="0 0 100 24"
-      preserveAspectRatio="none"
-      className="text-data h-6 w-24 shrink-0"
-    >
-      <path d={path} fill="none" stroke="currentColor" strokeWidth="1.5" />
-    </svg>
-  )
-}
-
-function WindowRow({ window, now }: { window: WindowUsage; now: number }) {
-  const usedPercent =
-    window.remainingPercent === null
-      ? null
-      : Math.max(0, Math.min(100, 100 - window.remainingPercent))
-
-  return (
-    <li
-      data-testid="usage-window"
-      className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 py-2.5"
-    >
-      <span className="text-fg text-body min-w-0 flex-1 truncate font-medium">
-        {window.name}
-      </span>
-      <Sparkline
-        values={window.history}
-        label={`${window.name} change history`}
-      />
-      <span className="text-fg text-small w-20 text-right font-medium tabular-nums">
-        {window.remainingPercent === null
-          ? 'No percent'
-          : `${window.remainingPercent}% left`}
-      </span>
-      {usedPercent !== null ? (
-        <div
-          aria-hidden="true"
-          data-tone={usageBarTone(usedPercent)}
-          className="ds-meter h-1.5 w-full"
-        >
-          <div
-            className="h-full rounded-(--console-radius-pill) bg-(--tone)"
-            style={{ width: `${usedPercent}%` }}
-          />
-        </div>
-      ) : null}
-      <p className="text-fg-muted text-caption w-full tabular-nums">
-        {window.resetText ? `Resets in ${window.resetText}` : 'No reset known'}
-        {` · read ${formatAge(now - window.observedAt)} ago`}
-      </p>
-    </li>
-  )
-}
-
-function AccountCard({
-  account,
-  machines,
-  now,
-}: {
-  account: FleetAccount
-  machines: FleetStatus['machines']
-  now: number
-}) {
-  const { freshness, observedAt } = freshnessOf(account, now)
-  const collector = collectorOf(account, (id) => machineLabel(machines, id))
-  const windows = windowUsages(account, now)
-  return (
-    <Card className="h-full">
-      <CardContent>
-        <article
-          aria-label={`Account ${account.label}`}
-          className="min-w-0 space-y-2.5"
-        >
-          <header className="flex min-w-0 flex-wrap items-center gap-2">
-            <h3 className="text-fg text-heading min-w-0 truncate">
-              {account.label}
-            </h3>
-            {account.planLabel ? (
-              <FleetBadge tone="neutral">{account.planLabel}</FleetBadge>
-            ) : null}
-            <FleetBadge tone={FRESHNESS_TONE[freshness]}>
-              {FRESHNESS_LABEL[freshness]}
-              {observedAt !== null ? ` · ${formatAge(now - observedAt)}` : ''}
-            </FleetBadge>
-            {account.status === 'exhausted' ? (
-              <FleetBadge tone="bad">Out of quota</FleetBadge>
-            ) : null}
-          </header>
-          <p className="text-fg-muted text-caption" data-testid="instances">
-            {account.machines.length === 0
-              ? 'No machine has this account'
-              : `On ${account.machines.map((id) => machineLabel(machines, id)).join(', ')}`}
-          </p>
-          <p
-            className="text-caption flex items-center gap-2"
-            data-testid="collector"
-          >
-            <FleetBadge tone={collector.tone} dot>
-              Collector
-            </FleetBadge>
-            <span className="text-fg-muted">{collector.label}</span>
-          </p>
-          {windows.length === 0 ? (
-            <p className="text-fg-muted text-caption">
-              No usage windows reported for this account.
-            </p>
-          ) : (
-            <ul className="divide-divider divide-y">
-              {windows.map((window) => (
-                <WindowRow key={window.key} window={window} now={now} />
-              ))}
-            </ul>
-          )}
-        </article>
-      </CardContent>
-    </Card>
+    AI_PROVIDERS.find((entry) => entry.key === key) ?? {
+      name: key,
+      iconKey: null,
+    }
   )
 }
 
 const refreshInterval = () => FLEET_REFRESH_MS
 
-/** The accounts by provider, each once with its machines, windows, freshness and collector. */
+function AccountGrid({
+  accounts,
+  machines,
+  now,
+}: {
+  accounts: ProviderGroup['accounts']
+  machines: FleetStatus['machines']
+  now: number
+}) {
+  return (
+    <ul className="grid gap-3 @min-[40rem]:grid-cols-2">
+      {accounts.map((account) => (
+        <li key={account.accountRef} className="min-w-0">
+          <AccountCard account={account} machines={machines} now={now} />
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function ProviderSection({
+  group,
+  machines,
+  now,
+}: {
+  group: ProviderGroup
+  machines: FleetStatus['machines']
+  now: number
+}) {
+  const provider = providerIdentity(group.provider)
+  const active = group.accounts.filter((entry) => entry.status !== 'disabled')
+  const paused = group.accounts.filter((entry) => entry.status === 'disabled')
+  return (
+    <section aria-label={`Provider ${provider.name}`} className="space-y-3">
+      <h2 className="text-fg text-heading flex items-center gap-2 font-medium">
+        <AiBrandIcon
+          iconKey={provider.iconKey}
+          name={provider.name}
+          size={20}
+        />
+        {provider.name}
+      </h2>
+      {active.length > 0 ? (
+        <AccountGrid accounts={active} machines={machines} now={now} />
+      ) : null}
+      {paused.length > 0 ? (
+        <details data-testid="paused-accounts" className="space-y-3">
+          <summary className="text-fg-muted text-small cursor-pointer py-1">
+            Paused accounts ({paused.length})
+          </summary>
+          <AccountGrid accounts={paused} machines={machines} now={now} />
+        </details>
+      ) : null}
+    </section>
+  )
+}
+
+/** The accounts by provider, each once with its windows, status and where it is read. */
 export function UsagePage({
   initialFleet,
   initialError = false,
@@ -382,7 +302,7 @@ export function UsagePage({
       'fleet-accounts-by-provider',
       visibleGroups.map((group) => ({
         key: group.provider,
-        label: group.provider,
+        label: providerIdentity(group.provider).name,
         value: group.accounts.length,
       }))
     )
@@ -396,7 +316,7 @@ export function UsagePage({
           {
             id: 'provider',
             field: 'Provider',
-            value: providerFilter,
+            value: providerIdentity(providerFilter).name,
             onRemove: () => setProviderFilter('all'),
             removeLabel: 'Remove provider filter',
           },
@@ -457,7 +377,7 @@ export function UsagePage({
                       <option value="all">All providers</option>
                       {allGroups.map((group) => (
                         <option key={group.provider} value={group.provider}>
-                          {group.provider}
+                          {providerIdentity(group.provider).name}
                         </option>
                       ))}
                     </NativeSelect>
@@ -513,26 +433,12 @@ export function UsagePage({
           />
 
           {visibleGroups.map((group) => (
-            <section
+            <ProviderSection
               key={group.provider}
-              aria-label={`Provider ${group.provider}`}
-              className="space-y-3"
-            >
-              <h2 className="text-fg text-heading font-medium">
-                {group.provider}
-              </h2>
-              <ul className="grid gap-4 @min-[40rem]:grid-cols-2">
-                {group.accounts.map((account) => (
-                  <li key={account.accountRef} className="min-w-0">
-                    <AccountCard
-                      account={account}
-                      machines={live.data.machines}
-                      now={live.now}
-                    />
-                  </li>
-                ))}
-              </ul>
-            </section>
+              group={group}
+              machines={live.data.machines}
+              now={live.now}
+            />
           ))}
         </>
       )}

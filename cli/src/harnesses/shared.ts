@@ -17,7 +17,12 @@ export async function findBinary(
   env: HostEnvironment,
   names: string[]
 ): Promise<string | null> {
-  const suffixes = env.platform === 'win32' ? ['.exe', '.cmd', ''] : ['']
+  const suffixes = env.platform === 'win32'
+    ? (env.pathExt ?? '.EXE;.CMD;.BAT')
+        .split(';')
+        .map((extension) => extension.trim().toLowerCase())
+        .filter((extension) => ['.exe', '.cmd', '.bat', '.com'].includes(extension))
+    : ['']
   for (const dir of env.pathDirs) {
     for (const name of names) {
       for (const suffix of suffixes) {

@@ -3,6 +3,7 @@ import {
   agentLine,
   formatLimitQuantity,
   formatResetDuration,
+  formatUsageWindowStatus,
   quotaCheckIn,
   readFleetDigest as readFleetDigestFrom,
   readPlacement as readPlacementFrom,
@@ -163,7 +164,7 @@ function formatAccountSection(
         ? `in ${formatResetDuration(resetsIn)}`
         : 'unknown'
     lines.push(
-      `    ${row.harnessKey}/${row.bucket} (${row.windowKind}${row.windowMinutes === null ? '~' : ''})${scopeLabel}: ${state}, ${formatLimitQuantity(row)}, reset=${resetText}, provenance=${provenance}, confidence=${row.confidence}, age=${Math.floor(age / 60)}m${rowStale ? ' (stale)' : ''}`
+      `    ${row.harnessKey}/${row.bucket} (${row.windowKind}${row.windowMinutes === null ? '~' : ''})${scopeLabel}: ${state}, ${formatLimitQuantity(row)}, reset=${resetText}, provenance=${provenance}, confidence=${row.confidence}, age=${Math.floor(age / 60)}m${rowStale ? ' (stale)' : ''}, status=${formatUsageWindowStatus(row, nowSeconds)}`
     )
   }
   return lines

@@ -1,14 +1,19 @@
 import {
   formatResetDuration,
   type ExecutionBoard,
-  type ExecutionRequest,
+  type ExecutionBoardRequest as ExecutionRequest,
   type ExecutionRequestReason,
   type ExecutionRequestState,
   type FleetAccount,
   type Machine,
   type UsageLimitReading,
 } from '@876/projects/contracts'
-import { capacityView, diskView, STALE_READING_SECONDS } from './fleet-model'
+import {
+  capacityView,
+  diskView,
+  STALE_READING_SECONDS,
+  windowStatusLabel,
+} from './fleet-model'
 
 /** Compact age: `45s`, `12m`, `3h`, `2d`. */
 export function formatAge(seconds: number): string {
@@ -25,12 +30,7 @@ export function formatAge(seconds: number): string {
 export const MACHINE_STALE_SECONDS = 180
 
 export type MachineState =
-  | 'online'
-  | 'degraded'
-  | 'at-capacity'
-  | 'draining'
-  | 'stale'
-  | 'offline'
+  'online' | 'degraded' | 'at-capacity' | 'draining' | 'stale' | 'offline'
 
 export const MACHINE_STATE_LABEL: Record<MachineState, string> = {
   online: 'Online',
@@ -64,11 +64,15 @@ export function requestsOnMachine(
   board: ExecutionBoard | null,
   machineId: string
 ): ExecutionRequest[] {
-  return board?.machines.find((entry) => entry.machineId === machineId)
-    ?.requests ?? []
+  return (
+    board?.machines.find((entry) => entry.machineId === machineId)?.requests ??
+    []
+  )
 }
 
-export function reservedMemoryMb(requests: readonly ExecutionRequest[]): number {
+export function reservedMemoryMb(
+  requests: readonly ExecutionRequest[]
+): number {
   return requests
     .filter((request) => HOLDING.includes(request.state))
     .reduce((sum, request) => sum + (request.memoryMb ?? 0), 0)
@@ -172,7 +176,11 @@ export type QueueRow = ExecutionRequest & {
 
 export function queueRows(board: ExecutionBoard): QueueRow[] {
   const rank = (request: ExecutionRequest) =>
-    HOLDING.includes(request.state) ? 0 : WAITING.includes(request.state) ? 1 : 2
+    HOLDING.includes(request.state)
+      ? 0
+      : WAITING.includes(request.state)
+        ? 1
+        : 2
   return board.machines
     .flatMap((entry) =>
       entry.requests.map((request) => ({
@@ -238,6 +246,7 @@ export type WindowUsage = {
   resetsIn: number | null
   resetText: string | null
   observedAt: number
+  status: string
   history: number[]
 }
 
@@ -268,7 +277,9 @@ export function windowUsages(
       )
       const resetPassed = reading.resetsAt !== null && reading.resetsAt <= now
       const resetsIn =
-        reading.resetsAt !== null && !resetPassed ? reading.resetsAt - now : null
+        reading.resetsAt !== null && !resetPassed
+          ? reading.resetsAt - now
+          : null
       return {
         key: `${reading.harnessKey}/${reading.bucket}/${reading.scopeModel ?? ''}/${reading.windowKind}/${reading.rawId ?? ''}`,
         name: windowName(reading),
@@ -280,6 +291,7 @@ export function windowUsages(
         resetsIn,
         resetText: resetsIn === null ? null : formatResetDuration(resetsIn),
         observedAt: reading.observedAt,
+        status: windowStatusLabel(reading, now),
         history: (series?.points ?? [])
           .map(([, percent]) => percent)
           .filter((percent): percent is number => percent !== null),
@@ -290,7 +302,9 @@ export function windowUsages(
 export type ProviderGroup = { provider: string; accounts: FleetAccount[] }
 
 /** Each account once, grouped by provider; the instances stay inside the account. */
-export function groupByProvider(accounts: readonly FleetAccount[]): ProviderGroup[] {
+export function groupByProvider(
+  accounts: readonly FleetAccount[]
+): ProviderGroup[] {
   const groups = new Map<string, FleetAccount[]>()
   for (const account of accounts) {
     const list = groups.get(account.providerKey) ?? []
@@ -304,6 +318,51 @@ export function groupByProvider(accounts: readonly FleetAccount[]): ProviderGrou
       provider,
       accounts: list.sort((a, b) => a.label.localeCompare(b.label)),
     }))
+}
+
+const PROVIDER_HARNESS: Record<string, string> = {
+  anthropic: 'claude',
+  openai: 'codex',
+  google: 'agy',
+}
+
+/** The harness an account is used through, for its logo. */
+export function accountHarnessKey(account: FleetAccount): string | null {
+  return (
+    account.installs?.[0]?.harnessKey ??
+    account.windows[0]?.harnessKey ??
+    PROVIDER_HARNESS[account.providerKey] ??
+    null
+  )
+}
+
+/** The one chip on an account card; a fresh, usable account has none. */
+export function accountStatusChip(
+  account: Pick<FleetAccount, 'status' | 'windows'>,
+  now: number
+): { tone: 'bad' | 'warn'; label: string } | null {
+  if (account.status === 'exhausted')
+    return { tone: 'bad', label: 'Out of quota' }
+  const { freshness, observedAt } = freshnessOf(account, now)
+  if (freshness === 'stale' && observedAt !== null)
+    return { tone: 'warn', label: `Stale ${formatAge(now - observedAt)}` }
+  return null
+}
+
+/** Bar colour by the share that is left. */
+export function remainingTone(
+  remainingPercent: number
+): 'neutral' | 'warning' | 'negative' {
+  if (remainingPercent < 20) return 'negative'
+  if (remainingPercent <= 50) return 'warning'
+  return 'neutral'
+}
+
+/** `weekly` reads as a label; a model-scoped name keeps its model id. */
+export function windowTitle(name: string): string {
+  return name.includes(' ')
+    ? name
+    : name.charAt(0).toUpperCase() + name.slice(1)
 }
 
 /** `0,0 L 100,40` path of a series scaled into a box; null when fewer than two points. */

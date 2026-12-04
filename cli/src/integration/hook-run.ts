@@ -555,7 +555,11 @@ export async function fleetDigestText(
 ): Promise<string> {
   if (!api?.fleetDigest) return ''
   const previous = state.fleet
-  if (trigger === 'prompt' && previous && now - previous.checkedAt < FLEET_CHECK_MS)
+  if (
+    trigger === 'prompt' &&
+    previous &&
+    now - previous.checkedAt < FLEET_CHECK_MS
+  )
     return ''
   try {
     // A prompt must never wait on a slow server: give up after 800 ms.
@@ -567,10 +571,7 @@ export async function fleetDigestText(
       }),
     ]).finally(() => clearTimeout(timer))
     if (!digest) return ''
-    const answer = fleetDigestFor(
-      digest,
-      trigger === 'start' ? null : previous
-    )
+    const answer = fleetDigestFor(digest, trigger === 'start' ? null : previous)
     await save({ ...cursorOf(digest), checkedAt: now })
     if (!answer.changed) return ''
     return `Fleet (revision ${answer.revision}):\n${answer.text}`
@@ -674,16 +675,19 @@ export function handBackEnd(
   }
 }
 
-/** A sub-agent's title: its type and what it was asked to do. */
+/** Use only the public Agent description, never arbitrary prompt text. */
 export function subagentTitle(
   agentType: string | undefined,
-  description: string | undefined
+  description: string | undefined,
+  harness: HookHarness = 'claude-code'
 ): string {
   const type = agentType?.trim()
   const what = description?.trim()
-  return (
-    type && what ? `${type}: ${what}` : (what ?? type ?? 'subagent')
-  ).slice(0, 200)
+  if (harness !== 'claude-code')
+    return (
+      type && what ? `${type}: ${what}` : (what ?? type ?? 'subagent')
+    ).slice(0, 200)
+  return `${type ?? 'Agent'} sub-agent`.slice(0, 200)
 }
 
 /**
@@ -956,6 +960,7 @@ async function handle(
           harness,
           ...(model ? { model } : {}),
           ...(info.effort ? { reasoningEffort: info.effort } : {}),
+          ...(info.agentType ? { role: info.agentType } : {}),
           source: 'observed' as const,
         }
         let id: string
@@ -963,13 +968,15 @@ async function handle(
           id = reusable.id
           await api.update(id, {
             identity,
-            title: subagentTitle(info.agentType, description),
+            title:
+              reusable.briefTitle ??
+              subagentTitle(info.agentType, description, harness),
           })
         } else {
           const machineId = await readMachineId(homeDir)
           id = (
             await api.start({
-              title: subagentTitle(info.agentType, description),
+              title: subagentTitle(info.agentType, description, harness),
               parent: { sessionId: state.sessionId },
               nativeRef: formatNativeRef({
                 harness,
@@ -1034,19 +1041,20 @@ async function handle(
         ? response.resolvedModel
         : undefined
     // A failed title update never keeps the sub-agent from ending below.
-    if (description || resolved)
+    if ((description && harness !== 'claude-code') || resolved)
       await tolerate876(
         homeDir,
         'update',
         () =>
           api.update(childId, {
-            ...(description
+            ...(description && harness !== 'claude-code'
               ? {
                   title: subagentTitle(
                     typeof input.subagent_type === 'string'
                       ? input.subagent_type
                       : undefined,
-                    description
+                    description,
+                    harness
                   ),
                 }
               : {}),
@@ -1067,17 +1075,43 @@ async function handle(
   }
 
   switch (event.kind) {
+    case 'pre-session': {
+      const input = parseObject(event.toolInput)
+      if (
+        input.action !== 'start' &&
+        input.action !== 'update' &&
+        input.action !== 'end'
+      )
+        return ''
+      const childId =
+        childOf(event.agentId) ?? (await bindChild(subKey(event.agentId), {}))
+      if (!childId) return ''
+      const { title, stage, tasks } = input
+      const updatedInput =
+        input.action === 'start'
+          ? {
+              action: 'update',
+              session: childId,
+              ...(title !== undefined ? { title } : {}),
+              ...(stage !== undefined ? { stage } : {}),
+              ...(tasks !== undefined ? { tasks } : {}),
+            }
+          : { ...input, session: childId }
+      return JSON.stringify({
+        hookSpecificOutput: {
+          hookEventName: 'PreToolUse',
+          updatedInput,
+        },
+      })
+    }
     case 'session-start': {
       const configured = await readHookIdentity(harness, deps)
       const observedTranscriptModel = await transcriptModel(
         event.transcriptPath
       )
       state.model =
-        pickObservedModel(
-          event.model,
-          observedTranscriptModel,
-          state.model
-        ) ?? configured.model
+        pickObservedModel(event.model, observedTranscriptModel, state.model) ??
+        configured.model
       state.effort = event.effort ?? state.effort ?? configured.effort
       state.version = event.version ?? configured.version ?? state.version
       if (event.role) state.role = event.role
@@ -1156,9 +1190,7 @@ async function handle(
         // a launch the orchestrator recorded as a delegate intent, a parent
         // named in the environment, or a launcher-set Brief makes one.
         let launchedByOrchestrator =
-          adoptedChild ||
-          lineage.source === 'env' ||
-          Boolean(lineage.briefId)
+          adoptedChild || lineage.source === 'env' || Boolean(lineage.briefId)
         if ('executionId' in lineage.parent)
           parentExecutionId = lineage.parent.executionId
         if (parentRef) {
@@ -1672,7 +1704,13 @@ async function handle(
         transcriptPath: event.transcriptPath,
       })
       return childId
-        ? contextOutput(harness, event.kind, ACTIVE_LINE(childId))
+        ? contextOutput(
+            harness,
+            event.kind,
+            harness === 'claude-code'
+              ? `876 session ${childId} is active. Do not start another session. Keep your plan with your todo tool if you have one; otherwise send it as tasks in projects_session update.`
+              : ACTIVE_LINE(childId)
+          )
         : ''
     }
     case 'subagent-stop': {
@@ -1898,14 +1936,15 @@ export async function runHook(
             }
           }
           const allowUnderTranscriptTap =
-            existing.tapped.by === 'transcript' &&
-            (event.kind === 'subagent-start' ||
-              event.kind === 'subagent-stop' ||
-              event.kind === 'agent-launch' ||
-              event.kind === 'session-end' ||
-              (event.kind === 'tool' &&
-                (isAgentTool(event.toolName) ||
-                  isSessionStartTool(event.toolName, event.toolInput))))
+            event.kind === 'pre-session' ||
+            (existing.tapped.by === 'transcript' &&
+              (event.kind === 'subagent-start' ||
+                event.kind === 'subagent-stop' ||
+                event.kind === 'agent-launch' ||
+                event.kind === 'session-end' ||
+                (event.kind === 'tool' &&
+                  (isAgentTool(event.toolName) ||
+                    isSessionStartTool(event.toolName, event.toolInput)))))
           if (
             !isResumeStart &&
             !sessionStartEnded &&

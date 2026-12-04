@@ -8,7 +8,7 @@ import type {
   MachineEnrollment,
   MachineFacts,
   MachineHeavyStats,
-  MachineInventories,
+  MachineInventoryReport,
   StopCandidate,
   T3LinkedEnvironment,
 } from '@876/projects'
@@ -89,6 +89,7 @@ export type MachineMonitorOptions = {
   /** The heartbeat's claims change marker; the path index refreshes when it moves. */
   onClaimsVersion?: (version: string) => void
   probeT3?: () => Promise<T3ProbeResult>
+  readAccountModels?: () => Promise<MachineInventoryReport['accountModels']>
   onAcceptedT3Executions?: (
     accepted: AcceptedT3Execution[]
   ) => Promise<void> | void
@@ -109,7 +110,7 @@ export class MachineMonitor {
   private enrolled = false
   private config: MachineConfig | null = null
   private facts: MachineFacts | null = null
-  private inventories: MachineInventories | null = null
+  private inventories: MachineInventoryReport | null = null
   private inventory: MachineInventory | null = null
   private repositories: { id: string; url: string | null }[] = []
   private pending: Promise<void> | null = null
@@ -131,6 +132,7 @@ export class MachineMonitor {
   private readonly fleet?: MachineFleetHooks
   private readonly checkoutsProvider?: MachineMonitorOptions['checkouts']
   private readonly onClaimsVersion?: MachineMonitorOptions['onClaimsVersion']
+  private readonly readAccountModels?: MachineMonitorOptions['readAccountModels']
   private readonly t3VersionGuard: ReturnType<typeof createT3VersionGuard>
   readonly sampler: MachineSampler
 
@@ -151,6 +153,7 @@ export class MachineMonitor {
     this.fleet = options?.fleet
     this.checkoutsProvider = options?.checkouts
     this.onClaimsVersion = options?.onClaimsVersion
+    this.readAccountModels = options?.readAccountModels
     this.t3VersionGuard = createT3VersionGuard((message) => this.log(message))
   }
 
@@ -263,7 +266,13 @@ export class MachineMonitor {
       .catch(() => null)
     const sample = await this.sampler.sample(processIds, queuedCount, heavy)
     const publishSnapshot = this.sampler.shouldPublish(sample)
-    this.inventory ??= new MachineInventory(this.homeDir, this.config.roots)
+    this.inventory ??= new MachineInventory(
+      this.homeDir,
+      this.config.roots,
+      undefined,
+      undefined,
+      this.readAccountModels
+    )
     // Tool probes are cached for six hours; names/mtimes and checkouts refresh here.
     const inventories = await this.inventory.collect(this.repositories)
     const inventoryChanged =

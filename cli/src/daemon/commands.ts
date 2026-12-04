@@ -55,6 +55,7 @@ import {
   uninstallService,
 } from './service.js'
 import { isProcessAlive } from './watcher.js'
+import { waitExitCode, workerEndReason } from './exit-reasons.js'
 import {
   createLocalAccountQuotaChecker,
   DEFAULT_WAIT_INACTIVITY_MS,
@@ -627,11 +628,18 @@ export async function commandWait(
     const normalized: DaemonEvent =
       waitReason && !event.waitReason ? { ...event, waitReason } : event
     const quota = await deps.readQuota?.()
+    const ended = normalized.endReason
+      ? workerEndReason({
+          endReason: normalized.endReason,
+          endDetail: normalized.endDetail,
+        })
+      : null
     if (json) {
       out.log(
         JSON.stringify({
           ...normalized,
           reason: normalized.waitReason ?? normalized.endReason ?? null,
+          ...(ended ? { workerEndReason: ended } : {}),
           ...(latestAdmission ? { admission: latestAdmission } : {}),
           ...(quota ? { quota } : {}),
           ...(deps.warnings?.length ? { warnings: deps.warnings } : {}),
@@ -639,8 +647,15 @@ export async function commandWait(
       )
     } else {
       out.log(formatWaitLine(normalized))
-      if (quota) out.log(quota.text)
+      if (ended === 'quota' && quota) out.log(quota.text)
+      else if (quota) out.log(quota.text)
     }
+    // An event that is not an end (a report, a status line) keeps exit 0; a stall is not a success.
+    return ended
+      ? waitExitCode(ended)
+      : normalized.waitReason === 'inactivity-timeout'
+        ? 1
+        : 0
   }
   const printTimeout = (waitedMs: number, running: number) => {
     if (json) {
@@ -673,8 +688,7 @@ export async function commandWait(
       .then((result) => result.event)
       .catch(() => null)
     if (immediate) {
-      await print(immediate)
-      return 0
+      return await print(immediate)
     }
     const parentSession = await (api
       ? api.session(parentId).catch(() => null)
@@ -738,8 +752,7 @@ export async function commandWait(
         return null
       })
     if (event) {
-      await print(event)
-      return 0
+      return await print(event)
     }
 
     const daemonProcesses = daemonError
@@ -795,8 +808,7 @@ export async function commandWait(
 
       // 1. Daemon already finalized the targeted or observed execution (race with events.next).
       if ((executionId || seenLocalRunning.has(id)) && local?.phase === 'finalized') {
-        await print(finalizedLocalEvent(local))
-        return 0
+        return await print(finalizedLocalEvent(local))
       }
 
       // 2. Final report filed on 876 Projects (even if the harness process is lingering).
@@ -806,8 +818,7 @@ export async function commandWait(
         reportEvent = finalReportEvent(session, reports, id, parentId)
       }
       if (reportEvent) {
-        await print(reportEvent)
-        return 0
+        return await print(reportEvent)
       }
 
       const queued =
@@ -902,7 +913,7 @@ export async function commandWait(
 
       // 3. Worker's account hit its quota limit (daemon, API runtime waiting, or usage ledger).
       if (local?.quotaExhausted) {
-        await print(
+        return await print(
           quotaWaitEvent({
             executionId: id,
             parentExecutionId:
@@ -915,13 +926,12 @@ export async function commandWait(
             reportId: session?.report?.id ?? local.reportId ?? null,
           })
         )
-        return 0
       }
       if (
         session?.runtimeSummary?.waiting?.reason === 'quota' ||
         session?.endReason?.reason === 'usage-limit'
       ) {
-        await print(
+        return await print(
           quotaWaitEvent({
             executionId: id,
             parentExecutionId: session.parentId ?? parentId,
@@ -935,7 +945,6 @@ export async function commandWait(
             reportId: session.report?.id ?? local?.reportId ?? null,
           })
         )
-        return 0
       }
       if (!queued && (local !== null || session !== null)) {
         const rawHarness =
@@ -966,7 +975,7 @@ export async function commandWait(
             sinceSec: Math.floor(startedMs / 1000),
           }).catch(() => null)
           if (quotaCheck?.exhausted) {
-            await print(
+            return await print(
               quotaWaitEvent({
                 executionId: id,
                 parentExecutionId:
@@ -976,7 +985,6 @@ export async function commandWait(
                 reportId: session?.report?.id ?? local?.reportId ?? null,
               })
             )
-            return 0
           }
         }
       }
@@ -989,14 +997,13 @@ export async function commandWait(
           remoteEvent.waitReason !== 'quota-exhausted' &&
           remoteEvent.waitReason !== 'process-gone'
         if (!stillTracked) {
-          await print(remoteEvent)
-          return 0
+          return await print(remoteEvent)
         }
       }
 
       // 5. Worker process is gone on this machine (or vanished from daemon status).
       if (daemonProcesses !== null && seenLocalRunning.has(id) && !local) {
-        await print(
+        return await print(
           processGoneEvent({
             executionId: id,
             parentExecutionId: session?.parentId ?? parentId,
@@ -1004,7 +1011,6 @@ export async function commandWait(
             reportId: session?.report?.id ?? null,
           })
         )
-        return 0
       }
       if (!local && session && !queued) {
         const runtime = session.runtime
@@ -1032,7 +1038,7 @@ export async function commandWait(
                   : null
             const alive = await checkAlive(runtime.pid, pidStartTime)
             if (!alive) {
-              await print(
+              return await print(
                 processGoneEvent({
                   executionId: id,
                   parentExecutionId: session.parentId ?? parentId,
@@ -1040,7 +1046,6 @@ export async function commandWait(
                   reportId: session.report?.id ?? null,
                 })
               )
-              return 0
             }
           } else if (
             daemonProcesses !== null &&
@@ -1050,7 +1055,7 @@ export async function commandWait(
             (session.processStatus === 'connected' ||
               session.processStatus === 'running')
           ) {
-            await print(
+            return await print(
               processGoneEvent({
                 executionId: id,
                 parentExecutionId: session.parentId ?? parentId,
@@ -1059,7 +1064,6 @@ export async function commandWait(
                 reportId: session.report?.id ?? null,
               })
             )
-            return 0
           }
         }
       }
@@ -1073,7 +1077,7 @@ export async function commandWait(
       ) {
         const idleMs = Math.max(0, checkNow - activityMs)
         if (idleMs >= inactivityTimeoutMs) {
-          await print(
+          return await print(
             inactivityTimeoutEvent({
               executionId: id,
               parentExecutionId:
@@ -1083,7 +1087,6 @@ export async function commandWait(
               reportId: session?.report?.id ?? local?.reportId ?? null,
             })
           )
-          return 0
         }
       }
 

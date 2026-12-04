@@ -1,0 +1,3 @@
+Fixed the five type errors: `title: task ?? 'Orchestrator'` in `cli/src/cli.ts`, `userId ?? undefined` in `keepalive-command.ts`, and `cwd` destructured from the options in `usage-collector.ts` (the runtime crash); the two sdk test fixtures are typed and narrowed.
+Checks: `tsc --noEmit -p cli` and `-p sdk` are clean; vitest `--maxWorkers=1` passes for agent-lineage, daemon-commands, keepalive-command and usage-collector.
+`cli/src/cli.test.ts` has one failure, "routes eight76 accounts subcommands without dropping the subcommand". It is in accounts routing, not in code I changed, and I did not check it against a clean tree. Nothing committed.

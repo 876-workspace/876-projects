@@ -18,14 +18,33 @@ const rowSchema = z.strictObject({
   models: z.array(z.string().min(1)).min(1),
   bucket: z.string().min(1),
   windows: z.array(windowSchema),
-  /** The cheapest model in the bucket, for a probe; none means no probe. */
-  probeModel: z.string().min(1).optional(),
+  /** Only a hint and a prefill for an account's keep-alive setting; never what a ping runs with. */
+  suggestedPing: z
+    .strictObject({
+      model: z.string().min(1),
+      effort: z.enum(['low', 'medium', 'high']).optional(),
+    })
+    .optional(),
 })
 export type BucketRow = z.infer<typeof rowSchema>
 export type BucketWindow = z.infer<typeof windowSchema>
 const rowsSchema = z.array(rowSchema)
 
 export const SEED_BUCKET_ROWS: BucketRow[] = rowsSchema.parse(seed)
+
+/** The suggested ping of each of a harness's buckets; the first row per bucket wins (overrides first). */
+export function suggestedPings(
+  buckets: BucketMap,
+  harness: string
+): Array<{ bucket: string; model: string; effort?: string }> {
+  const seen = new Set<string>()
+  return buckets.rows().flatMap((row) => {
+    if (row.harness !== harness || !row.suggestedPing || seen.has(row.bucket))
+      return []
+    seen.add(row.bucket)
+    return [{ bucket: row.bucket, ...row.suggestedPing }]
+  })
+}
 
 /** The override file's rows, or none when it is absent or invalid. */
 export function readBucketOverrides(homeDir: string): BucketRow[] {
@@ -81,8 +100,7 @@ export function createBucketMap(
     bucketOf: (harness, model) => rowFor(harness, model)?.bucket ?? harness,
     windowsOf: (harness, bucket) =>
       rows.find(
-        (entry) =>
-          entry.row.harness === harness && entry.row.bucket === bucket
+        (entry) => entry.row.harness === harness && entry.row.bucket === bucket
       )?.row.windows ?? [],
   }
 }

@@ -26,6 +26,7 @@ describe('toDelegationStatus', () => {
         runtimeStatus: 'pending',
         harness: 'codex',
         model: 'gpt-5.4',
+        metadata: { requestedAccount: 'second' },
       },
       [],
       []
@@ -39,6 +40,7 @@ describe('toDelegationStatus', () => {
       status: 'queued',
       workState: 'none',
       profile: 'fast',
+      requestedAccount: 'second',
       harness: 'codex',
       model: 'gpt-5.4',
       accepted: false,
@@ -301,6 +303,7 @@ describe('createDelegationInputSchema', () => {
       parentExecutionId: 'exec_parent',
       briefId: 'brief_123',
       role: 'orchestrator',
+      target: { harness: 'codex', account: 'second' },
     }
     expect(createDelegationInputSchema.parse(input)).toEqual(input)
   })

@@ -2,7 +2,7 @@ import {
   formatResetDuration,
   type AgentSession,
   type ExecutionBoard,
-  type ExecutionRequest,
+  type ExecutionBoardRequest as ExecutionRequest,
   type ExecutionRequestReason,
   type ExecutionRequestState,
   type FleetAccount,

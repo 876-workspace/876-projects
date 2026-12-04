@@ -409,6 +409,30 @@ export const PREFERENCE_CATALOG: readonly PreferenceDefinition[] = [
     display: words,
   }),
   definePreference({
+    key: 'usage.keepAlive.allowed',
+    group: 'usage',
+    label: 'Allow usage window keep-alive',
+    description:
+      'Lets people in this organization turn on keep-alive for their own subscriptions. Off means no subscription is ever pinged.',
+    scopes: ['organization'],
+    schema: z.boolean(),
+    default: false,
+    enforced: true,
+    agentVisible: false,
+  }),
+  definePreference({
+    key: 'usage.keepAlive.enabled',
+    group: 'usage',
+    label: 'Keep usage windows running',
+    description:
+      'When a 5-hour usage window on one of your subscriptions ends, send one tiny message to start the next, so it is already running when you need it. Only works if your organization allows it.',
+    scopes: ['user'],
+    schema: z.boolean(),
+    default: false,
+    enforced: true,
+    agentVisible: false,
+  }),
+  definePreference({
     key: 'usage.budget',
     group: 'usage',
     label: 'Usage budget',

@@ -11,12 +11,14 @@ import {
   buildDelegatedHarnessCommand,
   forwardCodexMcpEnv,
   headlessAccessFor,
+  headlessAccessWarning,
 } from '../harnesses/command.js'
 import { findBinary } from '../harnesses/shared.js'
 import { buildChildEnv, OFFLINE_EXECUTION_ENV } from './child-env.js'
 import { nonInteractiveGitEnv } from './git-env.js'
 import {
   offlineParentHint,
+  readExitFile,
   recordOfflineExit,
   saveOfflineExecution,
 } from './offline-executions.js'
@@ -24,7 +26,12 @@ import {
   checkLocalProfileBeforeLaunch,
   runWorkspaceInstall,
 } from './preflight.js'
-import { runLogPath, spawnManaged, terminateGroup } from './processes.js'
+import {
+  runExitPath,
+  runLogPath,
+  spawnManaged,
+  terminateGroup,
+} from './processes.js'
 import { createUsageDependencies, runUsageStep } from './usage-preflight.js'
 import {
   readProfilesConfig,
@@ -93,12 +100,25 @@ export async function launchOffline(
       role: request.role,
       profilesConfig: effectiveProfiles,
     })
-    const explicit = Boolean(request.target?.profile || request.target?.harness || request.target?.model)
-    const candidates = explicit ? route.candidates : route.candidates.filter((candidate) => candidate.profile.runtime !== 't3')
-    const quota = candidates.length ? await runUsageStep({ candidates }, {
-      ...createUsageDependencies({ host: env, machineId: 'local' }),
-      now: Math.floor(Date.now() / 1000),
-    }) : null
+    const explicit = Boolean(
+      request.target?.profile ||
+      request.target?.harness ||
+      request.target?.model
+    )
+    const candidates = explicit
+      ? route.candidates
+      : route.candidates.filter(
+          (candidate) => candidate.profile.runtime !== 't3'
+        )
+    const quota = candidates.length
+      ? await runUsageStep(
+          { candidates },
+          {
+            ...createUsageDependencies({ host: env, machineId: 'local' }),
+            now: Math.floor(Date.now() / 1000),
+          }
+        )
+      : null
     const profileName = quota?.chosen.name ?? route.profileName
     const selected = quota?.chosen.profile ?? route.profile
     if (quota?.warning) warn(quota.warning)
@@ -119,6 +139,7 @@ export async function launchOffline(
       target: { profile: profileName },
       checkBinary: true,
       checkAuth: true,
+      headless: !options.attach,
     })
     if (!profileCheck.ok) {
       throw new Error(profileCheck.message ?? 'Profile preflight failed.')
@@ -196,6 +217,8 @@ export async function launchOffline(
       if (!result.ok)
         throw new Error(result.error ?? 'Workspace install failed.')
     }
+    const accessWarning = headlessAccessWarning(profile.harness)
+    if (!options.attach && accessWarning) warn(accessWarning)
     let command = options.attach
       ? [binary]
       : buildDelegatedHarnessCommand(
@@ -203,7 +226,7 @@ export async function launchOffline(
             harness: profile.harness,
             model: profile.model,
             effort: profile.effort,
-            access: headlessAccessFor(profile.harness, profile.access),
+            access: headlessAccessFor(profile.harness),
             taskId: id,
             briefId: request.briefId ?? '',
           },
@@ -237,6 +260,7 @@ export async function launchOffline(
           cwd,
           env: child.env,
           logFile,
+          exitFile: runExitPath(paths.runs, id),
           unref: true,
           inheritEnv: false,
         })
@@ -301,7 +325,8 @@ export async function launchOffline(
         }),
       ])
       if (result) {
-        await recordOfflineExit(env.homeDir, id, result).catch(() => undefined)
+        const exit = (await readExitFile(runExitPath(paths.runs, id))) ?? result
+        await recordOfflineExit(env.homeDir, id, exit).catch(() => undefined)
         return result.code === 0 ? 0 : 1
       }
       if (maxRuntimeMs && waitMs === maxRuntimeMs) terminateGroup(launched.pid)

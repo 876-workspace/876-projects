@@ -112,6 +112,9 @@ describe('profiles configuration and resolution', () => {
         fast: {
           harness: 'agy',
           model: 'gemini-3.8-flash-high',
+          effort: 'medium',
+          account: 'primary',
+          env: { HOME: '/primary' },
           access: 'standard',
         },
         deep: {
@@ -123,6 +126,9 @@ describe('profiles configuration and resolution', () => {
         secondary: {
           harness: 'agy',
           model: 'gemini-4-argon-high',
+          effort: 'low',
+          account: 'secondary',
+          env: { HOME: '/secondary' },
           access: 'standard',
         },
       },
@@ -139,6 +145,35 @@ describe('profiles configuration and resolution', () => {
       expect(resolved.profileName).toBe('fast')
       expect(resolved.profile.model).toBe('gemini-3.8-flash-high')
       expect(resolved.isAdHoc).toBe(false)
+    })
+
+    it('launches an explicit model exactly as given with a named profile', () => {
+      const resolved = resolveLaunchProfile({
+        target: { profile: 'fast', model: 'gemini-4-argon-high' },
+        profilesConfig: baseConfig,
+        now,
+      })
+      expect(resolved.profile).toMatchObject({
+        harness: 'agy',
+        model: 'gemini-4-argon-high',
+        account: 'primary',
+      })
+    })
+
+    it('refuses a model that carries its own effort plus an effort', () => {
+      const attempt = () =>
+        resolveLaunchProfile({
+          target: { profile: 'fast', model: 'gemini-4-argon-high', effort: 'low' },
+          profilesConfig: baseConfig,
+          now,
+        })
+      expect(attempt).toThrow(ProfileResolutionError)
+      expect(attempt).toThrow(/gemini-4-argon-high.*high.*"low"/s)
+      try {
+        attempt()
+      } catch (error) {
+        expect((error as ProfileResolutionError).code).toBe('invalid-model')
+      }
     })
 
     it("applies an explicit effort over the named profile's own effort (PROJ-230)", () => {
@@ -222,6 +257,53 @@ describe('profiles configuration and resolution', () => {
       denied: [],
       sizeLimits: [],
       ...over,
+    })
+
+    it('returns the first allowed install for a harness without a model', () => {
+      const { candidates } = resolveLaunchProfile({
+        target: { harness: 'agy' },
+        profilesConfig: baseConfig,
+        rules: rules({ denied: [{ model: 'gemini-3.8-flash-high' }] }),
+      })
+      expect(candidates.map(({ name }) => name)).toEqual(['secondary'])
+    })
+
+    it.each([undefined, 'high'])('applies the requested model on each install with effort %s', (effort) => {
+      const model = 'requested-model'
+      const { candidates } = resolveLaunchProfile({
+        target: { harness: 'agy', model, effort },
+        profilesConfig: baseConfig,
+        rules: rules({ allowed: [{ model }] }),
+      })
+      expect(candidates).toEqual([
+        { name: 'fast', profile: { ...baseConfig.profiles.fast, model, effort: effort ?? 'medium' } },
+        { name: 'secondary', profile: { ...baseConfig.profiles.secondary, model, effort: effort ?? 'low' } },
+      ])
+    })
+
+    it('restricts an explicit account to its matching install', () => {
+      const { candidates } = resolveLaunchProfile({
+        target: { harness: 'agy', account: 'secondary' },
+        profilesConfig: baseConfig,
+      })
+      expect(candidates).toEqual([
+        { name: 'secondary', profile: baseConfig.profiles.secondary },
+      ])
+      expect(() => resolveLaunchProfile({
+        target: { harness: 'agy', account: 'unknown' },
+        profilesConfig: baseConfig,
+      })).toThrowError(expect.objectContaining({ code: 'profile-not-found' }))
+    })
+
+    it('checks a named profile model override against policy', () => {
+      const model = 'requested-model'
+      const route = resolveLaunchProfile({
+        target: { profile: 'deep', model },
+        profilesConfig: baseConfig,
+        rules: rules({ allowed: [{ model }] }),
+      })
+      expect(route.profile).toMatchObject({ model, effort: 'high' })
+      expect(route.candidates.map(({ name }) => name)).toEqual(['deep'])
     })
 
     it('skips a denied candidate profile and picks the next allowed one', () => {
@@ -323,6 +405,7 @@ describe('profiles configuration and resolution', () => {
       expect(resolved.profileName).toBe('adhoc-codex')
       expect(resolved.profile.harness).toBe('codex')
       expect(resolved.profile.model).toBe('gpt-6-astra')
+      expect(resolved.profile.access).toBe('trusted')
       expect(resolved.isAdHoc).toBe(true)
     })
 

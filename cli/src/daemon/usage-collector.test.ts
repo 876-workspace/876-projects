@@ -34,6 +34,15 @@ describe('turn-free usage readers', () => {
     )
   })
 
+  it('records a rate limit on the read itself, with the retry time the provider gave', async () => {
+    vi.mocked(deps.run).mockResolvedValue(output('API Error: HTTP 429 Too Many Requests. Retry after 120 seconds.', 1))
+    expect(await readHarnessUsage({ ...subject, harness: 'claude' }, deps))
+      .toEqual({ status: 'rate-limited', retryAt: 1120 })
+    vi.mocked(deps.run).mockResolvedValue(output('{"id":2,"error":{"message":"rate limited"}}', 1))
+    expect(await readHarnessUsage({ ...subject, harness: 'codex' }, deps))
+      .toEqual({ status: 'rate-limited', retryAt: null })
+  })
+
   it('keeps explicit quota error evidence without inventing a percentage', async () => {
     vi.mocked(deps.run).mockResolvedValue(output('{"type":"AGY_ERROR","message":"RESOURCE_EXHAUSTED (code 429): Individual quota reached. Resets in 20h48m"}', 3))
     expect(await readHarnessUsage(subject, deps)).toEqual({ status: 'failed', rows: [

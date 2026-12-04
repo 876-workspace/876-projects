@@ -154,7 +154,9 @@ export const claimResultSchema = z.object({
   /** Every request still waiting on this machine, with its reason. */
   waiting: z.array(executionRequestSchema),
   /** Requests the machine asked about that ended without it (expired or cancelled). */
-  ended: z.array(z.object({ key: z.string(), state: executionRequestStateSchema })),
+  ended: z.array(
+    z.object({ key: z.string(), state: executionRequestStateSchema })
+  ),
 })
 export type ClaimResult = z.infer<typeof claimResultSchema>
 
@@ -209,6 +211,8 @@ export const executionBoardOrchestratorSchema = z.object({
   runningWorkers: z.number().int().min(0),
   ageSeconds: z.number(),
   memoryMb: z.number().int().min(0).nullable().optional(),
+  ownerUserId: z.string().nullable().optional(),
+  ownerName: z.string().nullable().optional(),
 })
 export type ExecutionBoardOrchestrator = z.infer<
   typeof executionBoardOrchestratorSchema
@@ -221,7 +225,6 @@ export const executionBoardObservedProcessSchema = z.object({
   cwd: z.string().nullable(),
   memoryMb: z.number().int().min(0).nullable(),
   ageSeconds: z.number().min(0).nullable(),
-  account: z.string().nullable(),
   executionId: z.string().nullable(),
   protected: z.boolean(),
   protectedReason: z.string().nullable(),
@@ -230,17 +233,52 @@ export type ExecutionBoardObservedProcess = z.infer<
   typeof executionBoardObservedProcessSchema
 >
 
+/** A queue request as the board shows it: owner and a short account ref, no lease or attempt. */
+export const executionBoardRequestSchema = executionRequestSchema
+  .omit({ leaseId: true, attemptNumber: true })
+  .extend({
+    ownerUserId: z.string().nullable().optional(),
+    ownerName: z.string().nullable().optional(),
+  })
+export type ExecutionBoardRequest = z.infer<typeof executionBoardRequestSchema>
+
+/** An Issue held by a live session, with the person it works for. */
+export const executionBoardClaimSchema = z.object({
+  issueIdentifier: z.string().nullable(),
+  executionId: z.string(),
+  ownerUserId: z.string().nullable(),
+  ownerName: z.string().nullable(),
+  claimedAt: z.number(),
+  expiresAt: z.number().nullable(),
+})
+export type ExecutionBoardClaim = z.infer<typeof executionBoardClaimSchema>
+
+export const executionBoardMachineSchema = z.object({
+  machineId: z.string(),
+  /** `Private machine` for another member's private machine. */
+  label: z.string(),
+  online: z.boolean(),
+  /** True for another member's private machine: only `runningCount` is shown, no processes, memory or accounts. */
+  private: z.literal(true).optional(),
+  runningCount: z.number().int().min(0).optional(),
+  /** Memory the machine reports as available; null while offline or unsampled. */
+  freeMemoryMb: z.number().int().min(0).nullable().optional(),
+  /** Worker slots not held by a request; null when the machine's size is unknown. */
+  slotsFree: z.number().int().min(0).nullable().optional(),
+  /** False while offline, draining, under memory pressure or out of slots. */
+  acceptingWork: z.boolean().optional(),
+  orchestrators: z.array(executionBoardOrchestratorSchema).optional(),
+  observedProcesses: z.array(executionBoardObservedProcessSchema).optional(),
+  requests: z.array(executionBoardRequestSchema),
+})
+export type ExecutionBoardMachine = z.infer<typeof executionBoardMachineSchema>
+
+/** The board: every member's agents, claims and requests; private machines redacted. */
 export const executionBoardSchema = z.object({
-  machines: z.array(
-    z.object({
-      machineId: z.string(),
-      label: z.string(),
-      online: z.boolean(),
-      orchestrators: z.array(executionBoardOrchestratorSchema).optional(),
-      observedProcesses: z.array(executionBoardObservedProcessSchema).optional(),
-      requests: z.array(executionRequestSchema),
-    })
-  ),
+  /** ISO time the server built this board. */
+  generatedAt: z.string().optional(),
+  claims: z.array(executionBoardClaimSchema).optional(),
+  machines: z.array(executionBoardMachineSchema),
 })
 export type ExecutionBoard = z.infer<typeof executionBoardSchema>
 

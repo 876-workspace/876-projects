@@ -19,6 +19,7 @@ import {
   parseEndReason,
   type StoredEndReason,
 } from '@876/projects/agent-end-reason'
+import { parseNativeRef } from '@876/projects/agent-lineage'
 import {
   observerHealthSchema,
   type ObserverHealth,
@@ -561,6 +562,13 @@ export function titleCandidates(
   const parent = row.parentExecutionId
     ? executions.find((candidate) => candidate.id === row.parentExecutionId)
     : undefined
+  if (
+    row.parentExecutionId &&
+    row.brief?.title &&
+    (/ sub-agent$/i.test(row.sessionTitle ?? '') ||
+      Boolean(row.nativeRef && parseNativeRef(row.nativeRef)?.agentId))
+  )
+    return [row.brief.title]
   return workNameCandidates({
     isRoot: !row.parentExecutionId || row.role === 'orchestrator',
     sessionTitle: row.sessionTitle,
