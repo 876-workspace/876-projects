@@ -1,5 +1,16 @@
 import { createMetricRegistry } from '../registry.js'
 import { executionsFailed, executionsRunning } from './executions.js'
+import {
+  executionOutcomes,
+  executionQueueWait,
+  executionSuccessRate,
+  executionsMissingReport,
+  executionsPerIssue,
+  executionsQueued,
+  quotaRemaining,
+  workerSlotsFree,
+  workersConfirmedRunning,
+} from './fleet.js'
 import { goalsOpen } from './goals.js'
 import {
   executionsRecorded,
@@ -57,6 +68,15 @@ export const projectsMetricRegistry = createMetricRegistry(
     goalsOpen,
     executionsRunning,
     executionsFailed,
+    workersConfirmedRunning,
+    executionsQueued,
+    executionQueueWait,
+    executionOutcomes,
+    executionSuccessRate,
+    executionsPerIssue,
+    executionsMissingReport,
+    workerSlotsFree,
+    quotaRemaining,
     organizationsActive,
     usersActive,
     executionsRecorded,
@@ -67,6 +87,7 @@ export const projectsMetricRegistry = createMetricRegistry(
       { key: 'projects', label: 'Projects' },
       { key: 'goals', label: 'Goals' },
       { key: 'executions', label: 'Agent sessions' },
+      { key: 'fleet', label: 'Fleet' },
       { key: 'platform', label: 'Platform' },
     ],
   }

@@ -147,7 +147,7 @@ const EXECUTION_DIMENSIONS: Record<string, Prisma.Sql> = {
   status: Prisma.raw('e.status'),
 }
 
-function executionScope(scope: CalcInput['scope']): Prisma.Sql[] {
+export function executionScope(scope: CalcInput['scope']): Prisma.Sql[] {
   switch (scope.type) {
     case 'organization':
       return []

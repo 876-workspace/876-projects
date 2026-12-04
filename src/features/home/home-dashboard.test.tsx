@@ -37,8 +37,12 @@ const metrics: HomeHeadlineMetrics = {
     ok('issues-overdue', '2'),
     ok('issues-due-soon', '4')
   ),
-  organization: set(ok('executions-running', '5')),
-  organizationWeek: set(ok('executions-failed', '6')),
+  organization: set(
+    ok('executions-running', '5'),
+    ok('workers-confirmed-running', '3'),
+    ok('executions-queued', '2')
+  ),
+  organizationToday: set(ok('executions-failed', '1')),
 }
 const none = { items: [], totalCount: 0, hasMore: false }
 function work(overrides: Partial<MyWork> = {}): MyWorkResult {
@@ -146,7 +150,9 @@ describe('Home dashboard', () => {
     expect(tile('Needs attention')).toHaveTextContent('1 blocked, 2 overdue')
     expect(tile('Due this week')).toHaveTextContent('4')
     expect(tile('Active agents')).toHaveTextContent('5')
-    expect(tile('Active agents')).toHaveTextContent('6 failed in 7 days')
+    expect(tile('Active agents')).toHaveTextContent(
+      '3 running · 2 queued · 1 failed today'
+    )
   })
 
   it('shows an unavailable metric as unavailable, not zero', () => {

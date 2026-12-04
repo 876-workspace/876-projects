@@ -139,6 +139,31 @@ const BEHAVIOUR: Record<InsightKey, Behaviour> = {
     tiles.failedExecutionsTile,
     example(2)
   ),
+  'confirmed-workers': snapshot(
+    'workers-confirmed-running',
+    tiles.confirmedWorkersTile,
+    3
+  ),
+  'queued-requests': snapshot(
+    'executions-queued',
+    tiles.queuedRequestsTile,
+    2
+  ),
+  'agent-success-rate': flow(
+    'execution-success-rate',
+    tiles.agentSuccessRateTile,
+    example(9000, 'percent')
+  ),
+  'free-worker-slots': snapshot(
+    'worker-slots-free',
+    tiles.freeWorkerSlotsTile,
+    2
+  ),
+  'quota-remaining': {
+    requests: () => [{ key: 'quota-remaining' }],
+    render: tiles.quotaRemainingTile,
+    sample: sampleMetrics(example(6500, 'percent')),
+  },
   'assigned-work': {
     requests: () => [],
     source: 'assigned-work',

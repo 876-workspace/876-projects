@@ -36,7 +36,7 @@ export async function HomeData({
     )
   const user = { type: 'user' as const, id: userId }
   const organization = { type: 'organization' as const }
-  const [result, myWork, userMetrics, organizationMetrics, weekMetrics] =
+  const [result, myWork, userMetrics, organizationMetrics, todayMetrics] =
     await Promise.all([
       projects.homeDashboard.retrieve(orgId, {
         assigneeUserId: userId,
@@ -55,14 +55,18 @@ export async function HomeData({
       }),
       loadHeadlineMetrics(orgId, {
         scope: organization,
-        metrics: [{ key: 'executions-running' }],
+        metrics: [
+          { key: 'executions-running' },
+          { key: 'workers-confirmed-running' },
+          { key: 'executions-queued' },
+        ],
       }),
       loadHeadlineMetrics(orgId, {
         scope: organization,
         metrics: [
           {
             key: 'executions-failed',
-            window: { kind: 'period', period: 'last-7-days' },
+            window: { kind: 'period', period: 'today' },
           },
         ],
       }),
@@ -92,7 +96,7 @@ export async function HomeData({
         metrics={{
           user: userMetrics,
           organization: organizationMetrics,
-          organizationWeek: weekMetrics,
+          organizationToday: todayMetrics,
         }}
         myWork={myWork}
         projects={snapshot?.projects ?? []}

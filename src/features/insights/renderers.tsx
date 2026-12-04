@@ -156,6 +156,28 @@ export const failedExecutionsTile = metricTile({
   tone: 'negative',
 })
 
+export const confirmedWorkersTile = metricTile({
+  label: 'confirmed running workers',
+  direction: 'neutral',
+})
+export const queuedRequestsTile = metricTile({
+  label: 'queued worker requests',
+  direction: 'down-is-good',
+  tone: 'warning',
+})
+export const agentSuccessRateTile = metricTile({
+  label: 'agent session success rate',
+  direction: 'up-is-good',
+})
+export const freeWorkerSlotsTile = metricTile({
+  label: 'free worker slots',
+  direction: 'neutral',
+})
+export const quotaRemainingTile = metricTile({
+  label: 'quota remaining',
+  direction: 'up-is-good',
+})
+
 /** Reads `project-completion` then `project-scope`. */
 export const projectProgressTile: InsightRenderer = (props) => {
   if (props.data?.kind !== 'metrics')

@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   countProjects: vi.fn(),
   countOpenGoals: vi.fn(),
   getProjectProgress: vi.fn(),
+  calculateExecutionFlow: vi.fn(),
 }))
 
 vi.mock('./statistics.repository.js', () => ({
@@ -13,6 +14,17 @@ vi.mock('./statistics.repository.js', () => ({
   countExecutions: mocks.countExecutions,
   countProjects: mocks.countProjects,
   countOpenGoals: mocks.countOpenGoals,
+}))
+vi.mock('./execution-flow.repository.js', () => ({
+  calculateExecutionFlow: mocks.calculateExecutionFlow,
+}))
+vi.mock('./fleet-metric-runners.js', () => ({
+  fleetMetricRunners: {
+    'workers-confirmed-running': vi.fn(),
+    'executions-queued': vi.fn(),
+    'worker-slots-free': vi.fn(),
+    'quota-remaining': vi.fn(),
+  },
 }))
 vi.mock('../projects/index.js', () => ({
   getProjectProgress: mocks.getProjectProgress,
@@ -77,6 +89,18 @@ describe('metric runners', () => {
     const given = input()
     await metricRunners[key]!(given)
     expect(mocks.countExecutions).toHaveBeenCalledWith(given, predicate)
+  })
+
+  it.each([
+    ['execution-queue-wait', 'queue-wait'],
+    ['execution-outcomes', 'outcomes'],
+    ['execution-success-rate', 'success-rate'],
+    ['executions-per-issue', 'per-issue'],
+    ['executions-missing-report', 'missing-report'],
+  ])('%s calculates with the %s rule', async (key, predicate) => {
+    const given = input()
+    await metricRunners[key]!(given)
+    expect(mocks.calculateExecutionFlow).toHaveBeenCalledWith(given, predicate)
   })
 
   it.each([

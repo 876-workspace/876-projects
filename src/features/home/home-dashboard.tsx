@@ -69,12 +69,12 @@ type HomeDashboardRecentWork = HomeDashboardData['recentWork']
 export type HomeHeadlineMetrics = {
   user: HeadlineMetrics
   organization: HeadlineMetrics
-  /** The organization's failed Executions over the last 7 days. */
-  organizationWeek: HeadlineMetrics
+  /** The organization's failed Executions today. */
+  organizationToday: HeadlineMetrics
 }
 
 function HomeHeadline({ metrics }: { metrics: HomeHeadlineMetrics }) {
-  const { user, organization, organizationWeek } = metrics
+  const { user, organization, organizationToday } = metrics
   const inProgress = metricCount(headlineMetric(user, 'issues-in-progress'))
   const blocked = headlineMetric(user, 'issues-blocked')
   const overdue = headlineMetric(user, 'issues-overdue')
@@ -83,9 +83,20 @@ function HomeHeadline({ metrics }: { metrics: HomeHeadlineMetrics }) {
     attention.state.kind === 'ready' ? BigInt(attention.value ?? 0) : 0n
   const blockedCount = metricCount(blocked) ?? 0n
   const overdueCount = metricCount(overdue) ?? 0n
-  const failed = metricCount(
-    headlineMetric(organizationWeek, 'executions-failed')
+  const running = metricCount(
+    headlineMetric(organization, 'workers-confirmed-running')
   )
+  const queued = metricCount(headlineMetric(organization, 'executions-queued'))
+  const failed = metricCount(
+    headlineMetric(organizationToday, 'executions-failed')
+  )
+  const fleet = [
+    running === null ? null : `${running} running`,
+    queued === null ? null : `${queued} queued`,
+    failed === null ? null : `${failed} failed today`,
+  ]
+    .filter(Boolean)
+    .join(' · ')
   const open = headlineMetric(user, 'issues-open')
   return (
     <section aria-label="Headline insights" className="min-w-0 lg:col-span-12">
@@ -128,7 +139,7 @@ function HomeHeadline({ metrics }: { metrics: HomeHeadlineMetrics }) {
             headlineMetric(organization, 'executions-running'),
             'agents'
           )}
-          context={failed === null ? undefined : `${failed} failed in 7 days`}
+          context={fleet || undefined}
           href="/agents"
         />
       </InsightGrid>
