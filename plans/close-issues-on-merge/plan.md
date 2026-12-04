@@ -35,8 +35,14 @@ Close-out on merge in finalize, rule text and wrapper node lookup. Brief 01. Cov
 ### Phase 3
 Sweep of delivered Issues and Goals across all projects. Brief 03. Runs now, beside Phase 1.
 
+### Phase 4
+Real transition times and In review when a pull request opens. Brief 04. Runs after Phase 1 on the same
+branch. The statistics and insights work (PROJ-302) reads flow metrics from Issue history, so transition
+times must be the real merge and PR-open times, and In review must be set when the PR opens. After deploy,
+the orchestrator re-stamps the Issues closed by the Phase 3 sweep with their merge times.
+
 ### Phase 2
-Documentation of the close-out step. Brief 02. Runs after Phase 1 is reviewed.
+Documentation of the close-out step. Brief 02. Runs after Phases 1 and 4 are reviewed.
 
 ## Out of scope
 
