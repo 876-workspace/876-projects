@@ -36,10 +36,15 @@ shows correct "in review now", "finished when", throughput and cycle time.
 4. Backfill path. `projects_write resource issue action update` accepts an optional `statusChangedAt`
    (Unix seconds or ISO-8601) with a `status` change, applied as in Requirement 1. Document it in the action's
    input description. It is how an orchestrator records a close that happened earlier.
-5. Rule text: in `sdk/src/guidance/seed.ts` `projects/delivery-lifecycle` and its `.agents/rules/projects/`
+5. Goal status. `projects_write resource goal action update` accepts `status` (`open`, `completed`,
+   `canceled`) with an optional `statusChangedAt`. Refuse `completed` while any member Issue is open. The
+   cascade sets a Goal to `canceled`, not `completed`, when every member Issue is Canceled, and to
+   `completed` when all are closed and at least one is Done. Add a one-off reconcile, run by finalize and by
+   `eight76 plans reconcile --apply`, that applies the cascade to every open Goal whose Issues are all closed.
+6. Rule text: in `sdk/src/guidance/seed.ts` `projects/delivery-lifecycle` and its `.agents/rules/projects/`
    copy, add that the orchestrator runs `eight76 run finalize --pr <url>` right after opening the PR (moves
    Issues to In review) and again right after merging (moves them to Done at the merge time), and that a
-   late manual close passes `statusChangedAt` with the real time.
+   late manual close passes `statusChangedAt` with the real time; a Goal is closed with `goal update status`.
 
 ## Constraints
 
@@ -49,7 +54,7 @@ No version fields, no compatibility aliases. Forward-only moves; Canceled Issues
 
 Vitest for the touched issues, delivery and CLI finalize tests, with new tests for: `occurredAt` stamps
 `completedAt` and the event; future time rejected; time before creation clamped; Goal completion time is the
-latest member time; open PR moves Issues to In review only; `statusChangedAt` on issue update.
+latest member time; open PR moves Issues to In review only; `statusChangedAt` on issue update; Goal status update refused while an Issue is open; all-Canceled Goal cascades to canceled.
 `pnpm --dir cli typecheck`, `pnpm --dir sdk typecheck`, API typecheck.
 
 ## Deliverables
