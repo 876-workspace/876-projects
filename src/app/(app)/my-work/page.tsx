@@ -4,7 +4,9 @@ import { Suspense } from 'react'
 import {
   loadMyWork,
   MyWorkEvents,
-  MyWorkIssues,
+  MyWorkAgentWork,
+  MyWorkAssigned,
+  MyWorkCreated,
   MyWorkReminders,
   MyWorkSectionSkeleton,
 } from '@/features/projects/components/my-work-sections'
@@ -34,21 +36,47 @@ export default async function MyWorkPage() {
     <Page>
       <ResourceToolbar
         title="My Work"
-        description="Everything assigned to you, due soon, or waiting on a reminder."
+        description="Everything assigned to you, created by you or your agents, being worked on by your agents, or waiting on a reminder."
       />
       <div className="grid min-w-0 grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
-        <Card>
-          <CardHeader>
-            <CardTitle role="heading" aria-level={2}>
-              Assigned to me
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="px-0">
-            <Suspense fallback={<MyWorkSectionSkeleton />}>
-              <MyWorkIssues myWork={myWork} />
-            </Suspense>
-          </CardContent>
-        </Card>
+        <div className="flex min-w-0 flex-col gap-5">
+          <Card>
+            <CardHeader>
+              <CardTitle role="heading" aria-level={2}>
+                Assigned to me
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="px-0">
+              <Suspense fallback={<MyWorkSectionSkeleton />}>
+                <MyWorkAssigned myWork={myWork} />
+              </Suspense>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle role="heading" aria-level={2}>
+                Created by me or my agents
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="px-0">
+              <Suspense fallback={<MyWorkSectionSkeleton />}>
+                <MyWorkCreated myWork={myWork} />
+              </Suspense>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle role="heading" aria-level={2}>
+                My agents&apos; work
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="px-0">
+              <Suspense fallback={<MyWorkSectionSkeleton />}>
+                <MyWorkAgentWork myWork={myWork} />
+              </Suspense>
+            </CardContent>
+          </Card>
+        </div>
         <div className="flex min-w-0 flex-col gap-5">
           <Card>
             <CardHeader>

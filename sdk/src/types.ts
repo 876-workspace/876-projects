@@ -2880,35 +2880,77 @@ export const calendarSchema = z.object({
 })
 export type Calendar = z.infer<typeof calendarSchema>
 
+export const MY_WORK_STATUS_CATEGORIES = [
+  'backlog',
+  'unstarted',
+  'started',
+] as const
+export const myWorkStatusCategorySchema = z.enum(MY_WORK_STATUS_CATEGORIES)
+export type MyWorkStatusCategory = z.infer<typeof myWorkStatusCategorySchema>
+
 export const myWorkIssueSchema = z.object({
   object: z.literal('projects.my-work-issue'),
   id: z.string(),
-  projectId: z.string(),
+  projectId: z.string().nullable(),
+  projectKey: z.string().nullable(),
   identifier: z.string(),
   title: z.string(),
   status: z.string(),
+  statusCategory: myWorkStatusCategorySchema,
+  priority: z.string(),
   dueDate: z.number().nullable(),
   plannedStartDate: z.number().nullable(),
   plannedFinishDate: z.number().nullable(),
+  updatedAt: z.number(),
 })
 export type MyWorkIssue = z.infer<typeof myWorkIssueSchema>
+
+export const myWorkAgentIssueSchema = myWorkIssueSchema.extend({
+  execution: z.object({
+    id: z.string(),
+    status: z.string(),
+    startedAt: z.number().nullable(),
+  }),
+})
+export type MyWorkAgentIssue = z.infer<typeof myWorkAgentIssueSchema>
+
+function myWorkSectionSchema<T extends z.ZodType>(item: T) {
+  return z.object({
+    items: z.array(item),
+    totalCount: z.number().int().nonnegative(),
+    hasMore: z.boolean(),
+  })
+}
+
+export const myWorkIssueListSchema = myWorkSectionSchema(myWorkIssueSchema)
+export type MyWorkIssueSection = z.infer<typeof myWorkIssueListSchema>
+
+export const myWorkAgentIssueListSchema = myWorkSectionSchema(
+  myWorkAgentIssueSchema
+)
+export type MyWorkAgentIssueSection = z.infer<typeof myWorkAgentIssueListSchema>
+
+const myWorkSectionErrorSchema = z.object({
+  code: z.string(),
+  message: z.string(),
+})
 
 export const myWorkSchema = z.object({
   object: z.literal('my-work'),
   userId: z.string(),
-  assignedIssues: z.array(myWorkIssueSchema),
+  assigned: myWorkIssueListSchema,
+  created: myWorkIssueListSchema,
+  agentWork: myWorkAgentIssueListSchema,
   upcomingEvents: z.array(projectEventSchema),
   dueReminders: z.array(dueReminderSchema),
-  sectionErrors: z
-    .object({
-      upcomingEvents: z
-        .object({ code: z.string(), message: z.string() })
-        .optional(),
-      dueReminders: z
-        .object({ code: z.string(), message: z.string() })
-        .optional(),
-    })
-    .optional(),
+  modules: z.object({ issues: z.boolean(), calendar: z.boolean() }),
+  sectionErrors: z.object({
+    assigned: myWorkSectionErrorSchema.optional(),
+    created: myWorkSectionErrorSchema.optional(),
+    agentWork: myWorkSectionErrorSchema.optional(),
+    upcomingEvents: myWorkSectionErrorSchema.optional(),
+    dueReminders: myWorkSectionErrorSchema.optional(),
+  }),
 })
 export type MyWork = z.infer<typeof myWorkSchema>
 

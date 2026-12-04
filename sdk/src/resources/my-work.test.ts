@@ -45,18 +45,87 @@ describe('my-work resource', () => {
     )
   })
 
-  it('preserves section errors while accepting responses from older servers', () => {
+  const emptySection = { items: [], totalCount: 0, hasMore: false }
+  const base = {
+    object: 'my-work',
+    userId: 'usr_1',
+    assigned: emptySection,
+    created: emptySection,
+    agentWork: emptySection,
+    upcomingEvents: [],
+    dueReminders: [],
+    modules: { issues: true, calendar: true },
+    sectionErrors: {},
+  }
+  const issue = {
+    object: 'projects.my-work-issue',
+    id: 'iss_1',
+    projectId: 'prj_1',
+    projectKey: 'APL',
+    identifier: 'APL-1',
+    title: 'Ship it',
+    status: 'In progress',
+    statusCategory: 'started',
+    priority: 'high',
+    dueDate: null,
+    plannedStartDate: null,
+    plannedFinishDate: null,
+    updatedAt: 1788000000,
+  }
+
+  it('parses the four sections and the module flags', () => {
     const data = {
-      object: 'my-work',
-      userId: 'usr_1',
-      assignedIssues: [],
-      upcomingEvents: [],
-      dueReminders: [],
+      ...base,
+      assigned: { items: [issue], totalCount: 51, hasMore: true },
+      created: { items: [issue], totalCount: 1, hasMore: false },
+      agentWork: {
+        items: [
+          {
+            ...issue,
+            execution: { id: 'agex_1', status: 'running', startedAt: null },
+          },
+        ],
+        totalCount: 1,
+        hasMore: false,
+      },
+      modules: { issues: true, calendar: false },
     }
     expect(myWorkSchema.parse(data)).toEqual(data)
+  })
+
+  it('rejects an agent work item without its execution', () => {
+    expect(
+      myWorkSchema.safeParse({
+        ...base,
+        agentWork: { items: [issue], totalCount: 1, hasMore: false },
+      }).success
+    ).toBe(false)
+  })
+
+  it('rejects a closed status category and the retired assignedIssues field', () => {
+    expect(
+      myWorkSchema.safeParse({
+        ...base,
+        assigned: {
+          items: [{ ...issue, statusCategory: 'completed' }],
+          totalCount: 1,
+          hasMore: false,
+        },
+      }).success
+    ).toBe(false)
+    const { assigned: _assigned, ...withoutAssigned } = base
+    expect(
+      myWorkSchema.safeParse({ ...withoutAssigned, assignedIssues: [] }).success
+    ).toBe(false)
+  })
+
+  it('preserves section errors for every section', () => {
+    expect(myWorkSchema.parse(base)).toEqual(base)
     const partial = {
-      ...data,
+      ...base,
       sectionErrors: {
+        assigned: { code: 'projects/internal-error', message: 'Down.' },
+        agentWork: { code: 'projects/internal-error', message: 'Down.' },
         dueReminders: {
           code: 'projects/internal-error',
           message: 'Unavailable.',
@@ -65,8 +134,10 @@ describe('my-work resource', () => {
     }
     expect(myWorkSchema.parse(partial)).toEqual(partial)
     expect(
-      myWorkSchema.safeParse({ ...data, sectionErrors: { dueReminders: {} } })
-        .success
+      myWorkSchema.safeParse({
+        ...base,
+        sectionErrors: { created: {} },
+      }).success
     ).toBe(false)
   })
 })
