@@ -1,6 +1,6 @@
 # Write the statistics and insights docs
 
-Issue: PROJ-310 · Plan: Projects statistics and insights, Phase 7 · Worker: Gemini Neon when quota returns, otherwise Gemini Hydrogen or Codex Luna
+Issue: PROJ-310 · Plan: Projects statistics and insights, Phase 17 · Worker: Gemini Neon high, or Hydrogen (agy4-hydrogen) for routine pages
 
 ## Objective
 

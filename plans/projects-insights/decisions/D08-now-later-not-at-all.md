@@ -1,17 +1,28 @@
-# What is built now, later, or not at all
+# What this delivery covers, and what it leaves out
 
 ## Context
 
-Two long proposals (Codex and this orchestrator) list hundreds of possible insights, reports and components.
+Two long proposals (Codex and this orchestrator) listed hundreds of possible insights, reports and components. Owner, 2026-12-04: plan it all out in full.
 
 ## Decision
 
-**Now (this delivery):** metric registry and batch query with the first 15 metrics; My Work data; insight tiles; project overview, Home and My Work on tiles; status view headings on Issues, Goals, Initiatives and Plans; docs.
+**In this delivery, in order (Phases 1–17):** the metric registry and batch query; My Work data; insight tiles; list status view headings; project overview, Home and My Work on tiles; flow metrics (cycle time, lead time, reopened, scope change); Goal and Issue overviews; the report contract and run endpoint with existing reports migrated; the Reports Center and viewer; saved and pinned reports; metric reads in the MCP; next Issue suggestions; custom dashboards; fleet and execution insights; the Console statistics source; docs.
 
-**Later (Issues under the Goal):** Reports Center on a shared report contract, with saved and pinned reports (PROJ-311); Console statistics source (PROJ-312); custom dashboards and an insight catalog (PROJ-313); fleet and execution insights (PROJ-314); metric reads in the MCP (PROJ-315); cycle time, lead time and scope history (PROJ-316); next Issue suggestions (PROJ-317).
+**Not in this delivery:**
 
-**Not at all for now:** a separate analytics database (ClickHouse), user-defined formulas or a report builder, model leaderboards or "best model" scores, per-Issue AI cost allocation, AI-computed statistics, financial or client statistics in Projects core, new PostHog events, and a standalone insight definition registry before custom dashboards need one.
+- a separate analytics database (ClickHouse);
+- user-defined formulas, pivot tables or a free-form report builder;
+- scheduled or emailed reports;
+- model leaderboards or "best model" scores;
+- per-Issue AI cost allocation;
+- AI-computed statistics;
+- financial or client statistics in Projects core;
+- new PostHog events;
+- drag-and-drop dashboard editing;
+- shared organization dashboards.
+
+Each can become its own Issue when there's a need and enough recorded data.
 
 ## Rationale
 
-The first set fixes what the owner sees daily and lays the foundation every later item uses. The rest needs historical data, the fleet work, or a product decision first.
+The included phases build on each other and reuse one calculation path. The excluded items either need data Projects doesn't record yet, risk misleading numbers, or duplicate what the shared metric and report contracts already do.

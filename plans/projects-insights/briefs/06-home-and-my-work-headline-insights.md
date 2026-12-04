@@ -1,6 +1,6 @@
 # Add headline insights to Home and My Work
 
-Issue: PROJ-308 · Plan: Projects statistics and insights, Phase 6 · Worker: claude2 Sonnet high
+Issue: PROJ-308 · Plan: Projects statistics and insights, Phase 6 · Worker: Gemini Neon high (agy1-3-neon)
 
 ## Objective
 

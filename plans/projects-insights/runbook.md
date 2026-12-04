@@ -6,13 +6,27 @@ Worktree `/root/wt/projects-insights`, branch `feat/projects-insights` from `ori
 
 | Phase | Issue | Brief | Worker | Starts after | Status |
 | --- | --- | --- | --- | --- | --- |
-| 1 Metric registry and batch query | PROJ-305 | 01 | codex-sol | none | Not started |
-| 2 My Work assigned, created and agent work | PROJ-303 | 02 | claude2-sonnet-high | none (parallel with 1) | Not started |
-| 3 Insight tiles | PROJ-306 | 03 | claude2-sonnet-high | 1 reviewed | Not started |
-| 4 List status view headings | PROJ-309 | 04 | codex-sol, else claude2-sonnet-high | 1 reviewed (parallel with 3) | Not started |
-| 5 Project overview on insight tiles | PROJ-307 | 05 | claude2-sonnet-high | 1 and 3 reviewed | Not started |
-| 6 Home and My Work headline insights | PROJ-308 | 06 | claude2-sonnet-high | 2 and 3 reviewed (parallel with 5) | Not started |
-| 7 Docs | PROJ-310 | 07 | Gemini Neon, else Hydrogen or Luna | merged | Not started |
+| 1 Metric registry and batch query | PROJ-305 | 01 | claude2-sonnet-high | none | Running, agex_01a241265761751a8deaab46170a7140 |
+| 2 My Work assigned, created and agent work | PROJ-303 | 02 | claude2-sonnet-high | none | Running, agex_01a2412671f47349a414ad0928fe3f8d |
+| 3 Insight tiles | PROJ-306 | 03 | agy-neon high | 1 committed | Not started |
+| 4 List status view headings | PROJ-309 | 04 | agy-neon high | 1 committed (parallel with 3) | Not started |
+| 5 Project overview | PROJ-307 | 05 | agy-neon high | 1, 3 | Not started |
+| 6 Home and My Work headline insights | PROJ-308 | 06 | agy-neon high | 2, 3 (parallel with 5) | Not started |
+| 7 Flow metrics | PROJ-316 | 07 | agy-neon high | 1 | Not started |
+| 8 Goal and Issue overviews | PROJ-319 | 08 | agy-neon high | 3, 5 (parallel with 7) | Not started |
+| 9 Report contract and run endpoint | PROJ-320 | 09 | agy-neon high | 7 | Not started |
+| 10 Reports Center and viewer | PROJ-321 | 10 | agy-neon high | 9 | Not started |
+| 11 Saved and pinned reports | PROJ-322 | 11 | agy-neon high | 10 | Not started |
+| 12 MCP metric reads | PROJ-315 | 12 | agy-neon high | 1 (parallel with web-only phases) | Not started |
+| 13 Next Issue suggestions | PROJ-317 | 13 | agy-neon high | 5, 6, 8 | Not started |
+| 14 Custom dashboards | PROJ-313 | 14 | agy-neon high | 7–13 | Not started |
+| 15 Fleet and execution insights | PROJ-314 | 15 | agy-neon high | 14 and fleet branch merged | Blocked on the fleet branch |
+| 16 Console statistics source | PROJ-312 | 16 | agy-neon high | 7 | Not started |
+| 17 Documentation | PROJ-310 | 17 | agy-neon high or agy4-hydrogen | all code phases | Not started |
+
+Worker priority (owner, 2026-12-04): Codex `gpt-6.1-terra` high or `gpt-6.1-sol` medium when Codex has quota (back ~13:40 UTC), then agy-neon while any account has quota, then `claude3-sonnet-high`, then `claude2-sonnet-high`.
+
+agy-neon means `agy1-neon`, `agy2-neon` or `agy3-neon` (gemini-4-neon-high). Never `agy4-neon` (PROJ-267). Fallback `claude2-sonnet-high` or `claude3-sonnet-high`; never Opus, never the main `claude` account.
 
 ## Each launch
 
@@ -26,4 +40,4 @@ Read the full diff and the report, run the phase's checks, fix through a correct
 
 ## Before merge
 
-Full `pnpm typecheck`, scoped `pnpm test:web` on changed folders, `pnpm --filter @876/projects-api test` on the statistics and calendar modules, lint on changed files. Open the PR, merge after review, run `eight76 run finalize --run <id>`, then deploy Projects Cloud once with the rest of the queued work per the deployment rules.
+Full `pnpm typecheck`, scoped `pnpm test:web` on changed folders, `pnpm --filter @876/projects-api test` on the statistics and calendar modules, lint on changed files. Open the PR, merge after review, run `eight76 run finalize --run <id>`, then deploy Projects Cloud once with the rest of the queued work per the deployment rules. Phase 16 also needs a PR in the 876 repository (`feat/projects-statistics-source`).

@@ -1,6 +1,6 @@
 # Rebuild the project overview cards on insight tiles
 
-Issue: PROJ-307 · Plan: Projects statistics and insights, Phase 5 · Worker: claude2 Sonnet high
+Issue: PROJ-307 · Plan: Projects statistics and insights, Phase 5 · Worker: Gemini Neon high (agy1-3-neon)
 
 ## Objective
 

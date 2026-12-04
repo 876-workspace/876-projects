@@ -1,6 +1,6 @@
 # Move the Issues, Goals, Initiatives and Plans lists to status view headings
 
-Issue: PROJ-309 · Plan: Projects statistics and insights, Phase 4 · Worker: Codex Sol medium (claude2 Sonnet high if Codex is out)
+Issue: PROJ-309 · Plan: Projects statistics and insights, Phase 4 · Worker: Gemini Neon high (agy1-3-neon)
 
 ## Objective
 

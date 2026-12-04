@@ -1,6 +1,6 @@
 # Add insight tiles to the Projects design system
 
-Issue: PROJ-306 · Plan: Projects statistics and insights, Phase 3 · Worker: claude2 Sonnet high
+Issue: PROJ-306 · Plan: Projects statistics and insights, Phase 3 · Worker: Gemini Neon high (agy1-3-neon)
 
 ## Objective
 
