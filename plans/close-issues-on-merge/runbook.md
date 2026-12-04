@@ -1,0 +1,10 @@
+# Runbook
+
+Worktree: /root/wt/close-on-merge, branch fix/close-issues-on-merge.
+hz-main has no free slot; workers run on foxy-boxy. Check `eight76 fleet board`, `eight76 fleet status`
+and `fleet-reap` before each launch.
+
+| Phase | Brief | Issue | Worker | Starts after | Status |
+| --- | --- | --- | --- | --- | --- |
+| Phase 1 | 01-close-out-on-merge | PROJ-323 | claude3 Sonnet high | plan import | ready |
+| Phase 2 | 02-close-out-documentation | PROJ-323 | Gemini Hydrogen; Gemini weekly quota is out, so claude3 Sonnet high | Phase 1 reviewed | ready |

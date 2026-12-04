@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "importedAt": 1796392331,
+  "project": "PROJ",
+  "planId": "wpg_01a24153a79471a5a767e70729c8ce39",
+  "runId": "imprun_01a241521ac47514a3430812ecf50b6c",
+  "issueId": "iss_01a24151e0db757b9a7581ddcb342eb6",
+  "goalId": "ms_01a241537fd37168a695cacd5add4750",
+  "files": {
+    "plan.md": {
+      "kind": "plan",
+      "id": "wpg_01a24153a79471a5a767e70729c8ce39",
+      "action": "created",
+      "base": {
+        "title": "Issue and Goal close-out on merge",
+        "body": "# Issue and Goal close-out on merge\n\nProject: PROJ\nIssue: PROJ-323\nGoal: Reliable delivery close-out\n\nOwner, 2026-12-04: Issues and Goals stay open after their pull requests merge and deploy, and orchestrators\nleave worktrees, sessions and workers behind. The orchestrator is responsible for verifying the work. Once\nit merges the pull request, every Issue the pull request delivers is Done and the Goal closes when its last\nIssue closes. No owner verification step sits between merge and Done.\n\n## Summary\n\nThe only automatic close on merge runs from a GitHub webhook on a development link. 876 Projects has no\nregistered repository and no development links, so it never fires. `eight76 run finalize` closes only the\nRun's own Issue, and only when GitHub reconcile confirms the merge, which needs the same missing connection.\nThe delivery-lifecycle rule tells agents that statuses flow on their own, so nobody closes anything.\n\nThis plan makes `eight76 run finalize --pr <url>` the single close-out step. The CLI confirms the merge with\n`gh` and git, the API accepts that evidence when GitHub reconcile is unavailable, and finalize closes the\nRun's Issue, its plan phase Issues and every Issue key named in the pull request, then completes each Goal\nwhose Issues are all closed, removes the merged branch's worktrees and ends the Run's sessions. The rule\ntext changes so agents run it right after merge. The `eight76` and `876-projects-mcp` wrappers find node\nwithout PATH. Work happens on branch `fix/close-issues-on-merge` in `/root/wt/close-on-merge`.\n\n## Decisions\n\n- D01 A merge confirmed by the orchestrator's GitHub CLI closes Issues\n\n## Phases\n\n### Phase 1\nClose-out on merge in finalize, rule text and wrapper node lookup. Brief 01. Covers PROJ-323.\n\n### Phase 2\nDocumentation of the close-out step. Brief 02. Runs after Phase 1 is reviewed.\n\n## Out of scope\n\n- Connecting raheemja/876 to the 876 Projects GitHub App. The owner installs the App; this plan works\n  without it.\n- `fleet-reap` and `/etc/876/fleet-rules.md`. They are host files outside this repository; the\n  orchestrator changes them directly.\n\n## Risks\n\n- hz-main has no free worker slot and high swap. Phase 1 runs on foxy-boxy.\n- Another orchestrator works on PROJ-302 to PROJ-305. If it touches `cli/src/run-finalize.ts`, whichever\n  merges second rebases.\n\n## Verification\n\nPhase 1 runs the touched Vitest files and `pnpm --dir cli typecheck`, `pnpm --dir sdk typecheck` and the API\ntypecheck. After merge the orchestrator rebuilds the CLI and MCP, deploys the API, and runs\n`eight76 run finalize --pr` on raheemja/876 #1105 to confirm INV-273, INV-37 and INV-41 close.\n"
+      }
+    },
+    "plan.md#goal": {
+      "kind": "goal",
+      "id": "ms_01a241537fd37168a695cacd5add4750",
+      "action": "unchanged"
+    },
+    "plan.md#issue": {
+      "kind": "issue",
+      "id": "iss_01a24151e0db757b9a7581ddcb342eb6",
+      "action": "updated"
+    },
+    "briefs/01-close-out-on-merge.md": {
+      "kind": "brief",
+      "id": "impbrf_01a24153a96c73d281583d1f1cdee0be",
+      "action": "created",
+      "base": {
+        "title": "Close-out on merge in finalize, rule text and wrapper node lookup",
+        "body": "# Close-out on merge in finalize, rule text and wrapper node lookup\n\nIssue: PROJ-323\nRepository: /root/wt/close-on-merge (branch fix/close-issues-on-merge). Edit only there. Do not commit.\nDecisions: D01 in `plans/close-issues-on-merge/decisions/`.\nRead `AGENTS.md`, `cli/README.md` and `plans/close-issues-on-merge/plan.md` first.\nWrite your report to `plans/close-issues-on-merge/reports/01-close-out-on-merge.md`.\n\n## Objective\n\nAfter an orchestrator merges a pull request, one command, `eight76 run finalize --pr <url>`, closes every\nIssue the pull request delivers, completes each Goal whose Issues are all closed, removes the merged\nbranch's worktrees and ends the Run's sessions. It works when 876 Projects has no GitHub connection.\n\n## Current code\n\n- `cli/src/run-finalize.ts` (2125 lines). `RUN_FINALIZE_USAGE` (line 173) requires `--run`.\n  `parseGitHubPrUrl` (668), `defaultRunGh` (933) and `collectPrCommitFromGitHub` (947) already call `gh`.\n  `listRunWorktreesFromHost` (1025) finds worktrees registered to the Run through the daemon journal;\n  `removeWorktreeSafely` (1130) removes a clean one.\n- `apps/api/src/modules/delivery/delivery.run-finalize.ts`. Lines about 365 to 530 resolve `prState`.\n  `prStateFromReconcile` becomes true only when GitHub reconcile returns a state (about line 493).\n  Lines about 709 to 720: only when `prState === 'merged' && prStateFromReconcile`, it calls\n  `advanceForDeliverySafely(organizationId, [run.issueId], 'done', { type: 'system', id: 'run-finalize' })`\n  and `cascadeGoalStatusForIssueSafely` for that one Issue. Phase Issues and Issues named in the PR are\n  never touched. The Run then advances to `verifying` and completes.\n- `apps/api/src/modules/development-links/development-links.github.ts` `reconcileSignedMerge` closes only\n  Issues that already have a development link for the PR URL. Leave it as is.\n- `apps/api/src/modules/delivery/delivery.status-cascade.ts`: `cascadeGoalStatusForIssue` (about 1630) and\n  `cascadeGoalStatus`. Confirm a Goal moves to `completed` when all its Issues are Done or Canceled. If it\n  does not, make it.\n- Rule text: `sdk/src/guidance/seed.ts` entry `projects/delivery-lifecycle` (about line 860) and its copy\n  `.agents/rules/projects/delivery-lifecycle.md`. The bullets \"Issue status is live\" and \"Statuses flow on\n  their own\" tell agents that 876 closes Issues automatically.\n- Wrappers: `scripts/agent-tools/eight76` (line 30, `exec node \"$entry\"`) and\n  `scripts/agent-tools/876-projects-mcp` (line 23). A harness started without fnm on PATH fails with\n  `node: not found`; Claude Code reports the MCP as \"Connection closed\".\n\n## Requirements\n\n1. CLI merge evidence. When `--pr` is given, `run finalize` reads `gh pr view <url> --json\n   state,mergedAt,mergeCommit,baseRefName,headRefName,title,body`. If the state is `MERGED`, it fetches\n   the base branch and checks `git merge-base --is-ancestor <mergeCommit> origin/<base>` in the current\n   repository. It sends `{ prUrl, state: 'merged', mergeCommitSha, mergedAt, source: 'client-gh' }` and\n   the PR title and body to the API. If `gh` is missing or unauthenticated, it prints which and continues\n   without evidence.\n2. `--run` becomes optional with `--pr`. Without it, finalize uses the calling session's Run (the same\n   lookup `projects_context` uses). With neither, it exits with a message naming `--run`.\n3. API acceptance (D01). In `delivery.run-finalize.ts`, extend the finalize input schema with the optional\n   evidence. When GitHub reconcile gives no state, a `merged` client evidence sets `prState = 'merged'`\n   and allows the Done transition. Reconcile, when it answers, wins over client evidence. Record the\n   evidence source in the finalization receipt or step detail.\n4. Issues closed on merge. Build the set: the Run's Issue, every Issue linked to the Run's Plan phases or\n   Briefs, and every Issue key matched in the PR title and body (`\\b[A-Z][A-Z0-9]+-\\d+\\b`) that resolves in\n   the same organization. Move each to Done with `advanceForDeliverySafely(..., 'done', { type: 'system',\n   id: 'run-finalize' })` (forward-only, Canceled untouched), then cascade the Goal of each moved Issue.\n   Report the moved, already-closed and unresolved keys as a finalize step `issues`.\n5. Goals. A Goal completes when its last open Issue is Done or Canceled. Report completed Goals in a\n   finalize step `goals`.\n6. Worktrees and branch. In addition to Run-registered worktrees, remove every clean linked worktree of the\n   current repository whose branch is the PR's `headRefName`, then delete that local branch if it is\n   merged. Dirty worktrees are reported, never removed.\n7. Sessions. Finalize ends the Run's open sessions after the Issues close, so the board shows nothing for\n   the Run.\n8. Rule text. In both the seed and `.agents/rules/projects/delivery-lifecycle.md`, replace the two bullets\n   with: the orchestrator verifies the work before merge; merging is acceptance; right after merging, the\n   orchestrator runs `eight76 run finalize --run <id> --pr <url>`, which closes the Run Issue, phase Issues\n   and every Issue named in the PR, completes the Goal when its Issues are closed, removes worktrees and\n   ends sessions; In review means a PR is open, never \"waiting for the owner\"; if finalize cannot close an\n   Issue, the orchestrator closes it and its Goal by hand before ending its session. Keep the other bullets.\n   Update the seed `summary` to match. Keep the header comment format of the `.md` copy and bump nothing else.\n9. Wrappers. Before `exec node`, if `node` is not on PATH, use the fnm default\n   (`$HOME/.local/share/fnm/aliases/default/bin`), then the newest `$HOME/.local/share/fnm/node-versions/*/installation/bin`,\n   then `/usr/local/bin`. In the MCP wrapper, error text stays on stderr.\n\n## Constraints\n\n- No version fields, no compatibility aliases. Do not change `reconcileSignedMerge`.\n- Do not edit `/usr/local/bin`, `/etc/876` or `~/.local/bin`; the orchestrator installs.\n- Another orchestrator may edit `cli/src/daemon/`; keep changes there to what Requirement 6 needs.\n\n## Verification\n\n- Vitest for touched files: `cli/src/run-finalize*.test.ts`, `apps/api/src/modules/delivery/*run-finalize*.test.ts`,\n  `delivery.status-cascade` tests, and `sdk/src/guidance/*.test.ts`. Add tests for: client evidence accepted\n  without reconcile; reconcile overrides client evidence; PR-named keys closed, Canceled untouched, unknown\n  keys reported; Goal completes when the last Issue closes; worktree on head branch removed when clean,\n  kept when dirty.\n- `pnpm --dir cli typecheck`, `pnpm --dir sdk typecheck`, and the API typecheck.\n- `bash -n` on both wrappers, and run `env PATH=/usr/bin:/bin scripts/agent-tools/eight76 --help` (with\n  `PROJECTS_REPO_DIR` pointing at a built checkout if needed) to show node is found.\n\n## Deliverables\n\nCode and tests on the branch, and the report listing changed files, test and typecheck results, and\nanything left undone.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/02-close-out-documentation.md": {
+      "kind": "brief",
+      "id": "impbrf_01a24153aa0c70d3966c6837998549c0",
+      "action": "created",
+      "base": {
+        "title": "Document the close-out step after merge",
+        "body": "# Document the close-out step after merge\n\nIssue: PROJ-323\nRepository: /root/wt/close-on-merge (branch fix/close-issues-on-merge). Do not commit.\nRead `plans/close-issues-on-merge/plan.md`, D01 and the Phase 1 report first, then the merged code in\n`cli/src/run-finalize.ts` and `apps/api/src/modules/delivery/delivery.run-finalize.ts`.\nWrite your report to `plans/close-issues-on-merge/reports/02-close-out-documentation.md`.\n\n## Objective\n\nA reader learns what to run after merging a pull request and what it closes.\n\n## Requirements\n\n- One page, \"Closing work after a merge\", published to project PROJ with the `docs.write` workflow:\n  the command, what counts as merge evidence, which Issues close, when a Goal completes, what is removed,\n  and what to do when `gh` is unavailable.\n- Update the `run finalize` section of `cli/README.md` to match.\n\n## Verification\n\nThe page is published and the README section matches `RUN_FINALIZE_USAGE`.\n\n## Deliverables\n\nThe published page reference and the README change, listed in the report.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "decisions/D01-client-confirmed-merge-closes-issues.md": {
+      "kind": "decision",
+      "id": "impdec_01a24153aa8875f8939c94be3e516ec7",
+      "action": "created",
+      "base": {
+        "title": "Merge confirmation from the orchestrator's GitHub CLI",
+        "body": "Finalize moves Issues to Done only when GitHub reconcile confirms the merge through the 876 Projects GitHub\nApp. No repository is connected, so no merge is ever confirmed and every Issue stays open. The orchestrator\nalready has an authenticated `gh` and the merged commit in its clone.\n\nWhen GitHub reconcile is unavailable for the pull request (no registered repository, no installation, or the\nprovider call fails), the API accepts merge evidence sent by the CLI: pull request URL, `merged` state,\nmerge commit SHA and merge time, which the CLI read from `gh pr view` and checked with\n`git merge-base --is-ancestor <sha> origin/<base>`. The receipt records the evidence source as\n`client-gh`. GitHub reconcile, when available, still wins.\n\nThe orchestrator is the party responsible for verification and holds an authenticated GitHub session.\nWaiting for an App installation leaves every Issue open indefinitely, which is the defect.",
+        "consequences": "An orchestrator with a broken `gh` cannot close by merge; finalize says so and names the fix. Status moves\nstay forward-only and never touch Canceled Issues."
+      }
+    },
+    "runbook.md": {
+      "kind": "runbook",
+      "id": "pdoc_01a24153a7ca753ebcc96de2c7e8d6a1",
+      "action": "unchanged",
+      "base": {
+        "body": "# Runbook\n\nWorktree: /root/wt/close-on-merge, branch fix/close-issues-on-merge.\nhz-main has no free slot; workers run on foxy-boxy. Check `eight76 fleet board`, `eight76 fleet status`\nand `fleet-reap` before each launch.\n\n| Phase | Brief | Issue | Worker | Starts after | Status |\n| --- | --- | --- | --- | --- | --- |\n| Phase 1 | 01-close-out-on-merge | PROJ-323 | claude3 Sonnet high | plan import | ready |\n| Phase 2 | 02-close-out-documentation | PROJ-323 | Gemini Hydrogen; Gemini weekly quota is out, so claude3 Sonnet high | Phase 1 reviewed | ready |\n"
+      }
+    }
+  }
+}
