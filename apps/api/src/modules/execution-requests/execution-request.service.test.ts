@@ -93,6 +93,86 @@ describe('execution-request.service (PROJ-246)', () => {
     mocks.prisma.runDispatchItem.findMany.mockResolvedValue([])
   })
 
+  it.each([
+    [
+      'admits a request whose parent holds the Issue claim',
+      'agex_parent',
+      false,
+      true,
+    ],
+    [
+      'admits a request whose own execution holds the Issue claim',
+      'agex_child',
+      false,
+      true,
+    ],
+    [
+      'admits a joined request when an unrelated run holds the claim',
+      'agex_unrelated',
+      true,
+      true,
+    ],
+    [
+      'holds a request with ISSUE_CLAIMED when an unrelated run holds the claim and join is false',
+      'agex_unrelated',
+      false,
+      false,
+    ],
+  ])('%s', async (_title, claimExecutionId, join, admitted) => {
+    const waitingRow = {
+      id: 'rdi_child',
+      tenantId,
+      runId: 'run_child',
+      parentExecutionId: 'agex_parent',
+      issueId: 'iss_1',
+      taskId: 'agex_child',
+      spec: { join },
+      state: 'requested',
+      memoryMb: 1500,
+      attemptCount: 0,
+      createdAt: BigInt(now - 30),
+    }
+    mocks.tx.runDispatchItem.findMany
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([waitingRow])
+    if (!join) {
+      mocks.tx.issueClaim.findFirst.mockImplementationOnce(
+        async ({ where }) => {
+          if (where.executionId?.notIn.includes(claimExecutionId)) return null
+          return { harnessKey: 'codex', machineId: 'mch_other' }
+        }
+      )
+    }
+    mocks.tx.runDispatchItem.updateMany.mockResolvedValue({ count: 1 })
+
+    await claimExecutionRequest(
+      tenantId,
+      'mch_1',
+      {
+        capacity: { maxWorkers: 2, availableMb: 4000, pressure: 0 },
+        live: [],
+        holds: [],
+        keys: ['agex_child'],
+      },
+      now
+    )
+
+    if (join) {
+      expect(mocks.tx.issueClaim.findFirst).not.toHaveBeenCalled()
+    }
+    const expectedUpdate = admitted
+      ? { state: 'reserved', reasonCode: null }
+      : { state: 'blocked', reasonCode: 'ISSUE_CLAIMED' }
+    expect(mocks.tx.runDispatchItem.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ id: 'rdi_child' }),
+        data: expect.objectContaining(expectedUpdate),
+      })
+    )
+  })
+
   it('canonicalizes duplicate machine rows on the board and rolls aliased requests onto the active online machine', async () => {
     mocks.prisma.machine.findMany.mockResolvedValueOnce([
       {
@@ -735,7 +815,7 @@ describe('execution-request.service (PROJ-246)', () => {
       },
     ])
     // 1st execution.findMany: serialize(requests)
-    // 2nd execution.findMany: topLevelExecutions
+    // 2nd execution.findMany: orchestrators
     // 3rd execution.findMany: childExecutions
     mocks.prisma.execution.findMany
       .mockResolvedValueOnce([
@@ -793,6 +873,28 @@ describe('execution-request.service (PROJ-246)', () => {
             issue: { id: 'iss_247', identifier: 'PROJ-247' },
           },
           runtimeBinding: null,
+        },
+        {
+          id: 'agex_nested',
+          parentExecutionId: 'agex_orch_1',
+          runId: 'run_246',
+          assignedIssueId: null,
+          harnessKey: 'codex',
+          sessionTitle: null,
+          startedAt: BigInt(now - 30),
+          createdAt: BigInt(now - 30),
+          lastServerActivityAt: BigInt(now - 5),
+          run: {
+            issueId: 'iss_246',
+            issue: { id: 'iss_246', identifier: 'PROJ-246' },
+          },
+          runtimeBinding: {
+            machineId: 'mch_hz_live',
+            pid: 406,
+            harness: 'codex',
+            runtimeStatus: 'running',
+            heartbeatAt: BigInt(now - 5),
+          },
         },
         {
           id: 'agex_orch_stale',
@@ -881,6 +983,21 @@ describe('execution-request.service (PROJ-246)', () => {
           },
         },
       ])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([
+        {
+          id: 'agex_w1',
+          harnessKey: 'claude-code',
+          rawModelIdentifier: 'original-model',
+          runtimeBinding: { harness: 'codex', model: 'gpt-6.2-sol' },
+        },
+        {
+          id: 'agex_w2',
+          harnessKey: 'claude-code',
+          rawModelIdentifier: 'sonnet',
+          runtimeBinding: null,
+        },
+      ])
     mocks.prisma.issue.findMany.mockResolvedValueOnce([
       { id: 'iss_246', identifier: 'PROJ-246' },
     ])
@@ -893,6 +1010,14 @@ describe('execution-request.service (PROJ-246)', () => {
     ])
 
     const board = await executionBoard(tenantId, { userId: 'usr_a' }, now)
+    expect(mocks.prisma.execution.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          OR: [{ parentExecutionId: null }, { role: 'orchestrator' }],
+        }),
+        select: expect.objectContaining({ parentExecutionId: true }),
+      })
+    )
     expect(board.machines.map((m) => m.machineId)).toEqual([
       'mch_foxy',
       'mch_hz_live',
@@ -922,6 +1047,24 @@ describe('execution-request.service (PROJ-246)', () => {
         ageSeconds: 600,
         ownerUserId: null,
         ownerName: null,
+      },
+      expect.objectContaining({
+        executionId: 'agex_nested',
+        parentExecutionId: 'agex_orch_1',
+      }),
+    ])
+    expect(hz.requests).toMatchObject([
+      {
+        key: 'agex_w1',
+        orchestratorId: 'agex_orch_1',
+        harness: 'codex',
+        model: 'gpt-6.2-sol',
+      },
+      {
+        key: 'agex_w2',
+        orchestratorId: 'agex_orch_1',
+        harness: 'claude-code',
+        model: 'sonnet',
       },
     ])
 
@@ -1433,10 +1576,8 @@ describe('execution-request.service (PROJ-246)', () => {
       },
     ])
     mocks.prisma.execution.findMany.mockImplementation(
-      async (args: {
-        where: { parentExecutionId?: unknown; id?: unknown }
-      }) => {
-        if (args.where.parentExecutionId === null)
+      async (args: { where: { OR?: unknown; id?: unknown } }) => {
+        if (args.where.OR)
           return [
             {
               id: 'agex_orch_bob',

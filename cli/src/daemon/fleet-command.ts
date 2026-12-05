@@ -5,6 +5,7 @@ import {
   quotaCheckIn,
   type CleanupReport,
   type ExecutionBoard,
+  type ExecutionBoardOrchestrator,
   type FleetStatus,
 } from '@876/projects'
 import {
@@ -95,6 +96,54 @@ function formatAge(seconds: number): string {
 export function formatExecutionBoard(board: ExecutionBoard): string {
   if (board.machines.length === 0) return 'No machines.'
   const lines: string[] = []
+  const orchestrators = board.machines.flatMap((machine) =>
+    machine.private
+      ? []
+      : (machine.orchestrators ?? []).map((orchestrator) => ({
+          orchestrator,
+          machineLabel: machine.label,
+          machineId: machine.machineId,
+        }))
+  )
+  const orchestratorIds = new Set(
+    orchestrators.map(({ orchestrator }) => orchestrator.executionId)
+  )
+  const nestedByParent = new Map<string, typeof orchestrators>()
+  for (const row of orchestrators) {
+    const parentId = row.orchestrator.parentExecutionId
+    if (!parentId) continue
+    const siblings = nestedByParent.get(parentId) ?? []
+    siblings.push(row)
+    nestedByParent.set(parentId, siblings)
+  }
+  const appendOrchestrator = (
+    orch: ExecutionBoardOrchestrator,
+    indent: string,
+    rootMachineId: string,
+    machineLabel?: string
+  ) => {
+    const workers = `${orch.runningWorkers} running worker${orch.runningWorkers === 1 ? '' : 's'}`
+    const harness = orch.harness ? `  [${orch.harness}]` : ''
+    const issueLabel = (orch.issueIdentifier ?? 'no Issue yet').padEnd(10)
+    const mem = orch.memoryMb != null ? `  ${orch.memoryMb} MB` : ''
+    const owner = orch.ownerName ? `  ${orch.ownerName}` : ''
+    const machine = machineLabel ? `  on ${machineLabel}` : ''
+    const parent = orch.parentExecutionId
+      ? `  parent ${orch.parentExecutionId}`
+      : ''
+    lines.push(
+      `${indent}orchestrator ${issueLabel} ${orch.executionId} ${formatAge(orch.ageSeconds)}  ${workers}${harness}${mem}${owner}${machine}${parent}`
+    )
+    for (const child of nestedByParent.get(orch.executionId) ?? []) {
+      appendOrchestrator(
+        child.orchestrator,
+        `${indent}  `,
+        rootMachineId,
+        child.machineId === rootMachineId ? undefined : child.machineLabel
+      )
+    }
+  }
+
   for (const machine of board.machines) {
     if (machine.private) {
       lines.push(
@@ -102,15 +151,18 @@ export function formatExecutionBoard(board: ExecutionBoard): string {
       )
       continue
     }
-    const orchestrators = machine.orchestrators ?? []
+    const machineOrchestrators = machine.orchestrators ?? []
+    const topLevelCount = machineOrchestrators.filter(
+      (orchestrator) => !orchestrator.parentExecutionId
+    ).length
     const observed = machine.observedProcesses ?? []
     const running = machine.requests.filter((request) =>
       ['reserved', 'starting', 'running', 'recovering'].includes(request.state)
     ).length
     const waiting = machine.requests.length - running
     const orchSummary =
-      orchestrators.length > 0
-        ? `, ${orchestrators.length} orchestrator${orchestrators.length === 1 ? '' : 's'}`
+      topLevelCount > 0
+        ? `, ${topLevelCount} orchestrator${topLevelCount === 1 ? '' : 's'}`
         : ''
     const observedMemoryMb = observed.reduce(
       (sum, proc) => sum + (proc.memoryMb ?? 0),
@@ -132,15 +184,10 @@ export function formatExecutionBoard(board: ExecutionBoard): string {
     lines.push(
       `${machine.label} (${machine.online ? 'online' : 'offline'}): ${capacity ? `${capacity}, ` : ''}${running} running, ${waiting} waiting${orchSummary}${observedSummary}`
     )
-    for (const orch of orchestrators) {
-      const workers = `${orch.runningWorkers} running worker${orch.runningWorkers === 1 ? '' : 's'}`
-      const harness = orch.harness ? `  [${orch.harness}]` : ''
-      const issueLabel = (orch.issueIdentifier ?? 'no Issue yet').padEnd(10)
-      const mem = orch.memoryMb != null ? `  ${orch.memoryMb} MB` : ''
-      const owner = orch.ownerName ? `  ${orch.ownerName}` : ''
-      lines.push(
-        `  orchestrator ${issueLabel} ${orch.executionId} ${formatAge(orch.ageSeconds)}  ${workers}${harness}${mem}${owner}`
-      )
+    for (const orch of machineOrchestrators) {
+      const parentId = orch.parentExecutionId
+      if (parentId && orchestratorIds.has(parentId)) continue
+      appendOrchestrator(orch, parentId ? '    ' : '  ', machine.machineId)
     }
     for (const request of machine.requests) {
       const reason = request.reasonCode
@@ -148,8 +195,10 @@ export function formatExecutionBoard(board: ExecutionBoard): string {
         : ''
       const issueLabel = (request.issueIdentifier ?? 'no Issue yet').padEnd(10)
       const owner = request.ownerName ? `  ${request.ownerName}` : ''
+      const route = [request.harness, request.model].filter(Boolean).join(' ')
+      const runtime = route ? `  [${route}]` : ''
       lines.push(
-        `  ${request.state.padEnd(10)} ${issueLabel} ${request.orchestratorId} ${formatAge(request.ageSeconds)}${reason}${owner}`
+        `  ${request.state.padEnd(10)} ${issueLabel} ${request.key} ${formatAge(request.ageSeconds)}${runtime}  parent ${request.orchestratorId}${reason}${owner}`
       )
     }
     for (const proc of observed) {

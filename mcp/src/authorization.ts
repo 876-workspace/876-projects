@@ -137,21 +137,22 @@ export function effectiveAuthorityRole(config: Config): AgentAuthorityRole {
 }
 
 /**
- * Whether the caller is a delegated worker whose Brief is a documentation
- * Brief and whose delegated capability subset still permits documentation
- * proposals or management.
+ * The documentation write capability held by a worker on a documentation Brief.
  */
-export function isDocumentationBriefWorker(config: Config): boolean {
+export function documentationBriefWriteCapability(
+  config: Config
+): AgentCapability | null {
   const principal = config.principal
-  if (!principal || principal.role !== 'worker') return false
-  if (principal.briefKind !== 'documentation') return false
+  if (principal?.role !== 'worker' || principal.briefKind !== 'documentation')
+    return null
   if (
-    principal.capabilities !== null &&
-    !principal.capabilities.includes('documentation.propose') &&
-    !principal.capabilities.includes('documentation.manage')
+    principal.capabilities === null ||
+    principal.capabilities.includes('documentation.propose')
   )
-    return false
-  return true
+    return 'documentation.propose'
+  if (principal.capabilities.includes('documentation.manage'))
+    return 'documentation.manage'
+  return null
 }
 
 /** Verified principal identity wins over the transitional env channel. */

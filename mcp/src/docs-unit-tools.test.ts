@@ -6,6 +6,7 @@ import type { McpServer } from '@modelcontextprotocol/server'
 import type { z } from 'zod'
 import { type DocsGapsResponse } from '@876/projects/contracts'
 import { DOCS_TOOL_TEXT } from './docs-tool-text.js'
+import { policyPreview } from './tool-authorization.js'
 import { MCP_TOOL_POLICY } from './tool-policy.js'
 import {
   docsContentHash,
@@ -837,15 +838,18 @@ it('registers docs.archive, docs.restore and docs.delete with matching policy, a
 
 it('routes docs.archive, docs.restore and docs.delete through client.docs and refuses unconfirmed delete or unauthorized workers', async () => {
   const { client } = createClient()
-  const archiveSpy = vi
-    .spyOn(client.docs, 'archivePages')
-    .mockResolvedValue({ data: { updated: ['dpg_1'], missing: [] }, error: null })
-  const restoreSpy = vi
-    .spyOn(client.docs, 'restorePages')
-    .mockResolvedValue({ data: { updated: ['dpg_1'], missing: ['dpg_2'] }, error: null })
-  const deleteSpy = vi
-    .spyOn(client.docs, 'deletePages')
-    .mockResolvedValue({ data: { updated: ['dpg_1'], missing: [] }, error: null })
+  const archiveSpy = vi.spyOn(client.docs, 'archivePages').mockResolvedValue({
+    data: { updated: ['dpg_1'], missing: [] },
+    error: null,
+  })
+  const restoreSpy = vi.spyOn(client.docs, 'restorePages').mockResolvedValue({
+    data: { updated: ['dpg_1'], missing: ['dpg_2'] },
+    error: null,
+  })
+  const deleteSpy = vi.spyOn(client.docs, 'deletePages').mockResolvedValue({
+    data: { updated: ['dpg_1'], missing: [] },
+    error: null,
+  })
 
   const { server, tools } = registry()
   registerDocsUnitTools(server, client, config)
@@ -910,7 +914,19 @@ it('routes docs.archive, docs.restore and docs.delete through client.docs and re
   expect(archiveSpy).not.toHaveBeenCalled()
 })
 
-it('allows a worker with a documentation Brief to call docs.write only within its project and path scope', async () => {
+const documentationWorkerGrants = [
+  ['scopes docs.write with default worker capabilities', null],
+  [
+    'scopes docs.write with an explicit documentation.propose grant',
+    ['documentation.read', 'documentation.propose'],
+  ],
+  [
+    'scopes docs.write with an explicit documentation.manage grant',
+    ['documentation.read', 'documentation.manage'],
+  ],
+] as const
+
+it.each(documentationWorkerGrants)('%s', async (_title, capabilities) => {
   const dir = await directory()
   await mkdir(join(dir, 'apps/api/docs'), { recursive: true })
   await mkdir(join(dir, 'apps/api/billing'), { recursive: true })
@@ -951,12 +967,13 @@ it('allows a worker with a documentation Brief to call docs.write only within it
       briefScopePaths: ['apps/api/docs/**'],
       briefForbiddenPaths: ['apps/api/docs/secret.ts'],
       grant: { projectId: 'prj_1', runId: 'run_1', executionId: 'exec_doc' },
-      capabilities: null,
+      capabilities: capabilities ? [...capabilities] : null,
       expiresAt: Math.floor(Date.now() / 1000) + 3600,
     },
   }
   const { server, tools } = registry()
   registerDocsUnitTools(server, client, docWorkerConfig)
+  expect(policyPreview('docs.write', docWorkerConfig).allowed).toBe(true)
 
   const makeUnit = (path: string) => ({
     unitKey: 'concept:apps/api/guide',
@@ -984,7 +1001,9 @@ it('allows a worker with a documentation Brief to call docs.write only within it
     units: [makeUnit('apps/api/billing/inv.ts')],
   })
   expect(outsidePath.isError).toBe(true)
-  expect(outsidePath.content[0]!.text).toContain('outside the documentation Brief')
+  expect(outsidePath.content[0]!.text).toContain(
+    'outside the documentation Brief'
+  )
   expect(writeSpy).not.toHaveBeenCalled()
 
   // Forbidden path denied.

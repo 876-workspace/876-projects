@@ -109,6 +109,7 @@ export const delegationStatusSchema = z.object({
   hasPendingQuestion: z.boolean(),
   /** Executions this one waits for before it starts, as asked at creation. */
   after: z.array(z.string()).optional(),
+  join: z.boolean().optional(),
   /** What each pending question asks and the command that answers it. */
   pendingQuestions: z
     .array(
@@ -497,6 +498,10 @@ export function toDelegationStatus(
   const goal = resolveGoal(resolvedBinding)
   const after = resolveAfter(resolvedBinding)
   const metadata = resolvedBinding?.metadata
+  const joinsIssueClaim =
+    metadata && typeof metadata === 'object' && 'join' in metadata
+      ? metadata.join === true
+      : false
   const requestedAccount =
     metadata && typeof metadata === 'object' && 'requestedAccount' in metadata
       ? metadata.requestedAccount
@@ -542,7 +547,7 @@ export function toDelegationStatus(
   const briefRevisionNumber =
     typeof execution.briefRevision === 'number'
       ? execution.briefRevision
-      : execution.briefRevision?.revision ?? undefined
+      : (execution.briefRevision?.revision ?? undefined)
 
   return {
     taskId: execution.id,
@@ -571,6 +576,7 @@ export function toDelegationStatus(
     ...(latestTerminalReason !== undefined ? { latestTerminalReason } : {}),
     ...(goal !== undefined ? { goal } : {}),
     ...(after !== undefined ? { after } : {}),
+    ...(joinsIssueClaim ? { join: true } : {}),
     hasPendingQuestion,
     ...(pendingQuestions.length > 0 ? { pendingQuestions } : {}),
   }

@@ -1,10 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { CleanupReport } from '@876/projects'
+import type { CleanupReport, ExecutionBoardOrchestrator } from '@876/projects'
 import type { DaemonClient } from '@876/projects/agent-daemon'
 
 import type { DaemonApi } from './api.js'
-import { commandFleet, formatCleanupReport } from './fleet-command.js'
+import {
+  commandFleet,
+  formatCleanupReport,
+  formatExecutionBoard,
+} from './fleet-command.js'
 
 const report = (overrides: Partial<CleanupReport> = {}): CleanupReport => ({
   trigger: 'manual',
@@ -173,15 +177,17 @@ describe('eight76 fleet status', () => {
       '--local'
     )
     expect(await code).toBe(0)
-    expect(logs[0]).toBe(
-      'worker-2: workers 0 (no limit set), 900 MB available'
-    )
+    expect(logs[0]).toBe('worker-2: workers 0 (no limit set), 900 MB available')
   })
 
   it('exits 1 when the daemon is not running', async () => {
-    const { code, logs } = statusRun(async () => {
-      throw new Error('ECONNREFUSED')
-    }, 'status', '--local')
+    const { code, logs } = statusRun(
+      async () => {
+        throw new Error('ECONNREFUSED')
+      },
+      'status',
+      '--local'
+    )
     expect(await code).toBe(1)
     expect(logs).toEqual(['worker-2: daemon is not running'])
   })
@@ -207,7 +213,7 @@ describe('eight76 fleet status', () => {
     )
     expect(code).toBe(0)
     expect(call).toHaveBeenCalledTimes(1)
-    expect(call).toHaveBeenCalledWith("sweep", {}, 2000)
+    expect(call).toHaveBeenCalledWith('sweep', {}, 2000)
     expect(logs.join('\n')).toContain('Machines: none enrolled')
   })
 
@@ -230,6 +236,100 @@ describe('eight76 fleet status', () => {
     expect(code).toBe(0)
     expect(logs[0]).toContain('server is unreachable')
     expect(logs[1]).toContain('worker-2: workers 1 of 2')
+  })
+})
+
+describe('fleet board rows', () => {
+  it('a board row shows the worker id and names its parent', () => {
+    const text = formatExecutionBoard({
+      machines: [
+        {
+          machineId: 'mch_1',
+          label: 'main',
+          online: true,
+          requests: [
+            {
+              id: 'rdi_worker',
+              key: 'agex_worker',
+              state: 'blocked',
+              reasonCode: 'ISSUE_CLAIMED',
+              reasonDetail: 'Issue has a live claim',
+              machineId: 'mch_1',
+              orchestratorId: 'agex_parent',
+              runId: 'run_1',
+              issueId: 'iss_1',
+              issueIdentifier: 'PROJ-265',
+              harness: 'codex',
+              model: 'gpt-6.2-sol',
+              accountRef: null,
+              memoryMb: 1500,
+              ageSeconds: 25,
+              expiresAt: null,
+            },
+          ],
+        },
+      ],
+    })
+
+    expect(text).toMatch(
+      /blocked\s+PROJ-265\s+agex_worker 25s\s+\[codex gpt-6\.2-sol\]\s+parent agex_parent\s+ISSUE_CLAIMED/
+    )
+  })
+
+  it('a nested orchestrator is listed under its parent', () => {
+    const root: ExecutionBoardOrchestrator = {
+      executionId: 'agex_parent',
+      runId: 'run_1',
+      issueId: 'iss_1',
+      issueIdentifier: 'PROJ-265',
+      harness: 'codex',
+      title: null,
+      runningWorkers: 0,
+      ageSeconds: 30,
+    }
+    const text = formatExecutionBoard({
+      machines: [
+        {
+          machineId: 'mch_1',
+          label: 'main',
+          online: true,
+          requests: [],
+          orchestrators: [
+            root,
+            {
+              ...root,
+              executionId: 'agex_child',
+              parentExecutionId: 'agex_parent',
+            },
+          ],
+        },
+        {
+          machineId: 'mch_2',
+          label: 'remote',
+          online: true,
+          requests: [],
+          orchestrators: [
+            {
+              ...root,
+              executionId: 'agex_grandchild',
+              parentExecutionId: 'agex_child',
+            },
+          ],
+        },
+      ],
+    })
+
+    expect(text.split('\n')).toEqual([
+      'main (online): 0 running, 0 waiting, 1 orchestrator',
+      expect.stringMatching(/^  orchestrator\s+PROJ-265\s+agex_parent /),
+      expect.stringMatching(
+        /^    orchestrator\s+PROJ-265\s+agex_child .*parent agex_parent$/
+      ),
+      expect.stringMatching(
+        /^      orchestrator\s+PROJ-265\s+agex_grandchild .*on remote\s+parent agex_child$/
+      ),
+      'remote (online): 0 running, 0 waiting',
+    ])
   })
 })
 

@@ -200,9 +200,10 @@ export const moveExecutionRequestSchema = z
   .strict()
 export type MoveExecutionRequest = z.infer<typeof moveExecutionRequestSchema>
 
-/** A live top-level agent session (orchestrator) running on a machine. */
+/** A live orchestrator running on a machine. */
 export const executionBoardOrchestratorSchema = z.object({
   executionId: z.string(),
+  parentExecutionId: z.string().optional(),
   runId: z.string(),
   issueId: z.string(),
   issueIdentifier: z.string().nullable(),
@@ -237,6 +238,8 @@ export type ExecutionBoardObservedProcess = z.infer<
 export const executionBoardRequestSchema = executionRequestSchema
   .omit({ leaseId: true, attemptNumber: true })
   .extend({
+    harness: z.string().optional(),
+    model: z.string().optional(),
     ownerUserId: z.string().nullable().optional(),
     ownerName: z.string().nullable().optional(),
   })

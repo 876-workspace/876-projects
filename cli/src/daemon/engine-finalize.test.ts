@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 
+import type { AgentSession } from '@876/projects'
+import { childStatusOf, formatChildLines } from '@876/projects/agent-daemon'
+import type { ServerAdmission } from './admission-board.js'
 import { Engine } from './engine.js'
 import { emptyState, type Entry } from './state.js'
 import type { Journal } from './journal.js'
@@ -19,6 +22,7 @@ vi.mock('./baseline.js', async (importOriginal) => {
 function createDummyEngine(options: {
   api?: Partial<DaemonApi>
   enqueue?: ReturnType<typeof vi.fn>
+  admission?: Pick<ServerAdmission, 'finish'>
 }) {
   const journal = {
     append: vi.fn().mockResolvedValue(undefined),
@@ -47,6 +51,7 @@ function createDummyEngine(options: {
     journal,
     outbox,
     api: () => (options.api as DaemonApi) ?? null,
+    admission: options.admission as ServerAdmission | undefined,
     log: () => {},
     timing: {
       reportWaitMs: 0,
@@ -98,6 +103,118 @@ function baseEntry(overrides: Partial<Entry> = {}): Entry {
     ...overrides,
   }
 }
+
+describe('Engine finalization after cancellation', () => {
+  const queuedWorker = () =>
+    baseEntry({
+      managed: true,
+      phase: 'queued',
+      parentExecutionId: 'agex_parent',
+      pid: null,
+      startTime: null,
+      spawnedAt: null,
+      baseline: null,
+      exit: null,
+    })
+
+  it('a launch cancelled while queued ends as cancelled with no report', async () => {
+    const reports = vi.fn().mockResolvedValue([])
+    const { engine, enqueue } = createDummyEngine({
+      api: { reports, session: vi.fn().mockResolvedValue(null) },
+    })
+    const entry = queuedWorker()
+    engine.state.entries[entry.id] = entry
+
+    await expect(engine.cancel('agex_1')).resolves.toBe(true)
+
+    expect(reports).not.toHaveBeenCalled()
+    expect(enqueue).toHaveBeenCalledExactlyOnceWith(
+      'end:agex_1',
+      'agex_1',
+      expect.objectContaining({
+        kind: 'end-session',
+        body: expect.objectContaining({ outcome: 'cancelled' }),
+      })
+    )
+    expect(engine.state.entries[entry.id]).toMatchObject({
+      phase: 'finalized',
+      runtimeStatus: 'cancelled',
+      reportId: null,
+    })
+
+    const child = childStatusOf({
+      id: 'agex_1',
+      state: 'ended',
+      outcome: 'cancelled',
+      processStatus: 'pending',
+      startedAt: new Date(1000).toISOString(),
+      identity: { harness: { value: null }, model: { value: null } },
+    } as AgentSession)
+    expect(formatChildLines(child, 2000)).toEqual([
+      expect.stringContaining('agex_1  cancelled'),
+      expect.stringContaining(
+        'report: none   review: not reviewed   next: none'
+      ),
+    ])
+  })
+
+  it('a launch cancelled while queued finishes its request as cancelled', async () => {
+    const finish = vi.fn().mockResolvedValue(undefined)
+    const { engine } = createDummyEngine({ admission: { finish } })
+    const entry = queuedWorker()
+    engine.state.entries[entry.id] = entry
+
+    await engine.cancel('agex_1', 'no longer needed')
+
+    expect(finish).toHaveBeenCalledExactlyOnceWith(
+      'agex_1',
+      null,
+      'cancelled',
+      'cancelled by orchestrator: no longer needed'
+    )
+  })
+
+  it('a worker that started and was cancelled still gets a recovery report', async () => {
+    const { engine, enqueue } = createDummyEngine({
+      api: {
+        reports: vi.fn().mockResolvedValue([]),
+        session: vi.fn().mockResolvedValue(null),
+      },
+    })
+    const entry = baseEntry({
+      ...queuedWorker(),
+      phase: 'exited',
+      spawnedAt: 1000,
+      exit: {
+        cause: 'cancelled',
+        at: 2000,
+        code: null,
+        signal: 'SIGTERM',
+        known: true,
+        detail: null,
+      },
+    })
+    engine.state.entries[entry.id] = entry
+
+    await (
+      engine as unknown as { finalize: (e: Entry) => Promise<void> }
+    ).finalize(entry)
+
+    expect(enqueue).toHaveBeenCalledWith(
+      expect.stringMatching(/^report:/),
+      'agex_1',
+      expect.objectContaining({ kind: 'report' })
+    )
+    expect(enqueue).toHaveBeenCalledWith(
+      'end:agex_1',
+      'agex_1',
+      expect.objectContaining({
+        kind: 'end-session',
+        body: expect.objectContaining({ outcome: 'cancelled' }),
+      })
+    )
+  })
+})
 
 describe('Engine finalize changes outbox operation', () => {
   it('enqueues one changes op with capped 2000 paths when baseline and changes exist', async () => {
