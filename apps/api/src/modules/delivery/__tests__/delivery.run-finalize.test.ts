@@ -1289,7 +1289,44 @@ describe('delivery.run-finalize', () => {
       expect(step(result, 'receipt')?.status).toBe('done')
     })
 
-    it.each([undefined, { ...evidence, prUrl: 'https://github.com/other/repo/pull/1' }])(
+    it('accepts merge evidence when a linked repository cannot be found', async () => {
+      mocks.findRunPullRequest.mockResolvedValue({
+        url: PR_URL,
+        repositoryId: 'repo_missing',
+        state: null,
+      })
+      mocks.recordCommit.mockResolvedValue({
+        data: null,
+        error: getError('projects/repository-not-found'),
+      })
+      mocks.devLinksCreate.mockResolvedValue({
+        data: null,
+        error: getError('projects/repository-not-found'),
+      })
+
+      const result = await finalizeRun(ORG_ID, RUN_ID, {
+        prUrl: PR_URL,
+        mergeEvidence: evidence,
+        commits: [{ sha: evidence.mergeCommitSha, committedAt: 1, paths: [] }],
+      })
+
+      expect(mocks.devLinksCreate).toHaveBeenCalledWith(
+        ORG_ID,
+        ISSUE_ID,
+        expect.objectContaining({ repositoryId: 'repo_missing' })
+      )
+      expect(step(result, 'links')?.status).toBe('done')
+      expect(step(result, 'links')?.detail).toContain(
+        'repository not registered'
+      )
+      expect(result.data?.prState).toBe('merged')
+      expect(mocks.completeRun).toHaveBeenCalled()
+    })
+
+    it.each([
+      undefined,
+      { ...evidence, prUrl: 'https://github.com/other/repo/pull/1' },
+    ])(
       'fails a missing repository link without matching merge evidence',
       async (mergeEvidence) => {
         mocks.devLinksCreate.mockResolvedValue({
@@ -1304,12 +1341,27 @@ describe('delivery.run-finalize', () => {
 
         expect(step(result, 'links')).toMatchObject({
           status: 'failed',
-          detail: getError('projects/repository-not-found').message,
+          detail: `developmentLinks.create (projects/repository-not-found): ${getError('projects/repository-not-found').message}`,
         })
         expect(mocks.completeRun).not.toHaveBeenCalled()
         expect(mocks.advanceForDeliverySafely).not.toHaveBeenCalled()
       }
     )
+
+    it('identifies a failing commit recording call and its error code', async () => {
+      mocks.recordCommit.mockResolvedValue({
+        data: null,
+        error: getError('projects/repository-not-found'),
+      })
+      const result = await finalizeRun(ORG_ID, RUN_ID, {
+        prUrl: PR_URL,
+        commits: [{ sha: evidence.mergeCommitSha, committedAt: 1, paths: [] }],
+      })
+      expect(step(result, 'links')).toMatchObject({
+        status: 'failed',
+        detail: `recordCommit (projects/repository-not-found): ${getError('projects/repository-not-found').message}`,
+      })
+    })
 
     it('accepts client merge evidence when the provider call fails', async () => {
       mocks.resolveChangeRepository.mockResolvedValue({ id: 'repo_1' })
