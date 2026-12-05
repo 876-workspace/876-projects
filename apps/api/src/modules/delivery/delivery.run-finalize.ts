@@ -472,7 +472,8 @@ export async function finalizeRun(
             res.error.code === 'projects/repository-not-found'
           )
             commitsNote = 'commits not linked: no registered repository'
-          else linksFailed = res.error.message
+          else
+            linksFailed = `recordCommit (${res.error.code}): ${res.error.message}`
           break
         }
         linkedCommits++
@@ -491,12 +492,13 @@ export async function finalizeRun(
     if (linkRes.error) {
       if (
         mergeEvidence &&
-        !linkedRepoId &&
         linkRes.error.code === 'projects/repository-not-found'
       ) {
-        prLinkNote = 'repository not registered; merge taken from GitHub evidence'
+        linkedRepoId = null
+        prLinkNote =
+          'repository not registered; merge taken from GitHub evidence'
       } else {
-        linksFailed = linkRes.error.message
+        linksFailed = `developmentLinks.create (${linkRes.error.code}): ${linkRes.error.message}`
       }
     } else {
       prState = normalizePrState(linkRes.data.state) ?? prState
@@ -534,7 +536,7 @@ export async function finalizeRun(
             'projects/github-repository-not-connected' &&
           reconciled.error.code !== 'projects/github-integration-removed'
         ) {
-          linksFailed = reconciled.error.message
+          linksFailed = `reconcilePullRequest (${reconciled.error.code}): ${reconciled.error.message}`
         } else if (reconciled.error) {
           reconcileNote = `reconcile unavailable (${reconciled.error.code}); PR state not assumed merged`
         }
@@ -626,7 +628,7 @@ export async function finalizeRun(
         }
       )
       if (mergeCommitRes.error) {
-        linksFailed = mergeCommitRes.error.message
+        linksFailed = `recordCommit (${mergeCommitRes.error.code}): ${mergeCommitRes.error.message}`
       } else {
         linkedCommits++
         recordedShas.add(mergeCommitSha.toLowerCase())
