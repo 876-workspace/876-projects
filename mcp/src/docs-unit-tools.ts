@@ -20,7 +20,7 @@ import {
 import { readCollectorEntry } from './docs-collectors.js'
 import { isPathWithinBriefScope } from '@876/projects/agent-authority'
 import {
-  isDocumentationBriefWorker,
+  documentationBriefWriteCapability,
   requireReadCapability,
   requireToolCapability,
   requireWriteCapability,
@@ -510,10 +510,11 @@ export function registerDocsUnitTools(
           'Supply project or set PROJECTS_PROJECT_ID.'
         )
       let targetProjectRef = ref
-      if (isDocumentationBriefWorker(config)) {
+      const briefWriteCapability = documentationBriefWriteCapability(config)
+      if (briefWriteCapability) {
         const denial = requireToolCapability(
           config,
-          'documentation.propose',
+          briefWriteCapability,
           'write'
         )
         if (denial) return denial
@@ -631,9 +632,13 @@ export function registerDocsUnitTools(
         projectId: ref,
       })
       if (denial) return denial
-      const result = await client.docs.archivePages(config.organizationId, ref, {
-        pageIds: args.pageIds,
-      })
+      const result = await client.docs.archivePages(
+        config.organizationId,
+        ref,
+        {
+          pageIds: args.pageIds,
+        }
+      )
       if (result.error) return toolError(result.error)
       return toolSuccess(
         `Archived ${result.data.updated.length} page(s); ${result.data.missing.length} missing.`,
@@ -674,9 +679,13 @@ export function registerDocsUnitTools(
         projectId: ref,
       })
       if (denial) return denial
-      const result = await client.docs.restorePages(config.organizationId, ref, {
-        pageIds: args.pageIds,
-      })
+      const result = await client.docs.restorePages(
+        config.organizationId,
+        ref,
+        {
+          pageIds: args.pageIds,
+        }
+      )
       if (result.error) return toolError(result.error)
       return toolSuccess(
         `Restored ${result.data.updated.length} page(s); ${result.data.missing.length} missing.`,
@@ -695,9 +704,7 @@ export function registerDocsUnitTools(
           pageIds: docsBulkPageIdsSchema.describe(
             DOCS_TOOL_TEXT.docsDelete.pageIds
           ),
-          confirm: z
-            .literal(true)
-            .describe(DOCS_TOOL_TEXT.docsDelete.confirm),
+          confirm: z.literal(true).describe(DOCS_TOOL_TEXT.docsDelete.confirm),
           project,
         })
       ),
