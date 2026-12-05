@@ -928,159 +928,192 @@ describe('delivery.run-finalize', () => {
     })
   })
 
-  it('records actorType system and no actorUserId when finalizing with no running root execution', async () => {
-    const nowSec = 1_700_000_000n
-    const fullRun = {
-      id: RUN_ID,
-      tenantId: TENANT_ID,
-      projectId: PROJECT_ID,
-      issueId: ISSUE_ID,
-      number: 1,
-      title: 'Merged PR Run',
-      status: 'verifying',
-      strategy: 'direct',
-      baseBranch: null,
-      workingBranch: null,
-      targets: [],
-      startedAt: nowSec,
-      completedAt: null,
-      createdByUserId: 'usr_creator',
-      sourceRef: null,
-      planId: 'plan_1',
-      planRevisionId: null,
-      harnessSessionId: null,
-      executionPattern: 'orchestrated',
-      baseRevision: null,
-      result: null,
-      completionSummary: null,
-      docsStatus: null,
-      trackingPolicySnapshot: null,
-      reconciledAt: null,
-      reconciledByExecutionId: null,
-      reconciliationSourceRef: null,
-      documentationEvidence: null,
-      createdAt: nowSec,
-      updatedAt: nowSec,
-    }
-    mocks.resolveRun.mockResolvedValue({ data: fullRun, error: null })
-    mocks.listExecutionsByRun.mockResolvedValue([])
-    mocks.reconcilePullRequest.mockResolvedValue({
-      data: { state: 'merged' },
-      error: null,
-    })
-    mocks.docsDebtForRun.mockResolvedValue({
-      blocked: 0,
-      oldestBlockedAt: null,
-    })
-    mocks.transitionForDelivery.mockResolvedValue({
-      data: { id: ISSUE_ID, status: 'done' },
-      error: null,
-    })
-    mocks.appendOutboxEvent.mockResolvedValue(undefined)
-    mocks.cascadeRunCompletedSafely.mockResolvedValue(undefined)
-
-    const recordedDeliveryEvents: Array<Record<string, unknown>> = []
-    const recordedActivityEvents: Array<Record<string, unknown>> = []
-    const fakeTx = {
-      issue: {
-        findFirst: vi.fn().mockResolvedValue({
-          id: ISSUE_ID,
-          status: 'in-progress',
-        }),
-      },
-      run: {
-        count: vi.fn().mockResolvedValue(0),
-        update: vi.fn().mockImplementation(async ({ data }) => ({
-          ...fullRun,
-          ...data,
-        })),
-      },
-      verification: { findMany: vi.fn().mockResolvedValue([]) },
-      issueAcceptanceCriterion: { findMany: vi.fn().mockResolvedValue([]) },
-      execution: {
-        findMany: vi.fn().mockResolvedValue([]),
-        findFirst: vi.fn().mockResolvedValue(null),
-        updateManyAndReturn: vi.fn().mockResolvedValue([]),
-      },
-      runStep: {
-        findMany: vi.fn().mockResolvedValue([]),
-        updateMany: vi.fn().mockResolvedValue({ count: 0 }),
-      },
-      runTaskAttempt: { findMany: vi.fn().mockResolvedValue([]) },
-      projectDevelopmentPolicy: { findFirst: vi.fn().mockResolvedValue(null) },
-      deliveryEvent: {
-        create: vi.fn().mockImplementation(async ({ data }) => {
-          recordedDeliveryEvents.push(data)
-          return data
-        }),
-      },
-      activityEvent: {
-        create: vi.fn().mockImplementation(async ({ data }) => {
-          recordedActivityEvents.push(data)
-          return data
-        }),
-      },
-    }
-    mocks.withRunCompletionWrite.mockImplementation(realWithRunCompletionWrite)
-    mocks.withRunTransaction.mockImplementation(
-      async (
-        _tenantId: string,
-        _runId: string,
-        op: (tx: typeof fakeTx, run: typeof fullRun) => Promise<unknown>
-      ) => op(fakeTx, fullRun)
-    )
-    mocks.completeRun.mockImplementation(realCompleteRun)
-
-    const result = await finalizeRun(ORG_ID, RUN_ID, {
-      plan: {
-        folder: 'my-plan',
-        files: [{ path: 'plan.md', content: '# My Plan' }],
-      },
-      prUrl: 'https://github.com/876/repo/pull/979',
-    })
-
-    expect(result.error).toBeNull()
-    expect(result.data?.receipt?.id).toMatch(/^rcr_/)
-    expect(recordedDeliveryEvents.length).toBeGreaterThanOrEqual(2)
-    for (const event of recordedDeliveryEvents) {
-      expect(event.actorType).toBe('system')
-      expect(event.actorUserId).toBeNull()
-      expect(event.actorExecutionId).toBeNull()
-    }
-    const finalizedEvent = recordedDeliveryEvents.find(
-      (event) => event.eventType === 'delivery.finalized'
-    )
-    expect(finalizedEvent).toBeDefined()
-    expect(finalizedEvent?.metadata).toMatchObject({
-      finalizerType: 'system',
-      humanUserId: null,
-      finalizingExecutionId: null,
-    })
-    expect(recordedActivityEvents).toContainEqual(
-      expect.objectContaining({
-        entityType: 'run',
-        entityId: RUN_ID,
-        actorType: 'system',
-        actorId: null,
-        eventType: 'run.status_changed',
-        metadata: expect.objectContaining({ to: 'completed' }),
+  it.each([null, 'cancelled', 'failed'])(
+    'finalizes with root status %s',
+    async (rootStatus) => {
+      const nowSec = 1_700_000_000n
+      const fullRun = {
+        id: RUN_ID,
+        tenantId: TENANT_ID,
+        projectId: PROJECT_ID,
+        issueId: ISSUE_ID,
+        number: 1,
+        title: 'Merged PR Run',
+        status: 'verifying',
+        strategy: 'direct',
+        baseBranch: null,
+        workingBranch: null,
+        targets: [],
+        startedAt: nowSec,
+        completedAt: null,
+        createdByUserId: 'usr_creator',
+        sourceRef: null,
+        planId: 'plan_1',
+        planRevisionId: null,
+        harnessSessionId: null,
+        executionPattern: 'orchestrated',
+        baseRevision: null,
+        result: null,
+        completionSummary: null,
+        docsStatus: null,
+        trackingPolicySnapshot: null,
+        reconciledAt: null,
+        reconciledByExecutionId: null,
+        reconciliationSourceRef: null,
+        documentationEvidence: null,
+        createdAt: nowSec,
+        updatedAt: nowSec,
+      }
+      mocks.resolveRun.mockResolvedValue({ data: fullRun, error: null })
+      mocks.listExecutionsByRun.mockResolvedValue([])
+      mocks.reconcilePullRequest.mockResolvedValue({
+        data: { state: 'merged' },
+        error: null,
       })
-    )
-    expect(mocks.transitionForDelivery).toHaveBeenCalledWith(
-      ORG_ID,
-      ISSUE_ID,
-      'completed',
-      fakeTx,
-      null
-    )
+      mocks.docsDebtForRun.mockResolvedValue({
+        blocked: 0,
+        oldestBlockedAt: null,
+      })
+      mocks.transitionForDelivery.mockResolvedValue({
+        data: { id: ISSUE_ID, status: 'done' },
+        error: null,
+      })
+      mocks.appendOutboxEvent.mockResolvedValue(undefined)
+      mocks.cascadeRunCompletedSafely.mockResolvedValue(undefined)
 
-    // Without systemActor (default false), unattributed completion still fails
-    const unattributed = await realCompleteRun(ORG_ID, RUN_ID, {
-      result: 'completed',
-      completionSummary: 'Missing actor.',
-    })
-    expect(unattributed.error?.code).toBe('projects/execution-required')
-  })
+      const recordedDeliveryEvents: Array<Record<string, unknown>> = []
+      const recordedActivityEvents: Array<Record<string, unknown>> = []
+      const fakeTx = {
+        issue: {
+          findFirst: vi.fn().mockResolvedValue({
+            id: ISSUE_ID,
+            status: 'in-progress',
+          }),
+        },
+        run: {
+          count: vi.fn().mockResolvedValue(0),
+          update: vi.fn().mockImplementation(async ({ data }) => ({
+            ...fullRun,
+            ...data,
+          })),
+        },
+        verification: { findMany: vi.fn().mockResolvedValue([]) },
+        issueAcceptanceCriterion: { findMany: vi.fn().mockResolvedValue([]) },
+        execution: {
+          findMany: vi.fn().mockResolvedValue([]),
+          findFirst: vi
+            .fn()
+            .mockResolvedValue(
+              rootStatus
+                ? { id: 'agex_root', status: rootStatus, role: 'orchestrator' }
+                : null
+            ),
+          updateManyAndReturn: vi.fn().mockResolvedValue([]),
+        },
+        executionReport: {
+          aggregate: vi.fn().mockResolvedValue({ _max: { sequence: null } }),
+          create: vi.fn().mockResolvedValue({}),
+        },
+        runStep: {
+          findMany: vi.fn().mockResolvedValue([]),
+          updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+        },
+        runTaskAttempt: { findMany: vi.fn().mockResolvedValue([]) },
+        projectDevelopmentPolicy: {
+          findFirst: vi.fn().mockResolvedValue(null),
+        },
+        deliveryEvent: {
+          create: vi.fn().mockImplementation(async ({ data }) => {
+            recordedDeliveryEvents.push(data)
+            return data
+          }),
+        },
+        activityEvent: {
+          create: vi.fn().mockImplementation(async ({ data }) => {
+            recordedActivityEvents.push(data)
+            return data
+          }),
+        },
+      }
+      mocks.withRunCompletionWrite.mockImplementation(
+        realWithRunCompletionWrite
+      )
+      mocks.withRunTransaction.mockImplementation(
+        async (
+          _tenantId: string,
+          _runId: string,
+          op: (tx: typeof fakeTx, run: typeof fullRun) => Promise<unknown>
+        ) => op(fakeTx, fullRun)
+      )
+      mocks.completeRun.mockImplementation(realCompleteRun)
+
+      const result = await finalizeRun(ORG_ID, RUN_ID, {
+        plan: {
+          folder: 'my-plan',
+          files: [{ path: 'plan.md', content: '# My Plan' }],
+        },
+        prUrl: 'https://github.com/876/repo/pull/979',
+      })
+
+      expect(result.error).toBeNull()
+      expect(result.data?.receipt?.id).toMatch(/^rcr_/)
+      expect(recordedDeliveryEvents.length).toBeGreaterThanOrEqual(2)
+      expect(
+        recordedDeliveryEvents.every(
+          (event) => typeof event.eventType === 'string'
+        )
+      ).toBe(true)
+      if (rootStatus) {
+        expect(recordedDeliveryEvents).toContainEqual(
+          expect.objectContaining({
+            id: 'devt_finalize_agex_root',
+            eventType:
+              rootStatus === 'cancelled'
+                ? 'execution.canceled'
+                : 'execution.failed',
+          })
+        )
+      }
+      for (const event of recordedDeliveryEvents) {
+        expect(event.actorType).toBe('system')
+        expect(event.actorUserId).toBeNull()
+        expect(event.actorExecutionId).toBeNull()
+      }
+      const finalizedEvent = recordedDeliveryEvents.find(
+        (event) => event.eventType === 'delivery.finalized'
+      )
+      expect(finalizedEvent).toBeDefined()
+      expect(finalizedEvent?.metadata).toMatchObject({
+        finalizerType: 'system',
+        humanUserId: null,
+        finalizingExecutionId: null,
+      })
+      expect(recordedActivityEvents).toContainEqual(
+        expect.objectContaining({
+          entityType: 'run',
+          entityId: RUN_ID,
+          actorType: 'system',
+          actorId: null,
+          eventType: 'run.status_changed',
+          metadata: expect.objectContaining({ to: 'completed' }),
+        })
+      )
+      expect(mocks.transitionForDelivery).toHaveBeenCalledWith(
+        ORG_ID,
+        ISSUE_ID,
+        'completed',
+        fakeTx,
+        null
+      )
+
+      // Without systemActor (default false), unattributed completion still fails
+      const unattributed = await realCompleteRun(ORG_ID, RUN_ID, {
+        result: 'completed',
+        completionSummary: 'Missing actor.',
+      })
+      expect(unattributed.error?.code).toBe('projects/execution-required')
+    }
+  )
 
   it('resolves any linked repository from prUrl and records squash-merge commit and PR changed paths when input.commits is empty', async () => {
     mocks.listRunChangedPaths.mockResolvedValue([])

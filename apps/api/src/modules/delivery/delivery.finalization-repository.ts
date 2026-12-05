@@ -436,6 +436,9 @@ export function withRunCompletionWrite<T>(
                 where: { tenantId, runId, parentExecutionId: null },
                 orderBy: { createdAt: 'desc' },
               })
+          let rootEvent:
+            | (typeof EXECUTION_STATUS_EVENTS)[keyof typeof EXECUTION_STATUS_EVENTS]
+            | undefined
           if (root) {
             const status = isTerminalExecutionStatus(root.status)
               ? root.status
@@ -444,6 +447,15 @@ export function withRunCompletionWrite<T>(
                   )
                 ? patch!.result!
                 : 'completed'
+            const eventStatus = status === 'cancelled' ? 'canceled' : status
+            rootEvent =
+              EXECUTION_STATUS_EVENTS[
+                eventStatus as keyof typeof EXECUTION_STATUS_EVENTS
+              ]
+            if (!rootEvent)
+              throw new Error(
+                `Delivery invariant: no event for execution status ${status}`
+              )
             if (patch?.finalization)
               patch.finalization.execution = { id: root.id, status }
             if (!isTerminalExecutionStatus(root.status)) {
@@ -582,14 +594,11 @@ export function withRunCompletionWrite<T>(
           // Closing a Run ends what it left open; a closed Run accepts no
           // status writes, so nothing else could.
           await endClosedRunExecutions(tx, tenantId, timestamp, runId)
-          const rootEvent =
-            EXECUTION_STATUS_EVENTS[
-              (patch?.finalization?.execution?.status ??
-                'completed') as keyof typeof EXECUTION_STATUS_EVENTS
-            ]
           for (const [eventType, subjectType, subjectId] of [
             ['run.completed', 'run', runId],
-            ...(root ? [[rootEvent, 'execution', root.id] as const] : []),
+            ...(root && rootEvent
+              ? [[rootEvent, 'execution', root.id] as const]
+              : []),
           ] as const) {
             await tx.deliveryEvent.create({
               data: {
