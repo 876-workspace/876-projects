@@ -1,16 +1,17 @@
 import { execFile, spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { AgentSession } from '@876/projects'
+import type { AgentSession, ClaimResult } from '@876/projects'
 import { daemonPaths } from '@876/projects/agent-daemon'
 import { processStartTime } from '@876/projects/agent-lineage'
 
+import { ServerAdmission } from './admission-board.js'
 import type { DaemonApi, SessionLookupResult } from './api.js'
 import { Engine, type EngineOptions } from './engine.js'
 import { Journal } from './journal.js'
@@ -162,6 +163,44 @@ function deferred<T>() {
 }
 
 describe('launch admission', () => {
+  it.each([
+    ['posts join with a launch made with --join', { join: true }, true],
+    ['posts join false for a launch without --join', {}, false],
+  ])('%s', async (_title, flags, expectedJoin) => {
+    await mkdir(join(home, '.876'), { recursive: true })
+    await writeFile(
+      join(home, '.876', 'machine-credential.json'),
+      JSON.stringify({ machineId: 'machine_test', credential: 'test-token' })
+    )
+    const post = vi.fn()
+    const claim = vi.fn().mockResolvedValue({
+      claimed: null,
+      waiting: [],
+      ended: [],
+    } satisfies ClaimResult)
+    const admission = new ServerAdmission({
+      api: () =>
+        ({ executionRequests: { post, claim } }) as unknown as DaemonApi,
+      homeDir: home,
+      machineId: 'machine_test',
+      log: () => {},
+    })
+    const engine = await createEngine({
+      admission,
+      readMeminfo: async () => 'MemAvailable: 512000 kB',
+    })
+
+    await engine.launch(
+      worker('exe_join', { runId: 'run_1', briefId: 'brf_1', ...flags })
+    )
+
+    expect(post).toHaveBeenCalledExactlyOnceWith(
+      'machine_test',
+      'test-token',
+      expect.objectContaining({ key: 'exe_join', join: expectedJoin })
+    )
+  })
+
   it('queues a new worker while the machine is under memory pressure and starts it once pressure eases (PROJ-216)', async () => {
     let psi = 'some avg10=42.00 avg60=30.00 avg300=10.00 total=1'
     const engine = await createEngine({ readPressure: async () => psi })

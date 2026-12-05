@@ -463,8 +463,7 @@ export async function createDelegation(
       updateBrief = {
         id: brief.id,
         status: brief.status === 'draft' ? 'ready' : brief.status,
-        issuedAt:
-          brief.issuedAt !== null ? BigInt(brief.issuedAt) : timestamp,
+        issuedAt: brief.issuedAt !== null ? BigInt(brief.issuedAt) : timestamp,
         updatedAt: timestamp,
       }
     }
@@ -696,14 +695,12 @@ export async function createDelegation(
     gatewayProviderKey: null,
   })
 
-  const bindingMetadata: Prisma.InputJsonObject | null =
-    requestedProfile || requestedAccount || (body.after && body.after.length > 0)
-      ? {
-          ...(requestedProfile ? { profile: requestedProfile } : {}),
-          ...(requestedAccount ? { requestedAccount } : {}),
-          ...(body.after && body.after.length > 0 ? { after: body.after } : {}),
-        }
-      : null
+  const bindingMetadata: Prisma.InputJsonObject = {
+    ...(requestedProfile ? { profile: requestedProfile } : {}),
+    ...(requestedAccount ? { requestedAccount } : {}),
+    ...(body.after?.length ? { after: body.after } : {}),
+    ...(body.join ? { join: true } : {}),
+  }
 
   const targetIssueId = effectiveIssue?.id ?? targetRun.issueId
   const targetIssue =
@@ -765,7 +762,7 @@ export async function createDelegation(
         harness: requestedHarness,
         model: requestedModel,
         reasoningEffort: requestedEffort,
-        metadata: bindingMetadata,
+        metadata: Object.keys(bindingMetadata).length ? bindingMetadata : null,
         runtimeUpdatedAt: timestamp,
       },
       eventId: generateId('deliveryEvent'),
@@ -780,7 +777,8 @@ export async function createDelegation(
             createdByUserId
           )
         if (targetIsStanding) return
-        const claimedProjectId = effectiveIssue?.projectId ?? targetRun.projectId
+        const claimedProjectId =
+          effectiveIssue?.projectId ?? targetRun.projectId
         await claimIssue(tx, {
           organizationId,
           tenantId,

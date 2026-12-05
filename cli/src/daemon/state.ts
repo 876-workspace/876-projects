@@ -55,6 +55,7 @@ export type Entry = {
     command: string[]
     maxRuntimeMs: number | null
     after: string[]
+    join?: boolean
     minMemoryMb: number
     profile: string | null
     harness: string | null

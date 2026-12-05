@@ -1135,6 +1135,7 @@ export async function startDelegation(
         cwd,
         maxRuntimeMs,
         ...(after.length ? { after } : {}),
+        join: snapshot?.join === true,
         minMemoryMb: profile.minMemoryMb,
         profile: profileName,
         harness: profile.harness,

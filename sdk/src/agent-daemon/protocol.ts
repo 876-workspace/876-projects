@@ -69,6 +69,7 @@ export type LaunchParams = {
   cwd: string
   maxRuntimeMs?: number
   after?: string[]
+  join?: boolean
   minMemoryMb?: number
   profile?: string
   /** What the binding records about the launched process. */

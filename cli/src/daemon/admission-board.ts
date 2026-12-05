@@ -23,6 +23,7 @@ export type PostableLaunch = {
   briefId: string
   memoryMb: number
   after: string[]
+  join: boolean
   accountRef?: string | null
 }
 
@@ -81,7 +82,11 @@ export class ServerAdmission {
   async round(input: {
     launches: readonly PostableLaunch[]
     capacity: ClaimExecutionRequest['capacity']
-    live: readonly { key: string; pid?: number | null; startTime?: string | null }[]
+    live: readonly {
+      key: string
+      pid?: number | null
+      startTime?: string | null
+    }[]
     holds: ClaimExecutionRequest['holds']
   }): Promise<AdmissionRound | null> {
     const access = await this.access()
@@ -120,21 +125,21 @@ export class ServerAdmission {
    */
   async renew(input: {
     capacity: ClaimExecutionRequest['capacity']
-    live: readonly { key: string; pid?: number | null; startTime?: string | null }[]
+    live: readonly {
+      key: string
+      pid?: number | null
+      startTime?: string | null
+    }[]
   }): Promise<boolean> {
     const access = await this.access()
     if (!access || input.live.length === 0) return false
     try {
-      await access.api.claim(
-        this.deps.machineId,
-        access.credential,
-        {
-          capacity: input.capacity,
-          live: [...input.live],
-          holds: [],
-          keys: [],
-        }
-      )
+      await access.api.claim(this.deps.machineId, access.credential, {
+        capacity: input.capacity,
+        live: [...input.live],
+        holds: [],
+        keys: [],
+      })
       return true
     } catch (error) {
       this.fail('renew', error)
@@ -159,7 +164,9 @@ export class ServerAdmission {
         {
           leaseId,
           phase,
-          ...(process ? { pid: process.pid, startTime: process.startTime } : {}),
+          ...(process
+            ? { pid: process.pid, startTime: process.startTime }
+            : {}),
         }
       )
     } catch (error) {

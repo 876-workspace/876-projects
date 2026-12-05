@@ -1807,6 +1807,7 @@ export class Engine {
         command: params.command,
         maxRuntimeMs: params.maxRuntimeMs ?? null,
         after: params.after ?? [],
+        join: params.join === true,
         minMemoryMb: params.minMemoryMb ?? DEFAULT_MIN_MEMORY_MB,
         profile: params.profile ?? null,
         harness: params.harness ?? null,
@@ -2442,6 +2443,7 @@ export class Engine {
         briefId: entry.briefId,
         memoryMb: launch.minMemoryMb,
         after: [...launch.after],
+        join: launch.join === true,
         accountRef: launch.accountRef ?? null,
       })
       // A dependency not yet looked up is judged by admitEntry; judging it here would start its unreadable clock.
@@ -4158,14 +4160,13 @@ export class Engine {
           )
         : false
     await this.stopTap(entry, exit, outputTail, oomKilled)
-    // Only workers owe a report; a root session ending needs none.
-    const owesReport = isWorker(entry)
     const cancelledBeforeSpawn =
       exit.cause === 'cancelled' &&
       entry.spawnedAt === null &&
       entry.pid === null
+    const owesReport = isWorker(entry) && !cancelledBeforeSpawn
     const workerReport =
-      executionId && owesReport && !cancelledBeforeSpawn
+      executionId && owesReport
         ? earlyFailure ||
           exit.cause === 'lost' ||
           this.liveEvidence.has(entry.id)
@@ -4187,7 +4188,7 @@ export class Engine {
       brief?.forbiddenPaths ?? []
     )
     const reportReady =
-      entry.launch?.reportPath && !entry.reportReadyAt
+      !cancelledBeforeSpawn && entry.launch?.reportPath && !entry.reportReadyAt
         ? await stat(entry.launch.reportPath).then(
             () => ({ path: entry.launch!.reportPath!, exited: true }),
             () => null
@@ -4291,13 +4292,15 @@ export class Engine {
       await this.options.admission.finish(
         executionId,
         leaseId,
-        requestExitClass({
-          classification,
-          cause: exit.cause,
-          signal: exit.signal,
-          exitKnown: exit.known,
-          oomKilled,
-        }),
+        cancelledBeforeSpawn
+          ? 'cancelled'
+          : requestExitClass({
+              classification,
+              cause: exit.cause,
+              signal: exit.signal,
+              exitKnown: exit.known,
+              oomKilled,
+            }),
         classification.endDetail
       )
     }
@@ -4382,8 +4385,7 @@ export class Engine {
           },
         })
       }
-      if (owesReport && !workerReport && !quotaExit && !cancelledBeforeSpawn)
-        await queueRecoveryReport()
+      if (owesReport && !workerReport && !quotaExit) await queueRecoveryReport()
       const artifacts = await this.options
         .sessionArtifacts?.(entry, session)
         .catch(() => null)
@@ -4414,50 +4416,53 @@ export class Engine {
             }
           : {}),
       }
-      await outbox.enqueue(
-        `ru:${executionId}:${classification.runtimeStatus}`,
-        executionId,
-        {
-          kind: 'runtime-update',
-          body: {
-            runtimeStatus: classification.runtimeStatus,
-            exitCode: exit.known ? exit.code : null,
-            ...(exit.signal ? { signal: exit.signal } : {}),
-            endReason: classification.endReason,
-            endDetail: finalEndDetail,
-            endClass: classification.endClass,
-            endNotice: formatEndNotice({
-              classification,
-              account:
-                entry.launch?.usageAccount ??
-                entry.launch?.harness ??
-                'unknown',
-              bucket:
-                classification.quota?.bucket ??
-                createBucketMap().bucketOf(
-                  entry.launch?.harness ?? '',
-                  entry.launch?.model
-                ),
-              run: entry.launch?.runId ?? executionId,
-              machine: this.options.machineLabel ?? this.options.machineId,
-              cwd: entry.cwd,
-              changedFiles: changes?.paths.length ?? 0,
-              reportWritten: !!workerReport || !!reportReady,
-              outputTail: entry.launch?.tap ? '' : (outputTail ?? ''),
-              attempts: entry.startupAttempts,
-              leftoverProcesses,
-            }),
-            ...(classification.quota
-              ? {
-                  quotaResetAt: classification.quota.resetAt,
-                }
-              : {}),
-            ...(reportReady ? { reportReady } : {}),
-            scopeViolations: [...scope.outsideScope, ...scope.forbidden],
-            ...(Object.keys(metadata).length > 0 ? { metadata } : {}),
-          },
-        }
-      )
+      // A terminal runtime update can trigger server recovery for a worker
+      // whose session is still open. No process existed for this cancellation.
+      if (!cancelledBeforeSpawn)
+        await outbox.enqueue(
+          `ru:${executionId}:${classification.runtimeStatus}`,
+          executionId,
+          {
+            kind: 'runtime-update',
+            body: {
+              runtimeStatus: classification.runtimeStatus,
+              exitCode: exit.known ? exit.code : null,
+              ...(exit.signal ? { signal: exit.signal } : {}),
+              endReason: classification.endReason,
+              endDetail: finalEndDetail,
+              endClass: classification.endClass,
+              endNotice: formatEndNotice({
+                classification,
+                account:
+                  entry.launch?.usageAccount ??
+                  entry.launch?.harness ??
+                  'unknown',
+                bucket:
+                  classification.quota?.bucket ??
+                  createBucketMap().bucketOf(
+                    entry.launch?.harness ?? '',
+                    entry.launch?.model
+                  ),
+                run: entry.launch?.runId ?? executionId,
+                machine: this.options.machineLabel ?? this.options.machineId,
+                cwd: entry.cwd,
+                changedFiles: changes?.paths.length ?? 0,
+                reportWritten: !!workerReport || !!reportReady,
+                outputTail: entry.launch?.tap ? '' : (outputTail ?? ''),
+                attempts: entry.startupAttempts,
+                leftoverProcesses,
+              }),
+              ...(classification.quota
+                ? {
+                    quotaResetAt: classification.quota.resetAt,
+                  }
+                : {}),
+              ...(reportReady ? { reportReady } : {}),
+              scopeViolations: [...scope.outsideScope, ...scope.forbidden],
+              ...(Object.keys(metadata).length > 0 ? { metadata } : {}),
+            },
+          }
+        )
       await outbox.flush()
       // The server also finalizes; end the session unless the server already
       // confirmed it ended (enqueue even when the read failed so the outbox retries).
@@ -4465,7 +4470,9 @@ export class Engine {
         await outbox.enqueue(`end:${executionId}`, executionId, {
           kind: 'end-session',
           body: {
-            outcome: classification.outcome,
+            outcome: cancelledBeforeSpawn
+              ? 'cancelled'
+              : classification.outcome,
             summary:
               endFace &&
               (classification.endReason === 'usage-limit' ||
@@ -4481,8 +4488,6 @@ export class Engine {
             changedPaths: (changes?.paths ?? []).slice(0, 500),
           },
         })
-      // A retryable report write must not hold up release of a queued launch's claim.
-      if (owesReport && cancelledBeforeSpawn) await queueRecoveryReport()
       await outbox.flush()
       reportId =
         reportId ?? this.state.entries[entry.id]?.recoveryReportId ?? null

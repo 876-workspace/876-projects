@@ -870,6 +870,7 @@ async function serverGate(
   const issueId =
     execution?.assignedIssueId ?? execution?.run.issueId ?? row.issueId
   const runId = execution?.runId ?? row.runId
+  const requestFamilyExecutionIds = [row.taskId, row.parentExecutionId]
   // Reads go through the claim round's own connection: a round that waits on
   // the machine lock must never need a second connection from the pool.
   const other = await tx.issueClaim.findFirst({
@@ -877,6 +878,7 @@ async function serverGate(
       tenantId,
       issueId,
       runId: { not: runId },
+      executionId: { notIn: requestFamilyExecutionIds },
       ...liveClaimWhere,
     },
     select: { harnessKey: true, machineId: true },
@@ -1396,16 +1398,15 @@ export async function executionBoard(
     }
   )
 
-  // Collect every live top-level agent session (orchestrator) on visible
-  // machines, together with its Issue and running worker count, so
-  // orchestrators see each other before launching.
+  // Collect live orchestrators on visible machines, including delegated
+  // orchestrators so the board can show them under their parents.
   const orchestratorsByMachine = new Map<string, ExecutionBoardOrchestrator[]>()
   const orchestratorPidsByMachine = new Map<string, Set<number>>()
   if (visibleMachines.length > 0) {
-    const topLevelExecutions = await prisma.execution.findMany({
+    const orchestratorExecutions = await prisma.execution.findMany({
       where: {
         tenantId,
-        parentExecutionId: null,
+        OR: [{ parentExecutionId: null }, { role: 'orchestrator' }],
         finishedAt: null,
         sessionOutcome: null,
         status: { in: ['queued', 'running'] },
@@ -1413,6 +1414,7 @@ export async function executionBoard(
       },
       select: {
         id: true,
+        parentExecutionId: true,
         runId: true,
         assignedIssueId: true,
         harnessKey: true,
@@ -1447,8 +1449,8 @@ export async function executionBoard(
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     })
 
-    if (topLevelExecutions.length > 0) {
-      const unresolvedIds = topLevelExecutions
+    if (orchestratorExecutions.length > 0) {
+      const unresolvedIds = orchestratorExecutions
         .filter(
           (exec) =>
             !observedMachineByExecution.has(exec.id) &&
@@ -1512,11 +1514,11 @@ export async function executionBoard(
         }
       }
 
-      const mappedTopLevel: {
-        exec: (typeof topLevelExecutions)[number]
+      const mappedOrchestrators: {
+        exec: (typeof orchestratorExecutions)[number]
         machineId: string
       }[] = []
-      for (const exec of topLevelExecutions) {
+      for (const exec of orchestratorExecutions) {
         const observedMachine = observedMachineByExecution.get(exec.id)
         const bindingMachine =
           exec.runtimeBinding?.machineId &&
@@ -1528,10 +1530,10 @@ export async function executionBoard(
           bindingMachine ??
           fallbackMachineByExec.get(exec.id)
         if (!machineId || !canonicalMachineIds.has(machineId)) continue
-        mappedTopLevel.push({ exec, machineId })
+        mappedOrchestrators.push({ exec, machineId })
       }
 
-      if (mappedTopLevel.length > 0) {
+      if (mappedOrchestrators.length > 0) {
         const allBoardRequestKeys = new Set(
           requests.map((request) => request.key)
         )
@@ -1546,7 +1548,7 @@ export async function executionBoard(
           runningWorkerIdsByOrch.set(request.orchestratorId, set)
         }
 
-        const candidateOrchIds = mappedTopLevel.map(({ exec }) => exec.id)
+        const candidateOrchIds = mappedOrchestrators.map(({ exec }) => exec.id)
         const childExecutions = await prisma.execution.findMany({
           where: {
             tenantId,
@@ -1614,7 +1616,7 @@ export async function executionBoard(
           runningWorkerIdsByOrch.set(child.parentExecutionId, set)
         }
 
-        for (const { exec, machineId } of mappedTopLevel) {
+        for (const { exec, machineId } of mappedOrchestrators) {
           const runningWorkers = runningWorkerIdsByOrch.get(exec.id)?.size ?? 0
           const binding = exec.runtimeBinding
           const isObserved =
@@ -1677,6 +1679,9 @@ export async function executionBoard(
           const runOwnerId = exec.run.createdByUserId ?? null
           list.push({
             executionId: exec.id,
+            ...(exec.parentExecutionId
+              ? { parentExecutionId: exec.parentExecutionId }
+              : {}),
             runId: exec.runId,
             issueId,
             issueIdentifier,
@@ -1765,11 +1770,39 @@ export async function executionBoard(
     }
   }
 
+  const workerExecutions = requests.length
+    ? await prisma.execution.findMany({
+        where: { tenantId, id: { in: requests.map((request) => request.key) } },
+        select: {
+          id: true,
+          harnessKey: true,
+          rawModelIdentifier: true,
+          modelKey: true,
+          runtimeBinding: { select: { harness: true, model: true } },
+        },
+      })
+    : []
+  const workerById = new Map(
+    workerExecutions.map((worker) => [worker.id, worker])
+  )
+
   return {
     machines: machines.map((machine): ExecutionBoardMachine => {
       const machineRequests = requests
         .filter((request) => request.machineId === machine.id)
-        .map((request) => boardRequest(request, ownerByExecution))
+        .map((request) => {
+          const worker = workerById.get(request.key)
+          const harness = worker?.runtimeBinding?.harness ?? worker?.harnessKey
+          const model =
+            worker?.runtimeBinding?.model ??
+            worker?.rawModelIdentifier ??
+            worker?.modelKey
+          return {
+            ...boardRequest(request, ownerByExecution),
+            ...(harness ? { harness } : {}),
+            ...(model ? { model } : {}),
+          }
+        })
       const machineOrchestrators = orchestratorsByMachine.get(machine.id) ?? []
       const representedExecIds = new Set<string>([
         ...machineRequests.map((request) => request.key),
