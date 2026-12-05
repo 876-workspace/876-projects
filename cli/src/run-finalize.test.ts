@@ -2658,6 +2658,22 @@ describe('close-out on merge', () => {
     expect(result.worktrees).toContain('Deleted the local branch.')
   })
 
+  it('sends merge evidence for a pull request in an unregistered repository', async () => {
+    const fixture = mergedRepo()
+    const prUrl = 'https://github.com/876-workspace/876/pull/1107'
+
+    const result = await finalize(fixture, {
+      args: ['--run', 'imprun_1', '--pr', prUrl],
+    })
+
+    expect(result.finalizeCalls[0]?.input.mergeEvidence).toMatchObject({
+      prUrl,
+      state: 'merged',
+      mergeCommitSha: fixture.mergeSha,
+      source: 'client-gh',
+    })
+  })
+
   it('keeps a dirty head-branch worktree and its branch', async () => {
     const fixture = mergedRepo()
     writeFileSync(path.join(fixture.worktree, 'uncommitted.txt'), 'wip\n')

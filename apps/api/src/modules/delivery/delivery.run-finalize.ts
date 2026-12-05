@@ -447,6 +447,7 @@ export async function finalizeRun(
       ? input.mergeEvidence
       : null
   let commitsNote: string | null = null
+  let prLinkNote: string | null = null
 
   if (input.commits && input.commits.length > 0) {
     if (dryRun) {
@@ -488,7 +489,15 @@ export async function finalizeRun(
       ...(linkedRepoId ? { repositoryId: linkedRepoId } : {}),
     })
     if (linkRes.error) {
-      linksFailed = linkRes.error.message
+      if (
+        mergeEvidence &&
+        !linkedRepoId &&
+        linkRes.error.code === 'projects/repository-not-found'
+      ) {
+        prLinkNote = 'repository not registered; merge taken from GitHub evidence'
+      } else {
+        linksFailed = linkRes.error.message
+      }
     } else {
       prState = normalizePrState(linkRes.data.state) ?? prState
     }
@@ -646,7 +655,7 @@ export async function finalizeRun(
     steps.push({
       name: 'links',
       status: 'done',
-      detail: `Commits linked: ${linkedCommits}; PR state: ${prStateLabel}${[reconcileNote, commitsNote].map((note) => (note ? `; ${note}` : '')).join('')}.`,
+      detail: `Commits linked: ${linkedCommits}; PR state: ${prStateLabel}${[reconcileNote, commitsNote, prLinkNote].map((note) => (note ? `; ${note}` : '')).join('')}.`,
     })
   } else {
     steps.push({
