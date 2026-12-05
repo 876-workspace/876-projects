@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "importedAt": 1796440926,
+  "project": "PROJ",
+  "planId": "wpg_01a24439107d74f697f3167a7bec66dc",
+  "runId": "imprun_01a24439112e7783825ac20a91252cd2",
+  "issueId": "iss_01a24430c7157151b2a4762bcc2e076d",
+  "files": {
+    "plan.md": {
+      "kind": "plan",
+      "id": "wpg_01a24439107d74f697f3167a7bec66dc",
+      "action": "unchanged",
+      "base": {
+        "title": "Run finalize for a repository Projects has not registered",
+        "body": "# Run finalize for a repository Projects has not registered\n\nProject: PROJ\nIssue: PROJ-328\n\n## Summary\n\n`eight76 run finalize --run imprun_01a243c9b03f745ea61c21b5c77e76bc --pr https://github.com/876-workspace/876/pull/1107 --plan plans/organization-industry-provisioning` reported `links: failed, The repository could not be found` for a merged pull request. The PR state stayed unknown, so the Run was never completed and no receipt was written. The fix records the merge from the orchestrator's GitHub evidence when the repository is not registered in Projects, and still completes the Run.\n\n## Phases\n\n### Phase 1\nFind which call in the links step returns `projects/repository-not-found`, and make finalize tolerate an unregistered repository when merge evidence is present (Brief 01).\n\n## Verification\n\nScoped tests for the server finalize service and the CLI, typechecks, then a dry run against the Run above."
+      }
+    },
+    "plan.md#issue": {
+      "kind": "issue",
+      "id": "iss_01a24430c7157151b2a4762bcc2e076d",
+      "action": "unchanged"
+    },
+    "briefs/01-finalize-unregistered-repository.md": {
+      "kind": "brief",
+      "id": "impbrf_01a24439123976108667a9c8014b8c7c",
+      "action": "updated",
+      "base": {
+        "title": "Finalize a merged PR whose repository is not registered",
+        "body": "# Finalize a merged PR whose repository is not registered\n\nIssue: PROJ-328 · Report: `plans/run-finalize-unregistered-repository/reports/01-finalize-unregistered-repository.md`\n\n## Objective\n\n`eight76 run finalize --pr <merged PR>` completes the Run and its Issues when the PR's repository is not registered in 876 Projects, using the merge evidence the CLI reads from GitHub.\n\n## Current code\n\n- Server: `apps/api/src/modules/delivery/delivery.run-finalize.ts`, links step (lines ~369 to ~556). `linksFailed` is set by three calls:\n  1. `attribution.recordCommit`: `projects/repository-not-found` is tolerated only when `mergeEvidence` is set (lines ~468 to ~475).\n  2. `developmentLinks.create` for the PR (line ~482): any error sets `linksFailed`.\n  3. `codeService.reconcilePullRequest` (line ~500): tolerated for not-connected or removed integrations, or when `mergeEvidence` is set.\n- `mergeEvidence` counts only when its `prUrl` matches `linkedPrUrl` (line ~442).\n- CLI: `cli/src/run-finalize.ts` reads the PR with `readPullRequestMerge` (line ~1453) and sends `mergeEvidence` (line ~1494). `collectPrCommitFromGitHub` (line ~938) reads state, merge commit and files with `gh pr view`.\n- The error text \"The repository could not be found.\" is `projects/repository-not-found` in `apps/api/src/http/errors.ts:431`.\n\n## Requirements\n\n1. Reproduce it first with a test. Run, PR `https://github.com/876-workspace/876/pull/1107` merged, repository `876-workspace/876` not registered, `mergeEvidence` present. Find which of the three calls fails. Likely `developmentLinks.create`, which resolves the repository from the URL and is not tolerated, or `mergeEvidence` being dropped because `linkedPrUrl` is null when no link existed before. Confirm it in the test; don't guess.\n2. Fix it so that with matching merge evidence and an unregistered repository:\n   - the PR link is either stored without a repository or skipped with a note, and never sets `linksFailed`;\n   - `prState` is `merged`, `mergeConfirmed` is true, and the Run completes and closes its Issues as it does for a registered repository;\n   - the step reports a note such as `repository not registered; merge taken from GitHub evidence`.\n3. Without merge evidence, behaviour does not change: an unregistered repository still fails the links step.\n4. If the CLI does not send `mergeEvidence` in this case (for example `readPullRequestMerge` returns nothing for this URL), fix that in `cli/src/run-finalize.ts` too, with a test.\n5. Tests: the server finalize test (`apps/api/src/modules/delivery/__tests__/delivery.run-finalize.test.ts`) covers both the evidence and no-evidence cases, and the CLI test covers sending the evidence.\n\n## Scope\n\n`apps/api/src/modules/delivery/delivery.run-finalize.ts` and its test; the development-links service only if the fix belongs there, with its test; `cli/src/run-finalize.ts` and `cli/src/run-finalize.test.ts`. No schema change or migration.\n\n## Constraints\n\n- Main tree of `/root/projects/876-projects` on branch `fix/run-finalize-unregistered-repository` (already checked out). Do not commit or push; the orchestrator does.\n- Run checks through `eight76 heavy`, one at a time.\n- Do not stop to ask for a continuation. If something is outside Scope, finish the rest and report it.\n\n## Verification\n\n- The finalize server test file and the CLI `run-finalize.test.ts`\n- Typecheck of the API and the CLI packages (read `package.json` for the commands)\n\n## Deliverables\n\nThe fix and a report at the path in the header: Summary, Cause, Fix, Changed files, Verification table.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    }
+  }
+}
