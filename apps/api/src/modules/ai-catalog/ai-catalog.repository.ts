@@ -54,7 +54,17 @@ export async function getCatalogUsage(
 ) {
   const identity: Prisma.ExecutionWhereInput =
     kind === 'model'
-      ? { canonicalModelKey: key }
+      ? {
+          OR: [
+            { canonicalModelKey: key },
+            { canonicalModelKey: null, rawModelIdentifier: key },
+            {
+              canonicalModelKey: null,
+              rawModelIdentifier: null,
+              modelKey: key,
+            },
+          ],
+        }
       : kind === 'harness'
         ? { harnessKey: key }
         : kind === 'organization'
@@ -183,15 +193,89 @@ export async function findHarness(key: string) {
   return db().aiHarness.findUnique({ where: { key: canonicalKey } })
 }
 
-export async function findModel(key: string): Promise<AiModelRow | null> {
+const MODEL_DETAIL_INCLUDE = {
+  familyRecord: { select: { name: true } },
+  developerOrg: { select: { name: true } },
+} as const
+
+async function findModelByExactKey(key: string): Promise<AiModelRow | null> {
   const row = await db().aiModel.findFirst({
     where: { key },
-    include: {
-      familyRecord: { select: { name: true } },
-      developerOrg: { select: { name: true } },
-    },
+    include: MODEL_DETAIL_INCLUDE,
   })
   return row as AiModelRow | null
+}
+
+async function findModelByAlias(
+  alias: string,
+  scope: { tenantId?: string | null; harnessKey?: string | null }
+): Promise<AiModelRow | null> {
+  const aliasRow = await findAliasRecord(alias, {
+    tenantId: scope.tenantId ?? null,
+    harnessKey: scope.harnessKey ?? null,
+    routeKey: null,
+  })
+  if (aliasRow?.modelKey) {
+    const resolved = await findModelByExactKey(aliasRow.modelKey)
+    if (resolved) return resolved
+  }
+  const byArray = await db().aiModel.findFirst({
+    where: { aliases: { has: alias } },
+    include: MODEL_DETAIL_INCLUDE,
+  })
+  return byArray as AiModelRow | null
+}
+
+export async function findModel(
+  key: string,
+  options?: { tenantId?: string | null }
+): Promise<AiModelRow | null> {
+  const candidate = key.trim()
+  if (!candidate) return null
+
+  const exact = await findModelByExactKey(candidate)
+  if (exact) return exact
+
+  const tenantId = options?.tenantId ?? null
+  const slash = candidate.indexOf('/')
+  const prefix =
+    slash > 0 && slash < candidate.length - 1
+      ? candidate.slice(0, slash).trim()
+      : null
+  const harnessKey = prefix ? resolveHarnessKey(prefix) : null
+
+  const byAlias = await findModelByAlias(candidate, { tenantId, harnessKey })
+  if (byAlias) return byAlias
+
+  if (prefix) {
+    const stripped = candidate.slice(slash + 1).trim()
+    if (stripped) {
+      const strippedExact = await findModelByExactKey(stripped)
+      if (strippedExact) return strippedExact
+
+      const strippedAlias = await findModelByAlias(stripped, {
+        tenantId,
+        harnessKey,
+      })
+      if (strippedAlias) return strippedAlias
+
+      const innerSlash = stripped.lastIndexOf('/')
+      if (innerSlash > 0 && innerSlash < stripped.length - 1) {
+        const bare = stripped.slice(innerSlash + 1).trim()
+        if (bare) {
+          const bareExact = await findModelByExactKey(bare)
+          if (bareExact) return bareExact
+          const bareAlias = await findModelByAlias(bare, {
+            tenantId,
+            harnessKey,
+          })
+          if (bareAlias) return bareAlias
+        }
+      }
+    }
+  }
+
+  return null
 }
 
 export async function findRoute(key: string) {

@@ -278,4 +278,67 @@ describe('AiCatalogModelPage (ModelDetailData)', () => {
       'https://docs.anthropic.com/claude'
     )
   })
+
+  it('renders raw identifier, plain message, catalogue link, and executions when model is not in the catalogue', async () => {
+    projectsMock.delivery.catalog.model.mockResolvedValue({
+      data: null,
+      error: {
+        code: 'projects/ai-catalog-entry-not-found',
+        message: 'The requested AI catalogue entry could not be found.',
+      },
+    })
+    projectsMock.delivery.catalog.modelPrices.mockResolvedValue({
+      data: null,
+      error: {
+        code: 'projects/ai-catalog-entry-not-found',
+        message: 'The requested AI catalogue entry could not be found.',
+      },
+    })
+    projectsMock.delivery.catalog.usage.mockResolvedValue({
+      error: null,
+      data: {
+        object: 'projects.ai-catalog-usage-summary',
+        from: 1785000000,
+        to: 1788000000,
+        executions: 2,
+        harnessVersions: [],
+        routes: [],
+        controllers: [],
+        efforts: [],
+        recentExecutions: [
+          {
+            id: 'agex_deepseek_1',
+            runId: 'imprun_2',
+            status: 'completed',
+            harnessKey: 'opencode',
+            reasoningEffort: null,
+            createdAt: 1787900000,
+          },
+        ],
+      },
+    })
+
+    const view = await ModelDetailData({
+      orgId: 'org_1',
+      modelKey: 'opencode/deepseek-v4.1-flash-free',
+    })
+    render(view)
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', {
+        level: 1,
+        name: 'opencode/deepseek-v4.1-flash-free',
+      })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('This model identifier is not in the AI catalogue yet.')
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: 'Back to AI catalogue' })
+    ).toHaveAttribute('href', '/runs/ai-catalog')
+    expect(
+      screen.getByRole('link', { name: 'agex_deepseek_1' })
+    ).toHaveAttribute('href', '/runs/executions/agex_deepseek_1')
+  })
 })

@@ -9,11 +9,13 @@ import {
   TooltipTrigger,
 } from '@/design-system/overlays/tooltip'
 import { cn } from '@/lib/utils'
+import { isCatalogModelKey } from './format'
 import { ModelHoverCard } from './model-hover-card'
 
 export type ModelNameProps = {
   modelKey: string | null
   rawModelIdentifier?: string | null
+  inCatalog?: boolean
   effort?: string | null
   name?: string | null
   iconKey?: string | null
@@ -25,6 +27,7 @@ export type ModelNameProps = {
 export function ModelName({
   modelKey,
   rawModelIdentifier = null,
+  inCatalog,
   effort = null,
   name = null,
   iconKey = null,
@@ -35,8 +38,11 @@ export function ModelName({
   const trimmedKey = modelKey?.trim() || null
   const trimmedRaw = rawModelIdentifier?.trim() || null
   const trimmedEffort = effort?.trim() || null
-  const displayName =
-    name?.trim() || trimmedKey || trimmedRaw || 'Unknown model'
+  const rawIdentifier = trimmedRaw ?? trimmedKey
+  const canLink = inCatalog !== false && isCatalogModelKey(trimmedKey)
+  const displayName = canLink
+    ? name?.trim() || trimmedKey || trimmedRaw || 'Unknown model'
+    : name?.trim() || trimmedRaw || trimmedKey || 'Unknown model'
 
   const resolvedIconKey =
     iconKey ??
@@ -53,7 +59,7 @@ export function ModelName({
       </span>
     ) : null
 
-  if (!trimmedKey) {
+  if (!canLink) {
     return (
       <TooltipProvider>
         <Tooltip>
@@ -78,13 +84,23 @@ export function ModelName({
             <span className="min-w-0 truncate">{displayName}</span>
             {effortSuffix}
           </TooltipTrigger>
-          <TooltipContent>Unknown model</TooltipContent>
+          <TooltipContent>
+            {rawIdentifier && rawIdentifier !== displayName ? (
+              <span className="flex flex-col gap-0.5">
+                <span>Unknown model</span>
+                <code className="font-mono text-[11px]">{rawIdentifier}</code>
+              </span>
+            ) : (
+              'Unknown model'
+            )}
+          </TooltipContent>
         </Tooltip>
       </TooltipProvider>
     )
   }
 
-  const href = `/runs/ai-catalog/models/${encodeURIComponent(trimmedKey)}`
+  const catalogKey = trimmedKey!
+  const href = `/runs/ai-catalog/models/${encodeURIComponent(catalogKey)}`
 
   return (
     <span
@@ -95,7 +111,7 @@ export function ModelName({
       )}
     >
       <ModelHoverCard
-        modelKey={trimmedKey}
+        modelKey={catalogKey}
         fallbackName={displayName}
         fallbackIconKey={resolvedIconKey}
         href={href}

@@ -163,7 +163,9 @@ export async function resolveAttribution(
     ? await repository.findHarness(body.harnessKey)
     : null
   const model: AiModelRow | null = body.modelKey
-    ? await repository.findModel(body.modelKey)
+    ? await repository.findModel(body.modelKey, {
+        tenantId: tenantResolution.data.id,
+      })
     : null
   const route: AiRouteRow | null = body.routeKey
     ? await repository.findRoute(body.routeKey)
@@ -288,9 +290,14 @@ export async function listHarnessModels(
   const tenantResolution = await requireTenant(organizationId)
   if (tenantResolution.error !== null)
     return { data: null, error: tenantResolution.error }
-  const rows = await repository.listHarnessModelsFiltered(
-    toRepositoryFilters(query)
-  )
+  const filters = toRepositoryFilters(query)
+  if (filters.modelKey) {
+    const resolved = await repository.findModel(filters.modelKey, {
+      tenantId: tenantResolution.data.id,
+    })
+    if (resolved) filters.modelKey = resolved.key
+  }
+  const rows = await repository.listHarnessModelsFiltered(filters)
   return {
     data: catalogPage(rows, query, (row) => serializeAiHarnessModel(row)),
     error: null,
@@ -375,12 +382,17 @@ export async function getCatalogUsage(
 ) {
   const tenant = await requireTenant(organizationId)
   if (tenant.error) return { data: null, error: tenant.error }
+  const resolvedKey =
+    kind === 'model'
+      ? ((await repository.findModel(key, { tenantId: tenant.data.id }))?.key ??
+        key)
+      : key
   const to = nowUnixSeconds(),
     from = to - 30 * 86400
   const usage = await repository.getCatalogUsage(
     tenant.data.id,
     kind,
-    key,
+    resolvedKey,
     BigInt(from),
     BigInt(to)
   )
@@ -506,7 +518,9 @@ export async function getModel(organizationId: string, key: string) {
   const tenantResolution = await requireTenant(organizationId)
   if (tenantResolution.error !== null)
     return { data: null, error: tenantResolution.error }
-  const row = await repository.findModel(key)
+  const row = await repository.findModel(key, {
+    tenantId: tenantResolution.data.id,
+  })
   if (!row) return { data: null, error: catalogNotFound() }
   return { data: serializeAiModel(row), error: null }
 }
@@ -760,7 +774,7 @@ export async function listModelPrices(
   const tenant = await requireTenant(organizationId)
   if (tenant.error !== null) return { data: null, error: tenant.error }
 
-  const model = await repository.findModel(key)
+  const model = await repository.findModel(key, { tenantId: tenant.data.id })
   if (!model) return { data: null, error: catalogNotFound() }
 
   const rows = await repository.listOpenModelRoutePricing(model.key)
@@ -1273,7 +1287,7 @@ export async function updatePlatformModel(
 
   existingMeta['manualOverrides'] = existingOverrides
   const now = BigInt(nowUnixSeconds())
-  const updated = await repository.updateModelManualFields(key, {
+  const updated = await repository.updateModelManualFields(existing.key, {
     ...patch,
     metadata: existingMeta as Prisma.InputJsonValue,
     updatedAt: now,
