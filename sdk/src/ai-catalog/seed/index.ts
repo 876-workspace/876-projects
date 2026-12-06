@@ -16,6 +16,7 @@ import { COHERE_MODELS } from './models/cohere.js'
 import { MICROSOFT_MODELS } from './models/microsoft.js'
 import { SEED_ORGANIZATIONS } from './organizations.js'
 import { SEED_PROVIDERS } from './providers.js'
+import { SEED_PLANS } from './plans.js'
 import { SEED_ROUTES, SEED_HARNESS_ROUTES } from './routes.js'
 import { SEED_HARNESS_MODELS } from './harness-models.js'
 import { FIRST_PARTY_HARNESSES } from './harnesses/first-party.js'
@@ -32,6 +33,7 @@ import {
   seedModelAliasSchema,
   seedModelSchema,
   seedOrganizationSchema,
+  seedPlanSchema,
   seedProviderSchema,
   seedRouteSchema,
   type SeedModelAlias,
@@ -97,6 +99,14 @@ const seedCatalogSchema = z.strictObject({
   routes: z.array(seedRouteSchema),
   harnessRoutes: z.array(seedHarnessRouteSchema),
   harnessModels: z.array(seedHarnessModelSchema),
+  plans: z
+    .array(seedPlanSchema)
+    .refine(
+      (plans) =>
+        new Set(plans.map((plan) => `${plan.providerKey}\0${plan.key}`)).size ===
+        plans.length,
+      'Plan (providerKey, key) pairs must be unique within the seed.'
+    ),
 })
 
 // Validates the whole bootstrap dataset. Throws on the first invalid record.
@@ -109,12 +119,14 @@ export function validateSeedCatalog() {
     routes: SEED_ROUTES,
     harnessRoutes: SEED_HARNESS_ROUTES,
     harnessModels: SEED_HARNESS_MODELS,
+    plans: SEED_PLANS,
   })
 }
 
 export {
   SEED_ORGANIZATIONS,
   SEED_PROVIDERS,
+  SEED_PLANS,
   SEED_ROUTES,
   SEED_HARNESS_ROUTES,
   SEED_HARNESS_MODELS,

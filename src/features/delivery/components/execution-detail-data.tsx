@@ -649,7 +649,7 @@ export async function ExecutionDetailData({
             : null
         }
         costCurrency={headerUsage.currency}
-        isCostEstimate={headerUsage.isCostEstimate}
+        costBasis={headerUsage.costBasis}
       />
 
       {run.error ? (

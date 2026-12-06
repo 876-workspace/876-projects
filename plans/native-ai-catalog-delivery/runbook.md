@@ -22,6 +22,7 @@ This plan was written by one orchestrator on 2026-12-06 and handed to another to
 | 12 AI reports by family tree, effort and API-equivalent cost | PROJ-365 | 12 | Neon xhigh on agy2 | 7, 9 | Not started |
 | 13 Catalog administration | PROJ-366 | 13 | Sonnet high on claude3 | 3, 9, 10 | Not started |
 | 14 AI catalog documentation | PROJ-367 | 14 | Neon high on agy3, or Hydrogen on agy or agy4 | all code phases | Not started |
+| 15 Harness logos on live view cards | PROJ-373 | 15 | Neon high on agy2 or agy3, or Sonnet high on claude2 | 14 (launch last) | Not started |
 
 Rows are in a suggested launch order.
 

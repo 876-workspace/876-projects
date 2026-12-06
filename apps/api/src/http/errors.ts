@@ -1920,6 +1920,10 @@ export const PROJECTS_ERRORS = {
     message: 'Plan not found.',
     httpStatus: 404 as HttpStatusCode,
   },
+  'projects/ai-plan-shared': {
+    message: "Shared plans can't be changed. Create a private plan instead.",
+    httpStatus: 403 as HttpStatusCode,
+  },
   'projects/subscription-not-found': {
     message: 'Subscription not found.',
     httpStatus: 404 as HttpStatusCode,

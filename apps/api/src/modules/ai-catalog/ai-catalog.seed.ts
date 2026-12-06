@@ -1,11 +1,14 @@
 import {
   deriveHarnessAliases,
   validateSeedCatalog,
+  type SeedPlan,
 } from '@876/projects/ai-catalog/seed'
 import { getLogger } from '../../platform/logger.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import type { ServiceResult } from '../delivery/index.js'
+import * as planRepository from '../delivery/delivery.plan-catalog-repository.js'
+import { normalizeAliasKey } from '../delivery/delivery.plan-catalog-service.js'
 import { getError } from '../../http/errors.js'
 import * as repository from './ai-catalog.repository.js'
 import {
@@ -16,7 +19,14 @@ import { reconcileExactObservations } from './ai-catalog.reconciliation.js'
 
 const log = getLogger('ai-catalog-seed')
 
-export type AiCatalogSeedSummary = {
+export type AiCatalogPlanSeedSummary = {
+  plansCreated: number
+  plansUpdated: number
+  tenantPlansMerged: number
+  subscriptionsRepointed: number
+}
+
+export type AiCatalogSeedSummary = AiCatalogPlanSeedSummary & {
   organizationsCreated: number
   organizationsUpdated: number
   providersCreated: number
@@ -52,10 +62,287 @@ function emptySummary(): AiCatalogSeedSummary {
     harnessModels: 0,
     aliasesAdded: 0,
     externalRefs: 0,
+    plansCreated: 0,
+    plansUpdated: 0,
+    tenantPlansMerged: 0,
+    subscriptionsRepointed: 0,
     conflicts: 0,
     unchanged: 0,
     skippedByPrecedence: 0,
   }
+}
+
+function stableJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`
+  if (value !== null && typeof value === 'object') {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .map(([key, entry]) => `${JSON.stringify(key)}:${stableJson(entry)}`)
+    return `{${entries.join(',')}}`
+  }
+  return JSON.stringify(value) ?? 'null'
+}
+
+function sameSeedValue(current: unknown, next: unknown): boolean {
+  if (typeof current === 'bigint' || typeof next === 'bigint') {
+    return String(current ?? null) === String(next ?? null)
+  }
+  return stableJson(current ?? null) === stableJson(next ?? null)
+}
+
+function seedPlanFields(plan: SeedPlan): planRepository.AiPlanFields {
+  return {
+    modelDeveloperKey: plan.modelDeveloperKey ?? null,
+    name: plan.name,
+    kind: plan.kind,
+    status: plan.status,
+    prices: plan.prices,
+    buckets: plan.buckets,
+    trainsOnInputsByDefault: plan.trainsOnInputsByDefault ?? null,
+    optOutAvailable: plan.optOutAvailable ?? null,
+    zeroRetentionAvailable: plan.zeroRetentionAvailable ?? null,
+    supersedesPlanId: plan.supersedesPlanId ?? null,
+    effectiveFrom: plan.effectiveFrom ? seedDateToDb(plan.effectiveFrom) : null,
+    effectiveTo: plan.effectiveTo ? seedDateToDb(plan.effectiveTo) : null,
+    sourceUrl: plan.sourceUrl ?? null,
+    checkedAt: seedDateToDb(plan.checkedAt),
+    notes: plan.notes ?? null,
+  }
+}
+
+function normalizedSeedAliases(
+  plan: SeedPlan
+): Array<{ alias: string; aliasKey: string }> {
+  const ownNameKey = normalizeAliasKey(plan.name)
+  const wanted = new Map<string, string>()
+  for (const alias of plan.aliases) {
+    const aliasKey = normalizeAliasKey(alias)
+    if (!aliasKey || aliasKey === ownNameKey) continue
+    if (!wanted.has(aliasKey)) wanted.set(aliasKey, alias.trim())
+  }
+  return [...wanted].map(([aliasKey, alias]) => ({ alias, aliasKey }))
+}
+
+function normalizedSeedFamilies(
+  plan: SeedPlan
+): Array<{ familyKey: string; notes: string | null }> {
+  return plan.families.map((family) => ({
+    familyKey: family.familyKey,
+    notes: family.notes ?? null,
+  }))
+}
+
+function sharedPlanChanged(
+  existing: planRepository.AiPlanRow,
+  fields: planRepository.AiPlanFields,
+  aliases: Array<{ alias: string; aliasKey: string }>,
+  families: Array<{ familyKey: string; notes: string | null }>
+): boolean {
+  const current = existing as unknown as Record<string, unknown>
+  for (const [key, value] of Object.entries(fields)) {
+    if (!sameSeedValue(current[key], value)) return true
+  }
+  if (existing.families.length !== families.length) return true
+  const existingFamilies = new Map(
+    existing.families.map((f) => [f.familyKey, f.notes ?? null])
+  )
+  for (const entry of families) {
+    if (
+      !existingFamilies.has(entry.familyKey) ||
+      existingFamilies.get(entry.familyKey) !== entry.notes
+    ) {
+      return true
+    }
+  }
+  if (existing.aliases.length !== aliases.length) return true
+  const existingAliases = new Map(
+    existing.aliases.map((a) => [a.aliasKey, a.alias])
+  )
+  for (const entry of aliases) {
+    if (
+      !existingAliases.has(entry.aliasKey) ||
+      existingAliases.get(entry.aliasKey) !== entry.alias
+    ) {
+      return true
+    }
+  }
+  return false
+}
+
+/**
+ * Upserts shared AI plans (`tenantId: null`) from the code seed, replaces their
+ * family and alias rows, merges any pre-existing tenant plans with the same
+ * `(providerKey, key)` in one transaction per plan, and retires shared plans
+ * removed from the seed without deleting them.
+ */
+export async function applySeedPlans(options?: {
+  plans?: SeedPlan[]
+  apply?: boolean
+  now?: bigint
+}): Promise<AiCatalogPlanSeedSummary> {
+  const plans = options?.plans ?? validateSeedCatalog().plans
+  const apply = options?.apply ?? true
+  const now = options?.now ?? (toDbUnixSeconds(nowUnixSeconds()) as bigint)
+  const summary: AiCatalogPlanSeedSummary = {
+    plansCreated: 0,
+    plansUpdated: 0,
+    tenantPlansMerged: 0,
+    subscriptionsRepointed: 0,
+  }
+
+  for (const plan of plans) {
+    const fields = seedPlanFields(plan)
+    const aliases = normalizedSeedAliases(plan)
+    const families = normalizedSeedFamilies(plan)
+
+    if (!apply) {
+      const existing = await planRepository.findSharedPlanByKey(
+        plan.providerKey,
+        plan.key
+      )
+      if (!existing) summary.plansCreated += 1
+      else if (sharedPlanChanged(existing, fields, aliases, families)) {
+        summary.plansUpdated += 1
+      }
+      const tenantPlans = await planRepository.findTenantPlansMatchingKey(
+        plan.providerKey,
+        plan.key
+      )
+      for (const tenantPlan of tenantPlans) {
+        summary.tenantPlansMerged += 1
+        summary.subscriptionsRepointed +=
+          await planRepository.countSubscriptionsForPlan(tenantPlan.id)
+      }
+      continue
+    }
+
+    await planRepository.inTransaction(async (tx) => {
+      await planRepository.lockPlanSeed(tx)
+      const existing = await planRepository.findSharedPlanByKey(
+        plan.providerKey,
+        plan.key,
+        tx
+      )
+      let sharedPlanId: string
+      let aliasKeys: Set<string>
+
+      if (!existing) {
+        const created = await planRepository.createPlan(tx, {
+          id: generateId('aiPlan'),
+          tenantId: null,
+          providerKey: plan.providerKey,
+          key: plan.key,
+          now,
+          ...fields,
+          name: plan.name,
+          kind: plan.kind,
+          status: plan.status,
+        })
+        sharedPlanId = created.id
+        await planRepository.replacePlanFamilies(tx, {
+          planId: sharedPlanId,
+          families: families.map((entry) => ({
+            id: generateId('aiPlanModelFamily'),
+            ...entry,
+          })),
+          now,
+        })
+        await planRepository.replaceAliases(tx, {
+          tenantId: null,
+          planId: sharedPlanId,
+          aliases: aliases.map((entry) => ({
+            id: generateId('aiPlanAlias'),
+            ...entry,
+          })),
+          now,
+        })
+        aliasKeys = new Set(aliases.map((entry) => entry.aliasKey))
+        summary.plansCreated += 1
+      } else {
+        sharedPlanId = existing.id
+        if (sharedPlanChanged(existing, fields, aliases, families)) {
+          await planRepository.updatePlan(tx, sharedPlanId, fields, now)
+          await planRepository.replacePlanFamilies(tx, {
+            planId: sharedPlanId,
+            families: families.map((entry) => ({
+              id: generateId('aiPlanModelFamily'),
+              ...entry,
+            })),
+            now,
+          })
+          await planRepository.replaceAliases(tx, {
+            tenantId: null,
+            planId: sharedPlanId,
+            aliases: aliases.map((entry) => ({
+              id: generateId('aiPlanAlias'),
+              ...entry,
+            })),
+            now,
+          })
+          aliasKeys = new Set(aliases.map((entry) => entry.aliasKey))
+          summary.plansUpdated += 1
+        } else {
+          aliasKeys = new Set(existing.aliases.map((entry) => entry.aliasKey))
+        }
+      }
+
+      const tenantPlans = await planRepository.findTenantPlansMatchingKey(
+        plan.providerKey,
+        plan.key,
+        tx
+      )
+      for (const tenantPlan of tenantPlans) {
+        const repointed = await planRepository.repointSubscriptions(
+          tx,
+          tenantPlan.id,
+          sharedPlanId
+        )
+        summary.subscriptionsRepointed += repointed
+        await planRepository.repointSupersessions(
+          tx,
+          tenantPlan.id,
+          sharedPlanId
+        )
+        await planRepository.moveAliasesToSharedPlan(
+          tx,
+          tenantPlan.id,
+          sharedPlanId,
+          aliasKeys
+        )
+        await planRepository.deletePlan(tx, tenantPlan.id)
+        summary.tenantPlansMerged += 1
+      }
+    })
+  }
+
+  const seedKeySet = new Set(
+    plans.map((plan) => `${plan.providerKey}\0${plan.key}`)
+  )
+  const existingShared = await planRepository.listSharedPlans()
+  for (const existing of existingShared) {
+    if (
+      seedKeySet.has(`${existing.providerKey}\0${existing.key}`) ||
+      existing.status === 'retired'
+    ) {
+      continue
+    }
+    if (apply) {
+      await planRepository.inTransaction(async (tx) => {
+        await planRepository.updatePlan(
+          tx,
+          existing.id,
+          {
+            status: 'retired',
+            effectiveTo: existing.effectiveTo ?? now,
+          },
+          now
+        )
+      })
+    }
+    summary.plansUpdated += 1
+  }
+
+  return summary
 }
 
 function seedDateToDb(value: string): bigint {
@@ -470,6 +757,16 @@ export async function syncBootstrapAiCatalog(options?: {
         await reconcileExactObservations()
       })
     else await mutate()
+
+    const planSummary = await applySeedPlans({
+      plans: catalog.plans,
+      apply,
+      now,
+    })
+    summary.plansCreated = planSummary.plansCreated
+    summary.plansUpdated = planSummary.plansUpdated
+    summary.tenantPlansMerged = planSummary.tenantPlansMerged
+    summary.subscriptionsRepointed = planSummary.subscriptionsRepointed
   } catch (error) {
     failures += 1
     log.error({ err: error }, 'ai_catalog_seed_failed')
@@ -484,19 +781,22 @@ export async function syncBootstrapAiCatalog(options?: {
         catalog.providers.length +
         catalog.models.length +
         catalog.harnesses.length +
-        catalog.routes.length,
+        catalog.routes.length +
+        catalog.plans.length,
       entitiesCreated:
         summary.organizationsCreated +
         summary.providersCreated +
         summary.modelsCreated +
         summary.harnessesCreated +
-        summary.routesCreated,
+        summary.routesCreated +
+        summary.plansCreated,
       entitiesUpdated:
         summary.organizationsUpdated +
         summary.providersUpdated +
         summary.modelsUpdated +
         summary.harnessesUpdated +
-        summary.routesUpdated,
+        summary.routesUpdated +
+        summary.plansUpdated,
       entitiesUnchanged: summary.unchanged,
       entitiesSkippedByPrecedence: summary.skippedByPrecedence,
       aliasesAdded: summary.aliasesAdded,

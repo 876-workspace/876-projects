@@ -62,6 +62,7 @@ Research: `research/ai-catalog-data-sources.md` and `research/ai-catalog-feature
 | 12 AI reports by family tree, effort and API-equivalent cost | PROJ-365 | 12 | 7, 9 |
 | 13 Catalog administration | PROJ-366 | 13 | 3, 9, 10 |
 | 14 AI catalog documentation | PROJ-367 | 14 | all code phases |
+| 15 Harness logos on live view cards | PROJ-373 | 15 | 14 (last, so it ships in the single deploy) |
 
 Workers are in D16; the runbook holds current quota and the order to run them. At most two workers of this plan at once, on disjoint files. Phases 3, 4 and 7 each touch different modules and can pair. Phase 5 waits for 3 and 4, because it uses the `agy` effort-suffix data that Phase 4 seeds and Phase 3 resolves.
 

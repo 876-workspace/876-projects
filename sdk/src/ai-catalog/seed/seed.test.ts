@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest'
 
 import { isCanonicalReasoningEffort } from '../../delivery-enums.js'
 import { normalizeSelectOptions } from '../../ai-runtime.js'
-import { seedRuntimeOptionSchema } from './types.js'
+import { seedPlanSchema, seedRuntimeOptionSchema } from './types.js'
 import {
   SEED_HARNESSES,
   SEED_HARNESS_MODELS,
   SEED_MODELS,
   SEED_ORGANIZATIONS,
+  SEED_PLANS,
   SEED_PROVIDERS,
   deriveHarnessAliases,
   validateSeedCatalog,
@@ -278,5 +279,67 @@ describe('ai catalog seed validity', () => {
     }
     expect(seedRuntimeOptionSchema.parse(boolean)).toEqual(boolean)
     expect(seedRuntimeOptionSchema.parse(integer)).toEqual(integer)
+  })
+
+  it('validates all seeded shared AI plans and rejects malformed prices or duplicate families', () => {
+    const catalog = validateSeedCatalog()
+    expect(catalog.plans).toHaveLength(12)
+    expect(SEED_PLANS.map((plan) => plan.key)).toEqual([
+      'claude-pro',
+      'claude-max-5x',
+      'claude-max-20x',
+      'chatgpt-plus',
+      'chatgpt-pro',
+      'google-ai-pro',
+      'google-ai-ultra',
+      'github-copilot-pro',
+      'github-copilot-pro-plus',
+      'cursor-pro',
+      'cursor-ultra',
+      'openrouter-credits',
+    ])
+
+    const validPlan = SEED_PLANS[0]!
+    expect(
+      seedPlanSchema.safeParse({
+        ...validPlan,
+        prices: [
+          {
+            amount: '-20',
+            currency: 'USD',
+            period: 'month',
+            billing: 'monthly',
+          },
+        ],
+      }).success
+    ).toBe(false)
+    expect(
+      seedPlanSchema.safeParse({
+        ...validPlan,
+        prices: [
+          {
+            amount: '20',
+            currency: 'usd',
+            period: 'month',
+            billing: 'monthly',
+          },
+        ],
+      }).success
+    ).toBe(false)
+    expect(
+      seedPlanSchema.safeParse({
+        ...validPlan,
+        prices: [{ amount: '20', currency: 'USD', period: 'month' }],
+      }).success
+    ).toBe(false)
+    expect(
+      seedPlanSchema.safeParse({
+        ...validPlan,
+        families: [
+          { familyKey: 'claude-opus' },
+          { familyKey: 'claude-opus' },
+        ],
+      }).success
+    ).toBe(false)
   })
 })

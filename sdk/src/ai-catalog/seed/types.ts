@@ -14,6 +14,14 @@ import {
   aiRuntimeOptionDescriptorSchema,
   verificationStatusSchema,
 } from '../../ai-runtime.js'
+import {
+  aiPlanFamilyInputSchema,
+  aiPlanKindSchema,
+  aiPlanStatusSchema,
+  planBucketSchema,
+  planKeySchema,
+  planPriceSchema,
+} from '../../plan-catalog.js'
 
 // Typed bootstrap seed format for the AI Runtime Catalogue.
 //
@@ -185,6 +193,50 @@ export const seedHarnessModelSchema = z.strictObject({
 })
 export type SeedHarnessModel = z.infer<typeof seedHarnessModelSchema>
 export type SeedHarnessModelInput = z.input<typeof seedHarnessModelSchema>
+
+export const seedPlanFamilySchema = aiPlanFamilyInputSchema
+export type SeedPlanFamily = z.infer<typeof seedPlanFamilySchema>
+
+export const seedPlanSchema = z.strictObject({
+  providerKey: z.string().trim().min(1).max(100),
+  modelDeveloperKey: z.string().trim().min(1).max(100).nullable().optional(),
+  key: planKeySchema,
+  name: z.string().trim().min(1).max(200),
+  aliases: z.array(z.string().trim().min(1).max(200)).max(30).default([]),
+  families: z
+    .array(seedPlanFamilySchema)
+    .max(50)
+    .refine(
+      (families) =>
+        new Set(families.map((family) => family.familyKey)).size ===
+        families.length,
+      'Family keys must be unique within a plan.'
+    )
+    .default([]),
+  kind: aiPlanKindSchema,
+  status: aiPlanStatusSchema.default('active'),
+  prices: z.array(planPriceSchema).max(30).default([]),
+  buckets: z
+    .array(planBucketSchema)
+    .max(60)
+    .refine(
+      (buckets) =>
+        new Set(buckets.map((bucket) => bucket.key)).size === buckets.length,
+      'Bucket keys must be unique within a plan.'
+    )
+    .default([]),
+  trainsOnInputsByDefault: z.boolean().nullable().optional(),
+  optOutAvailable: z.boolean().nullable().optional(),
+  zeroRetentionAvailable: z.boolean().nullable().optional(),
+  supersedesPlanId: z.string().trim().min(1).max(200).nullable().optional(),
+  effectiveFrom: dateSchema.nullable().optional(),
+  effectiveTo: dateSchema.nullable().optional(),
+  sourceUrl: z.string().trim().url().max(2000).nullable().optional(),
+  checkedAt: dateSchema,
+  notes: z.string().trim().max(2000).nullable().optional(),
+})
+export type SeedPlan = z.infer<typeof seedPlanSchema>
+export type SeedPlanInput = z.input<typeof seedPlanSchema>
 
 // Input variants for seed authors: defaulted fields may be omitted in the
 // dataset and are filled during validation.

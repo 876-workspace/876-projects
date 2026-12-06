@@ -1,5 +1,6 @@
 import type {
   Brief,
+  CostBasis,
   Decision,
   Execution,
   ExecutionItemContract,
@@ -109,8 +110,12 @@ export type UsageModelGroup = {
   cacheWriteTokens: number
   outputTokens: number
   reasoningTokens: number
-  estimatedCost: number | null
+  cost: number | null
+  costBasis: CostBasis
   currency: string | null
+  unpricedObservations: number
+  cacheHitRate: number | null
+  cacheSavings: number | null
 }
 
 export type UsageBreakdown = {
@@ -131,7 +136,10 @@ export type UsageBreakdown = {
   totalTokens: number
   costUsd: number | null
   currency: string
-  isCostEstimate: boolean
+  costBasis: CostBasis
+  unpricedObservations: number
+  cacheHitRate: number | null
+  cacheSavings: number | null
   hasUsage: boolean
   latencyMs: number | null
   modelGroups: UsageModelGroup[]
@@ -159,7 +167,8 @@ export type AgentTimelineData = {
   totalTokens: number | null
   totalCostUsd: number | null
   costCurrency: string
-  isCostEstimate: boolean
+  costBasis: CostBasis
+  unpricedObservations: number
   legendKinds: TimelineBarKind[]
   srTableRows: string[][]
 }
@@ -518,6 +527,45 @@ function sumRollupUsage(rollups: readonly TaskRollupContract[]) {
   }
 }
 
+export function costBasisLabel(basis: CostBasis): string {
+  switch (basis) {
+    case 'api-equivalent':
+      return 'API-equivalent'
+    case 'reported':
+      return 'Reported'
+    case 'mixed':
+      return 'Mixed'
+    case 'unknown':
+      return 'Unknown'
+  }
+}
+
+export function formatCacheHitRate(rate: number | null | undefined): string | null {
+  if (rate === null || rate === undefined || !Number.isFinite(rate)) return null
+  const percent = Math.max(0, Math.min(100, rate * 100))
+  return `${Number(percent.toFixed(1))}%`
+}
+
+function combineGroupCostBasis(
+  groups: readonly Pick<UsageSummary['groups'][number], 'cost' | 'costBasis' | 'currency'>[],
+  hasSingleCurrency: boolean
+): CostBasis {
+  if (!hasSingleCurrency) return 'unknown'
+  let hasApiEquivalent = false
+  let hasReported = false
+  let hasMixed = false
+  for (const group of groups) {
+    if (group.cost === null || !group.currency) continue
+    if (group.costBasis === 'mixed') hasMixed = true
+    else if (group.costBasis === 'reported') hasReported = true
+    else if (group.costBasis === 'api-equivalent') hasApiEquivalent = true
+  }
+  if (hasMixed || (hasApiEquivalent && hasReported)) return 'mixed'
+  if (hasReported) return 'reported'
+  if (hasApiEquivalent) return 'api-equivalent'
+  return 'unknown'
+}
+
 /**
  * Summarize Run-level token and cost totals from `usage.summary`, falling back
  * to `taskRollups` when the usage summary has no groups. Never invents values.
@@ -529,27 +577,50 @@ export function summarizeUsageTotals(
   totalTokens: number | null
   totalCostUsd: number | null
   costCurrency: string
-  isCostEstimate: boolean
+  costBasis: CostBasis
+  unpricedObservations: number
+  cacheHitRate: number | null
+  cacheSavings: number | null
 } {
   if (usageSummary && usageSummary.groups.length > 0) {
+    let input = 0
+    let cachedInput = 0
     let tok = 0
     let cost = 0
-    let allPriced = true
+    let hasPriced = false
+    let unpricedObservations = 0
+    let cacheSavings = 0
+    let hasCacheSavings = false
     const currencies = new Set<string>()
     for (const group of usageSummary.groups) {
+      input += group.inputTokens
+      cachedInput += group.cachedInputTokens
       tok += group.inputTokens + group.outputTokens
-      if (group.estimatedCost !== null && group.currency) {
-        cost += group.estimatedCost
+      unpricedObservations += group.unpricedObservations
+      if (group.cost !== null && group.currency) {
+        cost += group.cost
         currencies.add(group.currency)
-      } else {
-        allPriced = false
+        hasPriced = true
+      }
+      if (group.cacheSavings !== null) {
+        cacheSavings += group.cacheSavings
+        hasCacheSavings = true
       }
     }
+    const singleCurrency = currencies.size === 1
+    const costBasis = combineGroupCostBasis(
+      usageSummary.groups,
+      hasPriced && singleCurrency
+    )
     return {
       totalTokens: tok > 0 ? tok : null,
-      totalCostUsd: allPriced && currencies.size === 1 ? cost : null,
-      costCurrency: currencies.size === 1 ? [...currencies][0]! : 'USD',
-      isCostEstimate: usageSummary.costLabel === 'estimate',
+      totalCostUsd:
+        hasPriced && singleCurrency && costBasis !== 'unknown' ? cost : null,
+      costCurrency: singleCurrency ? [...currencies][0]! : 'USD',
+      costBasis,
+      unpricedObservations,
+      cacheHitRate: input > 0 ? cachedInput / input : null,
+      cacheSavings: hasCacheSavings && singleCurrency ? cacheSavings : null,
     }
   }
 
@@ -559,7 +630,10 @@ export function summarizeUsageTotals(
     totalTokens: rollupUsage.hasUsage && rollupTokens > 0 ? rollupTokens : null,
     totalCostUsd: rollupUsage.costUsd,
     costCurrency: 'USD',
-    isCostEstimate: false,
+    costBasis: rollupUsage.costUsd !== null ? 'reported' : 'unknown',
+    unpricedObservations: 0,
+    cacheHitRate: null,
+    cacheSavings: null,
   }
 }
 
@@ -1503,7 +1577,8 @@ export function buildAgentTimelineData(
   let totalTokens = summaryTotals.totalTokens
   let totalCostUsd = summaryTotals.totalCostUsd
   const costCurrency = summaryTotals.costCurrency
-  const isCostEstimate = summaryTotals.isCostEstimate
+  let costBasis: CostBasis = summaryTotals.costBasis
+  const unpricedObservations = summaryTotals.unpricedObservations
 
   if (totalTokens === null && totalCostUsd === null) {
     const laneTokenSum = lanes.reduce(
@@ -1515,6 +1590,7 @@ export function buildAgentTimelineData(
     const hasAnyLaneCost = lanes.some((l) => l.costUsd !== null)
     if (hasAnyLaneCost) {
       totalCostUsd = lanes.reduce((sum, l) => sum + (l.costUsd ?? 0), 0)
+      costBasis = 'reported'
     }
   }
 
@@ -1593,7 +1669,8 @@ export function buildAgentTimelineData(
     totalTokens,
     totalCostUsd,
     costCurrency,
-    isCostEstimate,
+    costBasis,
+    unpricedObservations,
     legendKinds,
     srTableRows,
   }
@@ -1650,7 +1727,13 @@ export function buildUsageBreakdown({
       totalTokens,
       costUsd: runtimeUsage.costUsd,
       currency: 'USD',
-      isCostEstimate: false,
+      costBasis: runtimeUsage.costUsd !== null ? 'reported' : 'unknown',
+      unpricedObservations: 0,
+      cacheHitRate:
+        runtimeUsage.tokensIn > 0
+          ? runtimeUsage.tokensCached / runtimeUsage.tokensIn
+          : null,
+      cacheSavings: null,
       hasUsage: totalTokens > 0,
       latencyMs: runtimeUsage.latencyMs,
       modelGroups: [],
@@ -1683,7 +1766,10 @@ export function buildUsageBreakdown({
         totalTokens,
         costUsd: rollupUsage.costUsd,
         currency: 'USD',
-        isCostEstimate: false,
+        costBasis: rollupUsage.costUsd !== null ? 'reported' : 'unknown',
+        unpricedObservations: 0,
+        cacheHitRate: null,
+        cacheSavings: null,
         hasUsage: totalTokens > 0,
         latencyMs: null,
         modelGroups: [],
@@ -1699,7 +1785,10 @@ export function buildUsageBreakdown({
     let outputTokens = 0
     let reasoningTokens = 0
     let costSum = 0
-    let allPriced = true
+    let hasPriced = false
+    let unpricedObservations = 0
+    let cacheSavingsSum = 0
+    let hasCacheSavings = false
     const currencies = new Set<string>()
     const modelGroups: UsageModelGroup[] = []
 
@@ -1709,11 +1798,15 @@ export function buildUsageBreakdown({
       cacheWriteTokens += group.cacheWriteTokens
       outputTokens += group.outputTokens
       reasoningTokens += group.reasoningTokens
-      if (group.estimatedCost !== null && group.currency) {
-        costSum += group.estimatedCost
+      unpricedObservations += group.unpricedObservations
+      if (group.cost !== null && group.currency) {
+        costSum += group.cost
         currencies.add(group.currency)
-      } else {
-        allPriced = false
+        hasPriced = true
+      }
+      if (group.cacheSavings !== null) {
+        cacheSavingsSum += group.cacheSavings
+        hasCacheSavings = true
       }
       modelGroups.push({
         key: group.key,
@@ -1722,8 +1815,12 @@ export function buildUsageBreakdown({
         cacheWriteTokens: group.cacheWriteTokens,
         outputTokens: group.outputTokens,
         reasoningTokens: group.reasoningTokens,
-        estimatedCost: group.estimatedCost,
+        cost: group.cost,
+        costBasis: group.costBasis,
         currency: group.currency,
+        unpricedObservations: group.unpricedObservations,
+        cacheHitRate: group.cacheHitRate,
+        cacheSavings: group.cacheSavings,
       })
     }
 
@@ -1733,6 +1830,11 @@ export function buildUsageBreakdown({
       inputTokens - cachedInputTokens - cacheWriteTokens
     )
     const totalTokens = inputTokens + outputTokens
+    const singleCurrency = currencies.size === 1
+    const costBasis = combineGroupCostBasis(
+      usageSummary.groups,
+      hasPriced && singleCurrency
+    )
 
     return {
       scope: 'run',
@@ -1752,9 +1854,13 @@ export function buildUsageBreakdown({
       outputTokens,
       reasoningTokens,
       totalTokens,
-      costUsd: allPriced && currencies.size === 1 ? costSum : null,
-      currency: currencies.size === 1 ? [...currencies][0]! : 'USD',
-      isCostEstimate: usageSummary.costLabel === 'estimate',
+      costUsd:
+        hasPriced && singleCurrency && costBasis !== 'unknown' ? costSum : null,
+      currency: singleCurrency ? [...currencies][0]! : 'USD',
+      costBasis,
+      unpricedObservations,
+      cacheHitRate: inputTokens > 0 ? cachedInputTokens / inputTokens : null,
+      cacheSavings: hasCacheSavings && singleCurrency ? cacheSavingsSum : null,
       hasUsage: totalTokens > 0,
       latencyMs: null,
       modelGroups,
@@ -1780,7 +1886,10 @@ export function buildUsageBreakdown({
     totalTokens: 0,
     costUsd: null,
     currency: 'USD',
-    isCostEstimate: false,
+    costBasis: 'unknown',
+    unpricedObservations: 0,
+    cacheHitRate: null,
+    cacheSavings: null,
     hasUsage: false,
     latencyMs: null,
     modelGroups: [],

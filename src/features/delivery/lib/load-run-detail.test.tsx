@@ -104,7 +104,6 @@ beforeEach(() => {
       since: '1970-01-01',
       until: '1970-01-01',
       groupBy: 'model',
-      costLabel: 'estimate',
       groups: [],
       limits: [],
     },

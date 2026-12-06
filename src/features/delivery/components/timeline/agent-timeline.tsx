@@ -16,6 +16,7 @@ import { cn } from '@/lib/utils'
 import {
   BAR_KIND_META,
   TIMELINE_SR_COLUMNS,
+  costBasisLabel,
   formatCompactNumber,
   formatTimelineDuration,
   formatUsd,
@@ -193,9 +194,16 @@ export function AgentTimeline({
     if (data.totalTokens !== null) {
       parts.push(`${formatCompactNumber(data.totalTokens)} tokens`)
     }
-    const cost = formatUsd(data.totalCostUsd, data.costCurrency)
+    const cost =
+      data.costBasis === 'unknown'
+        ? null
+        : formatUsd(data.totalCostUsd, data.costCurrency)
     if (cost) {
-      parts.push(`${cost}${data.isCostEstimate ? ' est.' : ''}`)
+      const suffix =
+        data.costBasis === 'api-equivalent' || data.costBasis === 'mixed'
+          ? ` ${costBasisLabel(data.costBasis)}`
+          : ''
+      parts.push(`${cost}${suffix}`)
     }
     return parts
   }, [data])

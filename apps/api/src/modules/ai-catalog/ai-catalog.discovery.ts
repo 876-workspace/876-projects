@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { fetchGuardedJson } from './sources/catalog-fetch.js'
 
 const record = z.record(z.string(), z.unknown())
 const modelSchema = z.object({ id: z.string(), name: z.string().optional() })
@@ -24,29 +25,14 @@ export function createModelDiscovery(fetcher: typeof fetch = fetch) {
     let pending = downloads.get(url)
     if (!pending) {
       pending = (async () => {
-        const response = await fetcher(url, {
-          signal: AbortSignal.timeout(8000),
-          redirect: 'error',
-          headers: { Accept: 'application/json' },
+        const result = await fetchGuardedJson({
+          url,
+          timeoutMs: 8000,
+          maxBytes: 16 * 1024 * 1024,
+          fetcher,
         })
-        if (!response.ok) throw new Error(`Catalogue HTTP ${response.status}`)
-        const reader = response.body?.getReader()
-        if (!reader) throw new Error('Missing catalogue body')
-        const decoder = new TextDecoder()
-        let size = 0
-        let body = ''
-        try {
-          for (;;) {
-            const { done, value } = await reader.read()
-            if (done) break
-            size += value.byteLength
-            if (size > 16 * 1024 * 1024) throw new Error('Catalogue too large')
-            body += decoder.decode(value, { stream: true })
-          }
-          return JSON.parse(body + decoder.decode()) as unknown
-        } finally {
-          await reader.cancel()
-        }
+        if (result.status !== 'ok') throw new Error('Unexpected 304 response')
+        return result.body
       })()
       downloads.set(url, pending)
     }

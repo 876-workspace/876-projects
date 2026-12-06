@@ -485,7 +485,7 @@ export async function RunDetailData({
         totalTokens={usageTotals.totalTokens}
         totalCostUsd={usageTotals.totalCostUsd}
         costCurrency={usageTotals.costCurrency}
-        isCostEstimate={usageTotals.isCostEstimate}
+        costBasis={usageTotals.costBasis}
       />
 
       {canViewDocs && docsAttention ? (

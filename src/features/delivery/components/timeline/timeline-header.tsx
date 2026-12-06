@@ -1,10 +1,12 @@
 import Link from 'next/link'
 import type { ReactNode } from 'react'
+import type { CostBasis } from '@876/projects/contracts'
 import { ChevronRight, Clock, Hash, Sparkles, Users } from '@/components/ui/icons'
 import { PageHeader, PageTitle } from '@/design-system/layout/page'
 import { Badge } from '@/design-system/primitives/badge'
 import { cn } from '@/lib/utils'
 import {
+  costBasisLabel,
   formatCompactNumber,
   formatTimelineDuration,
   formatTimestampUtc,
@@ -36,7 +38,7 @@ export type TimelineHeaderProps = {
   totalTokens?: number | null
   totalCostUsd?: number | null
   costCurrency?: string
-  isCostEstimate?: boolean
+  costBasis?: CostBasis
   className?: string
 }
 
@@ -58,11 +60,16 @@ export function TimelineHeader({
   totalTokens = null,
   totalCostUsd = null,
   costCurrency = 'USD',
-  isCostEstimate = false,
+  costBasis = 'unknown',
   className,
 }: TimelineHeaderProps) {
   const formattedStatus = status.replaceAll('-', ' ').replaceAll('_', ' ')
-  const formattedCost = formatUsd(totalCostUsd, costCurrency)
+  const formattedCost =
+    costBasis === 'unknown' ? null : formatUsd(totalCostUsd, costCurrency)
+  const costSuffix =
+    costBasis === 'api-equivalent' || costBasis === 'mixed'
+      ? ` ${costBasisLabel(costBasis)}`
+      : ''
 
   return (
     <div className={cn('flex min-w-0 flex-col gap-3', className)}>
@@ -154,14 +161,14 @@ export function TimelineHeader({
               {formattedCost ? (
                 <span>
                   · {formattedCost}
-                  {isCostEstimate ? ' est.' : ''}
+                  {costSuffix}
                 </span>
               ) : null}
             </span>
           ) : formattedCost ? (
             <span>
               {formattedCost}
-              {isCostEstimate ? ' est.' : ''}
+              {costSuffix}
             </span>
           ) : null}
         </div>

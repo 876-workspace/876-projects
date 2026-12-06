@@ -1,0 +1,80 @@
+import { Router, type Request, type Response } from 'express'
+import { pool } from '../../db/index.js'
+import { requireInternalKeyOrCron } from '../../http/internal-auth.js'
+import {
+  syncModelsDevCatalog,
+  type ModelsDevSyncSummary,
+} from './sources/models-dev.sync.js'
+
+// Fixed 64-bit Postgres session advisory lock key reserved for the
+// scheduled AI catalog sync endpoint (GET /internal/ai-catalog/sync).
+// Distinct from the transaction lock (789, 1) used by withCatalogTransaction.
+export const AI_CATALOG_SYNC_ADVISORY_LOCK_KEY = 876_002_001n
+
+export type AdvisoryLockRunner = <T>(
+  lockKey: bigint,
+  work: () => Promise<T>
+) => Promise<{ acquired: false } | { acquired: true; value: T }>
+
+export async function withSessionAdvisoryLock<T>(
+  lockKey: bigint,
+  work: () => Promise<T>
+): Promise<{ acquired: false } | { acquired: true; value: T }> {
+  const client = await pool.connect()
+  let locked = false
+  try {
+    const result = await client.query<{ locked: boolean }>(
+      'SELECT pg_try_advisory_lock($1::bigint) AS locked',
+      [lockKey.toString()]
+    )
+    locked = Boolean(result.rows[0]?.locked)
+    if (!locked) return { acquired: false }
+    const value = await work()
+    return { acquired: true, value }
+  } finally {
+    try {
+      if (locked) {
+        await client.query('SELECT pg_advisory_unlock($1::bigint)', [
+          lockKey.toString(),
+        ])
+      }
+    } finally {
+      client.release()
+    }
+  }
+}
+
+export function createAiCatalogInternalRouter(deps?: {
+  withLock?: AdvisoryLockRunner
+  runModelsDevSync?: () => Promise<ModelsDevSyncSummary>
+}): Router {
+  const router = Router()
+  const withLock = deps?.withLock ?? withSessionAdvisoryLock
+  const runModelsDevSync =
+    deps?.runModelsDevSync ?? (() => syncModelsDevCatalog({ apply: true }))
+
+  router.get(
+    '/ai-catalog/sync',
+    requireInternalKeyOrCron,
+    async (_req: Request, res: Response) => {
+      const outcome = await withLock(
+        AI_CATALOG_SYNC_ADVISORY_LOCK_KEY,
+        async () => {
+          const modelsDev = await runModelsDevSync()
+          return [modelsDev]
+        }
+      )
+
+      if (!outcome.acquired) {
+        return res.status(200).json({ skipped: 'already-running' })
+      }
+
+      return res.status(200).json({
+        object: 'ai_catalog_sync',
+        runs: outcome.value,
+      })
+    }
+  )
+
+  return router
+}

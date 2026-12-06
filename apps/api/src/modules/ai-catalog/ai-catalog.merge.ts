@@ -4,7 +4,10 @@ export const CATALOG_SOURCE_PRIORITIES = {
   manual: 1000,
   'provider-api': 900,
   harness: 800,
+  'models-dev': 750,
   aggregator: 700,
+  openrouter: 650,
+  huggingface: 600,
   seed: 500,
   runtime: 100,
 } as const
@@ -15,6 +18,9 @@ export function catalogSourcePriority(
   if (!sourceKey || sourceKey === 'seed' || sourceKey === 'legacy-code-catalog')
     return CATALOG_SOURCE_PRIORITIES.seed
   if (sourceKey === 'manual') return CATALOG_SOURCE_PRIORITIES.manual
+  if (sourceKey === 'models-dev') return CATALOG_SOURCE_PRIORITIES['models-dev']
+  if (sourceKey === 'openrouter') return CATALOG_SOURCE_PRIORITIES.openrouter
+  if (sourceKey === 'huggingface') return CATALOG_SOURCE_PRIORITIES.huggingface
   if (sourceKey === 'runtime-observation')
     return CATALOG_SOURCE_PRIORITIES.runtime
   // Unknown discovery sources outrank bootstrap until explicitly classified.

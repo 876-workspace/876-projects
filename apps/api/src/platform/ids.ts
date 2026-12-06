@@ -159,6 +159,7 @@ export const ENTITY_PREFIXES = {
   accountInstance: 'acinst_',
   aiPlan: 'aiplan_',
   aiPlanAlias: 'aiplal_',
+  aiPlanModelFamily: 'aiplfm_',
   subscription: 'asub_',
   subscriptionHistory: 'asubh_',
   executionNotice: 'exntc_',

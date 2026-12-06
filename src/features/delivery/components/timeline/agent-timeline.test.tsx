@@ -284,7 +284,6 @@ const usageSummary = usageSummarySchema.parse({
   since: '2026-12-01',
   until: '2026-12-01',
   groupBy: 'model',
-  costLabel: 'estimate',
   groups: [
     {
       key: 'claude-opus-4-6',
@@ -293,9 +292,12 @@ const usageSummary = usageSummarySchema.parse({
       cacheWriteTokens: 0,
       outputTokens: 9200,
       reasoningTokens: 0,
-      estimatedCost: 0.16,
+      cost: 0.16,
+      costBasis: 'api-equivalent',
       currency: 'USD',
       unpricedObservations: 0,
+      cacheHitRate: 22100 / 49000,
+      cacheSavings: 0.04,
     },
   ],
   limits: [],

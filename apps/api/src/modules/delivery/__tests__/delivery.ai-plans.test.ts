@@ -405,4 +405,220 @@ describe('AI plan catalog', () => {
       .set(hdr)
     expect(missing.status).toBe(404)
   })
+
+  it('lists shared and own plans with joined family names, excluding other tenants', async () => {
+    catalogState.modelFamilies.push(
+      { key: 'claude-opus', name: 'Claude Opus' },
+      { key: 'claude-sonnet', name: 'Claude Sonnet' }
+    )
+    catalogState.plans.push(
+      {
+        id: 'aiplan_shared',
+        tenantId: null,
+        providerKey: 'anthropic',
+        modelDeveloperKey: 'anthropic',
+        key: 'claude-pro',
+        name: 'Claude Pro',
+        kind: 'consumer',
+        status: 'active',
+        prices: [],
+        buckets: [],
+        trainsOnInputsByDefault: null,
+        optOutAvailable: null,
+        zeroRetentionAvailable: null,
+        supersedesPlanId: null,
+        effectiveFrom: null,
+        effectiveTo: null,
+        sourceUrl: 'https://claude.com/pricing',
+        checkedAt: 1_796_515_200n,
+        notes: null,
+        createdAt: 1_796_515_200n,
+        updatedAt: 1_796_515_200n,
+      },
+      {
+        id: 'aiplan_other_tenant',
+        tenantId: 'tnt_2',
+        providerKey: 'anthropic',
+        modelDeveloperKey: 'anthropic',
+        key: 'secret-enterprise',
+        name: 'Other Tenant Plan',
+        kind: 'organization',
+        status: 'active',
+        prices: [],
+        buckets: [],
+        trainsOnInputsByDefault: null,
+        optOutAvailable: null,
+        zeroRetentionAvailable: null,
+        supersedesPlanId: null,
+        effectiveFrom: null,
+        effectiveTo: null,
+        sourceUrl: null,
+        checkedAt: null,
+        notes: null,
+        createdAt: 1_796_515_201n,
+        updatedAt: 1_796_515_201n,
+      }
+    )
+    catalogState.families.push(
+      {
+        id: 'aiplfm_1',
+        planId: 'aiplan_shared',
+        familyKey: 'claude-opus',
+        notes: 'Flagship',
+        createdAt: 1_796_515_200n,
+      },
+      {
+        id: 'aiplfm_2',
+        planId: 'aiplan_shared',
+        familyKey: 'future-family',
+        notes: null,
+        createdAt: 1_796_515_201n,
+      }
+    )
+
+    const created = await request(createTestApp())
+      .post(`${base}/ai-plans`)
+      .set(hdr)
+      .send({
+        providerKey: 'anthropic',
+        key: 'claude-pro',
+        name: 'Claude Pro (Enterprise Override)',
+        kind: 'organization',
+        families: [
+          { familyKey: 'claude-sonnet', notes: 'Primary coding tier' },
+        ],
+      })
+    expect(created.status).toBe(200)
+    expect(created.body.data.plan).toMatchObject({
+      tenantId: 'tnt_1',
+      shared: false,
+      key: 'claude-pro',
+      families: [
+        {
+          familyKey: 'claude-sonnet',
+          familyName: 'Claude Sonnet',
+          notes: 'Primary coding tier',
+        },
+      ],
+    })
+
+    const listed = await request(createTestApp())
+      .get(`${base}/ai-plans`)
+      .set(hdr)
+    expect(listed.status).toBe(200)
+    const plans = listed.body.data.plans as Array<{
+      id: string
+      tenantId: string | null
+      shared: boolean
+      families: Array<{
+        familyKey: string
+        familyName: string | null
+        notes: string | null
+      }>
+    }>
+    expect(plans.map((p) => p.id)).toEqual([
+      'aiplan_shared',
+      created.body.data.plan.id,
+    ])
+    expect(plans[0]).toMatchObject({
+      id: 'aiplan_shared',
+      tenantId: null,
+      shared: true,
+      families: [
+        { familyKey: 'claude-opus', familyName: 'Claude Opus', notes: 'Flagship' },
+        { familyKey: 'future-family', familyName: null, notes: null },
+      ],
+    })
+  })
+
+  it('rejects update and retire on shared plans with 403 projects/ai-plan-shared', async () => {
+    catalogState.plans.push({
+      id: 'aiplan_shared',
+      tenantId: null,
+      providerKey: 'anthropic',
+      modelDeveloperKey: 'anthropic',
+      key: 'claude-pro',
+      name: 'Claude Pro',
+      kind: 'consumer',
+      status: 'active',
+      prices: [],
+      buckets: [],
+      trainsOnInputsByDefault: null,
+      optOutAvailable: null,
+      zeroRetentionAvailable: null,
+      supersedesPlanId: null,
+      effectiveFrom: null,
+      effectiveTo: null,
+      sourceUrl: null,
+      checkedAt: null,
+      notes: null,
+      createdAt: 1_796_515_200n,
+      updatedAt: 1_796_515_200n,
+    })
+
+    const patchRes = await request(createTestApp())
+      .patch(`${base}/ai-plans/aiplan_shared`)
+      .set(hdr)
+      .send({ name: 'Hacked' })
+    expect(patchRes.status).toBe(403)
+    expect(patchRes.body.error).toMatchObject({
+      code: 'projects/ai-plan-shared',
+      message: "Shared plans can't be changed. Create a private plan instead.",
+    })
+
+    const retireRes = await request(createTestApp())
+      .post(`${base}/ai-plans/aiplan_shared/retire`)
+      .set(hdr)
+    expect(retireRes.status).toBe(403)
+    expect(retireRes.body.error).toMatchObject({
+      code: 'projects/ai-plan-shared',
+      message: "Shared plans can't be changed. Create a private plan instead.",
+    })
+  })
+
+  it('updates families and retires a private tenant plan', async () => {
+    catalogState.modelFamilies.push(
+      { key: 'gpt-sol', name: 'GPT Sol' },
+      { key: 'gpt-terra', name: 'GPT Terra' }
+    )
+    const created = await request(createTestApp())
+      .post(`${base}/ai-plans`)
+      .set(hdr)
+      .send({
+        providerKey: 'openai',
+        key: 'private-team',
+        name: 'Private Team',
+        kind: 'organization',
+        families: [{ familyKey: 'gpt-sol' }],
+      })
+    expect(created.status).toBe(200)
+    const planId = created.body.data.plan.id as string
+
+    const updated = await request(createTestApp())
+      .patch(`${base}/ai-plans/${planId}`)
+      .set(hdr)
+      .send({
+        name: 'Private Team Plus',
+        families: [
+          { familyKey: 'gpt-sol', notes: 'Standard' },
+          { familyKey: 'gpt-terra', notes: 'Heavy' },
+        ],
+      })
+    expect(updated.status).toBe(200)
+    expect(updated.body.data).toMatchObject({
+      name: 'Private Team Plus',
+      shared: false,
+      families: [
+        { familyKey: 'gpt-sol', familyName: 'GPT Sol', notes: 'Standard' },
+        { familyKey: 'gpt-terra', familyName: 'GPT Terra', notes: 'Heavy' },
+      ],
+    })
+
+    const retired = await request(createTestApp())
+      .post(`${base}/ai-plans/${planId}/retire`)
+      .set(hdr)
+    expect(retired.status).toBe(200)
+    expect(retired.body.data.status).toBe('retired')
+    expect(retired.body.data.effectiveTo).toBeGreaterThan(0)
+  })
 })

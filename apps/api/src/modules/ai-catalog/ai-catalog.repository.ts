@@ -1,5 +1,7 @@
 import type { Prisma } from '../../db/generated/prisma/client.js'
 import { resolveHarnessKey } from '@876/projects/shared/ai-branding/index'
+import { generateId } from '../../platform/ids.js'
+import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import { mergeCatalogEntity } from './ai-catalog.merge.js'
 import {
   db,
@@ -565,6 +567,10 @@ export async function upsertModelByKey(data: {
   iconKey: string | null
   aliases: string[]
   familyKey: string | null
+  description?: string | null
+  knowledgeCutoff?: string | null
+  openWeights?: boolean | null
+  lastUpdatedAt?: bigint | null
   upstreamModelId: string | null
   developerOrgKey: string | null
   lifecycle: string
@@ -1030,4 +1036,328 @@ export async function findProviderModelRecord(
   return db().aiProviderModel.findFirst({
     where: { providerKey, routeKey, rawModelIdentifier },
   })
+}
+
+// Bulk catalog sync helpers used by upstream source sync services (models.dev,
+// OpenRouter) to diff in memory and batch-insert newly created rows while
+// running individual updates only for changed rows.
+
+const CREATE_MANY_CHUNK_SIZE = 1000
+
+async function runChunked<T>(
+  rows: readonly T[],
+  fn: (chunk: T[]) => Promise<unknown>
+): Promise<void> {
+  for (let i = 0; i < rows.length; i += CREATE_MANY_CHUNK_SIZE) {
+    await fn(rows.slice(i, i + CREATE_MANY_CHUNK_SIZE))
+  }
+}
+
+export async function findAllCatalogSources() {
+  return db().aiCatalogSource.findMany()
+}
+
+export async function updateCatalogSourceSyncState(
+  key: string,
+  patch: {
+    etag?: string | null
+    contentHash?: string | null
+    lastCheckedAt?: bigint | null
+    lastSyncAt?: bigint | null
+    lastSuccessfulSyncAt?: bigint | null
+    metadata?: Prisma.InputJsonValue | null
+    updatedAt: bigint
+  }
+) {
+  const { metadata, ...rest } = patch
+  return db().aiCatalogSource.update({
+    where: { key },
+    data: {
+      ...rest,
+      ...(metadata !== undefined ? { metadata: metadata ?? undefined } : {}),
+    },
+  })
+}
+
+export async function findAllOrganizations() {
+  return db().aiOrganization.findMany()
+}
+
+export async function createOrganizationsMany(
+  rows: Prisma.AiOrganizationCreateManyInput[]
+) {
+  if (rows.length === 0) return
+  await runChunked(rows, (data) =>
+    db().aiOrganization.createMany({ data, skipDuplicates: true })
+  )
+}
+
+export async function findAllProviders() {
+  return db().aiProvider.findMany()
+}
+
+export async function createProvidersMany(
+  rows: Prisma.AiProviderCreateManyInput[]
+) {
+  if (rows.length === 0) return
+  await runChunked(rows, (data) =>
+    db().aiProvider.createMany({ data, skipDuplicates: true })
+  )
+}
+
+export async function findAllModelFamilies() {
+  return db().aiModelFamily.findMany()
+}
+
+export async function createModelFamiliesMany(
+  rows: Prisma.AiModelFamilyCreateManyInput[]
+) {
+  if (rows.length === 0) return
+  await runChunked(rows, (data) =>
+    db().aiModelFamily.createMany({ data, skipDuplicates: true })
+  )
+}
+
+export async function updateModelFamilyByKey(
+  key: string,
+  data: {
+    name: string
+    developerOrgKey: string | null
+    parentKey: string | null
+    sourceKey: string | null
+    updatedAt: bigint
+  }
+) {
+  return db().aiModelFamily.update({
+    where: { key },
+    data,
+  })
+}
+
+export async function findAllModels() {
+  return db().aiModel.findMany()
+}
+
+export async function createModelsMany(rows: Prisma.AiModelCreateManyInput[]) {
+  if (rows.length === 0) return
+  await runChunked(rows, (data) =>
+    db().aiModel.createMany({ data, skipDuplicates: true })
+  )
+}
+
+export async function findAllExternalRefsBySource(
+  entityType: string,
+  sourceKey: string
+) {
+  return db().aiCatalogExternalRef.findMany({
+    where: { entityType, sourceKey },
+  })
+}
+
+export async function createExternalRefsMany(
+  rows: Prisma.AiCatalogExternalRefCreateManyInput[]
+) {
+  if (rows.length === 0) return
+  await runChunked(rows, (data) =>
+    db().aiCatalogExternalRef.createMany({ data, skipDuplicates: true })
+  )
+}
+
+export async function updateExternalRefById(
+  id: string,
+  patch: {
+    externalUrl?: string | null
+    lastSeenAt: bigint
+  }
+) {
+  return db().aiCatalogExternalRef.update({
+    where: { id },
+    data: patch,
+  })
+}
+
+export async function touchExternalRefsLastSeen(
+  ids: string[],
+  lastSeenAt: bigint
+) {
+  if (ids.length === 0) return
+  await runChunked(ids, (chunk) =>
+    db().aiCatalogExternalRef.updateMany({
+      where: { id: { in: chunk } },
+      data: { lastSeenAt },
+    })
+  )
+}
+
+export async function findAllProviderModels() {
+  return db().aiProviderModel.findMany()
+}
+
+export async function createProviderModelsMany(
+  rows: Prisma.AiProviderModelCreateManyInput[]
+) {
+  if (rows.length === 0) return
+  await runChunked(rows, (data) =>
+    db().aiProviderModel.createMany({ data, skipDuplicates: true })
+  )
+}
+
+export async function updateProviderModelById(
+  id: string,
+  patch: {
+    status: string
+    optionDescriptors: Prisma.InputJsonValue
+    metadata: Prisma.InputJsonValue | null
+    sourceKey: string | null
+    lastSeenAt: bigint
+    updatedAt: bigint
+  }
+) {
+  return db().aiProviderModel.update({
+    where: { id },
+    data: {
+      status: patch.status,
+      optionDescriptors: patch.optionDescriptors,
+      metadata: patch.metadata ?? undefined,
+      sourceKey: patch.sourceKey,
+      lastSeenAt: patch.lastSeenAt,
+      updatedAt: patch.updatedAt,
+    },
+  })
+}
+
+export async function findAllModelOrganizationLinks(role: string) {
+  return db().aiModelOrganization.findMany({
+    where: { role },
+    select: { modelKey: true, organizationKey: true, isPrimary: true },
+  })
+}
+
+export async function createModelOrganizationLinksMany(
+  rows: Prisma.AiModelOrganizationCreateManyInput[]
+) {
+  if (rows.length === 0) return
+  await runChunked(rows, (data) =>
+    db().aiModelOrganization.createMany({ data, skipDuplicates: true })
+  )
+}
+
+export async function ensureDirectRoute(
+  providerKey: string,
+  options?: {
+    providerName?: string
+    now?: bigint
+    sourceKey?: string
+  }
+) {
+  const key = `direct:${providerKey}`
+  const existing = await db().aiRoute.findUnique({ where: { key } })
+  if (existing) return existing
+
+  const providerName =
+    options?.providerName ??
+    (
+      await db().aiProvider.findUnique({
+        where: { key: providerKey },
+        select: { name: true },
+      })
+    )?.name ??
+    providerKey
+  const ts = options?.now ?? (toDbUnixSeconds(nowUnixSeconds()) as bigint)
+
+  return db().aiRoute.upsert({
+    where: { key },
+    create: {
+      id: generateId('aiRoute'),
+      key,
+      name: `${providerName} API`,
+      kind: 'native',
+      gatewayProviderKey: providerKey,
+      status: 'active',
+      sourceKey: options?.sourceKey ?? 'models-dev',
+      createdAt: ts,
+      updatedAt: ts,
+    },
+    update: {},
+  })
+}
+
+export async function ensureGatewayRoute(
+  routeKey: string,
+  options: {
+    name: string
+    gatewayProviderKey: string
+    now?: bigint
+    sourceKey?: string
+  }
+) {
+  const existing = await db().aiRoute.findUnique({ where: { key: routeKey } })
+  if (existing) return existing
+  const ts = options.now ?? (toDbUnixSeconds(nowUnixSeconds()) as bigint)
+  return db().aiRoute.upsert({
+    where: { key: routeKey },
+    create: {
+      id: generateId('aiRoute'),
+      key: routeKey,
+      name: options.name,
+      kind: 'gateway',
+      gatewayProviderKey: options.gatewayProviderKey,
+      status: 'active',
+      sourceKey: options.sourceKey ?? null,
+      createdAt: ts,
+      updatedAt: ts,
+    },
+    update: {},
+  })
+}
+
+export async function findProviderModelsBySources(sourceKeys: string[]) {
+  return db().aiProviderModel.findMany({
+    where: { sourceKey: { in: sourceKeys } },
+  })
+}
+
+export async function findOpenModelRoutePricingBySources(sourceKeys: string[]) {
+  return db().aiModelRoutePricing.findMany({
+    where: {
+      effectiveTo: null,
+      sourceKey: { in: sourceKeys },
+    },
+  })
+}
+
+export async function findHistoricalModelRoutePricingTriples(
+  sourceKeys: string[]
+) {
+  return db().aiModelRoutePricing.findMany({
+    where: { sourceKey: { in: sourceKeys } },
+    select: {
+      modelKey: true,
+      routeKey: true,
+      serviceTier: true,
+    },
+    distinct: ['modelKey', 'routeKey', 'serviceTier'],
+  })
+}
+
+export async function closeModelRoutePricingRows(
+  ids: string[],
+  effectiveTo: bigint
+) {
+  if (ids.length === 0) return
+  await runChunked(ids, (chunk) =>
+    db().aiModelRoutePricing.updateMany({
+      where: { id: { in: chunk }, effectiveTo: null },
+      data: { effectiveTo },
+    })
+  )
+}
+
+export async function createModelRoutePricingMany(
+  rows: Prisma.AiModelRoutePricingCreateManyInput[]
+) {
+  if (rows.length === 0) return
+  await runChunked(rows, (data) =>
+    db().aiModelRoutePricing.createMany({ data })
+  )
 }

@@ -330,8 +330,8 @@ export function buildRunUsageByRunId(
     map[group.key] = {
       totalTokens: tokens > 0 ? tokens : null,
       estimatedCost:
-        group.estimatedCost !== null && Number.isFinite(group.estimatedCost)
-          ? group.estimatedCost
+        group.cost !== null && Number.isFinite(group.cost)
+          ? group.cost
           : null,
       currency: group.currency ?? null,
     }

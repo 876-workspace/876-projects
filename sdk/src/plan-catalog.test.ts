@@ -5,6 +5,7 @@ import {
   importAiPlansInputSchema,
   listAiPlansQuerySchema,
   updateAccountSubscriptionInputSchema,
+  updateAiPlanInputSchema,
   upsertAiPlanInputSchema,
 } from './index.js'
 import {
@@ -16,11 +17,16 @@ import { testCredential } from './test-credential.js'
 
 const planRecord = {
   id: 'aiplan_1',
+  tenantId: null,
+  shared: true,
   providerKey: 'anthropic',
   modelDeveloperKey: null,
   key: 'max',
   name: 'Max',
   aliases: ['Max 5x'],
+  families: [
+    { familyKey: 'claude-opus', familyName: 'Claude Opus', notes: null },
+  ],
   kind: 'consumer',
   status: 'active',
   prices: [
@@ -149,6 +155,29 @@ describe('plan catalog contracts', () => {
       listAiPlansQuerySchema.safeParse({ status: 'draft', name: 'Max 5x' })
         .success
     ).toBe(true)
+    expect(
+      upsertAiPlanInputSchema.safeParse({
+        ...valid,
+        families: [
+          { familyKey: 'claude-opus' },
+          { familyKey: 'claude-opus' },
+        ],
+      }).success
+    ).toBe(false)
+    expect(
+      upsertAiPlanInputSchema.safeParse({
+        ...valid,
+        families: Array.from({ length: 51 }, (_, index) => ({
+          familyKey: `fam-${index}`,
+        })),
+      }).success
+    ).toBe(false)
+    expect(updateAiPlanInputSchema.safeParse({}).success).toBe(false)
+    expect(
+      updateAiPlanInputSchema.safeParse({
+        families: [{ familyKey: 'claude-sonnet', notes: 'Included' }],
+      }).success
+    ).toBe(true)
   })
 
   it('validates subscription writes', () => {
@@ -201,6 +230,10 @@ describe('plan catalog client', () => {
       )
       .mockResolvedValueOnce(jsonResponse({ plans: [planRecord] }))
       .mockResolvedValueOnce(jsonResponse(planRecord))
+      .mockResolvedValueOnce(jsonResponse(planRecord))
+      .mockResolvedValueOnce(
+        jsonResponse({ ...planRecord, status: 'retired' })
+      )
       .mockResolvedValueOnce(jsonResponse(subscriptionRecord))
       .mockResolvedValueOnce(
         jsonResponse({ subscriptions: [subscriptionRecord] })
@@ -239,6 +272,16 @@ describe('plan catalog client', () => {
     ).toBe('max')
     expect(
       (
+        await client.delivery.aiPlans.update('org_1', 'aiplan_1', {
+          name: 'Max Updated',
+        })
+      ).data?.key
+    ).toBe('max')
+    expect(
+      (await client.delivery.aiPlans.retire('org_1', 'aiplan_1')).data?.status
+    ).toBe('retired')
+    expect(
+      (
         await client.delivery.subscriptions.create('org_1', {
           accountRef: 'a'.repeat(64),
           planId: 'aiplan_1',
@@ -272,6 +315,8 @@ describe('plan catalog client', () => {
       [`${root}/ai-plans/import`, 'POST'],
       [`${root}/ai-plans?name=Max+5x`, 'GET'],
       [`${root}/ai-plans/aiplan_1`, 'GET'],
+      [`${root}/ai-plans/aiplan_1`, 'PATCH'],
+      [`${root}/ai-plans/aiplan_1/retire`, 'POST'],
       [`${root}/subscriptions`, 'POST'],
       [`${root}/subscriptions?state=active`, 'GET'],
       [`${root}/subscriptions/asub_1`, 'GET'],

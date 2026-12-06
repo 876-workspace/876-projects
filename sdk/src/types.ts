@@ -7262,23 +7262,28 @@ export const recordUsageInputSchema = z.strictObject({
 })
 export type RecordUsageInput = z.input<typeof recordUsageInputSchema>
 
+export const executionUsageRollupSchema = z.object({
+  executionId: z.string(),
+  inputTokens: z.number().int(),
+  cachedInputTokens: z.number().int(),
+  cacheWriteTokens: z.number().int(),
+  outputTokens: z.number().int(),
+  reasoningTokens: z.number().int(),
+  requestCount: z.number().int(),
+  reportedCost: z.string().nullable(),
+  calculatedCost: z.string().nullable(),
+  calculatedCurrency: z.string().nullable(),
+  pricingId: z.string().nullable(),
+  unpricedObservations: z.number().int(),
+  cacheHitRate: z.number().nullable(),
+  cacheSavings: z.number().nullable(),
+})
+export type ExecutionUsageRollup = z.infer<typeof executionUsageRollupSchema>
+
 export const recordUsageResultSchema = z.object({
   inserted: z.number().int(),
   duplicates: z.number().int(),
-  rollup: z.object({
-    executionId: z.string(),
-    inputTokens: z.number().int(),
-    cachedInputTokens: z.number().int(),
-    cacheWriteTokens: z.number().int(),
-    outputTokens: z.number().int(),
-    reasoningTokens: z.number().int(),
-    requestCount: z.number().int(),
-    reportedCost: z.string().nullable(),
-    calculatedCost: z.string().nullable(),
-    calculatedCurrency: z.string().nullable(),
-    pricingId: z.string().nullable(),
-    unpricedObservations: z.number().int(),
-  }),
+  rollup: executionUsageRollupSchema,
 })
 export type RecordUsageResult = z.infer<typeof recordUsageResultSchema>
 
@@ -7333,6 +7338,8 @@ export const usageSummaryGroupBySchema = z.enum([
   'project',
   'user',
   'run',
+  'execution',
+  'reasoning',
 ])
 export type UsageSummaryGroupBy = z.infer<typeof usageSummaryGroupBySchema>
 
@@ -7357,6 +7364,8 @@ export const usageSummaryQuerySchema = z
     groupBy: usageSummaryGroupBySchema.default('model'),
     projectId: z.string().min(1).optional(),
     runId: z.string().min(1).optional(),
+    issueId: z.string().min(1).optional(),
+    goalId: z.string().min(1).optional(),
   })
   .refine((query) => !query.until || query.since <= query.until, {
     message: 'since must not be after until.',
@@ -7374,6 +7383,14 @@ export const usageSummaryQuerySchema = z
   )
 export type UsageSummaryQuery = z.input<typeof usageSummaryQuerySchema>
 
+export const costBasisSchema = z.enum([
+  'api-equivalent',
+  'reported',
+  'mixed',
+  'unknown',
+])
+export type CostBasis = z.infer<typeof costBasisSchema>
+
 export const usageSummaryGroupSchema = z.object({
   key: z.string(),
   inputTokens: z.number().int(),
@@ -7381,10 +7398,14 @@ export const usageSummaryGroupSchema = z.object({
   cacheWriteTokens: z.number().int(),
   outputTokens: z.number().int(),
   reasoningTokens: z.number().int(),
-  estimatedCost: z.number().nullable(),
+  /** Priced sum even when some observations are unpriced; a consumer must show "excludes N unpriced" when unpricedObservations > 0. */
+  cost: z.number().nullable(),
+  costBasis: costBasisSchema,
   currency: z.string().nullable(),
-  /** Observations in this group without a price; the estimate is null while any exist. */
+  /** Observations in this group without a price; a consumer must show "excludes N unpriced" when > 0. */
   unpricedObservations: z.number().int(),
+  cacheHitRate: z.number().nullable(),
+  cacheSavings: z.number().nullable(),
 })
 export type UsageSummaryGroup = z.infer<typeof usageSummaryGroupSchema>
 
@@ -7403,7 +7424,6 @@ export const usageSummarySchema = z.object({
   since: z.string(),
   until: z.string(),
   groupBy: usageSummaryGroupBySchema,
-  costLabel: z.literal('estimate'),
   groups: z.array(usageSummaryGroupSchema),
   limits: z.array(usageAccountLimitsSchema),
 })

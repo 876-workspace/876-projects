@@ -92,9 +92,9 @@ function summarizeGroups(groups: readonly UsageSummaryGroup[]) {
     output += group.outputTokens + group.reasoningTokens
     total += groupTokens(group)
     unpriced += group.unpricedObservations
-    if (group.estimatedCost !== null && group.currency) {
+    if (group.cost !== null && group.currency) {
       currencies.add(group.currency.toUpperCase())
-      cost += group.estimatedCost
+      cost += group.cost
       hasPriced = true
     }
   }
@@ -224,7 +224,7 @@ export async function AiDeliveryCostDashboardData({
 
   const hasDailyCost =
     totals.currency !== null &&
-    sortedDays.some((group) => group.estimatedCost !== null)
+    sortedDays.some((group) => group.cost !== null)
   const costBuckets = hasDailyCost
     ? sortedDays.flatMap((group, index) => {
         const start = parseCalendarDateSeconds(group.key)
@@ -235,12 +235,12 @@ export async function AiDeliveryCostDashboardData({
             start,
             end: start + 86_400,
             value:
-              group.estimatedCost !== null
-                ? Math.round(group.estimatedCost * 100)
+              group.cost !== null
+                ? Math.round(group.cost * 100)
                 : 0,
             previous:
-              prevGroup && prevGroup.estimatedCost !== null
-                ? Math.round(prevGroup.estimatedCost * 100)
+              prevGroup && prevGroup.cost !== null
+                ? Math.round(prevGroup.cost * 100)
                 : null,
           },
         ]
@@ -283,13 +283,13 @@ export async function AiDeliveryCostDashboardData({
   const projectCurrency = summarizeGroups(projectGroups).currency
   const projectCostRows = projectCurrency
     ? projectGroups.flatMap((group) =>
-        group.estimatedCost !== null &&
+        group.cost !== null &&
         group.currency?.toUpperCase() === projectCurrency
           ? [
               {
                 key: group.key,
                 label: projectNames.get(group.key) ?? group.key,
-                minor: majorToMinorCents(group.estimatedCost),
+                minor: majorToMinorCents(group.cost),
               },
             ]
           : []
@@ -343,13 +343,13 @@ export async function AiDeliveryCostDashboardData({
   const modelCurrency = summarizeGroups(modelGroups).currency
   const modelCostRows = modelCurrency
     ? modelGroups.flatMap((group) =>
-        group.estimatedCost !== null &&
+        group.cost !== null &&
         group.currency?.toUpperCase() === modelCurrency
           ? [
               {
                 key: group.key,
                 label: group.key,
-                minor: majorToMinorCents(group.estimatedCost),
+                minor: majorToMinorCents(group.cost),
               },
             ]
           : []

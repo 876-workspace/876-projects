@@ -152,6 +152,16 @@ export function createDeliveryRouter(): Router {
     machineOperator,
     planCatalog.retrieveAiPlan
   )
+  router.patch(
+    '/delivery/ai-plans/:planId',
+    machineOperator,
+    planCatalog.updateAiPlan
+  )
+  router.post(
+    '/delivery/ai-plans/:planId/retire',
+    machineOperator,
+    planCatalog.retireAiPlan
+  )
   router.post(
     '/delivery/subscriptions',
     machineOperator,
@@ -593,6 +603,11 @@ export function createDeliveryRouter(): Router {
     '/delivery/projects/:projectId/decisions/by-number/:number',
     [requireInternalKey, requireModules('delivery'), requireProjectAccessByMethod],
     controller.retrieveProjectDecisionByNumber
+  )
+  router.get(
+    '/delivery/executions/:executionId/usage',
+    [requireInternalKey, requireModules('delivery'), guardExecution],
+    controller.getExecutionUsage
   )
   router.post(
     '/delivery/executions/:executionId/usage',

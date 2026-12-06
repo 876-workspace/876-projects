@@ -253,6 +253,78 @@ describe('account subscriptions', () => {
     ).toBe(404)
   })
 
+  it('allows subscribing to a shared plan and rejects another tenant plan with 404', async () => {
+    catalogState.plans.push(
+      {
+        id: 'aiplan_shared',
+        tenantId: null,
+        providerKey: 'anthropic',
+        modelDeveloperKey: 'anthropic',
+        key: 'claude-pro',
+        name: 'Claude Pro',
+        kind: 'consumer',
+        status: 'active',
+        prices: [],
+        buckets: [],
+        trainsOnInputsByDefault: null,
+        optOutAvailable: null,
+        zeroRetentionAvailable: null,
+        supersedesPlanId: null,
+        effectiveFrom: null,
+        effectiveTo: null,
+        sourceUrl: null,
+        checkedAt: null,
+        notes: null,
+        createdAt: 1_796_515_200n,
+        updatedAt: 1_796_515_200n,
+      },
+      {
+        id: 'aiplan_other_tenant',
+        tenantId: 'tnt_2',
+        providerKey: 'anthropic',
+        modelDeveloperKey: 'anthropic',
+        key: 'private-other',
+        name: 'Other Private',
+        kind: 'organization',
+        status: 'active',
+        prices: [],
+        buckets: [],
+        trainsOnInputsByDefault: null,
+        optOutAvailable: null,
+        zeroRetentionAvailable: null,
+        supersedesPlanId: null,
+        effectiveFrom: null,
+        effectiveTo: null,
+        sourceUrl: null,
+        checkedAt: null,
+        notes: null,
+        createdAt: 1_796_515_200n,
+        updatedAt: 1_796_515_200n,
+      }
+    )
+
+    const otherTenantRes = await request(app())
+      .post(`${base}/subscriptions`)
+      .set(hdr)
+      .send(subscriptionBody('aiplan_other_tenant'))
+    expect(otherTenantRes.status).toBe(404)
+    expect(otherTenantRes.body.error.code).toBe('projects/ai-plan-not-found')
+
+    const sharedRes = await request(app())
+      .post(`${base}/subscriptions`)
+      .set(hdr)
+      .send(subscriptionBody('aiplan_shared'))
+    expect(sharedRes.status).toBe(200)
+    expect(sharedRes.body.data.planId).toBe('aiplan_shared')
+
+    const updateToOther = await request(app())
+      .patch(`${base}/subscriptions/${sharedRes.body.data.id}`)
+      .set(hdr)
+      .send({ planId: 'aiplan_other_tenant' })
+    expect(updateToOther.status).toBe(404)
+    expect(updateToOther.body.error.code).toBe('projects/ai-plan-not-found')
+  })
+
   it('validates amounts, currencies and empty updates', async () => {
     const planId = await createPlan('max-5x', 'Max 5x')
     for (const bad of [

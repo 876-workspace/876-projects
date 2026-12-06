@@ -198,6 +198,7 @@ import {
   type RecordUsageInput,
   type RecordLimitSnapshotsInput,
   type UsageSummaryQuery,
+  executionUsageRollupSchema,
   recordUsageResultSchema,
   recordLimitSnapshotsResultSchema,
   usageSummarySchema,
@@ -3112,6 +3113,21 @@ export function createDeliveryResource(
       },
     },
     usage: {
+      retrieve(
+        organizationId: string,
+        executionId: string,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/executions/${encodeURIComponent(executionId)}/usage`,
+            signal: options.signal,
+          },
+          executionUsageRollupSchema
+        )
+      },
       record(
         organizationId: string,
         executionId: string,

@@ -1397,7 +1397,7 @@ export function RunDetailSections({
         totalTokens={usageTotals.totalTokens}
         totalCostUsd={usageTotals.totalCostUsd}
         costCurrency={usageTotals.costCurrency}
-        isCostEstimate={usageTotals.isCostEstimate}
+        costBasis={usageTotals.costBasis}
       />
       <RunTabs runId={detail.run.id} query={query}>
         <section aria-label={activeLabel} className="mt-4">
