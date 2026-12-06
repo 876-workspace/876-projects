@@ -21,13 +21,18 @@ import {
   formatInputOutputPrice,
   formatTokenCount,
   formatUtcDate,
+  isCatalogModelKey,
   isDeprecatedModel,
   isNewModel,
 } from './format'
 import type { ModelHoverSummary } from './types'
 
-const summaryCache = new Map<string, ModelHoverSummary>()
-const inflightRequests = new Map<string, Promise<ModelHoverSummary | null>>()
+type SummaryCacheEntry =
+  | { status: 'found'; data: ModelHoverSummary }
+  | { status: 'not-found' }
+
+const summaryCache = new Map<string, SummaryCacheEntry>()
+const inflightRequests = new Map<string, Promise<SummaryCacheEntry | null>>()
 
 export function clearModelSummaryCache() {
   summaryCache.clear()
@@ -36,26 +41,34 @@ export function clearModelSummaryCache() {
 
 async function fetchModelSummary(
   modelKey: string
-): Promise<ModelHoverSummary | null> {
+): Promise<SummaryCacheEntry | null> {
+  if (!isCatalogModelKey(modelKey)) return { status: 'not-found' }
+
   const cached = summaryCache.get(modelKey)
   if (cached) return cached
 
   const existing = inflightRequests.get(modelKey)
   if (existing) return existing
 
-  const promise = (async () => {
+  const promise = (async (): Promise<SummaryCacheEntry | null> => {
     try {
       const response = await fetch(
         `/api/ai-catalog/models/${encodeURIComponent(modelKey)}/summary`,
         { credentials: 'same-origin' }
       )
+      if (response.status === 404) {
+        const entry: SummaryCacheEntry = { status: 'not-found' }
+        summaryCache.set(modelKey, entry)
+        return entry
+      }
       if (!response.ok) return null
       const payload = (await response.json()) as {
         data?: ModelHoverSummary | null
       }
       if (!payload?.data) return null
-      summaryCache.set(modelKey, payload.data)
-      return payload.data
+      const entry: SummaryCacheEntry = { status: 'found', data: payload.data }
+      summaryCache.set(modelKey, entry)
+      return entry
     } catch {
       return null
     } finally {
@@ -80,6 +93,7 @@ function ModelSummaryBody({
   summary,
   loading,
   failed,
+  notFound,
   onNavigate,
 }: {
   modelKey: string
@@ -88,9 +102,11 @@ function ModelSummaryBody({
   summary: ModelHoverSummary | null
   loading: boolean
   failed: boolean
+  notFound: boolean
   onNavigate?: () => void
 }) {
-  const modelHref = `/runs/ai-catalog/models/${encodeURIComponent(modelKey)}`
+  const canonicalKey = summary?.model.key ?? modelKey
+  const modelHref = `/runs/ai-catalog/models/${encodeURIComponent(canonicalKey)}`
 
   if (loading && !summary) {
     return (
@@ -106,6 +122,19 @@ function ModelSummaryBody({
           </span>
         </div>
         <Skeleton className="h-20 w-full" />
+      </div>
+    )
+  }
+
+  if (notFound && !summary) {
+    return (
+      <div className="flex flex-col gap-1.5">
+        <p className="text-fg text-small font-medium break-words">
+          {fallbackName ?? modelKey}
+        </p>
+        <p className="text-fg-muted text-caption">
+          Not in the AI catalogue.
+        </p>
       </div>
     )
   }
@@ -262,29 +291,76 @@ export function ModelHoverCard({
     summary: ModelHoverSummary | null
     loading: boolean
     failed: boolean
-  }>({ key: modelKey, summary: null, loading: false, failed: false })
+    notFound: boolean
+  }>({
+    key: modelKey,
+    summary: null,
+    loading: false,
+    failed: false,
+    notFound: false,
+  })
   const lastPointerTypeRef = React.useRef<string | null>(null)
 
-  const cachedSummary = summaryCache.get(modelKey) ?? null
+  const canLinkToCatalog = isCatalogModelKey(modelKey)
+  const cachedEntry = canLinkToCatalog ? summaryCache.get(modelKey) : undefined
+  const cachedSummary =
+    cachedEntry?.status === 'found' ? cachedEntry.data : null
   const summary =
     cachedSummary ?? (fetched.key === modelKey ? fetched.summary : null)
   const loading = fetched.key === modelKey ? fetched.loading : false
-  const failed = fetched.key === modelKey ? fetched.failed : false
+  const notFound =
+    !canLinkToCatalog ||
+    cachedEntry?.status === 'not-found' ||
+    (fetched.key === modelKey ? fetched.notFound : false)
+  const failed =
+    !notFound && (fetched.key === modelKey ? fetched.failed : false)
 
   const ensureLoaded = React.useCallback(() => {
+    if (!isCatalogModelKey(modelKey)) return
     const cached = summaryCache.get(modelKey)
     if (cached) {
-      setFetched({ key: modelKey, summary: cached, loading: false, failed: false })
-      return
-    }
-    setFetched({ key: modelKey, summary: null, loading: true, failed: false })
-    void fetchModelSummary(modelKey).then((data) => {
       setFetched({
         key: modelKey,
-        summary: data,
+        summary: cached.status === 'found' ? cached.data : null,
         loading: false,
-        failed: !data,
+        failed: false,
+        notFound: cached.status === 'not-found',
       })
+      return
+    }
+    setFetched({
+      key: modelKey,
+      summary: null,
+      loading: true,
+      failed: false,
+      notFound: false,
+    })
+    void fetchModelSummary(modelKey).then((entry) => {
+      if (entry?.status === 'found') {
+        setFetched({
+          key: modelKey,
+          summary: entry.data,
+          loading: false,
+          failed: false,
+          notFound: false,
+        })
+      } else if (entry?.status === 'not-found') {
+        setFetched({
+          key: modelKey,
+          summary: null,
+          loading: false,
+          failed: false,
+          notFound: true,
+        })
+      } else {
+        setFetched({
+          key: modelKey,
+          summary: null,
+          loading: false,
+          failed: true,
+          notFound: false,
+        })
+      }
     })
   }, [modelKey])
 
@@ -319,6 +395,14 @@ export function ModelHoverCard({
     [ensureLoaded]
   )
 
+  if (!canLinkToCatalog) {
+    return <span className={className}>{children}</span>
+  }
+
+  const resolvedHref = summary?.model.key
+    ? `/runs/ai-catalog/models/${encodeURIComponent(summary.model.key)}`
+    : href
+
   return (
     <>
       <HoverCard open={hoverOpen} onOpenChange={handleOpenChange}>
@@ -326,12 +410,16 @@ export function ModelHoverCard({
           delay={200}
           closeDelay={150}
           render={
-            <Link
-              href={href}
-              onPointerDown={handlePointerDown}
-              onClick={handleClick}
-              className={className}
-            />
+            notFound ? (
+              <span className={className} />
+            ) : (
+              <Link
+                href={resolvedHref}
+                onPointerDown={handlePointerDown}
+                onClick={handleClick}
+                className={className}
+              />
+            )
           }
         >
           {children}
@@ -348,6 +436,7 @@ export function ModelHoverCard({
             summary={summary}
             loading={loading}
             failed={failed}
+            notFound={notFound}
             onNavigate={() => setHoverOpen(false)}
           />
         </HoverCardContent>
@@ -368,6 +457,7 @@ export function ModelHoverCard({
             summary={summary}
             loading={loading}
             failed={failed}
+            notFound={notFound}
             onNavigate={() => setSheetOpen(false)}
           />
         </SheetContent>

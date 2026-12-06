@@ -91,6 +91,39 @@ describe('resolveCatalogModel', () => {
     expect(result.observationId).toEqual(expect.any(String))
   })
 
+  it('strips a matching harness prefix before falling back to an observation', async () => {
+    repository.findModelRow.mockImplementation(async (key: string) =>
+      key === 'claude-sonnet-5-5'
+        ? {
+            id: 'aimod_sonnet',
+            key: 'claude-sonnet-5-5',
+            familyKey: 'claude-sonnet',
+            developerOrgKey: 'anthropic',
+            providerKey: 'anthropic',
+          }
+        : null
+    )
+    const matched = await resolveCatalogModel({
+      tenantId: 'tnt_1',
+      rawModelIdentifier: 'opencode/claude-sonnet-5-5',
+      harnessKey: 'opencode',
+    })
+    expect(matched.canonicalModelKey).toBe('claude-sonnet-5-5')
+    expect(repository.upsertObservationRecord).not.toHaveBeenCalled()
+
+    const unmatched = await resolveCatalogModel({
+      tenantId: 'tnt_1',
+      rawModelIdentifier: 'opencode/deepseek-v4.1-flash-free',
+      harnessKey: 'opencode',
+    })
+    expect(unmatched.canonicalModelKey).toBeNull()
+    expect(repository.upsertObservationRecord).toHaveBeenCalledWith(
+      expect.objectContaining({
+        rawModelIdentifier: 'opencode/deepseek-v4.1-flash-free',
+      })
+    )
+  })
+
   it('never throws when the catalogue is unreachable', async () => {
     repository.findModelRow.mockRejectedValue(new Error('db down'))
     const result = await resolveCatalogModel({

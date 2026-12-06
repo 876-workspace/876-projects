@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { ModelName } from './model-name'
 
@@ -49,5 +49,30 @@ describe('ModelName', () => {
     expect(screen.getByText('· medium')).toBeInTheDocument()
     await user.hover(trigger)
     expect(await screen.findByText('Unknown model')).toBeInTheDocument()
+  })
+
+  it('shows unmatched raw harness identifiers without a link or /summary hover fetch', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    try {
+      const user = userEvent.setup()
+      render(
+        <ModelName
+          modelKey="opencode/deepseek-v4.1-flash-free"
+          rawModelIdentifier="opencode/deepseek-v4.1-flash-free"
+          name="Deepseek V4.1 Flash Free"
+        />
+      )
+      expect(screen.queryByRole('link')).not.toBeInTheDocument()
+      const trigger = screen.getByText('Deepseek V4.1 Flash Free')
+      expect(trigger).toBeInTheDocument()
+      await user.hover(trigger)
+      expect(
+        await screen.findByText('opencode/deepseek-v4.1-flash-free')
+      ).toBeInTheDocument()
+      expect(fetchMock).not.toHaveBeenCalled()
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })

@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import { nowUnixSeconds } from '@876/projects/shared/core/lib/timestamps'
+import { resolveAiIdentity } from '@876/projects/shared/ai-branding/identity'
 import type {
   AiHarnessModel,
   AiModelPrice,
@@ -412,6 +413,109 @@ export async function ModelDetailData({
   ])
 
   if (modelResult.error) {
+    if (modelResult.error.code === 'projects/ai-catalog-entry-not-found') {
+      const iconKey = resolveAiIdentity({ model: modelKey }).model.iconKey
+      const usage = usageResult.error ? null : usageResult.data
+      return (
+        <div className="flex flex-col gap-6">
+          <PageHeader className="mb-0 flex flex-col gap-2">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <AiBrandIcon iconKey={iconKey} name={modelKey} size={24} />
+              <h1 className="876-page-title text-fg font-mono break-all">
+                {modelKey}
+              </h1>
+              <Badge variant="pill" tone="neutral">
+                Not in catalogue
+              </Badge>
+            </div>
+          </PageHeader>
+
+          <Card>
+            <CardContent className="flex flex-col gap-3 text-sm">
+              <p className="text-fg">
+                This model identifier is not in the AI catalogue yet.
+              </p>
+              <p className="text-fg-muted text-small">
+                Raw identifier:{' '}
+                <code className="text-fg font-mono break-all">{modelKey}</code>
+              </p>
+              <div>
+                <Link
+                  href="/runs/ai-catalog"
+                  className="text-accent-fg text-small font-medium underline-offset-4 hover:underline"
+                >
+                  Back to AI catalogue
+                </Link>
+              </div>
+            </CardContent>
+          </Card>
+
+          {usage ? (
+            <section aria-label="Usage in this organization">
+              <Card>
+                <CardHeader>
+                  <CardTitle role="heading" aria-level={2}>
+                    Executions using this identifier
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="flex flex-col gap-4">
+                  <dl className="grid gap-4 sm:grid-cols-3 tabular-nums">
+                    <div className="border-line rounded-control border p-3">
+                      <dt className="text-fg-muted text-caption">
+                        Executions (30 days)
+                      </dt>
+                      <dd className="text-fg text-heading mt-1 font-medium">
+                        {usage.executions}
+                      </dd>
+                    </div>
+                  </dl>
+                  {usage.recentExecutions.length === 0 ? (
+                    <p className="text-fg-muted text-small">
+                      No executions recorded in the past 30 days.
+                    </p>
+                  ) : (
+                    <ul className="divide-divider border-line divide-y border-y text-xs">
+                      {usage.recentExecutions.map((exec) => (
+                        <li
+                          key={exec.id}
+                          className="flex flex-wrap items-center justify-between gap-2 py-2"
+                        >
+                          <div className="flex min-w-0 flex-wrap items-center gap-2">
+                            <Link
+                              href={`/runs/executions/${encodeURIComponent(exec.id)}`}
+                              className="text-accent-fg font-mono font-medium underline-offset-4 hover:underline"
+                            >
+                              {exec.id}
+                            </Link>
+                            <Badge variant="dot" tone="neutral">
+                              {exec.status}
+                            </Badge>
+                            {exec.harnessKey ? (
+                              <span className="text-fg-muted">
+                                {exec.harnessKey}
+                              </span>
+                            ) : null}
+                            {exec.reasoningEffort ? (
+                              <span className="text-fg-muted">
+                                · {exec.reasoningEffort}
+                              </span>
+                            ) : null}
+                          </div>
+                          <span className="text-fg-muted shrink-0 tabular-nums">
+                            {formatUtcDate(exec.createdAt)}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </CardContent>
+              </Card>
+            </section>
+          ) : null}
+        </div>
+      )
+    }
+
     return (
       <Callout tone="negative" role="alert" label="Model unavailable">
         {modelResult.error.message}

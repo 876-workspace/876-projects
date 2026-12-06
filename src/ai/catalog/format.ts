@@ -12,6 +12,19 @@ export type CapabilityChipKey = (typeof CAPABILITY_CHIPS)[number]['key']
 
 const THIRTY_DAYS_SECONDS = 30 * 86_400
 
+/**
+ * Returns true only for canonical catalog model keys (single-segment slugs
+ * without harness/provider slash prefixes, route colons, or whitespace).
+ * Raw harness identifiers such as "opencode/deepseek-v4.1-flash-free" return false.
+ */
+export function isCatalogModelKey(
+  key: string | null | undefined
+): key is string {
+  const trimmed = key?.trim()
+  if (!trimmed) return false
+  return !/[/:\s]/.test(trimmed)
+}
+
 export function isNewModel(
   releasedAt: number | null | undefined,
   nowSeconds: number = Math.floor(Date.now() / 1000)

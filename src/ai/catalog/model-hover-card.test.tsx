@@ -143,4 +143,39 @@ describe('ModelHoverCard', () => {
     expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(6)
     expect(screen.getByText('Used 30 days: 0 runs')).toBeInTheDocument()
   })
+
+  it('does not link or fetch /summary for raw harness identifiers and drops link on 404', async () => {
+    const { rerender } = render(
+      <ModelHoverCard
+        modelKey="opencode/deepseek-v4.1-flash-free"
+        fallbackName="Deepseek V4.1 Flash Free"
+        href="/runs/ai-catalog/models/opencode%2Fdeepseek-v4.1-flash-free"
+      >
+        Deepseek V4.1 Flash Free
+      </ModelHoverCard>
+    )
+
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+    expect(screen.getByText('Deepseek V4.1 Flash Free')).toBeInTheDocument()
+    expect(fetchMock).not.toHaveBeenCalled()
+
+    fetchMock.mockResolvedValue({ ok: false, status: 404 })
+    rerender(
+      <ModelHoverCard
+        modelKey="missing-catalog-model"
+        fallbackName="Missing Model"
+        href="/runs/ai-catalog/models/missing-catalog-model"
+      >
+        Missing Model
+      </ModelHoverCard>
+    )
+
+    const link = screen.getByRole('link', { name: 'Missing Model' })
+    fireEvent.focus(link)
+
+    expect(await screen.findByText('Not in the AI catalogue.')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'View model' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Missing Model' })).not.toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
 })

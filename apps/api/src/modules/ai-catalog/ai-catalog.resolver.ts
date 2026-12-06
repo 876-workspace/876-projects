@@ -1,4 +1,5 @@
 import { normalizeRawModelIdentifier } from '@876/projects/ai-runtime'
+import { resolveHarnessKey } from '@876/projects/shared/ai-branding/index'
 import { getLogger } from '../../platform/logger.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
@@ -131,6 +132,23 @@ export async function resolveCatalogModel(input: {
     // 2–5. Bindings, scoped alias, exact model key, global alias.
     const coreMatch = await resolveCoreLookup(candidate, input)
     if (coreMatch) return coreMatch
+
+    // 5b. Strip a matching harness prefix (e.g. "opencode/claude-sonnet-5-5")
+    // and retry alias/exact lookup before recording an observation.
+    if (input.harnessKey && !input.reportedProviderKey) {
+      const slash = candidate.indexOf('/')
+      if (slash > 0 && slash < candidate.length - 1) {
+        const prefix = candidate.slice(0, slash).trim()
+        const stripped = candidate.slice(slash + 1).trim()
+        if (
+          stripped &&
+          resolveHarnessKey(prefix) === resolveHarnessKey(input.harnessKey)
+        ) {
+          const strippedMatch = await resolveCoreLookup(stripped, input)
+          if (strippedMatch) return strippedMatch
+        }
+      }
+    }
 
     const compatible = (row: { providerKey?: string | null }) =>
       !input.reportedProviderKey ||
