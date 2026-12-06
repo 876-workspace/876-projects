@@ -1,6 +1,7 @@
 import { Router, type Request, type Response } from 'express'
 import { pool } from '../../db/index.js'
 import { requireInternalKeyOrCron } from '../../http/internal-auth.js'
+import { backfillCatalogExecutions } from './ai-catalog.execution-backfill.js'
 import type { ExactReconciliationTotals } from './ai-catalog.reconciliation.js'
 import {
   syncModelsDevCatalog,
@@ -51,11 +52,13 @@ export async function withSessionAdvisoryLock<T>(
 
 export function createAiCatalogInternalRouter(deps?: {
   withLock?: AdvisoryLockRunner
+  runBackfill?: typeof backfillCatalogExecutions
   runModelsDevSync?: () => Promise<ModelsDevSyncSummary>
   runOpenRouterSync?: () => Promise<OpenRouterSyncSummary>
 }): Router {
   const router = Router()
   const withLock = deps?.withLock ?? withSessionAdvisoryLock
+  const runBackfill = deps?.runBackfill ?? backfillCatalogExecutions
   const runModelsDevSync =
     deps?.runModelsDevSync ?? (() => syncModelsDevCatalog({ apply: true }))
   const runOpenRouterSync =
@@ -82,7 +85,8 @@ export function createAiCatalogInternalRouter(deps?: {
               modelsDev.reconciliation.executionsUpdated +
               openRouter.reconciliation.executionsUpdated,
           }
-          return { runs, reconciliation }
+          const backfill = await runBackfill()
+          return { runs, reconciliation, backfill }
         }
       )
 
@@ -94,6 +98,7 @@ export function createAiCatalogInternalRouter(deps?: {
         object: 'ai_catalog_sync',
         runs: outcome.value.runs,
         reconciliation: outcome.value.reconciliation,
+        backfill: outcome.value.backfill,
       })
     }
   )
