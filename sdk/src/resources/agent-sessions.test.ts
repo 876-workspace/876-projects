@@ -15,6 +15,7 @@ const session = {
   goalId: null,
   title: 'Implement',
   stage: 'implementing',
+  executionStatus: 'running',
   state: 'active',
   outcome: null,
   summary: null,

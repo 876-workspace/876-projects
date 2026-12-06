@@ -55,11 +55,7 @@ export async function HomeData({
       }),
       loadHeadlineMetrics(orgId, {
         scope: organization,
-        metrics: [
-          { key: 'executions-running' },
-          { key: 'workers-confirmed-running' },
-          { key: 'executions-queued' },
-        ],
+        metrics: [{ key: 'executions-running' }, { key: 'executions-queued' }],
       }),
       loadHeadlineMetrics(orgId, {
         scope: organization,

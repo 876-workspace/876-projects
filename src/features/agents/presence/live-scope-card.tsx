@@ -114,7 +114,7 @@ export function LiveScopeCard({
   const children = executions.filter((execution) => execution !== lead)
   const grouped = groupRows(children, now)
   const rollup = countsSummary(grouped.counts)
-  const isLive = Boolean(lead?.live) && !terminal
+  const isLive = executions.some((execution) => execution.live) && !terminal
   const { shape } = model
   const orchestrated = shape !== 'solo' && children.length > 0
   const showPlanMap = orchestrated && model.todos.length > 0

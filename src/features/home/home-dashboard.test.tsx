@@ -88,15 +88,48 @@ const base = {
   projects: [],
   recentWork: { items: [], cancelledBeforeStart: 0 },
 }
+const live = vi.hoisted(() => ({
+  refresh: vi.fn(),
+  fetchSnapshot: null as
+    null | ((request: { signal: AbortSignal }) => Promise<unknown>),
+}))
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh: live.refresh }),
+}))
 vi.mock('@/features/agents/polling/use-live-snapshot', () => ({
-  useLiveSnapshot: (data: unknown) => ({
-    data,
-    now: 1000,
-    failed: false,
-    authRequired: false,
-  }),
+  useLiveSnapshot: (
+    data: unknown,
+    _now: unknown,
+    _status: unknown,
+    _enabled: unknown,
+    fetchSnapshot: typeof live.fetchSnapshot
+  ) => {
+    live.fetchSnapshot = fetchSnapshot
+    return {
+      data,
+      now: 1000,
+      failed: false,
+      authRequired: false,
+    }
+  },
 }))
 describe('Home dashboard', () => {
+  it('refreshes the headline when the agent snapshot succeeds', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue({
+          ok: true,
+          status: 200,
+          json: async () => ({ data: { sessions: [] } }),
+        })
+    )
+    render(<HomeDashboard {...base} />)
+    await live.fetchSnapshot!({ signal: new AbortController().signal })
+    expect(live.refresh).toHaveBeenCalledOnce()
+    vi.unstubAllGlobals()
+  })
   it('links to Agents and renders empty sections', () => {
     render(<HomeDashboard {...base} />)
     expect(screen.getByRole('heading', { name: 'Agents' })).toBeTruthy()
@@ -151,7 +184,7 @@ describe('Home dashboard', () => {
     expect(tile('Due this week')).toHaveTextContent('4')
     expect(tile('Active agents')).toHaveTextContent('5')
     expect(tile('Active agents')).toHaveTextContent(
-      '3 running · 2 queued · 1 failed today'
+      '5 running · 2 queued · 1 failed today'
     )
   })
 

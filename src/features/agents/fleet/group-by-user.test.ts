@@ -16,11 +16,19 @@ const session = (
     id,
     projectId: 'prj_1',
     issueKey: 'PROJ-1',
+    executionStatus: 'running',
+    state: 'active',
+    outcome: null,
     endedAt: null,
     startedAt: iso(60),
     lastActivityAt: iso(10),
     runtime: machineId
-      ? { provider: 'local', authority: 'projects', accessMode: null, machineId }
+      ? {
+          provider: 'local',
+          authority: 'projects',
+          accessMode: null,
+          machineId,
+        }
       : null,
     ...rest,
   } as AgentSession
@@ -28,6 +36,22 @@ const session = (
 const viewer = { id: 'u_me' }
 
 describe('groupSessionsByUser', () => {
+  it('counts live descendants and excludes queued or stale sessions', () => {
+    const root = session('root', {
+      children: [
+        session('worker'),
+        session('queued', { executionStatus: 'queued' }),
+        session('exited', { processStatus: 'exited' }),
+        session('stale', {
+          processStatus: 'running',
+          processHeartbeatAt: iso(181),
+        }),
+      ],
+    })
+    expect(
+      groupSessionsByUser([root], [], viewer, 'organization', NOW)[0]?.running
+    ).toBe(2)
+  })
   it('puts sessions with no recorded user under the viewer, then project, then machine', () => {
     const groups = groupSessionsByUser(
       [

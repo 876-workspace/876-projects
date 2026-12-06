@@ -63,6 +63,7 @@ function child(
     title: `Child ${id}`,
     stage: 'implementing',
     state: 'active',
+    executionStatus: 'running',
     outcome: null,
     summary: null,
     note: null,

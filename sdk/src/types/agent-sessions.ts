@@ -97,6 +97,7 @@ export interface AgentSession {
   goalName?: string | null
   title: string
   stage: AgentSessionStage
+  executionStatus: string
   /** Recorded transitions in order; older sessions may have no recorded history. */
   stageHistory?: { stage: AgentSessionStage; at: string }[]
   state: AgentSessionState
@@ -268,6 +269,35 @@ export function agentSessionState(
     return 'stalled'
   if (age < AGENT_SESSION_ACTIVE_MS) return 'active'
   return age < AGENT_SESSION_IDLE_MS ? 'idle' : 'stalled'
+}
+
+/** Whether this execution represents an agent that is live now. */
+export function isActiveAgentSession(
+  session: AgentSession,
+  now = Date.now()
+): boolean {
+  if (
+    session.executionStatus !== 'running' ||
+    session.state === 'ended' ||
+    session.outcome ||
+    session.processStatus === 'pending'
+  )
+    return false
+  const state = agentSessionState(
+    {
+      endedAt: session.endedAt,
+      startedAt: session.startedAt,
+      lastActivityAt: session.lastActivityAt,
+      process: session.processStatus
+        ? {
+            status: session.processStatus,
+            heartbeatAt: session.processHeartbeatAt ?? null,
+          }
+        : null,
+    },
+    now
+  )
+  return state === 'active' || state === 'idle'
 }
 
 export type AgentSessionParentInput =

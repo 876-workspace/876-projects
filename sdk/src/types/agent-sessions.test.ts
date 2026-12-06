@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   unfinishedChildren,
   agentSessionState,
+  isActiveAgentSession,
   AGENT_SESSION_ACTIVE_MS,
   AGENT_SESSION_IDLE_MS,
   AGENT_PROCESS_STALE_MS,
@@ -18,6 +19,35 @@ import {
 } from '../brief-kind.js'
 import { RECOVERY_REPORT_SECTIONS } from '../guidance/contracts.js'
 import { AGENT_END_REASONS, END_REASON_COPY } from '../agent-end-reason.js'
+
+it('counts live workers and orchestrators, but not queued, exited or stale sessions', () => {
+  const now = Date.parse('2026-10-24T00:10:00Z')
+  const live = {
+    executionStatus: 'running',
+    state: 'active',
+    outcome: null,
+    startedAt: new Date(now - 1000).toISOString(),
+    lastActivityAt: new Date(now - 1000).toISOString(),
+    endedAt: null,
+    processStatus: 'running',
+    processHeartbeatAt: new Date(now - 1000).toISOString(),
+  } as AgentSession
+  const sessions = [
+    { ...live, identity: { role: 'orchestrator' } },
+    { ...live, identity: { role: 'worker' } },
+    { ...live, executionStatus: 'queued' },
+    { ...live, processStatus: 'exited' },
+    {
+      ...live,
+      processHeartbeatAt: new Date(
+        now - AGENT_PROCESS_STALE_MS - 1
+      ).toISOString(),
+    },
+  ] as AgentSession[]
+  expect(
+    sessions.filter((session) => isActiveAgentSession(session, now))
+  ).toHaveLength(2)
+})
 
 describe('agentSessionState', () => {
   it('reports a live process with a stale heartbeat as stalled despite recent activity', () => {

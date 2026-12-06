@@ -166,6 +166,7 @@ function endedStatus(execution: PresenceExecution, now: number): RowStatus {
   if (execution.queued && execution.state !== 'ended')
     return status('queued', 'Queued', 'muted')
   if (execution.state !== 'ended') {
+    if (!execution.live) return status('attention', 'Inactive', 'muted')
     const stuckTool = stuckToolLabel(execution, now)
     if (stuckTool) return status('working', 'Stuck', 'bad', { stuckTool })
     const stale =
