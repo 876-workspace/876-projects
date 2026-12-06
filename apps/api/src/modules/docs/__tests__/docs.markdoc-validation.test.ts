@@ -47,12 +47,21 @@ vi.mock('../docs.unit-publication.repository.js', () => ({
       _fp: string,
       hooks: {
         prepare: (client: unknown) => Promise<{ patches: unknown[] }>
-        finalize: (client: unknown) => Promise<unknown>
+        finalize: (
+          client: unknown,
+          drafts: Array<{ pageId: string; revisionId: string }>
+        ) => Promise<unknown>
       }
     ) => {
       const prepared = await hooks.prepare(tx)
       capturedBatches.push(prepared)
-      return hooks.finalize(tx)
+      return hooks.finalize(
+        tx,
+        prepared.patches.map(() => ({
+          pageId: 'page_for_endpoint:apps/api/customers-create',
+          revisionId: 'rev_1',
+        }))
+      )
     }
   ),
 }))

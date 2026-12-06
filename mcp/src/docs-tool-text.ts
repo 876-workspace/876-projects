@@ -23,7 +23,7 @@ export const DOCS_TOOL_TEXT = {
   },
   docsCheck: {
     description:
-      'Call with every path you changed before projects_session end. Returns, per path, the owning Software entity, the pages that cover it, and the docs requirements the change creates (contract, behaviour or informational), each with a compact template. Also records no-impact reasons. A path with no page counts as impact.',
+      'Call with every path you changed before projects_session end. Returns, per path, the owning Software entity, the pages that cover it, their published and pending revision IDs, and the docs requirements the change creates (contract, behaviour or informational), each with a compact template. Also records no-impact reasons. A path with no page counts as impact.',
     paths:
       'Workspace-relative paths you changed. Only content hashes leave the host.',
     noImpact:
@@ -32,7 +32,7 @@ export const DOCS_TOOL_TEXT = {
   },
   docsWrite: {
     description:
-      'Write up to eight documentation pages (units) per call, anchored to their source paths. Fill every template field from the docs.check workflow; structured fields become the tables and diagrams readers see. Pages are published immediately unless docs approval is on; then someone who maintains Docs must approve them in Maintain. Agents cannot approve. Approval does not verify a page against merged code. Idempotent per batch.',
+      'Write up to eight documentation pages (units) per call, anchored to their source paths. Fill every template field from the docs.check workflow; structured fields become the tables and diagrams readers see. Pages are published immediately unless docs approval is on; then someone who maintains Docs must approve them in Maintain. Agents cannot approve. Approval does not verify a page against merged code. Documentation workers need a documentation Brief with source paths in scopePaths; for a task launch use --role documenter and --scope <path>. Idempotent per batch.',
   },
   docsArchive: {
     description:

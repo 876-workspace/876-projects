@@ -76,6 +76,12 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
         where: { id: { in: ids } },
       })
       expect(pages).toHaveLength(2)
+      for (const entry of result.data!.published) {
+        expect(entry.status).toBe('published')
+        expect(
+          pages.find((page) => page.id === entry.pageId)?.publishedRevisionId
+        ).toBe(entry.revisionId)
+      }
       expect(
         pages.every(
           (page) =>
@@ -137,6 +143,14 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
         )
       ).toBe(true)
       const newPageId = pending.data!.published[1]!.pageId
+      const pendingRevision = await prisma.docsRevision.findUniqueOrThrow({
+        where: { id: pending.data!.published[1]!.revisionId },
+      })
+      expect(pendingRevision).toMatchObject({
+        pageId: newPageId,
+        state: 'draft',
+        awaitingApproval: true,
+      })
       expect(
         (await prisma.docsPage.findUniqueOrThrow({ where: { id: newPageId } }))
           .publishedRevisionId
@@ -298,7 +312,7 @@ describe.runIf(process.env.PROJECTS_DOCS_DB_TESTS === '1')(
       expect(first.error).toBeNull()
       expect(first.data).toMatchObject({
         replayed: false,
-        published: [{ unitKey: unit.unitKey, status: 'draft' }],
+        published: [{ unitKey: unit.unitKey, status: 'published' }],
       })
       const page = await prisma.docsPage.findUniqueOrThrow({
         where: { id: first.data!.published[0]!.pageId },

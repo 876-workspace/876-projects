@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ROLE_CAPABILITIES } from '@876/projects/agent-authority'
 
 const { prisma, repository, service, eventWrite, aiCatalog } = vi.hoisted(
   () => ({
@@ -26,7 +27,9 @@ const { prisma, repository, service, eventWrite, aiCatalog } = vi.hoisted(
       createExecution: vi.fn(),
       updateExecutionSnapshot: vi.fn(),
       createDelegationToken: vi.fn(),
-      listBriefPhaseIssueIds: vi.fn(async (..._args: unknown[]): Promise<string[]> => []),
+      listBriefPhaseIssueIds: vi.fn(
+        async (..._args: unknown[]): Promise<string[]> => []
+      ),
       retrieveDelegationTokenByHash: vi.fn(),
       retrieveDelegationTokenBySourceRef: vi.fn(),
       listLiveDelegationTokensByExecution: vi.fn(),
@@ -138,6 +141,60 @@ describe('delegation tokens', () => {
   })
 
   afterEach(() => vi.useRealTimers())
+
+  it('grants a scoped documentation worker the default propose capability', async () => {
+    repository.retrieveExecution.mockResolvedValue(
+      executionRow({ briefId: 'brief_docs', role: 'documenter' })
+    )
+    repository.retrieveBrief.mockResolvedValue({
+      kind: 'documentation',
+      scopePaths: ['apps/api/**'],
+    })
+    repository.createDelegationToken.mockImplementation(async (params) => ({
+      ...tokenRow(),
+      ...params,
+    }))
+    const result = await delegationService.issueDelegationToken(
+      'org_1',
+      'agex_child',
+      {}
+    )
+    expect(result.error).toBeNull()
+    expect(repository.createDelegationToken).toHaveBeenCalledWith(
+      expect.objectContaining({
+        capabilities: null,
+        scopeRole: 'worker',
+      })
+    )
+    expect(ROLE_CAPABILITIES.worker).toContain('documentation.propose')
+  })
+
+  it('refuses a documentation launch without scope or documentation authority', async () => {
+    repository.retrieveExecution.mockResolvedValue(
+      executionRow({ briefId: 'brief_docs' })
+    )
+    repository.retrieveBrief.mockResolvedValue({
+      kind: 'documentation',
+      scopePaths: [],
+    })
+    const unscoped = await delegationService.issueDelegationToken(
+      'org_1',
+      'agex_child',
+      {}
+    )
+    expect(unscoped.error?.message).toContain('--scope')
+    repository.retrieveBrief.mockResolvedValue({
+      kind: 'documentation',
+      scopePaths: ['apps/api'],
+    })
+    const narrowed = await delegationService.issueDelegationToken(
+      'org_1',
+      'agex_child',
+      { capabilities: ['documentation.read'] }
+    )
+    expect(narrowed.error?.message).toContain('--grant documentation.propose')
+    expect(repository.createDelegationToken).not.toHaveBeenCalled()
+  })
 
   it('issues a single-use raw token bound to the execution run scope', async () => {
     repository.retrieveExecution.mockResolvedValue(executionRow())
@@ -1025,10 +1082,14 @@ describe('launching onto a Brief blocked by open Decisions (joinBriefAttempt & c
   it('enforces open Decision blockers on createExecution with briefId (refused without flag, allowed with flag or after accept)', async () => {
     prisma.decision.findMany.mockResolvedValue([openDecision])
 
-    const refused = await executionService.createExecution('org_1', 'imprun_1', {
-      role: 'implementer',
-      briefId: 'impbrf_blocked',
-    })
+    const refused = await executionService.createExecution(
+      'org_1',
+      'imprun_1',
+      {
+        role: 'implementer',
+        briefId: 'impbrf_blocked',
+      }
+    )
     expect(refused.data).toBeNull()
     expect(refused.error?.code).toBe('projects/brief-blocked-by-decision')
     expect(refused.error?.message).toContain('#0003 (impdec_open_2)')

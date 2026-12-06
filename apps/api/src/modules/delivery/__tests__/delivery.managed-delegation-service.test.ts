@@ -198,6 +198,63 @@ describe('delivery.managed-delegation-service', () => {
   })
 
   describe('createDelegation', () => {
+    it('assigns the documenter role for a documentation Brief and creates a scoped documentation Brief for a documenter task', async () => {
+      repository.retrieveBrief.mockResolvedValueOnce({
+        id: 'brief_docs',
+        key: 'docs',
+        kind: 'documentation',
+        title: 'Docs',
+        runId: 'run_parent',
+        status: 'ready',
+        issuedAt: 1n,
+        closedAt: null,
+        scopePaths: ['apps/api/**'],
+      })
+      repository.listBriefExecutions.mockResolvedValueOnce([])
+      repository.createManagedDelegation.mockImplementation(async (params) => ({
+        id: params.execution.id,
+        runId: params.runId,
+        parentExecutionId: params.execution.parentExecutionId,
+        briefId: params.execution.briefId,
+        status: 'queued',
+        runtimeBinding: {
+          authority: 'projects',
+          provider: '876-daemon',
+          runtimeStatus: 'pending',
+        },
+        reports: [],
+        pendingAccessRequests: [],
+      }))
+      const brief = await createDelegation('org_1', {
+        parentExecutionId: 'exec_parent',
+        briefId: 'brief_docs',
+      })
+      expect(brief.error).toBeNull()
+      expect(repository.createManagedDelegation).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          execution: expect.objectContaining({
+            role: 'documenter',
+            briefId: 'brief_docs',
+          }),
+        })
+      )
+      const task = await createDelegation('org_1', {
+        parentExecutionId: 'exec_parent',
+        task: 'Document the API',
+        role: 'documenter',
+        scopePaths: ['apps/api/**'],
+      })
+      expect(task.error).toBeNull()
+      expect(repository.createManagedDelegation).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          newBrief: expect.objectContaining({
+            kind: 'documentation',
+            scopePaths: ['apps/api/**'],
+          }),
+          execution: expect.objectContaining({ role: 'documenter' }),
+        })
+      )
+    })
     it('rejects callerPrincipal when caller is not the parent execution', async () => {
       const result = await createDelegation(
         'org_1',
@@ -317,7 +374,7 @@ describe('delivery.managed-delegation-service', () => {
       )
     })
 
-    it('records the caller and a display name as the owner of the worker\'s Issue claim', async () => {
+    it("records the caller and a display name as the owner of the worker's Issue claim", async () => {
       shared.resolveRun.mockResolvedValueOnce({
         data: {
           id: 'run_parent',
@@ -896,27 +953,29 @@ describe('delivery.managed-delegation-service', () => {
         },
         error: null,
       })
-      issues.resolveIssue.mockImplementation(async (_tenantId: string, ref: string) => {
-        if (ref === 'iss_inv235' || ref === 'INV-235') {
-          return {
-            id: 'iss_inv235',
-            projectId: 'prj_inv',
-            identifier: 'INV-235',
-            title: 'Agent sessions without an Issue',
-            creatorActorId: 'agent-sessions:standing',
+      issues.resolveIssue.mockImplementation(
+        async (_tenantId: string, ref: string) => {
+          if (ref === 'iss_inv235' || ref === 'INV-235') {
+            return {
+              id: 'iss_inv235',
+              projectId: 'prj_inv',
+              identifier: 'INV-235',
+              title: 'Agent sessions without an Issue',
+              creatorActorId: 'agent-sessions:standing',
+            }
           }
-        }
-        if (ref === 'PROJ-244') {
-          return {
-            id: 'iss_proj244',
-            projectId: 'prj_proj',
-            identifier: 'PROJ-244',
-            title: 'Wait misses stalled workers',
-            creatorActorId: 'usr_owner',
+          if (ref === 'PROJ-244') {
+            return {
+              id: 'iss_proj244',
+              projectId: 'prj_proj',
+              identifier: 'PROJ-244',
+              title: 'Wait misses stalled workers',
+              creatorActorId: 'usr_owner',
+            }
           }
+          return null
         }
-        return null
-      })
+      )
       repository.listRunsByIssue.mockResolvedValueOnce([])
       repository.findOrCreateOpenRunForIssue.mockResolvedValueOnce({
         id: 'run_proj244_new',
@@ -927,23 +986,25 @@ describe('delivery.managed-delegation-service', () => {
         projectId: 'prj_proj',
       })
       let afterCreate: ((tx: unknown) => Promise<void>) | undefined
-      repository.createManagedDelegation.mockImplementationOnce(async (params) => {
-        afterCreate = params.afterCreate
-        return {
-          id: params.execution.id,
-          runId: params.runId,
-          parentExecutionId: params.execution.parentExecutionId,
-          briefId: params.execution.briefId,
-          status: 'queued',
-          runtimeBinding: {
-            authority: params.runtimeBinding.authority,
-            provider: params.runtimeBinding.provider,
-            runtimeStatus: params.runtimeBinding.runtimeStatus,
-          },
-          reports: [],
-          pendingAccessRequests: [],
+      repository.createManagedDelegation.mockImplementationOnce(
+        async (params) => {
+          afterCreate = params.afterCreate
+          return {
+            id: params.execution.id,
+            runId: params.runId,
+            parentExecutionId: params.execution.parentExecutionId,
+            briefId: params.execution.briefId,
+            status: 'queued',
+            runtimeBinding: {
+              authority: params.runtimeBinding.authority,
+              provider: params.runtimeBinding.provider,
+              runtimeStatus: params.runtimeBinding.runtimeStatus,
+            },
+            reports: [],
+            pendingAccessRequests: [],
+          }
         }
-      })
+      )
 
       const result = await createDelegation(
         'org_1',
@@ -1003,7 +1064,12 @@ describe('delivery.managed-delegation-service', () => {
         creatorActorId: 'usr_owner',
       })
       repository.listRunsByIssue.mockResolvedValueOnce([
-        { id: 'run_old', status: 'completed', issueId: 'iss_proj246', projectId: 'prj_proj' },
+        {
+          id: 'run_old',
+          status: 'completed',
+          issueId: 'iss_proj246',
+          projectId: 'prj_proj',
+        },
       ])
       repository.findOrCreateOpenRunForIssue.mockResolvedValueOnce({
         id: 'run_proj246_2',
@@ -1013,20 +1079,22 @@ describe('delivery.managed-delegation-service', () => {
         delegationMaxDepth: 3,
         projectId: 'prj_proj',
       })
-      repository.createManagedDelegation.mockImplementationOnce(async (params) => ({
-        id: params.execution.id,
-        runId: params.runId,
-        parentExecutionId: params.execution.parentExecutionId,
-        briefId: params.execution.briefId,
-        status: 'queued',
-        runtimeBinding: {
-          authority: params.runtimeBinding.authority,
-          provider: params.runtimeBinding.provider,
-          runtimeStatus: params.runtimeBinding.runtimeStatus,
-        },
-        reports: [],
-        pendingAccessRequests: [],
-      }))
+      repository.createManagedDelegation.mockImplementationOnce(
+        async (params) => ({
+          id: params.execution.id,
+          runId: params.runId,
+          parentExecutionId: params.execution.parentExecutionId,
+          briefId: params.execution.briefId,
+          status: 'queued',
+          runtimeBinding: {
+            authority: params.runtimeBinding.authority,
+            provider: params.runtimeBinding.provider,
+            runtimeStatus: params.runtimeBinding.runtimeStatus,
+          },
+          reports: [],
+          pendingAccessRequests: [],
+        })
+      )
 
       const result = await createDelegation('org_1', {
         parentExecutionId: 'exec_parent',
@@ -1048,41 +1116,45 @@ describe('delivery.managed-delegation-service', () => {
     })
 
     it('does not hijack a real Issue Run when task text merely mentions another Issue without --issue', async () => {
-      issues.resolveIssue.mockImplementation(async (_tenantId: string, ref: string) => {
-        if (ref === 'iss_1') {
-          return {
-            id: 'iss_1',
-            projectId: 'prj_1',
-            identifier: 'PROJ-100',
-            title: 'Current real issue',
-            creatorActorId: 'usr_owner',
+      issues.resolveIssue.mockImplementation(
+        async (_tenantId: string, ref: string) => {
+          if (ref === 'iss_1') {
+            return {
+              id: 'iss_1',
+              projectId: 'prj_1',
+              identifier: 'PROJ-100',
+              title: 'Current real issue',
+              creatorActorId: 'usr_owner',
+            }
           }
-        }
-        if (ref === 'PROJ-99') {
-          return {
-            id: 'iss_99',
-            projectId: 'prj_1',
-            identifier: 'PROJ-99',
-            title: 'Earlier issue',
-            creatorActorId: 'usr_owner',
+          if (ref === 'PROJ-99') {
+            return {
+              id: 'iss_99',
+              projectId: 'prj_1',
+              identifier: 'PROJ-99',
+              title: 'Earlier issue',
+              creatorActorId: 'usr_owner',
+            }
           }
+          return null
         }
-        return null
-      })
-      repository.createManagedDelegation.mockImplementationOnce(async (params) => ({
-        id: params.execution.id,
-        runId: params.runId,
-        parentExecutionId: params.execution.parentExecutionId,
-        briefId: params.execution.briefId,
-        status: 'queued',
-        runtimeBinding: {
-          authority: params.runtimeBinding.authority,
-          provider: params.runtimeBinding.provider,
-          runtimeStatus: params.runtimeBinding.runtimeStatus,
-        },
-        reports: [],
-        pendingAccessRequests: [],
-      }))
+      )
+      repository.createManagedDelegation.mockImplementationOnce(
+        async (params) => ({
+          id: params.execution.id,
+          runId: params.runId,
+          parentExecutionId: params.execution.parentExecutionId,
+          briefId: params.execution.briefId,
+          status: 'queued',
+          runtimeBinding: {
+            authority: params.runtimeBinding.authority,
+            provider: params.runtimeBinding.provider,
+            runtimeStatus: params.runtimeBinding.runtimeStatus,
+          },
+          reports: [],
+          pendingAccessRequests: [],
+        })
+      )
 
       const result = await createDelegation('org_1', {
         parentExecutionId: 'exec_parent',
@@ -1177,23 +1249,25 @@ describe('delivery.managed-delegation-service', () => {
         projectId: 'prj_proj',
       })
       let afterCreate: ((tx: unknown) => Promise<void>) | undefined
-      repository.createManagedDelegation.mockImplementationOnce(async (params) => {
-        afterCreate = params.afterCreate
-        return {
-          id: params.execution.id,
-          runId: params.runId,
-          parentExecutionId: params.execution.parentExecutionId,
-          briefId: params.execution.briefId,
-          status: 'queued',
-          runtimeBinding: {
-            authority: params.runtimeBinding.authority,
-            provider: params.runtimeBinding.provider,
-            runtimeStatus: params.runtimeBinding.runtimeStatus,
-          },
-          reports: [],
-          pendingAccessRequests: [],
+      repository.createManagedDelegation.mockImplementationOnce(
+        async (params) => {
+          afterCreate = params.afterCreate
+          return {
+            id: params.execution.id,
+            runId: params.runId,
+            parentExecutionId: params.execution.parentExecutionId,
+            briefId: params.execution.briefId,
+            status: 'queued',
+            runtimeBinding: {
+              authority: params.runtimeBinding.authority,
+              provider: params.runtimeBinding.provider,
+              runtimeStatus: params.runtimeBinding.runtimeStatus,
+            },
+            reports: [],
+            pendingAccessRequests: [],
+          }
         }
-      })
+      )
 
       const result = await createDelegation(
         'org_1',
@@ -1282,23 +1356,25 @@ describe('delivery.managed-delegation-service', () => {
         creatorActorId: 'agent-sessions:standing',
       })
       let afterCreate: ((tx: unknown) => Promise<void>) | undefined
-      repository.createManagedDelegation.mockImplementationOnce(async (params) => {
-        afterCreate = params.afterCreate
-        return {
-          id: params.execution.id,
-          runId: params.runId,
-          parentExecutionId: params.execution.parentExecutionId,
-          briefId: params.execution.briefId,
-          status: 'queued',
-          runtimeBinding: {
-            authority: params.runtimeBinding.authority,
-            provider: params.runtimeBinding.provider,
-            runtimeStatus: params.runtimeBinding.runtimeStatus,
-          },
-          reports: [],
-          pendingAccessRequests: [],
+      repository.createManagedDelegation.mockImplementationOnce(
+        async (params) => {
+          afterCreate = params.afterCreate
+          return {
+            id: params.execution.id,
+            runId: params.runId,
+            parentExecutionId: params.execution.parentExecutionId,
+            briefId: params.execution.briefId,
+            status: 'queued',
+            runtimeBinding: {
+              authority: params.runtimeBinding.authority,
+              provider: params.runtimeBinding.provider,
+              runtimeStatus: params.runtimeBinding.runtimeStatus,
+            },
+            reports: [],
+            pendingAccessRequests: [],
+          }
         }
-      })
+      )
 
       const result = await createDelegation('org_1', {
         parentExecutionId: 'exec_parent',
