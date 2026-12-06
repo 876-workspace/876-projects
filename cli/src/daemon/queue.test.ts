@@ -8,17 +8,13 @@ import type {
 } from '@876/projects/agent-daemon'
 
 import { Costs } from './costs.js'
-import { ProcScanner, parseSwapMb, type ProcScanResult } from './proc-scan.js'
+import { ProcScanner, type ProcScanResult } from './proc-scan.js'
 import {
-  DEFAULT_HEAVY_IDLE_FLOOR_MB,
   HeavyQueue,
   computeRetryAfterSec,
   decideHeavyAdmission,
-  decideIdleHeavyAdmission,
-  swapExhausted,
   heavyClassRank,
   heavyPriority,
-  memoryReserveMb,
   type Capacity,
 } from './queue.js'
 
@@ -28,7 +24,6 @@ function request(overrides: Partial<HeavyRequest> = {}): HeavyRequest {
   return {
     jobClass: 'test',
     key: 'projects:test',
-    maxWaitMs: 60_000,
     ownerPid: 123,
     ownerStartTime: '12345',
     executionId: 'exec_worker',
@@ -84,31 +79,12 @@ afterEach(async () => {
 })
 
 describe('heavy admission decision table', () => {
-  const base = { availableMb: 4000, totalMb: 4096, cores: 2, pressure: 0 }
   it.each([
-    [{ availableMb: 2303 }, 0, false, 'MB required'],
-    [{ availableMb: 2304 }, 0, true, ''],
-    [{ pressure: 19.99 }, 0, true, ''],
-    [{ pressure: 20 }, 0, false, 'memory pressure'],
-    [{ cores: 1 }, 1, false, 'limit 1'],
-    [{ cores: 5 }, 2, false, 'limit 2'],
-    [{ cores: 4 }, 1, true, ''],
-    [{ totalMb: 8192, availableMb: 3071 }, 0, false, 'MB required'],
-  ])(
-    'capacity %j and %i running -> admitted=%s',
-    (override, running, admitted, reason) => {
-      const result = decideHeavyAdmission({ ...base, ...override }, 1536, running)
-      expect(result.admit).toBe(admitted)
-      if (!result.admit) expect(result.reason).toContain(reason)
-    }
-  )
-
-  it('accounts for memory reserved before children allocate', () => {
-    expect(decideHeavyAdmission({ ...base, cores: 8 }, 1536, 1, 2000).admit).toBe(
-      false
-    )
-    expect(memoryReserveMb(4096)).toBe(768)
-    expect(memoryReserveMb(4097)).toBe(1536)
+    [1, 1, false],
+    [5, 2, false],
+    [4, 1, true],
+  ])('with %i cores and %i running, admitted=%s', (cores, running, admitted) => {
+    expect(decideHeavyAdmission(cores, running).admit).toBe(admitted)
   })
 
   it('orders exclusive jobs, orchestrators, workers, background, and installs after ordinary classes', () => {
@@ -169,8 +145,9 @@ describe('HeavyQueue', () => {
   })
 
   it('lets higher priority work overtake pending work and sorts install after ordinary classes within a rank', async () => {
-    const { queue, setCapacity, setTime, activity } = setup()
-    setCapacity({ availableMb: 0 })
+    const { queue, setTime, activity } = setup()
+    const holder = await queue.enqueue(request({ key: 'holder' }))
+    activity.mockClear()
     const workerInstall = await queue.enqueue(
       request({ jobClass: 'install', key: 'worker:install' })
     )
@@ -198,11 +175,10 @@ describe('HeavyQueue', () => {
     setTime(2000)
     await queue.tick()
     expect(activity.mock.calls.map((call) => call[1])).toContain(
-      'waiting for capacity on dev-host: behind console:deploy (exec_worker, 3.0 GB, 2s), 2nd in line'
+      'waiting for capacity on dev-host: behind holder (exec_worker, 1.5 GB, 2s), 2nd in line'
     )
 
-    setCapacity({ availableMb: 4000 })
-    await queue.tick()
+    await queue.finish(holder.id)
     expect(queue.status(deploy.id).state).toBe('admitted')
     await queue.finish(deploy.id)
     expect(queue.status(orchestratorCheck.id).state).toBe('admitted')
@@ -215,9 +191,9 @@ describe('HeavyQueue', () => {
     await queue.stop()
   })
 
-  it('admits multiple jobs only when both slots and reserved memory allow them', async () => {
+  it('admits multiple jobs at zero available memory and 90% pressure', async () => {
     const { queue, setCapacity } = setup()
-    setCapacity({ availableMb: 10_000, totalMb: 16_384, cores: 4 })
+    setCapacity({ availableMb: 0, totalMb: 4096, cores: 4, pressure: 90 })
     const jobs = await Promise.all([
       queue.enqueue(request()),
       queue.enqueue(request()),
@@ -230,23 +206,18 @@ describe('HeavyQueue', () => {
     await queue.stop()
   })
 
-  it('expires a wait, writes deferred activity, counts exit75, and never admits expired work', async () => {
-    const { queue, costs, activity, setCapacity, setTime } = setup()
-    setCapacity({ pressure: 40 })
-    const job = await queue.enqueue(request({ maxWaitMs: 100 }))
-    setTime(100)
+  it('keeps waiting for a slot beyond the former timeout', async () => {
+    const { queue, setTime } = setup()
+    const first = await queue.enqueue(request({ key: 'first' }))
+    const second = await queue.enqueue(request({ key: 'second' }))
+    setTime(24 * 60 * 60_000)
     await queue.tick()
-    expect(queue.status(job.id)).toMatchObject({
-      state: 'expired',
-      reason: expect.stringContaining('pressure'),
+    expect(queue.status(second.id)).toMatchObject({
+      state: 'queued',
+      reason: expect.stringContaining('1 heavy jobs running (limit 1)'),
     })
-    expect(activity.mock.calls.map((call) => call[1])).toContain(
-      'deferred projects:test: host busy'
-    )
-    expect(costs.stats(7).totals.exit75Count).toBe(1)
-    setCapacity({ pressure: 0 })
-    await queue.tick()
-    expect(queue.status(job.id).state).toBe('expired')
+    await queue.finish(first.id)
+    expect(queue.status(second.id).state).toBe('admitted')
     await queue.stop()
   })
 
@@ -372,44 +343,42 @@ describe('HeavyQueue', () => {
     await queue.stop()
   })
 
-  it('persists wait minutes and exit75 counts into Costs', async () => {
+  it('persists wait minutes into Costs', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'eight76-queue-costs-'))
     tempDirs.push(dir)
     const file = join(dir, 'costs.json')
     let now = Date.UTC(2026, 4, 15, 10, 0, 0)
-    let pressure = 30
     const costs = new Costs(file, () => now)
     await costs.load()
     const queue = new HeavyQueue({
       costs,
       machine: () => 'box',
-      capacity: async () => ({ availableMb: 4096, totalMb: 8192, cores: 4, pressure }),
+      capacity: async () => ({ availableMb: 4096, totalMb: 8192, cores: 2, pressure: 90 }),
       alive: async () => true,
       now: () => now,
     })
 
-    const job = await queue.enqueue(request({ maxWaitMs: 60_000 }))
+    const first = await queue.enqueue(request({ key: 'first' }))
+    const job = await queue.enqueue(request())
     expect(job.state).toBe('queued')
     now += 60_000
-    await queue.tick()
-    expect(queue.status(job.id).state).toBe('expired')
-    await queue.finish(job.id, true)
-    pressure = 0
+    await queue.finish(first.id)
+    expect(queue.status(job.id).state).toBe('admitted')
+    await queue.stop()
 
     const reloaded = new Costs(file, () => now)
     await reloaded.load()
     const stats = reloaded.stats(7)
     expect(stats.totals.waitMs).toBe(60_000)
-    expect(stats.totals.exit75Count).toBe(1)
     await queue.stop()
   })
 
-  it('publishes learnedLimits from Costs.limits in liveSnapshot using host reserve', async () => {
+  it('reports measured costs that exceed total memory', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'eight76-queue-limits-'))
     tempDirs.push(dir)
     const now = Date.UTC(2026, 4, 15, 10, 0, 0)
     const costs = new Costs(join(dir, 'costs.json'), () => now)
-    await costs.record('projects:build', 7400, 8192, 12_000)
+    await costs.record('projects:build', 9216, 8192, 12_000)
     await costs.record('projects:test', 1200, 8192, 5_000)
     const queue = new HeavyQueue({
       costs,
@@ -421,155 +390,21 @@ describe('HeavyQueue', () => {
 
     await queue.tick()
     expect(queue.liveSnapshot().learnedLimits).toEqual([
-      'projects:build needs 7.2 GB; this machine has 8.0 GB',
+      'projects:build needs 9.0 GB; this machine has 8.0 GB',
     ])
     await queue.stop()
   })
 })
 
-describe('idle heavy queue (PROJ-225)', () => {
-  // Idle agents hold memory just under reserve + cost: 16 GB machine, 1536 MB
-  // reserve, a 1536 MB test job needs 3072 MB, and only 2900 MB is available.
-  const idle: Capacity = {
-    availableMb: 2900,
-    totalMb: 16_384,
-    cores: 8,
-    pressure: 0,
-    swapTotalMb: 4096,
-    swapFreeMb: 3000,
-  }
-
-  it('decides on the idle floor, declared job memory, and pressure, even with swap full', () => {
-    expect(decideHeavyAdmission(idle, 1536, 0).admit).toBe(false)
-    expect(
-      decideIdleHeavyAdmission(idle, DEFAULT_HEAVY_IDLE_FLOOR_MB, 1536)
-    ).toEqual({
-      admit: true,
-    })
-    expect(
-      decideIdleHeavyAdmission({ ...idle, availableMb: 699 }, 700, 512)
-    ).toMatchObject({ admit: false, reason: expect.stringContaining('700 MB floor') })
-    expect(
-      decideIdleHeavyAdmission({ ...idle, availableMb: 400 }, 700, 4096)
-    ).toMatchObject({
-      admit: false,
-      reason: expect.stringContaining('400 MB available'),
-    })
-    expect(
-      decideIdleHeavyAdmission({ ...idle, availableMb: 400 }, 700, 4096)
-    ).toMatchObject({
-      admit: false,
-      reason: expect.stringContaining('4096 MB required'),
-    })
-    expect(
-      decideIdleHeavyAdmission({ ...idle, swapFreeMb: 3 }, 700, 1536)
-    ).toEqual({ admit: true })
-    expect(
-      decideIdleHeavyAdmission({ ...idle, pressure: 25 }, 700, 1536)
-    ).toMatchObject({ admit: false, reason: expect.stringContaining('pressure') })
-    expect(swapExhausted({ ...idle, swapTotalMb: 0, swapFreeMb: 0 })).toBe(false)
-    expect(swapExhausted({ ...idle, swapTotalMb: undefined })).toBe(false)
-    expect(parseSwapMb('SwapTotal:  4194304 kB\nSwapFree:   102400 kB\n')).toEqual({
-      swapTotalMb: 4096,
-      swapFreeMb: 100,
-    })
-    expect(parseSwapMb('MemTotal: 1 kB\n')).toEqual({})
-  })
-
-  it('queues a 4 GB job or class-default job when host only has 400 MB available (PROJ-251)', async () => {
+describe('heavy check', () => {
+  it('reports an idle machine as free at zero available memory and 90% pressure', async () => {
     const { queue, setCapacity } = setup()
-    setCapacity({ ...idle, availableMb: 400 })
-    const big = await queue.enqueue(
-      request({ key: 'big-build', jobClass: 'build', memoryMb: 4096 })
-    )
-    expect(big).toMatchObject({
-      state: 'queued',
-      reason: expect.stringContaining('400 MB available'),
+    setCapacity({ availableMb: 0, pressure: 90 })
+    expect(await queue.check({ jobClass: 'test' })).toMatchObject({
+      busy: false,
+      memAvailableMb: 0,
+      memoryPressure: 90,
     })
-    expect(big.reason).toContain('4096 MB required')
-
-    // Even above the 700 MB idle floor, 2000 MB is still not enough for a 4096 MB job.
-    setCapacity({ ...idle, availableMb: 2000 })
-    await queue.tick()
-    expect(queue.status(big.id)).toMatchObject({
-      state: 'queued',
-      reason: expect.stringContaining('4096 MB required'),
-    })
-
-    // Once available memory covers the job's declared memory, it admits.
-    setCapacity({ ...idle, availableMb: 4200 })
-    await queue.tick()
-    expect(queue.status(big.id).state).toBe('admitted')
-    await queue.finish(big.id)
-
-    // Without --memory, class default (build = 3072 MB) is also enforced on idle hosts.
-    setCapacity({ ...idle, availableMb: 900 })
-    const defaultBuild = await queue.enqueue(
-      request({ key: 'default-build', jobClass: 'build' })
-    )
-    expect(defaultBuild).toMatchObject({
-      state: 'queued',
-      reason: expect.stringContaining('3072 MB required'),
-    })
-    await queue.stop()
-  })
-
-  it('admits the oldest queued job when nothing heavy runs instead of deadlocking', async () => {
-    const { queue, setCapacity } = setup()
-    setCapacity(idle)
-    const first = await queue.enqueue(request({ key: 'first' }))
-    const second = await queue.enqueue(request({ key: 'second' }))
-    expect(first.state).toBe('admitted')
-    // The relaxed rule only applies while nothing heavy runs.
-    expect(queue.status(second.id)).toMatchObject({
-      state: 'queued',
-      reason: expect.stringContaining('MB required'),
-    })
-    await queue.finish(first.id)
-    expect(queue.status(second.id).state).toBe('admitted')
-    await queue.stop()
-  })
-
-  it('admits the oldest of several jobs that queued while the machine was under required memory', async () => {
-    const { queue, setCapacity } = setup()
-    setCapacity({ ...idle, availableMb: 500 })
-    const jobs = [
-      await queue.enqueue(request({ key: 'a' })),
-      await queue.enqueue(request({ key: 'b' })),
-      await queue.enqueue(request({ key: 'c' })),
-    ]
-    expect(queue.status(jobs[0]!.id)).toMatchObject({
-      state: 'queued',
-      reason: expect.stringContaining('1536 MB required'),
-    })
-    setCapacity(idle)
-    await queue.tick()
-    expect(jobs.map((job) => queue.status(job.id).state)).toEqual([
-      'admitted',
-      'queued',
-      'queued',
-    ])
-    await queue.stop()
-  })
-
-  it('reads the floor from the machine and admits with swap full', async () => {
-    const { queue, setCapacity } = setup({ idleFloorMb: async () => 3000 })
-    setCapacity(idle)
-    const job = await queue.enqueue(request())
-    expect(queue.status(job.id)).toMatchObject({
-      state: 'queued',
-      reason: expect.stringContaining('3000 MB floor'),
-    })
-    setCapacity({ ...idle, availableMb: 3010, swapFreeMb: 3 })
-    await queue.tick()
-    expect(queue.status(job.id).state).toBe('admitted')
-    await queue.stop()
-  })
-
-  it('reports an idle machine as free in heavy.check', async () => {
-    const { queue, setCapacity } = setup()
-    setCapacity(idle)
-    expect((await queue.check({ jobClass: 'test' })).busy).toBe(false)
     await queue.stop()
   })
 })
@@ -679,8 +514,8 @@ describe('in-flight verification sharing', () => {
   })
 
   it('coalesces onto a queued leader and propagates admission -> verificationId -> completion', async () => {
-    const { queue, setCapacity } = setup()
-    setCapacity({ pressure: 30 })
+    const { queue } = setup()
+    const holder = await queue.enqueue(request({ key: 'holder' }))
 
     const leader = await queue.enqueue(
       request({
@@ -703,8 +538,7 @@ describe('in-flight verification sharing', () => {
     expect(waiter.state).toBe('queued')
     expect(waiter.shared).toBe(true)
 
-    setCapacity({ pressure: 0 })
-    await queue.tick()
+    await queue.finish(holder.id)
     expect(queue.status(leader.id).state).toBe('admitted')
     expect(queue.status(waiter.id)).toMatchObject({
       state: 'queued',
@@ -791,19 +625,17 @@ describe('in-flight verification sharing', () => {
     await queue.stop()
   })
 
-  it('propagates leader expiry + verifyResult and unexpected leader exit to shared waiters', async () => {
+  it('propagates an explicit deferral and verifyResult and unexpected leader exit to shared waiters', async () => {
     let leaderAlive = true
-    const { queue, setCapacity, setTime } = setup({
+    const { queue } = setup({
       alive: async (pid) => (pid === 401 ? leaderAlive : true),
     })
-    setCapacity({ pressure: 30 })
 
     const leader = await queue.enqueue(
       request({
         fingerprint: 'fp-expire',
         command: 'pnpm test',
         ownerPid: 401,
-        maxWaitMs: 5000,
       })
     )
     const waiter = await queue.enqueue(
@@ -811,17 +643,8 @@ describe('in-flight verification sharing', () => {
         fingerprint: 'fp-expire',
         command: 'pnpm test',
         ownerPid: 402,
-        maxWaitMs: 60_000,
       })
     )
-
-    setTime(5000)
-    await queue.tick()
-    expect(queue.status(leader.id).state).toBe('expired')
-    expect(queue.status(waiter.id)).toMatchObject({
-      state: 'expired',
-      shared: true,
-    })
 
     const couldNotRun = sampleResult({
       exitCode: 75,
@@ -838,7 +661,6 @@ describe('in-flight verification sharing', () => {
     })
 
     // Unexpected leader death marks active waiters failed
-    setCapacity({ pressure: 0 })
     const leader2 = await queue.enqueue(
       request({
         fingerprint: 'fp-die',
@@ -864,14 +686,13 @@ describe('in-flight verification sharing', () => {
     await queue.stop()
   })
 
-  it('allows a shared waiter to expire or finish early without cancelling the active leader', async () => {
+  it('keeps a shared waiter queued until the leader completes', async () => {
     const { queue, setTime } = setup()
     const leader = await queue.enqueue(
       request({
         fingerprint: 'fp-waiter-timeout',
         command: 'pnpm test',
         ownerPid: 501,
-        maxWaitMs: 60_000,
       })
     )
     const shortWaiter = await queue.enqueue(
@@ -879,7 +700,6 @@ describe('in-flight verification sharing', () => {
         fingerprint: 'fp-waiter-timeout',
         command: 'pnpm test',
         ownerPid: 502,
-        maxWaitMs: 2000,
       })
     )
     const earlyCancelWaiter = await queue.enqueue(
@@ -887,17 +707,16 @@ describe('in-flight verification sharing', () => {
         fingerprint: 'fp-waiter-timeout',
         command: 'pnpm test',
         ownerPid: 503,
-        maxWaitMs: 60_000,
       })
     )
 
     await queue.finish(earlyCancelWaiter.id)
     expect(queue.status(leader.id).state).toBe('admitted')
 
-    setTime(2000)
+    setTime(24 * 60 * 60_000)
     await queue.tick()
     expect(queue.status(shortWaiter.id)).toMatchObject({
-      state: 'expired',
+      state: 'queued',
       shared: true,
     })
     expect(queue.status(leader.id).state).toBe('admitted')
@@ -905,58 +724,19 @@ describe('in-flight verification sharing', () => {
   })
 })
 
-describe('heavy wait reason memory (PROJ-249)', () => {
-  it('never reports less than zero MB available', () => {
-    expect(
-      decideHeavyAdmission(
-        { availableMb: 859, totalMb: 16_000, cores: 8, pressure: 0 },
-        2560,
-        0
-      )
-    ).toEqual({ admit: false, reason: '0 MB available, 2560 MB required' })
-  })
-})
-
-describe('queued clients’ own memory', () => {
-  it('drops a cancelled waiter from the queue without ever admitting it', async () => {
-    const { queue, alive, setCapacity } = setup({ sampleWaiter: async () => 0 })
-    setCapacity({ availableMb: 100 })
+describe('queued clients', () => {
+  it('drops a cancelled waiter without admitting it', async () => {
+    const { queue, alive } = setup()
+    const holder = await queue.enqueue(request({ key: 'holder', ownerPid: 3 }))
     const first = await queue.enqueue(request({ key: 'a:test', ownerPid: 1 }))
     const second = await queue.enqueue(request({ key: 'b:test', ownerPid: 2 }))
 
     alive.mockImplementation((async (pid: number) => pid !== 1) as never)
-    setCapacity({ availableMb: 4000 })
-    await queue.tick()
+    await queue.finish(holder.id)
 
     expect(queue.snapshot().map((job) => job.id)).toEqual([second.id])
     expect(queue.status(second.id).state).toBe('admitted')
     expect(queue.status(first.id).state).not.toBe('admitted')
-  })
-
-  it('does not count a waiting process as memory in use', async () => {
-    const sampleWaiter = vi.fn(async () => 200)
-    const { queue, setCapacity } = setup({ sampleWaiter })
-    setCapacity({ availableMb: 700, totalMb: 16_384, cores: 8 })
-
-    const blocked = await queue.enqueue(request({ memoryMb: 1000 }))
-    expect(blocked.state).toBe('queued')
-    expect(blocked.reason).toBe('900 MB available, 1000 MB required')
-
-    setCapacity({ availableMb: 800 })
-    await queue.tick()
-    expect(queue.status(blocked.id).state).toBe('admitted')
-  })
-
-  it('credits nothing for jobs the daemon queued for itself', async () => {
-    const sampleWaiter = vi.fn(async () => 5000)
-    const { queue, setCapacity } = setup({ sampleWaiter })
-    setCapacity({ availableMb: 500 })
-
-    const status = await queue.enqueue(
-      request({ ownerPid: process.pid, memoryMb: 1000 })
-    )
-
-    expect(status.state).toBe('queued')
-    expect(sampleWaiter).not.toHaveBeenCalled()
+    await queue.stop()
   })
 })

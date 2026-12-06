@@ -1,4 +1,3 @@
-import { totalmem } from 'node:os'
 import { join } from 'node:path'
 
 import { daemonPaths } from '@876/projects/agent-daemon'
@@ -9,7 +8,6 @@ import {
   type HeavyCostStats,
   type KeyCostStats,
 } from './daemon/costs.js'
-import { memoryReserveMb } from './daemon/queue.js'
 import type { HostEnvironment } from './env.js'
 
 const MAX_SINCE_DAYS = 365
@@ -22,7 +20,6 @@ export interface HeavyStatsOptions {
 
 export interface HeavyStatsDependencies {
   costsFile?: string
-  reserveMb?: number
   now?: () => number
 }
 
@@ -137,14 +134,14 @@ export function formatHeavyStats(
     }
   }
 
-  lines.push('', 'Daily metrics (wait min, exit 75, memory PSI >= 20):')
+  lines.push('', 'Daily metrics (wait min, memory PSI >= 20):')
   if (stats.daily.length === 0) {
     lines.push(`  (no daily samples in last ${stats.sinceDays}d)`)
   } else {
     for (const day of stats.daily) {
       const psiPct = (day.psiHighShare * 100).toFixed(1)
       lines.push(
-        `  ${day.date}: wait=${day.waitMinutes}m, exit75=${day.exit75Count}, psi>=20=${psiPct}% (${day.psiHighSamples}/${day.psiTotalSamples})`
+        `  ${day.date}: wait=${day.waitMinutes}m, psi>=20=${psiPct}% (${day.psiHighSamples}/${day.psiTotalSamples})`
       )
     }
   }
@@ -153,7 +150,7 @@ export function formatHeavyStats(
     Math.round((stats.totals.waitMinutes / stats.sinceDays) * 100) / 100
   const totalPsiPct = (stats.totals.psiHighShare * 100).toFixed(1)
   lines.push(
-    `Totals (${stats.sinceDays}d): wait=${stats.totals.waitMinutes}m (${avgWaitMin}m/day), exit75=${stats.totals.exit75Count}, psi>=20=${totalPsiPct}% (${stats.totals.psiHighSamples}/${stats.totals.psiTotalSamples})`
+    `Totals (${stats.sinceDays}d): wait=${stats.totals.waitMinutes}m (${avgWaitMin}m/day), psi>=20=${totalPsiPct}% (${stats.totals.psiHighSamples}/${stats.totals.psiTotalSamples})`
   )
 
   lines.push(
@@ -189,8 +186,6 @@ export async function commandHeavyStats(
   const costsFile =
     dependencies.costsFile ??
     join(daemonPaths(env.homeDir, process.env).dir, 'costs.json')
-  const reserveMb =
-    dependencies.reserveMb ?? memoryReserveMb(totalmem() / 1024 / 1024)
   const costs = new Costs(costsFile, dependencies.now)
   try {
     await costs.load()
@@ -202,7 +197,7 @@ export async function commandHeavyStats(
   }
 
   const stats = costs.stats(options.sinceDays)
-  const cannotFit = costs.limits(reserveMb)
+  const cannotFit = costs.limits()
 
   if (options.json) {
     out.log(JSON.stringify({ stats, cannotFit }, null, 2))

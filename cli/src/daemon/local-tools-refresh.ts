@@ -332,7 +332,6 @@ export function heavyQueueLock(queue: HeavyQueue) {
     let status = await queue.enqueue({
       jobClass: 'build',
       key: LOCK_KEY,
-      maxWaitMs: LOCK_WAIT_MS,
       ownerPid: process.pid,
       ownerStartTime: startTime ?? '',
       provenance: 'queued',

@@ -102,7 +102,6 @@ export const machineHeavyStatsSchema = z
           .object({
             date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
             waitMinutes: z.number().finite().nonnegative(),
-            exit75Count: z.number().int().nonnegative(),
           })
           .strict()
       )
@@ -110,7 +109,6 @@ export const machineHeavyStatsSchema = z
     totals: z
       .object({
         waitMinutes: z.number().finite().nonnegative(),
-        exit75Count: z.number().int().nonnegative(),
       })
       .strict(),
   })

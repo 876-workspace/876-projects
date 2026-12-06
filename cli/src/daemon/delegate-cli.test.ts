@@ -1210,11 +1210,14 @@ describe('eight76 delegate CLI', () => {
           draining: false,
           facts: { totalMemoryBytes: 8 * 1024 ** 3, cpuCount: 4 },
           snapshot: {
-            availableMemoryBytes: 400 * 1024 ** 2,
-            memoryPressure: 2,
+            availableMemoryBytes: 0,
+            memoryPressure: 90,
             queuedCount: 0,
           },
-          agents: [],
+          agents: Array.from({ length: 2 }, () => ({
+            provenance: 'managed',
+            state: 'running',
+          })),
         },
         {
           id: '22222222-2222-4222-8222-222222222222',
@@ -1264,6 +1267,7 @@ describe('eight76 delegate CLI', () => {
     expect(daemonMock.ensureDaemon).not.toHaveBeenCalled()
     expect(fakeClient.call).not.toHaveBeenCalled()
     const payload = JSON.parse(jsonOut.lines.join('\n'))
+    const warning = '2 workers running, hz-main allows 2; launching anyway.'
     expect(payload).toMatchObject({
       ok: true,
       dryRun: true,
@@ -1278,16 +1282,18 @@ describe('eight76 delegate CLI', () => {
         local: true,
       },
       admission: {
-        decision: 'queued',
-        reasonCode: 'INSUFFICIENT_MEMORY',
+        decision: 'admitted',
+        reasonCode: null,
         numbers: {
-          availableMb: 400,
+          availableMb: 0,
+          pressure: 90,
           requiredMb: 1500,
+          workers: 2,
+          maxWorkers: 2,
         },
-        suggestedMachines: [
-          expect.objectContaining({ label: 'foxy-boxy', availableMb: 6000 }),
-        ],
+        warnings: [{ code: 'MACHINE_AT_CAPACITY', message: warning }],
       },
+      warnings: [warning],
     })
 
     const textOut = collector()
@@ -1300,9 +1306,8 @@ describe('eight76 delegate CLI', () => {
     expect(fakeApi.projects.delivery.delegations.create).not.toHaveBeenCalled()
     const text = textOut.lines.join('\n')
     expect(text).toContain('Dry run')
-    expect(text).toContain('INSUFFICIENT_MEMORY')
-    expect(text).toContain('400 MB available')
-    expect(text).toContain('--machine foxy-boxy')
+    expect(text).toContain('admitted')
+    expect(text).toContain(`warning: ${warning}`)
   })
 
   it('prints admission hold reason with numbers and suggests an online machine with room in text and --json (PROJ-247)', async () => {
@@ -1361,24 +1366,9 @@ describe('eight76 delegate CLI', () => {
 
     const scenarios = [
       {
-        code: 'INSUFFICIENT_MEMORY',
-        reason: '420 MB available, 1500 MB required',
-        numbers: {
-          availableMb: 420,
-          requiredMb: 1500,
-          workers: 1,
-          maxWorkers: 2,
-        },
-      },
-      {
-        code: 'MEMORY_PRESSURE',
-        reason: 'memory pressure 34% (limit <20%)',
-        numbers: {
-          pressure: 34,
-          pressureLimit: 20,
-          availableMb: 2000,
-          requiredMb: 1500,
-        },
+        code: 'DEPENDENCY_PENDING',
+        reason: 'waiting for agex_dependency',
+        numbers: { availableMb: 0, pressure: 90 },
       },
       {
         code: 'FAIR_SHARE',

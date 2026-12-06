@@ -11,7 +11,6 @@ import { commandHeavy } from './heavy.js'
 import { runDaemon, type RunningDaemon } from './daemon/index.js'
 import type { DaemonApi, HeavyVerificationApi } from './daemon/api.js'
 import { ProcScanner } from './daemon/proc-scan.js'
-import { ProcessObserver } from './daemon/observer.js'
 
 const execFileAsync = promisify(execFile)
 
@@ -37,44 +36,19 @@ describe('heavy command over the daemon socket', () => {
     })
   })
 
-  it.each([
-    {
-      constraint: 'the configured idle floor',
-      availableMb: 899,
-      pressure: 0,
-      workerReason: '899 MB available, 900 MB required',
-      heavyReason:
-        "no heavy job running, but 899 MB available is under this machine's 900 MB floor",
-    },
-    {
-      constraint: 'memory pressure',
-      availableMb: 900,
-      pressure: 20,
-      workerReason: 'memory pressure 20% (launches pause at 20% or higher)',
-      heavyReason: 'memory pressure 20% (launches pause at 20% or higher)',
-    },
-  ])('holds worker launches and accepts heavy work under $constraint', async ({
-    availableMb,
-    pressure,
-    workerReason,
-    heavyReason,
-  }) => {
+  it('admits a worker and a heavy job with zero available memory and 90% pressure', async () => {
     home = await mkdtemp(join(tmpdir(), 'eight76-heavy-socket-'))
-    await mkdir(join(home, '.876'))
-    await writeFile(join(home, '.876', 'machine.json'), '{"heavyIdleFloorMb":900}')
     const env = { PROJECTS_DAEMON_DIR: join(home, 'daemon') }
-    // Launch admission subtracts AI processes found on the real host.
-    vi.spyOn(ProcessObserver.prototype, 'externalMemoryMb').mockResolvedValue(0)
     daemon = await runDaemon({
       homeDir: home,
       env,
       version: 'test',
       api: () => null,
-      readMeminfo: async () => `MemAvailable: ${availableMb * 1024} kB`,
-      readPressure: async () => `some avg10=${pressure}`,
+      readMeminfo: async () => 'MemAvailable: 0 kB',
+      readPressure: async () => 'some avg10=90',
       heavyCapacity: async () => ({
-        availableMb,
-        pressure,
+        availableMb: 0,
+        pressure: 90,
         totalMb: 4096,
         cores: 2,
       }),
@@ -86,89 +60,24 @@ describe('heavy command over the daemon socket', () => {
         command: [process.execPath, '-e', 'process.exit(0)'],
         cwd: home,
         env: {},
-        minMemoryMb: 128,
+        minMemoryMb: 1536,
       })
     ).toMatchObject({
       accepted: true,
-      state: 'queued',
-      warnings: [],
-      queuedReason: workerReason,
-      admission: {
-        decision: 'queued',
-        reason: workerReason,
-      },
+      state: 'running',
+      admission: { decision: 'admitted' },
     })
 
     const ownerStartTime = await processStartTime(process.pid)
     if (!ownerStartTime) throw new Error('test process start time unavailable')
-    const job = await client.call('heavy.enqueue', {
-      jobClass: 'check',
-      key: 'projects:check',
-      memoryMb: 512,
-      ownerPid: process.pid,
-      ownerStartTime,
-      maxWaitMs: 60_000,
-    })
-    expect(job).toMatchObject({ state: 'queued', position: 1, reason: heavyReason })
-
-    availableMb = 900
-    pressure = 0
-    expect(await client.call('heavy.status', { id: job.id })).toMatchObject({
-      id: job.id,
-      state: 'admitted',
-    })
-    await client.call('heavy.finish', { id: job.id })
-  })
-
-  it('queues a 4 GB heavy job on a 400 MB available host instead of admitting it to OOM (PROJ-251)', async () => {
-    home = await mkdtemp(join(tmpdir(), 'eight76-heavy-socket-'))
-    const env = { PROJECTS_DAEMON_DIR: join(home, 'daemon') }
-    let availableMb = 400
-    daemon = await runDaemon({
-      homeDir: home,
-      env,
-      version: 'test',
-      api: () => null,
-      heavyCapacity: async () => ({
-        availableMb,
-        pressure: 0,
-        totalMb: 8192,
-        cores: 4,
-      }),
-    })
-    const client = createDaemonClient(daemonPaths(home, env).socket)
-    const ownerStartTime = await processStartTime(process.pid)
-    if (!ownerStartTime) throw new Error('test process start time unavailable')
-
     const job = await client.call('heavy.enqueue', {
       jobClass: 'build',
-      key: 'projects:big-build',
+      key: 'projects:build',
       memoryMb: 4096,
       ownerPid: process.pid,
       ownerStartTime,
-      maxWaitMs: 60_000,
     })
-    expect(job).toMatchObject({
-      state: 'queued',
-      position: 1,
-      reason: expect.stringContaining('400 MB available'),
-    })
-    expect(job.reason).toContain('4096 MB required')
-
-    // Even when above the 700 MB floor, 1200 MB still queues a 4 GB job.
-    availableMb = 1200
-    expect(await client.call('heavy.status', { id: job.id })).toMatchObject({
-      id: job.id,
-      state: 'queued',
-      reason: expect.stringContaining('4096 MB required'),
-    })
-
-    // Once 4096+ MB is available, the job is admitted.
-    availableMb = 4200
-    expect(await client.call('heavy.status', { id: job.id })).toMatchObject({
-      id: job.id,
-      state: 'admitted',
-    })
+    expect(job).toMatchObject({ state: 'admitted' })
     await client.call('heavy.finish', { id: job.id })
   })
 
@@ -198,17 +107,17 @@ describe('heavy command over the daemon socket', () => {
       briefScope: async () => null,
       deliver: async () => ({ ok: true }),
     }
-    let availableMb = 0
     daemon = await runDaemon({
       homeDir: home, env, version: 'test', api: () => api,
-      heavyCapacity: async () => ({ availableMb, totalMb: 4096, pressure: 0, cores: 2 }),
+      heavyCapacity: async () => ({ availableMb: 0, totalMb: 4096, pressure: 90, cores: 2 }),
     })
     const client = createDaemonClient(daemonPaths(home, env).socket)
     const ownerStartTime = await processStartTime(process.pid)
     if (!ownerStartTime) throw new Error('test process start time unavailable')
     const request = {
-      jobClass: 'check' as const, ownerPid: process.pid, ownerStartTime, maxWaitMs: 60_000,
+      jobClass: 'check' as const, ownerPid: process.pid, ownerStartTime,
     }
+    const holder = await client.call('heavy.enqueue', { ...request, key: 'holder' })
     const worker = await client.call('heavy.enqueue', {
       ...request, key: 'worker:check', executionId: 'worker-execution', role: 'orchestrator',
     })
@@ -218,7 +127,7 @@ describe('heavy command over the daemon socket', () => {
     expect(worker.state).toBe('queued')
     expect(candidate.state).toBe('queued')
 
-    availableMb = 4000
+    await client.call('heavy.finish', { id: holder.id })
     const admitted = overtakes ? candidate : worker
     const queued = overtakes ? worker : candidate
     expect(await client.call('heavy.status', { id: admitted.id })).toMatchObject({
@@ -280,7 +189,6 @@ describe('heavy command over the daemon socket', () => {
     const queued = await client.call('heavy.enqueue', {
       jobClass: 'check',
       key: 'projects:check',
-      maxWaitMs: 30_000,
       ownerPid: process.pid,
       ownerStartTime,
     })

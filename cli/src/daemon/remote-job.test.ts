@@ -4,7 +4,9 @@ import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { processStartTime } from '@876/projects/agent-lineage'
 
 import { Costs } from './costs.js'
 import { HeavyQueue } from './queue.js'
@@ -262,7 +264,6 @@ describe('runRemoteHeavyJob', () => {
           commitSha,
           script: 'test',
           key: 'sample:test',
-          maxWaitMs: 5_000,
           timeoutMs: 30_000,
         },
         {
@@ -325,7 +326,6 @@ describe('runRemoteHeavyJob', () => {
           commitSha: unpushedSha,
           script: 'test',
           key: 'sample:test',
-          maxWaitMs: 5_000,
         },
         {
           homeDir,
@@ -366,7 +366,6 @@ describe('runRemoteHeavyJob', () => {
           commitSha,
           script: 'build',
           key: 'sample:build',
-          maxWaitMs: 5_000,
           timeoutMs: 30_000,
         },
         {
@@ -389,44 +388,62 @@ describe('runRemoteHeavyJob', () => {
     }
   }, 20_000)
 
-  it('returns exit 75 busy without creating a worktree when HeavyQueue denies admission', async () => {
+  it('waits for a heavy slot and admits under memory pressure when the slot opens', async () => {
     const { originDir, rootsDir, homeDir, commitSha } =
       await setupDisposableGitRepos('node -e "process.exit(0)"')
     const queue = makeQueue(homeDir, {
-      availableMb: 200,
+      availableMb: 0,
       totalMb: 8192,
-      cores: 4,
-      pressure: 75,
+      cores: 2,
+      pressure: 90,
     })
     const worktreesDir = join(homeDir, '.876', 'worktrees')
+    const controller = new AbortController()
 
     try {
-      const outcome = await runRemoteHeavyJob(
+      const ownerStartTime = (await processStartTime(process.pid))!
+      const holder = await queue.enqueue({
+        jobClass: 'check',
+        key: 'slot-holder',
+        ownerPid: process.pid,
+        ownerStartTime,
+      })
+      const running = runRemoteHeavyJob(
         {
-          id: 'dcmd_busy',
+          id: 'dcmd_wait',
           repositoryUrl: originDir,
           commitSha,
           script: 'typecheck',
           key: 'sample:check',
-          maxWaitMs: 1_000,
         },
         {
           homeDir,
           queue,
           roots: [rootsDir],
           worktreesDir,
+          signal: controller.signal,
           waitPollMs: 30,
         }
       )
-      expect(outcome).toEqual({
-        status: 'busy',
-        exitCode: 75,
-        busy: true,
-        outputTail: '',
-        worktreeRemoved: true,
-        error: expect.stringContaining('Remote host busy:'),
-      })
-      expect(existsSync(worktreesDir)).toBe(false)
+      try {
+        await vi.waitFor(() => {
+          expect(queue.snapshot()).toContainEqual(expect.objectContaining({
+            key: 'sample:check',
+            state: 'queued',
+            reason: expect.stringContaining('limit 1'),
+          }))
+        })
+        expect(existsSync(worktreesDir)).toBe(false)
+        await queue.finish(holder.id)
+        expect(await running).toMatchObject({
+          status: 'succeeded',
+          exitCode: 0,
+          worktreeRemoved: true,
+        })
+      } finally {
+        controller.abort()
+        await running
+      }
     } finally {
       await queue.stop()
     }
@@ -451,7 +468,6 @@ describe('runRemoteHeavyJob', () => {
           commitSha,
           script: 'test',
           key: 'sample:test',
-          maxWaitMs: 5_000,
           timeoutMs: 30_000,
         },
         {
@@ -531,7 +547,6 @@ describe('runRemoteHeavyJob', () => {
           commitSha,
           script: 'test',
           key: 'lockfail:test',
-          maxWaitMs: 5_000,
         },
         { homeDir, queue, roots: [rootsDir] }
       )

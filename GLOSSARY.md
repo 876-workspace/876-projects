@@ -100,10 +100,10 @@ _Avoid_: scoreboard, dashboard
 **Queue**: Where launch requests wait until a machine has room. A request starts when it passes every admission check.
 _Avoid_: backlog, job queue
 
-**Admission Order**: The four checks a queued launch passes in turn: fair share, work gates (Issue claim, scope overlap, dependencies, locks, account sign-in), machine capacity, and memory fit with aging.
+**Admission Order**: The order in which the queue checks work gates (Issue claims, scope overlap, dependencies, locks and account sign-in), checks worker slots, and admits the oldest eligible launch. Fair share warns when an orchestrator already has a launch waiting.
 _Avoid_: priority, scheduling policy
 
-**Hold Reason**: The code saying why a queued launch waits or was warned, such as FAIR_SHARE, MEMORY_PRESSURE, INSUFFICIENT_MEMORY, MACHINE_AT_CAPACITY, ISSUE_CLAIMED or SCOPE_CONFLICT. FAIR_SHARE is a warning that does not hold the launch.
+**Hold Reason**: The code saying why a queued launch waits or was warned, such as FAIR_SHARE, DEPENDENCY_PENDING, MACHINE_AT_CAPACITY, ISSUE_CLAIMED or SCOPE_CONFLICT. FAIR_SHARE is a warning that does not hold the launch.
 _Avoid_: error, failure code
 
 **Claim**: An agent session's hold on an Issue while it works, so other orchestrators see the Issue is taken. It is released when the session ends, or when the session is gone and its heartbeat has lapsed for 15 minutes.

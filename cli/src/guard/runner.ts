@@ -257,7 +257,6 @@ async function waitViaLocalProcFallback(
       ...(ctx.proc ? { proc: ctx.proc } : {}),
       sampleDelayMs: ctx.procSampleDelayMs ?? (ctx.proc ? 0 : 200),
       jobClass: ctx.jobClass,
-      key: ctx.key,
       matchSignature: ctx.matchSignature,
     })
 
@@ -327,7 +326,6 @@ async function runWithDaemonQueue(
   const request: HeavyRequest = {
     jobClass: ctx.jobClass,
     key: ctx.key,
-    maxWaitMs: Math.max(1, ctx.waitMs),
     ownerPid: process.pid,
     ownerStartTime,
     provenance: 'guarded',

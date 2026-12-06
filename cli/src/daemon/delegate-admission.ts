@@ -9,8 +9,7 @@ import { localReasonCode } from './engine.js'
 import {
   capacityWarnings,
   DEFAULT_MIN_MEMORY_MB,
-  defaultWorkerCap,
-  MEMORY_PRESSURE_LIMIT,
+  heavyConcurrencyLimit,
 } from './queue.js'
 
 const HOLDING_STATES = new Set([
@@ -29,14 +28,12 @@ function stripTrailingSlashes(value: string): string {
 
 export function estimateMachineMaxWorkers(machine: Machine): number | null {
   const facts = machine.facts
-  if (!facts || !facts.totalMemoryBytes || !facts.cpuCount) return null
-  return defaultWorkerCap(facts.totalMemoryBytes / 1024 / 1024, facts.cpuCount)
+  if (!facts?.cpuCount) return null
+  return heavyConcurrencyLimit(facts.cpuCount)
 }
 
 export type MachineCapacityEvaluation = {
   availableMb: number | null
-  unstartedMb: number
-  effectiveAvailableMb: number | null
   workers: number
   maxWorkers: number | null
   pressure: number | null
@@ -59,9 +56,6 @@ export function evaluateMachineCapacity(
   const requests = boardMachine?.requests ?? []
   const holding = requests.filter((req) => HOLDING_STATES.has(req.state))
   const waiting = requests.filter((req) => WAITING_STATES.has(req.state))
-  const unstartedMb = holding
-    .filter((req) => req.state === 'reserved' || req.state === 'starting')
-    .reduce((sum, req) => sum + (req.memoryMb ?? DEFAULT_MIN_MEMORY_MB), 0)
   const managedRunning = machine.agents.filter(
     (agent) =>
       agent.provenance === 'managed' &&
@@ -82,9 +76,6 @@ export function evaluateMachineCapacity(
     : 0
   return {
     availableMb,
-    unstartedMb,
-    effectiveAvailableMb:
-      availableMb === null ? null : Math.max(0, availableMb - unstartedMb),
     workers,
     maxWorkers,
     pressure,
@@ -105,13 +96,11 @@ export function evaluateMachineAdmission(
   const requiredMb = options.requiredMb ?? DEFAULT_MIN_MEMORY_MB
   const cap = evaluateMachineCapacity(machine, board, options.parentExecutionId)
   const numbers: LaunchAdmissionNumbers = {
-    availableMb: cap.effectiveAvailableMb,
+    availableMb: cap.availableMb,
     requiredMb,
-    reservedMb: cap.unstartedMb,
     workers: cap.workers,
     maxWorkers: cap.maxWorkers,
     pressure: cap.pressure,
-    pressureLimit: MEMORY_PRESSURE_LIMIT,
     queuedCount: cap.queuedCount,
     ...(options.parentExecutionId
       ? { orchestratorQueued: cap.orchestratorQueued }
@@ -148,27 +137,6 @@ export function evaluateMachineAdmission(
       queuePosition,
     }
   }
-  if (cap.pressure !== null && cap.pressure >= MEMORY_PRESSURE_LIMIT) {
-    return {
-      ...base,
-      decision: 'queued',
-      reasonCode: 'MEMORY_PRESSURE',
-      reason: `memory pressure ${cap.pressure}% (launches pause at ${MEMORY_PRESSURE_LIMIT}% or higher)`,
-      queuePosition,
-    }
-  }
-  if (
-    cap.effectiveAvailableMb !== null &&
-    cap.effectiveAvailableMb < requiredMb
-  ) {
-    return {
-      ...base,
-      decision: 'queued',
-      reasonCode: 'INSUFFICIENT_MEMORY',
-      reason: `${cap.effectiveAvailableMb} MB available, ${requiredMb} MB required`,
-      queuePosition,
-    }
-  }
   const warnings = capacityWarnings({
     workers: cap.workers,
     maxWorkers: cap.maxWorkers,
@@ -190,12 +158,10 @@ export function suggestMachinesWithRoom(
   options: {
     excludeMachineId?: string | null
     excludeMachineLabel?: string | null
-    requiredMb?: number
     parentExecutionId?: string | null
   } = {}
 ): SuggestedMachine[] {
   if (!fleet) return []
-  const requiredMb = options.requiredMb ?? DEFAULT_MIN_MEMORY_MB
   const candidates: SuggestedMachine[] = []
   for (const machine of fleet.machines) {
     if (!machine.online || machine.draining) continue
@@ -211,16 +177,10 @@ export function suggestMachinesWithRoom(
       board,
       options.parentExecutionId
     )
-    if (cap.pressure !== null && cap.pressure >= MEMORY_PRESSURE_LIMIT) continue
-    if (
-      cap.effectiveAvailableMb === null ||
-      cap.effectiveAvailableMb < requiredMb
-    )
-      continue
     candidates.push({
       machineId: machine.id,
       label: machine.label,
-      availableMb: cap.effectiveAvailableMb,
+      availableMb: cap.availableMb,
       workers: cap.workers,
       maxWorkers: cap.maxWorkers,
       pressure: cap.pressure,
@@ -228,8 +188,8 @@ export function suggestMachinesWithRoom(
   }
   return candidates.sort(
     (a, b) =>
-      (b.availableMb ?? -1) - (a.availableMb ?? -1) ||
       a.workers - b.workers ||
+      (b.availableMb ?? -1) - (a.availableMb ?? -1) ||
       a.label.localeCompare(b.label)
   )
 }
@@ -382,9 +342,8 @@ export async function resolveDelegateTargetMachine(input: {
           const bAdmit = b.admission.decision === 'admitted' ? 0 : 1
           if (aAdmit !== bAdmit) return aAdmit - bAdmit
           return (
-            (b.cap.effectiveAvailableMb ?? -1) -
-              (a.cap.effectiveAvailableMb ?? -1) ||
             a.cap.workers - b.cap.workers ||
+            (b.cap.availableMb ?? -1) - (a.cap.availableMb ?? -1) ||
             a.machine.label.localeCompare(b.machine.label)
           )
         })
@@ -416,7 +375,7 @@ export async function resolveDelegateTargetMachine(input: {
 }
 
 const KNOWN_REASON_PREFIX =
-  /^(INSUFFICIENT_MEMORY|MEMORY_PRESSURE|MACHINE_AT_CAPACITY|FAIR_SHARE|DEPENDENCY_PENDING|ISSUE_CLAIMED|SCOPE_CONFLICT|OPERATION_LOCK_HELD|ACCOUNT_AUTH_REQUIRED|MACHINE_OFFLINE|MACHINE_DRAINING):\s*(.+)$/
+  /^(MACHINE_AT_CAPACITY|FAIR_SHARE|DEPENDENCY_PENDING|ISSUE_CLAIMED|SCOPE_CONFLICT|OPERATION_LOCK_HELD|ACCOUNT_AUTH_REQUIRED|MACHINE_OFFLINE|MACHINE_DRAINING):\s*(.+)$/
 
 export function normalizeQueuedAdmission(input: {
   admission?: LaunchAdmission
@@ -471,23 +430,6 @@ export function formatAdmissionHold(admission: LaunchAdmission): string {
   const numbers = admission.numbers
   const extraParts: string[] = []
   if (
-    code === 'INSUFFICIENT_MEMORY' &&
-    numbers?.availableMb != null &&
-    numbers?.requiredMb != null &&
-    !detail.includes('MB')
-  ) {
-    extraParts.push(
-      `${numbers.availableMb} MB available, ${numbers.requiredMb} MB required`
-    )
-  } else if (
-    code === 'MEMORY_PRESSURE' &&
-    numbers?.pressure != null &&
-    !detail.includes('%')
-  ) {
-    extraParts.push(
-      `memory pressure ${numbers.pressure}% (launches pause at ${numbers.pressureLimit ?? MEMORY_PRESSURE_LIMIT}% or higher)`
-    )
-  } else if (
     code === 'MACHINE_AT_CAPACITY' &&
     numbers?.workers != null &&
     numbers?.maxWorkers != null &&

@@ -1433,14 +1433,14 @@ describe('PROJ-244: eight76 wait return conditions', () => {
                 phase: poll === 1 ? 'queued' : 'running',
                 managed: true,
                 queuedReason:
-                  poll === 1 ? '400 MB available, 1500 MB required' : null,
+                  poll === 1 ? '2 workers running (limit 2)' : null,
                 admission:
                   poll === 1
                     ? {
                         machineLabel: 'hz-main',
                         decision: 'queued',
-                        reasonCode: 'INSUFFICIENT_MEMORY',
-                        reason: '400 MB available, 1500 MB required',
+                        reasonCode: 'MACHINE_AT_CAPACITY',
+                        reason: '2 workers running (limit 2)',
                         queuePosition: 1,
                         numbers: { availableMb: 400, requiredMb: 1500 },
                       }
@@ -1469,8 +1469,8 @@ describe('PROJ-244: eight76 wait return conditions', () => {
     const initialAdmission = {
       machineLabel: 'hz-main',
       decision: 'queued' as const,
-      reasonCode: 'INSUFFICIENT_MEMORY',
-      reason: '400 MB available, 1500 MB required',
+      reasonCode: 'MACHINE_AT_CAPACITY',
+      reason: '2 workers running (limit 2)',
       queuePosition: 1,
       numbers: { availableMb: 400, requiredMb: 1500 },
     }
@@ -1495,7 +1495,7 @@ describe('PROJ-244: eight76 wait return conditions', () => {
                 executionId: 'agex_wait_timeout',
                 phase: 'queued',
                 managed: true,
-                queuedReason: '400 MB available, 1500 MB required',
+                queuedReason: '2 workers running (limit 2)',
                 admission: initialAdmission,
               },
             ],
@@ -1520,7 +1520,7 @@ describe('PROJ-244: eight76 wait return conditions', () => {
       timedOut: true,
       admission: {
         decision: 'queued',
-        reasonCode: 'INSUFFICIENT_MEMORY',
+        reasonCode: 'MACHINE_AT_CAPACITY',
         numbers: { availableMb: 400, requiredMb: 1500 },
       },
     })

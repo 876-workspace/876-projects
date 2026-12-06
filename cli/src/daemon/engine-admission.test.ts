@@ -201,27 +201,23 @@ describe('launch admission', () => {
     )
   })
 
-  it('queues a new worker while the machine is under memory pressure and starts it once pressure eases (PROJ-216)', async () => {
-    let psi = 'some avg10=42.00 avg60=30.00 avg300=10.00 total=1'
-    const engine = await createEngine({ readPressure: async () => psi })
+  it('launches at zero available memory and 90% pressure, logging one warning', async () => {
+    const log = vi.fn()
+    const engine = await createEngine({
+      readMeminfo: async () => 'MemAvailable: 0 kB',
+      readPressure: async () => 'some avg10=90.00',
+      log,
+    })
     const result = await engine.launch(worker('exe_pressed'))
     expect(result).toMatchObject({
-      state: 'queued',
-      queuedReason: 'memory pressure 42% (launches pause at 20% or higher)',
+      state: 'running',
+      admission: { decision: 'admitted', numbers: { availableMb: 0, pressure: 90 } },
     })
-    psi = 'some avg10=1.00 avg60=1.00 avg300=1.00 total=1'
     await engine.admitQueued()
-    expect(engine.state.entries['exec:exe_pressed']!.phase).toBe('running')
+    expect(log.mock.calls.flat().filter((message) => message.startsWith('low memory:'))).toEqual([
+      'low memory: 0 MB free; the kernel may end a worker',
+    ])
     await engine.cancel('exe_pressed')
-  })
-
-  it('queues a new worker when available memory is below its minimum (PROJ-216)', async () => {
-    const engine = await createEngine({
-      readMeminfo: async () => 'MemAvailable: 512000 kB',
-    })
-    const result = await engine.launch(worker('exe_short'))
-    expect(result.state).toBe('queued')
-    expect(result.queuedReason).toMatch(/^500 MB available, \d+ MB required$/)
   })
 
   it('holds a launch that waits for an Execution this daemon never saw', async () => {
@@ -613,57 +609,59 @@ describe('launch admission', () => {
     await engine.cancel('exe_fast')
   })
 
-  it('returns structured admission numbers on queued launches and previews without mutating state (PROJ-247, PROJ-255)', async () => {
+  it('returns capacity warnings and numbers on launches and read-only previews', async () => {
     const engine = await createEngine({
+      maxWorkers: 1,
       readMeminfo: async () => 'MemAvailable: 512000 kB',
     })
+    await engine.launch(worker('exe_holder'))
+    const queued = await engine.launch(
+      worker('exe_waiting', { after: ['exe_holder'] })
+    )
+    expect(queued).toMatchObject({
+      state: 'queued',
+      admission: { reasonCode: 'DEPENDENCY_PENDING', queuePosition: 1 },
+    })
+    const capacityWarning = {
+      code: 'MACHINE_AT_CAPACITY',
+      message: '1 workers running, this machine allows 1; launching anyway.',
+    }
+    const warnings = [
+      expect.objectContaining({ code: 'FAIR_SHARE' }),
+      capacityWarning,
+    ]
     const preview = await engine.previewAdmission({
       parentExecutionId: 'exe_parent',
     })
     expect(preview).toMatchObject({
-      decision: 'queued',
-      reasonCode: 'INSUFFICIENT_MEMORY',
-      queuePosition: 1,
+      decision: 'admitted',
+      reasonCode: null,
       numbers: {
         availableMb: 500,
         requiredMb: expect.any(Number),
-      },
-    })
-    // Preview must never create an entry or spawn a worker.
-    expect(Object.keys(engine.state.entries)).toEqual([])
-
-    const queued = await engine.launch(worker('exe_short_struct'))
-    expect(queued.state).toBe('queued')
-    expect(queued.admission).toMatchObject({
-      decision: 'queued',
-      reasonCode: 'INSUFFICIENT_MEMORY',
-      queuePosition: 1,
-      numbers: {
-        availableMb: 500,
-        requiredMb: expect.any(Number),
-        queuedCount: 1,
-      },
-    })
-    expect(
-      engine
-        .processes()
-        .find((child) => child.executionId === 'exe_short_struct')?.admission
-    ).toMatchObject({
-      decision: 'queued',
-      reasonCode: 'INSUFFICIENT_MEMORY',
-    })
-
-    // A parent that already has a queued launch is held for memory, never for fair share.
-    const fairSharePreview = await engine.previewAdmission({
-      parentExecutionId: 'exe_parent',
-    })
-    expect(fairSharePreview).toMatchObject({
-      decision: 'queued',
-      reasonCode: 'INSUFFICIENT_MEMORY',
-      numbers: {
+        workers: 1,
+        maxWorkers: 1,
         orchestratorQueued: 1,
       },
+      warnings,
     })
-    expect(Object.keys(engine.state.entries)).toEqual(['exec:exe_short_struct'])
+    // Preview must never create an entry or spawn a worker.
+    expect(Object.keys(engine.state.entries)).toEqual([
+      'exec:exe_holder',
+      'exec:exe_waiting',
+    ])
+
+    const launched = await engine.launch(worker('exe_next'))
+    expect(launched).toMatchObject({
+      state: 'running',
+      admission: {
+        decision: 'admitted',
+        numbers: { availableMb: 500, workers: 1, maxWorkers: 1 },
+        warnings,
+      },
+    })
+    await engine.cancel('exe_next')
+    await engine.cancel('exe_waiting')
+    await engine.cancel('exe_holder')
   })
 })

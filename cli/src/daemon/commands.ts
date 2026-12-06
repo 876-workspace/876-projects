@@ -45,7 +45,7 @@ import {
   readInstalledTools,
 } from './tools-status.js'
 import { readLock, type LockRecord } from './lock.js'
-import { defaultWorkerCap, defaultWorkerMemoryMaxMb } from './queue.js'
+import { heavyConcurrencyLimit, defaultWorkerMemoryMaxMb } from './queue.js'
 import { guardScriptBeside } from './guard-bin.js'
 import {
   execRunner,
@@ -147,7 +147,7 @@ export async function commandDaemon(
         version,
         commit,
         workerScopes: true,
-        maxWorkers: defaultWorkerCap(totalmem() / 1024 / 1024, cpus().length),
+        maxWorkers: heavyConcurrencyLimit(cpus().length),
         workerMemoryMaxMb: defaultWorkerMemoryMaxMb(totalmem() / 1024 / 1024),
         ...(guardScript ? { guardScript } : {}),
       })

@@ -13,7 +13,6 @@ import {
   isT3ServeProcess,
   liveProcessGroup,
   observe,
-  observedExternalMemoryMb,
   observedSignature,
   ProcessObserver,
   protectedReason,
@@ -860,12 +859,5 @@ describe('external processes and MCP servers (PROJ-256)', () => {
     ])
     expect(processes[0]!.startedAt).toBe(1_700_000_000 - 300)
 
-    // External memory excludes managed worker (agex_managed / pid 200) and sums all external + MCP trees: 430 + 150 + 90 + 170 = 840 MB.
-    expect(
-      observedExternalMemoryMb(processes, {
-        executionIds: new Set(['agex_managed']),
-        pids: new Set([200]),
-      })
-    ).toBe(840)
   })
 })

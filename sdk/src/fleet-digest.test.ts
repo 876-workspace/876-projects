@@ -207,7 +207,7 @@ describe('fleet digest cursor', () => {
     expect(answer.changed).toBe(true)
     expect(answer.full).toBe(false)
     expect(answer.text.split('\n')).toHaveLength(1)
-    expect(answer.text).toContain('claude exhausted')
+    expect(answer.text).toContain('p (claude) exhausted')
   })
 
   it('names a claim that ended', () => {
@@ -343,15 +343,15 @@ describe('placement line', () => {
       }),
       request({
         key: 'b',
-        reasonCode: 'MEMORY_PRESSURE',
-        reasonDetail: '1.1 GB free',
+        reasonCode: 'MACHINE_AT_CAPACITY',
+        reasonDetail: '2 workers running (limit 2)',
       }),
     ])
     expect(placementLine(b, 'a')).toBe(
       'Placed on hz-main (running): most free memory.'
     )
     expect(placementLine(b, 'b')).toBe(
-      'Waiting on hz-main: MEMORY_PRESSURE (1.1 GB free).'
+      'Waiting on hz-main: MACHINE_AT_CAPACITY (2 workers running (limit 2)).'
     )
     expect(placementLine(b, 'zzz', 'waits for 2 workers')).toBe(
       'Waiting: waits for 2 workers.'

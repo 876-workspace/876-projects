@@ -101,11 +101,9 @@ export type SuggestedMachine = {
 export type LaunchAdmissionNumbers = {
   availableMb?: number | null
   requiredMb?: number | null
-  reservedMb?: number | null
   workers?: number | null
   maxWorkers?: number | null
   pressure?: number | null
-  pressureLimit?: number
   queuedCount?: number | null
   orchestratorQueued?: number | null
 }
@@ -262,7 +260,6 @@ export type HeavyVerifyResult = {
 export type HeavyRequest = {
   jobClass: HeavyClass
   key: string
-  maxWaitMs: number
   ownerPid: number
   ownerStartTime: string
   executionId?: string
@@ -291,9 +288,6 @@ export type HeavyStatus = {
 }
 export type HeavyCheckParams = {
   jobClass?: HeavyClass
-  key?: string
-  costMb?: number
-  repository?: string
 }
 export type HeavyCheckAdmittedJob = {
   id: string
@@ -342,7 +336,6 @@ export type HeavyCheckResult = {
   concurrencyCap: number
   memAvailableMb: number
   totalMemoryMb: number
-  reserveMb: number
   memoryPressure: number
   admitted: HeavyCheckAdmittedJob[]
   queued: HeavyCheckQueuedJob[]

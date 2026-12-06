@@ -3,8 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   availableMemoryMb,
   capacityWarnings,
-  decideAdmission,
-  defaultWorkerCap,
+  heavyConcurrencyLimit,
   defaultWorkerMemoryMaxMb,
   memoryPressure,
 } from './queue.js'
@@ -18,80 +17,25 @@ describe('admission', () => {
     ).toBe(2048)
   })
 
-  it('queues while memory is short and admits when it recovers', () => {
-    const base = { minMemoryMb: 1500, after: [], isTerminal: () => true }
-    expect(decideAdmission({ ...base, availableMb: 1000 })).toEqual({
-      admit: false,
-      reason: '1000 MB available, 1500 MB required',
-    })
-    expect(decideAdmission({ ...base, availableMb: 1600 })).toEqual({
-      admit: true,
-    })
-  })
-
-  it('waits for dependencies to finish first', () => {
-    const decision = decideAdmission({
-      minMemoryMb: 100,
-      availableMb: 5000,
-      after: ['agex_a', 'agex_b'],
-      isTerminal: (id) => id === 'agex_a',
-    })
-    expect(decision).toEqual({ admit: false, reason: 'waiting for agex_b' })
-  })
-
-  it('admits at the machine limit and warns instead of holding', () => {
-    const base = {
-      minMemoryMb: 100,
-      availableMb: 5000,
-      after: [],
-      isTerminal: () => true,
-    }
-    expect(decideAdmission(base)).toEqual({ admit: true })
-    expect(
-      capacityWarnings({ workers: 2, maxWorkers: 2, orchestratorQueued: 0 })
-    ).toEqual([
+  it('warns at the worker limit and for fair share', () => {
+    const base = { workers: 2, maxWorkers: 2, orchestratorQueued: 0 }
+    expect(capacityWarnings(base)).toEqual([
       {
         code: 'MACHINE_AT_CAPACITY',
         message: '2 workers running, this machine allows 2; launching anyway.',
       },
     ])
+    expect(capacityWarnings({ ...base, workers: 1 })).toEqual([])
+    expect(capacityWarnings({ ...base, workers: null })).toEqual([])
+    expect(capacityWarnings({ ...base, maxWorkers: null })).toEqual([])
     expect(
-      capacityWarnings({ workers: 1, maxWorkers: 2, orchestratorQueued: 0 })
-    ).toEqual([])
-    expect(
-      capacityWarnings({ workers: 0, maxWorkers: 2, orchestratorQueued: 2 })
+      capacityWarnings({ ...base, workers: 0, orchestratorQueued: 2 })
     ).toEqual([
       expect.objectContaining({
         code: 'FAIR_SHARE',
         message: expect.stringContaining('already has 2 queued requests'),
       }),
     ])
-  })
-
-  it('counts memory promised to workers that just started', () => {
-    expect(
-      decideAdmission({
-        minMemoryMb: 1500,
-        availableMb: 2000,
-        reservedMb: 1500,
-        after: [],
-        isTerminal: () => true,
-      })
-    ).toEqual({ admit: false, reason: '500 MB available, 1500 MB required' })
-  })
-
-  it('queues new workers under memory pressure even when MemAvailable looks fine (PROJ-216)', () => {
-    const base = {
-      minMemoryMb: 1500,
-      availableMb: 5000,
-      after: [],
-      isTerminal: () => true,
-    }
-    expect(decideAdmission({ ...base, pressure: 35.5 })).toEqual({
-      admit: false,
-      reason: 'memory pressure 35.5% (launches pause at 20% or higher)',
-    })
-    expect(decideAdmission({ ...base, pressure: 4 })).toEqual({ admit: true })
   })
 
   it('reads memory pressure from PSI, and 0 where there is none', async () => {
@@ -115,9 +59,9 @@ describe('admission', () => {
     expect(defaultWorkerMemoryMaxMb(3000)).toBe(2048)
   })
 
-  it('sizes the default limit from cores and memory', () => {
-    expect(defaultWorkerCap(16_384, 8)).toBe(4)
-    expect(defaultWorkerCap(8192, 16)).toBe(3)
-    expect(defaultWorkerCap(1024, 1)).toBe(1)
+  it('sizes the default limit from cores', () => {
+    expect(heavyConcurrencyLimit(8)).toBe(4)
+    expect(heavyConcurrencyLimit(16)).toBe(8)
+    expect(heavyConcurrencyLimit(1)).toBe(1)
   })
 })

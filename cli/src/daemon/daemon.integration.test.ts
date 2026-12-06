@@ -292,18 +292,21 @@ describe('daemon', () => {
     })
   })
 
-  it('keeps a launch queued while memory is short, then starts it', async () => {
+  it('starts a launch and logs a warning while memory is short', async () => {
     meminfo = 'MemAvailable: 102400 kB'
     const { client } = await start()
-    const queued = await client.call('launch', {
+    const launched = await client.call('launch', {
       executionId: 'agex_mem',
       command: ['sleep', '30'],
       env: {},
       cwd: repo,
     })
-    expect(queued.state).toBe('queued')
-    meminfo = 'MemAvailable: 8388608 kB'
-    await until(() => updates('starting').length > 0)
+    expect(launched.state).toBe('running')
+    await until(async () =>
+      (await readFile(daemonPaths(home, env()).log, 'utf8')).includes(
+        'low memory: 100 MB free; the kernel may end a worker'
+      )
+    )
   })
 
   it('queues a launch until its dependency has finished', async () => {
@@ -411,23 +414,29 @@ describe('daemon', () => {
   })
 
   it('keeps a queued launch across a daemon restart and starts it', async () => {
-    meminfo = 'MemAvailable: 102400 kB'
     const first = await start({ maxWorkers: 1 })
+    await first.client.call('launch', {
+      executionId: 'agex_dependency',
+      command: ['sleep', '30'],
+      env: {},
+      cwd: repo,
+    })
     const queued = await first.client.call('launch', {
       executionId: 'agex_persist',
       briefId: 'impbrf_persist',
       command: [process.execPath, '-e', 'console.log(process.env.PROJECTS_BRIEF_ID)'],
       env: { PROJECTS_BRIEF_ID: 'impbrf_persist' },
       cwd: repo,
+      after: ['agex_dependency'],
     })
     expect(queued.state).toBe('queued')
     await first.daemon.stop()
     daemons = []
-    meminfo = 'MemAvailable: 8388608 kB'
-    await start({
+    const restarted = await start({
       maxWorkers: 1,
       timing: { ...TIMING, admissionMs: ADMISSION_RECHECK_MS },
     })
+    await restarted.client.call('cancel', { executionId: 'agex_dependency' })
     await until(() =>
       api.delivered.some(
         (op) =>

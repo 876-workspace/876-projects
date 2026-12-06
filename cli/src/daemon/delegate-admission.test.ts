@@ -27,23 +27,17 @@ describe('machine admission', () => {
     ).toMatchObject({ decision: 'rejected' })
   })
 
-  it('holds for memory pressure and for too little memory', () => {
-    expect(
-      evaluateMachineAdmission(
-        machine({
-          snapshot: { availableMemoryBytes: 4 * 1024 ** 3, memoryPressure: 40 },
-        }),
-        null
-      )
-    ).toMatchObject({ decision: 'queued', reasonCode: 'MEMORY_PRESSURE' })
-    expect(
-      evaluateMachineAdmission(
-        machine({
-          snapshot: { availableMemoryBytes: 10 * 1024 ** 2, memoryPressure: 1 },
-        }),
-        null
-      )
-    ).toMatchObject({ decision: 'queued', reasonCode: 'INSUFFICIENT_MEMORY' })
+  it('admits with zero available memory and 90% pressure', () => {
+    const lowMemory = machine({
+      snapshot: { availableMemoryBytes: 0, memoryPressure: 90 },
+    })
+    expect(evaluateMachineAdmission(lowMemory, null)).toMatchObject({
+      decision: 'admitted',
+      reasonCode: null,
+      numbers: { availableMb: 0, pressure: 90 },
+    })
+    expect(evaluateMachineAdmission(lowMemory, null, { after: ['exe_first'] }))
+      .toMatchObject({ decision: 'queued', reasonCode: 'DEPENDENCY_PENDING' })
   })
 
   it('admits a second launch of an orchestrator with a FAIR_SHARE warning', () => {
@@ -56,14 +50,18 @@ describe('machine admission', () => {
     expect(result.warnings?.map((w) => w.code)).toEqual(['FAIR_SHARE'])
   })
 
-  it('admits at the slot limit with a MACHINE_AT_CAPACITY warning', () => {
-    const running = Array.from({ length: 64 }, (_, i) => ({
+  it('admits at the worker limit with a capacity warning', () => {
+    const running = Array.from({ length: 2 }, (_, i) => ({
       id: `r${i}`,
       state: 'running',
       orchestratorId: 'other',
     }))
     const result = evaluateMachineAdmission(machine(), board(running))
-    expect(result).toMatchObject({ decision: 'admitted' })
-    expect(result.warnings?.map((w) => w.code)).toEqual(['MACHINE_AT_CAPACITY'])
+    expect(result).toMatchObject({
+      decision: 'admitted',
+      reasonCode: null,
+      numbers: { workers: 2, maxWorkers: 2 },
+      warnings: [expect.objectContaining({ code: 'MACHINE_AT_CAPACITY' })],
+    })
   })
 })

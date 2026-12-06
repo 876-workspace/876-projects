@@ -68,7 +68,7 @@ const FLEET_TILES = [
     sizes: ['wide'],
     defaultSize: 'wide',
     zone: 'grid',
-    metrics: ['fleet-wait-minutes', 'fleet-refused-runs'],
+    metrics: ['fleet-wait-minutes'],
   }),
   defineTile({
     key: 'fleet-machines-ranked',
@@ -283,13 +283,13 @@ export function FleetPage({
   }, [machineEntries, fleet.accounts])
 
   const dashboardMetrics = useMemo(() => {
-    const byDate = new Map<string, { waitSeconds: number; refused: number }>()
+    const byDate = new Map<string, number>()
     for (const entry of filteredEntries) {
       for (const day of entry.machine.heavyStats?.daily ?? []) {
-        const existing = byDate.get(day.date) ?? { waitSeconds: 0, refused: 0 }
-        existing.waitSeconds += Math.round(day.waitMinutes * 60)
-        existing.refused += day.exit75Count
-        byDate.set(day.date, existing)
+        byDate.set(
+          day.date,
+          (byDate.get(day.date) ?? 0) + Math.round(day.waitMinutes * 60)
+        )
       }
     }
     const sortedDates = [...byDate.entries()].sort(([a], [b]) =>
@@ -299,25 +299,13 @@ export function FleetPage({
       key: 'fleet-wait-minutes',
       unit: 'duration',
       granularity: 'day',
-      buckets: sortedDates.flatMap(([date, entry]) => {
+      buckets: sortedDates.flatMap(([date, waitSeconds]) => {
         const start = parseCalendarDateSeconds(date)
         return start === null
           ? []
-          : [{ start, end: start + 86_400, value: entry.waitSeconds }]
+          : [{ start, end: start + 86_400, value: waitSeconds }]
       }),
     })
-    const refusedTrend = buildTrendMetric({
-      key: 'fleet-refused-runs',
-      unit: 'count',
-      granularity: 'day',
-      buckets: sortedDates.flatMap(([date, entry]) => {
-        const start = parseCalendarDateSeconds(date)
-        return start === null
-          ? []
-          : [{ start, end: start + 86_400, value: entry.refused }]
-      }),
-    })
-
     const hasBoardWorkers = filteredEntries.some((e) => e.load.running > 0)
     const workersMetric = buildCountRankedMetric(
       'fleet-workers',
@@ -352,7 +340,6 @@ export function FleetPage({
 
     return {
       waitTrend,
-      refusedTrend,
       hasBoardWorkers,
       workersMetric,
       memoryMetric,
@@ -463,13 +450,6 @@ export function FleetPage({
                         key: 'wait',
                         label: 'Wait time',
                         result: dashboardMetrics.waitTrend,
-                        emptyMessage:
-                          'No daily heavy-work wait history reported yet.',
-                      },
-                      {
-                        key: 'refused',
-                        label: 'Refused runs',
-                        result: dashboardMetrics.refusedTrend,
                         emptyMessage:
                           'No daily heavy-work wait history reported yet.',
                       },

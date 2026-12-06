@@ -426,7 +426,7 @@ const ADMISSION_POLICY_DEFINITION: readonly {
   {
     step: 1,
     title: 'Fair share',
-    detail: 'One queued request per orchestrator per machine, oldest first',
+    detail: 'Warns when the orchestrator already has a queued request on this machine',
     reasonCodes: ['FAIR_SHARE'],
   },
   {
@@ -444,18 +444,8 @@ const ADMISSION_POLICY_DEFINITION: readonly {
   {
     step: 3,
     title: 'Machine capacity',
-    detail: 'Online machine, free worker slot and PSI memory pressure under 20%',
-    reasonCodes: [
-      'MACHINE_OFFLINE',
-      'MACHINE_AT_CAPACITY',
-      'MEMORY_PRESSURE',
-    ],
-  },
-  {
-    step: 4,
-    title: 'Memory fit & aging',
-    detail: 'Fits free memory; requests waiting 10m+ reserve room so they do not starve',
-    reasonCodes: ['INSUFFICIENT_MEMORY'],
+    detail: 'Online machine with a free worker slot',
+    reasonCodes: ['MACHINE_OFFLINE', 'MACHINE_AT_CAPACITY'],
   },
 ]
 

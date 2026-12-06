@@ -80,12 +80,12 @@ async function startDaemon(
   return createDaemonClient(daemonPaths(home, daemonEnv()).socket)
 }
 
-/** Fake capacity: 4 GB machine with room for one typecheck, plenty of cores. */
+/** Two cores give the machine one heavy-job slot. */
 const ONE_TYPECHECK = async () => ({
   availableMb: 4000,
   totalMb: 4096,
   pressure: 0,
-  cores: 8,
+  cores: 2,
 })
 
 /** A virtual clock: sleeping advances time instead of waiting. */
@@ -118,7 +118,6 @@ async function holdSlot(client: DaemonClient, key: string) {
   const admitted = await client.call('heavy.enqueue', {
     jobClass: 'check',
     key,
-    maxWaitMs: 60_000,
     ownerPid: process.pid,
     ownerStartTime,
     executionId: 'exec_orchestrator',

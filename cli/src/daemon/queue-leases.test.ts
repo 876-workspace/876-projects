@@ -17,7 +17,6 @@ function request(overrides: Partial<HeavyRequest> = {}): HeavyRequest {
   return {
     jobClass: 'check',
     key: 'projects:check',
-    maxWaitMs: 60_000,
     ownerPid: 100,
     ownerStartTime: '12345',
     executionId: 'exec_worker',
@@ -154,17 +153,13 @@ describe('heavy leases', () => {
     await queue.stop()
   })
 
-  it('derives the concurrency limit from memory and the measured cost', () => {
-    const machine = { cores: 8, totalMb: 8192 }
-    // 8192 MB less the 1536 MB reserve holds two 3000 MB jobs, not four.
-    expect(heavyConcurrencyLimit(machine, 3000)).toBe(2)
-    expect(heavyConcurrencyLimit(machine, 500)).toBe(4)
-    expect(heavyConcurrencyLimit({ cores: 2, totalMb: 3000 }, 5000)).toBe(1)
-    const cap: Capacity = { availableMb: 6000, totalMb: 8192, cores: 8, pressure: 0 }
-    expect(decideHeavyAdmission(cap, 3000, 1).admit).toBe(true)
-    expect(decideHeavyAdmission(cap, 3000, 2)).toMatchObject({
+  it('allows half the cores, with at least one heavy slot', () => {
+    expect(heavyConcurrencyLimit(8)).toBe(4)
+    expect(heavyConcurrencyLimit(1)).toBe(1)
+    expect(decideHeavyAdmission(8, 3).admit).toBe(true)
+    expect(decideHeavyAdmission(8, 4)).toMatchObject({
       admit: false,
-      reason: expect.stringContaining('limit 2'),
+      reason: expect.stringContaining('limit 4'),
     })
   })
 

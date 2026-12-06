@@ -9,7 +9,7 @@ import {
   stat,
   writeFile,
 } from 'node:fs/promises'
-import { uptime } from 'node:os'
+import { totalmem, uptime } from 'node:os'
 import { dirname, join } from 'node:path'
 
 import type {
@@ -44,13 +44,9 @@ import {
 import {
   ADMISSION_RECHECK_MS,
   availableMemoryMb,
-  DEFAULT_HEAVY_IDLE_FLOOR_MB,
   DEFAULT_MIN_MEMORY_MB,
   capacityWarnings,
-  decideAdmission,
-  MEMORY_PRESSURE_LIMIT,
   memoryPressure,
-  NEW_WORKER_RESERVE_MS,
 } from './queue.js'
 import type { BriefScope, DaemonApi } from './api.js'
 import {
@@ -295,12 +291,6 @@ export type EngineOptions = {
   readMeminfo?: () => Promise<string>
   /** Reads /proc/pressure/memory; tests inject it. */
   readPressure?: () => Promise<string>
-  /** Memory (MB) currently held by observed external AI/MCP processes not managed by this daemon. */
-  observedExternalMemoryMb?: (managed: {
-    executionIds: ReadonlySet<string>
-    pids: ReadonlySet<number>
-  }) => Promise<number> | number
-  heavyIdleFloorMb?: () => Promise<number>
   /** The shared execution board: the server claims capacity before this machine's own checks. */
   admission?: ServerAdmission
   /** Most memory one worker's scope may use (systemd MemoryMax); unset leaves it uncapped. */
@@ -398,15 +388,10 @@ export type AdmissionWaitResult = {
 /** Maps the machine's own refusal text to the board's reason code. */
 export function localReasonCode(
   reason: string
-):
-  | 'MEMORY_PRESSURE'
-  | 'MACHINE_AT_CAPACITY'
-  | 'INSUFFICIENT_MEMORY'
-  | 'DEPENDENCY_PENDING' {
+): 'MACHINE_AT_CAPACITY' | 'DEPENDENCY_PENDING' | null {
   if (reason.startsWith('waiting for')) return 'DEPENDENCY_PENDING'
-  if (reason.startsWith('memory pressure')) return 'MEMORY_PRESSURE'
   if (/workers? running/.test(reason)) return 'MACHINE_AT_CAPACITY'
-  return 'INSUFFICIENT_MEMORY'
+  return null
 }
 
 type DepLookup =
@@ -570,7 +555,7 @@ export class Engine {
   private readonly depInFlight = new Map<string, Promise<DepLookup>>()
   /** When an unreadable remote dependency first failed to read, keyed by `entryId\0depId`. */
   private readonly depUnreadableSince = new Map<string, number>()
-  /** Queued entries currently inside their spawn critical section (reserves worker slots synchronously). */
+  /** Queued entries currently inside their spawn critical section. */
   private readonly spawning = new Set<string>()
   /** Queued entries currently being evaluated by `admitEntry`. */
   private readonly admittingEntries = new Set<string>()
@@ -2000,7 +1985,7 @@ export class Engine {
     }
   }
 
-  /** The admitted snapshot of a worker that just started, with fair-share and slot warnings. */
+  /** The admitted snapshot of a worker that just started, with any capacity warnings. */
   private async admittedWithWarnings(entry: Entry): Promise<LaunchAdmission> {
     try {
       const [availableMb, deadWorkers, pressure] = await Promise.all([
@@ -2009,7 +1994,7 @@ export class Engine {
         memoryPressure(this.options.readPressure),
       ])
       // The new worker is not one of the others the slot limit counts.
-      const { numbers } = this.buildCapacityNumbers({
+      const numbers = this.buildCapacityNumbers({
         availableMb,
         requiredMb: entry.launch?.minMemoryMb ?? DEFAULT_MIN_MEMORY_MB,
         dead: new Set([...deadWorkers, entry]),
@@ -2030,31 +2015,10 @@ export class Engine {
     pressure: number
     parentExecutionId: string | null
     exceptEntryId?: string
-  }): { reservedMb: number; workers: number; numbers: LaunchAdmissionNumbers } {
-    const now = this.now()
-    const running = this.entries().filter(
-      (other) =>
-        other.managed && this.isRunningWorker(other) && !input.dead.has(other)
-    )
-    const spawning = this.reservedSpawns(input.exceptEntryId ?? '')
-    const spawningReserve = spawning.reduce(
-      (total, other) =>
-        total + (other.launch?.minMemoryMb ?? DEFAULT_MIN_MEMORY_MB),
-      0
-    )
-    const reservedMb =
-      running
-        .filter(
-          (other) =>
-            other.spawnedAt !== null &&
-            now - other.spawnedAt < NEW_WORKER_RESERVE_MS
-        )
-        .reduce(
-          (total, other) =>
-            total + (other.launch?.minMemoryMb ?? DEFAULT_MIN_MEMORY_MB),
-          0
-        ) + spawningReserve
-    const workers = this.runningWorkerCount(input.dead) + spawning.length
+  }): LaunchAdmissionNumbers {
+    const workers =
+      this.runningWorkerCount(input.dead) +
+      this.reservedSpawns(input.exceptEntryId ?? '').length
     const queuedEntries = this.entries().filter(
       (other) => other.phase === 'queued'
     )
@@ -2066,26 +2030,20 @@ export class Engine {
         ).length
       : 0
     return {
-      reservedMb,
+      availableMb: input.availableMb,
+      requiredMb: input.requiredMb,
       workers,
-      numbers: {
-        availableMb: Math.max(0, input.availableMb - reservedMb),
-        requiredMb: input.requiredMb,
-        reservedMb,
-        workers,
-        maxWorkers: this.maxWorkers ?? null,
-        pressure: input.pressure,
-        pressureLimit: MEMORY_PRESSURE_LIMIT,
-        queuedCount: queuedEntries.length,
-        ...(input.parentExecutionId ? { orchestratorQueued } : {}),
-      },
+      maxWorkers: this.maxWorkers ?? null,
+      pressure: input.pressure,
+      queuedCount: queuedEntries.length,
+      ...(input.parentExecutionId ? { orchestratorQueued } : {}),
     }
   }
 
   /**
    * Read-only admission preview for `delegate --dry-run`: evaluates draining,
-   * dependencies, fair share, memory pressure, worker slots, and available
-   * memory without creating an entry, posting to the board, or spawning.
+   * dependencies and capacity warnings without creating an entry, posting to the
+   * board, or spawning.
    */
   async previewAdmission(params: {
     parentExecutionId?: string
@@ -2093,20 +2051,14 @@ export class Engine {
     after?: string[]
   }): Promise<LaunchAdmission> {
     await this.refreshMaxWorkers()
-    const [availableMb, deadWorkers, pressure, heavyIdleFloorMb] =
-      await Promise.all([
-        availableMemoryMb(this.options.readMeminfo),
-        this.deadWorkerEntries(),
-        memoryPressure(this.options.readPressure),
-        this.options.heavyIdleFloorMb?.() ?? DEFAULT_HEAVY_IDLE_FLOOR_MB,
-      ])
-    const requiredMb = Math.max(
-      params.minMemoryMb ?? DEFAULT_MIN_MEMORY_MB,
-      heavyIdleFloorMb
-    )
-    const { reservedMb, numbers } = this.buildCapacityNumbers({
+    const [availableMb, deadWorkers, pressure] = await Promise.all([
+      availableMemoryMb(this.options.readMeminfo),
+      this.deadWorkerEntries(),
+      memoryPressure(this.options.readPressure),
+    ])
+    const numbers = this.buildCapacityNumbers({
       availableMb,
-      requiredMb,
+      requiredMb: params.minMemoryMb ?? DEFAULT_MIN_MEMORY_MB,
       dead: deadWorkers,
       pressure,
       parentExecutionId: params.parentExecutionId ?? null,
@@ -2165,23 +2117,6 @@ export class Engine {
         }
       }
     }
-    const capacity = decideAdmission({
-      minMemoryMb: requiredMb,
-      availableMb,
-      reservedMb,
-      pressure,
-      after: [],
-      isTerminal: () => true,
-    })
-    if (!capacity.admit) {
-      return {
-        ...base,
-        decision: 'queued',
-        reasonCode: localReasonCode(capacity.reason),
-        reason: capacity.reason,
-        queuePosition,
-      }
-    }
     return this.admittedSnapshot(numbers, params.parentExecutionId)
   }
 
@@ -2212,71 +2147,6 @@ export class Engine {
     return [...this.spawning]
       .map((id) => this.state.entries[id])
       .filter((entry) => entry?.phase === 'queued' && entry.id !== exceptId)
-  }
-
-  private async readObservedExternalMemoryMb(
-    dead: ReadonlySet<Entry>
-  ): Promise<number> {
-    if (!this.options.observedExternalMemoryMb) return 0
-    const executionIds = new Set<string>()
-    const pids = new Set<number>()
-    for (const entry of this.entries()) {
-      if (!entry.managed || !this.isRunningWorker(entry) || dead.has(entry))
-        continue
-      if (entry.executionId) executionIds.add(entry.executionId)
-      if (entry.pid !== null) pids.add(entry.pid)
-    }
-    try {
-      const value = await this.options.observedExternalMemoryMb({
-        executionIds,
-        pids,
-      })
-      return Number.isFinite(value) && value > 0 ? Math.round(value) : 0
-    } catch {
-      return 0
-    }
-  }
-
-  private checkCapacity(
-    entry: Entry,
-    availableMb: number,
-    dead: ReadonlySet<Entry>,
-    pressure: number,
-    heavyIdleFloorMb: number,
-    observedMb = 0
-  ) {
-    const now = this.now()
-    const running = this.entries().filter(
-      (other) =>
-        other.managed && this.isRunningWorker(other) && !dead.has(other)
-    )
-    const spawning = this.reservedSpawns(entry.id)
-    const spawningReserve = spawning.reduce(
-      (total, other) =>
-        total + (other.launch?.minMemoryMb ?? DEFAULT_MIN_MEMORY_MB),
-      0
-    )
-    return decideAdmission({
-      minMemoryMb: Math.max(entry.launch!.minMemoryMb, heavyIdleFloorMb),
-      availableMb,
-      pressure,
-      observedMb,
-      // A worker that just started has not used its memory yet.
-      reservedMb:
-        running
-          .filter(
-            (other) =>
-              other.spawnedAt !== null &&
-              now - other.spawnedAt < NEW_WORKER_RESERVE_MS
-          )
-          .reduce(
-            (total, other) =>
-              total + (other.launch?.minMemoryMb ?? DEFAULT_MIN_MEMORY_MB),
-            0
-          ) + spawningReserve,
-      after: [],
-      isTerminal: () => true,
-    })
   }
 
   private evaluateDependencies(
@@ -2370,7 +2240,6 @@ export class Engine {
       this.deadWorkerEntries(),
       memoryPressure(this.options.readPressure),
     ])
-    const observedMemoryMb = await this.readObservedExternalMemoryMb(dead)
     const live = this.entries()
       .filter(
         (entry) =>
@@ -2389,7 +2258,6 @@ export class Engine {
         maxWorkers: this.maxWorkers ?? 256,
         availableMb,
         pressure,
-        ...(observedMemoryMb > 0 ? { observedMemoryMb } : {}),
       },
       live,
     }
@@ -2531,7 +2399,7 @@ export class Engine {
     await this.options.admission?.release(
       entry.executionId,
       leaseId,
-      localReasonCode(reason),
+      localReasonCode(reason) ?? 'MACHINE_AT_CAPACITY',
       reason
     )
   }
@@ -2600,20 +2468,14 @@ export class Engine {
           return
         }
         if (verdict.kind === 'wait') {
-          const [availableMb, deadWorkers, pressure, heavyIdleFloorMb] =
-            await Promise.all([
-              availableMemoryMb(this.options.readMeminfo),
-              this.deadWorkerEntries(),
-              memoryPressure(this.options.readPressure),
-              this.options.heavyIdleFloorMb?.() ?? DEFAULT_HEAVY_IDLE_FLOOR_MB,
-            ])
-          const requiredMb = Math.max(
-            entry.launch.minMemoryMb,
-            heavyIdleFloorMb
-          )
-          const { numbers } = this.buildCapacityNumbers({
+          const [availableMb, deadWorkers, pressure] = await Promise.all([
+            availableMemoryMb(this.options.readMeminfo),
+            this.deadWorkerEntries(),
+            memoryPressure(this.options.readPressure),
+          ])
+          const numbers = this.buildCapacityNumbers({
             availableMb,
-            requiredMb,
+            requiredMb: entry.launch.minMemoryMb,
             dead: deadWorkers,
             pressure,
             parentExecutionId: entry.parentExecutionId,
@@ -2642,52 +2504,9 @@ export class Engine {
         if (verdict.kind === 'granted')
           this.serverLeases.set(entry.id, verdict.leaseId)
 
-        const [availableMb, deadWorkers, pressure, heavyIdleFloorMb] =
-          await Promise.all([
-            availableMemoryMb(this.options.readMeminfo),
-            this.deadWorkerEntries(),
-            memoryPressure(this.options.readPressure),
-            this.options.heavyIdleFloorMb?.() ?? DEFAULT_HEAVY_IDLE_FLOOR_MB,
-          ])
-        const observedMb = await this.readObservedExternalMemoryMb(deadWorkers)
+        const availableMb = await availableMemoryMb(this.options.readMeminfo)
         if (this.stopped || this.options.machine?.isDraining) return
         if (entry.phase !== 'queued' || !entry.launch) return
-
-        const capacity = this.checkCapacity(
-          entry,
-          availableMb,
-          deadWorkers,
-          pressure,
-          heavyIdleFloorMb,
-          observedMb
-        )
-        if (!capacity.admit) {
-          const requiredMb = Math.max(
-            entry.launch.minMemoryMb,
-            heavyIdleFloorMb
-          )
-          const { numbers } = this.buildCapacityNumbers({
-            availableMb,
-            requiredMb,
-            dead: deadWorkers,
-            pressure,
-            parentExecutionId: entry.parentExecutionId,
-            exceptEntryId: entry.id,
-          })
-          await this.declineGrant(entry, capacity.reason)
-          await this.setQueuedReason(entry, capacity.reason, {
-            machineId: this.options.machineId,
-            ...(this.options.machineLabel
-              ? { machineLabel: this.options.machineLabel }
-              : {}),
-            decision: 'queued',
-            reasonCode: localReasonCode(capacity.reason),
-            reason: capacity.reason,
-            queuePosition: this.queuePositionOf(entry.id),
-            numbers,
-          })
-          continue
-        }
 
         if (entry.executionId) {
           const session = await this.options
@@ -2712,8 +2531,7 @@ export class Engine {
           }
         }
 
-        // Synchronous critical gate: no await between re-checking state/capacity
-        // and reserving the spawning slot.
+        // Check state and dependencies again before recording the spawn in progress.
         if (this.stopped || this.options.machine?.isDraining) return
         if (entry.phase !== 'queued' || !entry.launch) return
         if (this.spawning.has(entry.id)) return
@@ -2729,42 +2547,12 @@ export class Engine {
           await this.setQueuedReason(entry, recheckDeps.reason)
           continue
         }
-        const recheckCap = this.checkCapacity(
-          entry,
-          availableMb,
-          deadWorkers,
-          pressure,
-          heavyIdleFloorMb
-        )
-        if (!recheckCap.admit) {
-          const requiredMb = Math.max(
-            entry.launch.minMemoryMb,
-            heavyIdleFloorMb
-          )
-          const { numbers } = this.buildCapacityNumbers({
-            availableMb,
-            requiredMb,
-            dead: deadWorkers,
-            pressure,
-            parentExecutionId: entry.parentExecutionId,
-            exceptEntryId: entry.id,
-          })
-          await this.declineGrant(entry, recheckCap.reason)
-          await this.setQueuedReason(entry, recheckCap.reason, {
-            machineId: this.options.machineId,
-            ...(this.options.machineLabel
-              ? { machineLabel: this.options.machineLabel }
-              : {}),
-            decision: 'queued',
-            reasonCode: localReasonCode(recheckCap.reason),
-            reason: recheckCap.reason,
-            queuePosition: this.queuePositionOf(entry.id),
-            numbers,
-          })
-          continue
-        }
         this.spawning.add(entry.id)
         try {
+          if (availableMb * 1024 ** 2 < totalmem() * 0.05)
+            this.options.log(
+              `low memory: ${availableMb} MB free; the kernel may end a worker`
+            )
           await this.spawn(entry)
         } finally {
           this.spawning.delete(entry.id)

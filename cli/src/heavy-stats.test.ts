@@ -107,7 +107,7 @@ describe('heavy stats CLI', () => {
     expect(text).toContain('Heavy work stats (last 7d)')
     expect(text).toContain('Keys (0):')
     expect(text).toContain('Cannot-fit keys (0):')
-    expect(text).toContain('Totals (7d): wait=0m (0m/day), exit75=0, psi>=20=0.0% (0/0)')
+    expect(text).toContain('Totals (7d): wait=0m (0m/day), psi>=20=0.0% (0/0)')
     expect(text).toContain('Candidate observed signatures (0):')
   })
 
@@ -118,7 +118,7 @@ describe('heavy stats CLI', () => {
     const costs = new Costs(costsFile, () => nowMs)
 
     await costs.record('api:test', 1536, 8192, 45_000)
-    await costs.record('web:build', 7373, 8192, 135_000)
+    await costs.record('web:build', 9216, 8192, 135_000)
     await costs.recordCandidate('observed:node:vitest', 8192)
     await costs.record('observed:cargo:test', 2048, 8192, 62_000, {
       candidateSignature: true,
@@ -126,12 +126,10 @@ describe('heavy stats CLI', () => {
 
     // Day 2026-11-10: old day (outside --since 3d when now is 2026-11-14)
     await costs.recordWaitMs(600_000)
-    await costs.recordExit75(1)
 
     // Day 2026-11-13
     nowMs = Date.parse('2026-11-13T10:00:00.000Z')
     await costs.recordWaitMs(2_160_000) // 36m
-    await costs.recordExit75(2)
     for (let index = 0; index < 15; index += 1) {
       await costs.recordPsiSample(5)
     }
@@ -155,7 +153,6 @@ describe('heavy stats CLI', () => {
 
     const code = await commandHeavyStats(env, out, ['--since', '3d'], {
       costsFile,
-      reserveMb: 1536,
       now: () => Date.parse('2026-11-14T18:00:00.000Z'),
     })
 
@@ -164,23 +161,23 @@ describe('heavy stats CLI', () => {
     const report = out.log.mock.calls[0]![0] as string
     expect(report).toContain('Heavy work stats (last 3d)')
     expect(report).toContain(
-      'web:build: p90 peak 7373 MB (7.2 GB), p90 duration 2m15s, machine 8.0 GB (1 samples)'
+      'web:build: p90 peak 9216 MB (9.0 GB), p90 duration 2m15s, machine 8.0 GB (1 samples)'
     )
     expect(report).toContain(
       'api:test: p90 peak 1536 MB (1.5 GB), p90 duration 45.0s, machine 8.0 GB (1 samples)'
     )
     expect(report).toContain(
-      'cannot-fit: web:build needs 7.2 GB; this machine has 8.0 GB'
+      'cannot-fit: web:build needs 9.0 GB; this machine has 8.0 GB'
     )
     expect(report).not.toContain('2026-11-10:')
     expect(report).toContain(
-      '2026-11-13: wait=36m, exit75=2, psi>=20=25.0% (5/20)'
+      '2026-11-13: wait=36m, psi>=20=25.0% (5/20)'
     )
     expect(report).toContain(
-      '2026-11-14: wait=5m, exit75=0, psi>=20=50.0% (1/2)'
+      '2026-11-14: wait=5m, psi>=20=50.0% (1/2)'
     )
     expect(report).toContain(
-      'Totals (3d): wait=41m (13.67m/day), exit75=2, psi>=20=27.3% (6/22)'
+      'Totals (3d): wait=41m (13.67m/day), psi>=20=27.3% (6/22)'
     )
     expect(report).toContain(
       'observed:node:vitest: observed on 8.0 GB machine (no peak recorded)'
@@ -196,7 +193,7 @@ describe('heavy stats CLI', () => {
     const defaultCostsFile = join(daemonPaths(dir, process.env).dir, 'costs.json')
     const nowMs = Date.parse('2026-11-15T01:00:00.000Z')
     const costs = new Costs(defaultCostsFile, () => nowMs)
-    await costs.record('cli:check', 3072, 4096, 120_000)
+    await costs.record('cli:check', 8192, 4096, 120_000)
 
     const out = { log: vi.fn() }
     const env = {
@@ -207,7 +204,6 @@ describe('heavy stats CLI', () => {
     }
 
     const code = await commandHeavyStats(env, out, ['--since=7d', '--json'], {
-      reserveMb: 1536,
       now: () => nowMs,
     })
 
@@ -229,7 +225,6 @@ describe('heavy stats CLI', () => {
         totals: {
           waitMs: 0,
           waitMinutes: 0,
-          exit75Count: 0,
           psiHighSamples: 0,
           psiTotalSamples: 0,
           psiHighShare: 0,

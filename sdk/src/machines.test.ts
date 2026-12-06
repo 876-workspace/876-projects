@@ -470,8 +470,8 @@ describe('machine heavy stats', () => {
         reason: 'next-build needs 3.0 GB; this machine has 3.7 GB',
       },
     ],
-    daily: [{ date: '2026-11-14', waitMinutes: 4.5, exit75Count: 2 }],
-    totals: { waitMinutes: 4.5, exit75Count: 2 },
+    daily: [{ date: '2026-11-14', waitMinutes: 4.5 }],
+    totals: { waitMinutes: 4.5 },
   }
 
   it('is accepted on heartbeats and machines and optional on both', () => {
@@ -487,20 +487,20 @@ describe('machine heavy stats', () => {
     ).toBeNull()
   })
 
-  it('rejects unknown fields, bad dates and negative counts', () => {
+  it('rejects unknown fields, bad dates and negative wait minutes', () => {
     expect(
       machineHeavyStatsSchema.safeParse({ ...stats, extra: 1 }).success
     ).toBe(false)
     expect(
       machineHeavyStatsSchema.safeParse({
         ...stats,
-        daily: [{ date: 'yesterday', waitMinutes: 1, exit75Count: 0 }],
+        daily: [{ date: 'yesterday', waitMinutes: 1 }],
       }).success
     ).toBe(false)
     expect(
       machineHeavyStatsSchema.safeParse({
         ...stats,
-        totals: { waitMinutes: 1, exit75Count: -1 },
+        totals: { waitMinutes: -1 },
       }).success
     ).toBe(false)
   })

@@ -106,8 +106,8 @@ const heavyStats = {
     },
   ],
   cannotFit: [{ key: 'next-build', reason: 'next-build needs 3.0 GB' }],
-  daily: [{ date: '2026-11-14', waitMinutes: 4.5, exit75Count: 2 }],
-  totals: { waitMinutes: 4.5, exit75Count: 2 },
+  daily: [{ date: '2026-11-14', waitMinutes: 4.5 }],
+  totals: { waitMinutes: 4.5 },
 }
 const row = {
   id: 'machine',

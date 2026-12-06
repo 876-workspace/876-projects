@@ -20,8 +20,6 @@ export type ExecutionRequestState = z.infer<typeof executionRequestStateSchema>
 /** Why a request waits. */
 export const EXECUTION_REQUEST_REASONS = [
   'MACHINE_AT_CAPACITY',
-  'MEMORY_PRESSURE',
-  'INSUFFICIENT_MEMORY',
   'DEPENDENCY_PENDING',
   'ISSUE_CLAIMED',
   'SCOPE_CONFLICT',

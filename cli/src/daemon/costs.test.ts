@@ -39,7 +39,7 @@ describe('Costs', () => {
     await loaded.load()
     expect(loaded.cost('console:typecheck', 'check')).toBe(4500)
     expect(loaded.durationMs('console:typecheck')).toBe(90_000)
-    expect(loaded.limits(768)[0]).toMatchObject({
+    expect(loaded.limits()[0]).toMatchObject({
       key: 'console:typecheck',
       requiredMb: 4500,
       requiredDurationMs: 90_000,
@@ -77,13 +77,11 @@ describe('Costs', () => {
     await costs.recordPsiSample(25)
     await costs.recordPsiSample(10)
     await costs.recordWaitMs(90_000)
-    await costs.recordExit75(2)
 
     const current = costs.stats(7)
     expect(current.totals).toMatchObject({
       waitMs: 90_000,
       waitMinutes: 1.5,
-      exit75Count: 2,
       psiHighSamples: 1,
       psiTotalSamples: 2,
       psiHighShare: 0.5,
@@ -107,19 +105,18 @@ describe('Costs', () => {
     await costs.load()
     await costs.record('vitest:cli', 1536, 3814, 90_000)
     await costs.record('vitest:cli', 1024, 3814, 60_000)
-    await costs.record('next-build', 3072, 3814, 300_000)
+    await costs.record('next-build', 4096, 3814, 300_000)
     await costs.record('observed:custom:run', 1800, 3814, 45_000, {
       candidateSignature: true,
     })
     await costs.recordWaitMs(90_000)
-    await costs.recordExit75(2)
 
-    const stats = costs.machineStats(7, 1024)
+    const stats = costs.machineStats(7)
     expect(stats).toMatchObject({
       sinceDays: 7,
       computedAt: Math.floor(now / 1000),
-      totals: { waitMinutes: 1.5, exit75Count: 2 },
-      daily: [{ date: '2026-11-14', waitMinutes: 1.5, exit75Count: 2 }],
+      totals: { waitMinutes: 1.5 },
+      daily: [{ date: '2026-11-14', waitMinutes: 1.5 }],
     })
     expect(stats.keys.map((entry) => entry.key)).toEqual([
       'next-build',

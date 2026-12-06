@@ -83,10 +83,10 @@ describe('Fleet overview', () => {
                 keys: [],
                 cannotFit: [],
                 daily: [
-                  { date: '2026-11-13', waitMinutes: 2, exit75Count: 0 },
-                  { date: '2026-11-14', waitMinutes: 5, exit75Count: 1 },
+                  { date: '2026-11-13', waitMinutes: 2 },
+                  { date: '2026-11-14', waitMinutes: 5 },
                 ],
-                totals: { waitMinutes: 7, exit75Count: 1 },
+                totals: { waitMinutes: 7 },
               },
             }),
             machine({ id: 'm2', label: 'old-box', online: false }),
@@ -401,7 +401,7 @@ describe('Queue page', () => {
     expect(screen.getByTestId('rota-now-line')).toBeInTheDocument()
     expect(screen.getByTestId('rota-capacity-bar')).toHaveTextContent('63%')
     expect(screen.getByTestId('rota-phone-list')).toHaveTextContent('hz-main')
-    expect(screen.getAllByTestId('admission-step')).toHaveLength(4)
+    expect(screen.getAllByTestId('admission-step')).toHaveLength(3)
 
     // Switch Day -> Week timeline
     fireEvent.click(screen.getByRole('button', { name: 'Week' }))

@@ -2,9 +2,7 @@ import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { daemonPaths } from '@876/projects/agent-daemon'
 
-import { Costs } from './costs.js'
 
 import {
   HEAVY_SAMPLE_MS,
@@ -13,7 +11,6 @@ import {
   isHolderAlive,
   observedKeyFromArgv,
   parseProcessStat,
-  processPrivateRssMb,
   processTreeRssMb,
   readLocalHeavyCheck,
   sanitizeHeavyKey,
@@ -344,7 +341,7 @@ describe('ProcScanner', () => {
     await writeProc(proc, {
       memTotalMb: 4096,
       memAvailableMb: 1200,
-      cores: 4,
+      cores: 2,
       pressureAvg10: 5,
       uptimeSeconds: 500,
       processes: [
@@ -392,47 +389,22 @@ describe('ProcScanner', () => {
     })
   })
 
-  it('uses jobClass default cost and learned key costs in readLocalHeavyCheck', async () => {
+  it('reports an idle machine as free at zero available memory and 90% pressure', async () => {
     const proc = await createTempDir()
-    const home = await createTempDir('eight76-home-cost-')
-    vi.stubEnv('PROJECTS_DAEMON_DIR', join(home, 'daemon'))
     await writeProc(proc, {
       memTotalMb: 8192,
-      memAvailableMb: 3536, // 2000 MB available after 1536 MB reserve
+      memAvailableMb: 0,
       cores: 4,
-      pressureAvg10: 1,
+      pressureAvg10: 90,
       processes: [],
     })
 
-    const installCheck = await readLocalHeavyCheck({
-      proc,
-      homeDir: home,
-      jobClass: 'install',
-      sampleDelayMs: 0,
+    expect(await readLocalHeavyCheck({ proc, jobClass: 'build' })).toMatchObject({
+      busy: false,
+      concurrencyCap: 2,
+      memAvailableMb: 0,
+      memoryPressure: 90,
     })
-    expect(installCheck.busy).toBe(false)
-
-    const buildCheck = await readLocalHeavyCheck({
-      proc,
-      homeDir: home,
-      jobClass: 'build',
-      key: 'projects:build',
-      sampleDelayMs: 0,
-    })
-    expect(buildCheck.busy).toBe(true)
-    expect(buildCheck.busyReason).toBe('2000 MB available, 3072 MB required')
-
-    const costs = new Costs(join(daemonPaths(home, process.env).dir, 'costs.json'))
-    await costs.record('custom:heavy-step', 4096, 8192)
-    const learnedCheck = await readLocalHeavyCheck({
-      proc,
-      homeDir: home,
-      jobClass: 'install',
-      key: 'custom:heavy-step',
-      sampleDelayMs: 0,
-    })
-    expect(learnedCheck.busy).toBe(true)
-    expect(learnedCheck.busyReason).toBe('2000 MB available, 4096 MB required')
   })
 })
 
@@ -449,25 +421,5 @@ describe('interactive sessions (PROJ-249)', () => {
     })
     const scan = await new ProcScanner({ proc, homeDir: proc }).scan()
     expect(scan.busyTrees.map((tree) => tree.pid)).toEqual([401])
-  })
-})
-
-describe('processPrivateRssMb', () => {
-  it('reads only the anonymous memory of the named process instance', async () => {
-    const proc = await mkdtemp(join(tmpdir(), 'proc-private-'))
-    await mkdir(join(proc, '42'))
-    await writeFile(
-      join(proc, '42', 'stat'),
-      `42 (node) S 1 ${Array(17).fill('0').join(' ')} 555 0 0\n`
-    )
-    await writeFile(
-      join(proc, '42', 'status'),
-      'VmRSS:\t  81920 kB\nRssAnon:\t  40960 kB\n'
-    )
-
-    expect(await processPrivateRssMb(42, '555', proc)).toBe(40)
-    expect(await processPrivateRssMb(42, '556', proc)).toBe(0)
-    expect(await processPrivateRssMb(43, '555', proc)).toBe(0)
-    await rm(proc, { recursive: true, force: true })
   })
 })

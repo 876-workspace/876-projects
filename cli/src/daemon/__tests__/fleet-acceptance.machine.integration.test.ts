@@ -273,7 +273,7 @@ describe('fleet acceptance: one machine', () => {
 
     // Queue.
     const ownerStartTime = await processStartTime(process.pid)
-    const admitted = await client.call('heavy.enqueue', { jobClass: 'check', key: 'projects:typecheck', maxWaitMs: 5000, ownerPid: process.pid, ownerStartTime: ownerStartTime! })
+    const admitted = await client.call('heavy.enqueue', { jobClass: 'check', key: 'projects:typecheck', ownerPid: process.pid, ownerStartTime: ownerStartTime! })
     expect(admitted.state).toBe('admitted')
     await client.call('heavy.finish', { id: admitted.id })
     expect((await client.call('heavy.check', {})).busy).toBe(false)
