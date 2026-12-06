@@ -353,14 +353,14 @@ describe('syncModelsDevCatalog', () => {
       executionsUpdated: 9,
     })
 
-    // Seed row adopted in place with sourceKey -> models-dev and aliases preserved
+    // Seed row adopted in place with sourceKey -> models-dev, manifest iconKey, and aliases preserved
     expect(repository.upsertModelByKey).toHaveBeenCalledWith(
       expect.objectContaining({
         id: 'aimod_seed',
         key: 'gpt-6.2-sol',
         sourceKey: 'models-dev',
         aliases: ['sol-6.2'],
-        iconKey: 'openai',
+        iconKey: 'organizations/openai',
       })
     )
     // Manual family untouched
@@ -370,5 +370,232 @@ describe('syncModelsDevCatalog', () => {
     )
     // Reconciles all observations via shared helper
     expect(reconcileAllExactObservations).toHaveBeenCalledOnce()
+  })
+
+  it('persists mapped brand icon keys on new and sync-owned rows, keeps manual icons, and leaves null when unmapped', async () => {
+    const fixture = createModelsDevFixture()
+    const payload = {
+      providers: fixture.providers,
+      models: {
+        ...fixture.models,
+        'missing-lab/test-model': {
+          ...fixture.models['anthropic/claude-sonnet-5-5']!,
+          id: 'missing-lab/test-model',
+          name: 'Missing Lab Test Model',
+        },
+      },
+    }
+
+    repository.findAllOrganizations.mockResolvedValue([
+      {
+        id: 'aiorg_manual_anthropic',
+        key: 'anthropic',
+        name: 'Anthropic (Manual)',
+        legalName: null,
+        type: 'company',
+        status: 'active',
+        websiteUrl: null,
+        documentationUrl: null,
+        description: null,
+        countryCode: null,
+        sourceKey: 'manual',
+        verificationStatus: 'verified',
+        logoKey: 'organizations/custom-anthropic',
+        lastVerifiedAt: null,
+        createdAt: NOW,
+        updatedAt: NOW,
+      },
+      {
+        id: 'aiorg_sync_google',
+        key: 'google',
+        name: 'Google',
+        legalName: null,
+        type: 'company',
+        status: 'active',
+        websiteUrl: null,
+        documentationUrl: null,
+        description: null,
+        countryCode: null,
+        sourceKey: 'models-dev',
+        verificationStatus: 'verified',
+        logoKey: null,
+        lastVerifiedAt: null,
+        createdAt: NOW,
+        updatedAt: NOW,
+      },
+    ])
+
+    repository.findAllProviders.mockResolvedValue([
+      {
+        id: 'aiprv_manual_anthropic',
+        key: 'anthropic',
+        name: 'Anthropic API (Manual)',
+        iconKey: 'providers/custom-anthropic',
+        organizationKey: 'anthropic',
+        websiteUrl: null,
+        documentationUrl: 'https://docs.anthropic.com',
+        sourceKey: 'manual',
+        createdAt: NOW,
+        updatedAt: NOW,
+      },
+      {
+        id: 'aiprv_sync_openai',
+        key: 'openai',
+        name: 'OpenAI',
+        iconKey: 'providers/stale-openai',
+        organizationKey: 'openai',
+        websiteUrl: null,
+        documentationUrl: 'https://platform.openai.com/docs',
+        sourceKey: 'models-dev',
+        createdAt: NOW,
+        updatedAt: NOW,
+      },
+    ])
+
+    repository.findAllModels.mockResolvedValue([
+      {
+        id: 'aimod_manual_opus',
+        key: 'claude-opus-5-5',
+        name: 'Curated Claude Opus 5.5',
+        providerKey: 'anthropic',
+        iconKey: 'organizations/custom-opus',
+        aliases: [],
+        familyKey: 'claude-opus',
+        description: null,
+        knowledgeCutoff: null,
+        openWeights: false,
+        lastUpdatedAt: null,
+        upstreamModelId: 'anthropic/claude-opus-5-5',
+        developerOrgKey: 'anthropic',
+        lifecycle: 'active',
+        recordClass: 'canonical',
+        verificationStatus: 'verified',
+        capabilities: {},
+        contextWindow: 1000000,
+        maxOutputTokens: 64000,
+        releasedAt: null,
+        deprecatedAt: null,
+        documentationUrl: null,
+        sourceKey: 'manual',
+        firstSeenAt: NOW,
+        lastSeenAt: NOW,
+        lastVerifiedAt: null,
+        metadata: null,
+        createdAt: NOW,
+        updatedAt: NOW,
+      },
+      {
+        id: 'aimod_sync_sonnet',
+        key: 'claude-sonnet-5-5',
+        name: 'Claude Sonnet 5.5',
+        providerKey: 'anthropic',
+        iconKey: null,
+        aliases: [],
+        familyKey: 'claude-sonnet',
+        description: null,
+        knowledgeCutoff: null,
+        openWeights: false,
+        lastUpdatedAt: null,
+        upstreamModelId: 'anthropic/claude-sonnet-5-5',
+        developerOrgKey: 'anthropic',
+        lifecycle: 'active',
+        recordClass: 'canonical',
+        verificationStatus: 'verified',
+        capabilities: {},
+        contextWindow: 1000000,
+        maxOutputTokens: 64000,
+        releasedAt: null,
+        deprecatedAt: null,
+        documentationUrl: null,
+        sourceKey: 'models-dev',
+        firstSeenAt: NOW,
+        lastSeenAt: NOW,
+        lastVerifiedAt: null,
+        metadata: null,
+        createdAt: NOW,
+        updatedAt: NOW,
+      },
+    ])
+
+    const summary = await syncModelsDevCatalog({
+      apply: true,
+      body: payload,
+    })
+
+    expect(summary.status).toBe('succeeded')
+
+    const createdOrgs = repository.createOrganizationsMany.mock
+      .calls[0]?.[0] as Array<{ key: string; logoKey: string | null }>
+    const createdProviders = repository.createProvidersMany.mock
+      .calls[0]?.[0] as Array<{ key: string; iconKey: string | null }>
+    const createdModels = repository.createModelsMany.mock
+      .calls[0]?.[0] as Array<{ key: string; iconKey: string | null }>
+
+    // New rows receive mapped icons when bundled, or null when no asset exists
+    expect(createdOrgs.find((o) => o.key === 'openai')?.logoKey).toBe(
+      'organizations/openai'
+    )
+    expect(createdOrgs.find((o) => o.key === 'missing-lab')?.logoKey).toBeNull()
+
+    expect(createdProviders.find((p) => p.key === 'google')?.iconKey).toBe(
+      'providers/google'
+    )
+    expect(
+      createdProviders.find((p) => p.key === 'missing-lab')?.iconKey
+    ).toBeNull()
+    expect(
+      createdProviders.find((p) => p.key === 'arcee-ai')?.iconKey
+    ).toBeNull()
+
+    expect(createdModels.find((m) => m.key === 'gemini-4-neon')?.iconKey).toBe(
+      'organizations/google'
+    )
+    expect(
+      createdModels.find((m) => m.key === 'test-model')?.iconKey
+    ).toBeNull()
+
+    // Sync-owned rows with null or stale icon keys are updated with mapped keys
+    expect(repository.upsertOrganizationByKey).toHaveBeenCalledWith(
+      expect.objectContaining({
+        key: 'google',
+        logoKey: 'organizations/google',
+        sourceKey: 'models-dev',
+      })
+    )
+    expect(repository.upsertProviderByKey).toHaveBeenCalledWith(
+      expect.objectContaining({
+        key: 'openai',
+        iconKey: 'providers/openai',
+        sourceKey: 'models-dev',
+      })
+    )
+    expect(repository.upsertModelByKey).toHaveBeenCalledWith(
+      expect.objectContaining({
+        key: 'claude-sonnet-5-5',
+        iconKey: 'organizations/anthropic',
+        sourceKey: 'models-dev',
+      })
+    )
+
+    // Manual rows keep their manual icon keys and sourceKey
+    expect(repository.upsertOrganizationByKey).not.toHaveBeenCalledWith(
+      expect.objectContaining({ key: 'anthropic' })
+    )
+    expect(repository.upsertProviderByKey).not.toHaveBeenCalledWith(
+      expect.objectContaining({ key: 'anthropic' })
+    )
+    const manualOpusUpdate = repository.upsertModelByKey.mock.calls
+      .map(
+        (call) =>
+          call[0] as {
+            key: string
+            iconKey: string | null
+            sourceKey: string | null
+          }
+      )
+      .find((row) => row.key === 'claude-opus-5-5')
+    expect(manualOpusUpdate).toBeDefined()
+    expect(manualOpusUpdate?.iconKey).toBe('organizations/custom-opus')
+    expect(manualOpusUpdate?.sourceKey).toBe('manual')
   })
 })

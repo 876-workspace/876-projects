@@ -118,4 +118,111 @@ describe('AI catalog source precedence (D06)', () => {
     expect(merged.data.contextWindow).toBe(1050000)
     expect(merged.data.sourceKey).toBe('models-dev')
   })
+
+  it('fills an empty brand icon key, keeps a manual icon key, and leaves null when unmapped', () => {
+    // 1. Mapped icon fills an empty row (both new and existing with null)
+    const createdOrg = mergeCatalogEntity({
+      existing: null,
+      incoming: {
+        id: 'aiorg_1',
+        key: 'anthropic',
+        logoKey: 'organizations/anthropic' as string | null,
+        sourceKey: 'models-dev',
+        createdAt: NOW,
+        updatedAt: NOW,
+      },
+      incomingSource: 'models-dev',
+    })
+    expect(createdOrg.result).toBe('created')
+    expect(createdOrg.data.logoKey).toBe('organizations/anthropic')
+
+    const filledExisting = mergeCatalogEntity({
+      existing: {
+        id: 'aiprv_1',
+        key: 'openai',
+        iconKey: null as string | null,
+        sourceKey: 'models-dev',
+        createdAt: NOW,
+        updatedAt: NOW,
+      },
+      incoming: {
+        id: 'aiprv_1',
+        key: 'openai',
+        iconKey: 'providers/openai' as string | null,
+        sourceKey: 'models-dev',
+        createdAt: NOW,
+        updatedAt: NOW + 10n,
+      },
+      existingSource: 'models-dev',
+      incomingSource: 'models-dev',
+    })
+    expect(filledExisting.result).toBe('updated')
+    expect(filledExisting.data.iconKey).toBe('providers/openai')
+
+    // 2. Manual icon is kept even when models-dev supplies a mapped icon
+    const preservedManual = mergeCatalogEntity({
+      existing: {
+        id: 'aimod_4',
+        key: 'claude-sonnet-5-5',
+        iconKey: 'organizations/custom' as string | null,
+        sourceKey: 'manual',
+        createdAt: NOW,
+        updatedAt: NOW,
+      },
+      incoming: {
+        id: 'aimod_4',
+        key: 'claude-sonnet-5-5',
+        iconKey: 'organizations/anthropic' as string | null,
+        sourceKey: 'models-dev',
+        createdAt: NOW,
+        updatedAt: NOW + 10n,
+      },
+      existingSource: 'manual',
+      incomingSource: 'models-dev',
+    })
+    expect(preservedManual.result).toBe('skipped-by-precedence')
+    expect(preservedManual.data.iconKey).toBe('organizations/custom')
+    expect(preservedManual.data.sourceKey).toBe('manual')
+
+    // Manual row with null icon receives the mapped icon while keeping sourceKey: manual
+    const filledManualNull = mergeCatalogEntity({
+      existing: {
+        id: 'aiorg_manual_empty',
+        key: 'openai',
+        logoKey: null as string | null,
+        sourceKey: 'manual',
+        createdAt: NOW,
+        updatedAt: NOW,
+      },
+      incoming: {
+        id: 'aiorg_manual_empty',
+        key: 'openai',
+        logoKey: 'organizations/openai' as string | null,
+        sourceKey: 'models-dev',
+        createdAt: NOW,
+        updatedAt: NOW + 10n,
+      },
+      existingSource: 'manual',
+      incomingSource: 'models-dev',
+    })
+    expect(filledManualNull.result).toBe('updated')
+    expect(filledManualNull.data.logoKey).toBe('organizations/openai')
+    expect(filledManualNull.data.sourceKey).toBe('manual')
+
+    // 3. Key with no bundled asset leaves null
+    const unmapped = mergeCatalogEntity({
+      existing: null,
+      incoming: {
+        id: 'aiorg_2',
+        key: 'missing-lab',
+        logoKey: null as string | null,
+        sourceKey: 'models-dev',
+        createdAt: NOW,
+        updatedAt: NOW,
+      },
+      incomingSource: 'models-dev',
+    })
+    expect(unmapped.result).toBe('created')
+    expect(unmapped.data.logoKey).toBeNull()
+  })
 })
