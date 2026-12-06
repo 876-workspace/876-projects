@@ -107,6 +107,8 @@ import {
   executionAttributionResolutionSchema,
   trackingHealthResultSchema,
   type CompletionBlocker,
+  type CostBasis,
+  costBasisSchema,
 } from './delivery-provenance-types.js'
 
 export * from './delivery-enums.js'
@@ -4847,6 +4849,38 @@ export type AiModel = z.infer<typeof aiModelSchema>
 export const aiModelListSchema = createListSchema(aiModelSchema)
 export type AiModelList = z.infer<typeof aiModelListSchema>
 
+export const aiModelPricingRuleSchema = z
+  .object({
+    type: z.string(),
+    above: z.number().optional(),
+    input: z.union([z.string(), z.number()]).optional(),
+    output: z.union([z.string(), z.number()]).optional(),
+    cacheRead: z.union([z.string(), z.number()]).optional(),
+    cacheWrite: z.union([z.string(), z.number()]).optional(),
+  })
+  .passthrough()
+export type AiModelPricingRule = z.infer<typeof aiModelPricingRuleSchema>
+
+export const aiModelPriceSchema = z.object({
+  routeKey: z.string(),
+  routeName: z.string(),
+  providerKey: z.string().nullable(),
+  providerName: z.string().nullable(),
+  serviceTier: z.string().nullable(),
+  inputPerMillion: z.string().nullable(),
+  outputPerMillion: z.string().nullable(),
+  cachedInputPerMillion: z.string().nullable(),
+  cacheWritePerMillion: z.string().nullable(),
+  reasoningPerMillion: z.string().nullable(),
+  pricingRules: z.array(aiModelPricingRuleSchema),
+  currency: z.string(),
+  effectiveFrom: z.number(),
+  sourceKey: z.string().nullable(),
+})
+export type AiModelPrice = z.infer<typeof aiModelPriceSchema>
+export const aiModelPriceListSchema = createListSchema(aiModelPriceSchema)
+export type AiModelPriceList = z.infer<typeof aiModelPriceListSchema>
+
 export const AI_CATALOG_SEARCH_CAPABILITIES = [
   'tools',
   'reasoning',
@@ -5853,6 +5887,19 @@ export const decisionCheckSchema = z.object({
 })
 export type DecisionCheck = z.infer<typeof decisionCheckSchema>
 
+export const executionLaunchProvenanceSchema = z.object({
+  launchSource: z.string().nullable().optional(),
+  requestedHarness: z.string().nullable().optional(),
+  resolvedHarness: z.string().nullable().optional(),
+  requestedModel: z.string().nullable().optional(),
+  resolvedModel: z.string().nullable().optional(),
+  requestedEffort: z.string().nullable().optional(),
+  resolvedEffort: z.string().nullable().optional(),
+})
+export type ExecutionLaunchProvenance = z.infer<
+  typeof executionLaunchProvenanceSchema
+>
+
 export const executionSchema = z.object({
   taskId: z.string().nullable().optional(),
   object: z.literal('projects.execution'),
@@ -5895,6 +5942,7 @@ export const executionSchema = z.object({
   attributionResolution:
     executionAttributionResolutionSchema.default('unknown'),
   runtimeConfiguration: executionConfigurationSchema.nullable().optional(),
+  launchProvenance: executionLaunchProvenanceSchema.nullable().optional(),
   status: executionStatusSchema,
   startedAt: z.number().nullable(),
   finishedAt: z.number().nullable(),
@@ -7498,14 +7546,6 @@ export const usageSummaryQuerySchema = z
     }
   )
 export type UsageSummaryQuery = z.input<typeof usageSummaryQuerySchema>
-
-export const costBasisSchema = z.enum([
-  'api-equivalent',
-  'reported',
-  'mixed',
-  'unknown',
-])
-export type CostBasis = z.infer<typeof costBasisSchema>
 
 export const usageSummaryGroupSchema = z.object({
   key: z.string(),

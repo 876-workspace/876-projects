@@ -1,5 +1,12 @@
-import { describe, expect, it } from 'vitest'
-import { resolveLaunchTarget } from './launch-target.js'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { hostEnvironmentFromProcess } from '../env.js'
+import { writeAccountsConfig } from './accounts.js'
+import * as preflight from './preflight.js'
+import { ProfileResolutionError } from './profiles.js'
+import { resolveLaunchTarget, resolveLaunchWithSdk } from './launch-target.js'
 
 const accounts = {
   accounts: {},
@@ -133,5 +140,119 @@ describe('resolveLaunchTarget', () => {
     expect(() =>
       resolveLaunchTarget({ accounts, target: { model: '--bad' } })
     ).toThrowError(/Invalid model/)
+  })
+})
+
+describe('resolveLaunchWithSdk', () => {
+  let home: string
+  afterEach(async () => {
+    vi.restoreAllMocks()
+    if (home) await rm(home, { recursive: true, force: true })
+  })
+  async function setup() {
+    home = await mkdtemp(join(tmpdir(), 'launch-target-'))
+    await writeAccountsConfig(home, accounts)
+    vi.spyOn(preflight, 'resolveHarnessModels').mockImplementation(
+      async (harness) => (harness === 'agy' ? ['gemini-test'] : ['gpt-test'])
+    )
+    return {
+      env: hostEnvironmentFromProcess({ HOME: home, PATH: '' }),
+      client: {
+        delivery: { catalog: { resolve: vi.fn(async () => ({ data: null })) } },
+      },
+    }
+  }
+  it('resolves a model to both matching installs', async () => {
+    const { env, client } = await setup()
+    const result = await resolveLaunchWithSdk(env, client, 'org', {
+      target: { model: 'gemini-test' },
+      policy,
+    })
+    expect(result).toEqual({
+      profileName: 'agy3·gemini-test',
+      profile: {
+        harness: 'agy',
+        model: 'gemini-test',
+        account: 'agy3',
+        env: { HOME: '/agy3' },
+      },
+      isAdHoc: false,
+      candidates: [
+        {
+          name: 'agy3·gemini-test',
+          profile: {
+            harness: 'agy',
+            model: 'gemini-test',
+            account: 'agy3',
+            env: { HOME: '/agy3' },
+          },
+        },
+        {
+          name: 'agy2·gemini-test',
+          profile: {
+            harness: 'agy',
+            model: 'gemini-test',
+            account: 'agy2',
+            env: { HOME: '/agy2' },
+          },
+        },
+      ],
+      warnings: [],
+    })
+  })
+  it('selects an explicit account', async () => {
+    const { env, client } = await setup()
+    const result = await resolveLaunchWithSdk(env, client, 'org', {
+      target: { model: 'gemini-test', account: 'agy2' },
+      policy,
+    })
+    expect(result.profileName).toBe('agy2·gemini-test')
+    expect(result.candidates).toEqual([
+      {
+        name: 'agy2·gemini-test',
+        profile: {
+          harness: 'agy',
+          model: 'gemini-test',
+          account: 'agy2',
+          env: { HOME: '/agy2' },
+        },
+      },
+    ])
+  })
+  it('warns and routes an unknown model', async () => {
+    const { env, client } = await setup()
+    const result = await resolveLaunchWithSdk(env, client, 'org', {
+      target: { model: 'unknown-model-x' },
+      policy,
+    })
+    expect(result.profileName).toBe('agy3·unknown-model-x')
+    expect(result.warnings).toEqual([
+      'Model "unknown-model-x" is not in the catalog or any harness model list; launching on agy.',
+    ])
+  })
+  it('ignores a profile and emits its warning', async () => {
+    const { env, client } = await setup()
+    const result = await resolveLaunchWithSdk(env, client, 'org', {
+      target: { profile: 'old', model: 'gemini-test' },
+      policy,
+    })
+    expect(result.profileName).toBe('agy3·gemini-test')
+    expect(result.warnings).toEqual([
+      '--profile is no longer used; pass --model, --effort and --account.',
+    ])
+  })
+  it('maps launch errors to profile resolution errors', async () => {
+    const { env, client } = await setup()
+    await expect(
+      resolveLaunchWithSdk(env, client, 'org', {
+        target: { account: 'missing', model: 'gemini-test' },
+        policy,
+      })
+    ).rejects.toEqual(
+      new ProfileResolutionError(
+        'no-install',
+        'No install for account "missing". Available: codex, agy3, agy2.'
+      )
+    )
   })
 })

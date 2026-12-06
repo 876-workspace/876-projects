@@ -2,10 +2,31 @@ import Link from 'next/link'
 import type { ReactNode } from 'react'
 import type { AiDeliveryUsageRow } from '@876/projects'
 
-import type { AiDeliveryReportQuery, AiDeliveryExport } from '@/types/reporting'
+import type {
+  AiDeliveryBreakdown,
+  AiDeliveryExport,
+  AiDeliveryReportQuery,
+} from '@/types/reporting'
 import { CsvExportLink } from '@/features/reports/components/csv-export-link'
 import { aiDeliveryExportHref } from '../report-query.js'
-import { aiReportQueries } from '../ai-report-queries.js'
+import {
+  aiReportQueries,
+  type AiUsageReportKeyDimension,
+} from '../ai-report-queries.js'
+import {
+  AI_DELIVERY_BREAKDOWNS,
+  buildAiDeliveryHref,
+  buildDrillBreadcrumbs,
+  drillDownRowState,
+  formatUsageDuration,
+  formatUsageRowCost,
+  resolveInitialBreakdown,
+  splitModelEffort,
+  switchBreakdownState,
+  totalRowTokens,
+  type AiDeliveryDrillState,
+  type DrillBreadcrumbNames,
+} from '../ai-delivery-drilldown.js'
 import {
   overviewTotals,
   toOrchestration,
@@ -14,10 +35,19 @@ import {
   toUsageRow,
 } from '../ai-report-rows.js'
 import { projects } from '@/lib/clients/projects'
+import { ModelName } from '@/ai/catalog/model-name'
+import {
+  costBasisLabel,
+  formatCacheHitRate,
+  formatUsd,
+  summarizeUsageTotals,
+} from '@/features/delivery/components/timeline/timeline-model'
 import {
   buildCountRankedMetric,
   computeDelta,
+  formatCompactTokens,
   previousPeriodOf,
+  toUsageSummaryRange,
 } from '../dashboard-metrics'
 import { DashboardKpiStrip, type DashboardKpiItem } from './dashboard-kpi-strip'
 import { TabbedRankedListTile } from './tabbed-ranked-list-tile'
@@ -38,6 +68,7 @@ import {
   TableRow,
 } from '@/design-system/data/table'
 import { Callout } from '@/design-system/data/callout'
+import { cn } from '@/lib/utils'
 
 const linkClass =
   'focus-visible:outline-info rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2'
@@ -223,6 +254,295 @@ export async function AiDeliveryOverviewData({
   )
 }
 
+export async function AiDeliveryHeadlineData({
+  orgId,
+  period,
+}: {
+  orgId: string
+  period: AiDeliveryReportQuery
+}) {
+  const usageRange = toUsageSummaryRange(period)
+  const [overview, models, usageSummary] = await Promise.all([
+    projects.reports.run(orgId, aiReportQueries.overview(period)),
+    projects.reports.runAll(orgId, aiReportQueries.usage('model', period)),
+    projects.delivery?.usage?.summary
+      ? projects.delivery.usage.summary(orgId, {
+          ...usageRange,
+          groupBy: 'model',
+          ...(period.projectId ? { projectId: period.projectId } : {}),
+        })
+      : Promise.resolve({ data: null, error: null }),
+  ])
+
+  const totals = overview.error ? null : overviewTotals(overview.data)
+  const modelRows = models.error ? [] : models.data.rows.map(toUsageRow)
+  const modelsUsed = modelRows.filter((row) => row.key !== 'unknown').length
+  const executionCount =
+    totals?.executions ??
+    modelRows.reduce((sum, row) => sum + row.executions, 0)
+
+  const summary = summarizeUsageTotals(
+    usageSummary && !usageSummary.error ? usageSummary.data : null
+  )
+  const isUnknownCost =
+    summary.costBasis === 'unknown' || summary.totalCostUsd === null
+  const costValue = isUnknownCost
+    ? 'Unknown'
+    : formatUsd(summary.totalCostUsd!, summary.costCurrency)
+  const costHintParts: string[] = []
+  if (!isUnknownCost) costHintParts.push(costBasisLabel(summary.costBasis))
+  if (summary.unpricedObservations > 0) {
+    costHintParts.push(`excludes ${summary.unpricedObservations} unpriced`)
+  }
+  const cacheHitLabel = formatCacheHitRate(summary.cacheHitRate) ?? '—'
+  const cacheSavingsHint =
+    summary.cacheSavings !== null && summary.cacheSavings > 0
+      ? `Saved ${formatUsd(summary.cacheSavings, summary.costCurrency)}`
+      : undefined
+
+  const items: DashboardKpiItem[] = [
+    {
+      key: 'executions',
+      label: 'Executions',
+      value: executionCount,
+    },
+    {
+      key: 'models-used',
+      label: 'Models used',
+      value: modelsUsed,
+    },
+    {
+      key: 'api-equivalent-cost',
+      label: 'API-equivalent cost',
+      value: costValue,
+      hint: costHintParts.length > 0 ? costHintParts.join(' · ') : undefined,
+    },
+    {
+      key: 'cache-hit-rate',
+      label: 'Cache hit rate',
+      value: cacheHitLabel,
+      hint: cacheSavingsHint,
+    },
+  ]
+
+  return (
+    <DashboardKpiStrip items={items} label="AI delivery headline metrics" />
+  )
+}
+
+export async function AiDeliveryBreakdownData({
+  orgId,
+  period,
+  breakdown,
+}: {
+  orgId: string
+  period: AiDeliveryReportQuery
+  breakdown?: AiDeliveryBreakdown
+}) {
+  const catalog = projects.delivery?.catalog
+  const [familyDetail, developerDetail, modelDetail] = await Promise.all([
+    period.family && catalog?.family
+      ? catalog.family(orgId, period.family).catch(() => ({ data: null, error: null }))
+      : Promise.resolve({ data: null, error: null }),
+    period.developer && catalog?.developer
+      ? catalog.developer(orgId, period.developer).catch(() => ({ data: null, error: null }))
+      : Promise.resolve({ data: null, error: null }),
+    period.model && catalog?.model
+      ? catalog.model(orgId, period.model).catch(() => ({ data: null, error: null }))
+      : Promise.resolve({ data: null, error: null }),
+  ])
+
+  const familyHasChildren =
+    familyDetail && !familyDetail.error && familyDetail.data
+      ? familyDetail.data.children.length > 0
+      : undefined
+
+  const inferredDeveloper =
+    period.developer ??
+    (familyDetail && !familyDetail.error && familyDetail.data
+      ? (familyDetail.data.family.developerOrgKey ?? undefined)
+      : undefined)
+
+  const effectiveBreakdown = resolveInitialBreakdown(
+    breakdown,
+    {
+      developer: inferredDeveloper,
+      family: period.family,
+      model: period.model,
+    },
+    familyHasChildren
+  )
+
+  const state: AiDeliveryDrillState = {
+    breakdown: effectiveBreakdown,
+    ...(inferredDeveloper ? { developer: inferredDeveloper } : {}),
+    ...(period.family ? { family: period.family } : {}),
+    ...(period.model ? { model: period.model } : {}),
+    ...(period.effort ? { effort: period.effort } : {}),
+  }
+
+  const reportDimension: AiUsageReportKeyDimension =
+    effectiveBreakdown === 'family' && !period.family
+      ? 'family-root'
+      : effectiveBreakdown
+
+  const queryPeriod: AiDeliveryReportQuery = {
+    from: period.from,
+    to: period.to,
+    ...(period.projectId ? { projectId: period.projectId } : {}),
+    ...(state.developer ? { developer: state.developer } : {}),
+    ...(state.family ? { family: state.family } : {}),
+    ...(state.model ? { model: state.model } : {}),
+    ...(state.effort ? { effort: state.effort } : {}),
+  }
+
+  const [result, familiesList] = await Promise.all([
+    projects.reports.runAll(
+      orgId,
+      aiReportQueries.usage(reportDimension, queryPeriod)
+    ),
+    effectiveBreakdown === 'family' && catalog?.families
+      ? catalog
+          .families(
+            orgId,
+            state.developer ? { developer: state.developer } : undefined
+          )
+          .catch(() => ({ data: null, error: null }))
+      : Promise.resolve({ data: null, error: null }),
+  ])
+
+  const familyChildCounts = new Map<string, number>()
+  if (familiesList && !familiesList.error && familiesList.data) {
+    for (const fam of familiesList.data.data) {
+      familyChildCounts.set(fam.key, fam.childCount)
+    }
+  }
+  if (familyDetail && !familyDetail.error && familyDetail.data) {
+    for (const child of familyDetail.data.children) {
+      familyChildCounts.set(child.key, child.childCount)
+    }
+  }
+
+  const names: DrillBreadcrumbNames = {
+    developerName:
+      developerDetail && !developerDetail.error && developerDetail.data
+        ? developerDetail.data.developer.name
+        : null,
+    familyPath:
+      familyDetail && !familyDetail.error && familyDetail.data
+        ? familyDetail.data.path.map((node, index, path) => ({
+            key: node.key,
+            name: node.name,
+            hasChildren:
+              index < path.length - 1
+                ? true
+                : familyDetail.data!.children.length > 0,
+          }))
+        : undefined,
+    modelName:
+      modelDetail && !modelDetail.error && modelDetail.data
+        ? modelDetail.data.name
+        : null,
+  }
+
+  const breadcrumbs = buildDrillBreadcrumbs(period, state, names)
+  const rows = result.error ? [] : result.data.rows.map(toUsageRow)
+  const activeMeta =
+    AI_DELIVERY_BREAKDOWNS.find((item) => item.key === effectiveBreakdown) ??
+    AI_DELIVERY_BREAKDOWNS[0]!
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle role="heading" aria-level={2}>
+          Usage by {activeMeta.label.toLowerCase()}
+        </CardTitle>
+        <CardAction>
+          <CsvExportLink
+            href={aiDeliveryExportHref(`usage/${reportDimension}`, queryPeriod)}
+            download={`ai-delivery-usage-${reportDimension}.csv`}
+            label={`Export usage by ${activeMeta.label.toLowerCase()} CSV`}
+          />
+        </CardAction>
+      </CardHeader>
+      <CardContent className="px-0">
+        <div className="px-card flex flex-col gap-3 pb-3">
+          <nav
+            aria-label="Breakdown selector"
+            className="flex flex-wrap gap-1.5"
+          >
+            {AI_DELIVERY_BREAKDOWNS.map((option) => {
+              const active = option.key === effectiveBreakdown
+              const href = buildAiDeliveryHref(
+                period,
+                switchBreakdownState(state, option.key)
+              )
+              return (
+                <Link
+                  key={option.key}
+                  href={href}
+                  aria-current={active ? 'page' : undefined}
+                  className={cn(
+                    'focus-visible:outline-info rounded-control border px-2.5 py-1 text-caption font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2',
+                    active
+                      ? 'bg-filled text-fg border-line-strong'
+                      : 'border-line text-fg-muted hover:text-fg hover:bg-hover'
+                  )}
+                >
+                  {option.label}
+                </Link>
+              )
+            })}
+          </nav>
+
+          <nav
+            aria-label="AI breakdown breadcrumb"
+            className="text-small flex flex-wrap items-center gap-1.5"
+          >
+            {breadcrumbs.map((crumb, index) => (
+              <span key={crumb.key} className="inline-flex items-center gap-1.5">
+                {index > 0 ? (
+                  <span aria-hidden="true" className="text-fg-muted">
+                    ›
+                  </span>
+                ) : null}
+                {crumb.href ? (
+                  <Link href={crumb.href} className={linkClass}>
+                    {crumb.label}
+                  </Link>
+                ) : (
+                  <span aria-current="page" className="text-fg font-medium">
+                    {crumb.label}
+                  </span>
+                )}
+              </span>
+            ))}
+          </nav>
+        </div>
+
+        {result.error ? (
+          <Callout
+            tone="negative"
+            role="alert"
+            label={`${activeMeta.label} usage could not be loaded`}
+          >
+            {result.error.message}
+          </Callout>
+        ) : (
+          <UsageTable
+            rows={rows}
+            dimension={effectiveBreakdown}
+            period={period}
+            drillState={state}
+            familyChildCounts={familyChildCounts}
+            projectId={period.projectId}
+          />
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
 export async function AiDeliveryUsageData({
   orgId,
   period,
@@ -230,7 +550,7 @@ export async function AiDeliveryUsageData({
 }: {
   orgId: string
   period: AiDeliveryReportQuery
-  dimension: 'model' | 'provider' | 'harness' | 'route'
+  dimension: AiUsageReportKeyDimension
 }) {
   const result = await projects.reports.runAll(
     orgId,
@@ -554,10 +874,17 @@ export async function AiDeliveryResultsData({
                   className="text-fg flex flex-wrap gap-x-2"
                 >
                   <span>{row.role}</span>
-                  <span className="text-fg-muted">
-                    {row.modelKey ?? 'Unknown model'} ·{' '}
-                    {row.harnessKey ?? 'Unknown harness'} ·{' '}
-                    {row.routeKey ?? 'Unknown route'}
+                  <span className="text-fg-muted inline-flex flex-wrap items-center gap-1">
+                    <ModelName
+                      modelKey={row.modelKey}
+                      rawModelIdentifier={row.modelKey}
+                      showEffort={false}
+                      size={14}
+                    />
+                    <span>
+                      · {row.harnessKey ?? 'Unknown harness'} ·{' '}
+                      {row.routeKey ?? 'Unknown route'}
+                    </span>
                   </span>
                   <span className="text-fg-muted">
                     · {row.outcome ?? 'unknown status'}
@@ -581,10 +908,17 @@ export async function AiDeliveryResultsData({
                   className="text-fg flex flex-wrap gap-x-2"
                 >
                   <span>{row.role}</span>
-                  <span className="text-fg-muted">
-                    {row.modelKey ?? 'Unknown model'} ·{' '}
-                    {row.harnessKey ?? 'Unknown harness'} ·{' '}
-                    {row.routeKey ?? 'Unknown route'}
+                  <span className="text-fg-muted inline-flex flex-wrap items-center gap-1">
+                    <ModelName
+                      modelKey={row.modelKey}
+                      rawModelIdentifier={row.modelKey}
+                      showEffort={false}
+                      size={14}
+                    />
+                    <span>
+                      · {row.harnessKey ?? 'Unknown harness'} ·{' '}
+                      {row.routeKey ?? 'Unknown route'}
+                    </span>
                   </span>
                   <span className="text-fg-muted">
                     · {row.outcome ?? `no ${'Result'.toLowerCase()} yet`}
@@ -601,104 +935,234 @@ export async function AiDeliveryResultsData({
   )
 }
 
-const USAGE_COLUMNS = [
-  'Attribution',
-  'Executions',
-  'Orchestrators',
-  'Implementers',
-  'Reviewers',
-  'Researchers',
-  'Verifiers',
-  'Completed',
-  'Failed',
-  'Final reports',
-  'Average duration (ms)',
-  'Runs',
-  'Issues',
-].map((header, index) => ({
-  key: `${index}-${header}`,
-  header,
-  className: index === 0 ? undefined : 'text-right',
-}))
+const USAGE_METRIC_COLUMNS = [
+  { key: 'executions', header: 'Executions' },
+  { key: 'completed', header: 'Completed' },
+  { key: 'failed', header: 'Failed' },
+  { key: 'issues', header: 'Issues' },
+  { key: 'tokens', header: 'Tokens' },
+  { key: 'cost', header: 'Cost' },
+  { key: 'avg-duration', header: 'Avg duration' },
+] as const
+
+const DIMENSION_HEADERS: Record<AiUsageReportKeyDimension, string> = {
+  developer: 'Developer',
+  family: 'Family',
+  'family-root': 'Family',
+  model: 'Model',
+  effort: 'Effort',
+  'model-effort': 'Model and effort',
+  harness: 'Harness',
+  provider: 'Provider',
+  route: 'Route',
+}
 
 function UsageTable({
   rows,
   dimension,
   role,
   projectId,
+  period,
+  drillState,
+  familyChildCounts,
 }: {
   rows: AiDeliveryUsageRow[]
-  dimension: 'model' | 'provider' | 'harness' | 'route'
+  dimension: AiUsageReportKeyDimension
   role?: 'orchestrator'
   projectId?: string
+  period?: Pick<AiDeliveryReportQuery, 'from' | 'to' | 'projectId'>
+  drillState?: AiDeliveryDrillState
+  familyChildCounts?: ReadonlyMap<string, number>
 }) {
   if (rows.length === 0)
     return (
       <p className="text-fg-muted text-small px-card">No {dimension} usage</p>
     )
 
+  const attributionHeader = DIMENSION_HEADERS[dimension] ?? 'Attribution'
+
   return (
     <div className="min-w-0">
-      <Table>
+      <Table data-phone="table" className="w-full">
         <TableCaption className="sr-only">
           {`Usage by ${dimension}`}
         </TableCaption>
-        <TableHeader>
+        <TableHeader className="hidden md:table-header-group">
           <TableRow>
-            {USAGE_COLUMNS.map((column) => (
-              <TableHead key={column.key} className={column.className}>
+            <TableHead>{attributionHeader}</TableHead>
+            {USAGE_METRIC_COLUMNS.map((column) => (
+              <TableHead key={column.key} className="text-right">
                 {column.header}
               </TableHead>
             ))}
           </TableRow>
         </TableHeader>
-        <TableBody>
+        <TableBody className="divide-divider block divide-y md:table-row-group">
           {rows.map((row) => {
             const params = new URLSearchParams()
-            if (row.key !== 'unknown')
-              params.set(
+            if (row.key !== 'unknown') {
+              const paramKey =
                 dimension === 'provider'
                   ? 'modelProviderKey'
-                  : `${dimension}Key`,
-                row.key
-              )
+                  : dimension === 'developer'
+                    ? 'modelDeveloperOrgKey'
+                    : dimension === 'family' || dimension === 'family-root'
+                      ? 'modelFamily'
+                      : `${dimension}Key`
+              params.set(paramKey, row.key)
+            }
             if (role) params.set('role', role)
             if (projectId) params.set('projectId', projectId)
 
-            return (
-              <TableRow key={row.key}>
-                <TableCell className="text-fg">
-                  {row.key !== 'unknown' ? (
+            const nextDrill =
+              period && drillState
+                ? drillDownRowState(drillState, row.key, {
+                    familyHasChildren:
+                      (familyChildCounts?.get(row.key) ?? 0) > 0,
+                  })
+                : null
+            const drillHref =
+              period && nextDrill ? buildAiDeliveryHref(period, nextDrill) : null
+
+            const cost = formatUsageRowCost(row)
+            const tokens = totalRowTokens(row)
+            const duration = formatUsageDuration(row.averageDurationMs)
+
+            let attribution: ReactNode
+            if (dimension === 'model') {
+              attribution = (
+                <div className="flex flex-wrap items-center gap-2">
+                  <ModelName
+                    modelKey={row.key === 'unknown' ? null : row.key}
+                    rawModelIdentifier={row.label}
+                    name={row.label}
+                    showEffort={false}
+                    size={14}
+                  />
+                  {drillHref ? (
+                    <Link
+                      href={drillHref}
+                      className="text-fg-muted hover:text-fg text-caption underline-offset-4 hover:underline"
+                    >
+                      By effort ›
+                    </Link>
+                  ) : row.key !== 'unknown' ? (
                     <Link
                       href={`/reports/runs?${params}`}
-                      className={linkClass}
+                      className="text-fg-muted hover:text-fg text-caption underline-offset-4 hover:underline"
                     >
-                      {row.label}
+                      Reports
                     </Link>
-                  ) : (
-                    row.label
-                  )}
+                  ) : null}
+                </div>
+              )
+            } else if (dimension === 'model-effort') {
+              const split = splitModelEffort(row.key, row.label)
+              const effortText = split.effort
+                ? row.requested
+                  ? `${split.effort} (requested)`
+                  : split.effort
+                : null
+              attribution = (
+                <ModelName
+                  modelKey={split.modelKey}
+                  rawModelIdentifier={split.modelLabel}
+                  name={split.modelLabel}
+                  effort={effortText}
+                  showEffort={effortText !== null}
+                  size={14}
+                />
+              )
+            } else if (dimension === 'effort') {
+              attribution = (
+                <span>
+                  {row.label}
+                  {row.requested ? (
+                    <span className="text-fg-muted ml-1 text-caption">
+                      (requested)
+                    </span>
+                  ) : null}
+                </span>
+              )
+            } else if (drillHref) {
+              attribution = (
+                <Link href={drillHref} className={linkClass}>
+                  {row.label}
+                </Link>
+              )
+            } else if (row.key !== 'unknown') {
+              attribution = (
+                <Link href={`/reports/runs?${params}`} className={linkClass}>
+                  {row.label}
+                </Link>
+              )
+            } else {
+              attribution = row.label
+            }
+
+            return (
+              <TableRow
+                key={row.key}
+                data-slot="usage-row"
+                className="px-card block py-3 md:table-row md:p-0"
+              >
+                <TableCell className="text-fg block h-auto px-0 pt-0 pb-2 font-medium md:table-cell md:px-4 md:py-2 md:font-normal">
+                  {attribution}
                 </TableCell>
-                {[
-                  row.executions,
-                  row.orchestrator,
-                  row.implementer,
-                  row.reviewer,
-                  row.researcher,
-                  row.verifier,
-                  row.completed,
-                  row.failed,
-                  row.finalReports,
-                  row.averageDurationMs === null
-                    ? '—'
-                    : Math.round(row.averageDurationMs),
-                  row.distinctRuns,
-                  row.distinctIssues,
-                ].map((value, index) => (
-                  <TableCell key={index} className="text-right tabular-nums">
-                    {value}
-                  </TableCell>
-                ))}
+                <TableCell className="flex h-auto items-baseline justify-between gap-2 px-0 py-0.5 text-right tabular-nums md:table-cell md:px-4 md:py-2">
+                  <span className="text-fg-muted text-caption font-normal md:hidden">
+                    Executions
+                  </span>
+                  <span>{row.executions}</span>
+                </TableCell>
+                <TableCell className="flex h-auto items-baseline justify-between gap-2 px-0 py-0.5 text-right tabular-nums md:table-cell md:px-4 md:py-2">
+                  <span className="text-fg-muted text-caption font-normal md:hidden">
+                    Completed
+                  </span>
+                  <span>{row.completed}</span>
+                </TableCell>
+                <TableCell className="flex h-auto items-baseline justify-between gap-2 px-0 py-0.5 text-right tabular-nums md:table-cell md:px-4 md:py-2">
+                  <span className="text-fg-muted text-caption font-normal md:hidden">
+                    Failed
+                  </span>
+                  <span>{row.failed}</span>
+                </TableCell>
+                <TableCell className="flex h-auto items-baseline justify-between gap-2 px-0 py-0.5 text-right tabular-nums md:table-cell md:px-4 md:py-2">
+                  <span className="text-fg-muted text-caption font-normal md:hidden">
+                    Issues
+                  </span>
+                  <span>{row.distinctIssues}</span>
+                </TableCell>
+                <TableCell className="flex h-auto items-baseline justify-between gap-2 px-0 py-0.5 text-right tabular-nums md:table-cell md:px-4 md:py-2">
+                  <span className="text-fg-muted text-caption font-normal md:hidden">
+                    Tokens
+                  </span>
+                  <span>{formatCompactTokens(tokens)}</span>
+                </TableCell>
+                <TableCell className="flex h-auto items-baseline justify-between gap-2 px-0 py-0.5 text-right tabular-nums md:table-cell md:px-4 md:py-2">
+                  <span className="text-fg-muted text-caption font-normal md:hidden">
+                    Cost
+                  </span>
+                  <div className="flex flex-col items-end">
+                    <span>{cost.primary}</span>
+                    {!cost.isUnknown ? (
+                      <span className="text-fg-muted text-caption">
+                        {cost.basisLabel}
+                      </span>
+                    ) : null}
+                    {cost.unpricedNote ? (
+                      <span className="text-fg-muted text-caption">
+                        {cost.unpricedNote}
+                      </span>
+                    ) : null}
+                  </div>
+                </TableCell>
+                <TableCell className="flex h-auto items-baseline justify-between gap-2 px-0 py-0.5 text-right tabular-nums md:table-cell md:px-4 md:py-2">
+                  <span className="text-fg-muted text-caption font-normal md:hidden">
+                    Avg duration
+                  </span>
+                  <span>{duration}</span>
+                </TableCell>
               </TableRow>
             )
           })}

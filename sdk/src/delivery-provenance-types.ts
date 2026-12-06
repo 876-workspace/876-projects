@@ -524,9 +524,48 @@ export const aiDeliveryOverviewSchema = z.object({
   }),
 })
 export type AiDeliveryOverview = z.infer<typeof aiDeliveryOverviewSchema>
+export const costBasisSchema = z.enum([
+  'api-equivalent',
+  'reported',
+  'mixed',
+  'unknown',
+])
+export type CostBasis = z.infer<typeof costBasisSchema>
+
+export const aiReportFilterSchema = z.object({
+  from: z.number().int().nonnegative(),
+  to: z.number().int().nonnegative(),
+  projectId: z.string().trim().min(1).optional(),
+  userId: z.string().trim().min(1).optional(),
+  developer: z.string().trim().min(1).optional(),
+  family: z.string().trim().min(1).optional(),
+  model: z.string().trim().min(1).optional(),
+  effort: z.string().trim().min(1).optional(),
+})
+export type AiReportFilterQuery = z.infer<typeof aiReportFilterSchema>
+
+export const aiUsageDimensionSchema = z.enum([
+  'model',
+  'canonical-model',
+  'reported-model',
+  'model-family',
+  'model-family-root',
+  'model-developer',
+  'model-provider',
+  'gateway-provider',
+  'harness-organization',
+  'harness',
+  'controller',
+  'route',
+  'reasoning',
+  'model-effort',
+])
+export type AiUsageDimension = z.infer<typeof aiUsageDimensionSchema>
+
 export const aiDeliveryUsageRowSchema = z.object({
   key: z.string(),
   label: z.string(),
+  requested: z.boolean(),
   executions: count,
   orchestrator: count,
   implementer: count,
@@ -539,26 +578,18 @@ export const aiDeliveryUsageRowSchema = z.object({
   averageDurationMs: z.number().nonnegative().nullable(),
   distinctRuns: count,
   distinctIssues: count,
+  inputTokens: count,
+  cachedInputTokens: count,
+  outputTokens: count,
+  reasoningTokens: count,
+  cost: z.string().nullable(),
+  unpricedExecutions: count,
+  costBasis: costBasisSchema,
 })
 export type AiDeliveryUsageRow = z.infer<typeof aiDeliveryUsageRowSchema>
 export const aiDeliveryUsageReportSchema = z.object({
   object: z.literal('projects.ai-delivery-usage-report'),
-  dimension: z.enum([
-    'model',
-    'canonical-model',
-    'reported-model',
-    'model-family',
-    'model-developer',
-    'model-provider',
-    'gateway-provider',
-    'harness-organization',
-    'developer',
-    'provider',
-    'harness',
-    'controller',
-    'route',
-    'reasoning',
-  ]),
+  dimension: aiUsageDimensionSchema,
   from: z.number(),
   to: z.number(),
   rows: z.array(aiDeliveryUsageRowSchema),

@@ -4,13 +4,21 @@ import {
   type ModelPolicyRules,
 } from '@876/projects/delegation-policy'
 import { formatModelSelector, type BriefSize } from '@876/projects/preferences'
+import type { HostEnvironment } from '../env.js'
 import { launchHarnessId, type HarnessId } from '../harness.js'
 import { isValidModelToken } from '../model-token.js'
 import {
   ACCOUNT_CONFIG_VARIABLES,
+  readAccountsConfig,
   type AccountsConfig,
   type LocalInstanceEntry,
 } from './accounts.js'
+import { resolveHarnessModels } from './preflight.js'
+import {
+  ProfileResolutionError,
+  type LaunchProfileEntry,
+  type ResolvedProfileResult,
+} from './profiles.js'
 
 export type LaunchTarget = {
   model?: string
@@ -295,4 +303,107 @@ export function resolveLaunchTarget(input: Input): ResolvedLaunch {
     'no-install',
     'No install and model route available.'
   )
+}
+
+type CatalogResolver = {
+  resolve: (
+    orgId: string,
+    input: { harnessKey?: string | null; modelKey?: string | null }
+  ) => Promise<{ data: { model: { familyKey?: string | null } | null } | null }>
+}
+
+export async function resolveLaunchWithSdk(
+  env: HostEnvironment,
+  client: { delivery: { catalog: CatalogResolver } },
+  orgId: string,
+  input: {
+    target?: LaunchTarget & { profile?: string }
+    role?: string
+    policy?: {
+      harnessOrder?: string[]
+      modelsByHarness?: Record<string, string>
+    }
+    rules?: ModelPolicyRules
+    briefSize?: BriefSize | null
+    now?: number
+  }
+): Promise<ResolvedProfileResult & { warnings: string[] }> {
+  const accounts = await readAccountsConfig(env.homeDir)
+  const localModels: Record<string, string[]> = {}
+  for (const instance of Object.values(accounts.instances)) {
+    const harness = launchHarnessId(instance.harness)
+    if (!harness) continue
+    const variable = ACCOUNT_CONFIG_VARIABLES[harness]
+    const profileEnv = { ...instance.env }
+    if (variable && instance.configDir && !profileEnv[variable])
+      profileEnv[variable] = instance.configDir
+    const models = await resolveHarnessModels(
+      harness,
+      instance.accountKey,
+      env,
+      undefined,
+      profileEnv
+    )
+    if (models)
+      localModels[harness] = [
+        ...new Set([...(localModels[harness] ?? []), ...models]),
+      ]
+  }
+  const modelFamilies: Record<string, string | null> = {}
+  const rules = input.rules
+  if (
+    rules &&
+    [
+      ...rules.allowed,
+      ...rules.denied,
+      ...rules.sizeLimits.map((limit) => limit.selector),
+    ].some((selector) => selector.family)
+  ) {
+    const models = new Set([
+      ...Object.values(localModels).flat(),
+      ...Object.values(input.policy?.modelsByHarness ?? {}),
+      ...(input.target?.model ? [input.target.model] : []),
+    ])
+    for (const model of models) {
+      const result = await client.delivery.catalog.resolve(orgId, {
+        modelKey: model,
+      })
+      modelFamilies[model] = result.data?.model?.familyKey ?? null
+    }
+  }
+  try {
+    const resolved = resolveLaunchTarget({
+      ...input,
+      accounts,
+      localModels,
+      modelFamilies,
+    })
+    const profileFor = (route: LaunchRoute): LaunchProfileEntry => {
+      const { instanceId, accountKey, rawModelIdentifier, ...profile } = route
+      return { ...profile, ...(accountKey ? { account: accountKey } : {}) }
+    }
+    const nameFor = (route: LaunchRoute) =>
+      `${route.instanceId ?? route.harness}·${route.model}${route.instanceId && route.effort ? `·${route.effort}` : ''}`
+    return {
+      profileName: resolved.label,
+      profile: profileFor(resolved.route),
+      isAdHoc: !resolved.route.instanceId,
+      candidates: resolved.candidates.map((route) => ({
+        name: nameFor(route),
+        profile: profileFor(route),
+      })),
+      warnings: [
+        ...resolved.warnings,
+        ...(input.target?.profile
+          ? [
+              '--profile is no longer used; pass --model, --effort and --account.',
+            ]
+          : []),
+      ],
+    }
+  } catch (error) {
+    if (error instanceof LaunchTargetError)
+      throw new ProfileResolutionError(error.code, error.message)
+    throw error
+  }
 }

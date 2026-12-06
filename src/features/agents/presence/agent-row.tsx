@@ -1,4 +1,5 @@
 import { AiBrandIcon } from '@/ai/branding/react/ai-brand-icon'
+import { ModelName } from '@/ai/catalog/model-name'
 import { Terminal } from '@/components/ui/icons'
 import type { CSSProperties, ReactNode } from 'react'
 import { resolveBrandAccent } from '@876/projects/shared/ai-branding/accent'
@@ -212,7 +213,20 @@ export function AgentIdentity({
           data-testid="agent-model"
           className="text-fg truncate text-sm font-medium"
         >
-          {primary}
+          {execution.modelName ? (
+            <ModelName
+              modelKey={execution.modelKey ?? null}
+              rawModelIdentifier={
+                execution.rawModelIdentifier ?? execution.modelName
+              }
+              name={execution.modelName}
+              iconKey={execution.modelIconKey}
+              showEffort={false}
+              size={14}
+            />
+          ) : (
+            primary
+          )}
         </p>
         {meta.length ? (
           <p
@@ -280,9 +294,31 @@ export function AgentRow({
           <p
             data-testid="worker-meta"
             title={meta}
-            className="text-fg-muted min-w-0 text-xs [overflow-wrap:anywhere]"
+            className="text-fg-muted flex min-w-0 flex-wrap items-center gap-x-1 text-xs [overflow-wrap:anywhere]"
           >
-            {meta}
+            {execution.modelName ? (
+              <>
+                <ModelName
+                  modelKey={execution.modelKey ?? null}
+                  rawModelIdentifier={
+                    execution.rawModelIdentifier ?? execution.modelName
+                  }
+                  name={execution.modelName}
+                  iconKey={execution.modelIconKey}
+                  showEffort={false}
+                  size={14}
+                  className="text-fg-muted"
+                />
+                {shownHarness(execution) ? (
+                  <span>{' · '}{shownHarness(execution)}</span>
+                ) : null}
+                {execution.reasoning ? (
+                  <span>{' · '}{execution.reasoning}</span>
+                ) : null}
+              </>
+            ) : (
+              meta
+            )}
           </p>
         ) : null}
       </div>

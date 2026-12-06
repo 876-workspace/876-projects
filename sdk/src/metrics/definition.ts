@@ -93,10 +93,12 @@ export function defineMetric<const T extends MetricDefinition>(
   }
 
   if (parsed.scopes.includes('platform')) {
-    // Platform scope spans every organization: counts only, never a money
-    // amount and never a split by organization.
-    if (parsed.unit !== 'count')
-      throw new Error(`${label} has a platform scope and must be a count.`)
+    // Platform scope spans every organization: aggregate counts or grouped
+    // currency totals only, never a split by organization (D14).
+    if (parsed.unit !== 'count' && parsed.unit !== 'money')
+      throw new Error(
+        `${label} has a platform scope and must be a count or money aggregate.`
+      )
     if (
       parsed.dimensions.some((dimension) =>
         /organi[sz]ation/.test(dimension.key)

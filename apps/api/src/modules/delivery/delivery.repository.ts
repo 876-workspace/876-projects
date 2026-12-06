@@ -2618,7 +2618,20 @@ export async function retrieveExecution(
 ): Promise<ExecutionRow | null> {
   const row = await prisma.execution.findFirst({
     where: { id, tenantId },
-    include: { briefRevision: { select: { revision: true } } },
+    include: {
+      briefRevision: { select: { revision: true } },
+      launchProvenance: {
+        select: {
+          launchSource: true,
+          requestedHarness: true,
+          resolvedHarness: true,
+          requestedModel: true,
+          resolvedModel: true,
+          requestedEffort: true,
+          resolvedEffort: true,
+        },
+      },
+    },
   })
   return row as ExecutionRow | null
 }

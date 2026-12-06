@@ -1,3 +1,4 @@
+import { Prisma } from '../../db/generated/prisma/client.js'
 import type {
   AiCatalogDeveloperDetail,
   AiCatalogDeveloperSummary,
@@ -7,6 +8,7 @@ import type {
   AiHarness,
   AiHarnessRoute,
   AiModel,
+  AiModelPrice,
   AiProvider,
   AiRoute,
   ResolvedAiAttribution,
@@ -45,6 +47,7 @@ import {
   serializeAiHarnessRoute,
   serializeAiModel,
   serializeAiModelObservation,
+  serializeAiModelPrice,
   serializeAiOrganization,
   serializeAiProvider,
   serializeAiRoute,
@@ -706,6 +709,109 @@ export async function listDevelopers(
         modelCount: row.modelCount,
         familyCount: row.familyCount,
       })
+    ),
+    error: null,
+  }
+}
+
+function parseDecimalOrNull(
+  value: { toString(): string } | string | null | undefined
+): Prisma.Decimal | null {
+  if (value === null || value === undefined) return null
+  try {
+    return new Prisma.Decimal(typeof value === 'string' ? value : value.toString())
+  } catch {
+    return null
+  }
+}
+
+export async function listModelPrices(
+  organizationId: string,
+  key: string
+): Promise<ServiceResult<AiModelPrice[]>> {
+  const tenant = await requireTenant(organizationId)
+  if (tenant.error !== null) return { data: null, error: tenant.error }
+
+  const model = await repository.findModel(key)
+  if (!model) return { data: null, error: catalogNotFound() }
+
+  const rows = await repository.listOpenModelRoutePricing(model.key)
+  const directRouteKey = `direct:${model.providerKey}`
+
+  // Deduplicate to the latest open row per (routeKey, serviceTier) just in case.
+  const deduped = new Map<string, (typeof rows)[number]>()
+  for (const row of rows) {
+    const idKey = `${row.routeKey}\u0000${row.serviceTier ?? ''}`
+    if (!deduped.has(idKey)) deduped.set(idKey, row)
+  }
+
+  // Group by routeKey; order the developer's direct route first, then remaining
+  // routes by their lowest input price (using exact Decimal comparison).
+  const routeGroups = new Map<string, (typeof rows)[number][]>()
+  for (const row of deduped.values()) {
+    const list = routeGroups.get(row.routeKey) ?? []
+    list.push(row)
+    routeGroups.set(row.routeKey, list)
+  }
+
+  const sortRowsInRoute = (
+    a: (typeof rows)[number],
+    b: (typeof rows)[number]
+  ): number => {
+    const aIsStandard = a.serviceTier === null ? 0 : 1
+    const bIsStandard = b.serviceTier === null ? 0 : 1
+    if (aIsStandard !== bIsStandard) return aIsStandard - bIsStandard
+    const aTier = a.serviceTier ?? ''
+    const bTier = b.serviceTier ?? ''
+    if (aTier !== bTier) return aTier.localeCompare(bTier)
+    const aPrice = parseDecimalOrNull(a.inputPerMillion)
+    const bPrice = parseDecimalOrNull(b.inputPerMillion)
+    if (aPrice && bPrice) return aPrice.comparedTo(bPrice)
+    if (aPrice) return -1
+    if (bPrice) return 1
+    return 0
+  }
+
+  const groupMinInput = (
+    group: (typeof rows)[number][]
+  ): Prisma.Decimal | null => {
+    let min: Prisma.Decimal | null = null
+    for (const row of group) {
+      if (row.serviceTier === null) {
+        const standard = parseDecimalOrNull(row.inputPerMillion)
+        if (standard) return standard
+      }
+      const price = parseDecimalOrNull(row.inputPerMillion)
+      if (price && (!min || price.comparedTo(min) < 0)) {
+        min = price
+      }
+    }
+    return min
+  }
+
+  const sortedGroups = [...routeGroups.entries()]
+    .map(([routeKey, group]) => ({
+      routeKey,
+      isDirect: routeKey === directRouteKey,
+      minInput: groupMinInput(group),
+      rows: [...group].sort(sortRowsInRoute),
+    }))
+    .sort((a, b) => {
+      if (a.isDirect !== b.isDirect) return a.isDirect ? -1 : 1
+      if (a.minInput && b.minInput) {
+        const cmp = a.minInput.comparedTo(b.minInput)
+        if (cmp !== 0) return cmp
+      } else if (a.minInput) {
+        return -1
+      } else if (b.minInput) {
+        return 1
+      }
+      return a.routeKey.localeCompare(b.routeKey)
+    })
+
+  return {
+    data: sortedGroups.flatMap((group) =>
+      group.rows.map((row) => serializeAiModelPrice(row))
     ),
     error: null,
   }

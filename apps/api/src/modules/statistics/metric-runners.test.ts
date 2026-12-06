@@ -23,6 +23,12 @@ vi.mock('./statistics.repository.js', () => ({
 vi.mock('./execution-flow.repository.js', () => ({
   calculateExecutionFlow: mocks.calculateExecutionFlow,
 }))
+vi.mock('./ai-metric-runners.js', () => ({
+  aiMetricRunners: {
+    'ai-executions': vi.fn(),
+    'ai-api-equivalent-cost': vi.fn(),
+  },
+}))
 vi.mock('./fleet-metric-runners.js', () => ({
   fleetMetricRunners: {
     'workers-confirmed-running': vi.fn(),

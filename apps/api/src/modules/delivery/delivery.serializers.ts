@@ -288,6 +288,15 @@ export type ExecutionRow = {
   harnessOrgKey?: string | null
   controllerHarnessKey?: string | null
   runtimeConfiguration?: unknown
+  launchProvenance?: {
+    launchSource?: string | null
+    requestedHarness?: string | null
+    resolvedHarness?: string | null
+    requestedModel?: string | null
+    resolvedModel?: string | null
+    requestedEffort?: string | null
+    resolvedEffort?: string | null
+  } | null
   status: string
   startedAt: NullableDbTime
   finishedAt: NullableDbTime
@@ -939,6 +948,9 @@ export function serializeExecution(row: ExecutionRow): SerializedExecution {
       runtimeConfiguration: extractRuntimeConfiguration(
         row.runtimeConfiguration
       ),
+      ...(row.launchProvenance !== undefined
+        ? { launchProvenance: row.launchProvenance }
+        : {}),
       briefRevisionId: row.briefRevisionId ?? null,
       briefRevision,
       object: 'projects.execution',

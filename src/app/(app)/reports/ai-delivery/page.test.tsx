@@ -39,12 +39,15 @@ vi.mock('@/features/reports/components/ai-delivery-data', () => {
   const Data = (props: {
     orgId: string
     period: { from: number; to: number }
+    breakdown?: string
     dimension?: string
   }) => {
     mocks.data(props)
-    return <div>{props.dimension ?? 'aggregate'}</div>
+    return <div>{props.breakdown ?? props.dimension ?? 'aggregate'}</div>
   }
   return {
+    AiDeliveryHeadlineData: Data,
+    AiDeliveryBreakdownData: Data,
     AiDeliveryOverviewData: Data,
     AiDeliveryUsageData: Data,
     AiDeliveryOrchestrationData: Data,
@@ -72,7 +75,7 @@ describe('AI Delivery analytics route', () => {
     expect(
       screen.getByRole('heading', { name: 'AI runs' })
     ).toBeInTheDocument()
-    expect(mocks.data).toHaveBeenCalledTimes(8)
+    expect(mocks.data).toHaveBeenCalledTimes(6)
     for (const [props] of mocks.data.mock.calls)
       expect(props).toMatchObject({
         orgId: 'session_org',
@@ -82,10 +85,6 @@ describe('AI Delivery analytics route', () => {
       orgId: 'session_org',
       period: { from: 100, to: 200 },
     })
-    for (const dimension of ['model', 'provider', 'harness', 'route'])
-      expect(mocks.data).toHaveBeenCalledWith(
-        expect.objectContaining({ dimension })
-      )
   })
 
   it('does not render data after access is denied', async () => {
@@ -110,7 +109,7 @@ it('propagates the selected project to every independently streamed section', as
       }),
     })
   )
-  expect(mocks.data).toHaveBeenCalledTimes(8)
+  expect(mocks.data).toHaveBeenCalledTimes(6)
   for (const [props] of mocks.data.mock.calls)
     expect(props.period).toEqual({ from: 100, to: 200, projectId: 'prj_1' })
   expect(mocks.costData).toHaveBeenCalledWith({

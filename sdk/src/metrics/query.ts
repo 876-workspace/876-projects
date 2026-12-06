@@ -56,8 +56,8 @@ export const metricQuerySchema = z.strictObject({
 })
 
 /**
- * A platform query counts across every organization. It takes no breakdown,
- * filter or series, so it can only ever return plain counts.
+ * A platform query aggregates across every organization. It takes no filters or
+ * time series, and never breaks down by organization (D14).
  */
 export const platformMetricQuerySchema = z.strictObject({
   scope: z.strictObject({ type: z.literal('platform') }),
@@ -66,10 +66,18 @@ export const platformMetricQuerySchema = z.strictObject({
     .array(
       metricRequestSchema
         .omit({
-          breakdown: true,
           filters: true,
           granularity: true,
-          limit: true,
+        })
+        .extend({
+          breakdown: z
+            .string()
+            .min(1)
+            .refine(
+              (value) => !/organi[sz]ation/i.test(value),
+              'Platform metrics must not break down by organization.'
+            )
+            .optional(),
         })
         .strict()
     )

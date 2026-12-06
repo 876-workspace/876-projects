@@ -90,6 +90,7 @@ import {
   type AiCatalogSearchCapability,
   aiModelListSchema,
   aiModelObservationListSchema,
+  aiModelPriceListSchema,
   aiModelSchema,
   aiOrganizationListSchema,
   aiOrganizationSchema,
@@ -2741,6 +2742,21 @@ export function createDeliveryResource(
             signal: options.signal,
           },
           aiModelSchema
+        )
+      },
+      modelPrices(
+        organizationId: string,
+        key: string,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/ai-catalog/models/${encodeURIComponent(key)}/prices`,
+            signal: options.signal,
+          },
+          aiModelPriceListSchema
         )
       },
       routes(

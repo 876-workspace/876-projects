@@ -7,6 +7,7 @@ import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import type { SortingState, ColumnVisibilityState } from '@tanstack/react-table'
 
 import { AiBrandIcon } from '@/ai/branding/react/ai-brand-icon'
+import { ModelName } from '@/ai/catalog/model-name'
 import {
   AlignLeft,
   Calendar,
@@ -212,13 +213,33 @@ export function RunsGrid({
         ),
         cell: ({ row }) => {
           const item = row.original
+          if (item.modelLabel) {
+            return (
+              <span
+                data-slot="agent-chip"
+                className="bg-filled text-fg rounded-pill inline-flex max-w-[16rem] items-center gap-1.5 px-2 py-0.5 text-xs font-medium"
+              >
+                <span className="text-fg-muted shrink-0 truncate">
+                  {item.harnessLabel} ·
+                </span>
+                <ModelName
+                  modelKey={item.modelKey}
+                  rawModelIdentifier={item.rawModelIdentifier}
+                  name={item.modelLabel}
+                  iconKey={item.modelIconKey}
+                  effort={item.reasoningEffort}
+                  size={14}
+                />
+              </span>
+            )
+          }
           return (
             <span
               data-slot="agent-chip"
               className="bg-filled text-fg rounded-pill inline-flex max-w-[14rem] items-center gap-1.5 px-2 py-0.5 text-xs font-medium"
             >
               <AiBrandIcon
-                iconKey={item.modelIconKey ?? item.harnessIconKey}
+                iconKey={item.harnessIconKey}
                 name={item.agentChipLabel}
                 size={14}
               />

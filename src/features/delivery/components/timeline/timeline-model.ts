@@ -121,6 +121,8 @@ export type UsageModelGroup = {
 export type UsageBreakdown = {
   scope: 'execution' | 'run'
   scopeLabel: string
+  modelKey?: string | null
+  rawModelIdentifier?: string | null
   modelName: string
   modelIconKey: string | undefined
   harnessName: string | null
@@ -1692,6 +1694,11 @@ export function buildUsageBreakdown({
   taskRollups?: readonly TaskRollupContract[]
   usageSummary?: UsageSummary | null
 }): UsageBreakdown {
+  const modelKey =
+    selectedLane?.execution.canonicalModelKey ??
+    selectedLane?.execution.modelKey ??
+    null
+  const rawModelIdentifier = selectedLane?.execution.rawModelIdentifier ?? null
   const modelName = selectedLane?.modelName ?? 'Run models'
   const modelIconKey = selectedLane?.modelIconKey
   const harnessName = selectedLane?.harnessName ?? null
@@ -1712,6 +1719,8 @@ export function buildUsageBreakdown({
     return {
       scope: 'execution',
       scopeLabel: 'Execution usage',
+      modelKey,
+      rawModelIdentifier,
       modelName,
       modelIconKey,
       harnessName,
@@ -1751,6 +1760,8 @@ export function buildUsageBreakdown({
       return {
         scope: 'execution',
         scopeLabel: 'Execution usage (task rollups)',
+        modelKey,
+        rawModelIdentifier,
         modelName,
         modelIconKey,
         harnessName,
@@ -1839,6 +1850,12 @@ export function buildUsageBreakdown({
     return {
       scope: 'run',
       scopeLabel: 'Run usage',
+      modelKey:
+        modelKey ??
+        (modelGroups.length === 1 && modelGroups[0]!.key !== 'unknown'
+          ? modelGroups[0]!.key
+          : null),
+      rawModelIdentifier,
       modelName:
         selectedLane?.modelName ??
         (modelGroups.length === 1 ? modelGroups[0]!.key : 'All models'),
@@ -1871,6 +1888,8 @@ export function buildUsageBreakdown({
   return {
     scope: selectedLane ? 'execution' : 'run',
     scopeLabel: selectedLane ? 'Execution usage' : 'Run usage',
+    modelKey,
+    rawModelIdentifier,
     modelName,
     modelIconKey,
     harnessName,

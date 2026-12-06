@@ -18,6 +18,7 @@ import {
   XCircle,
 } from '@/components/ui/icons'
 import { deliveryClient } from '@/lib/client/delivery'
+import { ModelName } from '@/ai/catalog/model-name'
 import { Callout } from '@/design-system/data/callout'
 import {
   Card,
@@ -385,8 +386,19 @@ export function TimelineStepList({
             ) : null}
           </div>
           {selectedLane ? (
-            <p className="text-caption text-fg-muted truncate">
-              {selectedLane.harnessName} · {selectedLane.modelName}
+            <p className="text-caption text-fg-muted flex flex-wrap items-center gap-1.5 truncate">
+              <span>{selectedLane.harnessName} ·</span>
+              <ModelName
+                modelKey={
+                  selectedLane.execution.canonicalModelKey ??
+                  selectedLane.execution.modelKey
+                }
+                rawModelIdentifier={selectedLane.execution.rawModelIdentifier}
+                name={selectedLane.modelName}
+                iconKey={selectedLane.modelIconKey}
+                effort={selectedLane.reasoningEffort}
+                size={14}
+              />
             </p>
           ) : null}
         </div>

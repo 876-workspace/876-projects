@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "importedAt": 1796577631,
+  "importedAt": 1796577712,
   "project": "PROJ",
   "planId": "wpg_01a24c062676777d873b453fec2b7b25",
   "runId": "imprun_01a24c058a39742dabf09455ec5b63fe",
@@ -163,12 +163,26 @@
     "briefs/10b-fix-catalog-web-type-errors.md": {
       "kind": "brief",
       "id": "impbrf_01a24c5f1dc6716fbf20b5992bd27689",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Fix the catalog web type errors",
         "body": "# Fix the catalog web type errors\n\nIssue: PROJ-363 · Plan: Native AI catalog, Phases 10 and 12 (corrective fix) · Worker: Codex `gpt-6.1-terra` high\n\n## Objective\n\nThe web app typecheck shows three errors in files Briefs 10 and 12 changed. Fix them. Nothing else changes.\n\n## Where you work\n\n`/root/wt/native-ai-catalog`, branch `feat/native-ai-catalog`. Edit only the three files below and their tests. Another worker edits `apps/api/src/modules/reports`; leave it alone.\n\n## The errors\n\n1. `src/app/(app)/runs/ai-catalog/page.tsx(113,5)` and `src/app/api/ai-catalog/search/route.ts(53,5)`: `capability` does not exist in `AiCatalogSearchQuery & RequestOptions`; the SDK type (`sdk/src/types.ts`, `AI_CATALOG_SEARCH_CAPABILITIES`, `AiCatalogSearchQuery`) names the field `capabilities`. Read the SDK query type and the API route's parser first. Pass the field the SDK expects, keeping the URL parameter the page uses. If the page sends a single capability, send `[capability]` or the comma form the SDK type allows.\n2. `src/features/reports/ai-delivery-drilldown.ts(249,5)`: `string | null` is not assignable to `string`. Read the target type and either make the field nullable where the null is meaningful (unknown) or fall back to the same placeholder the neighbouring fields use. Don't cast.\n\n## Checks\n\nFrom the repo root: run the vitest files for the pages and `ai-delivery-drilldown` (`PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN=false pnpm exec vitest run <files> --maxWorkers=1`), then `NODE_OPTIONS=--max-old-space-size=5120 node node_modules/typescript/bin/tsc --noEmit -p . > /tmp/tsc-web-fix.log; grep -c 'error TS' /tmp/tsc-web-fix.log`. The count must be 0. Report the counts in `plans/native-ai-catalog-delivery/reports/10-catalog-pages.md` under \"Typecheck fixes\" (create it if missing).\n",
         "size": null,
         "parent": "10-catalog-pages-picker-hover-card",
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/12c-complete-execution-list-sql.md": {
+      "kind": "brief",
+      "id": "impbrf_01a24c6059b270d09ba76c48ce6f7f4f",
+      "action": "created",
+      "base": {
+        "title": "Complete the AI execution list query",
+        "body": "# Complete the AI execution list query\n\nIssue: PROJ-365 · Plan: Native AI catalog, Phase 12 (corrective fix 2) · Worker: Codex `gpt-6.1-terra` high\n\n## Objective\n\n`buildAiExecutionListQuery` in `apps/api/src/modules/reports/reports.ai-repository.ts` (around line 440) applies the tree filter and the effort filter but lacks what they need, so the SQL fails when a family or effort filter is set. Make every query builder in the file self-contained. Nothing else changes.\n\n## Where you work\n\n`/root/wt/native-ai-catalog`, branch `feat/native-ai-catalog`. Edit only `reports.ai-repository.ts` and `apps/api/src/modules/reports/__tests__/reports-ai-repository.test.ts`. Other workers edit `src/app`, `src/features` and `cli`; leave them alone.\n\n## Current code\n\n`buildAiUsageQuery` (line ~267) is the working pattern: it computes `treeFilter = executionTreeFilterSql(query)`; builds `ctes` with `familyDescendantsCte(query.family)` when `query.family` is set and not `'unknown'`; wraps them in `WITH RECURSIVE`; and joins `LEFT JOIN projects_execution_launch_provenance lp ON lp.execution_id = e.id AND lp.tenant_id = ${tenantId}` because `EFFECTIVE_OR_REQUESTED_EFFORT` and the effort filter use `lp.requested_effort`. `buildAiExecutionListQuery` (line ~440) has the `treeFilter` line now, but no CTE, no `WITH RECURSIVE` and no `lp` join.\n\n## Requirements\n\n1. In `buildAiExecutionListQuery`, add the family descendants CTE under the same condition as `buildAiUsageQuery`, the `WITH RECURSIVE` clause, and the `lp` left join. Select the effort the same way the usage query does if the row type has an effort field; otherwise leave the select list alone.\n2. Audit every other `Prisma.sql` builder in the file that interpolates `treeFilter`, `EFFECTIVE_OR_REQUESTED_EFFORT` or the family filter, and give each the CTE and joins it needs. List what you checked in the report.\n3. Tests in `reports-ai-repository.test.ts`: for the execution list and for each builder you changed, build the query once with `family` set, once with `effort` set and once with both; assert the SQL text contains `WITH RECURSIVE` only when a family is set, contains the `lp` join whenever the effort filter or `lp.` is referenced, and that no `${...}` placeholder is left unbound (`sql.sql` has no `undefined`).\n\n## Checks\n\nFrom `apps/api`: `PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN=false pnpm exec vitest run src/modules/reports/__tests__/reports-ai-repository.test.ts --maxWorkers=1` must pass. Don't run the whole reports folder or a typecheck (they are killed on this machine; the orchestrator runs the typecheck). Add a section \"Execution list SQL\" to `plans/native-ai-catalog-delivery/reports/12-ai-reports.md` with the builders you changed and the test counts.\n",
+        "size": null,
+        "parent": "12-ai-reports",
         "parentSections": [],
         "scopePaths": [],
         "forbiddenPaths": []

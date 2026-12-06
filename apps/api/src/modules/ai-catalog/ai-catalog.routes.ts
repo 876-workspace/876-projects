@@ -108,6 +108,11 @@ export function createAiCatalogRouter(): Router {
     controller.getHarness
   )
   router.get(
+    '/delivery/ai-catalog/models/:key/prices',
+    [requireInternalKey, requireModules('delivery')],
+    controller.listModelPrices
+  )
+  router.get(
     '/delivery/ai-catalog/models/:key',
     [requireInternalKey, requireModules('delivery')],
     controller.getModel

@@ -6,6 +6,7 @@ import type {
   TaskRollupContract,
 } from '@876/projects/contracts'
 import { projects } from '@/lib/clients/projects'
+import { ModelName } from '@/ai/catalog/model-name'
 import { RuntimeTaskRollups } from './runtime-task-rollups.js'
 import { RuntimeTimeline } from './runtime-timeline.js'
 import { RuntimeAnalytics } from './runtime-analytics.js'
@@ -112,28 +113,35 @@ function RuntimeExecutionStrip({
       {executions.map((execution) => {
         const active = execution.id === selectedId
         return (
-          <Link
+          <div
             key={execution.id}
-            href={`/runs/${runId}?section=runtime&runtimeExecution=${execution.id}`}
             aria-current={active ? 'true' : undefined}
             className={
               active
-                ? 'border-line bg-card rounded-xl border p-3'
-                : 'border-line rounded-xl border border-dashed p-3 hover:underline'
+                ? 'border-line bg-card flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3'
+                : 'border-line flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed p-3'
             }
           >
             <span className="flex min-w-0 flex-wrap items-center gap-2 text-sm">
-              <span className="text-fg font-medium">
-                {execution.rawModelIdentifier ??
-                  execution.modelKey ??
-                  'Unknown model'}
-              </span>
+              <ModelName
+                modelKey={execution.modelKey}
+                rawModelIdentifier={execution.rawModelIdentifier}
+                effort={execution.rawReasoningEffort}
+                size={14}
+                className="text-fg font-medium"
+              />
               <span className="text-fg-muted text-xs">
                 {execution.harnessKey ?? 'unknown harness'} · {execution.role} ·{' '}
                 {execution.status}
               </span>
             </span>
-          </Link>
+            <Link
+              href={`/runs/${runId}?section=runtime&runtimeExecution=${execution.id}`}
+              className="text-accent-fg shrink-0 text-xs font-medium underline-offset-4 hover:underline"
+            >
+              {active ? 'Selected' : 'Inspect'}
+            </Link>
+          </div>
         )
       })}
     </nav>

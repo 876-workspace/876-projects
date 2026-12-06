@@ -3,8 +3,9 @@ import { Suspense } from 'react'
 
 import { AiDeliveryCostDashboardData } from '@/features/reports/components/ai-delivery-cost-data'
 import {
+  AiDeliveryBreakdownData,
+  AiDeliveryHeadlineData,
   AiDeliveryOverviewData,
-  AiDeliveryUsageData,
   AiDeliveryOrchestrationData,
   AiDeliveryRetriesData,
   AiDeliveryResultsData,
@@ -12,7 +13,11 @@ import {
 import { AiDeliveryFilters } from '@/features/reports/components/ai-delivery-filters'
 import { ReportBreadcrumb } from '@/features/reports/components/report-breadcrumb'
 import { ReportPeriodNav } from '@/features/reports/components/report-period-nav'
-import { aiDeliveryProjectSchema } from '@/types/reporting'
+import {
+  aiDeliveryBreakdownSchema,
+  aiDeliveryFilterKeySchema,
+  aiDeliveryProjectSchema,
+} from '@/types/reporting'
 import {
   requireAppAccess,
   requireProjectsContext,
@@ -27,7 +32,16 @@ import { Page } from '@/design-system/layout/page'
 export const metadata: Metadata = { title: 'AI runs analytics' }
 
 type Props = {
-  searchParams: Promise<{ from?: string; to?: string; projectId?: string }>
+  searchParams: Promise<{
+    from?: string
+    to?: string
+    projectId?: string
+    breakdown?: string
+    developer?: string
+    family?: string
+    model?: string
+    effort?: string
+  }>
 }
 
 function SectionSkeleton({ title }: { title: string }) {
@@ -56,10 +70,42 @@ export default async function AiDeliveryPage({ searchParams }: Props) {
         </Callout>
       </Page>
     )
+  const breakdownParsed = aiDeliveryBreakdownSchema
+    .optional()
+    .safeParse(query.breakdown || undefined)
+  const developerParsed = aiDeliveryFilterKeySchema
+    .optional()
+    .safeParse(query.developer || undefined)
+  const familyParsed = aiDeliveryFilterKeySchema
+    .optional()
+    .safeParse(query.family || undefined)
+  const modelParsed = aiDeliveryFilterKeySchema
+    .optional()
+    .safeParse(query.model || undefined)
+  const effortParsed = aiDeliveryFilterKeySchema
+    .optional()
+    .safeParse(query.effort || undefined)
+
   const period = {
     ...resolvePeriod(query),
     ...(project.data ? { projectId: project.data } : {}),
   }
+  const drillPeriod = {
+    ...period,
+    ...(developerParsed.success && developerParsed.data
+      ? { developer: developerParsed.data }
+      : {}),
+    ...(familyParsed.success && familyParsed.data
+      ? { family: familyParsed.data }
+      : {}),
+    ...(modelParsed.success && modelParsed.data
+      ? { model: modelParsed.data }
+      : {}),
+    ...(effortParsed.success && effortParsed.data
+      ? { effort: effortParsed.data }
+      : {}),
+  }
+  const breakdown = breakdownParsed.success ? breakdownParsed.data : undefined
 
   const periodNav = (
     <ReportPeriodNav
@@ -99,6 +145,18 @@ export default async function AiDeliveryPage({ searchParams }: Props) {
           describe repeated attempts, not quality.
         </p>
 
+        <Suspense fallback={<SectionSkeleton title="Headline metrics" />}>
+          <AiDeliveryHeadlineData orgId={orgId} period={period} />
+        </Suspense>
+
+        <Suspense fallback={<SectionSkeleton title="AI usage breakdown" />}>
+          <AiDeliveryBreakdownData
+            orgId={orgId}
+            period={drillPeriod}
+            breakdown={breakdown}
+          />
+        </Suspense>
+
         <Suspense fallback={<SectionSkeleton title="Overview" />}>
           <AiDeliveryOverviewData orgId={orgId} period={period} />
         </Suspense>
@@ -120,20 +178,6 @@ export default async function AiDeliveryPage({ searchParams }: Props) {
         <Suspense fallback={<SectionSkeleton title={`${'Result'}s`} />}>
           <AiDeliveryResultsData orgId={orgId} period={period} />
         </Suspense>
-        {(['model', 'provider', 'harness', 'route'] as const).map(
-          (dimension) => (
-            <Suspense
-              key={dimension}
-              fallback={<SectionSkeleton title={`Usage by ${dimension}`} />}
-            >
-              <AiDeliveryUsageData
-                orgId={orgId}
-                period={period}
-                dimension={dimension}
-              />
-            </Suspense>
-          )
-        )}
       </div>
     </Page>
   )

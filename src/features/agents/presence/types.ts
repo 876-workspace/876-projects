@@ -36,6 +36,8 @@ export type PresenceExecution = {
   queued?: boolean
   harnessName: string
   harnessIconKey: string | null
+  modelKey?: string | null
+  rawModelIdentifier?: string | null
   modelName: string | null
   /** Model/provider brand mark; the main avatar. */
   modelIconKey: string | null

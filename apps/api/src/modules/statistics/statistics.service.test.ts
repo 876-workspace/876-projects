@@ -400,7 +400,12 @@ describe('listDefinitions', () => {
   it('lists only definitions whose modules are on', () => {
     const all = listDefinitions(ALL_MODULES)
     // Platform-only metrics are not organization metrics.
-    expect(all).toHaveLength(projectsMetricRegistry.list().length - 3)
+    const platformOnlyCount = projectsMetricRegistry
+      .list()
+      .filter((d) => d.scopes.every((scope) => scope === 'platform')).length
+    expect(all).toHaveLength(
+      projectsMetricRegistry.list().length - platformOnlyCount
+    )
     expect(all.some((d) => d.key === 'users-active')).toBe(false)
     const withoutDelivery = listDefinitions(['projects', 'issues', 'goals'])
     expect(withoutDelivery.some((d) => d.category === 'executions')).toBe(false)

@@ -80,10 +80,10 @@ import { headlessProfileEnv } from './root-sandbox.js'
 import {
   isRouteSuspended,
   ProfileResolutionError,
-  resolveProfileWithSdk,
   type LaunchProfileEntry,
   type TargetSpec,
 } from './profiles.js'
+import { resolveLaunchWithSdk } from './launch-target.js'
 import { parseQuotaReset } from './quota.js'
 import { parseHarnessEnd } from './quota-parsers.js'
 import { createBucketMap, readBucketOverrides } from './buckets.js'
@@ -610,7 +610,7 @@ export async function startDelegation(
 
   let resolved
   try {
-    resolved = await resolveProfileWithSdk(host, projects, organizationId, {
+    resolved = await resolveLaunchWithSdk(host, projects, organizationId, {
       // An effort alone still routes by role, at that effort.
       target: hasExplicitTarget || target.effort ? target : undefined,
       role: execution.role ?? undefined,
@@ -631,6 +631,7 @@ export async function startDelegation(
       'crashed'
     )
   }
+  warnings.push(...resolved.warnings)
   let { profileName, profile } = resolved
   const fleet = await projects.delivery.fleet
     .retrieve(organizationId, { signal: AbortSignal.timeout(3000) })

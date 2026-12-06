@@ -2,6 +2,7 @@ import {
   projectsMetricRegistry,
   validateMetricRequest,
   type MetricDefinition,
+  type MetricGroup,
   type MetricQueryResponse,
   type MetricResult,
   type PlatformMetricQuery,
@@ -11,27 +12,67 @@ import type { ServiceResult } from '../../http/result.js'
 import { getLogger } from '../../platform/logger.js'
 import { nowUnixSeconds } from '../../platform/timestamps.js'
 import * as repository from './platform-statistics.repository.js'
-import type { PlatformWindow } from './platform-statistics.repository.js'
+import type {
+  PlatformGroupResult,
+  PlatformWindow,
+} from './platform-statistics.repository.js'
 import { invalid, resolveWindows, unavailable } from './statistics.service.js'
 
 const DEFAULT_TIMEZONE = 'UTC'
+const DEFAULT_BREAKDOWN_LIMIT = 10
 
-type PlatformCount = (window: PlatformWindow | null) => Promise<number>
+export type PlatformRunnerOptions = {
+  breakdown: string | null
+  limit: number
+}
 
-const needsWindow =
-  (count: (window: PlatformWindow) => Promise<number>): PlatformCount =>
-  (window) => {
+export type PlatformRunner = (
+  window: PlatformWindow | null,
+  options: PlatformRunnerOptions
+) => Promise<PlatformGroupResult[]>
+
+const countRunner =
+  (count: (window: PlatformWindow) => Promise<number>): PlatformRunner =>
+  async (window) => {
     if (!window) throw new Error('A flow metric needs a window.')
-    return count(window)
+    const value = await count(window)
+    return [{ currency: null, value: String(value), breakdown: null }]
   }
 
-/** One count per platform metric. Nothing here returns content or names an organization. */
-export const platformCounters: Record<string, PlatformCount> = {
-  'issues-created': needsWindow(repository.countIssuesCreated),
-  'projects-active': () => repository.countActiveProjects(),
-  'organizations-active': needsWindow(repository.countActiveOrganizations),
-  'users-active': needsWindow(repository.countActiveUsers),
-  'executions-recorded': needsWindow(repository.countExecutionsRecorded),
+const snapshotCountRunner =
+  (count: () => Promise<number>): PlatformRunner =>
+  async () => {
+    const value = await count()
+    return [{ currency: null, value: String(value), breakdown: null }]
+  }
+
+const aggregateRunner =
+  (
+    run: (
+      window: PlatformWindow,
+      breakdown: string | null,
+      limit: number
+    ) => Promise<PlatformGroupResult[]>
+  ): PlatformRunner =>
+  (window, options) => {
+    if (!window) throw new Error('A flow metric needs a window.')
+    return run(window, options.breakdown, options.limit)
+  }
+
+/** One aggregate runner per platform metric. Nothing here returns content or names an organization (D14). */
+export const platformCounters: Record<string, PlatformRunner> = {
+  'issues-created': countRunner(repository.countIssuesCreated),
+  'projects-active': snapshotCountRunner(repository.countActiveProjects),
+  'organizations-active': countRunner(repository.countActiveOrganizations),
+  'users-active': countRunner(repository.countActiveUsers),
+  'executions-recorded': countRunner(repository.countExecutionsRecorded),
+  'ai-executions-platform': aggregateRunner(repository.queryPlatformAiExecutions),
+  'ai-organizations-by-model': aggregateRunner(
+    repository.queryPlatformAiOrganizationsByModel
+  ),
+  'ai-api-equivalent-cost-platform': aggregateRunner(
+    repository.queryPlatformAiApiEquivalentCost
+  ),
 }
 
 /** The definitions that can be calculated across the whole platform. */
@@ -53,9 +94,11 @@ async function queryOne(
       request.key,
       `"${request.key}" cannot be calculated for the platform scope.`
     )
-  // The route's schema already refuses breakdowns, filters and series.
-  if (definition.unit !== 'count')
-    return invalid(request.key, 'Platform metrics are counts only.')
+  if (definition.unit !== 'count' && definition.unit !== 'money')
+    return invalid(
+      request.key,
+      'Platform metrics are aggregate counts or grouped money totals only.'
+    )
   const validated = validateMetricRequest(definition, request)
   if (validated.error) return invalid(request.key, validated.error.message)
 
@@ -63,19 +106,51 @@ async function queryOne(
   const resolved = resolveWindows(definition, request, timezone, now)
   if (resolved.error !== null) return invalid(request.key, resolved.error)
   const windows = resolved.data
-  const counter = platformCounters[definition.key]
-  if (!counter)
+  const runner = platformCounters[definition.key]
+  if (!runner)
     return unavailable(
       request.key,
       'metrics/failed',
       `"${definition.name}" has no calculation yet.`
     )
 
+  const defaultLimit =
+    definition.key === 'ai-organizations-by-model'
+      ? 50
+      : DEFAULT_BREAKDOWN_LIMIT
+  const limit = request.limit ?? defaultLimit
+
   try {
-    const [current, previous] = await Promise.all([
-      counter(windows.period),
-      windows.comparison ? counter(windows.comparison) : Promise.resolve(null),
+    const [currentGroups, previousGroups] = await Promise.all([
+      runner(windows.period, {
+        breakdown: request.breakdown ?? null,
+        limit,
+      }),
+      windows.comparison
+        ? runner(windows.comparison, { breakdown: null, limit })
+        : Promise.resolve(null),
     ])
+
+    const previousByCurrency = new Map<string | null, string>()
+    for (const group of previousGroups ?? []) {
+      previousByCurrency.set(group.currency, group.value)
+    }
+
+    const groups: MetricGroup[] = currentGroups.map((group) => ({
+      currency: group.currency,
+      value: String(group.value),
+      previous: previousGroups
+        ? (previousByCurrency.get(group.currency) ?? null)
+        : null,
+      series: null,
+      breakdown: request.breakdown
+        ? (group.breakdown ?? []).map((row) => ({
+            key: row.key,
+            label: row.label,
+            value: String(row.value),
+          }))
+        : null,
+    }))
 
     return {
       object: 'metric-result',
@@ -86,15 +161,7 @@ async function queryOne(
       window: windows.resultWindow,
       comparisonWindow: windows.comparisonWindow,
       granularity: null,
-      groups: [
-        {
-          currency: null,
-          value: String(current),
-          previous: previous === null ? null : String(previous),
-          series: null,
-          breakdown: null,
-        },
-      ],
+      groups,
       computedAt: now,
       dataAsOf: now,
     }

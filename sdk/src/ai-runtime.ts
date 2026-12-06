@@ -367,6 +367,28 @@ export const aiCatalogUsageSummarySchema = z.strictObject({
       executions: z.number().int().nonnegative(),
     })
   ),
+  efforts: z
+    .array(
+      z.strictObject({
+        effort: z.string().nullable(),
+        executions: z.number().int().nonnegative(),
+      })
+    )
+    .optional()
+    .default([]),
+  recentExecutions: z
+    .array(
+      z.strictObject({
+        id: z.string(),
+        runId: z.string(),
+        status: z.string(),
+        harnessKey: z.string().nullable(),
+        reasoningEffort: z.string().nullable(),
+        createdAt: z.number(),
+      })
+    )
+    .optional()
+    .default([]),
 })
 export const aiRuntimeOptionsResolutionSchema = z.strictObject({
   harness: z.string(),

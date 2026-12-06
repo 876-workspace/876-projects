@@ -2,6 +2,7 @@
 
 import { SrTable } from '@/components/ui/dashboard/charts/sr-table'
 import { AiBrandIcon } from '@/ai/branding/react/ai-brand-icon'
+import { ModelName } from '@/ai/catalog/model-name'
 import {
   Card,
   CardContent,
@@ -121,18 +122,31 @@ export function TimelineUsageCard({
       <CardHeader className="gap-2">
         <div className="flex items-start justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
-            <AiBrandIcon
-              iconKey={usage.modelIconKey}
-              name={usage.modelName}
-              size={16}
-            />
+            {!usage.modelKey && !usage.rawModelIdentifier ? (
+              <AiBrandIcon
+                iconKey={usage.modelIconKey}
+                name={usage.modelName}
+                size={16}
+              />
+            ) : null}
             <div className="min-w-0">
               <CardTitle
                 role="heading"
                 aria-level={2}
                 className="truncate text-sm font-medium"
               >
-                {usage.modelName}
+                {usage.modelKey || usage.rawModelIdentifier ? (
+                  <ModelName
+                    modelKey={usage.modelKey ?? null}
+                    rawModelIdentifier={usage.rawModelIdentifier ?? null}
+                    name={usage.modelName}
+                    iconKey={usage.modelIconKey ?? null}
+                    showEffort={false}
+                    size={16}
+                  />
+                ) : (
+                  usage.modelName
+                )}
               </CardTitle>
               {usage.harnessName || usage.reasoningEffort ? (
                 <p className="text-caption text-fg-muted truncate">
@@ -335,9 +349,15 @@ export function TimelineUsageCard({
                         key={group.key}
                         className="flex items-center justify-between gap-2 py-1.5 first:pt-0 last:pb-0"
                       >
-                        <span className="text-fg min-w-0 truncate font-medium">
-                          {group.key}
-                        </span>
+                        <ModelName
+                          modelKey={
+                            group.key === 'unknown' ? null : group.key
+                          }
+                          rawModelIdentifier={group.key}
+                          showEffort={false}
+                          size={14}
+                          className="text-fg min-w-0 font-medium"
+                        />
                         <span className="text-fg-muted shrink-0">
                           {formatCompactNumber(groupTotal)}
                           {groupCost ? ` · ${groupCost}` : ' · Unknown'}

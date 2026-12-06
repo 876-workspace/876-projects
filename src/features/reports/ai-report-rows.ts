@@ -1,10 +1,17 @@
-import type { AiDeliveryUsageRow } from '@876/projects'
+import type { AiDeliveryUsageRow, CostBasis } from '@876/projects'
 import type { CellValue, ReportResult } from '@876/projects/reports'
 
 const text = (value: CellValue | undefined) =>
   typeof value === 'string' ? value : null
 const count = (value: CellValue | undefined) =>
   typeof value === 'number' ? value : 0
+const costBasisOf = (value: CellValue | undefined): CostBasis =>
+  value === 'api-equivalent' ||
+  value === 'reported' ||
+  value === 'mixed' ||
+  value === 'unknown'
+    ? value
+    : 'unknown'
 
 const camel = (key: string) =>
   key.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase())
@@ -27,6 +34,7 @@ export function toUsageRow({
   return {
     key: String(cells.key),
     label: String(cells.label),
+    requested: cells.requested === true,
     executions: count(cells.executions),
     orchestrator: count(cells.orchestrator),
     implementer: count(cells.implementer),
@@ -39,6 +47,13 @@ export function toUsageRow({
     averageDurationMs: typeof duration === 'number' ? duration : null,
     distinctRuns: count(cells['distinct-runs']),
     distinctIssues: count(cells['distinct-issues']),
+    inputTokens: count(cells['input-tokens']),
+    cachedInputTokens: count(cells['cached-input-tokens']),
+    outputTokens: count(cells['output-tokens']),
+    reasoningTokens: count(cells['reasoning-tokens']),
+    cost: text(cells.cost),
+    unpricedExecutions: count(cells['unpriced-executions']),
+    costBasis: costBasisOf(cells['cost-basis']),
   }
 }
 

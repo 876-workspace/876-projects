@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import Link from 'next/link'
 import { projects } from '@/lib/clients/projects'
+import { ModelName } from '@/ai/catalog/model-name'
 import { FindingContextProvider } from './finding-context'
 import { Callout } from '@/design-system/data/callout'
 
@@ -60,22 +61,41 @@ export async function ReportReviewContext({
           </p>
         ) : null}
         {sourceId ? (
-          <p className="text-small">
-            Source Execution:{' '}
+          <p className="text-small flex flex-wrap items-center gap-1.5">
+            <span>Source Execution:</span>
+            {source?.data?.canonicalModelKey ||
+            source?.data?.rawModelIdentifier ? (
+              <ModelName
+                modelKey={source.data.canonicalModelKey ?? null}
+                rawModelIdentifier={source.data.rawModelIdentifier}
+                showEffort={false}
+                size={14}
+              />
+            ) : null}
             <Link
               className="underline underline-offset-4"
               href={`/runs/executions/${encodeURIComponent(sourceId)}`}
             >
-              {source?.data?.canonicalModelKey ??
-                source?.data?.rawModelIdentifier ??
-                sourceId}
+              {sourceId}
             </Link>
           </p>
         ) : null}
-        <p className="text-small">
-          Correcting model: {data.model.modelKey ?? 'Not recorded'} · harness:{' '}
-          {data.model.harnessKey ?? 'Not recorded'} · effort:{' '}
-          {data.model.reasoningEffort ?? 'Not recorded'}
+        <p className="text-small flex flex-wrap items-center gap-1.5">
+          <span>Correcting model:</span>
+          {data.model.modelKey ? (
+            <ModelName
+              modelKey={data.model.modelKey}
+              effort={data.model.reasoningEffort}
+              showEffort={false}
+              size={14}
+            />
+          ) : (
+            <span>Not recorded</span>
+          )}
+          <span>
+            · harness: {data.model.harnessKey ?? 'Not recorded'} · effort:{' '}
+            {data.model.reasoningEffort ?? 'Not recorded'}
+          </span>
         </p>
         {task?.error ? (
           <Callout tone="negative" role="alert" label="Correction unavailable">

@@ -109,6 +109,7 @@ export const executionRetries = defineReport({
 const usageColumns = [
   column('key', 'Key'),
   column('label', 'Name'),
+  column('requested', 'Requested effort', 'boolean', { defaultVisible: false }),
   sum('executions', 'Executions'),
   sum('orchestrator', 'Orchestrators'),
   sum('implementer', 'Implementers'),
@@ -121,6 +122,13 @@ const usageColumns = [
   column('average-duration-ms', 'Average duration (ms)', 'number'),
   column('distinct-runs', 'Runs', 'number'),
   column('distinct-issues', 'Issues', 'number'),
+  sum('input-tokens', 'Input tokens'),
+  sum('cached-input-tokens', 'Cached input tokens'),
+  sum('output-tokens', 'Output tokens'),
+  sum('reasoning-tokens', 'Reasoning tokens'),
+  column('cost', 'Cost (USD)', 'string', { align: 'right' }),
+  sum('unpriced-executions', 'Unpriced executions'),
+  column('cost-basis', 'Cost basis', 'enum'),
 ]
 
 function usageReport<const K extends string>(
@@ -136,14 +144,45 @@ function usageReport<const K extends string>(
     grain: `One row per ${subject}`,
     lifecycle: `Executions created in the period. ${USER_SCOPE}`,
     columns: usageColumns,
-    filters: [filter('key', 'Key')],
+    filters: [
+      filter('key', 'Key'),
+      filter('developer', 'Developer', 'string', ['eq']),
+      filter('family', 'Family', 'string', ['eq']),
+      filter('model', 'Model', 'string', ['eq']),
+      filter('effort', 'Effort', 'string', ['eq']),
+    ],
     defaultSort: [{ field: 'executions', direction: 'desc' }],
     capabilities: CHARTABLE,
     reconciles: [],
   })
 }
 
+export const developerUsage = usageReport(
+  'developer-usage',
+  'Developer usage',
+  'model developer'
+)
+export const familyRootUsage = usageReport(
+  'family-root-usage',
+  'Top-level family usage',
+  'top-level model family'
+)
+export const familyUsage = usageReport(
+  'family-usage',
+  'Family usage',
+  'model family'
+)
 export const modelUsage = usageReport('model-usage', 'Model usage', 'model')
+export const effortUsage = usageReport(
+  'effort-usage',
+  'Effort usage',
+  'reasoning effort'
+)
+export const modelEffortUsage = usageReport(
+  'model-effort-usage',
+  'Model and effort usage',
+  'model and effort'
+)
 export const harnessUsage = usageReport(
   'harness-usage',
   'Harness usage',

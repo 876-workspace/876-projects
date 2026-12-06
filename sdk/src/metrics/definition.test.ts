@@ -128,10 +128,18 @@ describe('defineMetric', () => {
     ).toEqual(['platform'])
   })
 
-  it('rejects a platform money metric and a platform split by organization', () => {
+  it('accepts a grouped platform money metric and rejects duration/percent or organization splits at platform scope', () => {
+    expect(
+      defineMetric({ ...flow, unit: 'money', scopes: ['platform'] }).scopes
+    ).toEqual(['platform'])
     expect(() =>
-      defineMetric({ ...flow, unit: 'money', scopes: ['platform'] })
-    ).toThrow('has a platform scope and must be a count')
+      defineMetric({
+        ...flow,
+        unit: 'duration',
+        currencyMode: 'none',
+        scopes: ['platform'],
+      })
+    ).toThrow('has a platform scope and must be a count or money aggregate')
     expect(() =>
       defineMetric({
         ...flow,

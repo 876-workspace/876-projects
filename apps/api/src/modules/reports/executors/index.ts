@@ -22,6 +22,7 @@ import { routeUsageExecutor } from './route-usage.js'
 import { scopeChangesExecutor } from './scope-changes.js'
 import { timeDetailsExecutor } from './time-details.js'
 import { timeSummaryExecutor } from './time-summary.js'
+import { usageExecutor } from './usage-rows.js'
 import { workloadExecutor } from './workload.js'
 import type { ReportExecutor } from './types.js'
 
@@ -45,7 +46,12 @@ export const reportExecutors: Record<ProjectsReportKey, ReportExecutor> = {
   'execution-summary': executionSummaryExecutor,
   'execution-details': executionDetailsExecutor,
   'execution-retries': executionRetriesExecutor,
+  'developer-usage': usageExecutor('model-developer'),
+  'family-root-usage': usageExecutor('model-family-root'),
+  'family-usage': usageExecutor('model-family'),
   'model-usage': modelUsageExecutor,
+  'effort-usage': usageExecutor('reasoning'),
+  'model-effort-usage': usageExecutor('model-effort'),
   'harness-usage': harnessUsageExecutor,
   'provider-usage': providerUsageExecutor,
   'route-usage': routeUsageExecutor,

@@ -61,8 +61,20 @@ describe('platform metrics routes', () => {
   it.each([
     ['an organization scope', { ...body, scope: { type: 'organization' } }],
     [
-      'a breakdown',
-      { ...body, metrics: [{ key: 'users-active', breakdown: 'x' }] },
+      'an organization breakdown',
+      {
+        ...body,
+        metrics: [
+          { key: 'ai-executions-platform', breakdown: 'organization' },
+        ],
+      },
+    ],
+    [
+      'filters',
+      {
+        ...body,
+        metrics: [{ key: 'ai-executions-platform', filters: { model: 'x' } }],
+      },
     ],
   ])('rejects %s', async (_name, payload) => {
     const response = await request(app)
@@ -73,7 +85,7 @@ describe('platform metrics routes', () => {
     expect(mocks.queryPlatformMetrics).not.toHaveBeenCalled()
   })
 
-  it('lists only definitions that carry the platform scope, all counts', async () => {
+  it('lists only definitions that carry the platform scope, aggregate counts or grouped money', async () => {
     const response = await request(app)
       .get('/v1/platform/metrics/definitions')
       .set('x-test-internal', 'yes')
@@ -84,13 +96,18 @@ describe('platform metrics routes', () => {
       scopes: string[]
     }[]
     expect(definitions.map((d) => d.key).sort()).toEqual([
+      'ai-api-equivalent-cost-platform',
+      'ai-executions-platform',
+      'ai-organizations-by-model',
       'executions-recorded',
       'issues-created',
       'organizations-active',
       'projects-active',
       'users-active',
     ])
-    expect(definitions.every((d) => d.unit === 'count')).toBe(true)
+    expect(
+      definitions.every((d) => d.unit === 'count' || d.unit === 'money')
+    ).toBe(true)
     expect(definitions.every((d) => d.scopes.includes('platform'))).toBe(true)
   })
 })

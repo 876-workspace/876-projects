@@ -63,30 +63,53 @@ export async function getCatalogUsage(
             ? { OR: [{ modelProviderKey: key }, { gatewayProviderKey: key }] }
             : { routeKey: key }
   const where = { tenantId, ...identity, createdAt: { gte: from, lt: to } }
-  const [executions, versions, routes, controllers] = await Promise.all([
-    db().execution.count({ where }),
-    db().execution.groupBy({
-      by: ['harnessVersion'],
-      where,
-      _count: true,
-      orderBy: { _count: { harnessVersion: 'desc' } },
-      take: 20,
-    }),
-    db().execution.groupBy({
-      by: ['routeKey'],
-      where,
-      _count: true,
-      orderBy: { _count: { routeKey: 'desc' } },
-      take: 20,
-    }),
-    db().execution.groupBy({
-      by: ['controllerHarnessKey'],
-      where,
-      _count: true,
-      orderBy: { _count: { controllerHarnessKey: 'desc' } },
-      take: 20,
-    }),
-  ])
+  const [executions, versions, routes, controllers, efforts, recentExecutions] =
+    await Promise.all([
+      db().execution.count({ where }),
+      db().execution.groupBy({
+        by: ['harnessVersion'],
+        where,
+        _count: true,
+        orderBy: { _count: { harnessVersion: 'desc' } },
+        take: 20,
+      }),
+      db().execution.groupBy({
+        by: ['routeKey'],
+        where,
+        _count: true,
+        orderBy: { _count: { routeKey: 'desc' } },
+        take: 20,
+      }),
+      db().execution.groupBy({
+        by: ['controllerHarnessKey'],
+        where,
+        _count: true,
+        orderBy: { _count: { controllerHarnessKey: 'desc' } },
+        take: 20,
+      }),
+      db().execution.groupBy({
+        by: ['reasoningCanonical'],
+        where,
+        _count: true,
+        orderBy: { _count: { reasoningCanonical: 'desc' } },
+        take: 20,
+      }),
+      db().execution.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: 10,
+        select: {
+          id: true,
+          runId: true,
+          status: true,
+          harnessKey: true,
+          reasoningCanonical: true,
+          reasoningEffort: true,
+          rawReasoningEffort: true,
+          createdAt: true,
+        },
+      }),
+    ])
   return {
     executions,
     harnessVersions: versions.map((row) => ({
@@ -100,6 +123,22 @@ export async function getCatalogUsage(
     controllers: controllers.map((row) => ({
       harnessKey: row.controllerHarnessKey,
       executions: row._count,
+    })),
+    efforts: efforts.map((row) => ({
+      effort: row.reasoningCanonical,
+      executions: row._count,
+    })),
+    recentExecutions: recentExecutions.map((row) => ({
+      id: row.id,
+      runId: row.runId,
+      status: row.status,
+      harnessKey: row.harnessKey,
+      reasoningEffort:
+        row.reasoningCanonical ??
+        row.reasoningEffort ??
+        row.rawReasoningEffort ??
+        null,
+      createdAt: Number(row.createdAt),
     })),
   }
 }
@@ -147,7 +186,10 @@ export async function findHarness(key: string) {
 export async function findModel(key: string): Promise<AiModelRow | null> {
   const row = await db().aiModel.findFirst({
     where: { key },
-    include: { familyRecord: { select: { name: true } } },
+    include: {
+      familyRecord: { select: { name: true } },
+      developerOrg: { select: { name: true } },
+    },
   })
   return row as AiModelRow | null
 }
@@ -1381,6 +1423,20 @@ export async function closeModelRoutePricingRows(
       data: { effectiveTo },
     })
   )
+}
+
+export async function listOpenModelRoutePricing(modelKey: string) {
+  return db().aiModelRoutePricing.findMany({
+    where: {
+      modelKey,
+      effectiveTo: null,
+    },
+    include: {
+      route: { select: { key: true, name: true } },
+      provider: { select: { key: true, name: true } },
+    },
+    orderBy: [{ routeKey: 'asc' }, { effectiveFrom: 'desc' }, { id: 'asc' }],
+  })
 }
 
 export async function createModelRoutePricingMany(

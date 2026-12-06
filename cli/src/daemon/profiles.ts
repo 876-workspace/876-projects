@@ -297,6 +297,7 @@ export class ProfileResolutionError extends Error {
       | 'profile-not-found'
       | 'no-healthy-route'
       | 'route-unavailable'
+      | 'no-install'
       | 'effort-unsupported'
       | 'invalid-model',
     message: string,

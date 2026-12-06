@@ -144,6 +144,18 @@ export async function getModel(req: Request, res: Response) {
   )
 }
 
+export async function listModelPrices(req: Request, res: Response) {
+  const params = catalogEntryParamsSchema.parse(req.params)
+  return sendProjectsList(
+    res,
+    await service.listModelPrices(params.organizationId, params.key),
+    catalogUrl(
+      params.organizationId,
+      `models/${encodeURIComponent(params.key)}/prices`
+    )
+  )
+}
+
 export async function getRoute(req: Request, res: Response) {
   const params = catalogEntryParamsSchema.parse(req.params)
   return sendProjectsResult(

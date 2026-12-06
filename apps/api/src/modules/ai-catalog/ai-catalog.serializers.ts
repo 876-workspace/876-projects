@@ -4,6 +4,7 @@ import {
   aiHarnessSchema,
   aiCatalogSearchResultSchema,
   aiModelObservationSchema,
+  aiModelPriceSchema,
   aiModelSchema,
   aiOrganizationSchema,
   aiProviderSchema,
@@ -17,6 +18,7 @@ import {
   type AiHarnessRoute,
   type AiModel,
   type AiModelObservation,
+  type AiModelPrice,
   type AiOrganization,
   type AiProvider,
   type AiRoute,
@@ -378,6 +380,55 @@ export type CatalogSearchModelRow = AiModelRow & {
   usage30d: number
   installed: boolean
   deprecated: boolean
+}
+
+export type DecimalLike = { toString(): string } | string
+
+export type AiModelRoutePricingRow = {
+  id: string
+  modelKey: string
+  routeKey: string
+  providerKey: string | null
+  serviceTier: string | null
+  pricingRules: unknown
+  inputPerMillion: DecimalLike | null
+  outputPerMillion: DecimalLike | null
+  cachedInputPerMillion: DecimalLike | null
+  cacheWritePerMillion: DecimalLike | null
+  reasoningPerMillion: DecimalLike | null
+  currency: string
+  effectiveFrom: DbTime
+  effectiveTo: DbTime | null
+  sourceKey: string | null
+  route?: { key: string; name: string } | null
+  provider?: { key: string; name: string } | null
+}
+
+function serializeDecimalString(
+  value: DecimalLike | null | undefined
+): string | null {
+  if (value === null || value === undefined) return null
+  return typeof value === 'string' ? value : value.toString()
+}
+
+export function serializeAiModelPrice(row: AiModelRoutePricingRow): AiModelPrice {
+  const rawRules = Array.isArray(row.pricingRules) ? row.pricingRules : []
+  return aiModelPriceSchema.parse({
+    routeKey: row.routeKey,
+    routeName: row.route?.name ?? row.routeKey,
+    providerKey: row.providerKey ?? null,
+    providerName: row.provider?.name ?? row.providerKey ?? null,
+    serviceTier: row.serviceTier ?? null,
+    inputPerMillion: serializeDecimalString(row.inputPerMillion),
+    outputPerMillion: serializeDecimalString(row.outputPerMillion),
+    cachedInputPerMillion: serializeDecimalString(row.cachedInputPerMillion),
+    cacheWritePerMillion: serializeDecimalString(row.cacheWritePerMillion),
+    reasoningPerMillion: serializeDecimalString(row.reasoningPerMillion),
+    pricingRules: rawRules,
+    currency: row.currency,
+    effectiveFrom: fromDbUnixSeconds(row.effectiveFrom),
+    sourceKey: row.sourceKey ?? null,
+  })
 }
 
 export function serializeCatalogSearchResult(

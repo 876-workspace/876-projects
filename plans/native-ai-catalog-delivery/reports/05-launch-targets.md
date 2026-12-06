@@ -99,3 +99,78 @@ Changed files: `cli/src/daemon/launch-target.ts`, `cli/src/daemon/launch-target.
 `docs.check` reported open module, overview and feature documentation requirements; these span the delivery and remain for its owner. The first shell commands ran before setting the two required database environment variables; subsequent commands set both to the invalid local URL.
 
 The daemon, offline launch, preflight, run command, usage ranking, provenance and startup import remain to be migrated. Existing launch paths still depend on profiles, so do not run the real import. The resolution table above remains unverified end to end.
+
+## Part 2
+
+### Changes
+
+Added `no-install` to the profile resolution error code union. `effort-unsupported` was already present. The SDK seam and delegation integration remain incomplete: the Brief asks the `resolve`-only catalog resolver to supply model-to-harness bindings, but its attribution response has no bindings. The SDK exposes those through a separate `harnessModels` method. The routing policy schema also has no `routesByRole` field. The Brief instructs workers to stop the affected step when code contradicts the assignment; the interface and policy need to be reconciled before implementation.
+
+### Changed files
+
+- `cli/src/daemon/profiles.ts`
+- `plans/native-ai-catalog-delivery/reports/05-launch-targets.md`
+
+### Verification
+
+Commands ran from `cli/` with both database URLs set to the invalid local URL and dependency verification disabled.
+
+| Check | Result | Observation |
+| --- | --- | --- |
+| `pnpm exec vitest run src/daemon/launch-target.test.ts --maxWorkers=1` | 8 passed. | Observed |
+| `pnpm exec vitest run src/daemon/delegations.test.ts --maxWorkers=1` | 7 passed, 36 failed, mostly with `daemon did not start` under the inherited session environment. | Observed |
+| `env -i HOME="$HOME" PATH="$PATH" PROJECTS_DATABASE_URL="$PROJECTS_DATABASE_URL" PROJECTS_DIRECT_DATABASE_URL="$PROJECTS_DIRECT_DATABASE_URL" PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN=false pnpm exec vitest run src/daemon/delegations.test.ts --maxWorkers=1` | 42 passed, 1 failed. The trusted access warning assertion is the existing failure identified in the earlier report. | Observed |
+| `NODE_OPTIONS=--max-old-space-size=3072 node node_modules/typescript/bin/tsc --noEmit -p .` | Exit 0. | Observed |
+| `docs.check` on `cli/src/daemon/profiles.ts` | The runtime-neutral type change was marked no-impact for module and feature pages. The CLI overview contract remains open for the delivery owner. | Observed |
+
+The first file-reading shell command ran before setting the required database environment variables; later commands set them. No native todo tool was available; the session plan was recorded through `projects_session update`.
+
+### Follow-up actions
+
+Resolve the catalog and routing contract mismatch, implement the SDK seam and delegation call, add the requested tests, and rerun verification. Offline launch remains assigned to the next Brief. The CLI overview documentation remains open.
+
+### Part 2 continuation
+
+#### Changes
+
+Added the SDK launch resolver using local account instances, harness model lists and catalog family lookups. It converts routes to the existing profile-shaped result, maps resolver errors, and carries warnings into delegated startup. Added focused tests for the requested selection, warning and error cases. The error codes were already present in the working tree.
+
+#### Changed files
+
+- `cli/src/daemon/launch-target.ts`
+- `cli/src/daemon/launch-target.test.ts`
+- `cli/src/daemon/delegations.ts`
+- `plans/native-ai-catalog-delivery/reports/05-launch-targets.md`
+
+#### Verification
+
+Both database URLs were set to the invalid local URL for these checks, and dependency verification was disabled. The initial file-reading commands ran before the Brief's database URL constraint was available.
+
+| Check | Result | Observation |
+| --- | --- | --- |
+| `pnpm exec vitest run src/daemon/launch-target.test.ts --maxWorkers=1` from `cli/` | 13 passed. | Observed |
+| `pnpm exec vitest run src/daemon/delegations.test.ts --maxWorkers=1` from `cli/` | 4 passed, 39 failed; inherited `PROJECTS_DAEMON_DIR` caused daemon lock collisions. | Observed |
+| `env -u PROJECTS_DAEMON_DIR pnpm exec vitest run src/daemon/delegations.test.ts --maxWorkers=1` from `cli/` | 6 passed, 37 failed. Existing profile fixtures and named-profile assertions no longer describe the requested routing. The known single baseline failure cannot be distinguished reliably amid these failures. | Observed |
+| `NODE_OPTIONS=--max-old-space-size=3072 node node_modules/typescript/bin/tsc --noEmit -p .` from `cli/` | Exit 0. | Observed |
+| `docs.check` on the changed code paths | CLI overview contract remains open for the delivery owner; existing feature and module no-impact findings were inherited from the earlier partial attempt and do not describe this integration. | Observed |
+
+#### Remaining work
+
+Update and verify the delegation fixtures and assertions. Several tests assert named profile labels or fallback to a different model from a second profile; the requested seam ignores profile names and returns candidate installs for a single selected model. The Brief limits test updates and prohibits weakening other assertions, so these behavioral expectations need reconciliation. Offline launch belongs to the next Brief. The shared CLI overview and delivery documentation remain with the orchestrator. No native todo tool was available; the session plan was recorded through `projects_session update`.
+
+### Delegation tests
+
+Converted all 13 profile fixture writes present in this checkout to account installation fixtures. The 43-test baseline had 6 passing and 37 failing; the final run had 42 passing and the known trusted-access warning assertion failing. No test was removed.
+
+The startup retry, route suspension, live quota and authentication retry, preference fallback and candidate eligibility tests now use two installations of the same model. Their quota trigger distinguishes the first installation rather than using a different model. Named targets in the credential forwarding, effort override, unknown model, rejection, eligibility, signed-out account, goal policy, T3, sandbox, stream, environment, queue, live capture, worktree, observer and trusted-access tests now specify the model and account so they select the same installation. Labels use the installation, model and optional effort. The unknown-model warning assertion remains in place. The live retry test allows the daemon event wait to finish before its client timeout.
+
+| Check | Result | Observation |
+| --- | --- | --- |
+| `env -u PROJECTS_DAEMON_DIR PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN=false pnpm exec vitest run src/daemon/delegations.test.ts --maxWorkers=1` from `cli/` | 42 passed, 1 failed. The remaining failure is the known trusted-access warning count. | Observed |
+| Same command after each fixture conversion pass | Each intermediate run had 6 passed, 37 failed, before targets and assertions were converted. | Observed |
+| Same command with `-t 'watches a live'` | 2 passed, 41 skipped. | Observed |
+| `NODE_OPTIONS=--max-old-space-size=3072 PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN=false pnpm exec tsc --noEmit -p .` from `cli/` | Process killed by SIGKILL; no typecheck result. | Observed |
+| `git diff --check -- cli/src/daemon/delegations.test.ts` | Passed. | Observed |
+| `docs.check` on the test and report | No open requirements returned. | Observed |
+
+No native todo tool was available; the session plan was recorded through `projects_session update`. The 876 context returned the assignment and session but denied the separate project and Run sections.

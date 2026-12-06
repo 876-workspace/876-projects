@@ -10,7 +10,7 @@ import {
   type ReportExecutor,
 } from './types.js'
 
-export type UsageDimension = 'model' | 'harness' | 'provider' | 'route'
+export type UsageDimension = repository.AiUsageDimension
 
 /** Usage rows of one dimension with their catalog names. */
 export async function listUsageCells(
@@ -26,14 +26,22 @@ export async function listUsageCells(
     orchestratorsOnly,
     readable
   )
-  const labels = await resolveCatalogLabels(
-    dimension,
-    found.map((row) => row.key)
-  )
+  const unresolvedKeys = found
+    .filter((row) => row.key !== 'unknown' && row.label === row.key)
+    .map((row) => row.key)
+  const labels =
+    unresolvedKeys.length > 0
+      ? await resolveCatalogLabels(dimension, unresolvedKeys)
+      : new Map<string, string>()
   return found.map((row) => ({
     key: row.key,
     label:
-      labels.get(row.key) ?? (row.key === 'unknown' ? 'Unknown' : row.key),
+      row.key === 'unknown'
+        ? 'Unknown'
+        : row.label !== row.key
+          ? row.label
+          : (labels.get(row.key) ?? row.key),
+    requested: Boolean(row.requested),
     executions: row.executions,
     orchestrator: row.orchestrator,
     implementer: row.implementer,
@@ -46,6 +54,17 @@ export async function listUsageCells(
     'average-duration-ms': row.averageDurationMs,
     'distinct-runs': row.distinctRuns,
     'distinct-issues': row.distinctIssues,
+    'input-tokens': row.inputTokens,
+    'cached-input-tokens': row.cachedInputTokens,
+    'output-tokens': row.outputTokens,
+    'reasoning-tokens': row.reasoningTokens,
+    cost: row.cost,
+    'unpriced-executions': row.unpricedExecutions,
+    'cost-basis': row.costBasis,
+    ...(filter.developer ? { developer: filter.developer } : {}),
+    ...(filter.family ? { family: filter.family } : {}),
+    ...(filter.model ? { model: filter.model } : {}),
+    ...(filter.effort ? { effort: filter.effort } : {}),
   }))
 }
 

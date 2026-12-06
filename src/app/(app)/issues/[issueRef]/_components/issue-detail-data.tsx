@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { IssueArchiveAction } from '@/features/projects/components/issue-archive-action'
 import { ExternalTrackingData } from '@/features/projects/components/external-tracking-data'
 import { LinkedDocumentsData } from '@/features/delivery/components/linked-documents-data'
+import { AiUsageSummary } from '@/features/delivery/components/ai-usage-summary'
 import { formatAgentBrief } from '@876/projects/agent-brief'
 import { projectsWebOrigin } from '@876/projects/shared/projects-origins'
 import { MoreHorizontalIcon } from '@/components/ui/icons'
@@ -563,6 +564,15 @@ export async function IssueDetailData({
               issueRef={issue.identifier}
             />
           </Suspense>
+          {canViewDelivery ? (
+            <Suspense fallback={null}>
+              <AiUsageSummary
+                orgId={orgId}
+                scope={{ issueId: issue.id }}
+                variant="panel"
+              />
+            </Suspense>
+          ) : null}
           <Suspense
             fallback={
               <div className="text-fg-muted text-small px-3.5 py-3">

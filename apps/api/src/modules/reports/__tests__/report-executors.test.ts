@@ -255,6 +255,7 @@ beforeEach(() => {
     {
       key: 'codex',
       label: 'codex',
+      requested: false,
       executions: 4,
       orchestrator: 4,
       implementer: 0,
@@ -267,6 +268,13 @@ beforeEach(() => {
       averageDurationMs: null,
       distinctRuns: 2,
       distinctIssues: 2,
+      inputTokens: 120_000,
+      cachedInputTokens: 40_000,
+      outputTokens: 15_000,
+      reasoningTokens: 5_000,
+      cost: '1.25000000',
+      unpricedExecutions: 1,
+      costBasis: 'api-equivalent',
     },
   ])
   mocks.ai.retrieveAiOrchestration.mockResolvedValue({
@@ -451,14 +459,61 @@ describe('report executors', () => {
     )
   })
 
-  it.each(['model-usage', 'harness-usage', 'provider-usage', 'route-usage'])(
-    'labels %s rows',
+  it.each([
+    'developer-usage',
+    'family-root-usage',
+    'family-usage',
+    'model-usage',
+    'effort-usage',
+    'model-effort-usage',
+    'harness-usage',
+    'provider-usage',
+    'route-usage',
+  ])(
+    'labels %s rows and includes token and cost columns',
     async (key) => {
       expect(await cells({ key, scope: org })).toMatchObject([
-        { key: 'codex', label: 'Codex CLI', executions: 4 },
+        {
+          key: 'codex',
+          label: 'Codex CLI',
+          executions: 4,
+          'input-tokens': 120_000,
+          'cached-input-tokens': 40_000,
+          'output-tokens': 15_000,
+          'reasoning-tokens': 5_000,
+          cost: '1.25000000',
+          'unpriced-executions': 1,
+          'cost-basis': 'api-equivalent',
+        },
       ])
     }
   )
+
+  it('passes developer, family, model and effort tree filters to retrieveAiUsage', async () => {
+    await run({
+      key: 'effort-usage',
+      scope: org,
+      period: PERIOD,
+      filters: {
+        and: [
+          { field: 'developer', op: 'eq', value: 'anthropic' },
+          { field: 'family', op: 'eq', value: 'claude' },
+          { field: 'model', op: 'eq', value: 'claude-sonnet-5-5' },
+        ],
+      },
+    })
+    expect(mocks.ai.retrieveAiUsage).toHaveBeenCalledWith(
+      'ten_1',
+      expect.objectContaining({
+        developer: 'anthropic',
+        family: 'claude',
+        model: 'claude-sonnet-5-5',
+      }),
+      'reasoning',
+      false,
+      undefined
+    )
+  })
 
   it('does not count an orchestration execution twice', async () => {
     const result = await run({ key: 'orchestration', scope: org })
@@ -533,7 +588,7 @@ describe('reconciliation', () => {
     const completion = await projectMetricRunners['project-completion']!(input)
     expect(result.totals[0]!.cells.scope).toBe(total.value)
     expect(result.totals[0]!.cells['completion-percent']).toBe(
-      completion.value / 100
+      Number(completion.value) / 100
     )
   })
 })
