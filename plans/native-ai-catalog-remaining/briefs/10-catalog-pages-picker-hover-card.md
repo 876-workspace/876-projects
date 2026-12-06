@@ -144,3 +144,7 @@ Run and report each with its real output:
 ## Deliverables
 
 Write `plans/native-ai-catalog/reports/10-catalog-pages-picker-hover-card.md`: Summary, Changes, Changed files, the screenshots list, Verification table, Deviations, Known limitations.
+
+## Continuation after a lost worker
+
+The first worker ran about 40 minutes and its process disappeared before it filed a report. Its changes are in the working tree (catalog API routes and serializers, `src/app/(app)/runs/ai-catalog/**`, `src/ai/catalog/`, price types in `sdk/src/types.ts`). Run `git status` and `git diff` first, read what exists, and finish only what the requirements above still lack: do not redo finished files. Another worker (Brief 12, AI reports) edits `apps/api/src/modules/reports`, `sdk/src/reports`, `src/features/reports` and the execution views in the same tree; don't touch those. Another worker edits only `cli/`. File your report early (`execution.report`, status partial) and again when done, so a lost process leaves a record. Run the scoped tests for your files only; no full typecheck (the orchestrator runs it once at the end).
