@@ -28,3 +28,7 @@ Target: call `resolveLaunchTarget({ target, role, accounts: await readAccountsCo
 ## Checks
 
 From `cli/`, after each pass: `env -u PROJECTS_DAEMON_DIR PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN=false pnpm exec vitest run <the test files you changed> --maxWorkers=1`. Do not run a typecheck (it is killed on this machine; the orchestrator runs it). Add "Launch from installs, part 3" to `plans/native-ai-catalog-delivery/reports/05-launch-targets.md`: what changed per pass, test counts, anything left.
+
+## Continuation
+
+A first worker made part of these changes on this machine and stopped, wrongly believing another execution shared the tree; none does. Run `git status` and `git diff` first, keep what is correct, and finish every pass that is incomplete. Do not stop to coordinate.
