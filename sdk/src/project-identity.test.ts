@@ -92,4 +92,27 @@ describe('project identity', () => {
     })
     expect(resolveProjectIdentity(null, detected)).toEqual(detected)
   })
+
+  it('resolves a stored image before the selected icon', () => {
+    const project = { id: 'prj_1', name: 'Console' }
+    expect(
+      resolveProjectIdentity(
+        {
+          projectType: 'application',
+          iconKey: 'layers',
+          imageFileId: 'file_1',
+        },
+        null,
+        project
+      ).icon
+    ).toEqual({
+      kind: 'image',
+      alt: 'Console',
+      url: '/api/projects/prj_1/logo/file_1',
+      fallback: { kind: 'icon', key: 'layers' },
+    })
+    expect(
+      resolveProjectIdentity({ imageFileId: 'file_1' }, null, project).icon
+    ).toMatchObject({ kind: 'image', fallback: { kind: 'initials' } })
+  })
 })

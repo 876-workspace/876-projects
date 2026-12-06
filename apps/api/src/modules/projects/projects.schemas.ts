@@ -2,6 +2,7 @@ import { z } from 'zod'
 import {
   manualProjectIdentitySchema,
   projectIdentityObservationSchema,
+  projectLogoUploadSchema,
 } from '@876/projects/project-identity'
 
 export const organizationParamsSchema = z.strictObject({
@@ -11,6 +12,9 @@ export const organizationParamsSchema = z.strictObject({
 export const projectParamsSchema = z.strictObject({
   organizationId: z.string().trim().min(1),
   projectId: z.string().trim().min(1),
+})
+export const projectLogoParamsSchema = projectParamsSchema.extend({
+  fileId: z.string().min(1).max(100),
 })
 
 export const memberParamsSchema = z.strictObject({
@@ -118,6 +122,11 @@ export const updateProjectBodySchema = z
     message: 'At least one field must be provided for update',
   })
 
+export const updateProjectWithLogoBodySchema =
+  updateProjectBodySchema.safeExtend({
+    logo: projectLogoUploadSchema.nullable().optional(),
+  })
+
 export const addMemberBodySchema = z.strictObject({
   userId: z.string().trim().min(1),
   role: projectMemberRoleSchema.optional(),
@@ -148,5 +157,5 @@ export type ProjectVisibility = z.infer<typeof projectVisibilitySchema>
 export type ProjectMemberRole = z.infer<typeof projectMemberRoleSchema>
 export type ListProjectsQuery = z.infer<typeof listProjectsQuerySchema>
 export type CreateProjectBody = z.infer<typeof createProjectBodySchema>
-export type UpdateProjectBody = z.infer<typeof updateProjectBodySchema>
+export type UpdateProjectBody = z.infer<typeof updateProjectWithLogoBodySchema>
 export type AddMemberBody = z.infer<typeof addMemberBodySchema>

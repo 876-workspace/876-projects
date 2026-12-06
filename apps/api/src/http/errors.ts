@@ -1371,6 +1371,14 @@ export const PROJECTS_ERRORS = {
     message: 'The Project lead must be an active workspace member.',
     httpStatus: 422 as HttpStatusCode,
   },
+  'projects/invalid-project-logo': {
+    message: 'Choose a valid PNG, WebP or SVG image up to 256 KB.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/project-logo-unavailable': {
+    message: 'The project logo is unavailable.',
+    httpStatus: 503 as HttpStatusCode,
+  },
   'projects/invalid-request': {
     message: 'The request could not be processed.',
     httpStatus: 400 as HttpStatusCode,

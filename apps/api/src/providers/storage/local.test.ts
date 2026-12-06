@@ -28,6 +28,11 @@ import {
 } from '@876/projects/shared/storage/types/resource-links'
 import type { UploadCreateParams } from '@876/projects/shared/storage/types/uploads'
 import { setProvidersForTest, providers } from '../index.js'
+import {
+  readProjectLogoBytes,
+  retireProjectLogo,
+  uploadProjectLogo,
+} from '../../modules/record-attachments/project-logo.storage.js'
 
 let directory: string
 let row: {
@@ -82,9 +87,60 @@ beforeEach(async () => {
 })
 afterEach(async () => {
   setProvidersForTest()
+  vi.unstubAllGlobals()
   vi.unstubAllEnvs()
   vi.useRealTimers()
   await rm(directory, { recursive: true, force: true })
+})
+
+it('stores and retires a logo through the same file and resource-link provider', async () => {
+  setProvidersForTest({ storage: storageLocal })
+  const owner = {
+    organizationId: 'org_local',
+    projectId: 'prj_local',
+    actorUserId: 'user_local',
+  }
+  const contentType = 'image/svg+xml'
+  const bytes = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>')
+  repository.createLink.mockImplementation(async (data) => ({
+    ...data,
+    deleted: false,
+  }))
+  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+    const [, , , fileId, action] = new URL(input).pathname.split('/')
+    if (!fileId) return new Response(null, { status: 404 })
+    if (action === 'upload') {
+      const body = await new Response(init?.body).arrayBuffer()
+      const written = await putLocalFile(fileId, Buffer.from(body), contentType)
+      return new Response(null, { status: written.error ? 422 : 200 })
+    }
+    const file = await readLocalFile(fileId)
+    return file
+      ? new Response(new Uint8Array(file.bytes))
+      : new Response(null, { status: 404 })
+  })
+
+  const fileId = await uploadProjectLogo(owner, bytes, contentType, 'logo.svg')
+  expect(fileId).toBeTruthy()
+  expect(row?.data).toMatchObject({
+    purpose: 'projects_project_logo',
+    category: 'attachment',
+    audience: 'app',
+    status: 'ready',
+  })
+  expect(repository.createLink).toHaveBeenCalledWith(
+    expect.objectContaining({
+      fileId,
+      resourceId: owner.projectId,
+      relation: 'logo',
+    })
+  )
+  expect(await readProjectLogoBytes(owner, fileId!)).toEqual({
+    bytes,
+    contentType,
+  })
+  await retireProjectLogo(owner, fileId!)
+  expect(await readProjectLogoBytes(owner, fileId!)).toBeNull()
 })
 
 it('opens, writes, verifies, reads and soft-deletes a disk file', async () => {

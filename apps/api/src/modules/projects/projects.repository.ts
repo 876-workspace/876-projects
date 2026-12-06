@@ -1,9 +1,10 @@
 import { prisma } from '../../db/index.js'
 import type { ProjectMemberRow, ProjectRow } from './projects.serializers.js'
-import type {
-  ManualProjectIdentity,
-  ProjectIdentity,
-  ProjectIdentityObservation,
+import {
+  storedProjectIdentitySchema,
+  type ManualProjectIdentity,
+  type ProjectIdentity,
+  type ProjectIdentityObservation,
 } from '@876/projects/project-identity'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { generateId } from '../../platform/ids.js'
@@ -308,7 +309,7 @@ export type ProjectUpdateData = Omit<
 >
 
 export type ApplyUpdateOutcome =
-  | { kind: 'updated'; row: ProjectRow }
+  | { kind: 'updated'; row: ProjectRow; retiredLogoFileId?: string }
   | { kind: 'not-found' }
   | { kind: 'revision-conflict'; currentRevision: number }
 
@@ -326,6 +327,7 @@ export async function applyUpdate(
     data: ProjectUpdateData
     updatedAt: bigint
     expectedRevision?: number
+    logoFileId?: string | null
     lead?: ProjectLead | null
     archived?: boolean
     /** False for machine-derived writes such as identity detection. */
@@ -353,14 +355,32 @@ export async function applyUpdate(
         createdAt: plan.updatedAt,
       })
     const { manualIdentity, ...data } = plan.data
+    const changesIdentity =
+      manualIdentity !== undefined || plan.logoFileId !== undefined
+    const previous =
+      changesIdentity && before.manualIdentity != null
+        ? storedProjectIdentitySchema.parse(before.manualIdentity)
+        : null
+    const previousLogo = previous?.imageFileId
+    const nextLogo =
+      plan.logoFileId === undefined ? previousLogo : plan.logoFileId
+    const appearance = manualIdentity === undefined ? previous : manualIdentity
+    const nextIdentity = {
+      ...(appearance && 'projectType' in appearance
+        ? { projectType: appearance.projectType, iconKey: appearance.iconKey }
+        : {}),
+      ...(nextLogo ? { imageFileId: nextLogo } : {}),
+    }
     const row = await tx.project.update({
       where: { id },
       data: {
         ...data,
-        ...(manualIdentity !== undefined
+        ...(changesIdentity
           ? {
               manualIdentity:
-                manualIdentity === null ? Prisma.DbNull : manualIdentity,
+                Object.keys(nextIdentity).length === 0
+                  ? Prisma.DbNull
+                  : nextIdentity,
             }
           : {}),
         ...(plan.archived === undefined
@@ -378,7 +398,13 @@ export async function applyUpdate(
       createdAt: plan.updatedAt,
       events: diffProjectEvents(before, row),
     })
-    return { kind: 'updated', row: row as ProjectRow } as const
+    return {
+      kind: 'updated',
+      row: row as ProjectRow,
+      ...(previousLogo && previousLogo !== nextLogo
+        ? { retiredLogoFileId: previousLogo }
+        : {}),
+    } as const
   })
 }
 

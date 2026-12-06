@@ -10,6 +10,10 @@ import {
   PLAN_ARTIFACT_SOURCE_CONTENT_TYPE,
   attachmentContentCapability,
 } from '@876/projects/contracts'
+import {
+  PROJECT_LOGO_MAX_BYTES,
+  projectLogoContentTypeSchema,
+} from '@876/projects/project-identity'
 import type { StorageOperations } from '@876/projects/host-contracts/storage'
 import { localSuccess as ok, localFailure as fail } from '../local-result.js'
 import { localFileRepository as repository } from './local.repository.js'
@@ -114,9 +118,11 @@ export function createStorageClient(store: ByteStore): StorageOperations {
         const parsed = uploadCreateParamsSchema.safeParse(input)
         if (!parsed.success) return fail('storage/invalid-request')
         if (
-          !['projects.planArtifact', 'projects.attachment'].includes(
-            input.route_key
-          )
+          ![
+            'projects.planArtifact',
+            'projects.attachment',
+            'projects.projectLogo',
+          ].includes(input.route_key)
         )
           return fail('storage/route-not-found')
         if (
@@ -125,18 +131,26 @@ export function createStorageClient(store: ByteStore): StorageOperations {
         )
           return fail('storage/invalid-owner')
         const artifact = input.route_key === 'projects.planArtifact'
-        if (
-          input.size_bytes >
-          (artifact ? PLAN_ARTIFACT_MAX_SOURCE_BYTES : STORAGE_MAX_BYTES)
-        )
-          return fail('storage/file-too-large')
+        const logo = input.route_key === 'projects.projectLogo'
+        const maxBytes = logo
+          ? PROJECT_LOGO_MAX_BYTES
+          : artifact
+            ? PLAN_ARTIFACT_MAX_SOURCE_BYTES
+            : STORAGE_MAX_BYTES
+        if (input.size_bytes > maxBytes) return fail('storage/file-too-large')
         if (
           artifact &&
           input.content_type !== PLAN_ARTIFACT_SOURCE_CONTENT_TYPE
         )
           return fail('storage/mime-not-allowed')
         if (
+          logo &&
+          !projectLogoContentTypeSchema.safeParse(input.content_type).success
+        )
+          return fail('storage/mime-not-allowed')
+        if (
           !artifact &&
+          !logo &&
           attachmentContentCapability(input.content_type) === null
         )
           return fail('storage/mime-not-allowed')
@@ -155,9 +169,13 @@ export function createStorageClient(store: ByteStore): StorageOperations {
           owner_type: input.owner_type,
           owner_id: input.owner_id,
           source_app_id: input.source_app_id,
-          purpose: artifact ? 'projects_plan_artifact' : 'projects_attachment',
+          purpose: logo
+            ? 'projects_project_logo'
+            : artifact
+              ? 'projects_plan_artifact'
+              : 'projects_attachment',
           category: 'attachment',
-          audience: artifact ? 'app' : 'organization',
+          audience: artifact || logo ? 'app' : 'organization',
           status: 'pending',
           original_name: input.file_name,
           content_type: input.content_type,

@@ -531,6 +531,7 @@ export async function handleProjectUpdate(
 
   const input: UpdateProjectInput = {}
   if (parsed.data.identity !== undefined) input.identity = parsed.data.identity
+  if (parsed.data.logo !== undefined) input.logo = parsed.data.logo
   if (parsed.data.identityObservation !== undefined)
     input.identityObservation = parsed.data.identityObservation
   if (parsed.data.refreshIdentity !== undefined)

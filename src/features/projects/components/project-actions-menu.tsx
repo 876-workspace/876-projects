@@ -6,7 +6,11 @@ import { useRouter } from 'next/navigation'
 import type { Project } from '@876/projects/contracts'
 import {
   manualProjectIdentitySchema,
+  PROJECT_LOGO_MAX_BYTES,
+  projectLogoContentTypeSchema,
   projectTypeSchema,
+  type ProjectIcon,
+  type ProjectLogoUpload,
 } from '@876/projects/project-identity'
 import { ProjectMark } from '@/features/projects/project-mark'
 import { MoreHorizontalIcon } from '@/components/ui/icons'
@@ -83,29 +87,33 @@ export function ProjectActionsMenu({ project }: { project: Project }) {
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      <ProjectAppearanceDialog
-        project={project}
-        open={appearanceOpen}
-        onOpenChange={setAppearanceOpen}
-      />
+      {appearanceOpen && (
+        <ProjectAppearanceDialog
+          project={project}
+          onOpenChange={setAppearanceOpen}
+        />
+      )}
     </>
   )
 }
 
 function ProjectAppearanceDialog({
   project,
-  open,
   onOpenChange,
 }: {
   project: Project
-  open: boolean
   onOpenChange: (open: boolean) => void
 }) {
   const router = useRouter()
-  const [type, setType] = useState(project.identity?.projectType ?? 'other')
-  const [iconKey, setIconKey] = useState(
-    project.identity?.icon.kind === 'icon' ? project.identity.icon.key : ''
-  )
+  const mark = project.identity?.icon
+  const currentLogo = mark?.kind === 'image' ? mark : null
+  const currentFallback = currentLogo?.fallback ?? mark
+  const initialType = project.identity?.projectType ?? 'other'
+  const initialIcon =
+    currentFallback?.kind === 'icon' ? currentFallback.key : ''
+  const [type, setType] = useState(initialType)
+  const [iconKey, setIconKey] = useState(initialIcon)
+  const [logo, setLogo] = useState<ProjectLogoUpload | null>()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -122,9 +130,19 @@ function ProjectAppearanceDialog({
         return
       }
       const identity = action === 'save' && parsed.success ? parsed.data : null
+      const saveIdentity =
+        action === 'reset' ||
+        logo === undefined ||
+        type !== initialType ||
+        iconKey !== initialIcon
       const result = await client.projects.update(
         project.id,
-        action === 'refresh' ? { refreshIdentity: true } : { identity }
+        action === 'refresh'
+          ? { refreshIdentity: true }
+          : {
+              ...(saveIdentity ? { identity } : {}),
+              ...(action === 'save' && logo !== undefined ? { logo } : {}),
+            }
       )
       if (result.error) {
         setError(result.error.message)
@@ -137,19 +155,49 @@ function ProjectAppearanceDialog({
     }
   }
 
-  const preview =
-    iconKey === ''
-      ? null
-      : { ...(project.identity ?? {}), icon: { kind: 'icon', key: iconKey } }
+  function chooseLogo(file: File) {
+    const type = projectLogoContentTypeSchema.safeParse(file.type)
+    if (!type.success) {
+      setError('Choose a PNG, WebP or SVG image.')
+      return
+    }
+    if (file.size === 0 || file.size > PROJECT_LOGO_MAX_BYTES) {
+      setError('Choose a non-empty image up to 256 KB.')
+      return
+    }
+    setError(null)
+    setPending(true)
+    const reader = new FileReader()
+    reader.onload = () => {
+      const base64 = String(reader.result).split(',')[1]
+      if (base64) setLogo({ contentType: type.data, base64 })
+      else setError('The selected image could not be read.')
+    }
+    reader.onerror = () => setError('The selected image could not be read.')
+    reader.onloadend = () => setPending(false)
+    reader.readAsDataURL(file)
+  }
+
+  const fallback: ProjectIcon = iconKey
+    ? { kind: 'icon', key: iconKey }
+    : { kind: 'initials' }
+  const logoUrl = logo
+    ? `data:${logo.contentType};base64,${logo.base64}`
+    : logo === undefined
+      ? currentLogo?.url
+      : null
+  const preview: ProjectIcon = logoUrl
+    ? { kind: 'image', url: logoUrl, alt: project.name, fallback }
+    : fallback
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[480px]">
         <DialogHeader
           icon={
             <ProjectMark
               name={project.name}
-              identity={preview as Project['identity']}
+              identity={{ icon: preview }}
               className="size-10 rounded-full bg-transparent"
             />
           }
@@ -176,6 +224,40 @@ function ProjectAppearanceDialog({
                 </option>
               ))}
             </NativeSelect>
+          </FormRow>
+          <FormRow label="Image logo" htmlFor="project-appearance-logo">
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                id="project-appearance-logo"
+                type="file"
+                accept={projectLogoContentTypeSchema.options.join(',')}
+                disabled={pending}
+                aria-describedby="project-logo-formats"
+                className="text-sm"
+                onChange={(event) => {
+                  const file = event.currentTarget.files?.[0]
+                  if (file) chooseLogo(file)
+                  event.currentTarget.value = ''
+                }}
+              />
+              {logoUrl && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  disabled={pending}
+                  onClick={() => {
+                    setError(null)
+                    setLogo(null)
+                  }}
+                >
+                  Remove logo
+                </Button>
+              )}
+            </div>
+            <p id="project-logo-formats" className="text-fg-muted text-xs">
+              PNG, WebP or SVG up to 256 KB.
+            </p>
           </FormRow>
           <FormRow label="Mark">
             <div
@@ -204,12 +286,7 @@ function ProjectAppearanceDialog({
                     <ProjectMark
                       name={project.name}
                       identity={
-                        (option
-                          ? {
-                              ...(project.identity ?? {}),
-                              icon: { kind: 'icon', key: option },
-                            }
-                          : null) as Project['identity']
+                        option ? { icon: { kind: 'icon', key: option } } : null
                       }
                       className="size-8 bg-transparent"
                     />
@@ -234,7 +311,7 @@ function ProjectAppearanceDialog({
               disabled={pending}
               onClick={() => void save('reset')}
             >
-              Use automatic
+              Use detected type and icon
             </Button>
             <Button
               variant="ghost"

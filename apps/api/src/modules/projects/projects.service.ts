@@ -6,6 +6,7 @@ import {
   projectIdentitySchema,
   projectIdentityObservationSchema,
   projectIdentityBackfillInputSchema,
+  storedProjectIdentitySchema,
   type ProjectIdentityBackfillInput,
 } from '@876/projects/project-identity'
 import { generateId } from '../../platform/ids.js'
@@ -23,6 +24,12 @@ import { loadCoreTeamPeople } from '../../platform/team-identity.js'
 import { SessionIdentityUnavailable } from '../../platform/identity-unavailable.js'
 import type { KnowledgeActor } from '../software/knowledge.actor.js'
 import { SYSTEM_ACTOR, type ProjectActor } from './project-activity.js'
+import {
+  projectLogoEditor,
+  readProjectLogo,
+  stageProjectLogo,
+} from './project-logo.service.js'
+import { retireProjectLogo } from '../record-attachments/index.js'
 import type { ProjectLead } from './project-lead.js'
 import * as repository from './projects.repository.js'
 import type {
@@ -397,7 +404,13 @@ export async function backfillIdentities(
     startingAfter: body.startingAfter,
   })
   const page = rows.slice(0, body.limit)
-  const automatic = page.filter((row) => row.manualIdentity == null)
+  const automatic = page.filter((row) => {
+    const stored = storedProjectIdentitySchema.safeParse(row.manualIdentity)
+    return (
+      row.manualIdentity == null ||
+      (stored.success && !('projectType' in stored.data))
+    )
+  })
   // Software also consumes Projects; load its public boundary after initialization.
   const software = await import('../software/index.js')
   const kinds = await software.projectIdentityKinds(
@@ -581,11 +594,40 @@ export async function retrieve(
   }
 }
 
+export async function retrieveLogo(
+  organizationId: string,
+  projectId: string,
+  fileId: string,
+  actor: KnowledgeActor
+): Promise<ServiceResult<{ bytes: Buffer; contentType: string }>> {
+  const resolved = await resolveTenant(organizationId)
+  if (resolved.error) return { data: null, error: resolved.error }
+  const project = await resolveProjectRow(resolved.tenant.id, projectId)
+  if (!project)
+    return { data: null, error: getError('projects/project-not-found') }
+  return readProjectLogo(
+    {
+      organizationId,
+      projectId: project.id,
+      actorUserId: logoActorUserId(actor),
+    },
+    project,
+    fileId
+  )
+}
+
+function logoActorUserId(actor?: KnowledgeActor) {
+  return (
+    actor?.userId ?? actor?.attestedUserId ?? actor?.launcher?.userId ?? null
+  )
+}
+
 export async function update(
   organizationId: string,
   projectId: string,
   body: UpdateProjectBody,
-  actor: ProjectActor = SYSTEM_ACTOR
+  actor: ProjectActor = SYSTEM_ACTOR,
+  accessActor?: KnowledgeActor
 ): Promise<ServiceResult<SerializedProject>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error !== null) return { data: null, error: resolved.error }
@@ -594,6 +636,8 @@ export async function update(
   const existing = await repository.retrieve(tenant.id, projectId)
   if (!existing)
     return { data: null, error: getError('projects/project-not-found') }
+  if (body.logo !== undefined && !projectLogoEditor(accessActor, existing))
+    return { data: null, error: getError('projects/forbidden') }
 
   const defaultTypeError = await validateDefaultWorkItemType(
     tenant.id,
@@ -717,11 +761,27 @@ export async function update(
     lead = resolvedLead.lead
   }
 
+  const logoOwner = {
+    organizationId,
+    projectId,
+    actorUserId: logoActorUserId(accessActor),
+  }
+  let logoFileId: string | null | undefined =
+    body.logo === null ? null : undefined
+  if (body.logo) {
+    const staged = await stageProjectLogo(logoOwner, body.logo)
+    if (staged.error) return staged
+    logoFileId = staged.data
+  }
+  const expectedRevision =
+    body.expectedRevision ??
+    (logoFileId !== undefined ? existing.revision : undefined)
   const { updatedAt, ...data } = updatedParams
   const outcome = await repository.applyUpdate(tenant.id, projectId, {
     data,
     updatedAt,
-    expectedRevision: body.expectedRevision,
+    expectedRevision,
+    ...(logoFileId !== undefined ? { logoFileId } : {}),
     lead,
     archived: body.archived,
     bumpRevision: Object.keys(body).some(
@@ -732,6 +792,8 @@ export async function update(
     ),
     actor,
   })
+  if (outcome.kind !== 'updated' && logoFileId)
+    await retireProjectLogo(logoOwner, logoFileId)
   if (outcome.kind === 'not-found')
     return { data: null, error: getError('projects/project-not-found') }
   if (outcome.kind === 'revision-conflict')
@@ -739,13 +801,15 @@ export async function update(
       data: null,
       error: getError('projects/project-revision-conflict', {
         param: 'expectedRevision',
-        description: `Expected revision ${body.expectedRevision} but the current revision is ${outcome.currentRevision}.`,
+        description: `Expected revision ${expectedRevision} but the current revision is ${outcome.currentRevision}.`,
         details: {
-          expectedRevision: body.expectedRevision,
+          expectedRevision,
           currentRevision: outcome.currentRevision,
         },
       }),
     }
+  if (outcome.retiredLogoFileId)
+    await retireProjectLogo(logoOwner, outcome.retiredLogoFileId)
   const values = await customFields.listCustomFieldValuesForTenant(
     tenant.id,
     outcome.row.id

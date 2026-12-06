@@ -1,5 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { classifyProjectIdentity } from '@876/projects/project-identity'
+import {
+  classifyProjectIdentity,
+  PROJECT_LOGO_MAX_BYTES,
+} from '@876/projects/project-identity'
+
+const logoStorage = vi.hoisted(() => ({
+  uploadProjectLogo: vi.fn(),
+  retireProjectLogo: vi.fn(),
+}))
+vi.mock('../../record-attachments/index.js', () => logoStorage)
 
 const identityKinds = vi.hoisted(() => vi.fn())
 vi.mock('../../software/index.js', () => ({
@@ -315,6 +324,172 @@ describe('project schemas', () => {
 })
 
 describe('projects service', () => {
+  describe('project logo updates', () => {
+    const org = tenant.organizationId
+    const projectId = mockProjectRow.id
+    const owner = {
+      kind: 'person' as const,
+      userId: mockProjectRow.leadUserId,
+      executionId: null,
+      delegatedProjectId: null,
+    }
+    const png = {
+      contentType: 'image/png' as const,
+      base64:
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0yQAAAAASUVORK5CYII=',
+    }
+    const oldIdentity = {
+      projectType: 'application',
+      iconKey: 'layers',
+      imageFileId: 'file_old',
+    }
+    const row = { ...mockProjectRow, revision: 3, manualIdentity: oldIdentity }
+
+    beforeEach(() => {
+      repository.retrieve.mockResolvedValue(row)
+      logoStorage.uploadProjectLogo.mockResolvedValue('file_new')
+    })
+
+    it('uploads a file before switching references and retiring the former logo', async () => {
+      repository.applyUpdate.mockResolvedValueOnce({
+        kind: 'updated',
+        row: {
+          ...row,
+          manualIdentity: { ...oldIdentity, imageFileId: 'file_new' },
+        },
+        retiredLogoFileId: 'file_old',
+      })
+      const result = await service.update(
+        org,
+        projectId,
+        { logo: png },
+        undefined,
+        owner
+      )
+      expect(result.data?.identity?.icon).toMatchObject({
+        kind: 'image',
+        alt: row.name,
+        url: `/api/projects/${projectId}/logo/file_new`,
+        fallback: { kind: 'icon', key: 'layers' },
+      })
+      expect(logoStorage.uploadProjectLogo).toHaveBeenCalledWith(
+        { organizationId: org, projectId, actorUserId: owner.userId },
+        Buffer.from(png.base64, 'base64'),
+        'image/png',
+        'logo.png'
+      )
+      expect(repository.applyUpdate).toHaveBeenCalledWith(
+        tenant.id,
+        projectId,
+        expect.objectContaining({
+          expectedRevision: 3,
+          logoFileId: 'file_new',
+        })
+      )
+      expect(logoStorage.uploadProjectLogo).toHaveBeenCalledBefore(
+        repository.applyUpdate
+      )
+      expect(logoStorage.retireProjectLogo).toHaveBeenCalledWith(
+        expect.anything(),
+        'file_old'
+      )
+      expect(repository.applyUpdate).toHaveBeenCalledBefore(
+        logoStorage.retireProjectLogo
+      )
+    })
+
+    it('denies logo changes by a project editor without owner or admin authority', async () => {
+      const result = await service.update(
+        org,
+        projectId,
+        { logo: png },
+        undefined,
+        {
+          ...owner,
+          userId: 'usr_editor',
+          memberType: 'member',
+        }
+      )
+      expect(result.error?.code).toBe('projects/forbidden')
+      expect(logoStorage.uploadProjectLogo).not.toHaveBeenCalled()
+      expect(repository.applyUpdate).not.toHaveBeenCalled()
+    })
+
+    it('rejects unsupported MIME types, oversized files and mismatched bytes', async () => {
+      const parse = (logo: unknown) =>
+        schemas.updateProjectWithLogoBodySchema.safeParse({ logo })
+      expect(parse({ ...png, contentType: 'image/jpeg' }).success).toBe(false)
+      const oversized = {
+        ...png,
+        base64: Buffer.alloc(PROJECT_LOGO_MAX_BYTES + 1).toString('base64'),
+      }
+      const malformed = { ...png, base64: 'bm90IGFuIGltYWdl' }
+      for (const logo of [oversized, malformed]) {
+        expect(
+          (await service.update(org, projectId, { logo }, undefined, owner))
+            .error?.code
+        ).toBe('projects/invalid-project-logo')
+      }
+      expect(logoStorage.uploadProjectLogo).not.toHaveBeenCalled()
+    })
+
+    it('clears the image and keeps the selected icon', async () => {
+      repository.applyUpdate.mockResolvedValueOnce({
+        kind: 'updated',
+        row: {
+          ...row,
+          manualIdentity: { projectType: 'application', iconKey: 'layers' },
+        },
+        retiredLogoFileId: 'file_old',
+      })
+      const result = await service.update(
+        org,
+        projectId,
+        { logo: null },
+        undefined,
+        {
+          ...owner,
+          userId: 'usr_admin',
+          isAdmin: true,
+          memberType: 'member',
+        }
+      )
+      expect(result.data?.identity?.icon).toEqual({
+        kind: 'icon',
+        key: 'layers',
+      })
+      expect(repository.applyUpdate).toHaveBeenCalledWith(
+        tenant.id,
+        projectId,
+        expect.objectContaining({ logoFileId: null })
+      )
+      expect(logoStorage.retireProjectLogo).toHaveBeenCalledWith(
+        expect.anything(),
+        'file_old'
+      )
+      expect(logoStorage.uploadProjectLogo).not.toHaveBeenCalled()
+    })
+
+    it('retires the staged file on a concurrent project update', async () => {
+      repository.applyUpdate.mockResolvedValueOnce({
+        kind: 'revision-conflict',
+        currentRevision: 4,
+      })
+      const result = await service.update(
+        org,
+        projectId,
+        { logo: png },
+        undefined,
+        owner
+      )
+      expect(result.error?.code).toBe('projects/project-revision-conflict')
+      expect(logoStorage.retireProjectLogo).toHaveBeenCalledExactlyOnceWith(
+        expect.anything(),
+        'file_new'
+      )
+    })
+  })
+
   it('backfills in bounded batches, skips manual identities, and makes a second pass a no-op', async () => {
     const observation = {
       rootPath: '',

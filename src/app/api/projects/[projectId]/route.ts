@@ -2,7 +2,10 @@ import 'server-only'
 import { apiJson } from '@876/projects/shared/core/api'
 import { z } from 'zod'
 import { PROJECT_STATUSES } from '@876/projects/contracts'
-import { manualProjectIdentitySchema } from '@876/projects/project-identity'
+import {
+  manualProjectIdentitySchema,
+  projectLogoUploadSchema,
+} from '@876/projects/project-identity'
 import { projectsFailure } from '@/app/api/_lib/projects-failure'
 import { requireApiAccess } from '@/lib/auth/api-permission'
 import { projects } from '@/lib/clients/projects'
@@ -11,6 +14,7 @@ const seconds = z.number().int().nullable()
 const bodySchema = z
   .strictObject({
     identity: manualProjectIdentitySchema.nullable().optional(),
+    logo: projectLogoUploadSchema.nullable().optional(),
     refreshIdentity: z.literal(true).optional(),
     expectedRevision: z.number().int().nonnegative().optional(),
     name: z.string().trim().min(1).max(200).optional(),
@@ -45,7 +49,15 @@ export async function PATCH(
   const { projectId } = await context.params
   const body = bodySchema.safeParse(await request.json().catch(() => null))
   if (!body.success)
-    return apiJson({ error: 'Enter a valid project update.' }, { status: 422 })
+    return apiJson(
+      {
+        error:
+          body.error.issues[0]?.path[0] === 'logo'
+            ? body.error.issues[0].message
+            : 'Enter a valid project update.',
+      },
+      { status: 422 }
+    )
   const result = await projects.projects.update(
     auth.orgId,
     projectId,

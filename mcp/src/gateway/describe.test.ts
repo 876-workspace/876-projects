@@ -133,6 +133,34 @@ describe('projects_describe', () => {
     expect(textOf(unknown)).toContain('Unknown workflow "nope". Workflows: ')
   })
 
+  it('describes project logo upload and removal', async () => {
+    const g = await connectedGateway()
+    close = g.close
+    const result = await describeCall(g, {
+      resource: 'project',
+      action: 'update',
+    })
+    expect(result.structuredContent).toMatchObject({
+      inputSchema: {
+        properties: {
+          logo: {
+            anyOf: [
+              {
+                properties: {
+                  base64: { type: 'string' },
+                  contentType: {
+                    enum: ['image/png', 'image/webp', 'image/svg+xml'],
+                  },
+                },
+              },
+              { type: 'null' },
+            ],
+          },
+        },
+      },
+    })
+  })
+
   it('omits an operation whose feature is off', async () => {
     const g = await connectedGateway()
     close = g.close
