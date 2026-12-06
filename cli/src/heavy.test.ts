@@ -29,11 +29,11 @@ beforeEach(() => { vi.clearAllMocks() })
 afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); vi.unstubAllEnvs(); vi.unstubAllGlobals() })
 
 describe('heavy CLI', () => {
-  it('parses durations, install class, check mode, stats mode, remote --on, and preserves command arguments', () => {
-    expect(parseHeavyArgs(['--class', 'check', '--max-wait', '2m', '--', 'node', '-e', 'a b'])).toMatchObject({ mode: 'run', maxWaitMs: 120000, command: ['node', '-e', 'a b'] })
+  it('parses install class, check mode, stats mode, remote --on, and preserves command arguments', () => {
+    expect(parseHeavyArgs(['--class', 'check', '--', 'node', '-e', 'a b'])).toMatchObject({ mode: 'run', command: ['node', '-e', 'a b'] })
     expect(parseHeavyArgs(['--class', 'build', '--memory', '4g', '--', 'pnpm', 'build'])).toMatchObject({ mode: 'run', jobClass: 'build', memoryMb: 4096, command: ['pnpm', 'build'] })
     expect(parseHeavyArgs(['--class', 'test', '--memory-mb', '2048', '--', 'pnpm', 'test'])).toMatchObject({ mode: 'run', jobClass: 'test', memoryMb: 2048, command: ['pnpm', 'test'] })
-    expect(parseHeavyArgs(['--check', '--memory', '4gb', '--json'])).toEqual({ mode: 'check', json: true, memoryMb: 4096 })
+    expect(parseHeavyArgs(['--check', '--class', 'deploy', '--json'])).toEqual({ mode: 'check', json: true, jobClass: 'deploy' })
     expect(parseHeavyArgs(['--class', 'install', '--', 'pnpm', 'install'])).toMatchObject({ mode: 'run', jobClass: 'install', command: ['pnpm', 'install'] })
     expect(parseHeavyArgs(['--check', '--json'])).toEqual({ mode: 'check', json: true })
     expect(parseHeavyArgs(['stats', '--since', '7d', '--json'])).toEqual({ mode: 'stats', args: ['--since', '7d', '--json'] })
@@ -44,7 +44,6 @@ describe('heavy CLI', () => {
       script: 'typecheck',
       targets: [],
       key: expect.stringMatching(/:check$/),
-      maxWaitMs: 1_200_000,
     })
     expect(
       parseHeavyArgs([
@@ -54,8 +53,6 @@ describe('heavy CLI', () => {
         'gpu-box',
         '--commit',
         'a'.repeat(40),
-        '--max-wait',
-        '5m',
         '--',
         'pnpm',
         '--filter',
@@ -72,7 +69,6 @@ describe('heavy CLI', () => {
       script: 'test',
       workspaceFilter: './cli',
       targets: ['heavy'],
-      maxWaitMs: 300_000,
     })
   })
   it.each([
@@ -157,7 +153,7 @@ describe('heavy CLI', () => {
   })
   it('prints queued and admitted once and returns the command exit code', async () => {
     vi.useFakeTimers()
-    const status: HeavyStatus = { id: 'job', state: 'queued', reason: 'memory pressure' }
+    const status: HeavyStatus = { id: 'job', state: 'queued', reason: '1 heavy jobs running (limit 1)' }
     const call = vi.fn(async (method: string) => {
       if (method === 'heavy.enqueue') return status
       if (method === 'heavy.status') return { id: 'job', state: 'admitted' }
@@ -170,7 +166,7 @@ describe('heavy CLI', () => {
     await vi.waitFor(() => expect(call).toHaveBeenCalledWith('heavy.enqueue', expect.anything(), 15000))
     await vi.advanceTimersByTimeAsync(1000)
     expect(await result).toBe(9)
-    expect(out.log.mock.calls.map(([line]) => line)).toEqual(['Queued projects:test: memory pressure', 'Admitted projects:test'])
+    expect(out.log.mock.calls.map(([line]) => line)).toEqual(['Queued projects:test: 1 heavy jobs running (limit 1)', 'Admitted projects:test'])
     expect(call).toHaveBeenCalledWith('heavy.finish', { id: 'job' })
   })
   it('forwards --memory to heavy.enqueue as memoryMb (PROJ-251)', async () => {
@@ -194,7 +190,7 @@ describe('heavy CLI', () => {
       15000
     )
   })
-  it('writes the 5-line host-busy block to stderr and returns 75 after maximum wait', async () => {
+  it('writes the 5-line host-busy block to stderr and returns 75 when the daemon defers the job', async () => {
     const expiredStatus: HeavyStatus = {
       id: 'job',
       state: 'expired',
@@ -235,7 +231,6 @@ describe('heavy CLI', () => {
       concurrencyCap: 2,
       memAvailableMb: 4500,
       totalMemoryMb: 8192,
-      reserveMb: 1536,
       memoryPressure: 2,
       admitted: [],
       queued: [],
@@ -314,7 +309,7 @@ describe('heavy CLI', () => {
 
     localCheck.mockResolvedValueOnce(freeSnapshot)
     expect(
-      await commandHeavy(env, { log: vi.fn() }, ['--check', '--class', 'build', '--key', 'projects:build'], {
+      await commandHeavy(env, { log: vi.fn() }, ['--check', '--class', 'build'], {
         client: offlineClient,
         localCheck,
       })
@@ -322,7 +317,6 @@ describe('heavy CLI', () => {
     expect(localCheck).toHaveBeenLastCalledWith({
       homeDir: env.homeDir,
       jobClass: 'build',
-      key: 'projects:build',
     })
   })
 
@@ -524,7 +518,7 @@ describe('heavy CLI', () => {
             busy: true,
             outputTail: null,
             worktreeRemoved: true,
-            error: 'Remote host busy: memory reserve reached',
+            error: 'Remote host busy: heavy slot unavailable',
           },
         },
         error: null,
@@ -575,7 +569,7 @@ describe('heavy CLI', () => {
       }
     )
     expect(busyExit).toBe(75)
-    expect(busyOut.log.mock.calls.map(([line]) => line)).toContain('Remote host busy: memory reserve reached')
+    expect(busyOut.log.mock.calls.map(([line]) => line)).toContain('Remote host busy: heavy slot unavailable')
 
     const offlineOut = { log: vi.fn() }
     const offlinePost = vi.fn()
@@ -873,7 +867,7 @@ describe('operation lease', () => {
 })
 
 describe('heavy queued status polling', () => {
-  const queuedArgs = ['--class', 'build', '--key', 'agent-tools-main:build', '--max-wait', '30s', '--', 'pnpm', 'agent-tools:build']
+  const queuedArgs = ['--class', 'build', '--key', 'agent-tools-main:build', '--', 'pnpm', 'agent-tools:build']
   const transportError = (message: string, code = 'timeout') => Object.assign(new Error(message), { code })
 
   it('retries a timed-out status call while queued and runs once admitted', async () => {
@@ -902,44 +896,26 @@ describe('heavy queued status polling', () => {
     expect(out.log.mock.calls.some(([line]) => String(line).startsWith('Heavy work stopped'))).toBe(false)
   })
 
-  it('ends a queued command at --max-wait naming the cause and the command not run when status keeps failing', async () => {
+  it('keeps waiting beyond the old timeout and runs when admitted', async () => {
     vi.useFakeTimers()
+    let admitted = false
     const call = vi.fn(async (method: string) => {
-      if (method === 'heavy.enqueue') return { id: 'job', state: 'queued', reason: 'behind cli:test' }
-      if (method === 'heavy.status') throw transportError('heavy.status timed out')
+      if (method === 'heavy.enqueue' || method === 'heavy.status')
+        return { id: 'job', state: admitted ? 'admitted' : 'queued', reason: 'behind cli:test' }
+      if (method === 'heavy.started') return { accepted: true }
       return {}
     })
     const out = { log: vi.fn() }
     const run = vi.fn(async () => 0)
     const result = commandHeavy(env, out, queuedArgs, { client: { call } as unknown as DaemonClient, run })
     await vi.waitFor(() => expect(call).toHaveBeenCalledWith('heavy.enqueue', expect.anything(), 15000))
-    await vi.advanceTimersByTimeAsync(29_000)
-    expect(call.mock.calls.filter(([m]) => m === 'heavy.status').length).toBeGreaterThan(3)
-    await vi.advanceTimersByTimeAsync(2_000)
-    expect(await result).toBe(75)
+    await vi.advanceTimersByTimeAsync(21 * 60_000)
     expect(run).not.toHaveBeenCalled()
-    const message = out.log.mock.calls.map(([line]) => String(line)).find((line) => line.startsWith('Heavy work stopped'))
-    expect(message).toContain('--max-wait elapsed')
-    expect(message).toContain('heavy.status timed out')
-    expect(message).toContain('not run: pnpm agent-tools:build')
-    expect(call).toHaveBeenCalledWith('heavy.finish', { id: 'job', expired: true })
-  })
-
-  it('still ends a queued command at --max-wait when status answers queued', async () => {
-    vi.useFakeTimers()
-    const call = vi.fn(async (method: string) => {
-      if (method === 'heavy.enqueue') return { id: 'job', state: 'queued', reason: 'behind cli:test' }
-      if (method === 'heavy.status') return { id: 'job', state: 'queued', reason: 'behind cli:test' }
-      return {}
-    })
-    const out = { log: vi.fn() }
-    const run = vi.fn(async () => 0)
-    const stderr = vi.fn()
-    const result = commandHeavy(env, out, queuedArgs, { client: { call } as unknown as DaemonClient, run, stderr })
-    await vi.waitFor(() => expect(call).toHaveBeenCalledWith('heavy.enqueue', expect.anything(), 15000))
-    await vi.advanceTimersByTimeAsync(31_000)
-    expect(await result).toBe(75)
-    expect(run).not.toHaveBeenCalled()
+    expect(call.mock.calls.filter(([method]) => method === 'heavy.status').length).toBeGreaterThan(1200)
+    admitted = true
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(await result).toBe(0)
+    expect(run).toHaveBeenCalledOnce()
   })
 
   it('stops at once on a definite daemon refusal and names the command not run', async () => {
@@ -969,11 +945,11 @@ describe('heavy wait reasons (PROJ-225)', () => {
     let polls = 0
     const call = vi.fn(async (method: string) => {
       if (method === 'heavy.enqueue')
-        return { id: 'job', state: 'queued', position: 1, reason: '2900 MB available, 3072 MB required' }
+        return { id: 'job', state: 'queued', position: 1, reason: '2 heavy jobs running (limit 2)' }
       if (method === 'heavy.status') {
         polls++
         return polls < 130
-          ? { id: 'job', state: 'queued', position: 1, reason: 'no heavy job running, but 650 MB available is under this machine\'s 700 MB floor' }
+          ? { id: 'job', state: 'queued', position: 1, reason: '1 heavy jobs running (limit 1)' }
           : { id: 'job', state: 'admitted' }
       }
       if (method === 'heavy.started') return { accepted: true }
@@ -981,13 +957,13 @@ describe('heavy wait reasons (PROJ-225)', () => {
     })
     const out = { log: vi.fn() }
     const run = vi.fn(async () => 0)
-    const result = commandHeavy(env, out, ['--class', 'test', '--key', 'projects:test', '--max-wait', '10m', '--', 'node'], { client: { call } as unknown as DaemonClient, run })
+    const result = commandHeavy(env, out, ['--class', 'test', '--key', 'projects:test', '--', 'node'], { client: { call } as unknown as DaemonClient, run })
     await vi.waitFor(() => expect(call).toHaveBeenCalledWith('heavy.enqueue', expect.anything(), 15000))
     await vi.advanceTimersByTimeAsync(135_000)
     expect(await result).toBe(0)
     const still = out.log.mock.calls.map(([line]) => String(line)).filter((line) => line.startsWith('Still queued'))
     expect(still).toHaveLength(2)
-    expect(still[0]).toContain('700 MB floor')
+    expect(still[0]).toContain('limit 1')
     expect(still[0]).toContain('#1')
   })
 
@@ -999,11 +975,10 @@ describe('heavy wait reasons (PROJ-225)', () => {
       concurrencyCap: 2,
       memAvailableMb: 650,
       totalMemoryMb: 16_384,
-      reserveMb: 1536,
       memoryPressure: 0,
       admitted: [],
       queued: [
-        { id: 'a', key: 'projects:test', jobClass: 'test', provenance: 'queued', position: 1, costMb: 1536, who: 'exec_a', waitedMs: 125_000, reason: "no heavy job running, but 650 MB available is under this machine's 700 MB floor" },
+        { id: 'a', key: 'projects:test', jobClass: 'test', provenance: 'queued', position: 1, costMb: 1536, who: 'exec_a', waitedMs: 125_000, reason: "1 heavy jobs running (limit 1)" },
         { id: 'b', key: 'cli:build', jobClass: 'build', provenance: 'queued', position: 2, costMb: 3072, who: 'exec_b', waitedMs: 5_000, reason: 'behind projects:test' },
       ],
       observed: [],
@@ -1011,11 +986,15 @@ describe('heavy wait reasons (PROJ-225)', () => {
     }
     const call = vi.fn(async (method: string) => (method === 'heavy.check' ? check : {}))
     const out = { log: vi.fn() }
-    expect(await commandHeavy(env, out, ['queue'], { client: { call } as unknown as DaemonClient })).toBe(0)
+    const http = { get: vi.fn(async () => ({ data: null, error: { code: 'network/offline' } })) }
+    expect(await commandHeavy(env, out, ['queue'], {
+      client: { call } as unknown as DaemonClient,
+      http: http as unknown as DaemonHttpApi,
+    })).toBe(0)
     const text = String(out.log.mock.calls[0]?.[0])
     expect(text).toBe(formatHeavyQueue(check))
     expect(text).toContain('#1 projects:test (test, exec_a, waited 2m')
-    expect(text).toContain("700 MB floor")
+    expect(text).toContain("limit 1")
     expect(text).toContain('#2 cli:build (build, exec_b, waited 5s): behind projects:test')
     expect(parseHeavyArgs(['queue', '--json'])).toEqual({ mode: 'queue', json: true })
     expect(() => parseHeavyArgs(['queue', '--bogus'])).toThrow('heavy queue')
@@ -1208,7 +1187,7 @@ describe('heavy --verify', () => {
     })
   })
 
-  it('records could-not-run Verification on exit 75 queue expiry with Unix seconds and busy reason', async () => {
+  it('records could-not-run Verification when the daemon defers a job with Unix seconds and busy reason', async () => {
     vi.useFakeTimers()
     vi.setSystemTime(1_700_000_100_200)
     vi.stubEnv('PROJECTS_EXECUTION_ID', 'exec_busy_1')
@@ -1224,7 +1203,7 @@ describe('heavy --verify', () => {
         return {
           id: 'job_busy',
           state: 'expired',
-          reason: 'memory pressure 25% (limit <20%)',
+          reason: '1 heavy jobs running (limit 1)',
           machine: 'dev-host',
           retryAfterSec: 45,
         }
@@ -1262,7 +1241,7 @@ describe('heavy --verify', () => {
         startedAt: 1_700_000_100,
         finishedAt: 1_700_000_103,
         durationMs: 3250,
-        summary: expect.stringContaining('memory pressure 25%'),
+        summary: expect.stringContaining('1 heavy jobs running'),
       })
     )
     expect(call).toHaveBeenCalledWith('heavy.finish', {
@@ -1374,7 +1353,7 @@ describe('heavy queue on other machines (PROJ-249)', () => {
     },
     ...over,
   })
-  const queued = { id: 'job', key: 'web:typecheck', jobClass: 'check', provenance: 'queued', position: 1, costMb: 2560, who: 'worker', waitedMs: 5000, reason: '0 MB available, 2560 MB required' }
+  const queued = { id: 'job', key: 'web:typecheck', jobClass: 'check', provenance: 'queued', position: 1, costMb: 2560, who: 'worker', waitedMs: 5000, reason: '2 heavy jobs running (limit 2)' }
   const check = { machine: 'box-a', memAvailableMb: 859, admitted: [], observed: [], holders: [], queued: [queued] } as unknown as HeavyCheckResult
   const httpFor = (machines: unknown[]) =>
     ({ get: vi.fn(async () => ({ data: { machines }, error: null })) }) as unknown as DaemonHttpApi
@@ -1387,12 +1366,12 @@ describe('heavy queue on other machines (PROJ-249)', () => {
       machine('b', 'box-b'),
       machine('c', 'box-offline', { online: false }),
       machine('d', 'box-draining', { draining: true }),
-      machine('e', 'box-full', {}, 2),
+      machine('e', 'box-low-memory', {}, 0),
       machine('f', 'box-busy', { snapshot: { availableMemoryBytes: 12 * gb, totalMemoryBytes: 16 * gb, memoryPressure: 0, heavy: { entries: [{}], waiters: [] } } }),
     ])
     expect(await commandHeavy(env, out, ['queue'], { client, http, machineId: async () => 'own' })).toBe(0)
-    expect(out.log.mock.calls[0]![0]).toContain('0 MB available, 2560 MB required; could run now on box-b')
-    expect(out.log.mock.calls[0]![0]).not.toMatch(/box-(offline|draining|full|busy)/)
+    expect(out.log.mock.calls[0]![0]).toContain('2 heavy jobs running (limit 2); could run now on box-b, box-low-memory')
+    expect(out.log.mock.calls[0]![0]).not.toMatch(/box-(offline|draining|busy)/)
   })
 
   it('says when no other machine can take it', async () => {

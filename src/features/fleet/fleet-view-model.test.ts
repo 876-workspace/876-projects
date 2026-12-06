@@ -86,7 +86,7 @@ describe('queue', () => {
           online: true,
           requests: [
             request({ id: 'a', state: 'queued', ageSeconds: 10, reasonCode: 'FAIR_SHARE' }),
-            request({ id: 'b', state: 'queued', ageSeconds: 90, reasonCode: 'MEMORY_PRESSURE', reasonDetail: '1.2 GB free' }),
+            request({ id: 'b', state: 'queued', ageSeconds: 90, reasonCode: 'MACHINE_AT_CAPACITY', reasonDetail: '2 workers running (limit 2)' }),
             request({ id: 'c', state: 'running' }),
           ],
         },
@@ -94,7 +94,7 @@ describe('queue', () => {
     })
     expect(rows.map((row) => row.id)).toEqual(['c', 'b', 'a'])
     expect(waitText(rows[1]!)).toBe(
-      'The machine is under memory pressure: 1.2 GB free'
+      'The machine has no free slot: 2 workers running (limit 2)'
     )
     expect(waitText(rows[0]!)).toBeNull()
   })

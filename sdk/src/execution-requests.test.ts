@@ -26,8 +26,6 @@ describe('execution request contracts', () => {
     ])
     for (const code of [
       'MACHINE_AT_CAPACITY',
-      'MEMORY_PRESSURE',
-      'INSUFFICIENT_MEMORY',
       'DEPENDENCY_PENDING',
       'ISSUE_CLAIMED',
       'SCOPE_CONFLICT',

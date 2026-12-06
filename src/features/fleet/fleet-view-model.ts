@@ -41,13 +41,7 @@ export const MACHINE_STATE_LABEL: Record<MachineState, string> = {
   offline: 'Offline',
 }
 
-const CAPACITY_REASONS: readonly ExecutionRequestReason[] = [
-  'MACHINE_AT_CAPACITY',
-  'MEMORY_PRESSURE',
-  'INSUFFICIENT_MEMORY',
-]
-
-/** States that hold memory on the machine: the server reserved it or the process runs. */
+/** States that hold a worker slot on the machine. */
 const HOLDING: readonly ExecutionRequestState[] = [
   'reserved',
   'starting',
@@ -97,8 +91,7 @@ export function machineState(
   const full = requests.some(
     (request) =>
       WAITING.includes(request.state) &&
-      request.reasonCode !== null &&
-      CAPACITY_REASONS.includes(request.reasonCode)
+      request.reasonCode === 'MACHINE_AT_CAPACITY'
   )
   if (full) return 'at-capacity'
   if (capacityView(machine).pressureLabel === 'High' || diskView(machine).alert)
@@ -149,8 +142,6 @@ export const REQUEST_STATE_LABEL: Record<ExecutionRequestState, string> = {
 
 export const REASON_LABEL: Record<ExecutionRequestReason, string> = {
   MACHINE_AT_CAPACITY: 'The machine has no free slot',
-  MEMORY_PRESSURE: 'The machine is under memory pressure',
-  INSUFFICIENT_MEMORY: 'Not enough free memory for this worker',
   DEPENDENCY_PENDING: 'Waiting for an earlier request',
   ISSUE_CLAIMED: 'The Issue is claimed by another run',
   SCOPE_CONFLICT: 'Its files overlap a live claim',

@@ -1,5 +1,5 @@
 import { appendFile, mkdir, rename, rm, stat } from 'node:fs/promises'
-import { hostname, totalmem } from 'node:os'
+import { hostname } from 'node:os'
 import { dirname, join } from 'node:path'
 
 import {
@@ -80,7 +80,7 @@ import { createDaemonNoticesCache } from './notices.js'
 import { clampWait, startServer, RequestError } from './server.js'
 import { Costs } from './costs.js'
 import { ProcScanner } from './proc-scan.js'
-import { HeavyQueue, memoryReserveMb, type Capacity } from './queue.js'
+import { HeavyQueue, type Capacity } from './queue.js'
 import {
   createLocalToolsRefresher,
   execCommandRunner,
@@ -343,8 +343,6 @@ export async function runDaemon(
       await api()?.activity?.(id, text, isRunning)
     },
     warn: (message) => void log(message),
-    idleFloorMb: async () =>
-      (await machineConfig(options.homeDir)).heavyIdleFloorMb,
   })
   const journal = new Journal(paths)
   const sessions = cachedSessions(async (executionId) => {
@@ -401,8 +399,7 @@ export async function runDaemon(
         collectCheckoutReports({ roots: machine.checkouts, processes }),
       onClaimsVersion: (version) => void pathIndex.onVersion(version),
       heavy: () => heavy.liveSnapshot(),
-      heavyStats: () =>
-        costs.machineStats(7, memoryReserveMb(totalmem() / 1024 / 1024)),
+      heavyStats: () => costs.machineStats(7),
       fleet: {
         candidates: () => cleanup.candidates,
         onCommands: (commands) => void runMachineCommands(commands),
@@ -593,8 +590,6 @@ export async function runDaemon(
     timing,
     readMeminfo: options.readMeminfo,
     readPressure: options.readPressure,
-    observedExternalMemoryMb: (managed) => observer.externalMemoryMb(managed),
-    heavyIdleFloorMb: () => heavy.idleFloorMb(),
     ...(workerMemoryMaxMb !== undefined ? { workerMemoryMaxMb } : {}),
     ...(guardBin ? { guardBinDir: guardBin } : {}),
     workerScopes: options.workerScopes ?? false,
@@ -840,9 +835,6 @@ export async function runDaemon(
         params.ownerPid <= 0 ||
         typeof params.ownerStartTime !== 'string' ||
         !params.ownerStartTime ||
-        !Number.isFinite(params.maxWaitMs) ||
-        params.maxWaitMs <= 0 ||
-        params.maxWaitMs > 86400000 ||
         (params.provenance !== undefined &&
           params.provenance !== 'queued' &&
           params.provenance !== 'guarded') ||
@@ -908,17 +900,6 @@ export async function runDaemon(
         )
       )
         throw new RequestError('bad-request', 'Invalid heavy class.')
-      if (
-        params.key !== undefined &&
-        (typeof params.key !== 'string' ||
-          !/^[a-zA-Z0-9][a-zA-Z0-9:._/-]{0,119}$/.test(params.key))
-      )
-        throw new RequestError('bad-request', 'Invalid heavy key.')
-      if (
-        params.costMb !== undefined &&
-        (!Number.isFinite(params.costMb) || params.costMb <= 0)
-      )
-        throw new RequestError('bad-request', 'Invalid heavy cost.')
       return heavy.check(params)
     },
     ping: async () => ({

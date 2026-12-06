@@ -28,7 +28,6 @@ export type CostRecord = {
 
 export type DailyCounter = {
   waitMs: number
-  exit75Count: number
   psiHighSamples: number
   psiTotalSamples: number
 }
@@ -71,7 +70,7 @@ function utcDateKey(ms: number): string {
 }
 
 function emptyDaily(): DailyCounter {
-  return { waitMs: 0, exit75Count: 0, psiHighSamples: 0, psiTotalSamples: 0 }
+  return { waitMs: 0, psiHighSamples: 0, psiTotalSamples: 0 }
 }
 
 /** Retains bounded per-key peak/duration history and daily counters, never command arguments. */
@@ -138,8 +137,6 @@ export class Costs {
         if (
           Number.isFinite(counter.waitMs) &&
           counter.waitMs >= 0 &&
-          Number.isFinite(counter.exit75Count) &&
-          counter.exit75Count >= 0 &&
           Number.isFinite(counter.psiHighSamples) &&
           counter.psiHighSamples >= 0 &&
           Number.isFinite(counter.psiTotalSamples) &&
@@ -147,7 +144,6 @@ export class Costs {
         ) {
           this.daily[date] = {
             waitMs: counter.waitMs,
-            exit75Count: counter.exit75Count,
             psiHighSamples: counter.psiHighSamples,
             psiTotalSamples: counter.psiTotalSamples,
           }
@@ -258,17 +254,6 @@ export class Costs {
     await this.flush()
   }
 
-  addExit75(count = 1) {
-    if (!(count > 0) || !Number.isFinite(count)) return
-    this.dayBucket().exit75Count += Math.round(count)
-  }
-
-  async recordExit75(count = 1) {
-    if (!(count > 0) || !Number.isFinite(count)) return
-    this.addExit75(count)
-    await this.flush()
-  }
-
   async flush() {
     const cutoff = utcDateKey(this.now() - DAILY_RETENTION_DAYS * DAY_MS)
     for (const date of Object.keys(this.daily))
@@ -285,13 +270,13 @@ export class Costs {
     await write
   }
 
-  limits(reserveMb: number) {
+  limits() {
     return Object.entries(this.records)
       .filter(
         ([, value]) =>
           value.requiredMb > 0 &&
           value.machineMb > 0 &&
-          value.requiredMb > value.machineMb - reserveMb
+          value.requiredMb > value.machineMb
       )
       .map(([key, value]) => ({
         key,
@@ -313,7 +298,6 @@ export class Costs {
         date,
         waitMs: counter.waitMs,
         waitMinutes: Math.round((counter.waitMs / 60_000) * 100) / 100,
-        exit75Count: counter.exit75Count,
         psiHighSamples: counter.psiHighSamples,
         psiTotalSamples: counter.psiTotalSamples,
         psiHighShare:
@@ -325,7 +309,6 @@ export class Costs {
     const totals = daily.reduce(
       (acc, day) => {
         acc.waitMs += day.waitMs
-        acc.exit75Count += day.exit75Count
         acc.psiHighSamples += day.psiHighSamples
         acc.psiTotalSamples += day.psiTotalSamples
         return acc
@@ -364,7 +347,7 @@ export class Costs {
   }
 
   /** The statistics the fleet shows for this machine: the `heavy stats` data, bounded. */
-  machineStats(sinceDays: number, reserveMb: number): MachineHeavyStats {
+  machineStats(sinceDays: number): MachineHeavyStats {
     const stats = this.stats(sinceDays)
     return {
       sinceDays: stats.sinceDays,
@@ -379,17 +362,15 @@ export class Costs {
           samples: Math.max(entry.peaksMb.length, entry.durationsMs.length),
           machineMb: entry.machineMb,
         })),
-      cannotFit: this.limits(reserveMb)
+      cannotFit: this.limits()
         .slice(0, 100)
         .map((entry) => ({ key: entry.key, reason: entry.reason })),
       daily: stats.daily.map((day) => ({
         date: day.date,
         waitMinutes: day.waitMinutes,
-        exit75Count: day.exit75Count,
       })),
       totals: {
         waitMinutes: stats.totals.waitMinutes,
-        exit75Count: stats.totals.exit75Count,
       },
     }
   }

@@ -271,9 +271,9 @@ describe('eight76 fleet board', () => {
             request({
               key: 'q1',
               state: 'queued',
-              reasonCode: 'INSUFFICIENT_MEMORY',
+              reasonCode: 'MACHINE_AT_CAPACITY',
               reasonDetail:
-                '900 MB available (610 MB used by observed external processes), 1500 MB required',
+                '2 workers running (limit 2)',
             }),
           ],
         },

@@ -3,13 +3,11 @@ import { readdir, readFile, readlink } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 
 import {
-  daemonPaths,
   type HeavyCheckResult,
   type HeavyClass,
   type HeavyHolder,
 } from '@876/projects/agent-daemon'
 
-import { Costs, DEFAULT_COST_MB } from './costs.js'
 import { accountInstance, harnessOf } from './observer.js'
 import { machineConfig } from './machine.js'
 import { matchCommandArgv, tryLoadSignatures } from '../guard/signatures.js'
@@ -112,22 +110,6 @@ export async function processTreeRssMb(
     (sum, id) => sum + Math.max(0, rows.get(id)?.rssMb ?? 0),
     0
   )
-}
-
-/**
- * One process's private (anonymous) resident memory, without its descendants
- * or the file pages it shares. 0 when the process is gone or not measurable.
- */
-export async function processPrivateRssMb(
-  pid: number,
-  startTime: string,
-  proc = '/proc'
-): Promise<number> {
-  if (!(await isHolderAlive(pid, startTime, proc))) return 0
-  const status = await readFile(join(proc, String(pid), 'status'), 'utf8').catch(
-    () => ''
-  )
-  return Number(/^RssAnon:\s+(\d+) kB/m.exec(status)?.[1] ?? 0) / 1024
 }
 
 /** Sanitize a heavy key to the daemon's allowed key pattern. */
@@ -685,9 +667,7 @@ export async function readLocalHeavyCheck(
   options: ProcScannerOptions & {
     machine?: string
     sampleDelayMs?: number
-    costMb?: number
     jobClass?: HeavyClass
-    key?: string
     matchSignature?: (
       argv: readonly string[]
     ) => { jobClass: HeavyClass; key: string } | null
@@ -700,19 +680,7 @@ export async function readLocalHeavyCheck(
     await new Promise((resolve) => setTimeout(resolve, delayMs))
     scan = await scanner.scan({ force: true })
   }
-  const reserveMb = scan.totalMemoryMb <= 4096 ? 768 : 1536
   const concurrencyCap = Math.max(1, Math.floor(scan.cores / 2))
-  const fallbackCostMb = options.jobClass ? DEFAULT_COST_MB[options.jobClass] : 1024
-  let checkCostMb = options.costMb
-  if (checkCostMb === undefined && options.key && options.homeDir) {
-    const costs = new Costs(
-      join(daemonPaths(options.homeDir, process.env).dir, 'costs.json')
-    )
-    await costs.load().catch(() => undefined)
-    checkCostMb = costs.cost(options.key, options.jobClass ?? 'install')
-  }
-  checkCostMb ??= fallbackCostMb
-
   const matcher =
     options.matchSignature ??
     (await (async () => {
@@ -759,12 +727,14 @@ export async function readLocalHeavyCheck(
   }))
 
   let busyReason: string | undefined
-  if (scan.memoryPressure >= 20)
-    busyReason = `memory pressure ${scan.memoryPressure}% (limit <20%)`
+  const jobClass = options.jobClass
+  if (
+    (jobClass === 'deploy' || jobClass === 'migrate') &&
+    observed.some((tree) => tree.jobClass === jobClass)
+  )
+    busyReason = `a ${jobClass} job is already running on this machine (limit 1)`
   else if (observed.length >= concurrencyCap)
     busyReason = `${observed.length} heavy jobs running (limit ${concurrencyCap})`
-  else if (Math.floor(scan.memAvailableMb - reserveMb) < checkCostMb)
-    busyReason = `${Math.max(0, Math.floor(scan.memAvailableMb - reserveMb))} MB available, ${checkCostMb} MB required`
 
   return {
     machine,
@@ -773,7 +743,6 @@ export async function readLocalHeavyCheck(
     concurrencyCap,
     memAvailableMb: scan.memAvailableMb,
     totalMemoryMb: scan.totalMemoryMb,
-    reserveMb,
     memoryPressure: scan.memoryPressure,
     admitted: [],
     queued: [],

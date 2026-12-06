@@ -342,7 +342,7 @@ describe('daemon command schemas and remote heavy job validation', () => {
           executionId: 'agex_remote_1',
           profile: 'codex',
           state: 'queued',
-          queuedReason: 'INSUFFICIENT_MEMORY: 400 MB available, 1024 MB required',
+          queuedReason: 'MACHINE_AT_CAPACITY: 2 workers running (limit 2)',
         },
       },
       createdAt: 100,

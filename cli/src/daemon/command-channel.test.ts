@@ -221,11 +221,11 @@ describe('daemon command-channel', () => {
       executionId: 'agex_remote_1',
       profile: 'codex',
       state: 'queued',
-      queuedReason: 'INSUFFICIENT_MEMORY: 400 MB available, 1024 MB required',
+      queuedReason: 'MACHINE_AT_CAPACITY: 2 workers running (limit 2)',
       admission: {
         decision: 'queued',
-        reasonCode: 'INSUFFICIENT_MEMORY',
-        reason: '400 MB available, 1024 MB required',
+        reasonCode: 'MACHINE_AT_CAPACITY',
+        reason: '2 workers running (limit 2)',
       },
     })
     const channel = startCommandChannel({

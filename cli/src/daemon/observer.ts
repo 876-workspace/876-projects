@@ -539,24 +539,6 @@ export function observe(
   return { processes, cpu }
 }
 
-/** Total RSS (MB) of observed processes not matched to any managed worker execution or PID. */
-export function observedExternalMemoryMb(
-  processes: readonly ObservedProcess[],
-  managed: {
-    executionIds: ReadonlySet<string>
-    pids: ReadonlySet<number>
-  }
-): number {
-  let bytes = 0
-  for (const proc of processes) {
-    if (proc.rssBytes === null || proc.rssBytes <= 0) continue
-    if (proc.executionId && managed.executionIds.has(proc.executionId)) continue
-    if (managed.pids.has(proc.pid)) continue
-    bytes += proc.rssBytes
-  }
-  return Math.round(bytes / (1024 * 1024))
-}
-
 /**
  * What changed meaningfully: identity, linkage, protection and coarse CPU and
  * memory buckets. Jitter does not make a new heartbeat payload.
@@ -584,7 +566,6 @@ export function observedSignature(processes: readonly ObservedProcess[]) {
 export class ProcessObserver {
   private previous = new Map<string, { cpuSeconds: number; at: number }>()
   private sent: string | null = null
-  private lastScan: { at: number; processes: ObservedProcess[] } | null = null
 
   constructor(
     private readonly options: {
@@ -615,43 +596,11 @@ export class ProcessObserver {
       ...(this.options.links ? { links: this.options.links } : {}),
     })
     this.previous = cpu
-    this.lastScan = { at: now, processes }
     await this.options.onScan?.({ table, processes })
     return {
       processes,
       changed: observedSignature(processes) !== this.sent,
     }
-  }
-
-  /**
-   * Total RSS (MB) of observed AI and MCP processes not belonging to managed
-   * workers in `managed`. Uses the latest scan when fresh; otherwise reads the
-   * process table directly without altering heartbeat diff state.
-   */
-  async externalMemoryMb(
-    managed: {
-      executionIds: ReadonlySet<string>
-      pids: ReadonlySet<number>
-    },
-    maxAgeMs = 15_000
-  ): Promise<number> {
-    const now = this.options.now?.() ?? Date.now()
-    if (this.lastScan && now - this.lastScan.at < maxAgeMs) {
-      return observedExternalMemoryMb(this.lastScan.processes, managed)
-    }
-    const platform = this.options.platform ?? process.platform
-    const table = await (
-      this.options.read ?? (platform === 'linux' ? readProcfs : readPs)
-    )()
-    const { processes } = observe(table, {
-      homeDir: this.options.homeDir,
-      platform,
-      previous: this.previous,
-      now,
-      ...(this.options.links ? { links: this.options.links } : {}),
-    })
-    this.lastScan = { at: now, processes }
-    return observedExternalMemoryMb(processes, managed)
   }
 
   /** Stops any scan-attached observers cleanly. */

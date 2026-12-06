@@ -325,7 +325,6 @@ describe('runGuard waiting, wakeup, PID reuse, and fail-open behavior', () => {
       concurrencyCap: 1,
       memAvailableMb: 4096,
       totalMemoryMb: 8192,
-      reserveMb: 1200,
       memoryPressure: 0,
       admitted: [],
       queued: [],
@@ -361,7 +360,6 @@ describe('runGuard waiting, wakeup, PID reuse, and fail-open behavior', () => {
       concurrencyCap: 1,
       memAvailableMb: 1800,
       totalMemoryMb: 8192,
-      reserveMb: 1200,
       memoryPressure: 0,
       admitted: [],
       queued: [],
@@ -600,18 +598,17 @@ describe('runGuard waiting, wakeup, PID reuse, and fail-open behavior', () => {
     expect(fakeNow - 500_000).toBeLessThan(1_000)
   })
 
-  it('handles EIGHT76_GUARD_WAIT=0 immediately without sending non-positive maxWaitMs', async () => {
+  it('handles EIGHT76_GUARD_WAIT=0 immediately without a daemon queue deadline', async () => {
     const root = await makeTempDir()
     const realDir = join(root, 'real')
     await createExecutable(join(realDir, 'tsc'), '#!/bin/sh\nexit 0\n')
 
-    let seenMaxWaitMs = 0
     const finished: Array<{ id: string; expired?: boolean }> = []
     const client: DaemonClient = {
       call: vi.fn(async (method, params) => {
         if (method === 'ping') return { ok: true }
         if (method === 'heavy.enqueue') {
-          seenMaxWaitMs = (params as { maxWaitMs: number }).maxWaitMs
+          expect(params).not.toHaveProperty('maxWaitMs')
           return {
             id: 'job-zero',
             state: 'queued',
@@ -639,7 +636,6 @@ describe('runGuard waiting, wakeup, PID reuse, and fail-open behavior', () => {
     })
 
     expect(code).toBe(75)
-    expect(seenMaxWaitMs).toBeGreaterThanOrEqual(1)
     expect(finished).toEqual([{ id: 'job-zero', expired: true }])
     expect(stderrLines[0]).toMatch(/^876-host-busy: /)
   })

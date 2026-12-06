@@ -84,9 +84,7 @@ import {
 import { machineConfig, readMachineId } from './daemon/machine.js'
 import {
   DEFAULT_MIN_MEMORY_MB,
-  MEMORY_PRESSURE_LIMIT,
-  decideAdmission,
-  defaultWorkerCap,
+  heavyConcurrencyLimit,
   readCapacity,
 } from './daemon/queue.js'
 import {
@@ -497,7 +495,7 @@ function usage(out: CliOutput): number {
   out.log('       eight76 mcp <discover|status|doctor|sync|ensure>')
   out.log('       eight76 daemon <run|start|stop|status|install|uninstall>')
   out.log(
-    '       eight76 heavy [--class check|test|build|deploy|migrate] [--memory <size>] [--key <key>] [--max-wait 20m] [--lock <scope>] [--on <machine>] [--commit <sha>] [--verify <name> [--kind <kind>] [--level <level>]] -- command…'
+    '       eight76 heavy [--class check|test|build|deploy|migrate] [--memory <size>] [--key <key>] [--lock <scope>] [--on <machine>] [--commit <sha>] [--verify <name> [--kind <kind>] [--level <level>]] -- command…'
   )
   out.log('       eight76 heavy queue [--json]')
   out.log(
@@ -1742,25 +1740,16 @@ async function commandDelegateInner(
           const capacity = await readCapacity()
           const maxWorkers =
             localMachineCfg?.maxWorkers ??
-            defaultWorkerCap(capacity.totalMb, capacity.cores)
-          const verdict = decideAdmission({
-            after,
-            isTerminal: () => false,
-            availableMb: capacity.availableMb,
-            minMemoryMb: DEFAULT_MIN_MEMORY_MB,
-            pressure: capacity.pressure,
-          })
+            heavyConcurrencyLimit(capacity.cores)
           const numbers = {
             availableMb: Math.floor(capacity.availableMb),
             requiredMb: DEFAULT_MIN_MEMORY_MB,
-            reservedMb: 0,
             workers: 0,
             maxWorkers,
             pressure: capacity.pressure,
-            pressureLimit: MEMORY_PRESSURE_LIMIT,
             queuedCount: 0,
           }
-          admission = verdict.admit
+          admission = after.length === 0
             ? {
                 ...(targetMachine.id ? { machineId: targetMachine.id } : {}),
                 machineLabel: targetMachine.label,
@@ -1774,8 +1763,8 @@ async function commandDelegateInner(
                   ...(targetMachine.id ? { machineId: targetMachine.id } : {}),
                   machineLabel: targetMachine.label,
                   decision: 'queued',
-                  reasonCode: null,
-                  reason: verdict.reason,
+                  reasonCode: 'DEPENDENCY_PENDING',
+                  reason: `waiting for ${after.join(', ')}`,
                   queuePosition: 1,
                   numbers,
                 },
@@ -1803,7 +1792,6 @@ async function commandDelegateInner(
         ? suggestMachinesWithRoom(fleet, board, {
             excludeMachineId: targetMachine.id,
             excludeMachineLabel: targetMachine.label,
-            requiredMb: admission.numbers?.requiredMb ?? DEFAULT_MIN_MEMORY_MB,
             parentExecutionId,
           })
         : []
@@ -2325,8 +2313,6 @@ async function commandDelegateInner(
     const suggested = suggestMachinesWithRoom(fleet, board, {
       excludeMachineId: targetMachine.id,
       excludeMachineLabel: targetMachine.label,
-      requiredMb:
-        startResult.admission?.numbers?.requiredMb ?? DEFAULT_MIN_MEMORY_MB,
       parentExecutionId,
     })
     const fallbackNumbers =

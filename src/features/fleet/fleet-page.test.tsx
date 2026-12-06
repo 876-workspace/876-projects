@@ -102,8 +102,8 @@ function busyMachine(): Machine {
           reason: 'next-build needs 3.0 GB; this machine has 3.7 GB',
         },
       ],
-      daily: [{ date: '2026-11-14', waitMinutes: 4.5, exit75Count: 2 }],
-      totals: { waitMinutes: 4.5, exit75Count: 2 },
+      daily: [{ date: '2026-11-14', waitMinutes: 4.5 }],
+      totals: { waitMinutes: 4.5 },
     },
   })
   base.snapshot = {
@@ -281,7 +281,7 @@ describe('FleetPage', () => {
     renderFleet()
     const stats = screen.getByTestId('machine-stats')
     expect(stats).toHaveTextContent(
-      'Last 7 days · 4.5 min waiting · 2 refused for capacity'
+      'Last 7 days · 4.5 min waiting'
     )
     expect(within(stats).getByText('vitest:cli')).toBeInTheDocument()
     expect(within(stats).getByText('1.5 GB')).toBeInTheDocument()

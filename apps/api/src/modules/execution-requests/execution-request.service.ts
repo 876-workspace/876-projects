@@ -44,7 +44,7 @@ import {
   decideClaim,
   exitState,
   HOLDING_STATES,
-  MEMORY_PRESSURE_LIMIT,
+  REASON_CODES,
   REQUEST_EXPIRY_SECONDS,
   RESERVATION_LEASE_SECONDS,
   RUNNING_LEASE_SECONDS,
@@ -139,21 +139,6 @@ function bytesToMemoryMb(rssBytes: number | null): number | null {
   if (rssBytes === null || !Number.isFinite(rssBytes) || rssBytes < 0)
     return null
   return Math.round(rssBytes / (1024 * 1024))
-}
-
-function sumExternalObservedMemoryMb(
-  observedProcesses: unknown,
-  managedKeys: ReadonlySet<string>,
-  managedPids: ReadonlySet<number>
-): number {
-  let bytes = 0
-  for (const proc of parseObservedProcessEntries(observedProcesses)) {
-    if (proc.rssBytes === null || proc.rssBytes <= 0) continue
-    if (proc.executionId && managedKeys.has(proc.executionId)) continue
-    if (managedPids.has(proc.pid)) continue
-    bytes += proc.rssBytes
-  }
-  return Math.round(bytes / (1024 * 1024))
 }
 
 type Item = RunDispatchItem
@@ -280,10 +265,12 @@ async function serialize(
             item.reasonCode === 'MACHINE_OFFLINE' &&
             !machineOffline
           ? null
-          : item.reasonCode
+          : (REASON_CODES as readonly string[]).includes(item.reasonCode ?? '')
+            ? item.reasonCode
+            : null
     const reasonDetail = confirmedAlive
       ? null
-      : reasonCode === item.reasonCode
+      : reasonCode && reasonCode === item.reasonCode
         ? item.reasonDetail
         : null
     return {
@@ -433,49 +420,13 @@ export async function claimExecutionRequest(
           id: row.id,
           orchestratorId: row.parentExecutionId,
           createdAt: Number(row.createdAt),
-          memoryMb: row.memoryMb ?? 0,
           gate: hold ?? (await serverGate(tx, tenantId, row)),
         })
       }
-      let observedMb = 0
-      if (input.capacity.observedMemoryMb !== undefined) {
-        observedMb = Math.max(0, Math.round(input.capacity.observedMemoryMb))
-      } else if (waitingRows.length > 0) {
-        const machineRows = await tx.machine.findMany({
-          where: { tenantId, id: machineId },
-          select: { id: true, observedProcesses: true },
-        })
-        const machineRow = machineRows[0]
-        if (machineRow?.observedProcesses) {
-          const managedKeys = new Set<string>([
-            ...live.keys(),
-            ...holding.map((row) => row.taskId),
-          ])
-          const managedPids = new Set<number>()
-          for (const entry of live.values()) {
-            if (typeof entry.pid === 'number' && entry.pid > 0)
-              managedPids.add(entry.pid)
-          }
-          observedMb = sumExternalObservedMemoryMb(
-            machineRow.observedProcesses,
-            managedKeys,
-            managedPids
-          )
-        }
-      }
       const decision = decideClaim({
         waiting,
-        occupancy: {
-          holding: holding.length,
-          unstartedMb: holding
-            .filter(
-              (row) => row.state === 'reserved' || row.state === 'starting'
-            )
-            .reduce((sum, row) => sum + (row.memoryMb ?? 0), 0),
-          observedMb,
-        },
+        occupancy: { holding: holding.length },
         capacity: input.capacity,
-        now,
       })
 
       let claimedId: string | null = null
@@ -1167,15 +1118,6 @@ export async function listExecutionRequests(
 /** Account refs are 64 characters; the board shows the first 12. */
 const BOARD_ACCOUNT_REF_LENGTH = 12
 
-/** The default worker cap the daemon uses unless machine.json sets `maxWorkers`: half the cores, 2 GB of RAM each. */
-function defaultWorkerCapFor(totalMb: number, cores: number): number {
-  const reserveMb = totalMb <= 4096 ? 768 : 1536
-  return Math.max(
-    1,
-    Math.min(Math.floor(cores / 2), Math.floor((totalMb - reserveMb) / 2048))
-  )
-}
-
 function boardRequest(
   request: ExecutionRequest,
   owners: ReadonlyMap<string, { userId: string | null; name: string | null }>
@@ -1856,11 +1798,9 @@ export async function executionBoard(
       }
       const snapshot = machine.snapshot as {
         availableMemoryBytes?: number
-        memoryPressure?: number | null
       } | null
       const facts = machine.facts as {
         cpuCount?: number
-        totalMemoryBytes?: number
       } | null
       const freeMemoryMb =
         machineOnline && typeof snapshot?.availableMemoryBytes === 'number'
@@ -1870,18 +1810,9 @@ export async function executionBoard(
         (HOLDING_STATES as readonly string[]).includes(request.state)
       ).length
       const slotsFree =
-        typeof facts?.cpuCount === 'number' &&
-        typeof facts.totalMemoryBytes === 'number'
-          ? Math.max(
-              0,
-              defaultWorkerCapFor(
-                facts.totalMemoryBytes / 1024 / 1024,
-                facts.cpuCount
-              ) - holding
-            )
+        typeof facts?.cpuCount === 'number'
+          ? Math.max(0, Math.max(1, Math.floor(facts.cpuCount / 2)) - holding)
           : null
-      const underPressure =
-        (snapshot?.memoryPressure ?? 0) >= MEMORY_PRESSURE_LIMIT
       return {
         machineId: machine.id,
         label: machine.label,
@@ -1891,7 +1822,6 @@ export async function executionBoard(
         acceptingWork:
           machineOnline &&
           !machine.draining &&
-          !underPressure &&
           (slotsFree === null || slotsFree > 0),
         orchestrators: machineOrchestrators,
         observedProcesses,

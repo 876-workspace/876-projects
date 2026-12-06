@@ -9,7 +9,7 @@ import {
   daemonPaths,
   DEFAULT_SCRIPT_JOB_CLASS,
   isTerminalDaemonCommandStatus,
-  MAX_REMOTE_HEAVY_MAX_WAIT_MS,
+  DEFAULT_REMOTE_HEAVY_MAX_WAIT_MS,
   submitHeavyJobSchema,
   type DaemonClient,
   type DaemonHttpApi,
@@ -30,7 +30,6 @@ import {
   computeVerificationFingerprint,
   type VerificationFingerprintResult,
 } from './daemon/fingerprint.js'
-import { MEMORY_PRESSURE_LIMIT, memoryReserveMb } from './daemon/memory-limits.js'
 import type { OperationLease } from './daemon/operation-lock.js'
 import { isHolderAlive } from './daemon/proc-stat.js'
 import type { readLocalHeavyCheck } from './daemon/proc-scan.js'
@@ -46,10 +45,8 @@ const CLASSES: HeavyClass[] = ['check', 'test', 'build', 'install', 'deploy', 'm
 const REMOTE_CLASSES: RemoteHeavyJobClass[] = ['check', 'test', 'build']
 const MACHINE_TARGET_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9._:@/-]{0,159}$/
 const COMMIT_ARG_PATTERN = /^[0-9a-f]{7,64}$/i
-const WAIT_UNITS: Record<string, number> = { ms: 1, s: 1000, m: 60_000, h: 3600_000 }
 const HOLDER_POLL_MS = 100
 const REMOTE_POLL_MS = 1_000
-const REMOTE_POLL_GRACE_MS = 35 * 60_000
 const VERIFY_KINDS = [
   'typecheck',
   'lint',
@@ -175,7 +172,6 @@ export type ParsedHeavyArgs =
       mode: 'run'
       jobClass: HeavyClass
       key: string
-      maxWaitMs: number
       memoryMb?: number
       lock?: string
       verify?: {
@@ -194,14 +190,11 @@ export type ParsedHeavyArgs =
       workspaceFilter?: string
       targets: string[]
       key: string
-      maxWaitMs: number
     }
   | {
       mode: 'check'
       json: boolean
       jobClass?: HeavyClass
-      key?: string
-      memoryMb?: number
     }
   | {
       mode: 'stats'
@@ -216,8 +209,6 @@ function parseCheckArgs(args: string[]): Extract<ParsedHeavyArgs, { mode: 'check
   if (args.includes('--')) throw new Error('heavy --check does not accept a command')
   let json = false
   let jobClass: HeavyClass | undefined
-  let key: string | undefined
-  let memoryMb: number | undefined
   let seenCheck = false
   for (let index = 0; index < args.length; index++) {
     const flag = args[index]!
@@ -230,30 +221,13 @@ function parseCheckArgs(args: string[]): Extract<ParsedHeavyArgs, { mode: 'check
       json = true
       continue
     }
-    if (
-      flag === '--class' ||
-      flag === '--key' ||
-      flag === '--memory' ||
-      flag === '--memory-mb'
-    ) {
+    if (flag === '--class') {
       const value = args[index + 1]
       if (!value || value.startsWith('--')) throw new Error(`Invalid heavy option: ${flag}`)
-      if (flag === '--class') {
-        if (jobClass !== undefined) throw new Error('Duplicate --class option')
-        if (!CLASSES.includes(value as HeavyClass))
-          throw new Error('heavy --class must be check, test, build, install, deploy or migrate')
-        jobClass = value as HeavyClass
-      } else if (flag === '--key') {
-        if (key !== undefined) throw new Error('Duplicate --key option')
-        if (!HEAVY_KEY_PATTERN.test(value)) throw new Error('Invalid heavy key')
-        key = value
-      } else {
-        if (memoryMb !== undefined) throw new Error(`Duplicate ${flag} option`)
-        const parsedMb = parseHeavyMemoryMb(value)
-        if (parsedMb === null)
-          throw new Error('Invalid --memory: pass MB or GB (e.g. 4096, 4096m, 4g)')
-        memoryMb = parsedMb
-      }
+      if (jobClass !== undefined) throw new Error('Duplicate --class option')
+      if (!CLASSES.includes(value as HeavyClass))
+        throw new Error('heavy --class must be check, test, build, install, deploy or migrate')
+      jobClass = value as HeavyClass
       index += 1
       continue
     }
@@ -263,8 +237,6 @@ function parseCheckArgs(args: string[]): Extract<ParsedHeavyArgs, { mode: 'check
     mode: 'check',
     json,
     ...(jobClass ? { jobClass } : {}),
-    ...(key ? { key } : {}),
-    ...(memoryMb !== undefined ? { memoryMb } : {}),
   }
 }
 
@@ -310,7 +282,6 @@ export function parseHeavyArgs(args: string[]): ParsedHeavyArgs {
   const allowedFlags = [
     '--class',
     '--key',
-    '--max-wait',
     '--memory',
     '--memory-mb',
     '--lock',
@@ -358,8 +329,6 @@ export function parseHeavyArgs(args: string[]): ParsedHeavyArgs {
     throw new Error('Invalid --memory: pass MB or GB (e.g. 4096, 4096m, 4g)')
   }
 
-  const duration = /^(\d+(?:\.\d+)?)(ms|s|m|h)$/.exec(values.get('--max-wait') ?? '20m')
-  const maxWaitMs = duration ? Number(duration[1]) * (WAIT_UNITS[duration[2]!] ?? 0) : 0
   const targetMachine = values.get('--on')
   const commit = values.get('--commit')
 
@@ -383,9 +352,6 @@ export function parseHeavyArgs(args: string[]): ParsedHeavyArgs {
     if (commit !== undefined && !COMMIT_ARG_PATTERN.test(commit)) {
       throw new Error('Invalid --commit SHA: expected 7-64 hex characters')
     }
-    if (!Number.isFinite(maxWaitMs) || maxWaitMs < 1_000 || maxWaitMs > MAX_REMOTE_HEAVY_MAX_WAIT_MS) {
-      throw new Error('Invalid --max-wait for remote job (between 1s and 1h)')
-    }
     const spec = parseRemoteHeavyCommand(command)
     const jobClass = (requestedClass as RemoteHeavyJobClass | undefined) ?? DEFAULT_SCRIPT_JOB_CLASS[spec.script]
     const key = values.get('--key') ?? `${basename(process.cwd())}:${jobClass}`
@@ -399,7 +365,6 @@ export function parseHeavyArgs(args: string[]): ParsedHeavyArgs {
       ...(spec.workspaceFilter ? { workspaceFilter: spec.workspaceFilter } : {}),
       targets: spec.targets,
       key,
-      maxWaitMs: Math.trunc(maxWaitMs),
     }
   }
 
@@ -412,7 +377,6 @@ export function parseHeavyArgs(args: string[]): ParsedHeavyArgs {
     throw new Error('heavy --class must be check, test, build, install, deploy or migrate')
   }
   const jobClass = explicitClass ?? inferVerifyJobClass(command)
-  if (!Number.isFinite(maxWaitMs) || maxWaitMs <= 0 || maxWaitMs > 86400000) throw new Error('Invalid --max-wait (maximum 24h)')
   const key = values.get('--key') ?? `${basename(process.cwd())}:${jobClass}`
   if (!HEAVY_KEY_PATTERN.test(key)) throw new Error('Invalid heavy key')
   const lock = values.get('--lock')
@@ -431,7 +395,6 @@ export function parseHeavyArgs(args: string[]): ParsedHeavyArgs {
     mode: 'run',
     jobClass,
     key,
-    maxWaitMs,
     ...(typeof memoryMb === 'number' ? { memoryMb } : {}),
     ...(lock !== undefined ? { lock } : {}),
     ...(verify ? { verify } : {}),
@@ -526,12 +489,11 @@ export async function runHeavyCommand(command: string[], options: {
 
 export function formatHeavyCheck(result: HeavyCheckResult, now = Date.now()): string {
   const activeCount = result.admitted.length + result.observed.length
-  const headroomMb = Math.max(0, Math.floor(result.memAvailableMb - result.reserveMb))
   const lines = [
     result.busy
       ? `busy (${result.machine}): ${result.busyReason ?? 'host capacity limit'}`
       : `free (${result.machine}): ${Math.max(0, result.concurrencyCap - activeCount)} slot(s) available`,
-    `capacity: ${activeCount}/${result.concurrencyCap} heavy, ${headroomMb} MB headroom (${Math.round(result.memAvailableMb)} MB available, ${result.reserveMb} MB reserve), PSI ${result.memoryPressure}%`,
+    `capacity: ${activeCount}/${result.concurrencyCap} heavy, ${Math.round(result.memAvailableMb)} MB available, PSI ${result.memoryPressure}%`,
   ]
   for (const holder of result.holders) {
     const gb = (Math.max(0, holder.rssMb) / 1024).toFixed(1)
@@ -847,16 +809,12 @@ async function commandHeavyCheck(
     await client.call('ping', {})
     result = await client.call('heavy.check', {
       ...(parsed.jobClass ? { jobClass: parsed.jobClass } : {}),
-      ...(parsed.key ? { key: parsed.key } : {}),
-      ...(parsed.memoryMb !== undefined ? { costMb: parsed.memoryMb } : {}),
     })
   } catch {
     const localCheck = dependencies.localCheck ?? (await import('./daemon/proc-scan.js')).readLocalHeavyCheck
     result = await localCheck({
       homeDir: env.homeDir,
       ...(parsed.jobClass ? { jobClass: parsed.jobClass } : {}),
-      ...(parsed.key ? { key: parsed.key } : {}),
-      ...(parsed.memoryMb !== undefined ? { costMb: parsed.memoryMb } : {}),
     })
   }
   out.log(parsed.json ? JSON.stringify(result, null, 2) : formatHeavyCheck(result))
@@ -866,23 +824,19 @@ async function commandHeavyCheck(
 /** Which other machines could start a queued job now, or null for classes that cannot run remotely. */
 function describeOtherMachines(
   fleet: FleetStatus,
-  job: { jobClass: HeavyClass; costMb: number },
+  jobClass: HeavyClass,
   own: { id: string | null; label: string }
 ): string | null {
-  if (!REMOTE_CLASSES.includes(job.jobClass as RemoteHeavyJobClass)) return null
+  if (!REMOTE_CLASSES.includes(jobClass as RemoteHeavyJobClass)) return null
   const free = fleet.machines.flatMap((machine) => {
     const snapshot = machine.snapshot
     if (machine.id === own.id || machine.label === own.label) return []
     if (!machine.online || machine.draining || !snapshot?.heavy) return []
     if (snapshot.heavy.entries.length > 0 || snapshot.heavy.waiters.length > 0) return []
-    if ((snapshot.memoryPressure ?? 0) >= MEMORY_PRESSURE_LIMIT) return []
-    const spareMb =
-      snapshot.availableMemoryBytes / 1024 ** 2 -
-      memoryReserveMb(snapshot.totalMemoryBytes / 1024 ** 2)
-    return spareMb >= job.costMb ? [{ label: machine.label, spareMb }] : []
+    return [{ label: machine.label, availableBytes: snapshot.availableMemoryBytes }]
   })
   if (free.length === 0) return 'no other machine can take it now'
-  return `could run now on ${free.sort((a, b) => b.spareMb - a.spareMb).map((m) => m.label).join(', ')}`
+  return `could run now on ${free.sort((a, b) => b.availableBytes - a.availableBytes).map((m) => m.label).join(', ')}`
 }
 
 /** Notes by queued job id; empty without credentials or a reachable fleet. */
@@ -901,7 +855,7 @@ async function otherMachineNotes(
     if (fleet.error || !fleet.data) return notes
     const id = await (dependencies.machineId ?? readThisMachineId)(env.homeDir).catch(() => null)
     for (const job of result.queued) {
-      const note = describeOtherMachines(fleet.data, job, { id, label: result.machine })
+      const note = describeOtherMachines(fleet.data, job.jobClass, { id, label: result.machine })
       if (note) notes.set(job.id, note)
     }
   } catch {
@@ -1059,7 +1013,7 @@ async function commandHeavyRemote(
       ...(parsed.workspaceFilter ? { workspaceFilter: parsed.workspaceFilter } : {}),
       ...(parsed.targets.length > 0 ? { targets: parsed.targets } : {}),
       key: parsed.key,
-      maxWaitMs: parsed.maxWaitMs,
+      maxWaitMs: DEFAULT_REMOTE_HEAVY_MAX_WAIT_MS,
       ...(executionId ? { requestedByExecutionId: executionId } : {}),
     })
   } catch (error) {
@@ -1084,7 +1038,6 @@ async function commandHeavyRemote(
   )
 
   const pollIntervalMs = Math.max(10, dependencies.pollIntervalMs ?? REMOTE_POLL_MS)
-  const deadline = Date.now() + parsed.maxWaitMs + REMOTE_POLL_GRACE_MS
   let lastStatus = current.status
   let pollErrors = 0
   let interrupted: number | undefined
@@ -1099,11 +1052,7 @@ async function commandHeavyRemote(
         out.log(`Stopped waiting for remote job ${current.id}.`)
         return interrupted
       }
-      if (Date.now() >= deadline) {
-        out.log(`Timed out waiting for remote job ${current.id}.`)
-        return 75
-      }
-      await sleep(Math.min(pollIntervalMs, Math.max(1, deadline - Date.now())))
+      await sleep(pollIntervalMs)
       if (interrupted !== undefined) {
         out.log(`Stopped waiting for remote job ${current.id}.`)
         return interrupted
@@ -1282,7 +1231,6 @@ export async function commandHeavy(env: HostEnvironment, out: CliOutput, args: s
     let status = await client.call('heavy.enqueue', {
       jobClass: parsed.jobClass,
       key: parsed.key,
-      maxWaitMs: parsed.maxWaitMs,
       ...(parsed.memoryMb !== undefined ? { memoryMb: parsed.memoryMb } : {}),
       ownerPid: process.pid,
       ownerStartTime,
@@ -1313,20 +1261,17 @@ export async function commandHeavy(env: HostEnvironment, out: CliOutput, args: s
         noteOtherMachines()
       }
     }
-    const deadline = waitStartedAt + parsed.maxWaitMs
     let statusFailures = 0
-    let lastStatusError: string | undefined
     const waitReportMs = dependencies.waitReportMs ?? HEAVY_WAIT_REPORT_MS
     let lastReportAt = Date.now()
-    while (status.state === 'queued' && Date.now() < deadline) {
+    while (status.state === 'queued') {
       const step = statusFailures
         ? Math.min(QUEUE_STATUS_BACKOFF_MS * 2 ** (statusFailures - 1), QUEUE_STATUS_BACKOFF_MAX_MS)
         : status.shared ? 200 : 1000
-      await waitForHeavyStep(Math.min(step, Math.max(1, deadline - Date.now())), status.holder, holderAlive)
+      await waitForHeavyStep(step, status.holder, holderAlive)
       try {
         status = await client.call('heavy.status', { id }, QUEUE_STATUS_TIMEOUT_MS)
         statusFailures = 0
-        lastStatusError = undefined
         if (status.state === 'queued' && !status.shared) {
           const at = Date.now()
           if (at - lastReportAt >= waitReportMs) {
@@ -1343,16 +1288,9 @@ export async function commandHeavy(env: HostEnvironment, out: CliOutput, args: s
           throw new Error(`the daemon refused the queue status check for ${parsed.key} (${message}); not run: ${parsed.command.join(' ')}`)
         }
         statusFailures++
-        lastStatusError = message
       }
     }
     stillQueued = false
-    if (lastStatusError && status.state === 'queued') {
-      throw new Error(
-        `--max-wait elapsed while ${parsed.key} was queued and the daemon status check kept failing (${lastStatusError}); not run: ${parsed.command.join(' ')}`
-      )
-    }
-
     if (
       status.shared &&
       (status.state === 'completed' || status.state === 'expired' || status.state === 'failed')

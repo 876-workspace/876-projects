@@ -25,10 +25,10 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
     const tenantId = `prjten_${suffix}`
     const organizationId = `org_${suffix}`
     const t0 = 2_000_000_000
-    const capacity = (maxWorkers: number, availableMb = 6000) => ({
+    const capacity = (maxWorkers: number, availableMb = 6000, pressure = 0) => ({
       maxWorkers,
       availableMb,
-      pressure: 0,
+      pressure,
     })
     let sequence = 0
     const machines: string[] = []
@@ -79,13 +79,13 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
     const claim = (
       machineId: string,
       at: number,
-      over: { maxWorkers?: number; live?: string[]; availableMb?: number } = {}
+      over: { maxWorkers?: number; live?: string[]; availableMb?: number; pressure?: number } = {}
     ) =>
       claimExecutionRequest(
         tenantId,
         machineId,
         {
-          capacity: capacity(over.maxWorkers ?? 1, over.availableMb),
+          capacity: capacity(over.maxWorkers ?? 1, over.availableMb, over.pressure),
           live: (over.live ?? []).map((key) => ({ key, pid: 4242 })),
           holds: [],
         },
@@ -143,13 +143,13 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       ).toBe(3)
     })
 
-    it('lets a later request that fits run past one that does not (no head-of-line blocking)', async () => {
+    it('admits the oldest request at zero available memory and 90% pressure', async () => {
       const machine = await newMachine()
       const big = await post(machine, 'orch-big', { memoryMb: 9000 })
       const small = await post(machine, 'orch-small', { memoryMb: 800, at: t0 + 1 })
-      const round = await claim(machine, t0 + 2, { maxWorkers: 3, availableMb: 4000 })
-      expect(round.claimed?.key).toBe(small.key)
-      expect(round.waiting.find((r) => r.key === big.key)?.reasonCode).toBe('INSUFFICIENT_MEMORY')
+      const round = await claim(machine, t0 + 2, { maxWorkers: 3, availableMb: 0, pressure: 90 })
+      expect(round.claimed?.key).toBe(big.key)
+      expect(round.waiting.find((r) => r.key === small.key)?.reasonCode).toBe('MACHINE_AT_CAPACITY')
     })
 
     it('holds a second request of one orchestrator behind its first, then promotes it', async () => {
@@ -158,7 +158,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       const second = await post(machine, 'orch-same', { at: t0 + 1 })
       const round = await claim(machine, t0 + 2, { maxWorkers: 4 })
       expect(round.claimed?.key).toBe(first.key)
-      expect(round.waiting.find((r) => r.key === second.key)?.reasonCode).toBe('FAIR_SHARE')
+      expect(round.waiting.find((r) => r.key === second.key)?.reasonCode).toBe('MACHINE_AT_CAPACITY')
       const next = await claim(machine, t0 + 3, { maxWorkers: 4 })
       expect(next.claimed?.key).toBe(second.key)
     })
@@ -265,11 +265,11 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       const a = await post(machine, 'orch-a')
       const claimed = (await claim(machine, t0 + 1)).claimed!
       const released = await releaseExecutionRequest(tenantId, machine, a.key, {
-        leaseId: claimed.leaseId!, reasonCode: 'MEMORY_PRESSURE', reasonDetail: 'memory pressure 31%',
+        leaseId: claimed.leaseId!, reasonCode: 'MACHINE_AT_CAPACITY', reasonDetail: '1 workers running (limit 1)',
       }, t0 + 2)
       expect(released.released).toBe(true)
       const row = await prisma.runDispatchItem.findFirstOrThrow({ where: { tenantId, taskId: a.key } })
-      expect([row.state, row.reasonCode, Number(row.createdAt)]).toEqual(['queued', 'MEMORY_PRESSURE', t0])
+      expect([row.state, row.reasonCode, Number(row.createdAt)]).toEqual(['queued', 'MACHINE_AT_CAPACITY', t0])
       expect((await claim(machine, t0 + 3)).claimed?.key).toBe(a.key)
     })
 
@@ -357,14 +357,18 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       })
     })
 
-    it('shows the board by machine and hides other people\'s private machines', async () => {
+    it('shows requests to the owner and redacts private machine details for others', async () => {
       const mine = await newMachine('usr_a')
       await prisma.machine.update({ where: { tenantId_id: { tenantId, id: mine } }, data: { visibility: 'private' } })
       const request = await post(mine, 'orch-a')
       const owner = await executionBoard(tenantId, { userId: 'usr_a' }, t0 + 3)
       expect(owner.machines.find((m) => m.machineId === mine)?.requests.map((r) => r.key)).toContain(request.key)
       const other = await executionBoard(tenantId, { userId: 'usr_b' }, t0 + 3)
-      expect(other.machines.map((m) => m.machineId)).not.toContain(mine)
+      expect(other.machines.find((machine) => machine.machineId === mine)).toMatchObject({
+        label: 'Private machine',
+        private: true,
+        requests: [],
+      })
     })
   }
 )

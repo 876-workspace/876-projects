@@ -81,8 +81,7 @@ What it does:
   first sight of an execution it creates an `observed` runtime binding and sets
   `running`; it heartbeats live processes every 60 s.
 - **Runs** managed launches (`launch`): own process group, output in
-  `runs/<executionId>.log`, admission on available memory and `after`
-  dependencies, `maxRuntimeMs`, `cancel`, and a startup window that only
+  `runs/<executionId>.log`, admission on worker slots and `after` dependencies, `maxRuntimeMs`, `cancel`, and a startup window that only
   journals `startup.unconfirmed` (it never kills).
 - **Finalizes** every process that ends: waits up to 30 s for a worker report,
   otherwise writes a synthetic recovery report (exit, diff since the baseline,

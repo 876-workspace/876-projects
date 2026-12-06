@@ -166,25 +166,34 @@ describe('the shared board in launch admission', () => {
     await engine.cancel('exe_b')
   })
 
-  it('gives a reservation back when the machine\'s own memory check refuses it', async () => {
+  it('acknowledges a reservation and warns at the local worker limit', async () => {
     const { board, calls } = fakeBoard(() => ({
       exe_c: { kind: 'granted', leaseId: 'lease-2' },
     }))
     const engine = await createEngine({
       admission: board,
-      readPressure: async () => 'some avg10=42.00',
+      maxWorkers: 1,
     })
+    await engine.launch(worker('exe_holder'))
     const result = await engine.launch(worker('exe_c'))
-    expect(result.state).toBe('queued')
-    expect(calls.released).toEqual([
+    expect(result).toMatchObject({
+      state: 'running',
+      admission: {
+        decision: 'admitted',
+        warnings: [expect.objectContaining({ code: 'MACHINE_AT_CAPACITY' })],
+      },
+    })
+    expect(calls.released).toEqual([])
+    expect(calls.acknowledged).toEqual([
       {
         key: 'exe_c',
         leaseId: 'lease-2',
-        code: 'MEMORY_PRESSURE',
-        detail: 'memory pressure 42% (limit <20%)',
+        phase: 'running',
+        pid: engine.state.entries['exec:exe_c']!.pid,
       },
     ])
-    expect(calls.acknowledged).toEqual([])
+    await engine.cancel('exe_c')
+    await engine.cancel('exe_holder')
   })
 
   it('falls back to the machine\'s own checks when the board cannot answer', async () => {
@@ -344,38 +353,20 @@ describe('the shared board in launch admission', () => {
     await engine.cancel('exe_second')
   })
 
-  it('forwards observed external process memory to board admission and counts it locally (PROJ-256)', async () => {
+  it('honors a board grant with zero available memory and 90% pressure', async () => {
     const { board, calls } = fakeBoard(() => ({
-      exe_ext: {
-        kind: 'wait',
-        code: 'INSUFFICIENT_MEMORY',
-        detail:
-          '1100 MB available (700 MB used by observed external processes), 1500 MB required',
-      },
+      exe_ext: { kind: 'granted', leaseId: 'lease' },
     }))
     const engine = await createEngine({
       admission: board,
-      readMeminfo: async () => `MemAvailable: ${1800 * 1024} kB\n`,
-      observedExternalMemoryMb: async () => 700,
+      readMeminfo: async () => 'MemAvailable: 0 kB',
+      readPressure: async () => 'some avg10=90.00',
     })
-
-    const queued = await engine.launch(worker('exe_ext', { minMemoryMb: 1500 }))
-    expect(queued.state).toBe('queued')
-    expect(calls.rounds).toHaveLength(1)
-    expect(calls.rounds[0]!.capacity.observedMemoryMb).toBe(700)
-
-    const localEngine = await createEngine({
-      readMeminfo: async () => `MemAvailable: ${1800 * 1024} kB\n`,
-      observedExternalMemoryMb: async () => 700,
-    })
-    const localQueued = await localEngine.launch(
-      worker('exe_ext_local', { minMemoryMb: 1500 })
-    )
-    expect(localQueued.state).toBe('queued')
-    const waited = await localEngine.waitAdmitted('exe_ext_local', 10)
-    expect(waited.reason).toContain(
-      '700 MB used by observed external processes'
-    )
+    expect(await engine.launch(worker('exe_ext'))).toMatchObject({ state: 'running' })
+    expect(calls.rounds[0]!.capacity).toMatchObject({ availableMb: 0, pressure: 90 })
+    expect(calls.released).toEqual([])
+    expect(calls.acknowledged).toHaveLength(1)
+    await engine.cancel('exe_ext')
   })
 })
 
@@ -428,9 +419,7 @@ describe('board plumbing', () => {
   })
 
   it('maps the machine\'s own refusals to reason codes', () => {
-    expect(localReasonCode('memory pressure 30% (limit <20%)')).toBe('MEMORY_PRESSURE')
     expect(localReasonCode('3 workers running, this machine allows 3')).toBe('MACHINE_AT_CAPACITY')
-    expect(localReasonCode('900 MB available, 1500 MB required')).toBe('INSUFFICIENT_MEMORY')
     expect(localReasonCode('waiting for exe_x')).toBe('DEPENDENCY_PENDING')
   })
 })

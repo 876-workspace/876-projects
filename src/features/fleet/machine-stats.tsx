@@ -17,7 +17,6 @@ export function MachineStats({ machine }: { machine: Machine }) {
         <div className="space-y-3 pb-2">
           <p className="text-fg-muted text-xs">
             Last {stats.sinceDays} days · {stats.totals.waitMinutes} min waiting
-            · {stats.totals.exit75Count} refused for capacity
           </p>
           {stats.keys.length ? (
             <div className="ds-table-wrap">
@@ -72,7 +71,6 @@ export function MachineStats({ machine }: { machine: Machine }) {
                   <tr>
                     <th scope="col">Day</th>
                     <th scope="col">Minutes waiting</th>
-                    <th scope="col">Refused</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -83,9 +81,6 @@ export function MachineStats({ machine }: { machine: Machine }) {
                       </td>
                       <td className="text-fg-muted text-xs tabular-nums">
                         {day.waitMinutes}
-                      </td>
-                      <td className="text-fg-muted text-xs tabular-nums">
-                        {day.exit75Count}
                       </td>
                     </tr>
                   ))}

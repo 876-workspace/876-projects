@@ -668,7 +668,7 @@ describe('execution-request.service (PROJ-246)', () => {
         id: 'rdi_bind',
         taskId: 'agex_started_bind',
         state: 'queued',
-        reasonCode: 'INSUFFICIENT_MEMORY',
+        reasonCode: 'MACHINE_AT_CAPACITY',
         reasonDetail: 'tight',
       },
       {
@@ -1298,7 +1298,7 @@ describe('execution-request.service (PROJ-246)', () => {
     ])
   })
 
-  it('lists unregistered external observed processes per online machine with memory and counts their memory in admission (PROJ-256)', async () => {
+  it('shows observed process memory without holding launches at low memory', async () => {
     const mb = 1024 * 1024
     mocks.prisma.machine.findMany.mockResolvedValueOnce([
       {
@@ -1418,8 +1418,6 @@ describe('execution-request.service (PROJ-246)', () => {
       },
     ])
 
-    // Now verify admission counts observed external memory (420 + 180 = 600 MB) from machine.observedProcesses
-    // when deciding whether a 1500 MB request fits in 1800 MB MemAvailable (1800 - 600 = 1200 < 1500 -> held).
     const waitingRow = {
       id: 'rdi_wait',
       tenantId,
@@ -1447,34 +1445,9 @@ describe('execution-request.service (PROJ-246)', () => {
       .mockResolvedValueOnce([]) // reconcile holding
       .mockResolvedValueOnce([]) // holding
       .mockResolvedValueOnce([waitingRow]) // waitingRows
-    mocks.tx.machine.findMany.mockResolvedValueOnce([
-      {
-        id: 'mch_hz',
-        observedProcesses: [
-          {
-            pid: 100,
-            harness: 'agy',
-            rssBytes: 500 * mb,
-            executionId: 'agex_managed',
-          },
-          {
-            pid: 200,
-            harness: 'claude',
-            rssBytes: 420 * mb,
-            executionId: null,
-          },
-          { pid: 300, harness: 'mcp', rssBytes: 180 * mb, executionId: null },
-        ],
-      },
-    ])
+    mocks.tx.runDispatchItem.updateMany.mockResolvedValue({ count: 1 })
     mocks.prisma.runDispatchItem.findMany.mockResolvedValueOnce([
-      {
-        ...waitingRow,
-        state: 'queued',
-        reasonCode: 'INSUFFICIENT_MEMORY',
-        reasonDetail:
-          '1200 MB available (600 MB used by observed external processes), 1500 MB required',
-      },
+      { ...waitingRow, state: 'reserved' },
     ])
     mocks.prisma.execution.findMany.mockResolvedValueOnce([
       { id: 'agex_wait', assignedIssueId: 'iss_2', run: { issueId: 'iss_2' } },
@@ -1487,7 +1460,7 @@ describe('execution-request.service (PROJ-246)', () => {
       tenantId,
       'mch_hz',
       {
-        capacity: { maxWorkers: 2, availableMb: 1800, pressure: 0 },
+        capacity: { maxWorkers: 2, availableMb: 0, pressure: 90, observedMemoryMb: 600 },
         live: [{ key: 'agex_managed', pid: 100 }],
         holds: [],
         keys: ['agex_wait'],
@@ -1495,16 +1468,11 @@ describe('execution-request.service (PROJ-246)', () => {
       now
     )
 
-    expect(claim.claimed).toBeNull()
+    expect(claim.claimed).toMatchObject({ key: 'agex_wait', state: 'reserved' })
     expect(mocks.tx.runDispatchItem.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({ id: 'rdi_wait' }),
-        data: expect.objectContaining({
-          state: 'queued',
-          reasonCode: 'INSUFFICIENT_MEMORY',
-          reasonDetail:
-            '1200 MB available (600 MB used by observed external processes), 1500 MB required',
-        }),
+        data: expect.objectContaining({ state: 'reserved', reasonCode: null }),
       })
     )
   })

@@ -74,7 +74,6 @@ export type RemoteHeavyJobRequest = {
   targets?: readonly string[]
   key: string
   jobClass?: RemoteHeavyJobClass
-  maxWaitMs?: number
   timeoutMs?: number
 }
 
@@ -416,12 +415,6 @@ export async function runRemoteHeavyJob(
     }
   }
 
-  const maxWaitMs = clampDuration(
-    request.maxWaitMs,
-    DEFAULT_REMOTE_HEAVY_MAX_WAIT_MS,
-    1_000,
-    MAX_REMOTE_HEAVY_MAX_WAIT_MS
-  )
   const timeoutMs = clampDuration(
     request.timeoutMs,
     context.defaultTimeoutMs ?? DEFAULT_REMOTE_JOB_TIMEOUT_MS,
@@ -486,7 +479,6 @@ export async function runRemoteHeavyJob(
   }
 
   const argv = buildRemoteHeavyCommandArgv(spec)
-  const waitStartedAt = Date.now()
   let queueJobId: string | undefined
   let admitted = false
   let worktreeCreated = false
@@ -505,20 +497,14 @@ export async function runRemoteHeavyJob(
     let status = await context.queue.enqueue({
       jobClass,
       key,
-      maxWaitMs,
       ownerPid: process.pid,
       ownerStartTime,
       provenance: 'queued',
       command: argv.join(' '),
     })
     queueJobId = status.id
-    const deadline = waitStartedAt + maxWaitMs
-    while (
-      status.state === 'queued' &&
-      !context.signal?.aborted &&
-      Date.now() < deadline
-    ) {
-      await sleep(Math.min(waitPollMs, Math.max(1, deadline - Date.now())))
+    while (status.state === 'queued' && !context.signal?.aborted) {
+      await sleep(waitPollMs)
       status = await context.queue.status(queueJobId)
     }
 

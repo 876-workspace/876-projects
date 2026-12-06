@@ -265,7 +265,7 @@ describe('machine monitor heartbeat integration', () => {
         keys: [],
         cannotFit: [],
         daily: [],
-        totals: { waitMinutes, exit75Count: 0 },
+        totals: { waitMinutes },
       })
       const heavyStats = vi
         .fn()
