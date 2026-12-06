@@ -61,6 +61,7 @@ function makeSession(overrides: Partial<AgentSession> = {}): AgentSession {
     goalId: null,
     title: 'Implement grid view',
     stage: 'implementing',
+    executionStatus: 'running',
     state: 'active',
     outcome: null,
     summary: null,
@@ -162,6 +163,7 @@ describe('runs-grid-model', () => {
           endedAt: '2026-11-30T10:02:00Z',
           outcome: 'completed',
           state: 'ended',
+          executionStatus: 'completed',
         }),
         makeSession({
           id: 'agex_2',
@@ -171,6 +173,7 @@ describe('runs-grid-model', () => {
           endedAt: '2026-11-30T09:54:00Z',
           outcome: 'completed',
           state: 'ended',
+          executionStatus: 'completed',
         }),
         makeSession({
           id: 'agex_3',
@@ -207,6 +210,7 @@ describe('RunsGrid', () => {
           runId: 'imprun_1',
           outcome: 'completed',
           state: 'ended',
+          executionStatus: 'completed',
           startedAt: '2026-11-30T10:00:00Z',
           endedAt: '2026-11-30T10:02:00Z',
         }),
@@ -271,6 +275,7 @@ describe('RunsGrid', () => {
           runId: 'imprun_1',
           outcome: 'completed',
           state: 'ended',
+          executionStatus: 'completed',
         }),
         makeSession({
           id: 'agex_2',

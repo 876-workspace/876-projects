@@ -54,12 +54,14 @@ it('requires action on a page whose source was removed', async () => {
       {
         id: 'page_1',
         publishedRevisionId: 'rev_1',
-        pendingRevisionId: null,
+        pendingRevisionId: '',
+        entityId: null,
         unitKey: 'module:./thing',
         unitKind: 'module',
         title: 'Thing',
         unitStatus: 'verified',
         sourceAnchors: [{ path: 'src/thing.ts' }],
+        fields: {},
       },
     ],
   })
@@ -85,11 +87,13 @@ it('returns anchor coverage without bodies, detects stale hashes and templates o
         id: 'page_1',
         publishedRevisionId: 'rev_1',
         pendingRevisionId: 'rev_2',
+        entityId: null,
         unitKey: 'module:./thing',
         unitKind: 'module',
         title: 'Thing',
         unitStatus: 'draft',
         sourceAnchors: [{ path: 'src/thing.ts', hash: 'old' }],
+        fields: {},
       },
     ],
   })
@@ -173,6 +177,10 @@ it('marks a requirement satisfied by a page with its unit key', async () => {
     ...emptyState,
     pages: [
       {
+        id: 'page_late_fees',
+        publishedRevisionId: null,
+        pendingRevisionId: '',
+        entityId: null,
         unitKey: 'business-rule:apps/billing-api/late-fees',
         unitKind: 'business-rule',
         title: 'Late fees',
@@ -450,11 +458,16 @@ it('returns depth basic and no path requirement when project docs.depth is basic
     repoWrites: false,
     pages: [
       {
+        id: 'page_web',
+        publishedRevisionId: null,
+        pendingRevisionId: '',
+        entityId: null,
         unitKey: 'overview:./web',
         unitKind: 'overview',
         title: 'Web',
         unitStatus: 'draft',
         sourceAnchors: [],
+        fields: {},
       },
     ],
   })
@@ -593,6 +606,9 @@ it("owes one update of the owning entity's existing page for two of its files (D
     ...emptyState,
     pages: [
       {
+        id: 'page_refunds',
+        publishedRevisionId: 'rev_refunds',
+        pendingRevisionId: '',
         unitKey: 'business-rule:apps/billing-api/how-refunds-work',
         unitKind: 'business-rule',
         title: 'How refunds work',
@@ -602,7 +618,7 @@ it("owes one update of the owning entity's existing page for two of its files (D
         fields: {},
       },
     ],
-  } as never)
+  })
   vi.mocked(requirementsRepository.ownersForPaths).mockResolvedValue([
     {
       entityId: 'ent_refunds',

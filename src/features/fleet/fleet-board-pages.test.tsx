@@ -368,6 +368,7 @@ describe('Queue page', () => {
             goalId: null,
             title: 'Finished phase',
             stage: 'verifying',
+            executionStatus: 'completed',
             state: 'ended',
             outcome: 'completed',
             summary: null,
