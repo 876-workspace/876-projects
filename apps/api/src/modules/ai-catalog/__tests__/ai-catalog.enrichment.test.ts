@@ -3,14 +3,25 @@ const mocks = vi.hoisted(() => ({
   list: vi.fn(),
   save: vi.fn(),
   discover: vi.fn(),
+  ensureCatalogSource: vi.fn(),
+  findModelRow: vi.fn(),
+  upsertExternalRef: vi.fn(),
 }))
 vi.mock('../ai-catalog.repository.js', () => ({
   listReconciliationCandidates: mocks.list,
   saveObservationEnrichment: mocks.save,
+  ensureCatalogSource: mocks.ensureCatalogSource,
+  findModelRow: mocks.findModelRow,
+  upsertExternalRef: mocks.upsertExternalRef,
 }))
-vi.mock('../ai-catalog.discovery.js', () => ({
-  createModelDiscovery: () => mocks.discover,
-}))
+vi.mock('../ai-catalog.discovery.js', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../ai-catalog.discovery.js')>()
+  return {
+    ...actual,
+    createModelDiscovery: () => mocks.discover,
+  }
+})
 import { enrichModelObservations } from '../ai-catalog.enrichment.js'
 import { serializeAiModelObservation } from '../ai-catalog.serializers.js'
 
@@ -78,4 +89,46 @@ it('preserves source failures and avoids claiming success when review wins a rac
     enriched: 0,
     failures: 1,
   })
+})
+
+it('writes huggingface source (priority 600) and external ref when Hugging Face enrichment matches a model', async () => {
+  mocks.list.mockResolvedValue([
+    {
+      ...observation,
+      rawModelIdentifier: 'deepseek-ai/DeepSeek-R1',
+      reportedProviderKey: 'huggingface',
+      resolvedModelKey: 'deepseek-r1',
+    },
+  ])
+  mocks.discover.mockResolvedValue({
+    candidates: [
+      {
+        source: 'huggingface',
+        sourceModelId: 'deepseek-ai/DeepSeek-R1',
+        name: 'deepseek-ai/DeepSeek-R1',
+        servingProviderKey: null,
+        revision: 'a'.repeat(40),
+      },
+    ],
+    failures: [],
+  })
+
+  await enrichModelObservations()
+
+  expect(mocks.ensureCatalogSource).toHaveBeenCalledWith(
+    expect.objectContaining({
+      key: 'huggingface',
+      name: 'Hugging Face',
+      priority: 600,
+    })
+  )
+  expect(mocks.upsertExternalRef).toHaveBeenCalledWith(
+    expect.objectContaining({
+      entityType: 'model',
+      entityKey: 'deepseek-r1',
+      sourceKey: 'huggingface',
+      externalId: 'deepseek-ai/DeepSeek-R1',
+      externalUrl: 'https://huggingface.co/deepseek-ai/DeepSeek-R1',
+    })
+  )
 })

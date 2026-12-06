@@ -35,9 +35,10 @@ if (catalogueFlag >= 0) {
   const catalogue = JSON.parse(readFileSync(path, 'utf8'))
   const manifestKeys = new Set(
     [
-      ...readFileSync(join(root, '../../../sdk/src/shared/ai-branding/manifest.ts'), 'utf8').matchAll(
-        /^  '([^']+)': \{$/gm
-      ),
+      ...readFileSync(
+        join(root, '../../../sdk/src/shared/ai-branding/manifest.ts'),
+        'utf8'
+      ).matchAll(/^  '([^']+)': \{$/gm),
     ].map(([, key]) => key)
   )
   const wanted = new Set()
@@ -67,7 +68,7 @@ for (const target of targets) {
 }
 
 function attemptsFor(iconKey) {
-  const [, name] = iconKey.split('/')
+  const [category, name] = iconKey.split('/')
   const override = overrides[iconKey] ?? {}
   const attempts = []
   if (override.official)
@@ -76,6 +77,14 @@ function attemptsFor(iconKey) {
       url: override.official,
       license: override.license,
     })
+  if (category === 'organizations' || category === 'providers') {
+    const slug = override.modelsDev ?? name
+    attempts.push({
+      source: 'models-dev',
+      url: `https://models.dev/logos/${category === 'organizations' ? 'labs/' : ''}${slug}.svg`,
+      license: 'MIT',
+    })
+  }
   if (override.lobe !== null) {
     const slug = override.lobe ?? name
     attempts.push({
@@ -102,6 +111,15 @@ async function fetchText(url) {
   return { status: 200, text: await response.text() }
 }
 
+// Fail closed if the default cannot be fetched: otherwise a fallback logo may be bundled.
+let defaultLogo
+if (targets.some((key) => /^(organizations|providers)\//.test(key))) {
+  const fetched = await fetchText('https://models.dev/logos/default.svg')
+  if (fetched.status !== 200 || !fetched.text)
+    fail('cannot fetch models.dev default logo')
+  defaultLogo = fetched.text
+}
+
 const results = []
 for (const iconKey of targets) {
   let resolved = null
@@ -120,6 +138,10 @@ for (const iconKey of targets) {
     }
     if (fetched.status !== 200 || !fetched.text) {
       lastReason = `${attempt.source}: HTTP ${fetched.status}`
+      continue
+    }
+    if (attempt.source === 'models-dev' && fetched.text === defaultLogo) {
+      lastReason = 'models-dev: default logo'
       continue
     }
     const checked = validateBrandSvg(fetched.text)

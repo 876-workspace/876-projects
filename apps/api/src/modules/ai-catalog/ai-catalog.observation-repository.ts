@@ -1,9 +1,46 @@
+import { resolveHarnessKey } from '@876/projects/shared/ai-branding/index'
 import type { CatalogListFilters } from './ai-catalog.repository.js'
 import type { Prisma } from '../../db/generated/prisma/client.js'
+import { extractImpliedEffort, splitEffortSuffix } from './ai-catalog.effort.js'
 import {
   db,
   withCatalogTransaction,
 } from './ai-catalog.transaction-repository.js'
+
+async function findHarnessEffortFlag(harnessKey: string): Promise<boolean> {
+  const exact = await db().aiHarness.findUnique({
+    where: { key: harnessKey },
+    select: { effortInModelId: true },
+  })
+  if (exact) return exact.effortInModelId
+  const canonicalKey = resolveHarnessKey(harnessKey)
+  if (canonicalKey === harnessKey) return false
+  const canonical = await db().aiHarness.findUnique({
+    where: { key: canonicalKey },
+    select: { effortInModelId: true },
+  })
+  return canonical?.effortInModelId ?? false
+}
+
+async function resolveObservationImpliedEffort(observation: {
+  harnessKey: string | null
+  routeKey: string | null
+  rawModelIdentifier: string
+}): Promise<string | null> {
+  if (!observation.harnessKey) return null
+  const binding = await db().aiHarnessModel.findFirst({
+    where: {
+      harnessKey: observation.harnessKey,
+      routeKey: observation.routeKey,
+      rawModelIdentifier: observation.rawModelIdentifier,
+    },
+  })
+  const fromBinding = extractImpliedEffort(binding)
+  if (fromBinding) return fromBinding
+  const hasEffortInModelId = await findHarnessEffortFlag(observation.harnessKey)
+  if (!hasEffortInModelId) return null
+  return splitEffortSuffix(observation.rawModelIdentifier)?.effort ?? null
+}
 
 export async function findObservationForTenant(tenantId: string, id: string) {
   return db().aiModelObservation.findFirst({ where: { tenantId, id } })
@@ -104,30 +141,66 @@ export async function reconcileObservation(input: {
         updatedAt: input.now,
       },
     })
+    let executionsUpdated = 0
     if (model && !observation.reportedProviderKey) {
-      await db().execution.updateMany({
-        where: {
-          tenantId: input.tenantId,
-          canonicalModelKey: null,
-          harnessKey: observation.harnessKey,
-          routeKey: observation.routeKey,
-          OR: [
-            { rawModelIdentifier: observation.rawModelIdentifier },
-            {
-              rawModelIdentifier: null,
-              modelKey: observation.rawModelIdentifier,
-            },
-          ],
-        },
-        data: {
-          canonicalModelKey: model.key,
-          modelFamily: model.familyKey,
-          modelDeveloperOrgKey: model.developerOrgKey,
-          modelProviderKey: model.providerKey,
-        },
-      })
+      const baseWhere = {
+        tenantId: input.tenantId,
+        canonicalModelKey: null,
+        harnessKey: observation.harnessKey,
+        routeKey: observation.routeKey,
+        OR: [
+          { rawModelIdentifier: observation.rawModelIdentifier },
+          {
+            rawModelIdentifier: null,
+            modelKey: observation.rawModelIdentifier,
+          },
+        ],
+      }
+      const modelData = {
+        canonicalModelKey: model.key,
+        modelFamily: model.familyKey,
+        modelDeveloperOrgKey: model.developerOrgKey,
+        modelProviderKey: model.providerKey,
+      }
+      const impliedEffort = await resolveObservationImpliedEffort(observation)
+      if (impliedEffort) {
+        const withBoth = await db().execution.updateMany({
+          where: {
+            ...baseWhere,
+            reasoningCanonical: null,
+            reasoningEffort: null,
+          },
+          data: {
+            ...modelData,
+            reasoningCanonical: impliedEffort,
+            reasoningEffort: impliedEffort,
+          },
+        })
+        const withCanonicalOnly = await db().execution.updateMany({
+          where: {
+            ...baseWhere,
+            reasoningCanonical: null,
+          },
+          data: {
+            ...modelData,
+            reasoningCanonical: impliedEffort,
+          },
+        })
+        const remaining = await db().execution.updateMany({
+          where: baseWhere,
+          data: modelData,
+        })
+        executionsUpdated =
+          withBoth.count + withCanonicalOnly.count + remaining.count
+      } else {
+        const result = await db().execution.updateMany({
+          where: baseWhere,
+          data: modelData,
+        })
+        executionsUpdated = result.count
+      }
     }
-    return row
+    return { observation: row, executionsUpdated }
   }
   return withCatalogTransaction(work)
 }

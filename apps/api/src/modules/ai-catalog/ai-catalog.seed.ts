@@ -15,7 +15,7 @@ import {
   mergeCatalogEntity,
   CATALOG_SOURCE_PRIORITIES,
 } from './ai-catalog.merge.js'
-import { reconcileExactObservations } from './ai-catalog.reconciliation.js'
+import { reconcileAllExactObservations } from './ai-catalog.reconciliation.js'
 
 const log = getLogger('ai-catalog-seed')
 
@@ -754,7 +754,7 @@ export async function syncBootstrapAiCatalog(options?: {
     if (apply)
       await repository.withCatalogTransaction(async () => {
         await mutate()
-        await reconcileExactObservations()
+        await reconcileAllExactObservations()
       })
     else await mutate()
 

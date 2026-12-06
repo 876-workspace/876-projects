@@ -1,5 +1,18 @@
 import { z } from 'zod'
+import { CATALOG_SOURCE_PRIORITIES } from './ai-catalog.merge.js'
 import { fetchGuardedJson } from './sources/catalog-fetch.js'
+
+export const HUGGINGFACE_SOURCE_KEY = 'huggingface' as const
+export const HUGGINGFACE_SOURCE = {
+  key: HUGGINGFACE_SOURCE_KEY,
+  name: 'Hugging Face',
+  type: 'aggregator',
+  priority: CATALOG_SOURCE_PRIORITIES.huggingface,
+} as const
+
+export function huggingFaceExternalUrl(repo: string): string {
+  return `https://huggingface.co/${repo}`
+}
 
 const record = z.record(z.string(), z.unknown())
 const modelSchema = z.object({ id: z.string(), name: z.string().optional() })
@@ -48,7 +61,7 @@ export function createModelDiscovery(fetcher: typeof fetch = fetch) {
     const raw = input.rawModelIdentifier.trim()
     const provider = input.reportedProviderKey
     // Hugging Face needs an explicit registry hint. A slash is insufficient.
-    if (provider === 'huggingface') {
+    if (provider === HUGGINGFACE_SOURCE_KEY) {
       const match = /^([\w.-]+\/[\w.-]+)(?:@([\w.\/-]+))?$/.exec(raw)
       if (
         !match ||
@@ -64,14 +77,14 @@ export function createModelDiscovery(fetcher: typeof fetch = fetch) {
           .parse(await download(url))
         if (result.id === repo)
           candidates.push({
-            source: 'huggingface',
+            source: HUGGINGFACE_SOURCE_KEY,
             sourceModelId: repo,
             name: repo,
             servingProviderKey: null,
             revision: result.sha,
           })
       } catch {
-        failures.push('huggingface')
+        failures.push(HUGGINGFACE_SOURCE_KEY)
       }
       return { candidates, failures }
     }

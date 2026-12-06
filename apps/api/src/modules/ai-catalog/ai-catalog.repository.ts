@@ -1109,6 +1109,42 @@ export async function findAllModelFamilies() {
   return db().aiModelFamily.findMany()
 }
 
+const MAX_MODEL_FAMILY_ANCESTOR_DEPTH = 5
+
+/**
+ * Loads ancestor family keys for `familyKey` in a single query, walking
+ * `AiModelFamily.parentKey` at most 5 levels with cycle protection.
+ * Returns `null` when `familyKey` has no row in `AiModelFamily`.
+ */
+export async function findModelFamilyAncestors(
+  familyKey: string
+): Promise<string[] | null> {
+  const rows = await db().aiModelFamily.findMany({
+    select: { key: true, parentKey: true },
+  })
+  const parentByKey = new Map<string, string | null>()
+  for (const row of rows) {
+    parentByKey.set(row.key.trim().toLowerCase(), row.parentKey)
+  }
+  const start = familyKey.trim().toLowerCase()
+  if (!parentByKey.has(start)) return null
+  const ancestors: string[] = []
+  const seen = new Set<string>([start])
+  let current = parentByKey.get(start) ?? null
+  for (
+    let depth = 0;
+    depth < MAX_MODEL_FAMILY_ANCESTOR_DEPTH && current;
+    depth += 1
+  ) {
+    const normalized = current.trim().toLowerCase()
+    if (seen.has(normalized)) break
+    seen.add(normalized)
+    ancestors.push(normalized)
+    current = parentByKey.get(normalized) ?? null
+  }
+  return ancestors
+}
+
 export async function createModelFamiliesMany(
   rows: Prisma.AiModelFamilyCreateManyInput[]
 ) {

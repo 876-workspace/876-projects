@@ -1,10 +1,15 @@
 import { Router, type Request, type Response } from 'express'
 import { pool } from '../../db/index.js'
 import { requireInternalKeyOrCron } from '../../http/internal-auth.js'
+import type { ExactReconciliationTotals } from './ai-catalog.reconciliation.js'
 import {
   syncModelsDevCatalog,
   type ModelsDevSyncSummary,
 } from './sources/models-dev.sync.js'
+import {
+  syncOpenRouterCatalog,
+  type OpenRouterSyncSummary,
+} from './sources/openrouter.sync.js'
 
 // Fixed 64-bit Postgres session advisory lock key reserved for the
 // scheduled AI catalog sync endpoint (GET /internal/ai-catalog/sync).
@@ -47,11 +52,14 @@ export async function withSessionAdvisoryLock<T>(
 export function createAiCatalogInternalRouter(deps?: {
   withLock?: AdvisoryLockRunner
   runModelsDevSync?: () => Promise<ModelsDevSyncSummary>
+  runOpenRouterSync?: () => Promise<OpenRouterSyncSummary>
 }): Router {
   const router = Router()
   const withLock = deps?.withLock ?? withSessionAdvisoryLock
   const runModelsDevSync =
     deps?.runModelsDevSync ?? (() => syncModelsDevCatalog({ apply: true }))
+  const runOpenRouterSync =
+    deps?.runOpenRouterSync ?? (() => syncOpenRouterCatalog({ apply: true }))
 
   router.get(
     '/ai-catalog/sync',
@@ -61,7 +69,20 @@ export function createAiCatalogInternalRouter(deps?: {
         AI_CATALOG_SYNC_ADVISORY_LOCK_KEY,
         async () => {
           const modelsDev = await runModelsDevSync()
-          return [modelsDev]
+          const openRouter = await runOpenRouterSync()
+          const runs = [modelsDev, openRouter]
+          const reconciliation: ExactReconciliationTotals = {
+            examined:
+              modelsDev.reconciliation.examined +
+              openRouter.reconciliation.examined,
+            resolved:
+              modelsDev.reconciliation.resolved +
+              openRouter.reconciliation.resolved,
+            executionsUpdated:
+              modelsDev.reconciliation.executionsUpdated +
+              openRouter.reconciliation.executionsUpdated,
+          }
+          return { runs, reconciliation }
         }
       )
 
@@ -71,7 +92,8 @@ export function createAiCatalogInternalRouter(deps?: {
 
       return res.status(200).json({
         object: 'ai_catalog_sync',
-        runs: outcome.value,
+        runs: outcome.value.runs,
+        reconciliation: outcome.value.reconciliation,
       })
     }
   )

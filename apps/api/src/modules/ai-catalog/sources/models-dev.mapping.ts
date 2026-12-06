@@ -1,3 +1,4 @@
+import { AI_BRAND_MANIFEST } from '@876/projects/shared/ai-branding/index'
 import type {
   AiLifecycle,
   AiRuntimeOptionDescriptor,
@@ -14,6 +15,14 @@ import type {
 
 export const MODELS_DEV_SOURCE_KEY = 'models-dev'
 
+function brandKey(
+  category: 'organizations' | 'providers',
+  key: string
+): string | null {
+  const iconKey = `${category}/${key}`
+  return Object.hasOwn(AI_BRAND_MANIFEST, iconKey) ? iconKey : null
+}
+
 const FAMILY_ACRONYMS = new Set(['gpt', 'glm', 'ai'])
 
 export type MappedModelsDevOrganization = {
@@ -23,6 +32,7 @@ export type MappedModelsDevOrganization = {
   status: 'active'
   verificationStatus: 'verified'
   sourceKey: typeof MODELS_DEV_SOURCE_KEY
+  logoKey: string | null
 }
 
 export type MappedModelsDevProvider = {
@@ -30,6 +40,7 @@ export type MappedModelsDevProvider = {
   name: string
   organizationKey: string | null
   documentationUrl: string | null
+  iconKey: string | null
   sourceKey: typeof MODELS_DEV_SOURCE_KEY
   // Preserved on the pure mapping DTO for inspection/tests; AiProvider has no
   // `metadata` column in the current Prisma schema (reported in Phase 2).
@@ -56,6 +67,7 @@ export type MappedModelsDevModel = {
   developerOrgKey: string
   providerKey: string
   upstreamModelId: string
+  iconKey: string | null
   contextWindow: number | null
   maxOutputTokens: number | null
   releasedAt: bigint | null
@@ -383,6 +395,7 @@ export function mapModelsDevCatalog(
         type: 'company',
         status: 'active',
         verificationStatus: 'verified',
+        logoKey: brandKey('organizations', lab),
         sourceKey: MODELS_DEV_SOURCE_KEY,
       }
     })
@@ -398,6 +411,7 @@ export function mapModelsDevCatalog(
       name: provider.name,
       organizationKey: labs.has(provider.id) ? provider.id : null,
       documentationUrl: provider.doc?.trim() ? provider.doc.trim() : null,
+      iconKey: brandKey('providers', provider.id),
       sourceKey: MODELS_DEV_SOURCE_KEY,
       metadata: {
         npm: provider.npm ?? null,
@@ -413,6 +427,7 @@ export function mapModelsDevCatalog(
         name: orgByKey.get(lab)?.name ?? formatTitleCaseSlug(lab),
         organizationKey: lab,
         documentationUrl: null,
+        iconKey: brandKey('providers', lab),
         sourceKey: MODELS_DEV_SOURCE_KEY,
         metadata: { npm: null, api: null, env: [] },
       })
@@ -570,6 +585,7 @@ export function mapModelsDevCatalog(
       developerOrgKey: lab,
       providerKey: lab,
       upstreamModelId: canonicalId,
+      iconKey: orgByKey.get(lab)?.logoKey ?? null,
       contextWindow: positiveIntOrNull(raw.limit?.context),
       maxOutputTokens: positiveIntOrNull(raw.limit?.output),
       releasedAt: parseModelsDevDateToUnixSeconds(raw.release_date),

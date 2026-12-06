@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "node scripts/dev.mjs",
+    "ai-icons:audit": "node src/ai/branding/scripts/audit.mjs",
+    "ai-icons:sync": "node src/ai/branding/scripts/sync.mjs",
     "brand-assets": "node src/ai/branding/scripts/sync-public.mjs ./public",
     "build:sw": "node scripts/build-serwist.mjs",
     "build": "node scripts/heavy.mjs build projects:build -- pnpm build:next",

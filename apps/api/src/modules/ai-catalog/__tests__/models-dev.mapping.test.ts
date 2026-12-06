@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { aiRuntimeOptionDescriptorSchema } from '@876/projects/ai-runtime'
+import { mergeCatalogEntity } from '../ai-catalog.merge.js'
 import { parseModelsDevCatalog } from '../sources/models-dev.js'
 import {
   deriveModelFamilies,
@@ -15,6 +16,14 @@ describe('models.dev parsing and mapping', () => {
     const mapped = mapModelsDevCatalog(parsed)
     const orgs = new Map(mapped.organizations.map((o) => [o.key, o]))
     const providers = new Map(mapped.providers.map((p) => [p.key, p]))
+
+    expect(orgs.get('anthropic')?.logoKey).toBe('organizations/anthropic')
+    expect(providers.get('anthropic')?.iconKey).toBe('providers/anthropic')
+    expect(
+      mapped.models.find((m) => m.developerOrgKey === 'anthropic')?.iconKey
+    ).toBe('organizations/anthropic')
+    expect(orgs.get('arcee-ai')?.logoKey).toBe('organizations/arcee-ai')
+    expect(providers.get('arcee-ai')?.iconKey).toBeNull()
 
     // Uses matching provider name when present
     expect(orgs.get('anthropic')?.name).toBe('Anthropic')
@@ -47,6 +56,38 @@ describe('models.dev parsing and mapping', () => {
       api: 'https://openrouter.ai/api/v1',
       env: ['OPENROUTER_API_KEY'],
     })
+  })
+
+  it('uses null for a developer with no bundled icon', () => {
+    const parsed = parseModelsDevCatalog(createModelsDevFixture())
+    parsed.models['missing-lab/test-model'] = {
+      ...parsed.models['anthropic/claude-sonnet-5-5']!,
+      id: 'missing-lab/test-model',
+    }
+    const mapped = mapModelsDevCatalog(parsed)
+    expect(
+      mapped.organizations.find((org) => org.key === 'missing-lab')?.logoKey
+    ).toBeNull()
+    expect(
+      mapped.models.find(
+        (model) => model.upstreamModelId === 'missing-lab/test-model'
+      )?.iconKey
+    ).toBeNull()
+  })
+
+  it('preserves a manually curated icon during source precedence merging', () => {
+    const existing = { iconKey: 'organizations/custom', sourceKey: 'manual' }
+    const incoming = {
+      iconKey: 'organizations/anthropic',
+      sourceKey: 'models-dev',
+    }
+    const merged = mergeCatalogEntity({
+      existing,
+      incoming,
+      existingSource: 'manual',
+      incomingSource: 'models-dev',
+    })
+    expect(merged.data.iconKey).toBe('organizations/custom')
   })
 
   it('derives family parents per D04 and orders parents before children', () => {

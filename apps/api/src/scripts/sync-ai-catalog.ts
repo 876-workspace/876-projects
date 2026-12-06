@@ -4,19 +4,21 @@
  * Usage:
  *   pnpm --filter @876/projects-api ai-catalog:seed
  *   pnpm --filter @876/projects-api ai-catalog:sync --source=models-dev [--apply] [--file <path>]
+ *   pnpm --filter @876/projects-api ai-catalog:sync --source=openrouter [--apply] [--file <path>]
  *   pnpm --filter @876/projects-api ai-catalog:sync --source=all [--apply]
  *
  * Default is a dry run that prints the audit summary and writes nothing;
  * --apply performs the writes and records a sync run.
- * With --file <path> and no --apply, reads a local catalog.json and diffs
+ * With --file <path> and no --apply, reads a local catalog JSON and diffs
  * against an empty catalog without connecting to the database.
  */
 import { readFile } from 'node:fs/promises'
 import { disconnectDb } from '../db/index.js'
 import { syncBootstrapAiCatalog } from '../modules/ai-catalog/ai-catalog.seed.js'
 import { syncModelsDevCatalog } from '../modules/ai-catalog/sources/models-dev.sync.js'
+import { syncOpenRouterCatalog } from '../modules/ai-catalog/sources/openrouter.sync.js'
 
-const SUPPORTED_SOURCES = new Set(['seed', 'models-dev', 'all'])
+const SUPPORTED_SOURCES = new Set(['seed', 'models-dev', 'openrouter', 'all'])
 
 function parseArgs(argv: readonly string[]) {
   let apply = false
@@ -96,12 +98,53 @@ async function runModelsDev(
   return true
 }
 
+async function runOpenRouter(
+  apply: boolean,
+  filePath: string | null
+): Promise<boolean> {
+  let body: unknown
+  if (filePath) {
+    body = JSON.parse(await readFile(filePath, 'utf8')) as unknown
+  }
+
+  const summary = await syncOpenRouterCatalog({
+    apply,
+    ...(body !== undefined ? { body } : {}),
+    skipDatabaseReads: !apply && filePath !== null,
+  })
+
+  if (summary.status === 'failed') {
+    console.error(
+      `OpenRouter catalogue sync failed (${summary.durationMs}ms): ${summary.error ?? 'unknown error'}`
+    )
+    return false
+  }
+
+  const c = summary.counts
+  const r = summary.resolution
+  const s = summary.skipped
+  console.log(
+    `${apply ? 'Applied' : 'Dry run'} OpenRouter sync (${summary.status}, origin=${summary.origin}, ${summary.durationMs}ms): ` +
+      `resolved [providerModel=${r.byProviderModel}, externalRef=${r.byExternalRef}, huggingFace=${r.byHuggingFace}, normalizedKey=${r.byNormalizedKey}], ` +
+      `created=${r.created}, ` +
+      `skipped [rollingAlias=${s.rollingAlias}, batch=${s.batchVariant}, freeAliased=${s.freeVariantAliased}, freeUnmatched=${s.freeVariantUnmatched}], ` +
+      `organizations ${c.organizations.created} created, ` +
+      `providers ${c.providers.created} created, ` +
+      `models ${c.models.created} created, ` +
+      `externalRefs ${c.externalRefs.created} created / ${c.externalRefs.updated} updated, ` +
+      `providerModels ${c.providerModels.created} created / ${c.providerModels.updated} updated, ` +
+      `${summary.conflictsCount} conflicts, ${summary.failuresCount} failures, ` +
+      `reconciled ${summary.reconciliation.resolved}/${summary.reconciliation.examined} observations (${summary.reconciliation.executionsUpdated} executions updated).`
+  )
+  return true
+}
+
 async function main(): Promise<void> {
   const { apply, source, filePath } = parseArgs(process.argv.slice(2))
 
   if (!SUPPORTED_SOURCES.has(source)) {
     console.error(
-      `Unknown catalogue source "${source}". Supported sources: seed, models-dev, all.`
+      `Unknown catalogue source "${source}". Supported sources: seed, models-dev, openrouter, all.`
     )
     process.exitCode = 1
     return
@@ -116,7 +159,20 @@ async function main(): Promise<void> {
       }
     }
     if (source === 'models-dev' || source === 'all') {
-      const ok = await runModelsDev(apply, filePath)
+      const ok = await runModelsDev(
+        apply,
+        source === 'models-dev' ? filePath : null
+      )
+      if (!ok) {
+        process.exitCode = 1
+        return
+      }
+    }
+    if (source === 'openrouter' || source === 'all') {
+      const ok = await runOpenRouter(
+        apply,
+        source === 'openrouter' ? filePath : null
+      )
       if (!ok) {
         process.exitCode = 1
         return

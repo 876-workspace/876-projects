@@ -485,14 +485,14 @@ export async function reconcileObservation(
 ) {
   const tenant = await requireTenant(organizationId)
   if (tenant.error) return { data: null, error: tenant.error }
-  const row = await repository.reconcileObservation({
+  const result = await repository.reconcileObservation({
     ...body,
     tenantId: tenant.data.id,
     id,
     now: BigInt(nowUnixSeconds()),
   })
-  return row
-    ? { data: serializeAiModelObservation(row), error: null }
+  return result
+    ? { data: serializeAiModelObservation(result.observation), error: null }
     : { data: null, error: catalogNotFound() }
 }
 

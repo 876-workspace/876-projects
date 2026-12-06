@@ -2,45 +2,47 @@ import { createHash } from 'node:crypto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createModelsDevFixture } from '../sources/__fixtures__/models-dev.fixture.js'
 
-const { repository, reconcileExactObservations, syncListPrices } = vi.hoisted(
-  () => ({
+const { repository, reconcileAllExactObservations, syncListPrices } =
+  vi.hoisted(() => ({
     repository: {
-    withCatalogTransaction: vi.fn(async (work: () => Promise<void>) => work()),
-    ensureCatalogSource: vi.fn(),
-    findCatalogSource: vi.fn(),
-    updateCatalogSourceSyncState: vi.fn(),
-    createSyncRun: vi.fn(),
-    finishSyncRun: vi.fn(),
-    findAllCatalogSources: vi.fn(),
-    findAllOrganizations: vi.fn(),
-    createOrganizationsMany: vi.fn(),
-    upsertOrganizationByKey: vi.fn(),
-    findAllProviders: vi.fn(),
-    createProvidersMany: vi.fn(),
-    upsertProviderByKey: vi.fn(),
-    findAllModelFamilies: vi.fn(),
-    createModelFamiliesMany: vi.fn(),
-    updateModelFamilyByKey: vi.fn(),
-    findAllModels: vi.fn(),
-    createModelsMany: vi.fn(),
-    upsertModelByKey: vi.fn(),
-    findAllExternalRefsBySource: vi.fn(),
-    createExternalRefsMany: vi.fn(),
-    updateExternalRefById: vi.fn(),
-    touchExternalRefsLastSeen: vi.fn(),
-    findAllProviderModels: vi.fn(),
-    createProviderModelsMany: vi.fn(),
-    updateProviderModelById: vi.fn(),
-    findAllModelOrganizationLinks: vi.fn(),
-    createModelOrganizationLinksMany: vi.fn(),
-  },
-  reconcileExactObservations: vi.fn(),
-  syncListPrices: vi.fn(),
-}))
+      withCatalogTransaction: vi.fn(async (work: () => Promise<void>) =>
+        work()
+      ),
+      ensureCatalogSource: vi.fn(),
+      findCatalogSource: vi.fn(),
+      updateCatalogSourceSyncState: vi.fn(),
+      createSyncRun: vi.fn(),
+      finishSyncRun: vi.fn(),
+      findAllCatalogSources: vi.fn(),
+      findAllOrganizations: vi.fn(),
+      createOrganizationsMany: vi.fn(),
+      upsertOrganizationByKey: vi.fn(),
+      findAllProviders: vi.fn(),
+      createProvidersMany: vi.fn(),
+      upsertProviderByKey: vi.fn(),
+      findAllModelFamilies: vi.fn(),
+      createModelFamiliesMany: vi.fn(),
+      updateModelFamilyByKey: vi.fn(),
+      findAllModels: vi.fn(),
+      createModelsMany: vi.fn(),
+      upsertModelByKey: vi.fn(),
+      findAllExternalRefsBySource: vi.fn(),
+      createExternalRefsMany: vi.fn(),
+      updateExternalRefById: vi.fn(),
+      touchExternalRefsLastSeen: vi.fn(),
+      findAllProviderModels: vi.fn(),
+      createProviderModelsMany: vi.fn(),
+      updateProviderModelById: vi.fn(),
+      findAllModelOrganizationLinks: vi.fn(),
+      createModelOrganizationLinksMany: vi.fn(),
+    },
+    reconcileAllExactObservations: vi.fn(),
+    syncListPrices: vi.fn(),
+  }))
 
 vi.mock('../ai-catalog.repository.js', () => repository)
 vi.mock('../ai-catalog.reconciliation.js', () => ({
-  reconcileExactObservations,
+  reconcileAllExactObservations,
 }))
 vi.mock('../sources/pricing.js', () => ({
   syncListPrices,
@@ -84,10 +86,10 @@ beforeEach(() => {
   repository.findAllExternalRefsBySource.mockResolvedValue([])
   repository.findAllProviderModels.mockResolvedValue([])
   repository.findAllModelOrganizationLinks.mockResolvedValue([])
-  reconcileExactObservations.mockResolvedValue({
+  reconcileAllExactObservations.mockResolvedValue({
     resolved: 0,
     examined: 0,
-    nextCursor: null,
+    executionsUpdated: 0,
   })
   syncListPrices.mockResolvedValue({
     opened: 0,
@@ -268,7 +270,7 @@ describe('syncModelsDevCatalog', () => {
     expect(repository.createModelsMany).not.toHaveBeenCalled()
     expect(repository.createExternalRefsMany).not.toHaveBeenCalled()
     expect(repository.createProviderModelsMany).not.toHaveBeenCalled()
-    expect(reconcileExactObservations).not.toHaveBeenCalled()
+    expect(reconcileAllExactObservations).not.toHaveBeenCalled()
   })
 
   it('counts malformed entities while applying valid ones, adopts seed rows, protects manual families, and pages reconciliation', async () => {
@@ -327,17 +329,11 @@ describe('syncModelsDevCatalog', () => {
       },
     ])
 
-    reconcileExactObservations
-      .mockResolvedValueOnce({
-        resolved: 2,
-        examined: 200,
-        nextCursor: 'aiobs_cursor_1',
-      })
-      .mockResolvedValueOnce({
-        resolved: 1,
-        examined: 10,
-        nextCursor: null,
-      })
+    reconcileAllExactObservations.mockResolvedValueOnce({
+      resolved: 3,
+      examined: 210,
+      executionsUpdated: 9,
+    })
 
     const summary = await syncModelsDevCatalog({
       apply: true,
@@ -351,6 +347,11 @@ describe('syncModelsDevCatalog', () => {
     expect(summary.counts.models.updated).toBe(1)
     expect(summary.counts.families.skippedByPrecedence).toBe(1)
     expect(summary.reconciledObservations).toBe(3)
+    expect(summary.reconciliation).toEqual({
+      resolved: 3,
+      examined: 210,
+      executionsUpdated: 9,
+    })
 
     // Seed row adopted in place with sourceKey -> models-dev and aliases preserved
     expect(repository.upsertModelByKey).toHaveBeenCalledWith(
@@ -367,17 +368,7 @@ describe('syncModelsDevCatalog', () => {
       'claude-opus',
       expect.anything()
     )
-    // Reconciliation paged until nextCursor is null
-    expect(reconcileExactObservations).toHaveBeenCalledTimes(2)
-    expect(reconcileExactObservations).toHaveBeenNthCalledWith(
-      1,
-      200,
-      undefined
-    )
-    expect(reconcileExactObservations).toHaveBeenNthCalledWith(
-      2,
-      200,
-      'aiobs_cursor_1'
-    )
+    // Reconciles all observations via shared helper
+    expect(reconcileAllExactObservations).toHaveBeenCalledOnce()
   })
 })

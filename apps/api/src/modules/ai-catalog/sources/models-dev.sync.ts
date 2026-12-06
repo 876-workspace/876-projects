@@ -11,7 +11,10 @@ import {
   catalogSourcePriority,
   mergeCatalogEntity,
 } from '../ai-catalog.merge.js'
-import { reconcileExactObservations } from '../ai-catalog.reconciliation.js'
+import {
+  reconcileAllExactObservations,
+  type ExactReconciliationTotals,
+} from '../ai-catalog.reconciliation.js'
 import * as repository from '../ai-catalog.repository.js'
 import {
   fetchModelsDevCatalog,
@@ -64,6 +67,7 @@ export type ModelsDevSyncSummary = {
   failuresCount: number
   failures: ModelsDevParseFailure[]
   reconciledObservations: number
+  reconciliation: ExactReconciliationTotals
   error: string | null
   durationMs: number
 }
@@ -118,6 +122,7 @@ function emptySummary(
     failuresCount: 0,
     failures: [],
     reconciledObservations: 0,
+    reconciliation: { examined: 0, resolved: 0, executionsUpdated: 0 },
     error: null,
     durationMs: 0,
   }
@@ -166,18 +171,6 @@ function sumCounts(
     c.externalRefs[field] +
     c.providerModels[field]
   )
-}
-
-async function reconcileAllExactObservations(): Promise<number> {
-  let totalResolved = 0
-  let cursor: string | undefined
-  for (;;) {
-    const page = await reconcileExactObservations(200, cursor)
-    totalResolved += page.resolved
-    if (!page.nextCursor) break
-    cursor = page.nextCursor
-  }
-  return totalResolved
 }
 
 export async function syncModelsDevCatalog(
@@ -941,7 +934,9 @@ export async function syncModelsDevCatalog(
           updatedAt: now,
         })
 
-        summary.reconciledObservations = await reconcileAllExactObservations()
+        const reconciliation = await reconcileAllExactObservations()
+        summary.reconciliation = reconciliation
+        summary.reconciledObservations = reconciliation.resolved
       }
 
       summary.conflictsCount = allConflicts.length

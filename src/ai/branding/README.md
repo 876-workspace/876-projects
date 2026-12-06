@@ -35,7 +35,7 @@ the resolver already accepts an overriding manifest for that seam.
 ## Icon sources
 
 Precedence for new assets: verified manual override → official vendor asset →
-Lobe Icons → Simple Icons → trusted ecosystem source → fallback initials.
+models.dev → Lobe Icons → Simple Icons → trusted ecosystem source → fallback initials.
 Record the source in `sources.json`; when brand usage is ambiguous, prefer
 initials over copying an uncertain asset. SVGs must be sanitized (no scripts,
 external resources, event handlers, or foreign objects).
@@ -48,7 +48,7 @@ pnpm ai-icons:sync --catalogue-json <path>   # dry-run acquisition for missing k
 pnpm ai-icons:sync harnesses/cursor --apply  # fetch, sanitize, write, regenerate manifest
 ```
 
-`sync` probes pinned upstreams (`scripts/slug-overrides.json`: Lobe Icons
+`sync` probes models.dev and pinned upstreams (`scripts/slug-overrides.json`: Lobe Icons
 1.95.1, Simple Icons 16.35.0) with per-key slug overrides, sanitizes every
 fetch, and reports unresolvable keys instead of inventing branding. Bump
 upstream versions deliberately and re-verify bytes before committing.

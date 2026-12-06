@@ -85,6 +85,7 @@ export type SemanticOptionKey = z.infer<typeof semanticOptionKeySchema>
 // explicit (user chose it, including an explicit `none`).
 export const OPTION_SOURCES = [
   'explicit',
+  'model-identifier',
   'model-default',
   'harness-default',
   'project-default',
