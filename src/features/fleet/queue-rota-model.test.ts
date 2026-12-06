@@ -50,6 +50,7 @@ function makeSession(overrides: Partial<AgentSession> = {}): AgentSession {
     goalId: null,
     title: 'Finished phase',
     stage: 'verifying',
+    executionStatus: 'completed',
     state: 'ended',
     outcome: 'completed',
     summary: null,
@@ -188,6 +189,7 @@ describe('queue-rota-model', () => {
 
     const parent = makeSession({
       id: 'exec_shared',
+      executionStatus: 'running',
       state: 'active',
       outcome: null,
       endedAt: null,
@@ -195,6 +197,7 @@ describe('queue-rota-model', () => {
         makeSession({
           id: 'exec_child',
           issueKey: 'PROJ-250',
+          executionStatus: 'failed',
           outcome: 'failed',
         }),
       ],

@@ -22,6 +22,7 @@ function root(id: string, extra: Partial<AgentSession> = {}): AgentSession {
     goalId: null,
     title: `Session ${id}`,
     stage: 'implementing',
+    executionStatus: 'running',
     state: 'active',
     outcome: null,
     summary: null,
