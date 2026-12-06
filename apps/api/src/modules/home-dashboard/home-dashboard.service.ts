@@ -18,7 +18,8 @@ import {
 import { listWorkflowStates } from '../work-structure/index.js'
 
 const ISSUE_LIMIT = 100
-const PROJECT_LIMIT = 100
+const PROJECT_FETCH_LIMIT = 100
+const HOME_PROJECT_LIMIT = 5
 const RECENT_WORK_LIMIT = 6
 const FINISHED_WINDOW = 40
 const WEEK_SECONDS = 7 * 24 * 60 * 60
@@ -74,6 +75,9 @@ export async function retrieveHomeDashboard(
         }
       : undefined
 
+  const memberUserId =
+    access.actor?.userId ?? access.actor?.attestedUserId ?? query.assigneeUserId
+
   const [issuesResult, mineResult, projectsResult, reportsResult] =
     await Promise.all([
       issuesEnabled
@@ -104,7 +108,7 @@ export async function retrieveHomeDashboard(
       projectsEnabled
         ? listProjects(
             organizationId,
-            { limit: PROJECT_LIMIT },
+            { limit: PROJECT_FETCH_LIMIT, memberUserId },
             access.actor ?? undefined
           )
         : Promise.resolve(emptyProjects),
@@ -139,7 +143,7 @@ export async function retrieveHomeDashboard(
       updatedAt: project.updatedAt,
     }))
     .sort((a, b) => b.updatedAt - a.updatedAt)
-    .slice(0, 8)
+    .slice(0, HOME_PROJECT_LIMIT)
 
   return {
     data: homeDashboardSchema.parse({

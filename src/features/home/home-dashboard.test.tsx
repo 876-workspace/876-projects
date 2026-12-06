@@ -268,4 +268,89 @@ describe('Home dashboard', () => {
     expect(screen.queryByText(/Nothing assigned/)).toBeNull()
     expect(screen.getByRole('alert')).toHaveTextContent('Boom')
   })
+
+  it('shows the existing empty state when the user belongs to no projects', () => {
+    render(<HomeDashboard {...base} projects={[]} />)
+    expect(screen.getByText('No active projects')).toBeTruthy()
+    expect(
+      screen.getByText('Projects you can access will appear here.')
+    ).toBeTruthy()
+  })
+
+  it('orders member projects by active runs then recent updates, caps at five, and hides non-member projects with active runs', () => {
+    const projectSummary = (id: string, name: string, updatedAt: number) => ({
+      id,
+      key: id.toUpperCase(),
+      name,
+      status: 'active' as const,
+      targetDate: null,
+      updatedAt,
+    })
+    const liveSession = (id: string, projectId: string, runId: string) => ({
+      object: 'projects.agent-session' as const,
+      id,
+      projectId,
+      runId,
+      issueId: 'iss_1',
+      issueIdentifier: 'PROJ-1',
+      title: `Run ${runId}`,
+      role: 'implementer',
+      status: 'running' as const,
+      modelKey: 'gpt-6-sol',
+      rawModelIdentifier: null,
+      harnessKey: 'codex-cli',
+      routeKey: null,
+      parentExecutionId: null,
+      startedAt: 900,
+      lastActivityAt: 990,
+      endedAt: null,
+      presence: {
+        state: 'live' as const,
+        lastActivityAt: 990,
+        ageSeconds: 10,
+        expiresAt: 1050,
+      },
+      summary: null,
+      stage: null,
+      note: null,
+      tasks: [],
+    })
+
+    render(
+      <HomeDashboard
+        {...base}
+        projects={[
+          projectSummary('p1', 'Alpha', 100),
+          projectSummary('p2', 'Beta', 200),
+          projectSummary('p3', 'Gamma', 300),
+          projectSummary('p4', 'Delta', 400),
+          projectSummary('p5', 'Epsilon', 500),
+          projectSummary('p6', 'Zeta', 600),
+        ]}
+        initialSessions={[
+          liveSession('s1', 'p_non_member', 'r1'),
+          liveSession('s2', 'p_non_member', 'r2'),
+          liveSession('s3', 'p_non_member', 'r3'),
+          liveSession('s4', 'p1', 'r4'),
+          liveSession('s5', 'p1', 'r5'),
+          liveSession('s6', 'p3', 'r6'),
+        ]}
+      />
+    )
+
+    const projectsSection = screen
+      .getByRole('heading', { name: 'Projects' })
+      .closest('section')!
+    const projectLinks = Array.from(projectsSection.querySelectorAll('li a'))
+    expect(projectLinks).toHaveLength(5)
+    expect(projectLinks.map((link) => link.getAttribute('href'))).toEqual([
+      '/projects/p1',
+      '/projects/p3',
+      '/projects/p6',
+      '/projects/p5',
+      '/projects/p4',
+    ])
+    expect(projectsSection).not.toHaveTextContent('p_non_member')
+    expect(projectsSection).not.toHaveTextContent('Beta')
+  })
 })

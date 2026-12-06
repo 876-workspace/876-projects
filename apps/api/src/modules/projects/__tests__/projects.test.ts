@@ -947,4 +947,71 @@ describe('projects service', () => {
       expect.objectContaining({ visibility: 'organization' })
     )
   })
+
+  it('forwards memberUserId and matching actor membershipId to project list and count', async () => {
+    expect(
+      schemas.listProjectsQuerySchema.parse({ memberUserId: 'usr_member_1' })
+    ).toEqual({ memberUserId: 'usr_member_1' })
+
+    repository.list.mockResolvedValue([mockProjectRow])
+    repository.count.mockResolvedValue(1)
+
+    await service.list('org_test_1', {
+      limit: 100,
+      memberUserId: 'usr_member_1',
+    })
+    expect(repository.list).toHaveBeenCalledWith(
+      tenant.id,
+      expect.objectContaining({ limit: 100, memberUserId: 'usr_member_1' })
+    )
+    expect(repository.list.mock.calls.at(-1)?.[1]).not.toHaveProperty(
+      'memberMembershipId'
+    )
+    expect(repository.count).toHaveBeenCalledWith(
+      tenant.id,
+      expect.objectContaining({ memberUserId: 'usr_member_1' })
+    )
+
+    const matchingActor = {
+      kind: 'person' as const,
+      userId: 'usr_member_1',
+      membershipId: 'mem_member_1',
+      executionId: null,
+      delegatedProjectId: null,
+      isAdmin: true,
+      memberType: 'member' as const,
+    }
+    await service.list(
+      'org_test_1',
+      { limit: 100, memberUserId: 'usr_member_1' },
+      matchingActor
+    )
+    expect(repository.list).toHaveBeenLastCalledWith(
+      tenant.id,
+      expect.objectContaining({
+        limit: 100,
+        memberUserId: 'usr_member_1',
+        memberMembershipId: 'mem_member_1',
+      })
+    )
+    expect(repository.count).toHaveBeenLastCalledWith(
+      tenant.id,
+      expect.objectContaining({
+        memberUserId: 'usr_member_1',
+        memberMembershipId: 'mem_member_1',
+      })
+    )
+
+    await service.list(
+      'org_test_1',
+      { limit: 100, memberUserId: 'usr_other' },
+      matchingActor
+    )
+    expect(repository.list.mock.calls.at(-1)?.[1]).toMatchObject({
+      memberUserId: 'usr_other',
+    })
+    expect(repository.list.mock.calls.at(-1)?.[1]).not.toHaveProperty(
+      'memberMembershipId'
+    )
+  })
 })

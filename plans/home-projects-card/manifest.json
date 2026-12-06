@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "importedAt": 1796598976,
+  "project": "PROJ",
+  "planId": "wpg_01a24da4cdaa75a5b4747101fdec2be9",
+  "runId": "imprun_01a24da4ce61713283a7857b9b4dae53",
+  "issueId": "iss_01a24da47a9e7158a7de60683f7cf8af",
+  "goalId": "ms_01a24c44d7ea718585ef823e8908ee68",
+  "files": {
+    "plan.md": {
+      "kind": "plan",
+      "id": "wpg_01a24da4cdaa75a5b4747101fdec2be9",
+      "action": "created",
+      "base": {
+        "title": "Home projects card limited to the user's own projects",
+        "body": "# Home projects card limited to the user's own projects\n\nProject: PROJ\nIssue: PROJ-660\nGoal: Workflow automation in Projects\n\nOwner, 2026-12-06: the projects card on Home shows at most five projects, and only projects the signed-in user is a member of. No deploy yet; this merges in its own pull request.\n\n## Summary\n\nThe Home dashboard data lists the organization's projects (limit 5) and the web card shows them. Filter to the user's memberships on the server, keep the cap of five after filtering and after hiding completed and canceled projects.\n\n## Phases\n\n| Phase | Brief |\n| --- | --- |\n| 1 Member-only projects on the Home card | 01 |\n\n## Out of scope\n\nThe Projects list page, the portfolio view and any other Home card.\n\n## Checks\n\nScoped tests for the home-dashboard module and the Home dashboard component. No deploy.\n"
+      }
+    },
+    "plan.md#goal": {
+      "kind": "goal",
+      "id": "ms_01a24c44d7ea718585ef823e8908ee68",
+      "action": "unchanged"
+    },
+    "plan.md#issue": {
+      "kind": "issue",
+      "id": "iss_01a24da47a9e7158a7de60683f7cf8af",
+      "action": "updated"
+    },
+    "briefs/01-member-only-projects-on-the-home-card.md": {
+      "kind": "brief",
+      "id": "impbrf_01a24da4cf21711ab2fb73540412f076",
+      "action": "created",
+      "base": {
+        "title": "Member-only projects on the Home card",
+        "body": "# Member-only projects on the Home card\n\nIssue: PROJ-660 · Plan: Home projects card limited to the user's own projects, Phase 1 · Worker: Neon high\n\n## Objective\n\nThe Home projects card lists at most five projects, all of which the signed-in user is a member of, ordered as today. A user with no memberships sees the existing empty state.\n\n## Where you work\n\nThe worktree your launcher gave you, branch `feat/home-projects-card`. Edit `apps/api/src/modules/home-dashboard/`, `apps/api/src/modules/projects/` (only to add a membership filter), `sdk/src/home-dashboard.ts` and `sdk/src/resources/home-dashboard.ts` only if the contract needs it, `src/features/home/home-dashboard.tsx` only if needed, their tests, and the report file. Do not commit.\n\n## Current code\n\n- `apps/api/src/modules/home-dashboard/home-dashboard.service.ts` calls `listProjects(organizationId, { limit: PROJECT_LIMIT }, access.actor)` (about line 104), then filters out `completed` and `canceled` after the fetch (about line 130). Because the cap is applied before that filter, the card can show fewer than five even when more qualify.\n- `listProjects` is `apps/api/src/modules/projects/projects.service.ts` `list()` (line 335); it takes `ListProjectsQuery` and hides projects through `hiddenProjectIds`.\n- Membership is the `ProjectMember` table (`prisma.projectMember`, used in `project-portfolio.service.ts` and `project-overview.service.ts`). Read how those match a user (user id or membership id) before writing the filter.\n- The web card is `ActiveProjects` in `src/features/home/home-dashboard.tsx`; `PROJECT_LIMIT = 5` is also there and slices again.\n\n## Target shape\n\n1. Add a `memberUserId` option to the project list query and repository options, filtering to projects that have a `ProjectMember` for that user. Reuse the existing member-matching code; add no new table.\n2. In the Home service, pass the signed-in user's id and exclude completed and canceled projects in the query when the repository supports a status filter, so the limit of five applies after filtering. If it does not, fetch a larger page and slice to five after filtering.\n3. Keep the order the web card uses (most active runs, then most recently updated).\n4. If the projects module is off, behaviour is unchanged.\n\n## Behaviour table\n\n| User memberships | Result |\n| --- | --- |\n| 8 open projects, member of 7 | 5 shown, all member projects |\n| member of 3 open, 2 completed | 3 shown |\n| member of none | empty state |\n| not a member of a project with many active runs | not shown |\n\n## Tests\n\nService tests for each row. Run only the home-dashboard and projects module tests you touched and the Home component test (`src/features/home`). Do not run the whole suite or a repository-wide typecheck.\n\n## Out of scope\n\nOther Home cards, the Projects page, deploying.\n\n## Report\n\nWrite `plans/home-projects-card/reports/01-member-only-projects-on-the-home-card.md` with Summary, Changes, Changed files, Verification, Deviations and Known limitations.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "runbook.md": {
+      "kind": "runbook",
+      "id": "pdoc_01a24da4cddd71569265aa22a7c05b22",
+      "action": "unchanged",
+      "base": {
+        "body": "# Runbook: Home projects card limited to the user's own projects\n\nWorktree `/root/wt/home-projects-card` on foxy-boxy, branch `feat/home-projects-card`. No deploy.\n\n| Phase | Issue | Brief | Worker | Status |\n| --- | --- | --- | --- | --- |\n| 1 | PROJ-660 | 01 | Neon high (agy3) | Not started |\n"
+      }
+    }
+  }
+}

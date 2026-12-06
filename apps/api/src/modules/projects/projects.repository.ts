@@ -16,12 +16,14 @@ import {
   type ProjectActor,
 } from './project-activity.js'
 import { applyProjectLead, type ProjectLead } from './project-lead.js'
-import { upsertRosterPerson } from './project-roster.js'
+import { rosterPersonWhere, upsertRosterPerson } from './project-roster.js'
 
 export type ListProjectsOptions = {
   status?: string
   visibility?: string
   lead?: string
+  memberUserId?: string
+  memberMembershipId?: string
   q?: string
   includeArchived?: boolean
   excludeIds?: string[]
@@ -34,27 +36,38 @@ export type CountProjectsOptions = {
   status?: string
   visibility?: string
   lead?: string
+  memberUserId?: string
+  memberMembershipId?: string
   q?: string
   includeArchived?: boolean
   excludeIds?: string[]
 }
 
-function buildWhereClause(
+export function buildWhereClause(
   tenantId: string,
   options: {
     status?: string
     visibility?: string
     lead?: string
+    memberUserId?: string
+    memberMembershipId?: string
     q?: string
     includeArchived?: boolean
     excludeIds?: string[]
   }
 ) {
+  const memberKeys = rosterPersonWhere({
+    userId: options.memberUserId,
+    membershipId: options.memberMembershipId,
+  })
   return {
     tenantId,
     ...(options.status ? { status: options.status } : {}),
     ...(options.visibility ? { visibility: options.visibility } : {}),
     ...(options.lead ? { leadUserId: options.lead } : {}),
+    ...(memberKeys.length
+      ? { members: { some: { tenantId, OR: memberKeys } } }
+      : {}),
     ...(options.q
       ? { name: { contains: options.q, mode: 'insensitive' as const } }
       : {}),

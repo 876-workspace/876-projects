@@ -240,4 +240,134 @@ describe('Home dashboard projection', () => {
     expect(mocks.listProjects).not.toHaveBeenCalled()
     expect(mocks.listWorkflowStates).not.toHaveBeenCalled()
   })
+
+  it('caps member projects at five most recently updated when member of seven of eight open projects', async () => {
+    const allOpen = Array.from({ length: 8 }, (_, index) => ({
+      id: `prj_${index + 1}`,
+      key: `PRJ${index + 1}`,
+      name: `Project ${index + 1}`,
+      status: 'active' as const,
+      targetDate: null,
+      updatedAt: (index + 1) * 100,
+      members: index === 7 ? ['user_other'] : ['user_1'],
+    }))
+    mocks.listProjects.mockImplementation(async (_orgId, query) => {
+      const items = allOpen.filter(
+        (item) => !query.memberUserId || item.members.includes(query.memberUserId)
+      )
+      return listResult(items, items.length)
+    })
+
+    const result = await retrieveHomeDashboard(
+      'org_1',
+      { assigneeUserId: 'user_1', includeDelivery: false },
+      ['issues', 'projects']
+    )
+
+    expect(result.error).toBeNull()
+    expect(mocks.listProjects).toHaveBeenCalledWith(
+      'org_1',
+      { limit: 100, memberUserId: 'user_1' },
+      undefined
+    )
+    expect(result.data?.projects).toHaveLength(5)
+    expect(result.data?.projects.map((item) => item.id)).toEqual([
+      'prj_7',
+      'prj_6',
+      'prj_5',
+      'prj_4',
+      'prj_3',
+    ])
+  })
+
+  it('returns only the three open projects when member of three open and two completed projects', async () => {
+    mocks.listProjects.mockResolvedValue(
+      listResult([
+        { ...project, id: 'prj_1', key: 'P1', status: 'active', updatedAt: 100 },
+        { ...project, id: 'prj_2', key: 'P2', status: 'planned', updatedAt: 300 },
+        { ...project, id: 'prj_3', key: 'P3', status: 'paused', updatedAt: 200 },
+        { ...project, id: 'prj_4', key: 'P4', status: 'completed', updatedAt: 500 },
+        { ...project, id: 'prj_5', key: 'P5', status: 'completed', updatedAt: 400 },
+        { ...project, id: 'prj_6', key: 'P6', status: 'canceled', updatedAt: 600 },
+      ])
+    )
+
+    const result = await retrieveHomeDashboard(
+      'org_1',
+      { assigneeUserId: 'user_1', includeDelivery: false },
+      ['issues', 'projects']
+    )
+
+    expect(result.error).toBeNull()
+    expect(result.data?.projects.map((item) => item.id)).toEqual([
+      'prj_2',
+      'prj_3',
+      'prj_1',
+    ])
+  })
+
+  it('returns an empty list when the user has no project memberships', async () => {
+    mocks.listProjects.mockResolvedValue(listResult([], 0))
+
+    const result = await retrieveHomeDashboard(
+      'org_1',
+      { assigneeUserId: 'user_1', includeDelivery: false },
+      ['issues', 'projects']
+    )
+
+    expect(result.error).toBeNull()
+    expect(mocks.listProjects).toHaveBeenCalledWith(
+      'org_1',
+      { limit: 100, memberUserId: 'user_1' },
+      undefined
+    )
+    expect(result.data?.projects).toEqual([])
+  })
+
+  it('excludes a non-member project even when it is busy and uses the signed-in actor id', async () => {
+    const busyNonMember = {
+      ...project,
+      id: 'prj_busy',
+      key: 'BUSY',
+      name: 'Busy Other Project',
+      updatedAt: 9999,
+      members: ['user_other'],
+    }
+    const memberProject = {
+      ...project,
+      id: 'prj_mine',
+      key: 'MINE',
+      name: 'My Project',
+      updatedAt: 100,
+      members: ['user_signed_in'],
+    }
+    mocks.listProjects.mockImplementation(async (_orgId, query) => {
+      const items = [busyNonMember, memberProject].filter(
+        (item) => !query.memberUserId || item.members.includes(query.memberUserId)
+      )
+      return listResult(items, items.length)
+    })
+
+    const actor = {
+      kind: 'person' as const,
+      userId: 'user_signed_in',
+      membershipId: 'mem_signed_in',
+      executionId: null,
+      delegatedProjectId: null,
+    }
+    const result = await retrieveHomeDashboard(
+      'org_1',
+      { assigneeUserId: 'user_1', includeDelivery: true },
+      ['issues', 'projects'],
+      { actor }
+    )
+
+    expect(result.error).toBeNull()
+    expect(mocks.listProjects).toHaveBeenCalledWith(
+      'org_1',
+      { limit: 100, memberUserId: 'user_signed_in' },
+      actor
+    )
+    expect(result.data?.projects.map((item) => item.id)).toEqual(['prj_mine'])
+  })
 })
