@@ -240,7 +240,6 @@ function makeExecutionRow(id: string, overrides: Record<string, unknown> = {}) {
     harnessKey: 'codex-cli',
     harnessVersion: null,
     routeKey: null,
-    rawProfile: null,
     modelKey: 'gpt-6-sol',
     rawModelIdentifier: null,
     reasoningEffort: null,
@@ -713,7 +712,11 @@ describe('Phase 5b: Brief and Execution snapshots', () => {
         preferences: [],
         decisions: [],
         guidance: [
-          { slug: 'rules/typescript', revisionId: 'rev_pinned_1', kind: 'rule' },
+          {
+            slug: 'rules/typescript',
+            revisionId: 'rev_pinned_1',
+            kind: 'rule',
+          },
         ],
       }
       storedBriefs.set(

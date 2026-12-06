@@ -34,7 +34,6 @@ it('builds a worker command from the requested account and model', async () => {
       parentExecutionId: 'parent',
       taskId: 'task',
       target: {
-        profile: 'old',
         account: 'work',
         model: 'gpt-test',
         effort: 'high',
@@ -44,9 +43,7 @@ it('builds a worker command from the requested account and model', async () => {
     expect(command).toContain('CODEX_HOME=/codex-work')
     expect(command).toContain('--model gpt-test')
     expect(command).toContain('model_reasoning_effort="high"')
-    expect(warnings).toEqual([
-      '--profile is no longer used; pass --model, --effort and --account.',
-    ])
+    expect(warnings).toEqual([])
   } finally {
     await rm(homeDir, { recursive: true, force: true })
   }

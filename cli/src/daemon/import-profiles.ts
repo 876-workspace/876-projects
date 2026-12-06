@@ -1,4 +1,6 @@
-import { rename, stat } from 'node:fs/promises'
+import { readFile, rename, stat } from 'node:fs/promises'
+import { join } from 'node:path'
+import { z } from 'zod'
 import type { HostEnvironment } from '../env.js'
 import {
   ACCOUNT_CONFIG_VARIABLES,
@@ -6,13 +8,40 @@ import {
   writeAccountsConfig,
   type LocalInstanceEntry,
 } from './accounts.js'
-import { getProfilesConfigPath, readProfilesConfig } from './profiles.js'
+
+/** The file older versions kept launch profiles in; only this import reads it. */
+export function legacyProfilesPath(env: HostEnvironment): string {
+  return join(env.homeDir, '.876', 'profiles.json')
+}
+
+const legacyProfileSchema = z.looseObject({
+  harness: z.string().min(1),
+  account: z.string().trim().min(1).optional(),
+  model: z.string().trim().min(1),
+  effort: z.string().trim().min(1).optional(),
+  env: z.record(z.string().min(1), z.string()).optional(),
+  access: z.enum(['standard', 'trusted']).optional(),
+  rootSandbox: z.boolean().optional(),
+  args: z.array(z.string()).optional(),
+  minMemoryMb: z.number().int().positive().optional(),
+  authCheck: z.array(z.string()).optional(),
+  maxRuntimeMs: z.number().int().positive().optional(),
+  runtime: z.enum(['process', 't3']).optional(),
+  environmentUrl: z.string().trim().url().optional(),
+  providerInstanceId: z.string().trim().min(1).optional(),
+  workspaceStrategy: z
+    .enum(['worktree', 'existing_worktree', 'root'])
+    .optional(),
+})
+const legacyProfilesSchema = z.object({
+  profiles: z.record(z.string().min(1), legacyProfileSchema).default({}),
+})
 
 export async function importProfiles(
   env: HostEnvironment,
   dryRun = false
 ): Promise<string[]> {
-  const path = getProfilesConfigPath(env)
+  const path = legacyProfilesPath(env)
   try {
     await stat(path)
   } catch (error) {
@@ -20,7 +49,9 @@ export async function importProfiles(
       return ['No profiles to import.']
     throw error
   }
-  const profiles = await readProfilesConfig(env)
+  const profiles = legacyProfilesSchema.parse(
+    JSON.parse(await readFile(path, 'utf8'))
+  )
   const config = await readAccountsConfig(env.homeDir)
   const lines: string[] = []
   for (const [name, profile] of Object.entries(profiles.profiles)) {

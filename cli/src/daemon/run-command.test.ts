@@ -1,11 +1,11 @@
 import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { HostEnvironment } from '../env.js'
 import type { DelegationApi } from './delegations.js'
-import type { LaunchProfileEntry } from './profiles.js'
+import { writeAccountsConfig } from './accounts.js'
 import {
   buildInteractiveHarnessCommand,
   buildTmuxSessionArgs,
@@ -15,10 +15,9 @@ import {
   type TmuxLaunchInput,
 } from './run-command.js'
 
-const env = { homeDir: '/home/dev' } as unknown as HostEnvironment
 const cwd = '/work'
 
-const DEFAULT_PROFILES: Record<string, LaunchProfileEntry> = {
+const INSTALLS: Record<string, { harness: string; model: string; effort?: string; env?: Record<string, string> }> = {
   claude2: {
     harness: 'claude',
     model: 'sonnet',
@@ -30,22 +29,44 @@ const DEFAULT_PROFILES: Record<string, LaunchProfileEntry> = {
     effort: 'high',
     env: { CODEX_HOME: '/home/dev/.codex-1' },
   },
-  opencode1: {
-    harness: 'opencode',
-    model: 'claude-sonnet',
-  },
-  agy1: {
-    harness: 'agy',
-    model: 'gemini-3',
-  },
+  opencode1: { harness: 'opencode', model: 'claude-sonnet' },
+  agy1: { harness: 'agy', model: 'gemini-3' },
 }
+/** The launch flags that name an install and the model it runs. */
+const acct = (id: keyof typeof INSTALLS & string): string[] => [
+  '--account',
+  id,
+  '--model',
+  INSTALLS[id]!.model,
+]
+const accountsFor = () => ({
+  accounts: {},
+  instances: Object.fromEntries(
+    Object.entries(INSTALLS).map(([id, install]) => [
+      id,
+      {
+        id,
+        harness: install.harness,
+        accountKey: id,
+        ...(install.env ? { env: install.env } : {}),
+      },
+    ])
+  ),
+})
+
+let env: HostEnvironment
+let homeDir: string
+beforeEach(async () => {
+  homeDir = await mkdtemp(join(tmpdir(), '876-run-command-'))
+  await writeAccountsConfig(homeDir, accountsFor())
+  env = { homeDir } as unknown as HostEnvironment
+})
 
 function setup(
   options: {
     started?: unknown
     created?: unknown
     parent?: string | undefined
-    profiles?: Record<string, LaunchProfileEntry>
     client?: RunDeps['client']
     startTmux?: RunDeps['startTmux']
     killTmux?: RunDeps['killTmux']
@@ -85,7 +106,7 @@ function setup(
       options.started ?? {
         ok: true,
         executionId: 'exe_child',
-        profile: 'claude2',
+        route: 'claude2',
         state: 'running',
         warnings: [],
       }
@@ -101,7 +122,6 @@ function setup(
   const killTmux = options.killTmux ?? vi.fn(async () => {})
   const deps: RunDeps = {
     cwd,
-    profiles: options.profiles ?? DEFAULT_PROFILES,
     api: {
       baseUrl: 'https://projects.example.test',
       organizationId: 'org_1',
@@ -139,10 +159,11 @@ function setup(
 }
 
 describe('parseRunArgs', () => {
-  it('takes a profile, name, cwd, brief, report and the prompt after --', () => {
+  it('takes an account, name, cwd, brief, report and the prompt after --', () => {
     expect(
       parseRunArgs(
         [
+          '--account',
           'claude2',
           '--name',
           'p3',
@@ -160,7 +181,7 @@ describe('parseRunArgs', () => {
         cwd
       )
     ).toEqual({
-      profile: 'claude2',
+      account: 'claude2',
       name: 'p3',
       cwd: '/work/repo',
       report: 'out/report.md',
@@ -173,9 +194,9 @@ describe('parseRunArgs', () => {
 
   it('takes --attach without requiring a prompt or brief, and keeps post--- flags in prompt', () => {
     expect(
-      parseRunArgs(['--attach', 'claude2', '--name', 'pair'], cwd)
+      parseRunArgs(['--attach', '--account', 'claude2', '--name', 'pair'], cwd)
     ).toEqual({
-      profile: 'claude2',
+      account: 'claude2',
       name: 'pair',
       cwd: '/work',
       attach: true,
@@ -183,7 +204,7 @@ describe('parseRunArgs', () => {
       prompt: '',
     })
     expect(
-      parseRunArgs(['claude2', '--name', 'p3', '--', '--attach', '--json'], cwd)
+      parseRunArgs(['--name', 'p3', '--', '--attach', '--json'], cwd)
     ).toMatchObject({
       attach: false,
       json: false,
@@ -191,7 +212,7 @@ describe('parseRunArgs', () => {
     })
   })
 
-  it('takes a harness and model instead of a profile', () => {
+  it('takes a harness and model', () => {
     expect(
       parseRunArgs(
         [
@@ -219,33 +240,17 @@ describe('parseRunArgs', () => {
   })
 
   it.each([
+    [['--', 'x'], '--name is required.'],
+    [['--name', 'n'], 'Pass --brief <id> or the prompt after --.'],
+    [['claude2', '--name', 'n', '--', 'x'], 'Unexpected argument claude2.'],
+    [['--profile', 'claude2', '--name', 'n', '--', 'x'], 'Unknown option --profile.'],
     [
-      ['--name', 'n', '--', 'x'],
-      'Name a profile, or pass --harness and --model.',
-    ],
-    [['claude2', '--', 'x'], '--name is required.'],
-    [['claude2', '--name', 'n'], 'Pass --brief <id> or the prompt after --.'],
-    [
-      [
-        'claude2',
-        '--harness',
-        'codex',
-        '--model',
-        'm',
-        '--name',
-        'n',
-        '--',
-        'x',
-      ],
-      'Use a profile, or --harness with --model, not both.',
-    ],
-    [
-      ['claude2', '--name', 'n', '--bogus', '--', 'x'],
+      ['--name', 'n', '--bogus', '--', 'x'],
       'Unknown option --bogus.',
     ],
-    [['claude2', '--name'], '--name needs a value.'],
+    [['--name'], '--name needs a value.'],
     [
-      ['claude2', '--name', 'n', '--max-runtime', 'soon', '--', 'x'],
+      ['--name', 'n', '--max-runtime', 'soon', '--', 'x'],
       '--max-runtime takes milliseconds.',
     ],
     [
@@ -258,21 +263,22 @@ describe('parseRunArgs', () => {
 })
 
 describe('commandRun', () => {
-  afterEach(() => {
+  afterEach(async () => {
+    await rm(homeDir, { recursive: true, force: true })
     vi.unstubAllEnvs()
   })
 
   it('creates the child Execution and has the daemon start it with the report path', async () => {
     const { run, create, call, lines } = setup()
     expect(
-      await run('claude2', '--name', 'p3', '--report', 'r.md', '--', 'Do it')
+      await run(...acct('claude2'), '--name', 'p3', '--report', 'r.md', '--', 'Do it')
     ).toBe(0)
     expect(create).toHaveBeenCalledWith(
       'org_1',
       expect.objectContaining({
         parentExecutionId: 'exe_parent',
         task: 'Do it',
-        target: { profile: 'claude2' },
+        target: { account: 'claude2', model: 'sonnet' },
       }),
       expect.objectContaining({ signal: expect.any(AbortSignal) })
     )
@@ -286,7 +292,7 @@ describe('commandRun', () => {
       120_000
     )
     expect(lines).toEqual([
-      'p3: started as exe_child on profile claude2. You will get a notice when it ends and when its report is ready.',
+      'p3: started as exe_child on route claude2. You will get a notice when it ends and when its report is ready.',
       'tap: stream',
     ])
   })
@@ -295,7 +301,7 @@ describe('commandRun', () => {
     const { run, create, call } = setup()
 
     const code = await run(
-      'claude2',
+      ...acct('claude2'),
       '--name',
       'granted',
       '--role',
@@ -339,7 +345,7 @@ describe('commandRun', () => {
     })
 
     const code = await run(
-      'claude2',
+      ...acct('claude2'),
       '--name',
       'denied',
       '--grant',
@@ -356,12 +362,12 @@ describe('commandRun', () => {
     expect(call).not.toHaveBeenCalled()
   })
 
-  it('sends --effort with --profile and prints the route the daemon launched (PROJ-230)', async () => {
+  it('sends --effort with --account and prints the route the daemon launched (PROJ-230)', async () => {
     const { run, create, lines } = setup({
       started: {
         ok: true,
         executionId: 'exe_child',
-        profile: 'codex1',
+        route: 'codex1',
         harness: 'codex',
         model: 'gpt-5',
         effort: 'low',
@@ -370,30 +376,17 @@ describe('commandRun', () => {
       },
     })
     expect(
-      await run('codex1', '--effort', 'low', '--name', 'p3', '--', 'Do it')
+      await run(...acct('codex1'), '--effort', 'low', '--name', 'p3', '--', 'Do it')
     ).toBe(0)
     expect(create).toHaveBeenCalledWith(
       'org_1',
       expect.objectContaining({
-        target: { profile: 'codex1', effort: 'low' },
+        target: { account: 'codex1', model: 'gpt-5', effort: 'low' },
       }),
       expect.anything()
     )
     expect(lines[0]).toBe(
-      'p3: started as exe_child on profile codex1 (codex, gpt-5, low). You will get a notice when it ends.'
-    )
-  })
-
-  it('refuses --effort for a profile whose harness cannot take one, before creating anything (PROJ-230)', async () => {
-    const { run, create, lines } = setup({
-      profiles: { editor: { harness: 'cursor', model: 'auto' } },
-    })
-    expect(
-      await run('editor', '--effort', 'high', '--name', 'p3', '--', 'Do it')
-    ).toBe(1)
-    expect(create).not.toHaveBeenCalled()
-    expect(lines.join('\n')).toContain(
-      'Effort "high" was requested for editor, but cursor does not support effort selection.'
+      'p3: started as exe_child on route codex1 (codex, gpt-5, low). You will get a notice when it ends.'
     )
   })
 
@@ -402,7 +395,7 @@ describe('commandRun', () => {
       started: {
         ok: true,
         executionId: 'exe_child',
-        profile: 'codex1',
+        route: 'codex1',
         state: 'running',
         warnings: [
           'Warning: model "gpt-6.9" is not in the known models for codex; launching anyway.',
@@ -431,20 +424,20 @@ describe('commandRun', () => {
       started: {
         ok: true,
         executionId: 'exe_child',
-        profile: 'opencode1',
+        route: 'opencode1',
         state: 'running',
         warnings: [],
       },
     })
-    expect(await run('opencode1', '--name', 'oc', '--', 'Check files')).toBe(0)
+    expect(await run(...acct('opencode1'), '--name', 'oc', '--', 'Check files')).toBe(0)
     expect(lines).toEqual([
-      'oc: started as exe_child on profile opencode1. You will get a notice when it ends.',
+      'oc: started as exe_child on route opencode1. You will get a notice when it ends.',
       'tap: process',
     ])
 
     const jsonRun = setup()
     expect(
-      await jsonRun.run('claude2', '--name', 'p3', '--json', '--', 'Do it')
+      await jsonRun.run(...acct('claude2'), '--name', 'p3', '--json', '--', 'Do it')
     ).toBe(0)
     expect(JSON.parse(jsonRun.lines[0]!)).toEqual({
       ok: true,
@@ -562,7 +555,7 @@ describe('commandRun', () => {
         error: 'auth: ~/.claude-account2 on worker-2 is signed out',
       },
     })
-    expect(await run('claude2', '--name', 'n', '--', 'x')).toBe(1)
+    expect(await run(...acct('claude2'), '--name', 'n', '--', 'x')).toBe(1)
     expect(lines).toEqual([
       'auth: ~/.claude-account2 on worker-2 is signed out',
     ])
@@ -570,7 +563,7 @@ describe('commandRun', () => {
 
   it('needs a calling Execution', async () => {
     const { run, create, lines } = setup({ parent: undefined })
-    expect(await run('claude2', '--name', 'n', '--', 'x')).toBe(2)
+    expect(await run(...acct('claude2'), '--name', 'n', '--', 'x')).toBe(2)
     expect(create).not.toHaveBeenCalled()
     expect(lines[0]).toMatch(/No calling execution found/)
   })
@@ -602,7 +595,7 @@ describe('commandRun', () => {
     const call = vi.fn().mockResolvedValue({
       ok: true,
       executionId: 'exe_child',
-      profile: 'claude2',
+      route: 'claude2',
       state: 'running',
       warnings: [],
     })
@@ -610,10 +603,9 @@ describe('commandRun', () => {
     const code = await commandRun(
       env,
       { log: (line) => lines.push(line) },
-      ['claude2', '--name', 'worker-1', '--brief', 'impbrf_1'],
+      [...acct('claude2'), '--name', 'worker-1', '--brief', 'impbrf_1'],
       {
         cwd,
-        profiles: DEFAULT_PROFILES,
         parentExecutionId: async () => undefined,
         api: {
           organizationId: 'org_1',
@@ -669,7 +661,7 @@ describe('commandRun', () => {
     const call = vi.fn().mockResolvedValue({
       ok: true,
       executionId: 'exe_child',
-      profile: 'claude2',
+      route: 'claude2',
       state: 'running',
       warnings: [],
     })
@@ -678,7 +670,7 @@ describe('commandRun', () => {
       env,
       { log: (line) => lines.push(line) },
       [
-        'claude2',
+        ...acct('claude2'),
         '--name',
         'worker-246',
         '--issue',
@@ -688,7 +680,6 @@ describe('commandRun', () => {
       ],
       {
         cwd,
-        profiles: DEFAULT_PROFILES,
         parentExecutionId: async () => undefined,
         api: {
           organizationId: 'org_1',
@@ -736,7 +727,7 @@ describe('commandRun', () => {
       const call = vi.fn().mockResolvedValue({
         ok: true,
         executionId: 'exe_child',
-        profile: 'claude2',
+        route: 'claude2',
         state: 'running',
         warnings: [],
       })
@@ -746,7 +737,6 @@ describe('commandRun', () => {
         argv,
         {
           cwd,
-          profiles: DEFAULT_PROFILES,
           parentExecutionId: async () => undefined,
           api: {
             organizationId: 'org_1',
@@ -779,7 +769,7 @@ describe('commandRun', () => {
       vi.stubEnv('PROJECTS_PARENT_SESSION', '')
       try {
         const { code, lines } = await launch([
-          'claude2',
+          ...acct('claude2'),
           '--name',
           'w',
           '--brief',
@@ -800,7 +790,7 @@ describe('commandRun', () => {
       vi.stubEnv('PROJECTS_PARENT_SESSION', 'claude-code:sess-orch')
       try {
         const { code, lines, sessionStart, create } = await launch([
-          'claude2',
+          ...acct('claude2'),
           '--name',
           'w',
           '--brief',
@@ -844,17 +834,16 @@ describe('commandRun', () => {
       const call = vi.fn().mockResolvedValue({
         ok: true,
         executionId: 'exe_child',
-        profile: 'claude2',
+        route: 'claude2',
         state: 'running',
         warnings: [],
       })
       const code = await commandRun(
         env,
         { log: (line) => lines.push(line) },
-        ['claude2', '--name', 'p3', '--', 'Do it'],
+        [...acct('claude2'), '--name', 'p3', '--', 'Do it'],
         {
           cwd,
-          profiles: DEFAULT_PROFILES,
           api: {
             organizationId: 'org_1',
             projects: { delivery: { delegations: { create } } },
@@ -877,7 +866,7 @@ describe('commandRun', () => {
     const { run, call, lines } = setup({
       created: { data: null, error: { code: 'projects/brief-not-found', message: 'Brief not found' } },
     })
-    expect(await run('claude2', '--name', 'n', '--brief', 'x')).toBe(1)
+    expect(await run(...acct('claude2'), '--name', 'n', '--brief', 'x')).toBe(1)
     expect(call).not.toHaveBeenCalled()
     expect(lines).toEqual(['Error [projects/brief-not-found]: Brief not found'])
   })
@@ -889,15 +878,17 @@ describe('commandRun', () => {
     expect(lines[1]).toMatch(/^Usage: eight76 run/)
   })
 
-  it('refuses unknown profile before creating an Execution for non-attach runs and forwards --worktree', async () => {
+  it('refuses an unknown account before creating an Execution for non-attach runs and forwards --worktree', async () => {
     const { run, create, lines } = setup()
-    expect(await run('missing-profile', '--name', 'n', '--', 'Do it')).toBe(1)
+    expect(
+      await run('--account', 'missing-account', '--name', 'n', '--', 'Do it')
+    ).toBe(1)
     expect(create).not.toHaveBeenCalled()
-    expect(lines[0]).toContain('No launch profile named "missing-profile"')
+    expect(lines[0]).toContain('No install for account "missing-account"')
 
     const wt = setup()
     expect(
-      await wt.run('claude2', '--name', 'wt1', '--worktree', '--', 'Do work')
+      await wt.run(...acct('claude2'), '--name', 'wt1', '--worktree', '--', 'Do work')
     ).toBe(0)
     expect(wt.call).toHaveBeenCalledWith(
       'delegation.start',
@@ -916,7 +907,7 @@ describe('commandRun --attach', () => {
     expect(
       await run(
         '--attach',
-        'claude2',
+        ...acct('claude2'),
         '--name',
         'pair-claude',
         '--',
@@ -929,7 +920,7 @@ describe('commandRun --attach', () => {
       expect.objectContaining({
         parentExecutionId: 'exe_parent',
         task: 'investigate bug',
-        target: { profile: 'claude2' },
+        target: { account: 'claude2', model: 'sonnet' },
       }),
       expect.objectContaining({ signal: expect.any(AbortSignal) })
     )
@@ -993,21 +984,21 @@ describe('commandRun --attach', () => {
       cwd: '/work',
     })
     expect(lines).toEqual([
-      'pair-claude: started in tmux session pair-claude as exe_child on profile claude2. Attach with: tmux attach -t pair-claude',
+      'pair-claude: started in tmux session pair-claude as exe_child on route claude2·sonnet. Attach with: tmux attach -t pair-claude',
       'tap: transcript',
     ])
   })
 
   it('launches interactive codex without exec or --json when no prompt is passed', async () => {
     const { run, create, call, tmuxCalls, lines } = setup()
-    expect(await run('--attach', 'codex1', '--name', 'pair-codex')).toBe(0)
+    expect(await run('--attach', ...acct('codex1'), '--effort', 'high', '--name', 'pair-codex')).toBe(0)
 
     expect(create).toHaveBeenCalledWith(
       'org_1',
       expect.objectContaining({
         parentExecutionId: 'exe_parent',
         task: 'Interactive session',
-        target: { profile: 'codex1' },
+        target: { account: 'codex1', model: 'gpt-5', effort: 'high' },
       }),
       expect.objectContaining({ signal: expect.any(AbortSignal) })
     )
@@ -1037,7 +1028,7 @@ describe('commandRun --attach', () => {
     expect(
       await oc.run(
         '--attach',
-        'opencode1',
+        ...acct('opencode1'),
         '--name',
         'pair-oc',
         '--',
@@ -1093,7 +1084,7 @@ describe('commandRun --attach', () => {
     expect(
       await run(
         '--attach',
-        'claude2',
+        ...acct('claude2'),
         '--name',
         'pair-brief',
         '--brief',
@@ -1112,17 +1103,19 @@ describe('commandRun --attach', () => {
     )
   })
 
-  it('fails before creating an execution if the attach profile does not exist', async () => {
+  it('fails before creating an execution if the attach account does not exist', async () => {
     const { run, create, startTmux, lines } = setup()
-    expect(await run('--attach', 'missing-prof', '--name', 'pair')).toBe(1)
+    expect(
+      await run('--attach', '--account', 'missing-acct', '--model', 'm', '--name', 'pair')
+    ).toBe(1)
     expect(create).not.toHaveBeenCalled()
     expect(startTmux).not.toHaveBeenCalled()
-    expect(lines[0]).toContain('No launch profile named "missing-prof"')
+    expect(lines[0]).toContain('No install for account "missing-acct"')
   })
 
   it('does not launch tmux when no daemon is running', async () => {
     const { run, startTmux, lines } = setup({ client: async () => null })
-    expect(await run('--attach', 'claude2', '--name', 'pair')).toBe(1)
+    expect(await run('--attach', ...acct('claude2'), '--name', 'pair')).toBe(1)
     expect(startTmux).not.toHaveBeenCalled()
     expect(lines[0]).toContain('No local daemon is running')
   })
@@ -1133,7 +1126,7 @@ describe('commandRun --attach', () => {
         throw new Error('duplicate session: pair-dup')
       },
     })
-    expect(await run('--attach', 'claude2', '--name', 'pair-dup')).toBe(1)
+    expect(await run('--attach', ...acct('claude2'), '--name', 'pair-dup')).toBe(1)
     expect(call).not.toHaveBeenCalled()
     expect(runtimeUpdate).toHaveBeenCalledWith('org_1', 'exe_child', {
       parentExecutionId: 'exe_parent',
@@ -1147,7 +1140,7 @@ describe('commandRun --attach', () => {
 
   it('surfaces LaunchResult string errors and marks startup_failed when token issuance fails', async () => {
     const { run, runtimeUpdate, startTmux, lines } = setup({ token: null })
-    expect(await run('--attach', 'claude2', '--name', 'pair-tok')).toBe(1)
+    expect(await run('--attach', ...acct('claude2'), '--name', 'pair-tok')).toBe(1)
     expect(startTmux).not.toHaveBeenCalled()
     expect(runtimeUpdate).toHaveBeenCalledWith('org_1', 'exe_child', {
       parentExecutionId: 'exe_parent',
@@ -1165,7 +1158,7 @@ describe('commandRun --attach', () => {
     const { run, runtimeUpdate, killTmux, call, lines } = setup({
       startTmux: async () => ({ pid: 4321, startTime: null }),
     })
-    expect(await run('--attach', 'claude2', '--name', 'pair-gone')).toBe(1)
+    expect(await run('--attach', ...acct('claude2'), '--name', 'pair-gone')).toBe(1)
     expect(killTmux).toHaveBeenCalledWith('pair-gone')
     expect(call).not.toHaveBeenCalled()
     expect(runtimeUpdate).toHaveBeenCalledWith('org_1', 'exe_child', {
@@ -1188,7 +1181,7 @@ describe('commandRun --attach', () => {
     const { run, runtimeUpdate, killTmux, lines } = setup({
       client: failingClient,
     })
-    expect(await run('--attach', 'claude2', '--name', 'pair-reg')).toBe(1)
+    expect(await run('--attach', ...acct('claude2'), '--name', 'pair-reg')).toBe(1)
     expect(killTmux).toHaveBeenCalledWith('pair-reg')
     expect(runtimeUpdate).toHaveBeenLastCalledWith('org_1', 'exe_child', {
       parentExecutionId: 'exe_parent',
@@ -1204,6 +1197,7 @@ describe('commandRun --attach', () => {
 
   it('does not record the requested model in the model cache merely because tmux started', async () => {
     const tempHome = await mkdtemp(join(tmpdir(), '876-run-attach-cache-'))
+    await writeAccountsConfig(tempHome, accountsFor())
     try {
       const ctx = setup()
       const customEnv = {
@@ -1215,10 +1209,9 @@ describe('commandRun --attach', () => {
       const code = await commandRun(
         customEnv,
         { log: (line) => ctx.lines.push(line) },
-        ['--attach', 'claude2', '--name', 'pair-no-cache', '--', 'check'],
+        ['--attach', ...acct('claude2'), '--name', 'pair-no-cache', '--', 'check'],
         {
           cwd,
-          profiles: DEFAULT_PROFILES,
           api: {
             organizationId: 'org_1',
             projects: {
@@ -1250,7 +1243,7 @@ describe('commandRun --attach', () => {
 })
 
 describe('interactive command and tmux arg builders', () => {
-  it('strips stream and headless flags from extra profile args and supports trusted access and agy -i prompt', () => {
+  it('strips stream and headless flags from extra install args and supports trusted access and agy -i prompt', () => {
     expect(
       buildInteractiveHarnessCommand({
         harness: 'claude',

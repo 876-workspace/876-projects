@@ -561,7 +561,7 @@ describe('delivery daemon command channel HTTP contract', () => {
     const delegationPayload = {
       ok: true,
       executionId: 'agex_remote_1',
-      profile: 'codex',
+      route: 'codex',
       state: 'running',
       admission: { decision: 'admitted', reasonCode: null, reason: null },
     }

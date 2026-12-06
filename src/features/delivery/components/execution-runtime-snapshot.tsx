@@ -100,7 +100,7 @@ export function ExecutionRuntimeSnapshot({
         <div className="border-line flex min-h-[34px] items-baseline justify-between gap-3 border-b py-2">
           <dt className="text-fg-muted text-caption shrink-0">Route</dt>
           <dd className="text-fg min-w-0 text-right text-xs font-medium break-words">
-            {route.routeKey ?? route.rawProfile ?? 'Not recorded'}
+            {route.routeKey ?? 'Not recorded'}
           </dd>
         </div>
         {options.map((option) => (

@@ -85,7 +85,6 @@ async function resolveSubject(
           harnessKey: route.harness,
           harnessVersion: null,
           routeKey: null,
-          rawProfile: null,
           modelKey: null,
           rawModelIdentifier: route.model,
           reasoningEffort: null,

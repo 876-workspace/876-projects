@@ -316,10 +316,10 @@ describe('runKeepAliveTick', () => {
     display: 'claude max',
     status: 'active',
     env: { CLAUDE_CONFIG_DIR: '/c' },
-    profile: {
+    route: {
       harness: 'claude',
       model: 'haiku',
-    } as KeepAliveAccount['profile'],
+    } as KeepAliveAccount['route'],
     ...over,
   })
   const setting = (

@@ -334,7 +334,6 @@ describe('delivery.managed-delegation-service', () => {
         task: 'Build the route health probe and verify status.',
         role: 'researcher',
         target: {
-          profile: 'fast-check',
           harness: 'codex',
           model: 'gpt-5.4',
         },
@@ -803,13 +802,13 @@ describe('delivery.managed-delegation-service', () => {
       expect(repository.createManagedDelegation).toHaveBeenCalled()
     })
 
-    it('does not check a profile-only target on the server', async () => {
+    it('does not check an account-only target on the server', async () => {
       withPrefs(pref('delegation.models.allowed', [{ harness: 'nobody' }]))
       repository.createManagedDelegation.mockResolvedValueOnce(null)
       await createDelegation('org_1', {
         parentExecutionId: 'exec_parent',
         task: 'Do something',
-        target: { profile: 'fast-check' },
+        target: { account: 'claude2' },
       })
       expect(aiCatalog.resolveCatalogModel).not.toHaveBeenCalled()
       expect(repository.createManagedDelegation).toHaveBeenCalled()

@@ -1,7 +1,11 @@
 import { machineId } from './machine.js'
-import { readProfilesConfig, type LaunchProfileEntry } from './profiles.js'
+import type { InstallRoute } from './launch-target.js'
 import { resolveDelegationApi } from './delegations.js'
-import { resolveAccountTargetRef, resolveProfileAccount } from './accounts.js'
+import {
+  readInstallRoutes,
+  resolveAccountTargetRef,
+  resolveRouteAccount,
+} from './accounts.js'
 import { normalizeLedgerRow } from './usage-ledger.js'
 import { createUsageDependencies, type UsageStepDeps } from './usage-preflight.js'
 import { runPreflight, type RunPreflightOptions } from './preflight.js'
@@ -21,7 +25,7 @@ export async function commandUsage(
   host: HostEnvironment,
   out: { log(message: string): void },
   argv: string[],
-  deps: { readFleet?: () => Promise<FleetStatus | null>; usage?: Omit<UsageStepDeps, 'now'>; stdin?: () => Promise<string>; now?: number; profile?: LaunchProfileEntry; probes?: RunPreflightOptions['probes'] } = {}
+  deps: { readFleet?: () => Promise<FleetStatus | null>; usage?: Omit<UsageStepDeps, 'now'>; stdin?: () => Promise<string>; now?: number; route?: InstallRoute; probes?: RunPreflightOptions['probes'] } = {}
 ): Promise<number> {
   const [command, ...flags] = argv
   if (command === 'snapshot') {
@@ -90,11 +94,11 @@ export async function commandUsage(
       tail, launch: { harness, account, model }, now,
     })
     if (parsed.class === 'quota' || parsed.class === 'auth') {
-      const profiles = (await readProfilesConfig(host).catch(() => ({ profiles: {} }))).profiles
-      const matching = Object.entries(profiles).find(([, p]) => p.harness === harness && (p.account ?? p.harness) === account)
+      const routes = await readInstallRoutes(host.homeDir).catch(() => ({}))
+      const matching = Object.entries(routes).find(([name, p]) => p.harness === harness && (p.account === account || name === account))
       const resolved =
-        deps.profile || matching?.[1]
-          ? await resolveProfileAccount(host, { ...(deps.profile ?? matching?.[1]), harness: harness as HarnessId, account, model })
+        deps.route || matching?.[1]
+          ? await resolveRouteAccount(host, { ...(deps.route ?? matching?.[1]), harness: harness as HarnessId, account, model })
           : { ...(await resolveAccountTargetRef(host.homeDir, account)), confidence: 'high' as const }
       const resolvedAccountRef = resolved.accountRef
       const api = deps.usage ? null : await resolveDelegationApi(host.homeDir)
@@ -133,22 +137,22 @@ export async function commandUsage(
     return 0
   }
   if (!harness || !account || !model) { out.log(USAGE_HELP); return 2 }
-  const profiles = (await readProfilesConfig(host)).profiles
-  const matching = Object.entries(profiles).find(([, p]) => p.harness === harness && (p.account ?? p.harness) === account)
-  if (!deps.profile && !matching && account !== harness) {
-    out.log(`No profile maps account ${account} to ${harness} on this machine. Add one with eight76 profiles add --account ${account}.`)
+  const routes = await readInstallRoutes(host.homeDir)
+  const matching = Object.entries(routes).find(([name, p]) => p.harness === harness && (p.account === account || name === account))
+  if (!deps.route && !matching && account !== harness) {
+    out.log(`No install maps account ${account} to ${harness} on this machine. Detect installs with eight76 accounts detect.`)
     return 2
   }
-  const profile: LaunchProfileEntry = { ...(deps.profile ?? matching?.[1]), harness: harness as HarnessId, account, model }
+  const route: InstallRoute = { ...(deps.route ?? matching?.[1]), harness: harness as HarnessId, account, model }
   const name = matching?.[0] ?? account
   await collectUsageSnapshot(usage, {
-    now: () => now, profiles: { [name]: profile }, record: true, reuseFresh: true,
+    now: () => now, routes: { [name]: route }, record: true, reuseFresh: true,
   })
   const fleet = api ? await api.projects.delivery.fleet.retrieve(api.organizationId) : null
   const result = await runPreflight({
-    profile, profileName: matching?.[0] ?? account, env: host, usageOnly: true,
+    route, routeName: matching?.[0] ?? account, env: host, usageOnly: true,
     probes: deps.probes,
-    usage: { candidates: [{ name, profile }],
+    usage: { candidates: [{ name, route }],
       deps: { ...usage, now, suspendedRoutes: fleet?.data?.suspendedRoutes } },
   })
   out.log(result.ok ? `876-quota: go account=${account}${result.warning ? ` (${result.warning})` : ''}` : result.message ?? 'Preflight failed.')

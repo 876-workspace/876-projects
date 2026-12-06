@@ -69,7 +69,7 @@ describe('routing', () => {
         policy: {
           harnessOrder: ['codex', 'claude'],
           modelsByHarness: {},
-          profilesByRole: {},
+          routesByRole: {},
         },
         resolvedModels: { codex: 'gpt-x' },
       })
@@ -80,9 +80,31 @@ describe('routing', () => {
     expect(lines).toEqual(['harness order: codex, claude', 'codex: gpt-x'])
   })
 
+  it('prints routes by role when configured', async () => {
+    const routing = vi.fn().mockResolvedValue(
+      ok({
+        policy: {
+          harnessOrder: ['codex'],
+          modelsByHarness: {},
+          routesByRole: {
+            implementer: [
+              { model: 'gpt-6.2-sol', effort: 'medium', harness: 'codex' },
+            ],
+          },
+        },
+        resolvedModels: { codex: 'gpt-6.2-sol' },
+      })
+    )
+    const { lines, run } = harness({ agentConfiguration: { routing } })
+    expect(await run('routing', ['show'])).toBe(0)
+    expect(lines).toContain(
+      'routes by role: {"implementer":[{"model":"gpt-6.2-sol","effort":"medium","harness":"codex"}]}'
+    )
+  })
+
   it('prints the SDK result with --json', async () => {
     const data = {
-      policy: { harnessOrder: [], modelsByHarness: {}, profilesByRole: {} },
+      policy: { harnessOrder: [], modelsByHarness: {}, routesByRole: {} },
       resolvedModels: {},
     }
     const { lines, run } = harness({
@@ -95,12 +117,21 @@ describe('routing', () => {
   it('refuses to set without --yes and exits 2', async () => {
     const updateRouting = vi.fn()
     const { lines, run } = harness({ agentConfiguration: { updateRouting } })
-    expect(await run('routing', ['set', '--harness-order', 'codex'])).toBe(2)
+    expect(
+      await run('routing', [
+        'set',
+        '--harness-order',
+        'codex',
+        '--route',
+        'implementer=gpt-6.2-sol:medium@codex',
+      ])
+    ).toBe(2)
     expect(updateRouting).not.toHaveBeenCalled()
     expect(lines.join('\n')).toContain('harness order: codex')
+    expect(lines.join('\n')).toContain('routes by role:')
   })
 
-  it('maps flags to the SDK input', async () => {
+  it('maps repeatable --route flags to routesByRole in preference order', async () => {
     const updateRouting = vi
       .fn()
       .mockResolvedValue(ok({ harnessOrder: ['codex', 'claude'] }))
@@ -112,15 +143,38 @@ describe('routing', () => {
       'codex,claude',
       '--models-by-harness',
       'codex=gpt-x',
-      '--profiles-by-role',
-      'worker=a,b',
+      '--route',
+      'worker=gpt-6.2-sol:medium@codex',
+      '--route',
+      'worker=claude-sonnet-5-5:high',
+      '--route',
+      'worker=gemini-4-neon@agy',
+      '--route',
+      'reviewer=claude-sonnet-5-5',
     ])
     expect(code).toBe(0)
     expect(updateRouting).toHaveBeenCalledWith('org_1', {
       harnessOrder: ['codex', 'claude'],
       modelsByHarness: { codex: 'gpt-x' },
-      profilesByRole: { worker: ['a', 'b'] },
+      routesByRole: {
+        worker: [
+          { model: 'gpt-6.2-sol', effort: 'medium', harness: 'codex' },
+          { model: 'claude-sonnet-5-5', effort: 'high' },
+          { model: 'gemini-4-neon', harness: 'agy' },
+        ],
+        reviewer: [{ model: 'claude-sonnet-5-5' }],
+      },
     })
+  })
+
+  it('rejects malformed --route values with exit 2', async () => {
+    const { lines, run } = harness({
+      agentConfiguration: { updateRouting: vi.fn() },
+    })
+    expect(
+      await run('routing', ['set', '--yes', '--route', 'worker=:high'])
+    ).toBe(2)
+    expect(lines[0]).toContain('--route')
   })
 
   it('rejects malformed pairs with exit 2', async () => {

@@ -57,15 +57,17 @@ import {
 import { isValidModelToken } from '../model-token.js'
 import { readProjectManifest } from '../project-manifest.js'
 import {
-  checkLocalProfileBeforeLaunch,
-  checkProfileMcpTools,
+  checkLocalInstallBeforeLaunch,
+  checkInstallMcpTools,
 } from './preflight.js'
+import { readAccountsConfig } from './accounts.js'
 import {
-  ProfileResolutionError,
-  readProfilesConfig,
+  LaunchTargetError,
+  mapResolvedLaunch,
+  resolveLaunchTarget,
   withRequestedEffort,
-  type LaunchProfileEntry,
-} from './profiles.js'
+  type InstallRoute,
+} from './launch-target.js'
 import { resolveRunTitle } from './run-title.js'
 import { createUsageDependencies, runUsageStep } from './usage-preflight.js'
 import { prepareIsolatedWorktree } from './worktree.js'
@@ -73,10 +75,10 @@ import { prepareIsolatedWorktree } from './worktree.js'
 const execFileAsync = promisify(execFile)
 
 export const RUN_USAGE =
-  'Usage: eight76 run <profile>|--harness <h> --model <m> --name <name> [--title <text>] [--cwd <dir>] [--worktree] [--brief <id>] [--issue <key>] [--role <role>] [--grant <cap,cap>] [--allow-open-decisions] [--join] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--attach] [--json] -- [prompt args]'
+  'Usage: eight76 run --name <name> [--model <m>] [--effort <e>] [--harness <h>] [--account <a>] [--title <text>] [--cwd <dir>] [--worktree] [--brief <id>] [--issue <key>] [--role <role>] [--grant <cap,cap>] [--allow-open-decisions] [--join] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--attach] [--json] -- [prompt args]'
 
 export type RunArgs = {
-  profile?: string
+  account?: string
   harness?: string
   model?: string
   effort?: string
@@ -116,6 +118,7 @@ const HEADLESS_COMMAND_TOKENS = new Set([
 
 const VALUE_FLAGS = [
   '--harness',
+  '--account',
   '--model',
   '--effort',
   '--name',
@@ -128,7 +131,6 @@ const VALUE_FLAGS = [
   '--report',
   '--parent',
   '--max-runtime',
-  '--profile',
 ] as const
 
 /** Parses `run` arguments; returns the message to print when they are unusable. */
@@ -165,14 +167,9 @@ export function parseRunArgs(
       return { error: `Unknown option ${flag}.` }
     else positional.push(flag)
   }
-  const profile = positional[0] ?? values['--profile']
-  if (positional.length > 1)
-    return { error: `Unexpected argument ${positional[1]}.` }
+  if (positional.length > 0)
+    return { error: `Unexpected argument ${positional[0]}.` }
   if (!values['--name']?.trim()) return { error: '--name is required.' }
-  if (!profile && !(values['--harness'] && values['--model']))
-    return { error: 'Name a profile, or pass --harness and --model.' }
-  if (profile && (values['--harness'] || values['--model']))
-    return { error: 'Use a profile, or --harness with --model, not both.' }
   if (!attach && !values['--brief'] && !prompt)
     return { error: 'Pass --brief <id> or the prompt after --.' }
   const maxRuntime = values['--max-runtime']
@@ -195,7 +192,7 @@ export function parseRunArgs(
     }
   }
   return {
-    ...(profile ? { profile } : {}),
+    ...(values['--account'] ? { account: values['--account'] } : {}),
     ...(values['--harness'] ? { harness: values['--harness'] } : {}),
     ...(values['--model'] ? { model: values['--model'] } : {}),
     ...(values['--effort'] ? { effort: values['--effort'] } : {}),
@@ -233,7 +230,6 @@ export type RunDeps = {
   parentExecutionId?: () => Promise<string | undefined>
   client?: () => Promise<Pick<DaemonClient, 'call'> | null>
   cwd?: string
-  profiles?: Record<string, LaunchProfileEntry>
   startTmux?: (
     input: TmuxLaunchInput
   ) => Promise<{ pid: number; startTime?: string | null }>
@@ -242,8 +238,8 @@ export type RunDeps = {
   machineId?: (homeDir: string) => Promise<string>
   sessionId?: () => string
   preflight?: (
-    profile: LaunchProfileEntry,
-    profileName: string
+    route: InstallRoute,
+    routeName: string
   ) => Promise<{ ok: boolean; message?: string }>
 }
 
@@ -289,10 +285,10 @@ function hasFlagOption(
 
 function stripTapAndHeadlessArgs(
   args: readonly string[] | undefined,
-  profile: HarnessLaunchProfile
+  launch: HarnessLaunchProfile
 ): string[] {
   if (!args?.length) return []
-  const blocked = new Set([...profile.tap.flags, ...HEADLESS_COMMAND_TOKENS])
+  const blocked = new Set([...launch.tap.flags, ...HEADLESS_COMMAND_TOKENS])
   const kept: string[] = []
   for (let index = 0; index < args.length; index++) {
     const arg = args[index]!
@@ -315,42 +311,42 @@ function stripTapAndHeadlessArgs(
 export function buildInteractiveHarnessCommand(
   input: InteractiveCommandInput
 ): string[] {
-  const profile = HARNESS_LAUNCH_PROFILES[input.harness]
-  const interactiveSubcommands = profile.command.filter(
+  const launch = HARNESS_LAUNCH_PROFILES[input.harness]
+  const interactiveSubcommands = launch.command.filter(
     (token) => !HEADLESS_COMMAND_TOKENS.has(token)
   )
   const options: string[] = []
-  if (input.model && profile.modelFlags[0]) {
+  if (input.model && launch.modelFlags[0]) {
     const trimmedModel = input.model.trim()
     if (!isValidModelToken(trimmedModel)) {
       throw new Error(`Invalid model "${input.model}" for ${input.harness}`)
     }
-    options.push(profile.modelFlags[0], trimmedModel)
+    options.push(launch.modelFlags[0], trimmedModel)
   }
   if (input.effort) {
-    if (profile.effortFlags[0])
-      options.push(profile.effortFlags[0], input.effort)
-    else if (profile.configEffortFlags[0]) {
+    if (launch.effortFlags[0])
+      options.push(launch.effortFlags[0], input.effort)
+    else if (launch.configEffortFlags[0]) {
       options.push(
-        profile.configEffortFlags[0],
+        launch.configEffortFlags[0],
         `model_reasoning_effort=${JSON.stringify(input.effort)}`
       )
     } else if (input.harness === 'opencode') {
       options.push('--variant', input.effort)
     }
   }
-  if (input.access === 'trusted') options.push(...profile.fullAccessFlags)
-  const extraArgs = stripTapAndHeadlessArgs(input.extraArgs, profile)
+  if (input.access === 'trusted') options.push(...launch.fullAccessFlags)
+  const extraArgs = stripTapAndHeadlessArgs(input.extraArgs, launch)
   if (
     input.sessionId &&
-    profile.tap.sessionIdFlag &&
-    !hasFlagOption(extraArgs, profile.tap.sessionIdFlag)
+    launch.tap.sessionIdFlag &&
+    !hasFlagOption(extraArgs, launch.tap.sessionIdFlag)
   ) {
-    options.push(profile.tap.sessionIdFlag, input.sessionId)
+    options.push(launch.tap.sessionIdFlag, input.sessionId)
   }
   options.push(...extraArgs)
   const baseCommand = [
-    profile.binaries[0]!,
+    launch.binaries[0]!,
     ...interactiveSubcommands,
     ...options,
   ]
@@ -360,9 +356,9 @@ export function buildInteractiveHarnessCommand(
   const trimmedPrompt = input.prompt?.trim()
   if (!trimmedPrompt) return forwarded
   if (
-    profile.prompt.kind === 'flag' &&
-    (profile.prompt.flags.includes('--prompt-interactive') ||
-      profile.prompt.flags.includes('-i'))
+    launch.prompt.kind === 'flag' &&
+    (launch.prompt.flags.includes('--prompt-interactive') ||
+      launch.prompt.flags.includes('-i'))
   ) {
     return [...forwarded, '-i', trimmedPrompt]
   }
@@ -430,67 +426,50 @@ async function startTmuxSession(
   }
 }
 
-async function loadProfiles(
-  env: HostEnvironment,
-  deps: RunDeps
-): Promise<Record<string, LaunchProfileEntry>> {
-  if (deps.profiles) return deps.profiles
-  return (await readProfilesConfig(env)).profiles
-}
-
 type ResolvedAttachTarget = {
-  profileName: string
+  routeName: string
   harness: HarnessId
-  profile: LaunchProfileEntry
+  route: InstallRoute
   quotaWarning?: string
 }
 
 async function resolveAttachTarget(
   env: HostEnvironment,
-  args: RunArgs,
-  deps: RunDeps
+  args: RunArgs
 ): Promise<ResolvedAttachTarget | { error: string }> {
-  const profiles = await loadProfiles(env, deps)
-  if (args.profile) {
-    const entry = profiles[args.profile]
-    if (!entry) {
+  if (!args.model || (!args.harness && !args.account))
+    return {
+      error: '--attach needs --model and either --harness or --account.',
+    }
+  try {
+    const resolved = mapResolvedLaunch(
+      resolveLaunchTarget({
+        target: {
+          model: args.model,
+          harness: args.harness,
+          account: args.account,
+        },
+        accounts: await readAccountsConfig(env.homeDir),
+      })
+    )
+    if (resolved.route.runtime === 't3')
       return {
-        error: `No launch profile named "${args.profile}" on this machine. Add one with eight76 profiles add.`,
+        error: `Install "${resolved.routeName}" uses runtime "t3" and does not support --attach.`,
       }
+    if (!isKnownHarness(resolved.route.harness))
+      return { error: `Unsupported harness "${resolved.route.harness}".` }
+    return {
+      routeName: resolved.routeName,
+      harness: resolved.route.harness,
+      route: withRequestedEffort(
+        resolved.routeName,
+        resolved.route,
+        args.effort
+      ),
     }
-    if (entry.runtime === 't3') {
-      return {
-        error: `Profile "${args.profile}" uses runtime "t3" and does not support --attach.`,
-      }
-    }
-    if (!isKnownHarness(entry.harness)) {
-      return { error: `Unsupported harness "${entry.harness}".` }
-    }
-    try {
-      return {
-        profileName: args.profile,
-        harness: entry.harness,
-        profile: withRequestedEffort(args.profile, entry, args.effort),
-      }
-    } catch (error) {
-      if (error instanceof ProfileResolutionError)
-        return { error: error.message }
-      throw error
-    }
-  }
-  const harness = args.harness!
-  if (!isKnownHarness(harness)) {
-    return { error: `Unsupported harness "${harness}".` }
-  }
-  return {
-    profileName: harness,
-    harness,
-    profile: {
-      harness,
-      model: args.model!,
-      ...(args.effort ? { effort: args.effort } : {}),
-      access: 'standard',
-    },
+  } catch (error) {
+    if (error instanceof LaunchTargetError) return { error: error.message }
+    throw error
   }
 }
 
@@ -498,20 +477,19 @@ async function resolveRunHarness(
   env: HostEnvironment,
   args: RunArgs,
   created: Partial<DelegationStatus>,
-  startedProfile: string,
-  deps: RunDeps
+  started: { harness?: string; route: string }
 ): Promise<string | undefined> {
   if (args.harness) return args.harness
   if (created.harness) return created.harness
-  const profiles = await loadProfiles(env, deps)
-  const fromStarted = profiles[startedProfile]?.harness
-  if (fromStarted) return fromStarted
-  const fromArgProfile = args.profile
-    ? profiles[args.profile]?.harness
-    : undefined
-  if (fromArgProfile) return fromArgProfile
-  if (isKnownHarness(startedProfile)) return startedProfile
-  if (isKnownHarness(args.profile)) return args.profile
+  if (started.harness) return started.harness
+  if (args.account) {
+    const accounts = await readAccountsConfig(env.homeDir).catch(() => null)
+    const instance = Object.values(accounts?.instances ?? {}).find(
+      (item) => item.id === args.account || item.accountKey === args.account
+    )
+    if (instance) return instance.harness
+  }
+  if (isKnownHarness(started.route)) return started.route
   return undefined
 }
 
@@ -655,13 +633,7 @@ async function runDelegated(
     logError(out, args.json, executionId, started.error)
     return 1
   }
-  const harness = await resolveRunHarness(
-    env,
-    args,
-    created,
-    started.profile,
-    deps
-  )
+  const harness = await resolveRunHarness(env, args, created, started)
   const tap = resolveTapProvenance(harness, false)
   if (args.json) {
     out.log(
@@ -685,7 +657,7 @@ async function runDelegated(
     }
   }
   out.log(
-    `${args.name}: ${started.state === 'running' ? 'started' : 'queued'} as ${executionId} on profile ${started.profile}${startedRoute(started)}. You will get a notice when it ends${args.report ? ' and when its report is ready' : ''}.`
+    `${args.name}: ${started.state === 'running' ? 'started' : 'queued'} as ${executionId} on route ${started.route}${startedRoute(started)}. You will get a notice when it ends${args.report ? ' and when its report is ready' : ''}.`
   )
   out.log(`tap: ${tap}`)
   return 0
@@ -739,7 +711,7 @@ async function runAttached(
     }
   }
   let effectiveCwd = args.cwd
-  if (args.worktree || target.profile.workspaceStrategy === 'worktree') {
+  if (args.worktree || target.route.workspaceStrategy === 'worktree') {
     try {
       const prepared = await prepareIsolatedWorktree({
         repoCwd: args.cwd,
@@ -759,8 +731,8 @@ async function runAttached(
   const liveCapture = process.env.PROJECTS_LIVE_CAPTURE
   const apiBaseUrl = api.baseUrl ?? process.env.PROJECTS_API_URL
   const hasCustomHome = Boolean(
-    target.profile.env?.HOME &&
-    resolve(target.profile.env.HOME) !== resolve(env.homeDir)
+    target.route.env?.HOME &&
+    resolve(target.route.env.HOME) !== resolve(env.homeDir)
   )
   const injection: Record<string, string> = {
     PROJECTS_EXECUTION_ID: executionId,
@@ -772,21 +744,21 @@ async function runAttached(
     ...(briefId ? { PROJECTS_BRIEF_ID: briefId } : {}),
     ...(token ? { PROJECTS_DELEGATION_TOKEN: token } : {}),
     ...(liveCapture ? { PROJECTS_LIVE_CAPTURE: liveCapture } : {}),
-    ...(hasCustomHome && !target.profile.env?.PROJECTS_DAEMON_DIR
+    ...(hasCustomHome && !target.route.env?.PROJECTS_DAEMON_DIR
       ? { PROJECTS_DAEMON_DIR: daemonPaths(env.homeDir, process.env).dir }
       : {}),
   }
   const childEnv = buildChildEnv(
     process.env,
     injection,
-    target.profile.env ?? {}
+    target.route.env ?? {}
   )
   if (childEnv.error) {
     await markAttachFailed(api, executionId, parentExecutionId, childEnv.error)
     logError(out, args.json, executionId, childEnv.error)
     return 1
   }
-  const mcpTools = await checkProfileMcpTools(target.profile, effectiveCwd, env)
+  const mcpTools = await checkInstallMcpTools(target.route, effectiveCwd, env)
   if (mcpTools.warning && !args.json) {
     out.log(mcpTools.warning)
   }
@@ -801,20 +773,20 @@ async function runAttached(
   )
   const command = buildInteractiveHarnessCommand({
     harness: target.harness,
-    model: target.profile.model,
-    effort: target.profile.effort,
-    access: target.profile.access,
-    extraArgs: target.profile.args,
+    model: target.route.model,
+    effort: target.route.effort,
+    access: target.route.access,
+    extraArgs: target.route.args,
     prompt: initialPrompt,
     sessionId: sessionUuid,
     forwardEnvNames: Object.keys(injection),
   })
   const setEnv: Record<string, string> = {
     ...(childEnv.env.PATH ? { PATH: childEnv.env.PATH } : {}),
-    ...(target.profile.env ?? {}),
+    ...(target.route.env ?? {}),
     ...injection,
   }
-  // Strip host nesting vars unless explicitly requested by the profile so tmux
+  // Strip host nesting vars unless explicitly requested by the route so tmux
   // panes do not refuse to start inside an enclosing harness session.
   const hostNestingVars = [
     'CLAUDECODE',
@@ -822,7 +794,7 @@ async function runAttached(
     'CLAUDE_CODE_SSE_PORT',
   ] as const
   for (const key of hostNestingVars) {
-    if (!(key in (target.profile.env ?? {}))) {
+    if (!(key in (target.route.env ?? {}))) {
       delete childEnv.env[key]
     }
   }
@@ -874,7 +846,7 @@ async function runAttached(
   const account =
     childEnv.env.CLAUDE_CONFIG_DIR ??
     childEnv.env.CODEX_HOME ??
-    target.profile.env?.HOME ??
+    target.route.env?.HOME ??
     null
   const tap = resolveTapProvenance(target.harness, true)
 
@@ -887,7 +859,7 @@ async function runAttached(
       pidStartTime: startTime,
       ...(account ? { account } : {}),
       harness: catalogHarnessKey(target.harness),
-      model: target.profile.model,
+      model: target.route.model,
       ...(resolvedMachineId ? { machineId: resolvedMachineId } : {}),
       metadata: {
         tmuxSession: args.name,
@@ -943,7 +915,7 @@ async function runAttached(
     return 0
   }
   out.log(
-    `${args.name}: started in tmux session ${args.name} as ${executionId} on profile ${target.profileName}. Attach with: tmux attach -t ${args.name}`
+    `${args.name}: started in tmux session ${args.name} as ${executionId} on route ${target.routeName}. Attach with: tmux attach -t ${args.name}`
   )
   out.log(`tap: ${tap}`)
   return 0
@@ -1064,9 +1036,9 @@ export async function commandRun(
     )()) ??
     null
   const target = {
-    ...(args.profile
-      ? { profile: args.profile }
-      : { harness: args.harness!, model: args.model! }),
+    ...(args.harness ? { harness: args.harness } : {}),
+    ...(args.account ? { account: args.account } : {}),
+    ...(args.model ? { model: args.model } : {}),
     ...(args.effort ? { effort: args.effort } : {}),
   }
   // `--name` is the tmux/internal name; the title people read comes from the
@@ -1109,7 +1081,6 @@ export async function commandRun(
       json: args.json,
       reportPath: args.report,
       maxRuntimeMs: args.maxRuntimeMs,
-      profiles: deps.profiles,
       ...(args.attach
         ? {
             sessionName: args.name,
@@ -1118,15 +1089,15 @@ export async function commandRun(
               cwd,
               env,
               injection,
-              profile,
+              route,
               prompt,
             }) => {
               const interactive = buildInteractiveHarnessCommand({
-                harness: profile.harness,
-                model: profile.model,
-                effort: profile.effort,
-                access: profile.access,
-                extraArgs: profile.args,
+                harness: route.harness,
+                model: route.model,
+                effort: route.effort,
+                access: route.access,
+                extraArgs: route.args,
                 prompt,
                 forwardEnvNames: Object.keys(injection),
               })
@@ -1137,7 +1108,7 @@ export async function commandRun(
                 cwd,
                 command: interactive,
                 env,
-                setEnv: { ...profile.env, ...injection },
+                setEnv: { ...route.env, ...injection },
                 unsetEnv: [
                   ...CHILD_SCOPED_VARS,
                   ...STRIPPED_ORCHESTRATOR_VARS,
@@ -1200,7 +1171,7 @@ export async function commandRun(
   }
   let attachTarget: ResolvedAttachTarget | undefined
   if (args.attach) {
-    const resolved = await resolveAttachTarget(env, args, deps)
+    const resolved = await resolveAttachTarget(env, args)
     if ('error' in resolved) {
       out.log(resolved.error)
       return 1
@@ -1208,7 +1179,7 @@ export async function commandRun(
     attachTarget = resolved
     const quota = await runUsageStep(
       {
-        candidates: [{ name: resolved.profileName, profile: resolved.profile }],
+        candidates: [{ name: resolved.routeName, route: resolved.route }],
       },
       {
         ...createUsageDependencies({ host: env, machineId: 'local' }),
@@ -1220,22 +1191,21 @@ export async function commandRun(
       if (!args.json) out.log(quota.warning)
     }
     if (deps.preflight) {
-      const check = await deps.preflight(resolved.profile, resolved.profileName)
+      const check = await deps.preflight(resolved.route, resolved.routeName)
       if (!check.ok) {
         out.log(check.message ?? 'Preflight failed.')
         return 1
       }
     } else {
-      const profileCheck = await checkLocalProfileBeforeLaunch({
+      const installCheck = await checkLocalInstallBeforeLaunch({
         env,
         cwd: args.cwd,
-        profiles: { [resolved.profileName]: resolved.profile },
-        target: { profile: resolved.profileName },
+        resolved: { route: resolved.route, routeName: resolved.routeName },
         checkBinary: !deps.startTmux && Boolean(env.pathDirs?.length),
         checkAuth: !deps.startTmux,
       })
-      if (!profileCheck.ok) {
-        out.log(profileCheck.message ?? 'Preflight failed.')
+      if (!installCheck.ok) {
+        out.log(installCheck.message ?? 'Preflight failed.')
         return 1
       }
       if (!deps.startTmux) {
@@ -1250,17 +1220,15 @@ export async function commandRun(
       }
     }
   } else {
-    const profiles = await loadProfiles(env, deps)
-    const profileCheck = await checkLocalProfileBeforeLaunch({
+    const installCheck = await checkLocalInstallBeforeLaunch({
       env,
       cwd: args.cwd,
-      profiles,
       target,
       checkBinary: !deps.client,
       checkAuth: !deps.client,
     })
-    if (!profileCheck.ok) {
-      out.log(profileCheck.message ?? 'Preflight failed.')
+    if (!installCheck.ok) {
+      out.log(installCheck.message ?? 'Preflight failed.')
       return 1
     }
   }

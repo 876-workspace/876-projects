@@ -254,7 +254,6 @@ describe('delivery handlers', () => {
     harnessKey: 'codex-cli',
     harnessVersion: null,
     routeKey: 'openrouter',
-    rawProfile: null,
     modelKey: 'gpt-6-sol',
     rawModelIdentifier: null,
     reasoningEffort: null,
@@ -1521,7 +1520,7 @@ describe('delivery handlers', () => {
     expect(textOf(result)).toContain('via openrouter')
   })
 
-  it('execution.create passes route and profile through', async () => {
+  it('execution.create passes the route through', async () => {
     const createSpy = vi
       .spyOn(client.delivery.executions, 'create')
       .mockResolvedValueOnce({ data: mockExecution, error: null })
@@ -1530,29 +1529,25 @@ describe('delivery handlers', () => {
       role: 'implementer',
       harnessKey: 'codex-cli',
       routeKey: 'muse',
-      rawProfile: 'muse',
     })
     expect(createSpy).toHaveBeenCalledWith('org_test_123', 'imprun_1', {
       role: 'implementer',
       harnessKey: 'codex-cli',
       routeKey: 'muse',
-      rawProfile: 'muse',
     })
     expect(result.isError).toBeUndefined()
   })
 
-  it('execution.update passes route and profile through', async () => {
+  it('execution.update passes the route through', async () => {
     const updateSpy = vi
       .spyOn(client.delivery.executions, 'update')
       .mockResolvedValueOnce({ data: mockExecution, error: null })
     const result = await handleExecutionUpdate(client, config, {
       execution: 'agex_1',
       routeKey: 'muse',
-      rawProfile: 'muse',
     })
     expect(updateSpy).toHaveBeenCalledWith('org_test_123', 'agex_1', {
       routeKey: 'muse',
-      rawProfile: 'muse',
     })
     expect(result.isError).toBeUndefined()
   })

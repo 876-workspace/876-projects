@@ -5,8 +5,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { hostEnvironmentFromProcess } from '../env.js'
 import { writeAccountsConfig } from './accounts.js'
 import * as preflight from './preflight.js'
-import { ProfileResolutionError } from './profiles.js'
-import { resolveLaunchTarget, resolveLaunchWithSdk } from './launch-target.js'
+import {
+  LaunchTargetError,
+  resolveLaunchTarget,
+  resolveLaunchWithSdk,
+} from './launch-target.js'
 
 const accounts = {
   accounts: {},
@@ -169,8 +172,8 @@ describe('resolveLaunchWithSdk', () => {
       policy,
     })
     expect(result).toEqual({
-      profileName: 'agy3·gemini-test',
-      profile: {
+      routeName: 'agy3·gemini-test',
+      route: {
         harness: 'agy',
         model: 'gemini-test',
         account: 'agy3',
@@ -180,7 +183,7 @@ describe('resolveLaunchWithSdk', () => {
       candidates: [
         {
           name: 'agy3·gemini-test',
-          profile: {
+          route: {
             harness: 'agy',
             model: 'gemini-test',
             account: 'agy3',
@@ -189,7 +192,7 @@ describe('resolveLaunchWithSdk', () => {
         },
         {
           name: 'agy2·gemini-test',
-          profile: {
+          route: {
             harness: 'agy',
             model: 'gemini-test',
             account: 'agy2',
@@ -206,11 +209,11 @@ describe('resolveLaunchWithSdk', () => {
       target: { model: 'gemini-test', account: 'agy2' },
       policy,
     })
-    expect(result.profileName).toBe('agy2·gemini-test')
+    expect(result.routeName).toBe('agy2·gemini-test')
     expect(result.candidates).toEqual([
       {
         name: 'agy2·gemini-test',
-        profile: {
+        route: {
           harness: 'agy',
           model: 'gemini-test',
           account: 'agy2',
@@ -225,23 +228,12 @@ describe('resolveLaunchWithSdk', () => {
       target: { model: 'unknown-model-x' },
       policy,
     })
-    expect(result.profileName).toBe('agy3·unknown-model-x')
+    expect(result.routeName).toBe('agy3·unknown-model-x')
     expect(result.warnings).toEqual([
       'Model "unknown-model-x" is not in the catalog or any harness model list; launching on agy.',
     ])
   })
-  it('ignores a profile and emits its warning', async () => {
-    const { env, client } = await setup()
-    const result = await resolveLaunchWithSdk(env, client, 'org', {
-      target: { profile: 'old', model: 'gemini-test' },
-      policy,
-    })
-    expect(result.profileName).toBe('agy3·gemini-test')
-    expect(result.warnings).toEqual([
-      '--profile is no longer used; pass --model, --effort and --account.',
-    ])
-  })
-  it('maps launch errors to profile resolution errors', async () => {
+  it('surfaces launch errors as launch target errors', async () => {
     const { env, client } = await setup()
     await expect(
       resolveLaunchWithSdk(env, client, 'org', {
@@ -249,7 +241,7 @@ describe('resolveLaunchWithSdk', () => {
         policy,
       })
     ).rejects.toEqual(
-      new ProfileResolutionError(
+      new LaunchTargetError(
         'no-install',
         'No install for account "missing". Available: codex, agy3, agy2.'
       )

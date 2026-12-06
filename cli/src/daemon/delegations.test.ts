@@ -21,7 +21,7 @@ import {
   type RunningDaemon,
 } from './index.js'
 import { writeAccountsConfig } from './accounts.js'
-import type { LaunchProfilesConfig } from './profiles.js'
+import { writeInstalls } from './test-installs.js'
 import { startT3Delegation } from './runtimes/t3.js'
 import { UsageLedger } from './usage-ledger.js'
 
@@ -29,18 +29,6 @@ vi.mock('./runtimes/t3.js', async (importActual) => ({
   ...(await importActual<typeof import('./runtimes/t3.js')>()),
   startT3Delegation: vi.fn(),
 }))
-
-async function writeInstalls(home: string, config: LaunchProfilesConfig) {
-  await writeAccountsConfig(home, {
-    accounts: {},
-    instances: Object.fromEntries(
-      Object.entries(config.profiles).map(([id, profile]) => {
-        const { model: _model, effort: _effort, account, ...settings } = profile
-        return [id, { ...settings, id, accountKey: account ?? id }]
-      })
-    ),
-  })
-}
 
 const TIMING = {
   pollMs: 40,
@@ -531,7 +519,7 @@ console.log('ran ' + args.join(' '))
       executionId: 'exec_initial',
       cwd: work,
     })
-    expect(started).toMatchObject({ ok: true, profile: 'fast·gpt-5.4' })
+    expect(started).toMatchObject({ ok: true, route: 'fast·gpt-5.4' })
 
     await waitFor(
       () =>
@@ -600,7 +588,7 @@ if (process.env.TEST_QUOTA === '1') {
       executionId: 'exec_initial',
       cwd: work,
     })
-    expect(started).toMatchObject({ ok: true, profile: 'fast·gpt-5.4' })
+    expect(started).toMatchObject({ ok: true, route: 'fast·gpt-5.4' })
 
     const { event } = await nextEvent(client, 'exec_initial')
     expect(event).toMatchObject({
@@ -633,7 +621,7 @@ if (process.env.TEST_QUOTA === '1') {
       executionId: 'exec_initial',
       cwd: work,
     })
-    expect(started).toMatchObject({ ok: true, profile: 'slow·gpt-5.4' })
+    expect(started).toMatchObject({ ok: true, route: 'slow·gpt-5.4' })
     await nextEvent(client, 'exec_initial')
   }, 20_000)
 
@@ -732,7 +720,7 @@ if (process.env.TEST_QUOTA === '1') {
       executionId: 'exec_initial',
       cwd: work,
     })
-    expect(started).toMatchObject({ ok: true, profile: 'fast·gpt-5.4' })
+    expect(started).toMatchObject({ ok: true, route: 'fast·gpt-5.4' })
     await waitFor(
       () =>
         delivered.filter(
@@ -835,7 +823,7 @@ if (process.env.TEST_QUOTA === '1') {
       })
       expect(started).toMatchObject({
         ok: true,
-        profile: 'slow·gpt-5.1·high',
+        route: 'slow·gpt-5.1·high',
         harness: 'codex',
         model: 'gpt-5.1',
         effort: 'high',
@@ -890,7 +878,7 @@ if (process.env.TEST_QUOTA === '1') {
     })
     expect(launched).toMatchObject({
       ok: true,
-      profile: 'fast·gpt-5.4',
+      route: 'fast·gpt-5.4',
       warnings: expect.arrayContaining([
         expect.stringContaining('model "gpt-5.4" is not in the known models'),
       ]),
@@ -1189,7 +1177,7 @@ if (process.env.TEST_QUOTA === '1') {
         executionId: 'exec_initial',
         cwd: work,
       })
-      expect(started).toMatchObject({ ok: true, profile: 'remote·gpt-5.1' })
+      expect(started).toMatchObject({ ok: true, route: 'remote·gpt-5.1' })
       const { prompt } = vi.mocked(startT3Delegation).mock.calls.at(-1)![0]
       const lines = prompt.split('\n')
       expect(lines[0]).toBe(
@@ -1245,7 +1233,7 @@ if (process.env.TEST_QUOTA === '1') {
         ok: false,
         executionId: 'exec_initial',
         error:
-          'A local process profile is required to queue a delegation with --after.',
+          'A local process route is required to queue a delegation with --after.',
       })
       expect(startT3Delegation).not.toHaveBeenCalled()
     })
@@ -1284,7 +1272,7 @@ if (process.env.TEST_QUOTA === '1') {
         executionId: 'exec_initial',
         cwd: work,
       })
-      expect(started).toMatchObject({ ok: true, profile: 'boxed·sonnet' })
+      expect(started).toMatchObject({ ok: true, route: 'boxed·sonnet' })
       await nextEvent(client, 'exec_initial')
       const launched = JSON.parse(
         await readFile(join(work, 'launch.json'), 'utf8')
@@ -1339,7 +1327,7 @@ if (process.env.TEST_QUOTA === '1') {
       })
       expect(started).toMatchObject({
         ok: true,
-        profile: 'claude_stream·sonnet',
+        route: 'claude_stream·sonnet',
       })
       await nextEvent(client, 'exec_initial')
 
@@ -1388,7 +1376,7 @@ if (process.env.TEST_QUOTA === '1') {
       })
       expect(started).toMatchObject({
         ok: true,
-        profile: 'codex_worker·gpt-5.1',
+        route: 'codex_worker·gpt-5.1',
       })
       await nextEvent(client, 'exec_initial')
 
@@ -1679,7 +1667,7 @@ if (process.env.TEST_QUOTA === '1') {
       })
       expect(started).toMatchObject({
         ok: true,
-        profile: 'agy3·gemini-4-argon·high',
+        route: 'agy3·gemini-4-argon·high',
         warnings: expect.arrayContaining([
           expect.stringContaining('no 876 MCP server is registered'),
         ]),
@@ -1763,7 +1751,7 @@ if (process.env.TEST_QUOTA === '1') {
         cwd: repoDir,
       })
 
-      expect(result).toMatchObject({ ok: true, profile: 'codex_wt·gpt-5.1' })
+      expect(result).toMatchObject({ ok: true, route: 'codex_wt·gpt-5.1' })
       if (result.ok) {
         expect(result.cwd).toBeDefined()
         expect(result.cwd).not.toBe(repoDir)
@@ -1899,7 +1887,7 @@ if (process.env.TEST_QUOTA === '1') {
       expect(observerWarnings()).toHaveLength(1)
     })
 
-    it('passes trusted write-access flags for headless Claude and Codex profiles even with standard access', async () => {
+    it('passes trusted write-access flags for headless Claude and Codex installs even with standard access', async () => {
       const capturedCommands: string[][] = []
       const logged: string[] = []
       const fakeEngine = {
@@ -1957,10 +1945,6 @@ if (process.env.TEST_QUOTA === '1') {
         })
         expect(res).toMatchObject({ ok: true })
       }
-
-      expect(
-        logged.filter((line) => /raised to trusted/.test(line))
-      ).toHaveLength(3)
 
       expect(capturedCommands[0]).toContain('--dangerously-skip-permissions')
       expect(capturedCommands[1]).toContain(

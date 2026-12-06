@@ -13,10 +13,10 @@ import {
   type UsageUnreadableReason,
 } from '@876/projects/usage-ledger'
 
-import { expandConfigLocation, missingAccountConfig, resolveProfileAccount } from './accounts.js'
+import { expandConfigLocation, missingAccountConfig, readInstallRoutes, resolveRouteAccount } from './accounts.js'
 import { acquireLock } from './lock.js'
 import { accountInstance } from './observer.js'
-import { readProfilesConfig, type LaunchProfileEntry } from './profiles.js'
+import type { InstallRoute } from './launch-target.js'
 import { isLiveReading, mergeRows, rowKey, type LedgerRow } from './usage-ledger.js'
 import { readHarnessUsage, type UsageRead } from './usage-collector.js'
 import { discoveredInstalls, signInFiles, signInStamp } from './usage-installs.js'
@@ -76,13 +76,13 @@ export async function wakeChangedSignIns(states: UsageReaderState): Promise<bool
   return woken.includes(true)
 }
 
-export function profileEnvironment(profile: LaunchProfileEntry, home: string): Record<string, string> {
-  const env = { ...profile.env }
+export function profileEnvironment(route: InstallRoute, home: string): Record<string, string> {
+  const env = { ...route.env }
   env.HOME = expandConfigLocation(env.HOME?.trim() || home, home)
-  if (profile.harness === 'claude') {
+  if (route.harness === 'claude') {
     env.CLAUDE_CONFIG_DIR = expandConfigLocation(env.CLAUDE_CONFIG_DIR?.trim() || join(env.HOME, '.claude'), home)
   }
-  if (profile.harness === 'codex') {
+  if (route.harness === 'codex') {
     env.CODEX_HOME = expandConfigLocation(env.CODEX_HOME?.trim() || join(env.HOME, '.codex'), home)
   }
   return env
@@ -168,45 +168,45 @@ function unreadableRows(
 export async function collectUsageSnapshot(deps: UsageReaderDeps, options: {
   now?: () => number
   signal?: AbortSignal
-  profiles?: Record<string, LaunchProfileEntry>
+  routes?: Record<string, InstallRoute>
   readerState?: UsageReaderState
   runtimeDir?: string
   record?: boolean
   reuseFresh?: boolean
 } = {}) {
   const now = options.now ?? nowSeconds
-  const profiles = options.profiles ?? (await readProfilesConfig(deps.host)).profiles
-  // Naming profiles reads only those; otherwise every install found here is read too.
-  const installs = options.profiles ? [] : await discoveredInstalls(deps.host)
-  const sources: [string | null, LaunchProfileEntry][] = [
-    ...Object.entries(profiles),
-    ...installs.map((profile): [null, LaunchProfileEntry] => [null, profile]),
+  const routes = options.routes ?? (await readInstallRoutes(deps.host.homeDir))
+  // Naming routes reads only those; otherwise every install found here is read too.
+  const installs = options.routes ? [] : await discoveredInstalls(deps.host)
+  const sources: [string | null, InstallRoute][] = [
+    ...Object.entries(routes),
+    ...installs.map((route): [null, InstallRoute] => [null, route]),
   ]
   const groups = new Map<string, {
-    profiles: string[]
-    profile: LaunchProfileEntry
-    resolved: Awaited<ReturnType<typeof resolveProfileAccount>>
+    installs: string[]
+    route: InstallRoute
+    resolved: Awaited<ReturnType<typeof resolveRouteAccount>>
     env: Record<string, string>
     location: string | null
     configRequired: string | null
     canRead: boolean
   }>()
-  for (const [name, profile] of sources) {
-    const env = profileEnvironment(profile, deps.host.homeDir)
-    const configRequired = await missingAccountConfig(deps.host, profile)
-    const resolved = await resolveProfileAccount(deps.host, { ...profile, env }, { readOnly: true })
-    const location = accountInstance(profile.harness, env, deps.host.homeDir)
-    const key = JSON.stringify([profile.harness, resolved.accountRef,
+  for (const [name, route] of sources) {
+    const env = profileEnvironment(route, deps.host.homeDir)
+    const configRequired = await missingAccountConfig(deps.host, route)
+    const resolved = await resolveRouteAccount(deps.host, { ...route, env }, { readOnly: true })
+    const location = accountInstance(route.harness, env, deps.host.homeDir)
+    const key = JSON.stringify([route.harness, resolved.accountRef,
       resolved.confidence === 'low' ? location : null])
     if (name === null && [...groups.values()].some((entry) =>
-      entry.profile.harness === profile.harness && entry.location === location)) continue
+      entry.route.harness === route.harness && entry.location === location)) continue
     const existing = groups.get(key)
-    const canRead = !configRequired && (profile.runtime !== 't3' ||
+    const canRead = !configRequired && (route.runtime !== 't3' ||
       Boolean(resolved.instance?.t3InstanceId && deps.t3Source))
     const names = name === null ? [] : [name]
-    const entry = { profiles: [...existing?.profiles ?? [], ...names], profile, resolved, env, location, configRequired, canRead }
+    const entry = { installs: [...existing?.installs ?? [], ...names], route, resolved, env, location, configRequired, canRead }
     if (!existing || (!existing.canRead && canRead)) groups.set(key, entry)
-    else existing.profiles.push(...names)
+    else existing.installs.push(...names)
   }
 
   const read = deps.reader ?? readHarnessUsage
@@ -228,9 +228,9 @@ export async function collectUsageSnapshot(deps: UsageReaderDeps, options: {
   try {
     const cached = await deps.ledger.cached()
     for (const entry of groups.values()) {
-      const { profile, resolved, env, configRequired } = entry
-      const previous = cached.filter((row) => row.harnessKey === profile.harness && row.accountRef === resolved.accountRef)
-      const key = JSON.stringify([profile.harness, resolved.accountRef, entry.location, resolved.instance?.t3InstanceId])
+      const { route, resolved, env, configRequired } = entry
+      const previous = cached.filter((row) => row.harnessKey === route.harness && row.accountRef === resolved.accountRef)
+      const key = JSON.stringify([route.harness, resolved.accountRef, entry.location, resolved.instance?.t3InstanceId])
       const startedAt = now()
       let state = options.readerState?.get(key)
       let status: UsageRead['status'] | 'paused' = 'paused'
@@ -248,23 +248,23 @@ export async function collectUsageSnapshot(deps: UsageReaderDeps, options: {
       if (state) await wakeOnSignIn(state)
       const due = !state || state.retryAt <= startedAt || resetSinceAttempt(state, current, startedAt)
       if (!paused && due) {
-        const timeoutMs = READER_TIMEOUT_MS[profile.harness] ?? 15_000
+        const timeoutMs = READER_TIMEOUT_MS[route.harness] ?? 15_000
         const deadline = AbortSignal.timeout(timeoutMs)
         const signal = options.signal ? AbortSignal.any([options.signal, deadline]) : deadline
-        const result: UsageRead = profile.runtime === 't3' && !(resolved.instance?.t3InstanceId && deps.t3Source)
+        const result: UsageRead = route.runtime === 't3' && !(resolved.instance?.t3InstanceId && deps.t3Source)
           ? { status: 'unsupported' }
           : await read({
-              harness: profile.harness, model: profile.model, accountRef: resolved.accountRef,
+              harness: route.harness, model: route.model, accountRef: resolved.accountRef,
               account: resolved.label, confidence: resolved.confidence, env,
               apiKeyEnv: resolved.instance?.apiKeyEnv,
-              t3InstanceId: profile.runtime === 't3' ? resolved.instance?.t3InstanceId : undefined,
+              t3InstanceId: route.runtime === 't3' ? resolved.instance?.t3InstanceId : undefined,
             }, { ...deps, now: startedAt, timeoutMs, signal }).catch(() => ({ status: 'failed' as const }))
         if (!options.signal?.aborted) {
           status = result.status
           state = readerState(state, result, startedAt)
           if (result.status === 'auth-required') {
             // Stamped after the read, so a file the reader rewrote does not wake it.
-            const files = signInFiles(profile.harness, env)
+            const files = signInFiles(route.harness, env)
             state.signIn = { files, stamp: await signInStamp(files) }
           }
           options.readerState?.set(key, state)
@@ -295,8 +295,8 @@ export async function collectUsageSnapshot(deps: UsageReaderDeps, options: {
         time === null ? row.observedAt : Math.max(time, row.observedAt), verifiedEmptyAt)
       const health: CollectorHealth = paused ? 'paused' : state?.health ?? 'paused'
       accounts.push({
-        account: resolved.label, accountRef: resolved.accountRef, harness: profile.harness,
-        profiles: entry.profiles, status, configRequired, observedAt: latest,
+        account: resolved.label, accountRef: resolved.accountRef, harness: route.harness,
+        installs: entry.installs, status, configRequired, observedAt: latest,
         authentication: state?.authentication ?? 'unknown' as const,
         lastError: state?.lastError ?? null,
         collectorHealth: health, freshness: freshness(latest, observedAt), quota: accountQuota(rows, observedAt),
@@ -321,7 +321,7 @@ export function formatUsageSnapshot(snapshot: Awaited<ReturnType<typeof collectU
   return [
     `Quota snapshot ${snapshot.generatedAt}`,
     ...snapshot.accounts.flatMap((account) => [
-      `${account.account} (${account.harness}) [${account.profiles.join(', ') || 'no launch profile'}] · auth ${account.authentication} · quota ${account.quota} · ${account.freshness} · collector ${account.collectorHealth}${account.lastError ? ` · last error ${account.lastError.reason}` : ''}${account.configRequired ? ` · set ${account.configRequired}` : ''}`,
+      `${account.account} (${account.harness}) [${account.installs.join(', ') || 'no install'}] · auth ${account.authentication} · quota ${account.quota} · ${account.freshness} · collector ${account.collectorHealth}${account.lastError ? ` · last error ${account.lastError.reason}` : ''}${account.configRequired ? ` · set ${account.configRequired}` : ''}`,
       ...account.windows.map((window) => {
         const reading = window.state === 'needs-verification'
           ? 'needs verification'

@@ -113,7 +113,7 @@ report=<reportId|none>`, and exits 0, or 2 on timeout. The daemon is a separate
 bundle (`dist/daemon.js`) so its idle memory stays below 80 MB; hooks start it
 with `ensureDaemon` from `@876/projects/agent-daemon`.
 
-## Delegation and launch profiles
+## Delegation and installs
 
 ### `eight76 delegate`
 
@@ -122,7 +122,7 @@ Delegate a task or Brief to a background worker managed by the 876 daemon. 876 c
 ```bash
 eight76 delegate --task <text>|--brief <id> \
   [--role implementer|researcher|reviewer|verifier|planner|documenter] \
-  [--profile <name> | --harness <harness> --model <model> [--effort <effort>]] \
+  [--harness <harness>] [--model <model>] [--effort <effort>] [--account <account>] \
   [--cwd <path>] \
   [--scope <glob>…] [--forbid <glob>…] \
   [--after <id>…] \
@@ -134,9 +134,8 @@ eight76 delegate --task <text>|--brief <id> \
 
 - `--task <text>`: Prompt / task instructions for the worker. Creates a new Brief when `--brief` is omitted.
 - `--brief <id>`: Existing Brief ID to (re)attempt.
-- `--role`: Delegation role (defaults to `implementer`), determining routing order.
-- `--profile`: Named launch profile from `~/.876/profiles.json`.
-- `--harness`, `--model`, `--effort`: Direct route override.
+- `--role`: Delegation role (defaults to `implementer`), determining routing order via `routesByRole`.
+- `--harness`, `--model`, `--effort`, `--account`: Direct route and local install override.
 - `--cwd`: Working directory (defaults to current directory).
 - `--scope`, `--forbid`: Allowed and forbidden file paths / globs.
 - `--after`: Child task IDs that must complete before this worker starts.
@@ -145,21 +144,21 @@ eight76 delegate --task <text>|--brief <id> \
 - `--install`: Run `pnpm install --frozen-lockfile` if dependencies are missing.
 - `--json`: Output structured JSON.
 
-### `eight76 profiles`
+### `eight76 accounts`
 
-Manage host-local launch profiles configured in `~/.876/profiles.json`.
+Manage host-local accounts and harness installs configured in `~/.876/accounts.json`.
 
 ```bash
-eight76 profiles list [--json]
-eight76 profiles add <name> --harness <harness> --model <model> [--effort <effort>] [--account <account>] [--env K=V...] [--access standard|trusted]
-eight76 profiles remove <name>
-eight76 profiles check [<name>] [--json]
+eight76 accounts list [--json]
+eight76 accounts detect [--apply] [--json]
+eight76 accounts add <accountKey> --provider <provider> --kind <subscription|api|free>
+eight76 accounts map <instanceId> --harness <harness> --account <accountKey> [--config-dir <dir>]
 ```
 
-- `list`: Show all configured profiles.
-- `add`: Add or update a profile entry with harness, model, and optional environment/flags.
-- `remove`: Delete a profile.
-- `check`: Run preflight checks on one or all profiles without invoking models.
+- `list`: Show all configured accounts and local harness installs.
+- `detect`: Discover local harness installs and accounts on this machine.
+- `add`: Register an account entry in `~/.876/accounts.json`.
+- `map`: Map a local harness install instance to an account and config directory.
 
 ## Build and install
 
@@ -186,28 +185,22 @@ Related commands:
 - `eight76 children`: List child executions and their runtime status.
 - `eight76 cancel`: Cancel a managed execution.
 - `eight76 daemon`: Manage the background daemon service.
-- `eight76 profiles`: Configure host-local launch profiles in `~/.876/profiles.json`.
+- `eight76 accounts`: Configure host-local accounts and harness installs in `~/.876/accounts.json`.
 
 See Agent delegation architecture for full design and lifecycle rules.
 
-## Launch profiles
+## Local installs (`~/.876/accounts.json`)
 
-Host-local launch profiles configure model, harness, access permissions, environment overrides, and auth checks for delegated workers in `~/.876/profiles.json` (permissions `0600`).
+Host-local installs configure harness config directories, access permissions, environment overrides, and auth checks for delegated workers in `~/.876/accounts.json` (permissions `0600`). Machines that still have a legacy `~/.876/profiles.json` are migrated automatically when the daemon starts.
 
 ```bash
-# List launch profiles
-eight76 profiles list [--json]
+# Detect and list local accounts and installs
+eight76 accounts detect --apply
+eight76 accounts list [--json]
 
-# Add a launch profile
-eight76 profiles add fast --harness agy --model gemini-3.8-flash-high --access standard
-eight76 profiles add deep --harness claude --model claude-3-7-sonnet --effort high --access standard
-
-# Verify preflight requirements without launching
-eight76 profiles check fast
-eight76 profiles check
-
-# Remove a launch profile
-eight76 profiles remove fast
+# Launch with explicit model, effort, harness, or account
+eight76 delegate --task "Run tests" --model gpt-6.2-sol --effort medium --harness codex
+eight76 delegate --task "Review diff" --model claude-sonnet-5-5 --effort high --account claude2
 ```
 
 ### Preflight checks
@@ -219,7 +212,7 @@ Preflight validates prerequisites before launching a delegated worker without in
 - Harness binary installation and version compatibility (`harness-unavailable`)
 - Model validation against harness listing commands and the AI catalog (`invalid-model`)
 - Access mode compatibility (`standard` vs `trusted`) (`access-unsupported`)
-- Authentication verification via profile `authCheck` commands (`auth-required`)
+- Authentication verification via install `authCheck` commands (`auth-required`)
 - Projects MCP server responsiveness (`mcp-unavailable`)
 
 ## Library

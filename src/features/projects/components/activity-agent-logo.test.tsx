@@ -43,7 +43,6 @@ const codexExecution = {
   routeKey: null,
   modelProviderKey: 'openai',
   gatewayProviderKey: null,
-  rawProfile: null,
   modelKey: 'gpt-5',
   rawModelIdentifier: 'gpt-5',
   reasoningEffort: null,

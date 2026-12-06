@@ -619,7 +619,7 @@ export async function createDelegation(
   const requestedHarness = body.target?.harness ?? null
   const requestedModel = body.target?.model ?? null
   // Without a model the route is chosen on the daemon, which checks every rule
-  // (including model families from the catalog) against the profile it picks.
+  // (including model families from the catalog) against the route it picks.
   if (requestedModel) {
     const catalog = await resolveCatalogModel({
       tenantId,
@@ -679,14 +679,12 @@ export async function createDelegation(
   })
   if (policy.error !== null) return { data: null, error: policy.error }
   const requestedEffort = body.target?.effort ?? null
-  const requestedProfile = body.target?.profile ?? null
   const requestedAccount = body.target?.account ?? null
 
   const attribution = await attributeExecutionRuntime(tenantId, {
     harnessKey: requestedHarness,
     harnessVersion: null,
     routeKey: null,
-    rawProfile: requestedProfile,
     modelKey: null,
     rawModelIdentifier: requestedModel,
     reasoningEffort: null,
@@ -696,7 +694,6 @@ export async function createDelegation(
   })
 
   const bindingMetadata: Prisma.InputJsonObject = {
-    ...(requestedProfile ? { profile: requestedProfile } : {}),
     ...(requestedAccount ? { requestedAccount } : {}),
     ...(body.after?.length ? { after: body.after } : {}),
     ...(body.join ? { join: true } : {}),
@@ -729,7 +726,6 @@ export async function createDelegation(
         continuationNote: body.continuationNote ?? null,
         role,
         harnessKey: attribution.harnessKey ?? requestedHarness,
-        rawProfile: requestedProfile,
         modelKey: attribution.modelKey,
         rawModelIdentifier: requestedModel,
         reasoningEffort: attribution.reasoningEffort,

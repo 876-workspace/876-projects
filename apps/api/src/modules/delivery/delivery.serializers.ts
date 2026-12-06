@@ -276,7 +276,6 @@ export type ExecutionRow = {
   harnessKey: string | null
   harnessVersion: string | null
   routeKey: string | null
-  rawProfile: string | null
   modelKey: string | null
   rawModelIdentifier: string | null
   reasoningEffort: string | null

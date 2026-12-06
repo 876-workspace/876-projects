@@ -7,7 +7,7 @@ import {
   suspectBucketPairs,
   windowKindFromMinutes,
 } from './buckets.js'
-import { isRouteSuspended } from './profiles.js'
+import { isRouteSuspended } from './route-suspension.js'
 import type { AgentRouteHealth } from '@876/projects/route-health'
 
 describe('quota buckets', () => {

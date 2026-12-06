@@ -147,7 +147,7 @@ describe('execution option provenance', () => {
         version: '0.30.0',
         controllerHarnessKey: 't3-code',
       },
-      route: { routeKey: 'native', rawProfile: null },
+      route: { routeKey: 'native' },
       options: [
         {
           semanticKey: 'reasoning.effort',
@@ -171,7 +171,7 @@ describe('execution option provenance', () => {
         rawIdentifier: 'anthropic/claude-sonnet-5-5',
       },
       harness: { harnessKey: 'opencode', version: null },
-      route: { routeKey: 'openrouter', rawProfile: null },
+      route: { routeKey: 'openrouter' },
       options: [
         {
           semanticKey: 'runtime.variant',

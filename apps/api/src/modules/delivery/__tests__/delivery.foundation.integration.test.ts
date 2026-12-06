@@ -191,7 +191,6 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         harnessKey: null,
         harnessVersion: null,
         routeKey: null,
-        rawProfile: null,
         modelKey: null,
         rawModelIdentifier: null,
         reasoningEffort: null,

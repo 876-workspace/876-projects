@@ -39,12 +39,41 @@ import {
 } from './account-state.js'
 import { readMachineCredential } from './machine-monitor.js'
 import { accountInstance } from './observer.js'
-import {
-  checkSecretLookingEnv,
-  readProfilesConfig,
-  type LaunchProfileEntry,
-  type LaunchProfilesConfig,
-} from './profiles.js'
+import type { InstallRoute } from './launch-target.js'
+
+const SECRET_VALUE_PATTERNS = [
+  /\b(?:sk|pk|rk)[-_](?:live|test|ant|proj)?[-_]?[A-Za-z0-9_-]{16,}\b/i,
+  /\bgh[pousr]_[A-Za-z0-9]{20,}\b/,
+  /\bgithub_pat_[A-Za-z0-9_]{20,}\b/,
+  /\bxox[abprs]-[A-Za-z0-9-]{10,}\b/,
+  /\bAKIA[0-9A-Z]{16}\b/,
+  /\bAIza[0-9A-Za-z_-]{30,}\b/,
+  /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}\b/,
+  /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
+  /\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/i,
+]
+
+export function checkSecretLookingEnv(
+  envMap: Record<string, string> | undefined
+): string[] {
+  if (!envMap) return []
+  const warnings: string[] = []
+  for (const [key, val] of Object.entries(envMap)) {
+    if (!val || typeof val !== 'string') continue
+    const looksLikeSecret =
+      SECRET_VALUE_PATTERNS.some((pat) => pat.test(val)) ||
+      (/(?:secret|token|password|api[_-]?key|credential)/i.test(key) &&
+        val.length >= 8 &&
+        !val.startsWith('/') &&
+        !val.startsWith('.'))
+    if (looksLikeSecret) {
+      warnings.push(
+        `Warning: env value for "${key}" looks like a secret. Installs should use auth commands or standard config instead of hardcoded secrets.`
+      )
+    }
+  }
+  return warnings
+}
 
 const SAFE_ENV_VAR_NAME_RE = /^[A-Za-z_][A-Za-z0-9_]*$/
 const RAW_SECRET_TEXT_RE =
@@ -582,10 +611,10 @@ function agyVariantLabel(id: string): string {
 }
 
 /**
- * Infers an account label from a profile's account-scoping env overrides
+ * Infers an account label from an install's account-scoping env overrides
  * (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, or a non-default `HOME` such as
- * `~/agy2-home`) when `profile.account` is omitted. Returns `null` when
- * the profile uses the default home/config directory.
+ * `~/agy2-home`) when `route.account` is omitted. Returns `null` when
+ * the route uses the default home/config directory.
  */
 export function inferAccountLabelFromEnv(
   harness: string,
@@ -748,27 +777,6 @@ export async function detectAccounts(
     })
   }
 
-  // Also include distinct config dirs defined in ~/.876/profiles.json
-  const profilesConfig = await readProfilesConfig(host).catch(
-    (): LaunchProfilesConfig => ({
-      profiles: {},
-    })
-  )
-  for (const [profileName, profile] of Object.entries(
-    profilesConfig.profiles
-  )) {
-    if (!profile.env) continue
-    const loc = accountInstance(profile.harness, profile.env, host.homeDir)
-    if (!loc) continue
-    const id = profile.account?.trim() || profileName
-    pushCandidate({
-      id,
-      label: id,
-      harness: profile.harness,
-      configDir: loc,
-    })
-  }
-
   const results: DetectedAccountProposal[] = []
   for (const candidate of candidates) {
     const metadata = await readProviderAccountMetadata({
@@ -835,7 +843,7 @@ export async function mapLocalInstance(
 /**
  * Registers an instance for every local account that has none, using the
  * config directory detection finds for the same account key: a
- * `~/.claude-account3` directory, or a profile whose `CLAUDE_CONFIG_DIR`
+ * `~/.claude-account3` directory, or a route whose `CLAUDE_CONFIG_DIR`
  * points at it. Accounts that already have an instance are left untouched,
  * and nothing is invented for an account detection does not know.
  */
@@ -874,7 +882,7 @@ export async function attachDetectedInstances(
 }
 
 export type ResolvedAccountInfo = {
-  /** Human-facing display label (`profile.account ?? account.label ?? profile.harness`). */
+  /** Human-facing display label (`route.account ?? account.label ?? route.harness`). */
   label: string
   /** Canonical salted accountRef when enrolled/configured, else fallback label. */
   accountRef: string
@@ -889,22 +897,70 @@ export const ACCOUNT_CONFIG_VARIABLES: Readonly<Record<string, string>> = {
   codex: 'CODEX_HOME',
 }
 
-/** Unpinned multi-account profiles could inherit the caller's provider login. */
+/**
+ * The route an install gives a launch: its harness, account, environment and
+ * per-install settings. Model and effort come from the request, so none is set.
+ */
+export function installRouteOf(instance: LocalInstanceEntry): InstallRoute {
+  const variable = ACCOUNT_CONFIG_VARIABLES[instance.harness]
+  const env = { ...(instance.env ?? {}) }
+  if (variable && instance.configDir && !env[variable])
+    env[variable] = instance.configDir
+  return {
+    harness: instance.harness as InstallRoute['harness'],
+    account: instance.accountKey,
+    model: '',
+    ...(Object.keys(env).length ? { env } : {}),
+    ...(instance.access ? { access: instance.access } : {}),
+    ...(instance.rootSandbox !== undefined
+      ? { rootSandbox: instance.rootSandbox }
+      : {}),
+    ...(instance.args ? { args: instance.args } : {}),
+    ...(instance.minMemoryMb ? { minMemoryMb: instance.minMemoryMb } : {}),
+    ...(instance.authCheck ? { authCheck: instance.authCheck } : {}),
+    ...(instance.maxRuntimeMs ? { maxRuntimeMs: instance.maxRuntimeMs } : {}),
+    ...(instance.runtime ? { runtime: instance.runtime } : {}),
+    ...(instance.environmentUrl
+      ? { environmentUrl: instance.environmentUrl }
+      : {}),
+    ...(instance.providerInstanceId
+      ? { providerInstanceId: instance.providerInstanceId }
+      : {}),
+    ...(instance.workspaceStrategy
+      ? { workspaceStrategy: instance.workspaceStrategy }
+      : {}),
+  }
+}
+
+/** Every install in `accounts.json` as a route, keyed by install id. */
+export async function readInstallRoutes(
+  homeDir: string
+): Promise<Record<string, InstallRoute>> {
+  const config = await readAccountsConfig(homeDir).catch(emptyAccountsConfig)
+  return Object.fromEntries(
+    Object.values(config.instances).map((instance) => [
+      instance.id,
+      installRouteOf(instance),
+    ])
+  )
+}
+
+/** Unpinned multi-account installs could inherit the caller's provider login. */
 export async function missingAccountConfig(
   host: HostEnvironment,
-  profile: LaunchProfileEntry
+  route: InstallRoute
 ): Promise<string | null> {
-  const variable = ACCOUNT_CONFIG_VARIABLES[profile.harness]
-  if (!variable || profile.env?.[variable]?.trim() || profile.runtime === 't3')
+  const variable = ACCOUNT_CONFIG_VARIABLES[route.harness]
+  if (!variable || route.env?.[variable]?.trim() || route.runtime === 't3')
     return null
   const config = await readAccountsConfig(host.homeDir)
   const detected = await detectAccounts(host)
   const locations = new Set([
     ...detected
-      .filter((item) => item.harness === profile.harness)
+      .filter((item) => item.harness === route.harness)
       .map((item) => item.configLocation),
     ...Object.values(config.instances)
-      .filter((item) => item.harness === profile.harness && item.configDir)
+      .filter((item) => item.harness === route.harness && item.configDir)
       .map((item) => normalizeConfigLocation(item.configDir!, host.homeDir)),
   ])
   return locations.size > 1 ? variable : null
@@ -979,13 +1035,13 @@ export async function resolveAccountEntryRef(input: {
 }
 
 /**
- * Resolves a LaunchProfileEntry into its human display label AND canonical
- * `accountRef`. Falls back to the profile's display label when the machine is
+ * Resolves an InstallRoute into its human display label AND canonical
+ * `accountRef`. Falls back to the route's display label when the machine is
  * un-enrolled and no explicit `accountRef` is stored.
  */
-export async function resolveProfileAccount(
+export async function resolveRouteAccount(
   host: HostEnvironment,
-  profile: LaunchProfileEntry,
+  route: InstallRoute,
   options: {
     env?: Record<string, string | undefined>
     salt?: string | null
@@ -993,10 +1049,10 @@ export async function resolveProfileAccount(
     readOnly?: boolean
   } = {}
 ): Promise<ResolvedAccountInfo> {
-  const inferredLabel = !profile.account
-    ? inferAccountLabelFromEnv(profile.harness, profile.env, host.homeDir)
+  const inferredLabel = !route.account
+    ? inferAccountLabelFromEnv(route.harness, route.env, host.homeDir)
     : null
-  const fallbackLabel = profile.account ?? inferredLabel ?? profile.harness
+  const fallbackLabel = route.account ?? inferredLabel ?? route.harness
   const config = await readAccountsConfig(host.homeDir)
     .then((loaded) =>
       options.readOnly
@@ -1004,17 +1060,17 @@ export async function resolveProfileAccount(
         : attachDetectedInstances(host, loaded).catch(() => loaded)
     )
     .catch(emptyAccountsConfig)
-  const mergedEnv = { ...(options.env ?? {}), ...(profile.env ?? {}) }
-  const dirFromEnv = accountInstance(profile.harness, mergedEnv, host.homeDir)
+  const mergedEnv = { ...(options.env ?? {}), ...(route.env ?? {}) }
+  const dirFromEnv = accountInstance(route.harness, mergedEnv, host.homeDir)
 
   const harnessInstances = Object.values(config.instances).filter(
-    (entry) => entry.harness === profile.harness
+    (entry) => entry.harness === route.harness
   )
   const normalizedDir = dirFromEnv
     ? normalizeConfigLocation(dirFromEnv, host.homeDir)
     : null
   const instance =
-    (normalizedDir && profile.runtime !== 't3'
+    (normalizedDir && route.runtime !== 't3'
       ? harnessInstances.find(
           (entry) =>
             entry.configDir &&
@@ -1022,32 +1078,32 @@ export async function resolveProfileAccount(
               normalizedDir
         )
       : undefined) ??
-    (profile.account
+    (route.account
       ? harnessInstances.find(
           (entry) =>
-            (entry.id === profile.account ||
-              entry.accountKey === profile.account) &&
-            (profile.runtime === 't3' ||
-              !profile.env?.[ACCOUNT_CONFIG_VARIABLES[profile.harness]!] ||
+            (entry.id === route.account ||
+              entry.accountKey === route.account) &&
+            (route.runtime === 't3' ||
+              !route.env?.[ACCOUNT_CONFIG_VARIABLES[route.harness]!] ||
               !entry.configDir)
         )
       : undefined) ??
-    (!profile.account && !inferredLabel
-      ? harnessInstances.find((entry) => entry.id === profile.harness)
+    (!route.account && !inferredLabel
+      ? harnessInstances.find((entry) => entry.id === route.harness)
       : undefined)
 
   const account =
     (instance
       ? lookupRecord(config.accounts, instance.accountKey)
       : undefined) ??
-    (profile.account
-      ? lookupRecord(config.accounts, profile.account)
+    (route.account
+      ? lookupRecord(config.accounts, route.account)
       : undefined) ??
-    (profile.account
+    (route.account
       ? Object.values(config.accounts).find(
           (entry) =>
-            entry.accountRef === profile.account ||
-            entry.label === profile.account
+            entry.accountRef === route.account ||
+            entry.label === route.account
         )
       : undefined)
 
@@ -1060,7 +1116,7 @@ export async function resolveProfileAccount(
       machineId: options.machineId,
     })
     return {
-      label: profile.account ?? account.label,
+      label: route.account ?? account.label,
       accountRef: resolved.accountRef ?? account.accountRef ?? fallbackLabel,
       confidence: resolved.confidence,
       account,
@@ -1077,7 +1133,7 @@ export async function resolveProfileAccount(
 
   if (salt && dirFromEnv) {
     const metadata = await readProviderAccountMetadata({
-      harness: profile.harness,
+      harness: route.harness,
       configDir: dirFromEnv,
       homeDir: host.homeDir,
     })
@@ -1197,7 +1253,7 @@ export async function syncAccountsToApi(options: {
       skipped += 1
       continue
     }
-    const profile =
+    const route =
       options.readSignInFiles && firstInstance?.configDir
         ? await readAccountProfile(
             firstInstance.harness,
@@ -1209,16 +1265,16 @@ export async function syncAccountsToApi(options: {
       providerKey: account.providerKey,
       label: account.label,
       kind: account.kind,
-      ...(sendNames && profile.email && maskEmail(profile.email)
-        ? { displayName: maskEmail(profile.email) }
+      ...(sendNames && route.email && maskEmail(route.email)
+        ? { displayName: maskEmail(route.email) }
         : clearNames
           ? { displayName: null }
           : {}),
       ...(account.visibility ? { visibility: account.visibility } : {}),
       ...(account.status ? { status: account.status } : {}),
       ...(account.planId !== undefined ? { planId: account.planId } : {}),
-      ...(account.planLabel !== undefined || profile.planLabel
-        ? { planLabel: account.planLabel ?? profile.planLabel }
+      ...(account.planLabel !== undefined || route.planLabel
+        ? { planLabel: account.planLabel ?? route.planLabel }
         : {}),
       ...(account.renew !== undefined ? { renew: account.renew } : {}),
       ...(account.renewsAt !== undefined ? { renewsAt: account.renewsAt } : {}),

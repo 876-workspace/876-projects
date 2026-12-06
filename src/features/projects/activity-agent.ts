@@ -22,7 +22,6 @@ export function executionToActivityAgent(
       Pick<
         Execution,
         | 'gatewayProviderKey'
-        | 'rawProfile'
         | 'reasoningEffort'
         | 'rawReasoningEffort'
         | 'modelName'

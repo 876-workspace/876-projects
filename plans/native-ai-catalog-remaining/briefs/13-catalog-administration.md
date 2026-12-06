@@ -126,3 +126,11 @@ Run and report each with its real output:
 ## Deliverables
 
 Write `plans/native-ai-catalog/reports/13-catalog-administration.md`: Summary, Changes, Changed files, Verification table, Deviations, Known limitations.
+
+## Run constraints (2026-12-06, added by the orchestrator)
+
+- No Phase 13 code exists on the branch yet; build it from this Brief. Work only in `/root/wt/native-ai-catalog`.
+- Don't commit, push, stash or reset. Run no typecheck (`tsc`, `pnpm typecheck`): the machine runs out of memory, and the orchestrator runs one at the end. Run vitest by path with `--maxWorkers=1`.
+- Set `PROJECTS_DATABASE_URL` and `PROJECTS_DIRECT_DATABASE_URL` to `postgresql://invalid:invalid@127.0.0.1:9/none`. Never apply a migration.
+- A Phase 6 worker is editing `cli/`, `mcp/`, `sdk/src/delegations.ts`, `sdk/src/agent-configuration.ts`, the API `agent-configuration` and `delivery` modules and the `rawProfile` web files. Don't edit those.
+- If you run out of room, write a partial report listing finished and unfinished files.

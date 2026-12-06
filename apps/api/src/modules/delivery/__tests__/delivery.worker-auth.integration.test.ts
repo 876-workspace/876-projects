@@ -315,7 +315,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           await request(app)
             .patch(`${base}/delivery/executions/${executionId}`)
             .set('authorization', `Bearer ${token}`)
-            .send({ rawProfile: 'worker-test' })
+            .send({ rawModelIdentifier: 'worker-test' })
         ).status
       ).toBe(200)
       expect(

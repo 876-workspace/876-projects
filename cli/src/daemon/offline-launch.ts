@@ -16,7 +16,12 @@ import {
 import { findBinary } from '../harnesses/shared.js'
 import { launchHarnessId } from '../harness.js'
 import { ACCOUNT_CONFIG_VARIABLES, readAccountsConfig } from './accounts.js'
-import { mapResolvedLaunch, resolveLaunchTarget } from './launch-target.js'
+import {
+  mapResolvedLaunch,
+  resolveLaunchTarget,
+  withRequestedEffort,
+  type InstallRoute,
+} from './launch-target.js'
 import { buildChildEnv, OFFLINE_EXECUTION_ENV } from './child-env.js'
 import { nonInteractiveGitEnv } from './git-env.js'
 import {
@@ -26,7 +31,7 @@ import {
   saveOfflineExecution,
 } from './offline-executions.js'
 import {
-  checkLocalProfileBeforeLaunch,
+  checkLocalInstallBeforeLaunch,
   resolveHarnessModels,
   runWorkspaceInstall,
 } from './preflight.js'
@@ -37,7 +42,6 @@ import {
   terminateGroup,
 } from './processes.js'
 import { createUsageDependencies, runUsageStep } from './usage-preflight.js'
-import { withRequestedEffort, type LaunchProfileEntry } from './profiles.js'
 import { prepareIsolatedWorktree } from './worktree.js'
 
 type LocalLaunch = {
@@ -45,7 +49,7 @@ type LocalLaunch = {
   cwd: string
   env: Record<string, string>
   injection: Record<string, string>
-  profile: LaunchProfileEntry
+  route: InstallRoute
   prompt: string
 }
 
@@ -63,7 +67,6 @@ type Options = {
   reportPath?: string
   maxRuntimeMs?: number
   waitMs?: number
-  profiles?: Record<string, LaunchProfileEntry>
   attach?: (
     input: LocalLaunch
   ) => Promise<{ pid: number; startTime?: string | null }>
@@ -96,15 +99,15 @@ export async function launchOffline(
       const harness = launchHarnessId(instance.harness)
       if (!harness) continue
       const variable = ACCOUNT_CONFIG_VARIABLES[harness]
-      const profileEnv = { ...instance.env }
-      if (variable && instance.configDir && !profileEnv[variable])
-        profileEnv[variable] = instance.configDir
+      const installEnv = { ...instance.env }
+      if (variable && instance.configDir && !installEnv[variable])
+        installEnv[variable] = instance.configDir
       const models = await resolveHarnessModels(
         harness,
         instance.accountKey,
         env,
         undefined,
-        profileEnv
+        installEnv
       )
       if (models)
         localModels[harness] = [
@@ -119,26 +122,25 @@ export async function launchOffline(
         )
       )
     ).filter((harness): harness is string => harness !== null)
-    const route = mapResolvedLaunch(
+    const resolved = mapResolvedLaunch(
       resolveLaunchTarget({
         target: request.target,
         role: request.role,
         accounts,
         localModels,
         availableHarnesses,
-      }),
-      request.target
+      })
     )
-    for (const warning of route.warnings) warn(`Warning: ${warning}`)
+    for (const warning of resolved.warnings) warn(`Warning: ${warning}`)
     const explicit = Boolean(
-      request.target?.profile ||
       request.target?.harness ||
-      request.target?.model
+      request.target?.model ||
+      request.target?.account
     )
     const candidates = explicit
-      ? route.candidates
-      : route.candidates.filter(
-          (candidate) => candidate.profile.runtime !== 't3'
+      ? resolved.candidates
+      : resolved.candidates.filter(
+          (candidate) => candidate.route.runtime !== 't3'
         )
     const quota = candidates.length
       ? await runUsageStep(
@@ -149,33 +151,32 @@ export async function launchOffline(
           }
         )
       : null
-    const profileName = quota?.chosen.name ?? route.profileName
-    const selected = quota?.chosen.profile ?? route.profile
+    const routeName = quota?.chosen.name ?? resolved.routeName
+    const selected = quota?.chosen.route ?? resolved.route
     if (quota?.warning) warn(quota.warning)
-    const profile = withRequestedEffort(
-      profileName,
+    const route = withRequestedEffort(
+      routeName,
       selected,
       request.target?.effort
     )
-    const launchProfile = HARNESS_LAUNCH_PROFILES[profile.harness]
-    if (!launchProfile || profile.runtime === 't3')
+    const launchProfile = HARNESS_LAUNCH_PROFILES[route.harness]
+    if (!launchProfile || route.runtime === 't3')
       throw new Error(
-        `Offline launch requires a local harness. Select one with --profile or --harness.`
+        `Offline launch requires a local harness. Select one with --model, --harness or --account.`
       )
-    const profileCheck = await checkLocalProfileBeforeLaunch({
+    const installCheck = await checkLocalInstallBeforeLaunch({
       env,
       cwd,
-      profiles: { [profileName]: profile },
-      target: { profile: profileName },
+      resolved: { route, routeName },
       checkBinary: true,
       checkAuth: true,
       headless: !options.attach,
     })
-    if (!profileCheck.ok) {
-      throw new Error(profileCheck.message ?? 'Profile preflight failed.')
+    if (!installCheck.ok) {
+      throw new Error(installCheck.message ?? 'Install preflight failed.')
     }
     const paths = daemonPaths(env.homeDir, process.env)
-    if (options.worktree || profile.workspaceStrategy === 'worktree') {
+    if (options.worktree || route.workspaceStrategy === 'worktree') {
       const prepared = await prepareIsolatedWorktree({
         repoCwd: cwd,
         executionId: id,
@@ -185,13 +186,13 @@ export async function launchOffline(
       })
       cwd = prepared.cwd
     }
-    const searchEnv = profile.env?.PATH
-      ? { ...env, pathDirs: profile.env.PATH.split(env.pathSeparator) }
+    const searchEnv = route.env?.PATH
+      ? { ...env, pathDirs: route.env.PATH.split(env.pathSeparator) }
       : env
     const binary = await findBinary(searchEnv, launchProfile.binaries)
     if (!binary)
       throw new Error(
-        `Harness binary not found for ${profile.harness}: ${launchProfile.binaries.join(', ')}`
+        `Harness binary not found for ${route.harness}: ${launchProfile.binaries.join(', ')}`
       )
     const parent = await offlineParentHint(
       env.homeDir,
@@ -206,7 +207,7 @@ export async function launchOffline(
     const child = buildChildEnv(
       nonInteractiveGitEnv(process.env),
       injection,
-      profile.env
+      route.env
     )
     if (child.error) throw new Error(child.error)
     // A launched harness is a new session even if the caller is Claude Code.
@@ -215,7 +216,7 @@ export async function launchOffline(
       'CLAUDE_CODE_ENTRYPOINT',
       'CLAUDE_CODE_SSE_PORT',
     ]) {
-      if (!(key in (profile.env ?? {}))) delete child.env[key]
+      if (!(key in (route.env ?? {}))) delete child.env[key]
     }
     const prompt = [
       options.prompt || request.task,
@@ -237,7 +238,7 @@ export async function launchOffline(
     warn(
       `Warning: ${options.outage} Launching locally. Execution ${id} will sync when Projects is reachable and its parent or Run is known.`
     )
-    const maxRuntimeMs = options.maxRuntimeMs ?? profile.maxRuntimeMs
+    const maxRuntimeMs = options.maxRuntimeMs ?? route.maxRuntimeMs
     if (maxRuntimeMs && (options.attach || options.waitMs === undefined))
       warn(
         'Warning: The detached offline launch has no daemon-enforced runtime limit.'
@@ -247,23 +248,23 @@ export async function launchOffline(
       if (!result.ok)
         throw new Error(result.error ?? 'Workspace install failed.')
     }
-    const accessWarning = headlessAccessWarning(profile.harness)
+    const accessWarning = headlessAccessWarning(route.harness)
     if (!options.attach && accessWarning) warn(accessWarning)
     let command = options.attach
       ? [binary]
       : buildDelegatedHarnessCommand(
           {
-            harness: profile.harness,
-            model: profile.model,
-            effort: profile.effort,
-            access: headlessAccessFor(profile.harness),
+            harness: route.harness,
+            model: route.model,
+            effort: route.effort,
+            access: headlessAccessFor(route.harness),
             taskId: id,
             briefId: request.briefId ?? '',
           },
           prompt,
           {
-            args: profile.args,
-            claudeConfigDir: profile.env?.CLAUDE_CONFIG_DIR,
+            args: route.args,
+            claudeConfigDir: route.env?.CLAUDE_CONFIG_DIR,
           }
         )
     if (!options.attach) {
@@ -279,7 +280,7 @@ export async function launchOffline(
           cwd,
           env: child.env,
           injection,
-          profile,
+          route,
           prompt,
         })
       : null
@@ -311,15 +312,15 @@ export async function launchOffline(
             ? { runId: process.env.PROJECTS_RUN_ID }
             : {}),
           target: {
-            harness: profile.harness,
-            model: profile.model,
-            ...(profile.effort ? { effort: profile.effort } : {}),
+            harness: route.harness,
+            model: route.model,
+            ...(route.effort ? { effort: route.effort } : {}),
           },
         },
         parent,
-        harness: profile.harness,
-        model: profile.model,
-        effort: profile.effort ?? null,
+        harness: route.harness,
+        model: route.model,
+        effort: route.effort ?? null,
         cwd,
         startedAt,
         pid: launched.pid,
@@ -342,7 +343,7 @@ export async function launchOffline(
       )
     else
       out.log(
-        `Started ${profile.harness} (${profile.model}) as ${id}, pid ${launched.pid}.${attached ? ` Attach with: tmux attach -t ${options.sessionName}` : ` Output: ${logFile}`}`
+        `Started ${route.harness} (${route.model}) as ${id}, pid ${launched.pid}.${attached ? ` Attach with: tmux attach -t ${options.sessionName}` : ` Output: ${logFile}`}`
       )
     if (!spawned || options.waitMs === undefined) return 0
     const waitMs = Math.min(options.waitMs, maxRuntimeMs ?? Infinity)

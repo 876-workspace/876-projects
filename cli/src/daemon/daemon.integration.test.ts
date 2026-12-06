@@ -15,7 +15,7 @@ import { processStartTime } from '@876/projects/agent-lineage'
 import type { DaemonApi } from './api.js'
 import { runDaemon, type RunningDaemon, type RunDaemonOptions } from './index.js'
 import type { Delivery, QueuedOp } from './outbox.js'
-import { writeProfilesConfig } from './profiles.js'
+import { writeInstalls } from './test-installs.js'
 import { ADMISSION_RECHECK_MS } from './queue.js'
 import { UsageLedger, normalizeLedgerRow } from './usage-ledger.js'
 import type { HostEnvironment } from '../env.js'
@@ -525,7 +525,7 @@ describe('daemon', () => {
       platform: process.platform,
       pathSeparator: ':',
     }
-    await writeProfilesConfig(host, {
+    await writeInstalls(host, {
       profiles: {
         gemini: {
           harness: 'agy',

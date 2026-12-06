@@ -1173,7 +1173,7 @@ export function formatExecution(execution: Execution): string {
   const status = execution.status
   const model =
     execution.modelKey ?? execution.rawModelIdentifier ?? 'unknown model'
-  const route = execution.routeKey ?? execution.rawProfile
+  const route = execution.routeKey
   const via = route ? ` via ${route}` : ''
   const goal = execution.reportResult ? ` (${execution.reportResult})` : ''
   return `${role} [${status}] ${model}${via}${goal} (ID: ${execution.id})`

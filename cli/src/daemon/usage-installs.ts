@@ -3,7 +3,7 @@ import { basename, dirname, join } from 'node:path'
 
 import type { HostEnvironment } from '../env.js'
 import { detectAccounts, expandConfigLocation } from './accounts.js'
-import type { LaunchProfileEntry } from './profiles.js'
+import type { InstallRoute } from './launch-target.js'
 
 /** Harnesses with a usage reader that needs only the install's directory. */
 const READABLE = new Set(['agy', 'claude', 'codex'])
@@ -46,8 +46,8 @@ export async function signInStamp(files: readonly string[]): Promise<string> {
  */
 export async function discoveredInstalls(
   host: HostEnvironment
-): Promise<LaunchProfileEntry[]> {
-  const found: LaunchProfileEntry[] = []
+): Promise<InstallRoute[]> {
+  const found: InstallRoute[] = []
   for (const install of await detectAccounts(host).catch(() => [])) {
     if (!READABLE.has(install.harness)) continue
     const dir = expandConfigLocation(install.configLocation, host.homeDir)
@@ -63,7 +63,7 @@ export async function discoveredInstalls(
       install.harness !== 'codex' && install.confidence === 'high'
     if (!identified && !(await signInStamp(files)).replaceAll('|', '')) continue
     found.push({
-      harness: install.harness as LaunchProfileEntry['harness'],
+      harness: install.harness as InstallRoute['harness'],
       model: '',
       env,
     })

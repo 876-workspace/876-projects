@@ -10,7 +10,7 @@ describe('ExecutionRuntimeSnapshot', () => {
         configuration={{
           model: { modelKey: null, rawIdentifier: 'private/model' },
           harness: { harnessKey: 'custom', version: null },
-          route: { routeKey: null, rawProfile: null },
+          route: { routeKey: null },
           options: [
             {
               semanticKey: 'reasoning.enabled',
@@ -37,7 +37,7 @@ describe('ExecutionRuntimeSnapshot', () => {
         configuration={{
           model: { modelKey: 'muse-spark-1.3', rawIdentifier: 'muse' },
           harness: { harnessKey: 'muse-code', version: null },
-          route: { routeKey: 'native', rawProfile: null },
+          route: { routeKey: 'native' },
           options: [
             {
               semanticKey: 'reasoning.effort',
@@ -80,7 +80,7 @@ describe('ExecutionRuntimeSnapshot', () => {
             version: '0.30.0',
             controllerHarnessKey: 't3-code',
           },
-          route: { routeKey: 'native', rawProfile: null },
+          route: { routeKey: 'native' },
           options: [],
         }}
       />

@@ -5,7 +5,7 @@ import { writeState } from '@876/projects/agent-session-state'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { runCli, type CliOutput } from '../cli.js'
 import type { HostEnvironment } from '../env.js'
-import { writeProfilesConfig } from './profiles.js'
+import { writeInstalls } from './test-installs.js'
 
 const daemonMock = vi.hoisted(() => ({
   createDaemonClient: vi.fn(),
@@ -161,7 +161,7 @@ describe('eight76 delegate CLI', () => {
         runtime: { pid: process.pid, machineId: 'm1' },
       },
       0,
-      `Running claude, sonnet on m1, execution agex_child_cli.`,
+      `Running claude on m1, execution agex_child_cli.`,
     ],
     [
       'failed',
@@ -192,7 +192,7 @@ describe('eight76 delegate CLI', () => {
       )
       await chmod(join(binDir, 'claude'), 0o755)
       env = { ...env, pathDirs: [binDir, '/usr/bin'] }
-      await writeProfilesConfig(env, {
+      await writeInstalls(env, {
         profiles: { claude: { harness: 'claude', model: 'sonnet' } },
       })
       fakeApi.projects.delivery.delegations.create.mockResolvedValueOnce({
@@ -223,7 +223,7 @@ describe('eight76 delegate CLI', () => {
           return {
             ok: true,
             executionId: 'agex_child_cli',
-            profile: 'claude',
+            route: 'claude',
             state: 'running',
             warnings: [],
           }
@@ -238,7 +238,7 @@ describe('eight76 delegate CLI', () => {
           status === 'unconfirmed' ? '1ms' : '5s',
           '--task',
           'Confirm launch',
-          '--profile',
+          '--account',
           'claude',
           '--json',
         ],
@@ -264,7 +264,7 @@ describe('eight76 delegate CLI', () => {
     await writeFile(join(binDir, 'claude'), '#!/bin/sh\necho "claude 1.0.0"\n')
     await chmod(join(binDir, 'claude'), 0o755)
     env = { ...env, pathDirs: [binDir, '/usr/bin'] }
-    await writeProfilesConfig(env, {
+    await writeInstalls(env, {
       profiles: {
         claude: { harness: 'claude', model: 'sonnet' },
       },
@@ -298,7 +298,7 @@ describe('eight76 delegate CLI', () => {
         return {
           ok: true,
           executionId: 'agex_child_cli',
-          profile: 'claude',
+          route: 'claude',
           state: 'running',
           warnings: [],
         }
@@ -318,7 +318,7 @@ describe('eight76 delegate CLI', () => {
         'orchestrator',
         '--grant',
         'issue.update, goal.manage',
-        '--profile',
+        '--account',
         'claude',
       ],
       env,
@@ -328,7 +328,7 @@ describe('eight76 delegate CLI', () => {
     expect(code).toBe(0)
     const output = out.lines.join('\n')
     expect(output).toContain(
-      'Started claude (claude, sonnet) on Brief PRJ-B100 as task agex_child_cli.'
+      'Started claude (claude) on Brief PRJ-B100 as task agex_child_cli.'
     )
     expect(output).toContain('Wait with: eight76 wait agex_child_cli')
     expect(fakeApi.projects.delivery.delegations.create).toHaveBeenCalledWith(
@@ -380,7 +380,7 @@ describe('eight76 delegate CLI', () => {
       fakeClient.call.mockResolvedValueOnce({
         ok: true,
         executionId: 'agex_child',
-        profile: 'claude',
+        route: 'claude',
         state: 'running',
         warnings: [],
       })
@@ -442,7 +442,7 @@ describe('eight76 delegate CLI', () => {
     fakeClient.call.mockResolvedValueOnce({
       ok: true,
       executionId: 'agex_child_w',
-      profile: 'claude',
+      route: 'claude',
       state: 'running',
       warnings: [],
     })
@@ -493,7 +493,7 @@ describe('eight76 delegate CLI', () => {
       fakeClient.call.mockResolvedValueOnce({
         ok: true,
         executionId: 'agex_child_p',
-        profile: 'claude',
+        route: 'claude',
         state: 'running',
         warnings: [],
       })
@@ -569,7 +569,7 @@ describe('eight76 delegate CLI', () => {
     fakeClient.call.mockResolvedValueOnce({
       ok: true,
       executionId: 'agex_child_override',
-      profile: 'claude',
+      route: 'claude',
       state: 'running',
       warnings: [],
     })
@@ -601,7 +601,7 @@ describe('eight76 delegate CLI', () => {
   })
 
   it.each([
-    [['--profile', 'local'], []],
+    [[], []],
     [[], ['codex']],
     [['--harness', 'codex'], ['codex-cli']],
   ] satisfies [string[], string[]][])(
@@ -616,7 +616,7 @@ describe('eight76 delegate CLI', () => {
         }
       )
       env = { ...env, pathDirs: [tempHome, ...env.pathDirs] }
-      await writeProfilesConfig(env, {
+      await writeInstalls(env, {
         profiles: {
           local: {
             harness: 'codex',
@@ -698,7 +698,6 @@ describe('eight76 delegate CLI', () => {
         'org_test',
         expect.objectContaining({
           target: expect.objectContaining({
-            harness: 'codex',
             account: 'second',
             model: 'gpt-6.2-sol',
             effort: 'high',
@@ -729,7 +728,7 @@ describe('eight76 delegate CLI', () => {
       fakeClient.call.mockResolvedValueOnce({
         ok: true,
         state: 'queued',
-        profile: 'codex',
+        route: 'codex',
         queuedReason: 'waiting for agex_first, agex_second',
       })
       const out = collector()
@@ -808,7 +807,7 @@ describe('eight76 delegate CLI', () => {
     ])
   })
 
-  it('reports no launch profile instead of an unrunnable command when none can be determined', async () => {
+  it('reports no matching install instead of an unrunnable command when none can be determined', async () => {
     process.env.PROJECTS_EXECUTION_ID = 'agex_parent_root'
     fakeApi.projects.delivery.delegations.create.mockResolvedValueOnce({
       data: {
@@ -829,9 +828,9 @@ describe('eight76 delegate CLI', () => {
     daemonMock.ensureDaemon.mockResolvedValue(null)
 
     const out = collector()
-    const code = await runCli(['delegate', '--task', 'No profile'], env, out)
+    const code = await runCli(['delegate', '--task', 'No install'], env, out)
     expect(code).toBe(1)
-    expect(out.lines.join('\n')).toContain('No launch profile found')
+    expect(out.lines.join('\n')).toContain('No matching local install found')
   })
 
   it('maps preflight failure to projects/ code and exits 1', async () => {
@@ -938,29 +937,39 @@ describe('eight76 delegate CLI', () => {
     expect(out.errors[0]).not.toContain('\n')
   })
 
-  it('refuses unknown profiles before creating an Execution on the API', async () => {
+  it('refuses --profile as an unknown option before creating an Execution', async () => {
     process.env.PROJECTS_EXECUTION_ID = 'agex_parent_root'
-    await writeProfilesConfig(env, {
+    const out = collector()
+    expect(
+      await runCli(['delegate', '--task', 'Old flag', '--profile', 'x'], env, out)
+    ).toBe(2)
+    expect(out.lines.join('\n')).toContain('Unknown option for delegate: --profile.')
+    expect(fakeApi.projects.delivery.delegations.create).not.toHaveBeenCalled()
+  })
+
+  it('refuses an unknown account before creating an Execution on the API', async () => {
+    process.env.PROJECTS_EXECUTION_ID = 'agex_parent_root'
+    await writeInstalls(env, {
       profiles: {},
     })
 
     const missingOut = collector()
     expect(
       await runCli(
-        ['delegate', '--task', 'Check profile', '--profile', 'ghost'],
+        ['delegate', '--task', 'Check install', '--account', 'ghost'],
         env,
         missingOut
       )
     ).toBe(1)
     expect(missingOut.lines.join('\n')).toContain(
-      'Error [projects/profile-not-found]'
+      'Error [projects/no-install]'
     )
     expect(fakeApi.projects.delivery.delegations.create).not.toHaveBeenCalled()
   })
 
-  it('refuses --effort for a profile whose harness cannot take one (PROJ-230)', async () => {
+  it('refuses --effort for an install whose harness cannot take one (PROJ-230)', async () => {
     process.env.PROJECTS_EXECUTION_ID = 'agex_parent_root'
-    await writeProfilesConfig(env, {
+    await writeInstalls(env, {
       profiles: { editor: { harness: 'cursor', model: 'auto' } },
     })
     const out = collector()
@@ -972,7 +981,7 @@ describe('eight76 delegate CLI', () => {
           '0',
           '--task',
           'Effort task',
-          '--profile',
+          '--account',
           'editor',
           '--effort',
           'high',
@@ -982,19 +991,19 @@ describe('eight76 delegate CLI', () => {
       )
     ).toBe(1)
     expect(out.lines.join('\n')).toContain(
-      'Error [projects/invalid-model]: Effort "high" was requested for editor, but cursor does not support effort selection.'
+      'Error [projects/invalid-model]: cursor does not support effort selection.'
     )
     expect(fakeApi.projects.delivery.delegations.create).not.toHaveBeenCalled()
   })
 
-  it('sends --effort with --profile and prints the effective route (PROJ-230)', async () => {
+  it('sends --effort with --account and prints the effective route (PROJ-230)', async () => {
     process.env.PROJECTS_EXECUTION_ID = 'agex_parent_root'
     const binDir = join(tempHome, 'bin')
     await mkdir(binDir, { recursive: true })
     await writeFile(join(binDir, 'claude'), '#!/bin/sh\necho "claude 1.0.0"\n')
     await chmod(join(binDir, 'claude'), 0o755)
     env = { ...env, pathDirs: [binDir, '/usr/bin'] }
-    await writeProfilesConfig(env, {
+    await writeInstalls(env, {
       profiles: {
         'claude2-sonnet': {
           harness: 'claude',
@@ -1022,7 +1031,7 @@ describe('eight76 delegate CLI', () => {
     fakeClient.call.mockResolvedValueOnce({
       ok: true,
       executionId: 'agex_child_eff',
-      profile: 'claude2-sonnet',
+      route: 'claude2-sonnet',
       harness: 'claude',
       model: 'claude-sonnet-5-5',
       effort: 'high',
@@ -1038,8 +1047,10 @@ describe('eight76 delegate CLI', () => {
         '0',
         '--task',
         'Effort task',
-        '--profile',
+        '--account',
         'claude2-sonnet',
+        '--model',
+        'claude-sonnet-5-5',
         '--effort',
         'high',
       ],
@@ -1051,8 +1062,7 @@ describe('eight76 delegate CLI', () => {
       fakeApi.projects.delivery.delegations.create.mock.calls[0]![1]
     ).toMatchObject({
       target: {
-        profile: 'claude2-sonnet',
-        harness: 'claude',
+        account: 'claude2-sonnet',
         model: 'claude-sonnet-5-5',
         effort: 'high',
       },
@@ -1083,7 +1093,7 @@ describe('eight76 delegate CLI', () => {
     fakeClient.call.mockResolvedValueOnce({
       ok: true,
       executionId: 'agex_child_wt',
-      profile: 'claude',
+      route: 'claude',
       state: 'running',
       warnings: [],
     })
@@ -1146,7 +1156,7 @@ describe('eight76 delegate CLI', () => {
     fakeClient.call.mockResolvedValueOnce({
       ok: true,
       executionId: 'agex_child_iss',
-      profile: 'codex',
+      route: 'codex',
       state: 'running',
       warnings: [],
     })
@@ -1178,7 +1188,7 @@ describe('eight76 delegate CLI', () => {
     )
   })
 
-  it('previews profile, machine, and admission on --dry-run without creating a delegation or starting a worker (PROJ-255)', async () => {
+  it('previews route, machine, and admission on --dry-run without creating a delegation or starting a worker (PROJ-255)', async () => {
     process.env.PROJECTS_EXECUTION_ID = 'agex_parent_root'
     await mkdir(join(tempHome, '.876'), { recursive: true })
     await writeFile(
@@ -1194,7 +1204,7 @@ describe('eight76 delegate CLI', () => {
     await writeFile(join(binDir, 'codex'), '#!/bin/sh\necho "codex 1.0.0"\n')
     await chmod(join(binDir, 'codex'), 0o755)
     env = { ...env, pathDirs: [binDir, '/usr/bin'] }
-    await writeProfilesConfig(env, {
+    await writeInstalls(env, {
       profiles: {
         codex: { harness: 'codex', model: 'gpt-5', effort: 'medium' },
       },
@@ -1251,8 +1261,12 @@ describe('eight76 delegate CLI', () => {
         '0',
         '--task',
         'Preview only',
-        '--profile',
+        '--account',
         'codex',
+        '--model',
+        'gpt-5',
+        '--effort',
+        'medium',
         '--dry-run',
         '--json',
       ],
@@ -1268,7 +1282,7 @@ describe('eight76 delegate CLI', () => {
       ok: true,
       dryRun: true,
       status: 'dry-run',
-      profile: 'codex',
+      route: 'codex, gpt-5, medium',
       harness: 'codex',
       model: 'gpt-5',
       effort: 'medium',
@@ -1292,7 +1306,7 @@ describe('eight76 delegate CLI', () => {
 
     const textOut = collector()
     const textCode = await runCli(
-      ['delegate', '--task', 'Preview only', '--profile', 'codex', '--dry-run'],
+      ['delegate', '--task', 'Preview only', '--account', 'codex', '--dry-run'],
       env,
       textOut
     )
@@ -1414,7 +1428,7 @@ describe('eight76 delegate CLI', () => {
         fakeClient.call.mockResolvedValueOnce({
           ok: true,
           executionId: 'agex_queued_1',
-          profile: 'codex',
+          route: 'codex',
           state: 'queued',
           queuedReason: scenario.reason,
           admission: {
@@ -1563,7 +1577,7 @@ describe('eight76 delegate CLI', () => {
           delegation: {
             ok: true,
             executionId: 'agex_remote_child',
-            profile: 'codex',
+            route: 'codex',
             harness: 'codex',
             model: 'gpt-5',
             state: 'running',
@@ -1629,7 +1643,7 @@ describe('eight76 delegate CLI', () => {
         'Remote work',
         '--machine',
         'foxy-boxy',
-        '--profile',
+        '--account',
         'codex',
         '--cwd',
         '/foxy/only/workspace',
@@ -1764,7 +1778,7 @@ describe('eight76 delegate CLI', () => {
             delegation: {
               ok: true,
               executionId: 'agex_auto_child',
-              profile: 'codex',
+              route: 'codex',
               state: 'running',
               warnings: [],
             },
@@ -1879,7 +1893,7 @@ describe('eight76 delegate CLI', () => {
     fakeClient.call.mockResolvedValueOnce({
       ok: true,
       executionId: 'agex_bad_state',
-      profile: 'codex',
+      route: 'codex',
       state: 'exited',
       warnings: [],
     })

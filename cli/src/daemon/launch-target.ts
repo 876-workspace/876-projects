@@ -14,11 +14,6 @@ import {
   type LocalInstanceEntry,
 } from './accounts.js'
 import { resolveHarnessModels } from './preflight.js'
-import {
-  ProfileResolutionError,
-  type LaunchProfileEntry,
-  type ResolvedProfileResult,
-} from './profiles.js'
 
 export type LaunchTarget = {
   model?: string
@@ -46,6 +41,20 @@ export type LaunchRoute = {
   providerInstanceId?: string
   workspaceStrategy?: 'worktree' | 'existing_worktree' | 'root'
 }
+/** A launch route in the shape the launch path reads: one install, one model. */
+export type InstallRoute = Omit<
+  LaunchRoute,
+  'instanceId' | 'accountKey' | 'rawModelIdentifier'
+> & { account?: string }
+export type ResolvedRoute = {
+  /** Display label of the resolved route, such as `claude2·claude-sonnet-5-5·high`. */
+  routeName: string
+  route: InstallRoute
+  /** True when no install matched, so the launch uses the machine's own login. */
+  isAdHoc: boolean
+  /** The routes the usage step may choose from, the resolved one first. */
+  candidates: Array<{ name: string; route: InstallRoute }>
+}
 export type ResolvedLaunch = {
   route: LaunchRoute
   label: string
@@ -59,7 +68,8 @@ export class LaunchTargetError extends Error {
       | 'effort-unsupported'
       | 'invalid-model'
       | 'route-unavailable',
-    message: string
+    message: string,
+    public readonly details: Record<string, unknown> = {}
   ) {
     super(message)
     this.name = 'LaunchTargetError'
@@ -74,6 +84,31 @@ export function harnessSupportsEffort(harness: string): boolean {
       profile.configEffortFlags[0] ||
       id === 'opencode')
   )
+}
+
+/**
+ * An explicit effort overrides the route's own effort for this launch. A
+ * harness that cannot take an effort refuses it instead of dropping it.
+ */
+export function withRequestedEffort(
+  routeName: string,
+  route: InstallRoute,
+  effort: string | undefined
+): InstallRoute {
+  if (!effort || effort === route.effort) return route
+  const unsupported =
+    route.runtime === 't3'
+      ? 'the T3 runtime does not pass an effort'
+      : harnessSupportsEffort(route.harness)
+        ? null
+        : `${route.harness} does not support effort selection`
+  if (unsupported)
+    throw new LaunchTargetError(
+      'effort-unsupported',
+      `Effort "${effort}" was requested for ${routeName}, but ${unsupported}. Choose a harness that takes an effort, or omit effort.`,
+      { route: routeName, harness: route.harness, effort }
+    )
+  return { ...route, effort }
 }
 
 type PolicyRoute = { model: string; effort?: string; harness?: string }
@@ -317,9 +352,10 @@ export async function resolveLaunchWithSdk(
   client: { delivery: { catalog: CatalogResolver } },
   orgId: string,
   input: {
-    target?: LaunchTarget & { profile?: string }
+    target?: LaunchTarget
     role?: string
     policy?: {
+      routesByRole?: Record<string, PolicyRoute[]>
       harnessOrder?: string[]
       modelsByHarness?: Record<string, string>
     }
@@ -327,22 +363,22 @@ export async function resolveLaunchWithSdk(
     briefSize?: BriefSize | null
     now?: number
   }
-): Promise<ResolvedProfileResult & { warnings: string[] }> {
+): Promise<ResolvedRoute & { warnings: string[] }> {
   const accounts = await readAccountsConfig(env.homeDir)
   const localModels: Record<string, string[]> = {}
   for (const instance of Object.values(accounts.instances)) {
     const harness = launchHarnessId(instance.harness)
     if (!harness) continue
     const variable = ACCOUNT_CONFIG_VARIABLES[harness]
-    const profileEnv = { ...instance.env }
-    if (variable && instance.configDir && !profileEnv[variable])
-      profileEnv[variable] = instance.configDir
+    const installEnv = { ...instance.env }
+    if (variable && instance.configDir && !installEnv[variable])
+      installEnv[variable] = instance.configDir
     const models = await resolveHarnessModels(
       harness,
       instance.accountKey,
       env,
       undefined,
-      profileEnv
+      installEnv
     )
     if (models)
       localModels[harness] = [
@@ -362,6 +398,9 @@ export async function resolveLaunchWithSdk(
     const models = new Set([
       ...Object.values(localModels).flat(),
       ...Object.values(input.policy?.modelsByHarness ?? {}),
+      ...Object.values(input.policy?.routesByRole ?? {}).flatMap((routes) =>
+        routes.map((route) => route.model)
+      ),
       ...(input.target?.model ? [input.target.model] : []),
     ])
     for (const model of models) {
@@ -371,44 +410,28 @@ export async function resolveLaunchWithSdk(
       modelFamilies[model] = result.data?.model?.familyKey ?? null
     }
   }
-  try {
-    const resolved = resolveLaunchTarget({
-      ...input,
-      accounts,
-      localModels,
-      modelFamilies,
-    })
-    return mapResolvedLaunch(resolved, input.target)
-  } catch (error) {
-    if (error instanceof LaunchTargetError)
-      throw new ProfileResolutionError(error.code, error.message)
-    throw error
-  }
+  return mapResolvedLaunch(
+    resolveLaunchTarget({ ...input, accounts, localModels, modelFamilies })
+  )
 }
 
 export function mapResolvedLaunch(
-  resolved: ResolvedLaunch,
-  target?: LaunchTarget & { profile?: string }
-): ResolvedProfileResult & { warnings: string[] } {
-  const profileFor = (route: LaunchRoute): LaunchProfileEntry => {
-    const { instanceId, accountKey, rawModelIdentifier, ...profile } = route
-    return { ...profile, ...(accountKey ? { account: accountKey } : {}) }
+  resolved: ResolvedLaunch
+): ResolvedRoute & { warnings: string[] } {
+  const routeFor = (route: LaunchRoute): InstallRoute => {
+    const { instanceId, accountKey, rawModelIdentifier, ...rest } = route
+    return { ...rest, ...(accountKey ? { account: accountKey } : {}) }
   }
   const nameFor = (route: LaunchRoute) =>
     `${route.instanceId ?? route.harness}·${route.model}${route.instanceId && route.effort ? `·${route.effort}` : ''}`
   return {
-    profileName: resolved.label,
-    profile: profileFor(resolved.route),
+    routeName: resolved.label,
+    route: routeFor(resolved.route),
     isAdHoc: !resolved.route.instanceId,
     candidates: resolved.candidates.map((route) => ({
       name: nameFor(route),
-      profile: profileFor(route),
+      route: routeFor(route),
     })),
-    warnings: [
-      ...resolved.warnings,
-      ...(target?.profile
-        ? ['--profile is no longer used; pass --model, --effort and --account.']
-        : []),
-    ],
+    warnings: resolved.warnings,
   }
 }

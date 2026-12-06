@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { UsageRead } from './usage-collector.js'
 import { bucketStatus, normalizeLedgerRow, UsageLedger } from './usage-ledger.js'
-import type { LaunchProfileEntry } from './profiles.js'
+import type { InstallRoute } from './launch-target.js'
 import { collectUsageSnapshot, formatUsageSnapshot, usageRefreshDelay, usageWakeDelay, wakeChangedSignIns, type UsageReaderState } from './usage-snapshot.js'
 import type { UsageReaderDeps } from './usage-preflight.js'
 
@@ -18,7 +18,7 @@ const row = normalizeLedgerRow({
 describe('usage snapshots', () => {
   let home: string
   let deps: UsageReaderDeps
-  let profiles: Record<string, LaunchProfileEntry>
+  let routes: Record<string, InstallRoute>
   let state: UsageReaderState
   const reader = vi.fn<NonNullable<UsageReaderDeps['reader']>>()
   beforeEach(async () => {
@@ -29,7 +29,7 @@ describe('usage snapshots', () => {
       run: vi.fn(),
       reader: reader.mockReset(),
     }
-    profiles = { gemini: { harness: 'agy', account: 'agy1', model: 'gemini', env: { HOME: home } } }
+    routes = { gemini: { harness: 'agy', account: 'agy1', model: 'gemini', env: { HOME: home } } }
     state = new Map()
   })
   afterEach(() => rm(home, { recursive: true, force: true }))
@@ -39,7 +39,7 @@ describe('usage snapshots', () => {
     const missing = { ...old, bucket: 'claude', windowKind: 'five_hour' }
     await deps.ledger.record([old, missing])
     reader.mockResolvedValue({ status: 'read', rows: [{ ...old, observedAt: 1300 }] })
-    const { readings, snapshot } = await collectUsageSnapshot(deps, { profiles, now: () => 1300 })
+    const { readings, snapshot } = await collectUsageSnapshot(deps, { routes, now: () => 1300 })
     expect(readings).toEqual([
       expect.objectContaining({ windowKind: 'weekly', observedAt: 1300 }),
       expect.objectContaining({ windowKind: 'five_hour', observedAt: 1300, cleared: true }),
@@ -52,7 +52,7 @@ describe('usage snapshots', () => {
       state: 'unknown', observedAt: 1300,
     })
     reader.mockResolvedValue({ status: 'failed' })
-    const failed = await collectUsageSnapshot(deps, { profiles, now: () => 1301 })
+    const failed = await collectUsageSnapshot(deps, { routes, now: () => 1301 })
     expect(failed.readings).toEqual([])
     expect(failed.snapshot.accounts[0]?.windows.map((window) => window.windowKind)).toEqual(['weekly'])
   })
@@ -62,12 +62,12 @@ describe('usage snapshots', () => {
     const lease = vi.fn<NonNullable<UsageReaderDeps['lease']>>()
     deps.lease = lease
     lease.mockResolvedValueOnce(new Set())
-    const held = await collectUsageSnapshot(deps, { profiles, now: () => 1500, record: true })
+    const held = await collectUsageSnapshot(deps, { routes, now: () => 1500, record: true })
     expect(lease).toHaveBeenCalledWith(['agy1'], undefined)
     expect(reader).not.toHaveBeenCalled()
     expect(held.snapshot.accounts[0]).toMatchObject({ collectorHealth: 'paused' })
     lease.mockResolvedValueOnce(new Set(['agy1']))
-    await collectUsageSnapshot(deps, { profiles, now: () => 1500, record: true })
+    await collectUsageSnapshot(deps, { routes, now: () => 1500, record: true })
     expect(reader).toHaveBeenCalledOnce()
   })
 
@@ -75,22 +75,22 @@ describe('usage snapshots', () => {
     reader.mockResolvedValue({ status: 'read', rows: [{ ...row, state: 'available', observedAt: 1500 }] })
     const lease = vi.fn<NonNullable<UsageReaderDeps['lease']>>().mockResolvedValue(null)
     deps.lease = lease
-    await collectUsageSnapshot(deps, { profiles, now: () => 1500, record: true })
+    await collectUsageSnapshot(deps, { routes, now: () => 1500, record: true })
     expect(reader).toHaveBeenCalledOnce()
     lease.mockClear()
-    await collectUsageSnapshot(deps, { profiles, now: () => 1600 })
+    await collectUsageSnapshot(deps, { routes, now: () => 1600 })
     expect(lease).not.toHaveBeenCalled()
   })
 
   it('reads a spent account on every cycle and marks it available as soon as the provider does', async () => {
     await deps.ledger.record([row])
     reader.mockResolvedValueOnce({ status: 'read', rows: [{ ...row, observedAt: 1100 }] })
-    const spent = await collectUsageSnapshot(deps, { profiles, readerState: state, now: () => 1100, record: true })
+    const spent = await collectUsageSnapshot(deps, { routes, readerState: state, now: () => 1100, record: true })
     expect(spent.snapshot.accounts[0]).toMatchObject({ quota: 'exhausted' })
     reader.mockResolvedValueOnce({ status: 'read', rows: [
       { ...row, state: 'available', usedPercent: 0, observedAt: 1400 },
     ] })
-    const reopened = await collectUsageSnapshot(deps, { profiles, readerState: state, now: () => 1400, record: true })
+    const reopened = await collectUsageSnapshot(deps, { routes, readerState: state, now: () => 1400, record: true })
     expect(reader).toHaveBeenCalledTimes(2)
     expect(reopened.snapshot.accounts[0]).toMatchObject({ quota: 'available' })
     const { harnessKey, accountRef, bucket } = row
@@ -104,7 +104,7 @@ describe('usage snapshots', () => {
       { ...row, bucket: 'claude', state: 'available', usedPercent: 20 },
     ])
     reader.mockResolvedValue({ status: 'failed' })
-    const { snapshot } = await collectUsageSnapshot(deps, { profiles, readerState: state, now: () => 1300 })
+    const { snapshot } = await collectUsageSnapshot(deps, { routes, readerState: state, now: () => 1300 })
     expect(reader).toHaveBeenCalledOnce()
     expect(snapshot.accounts[0]).toMatchObject({
       quota: 'available', freshness: 'fresh', collectorHealth: 'failing', authentication: 'unknown',
@@ -114,7 +114,7 @@ describe('usage snapshots', () => {
     expect(formatUsageSnapshot(snapshot)).not.toContain('100% used')
   })
 
-  const at = (now: number) => collectUsageSnapshot(deps, { profiles, readerState: state, now: () => now, record: true })
+  const at = (now: number) => collectUsageSnapshot(deps, { routes, readerState: state, now: () => now, record: true })
 
   it('backs a failing reader off 5, 10 and then 15 minutes, keeping the last good reading and the error', async () => {
     await deps.ledger.record([{ ...row, state: 'available', usedPercent: 20, resetsAt: 90_000 }])
@@ -150,7 +150,7 @@ describe('usage snapshots', () => {
   })
 
   it('reads a signed-out account at once when its sign-in file changes', async () => {
-    profiles = { codex: { harness: 'codex', account: 'codex', model: 'gpt', env: { HOME: home } } }
+    routes = { codex: { harness: 'codex', account: 'codex', model: 'gpt', env: { HOME: home } } }
     await mkdir(join(home, '.codex'))
     const signIn = join(home, '.codex', 'auth.json')
     await writeFile(signIn, '')
@@ -198,7 +198,7 @@ describe('usage snapshots', () => {
     expect(reader).toHaveBeenCalledTimes(2)
   })
 
-  it('reads an install that has no launch profile in that install\'s environment', async () => {
+  it('reads an install that has no route in that install\'s environment', async () => {
     await mkdir(join(home, '.codex-account2'))
     await writeFile(join(home, '.codex-account2', 'auth.json'), '')
     await mkdir(join(home, '.claude-scratch'))
@@ -208,7 +208,7 @@ describe('usage snapshots', () => {
     expect(reader.mock.lastCall?.[0]).toMatchObject({
       harness: 'codex', env: { HOME: home, CODEX_HOME: join(home, '.codex-account2') },
     })
-    expect(snapshot.accounts).toMatchObject([{ harness: 'codex', profiles: [] }])
+    expect(snapshot.accounts).toMatchObject([{ harness: 'codex' }])
   })
 
   it('reports each window fresh under two collection intervals and stale after', async () => {
@@ -216,10 +216,10 @@ describe('usage snapshots', () => {
       { ...row, state: 'available', resetsAt: 90_000, observedAt: 1000 },
       { ...row, windowKind: 'five_hour', state: 'available', resetsAt: 90_000, observedAt: 1500 },
     ])
-    const { snapshot } = await collectUsageSnapshot(deps, { profiles: {}, now: () => 1600 })
+    const { snapshot } = await collectUsageSnapshot(deps, { routes: {}, now: () => 1600 })
     expect(snapshot.accounts).toEqual([])
     const view = await collectUsageSnapshot(deps, {
-      profiles, now: () => 1600, readerState: new Map(), runtimeDir: join(home, 'runtime'),
+      routes, now: () => 1600, readerState: new Map(), runtimeDir: join(home, 'runtime'),
       signal: AbortSignal.abort(),
     })
     expect(view.snapshot.accounts[0]?.windows.map((window) => [window.windowKind, window.status]))
@@ -234,10 +234,10 @@ describe('usage snapshots', () => {
       complete = resolve
       started()
     }))
-    const first = collectUsageSnapshot(deps, { profiles, now: () => 1000 })
+    const first = collectUsageSnapshot(deps, { routes, now: () => 1000 })
     await ready
     try {
-      const second = await collectUsageSnapshot(deps, { profiles, now: () => 1000 })
+      const second = await collectUsageSnapshot(deps, { routes, now: () => 1000 })
       expect(second.snapshot.accounts[0]?.collectorHealth).toBe('paused')
       expect(reader).toHaveBeenCalledOnce()
     } finally {

@@ -35,7 +35,12 @@ import {
 } from './credentials.js'
 import type { HookHarness } from './hook-normalize.js'
 import { HARNESS_ADAPTERS } from '../harnesses/adapters.js'
-import { readProfilesConfig } from '../daemon/profiles.js'
+import {
+  ACCOUNT_CONFIG_VARIABLES,
+  expandConfigLocation,
+  installRouteOf,
+  readAccountsConfig,
+} from '../daemon/accounts.js'
 import { rootSandboxFailure } from '../daemon/root-sandbox.js'
 import { probeMcpLoading } from './mcp-loading.js'
 import { findMcpRepoRoot, mcpDotEnvMismatches } from './mcp-connection.js'
@@ -229,15 +234,43 @@ export async function runDoctor(
         detail: formatBuildProvenance(currency),
       })
   }
-  const profilesConfig = await readProfilesConfig(env).catch(() => null)
-  for (const [name, profile] of Object.entries(
-    profilesConfig?.profiles ?? {}
+  const accountsConfig = await readAccountsConfig(env.homeDir).catch(() => null)
+  for (const [id, instance] of Object.entries(
+    accountsConfig?.instances ?? {}
   )) {
-    if (profile.runtime === 't3') continue
-    const problem = rootSandboxFailure(profile, name, options?.isRoot)
+    const variable = ACCOUNT_CONFIG_VARIABLES[instance.harness]
+    const configDir =
+      instance.configDir ??
+      (variable ? instance.env?.[variable] : undefined) ??
+      null
+    if (configDir) {
+      const expanded = expandConfigLocation(configDir, env.homeDir)
+      const exists = await stat(expanded).then(
+        () => true,
+        () => false
+      )
+      checks.push({
+        name: `install ${id}`,
+        ok: true,
+        ...(exists ? {} : { warning: true }),
+        detail: `${instance.harness} account ${instance.accountKey}, config dir ${configDir}${exists ? '' : ' (missing)'}`,
+      })
+    } else {
+      checks.push({
+        name: `install ${id}`,
+        ok: true,
+        detail: `${instance.harness} account ${instance.accountKey}, config dir default`,
+      })
+    }
+    if (instance.runtime === 't3') continue
+    const problem = rootSandboxFailure(
+      installRouteOf(instance),
+      id,
+      options?.isRoot
+    )
     if (problem)
       checks.push({
-        name: `profile ${name} root sandbox`,
+        name: `install ${id} root sandbox`,
         ok: false,
         detail: problem,
       })

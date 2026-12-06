@@ -31,7 +31,6 @@ export function resolveExecutionAttribution(
       Pick<
         Execution,
         | 'gatewayProviderKey'
-        | 'rawProfile'
         | 'reasoningEffort'
         | 'rawReasoningEffort'
         | 'modelName'
@@ -121,7 +120,7 @@ export function resolveExecutionAttribution(
     },
     route: {
       key: execution.routeKey,
-      name: route?.name ?? execution.routeKey ?? execution.rawProfile ?? null,
+      name: route?.name ?? execution.routeKey ?? null,
       gatewayProviderKey:
         execution.gatewayProviderKey ?? route?.gatewayProviderKey ?? null,
     },

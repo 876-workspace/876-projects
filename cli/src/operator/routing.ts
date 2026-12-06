@@ -12,16 +12,54 @@ import {
 } from './shared.js'
 
 export const ROUTING_USAGE = [
-  '       eight76 routing show [--json]                  Show the organization harness order and resolved models',
-  '       eight76 routing set --yes [--harness-order <h,h…>] [--models-by-harness <harness=model>…] [--profiles-by-role <role=p,p…>…] [--json]   Replace the routing policy',
+  '       eight76 routing show [--json]                  Show the organization harness order, role routes and resolved models',
+  '       eight76 routing set --yes [--harness-order <h,h…>] [--models-by-harness <harness=model>…] [--route <role>=<model>[:<effort>][@<harness>]…] [--json]   Replace the routing policy',
 ]
 
 const SET_OPTIONS = {
   'harness-order': { type: 'string', multiple: true },
   'models-by-harness': { type: 'string', multiple: true },
-  'profiles-by-role': { type: 'string', multiple: true },
+  route: { type: 'string', multiple: true },
   yes: { type: 'boolean' },
 } as const
+
+export type ParsedRoleRoute = {
+  model: string
+  effort?: string
+  harness?: string
+}
+
+export function parseRouteValue(spec: string): ParsedRoleRoute {
+  let rest = spec.trim()
+  let harness: string | undefined
+  const atIndex = rest.lastIndexOf('@')
+  if (atIndex >= 0) {
+    harness = rest.slice(atIndex + 1).trim()
+    if (!harness) {
+      throw new OperatorUsageError('--route harness must not be empty')
+    }
+    rest = rest.slice(0, atIndex).trim()
+  }
+  let effort: string | undefined
+  const colonIndex = rest.lastIndexOf(':')
+  if (colonIndex >= 0) {
+    effort = rest.slice(colonIndex + 1).trim()
+    if (!effort) {
+      throw new OperatorUsageError('--route effort must not be empty')
+    }
+    rest = rest.slice(0, colonIndex).trim()
+  }
+  if (!rest) {
+    throw new OperatorUsageError(
+      '--route must be <role>=<model>[:<effort>][@<harness>]'
+    )
+  }
+  return {
+    model: rest,
+    ...(effort ? { effort } : {}),
+    ...(harness ? { harness } : {}),
+  }
+}
 
 export async function commandRouting(
   args: string[],
@@ -36,8 +74,12 @@ export async function commandRouting(
       )
       if (!result) return 1
       const policy = result.policy
+      const routesByRole = policy.routesByRole ?? {}
       emit(context.out, parsed, result, [
         `harness order: ${policy.harnessOrder.join(', ') || '(none)'}`,
+        ...(Object.keys(routesByRole).length > 0
+          ? [`routes by role: ${JSON.stringify(routesByRole)}`]
+          : []),
         ...Object.entries(result.resolvedModels).map(
           ([harness, model]) => `${harness}: ${model}`
         ),
@@ -74,22 +116,17 @@ export async function commandRouting(
 }
 
 function routingPolicyFrom(parsed: ParsedOptions) {
-  const profilesByRole: Record<string, string[]> = {}
-  for (const [role, list] of pairs(
-    'profiles-by-role',
-    listOption(parsed, 'profiles-by-role')
-  )) {
-    profilesByRole[role] = splitList([list])
-  }
-  if (Object.values(profilesByRole).some((names) => names.length === 0)) {
-    throw new OperatorUsageError('--profiles-by-role needs profile names')
+  const routesByRole: Record<string, ParsedRoleRoute[]> = {}
+  for (const [role, spec] of pairs('route', listOption(parsed, 'route'))) {
+    const route = parseRouteValue(spec)
+    ;(routesByRole[role] ??= []).push(route)
   }
   return {
     harnessOrder: splitList(listOption(parsed, 'harness-order')),
     modelsByHarness: Object.fromEntries(
       pairs('models-by-harness', listOption(parsed, 'models-by-harness'))
     ),
-    ...(Object.keys(profilesByRole).length > 0 ? { profilesByRole } : {}),
+    ...(Object.keys(routesByRole).length > 0 ? { routesByRole } : {}),
   }
 }
 
@@ -98,8 +135,8 @@ function describe(parsed: ParsedOptions): string[] {
   return [
     `harness order: ${policy.harnessOrder.join(', ') || '(empty)'}`,
     `models by harness: ${JSON.stringify(policy.modelsByHarness)}`,
-    ...(policy.profilesByRole
-      ? [`profiles by role: ${JSON.stringify(policy.profilesByRole)}`]
+    ...(policy.routesByRole
+      ? [`routes by role: ${JSON.stringify(policy.routesByRole)}`]
       : []),
     'This replaces the whole policy.',
   ]

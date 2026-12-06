@@ -6072,7 +6072,6 @@ export const executionSchema = z.object({
   harnessKey: z.string().nullable(),
   harnessVersion: z.string().nullable(),
   routeKey: z.string().nullable(),
-  rawProfile: z.string().nullable(),
   modelKey: z.string().nullable(),
   rawModelIdentifier: z.string().nullable(),
   reasoningEffort: reasoningEffortSchema.nullable(),
@@ -6242,7 +6241,6 @@ export type CreateExecutionInput = {
   harnessVersion?: string | null
   controllerHarnessKey?: string | null
   routeKey?: string | null
-  rawProfile?: string | null
   modelKey?: string | null
   rawModelIdentifier?: string | null
   reasoningEffort?: z.infer<typeof canonicalReasoningEffortSchema> | null
@@ -6259,7 +6257,6 @@ export type UpdateExecutionInput = {
   harnessVersion?: string | null
   controllerHarnessKey?: string | null
   routeKey?: string | null
-  rawProfile?: string | null
   rawModelIdentifier?: string | null
   rawReasoningEffort?: string | null
   runtime?: CreateExecutionInput['runtime']

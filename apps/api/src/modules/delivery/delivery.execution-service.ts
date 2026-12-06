@@ -696,7 +696,6 @@ export async function createExecution(
       harnessVersion: attribution.harnessVersion,
       controllerHarnessKey: attribution.controllerHarnessKey,
       routeKey: attribution.routeKey,
-      rawProfile: attribution.rawProfile,
       modelKey: attribution.modelKey,
       modelProviderKey: attribution.modelProviderKey,
       gatewayProviderKey: attribution.gatewayProviderKey,
@@ -965,7 +964,6 @@ export async function updateExecution(
             modelKey: reattribution.modelKey,
             rawModelIdentifier: reattribution.rawModelIdentifier,
             routeKey: reattribution.routeKey,
-            rawProfile: reattribution.rawProfile,
             reasoningEffort: reattribution.reasoningEffort,
             rawReasoningEffort: reattribution.rawReasoningEffort,
             reasoningCanonical: reattribution.reasoningCanonical,
@@ -1945,7 +1943,6 @@ export async function joinBriefAttempt(
       harnessVersion:
         body.identity?.harnessVersion ?? caller?.harnessVersion ?? null,
       routeKey: caller?.routeKey ?? null,
-      rawProfile: caller?.rawProfile ?? null,
       modelKey: caller?.modelKey ?? null,
       rawModelIdentifier:
         body.identity?.model ?? caller?.rawModelIdentifier ?? null,

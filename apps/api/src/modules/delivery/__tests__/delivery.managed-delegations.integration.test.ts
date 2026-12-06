@@ -124,7 +124,6 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           task,
           role: 'implementer',
           target: {
-            profile: 'high-quality',
             harness: 'codex',
             model: 'gpt-5.4',
             effort: 'high',

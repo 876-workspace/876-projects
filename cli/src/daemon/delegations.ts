@@ -76,18 +76,18 @@ import {
   type PreflightResult,
   type RunPreflightOptions,
 } from './preflight.js'
-import { headlessProfileEnv } from './root-sandbox.js'
+import { headlessInstallEnv } from './root-sandbox.js'
+import { isRouteSuspended } from './route-suspension.js'
 import {
-  isRouteSuspended,
-  ProfileResolutionError,
-  type LaunchProfileEntry,
-  type TargetSpec,
-} from './profiles.js'
-import { resolveLaunchWithSdk } from './launch-target.js'
+  LaunchTargetError,
+  resolveLaunchWithSdk,
+  type InstallRoute,
+  type LaunchTarget,
+} from './launch-target.js'
 import { parseQuotaReset } from './quota.js'
 import { parseHarnessEnd } from './quota-parsers.js'
 import { createBucketMap, readBucketOverrides } from './buckets.js'
-import { resolveProfileAccount } from './accounts.js'
+import { resolveRouteAccount } from './accounts.js'
 import {
   createUsageDependencies,
   type UsageCandidate,
@@ -190,7 +190,7 @@ export type WorkerPreambleParams = {
   > & { bodyMarkdown?: string | null }
   cwd: string
   continuationNote?: string | null
-  /** Include full Brief text inline when the worker profile lacks 876 MCP tools. */
+  /** Include full Brief text inline when the worker route lacks 876 MCP tools. */
   includeBriefBody?: boolean
 }
 
@@ -250,8 +250,8 @@ export function buildWorkerPreamble({
     ...(briefBody
       ? [
           '',
-          // TODO(guidance): framing line introducing inline Brief body when 876 MCP tools are missing from the profile (PROJ-160).
-          'Full Brief (included because 876 MCP tools are not configured for this profile):',
+          // TODO(guidance): framing line introducing inline Brief body when 876 MCP tools are missing from the route (PROJ-160).
+          'Full Brief (included because 876 MCP tools are not configured for this route):',
           briefBody,
         ]
       : []),
@@ -259,8 +259,8 @@ export function buildWorkerPreamble({
 }
 
 type ActiveDelegation = {
-  profileName: string
-  profile: LaunchProfileEntry
+  routeName: string
+  route: InstallRoute
   cwd: string
   hasExplicitTarget: boolean
   tokenId: string
@@ -445,7 +445,7 @@ function matchesAttempt(
   routes: AgentRouteHealth[],
   usage: UsageStepDeps
 ): boolean {
-  const { harness, model } = candidate.profile
+  const { harness, model } = candidate.route
   return isRouteSuspended(
     harness,
     candidate.accountRef,
@@ -471,7 +471,7 @@ const endReasonFor = (code: PreflightCode | undefined): AgentEndReason =>
       : 'crashed'
 
 /**
- * Starts a queued delegation Execution: resolves the launch profile, runs
+ * Starts a queued delegation Execution: resolves the launch route, runs
  * preflight, issues the delegation token, configures live capture,
  * builds the command with the worker preamble and launches it through the
  * daemon engine. Failures before launch are recorded as `startup_failed`.
@@ -523,7 +523,7 @@ export async function startDelegation(
         quotaResetAt: null,
         endNotice: formatEndNotice({
           classification,
-          account: result.profile ?? execution.harnessKey ?? 'unknown',
+          account: result.route ?? execution.harnessKey ?? 'unknown',
           bucket: 'unknown',
           run: execution.runId,
           machine: (await machineConfig(options.homeDir)).label,
@@ -586,8 +586,7 @@ export async function startDelegation(
     )
   const brief = briefResult.data
 
-  const target: TargetSpec = {
-    profile: execution.rawProfile ?? undefined,
+  const target: LaunchTarget = {
     harness: execution.harnessKey
       ? (launchHarnessId(execution.harnessKey) ?? execution.harnessKey)
       : undefined,
@@ -595,9 +594,7 @@ export async function startDelegation(
     model: execution.rawModelIdentifier ?? undefined,
     effort: execution.rawReasoningEffort ?? undefined,
   }
-  const hasExplicitTarget = Boolean(
-    target.profile || target.harness || target.model
-  )
+  const hasExplicitTarget = Boolean(target.harness || target.model)
   const routing = await projects.agentConfiguration.routing(organizationId)
   const { rules, goal, allowedFeatures, projectId } =
     await fetchDelegationPreferences(
@@ -620,7 +617,7 @@ export async function startDelegation(
       now,
     })
   } catch (error) {
-    if (!(error instanceof ProfileResolutionError)) throw error
+    if (!(error instanceof LaunchTargetError)) throw error
     return await failStartup(
       {
         ok: false,
@@ -632,7 +629,7 @@ export async function startDelegation(
     )
   }
   warnings.push(...resolved.warnings)
-  let { profileName, profile } = resolved
+  let { routeName, route } = resolved
   const fleet = await projects.delivery.fleet
     .retrieve(organizationId, { signal: AbortSignal.timeout(3000) })
     .catch(() => null)
@@ -654,7 +651,7 @@ export async function startDelegation(
       resolved.candidates.map(async (candidate) => ({
         ...candidate,
         accountRef: (
-          await resolveProfileAccount(host, candidate.profile, {
+          await resolveRouteAccount(host, candidate.route, {
             env: options.env,
           })
         ).accountRef,
@@ -667,13 +664,13 @@ export async function startDelegation(
   )
   let eligibleCandidates: UsageCandidate[] = candidates
   const preflightOptions: RunPreflightOptions = {
-    profile,
-    profileName,
+    route,
+    routeName,
     cwd,
     env: host,
     headless: true,
     skipWorkspaceInstallCheck: Boolean(
-      options.worktree || profile.workspaceStrategy === 'worktree'
+      options.worktree || route.workspaceStrategy === 'worktree'
     ),
     machineLabel: (await machineConfig(options.homeDir)).label,
     // The project's execution rules decide which routes may work on this Brief
@@ -687,8 +684,8 @@ export async function startDelegation(
           {
             candidates: candidates.map((candidate) => ({
               key: candidate.name,
-              harness: candidate.profile.harness,
-              model: candidate.profile.model,
+              harness: candidate.route.harness,
+              model: candidate.route.model,
               accountRef: candidate.accountRef ?? null,
             })),
           }
@@ -725,7 +722,7 @@ export async function startDelegation(
       {
         ok: false,
         executionId,
-        profile: profileName,
+        route: routeName,
         code: preflight.code,
         error: preflight.message ?? 'Preflight failed.',
         details: preflight.details,
@@ -733,20 +730,20 @@ export async function startDelegation(
       endReasonFor(preflight.code)
     )
   if (preflight.chosen) {
-    profile = preflight.chosen.profile
-    profileName = preflight.chosen.name
+    route = preflight.chosen.route
+    routeName = preflight.chosen.name
   }
   const useIsolatedWorktree =
-    profile.runtime !== 't3' &&
-    Boolean(options.worktree || profile.workspaceStrategy === 'worktree')
+    route.runtime !== 't3' &&
+    Boolean(options.worktree || route.workspaceStrategy === 'worktree')
   if (
     preflightOptions.skipWorkspaceInstallCheck &&
     !useIsolatedWorktree &&
-    profile.runtime !== 't3'
+    route.runtime !== 't3'
   ) {
     const installCheck = await runPreflight({
-      profile,
-      profileName,
+      route,
+      routeName,
       cwd,
       env: host,
       skipMcp: true,
@@ -764,7 +761,7 @@ export async function startDelegation(
           {
             ok: false,
             executionId,
-            profile: profileName,
+            route: routeName,
             code: installCheck.code,
             error: installCheck.message ?? 'Preflight failed.',
             details: installCheck.details,
@@ -791,7 +788,7 @@ export async function startDelegation(
         {
           ok: false,
           executionId,
-          profile: profileName,
+          route: routeName,
           code: 'workspace-not-installed',
           error: error instanceof Error ? error.message : String(error),
         },
@@ -800,7 +797,7 @@ export async function startDelegation(
     }
   }
   if (preflight.warning) warnings.push(preflight.warning)
-  if (goal === 'ask' && profile.harness === 'codex') {
+  if (goal === 'ask' && route.harness === 'codex') {
     warnings.push(
       'Codex goal not requested: the codex:goals setting is "ask"; confirm with the user and retry with continuationNote "create a Codex goal".'
     )
@@ -814,14 +811,14 @@ export async function startDelegation(
     return guarded.text
   }
 
-  if (profile.runtime === 't3') {
+  if (route.runtime === 't3') {
     if (after.length)
       return await failStartup(
         {
           ok: false,
           executionId,
           error:
-            'A local process profile is required to queue a delegation with --after.',
+            'A local process route is required to queue a delegation with --after.',
         },
         'crashed'
       )
@@ -840,7 +837,7 @@ export async function startDelegation(
       brief,
       cwd,
       continuationNote: execution.continuationNote,
-      harness: profile.harness,
+      harness: route.harness,
       goal,
     }).split('\n')
     // The brief id goes right after the identity sentence, wherever a goal line puts it.
@@ -856,13 +853,13 @@ export async function startDelegation(
       projects,
       ...(launch ? { launch } : {}),
       homeDir: options.homeDir,
-      environmentUrl: profile.environmentUrl!,
+      environmentUrl: route.environmentUrl!,
       prompt,
       ...(machineId ? { machineId } : {}),
-      harness: profile.harness,
-      providerInstanceId: profile.providerInstanceId,
-      model: profile.model === 'default' ? undefined : profile.model,
-      workspaceStrategy: profile.workspaceStrategy,
+      harness: route.harness,
+      providerInstanceId: route.providerInstanceId,
+      model: route.model === 'default' ? undefined : route.model,
+      workspaceStrategy: route.workspaceStrategy,
       parentExecutionId: execution.parentExecutionId,
       now: options.now ? () => options.now!() * 1000 : undefined,
       log: options.log,
@@ -872,7 +869,7 @@ export async function startDelegation(
         {
           ok: false,
           executionId,
-          profile: profileName,
+          route: routeName,
           ...(started.code ? { code: started.code } : {}),
           error: started.error,
         },
@@ -881,8 +878,8 @@ export async function startDelegation(
     return {
       ok: true,
       executionId,
-      profile: profileName,
-      ...effectiveRoute(profile),
+      route: routeName,
+      ...effectiveRoute(route),
       state: 'running',
       warnings,
       ...(preflight.chose ? { chose: preflight.chose } : {}),
@@ -896,7 +893,7 @@ export async function startDelegation(
     }
   }
 
-  const maxRuntimeMs = options.maxRuntimeMs ?? profile.maxRuntimeMs
+  const maxRuntimeMs = options.maxRuntimeMs ?? route.maxRuntimeMs
   const ttlSeconds = maxRuntimeMs
     ? Math.min(86400, Math.max(60, Math.ceil(maxRuntimeMs / 1000)))
     : DEFAULT_TTL_SECONDS
@@ -911,7 +908,7 @@ export async function startDelegation(
       {
         ok: false,
         executionId,
-        profile: profileName,
+        route: routeName,
         error: `delegation token issuance failed: ${issued.error}`,
       },
       'crashed'
@@ -928,16 +925,16 @@ export async function startDelegation(
       )
     : async () => {}
 
-  const access = headlessAccessFor(profile.harness)
-  const accessWarning = headlessAccessWarning(profile.harness)
+  const access = headlessAccessFor(route.harness)
+  const accessWarning = headlessAccessWarning(route.harness)
   if (accessWarning) warnings.push(accessWarning)
 
   const spec: DelegationSpec = {
     taskId: execution.taskId ?? executionId,
     briefId: brief.id,
-    harness: profile.harness,
-    model: target.model ?? profile.model,
-    effort: target.effort ?? profile.effort,
+    harness: route.harness,
+    model: target.model ?? route.model,
+    effort: target.effort ?? route.effort,
     role: execution.role ?? undefined,
     access,
     cwd,
@@ -949,20 +946,20 @@ export async function startDelegation(
       cwd,
       continuationNote: execution.continuationNote,
       includeBriefBody: Boolean(preflight.mcpToolsMissing),
-      harness: profile.harness,
+      harness: route.harness,
       goal,
     })
   )
   const launchProfile: HarnessLaunchProfile =
-    HARNESS_LAUNCH_PROFILES[profile.harness]
+    HARNESS_LAUNCH_PROFILES[route.harness]
   const nativeSessionId =
     launchProfile.tap.mode === 'stream' && launchProfile.tap.sessionIdFlag
       ? randomUUID()
       : undefined
   const command = buildDelegatedHarnessCommand(spec, prompt, {
     nativeSessionId,
-    args: profile.args,
-    claudeConfigDir: profile.env?.CLAUDE_CONFIG_DIR,
+    args: route.args,
+    claudeConfigDir: route.env?.CLAUDE_CONFIG_DIR,
   })
   const liveCapture = await resolveLiveCaptureLevel(
     projects,
@@ -974,7 +971,7 @@ export async function startDelegation(
   const apiBaseUrl =
     api.baseUrl ?? options.env?.PROJECTS_API_URL ?? process.env.PROJECTS_API_URL
   const hasCustomHome = Boolean(
-    profile.env?.HOME && resolve(profile.env.HOME) !== resolve(options.homeDir)
+    route.env?.HOME && resolve(route.env.HOME) !== resolve(options.homeDir)
   )
   const injection: Record<string, string> = {
     PROJECTS_EXECUTION_ID: executionId,
@@ -986,7 +983,7 @@ export async function startDelegation(
     ...(execution.assignedIssueId
       ? { PROJECTS_ISSUE_ID: execution.assignedIssueId }
       : {}),
-    ...(hasCustomHome && !profile.env?.PROJECTS_DAEMON_DIR
+    ...(hasCustomHome && !route.env?.PROJECTS_DAEMON_DIR
       ? { PROJECTS_DAEMON_DIR: daemonPaths(options.homeDir, options.env).dir }
       : {}),
     INIT_CWD: cwd,
@@ -994,11 +991,11 @@ export async function startDelegation(
   const childEnv = buildChildEnv(
     nonInteractiveGitEnv(options.env ?? process.env),
     injection,
-    headlessProfileEnv(profile)
+    headlessInstallEnv(route)
   )
   const activeEntry: ActiveDelegation = {
-    profileName,
-    profile,
+    routeName,
+    route,
     cwd,
     hasExplicitTarget,
     tokenId: token.id,
@@ -1016,7 +1013,7 @@ export async function startDelegation(
       {
         ok: false,
         executionId,
-        profile: profileName,
+        route: routeName,
         error: childEnv.error,
       },
       'crashed'
@@ -1033,9 +1030,9 @@ export async function startDelegation(
         {
           ok: false,
           executionId,
-          profile: profileName,
+          route: routeName,
           code: 'harness-unavailable',
-          error: `Harness binary not found for ${profile.harness}: ${launchProfile.binaries.join(', ')}`,
+          error: `Harness binary not found for ${route.harness}: ${launchProfile.binaries.join(', ')}`,
         },
         'crashed'
       )
@@ -1046,7 +1043,7 @@ export async function startDelegation(
   const launchTap: LaunchTapParams | undefined =
     launchProfile.tap.mode === 'stream'
       ? {
-          harness: profile.harness,
+          harness: route.harness,
           harnessVersion: preflight.harnessVersion ?? null,
           organizationId,
           projectId,
@@ -1111,15 +1108,15 @@ export async function startDelegation(
       }
     : undefined
 
-  const resolvedAccount = await resolveProfileAccount(
+  const resolvedAccount = await resolveRouteAccount(
     hostEnvironment(options),
-    profile,
+    route,
     { env: options.env }
   )
 
   const launchRuntime: LaunchTapRuntime = {
     ...(tapRuntime ?? {}),
-    profileEnv: headlessProfileEnv(profile),
+    installEnv: headlessInstallEnv(route),
     harnessVersion: preflight.harnessVersion ?? null,
   }
 
@@ -1137,23 +1134,23 @@ export async function startDelegation(
         maxRuntimeMs,
         ...(after.length ? { after } : {}),
         join: snapshot?.join === true,
-        minMemoryMb: profile.minMemoryMb,
-        profile: profileName,
-        harness: profile.harness,
-        model: profile.model,
+        minMemoryMb: route.minMemoryMb,
+        route: routeName,
+        harness: route.harness,
+        model: route.model,
         usageAccount: resolvedAccount.label,
         accountRef: resolvedAccount.accountRef,
         account:
           accountInstance(
-            profile.harness,
-            { ...process.env, ...(options.env ?? {}), ...(profile.env ?? {}) },
+            route.harness,
+            { ...process.env, ...(options.env ?? {}), ...(route.env ?? {}) },
             options.homeDir
           ) ?? undefined,
         ...(options.reportPath
           ? { reportPath: resolve(cwd, options.reportPath) }
           : {}),
         goalRequested:
-          goalObjective({ brief, harness: profile.harness, goal }) !== null,
+          goalObjective({ brief, harness: route.harness, goal }) !== null,
         ...(launchTap ? { tap: launchTap } : {}),
       },
       launchRuntime
@@ -1165,8 +1162,8 @@ export async function startDelegation(
   return {
     ok: true,
     executionId,
-    profile: profileName,
-    ...effectiveRoute(profile),
+    route: routeName,
+    ...effectiveRoute(route),
     state: launched.state,
     warnings: [...warnings, ...launched.warnings],
     ...(createdWorktree ? { cwd } : {}),
@@ -1177,15 +1174,15 @@ export async function startDelegation(
 }
 
 /** The harness, model and effort a launch runs with, for its summary. */
-function effectiveRoute(profile: LaunchProfileEntry): {
+function effectiveRoute(route: InstallRoute): {
   harness: string
   model: string
   effort?: string
 } {
   return {
-    harness: profile.harness,
-    model: profile.model,
-    ...(profile.effort ? { effort: profile.effort } : {}),
+    harness: route.harness,
+    model: route.model,
+    ...(route.effort ? { effort: route.effort } : {}),
   }
 }
 
@@ -1248,16 +1245,16 @@ export async function handleDelegationExit(
     return false
 
   const reason = endReason === 'usage-limit' ? 'quota' : 'auth'
-  const { profileName, profile } = delegation
+  const { routeName, route } = delegation
   const observedAt = options.now?.() ?? nowSeconds()
   // Share one in-flight recording promise per delegation so live startup polling
   // and exit finalization never double-upsert the route suspension, and retry
   // waits for the suspension write to land before starting the next attempt.
   if (!delegation.routeRecording) {
     const recording = (async (): Promise<AgentRouteHealth> => {
-      const resolvedAccount = await resolveProfileAccount(
+      const resolvedAccount = await resolveRouteAccount(
         delegation.usage.host,
-        profile,
+        route,
         { env: delegation.options.env }
       )
       const accountLabel = resolvedAccount.label
@@ -1267,9 +1264,9 @@ export async function handleDelegationExit(
         signal: null,
         tail: options.outputTail,
         launch: {
-          harness: profile.harness,
+          harness: route.harness,
           account: accountLabel,
-          model: profile.model,
+          model: route.model,
         },
         now: observedAt,
         buckets: delegation.usage.buckets,
@@ -1279,21 +1276,21 @@ export async function handleDelegationExit(
         (
           delegation.usage.buckets ??
           createBucketMap(readBucketOverrides(options.homeDir))
-        ).bucketOf(profile.harness, profile.model)
+        ).bucketOf(route.harness, route.model)
       const resetAt =
         parsed.resetsAt ??
         classification.quota?.resetAt ??
         parseQuotaReset(options.outputTail, observedAt)
-      const route = buildRouteHealthScopeKey({
-        harnessKey: profile.harness,
+      const scopeKey = buildRouteHealthScopeKey({
+        harnessKey: route.harness,
         accountRef,
         model: null,
         bucket: reason === 'quota' ? bucket : null,
       })
       const record: AgentRouteHealth = {
-        id: `local:${route}`,
-        scopeKey: route,
-        harnessKey: profile.harness,
+        id: `local:${scopeKey}`,
+        scopeKey,
+        harnessKey: route.harness,
         accountRef,
         model: null,
         bucket: reason === 'quota' ? bucket : null,
@@ -1310,7 +1307,7 @@ export async function handleDelegationExit(
       }
       await delegation.usage.ledger.recordRoute(record)
       options.engine.recordRouteEvent({
-        scopeKey: route,
+        scopeKey,
         status: 'suspended',
         reason,
         resetAt: reason === 'auth' ? null : resetAt,
@@ -1318,14 +1315,14 @@ export async function handleDelegationExit(
       if (reason === 'quota') {
         await delegation.usage.ledger.record([
           {
-            harnessKey: profile.harness,
+            harnessKey: route.harness,
             accountRef,
             bucket,
             windowKind: parsed.windowKind ?? 'unknown',
             windowMinutes: parsed.windowInferred
               ? null
               : (delegation.usage.buckets
-                  ?.windowsOf(profile.harness, bucket)
+                  ?.windowsOf(route.harness, bucket)
                   .find((w) => w.kind === parsed.windowKind)?.minutes ?? null),
             scopeModel: null,
             state: 'exhausted',
@@ -1400,7 +1397,7 @@ export async function handleDelegationExit(
       parentExecutionId,
       briefId,
       ...(delegationRole.success ? { role: delegationRole.data } : {}),
-      continuationNote: `${FALLBACK_NOTE_PREFIX} ${reason} on ${profileName}. Continue in ${delegation.cwd}; read the recovery report for ${executionId} before resuming.`,
+      continuationNote: `${FALLBACK_NOTE_PREFIX} ${reason} on ${routeName}. Continue in ${delegation.cwd}; read the recovery report for ${executionId} before resuming.`,
     }
   )
   if (created.error) throw new Error(created.error.message)

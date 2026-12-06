@@ -57,7 +57,7 @@ export type Entry = {
     after: string[]
     join?: boolean
     minMemoryMb: number
-    profile: string | null
+    route: string | null
     harness: string | null
     model: string | null
     account: string | null
@@ -65,7 +65,7 @@ export type Entry = {
     usageAccount?: string | null
     accountRef?: string | null
     /** Non-secret account config directory env vars (HOME, CODEX_HOME, CLAUDE_CONFIG_DIR). */
-    profileEnv?: Record<string, string>
+    installEnv?: Record<string, string>
     /** Verified harness CLI version at launch, when known. */
     harnessVersion?: string | null
     /** Absolute path of the report file the worker writes, if the launch named one. */

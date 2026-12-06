@@ -38,7 +38,7 @@ describe('organization agent routing', () => {
       policy: {
         harnessOrder: ['codex'],
         modelsByHarness: { codex: 'preferred-model' },
-        profilesByRole: {},
+        routesByRole: {},
       },
       resolvedModels: { codex: 'native-model' },
     })
@@ -78,18 +78,24 @@ describe('organization agent routing', () => {
         await updateRouting('org', {
           harnessOrder: ['codex'],
           modelsByHarness: { codex: 'preferred-model' },
-          profilesByRole: {
-            implementer: ['agy-sonnet', 'agy-argon'],
-            researcher: ['agy-flash'],
+          routesByRole: {
+            implementer: [
+              { model: 'gpt-6.2-sol', effort: 'medium', harness: 'codex' },
+              { model: 'gemini-4-neon', effort: 'high' },
+            ],
+            researcher: [{ model: 'gemini-4-hydrogen' }],
           },
         })
       ).data
     ).toEqual({
       harnessOrder: ['codex'],
       modelsByHarness: { codex: 'preferred-model' },
-      profilesByRole: {
-        implementer: ['agy-sonnet', 'agy-argon'],
-        researcher: ['agy-flash'],
+      routesByRole: {
+        implementer: [
+          { model: 'gpt-6.2-sol', effort: 'medium', harness: 'codex' },
+          { model: 'gemini-4-neon', effort: 'high' },
+        ],
+        researcher: [{ model: 'gemini-4-hydrogen' }],
       },
     })
     expect(
@@ -97,10 +103,30 @@ describe('organization agent routing', () => {
         await updateRouting('org', {
           harnessOrder: ['codex'],
           modelsByHarness: {},
-          profilesByRole: {
-            implementer: Array.from({ length: 21 }, (_, idx) => `p_${idx}`),
+          routesByRole: {
+            implementer: Array.from({ length: 21 }, (_, idx) => ({
+              model: `m_${idx}`,
+            })),
           },
         })
+      ).error?.code
+    ).toBe('projects/invalid-request')
+    expect(
+      (
+        await updateRouting('org', {
+          harnessOrder: [],
+          modelsByHarness: {},
+          routesByRole: { implementer: [{ model: 'm', harness: 'unknown' }] },
+        })
+      ).error?.code
+    ).toBe('projects/invalid-request')
+    expect(
+      (
+        await updateRouting('org', {
+          harnessOrder: [],
+          modelsByHarness: {},
+          profilesByRole: { implementer: ['codex-sol'] },
+        } as never)
       ).error?.code
     ).toBe('projects/invalid-request')
   })

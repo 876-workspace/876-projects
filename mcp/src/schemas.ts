@@ -3194,7 +3194,6 @@ export const executionCreateSchema = z
       'Control surface driving the execution harness, such as t3-code.'
     ),
     routeKey: deliveryHarnessField('Catalog route key, such as openrouter.'),
-    rawProfile: deliveryHarnessField('Harness profile string, such as muse.'),
     modelKey: z
       .string()
       .trim()
@@ -3258,9 +3257,6 @@ export const executionUpdateSchema = z
     ),
     routeKey: deliveryHarnessField(
       'New catalog route key, or null to clear it.'
-    ),
-    rawProfile: deliveryHarnessField(
-      'New harness profile string, or null to clear it.'
     ),
     rawModelIdentifier: z
       .string()

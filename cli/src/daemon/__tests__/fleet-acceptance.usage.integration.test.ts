@@ -26,14 +26,14 @@ import type { DelegationApi } from '../delegations.js'
 import { runDaemon, type RunningDaemon } from '../index.js'
 import { formatEndNotice } from '../notices.js'
 import type { Delivery, QueuedOp } from '../outbox.js'
-import { writeProfilesConfig } from '../profiles.js'
+import { writeInstalls } from '../test-installs.js'
 import { runUsageStep, type UsageStepDeps } from '../usage-preflight.js'
 import {
   normalizeLedgerRow,
   UsageLedger,
   type LedgerRow,
 } from '../usage-ledger.js'
-import type { LaunchProfileEntry } from '../profiles.js'
+import type { InstallRoute } from '../launch-target.js'
 
 vi.setConfig({ testTimeout: 30_000 })
 
@@ -130,7 +130,7 @@ function fakeDelegationApi(executions: Record<string, unknown>[]) {
           },
         },
         delegations: {
-          list: async () => ok({ data: [] }),
+          list: async () => ok({ data: [...store.keys()].map((executionId) => ({ executionId, after: [] })) }),
           create: async (_o: string, body: Record<string, unknown>) => {
             created.push(body)
             return ok({ executionId: `exec_fallback_${created.length}` })
@@ -138,7 +138,7 @@ function fakeDelegationApi(executions: Record<string, unknown>[]) {
         },
       },
       agentConfiguration: {
-        routing: async () => ok({ policy: { profilesByRole: { implementer: ['fast', 'slow'] } } }),
+        routing: async () => ok({ policy: { routesByRole: { implementer: [{ model: 'gpt-5.4', harness: 'codex' }, { model: 'gpt-5.1', harness: 'codex' }] } } }),
       },
     },
     launch: {
@@ -217,7 +217,7 @@ async function until<T>(read: () => T | undefined | false, ms = 15_000) {
 
 describe('fleet acceptance: quota, usage preflight and buckets', () => {
   it('U1. a worker that hits its quota limit gets a quota notice with the reset within a minute and its route is suspended', async () => {
-    await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
+    await writeInstalls({ homeDir: home } as HostEnvironment, {
       profiles: { fast: { harness: 'codex', model: 'gpt-5.4', account: 'codex-a' } },
     })
     const bin = writeCodex(`echo "You've hit your usage limit. Resets in 4h" >&2\nexit 1`)
@@ -248,25 +248,25 @@ describe('fleet acceptance: quota, usage preflight and buckets', () => {
     expect(Math.abs((fake.upserts[0]!.resetAt as number) - fourHours)).toBeLessThan(120)
   })
 
-  it('U2. a quota exit within 90 s with no explicit target retries on the next candidate in the same Execution', async () => {
-    await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
+  it('U2. a quota exit within 90 s with no explicit target retries on the next install in the same Execution', async () => {
+    await writeInstalls({ homeDir: home } as HostEnvironment, {
       profiles: {
-        fast: { harness: 'codex', model: 'gpt-5.4', account: 'codex-a' },
-        slow: { harness: 'codex', model: 'gpt-5.1', account: 'codex-b' },
+        fast: { harness: 'codex', account: 'codex-a', env: { TEST_ACCOUNT: 'a' } },
+        slow: { harness: 'codex', account: 'codex-b', env: { TEST_ACCOUNT: 'b' } },
       },
     })
     const bin = writeCodex(
-      `case "$*" in *gpt-5.4*) echo "You've hit your usage limit. Resets in 20h48m" >&2; exit 1;; esac\necho finished`
+      `case "$TEST_ACCOUNT" in a) echo "You've hit your usage limit. Resets in 20h48m" >&2; exit 1;; esac\necho finished`
     )
     const fake = fakeDelegationApi([initial])
     const client = await startDaemon(fake, bin)
     const launchedAt = Date.now()
-    expect(await client.call('delegation.start', { executionId: 'exec_initial', cwd: repo })).toMatchObject({ ok: true, profile: 'fast' })
+    expect(await client.call('delegation.start', { executionId: 'exec_initial', cwd: repo })).toMatchObject({ ok: true, route: 'fast·gpt-5.4' })
     await until(() => updates('exited').length === 1)
     expect(Date.now() - launchedAt).toBeLessThan(90_000)
 
     // Both attempts ran on one Execution: first candidate, then the next one.
-    expect(updates('starting').map((op) => (op.body as { model: string }).model)).toEqual(['gpt-5.4', 'gpt-5.1'])
+    expect(updates('starting').map((op) => (op.body as { model: string }).model)).toEqual(['gpt-5.4', 'gpt-5.4'])
     expect(new Set(updates('starting').map((op) => op.executionId))).toEqual(new Set(['exec_initial']))
     expect(fake.created).toEqual([])
     // The first account's route is suspended once, and the parent hears of the
@@ -290,7 +290,7 @@ describe('fleet acceptance: quota, usage preflight and buckets', () => {
     expect(updates('exited')).toHaveLength(1)
     expect(updates('exited')[0]!.body).toMatchObject({ endClass: 'ok' })
     expect((updates('exited')[0]!.body as { endNotice: string }).endNotice).toContain(
-      'attempts: fast (codex-a) -> slow (codex-b)'
+      'attempts: fast·gpt-5.4 (codex-a) -> slow·gpt-5.4 (codex-b)'
     )
   })
 
@@ -334,7 +334,7 @@ describe('fleet acceptance: quota, usage preflight and buckets', () => {
 
     it('does the same when a real process prints it and the daemon ends it', async () => {
       vi.stubEnv('TZ', 'America/Jamaica')
-      await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
+      await writeInstalls({ homeDir: home } as HostEnvironment, {
         profiles: { fast: { harness: 'codex', model: 'gpt-5.4', account: 'codex-a' } },
       })
       const bin = writeCodex(`printf '%s\\n' ${JSON.stringify(tail)} >&2\nexit 1`)
@@ -369,7 +369,7 @@ describe('fleet acceptance: quota, usage preflight and buckets', () => {
       })
     const candidate = (account: string, model: string) => ({
       name: `${account}:${model}`,
-      profile: { harness: 'agy', account, model } as LaunchProfileEntry,
+      route: { harness: 'agy', account, model } as InstallRoute,
     })
     function stepDeps(ledger = new UsageLedger({ homeDir: home })): UsageStepDeps {
       return {
@@ -382,7 +382,7 @@ describe('fleet acceptance: quota, usage preflight and buckets', () => {
     }
 
     it('U4. an explicit exhausted account launches and records the actual provider refusal', async () => {
-      await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
+      await writeInstalls({ homeDir: home } as HostEnvironment, {
         profiles: { fast: { harness: 'codex', model: 'gpt-5.4', account: 'codex-a' } },
       })
       const tail = "Error: You've hit your usage limit. Try again in 4 hours."
@@ -395,7 +395,7 @@ describe('fleet acceptance: quota, usage preflight and buckets', () => {
       await ledger.record([recorded])
       const client = await startDaemon(fake, bin, { usage: stepDeps(ledger) })
       const result = await client.call('delegation.start', { executionId: 'exec_initial', cwd: repo })
-      expect(result).toMatchObject({ ok: true, profile: 'fast', warnings: [
+      expect(result).toMatchObject({ ok: true, route: 'fast·gpt-5.4', warnings: [
         expect.stringMatching(/codex-a \(codex\) was recorded exhausted at .+, launching anyway/),
       ] })
       await until(() => updates('exited').length === 1)

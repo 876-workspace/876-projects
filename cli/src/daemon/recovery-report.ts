@@ -94,13 +94,13 @@ export function causeText(input: RecoveryInput): string {
 function nextAction(input: RecoveryInput, hasChanges: boolean): string {
   const { classification } = input
   if (refusedAsRoot(input))
-    return `Claude Code refuses --dangerously-skip-permissions as root. Set "rootSandbox": true on the ${input.harness} profile in ~/.876/profiles.json (IS_SANDBOX=1 reaches the worker), then re-delegate the same Brief.`
+    return `Claude Code refuses --dangerously-skip-permissions as root. Set "rootSandbox": true on the ${input.harness} install in ~/.876/accounts.json (IS_SANDBOX=1 reaches the worker), then re-delegate the same Brief.`
   if (classification.modelError)
     return `Choose a model ${input.harness} supports (${classification.endDetail ?? 'model rejected by harness'}) and re-delegate the same Brief.`
   if (classification.endReason === 'usage-limit')
     return 'Wait until the quota resets for this route, or delegate the same Brief without a target to use the next healthy route.'
   if (classification.endReason === 'auth')
-    return `Log ${input.harness} in again for this profile, then re-delegate the same Brief.`
+    return `Log ${input.harness} in again for this route, then re-delegate the same Brief.`
   if (classification.endReason === 'no-work')
     return `The worker exited without reaching 876, changing files or filing a report. Read the output above to see why ${input.harness} did nothing, then re-delegate the same Brief.`
   if (classification.runtimeStatus === 'startup_failed')

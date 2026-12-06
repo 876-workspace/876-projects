@@ -26,7 +26,7 @@ const deps = (allowed: boolean): KeepAliveDeps => ({
       display: 'claude max',
       status: 'active',
       env: {},
-      profile: { harness: 'claude', model: 'haiku' } as never,
+      route: { harness: 'claude', model: 'haiku' } as never,
     },
   ],
   settings: async () =>

@@ -45,8 +45,7 @@ import {
 } from './taps/observer-retry.js'
 import { ObserverTokens } from './taps/observer-tokens.js'
 import { readAccountsConfig, syncAccountsToApi } from './accounts.js'
-import { importProfiles } from './import-profiles.js'
-import { getProfilesConfigPath } from './profiles.js'
+import { importProfiles, legacyProfilesPath } from './import-profiles.js'
 import { machineConfig, machineId } from './machine.js'
 import { MachineMonitor } from './machine-monitor.js'
 import { LocalPathIndex } from './path-index.js'
@@ -232,10 +231,10 @@ export async function runDaemon(
   if (
     Object.keys((await readAccountsConfig(options.homeDir)).instances)
       .length === 0 &&
-    (await stat(getProfilesConfigPath(quotaHost)).catch(() => null))
+    (await stat(legacyProfilesPath(quotaHost)).catch(() => null))
   ) {
     await importProfiles(quotaHost)
-    await log('Imported profiles into local installs.')
+    await log('Imported launch profiles into local installs.')
   }
   const quotaDeps = async () => {
     if (options.usage) return options.usage

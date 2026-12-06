@@ -43,7 +43,7 @@ import type { DelegationApi } from '../delegations.js'
 import { runDaemon, type RunningDaemon } from '../index.js'
 import type { Delivery, QueuedOp } from '../outbox.js'
 import { commandChildren, commandWait } from '../commands.js'
-import { writeProfilesConfig } from '../profiles.js'
+import { writeInstalls } from '../test-installs.js'
 
 vi.setConfig({ testTimeout: 20_000 })
 
@@ -407,7 +407,14 @@ describe('incident replay', () => {
           agentConfiguration: {
             routing: async () =>
               ok({
-                policy: { profilesByRole: { implementer: ['fast', 'slow'] } },
+                policy: {
+                  routesByRole: {
+                    implementer: [
+                      { model: 'gpt-5.4', harness: 'codex' },
+                      { model: 'gpt-5.1', harness: 'codex' },
+                    ],
+                  },
+                },
               }),
           },
         },
@@ -439,18 +446,18 @@ describe('incident replay', () => {
       probeMcp: async () => null,
       listModels: async () => ['gpt-5.4', 'gpt-5.1'],
     }
-    async function profiles() {
-      await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
+    async function installs() {
+      await writeInstalls({ homeDir: home } as HostEnvironment, {
         profiles: {
-          fast: { harness: 'codex', model: 'gpt-5.4' },
-          slow: { harness: 'codex', model: 'gpt-5.1' },
+          fast: { harness: 'codex' },
+          slow: { harness: 'codex' },
         },
       })
     }
 
     it('4. a workspace without node_modules fails preflight and starts no process', async () => {
-      await profiles()
-      const fake = delegationApi([{ ...initial, rawProfile: 'slow' }])
+      await installs()
+      const fake = delegationApi([{ ...initial, harnessKey: 'codex', rawModelIdentifier: 'gpt-5.1' }])
       const { client } = await start({
         delegationApi: fake.api,
         probes: {
@@ -477,13 +484,12 @@ describe('incident replay', () => {
     })
 
     it('5. an unknown model id launches with a warning, while a flag-like model is refused', async () => {
-      await profiles()
+      await installs()
       const fake = delegationApi([
-        { ...initial, rawProfile: 'fast' },
+        { ...initial, harnessKey: 'codex', rawModelIdentifier: 'gpt-5.4' },
         {
           ...initial,
           id: 'exec_flag_model',
-          rawProfile: null,
           harnessKey: 'codex',
           rawModelIdentifier: '--bad-flag',
         },
@@ -498,7 +504,7 @@ describe('incident replay', () => {
       })
       expect(unknownResult).toMatchObject({
         ok: true,
-        profile: 'fast',
+        route: 'fast·gpt-5.4',
         warnings: expect.arrayContaining([
           expect.stringContaining('model "gpt-5.4" is not in the known models'),
         ]),
@@ -513,10 +519,10 @@ describe('incident replay', () => {
     })
 
     it('10. quota exhaustion suspends the account bucket until the parsed reset and retries startup once', async () => {
-      await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
+      await writeInstalls({ homeDir: home } as HostEnvironment, {
         profiles: {
-          fast: { harness: 'codex', model: 'gpt-5.4', account: 'codex-a' },
-          slow: { harness: 'codex', model: 'gpt-5.1', account: 'codex-b' },
+          fast: { harness: 'codex', account: 'codex-a', env: { TEST_ACCOUNT: 'a' } },
+          slow: { harness: 'codex', account: 'codex-b', env: { TEST_ACCOUNT: 'b' } },
         },
       })
       const bin = join(home, 'bin')
@@ -525,7 +531,7 @@ describe('incident replay', () => {
       // Quota on gpt-5.4, a clean final report on any other model.
       writeFileSync(
         join(bin, 'codex'),
-        `#!/bin/sh\ncase "$1" in app-server) exit 0;; esac\ncase "$*" in *gpt-5.4*) FAKE_QUOTA_MODEL=gpt-5.4 exec "${node}" "${FAKE('quota-exit.mjs')}";; esac\nFAKE_REPORT_FILE="${api.reportMarker}" exec "${node}" "${FAKE('report-then-exit.mjs')}"\n`
+        `#!/bin/sh\ncase "$1" in app-server) exit 0;; esac\ncase "$TEST_ACCOUNT" in a) FAKE_QUOTA_MODEL=gpt-5.4 exec "${node}" "${FAKE('quota-exit.mjs')}";; b) ;; *) exit 0;; esac\nFAKE_REPORT_FILE="${api.reportMarker}" exec "${node}" "${FAKE('report-then-exit.mjs')}"\n`
       )
       chmodSync(join(bin, 'codex'), 0o755)
       const fake = delegationApi([initial, { ...initial, id: 'exec_next' }])
@@ -542,7 +548,7 @@ describe('incident replay', () => {
         executionId: 'exec_initial',
         cwd: repo,
       })
-      expect(started).toMatchObject({ ok: true, profile: 'fast' })
+      expect(started).toMatchObject({ ok: true, route: 'fast·gpt-5.4' })
       await until(() => updates('exited').length === 1)
       expect(fake.upserts).toHaveLength(1)
       expect(fake.upserts[0]).toMatchObject({
@@ -560,7 +566,7 @@ describe('incident replay', () => {
       expect(fake.created).toEqual([])
       expect(updates('starting')).toMatchObject([
         { executionId: 'exec_initial', body: { model: 'gpt-5.4' } },
-        { executionId: 'exec_initial', body: { model: 'gpt-5.1' } },
+        { executionId: 'exec_initial', body: { model: 'gpt-5.4' } },
       ])
       expect(updates('exited')[0]).toMatchObject({
         executionId: 'exec_initial',
@@ -571,7 +577,7 @@ describe('incident replay', () => {
         executionId: 'exec_next',
         cwd: repo,
       })
-      expect(second).toMatchObject({ ok: true, profile: 'slow' })
+      expect(second).toMatchObject({ ok: true, route: 'slow·gpt-5.4' })
       await until(() => updates('exited').length >= 2)
       expect(fake.created).toHaveLength(0)
       expect(fake.upserts).toHaveLength(1)

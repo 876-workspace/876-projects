@@ -547,7 +547,6 @@ model Execution {
   harnessKey            String? @map("harness_key")
   harnessVersion        String? @map("harness_version")
   routeKey              String? @map("route_key")
-  rawProfile            String? @map("raw_profile")
   modelKey              String? @map("model_key")
   rawModelIdentifier    String? @map("raw_model_identifier")
   reasoningEffort       String? @map("reasoning_effort")

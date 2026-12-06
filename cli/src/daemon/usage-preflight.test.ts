@@ -8,13 +8,13 @@ import { collectUsageSnapshot } from './usage-snapshot.js'
 import { formatEndNotice } from './notices.js'
 import { classifyExit } from './classify.js'
 import { runPreflight } from './preflight.js'
-import type { LaunchProfileEntry } from './profiles.js'
+import type { InstallRoute } from './launch-target.js'
 import type { AgentRouteHealth } from '@876/projects/route-health'
 
 function reading(overrides: Partial<LedgerRow> = {}): LedgerRow {
   return normalizeLedgerRow({ harnessKey: 'agy', accountRef: 'agy2', bucket: 'claude', windowKind: 'weekly', windowMinutes: 10080, scopeModel: null, state: 'exhausted', provenance: 'reported', usedPercent: 100, resetsAt: 10000, observedAt: 1000, ...overrides })
 }
-const candidate = (account: string, model = 'claude-sonnet-5-5-high') => ({ name: account, profile: { harness: 'agy', account, model } as LaunchProfileEntry })
+const candidate = (account: string, model = 'claude-sonnet-5-5-high') => ({ name: account, route: { harness: 'agy', account, model } as InstallRoute })
 
 describe('usage preflight and ledger', () => {
   let home: string
@@ -152,11 +152,11 @@ describe('usage preflight and ledger', () => {
   })
 
 
-  it('runs the requested T3 profile even when its quota is exhausted', async () => {
+  it('runs the requested T3 route even when its quota is exhausted', async () => {
     await deps.ledger.record([reading()])
     const target = candidate('agy2')
-    target.profile = { ...target.profile, runtime: 't3', environmentUrl: 'https://t3.example.test' }
-    expect(await runPreflight({ profile: target.profile, env: deps.host, usage: { candidates: [target], deps } })).toMatchObject({
+    target.route = { ...target.route, runtime: 't3', environmentUrl: 'https://t3.example.test' }
+    expect(await runPreflight({ route: target.route, env: deps.host, usage: { candidates: [target], deps } })).toMatchObject({
       ok: true, warning: expect.stringContaining('agy2 (claude) was recorded exhausted'),
     })
   })
@@ -236,17 +236,17 @@ describe('usage preflight and ledger', () => {
     }
     const target = {
       name: 't3-claude',
-      profile: {
+      route: {
         harness: 'claude',
         account: 'claude2',
         model: 'claude-sonnet-5-5',
         runtime: 't3',
         environmentUrl: 'https://t3.example.test',
-      } as LaunchProfileEntry,
+      } as InstallRoute,
     }
     const { readings, snapshot } = await collectUsageSnapshot(
       { ...deps, reader: undefined, t3Source },
-      { profiles: { [target.name]: target.profile }, now: () => 4000 }
+      { routes: { [target.name]: target.route }, now: () => 4000 }
     )
     expect(t3Source.readWindows).toHaveBeenCalledWith({
       t3InstanceId: 't3_inst_claude2',
@@ -284,21 +284,21 @@ describe('usage preflight and ledger', () => {
     expect(notice).not.toContain('pass authCheck')
   })
 
-  it('launches a profile without an account field and never names the wrong account', async () => {
+  it('launches a route without an account field and never names the wrong account', async () => {
     const agy2Home = join(deps.host.homeDir, 'agy2-home')
-    const agy2Sonnet: LaunchProfileEntry = {
+    const agy2Sonnet: InstallRoute = {
       harness: 'agy',
       model: 'claude-sonnet-5-5-medium',
       env: { HOME: agy2Home },
     }
-    const agy1Sonnet: LaunchProfileEntry = {
+    const agy1Sonnet: InstallRoute = {
       harness: 'agy',
       account: 'agy',
       model: 'claude-sonnet-5-5-medium',
     }
     const result = await runUsageStep(
       {
-        candidates: [{ name: 'agy2-sonnet', profile: agy2Sonnet }],
+        candidates: [{ name: 'agy2-sonnet', route: agy2Sonnet }],
       },
       {
         ...deps,

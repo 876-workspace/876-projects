@@ -95,7 +95,6 @@ const mockExecution = {
   harnessKey: 'codex-cli',
   harnessVersion: null,
   routeKey: 'openrouter',
-  rawProfile: null,
   modelKey: 'gpt-6-sol',
   rawModelIdentifier: null,
   reasoningEffort: null,
@@ -165,7 +164,7 @@ describe('projects_session', () => {
       const daemonCall = vi.fn().mockResolvedValue({
         ok: true,
         executionId: 'agex_delegate_child',
-        profile: 'claude',
+        route: 'claude',
         state: 'running',
         warnings: [],
       })

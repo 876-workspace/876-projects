@@ -16,7 +16,7 @@ const candidate = (
   model: string
 ): EligibilityCandidate => ({
   name,
-  profile: { harness, model } as EligibilityCandidate['profile'],
+  route: { harness, model } as EligibilityCandidate['route'],
   accountRef: `${name}-ref`,
 })
 
@@ -61,7 +61,7 @@ describe('runEligibilityStep', () => {
     expect(result.ok).toBe(false)
     if (result.ok) return
     expect(result.message).toContain(
-      'Profile deepseek may not work on this Brief'
+      'Route deepseek may not work on this Brief'
     )
     expect(result.message).toContain('Execution rule 1')
     expect(result.message).toContain(
@@ -101,6 +101,7 @@ describe('runPreflight eligibility step', () => {
       probeMcp: async () => null,
     },
     skipMcp: true,
+    isRoot: false,
   }
 
   beforeEach(() => {
@@ -116,8 +117,8 @@ describe('runPreflight eligibility step', () => {
   it('refuses a DeepSeek route with the code and rule, before reading any quota', async () => {
     const result = await runPreflight({
       ...options,
-      profile: deepseek.profile,
-      profileName: 'deepseek',
+      route: deepseek.route,
+      routeName: 'deepseek',
       eligibility: {
         candidates: [deepseek],
         check: async () => [refused('deepseek')],
@@ -132,8 +133,8 @@ describe('runPreflight eligibility step', () => {
   it('hands only the allowed candidates to the usage step', async () => {
     const result = await runPreflight({
       ...options,
-      profile: deepseek.profile,
-      profileName: 'deepseek',
+      route: deepseek.route,
+      routeName: 'deepseek',
       eligibility: {
         candidates: [deepseek, claude],
         check: async () => [refused('deepseek'), allowed('claude')],
@@ -148,11 +149,11 @@ describe('runPreflight eligibility step', () => {
     expect(result.chosen).toMatchObject({ name: 'claude' })
   })
 
-  it('moves a refused requested profile to the first allowed one when there is no usage step', async () => {
+  it('moves a refused requested route to the first allowed one when there is no usage step', async () => {
     const result = await runPreflight({
       ...options,
-      profile: deepseek.profile,
-      profileName: 'deepseek',
+      route: deepseek.route,
+      routeName: 'deepseek',
       eligibility: {
         candidates: [deepseek, claude],
         check: async () => [refused('deepseek'), allowed('claude')],
@@ -165,8 +166,8 @@ describe('runPreflight eligibility step', () => {
   it('does nothing extra when no eligibility step is given', async () => {
     const result = await runPreflight({
       ...options,
-      profile: claude.profile,
-      profileName: 'claude',
+      route: claude.route,
+      routeName: 'claude',
     })
     expect(result).toMatchObject({ ok: true })
     expect(result.chosen).toBeUndefined()

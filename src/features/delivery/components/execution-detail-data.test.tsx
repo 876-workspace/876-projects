@@ -33,7 +33,6 @@ function execution(id: string, overrides: Partial<Execution> = {}) {
     routeKey: null,
     modelProviderKey: null,
     gatewayProviderKey: null,
-    rawProfile: null,
     modelKey: null,
     rawModelIdentifier: null,
     reasoningEffort: null,
@@ -164,7 +163,7 @@ it('shows Requested high, ran medium when requested and effective efforts differ
             rawIdentifier: 'claude-sonnet-5-5-medium',
           },
           harness: { harnessKey: 'claude-code', version: null },
-          route: { routeKey: 'native', rawProfile: null },
+          route: { routeKey: 'native' },
           options: [
             {
               semanticKey: 'reasoning.effort',

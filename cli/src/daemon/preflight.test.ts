@@ -9,8 +9,8 @@ import type { HostEnvironment } from '../env.js'
 import {
   HARNESS_MODEL_ALIASES,
   PREFLIGHT_ERROR_CODES,
-  checkLocalProfileBeforeLaunch,
-  checkProfileMcpTools,
+  checkLocalInstallBeforeLaunch,
+  checkInstallMcpTools,
   computeHarnessLoginFingerprint,
   getCatalogModelsForHarness,
   getHarnessAuthCheckCommand,
@@ -28,7 +28,7 @@ import {
   validateHarnessModel,
   type PreflightCode,
 } from './preflight.js'
-import type { LaunchProfileEntry } from './profiles.js'
+import type { InstallRoute } from './launch-target.js'
 
 describe('runPreflight', () => {
   let tempDir: string
@@ -79,7 +79,7 @@ describe('runPreflight', () => {
       'workspace-missing': 'projects/workspace-missing',
       'workspace-not-installed': 'projects/workspace-not-installed',
       'mcp-unavailable': 'projects/mcp-unavailable',
-      'profile-not-found': 'projects/profile-not-found',
+      'no-install': 'projects/no-install',
       'no-healthy-route': 'projects/no-healthy-route',
       'policy-refused': 'projects/execution-policy-refused',
     }
@@ -88,12 +88,12 @@ describe('runPreflight', () => {
 
   it('fails with workspace-missing when directory does not exist', async () => {
     const missingCwd = join(tempDir, 'does-not-exist')
-    const profile: LaunchProfileEntry = {
+    const profile: InstallRoute = {
       harness: 'agy',
       model: 'gemini-3.8-flash-high',
     }
     const result = await runPreflight({
-      profile,
+      route: profile,
       cwd: missingCwd,
       env: host,
     })
@@ -109,12 +109,12 @@ describe('runPreflight', () => {
     await mkdir(workspaceDir, { recursive: true })
     await writeFile(join(workspaceDir, 'package.json'), '{}')
 
-    const profile: LaunchProfileEntry = {
+    const profile: InstallRoute = {
       harness: 'agy',
       model: 'gemini-3.8-flash-high',
     }
     const result = await runPreflight({
-      profile,
+      route: profile,
       cwd: workspaceDir,
       env: host,
     })
@@ -126,7 +126,7 @@ describe('runPreflight', () => {
   })
 
   it('launches on trust when only a recorded quota suspension exists and no live check answers (PROJ-169)', async () => {
-    const profile: LaunchProfileEntry = {
+    const profile: InstallRoute = {
       harness: 'agy',
       model: 'gemini-3.8-flash-high',
     }
@@ -151,11 +151,11 @@ describe('runPreflight', () => {
     ]
 
     const result = await runPreflight({
-      profile,
+      route: profile,
       cwd: tempDir,
       env: host,
       usage: {
-        candidates: [{ name: 'agy', profile }],
+        candidates: [{ name: 'agy', route: profile }],
         deps: {
           host,
           now,
@@ -175,14 +175,14 @@ describe('runPreflight', () => {
   })
 
   it('fails with access-unsupported when trusted access is requested for unsupported harness', async () => {
-    const profile: LaunchProfileEntry = {
+    const profile: InstallRoute = {
       harness: 'aider',
       model: 'test-model',
       access: 'trusted',
     }
     const result = await runPreflight({
-      profile,
-      profileName: 'fast-trusted',
+      route: profile,
+      routeName: 'fast-trusted',
       cwd: tempDir,
       env: host,
       probes: {
@@ -193,17 +193,17 @@ describe('runPreflight', () => {
     expect(result.ok).toBe(false)
     expect(result.code).toBe('access-unsupported')
     expect(result.message).toBe(
-      'Profile fast-trusted needs trusted access, which aider cannot provide here (aider cannot represent trusted access). Choose another profile or access mode.'
+      'Route fast-trusted needs trusted access, which aider cannot provide here (aider cannot represent trusted access). Choose another route or access mode.'
     )
   })
 
   it('fails with harness-unavailable when harness version probe returns null', async () => {
-    const profile: LaunchProfileEntry = {
+    const profile: InstallRoute = {
       harness: 'agy',
       model: 'gemini-3.8-flash-high',
     }
     const result = await runPreflight({
-      profile,
+      route: profile,
       cwd: tempDir,
       env: host,
       probes: {
@@ -213,19 +213,19 @@ describe('runPreflight', () => {
     expect(result.ok).toBe(false)
     expect(result.code).toBe('harness-unavailable')
     expect(result.message).toBe(
-      'agy is not installed or did not start (binary not found or exited with failure). Install it or choose another profile.'
+      'agy is not installed or did not start (binary not found or exited with failure). Install it or choose another route.'
     )
   })
 
   it('fails with auth-required when profile authCheck fails', async () => {
-    const profile: LaunchProfileEntry = {
+    const profile: InstallRoute = {
       harness: 'claude',
       model: 'claude-3-7-sonnet',
       authCheck: ['claude', 'auth', 'status'],
     }
     const result = await runPreflight({
-      profile,
-      profileName: 'deep',
+      route: profile,
+      routeName: 'deep',
       machineLabel: 'worker-2',
       cwd: tempDir,
       env: host,
@@ -244,13 +244,13 @@ describe('runPreflight', () => {
 
   it('continues when an auth check fails without a harness auth message', async () => {
     const result = await runPreflight({
-      profile: {
+      route: {
         harness: 'claude',
         model: 'claude-3-7-sonnet',
         env: { CLAUDE_CONFIG_DIR: `${host.homeDir}/.claude-account2` },
         authCheck: ['claude', 'auth', 'status'],
       },
-      profileName: 'deep2',
+      routeName: 'deep2',
       machineLabel: 'worker-2',
       cwd: tempDir,
       env: host,
@@ -316,19 +316,19 @@ describe('runPreflight', () => {
       createdAt: now - 300,
       updatedAt: now - 300,
     }
-    const failingProfile: LaunchProfileEntry = {
+    const failingProfile: InstallRoute = {
       harness: 'codex',
       account: 'codex-sol',
       model: 'gpt-6.2-sol',
       env: { CODEX_HOME: join(tempDir, 'signed-out-home') },
     }
     const refused = await runPreflight({
-      profile: failingProfile,
-      profileName: 'codex-sol',
+      route: failingProfile,
+      routeName: 'codex-sol',
       cwd: tempDir,
       env: codexHost,
       usage: {
-        candidates: [{ name: 'codex-sol', profile: failingProfile }],
+        candidates: [{ name: 'codex-sol', route: failingProfile }],
         deps: { ...usageDeps, now, suspendedRoutes: [suspendedRoute] },
       },
       now,
@@ -340,19 +340,19 @@ describe('runPreflight', () => {
     })
     expect(refused.ok).toBe(true)
 
-    const signedInProfile: LaunchProfileEntry = {
+    const signedInProfile: InstallRoute = {
       harness: 'codex',
       account: 'codex-sol',
       model: 'gpt-6.2-sol',
       env: { CODEX_HOME: codexHome },
     }
     const recovered = await runPreflight({
-      profile: signedInProfile,
-      profileName: 'codex-sol',
+      route: signedInProfile,
+      routeName: 'codex-sol',
       cwd: tempDir,
       env: codexHost,
       usage: {
-        candidates: [{ name: 'codex-sol', profile: signedInProfile }],
+        candidates: [{ name: 'codex-sol', route: signedInProfile }],
         deps: { ...usageDeps, now, suspendedRoutes: [suspendedRoute] },
       },
       now,
@@ -366,12 +366,12 @@ describe('runPreflight', () => {
   })
 
   it('allows an unknown model to launch with a warning and returns the model as typed', async () => {
-    const profile: LaunchProfileEntry = {
+    const profile: InstallRoute = {
       harness: 'agy',
       model: 'brand-new-unreleased-model',
     }
     const result = await runPreflight({
-      profile,
+      route: profile,
       cwd: tempDir,
       env: host,
       probes: {
@@ -424,7 +424,7 @@ describe('runPreflight', () => {
       }
 
       const preflight = await runPreflight({
-        profile: { harness: 'codex', model: badModel },
+        route: { harness: 'codex', model: badModel },
         cwd: tempDir,
         env: host,
       })
@@ -434,12 +434,12 @@ describe('runPreflight', () => {
   })
 
   it('fails with mcp-unavailable when probeProjectsMcp reports failure', async () => {
-    const profile: LaunchProfileEntry = {
+    const profile: InstallRoute = {
       harness: 'claude',
       model: 'claude-3-7-sonnet',
     }
     const result = await runPreflight({
-      profile,
+      route: profile,
       cwd: tempDir,
       env: host,
       probes: {
@@ -456,14 +456,14 @@ describe('runPreflight', () => {
   })
 
   it('succeeds when all preflight checks pass', async () => {
-    const profile: LaunchProfileEntry = {
+    const profile: InstallRoute = {
       harness: 'claude',
       model: 'claude-3-7-sonnet',
       access: 'trusted',
       authCheck: ['test-auth'],
     }
     const result = await runPreflight({
-      profile,
+      route: profile,
       cwd: tempDir,
       env: host,
       probes: {
@@ -487,7 +487,7 @@ describe('runPreflight', () => {
     async (alias, expectedTarget) => {
       expect(resolveHarnessModelAlias('claude', alias)).toBe(expectedTarget)
       const result = await runPreflight({
-        profile: { harness: 'claude', model: alias },
+        route: { harness: 'claude', model: alias },
         cwd: tempDir,
         env: host,
         probes: {
@@ -560,7 +560,7 @@ describe('runPreflight', () => {
     )
 
     const unknownResult = await runPreflight({
-      profile: { harness: 'claude', model: 'claude-sonnet-9-9' },
+      route: { harness: 'claude', model: 'claude-sonnet-9-9' },
       cwd: tempDir,
       env: host,
       probes: {
@@ -649,7 +649,7 @@ describe('runPreflight', () => {
     )
     const codexHost = { ...host, pathDirs: [bin, '/usr/bin'] }
     const result = await runPreflight({
-      profile: { harness: 'codex', model: 'gpt-6.9-brand-new' },
+      route: { harness: 'codex', model: 'gpt-6.9-brand-new' },
       cwd: tempDir,
       env: codexHost,
       probes: {
@@ -910,7 +910,7 @@ describe('runPreflight', () => {
     expect(runner).toHaveBeenCalledTimes(2)
   })
 
-  it('derives the same account cache key on write and read for HOME, CODEX_HOME, and CLAUDE_CONFIG_DIR profiles', async () => {
+  it('derives the same account cache key on write and read for HOME, CODEX_HOME, and CLAUDE_CONFIG_DIR installs', async () => {
     const agyHome1 = join(tempDir, 'agy-home-1')
     const agyHome2 = join(tempDir, 'agy-home-2')
     const codexHome = join(tempDir, 'codex-work')
@@ -956,7 +956,7 @@ describe('runPreflight', () => {
       model: 'gemini-private-1-high',
       account: 'agy',
       host,
-      profileEnv: { HOME: agyHome1 },
+      installEnv: { HOME: agyHome1 },
       harnessVersion: '1.5.9',
     })
 
@@ -965,7 +965,7 @@ describe('runPreflight', () => {
       harness: 'agy',
       model: 'gemini-private-1-high',
       host,
-      profileEnv: { HOME: agyHome1 },
+      installEnv: { HOME: agyHome1 },
       harnessVersion: '1.5.9',
       listModels: probe1,
     })
@@ -977,7 +977,7 @@ describe('runPreflight', () => {
       harness: 'agy',
       model: 'gemini-private-1-high',
       host,
-      profileEnv: { HOME: agyHome2 },
+      installEnv: { HOME: agyHome2 },
       harnessVersion: '1.5.9',
       listModels: probe2,
     })
@@ -1064,15 +1064,15 @@ describe('runPreflight', () => {
     it('flags missing 876 MCP tools for an agy profile with its own HOME and clears once configured', async () => {
       const agyHome = join(tempDir, 'agy3-home')
       await mkdir(agyHome, { recursive: true })
-      const profile: LaunchProfileEntry = {
+      const profile: InstallRoute = {
         harness: 'agy',
         model: 'gemini-4-argon-high',
         env: { HOME: agyHome },
       }
 
       const missing = await runPreflight({
-        profile,
-        profileName: 'agy3',
+        route: profile,
+        routeName: 'agy3',
         cwd: tempDir,
         env: host,
         probes: {
@@ -1099,12 +1099,12 @@ describe('runPreflight', () => {
           },
         })
       )
-      const registered = await checkProfileMcpTools(profile, tempDir, host)
+      const registered = await checkInstallMcpTools(profile, tempDir, host)
       expect(registered.status).toBe('registered')
       expect(registered.warning).toBeNull()
     })
 
-    it('honors profile.env.PATH in probeHarnessVersion and rejects broken profiles before launch', async () => {
+    it('honors the install env PATH in probeHarnessVersion and rejects broken installs before launch', async () => {
       const customBin = join(tempDir, 'custom-bin')
       await mkdir(customBin, { recursive: true })
       await writeFile(
@@ -1118,21 +1118,20 @@ describe('runPreflight', () => {
         })
       ).toBe('2.3.4')
 
-      const missingProfile = await checkLocalProfileBeforeLaunch({
+      const missingInstall = await checkLocalInstallBeforeLaunch({
         env: host,
-        target: { profile: 'does-not-exist' },
-        profiles: {},
+        target: { account: 'does-not-exist', model: 'gemini-4-argon-high' },
       })
-      expect(missingProfile).toMatchObject({
+      expect(missingInstall).toMatchObject({
         ok: false,
-        code: 'profile-not-found',
+        code: 'no-install',
       })
 
-      const badHome = await checkLocalProfileBeforeLaunch({
+      const badHome = await checkLocalInstallBeforeLaunch({
         env: host,
-        target: { profile: 'agy3' },
-        profiles: {
-          agy3: {
+        resolved: {
+          routeName: 'agy3',
+          route: {
             harness: 'agy',
             model: 'gemini-4-argon-high',
             env: { HOME: join(tempDir, 'no-such-home') },
@@ -1144,15 +1143,11 @@ describe('runPreflight', () => {
         code: 'workspace-missing',
       })
 
-      const badAccess = await checkLocalProfileBeforeLaunch({
+      const badAccess = await checkLocalInstallBeforeLaunch({
         env: host,
-        target: { profile: 'agy_trusted' },
-        profiles: {
-          agy_trusted: {
-            harness: 'cursor',
-            model: 'auto',
-            access: 'trusted',
-          },
+        resolved: {
+          routeName: 'agy_trusted',
+          route: { harness: 'cursor', model: 'auto', access: 'trusted' },
         },
       })
       expect(badAccess).toMatchObject({

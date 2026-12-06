@@ -28,7 +28,6 @@ export type ExecutionRuntimeInput = {
   harnessVersion?: string | null
   controllerHarnessKey?: string | null
   routeKey?: string | null
-  rawProfile?: string | null
   modelKey?: string | null
   rawModelIdentifier?: string | null
   reasoningEffort?: string | null
@@ -46,7 +45,6 @@ export type ExecutionRuntimeAttribution = {
   harnessVersion: string | null
   controllerHarnessKey: string | null
   routeKey: string | null
-  rawProfile: string | null
   modelKey: string | null
   rawModelIdentifier: string | null
   reasoningEffort: string | null
@@ -72,7 +70,6 @@ export async function attributeExecutionRuntime(
     harnessVersion,
     controllerHarnessKey,
     routeKey,
-    rawProfile,
     modelKey,
     rawModelIdentifier,
     reasoningEffort,
@@ -144,7 +141,6 @@ export async function attributeExecutionRuntime(
     harnessVersion,
     controllerHarnessKey,
     routeKey,
-    rawProfile,
     modelKey,
     rawModelIdentifier,
     reasoningEffort: effectiveReasoningEffort,
@@ -159,7 +155,6 @@ export async function attributeExecutionRuntime(
     harnessVersion,
     controllerHarnessKey,
     routeKey,
-    rawProfile,
     modelKey,
     rawModelIdentifier,
     reasoningEffort: effectiveReasoningEffort,

@@ -3,7 +3,10 @@ import { executionConfigurationSchema } from '@876/projects/ai-runtime'
 import { EXECUTION_STATUSES } from '@876/projects/contracts'
 import { ZodError } from 'zod'
 
-import { serializeExecution, type ExecutionRow } from '../delivery.serializers.js'
+import {
+  serializeExecution,
+  type ExecutionRow,
+} from '../delivery.serializers.js'
 
 const CREATED_AT = 1787767200n
 
@@ -23,7 +26,6 @@ function executionRow(overrides: Record<string, unknown> = {}): ExecutionRow {
     harnessKey: 'codex-cli',
     harnessVersion: null,
     routeKey: null,
-    rawProfile: null,
     modelKey: null,
     rawModelIdentifier: null,
     reasoningEffort: null,
@@ -49,7 +51,7 @@ function executionRow(overrides: Record<string, unknown> = {}): ExecutionRow {
 const configuration = executionConfigurationSchema.parse({
   model: { modelKey: 'model-a', rawIdentifier: 'Model A' },
   harness: { harnessKey: 'codex-cli', version: null },
-  route: { routeKey: null, rawProfile: null },
+  route: { routeKey: null },
   options: [],
 })
 

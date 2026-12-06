@@ -74,7 +74,6 @@ const orchestratorExec = executionSchema.parse({
   routeKey: null,
   modelProviderKey: 'anthropic',
   gatewayProviderKey: null,
-  rawProfile: null,
   modelKey: 'claude-opus-4-6',
   modelName: 'Claude Opus 4.6',
   rawModelIdentifier: 'claude-opus-4-6',

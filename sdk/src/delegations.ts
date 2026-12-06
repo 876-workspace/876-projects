@@ -38,7 +38,6 @@ export const delegationWorkStateSchema = z.enum(DELEGATION_WORK_STATES)
 export type DelegationWorkState = z.infer<typeof delegationWorkStateSchema>
 
 export const delegationTargetSchema = z.strictObject({
-  profile: z.string().trim().min(1).max(100).optional(),
   harness: z.string().trim().min(1).max(100).optional(),
   account: z.string().trim().min(1).max(200).optional(),
   model: z.string().trim().min(1).max(200).optional(),
@@ -94,7 +93,6 @@ export const delegationStatusSchema = z.object({
   runId: z.string(),
   status: delegationStatusValueSchema,
   workState: delegationWorkStateSchema,
-  profile: z.string().optional(),
   requestedAccount: z.string().optional(),
   harness: z.string().optional(),
   model: z.string().optional(),
@@ -178,7 +176,6 @@ export interface DelegationStatusExecutionInput {
   status: string
   sessionStage?: string | null
   sessionOutcome?: string | null
-  rawProfile?: string | null
   harnessKey?: string | null
   modelKey?: string | null
   rawModelIdentifier?: string | null
@@ -397,24 +394,6 @@ function resolveDelegationStatusValue(
   return 'queued'
 }
 
-function resolveProfile(
-  execution: DelegationStatusExecutionInput,
-  binding: DelegationStatusBindingInput | null
-): string | undefined {
-  if (execution.rawProfile) return execution.rawProfile
-  if (
-    binding?.metadata &&
-    typeof binding.metadata === 'object' &&
-    !Array.isArray(binding.metadata)
-  ) {
-    const profile = (binding.metadata as { profile?: unknown }).profile
-    if (typeof profile === 'string' && profile.trim().length > 0) {
-      return profile
-    }
-  }
-  return undefined
-}
-
 function resolveAfter(
   binding: DelegationStatusBindingInput | null
 ): string[] | undefined {
@@ -494,7 +473,6 @@ export function toDelegationStatus(
     workState = 'none'
   }
 
-  const profile = resolveProfile(execution, resolvedBinding)
   const goal = resolveGoal(resolvedBinding)
   const after = resolveAfter(resolvedBinding)
   const metadata = resolvedBinding?.metadata
@@ -562,7 +540,6 @@ export function toDelegationStatus(
     runId: execution.runId,
     status,
     workState,
-    ...(profile !== undefined ? { profile } : {}),
     ...(typeof requestedAccount === 'string' ? { requestedAccount } : {}),
     ...(harness !== undefined ? { harness } : {}),
     ...(model !== undefined ? { model } : {}),

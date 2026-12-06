@@ -2999,7 +2999,7 @@ export async function updateProcessRuntime(params: {
             params.updatedAt
           )
       }
-      // A launch by profile names no harness on the Execution; the daemon
+      // A launch that names no harness on the Execution; the daemon
       // reports it here so the live view never reads "Unknown harness".
       if (params.harness !== undefined && !execution.harnessKey) {
         await tx.execution.update({
@@ -3553,7 +3553,6 @@ export async function createExecution(
     harnessKey: string | null
     harnessVersion: string | null
     routeKey: string | null
-    rawProfile: string | null
     modelKey: string | null
     rawModelIdentifier: string | null
     reasoningEffort: string | null
@@ -3899,7 +3898,6 @@ export type ExecutionUpdate = {
   harnessVersion?: string | null
   controllerHarnessKey?: string | null
   routeKey?: string | null
-  rawProfile?: string | null
   rawModelIdentifier?: string | null
   rawReasoningEffort?: string | null
   reasoningCanonical?: string | null
@@ -4775,7 +4773,6 @@ export async function createManagedDelegation(params: {
     continuationNote: string | null
     role: string
     harnessKey: string | null
-    rawProfile: string | null
     modelKey: string | null
     rawModelIdentifier: string | null
     reasoningEffort: string | null
@@ -4950,7 +4947,6 @@ export async function createManagedDelegation(params: {
         harnessKey: params.execution.harnessKey,
         harnessVersion: null,
         routeKey: null,
-        rawProfile: params.execution.rawProfile,
         modelKey: params.execution.modelKey,
         rawModelIdentifier: params.execution.rawModelIdentifier,
         reasoningEffort: params.execution.reasoningEffort,

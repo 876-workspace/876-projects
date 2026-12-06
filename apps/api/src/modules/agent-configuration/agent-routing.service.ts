@@ -96,9 +96,13 @@ export async function updateRouting(
   const policy = parsed.data
   const known = new Set(Object.keys(HARNESS_LAUNCH_PROFILES))
   if (
-    [...policy.harnessOrder, ...Object.keys(policy.modelsByHarness)].some(
-      (id) => !known.has(id)
-    ) ||
+    [
+      ...policy.harnessOrder,
+      ...Object.keys(policy.modelsByHarness),
+      ...Object.values(policy.routesByRole).flatMap((routes) =>
+        routes.flatMap((route) => (route.harness ? [route.harness] : []))
+      ),
+    ].some((id) => !known.has(id)) ||
     new Set(policy.harnessOrder).size !== policy.harnessOrder.length
   )
     return {

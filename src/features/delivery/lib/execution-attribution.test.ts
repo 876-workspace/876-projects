@@ -220,7 +220,7 @@ describe('resolveExecutionAttribution', () => {
             rawIdentifier: 'Muse Spark 1.3 Contributor',
           },
           harness: { harnessKey: 'muse-code', version: null },
-          route: { routeKey: null, rawProfile: null },
+          route: { routeKey: null },
           options: [],
         },
       })

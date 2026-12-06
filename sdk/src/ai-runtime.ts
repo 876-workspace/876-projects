@@ -211,7 +211,6 @@ export const executionConfigurationSchema = z.strictObject({
   }),
   route: z.strictObject({
     routeKey: z.string().trim().min(1).max(AI_ROUTE_KEY_MAX).nullable(),
-    rawProfile: z.string().trim().min(1).max(100).nullable(),
   }),
   options: z.array(aiExecutionOptionSchema).max(50),
 })

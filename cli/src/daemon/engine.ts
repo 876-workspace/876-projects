@@ -249,7 +249,7 @@ export type LaunchTapRuntime = {
   observerTokens?: ObserverTokens
   onObserverCleared?: () => void
   /** Profile env overrides for account-scoped cache keying (only non-secret config dirs are retained). */
-  profileEnv?: Record<string, string>
+  installEnv?: Record<string, string>
   /** Verified harness CLI version at launch, when known. */
   harnessVersion?: string | null
 }
@@ -1777,8 +1777,8 @@ export class Engine {
       }
     }
     const id = `exec:${params.executionId}`
-    const profileEnv = extractModelCacheEnv(
-      tapRuntime?.profileEnv ?? params.env
+    const installEnv = extractModelCacheEnv(
+      tapRuntime?.installEnv ?? params.env
     )
     const harnessVersion =
       tapRuntime?.harnessVersion !== undefined
@@ -1797,7 +1797,7 @@ export class Engine {
       cwd: params.cwd,
       startupAttempts: [
         ...(existing?.startupAttempts ?? []),
-        `${params.profile ?? params.harness ?? 'unknown'} (${params.usageAccount ?? params.account ?? 'unknown'})`,
+        `${params.route ?? params.harness ?? 'unknown'} (${params.usageAccount ?? params.account ?? 'unknown'})`,
       ],
       registeredAt: this.now(),
       spawnedAt: null,
@@ -1809,13 +1809,13 @@ export class Engine {
         after: params.after ?? [],
         join: params.join === true,
         minMemoryMb: params.minMemoryMb ?? DEFAULT_MIN_MEMORY_MB,
-        profile: params.profile ?? null,
+        route: params.route ?? null,
         harness: params.harness ?? null,
         model: params.model ?? null,
         account: params.account ?? null,
         usageAccount: params.usageAccount ?? null,
         accountRef: params.accountRef ?? null,
-        ...(Object.keys(profileEnv).length > 0 ? { profileEnv } : {}),
+        ...(Object.keys(installEnv).length > 0 ? { installEnv } : {}),
         ...(harnessVersion !== undefined ? { harnessVersion } : {}),
         reportPath: params.reportPath ?? null,
         goalRequested: params.goalRequested ?? false,
@@ -3993,7 +3993,7 @@ export class Engine {
         ...hostEnvironmentFromProcess(),
         homeDir: this.options.homeDir,
       },
-      profileEnv: entry.launch.profileEnv ?? {},
+      installEnv: entry.launch.installEnv ?? {},
       harnessVersion:
         entry.launch.harnessVersion !== undefined
           ? entry.launch.harnessVersion
@@ -4316,7 +4316,7 @@ export class Engine {
           exit,
           harness:
             (entry.nativeRef && parseNativeRef(entry.nativeRef)?.harness) ||
-            entry.launch?.profile ||
+            entry.launch?.route ||
             entry.launch?.command[0] ||
             'the harness',
           durationMs: exit.at - (entry.spawnedAt ?? entry.registeredAt),
