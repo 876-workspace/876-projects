@@ -41,6 +41,7 @@ import {
   DocsReferenceFields,
 } from './docs-reference.js'
 import { DocsScrollSection } from './docs-scroll-context.js'
+import { PageTitle } from '@/design-system/layout/page'
 import { DocsStatusDot } from './docs-trust-line.js'
 
 /*
@@ -143,24 +144,34 @@ function DocsTitle({
   const dot = canMaintain
     ? docsStatusDot(detail, unit, docsStoredFields(detail, unit).fields.status)
     : null
-  const Heading = headingLevel === 1 ? 'h1' : 'h2'
+  const dotNode = dot ? (
+    <>
+      {' '}
+      <DocsStatusDot
+        tone={dot.tone}
+        text={dot.text}
+        href={maintainPageHref(
+          `/projects/${encodeURIComponent(detail.page.projectId)}/docs`,
+          detail.page.key
+        )}
+      />
+    </>
+  ) : null
+
+  if (headingLevel === 1) {
+    return (
+      <PageTitle>
+        {detail.page.title}
+        {dotNode}
+      </PageTitle>
+    )
+  }
+
   return (
-    <Heading className="text-fg min-w-0 text-[26px] leading-tight font-semibold tracking-tight">
+    <h2 className="text-fg min-w-0 text-[26px] leading-tight font-semibold tracking-tight">
       {detail.page.title}
-      {dot ? (
-        <>
-          {' '}
-          <DocsStatusDot
-            tone={dot.tone}
-            text={dot.text}
-            href={maintainPageHref(
-              `/projects/${encodeURIComponent(detail.page.projectId)}/docs`,
-              detail.page.key
-            )}
-          />
-        </>
-      ) : null}
-    </Heading>
+      {dotNode}
+    </h2>
   )
 }
 

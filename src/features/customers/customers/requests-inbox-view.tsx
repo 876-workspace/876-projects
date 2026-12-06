@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { PageTitle } from '@/design-system/layout/page'
 import type {
   ClientRequestDto,
   CustomerProjectSummary,
@@ -78,7 +79,7 @@ export function RequestsInboxView({
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-semibold">Client Requests</h2>
+          <PageTitle>Client Requests</PageTitle>
           <p className="text-muted-foreground text-xs">
             Triage inbound client asks directly or from linked CRM requests. AI
             advises; humans decide dispositions.

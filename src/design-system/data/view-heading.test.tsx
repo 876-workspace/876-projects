@@ -241,6 +241,30 @@ describe('ViewHeading', () => {
       'system:active'
     )
   })
+
+  it('uses shared PageTitle and applies text-title and appearance-none to the titleDropdown trigger button', () => {
+    render(
+      <ViewHeading
+        titleDropdown
+        label="Projects"
+        options={[
+          { value: 'active', label: 'Active projects' },
+          { value: 'all', label: 'All projects' },
+        ]}
+        basePath="/projects"
+      />
+    )
+
+    const heading = screen.getByRole('heading', {
+      level: 1,
+      name: 'Active projects',
+    })
+    expect(heading).toHaveAttribute('data-slot', 'page-title')
+    expect(heading).toHaveClass('text-title', 'text-fg')
+
+    const trigger = screen.getByRole('button', { name: 'Change projects view' })
+    expect(trigger).toHaveClass('text-title', 'text-fg', 'appearance-none')
+  })
 })
 
 describe('viewLabel', () => {

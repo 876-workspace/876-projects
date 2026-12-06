@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { PageTitle } from '@/design-system/layout/page'
 import type {
   ApprovalDto,
   ChangeOrderDto,
@@ -123,9 +124,9 @@ export function ChangeOrderEditorView({
             </a>{' '}
             / {changeOrder.key}
           </div>
-          <h2 className="mt-1 text-xl font-semibold">
+          <PageTitle className="mt-1">
             {changeOrder.key} — {changeOrder.title}
-          </h2>
+          </PageTitle>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">

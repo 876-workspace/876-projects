@@ -8,6 +8,7 @@ import type { ViewPreference } from '@/lib/personalization/views'
 import { buildFilterHref } from '@/components/patterns/filter-href'
 import { cn } from '@/lib/utils'
 import { useViewPreference } from './use-view-preference'
+import { PageTitle } from '@/design-system/layout/page'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -98,14 +99,7 @@ export function ViewHeading({
       ? 'active'
       : 'all')
 
-  const heading = (
-    <h1
-      data-slot="view-heading-title"
-      className="text-title text-fg break-words"
-    >
-      {label}
-    </h1>
-  )
+  const heading = <PageTitle>{label}</PageTitle>
   if (allViews.length < 2) return heading
 
   const preferred = preference.defaultViewRef?.startsWith('system:')
@@ -170,7 +164,7 @@ export function ViewHeading({
       className={cn(
         'group inline-flex items-center gap-1.5 outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus)',
         titleDropdown
-          ? 'hover:bg-hover min-h-11 max-w-full rounded-md text-left md:min-h-9'
+          ? 'text-title text-fg hover:bg-hover min-h-11 max-w-full appearance-none rounded-md text-left md:min-h-9'
           : 'bg-filled hover:bg-filled-hover text-small text-fg rounded-pill h-(--console-control-sm) shrink-0 px-3 font-medium whitespace-nowrap transition-colors max-md:hidden'
       )}
     >
@@ -220,13 +214,7 @@ export function ViewHeading({
       )}
       <DropdownMenu>
         {titleDropdown ? (
-          <h1
-            data-slot="view-heading-title"
-            aria-label={title}
-            className="text-title text-fg min-w-0"
-          >
-            {trigger}
-          </h1>
+          <PageTitle aria-label={title}>{trigger}</PageTitle>
         ) : (
           trigger
         )}

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { PageTitle } from '@/design-system/layout/page'
 import type { DocumentEntryDto } from '@876/projects/customers'
 import {
   CustomersSubnav,
@@ -25,7 +26,7 @@ export function DocumentRegisterView({
   return (
     <div className="space-y-4">
       <CustomersSubnav active="documents" />
-      <h1 className="text-xl font-semibold">Document register</h1>
+      <PageTitle>Document register</PageTitle>
       <form method="get" className="flex flex-wrap items-end gap-2">
         <label>
           Subject type{' '}

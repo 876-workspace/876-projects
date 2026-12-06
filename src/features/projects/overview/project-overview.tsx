@@ -96,6 +96,10 @@ export type ProjectOverviewProps = {
   nextIssues?: NextIssuesState
   /** Follow and the actions menu, supplied by the server page. */
   actions?: ReactNode
+  /** Section tabs shown directly beneath the project header. */
+  tabs?: ReactNode
+  /** Linked initiatives shown beneath the section tabs. */
+  initiatives?: ReactNode
 }
 
 type Health = 'on-track' | 'at-risk' | 'off-track'
@@ -288,6 +292,8 @@ export function ProjectOverview(props: ProjectOverviewProps) {
             ) : undefined
           }
         />
+        {props.tabs}
+        {props.initiatives}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <HealthBadge
             health={project.health}

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { PageTitle } from '@/design-system/layout/page'
 import type {
   CustomerProjectSummary,
   CustomerSummaryDto,
@@ -58,7 +59,7 @@ export function EngagementsListView({
       <CustomersSubnav active="engagements" />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-xl font-semibold">Engagements</h2>
+        <PageTitle>Engagements</PageTitle>
         <span className="text-muted-foreground text-xs">
           {engagements.length}{' '}
           {engagements.length === 1 ? 'engagement' : 'engagements'}
