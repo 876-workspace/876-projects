@@ -44,7 +44,8 @@ function sameValue(left: unknown, right: unknown): boolean {
 }
 
 export function mergeCatalogEntity<T extends object>(input: {
-  existing: Partial<T> | null
+  /** A stored row: any field may hold null or a wider stored type. */
+  existing: { [K in keyof T]?: unknown } | null
   incoming: T
   existingSource?: string | null
   incomingSource?: string | null
@@ -74,7 +75,8 @@ export function mergeCatalogEntity<T extends object>(input: {
       key === 'createdAt' ||
       (key === 'firstSeenAt' && !missing(existing[key])) ||
       (lowerConfidence && !missing(existing[key]))
-    if (preserve && existing[key] !== undefined) data[key] = existing[key]
+    if (preserve && existing[key] !== undefined)
+      data[key] = existing[key] as T[keyof T]
     if (
       !['id', 'createdAt', 'updatedAt', 'lastSeenAt'].includes(String(key)) &&
       !sameValue(existing[key], data[key])

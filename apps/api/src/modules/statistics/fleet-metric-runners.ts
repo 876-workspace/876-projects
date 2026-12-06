@@ -14,11 +14,14 @@ import { buildFleetAccounts } from '../delivery/delivery.quota-windows.js'
 import { executionBoard } from '../execution-requests/index.js'
 import {
   MetricUnavailableError,
-  type CalcBreakdownRow,
+  type CalcBreakdownRow as CalcBreakdownRowBase,
   type CalcInput,
   type CalcResult,
   type MetricRunner,
 } from './statistics.types.js'
+
+/** Fleet metrics count things, so every breakdown value here is a number. */
+type CalcBreakdownRow = CalcBreakdownRowBase & { value: number }
 
 const WAITING = ['requested', 'queued', 'blocked']
 
