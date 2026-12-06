@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "importedAt": 1796571501,
+  "project": "PROJ",
+  "planId": "wpg_01a24c019109777d88909a8acf75ef84",
+  "runId": "imprun_01a24c01924d7335a6229b77acfc3990",
+  "issueId": "iss_01a24c0147a3712eab09a00e05217232",
+  "goalId": "ms_01a249659a2576ca8751196a4d24199d",
+  "files": {
+    "plan.md": {
+      "kind": "plan",
+      "id": "wpg_01a24c019109777d88909a8acf75ef84",
+      "action": "created",
+      "base": {
+        "title": "Website favicon and app icons for 876 Projects",
+        "body": "# Website favicon and app icons for 876 Projects\n\nProject: PROJ\nIssue: PROJ-379\nGoal: Project appearance\nRelated: PROJ-374, INV-376\n\n## Summary\n\nThe 876 Projects website has no favicon, so browsers show a generic globe, and its app icons in `public/pwa` are the\nold placeholders. The new 876 Projects icon already exists as SVG sources in the 876 workspace repository. This plan\ngives the website its favicon and replaces its PWA icons with the new ones.\n\n## Phases\n\n1. Website favicon and app icons. Brief `briefs/01-website-favicon-and-app-icons.md`.\n\n## Risks\n\n- The change reaches users only with a Projects Cloud release. Release timing is the release owner's decision.\n- Browsers cache favicons for a long time; a new icon can take a reload to appear.\n\n## Verification\n\n- `/favicon.ico` and the icon route return the new icon files; the manifest lists the new PNGs.\n- Each exported PNG is checked visually at 512, 180, 32 and 16 px.\n"
+      }
+    },
+    "plan.md#goal": {
+      "kind": "goal",
+      "id": "ms_01a249659a2576ca8751196a4d24199d",
+      "action": "unchanged"
+    },
+    "plan.md#issue": {
+      "kind": "issue",
+      "id": "iss_01a24c0147a3712eab09a00e05217232",
+      "action": "updated"
+    },
+    "briefs/01-website-favicon-and-app-icons.md": {
+      "kind": "brief",
+      "id": "impbrf_01a24c019345752d931cc2f0dbeb0e16",
+      "action": "created",
+      "base": {
+        "title": "Add the website favicon and app icons to 876 Projects",
+        "body": "# Add the website favicon and app icons to 876 Projects\n\nPhase: 1\nIssue: PROJ-379\nReport: `plans/projects-site-icons/reports/01-website-favicon-and-app-icons.md`\nDepends on: nothing.\n\nRead `plan.md` first.\n\n## Objective\n\nThe 876 Projects website serves the new 876 Projects icon as its favicon, installed-app icon, maskable icon and Apple\ntouch icon.\n\n## Scope\n\nWorktree `/root/wt/projects-site-icons`, branch `feature/projects-site-icons`, repository `raheemja/876-projects`.\nDo not commit.\n\n## Current code (verified 2026-12-06 at origin/main, rc.21)\n\n- `src/app/` has `manifest.ts` and no `favicon.ico` or `icon.*`; that is why browsers show a globe.\n- `src/app/layout.tsx` sets `metadata.icons.apple` to `/pwa/apple-touch-icon.png`.\n- `public/pwa/` holds old placeholder `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`,\n  `icon-maskable-512.png`, `icon-source.svg` and `offline-recovery.js` (keep that one).\n- `src/app/manifest.ts` already lists `/pwa/icon-192.png`, `icon-512.png`, `icon-maskable-512.png` and\n  `apple-touch-icon.png`.\n- Sources, read only, in the 876 workspace repository: `/root/projects/876/assets/application-icons/876-projects.svg`\n  (rounded tile) and `876-projects-maskable.svg` (full bleed, letter group at 80%), and the 512 px PNG\n  `/root/projects/876/packages/core/assets/application-logos/876-projects.png`. The SVGs have the letters as paths and\n  no `<text>` or font references.\n\n## Requirements\n\n- Replace `public/pwa/icon-source.svg` with the content of `876-projects.svg` (same file name).\n- Export `icon-512.png` (512) and `icon-192.png` (192) from the rounded SVG, `icon-maskable-512.png` (512) from the\n  maskable SVG, and `apple-touch-icon.png` (180) from the maskable artwork at 100% scale. Install the rasteriser\n  (for example `@resvg/resvg-js` or `sharp`) in a scratch directory under `/tmp/projects-icon-tools/`, never in the\n  repository. Check `/tmp/app-icons-tools/` first; it may already hold one. Keep each 512 px PNG under 60 KB.\n- Add `src/app/icon.svg` (the rounded SVG) and `src/app/favicon.ico` containing 16, 32 and 48 px PNG images (an ICO\n  with embedded PNG is valid; a small Node script in the scratch directory can write the header). Render 16 and 32 px\n  without the inner edge stroke if the SVG has one.\n- Do not change the manifest unless a path or size there is wrong after the export.\n- Look at a contact sheet of every icon at 512, 180, 64, 32 and 16 px on a white and a `#1b1b1d` background, compare\n  with the 512 px PNG in Core, and fix anything off-centre, clipped or blurry.\n\n## Constraints\n\n- pnpm only; no new dependencies in any `package.json`; no edits to `pnpm-lock.yaml`.\n- No heavy commands on this machine (hz-main is shared): no build, no full typecheck, no full test suite. If an\n  existing test asserts the old icon files, run only that test.\n- No version fields, no compatibility aliases, no docs files. Do not touch the 876 workspace repository.\n\n## Out of scope\n\nProject logos inside the app; releasing or deploying.\n\n## Verification\n\n- `git status` lists only the paths above.\n- Each PNG and the ICO have the expected type and size (read the header bytes; the `file` command is not installed).\n- `rg -n \"<text|font-family\" public/pwa/icon-source.svg src/app/icon.svg` returns nothing.\n\n## Deliverables\n\nThe files above and a report at the Report path: Summary, Changes, Changed files, Verification (table), the exact\ngeneration steps and tool versions, Deviations, Known limitations.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "runbook.md": {
+      "kind": "runbook",
+      "id": "pdoc_01a24c019155734ea175957e99d0d6b9",
+      "action": "unchanged",
+      "base": {
+        "body": "# Website icons runbook\n\n| Phase | Brief | Worker | Status |\n| --- | --- | --- | --- |\n| 1 | `briefs/01-website-favicon-and-app-icons.md` | Codex Terra high | Not started |\n"
+      }
+    }
+  }
+}
