@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { resolveHarnessKey } from '@876/projects/shared/ai-branding/index'
 
 const { deliveryMod, repository } = vi.hoisted(() => ({
   deliveryMod: { resolveEnabledTenant: vi.fn() },
@@ -58,9 +59,24 @@ beforeEach(() => {
 
 describe('filtered catalogue reads', () => {
   it.each(['muse', 'muse-code'])(
-    'projects the same harness for %s',
+    'returns the same harness for %s via repository alias lookup',
     async (key) => {
+      repository.findHarness.mockImplementation(async (lookupKey: string) =>
+        resolveHarnessKey(lookupKey) === 'muse-code'
+          ? {
+              id: 'aihar_muse',
+              key: 'muse-code',
+              name: 'Muse Code',
+              iconKey: 'harnesses/muse-code',
+              providerKey: null,
+              capabilities: [],
+              createdAt: CREATED_AT,
+              updatedAt: CREATED_AT,
+            }
+          : null
+      )
       const result = await getHarness('org_1', key)
+      expect(repository.findHarness).toHaveBeenCalledWith(key)
       expect(result.error).toBeNull()
       expect(result.data).toMatchObject({
         object: 'projects.ai-harness',
