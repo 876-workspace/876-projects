@@ -31,7 +31,11 @@ import {
   type ResolvedAiAttribution,
 } from '@876/projects/contracts'
 import { fromDbUnixSeconds } from '../../platform/timestamps.js'
-import { aiModelEnrichmentSchema } from '@876/projects/ai-runtime'
+import {
+  aiModelEnrichmentSchema,
+  aiProviderModelSchema,
+  type AiProviderModel,
+} from '@876/projects/ai-runtime'
 
 type DbTime = bigint | number
 
@@ -164,6 +168,23 @@ export type AiHarnessModelRow = {
   updatedAt: DbTime
 }
 
+export type AiProviderModelRow = {
+  id: string
+  providerKey: string
+  modelKey: string
+  routeKey: string | null
+  rawModelIdentifier: string
+  status: string
+  optionDescriptors: unknown
+  impliedOptions?: unknown
+  sourceKey: string | null
+  firstSeenAt: DbTime | null
+  lastSeenAt: DbTime | null
+  lastVerifiedAt: DbTime | null
+  createdAt: DbTime
+  updatedAt: DbTime
+}
+
 export type AiModelObservationRow = {
   id: string
   tenantId: string | null
@@ -188,8 +209,14 @@ export type AiModelObservationRow = {
 
 export function serializeAiProvider(row: AiProviderRow): AiProvider {
   return aiProviderSchema.parse({
-    ...row,
     object: 'projects.ai-provider',
+    id: row.id,
+    key: row.key,
+    name: row.name,
+    iconKey: row.iconKey,
+    organizationKey: row.organizationKey,
+    websiteUrl: row.websiteUrl,
+    documentationUrl: row.documentationUrl,
     createdAt: fromDbUnixSeconds(row.createdAt),
     updatedAt: fromDbUnixSeconds(row.updatedAt),
   })
@@ -197,23 +224,42 @@ export function serializeAiProvider(row: AiProviderRow): AiProvider {
 
 export function serializeAiModel(row: AiModelRow): AiModel {
   return aiModelSchema.parse({
-    ...row,
     object: 'projects.ai-model',
+    id: row.id,
+    key: row.key,
+    name: row.name,
+    providerKey: row.providerKey,
+    iconKey: row.iconKey,
+    aliases: row.aliases,
     familyKey: row.familyKey ?? null,
     familyName: row.familyRecord?.name ?? null,
-    developerName: row.developerName ?? row.developerOrg?.name ?? null,
+    description: row.description,
+    knowledgeCutoff: row.knowledgeCutoff,
+    openWeights: row.openWeights,
     lastUpdatedAt:
       row.lastUpdatedAt == null ? null : fromDbUnixSeconds(row.lastUpdatedAt),
+    upstreamModelId: row.upstreamModelId,
+    developerOrgKey: row.developerOrgKey,
+    developerName: row.developerName ?? row.developerOrg?.name ?? null,
     firstSeenAt:
       row.firstSeenAt == null ? null : fromDbUnixSeconds(row.firstSeenAt),
     lastSeenAt:
       row.lastSeenAt == null ? null : fromDbUnixSeconds(row.lastSeenAt),
     lastVerifiedAt:
       row.lastVerifiedAt == null ? null : fromDbUnixSeconds(row.lastVerifiedAt),
+    metadata: row.metadata,
+    lifecycle: row.lifecycle,
+    recordClass: row.recordClass,
+    verificationStatus: row.verificationStatus,
+    capabilities: row.capabilities,
+    contextWindow: row.contextWindow,
+    maxOutputTokens: row.maxOutputTokens,
     releasedAt:
       row.releasedAt == null ? null : fromDbUnixSeconds(row.releasedAt),
     deprecatedAt:
       row.deprecatedAt == null ? null : fromDbUnixSeconds(row.deprecatedAt),
+    documentationUrl: row.documentationUrl,
+    sourceKey: row.sourceKey,
     createdAt: fromDbUnixSeconds(row.createdAt),
     updatedAt: fromDbUnixSeconds(row.updatedAt),
   })
@@ -221,14 +267,29 @@ export function serializeAiModel(row: AiModelRow): AiModel {
 
 export function serializeAiHarness(row: AiHarnessRow): AiHarness {
   return aiHarnessSchema.parse({
-    ...row,
     object: 'projects.ai-harness',
+    id: row.id,
+    key: row.key,
+    name: row.name,
+    iconKey: row.iconKey,
+    providerKey: row.providerKey,
+    capabilities: row.capabilities,
+    kind: row.kind,
+    status: row.status,
+    organizationKey: row.organizationKey,
+    websiteUrl: row.websiteUrl,
+    documentationUrl: row.documentationUrl,
+    openSource: row.openSource,
+    repositoryUrl: row.repositoryUrl,
+    discoveryAdapter: row.discoveryAdapter,
+    sourceKey: row.sourceKey,
     firstSeenAt:
       row.firstSeenAt == null ? null : fromDbUnixSeconds(row.firstSeenAt),
     lastSeenAt:
       row.lastSeenAt == null ? null : fromDbUnixSeconds(row.lastSeenAt),
     lastVerifiedAt:
       row.lastVerifiedAt == null ? null : fromDbUnixSeconds(row.lastVerifiedAt),
+    verificationStatus: row.verificationStatus,
     createdAt: fromDbUnixSeconds(row.createdAt),
     updatedAt: fromDbUnixSeconds(row.updatedAt),
   })
@@ -236,8 +297,13 @@ export function serializeAiHarness(row: AiHarnessRow): AiHarness {
 
 export function serializeAiRoute(row: AiRouteRow): AiRoute {
   return aiRouteSchema.parse({
-    ...row,
     object: 'projects.ai-route',
+    id: row.id,
+    key: row.key,
+    name: row.name,
+    gatewayProviderKey: row.gatewayProviderKey,
+    kind: row.kind,
+    status: row.status,
     createdAt: fromDbUnixSeconds(row.createdAt),
     updatedAt: fromDbUnixSeconds(row.updatedAt),
   })
@@ -247,8 +313,11 @@ export function serializeAiHarnessRoute(
   row: AiHarnessRouteRow
 ): AiHarnessRoute {
   return aiHarnessRouteSchema.parse({
-    ...row,
     object: 'projects.ai-harness-route',
+    id: row.id,
+    harnessKey: row.harnessKey,
+    routeKey: row.routeKey,
+    providerKey: row.providerKey,
     createdAt: fromDbUnixSeconds(row.createdAt),
   })
 }
@@ -257,8 +326,20 @@ export function serializeAiOrganization(
   row: AiOrganizationRow
 ): AiOrganization {
   return aiOrganizationSchema.parse({
-    ...row,
     object: 'projects.ai-organization',
+    id: row.id,
+    key: row.key,
+    name: row.name,
+    legalName: row.legalName,
+    type: row.type,
+    status: row.status,
+    websiteUrl: row.websiteUrl,
+    documentationUrl: row.documentationUrl,
+    description: row.description,
+    countryCode: row.countryCode,
+    logoKey: row.logoKey,
+    sourceKey: row.sourceKey,
+    verificationStatus: row.verificationStatus,
     lastVerifiedAt:
       row.lastVerifiedAt == null ? null : fromDbUnixSeconds(row.lastVerifiedAt),
     createdAt: fromDbUnixSeconds(row.createdAt),
@@ -281,6 +362,37 @@ export function serializeAiHarnessModel(
     impliedOptions: row.impliedOptions ?? {},
     sourceKey: row.sourceKey,
     object: 'projects.ai-harness-model',
+    firstSeenAt:
+      row.firstSeenAt === null || row.firstSeenAt === undefined
+        ? null
+        : fromDbUnixSeconds(row.firstSeenAt),
+    lastSeenAt:
+      row.lastSeenAt === null || row.lastSeenAt === undefined
+        ? null
+        : fromDbUnixSeconds(row.lastSeenAt),
+    lastVerifiedAt:
+      row.lastVerifiedAt === null || row.lastVerifiedAt === undefined
+        ? null
+        : fromDbUnixSeconds(row.lastVerifiedAt),
+    createdAt: fromDbUnixSeconds(row.createdAt),
+    updatedAt: fromDbUnixSeconds(row.updatedAt),
+  })
+}
+
+export function serializeAiProviderModel(
+  row: AiProviderModelRow
+): AiProviderModel {
+  return aiProviderModelSchema.parse({
+    object: 'projects.ai-provider-model',
+    id: row.id,
+    providerKey: row.providerKey,
+    modelKey: row.modelKey,
+    routeKey: row.routeKey,
+    rawModelIdentifier: row.rawModelIdentifier,
+    status: row.status,
+    optionDescriptors: row.optionDescriptors,
+    impliedOptions: row.impliedOptions ?? {},
+    sourceKey: row.sourceKey,
     firstSeenAt:
       row.firstSeenAt === null || row.firstSeenAt === undefined
         ? null
