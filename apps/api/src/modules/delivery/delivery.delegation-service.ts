@@ -153,11 +153,7 @@ export async function issueDelegationToken(
       }
     const assignedIssueId = execution.assignedIssueId ?? run.data.issueId
     const ancestry = new Set([assignedIssueId])
-    if (
-      creatorGrants.some(
-        (grant) => grant.scopeRole === 'orchestrator'
-      )
-    ) {
+    if (creatorGrants.some((grant) => grant.scopeRole === 'orchestrator')) {
       let next: string | null = assignedIssueId
       while (next) {
         const issue = await retrieveIssue(organizationId, next)
@@ -235,6 +231,25 @@ export async function issueDelegationToken(
   // Agent authority inheritance: an agent token can never exceed the live
   // project authority of the person or Run that launched it.
   const effectiveCapabilities = capabilities ?? [...roleCapabilities]
+  if (scopeRole === 'worker' && execution.briefId) {
+    const brief = await repository.retrieveBrief(tenantId, execution.briefId)
+    if (brief?.kind === 'documentation') {
+      const message = !brief.scopePaths?.length
+        ? 'Documentation Briefs need source paths in scopePaths; for a task launch pass --scope <path>.'
+        : !effectiveCapabilities.includes('documentation.propose') &&
+            !effectiveCapabilities.includes('documentation.manage')
+          ? 'Documentation Briefs need documentation.propose; launch with --grant documentation.propose and an authorized launcher.'
+          : null
+      if (message)
+        return {
+          data: null,
+          error: getError('projects/invalid-request', {
+            message,
+            description: message,
+          }),
+        }
+    }
+  }
   const wantsWrite = effectiveCapabilities.some(isWriteAgentCapability)
   const ceilings: Array<KnowledgeActor | { userId: string }> = []
   if (options?.launcher) ceilings.push(options.launcher)
@@ -499,8 +514,7 @@ export async function verifyDelegationToken(
       }[],
       tokenId: row.id,
       capabilities: (row.capabilities ?? null) as string[] | null,
-      scopeRole:
-        row.scopeRole === 'orchestrator' ? 'orchestrator' : 'worker',
+      scopeRole: row.scopeRole === 'orchestrator' ? 'orchestrator' : 'worker',
       ...(brief
         ? {
             briefKind: brief.kind,

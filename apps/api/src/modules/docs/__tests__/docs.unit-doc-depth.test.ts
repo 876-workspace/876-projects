@@ -44,7 +44,9 @@ const state = vi.hoisted(() => ({
 const outerPrisma = vi.hoisted(() => ({
   softwareEntity: {
     findFirst: vi.fn(() => {
-      throw new Error('Expected softwareEntity.findFirst to run on tx, not prisma')
+      throw new Error(
+        'Expected softwareEntity.findFirst to run on tx, not prisma'
+      )
     }),
     update: vi.fn(() => {
       throw new Error('Expected softwareEntity.update to run on tx, not prisma')
@@ -133,12 +135,15 @@ const tx = vi.hoisted(() => ({
             p.projectId === where.projectId &&
             where.OR.some(
               (clause) =>
-                (clause.unitKey !== undefined && p.unitKey === clause.unitKey) ||
+                (clause.unitKey !== undefined &&
+                  p.unitKey === clause.unitKey) ||
                 (clause.key !== undefined && p.key === clause.key)
             )
         )
         if (!found) {
-          throw new Error(`Mock docsPage not found for ${JSON.stringify(where)}`)
+          throw new Error(
+            `Mock docsPage not found for ${JSON.stringify(where)}`
+          )
         }
         return { ...found }
       }
@@ -203,13 +208,18 @@ const tx = vi.hoisted(() => ({
         }
       }) => {
         const existing = state.entities.get(where.id)
-        if (!existing) throw new Error(`Mock softwareEntity ${where.id} not found`)
+        if (!existing)
+          throw new Error(`Mock softwareEntity ${where.id} not found`)
         const updated: StoredEntity = {
           ...existing,
           ...(data.docDepth !== undefined ? { docDepth: data.docDepth } : {}),
-          ...(data.docPageId !== undefined ? { docPageId: data.docPageId } : {}),
+          ...(data.docPageId !== undefined
+            ? { docPageId: data.docPageId }
+            : {}),
           revision: existing.revision + (data.revision?.increment ?? 0),
-          ...(data.updatedAt !== undefined ? { updatedAt: data.updatedAt } : {}),
+          ...(data.updatedAt !== undefined
+            ? { updatedAt: data.updatedAt }
+            : {}),
         }
         state.entities.set(updated.id, updated)
         return { ...updated }
@@ -256,9 +266,7 @@ vi.mock('../docs.unit-publication.repository.js', () => ({
       _fp: string,
       hooks: {
         approvalEnabled: boolean
-        prepare: (
-          client: unknown
-        ) => Promise<{
+        prepare: (client: unknown) => Promise<{
           patches: Array<{
             pageRef?: string
             createPage?: {
@@ -269,10 +277,14 @@ vi.mock('../docs.unit-publication.repository.js', () => ({
             }
           }>
         }>
-        finalize: (client: unknown) => Promise<unknown>
+        finalize: (
+          client: unknown,
+          drafts: Array<{ pageId: string; revisionId: string }>
+        ) => Promise<unknown>
       }
     ) => {
       const prepared = await hooks.prepare(tx)
+      const drafts: Array<{ pageId: string; revisionId: string }> = []
       for (const patch of prepared.patches) {
         let page: StoredPage | undefined
         if (patch.createPage) {
@@ -297,11 +309,13 @@ vi.mock('../docs.unit-publication.repository.js', () => ({
         } else if (patch.pageRef) {
           page = state.pages.get(patch.pageRef)
         }
-        if (page && !hooks.approvalEnabled) {
-          page.publishedRevisionId = `drv_${++state.nextRevisionSeq}`
+        if (page) {
+          const revisionId = `drv_${++state.nextRevisionSeq}`
+          drafts.push({ pageId: page.id, revisionId })
+          if (!hooks.approvalEnabled) page.publishedRevisionId = revisionId
         }
       }
-      return hooks.finalize(tx)
+      return hooks.finalize(tx, drafts)
     }
   ),
 }))

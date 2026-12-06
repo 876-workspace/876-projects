@@ -174,6 +174,9 @@ export const docsCheckUnitsResultSchema = z.object({
           unitKey: z.string(),
           kind: z.enum(DOCS_UNIT_KINDS),
           title: z.string(),
+          pageId: z.string(),
+          publishedRevisionId: z.string().nullable(),
+          pendingRevisionId: z.string().nullable(),
           status: z.union([docsUnitStatusSchema, z.literal('incomplete')]),
           stale: z.boolean(),
         })
@@ -281,11 +284,8 @@ export const docsWriteUnitsResultSchema = z.object({
     z.object({
       unitKey: z.string(),
       pageId: z.string(),
-      status: z.union([
-        docsUnitStatusSchema,
-        z.literal('awaiting-approval'),
-        z.literal('incomplete'),
-      ]),
+      revisionId: z.string(),
+      status: z.enum(['published', 'awaiting-approval']),
       missingFields: z.array(z.string()).default([]),
       findings: z.array(docsUnitFindingSchema).default([]),
     })

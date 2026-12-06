@@ -388,6 +388,7 @@ it('publishes stable batches and rejects more than eight units at the tool bound
         {
           unitKey: unit.unitKey,
           pageId: 'page',
+          revisionId: 'rev_pending',
           status: 'awaiting-approval',
           missingFields: [],
           findings: [],
@@ -401,6 +402,9 @@ it('publishes stable batches and rejects more than eight units at the tool bound
   const pending = await tool.handler({ project: 'prj_1', units: [unit] })
   expect(pending.content[0].text).toContain(
     'Saved 1 pages for approval. Readers see them after someone who maintains Docs approves them in Maintain.'
+  )
+  expect(pending.content[0].text).toContain(
+    'awaiting-approval (page page, revision rev_pending)'
   )
   write.mockResolvedValueOnce({
     data: { published: [], errors: [], replayed: false, approvalEnabled: true },
@@ -543,6 +547,29 @@ it('formats governing decisions and stale pages according to §13', () => {
   expect(text).toContain(
     'Possibly stale because a Decision changed: Coding Guidelines (page_456). Review it against P01/D03 Use TypeScript strict mode [superseded].'
   )
+  const publication = formatDocsCheck({
+    ...data,
+    covered: [
+      {
+        path: 'src/server.ts',
+        units: [
+          {
+            unitKey: 'module:./server',
+            kind: 'module',
+            title: 'Server',
+            status: 'draft',
+            stale: false,
+            pageId: 'page_1',
+            publishedRevisionId: 'rev_1',
+            pendingRevisionId: 'rev_2',
+          },
+        ],
+      },
+    ],
+  })
+  expect(publication).toContain(
+    'awaiting approval (revision rev_2; someone who maintains Docs approves in Maintain)'
+  )
 })
 
 const finding = (
@@ -582,7 +609,8 @@ it('formats findings under each unit, errors first, with the escalation line, an
       {
         unitKey: 'endpoint:apps/api/users',
         pageId: 'page_1',
-        status: 'draft',
+        revisionId: 'rev_1',
+        status: 'published',
         missingFields: ['auth', 'permissions'],
         findings: [
           finding('endpoint:apps/api/users', 'DW-03', 'warning', 'fields'),
@@ -592,7 +620,8 @@ it('formats findings under each unit, errors first, with the escalation line, an
       {
         unitKey: 'quickstart:apps/api/getting-started',
         pageId: 'page_2',
-        status: 'draft',
+        revisionId: 'rev_2',
+        status: 'published',
         missingFields: [],
         findings: [],
       },
@@ -600,8 +629,8 @@ it('formats findings under each unit, errors first, with the escalation line, an
   })
   expect(writeText.split('\n')).toEqual([
     'Published 2 pages.',
-    'endpoint:apps/api/users draft',
-    'quickstart:apps/api/getting-started draft',
+    'endpoint:apps/api/users published (page page_1, revision rev_1)',
+    'quickstart:apps/api/getting-started published (page page_2, revision rev_2)',
     'endpoint:apps/api/fleet: projects/invalid-request — The page failed the documentation checks and was not stored.',
     '  error DW-06e title: DW-06e message. Fix: DW-06e fix.',
     '  warning DW-05 Returns: DW-05 message. Fix: DW-05 fix.',
@@ -942,7 +971,8 @@ it.each(documentationWorkerGrants)('%s', async (_title, capabilities) => {
         {
           unitKey: 'concept:apps/api/guide',
           pageId: 'dpg_1',
-          status: 'draft',
+          revisionId: 'rev_1',
+          status: 'published',
           missingFields: [],
           findings: [],
         },

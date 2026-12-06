@@ -179,6 +179,8 @@ export async function checkState(
         archivedAt: null,
       },
       select: {
+        id: true,
+        publishedRevisionId: true,
         unitKey: true,
         unitKind: true,
         title: true,
@@ -194,6 +196,7 @@ export async function checkState(
           orderBy: { createdAt: 'desc' },
           take: 1,
           select: {
+            id: true,
             sections: {
               where: { key: 'fields' },
               select: { bodyMarkdown: true },
@@ -233,6 +236,7 @@ export async function checkState(
           : []
       return {
         ...page,
+        pendingRevisionId: revisions[0]?.id ?? null,
         fields:
           entityStatements.length > 0
             ? renderBusinessRuleFieldsFromStatements(
@@ -538,7 +542,7 @@ export async function writeBatch(
           patches,
         }
       },
-      finalize: async (tx) => {
+      finalize: async (tx, drafts) => {
         const published = []
         for (const unit of accepted) {
           const target = await tx.docsPage.findFirstOrThrow({
@@ -583,10 +587,16 @@ export async function writeBatch(
               at: BigInt(now),
             })
           }
+          const draft = drafts.find((entry) => entry.pageId === page.id)
+          if (!draft)
+            throw new Error(
+              'Unit publication has no staged revision for its page.'
+            )
           published.push({
             unitKey: unit.unitKey,
             pageId: page.id,
-            status: approvalEnabled ? 'awaiting-approval' : 'draft',
+            revisionId: draft.revisionId,
+            status: approvalEnabled ? 'awaiting-approval' : 'published',
             missingFields: missingDocsFields(unit.kind, unit.fields, depth),
             findings: findingsByUnit.get(unit.unitKey) ?? [],
           })

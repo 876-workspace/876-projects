@@ -52,6 +52,9 @@ it('requires action on a page whose source was removed', async () => {
     repoWrites: false,
     pages: [
       {
+        id: 'page_1',
+        publishedRevisionId: 'rev_1',
+        pendingRevisionId: null,
         unitKey: 'module:./thing',
         unitKind: 'module',
         title: 'Thing',
@@ -79,6 +82,9 @@ it('returns anchor coverage without bodies, detects stale hashes and templates o
     repoWrites: false,
     pages: [
       {
+        id: 'page_1',
+        publishedRevisionId: 'rev_1',
+        pendingRevisionId: 'rev_2',
         unitKey: 'module:./thing',
         unitKind: 'module',
         title: 'Thing',
@@ -96,7 +102,19 @@ it('returns anchor coverage without bodies, detects stale hashes and templates o
   })
   expect(result.data).toMatchObject({
     repoWrites: false,
-    covered: [{ path: 'src/thing.ts', units: [{ stale: true }] }],
+    covered: [
+      {
+        path: 'src/thing.ts',
+        units: [
+          {
+            stale: true,
+            pageId: 'page_1',
+            publishedRevisionId: 'rev_1',
+            pendingRevisionId: 'rev_2',
+          },
+        ],
+      },
+    ],
   })
   expect(Object.keys(result.data!.templates)).toEqual([
     'module',

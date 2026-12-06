@@ -35,7 +35,12 @@ const mocks = vi.hoisted(() => ({
       findFirst: vi.fn(),
     },
     docsPublicationBatch: {
-      findUnique: vi.fn(async () => null),
+      findUnique: vi.fn(
+        async (): Promise<{
+          requestFingerprint: string
+          result: unknown
+        } | null> => null
+      ),
       create: vi.fn(),
     },
   },
@@ -162,6 +167,58 @@ it('publishes both staged units when approval is off', async () => {
   await write(false)
   expect(mocks.publish).toHaveBeenCalledTimes(2)
   expect(revisions.every((r) => !r.awaitingApproval)).toBe(true)
+})
+it('rejects two units targeting the same page before staging', async () => {
+  const input = {
+    batchId: 'duplicate',
+    source,
+    patches: [patches[0]!, patches[0]!],
+  }
+  await expect(
+    publishBatch('org', 'tenant', 'project', input, 'fingerprint', {
+      approvalEnabled: true,
+      prepare: async () => input,
+      finalize: async () => ({ published: [] }),
+    })
+  ).rejects.toThrow('Batch targets must resolve to distinct Project pages.')
+  expect(mocks.apply).not.toHaveBeenCalled()
+})
+it('safely refuses to replay an old stored result without publishing again', async () => {
+  mocks.tx.docsPublicationBatch.findUnique.mockResolvedValueOnce({
+    requestFingerprint: 'fingerprint',
+    result: {
+      replayed: false,
+      published: [{ unitKey: 'one', pageId: 'page', status: 'draft' }],
+      errors: [],
+    },
+  })
+  await expect(write(false)).rejects.toThrow(/already processed.*inspect/i)
+  expect(mocks.apply).not.toHaveBeenCalled()
+  expect(mocks.publish).not.toHaveBeenCalled()
+  expect(mocks.tx.docsPublicationBatch.create).not.toHaveBeenCalled()
+})
+it('replays a current stored result without publishing again', async () => {
+  const result = {
+    replayed: false,
+    published: [
+      {
+        unitKey: 'one',
+        pageId: 'page',
+        revisionId: 'revision',
+        status: 'published',
+        missingFields: [],
+        findings: [],
+      },
+    ],
+    errors: [],
+  }
+  mocks.tx.docsPublicationBatch.findUnique.mockResolvedValueOnce({
+    requestFingerprint: 'fingerprint',
+    result,
+  })
+  await expect(write(false)).resolves.toEqual({ ...result, replayed: true })
+  expect(mocks.apply).not.toHaveBeenCalled()
+  expect(mocks.publish).not.toHaveBeenCalled()
 })
 it('stages approval revisions without publishing and replaces pending content on a second write', async () => {
   await write(true)

@@ -2,6 +2,7 @@ import type {
   DocsApplyPatchInput,
   DocsSourceEvidence,
 } from '@876/projects/contracts'
+import { docsWriteUnitsResultSchema } from '@876/projects/contracts'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import { generateId } from '../../platform/ids.js'
@@ -189,7 +190,10 @@ export async function publishBatch(
   unitHooks: {
     approvalEnabled: boolean
     prepare: (tx: Prisma.TransactionClient) => Promise<UnitBatch>
-    finalize: (tx: Prisma.TransactionClient) => Promise<Prisma.InputJsonObject>
+    finalize: (
+      tx: Prisma.TransactionClient,
+      drafts: Array<{ pageId: string; revisionId: string }>
+    ) => Promise<Prisma.InputJsonObject>
   }
 ) {
   return prisma.$transaction(
@@ -211,7 +215,12 @@ export async function publishBatch(
           throw new PublicationEvidenceError(
             'Batch ID reused with different semantic content.'
           )
-        return { ...(replay.result as Prisma.JsonObject), replayed: true }
+        const result = docsWriteUnitsResultSchema.safeParse(replay.result)
+        if (!result.success)
+          throw new PublicationEvidenceError(
+            'This batch was already processed, but its stored result cannot be replayed. Inspect the documentation pages before using a new batch ID.'
+          )
+        return { ...result.data, replayed: true }
       }
       input = await unitHooks.prepare(tx)
       const examined = input.source
@@ -284,7 +293,7 @@ export async function publishBatch(
             'Unit publication conflict; entire batch rolled back.'
           )
       }
-      const result = await unitHooks.finalize(tx)
+      const result = await unitHooks.finalize(tx, drafts)
       await tx.docsPublicationBatch.create({
         data: {
           id: generateId('docsPublicationBatch'),

@@ -61,7 +61,9 @@ vi.mock('../../guidance/index.js', () => ({
   bumpGuidanceVersion: vi.fn(),
 }))
 vi.mock('../../../db/index.js', () => ({
-  prisma: { $transaction: async (fn: (tx: unknown) => unknown) => fn(mocks.tx) },
+  prisma: {
+    $transaction: async (fn: (tx: unknown) => unknown) => fn(mocks.tx),
+  },
 }))
 vi.mock('../docs.hierarchy.repository.js', () => ({
   lockDocsHierarchy: vi.fn(),
@@ -114,7 +116,13 @@ beforeEach(() => {
   mocks.tx.docsPage.create.mockResolvedValue({ id: 'dpg_parent' })
   mocks.tx.docsPage.findFirstOrThrow.mockResolvedValue({ id: 'dpg_1' })
   mocks.tx.docsPage.update.mockImplementation(
-    async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => ({
+    async ({
+      where,
+      data,
+    }: {
+      where: { id: string }
+      data: Record<string, unknown>
+    }) => ({
       id: where.id,
       ...data,
     })
@@ -129,11 +137,16 @@ beforeEach(() => {
       hooks: {
         approvalEnabled: boolean
         prepare: (tx: unknown) => Promise<unknown>
-        finalize: (tx: unknown) => Promise<unknown>
+        finalize: (
+          tx: unknown,
+          drafts: Array<{ pageId: string; revisionId: string }>
+        ) => Promise<unknown>
       }
     ) => {
       await hooks.prepare(mocks.tx)
-      return hooks.finalize(mocks.tx)
+      return hooks.finalize(mocks.tx, [
+        { pageId: 'dpg_1', revisionId: 'rev_1' },
+      ])
     }
   )
 })
@@ -236,7 +249,8 @@ describe('D07 docs defaults and project config', () => {
     expect(batch.published).toHaveLength(1)
     expect(batch.published[0]).toMatchObject({
       unitKey: validUnit.unitKey,
-      status: 'draft',
+      status: 'published',
+      revisionId: 'rev_1',
     })
   })
 

@@ -117,6 +117,12 @@ export function formatDocsCheck(data: CheckData): string {
   return [
     `Depth: ${depth}. Gate: ${data.gate ?? 'off'}.`,
     header,
+    ...data.covered.flatMap((entry) =>
+      entry.units.map(
+        (unit) =>
+          `${unit.unitKey}: ${unit.publishedRevisionId ? `published (revision ${unit.publishedRevisionId})` : 'not published'}${unit.pendingRevisionId ? `; awaiting approval (revision ${unit.pendingRevisionId}; someone who maintains Docs approves in Maintain)` : ''} (page ${unit.pageId})`
+      )
+    ),
     ...open.map((r) => {
       const stateSuffix =
         r.state === 'incomplete'
@@ -160,7 +166,10 @@ export function formatDocsWrite(data: WriteData): string {
     approval
       ? `Saved ${data.published.length} pages for approval. Readers see them after someone who maintains Docs approves them in Maintain.`
       : `Published ${data.published.length} pages.`,
-    ...data.published.map((u) => `${u.unitKey} ${u.status}`),
+    ...data.published.map(
+      (u) =>
+        `${u.unitKey} ${u.status} (page ${u.pageId}, revision ${u.revisionId})`
+    ),
   ]
   for (const error of data.errors ?? []) {
     lines.push(`${error.unitKey}: ${error.code} — ${error.message}`)

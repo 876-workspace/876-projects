@@ -97,11 +97,7 @@ vi.mock('../../../db/index.js', () => ({
     $transaction: async (fn: (tx: unknown) => unknown) => fn(mocks.tx),
     projectSource: {
       findMany: vi.fn(
-        async ({
-          where,
-        }: {
-          where: { tenantId: string; projectId: string }
-        }) =>
+        async ({ where }: { where: { tenantId: string; projectId: string } }) =>
           state.sources.filter(
             (row) =>
               row.tenantId === where.tenantId &&
@@ -128,23 +124,26 @@ vi.mock('../docs.unit-publication.repository.js', () => ({
       _fp: string,
       hooks: {
         prepare: (tx: unknown) => Promise<unknown>
-        finalize: (tx: unknown) => Promise<unknown>
+        finalize: (
+          tx: unknown,
+          drafts: Array<{ pageId: string; revisionId: string }>
+        ) => Promise<unknown>
       }
     ) => {
       await hooks.prepare(mocks.tx)
-      return hooks.finalize(mocks.tx)
+      return hooks.finalize(mocks.tx, [
+        { pageId: 'dpg_1', revisionId: 'rev_1' },
+      ])
     }
   ),
 }))
 
 // Real modules under test (unmocked): docs.units.repository, software.sources, docs.project-config.
-const { docsUnitsSourceObservation, writeBatch } = await import(
-  '../docs.units.repository.js'
-)
+const { docsUnitsSourceObservation, writeBatch } =
+  await import('../docs.units.repository.js')
 const { getProjectConfig } = await import('../docs.project-config.js')
-const { listProjectSources, projectCapabilities } = await import(
-  '../../software/software.sources.js'
-)
+const { listProjectSources, projectCapabilities } =
+  await import('../../software/software.sources.js')
 
 const TENANT = { id: 'prjten_fresh', organizationId: 'org_fresh' }
 const PROJECT = { id: 'prj_fresh', tenantId: 'prjten_fresh', key: 'FRESH' }
@@ -199,10 +198,15 @@ describe('D2: docs.write -> projectSource observation -> getProjectConfig', () =
   })
 
   it('allows getProjectConfig and listProjectSources to succeed after writeBatch on a fresh project', async () => {
-    const batch = await writeBatch(TENANT.organizationId, TENANT.id, PROJECT.id, {
-      batchId: 'fresh-write-1',
-      units: [validUnit],
-    })
+    const batch = await writeBatch(
+      TENANT.organizationId,
+      TENANT.id,
+      PROJECT.id,
+      {
+        batchId: 'fresh-write-1',
+        units: [validUnit],
+      }
+    )
     expect(batch.published).toHaveLength(1)
     expect(state.sources).toHaveLength(1)
 

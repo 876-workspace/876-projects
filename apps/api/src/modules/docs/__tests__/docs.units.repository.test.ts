@@ -42,15 +42,23 @@ vi.mock('../docs.unit-publication.repository.js', () => ({
       _fp: string,
       hooks: {
         prepare: (tx: unknown) => Promise<unknown>
-        finalize: (tx: unknown) => Promise<unknown>
+        finalize: (
+          tx: unknown,
+          drafts: Array<{ pageId: string; revisionId: string }>
+        ) => Promise<unknown>
       }
     ) => {
       await hooks.prepare(tx)
-      return hooks.finalize(tx)
+      return hooks.finalize(tx, [
+        { pageId: 'page_1', revisionId: 'rev_1' },
+        { pageId: 'page_2', revisionId: 'rev_2' },
+        { pageId: 'page_for_concept:apps/api/reminders', revisionId: 'rev_3' },
+      ])
     }
   ),
 }))
 import { checkState, writeBatch } from '../docs.units.repository.js'
+import { publishBatch } from '../docs.unit-publication.repository.js'
 const profile = {
   containers: [],
   classifiedAt: '2026-10-24T00:00:00Z',
@@ -103,6 +111,8 @@ it('does not create a configuration on a read without profile', async () => {
     archivedAt: null,
   })
   expect(tx.docsPage.findMany.mock.calls[0]?.[0].select).toEqual({
+    id: true,
+    publishedRevisionId: true,
     unitKey: true,
     unitKind: true,
     title: true,
@@ -118,6 +128,7 @@ it('does not create a configuration on a read without profile', async () => {
       orderBy: { createdAt: 'desc' },
       take: 1,
       select: {
+        id: true,
         sections: {
           where: { key: 'fields' },
           select: { bodyMarkdown: true },
@@ -186,7 +197,8 @@ it('publishes units while returning missingFields and warning findings without r
   expect(result.published[0]).toMatchObject({
     unitKey: 'endpoint:apps/api/users',
     pageId: 'page_1',
-    status: 'draft',
+    status: 'published',
+    revisionId: 'rev_1',
     missingFields: [
       'auth',
       'permissions',
@@ -219,7 +231,8 @@ it('publishes units while returning missingFields and warning findings without r
   expect(result.published[1]).toMatchObject({
     unitKey: 'quickstart:apps/api/getting-started',
     pageId: 'page_2',
-    status: 'draft',
+    status: 'published',
+    revisionId: 'rev_2',
     missingFields: [],
   })
   expect(result.published[1]!.findings).toEqual(
@@ -258,6 +271,25 @@ const goodUnit = {
   sources: [{ path: 'apps/api/src/reminders.ts', hash: 'abc' }],
   confidence: 'observed' as const,
 }
+it('rejects a unit when its staged revision does not match the page', async () => {
+  stubPages()
+  vi.mocked(publishBatch).mockImplementationOnce(
+    async (_org, _tenant, _project, _input, _fp, hooks) => {
+      await hooks.prepare(tx as never)
+      return hooks.finalize(tx as never, [
+        { pageId: 'another_page', revisionId: 'rev_1' },
+      ])
+    }
+  )
+
+  await expect(
+    writeBatch('org_1', 'tenant_1', 'proj_1', {
+      batchId: 'batch_missing_revision',
+      units: [goodUnit],
+    })
+  ).rejects.toThrow('Unit publication has no staged revision for its page.')
+})
+
 const badUnit = {
   ...goodUnit,
   unitKey: 'endpoint:apps/api/fleet',
@@ -377,7 +409,8 @@ it('rejects writing into an archived unit page while still storing other units i
   ])
   expect(result.errors[0]!.message).toContain('archived')
   expect(
-    tx.docsPage.update.mock.calls.some(([args]) => args.where.id === 'page_archived')
+    tx.docsPage.update.mock.calls.some(
+      ([args]) => args.where.id === 'page_archived'
+    )
   ).toBe(false)
 })
-

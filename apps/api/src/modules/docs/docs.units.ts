@@ -134,6 +134,9 @@ export async function checkUnits(
               unitKey: page.unitKey!,
               kind: page.unitKind as DocsUnitKind,
               title: page.title,
+              pageId: page.id,
+              publishedRevisionId: page.publishedRevisionId,
+              pendingRevisionId: page.pendingRevisionId,
               status: (page.unitStatus ?? 'draft') as 'draft',
               stale: matches.some(
                 (a) =>
@@ -176,7 +179,9 @@ export async function checkUnits(
   )?.value
   const stoppedKinds = new Set<string>(
     Array.isArray(rawStoppedKinds)
-      ? rawStoppedKinds.filter((item): item is string => typeof item === 'string')
+      ? rawStoppedKinds.filter(
+          (item): item is string => typeof item === 'string'
+        )
       : []
   )
   const documentedContainers = state.profile
