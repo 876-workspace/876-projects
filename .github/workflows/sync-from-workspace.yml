@@ -1,0 +1,54 @@
+name: Import agent branches from workspace backup
+# Agents that can only reach 876-workspace/876-projects push branches named
+# agent/*. This copies each one here and opens a pull request. Branches flow in
+# this direction only; main never comes back from the backup.
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+concurrency:
+  group: workspace-sync-in
+  cancel-in-progress: false
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Fetch agent branches from the backup
+        env:
+          KEY: ${{ secrets.WORKSPACE_SYNC_READ_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/sync_in
+          chmod 600 ~/.ssh/sync_in
+          ssh-keyscan github.com >> ~/.ssh/known_hosts 2>/dev/null
+          export GIT_SSH_COMMAND='ssh -i ~/.ssh/sync_in -o IdentitiesOnly=yes'
+          git remote add workspace git@github.com:876-workspace/876-projects.git
+          git fetch workspace '+refs/heads/agent/*:refs/remotes/workspace/agent/*'
+      - name: Copy new commits and open pull requests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for ref in $(git for-each-ref --format='%(refname)' refs/remotes/workspace/agent/); do
+            branch=${ref#refs/remotes/workspace/}
+            if git show-ref --verify --quiet "refs/remotes/origin/$branch"; then
+              if git merge-base --is-ancestor "refs/remotes/origin/$branch" "$ref"; then
+                git push origin "$ref:refs/heads/$branch" || echo "::warning::could not update $branch"
+              else
+                echo "::warning::$branch diverged from the copy here; left as is"
+              fi
+            else
+              git push origin "$ref:refs/heads/$branch" || { echo "::warning::could not create $branch"; continue; }
+            fi
+            if [ -z "$(gh pr list --head "$branch" --state open --json number --jq '.[].number')" ]; then
+              gh pr create --base main --head "$branch" \
+                --title "$(git log -1 --format=%s "$ref")" \
+                --body "Imported from 876-workspace/876-projects branch $branch." \
+                || echo "::warning::could not open a pull request for $branch"
+            fi
+          done
