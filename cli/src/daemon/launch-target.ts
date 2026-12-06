@@ -189,7 +189,10 @@ export function resolveLaunchTarget(input: Input): ResolvedLaunch {
         (h) =>
           available(h) &&
           (bindings.some((b) => launchHarnessId(b) === h) ||
-            input.localModels?.[h]?.includes(model))
+            input.localModels?.[h]?.includes(model) ||
+            (choice.effort &&
+              HARNESS_LAUNCH_PROFILES[h].effortInModelId &&
+              input.localModels?.[h]?.includes(`${model}-${choice.effort}`)))
       )
       if (!harnesses.length && target.model) {
         const fallback = order.find(hasInstall)

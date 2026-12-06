@@ -80,3 +80,22 @@ The resolver and import have not been integrated into the launch path. `docs.che
 ## Known limitations
 
 The resolver needs review and additional cases, including policy denial and unsupported effort. Connect all callers, preserve account quota ranking and provenance, remove the old refusals, implement the daemon startup import, update caller tests, and rerun checks. Do not execute the import against the real home until all launch callers no longer depend on profiles.
+
+## Continuation
+
+Partial implementation: the native worker command now resolves the supplied account and model through the launch target resolver and warns when `--profile` is supplied. The resolver also recognizes an effort-suffixed local model when selecting a harness from a separate model and effort. Tests cover that case, unsupported effort, policy denial, and the native command's account and effort. The native command does not yet load catalog bindings, local model lists or routing policy; a request without a model can therefore return no command.
+
+Changed files: `cli/src/daemon/launch-target.ts`, `cli/src/daemon/launch-target.test.ts`, `cli/src/native-worker-command.ts`, and `cli/src/native-worker-command.test.ts`.
+
+| Check | Result | Observation |
+| --- | --- | --- |
+| `NODE_OPTIONS=--max-old-space-size=3072 node node_modules/typescript/bin/tsc --noEmit -p .` from `cli/` | Exit 0. | Observed |
+| `pnpm exec vitest run src/daemon/launch-target.test.ts src/daemon/import-profiles.test.ts src/native-worker-command.test.ts --maxWorkers=1` from `cli/` | 3 files, 10 tests passed. | Observed |
+| `NODE_OPTIONS=--conditions=projects-source pnpm exec tsx src/bin.ts accounts import-profiles --dry-run` from `cli/` | Exit 0; output matches the import dry-run above. | Observed |
+| `agy --help 2>&1 \| rg -i effort` | `--effort Reasoning effort for the current CLI session (low|medium|high|xhigh|max)` | Observed |
+| `git diff --name-only bd3dfa2ce origin/main -- cli/src/daemon/{profiles,delegations,preflight,accounts}.ts` | No changes. | Observed |
+| Remaining requested caller test suites and resolution table | Not run; caller integration remains incomplete. | Not run |
+
+`docs.check` reported open module, overview and feature documentation requirements; these span the delivery and remain for its owner. The first shell commands ran before setting the two required database environment variables; subsequent commands set both to the invalid local URL.
+
+The daemon, offline launch, preflight, run command, usage ranking, provenance and startup import remain to be migrated. Existing launch paths still depend on profiles, so do not run the real import. The resolution table above remains unverified end to end.

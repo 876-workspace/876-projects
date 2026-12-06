@@ -8,13 +8,15 @@ import {
   CHILD_SCOPED_VARS,
   STRIPPED_ORCHESTRATOR_VARS,
 } from './daemon/child-env.js'
-import { ACCOUNT_CONFIG_VARIABLES } from './daemon/accounts.js'
 import {
-  listProfiles,
-  ProfileResolutionError,
-  resolveLaunchProfile,
-  type LaunchProfileEntry,
-} from './daemon/profiles.js'
+  ACCOUNT_CONFIG_VARIABLES,
+  readAccountsConfig,
+} from './daemon/accounts.js'
+import {
+  LaunchTargetError,
+  resolveLaunchTarget,
+  type LaunchRoute,
+} from './daemon/launch-target.js'
 import { headlessProfileEnv } from './daemon/root-sandbox.js'
 import type { HostEnvironment } from './env.js'
 import { launchHarnessId } from './harness.js'
@@ -60,21 +62,24 @@ const quote = (word: string) =>
 export async function buildNativeWorkerCommand(
   input: NativeWorkerCommandInput
 ): Promise<string | null> {
-  const profiles: Awaited<ReturnType<typeof listProfiles>> = await listProfiles(
-    input.env
-  ).catch(() => ({}))
-  const requested = input.target?.profile || input.target?.harness
+  if (input.target?.profile)
+    input.onWarning?.(
+      '--profile is no longer used; pass --model, --effort and --account.'
+    )
+  const requested = input.target?.harness
     ? input.target
     : { ...input.routed, ...input.target }
   const harness = requested?.harness && launchHarnessId(requested.harness)
-  let profile: LaunchProfileEntry
+  let profile: LaunchRoute
   try {
-    profile = resolveLaunchProfile({
+    const resolved = resolveLaunchTarget({
       target: { ...requested, ...(harness ? { harness } : {}) },
-      profilesConfig: { profiles },
-    }).profile
+      accounts: await readAccountsConfig(input.env.homeDir),
+    })
+    for (const warning of resolved.warnings) input.onWarning?.(warning)
+    profile = resolved.route
   } catch (error) {
-    if (error instanceof ProfileResolutionError) return null
+    if (error instanceof LaunchTargetError) return null
     throw error
   }
   if (!launchHarnessId(profile.harness) || profile.runtime === 't3') return null
@@ -84,8 +89,11 @@ export async function buildNativeWorkerCommand(
       taskId: input.taskId,
       briefId: input.brief.id,
       harness: profile.harness,
-      model: input.target?.model ?? (profile.model === 'default' ? undefined : profile.model),
-      effort: input.target?.effort ?? profile.effort,
+      model: profile.rawModelIdentifier,
+      effort:
+        profile.rawModelIdentifier === profile.model
+          ? profile.effort
+          : undefined,
       access: headlessAccessFor(profile.harness),
     },
     buildWorkerPreamble({

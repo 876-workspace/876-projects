@@ -95,6 +95,37 @@ describe('resolveLaunchTarget', () => {
       })
     }
   })
+  it('finds a harness whose local model list contains only the suffixed model', () => {
+    const result = resolveLaunchTarget({
+      accounts,
+      policy: { ...policy, harnessOrder: ['codex', 'agy'] },
+      target: { model: 'gemini-4-neon', effort: 'high' },
+      localModels: { agy: ['gemini-4-neon-high'] },
+    })
+    expect(result.route).toMatchObject({
+      harness: 'agy',
+      model: 'gemini-4-neon',
+      effort: 'high',
+      rawModelIdentifier: 'gemini-4-neon-high',
+    })
+    expect(result.warnings).toEqual([])
+  })
+  it('refuses unsupported effort and a policy that denies every route', () => {
+    expect(() =>
+      resolveLaunchTarget({
+        accounts,
+        target: { harness: 'cursor', model: 'model', effort: 'high' },
+      })
+    ).toThrowError(/does not support effort selection/)
+    expect(() =>
+      resolveLaunchTarget({
+        accounts,
+        policy,
+        target: { model: 'gpt-test', harness: 'codex' },
+        rules: { allowed: [], denied: [{ harness: 'codex' }], sizeLimits: [] },
+      })
+    ).toThrowError(/No allowed model route/)
+  })
   it('rejects unknown accounts and malformed models', () => {
     expect(() =>
       resolveLaunchTarget({ accounts, target: { account: 'missing' } })
