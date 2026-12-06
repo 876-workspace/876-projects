@@ -30,7 +30,6 @@ const STATUS_BY_CODE: Readonly<Record<string, number>> = {
   'projects/invalid-project-lead': 422,
   'projects/invalid-project-logo': 422,
   'projects/project-logo-unavailable': 503,
-  'projects/forbidden': 403,
   'projects/external-work-item-not-found': 404,
   'projects/github-installation-missing': 422,
   'projects/github-not-configured': 503,

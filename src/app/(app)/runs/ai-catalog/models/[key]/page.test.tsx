@@ -24,7 +24,7 @@ vi.mock('@/lib/auth/require-projects-context', () => ({
   requireProjectsContext: vi.fn().mockResolvedValue({ orgId: 'org_1' }),
 }))
 
-import { ModelDetailData } from './page'
+import { ModelDetailData } from './model-detail-page'
 
 beforeEach(() => {
   vi.clearAllMocks()
