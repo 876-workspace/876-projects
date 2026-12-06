@@ -378,32 +378,37 @@ export async function resolveLaunchWithSdk(
       localModels,
       modelFamilies,
     })
-    const profileFor = (route: LaunchRoute): LaunchProfileEntry => {
-      const { instanceId, accountKey, rawModelIdentifier, ...profile } = route
-      return { ...profile, ...(accountKey ? { account: accountKey } : {}) }
-    }
-    const nameFor = (route: LaunchRoute) =>
-      `${route.instanceId ?? route.harness}·${route.model}${route.instanceId && route.effort ? `·${route.effort}` : ''}`
-    return {
-      profileName: resolved.label,
-      profile: profileFor(resolved.route),
-      isAdHoc: !resolved.route.instanceId,
-      candidates: resolved.candidates.map((route) => ({
-        name: nameFor(route),
-        profile: profileFor(route),
-      })),
-      warnings: [
-        ...resolved.warnings,
-        ...(input.target?.profile
-          ? [
-              '--profile is no longer used; pass --model, --effort and --account.',
-            ]
-          : []),
-      ],
-    }
+    return mapResolvedLaunch(resolved, input.target)
   } catch (error) {
     if (error instanceof LaunchTargetError)
       throw new ProfileResolutionError(error.code, error.message)
     throw error
+  }
+}
+
+export function mapResolvedLaunch(
+  resolved: ResolvedLaunch,
+  target?: LaunchTarget & { profile?: string }
+): ResolvedProfileResult & { warnings: string[] } {
+  const profileFor = (route: LaunchRoute): LaunchProfileEntry => {
+    const { instanceId, accountKey, rawModelIdentifier, ...profile } = route
+    return { ...profile, ...(accountKey ? { account: accountKey } : {}) }
+  }
+  const nameFor = (route: LaunchRoute) =>
+    `${route.instanceId ?? route.harness}·${route.model}${route.instanceId && route.effort ? `·${route.effort}` : ''}`
+  return {
+    profileName: resolved.label,
+    profile: profileFor(resolved.route),
+    isAdHoc: !resolved.route.instanceId,
+    candidates: resolved.candidates.map((route) => ({
+      name: nameFor(route),
+      profile: profileFor(route),
+    })),
+    warnings: [
+      ...resolved.warnings,
+      ...(target?.profile
+        ? ['--profile is no longer used; pass --model, --effort and --account.']
+        : []),
+    ],
   }
 }

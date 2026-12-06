@@ -14,6 +14,9 @@ import {
   headlessAccessWarning,
 } from '../harnesses/command.js'
 import { findBinary } from '../harnesses/shared.js'
+import { launchHarnessId } from '../harness.js'
+import { ACCOUNT_CONFIG_VARIABLES, readAccountsConfig } from './accounts.js'
+import { mapResolvedLaunch, resolveLaunchTarget } from './launch-target.js'
 import { buildChildEnv, OFFLINE_EXECUTION_ENV } from './child-env.js'
 import { nonInteractiveGitEnv } from './git-env.js'
 import {
@@ -24,6 +27,7 @@ import {
 } from './offline-executions.js'
 import {
   checkLocalProfileBeforeLaunch,
+  resolveHarnessModels,
   runWorkspaceInstall,
 } from './preflight.js'
 import {
@@ -33,12 +37,7 @@ import {
   terminateGroup,
 } from './processes.js'
 import { createUsageDependencies, runUsageStep } from './usage-preflight.js'
-import {
-  readProfilesConfig,
-  resolveLaunchProfile,
-  withRequestedEffort,
-  type LaunchProfileEntry,
-} from './profiles.js'
+import { withRequestedEffort, type LaunchProfileEntry } from './profiles.js'
 import { prepareIsolatedWorktree } from './worktree.js'
 
 type LocalLaunch = {
@@ -91,15 +90,46 @@ export async function launchOffline(
     let cwd = resolve(options.cwd)
     if (!(await stat(cwd).catch(() => null))?.isDirectory())
       throw new Error(`Working directory does not exist: ${cwd}`)
-    const profilesConfig = await readProfilesConfig(env)
-    const effectiveProfiles = options.profiles
-      ? { ...profilesConfig, profiles: options.profiles }
-      : profilesConfig
-    const route = resolveLaunchProfile({
-      target: request.target,
-      role: request.role,
-      profilesConfig: effectiveProfiles,
-    })
+    const accounts = await readAccountsConfig(env.homeDir)
+    const localModels: Record<string, string[]> = {}
+    for (const instance of Object.values(accounts.instances)) {
+      const harness = launchHarnessId(instance.harness)
+      if (!harness) continue
+      const variable = ACCOUNT_CONFIG_VARIABLES[harness]
+      const profileEnv = { ...instance.env }
+      if (variable && instance.configDir && !profileEnv[variable])
+        profileEnv[variable] = instance.configDir
+      const models = await resolveHarnessModels(
+        harness,
+        instance.accountKey,
+        env,
+        undefined,
+        profileEnv
+      )
+      if (models)
+        localModels[harness] = [
+          ...new Set([...(localModels[harness] ?? []), ...models]),
+        ]
+    }
+    const availableHarnesses = (
+      await Promise.all(
+        Object.entries(HARNESS_LAUNCH_PROFILES).map(
+          async ([harness, config]) =>
+            (await findBinary(env, config.binaries)) ? harness : null
+        )
+      )
+    ).filter((harness): harness is string => harness !== null)
+    const route = mapResolvedLaunch(
+      resolveLaunchTarget({
+        target: request.target,
+        role: request.role,
+        accounts,
+        localModels,
+        availableHarnesses,
+      }),
+      request.target
+    )
+    for (const warning of route.warnings) warn(`Warning: ${warning}`)
     const explicit = Boolean(
       request.target?.profile ||
       request.target?.harness ||

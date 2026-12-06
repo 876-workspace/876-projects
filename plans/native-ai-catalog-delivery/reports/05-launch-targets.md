@@ -174,3 +174,35 @@ The startup retry, route suspension, live quota and authentication retry, prefer
 | `docs.check` on the test and report | No open requirements returned. | Observed |
 
 No native todo tool was available; the session plan was recorded through `projects_session update`. The 876 context returned the assignment and session but denied the separate project and Run sections.
+
+### Launch from installs, part 3
+
+Offline launch now resolves local installs and harness model lists through the shared route mapping, retains quota selection and preflight, and emits unknown-model warnings. Preflight no longer rejects or filters candidates based on the removed account-config requirement. Daemon startup imports profiles when no installs exist; the startup test uses a temporary home.
+
+The provenance step is blocked: `delegations.ts` has no `launchProvenance` or helper to reuse as the Brief states. The seven existing CLI offline integration failures need investigation; they return API connectivity or quota errors before reaching offline launch. Phase 6 paths still read profiles, so the startup migration's rename needs coordinated review before release. No native todo tool was available; the session plan was recorded through `projects_session update`.
+
+| Check (from `cli/`) | Result | Observation |
+| --- | --- | --- |
+| `env -u PROJECTS_DAEMON_DIR PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN=false pnpm exec vitest run src/daemon/offline-launch.test.ts src/daemon/launch-target.test.ts --maxWorkers=1` | 19 passed, 7 failed; the two new cases passed and seven existing CLI integration cases failed before offline launch. | Observed |
+| `env -u PROJECTS_DAEMON_DIR PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN=false pnpm exec vitest run src/daemon/offline-launch.test.ts --maxWorkers=1 -t 'launches an unknown model'` | 1 passed, 11 skipped. | Observed |
+| `env -u PROJECTS_DAEMON_DIR PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN=false pnpm exec vitest run src/daemon/preflight.test.ts --maxWorkers=1` | 31 passed. | Observed |
+| `git diff --check` from repository root | Passed. | Observed |
+| Typecheck | Not run, as directed. | Not run |
+
+`docs.check` found the shared CLI overview contract open for the delivery owner. Its inherited no-impact findings refer to an earlier type-only change and do not describe this runtime change; delivery documentation needs reconciliation.
+
+#### Continuation verification
+
+Reviewed the existing diff and retained the three partial implementation passes. The provenance step remains blocked by the Brief's instruction to reuse a helper in `delegations.ts`: no such helper or `launchProvenance` field exists there. The delegation provenance object is instead constructed in `apps/api/src/modules/delivery/delivery.managed-delegation-service.ts`, outside this Brief's edit scope. Offline and run-command provenance remain unfinished.
+
+The requested startup import calls `importProfiles`, which renames `profiles.json` to `profiles.json.migrated`. The out-of-scope usage and keepalive paths still read `profiles.json`; coordinate this migration with Phase 6 before release.
+
+| Check | Result | Observation |
+| --- | --- | --- |
+| `env -u PROJECTS_DAEMON_DIR PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN=false pnpm exec vitest run src/daemon/offline-launch.test.ts --maxWorkers=1` from `cli/` | 6 passed, 7 failed before reaching offline launch, including API 402 and connectivity errors. | Observed |
+| `env -u PROJECTS_DAEMON_DIR PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN=false pnpm exec vitest run src/daemon/preflight.test.ts --maxWorkers=1` from `cli/` | 31 passed. | Observed |
+| `env -u PROJECTS_DAEMON_DIR PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN=false pnpm exec vitest run src/daemon/offline-launch.test.ts src/daemon/launch-target.test.ts --maxWorkers=1 -t 'imports profiles into installs|launches an unknown model'` from `cli/` | 2 passed, 24 skipped. | Observed |
+| `git diff --check` from the repository root | Passed before this report update. | Observed |
+| Typecheck | Not run, as directed. | Not run |
+
+`docs.check` again found the shared CLI overview contract open. The inherited no-impact reasons do not describe these runtime changes; the orchestrator owns the cross-worker documentation.
