@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 
 import { resolveHostedPageProps } from '@/app-host/hosted-page-props'
+import { Page } from '@/design-system/layout/page'
 import CustomersOrgPage from '@/features/customers/pages/customers-org-page'
 import { requireAppAccess } from '@/lib/auth/require-projects-context'
 
@@ -18,5 +19,9 @@ export default async function CustomersPage({
     params,
     resolveHostedPageProps(searchParams),
   ])
-  return <CustomersOrgPage {...props} path={path} />
+  return (
+    <Page>
+      <CustomersOrgPage {...props} path={path} />
+    </Page>
+  )
 }

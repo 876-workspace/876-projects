@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { PageHeader, PageTitle } from '@/design-system/layout/page'
 import type { HostedPageProps } from '@/app-host/extension-types'
 import {
   CustomersModuleDisabled,
@@ -166,9 +167,9 @@ export default async function CustomersProjectPage(
 
   return (
     <div className="space-y-6 p-6">
-      <div className="border-b pb-3">
-        <h2 className="text-xl font-semibold">Client & Engagements</h2>
-      </div>
+      <PageHeader className="border-b pb-3">
+        <PageTitle>Client & Engagements</PageTitle>
+      </PageHeader>
 
       {error ? <LoadError message={error} /> : null}
 

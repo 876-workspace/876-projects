@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 
 import { resolveHostedPageProps } from '@/app-host/hosted-page-props'
+import { Page } from '@/design-system/layout/page'
 import { deliveryLibraryAccess } from '@/features/delivery-library/data/action-client'
 import DeliveryLibraryOrgPage from '@/features/delivery-library/pages/delivery-library-org-page'
 import { requireAppAccess } from '@/lib/auth/require-projects-context'
@@ -19,5 +20,9 @@ export default async function DeliveryLibraryPage({
     params,
     resolveHostedPageProps(searchParams),
   ])
-  return <DeliveryLibraryOrgPage {...props} path={path} />
+  return (
+    <Page>
+      <DeliveryLibraryOrgPage {...props} path={path} />
+    </Page>
+  )
 }

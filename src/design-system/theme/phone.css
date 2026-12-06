@@ -156,6 +156,17 @@
     white-space: nowrap;
   }
 
+  /* Interactive buttons inside PageTitle (such as ViewHeading's view switcher)
+     drop WebKit's native button appearance so iOS Safari keeps the heading's
+     large bold type scale instead of reverting to default button styling. */
+  [data-slot='page-title'] button {
+    -webkit-appearance: none;
+    appearance: none;
+    font: inherit;
+    letter-spacing: inherit;
+    color: inherit;
+  }
+
   /* ── Inset grouped lists ──────────────────────────────────────────────────
      Separators start at the text, past the icon, as in iOS Settings. */
   .ds-grouped > li {
@@ -386,7 +397,7 @@
 @media (max-width: 47.99rem) {
   [data-console-main] {
     padding-bottom: var(--console-dock-clearance);
-    overflow-x: hidden;
+    overflow-x: clip;
   }
   body:has(
       [data-slot='page-back'],

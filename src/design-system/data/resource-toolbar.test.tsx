@@ -200,4 +200,17 @@ describe('ResourceToolbar', () => {
 
     expect(screen.getAllByText('All customers')).toHaveLength(1)
   })
+
+  it('renders page toolbars through shared PageTitle and card toolbars as h2', () => {
+    const { rerender } = render(<ResourceToolbar title="My Work" />)
+    const heading = screen.getByRole('heading', { level: 1, name: 'My Work' })
+    expect(heading).toHaveAttribute('data-slot', 'page-title')
+    expect(heading).toHaveClass('text-title', 'text-fg')
+
+    rerender(<ResourceToolbar title="Recent runs" variant="card" />)
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull()
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Recent runs' })
+    ).toHaveClass('text-heading', 'text-fg')
+  })
 })

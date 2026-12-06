@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { PageTitle } from '@/design-system/layout/page'
 import type {
   EngagementDto,
   RenewalReminderDraft,
@@ -152,9 +153,7 @@ export function WarrantyRenewalsView({
           <CustomersSubnav active="renewals" />
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-xl font-semibold">
-                Warranty & agreement renewals
-              </h2>
+              <PageTitle>Warranty & agreement renewals</PageTitle>
               <p className="text-muted-foreground text-xs">
                 Draft reminder previews for approaching agreement expirations
                 and warranty windows. Draft only — no automatic sends.

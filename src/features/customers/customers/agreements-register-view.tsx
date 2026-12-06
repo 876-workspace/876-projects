@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { PageTitle } from '@/design-system/layout/page'
 import type { AgreementDto } from '@876/projects/customers'
 import { engagementDetailHref } from '../data/hrefs.js'
 import { formatUnixDay } from './constants.js'
@@ -34,7 +35,7 @@ export function AgreementsRegisterView({
   return (
     <div className="space-y-4" data-testid="agreements-register">
       <CustomersSubnav active="agreements" />
-      <h2 className="text-xl font-semibold">Agreements</h2>
+      <PageTitle>Agreements</PageTitle>
       {agreements.length === 0 ? (
         <p className="text-muted-foreground text-sm">
           No agreements recorded yet.

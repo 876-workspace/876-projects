@@ -19,8 +19,13 @@ export async function ProjectBreadcrumb({
 }) {
   const name = await projectName(projectId)
   return (
-    <nav aria-label="Breadcrumb" className="projects-breadcrumb">
-      <Link href="/projects">Projects</Link>
+    <nav
+      aria-label="Breadcrumb"
+      className="text-fg-muted text-small hidden items-center gap-1.5 md:flex"
+    >
+      <Link href="/projects" className="hover:text-fg">
+        Projects
+      </Link>
       <ChevronRightIcon
         aria-hidden="true"
         className="size-3 shrink-0 opacity-70"

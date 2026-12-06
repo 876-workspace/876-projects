@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { PageTitle } from '@/design-system/layout/page'
 import type { ApprovalDto, EngagementDto } from '@876/projects/customers'
 import {
   approvalsCentreHref,
@@ -74,7 +75,7 @@ export function ApprovalsCentreView({
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-semibold">Approval Centre</h2>
+          <PageTitle>Approval Centre</PageTitle>
           <p className="text-muted-foreground text-xs">
             D08 single approval log. Pre-Phase 05 decisions are recorded by
             internal users via upload, email, or in-person verification (never

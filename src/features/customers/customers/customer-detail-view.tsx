@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { PageTitle } from '@/design-system/layout/page'
 import type {
   CustomerDetailDto,
   CustomerProjectSummary,
@@ -71,7 +72,7 @@ export function CustomerDetailView({
             </a>{' '}
             / {customer.name}
           </div>
-          <h2 className="mt-1 text-xl font-semibold">{customer.name}</h2>
+          <PageTitle className="mt-1">{customer.name}</PageTitle>
         </div>
         <span className="bg-muted inline-flex items-center rounded px-2.5 py-1 text-xs font-medium">
           {customer.status}

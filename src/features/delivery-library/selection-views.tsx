@@ -8,6 +8,11 @@ import type {
 import type { DeliveryLibraryEngagementOption } from './data/delivery-library-loaders'
 import { formatMoneyOrUnpriced } from '@/features/finance/format-money'
 import {
+  PageDescription,
+  PageHeader,
+  PageTitle,
+} from '@/design-system/layout/page'
+import {
   deliveryLibraryHref,
   deliveryLibrarySelectHref,
   deliveryLibrarySelectionHref,
@@ -358,16 +363,14 @@ export function SelectionPickerView({
   return (
     <div className="space-y-6" data-testid="selection-picker-view">
       <DeliveryLibrarySubnav active="select" />
-      <header className="space-y-1">
-        <h1 className="text-foreground text-xl font-semibold">
-          Pick services for an engagement
-        </h1>
-        <p className="text-muted-foreground text-sm">
+      <PageHeader>
+        <PageTitle>Pick services for an engagement</PageTitle>
+        <PageDescription>
           Choose an offering and its capabilities, check the Billing price, then
           save the selection. A person confirms it before any requirements or
           quote draft are generated.
-        </p>
-      </header>
+        </PageDescription>
+      </PageHeader>
 
       {active.length === 0 ? (
         <div
@@ -575,7 +578,7 @@ export function SelectionDetailView({
   return (
     <div className="space-y-6" data-testid="selection-detail-view">
       <DeliveryLibrarySubnav active="select" />
-      <header className="space-y-1">
+      <PageHeader>
         <a
           href={deliveryLibrarySelectHref({
             engagementId: selection.engagementId,
@@ -585,14 +588,12 @@ export function SelectionDetailView({
         >
           ← Pick services
         </a>
-        <h1 className="text-foreground text-xl font-semibold">
-          Selection for {offeringName}
-        </h1>
+        <PageTitle>Selection for {offeringName}</PageTitle>
         <p className="text-muted-foreground text-xs">
           Engagement <span className="font-mono">{selection.engagementId}</span>{' '}
           · <span data-testid="selection-status">{selection.status}</span>
         </p>
-      </header>
+      </PageHeader>
 
       <section
         className="space-y-2 rounded border p-4"

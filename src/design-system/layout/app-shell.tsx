@@ -31,7 +31,7 @@ function AppShell({
         document.cookie = `${CONSOLE_SIDEBAR_COOKIE}=${next}; path=/; max-age=${CONSOLE_SIDEBAR_COOKIE_MAX_AGE}; samesite=lax`
       }}
       className={cn(
-        'bg-frame text-fg h-svh min-h-0 overflow-hidden',
+        'bg-frame text-fg min-h-dvh md:h-svh md:min-h-0 md:overflow-hidden',
         className
       )}
       {...props}
@@ -58,7 +58,7 @@ function AppShellContent({ className, ...props }: ComponentProps<'div'>) {
       data-slot="app-shell-content"
       data-console-ds=""
       className={cn(
-        'flex h-svh min-h-0 min-w-0 flex-1 flex-col overflow-hidden',
+        'flex min-h-0 min-w-0 flex-1 flex-col md:h-svh md:overflow-hidden',
         className
       )}
       {...props}
@@ -73,7 +73,7 @@ function AppShellBody({ className, ...props }: ComponentProps<'div'>) {
       data-slot="app-shell-body"
       data-console-ds=""
       className={cn(
-        'flex min-h-0 min-w-0 flex-1 flex-row overflow-hidden',
+        'flex min-h-0 min-w-0 flex-1 flex-row md:overflow-hidden',
         className
       )}
       {...props}
@@ -92,7 +92,7 @@ function AppShellMain({ className, ...props }: ComponentProps<'main'>) {
       data-slot="app-shell-main"
       data-console-ds=""
       className={cn(
-        'min-h-0 min-w-0 flex-1 overflow-y-auto',
+        'min-h-0 min-w-0 flex-1 md:overflow-y-auto',
         'pt-[var(--console-page-pad-top)] pr-[var(--console-page-pad-right)] pb-[var(--console-page-pad-bottom)] pl-[var(--console-page-pad-left)]',
         className
       )}
