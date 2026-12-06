@@ -349,13 +349,27 @@ export async function list(
       ).hiddenProjectIds(tenant.id, actor)
     : undefined
 
-  const options: repository.ListProjectsOptions = {
+  const actorUserId = actor?.userId ?? actor?.attestedUserId ?? undefined
+  const memberMembershipId =
+    query.memberUserId &&
+    actor?.membershipId &&
+    actorUserId === query.memberUserId
+      ? actor.membershipId
+      : undefined
+
+  const filterOptions: repository.CountProjectsOptions = {
     status: query.status,
     visibility: query.visibility,
     lead: query.lead,
+    ...(query.memberUserId ? { memberUserId: query.memberUserId } : {}),
+    ...(memberMembershipId ? { memberMembershipId } : {}),
     q: query.q,
     includeArchived,
     ...(excludeIds?.length ? { excludeIds } : {}),
+  }
+
+  const options: repository.ListProjectsOptions = {
+    ...filterOptions,
     limit,
     startingAfter: query.starting_after,
     endingBefore: query.ending_before,
@@ -364,14 +378,7 @@ export async function list(
   const rows = await repository.list(tenant.id, options)
   const hasMore = rows.length > limit
   const pagedRows = hasMore ? rows.slice(0, limit) : rows
-  const totalCount = await repository.count(tenant.id, {
-    status: query.status,
-    visibility: query.visibility,
-    lead: query.lead,
-    q: query.q,
-    includeArchived,
-    ...(excludeIds?.length ? { excludeIds } : {}),
-  })
+  const totalCount = await repository.count(tenant.id, filterOptions)
 
   const valuesByProject = await attachCustomFields(tenant.id, pagedRows)
   const cadence = await cadenceStatesFor(tenant.id, pagedRows)

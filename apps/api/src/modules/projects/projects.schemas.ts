@@ -63,6 +63,7 @@ export const listProjectsQuerySchema = z
     status: projectStatusSchema.optional(),
     visibility: projectVisibilitySchema.optional(),
     lead: z.string().trim().min(1).optional(),
+    memberUserId: z.string().trim().min(1).optional(),
     q: z.string().trim().min(1).optional(),
     include_archived: z.enum(['true', 'false']).optional(),
     limit: z.coerce.number().int().min(1).max(100).optional(),
