@@ -30,4 +30,16 @@ describe('model family filter', () => {
     })
     expect(await listModelsFiltered({ family: 'parent' })).toEqual([child])
   })
+
+  it('does not include familyKey contains when filtering by free-text q', async () => {
+    findMany.mockResolvedValueOnce([])
+    await listModelsFiltered({ q: 'sonnet' })
+    const where = findMany.mock.calls.at(-1)?.[0]?.where as {
+      OR?: Array<Record<string, unknown>>
+    }
+    expect(where?.OR).toEqual([
+      { key: { contains: 'sonnet', mode: 'insensitive' } },
+      { name: { contains: 'sonnet', mode: 'insensitive' } },
+    ])
+  })
 })

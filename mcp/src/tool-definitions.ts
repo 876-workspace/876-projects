@@ -66,11 +66,16 @@ import {
   handleExecutionReportsList,
   handleExecutionUpdate,
   handleAiCatalogAttributionResolve,
+  handleAiCatalogDeveloperGet,
+  handleAiCatalogDevelopersList,
+  handleAiCatalogFamiliesList,
+  handleAiCatalogFamilyGet,
   handleAiCatalogHarnessGet,
   handleAiCatalogHarnessesList,
   handleAiCatalogModelGet,
   handleAiCatalogModelsList,
   handleAiCatalogRuntimeOptionsGet,
+  handleAiCatalogSearch,
   handleCustomModulesList,
   handleCustomRecordGet,
   handleCustomRecordsList,
@@ -181,14 +186,24 @@ import {
   executionUpdateSchema,
   aiCatalogAttributionOutputSchema,
   aiCatalogAttributionResolveSchema,
+  aiCatalogDeveloperGetSchema,
+  aiCatalogDeveloperOutputSchema,
+  aiCatalogDevelopersListSchema,
+  aiCatalogDevelopersOutputSchema,
   aiCatalogEntriesOutputSchema,
   aiCatalogEntryOutputSchema,
+  aiCatalogFamiliesListSchema,
+  aiCatalogFamiliesOutputSchema,
+  aiCatalogFamilyGetSchema,
+  aiCatalogFamilyOutputSchema,
   aiCatalogHarnessGetSchema,
   aiCatalogHarnessesListSchema,
   aiCatalogModelGetSchema,
   aiCatalogModelsListSchema,
   aiCatalogRuntimeOptionsGetSchema,
   aiCatalogRuntimeOptionsOutputSchema,
+  aiCatalogSearchOutputSchema,
+  aiCatalogSearchSchema,
   customModulesListOutputSchema,
   customModulesListSchema,
   customRecordGetOutputSchema,
@@ -1659,13 +1674,86 @@ export function registerProjectTools(
     'ai_catalog_model.list',
     {
       description:
-        'List AI catalogue models with provider, family, lifecycle, reasoning-support, and text filters. Capability discovery only.',
+        'List AI catalogue models by exact provider, family, lifecycle, reasoning-support, or key/name text filter. Use ai_catalog.search for family, developer, alias, or effort search.',
       inputSchema: aiCatalogModelsListSchema,
       outputSchema: aiCatalogEntriesOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
     },
     withToolErrorBoundary((args) =>
       handleAiCatalogModelsList(client, config, args)
+    )
+  )
+
+  // 66d2. ai_catalog.search
+  server.registerTool(
+    'ai_catalog.search',
+    {
+      description:
+        'Search AI models by developer, family, model name or alias, with an optional trailing effort (for example "sonnet high"). Returns models ordered by this organization\'s use, with their supported efforts.',
+      inputSchema: aiCatalogSearchSchema,
+      outputSchema: aiCatalogSearchOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) => handleAiCatalogSearch(client, config, args))
+  )
+
+  // 66d3. ai_catalog_family.list
+  server.registerTool(
+    'ai_catalog_family.list',
+    {
+      description:
+        'List AI model families with optional developer and parent filters. Returns each family with its developer, parent key, model count, and child family count.',
+      inputSchema: aiCatalogFamiliesListSchema,
+      outputSchema: aiCatalogFamiliesOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleAiCatalogFamiliesList(client, config, args)
+    )
+  )
+
+  // 66d4. ai_catalog_family.get
+  server.registerTool(
+    'ai_catalog_family.get',
+    {
+      description:
+        'Retrieve a single AI model family by key. Returns the family, its ancestor path, direct child families, and up to 100 models ordered by organization use.',
+      inputSchema: aiCatalogFamilyGetSchema,
+      outputSchema: aiCatalogFamilyOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleAiCatalogFamilyGet(client, config, args)
+    )
+  )
+
+  // 66d5. ai_catalog_developer.list
+  server.registerTool(
+    'ai_catalog_developer.list',
+    {
+      description:
+        "List AI model developers (organizations with at least one model), ordered by this organization's 30-day usage and then name. Returns each developer's key, name, logo key, model count, and family count.",
+      inputSchema: aiCatalogDevelopersListSchema,
+      outputSchema: aiCatalogDevelopersOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleAiCatalogDevelopersList(client, config, args)
+    )
+  )
+
+  // 66d6. ai_catalog_developer.get
+  server.registerTool(
+    'ai_catalog_developer.get',
+    {
+      description:
+        'Retrieve a single AI model developer by key. Returns the developer organization record, its two-level model family tree, and its providers.',
+      inputSchema: aiCatalogDeveloperGetSchema,
+      outputSchema: aiCatalogDeveloperOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleAiCatalogDeveloperGet(client, config, args)
     )
   )
 

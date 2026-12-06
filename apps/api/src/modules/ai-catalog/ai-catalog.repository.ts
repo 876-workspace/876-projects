@@ -9,6 +9,7 @@ import {
 } from './ai-catalog.transaction-repository.js'
 export { withCatalogTransaction } from './ai-catalog.transaction-repository.js'
 export * from './ai-catalog.observation-repository.js'
+export * from './ai-catalog.search-repository.js'
 import type {
   AiHarnessRouteRow,
   AiHarnessRow,
@@ -225,20 +226,7 @@ export async function listModelsFiltered(filters: CatalogListFilters = {}) {
   return db().aiModel.findMany({
     include: { familyRecord: { select: { name: true } } },
     where: {
-      ...(filters.q
-        ? {
-            OR: [
-              { key: { contains: filters.q, mode: 'insensitive' as const } },
-              { name: { contains: filters.q, mode: 'insensitive' as const } },
-              {
-                familyKey: {
-                  contains: filters.q,
-                  mode: 'insensitive' as const,
-                },
-              },
-            ],
-          }
-        : {}),
+      ...(filters.q ? { OR: containsQuery(filters.q) } : {}),
       ...(filters.providerKey ? { providerKey: filters.providerKey } : {}),
       ...(filters.organizationKey
         ? { developerOrgKey: filters.organizationKey }

@@ -496,6 +496,12 @@
       "import": "./dist/ai-execution-runtime.js",
       "default": "./dist/ai-execution-runtime.js"
     },
+    "./ai-catalog/search-query": {
+      "projects-source": "./src/ai-catalog/search-query.ts",
+      "types": "./dist/ai-catalog/search-query.d.ts",
+      "import": "./dist/ai-catalog/search-query.js",
+      "default": "./dist/ai-catalog/search-query.js"
+    },
     "./ai-catalog/seed": {
       "projects-source": "./src/ai-catalog/seed/index.ts",
       "types": "./dist/ai-catalog/seed/index.d.ts",

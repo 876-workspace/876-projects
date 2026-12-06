@@ -71,6 +71,12 @@ import {
   AI_RAW_MODEL_IDENTIFIER_MAX,
   executionUsageInputSchema,
   aiRuntimeOptionsResolutionSchema,
+  aiCatalogDeveloperDetailSchema,
+  aiCatalogDeveloperSummarySchema,
+  aiCatalogFamilyDetailSchema,
+  aiCatalogFamilySummarySchema,
+  aiCatalogSearchCapabilitySchema,
+  aiCatalogSearchListSchema,
   aiModelSchema,
   aiHarnessSchema,
   resolvedAiAttributionSchema,
@@ -3321,8 +3327,72 @@ export const aiCatalogModelsListSchema = z
       .enum(['true', 'false'])
       .optional()
       .describe('Only models with (or without) reasoning controls.'),
-    q: catalogQueryField('Free-text search over key, name, and family.'),
+    q: catalogQueryField(
+      'Free-text filter over model key and name (use ai_catalog.search for family, developer, alias, or effort search).'
+    ),
     limit: z.number().int().min(1).max(200).optional().describe('Max entries.'),
+  })
+  .strict()
+
+export const aiCatalogSearchSchema = z
+  .object({
+    q: z
+      .string()
+      .trim()
+      .max(200)
+      .optional()
+      .describe(
+        'Model search query (developer, family, model name or alias, with optional trailing effort such as "sonnet high").'
+      ),
+    developer: catalogQueryField('Filter by developer organization key.'),
+    family: catalogQueryField('Filter by family key (including descendants).'),
+    capabilities: z
+      .array(aiCatalogSearchCapabilitySchema)
+      .optional()
+      .describe(
+        'Filter by capabilities: tools, reasoning, image-input, open-weights, text-output.'
+      ),
+    harness: catalogQueryField(
+      'Filter to models with a binding on this harness key.'
+    ),
+    limit: z
+      .number()
+      .int()
+      .min(1)
+      .max(50)
+      .optional()
+      .describe('Max results (default 20, max 50).'),
+  })
+  .strict()
+
+export const aiCatalogFamiliesListSchema = z
+  .object({
+    developer: catalogQueryField('Filter by developer organization key.'),
+    parent: catalogQueryField('Filter by parent family key.'),
+  })
+  .strict()
+
+export const aiCatalogFamilyGetSchema = z
+  .object({
+    family: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .describe('Catalog model family key.'),
+  })
+  .strict()
+
+export const aiCatalogDevelopersListSchema = z.object({}).strict()
+
+export const aiCatalogDeveloperGetSchema = z
+  .object({
+    developer: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .describe('Catalog developer organization key.'),
   })
   .strict()
 
@@ -3414,6 +3484,24 @@ export const aiCatalogRuntimeOptionsOutputSchema =
 export const aiCatalogAttributionOutputSchema = z.object({
   attribution: resolvedAiAttributionSchema,
 })
+
+export const aiCatalogSearchOutputSchema = aiCatalogSearchListSchema
+
+export const aiCatalogFamiliesOutputSchema = z.object({
+  families: z.array(aiCatalogFamilySummarySchema),
+  totalCount: z.number().int().nullable().optional(),
+  hasMore: z.boolean(),
+})
+
+export const aiCatalogFamilyOutputSchema = aiCatalogFamilyDetailSchema
+
+export const aiCatalogDevelopersOutputSchema = z.object({
+  developers: z.array(aiCatalogDeveloperSummarySchema),
+  totalCount: z.number().int().nullable().optional(),
+  hasMore: z.boolean(),
+})
+
+export const aiCatalogDeveloperOutputSchema = aiCatalogDeveloperDetailSchema
 export const executionReportSchema = z
   .object({
     execution: deliveryRunRef('The agent execution ID.'),

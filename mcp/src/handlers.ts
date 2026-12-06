@@ -227,11 +227,16 @@ import {
   executionCreateSchema,
   executionUpdateSchema,
   aiCatalogAttributionResolveSchema,
+  aiCatalogDeveloperGetSchema,
+  aiCatalogDevelopersListSchema,
+  aiCatalogFamiliesListSchema,
+  aiCatalogFamilyGetSchema,
   aiCatalogHarnessGetSchema,
   aiCatalogHarnessesListSchema,
   aiCatalogModelGetSchema,
   aiCatalogModelsListSchema,
   aiCatalogRuntimeOptionsGetSchema,
+  aiCatalogSearchSchema,
   executionReportGetSchema,
   executionReportSchema,
   executionReportSubmitSchema,
@@ -3917,6 +3922,114 @@ export async function handleAiCatalogAttributionResolve(
   return toolSuccess(JSON.stringify(result.data, null, 2), {
     attribution: result.data as unknown as Record<string, unknown>,
   })
+}
+
+export async function handleAiCatalogSearch(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = aiCatalogSearchSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const result = await client.delivery.catalog.search(
+    config.organizationId,
+    parsed.data
+  )
+  if (result.error !== null) return toolError(result.error)
+  const header = `Search results: ${result.data.data.length}${result.data.effort ? ` (effort: ${result.data.effort})` : ''}${result.data.has_more ? ' (more available)' : ''}`
+  const lines = [
+    header,
+    ...result.data.data.map((item) => {
+      const efforts =
+        item.efforts.length > 0 ? ` [${item.efforts.join(', ')}]` : ''
+      const developer = item.model.developerName ?? item.model.developerOrgKey
+      const family = item.model.familyName ?? item.model.familyKey
+      const meta = [developer, family].filter(Boolean).join(' · ')
+      return `- ${item.model.key} — ${item.model.name}${meta ? ` (${meta})` : ''}${efforts}${item.usage30d > 0 ? ` · ${item.usage30d} runs/30d` : ''}${item.installed ? ' · installed' : ''}${item.deprecated ? ' · deprecated' : ''}`
+    }),
+  ]
+  return toolSuccess(lines.join('\n'), result.data)
+}
+
+export async function handleAiCatalogFamiliesList(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = aiCatalogFamiliesListSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const result = await client.delivery.catalog.families(
+    config.organizationId,
+    parsed.data
+  )
+  if (result.error !== null) return toolError(result.error)
+  const families = result.data.data
+  const lines = [
+    `Families: ${families.length} entr${families.length === 1 ? 'y' : 'ies'}${result.data.total_count !== null ? ` (${result.data.total_count} total)` : ''}${result.data.has_more ? ' (more available)' : ''}`,
+    ...families.map(
+      (family) =>
+        `- ${family.key} — ${family.name} (${family.modelCount} models, ${family.childCount} child families)`
+    ),
+  ]
+  return toolSuccess(lines.join('\n'), {
+    families,
+    totalCount: result.data.total_count,
+    hasMore: result.data.has_more,
+  })
+}
+
+export async function handleAiCatalogFamilyGet(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = aiCatalogFamilyGetSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const result = await client.delivery.catalog.family(
+    config.organizationId,
+    parsed.data.family
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(JSON.stringify(result.data, null, 2), result.data)
+}
+
+export async function handleAiCatalogDevelopersList(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = aiCatalogDevelopersListSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const result = await client.delivery.catalog.developers(config.organizationId)
+  if (result.error !== null) return toolError(result.error)
+  const developers = result.data.data
+  const lines = [
+    `Developers: ${developers.length} entr${developers.length === 1 ? 'y' : 'ies'}${result.data.total_count !== null ? ` (${result.data.total_count} total)` : ''}${result.data.has_more ? ' (more available)' : ''}`,
+    ...developers.map(
+      (dev) =>
+        `- ${dev.key} — ${dev.name} (${dev.modelCount} models, ${dev.familyCount} families)`
+    ),
+  ]
+  return toolSuccess(lines.join('\n'), {
+    developers,
+    totalCount: result.data.total_count,
+    hasMore: result.data.has_more,
+  })
+}
+
+export async function handleAiCatalogDeveloperGet(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = aiCatalogDeveloperGetSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const result = await client.delivery.catalog.developer(
+    config.organizationId,
+    parsed.data.developer
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(JSON.stringify(result.data, null, 2), result.data)
 }
 
 export async function handleExecutionReport(

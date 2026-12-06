@@ -9,6 +9,7 @@ import {
   isOperatorGroup,
 } from './index.js'
 import { parseTargetDate } from './projects.js'
+import { commandCatalog } from './catalog.js'
 
 const ok = <T>(data: T) => ({ data, error: null })
 const fail = (message: string) => ({ data: null, error: { message } })
@@ -297,9 +298,11 @@ describe('projects and labels', () => {
   })
 
   it('forwards the signed-in operator userId when creating a project', async () => {
-    const create = vi.fn().mockResolvedValue(
-      ok({ id: 'prj_2', key: 'INV', name: 'Inventory', status: 'planned' })
-    )
+    const create = vi
+      .fn()
+      .mockResolvedValue(
+        ok({ id: 'prj_2', key: 'INV', name: 'Inventory', status: 'planned' })
+      )
     const lines: string[] = []
     const api = {
       organizationId: 'org_1',
@@ -461,6 +464,267 @@ describe('catalog', () => {
     const { run } = harness({ delivery: { catalog: { models: vi.fn() } } })
     expect(await run('catalog', ['models', '--limit', '0'])).toBe(2)
     expect(await run('catalog', ['models', '--reasoning', 'maybe'])).toBe(2)
+  })
+
+  it('searches models with parsed args, repeatable capabilities, and renders table columns', async () => {
+    const search = vi.fn().mockResolvedValue(
+      ok({
+        object: 'list',
+        data: [
+          {
+            model: {
+              object: 'projects.ai-model',
+              id: 'aimod_1',
+              key: 'claude-sonnet-5-5',
+              name: 'Claude Sonnet 5.5',
+              providerKey: 'anthropic',
+              iconKey: null,
+              aliases: [],
+              familyKey: 'claude-sonnet',
+              familyName: 'Claude Sonnet',
+              developerOrgKey: 'anthropic',
+              developerName: 'Anthropic',
+              lifecycle: 'active',
+              createdAt: 1788400000,
+              updatedAt: 1788400000,
+            },
+            familyPath: [
+              { key: 'claude', name: 'Claude' },
+              { key: 'claude-sonnet', name: 'Claude Sonnet' },
+            ],
+            efforts: ['low', 'medium', 'high'],
+            matchedOn: 'key',
+            usage30d: 14,
+            installed: true,
+            deprecated: false,
+          },
+        ],
+        has_more: false,
+        next_cursor: null,
+        effort: 'high',
+      })
+    )
+    const { lines, run } = harness({ delivery: { catalog: { search } } })
+    const code = await run('catalog', [
+      'search',
+      'sonnet',
+      'high',
+      '--developer',
+      'anthropic',
+      '--family',
+      'claude',
+      '--capability',
+      'tools',
+      '--capability',
+      'reasoning',
+      '--harness',
+      'claude-code',
+      '--limit',
+      '10',
+    ])
+    expect(code).toBe(0)
+    expect(search).toHaveBeenCalledWith('org_1', {
+      q: 'sonnet high',
+      developer: 'anthropic',
+      family: 'claude',
+      capabilities: ['tools', 'reasoning'],
+      harness: 'claude-code',
+      limit: 10,
+    })
+    expect(lines[0]).toBe('Effort: high')
+    expect(lines[1]).toContain('Model')
+    expect(lines[1]).toContain('Developer')
+    expect(lines[1]).toContain('Family')
+    expect(lines[1]).toContain('Efforts')
+    expect(lines[1]).toContain('Used 30d')
+    expect(lines[1]).toContain('Installed')
+    expect(lines[2]).toContain('claude-sonnet-5-5')
+    expect(lines[2]).toContain('Anthropic')
+    expect(lines[2]).toContain('Claude Sonnet')
+    expect(lines[2]).toContain('low, medium, high')
+    expect(lines[2]).toContain('14')
+    expect(lines[2]).toContain('yes')
+  })
+
+  it('rejects invalid search capability and limit above 50', async () => {
+    const search = vi.fn()
+    const { run } = harness({ delivery: { catalog: { search } } })
+    expect(
+      await run('catalog', ['search', 'sonnet', '--capability', 'coding'])
+    ).toBe(2)
+    expect(await run('catalog', ['search', 'sonnet', '--limit', '51'])).toBe(2)
+    expect(search).not.toHaveBeenCalled()
+  })
+
+  it('renders families as an indented tree and shows single family detail', async () => {
+    const families = vi.fn().mockResolvedValue(
+      ok({
+        object: 'list',
+        data: [
+          {
+            key: 'claude',
+            name: 'Claude',
+            developerOrgKey: 'anthropic',
+            parentKey: null,
+            modelCount: 0,
+            childCount: 2,
+          },
+          {
+            key: 'claude-opus',
+            name: 'Claude Opus',
+            developerOrgKey: 'anthropic',
+            parentKey: 'claude',
+            modelCount: 3,
+            childCount: 0,
+          },
+          {
+            key: 'claude-sonnet',
+            name: 'Claude Sonnet',
+            developerOrgKey: 'anthropic',
+            parentKey: 'claude',
+            modelCount: 4,
+            childCount: 0,
+          },
+        ],
+        has_more: false,
+        total_count: 3,
+        url: '/ai-catalog/families',
+      })
+    )
+    const family = vi.fn().mockResolvedValue(
+      ok({
+        object: 'projects.ai-model-family-detail',
+        family: {
+          key: 'claude-sonnet',
+          name: 'Claude Sonnet',
+          developerOrgKey: 'anthropic',
+          parentKey: 'claude',
+          modelCount: 1,
+          childCount: 0,
+        },
+        path: [{ key: 'claude', name: 'Claude' }],
+        children: [],
+        models: [],
+      })
+    )
+    const { lines, run } = harness({
+      delivery: { catalog: { families, family } },
+    })
+
+    expect(await run('catalog', ['families', '--developer', 'anthropic'])).toBe(
+      0
+    )
+    expect(families).toHaveBeenCalledWith('org_1', { developer: 'anthropic' })
+    expect(lines).toEqual([
+      'claude — Claude (0 models)',
+      '  claude-opus — Claude Opus (3 models)',
+      '  claude-sonnet — Claude Sonnet (4 models)',
+    ])
+
+    lines.length = 0
+    expect(await run('catalog', ['family', 'claude-sonnet'])).toBe(0)
+    expect(family).toHaveBeenCalledWith('org_1', 'claude-sonnet')
+    expect(lines[0]).toContain('claude-sonnet')
+    expect(lines[1]).toBe('Path: Claude / Claude Sonnet')
+  })
+
+  it('lists developers as a table', async () => {
+    const developers = vi.fn().mockResolvedValue(
+      ok({
+        object: 'list',
+        data: [
+          {
+            key: 'anthropic',
+            name: 'Anthropic',
+            logoKey: 'organizations/anthropic',
+            modelCount: 8,
+            familyCount: 4,
+          },
+        ],
+        has_more: false,
+        total_count: 1,
+        url: '/ai-catalog/developers',
+      })
+    )
+    const { lines, run } = harness({ delivery: { catalog: { developers } } })
+    expect(await run('catalog', ['developers'])).toBe(0)
+    expect(developers).toHaveBeenCalledWith('org_1')
+    expect(lines[0]).toContain('Developer')
+    expect(lines[1]).toContain('anthropic')
+    expect(lines[1]).toContain('Anthropic')
+  })
+
+  it('fails catalog sync with the required message when internal key is absent', async () => {
+    const lines: string[] = []
+    const code = await commandCatalog(['sync'], {
+      homeDir: '/nonexistent',
+      out: { log: (line) => lines.push(line) },
+      env: {},
+    })
+    expect(code).toBe(1)
+    expect(lines).toEqual([
+      'catalog sync needs the internal key (PROJECTS_INTERNAL_KEY)',
+    ])
+  })
+
+  it('calls GET /internal/ai-catalog/sync when PROJECTS_INTERNAL_KEY is set', async () => {
+    const lines: string[] = []
+    const fetchMock = vi
+      .fn<typeof globalThis.fetch>()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            data: {
+              object: 'service-token',
+              accessToken: 'tok_platform',
+              tokenType: 'Bearer',
+              expiresIn: 300,
+              expiresAt: Math.floor(Date.now() / 1000) + 300,
+              audience: 'projects',
+              scopes: ['projects.platform.manage'],
+              organizationId: null,
+            },
+            error: null,
+          }),
+          { status: 200 }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            object: 'ai_catalog_sync',
+            runs: [
+              { source: 'models-dev', status: 'succeeded' },
+              { source: 'openrouter', status: 'succeeded' },
+            ],
+            reconciliation: {
+              examined: 4,
+              resolved: 2,
+              executionsUpdated: 5,
+            },
+          }),
+          { status: 200 }
+        )
+      )
+
+    const code = await commandCatalog(['sync'], {
+      homeDir: '/nonexistent',
+      out: { log: (line) => lines.push(line) },
+      env: {
+        PROJECTS_INTERNAL_KEY: '876_sk_test_internal_key',
+        PROJECTS_API_URL: 'http://projects.test',
+      },
+      fetch: fetchMock,
+    })
+
+    expect(code).toBe(0)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(fetchMock.mock.calls[1]?.[0]).toBe(
+      'http://projects.test/internal/ai-catalog/sync'
+    )
+    expect(lines[0]).toContain('models-dev=succeeded')
+    expect(lines[0]).toContain('openrouter=succeeded')
+    expect(lines[1]).toContain('resolved 2')
   })
 })
 

@@ -97,6 +97,7 @@ import {
   aiHarnessKindSchema,
   aiHarnessStatusSchema,
   aiLifecycleSchema,
+  aiOrganizationSchema,
   catalogRecordClassSchema,
   executionConfigurationSchema,
   verificationStatusSchema,
@@ -4824,6 +4825,7 @@ export const aiModelSchema = z.object({
   lastUpdatedAt: z.number().nullable().optional(),
   upstreamModelId: z.string().nullable().optional(),
   developerOrgKey: z.string().nullable().optional(),
+  developerName: z.string().nullable().optional(),
   firstSeenAt: z.number().nullable().optional(),
   lastSeenAt: z.number().nullable().optional(),
   lastVerifiedAt: z.number().nullable().optional(),
@@ -4844,6 +4846,120 @@ export const aiModelSchema = z.object({
 export type AiModel = z.infer<typeof aiModelSchema>
 export const aiModelListSchema = createListSchema(aiModelSchema)
 export type AiModelList = z.infer<typeof aiModelListSchema>
+
+export const AI_CATALOG_SEARCH_CAPABILITIES = [
+  'tools',
+  'reasoning',
+  'image-input',
+  'open-weights',
+  'text-output',
+] as const
+export const aiCatalogSearchCapabilitySchema = z.enum(
+  AI_CATALOG_SEARCH_CAPABILITIES
+)
+export type AiCatalogSearchCapability = z.infer<
+  typeof aiCatalogSearchCapabilitySchema
+>
+
+export const aiCatalogFamilyPathNodeSchema = z.object({
+  key: z.string(),
+  name: z.string(),
+})
+export type AiCatalogFamilyPathNode = z.infer<
+  typeof aiCatalogFamilyPathNodeSchema
+>
+
+export const AI_CATALOG_MATCH_FIELDS = [
+  'key',
+  'name',
+  'alias',
+  'family',
+  'developer',
+] as const
+export const aiCatalogMatchFieldSchema = z.enum(AI_CATALOG_MATCH_FIELDS)
+export type AiCatalogMatchField = z.infer<typeof aiCatalogMatchFieldSchema>
+
+export const aiCatalogSearchResultSchema = z.object({
+  model: aiModelSchema,
+  familyPath: z.array(aiCatalogFamilyPathNodeSchema),
+  efforts: z.array(z.string()),
+  matchedOn: aiCatalogMatchFieldSchema,
+  usage30d: z.number().int().nonnegative(),
+  installed: z.boolean(),
+  deprecated: z.boolean(),
+})
+export type AiCatalogSearchResult = z.infer<typeof aiCatalogSearchResultSchema>
+
+export const aiCatalogSearchListSchema = z.object({
+  object: z.literal('list'),
+  data: z.array(aiCatalogSearchResultSchema),
+  has_more: z.boolean(),
+  next_cursor: z.string().nullable().optional(),
+  effort: z.string().nullable(),
+})
+export type AiCatalogSearchList = z.infer<typeof aiCatalogSearchListSchema>
+
+export const aiCatalogFamilySummarySchema = z.object({
+  key: z.string(),
+  name: z.string(),
+  developerOrgKey: z.string().nullable(),
+  parentKey: z.string().nullable(),
+  modelCount: z.number().int().nonnegative(),
+  childCount: z.number().int().nonnegative(),
+})
+export type AiCatalogFamilySummary = z.infer<
+  typeof aiCatalogFamilySummarySchema
+>
+export const aiCatalogFamilyListSchema = createListSchema(
+  aiCatalogFamilySummarySchema
+)
+export type AiCatalogFamilyList = z.infer<typeof aiCatalogFamilyListSchema>
+
+export const aiCatalogFamilyTreeNodeSchema =
+  aiCatalogFamilySummarySchema.extend({
+    children: z.array(aiCatalogFamilySummarySchema),
+  })
+export type AiCatalogFamilyTreeNode = z.infer<
+  typeof aiCatalogFamilyTreeNodeSchema
+>
+
+export const aiCatalogFamilyDetailSchema = z.object({
+  object: z.literal('projects.ai-model-family-detail'),
+  family: aiCatalogFamilySummarySchema.extend({
+    sourceKey: z.string().nullable().optional(),
+  }),
+  path: z.array(aiCatalogFamilyPathNodeSchema),
+  children: z.array(aiCatalogFamilySummarySchema),
+  models: z.array(aiCatalogSearchResultSchema),
+})
+export type AiCatalogFamilyDetail = z.infer<typeof aiCatalogFamilyDetailSchema>
+
+export const aiCatalogDeveloperSummarySchema = z.object({
+  key: z.string(),
+  name: z.string(),
+  logoKey: z.string().nullable(),
+  modelCount: z.number().int().nonnegative(),
+  familyCount: z.number().int().nonnegative(),
+})
+export type AiCatalogDeveloperSummary = z.infer<
+  typeof aiCatalogDeveloperSummarySchema
+>
+export const aiCatalogDeveloperListSchema = createListSchema(
+  aiCatalogDeveloperSummarySchema
+)
+export type AiCatalogDeveloperList = z.infer<
+  typeof aiCatalogDeveloperListSchema
+>
+
+export const aiCatalogDeveloperDetailSchema = z.object({
+  object: z.literal('projects.ai-developer-detail'),
+  developer: aiOrganizationSchema,
+  families: z.array(aiCatalogFamilyTreeNodeSchema),
+  providers: z.array(aiProviderSchema),
+})
+export type AiCatalogDeveloperDetail = z.infer<
+  typeof aiCatalogDeveloperDetailSchema
+>
 
 export const aiHarnessSchema = z.object({
   object: z.literal('projects.ai-harness'),

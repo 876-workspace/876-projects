@@ -2,12 +2,16 @@ import {
   aiHarnessModelSchema,
   aiHarnessRouteSchema,
   aiHarnessSchema,
+  aiCatalogSearchResultSchema,
   aiModelObservationSchema,
   aiModelSchema,
   aiOrganizationSchema,
   aiProviderSchema,
   aiRouteSchema,
   resolvedAiAttributionSchema,
+  type AiCatalogFamilyPathNode,
+  type AiCatalogMatchField,
+  type AiCatalogSearchResult,
   type AiHarness,
   type AiHarnessModel,
   type AiHarnessRoute,
@@ -51,6 +55,8 @@ export type AiModelRow = {
   lastUpdatedAt?: DbTime | null
   upstreamModelId?: string | null
   developerOrgKey?: string | null
+  developerName?: string | null
+  developerOrg?: { name: string } | null
   lifecycle?: string | null
   recordClass?: string | null
   verificationStatus?: string | null
@@ -185,6 +191,7 @@ export function serializeAiModel(row: AiModelRow): AiModel {
     object: 'projects.ai-model',
     familyKey: row.familyKey ?? null,
     familyName: row.familyRecord?.name ?? null,
+    developerName: row.developerName ?? row.developerOrg?.name ?? null,
     lastUpdatedAt:
       row.lastUpdatedAt == null ? null : fromDbUnixSeconds(row.lastUpdatedAt),
     firstSeenAt:
@@ -329,5 +336,61 @@ export function serializeAiAttribution(attribution: {
     harnessRoute: attribution.harnessRoute
       ? serializeAiHarnessRoute(attribution.harnessRoute)
       : null,
+  })
+}
+
+export function extractModelEfforts(metadata: unknown): string[] {
+  if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) {
+    return []
+  }
+  const raw = (metadata as { reasoningOptions?: unknown }).reasoningOptions
+  if (!Array.isArray(raw)) return []
+  const efforts: string[] = []
+  const seen = new Set<string>()
+  const push = (value: unknown) => {
+    if (typeof value !== 'string') return
+    const trimmed = value.trim()
+    if (!trimmed || seen.has(trimmed)) return
+    seen.add(trimmed)
+    efforts.push(trimmed)
+  }
+  for (const entry of raw) {
+    if (typeof entry === 'string') {
+      push(entry)
+    } else if (
+      entry &&
+      typeof entry === 'object' &&
+      (entry as { type?: unknown }).type === 'effort' &&
+      Array.isArray((entry as { values?: unknown }).values)
+    ) {
+      for (const value of (entry as { values: unknown[] }).values) {
+        push(value)
+      }
+    }
+  }
+  return efforts
+}
+
+export type CatalogSearchModelRow = AiModelRow & {
+  familyPath: AiCatalogFamilyPathNode[]
+  matchedOn: AiCatalogMatchField
+  matchRank: number
+  usage30d: number
+  installed: boolean
+  deprecated: boolean
+}
+
+export function serializeCatalogSearchResult(
+  row: CatalogSearchModelRow
+): AiCatalogSearchResult {
+  const model = serializeAiModel(row)
+  return aiCatalogSearchResultSchema.parse({
+    model,
+    familyPath: row.familyPath,
+    efforts: extractModelEfforts(row.metadata),
+    matchedOn: row.matchedOn,
+    usage30d: row.usage30d,
+    installed: row.installed,
+    deprecated: row.deprecated,
   })
 }

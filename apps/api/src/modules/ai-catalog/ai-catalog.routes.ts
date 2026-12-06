@@ -7,6 +7,31 @@ import * as controller from './ai-catalog.controller.js'
 export function createAiCatalogRouter(): Router {
   const router = Router({ mergeParams: true })
   router.get(
+    '/delivery/ai-catalog/search',
+    [requireInternalKey, requireModules('delivery')],
+    controller.searchCatalog
+  )
+  router.get(
+    '/delivery/ai-catalog/families',
+    [requireInternalKey, requireModules('delivery')],
+    controller.listFamilies
+  )
+  router.get(
+    '/delivery/ai-catalog/families/:key',
+    [requireInternalKey, requireModules('delivery')],
+    controller.getFamily
+  )
+  router.get(
+    '/delivery/ai-catalog/developers',
+    [requireInternalKey, requireModules('delivery')],
+    controller.listDevelopers
+  )
+  router.get(
+    '/delivery/ai-catalog/developers/:key',
+    [requireInternalKey, requireModules('delivery')],
+    controller.getDeveloper
+  )
+  router.get(
     '/delivery/ai-catalog/usage/:kind/:key',
     [requireInternalKey, requireModules('delivery')],
     controller.getCatalogUsage
