@@ -75,7 +75,7 @@ export type HomeHeadlineMetrics = {
 }
 
 function HomeHeadline({ metrics }: { metrics: HomeHeadlineMetrics }) {
-  const { user, organization, organizationToday } = metrics
+  const { user, organization } = metrics
   const inProgress = metricCount(headlineMetric(user, 'issues-in-progress'))
   const blocked = headlineMetric(user, 'issues-blocked')
   const overdue = headlineMetric(user, 'issues-overdue')
@@ -88,13 +88,9 @@ function HomeHeadline({ metrics }: { metrics: HomeHeadlineMetrics }) {
     headlineMetric(organization, 'executions-running')
   )
   const queued = metricCount(headlineMetric(organization, 'executions-queued'))
-  const failed = metricCount(
-    headlineMetric(organizationToday, 'executions-failed')
-  )
   const fleet = [
     running === null ? null : `${running} running`,
     queued === null ? null : `${queued} queued`,
-    failed === null ? null : `${failed} failed today`,
   ]
     .filter(Boolean)
     .join(' · ')

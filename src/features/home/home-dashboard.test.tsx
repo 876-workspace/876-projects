@@ -117,13 +117,11 @@ describe('Home dashboard', () => {
   it('refreshes the headline when the agent snapshot succeeds', async () => {
     vi.stubGlobal(
       'fetch',
-      vi
-        .fn()
-        .mockResolvedValue({
-          ok: true,
-          status: 200,
-          json: async () => ({ data: { sessions: [] } }),
-        })
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({ data: { sessions: [] } }),
+      })
     )
     render(<HomeDashboard {...base} />)
     await live.fetchSnapshot!({ signal: new AbortController().signal })
@@ -183,9 +181,7 @@ describe('Home dashboard', () => {
     expect(tile('Needs attention')).toHaveTextContent('1 blocked, 2 overdue')
     expect(tile('Due this week')).toHaveTextContent('4')
     expect(tile('Active agents')).toHaveTextContent('5')
-    expect(tile('Active agents')).toHaveTextContent(
-      '5 running · 2 queued · 1 failed today'
-    )
+    expect(tile('Active agents')).toHaveTextContent('5 running · 2 queued')
   })
 
   it('shows an unavailable metric as unavailable, not zero', () => {
