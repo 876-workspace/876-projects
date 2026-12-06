@@ -115,6 +115,13 @@ it('shows each sub-agent by the display standard: name, identity, one status and
   expect(members).toHaveLength(2)
   expect(members[0]).toHaveTextContent('Session lifetime follows policy')
   expect(members[0]).not.toHaveTextContent('Phase 2')
+  expect(members[0]).not.toHaveTextContent('Claude Code')
+  expect(
+    within(members[0]!).getByRole('img', { name: 'Claude Code' })
+  ).toHaveAttribute('title', 'Claude Code')
+  expect(within(members[0]!).getByTestId('crew-identity')).toHaveTextContent(
+    /^Claude Sonnet 5\.5$/
+  )
   // A role every sub-agent shares, and a separate state badge, are not on the face.
   expect(members[0]).not.toHaveTextContent('reviewer')
   expect(within(members[0]!).getByTestId('crew-face')).toHaveTextContent(

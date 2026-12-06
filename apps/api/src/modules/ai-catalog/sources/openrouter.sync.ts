@@ -8,6 +8,7 @@ import {
 } from '../../../platform/timestamps.js'
 import {
   CATALOG_SOURCE_PRIORITIES,
+  applyManualOverrides,
   catalogSourcePriority,
   mergeCatalogEntity,
 } from '../ai-catalog.merge.js'
@@ -421,38 +422,40 @@ export async function syncOpenRouterCatalog(
       summary.counts.models.seen = mapped.modelsToCreate.length
       for (const model of mapped.modelsToCreate) {
         summary.counts.models.created += 1
-        modelsToCreate.push({
-          id: generateId('aiModel'),
-          key: model.key,
-          name: model.name,
-          providerKey: model.providerKey,
-          iconKey: null,
-          aliases: [],
-          familyKey: null,
-          description: model.description,
-          knowledgeCutoff: model.knowledgeCutoff,
-          openWeights: model.openWeights,
-          lastUpdatedAt: null,
-          upstreamModelId: model.upstreamModelId,
-          developerOrgKey: model.developerOrgKey,
-          lifecycle: model.lifecycle,
-          recordClass: model.recordClass,
-          verificationStatus: model.verificationStatus,
-          capabilities: model.capabilities as Prisma.InputJsonValue,
-          contextWindow: model.contextWindow,
-          maxOutputTokens: model.maxOutputTokens,
-          releasedAt: model.releasedAt,
-          deprecatedAt: null,
-          documentationUrl: null,
-          sourceKey: model.sourceKey,
-          firstSeenAt: now,
-          lastSeenAt: now,
-          lastVerifiedAt: null,
-          metadata:
-            (model.metadata as Prisma.InputJsonValue | null) ?? undefined,
-          createdAt: now,
-          updatedAt: now,
-        })
+        modelsToCreate.push(
+          applyManualOverrides({
+            id: generateId('aiModel'),
+            key: model.key,
+            name: model.name,
+            providerKey: model.providerKey,
+            iconKey: null,
+            aliases: [],
+            familyKey: null,
+            description: model.description,
+            knowledgeCutoff: model.knowledgeCutoff,
+            openWeights: model.openWeights,
+            lastUpdatedAt: null,
+            upstreamModelId: model.upstreamModelId,
+            developerOrgKey: model.developerOrgKey,
+            lifecycle: model.lifecycle,
+            recordClass: model.recordClass,
+            verificationStatus: model.verificationStatus,
+            capabilities: model.capabilities as Prisma.InputJsonValue,
+            contextWindow: model.contextWindow,
+            maxOutputTokens: model.maxOutputTokens,
+            releasedAt: model.releasedAt,
+            deprecatedAt: null,
+            documentationUrl: null,
+            sourceKey: model.sourceKey,
+            firstSeenAt: now,
+            lastSeenAt: now,
+            lastVerifiedAt: null,
+            metadata:
+              (model.metadata as Prisma.InputJsonValue | null) ?? undefined,
+            createdAt: now,
+            updatedAt: now,
+          })
+        )
         if (!existingDevLinks.has(`${model.key}\0${model.developerOrgKey}`)) {
           existingDevLinks.add(`${model.key}\0${model.developerOrgKey}`)
           devLinksToCreate.push({

@@ -8,6 +8,7 @@ import {
 } from '../../../platform/timestamps.js'
 import {
   CATALOG_SOURCE_PRIORITIES,
+  applyManualOverrides,
   catalogSourcePriority,
   mergeCatalogEntity,
 } from '../ai-catalog.merge.js'
@@ -694,6 +695,7 @@ export async function syncModelsDevCatalog(
           incomingSourcePriority: CATALOG_SOURCE_PRIORITIES['models-dev'],
           identityFields: ['providerKey'],
         })
+        merged.data = applyManualOverrides(merged.data)
 
         if (merged.result === 'conflicted') {
           summary.counts.models.conflicted += 1

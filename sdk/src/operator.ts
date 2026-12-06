@@ -1,3 +1,4 @@
+import { createAiCatalogAdminResource } from './resources/ai-catalog-admin.js'
 import { createGuidanceAdminResource } from './resources/guidance.js'
 import { buildRuntime } from './runtime.js'
 
@@ -12,6 +13,7 @@ import type { ServiceCredential } from './shared/core/service-auth/client.js'
 
 /** Explicit return type avoids TS7056 declaration serialization limit on `createProjectsOperatorClient`. */
 export type ProjectsOperatorClient = ProjectsClient & {
+  aiCatalogAdmin: ReturnType<typeof createAiCatalogAdminResource>
   guidanceAdmin: ReturnType<typeof createGuidanceAdminResource>
   integrationClients: ReturnType<typeof createIntegrationClientsResource>
   webhookEndpoints: ReturnType<typeof createWebhookEndpointsResource>
@@ -35,9 +37,11 @@ export function createProjectsOperatorClient(
     requestId: options.requestId,
   })
 
+  const runtime = buildRuntime(options)
   return {
     ...createProjectsClient(options),
-    guidanceAdmin: createGuidanceAdminResource(buildRuntime(options)),
+    aiCatalogAdmin: createAiCatalogAdminResource(runtime),
+    guidanceAdmin: createGuidanceAdminResource(runtime),
     integrationClients: createIntegrationClientsResource(adminRuntime),
     webhookEndpoints: createWebhookEndpointsResource(adminRuntime),
     importJobs: createImportJobsResource(adminRuntime),

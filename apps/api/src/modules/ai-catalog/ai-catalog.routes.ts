@@ -46,6 +46,21 @@ export function createAiCatalogRouter(): Router {
     [requireInternalKey, requireModules('delivery')],
     controller.reconcileObservation
   )
+  router.post(
+    '/delivery/ai-catalog/observations/:id/lookup',
+    [requireInternalKey, requireModules('delivery')],
+    controller.lookupObservation
+  )
+  router.get(
+    '/delivery/ai-catalog/sync-status',
+    [requireInternalKey, requireModules('delivery')],
+    controller.getSyncStatus
+  )
+  router.get(
+    '/delivery/ai-catalog/deprecations',
+    [requireInternalKey, requireModules('delivery')],
+    controller.listDeprecations
+  )
   router.get(
     '/delivery/ai-catalog/runtime-options',
     [requireInternalKey, requireModules('delivery')],

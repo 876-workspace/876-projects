@@ -49,6 +49,12 @@ describe('TimelineUsageCard', () => {
 
     const trigger = screen.getByRole('button', { name: 'API-equivalent' })
     expect(trigger).toBeTruthy()
+    expect(screen.queryByText(/Claude Code/)).toBeNull()
+    expect(screen.getByRole('img', { name: 'Claude Code' })).toHaveAttribute(
+      'title',
+      'Claude Code'
+    )
+    expect(screen.getByText('high reasoning')).toBeTruthy()
     expect(screen.getByText('$0.98')).toBeTruthy()
     expect(screen.getByText(/Cache hit:/)).toBeTruthy()
     expect(screen.getByText('80%')).toBeTruthy()

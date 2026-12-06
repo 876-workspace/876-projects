@@ -84,9 +84,12 @@ import {
   aiHarnessSchema,
   aiCatalogDeveloperDetailSchema,
   aiCatalogDeveloperListSchema,
+  aiCatalogDeprecationListSchema,
   aiCatalogFamilyDetailSchema,
   aiCatalogFamilyListSchema,
   aiCatalogSearchListSchema,
+  aiCatalogSyncStatusSchema,
+  aiObservationLookupResultSchema,
   type AiCatalogSearchCapability,
   aiModelListSchema,
   aiModelObservationListSchema,
@@ -2950,6 +2953,43 @@ export function createDeliveryResource(
             signal: options.signal,
           },
           aiCatalogDeveloperDetailSchema
+        )
+      },
+      lookupObservation(
+        organizationId: string,
+        id: string,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${base(organizationId)}/ai-catalog/observations/${encodeURIComponent(id)}/lookup`,
+            signal: options.signal,
+          },
+          aiObservationLookupResultSchema
+        )
+      },
+      syncStatus(organizationId: string, options: RequestOptions = {}) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/ai-catalog/sync-status`,
+            signal: options.signal,
+          },
+          aiCatalogSyncStatusSchema
+        )
+      },
+      deprecations(organizationId: string, options: RequestOptions = {}) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/ai-catalog/deprecations`,
+            signal: options.signal,
+          },
+          aiCatalogDeprecationListSchema
         )
       },
     },

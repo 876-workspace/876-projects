@@ -4,7 +4,7 @@ import type { PresenceExecution } from './types'
 
 /**
  * The live view display standard (PROJ-214). A worker row's face carries at
- * most: a short name, model · harness · effort, one status, one reason and
+ * most: a short name, harness mark + model · effort, one status, one reason and
  * one time. The stuck reason includes its time. Provenance, telemetry, tokens,
  * files, raw end text, Brief and runtime lines, and report wording live in Details.
  */
@@ -199,21 +199,9 @@ export function shortName(title: string): string {
   return stripped ? name.charAt(0).toUpperCase() + name.slice(1) : name
 }
 
-/** Model · harness · effort, on one line. */
+/** Model · effort, on one line; the harness is rendered beside it as a logo. */
 export function identityLine(
-  execution: Pick<
-    PresenceExecution,
-    'modelName' | 'harnessName' | 'reasoning' | 'queued'
-  >,
-  unknownHarness: string
+  execution: Pick<PresenceExecution, 'modelName' | 'reasoning'>
 ): string {
-  return [
-    execution.modelName,
-    execution.queued && execution.harnessName === unknownHarness
-      ? null
-      : execution.harnessName,
-    execution.reasoning,
-  ]
-    .filter(Boolean)
-    .join(' · ')
+  return [execution.modelName, execution.reasoning].filter(Boolean).join(' · ')
 }

@@ -6,12 +6,14 @@ import {
   type AiCatalogSearchCapability,
 } from '@876/projects/contracts'
 
+import { canAccess } from '@/lib/auth/access-context'
 import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import { AiBrandIcon } from '@/ai/branding/react/ai-brand-icon'
+import { DeprecationBannerData } from '@/ai/catalog/deprecation-banner-data'
 import { Callout } from '@/design-system/data/callout'
 import { Card, CardContent } from '@/design-system/data/card'
 import { Skeleton } from '@/design-system/data/skeleton'
@@ -199,8 +201,19 @@ export default async function AiCatalogPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
-  await requireAppAccess({ module: 'delivery', permission: 'delivery.view' })
+  const access = await requireAppAccess({
+    module: 'delivery',
+    permission: 'delivery.view',
+  })
   const { orgId } = await requireProjectsContext()
+  const canReview = canAccess(access, 'delivery.manage')
+  const canAdmin = canAccess(access, 'projects.platform.manage')
+  const unresolvedCount = canReview
+    ? await projects.delivery.catalog
+        .observations(orgId, { status: 'unresolved', limit: 200 })
+        .then((res) => (res.error ? undefined : res.data.data.length))
+        .catch(() => undefined)
+    : undefined
   const params = await searchParams
   const q = typeof params.q === 'string' ? params.q : ''
   const capabilities = parseCapabilities(params.capability)
@@ -216,7 +229,16 @@ export default async function AiCatalogPage({
         <PageTitle>AI catalogue</PageTitle>
       </PageHeader>
 
-      <CatalogNav active="models" />
+      <CatalogNav
+        active="models"
+        unresolvedCount={unresolvedCount}
+        canReview={canReview}
+        canAdmin={canAdmin}
+      />
+
+      <Suspense fallback={null}>
+        <DeprecationBannerData orgId={orgId} className="mb-5" />
+      </Suspense>
 
       <Suspense fallback={<Skeleton className="mb-5 h-12" />}>
         <DevelopersStrip orgId={orgId} />

@@ -3,6 +3,8 @@
 import { SrTable } from '@/components/ui/dashboard/charts/sr-table'
 import { AiBrandIcon } from '@/ai/branding/react/ai-brand-icon'
 import { ModelName } from '@/ai/catalog/model-name'
+import { HarnessMark } from '@/features/agents/presence/harness-mark'
+import { resolvePresenceIdentity } from '@/features/agents/presence/identity'
 import {
   Card,
   CardContent,
@@ -116,6 +118,19 @@ export function TimelineUsageCard({
   ]
 
   const segmentTotal = segments.reduce((sum, seg) => sum + seg.tokens, 0)
+  const harnessIconKey =
+    usage.harnessIconKey ??
+    (usage.harnessName
+      ? resolvePresenceIdentity({ harness: usage.harnessName }).harnessIconKey
+      : null)
+  const detailText = [
+    usage.reasoningEffort ? `${usage.reasoningEffort} reasoning` : null,
+    usage.routeName && usage.routeName !== 'native'
+      ? `via ${usage.routeName}`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(' · ')
 
   return (
     <Card data-slot="timeline-usage-card" className={cn('min-w-0', className)}>
@@ -148,19 +163,17 @@ export function TimelineUsageCard({
                   usage.modelName
                 )}
               </CardTitle>
-              {usage.harnessName || usage.reasoningEffort ? (
-                <p className="text-caption text-fg-muted truncate">
-                  {[
-                    usage.harnessName,
-                    usage.reasoningEffort
-                      ? `${usage.reasoningEffort} reasoning`
-                      : null,
-                    usage.routeName && usage.routeName !== 'native'
-                      ? `via ${usage.routeName}`
-                      : null,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
+              {usage.harnessName || detailText ? (
+                <p className="text-caption text-fg-muted flex min-w-0 items-center gap-1.5">
+                  {usage.harnessName ? (
+                    <HarnessMark
+                      iconKey={harnessIconKey}
+                      name={usage.harnessName}
+                    />
+                  ) : null}
+                  {detailText ? (
+                    <span className="min-w-0 truncate">{detailText}</span>
+                  ) : null}
                 </p>
               ) : null}
             </div>

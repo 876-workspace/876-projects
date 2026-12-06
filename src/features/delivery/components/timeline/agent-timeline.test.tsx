@@ -651,6 +651,14 @@ describe('RunTimelineWorkspace', () => {
       '[data-slot="agent-timeline-phone"]'
     ) as HTMLElement
     expect(phoneTimeline).toBeTruthy()
+    const orchLane = container.querySelector(
+      '[data-lane-id="exec_orch"]'
+    ) as HTMLElement
+    expect(orchLane).toBeTruthy()
+    expect(orchLane).not.toHaveTextContent('Claude Code ·')
+    expect(
+      within(orchLane).getByRole('img', { name: 'Claude Code' })
+    ).toHaveAttribute('title', 'Claude Code')
     const phoneOrchBar = within(phoneTimeline).getByRole('button', {
       name: /Inspect deployment diff/i,
     })

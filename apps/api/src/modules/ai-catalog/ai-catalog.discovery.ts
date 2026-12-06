@@ -14,6 +14,156 @@ export function huggingFaceExternalUrl(repo: string): string {
   return `https://huggingface.co/${repo}`
 }
 
+const HF_REPO_RE = /^([\w.-]+\/[\w.-]+)(?:@([\w./-]+))?$/
+
+export function parseHuggingFaceRepoIdentifier(
+  raw: string
+): { repo: string; revision: string | null } | null {
+  const match = HF_REPO_RE.exec(raw.trim())
+  if (!match) return null
+  const repo = match[1]!
+  if (repo.split('/').some((part) => part === '.' || part === '..')) {
+    return null
+  }
+  return { repo, revision: match[2] ?? null }
+}
+
+export function isHuggingFaceRepoIdentifier(raw: string): boolean {
+  return parseHuggingFaceRepoIdentifier(raw) !== null
+}
+
+export type HuggingFaceLookupResponse = {
+  found: boolean
+  repo: string | null
+  author: string | null
+  license: string | null
+  baseModels: string[]
+  sha: string | null
+}
+
+const hfModelApiSchema = z
+  .object({
+    id: z.string(),
+    author: z.string().optional(),
+    sha: z.string().optional(),
+    tags: z.array(z.string()).optional(),
+    cardData: z
+      .object({
+        license: z.union([z.string(), z.array(z.string())]).optional(),
+        base_model: z.union([z.string(), z.array(z.string())]).optional(),
+      })
+      .passthrough()
+      .optional(),
+  })
+  .passthrough()
+
+function extractHuggingFaceLicense(
+  parsed: z.infer<typeof hfModelApiSchema>
+): string | null {
+  const fromCard = parsed.cardData?.license
+  if (typeof fromCard === 'string' && fromCard.trim()) return fromCard.trim()
+  if (Array.isArray(fromCard)) {
+    const first = fromCard.find((item) => item.trim().length > 0)
+    if (first) return first.trim()
+  }
+  for (const tag of parsed.tags ?? []) {
+    if (tag.startsWith('license:')) {
+      const value = tag.slice('license:'.length).trim()
+      if (value) return value
+    }
+  }
+  return null
+}
+
+function extractHuggingFaceBaseModels(
+  parsed: z.infer<typeof hfModelApiSchema>
+): string[] {
+  const seen = new Set<string>()
+  const result: string[] = []
+  const push = (value: string) => {
+    const trimmed = value.trim()
+    if (!trimmed || seen.has(trimmed)) return
+    seen.add(trimmed)
+    result.push(trimmed)
+  }
+  const fromCard = parsed.cardData?.base_model
+  if (typeof fromCard === 'string') push(fromCard)
+  else if (Array.isArray(fromCard)) {
+    for (const entry of fromCard) push(entry)
+  }
+  for (const tag of parsed.tags ?? []) {
+    const match = /^base_model:(?:[^:]+:)?(.+)$/.exec(tag)
+    if (match?.[1]) push(match[1])
+  }
+  return result
+}
+
+export async function lookupHuggingFaceModel(
+  identifier: string,
+  fetcher: typeof fetch = fetch
+): Promise<HuggingFaceLookupResponse> {
+  const parsedId = parseHuggingFaceRepoIdentifier(identifier)
+  if (!parsedId) {
+    return {
+      found: false,
+      repo: null,
+      author: null,
+      license: null,
+      baseModels: [],
+      sha: null,
+    }
+  }
+  const { repo, revision } = parsedId
+  const url = `https://huggingface.co/api/models/${repo}${revision ? `/revision/${encodeURIComponent(revision)}` : ''}`
+  try {
+    const response = await fetchGuardedJson({
+      url,
+      timeoutMs: 8000,
+      maxBytes: 4 * 1024 * 1024,
+      fetcher,
+    })
+    if (response.status !== 'ok') {
+      return {
+        found: false,
+        repo,
+        author: null,
+        license: null,
+        baseModels: [],
+        sha: null,
+      }
+    }
+    const parsed = hfModelApiSchema.safeParse(response.body)
+    if (!parsed.success || parsed.data.id.toLowerCase() !== repo.toLowerCase()) {
+      return {
+        found: false,
+        repo,
+        author: null,
+        license: null,
+        baseModels: [],
+        sha: null,
+      }
+    }
+    const author = parsed.data.author?.trim() || repo.split('/')[0] || null
+    return {
+      found: true,
+      repo: parsed.data.id,
+      author,
+      license: extractHuggingFaceLicense(parsed.data),
+      baseModels: extractHuggingFaceBaseModels(parsed.data),
+      sha: parsed.data.sha ?? null,
+    }
+  } catch {
+    return {
+      found: false,
+      repo,
+      author: null,
+      license: null,
+      baseModels: [],
+      sha: null,
+    }
+  }
+}
+
 const record = z.record(z.string(), z.unknown())
 const modelSchema = z.object({ id: z.string(), name: z.string().optional() })
 const providerSchema = z.object({

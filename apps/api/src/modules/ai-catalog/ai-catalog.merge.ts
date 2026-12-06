@@ -90,3 +90,89 @@ export function mergeCatalogEntity<T extends object>(input: {
         : 'unchanged',
   }
 }
+
+export const MANUAL_OVERRIDE_MODEL_FIELDS = [
+  'name',
+  'description',
+  'lifecycle',
+  'deprecatedAt',
+  'replacementModelKey',
+] as const
+
+export type ManualModelOverrides = {
+  name?: string
+  description?: string | null
+  lifecycle?: string
+  deprecatedAt?: number | null
+  replacementModelKey?: string | null
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+export function applyManualOverrides<
+  T extends {
+    name?: string
+    description?: string | null
+    lifecycle?: string
+    deprecatedAt?: bigint | number | null
+    metadata?: unknown
+  },
+>(row: T): T {
+  if (!isPlainObject(row.metadata)) return row
+  const overrides = row.metadata['manualOverrides']
+  if (!isPlainObject(overrides)) return row
+
+  const next: Record<string, unknown> = { ...row }
+  const nextMeta: Record<string, unknown> = { ...row.metadata }
+  let changed = false
+
+  if (
+    Object.prototype.hasOwnProperty.call(overrides, 'name') &&
+    typeof overrides['name'] === 'string' &&
+    overrides['name'].trim().length > 0
+  ) {
+    next['name'] = overrides['name']
+    changed = true
+  }
+  if (
+    Object.prototype.hasOwnProperty.call(overrides, 'description') &&
+    (typeof overrides['description'] === 'string' ||
+      overrides['description'] === null)
+  ) {
+    next['description'] = overrides['description']
+    changed = true
+  }
+  if (
+    Object.prototype.hasOwnProperty.call(overrides, 'lifecycle') &&
+    typeof overrides['lifecycle'] === 'string' &&
+    overrides['lifecycle'].trim().length > 0
+  ) {
+    next['lifecycle'] = overrides['lifecycle']
+    changed = true
+  }
+  if (Object.prototype.hasOwnProperty.call(overrides, 'deprecatedAt')) {
+    const raw = overrides['deprecatedAt']
+    if (raw === null) {
+      next['deprecatedAt'] = null
+      changed = true
+    } else if (typeof raw === 'number' && Number.isFinite(raw)) {
+      next['deprecatedAt'] = BigInt(Math.trunc(raw))
+      changed = true
+    } else if (typeof raw === 'bigint') {
+      next['deprecatedAt'] = raw
+      changed = true
+    }
+  }
+  if (Object.prototype.hasOwnProperty.call(overrides, 'replacementModelKey')) {
+    const raw = overrides['replacementModelKey']
+    if (raw === null || typeof raw === 'string') {
+      nextMeta['replacementModelKey'] = raw
+      next['metadata'] = nextMeta
+      changed = true
+    }
+  }
+
+  return changed ? (next as T) : row
+}

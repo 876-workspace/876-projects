@@ -147,3 +147,14 @@ export const resolveAttributionBodySchema = z.strictObject({
 export type ResolveAttributionBody = z.infer<
   typeof resolveAttributionBodySchema
 >
+
+export const platformCatalogEntryParamsSchema = z.strictObject({
+  key: z.string().trim().min(1).max(AI_MODEL_KEY_MAX),
+})
+
+export const platformSyncRunsQuerySchema = z.strictObject({
+  source: z.string().trim().min(1).max(100).optional(),
+  limit: z.coerce.number().int().min(1).max(200).optional(),
+})
+
+export type PlatformSyncRunsQuery = z.infer<typeof platformSyncRunsQuerySchema>

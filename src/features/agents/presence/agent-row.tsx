@@ -6,6 +6,7 @@ import { resolveBrandAccent } from '@876/projects/shared/ai-branding/accent'
 import { cn } from '@/lib/utils'
 import { formatCompactRelativeTime } from '@/features/agents/polling/relative-time'
 import { UNKNOWN_HARNESS } from './identity'
+import { HarnessMark } from './harness-mark'
 import { identityLine, shortName } from './row-face'
 import type { PresenceExecution } from './types'
 import {
@@ -73,7 +74,9 @@ function capitalizeRole(role: string): string {
 }
 
 /** A queued worker has no harness yet; saying "Unknown harness" is noise. */
-const shownHarness = (execution: PresenceExecution) =>
+export const shownHarness = (
+  execution: Pick<PresenceExecution, 'queued' | 'harnessName'>
+) =>
   execution.queued && execution.harnessName === UNKNOWN_HARNESS
     ? null
     : execution.harnessName
@@ -186,7 +189,9 @@ export function AgentAvatar({
 
 /**
  * The lead agent on a card: who is doing the work. The model is the primary
- * line (the card's title already says what), harness and role beneath it.
+ * line (the card's title already says what); the harness is rendered as a logo
+ * mark with its name in the accessible label and tooltip, and a distinguishing
+ * role shows as a short role chip.
  */
 export function AgentIdentity({
   execution,
@@ -195,11 +200,9 @@ export function AgentIdentity({
   execution: PresenceExecution
   now: number
 }) {
-  const primary = execution.modelName ?? execution.harnessName
-  const meta = [
-    execution.modelName ? execution.harnessName : null,
-    meaningfulRole(execution.role) ? capitalizeRole(execution.role!) : null,
-  ].filter((part): part is string => Boolean(part))
+  const harness = shownHarness(execution)
+  const role = meaningfulRole(execution.role)
+  const showMeta = Boolean((execution.modelName && harness) || role)
   return (
     <div
       data-testid="agent-identity"
@@ -208,12 +211,12 @@ export function AgentIdentity({
       className="flex min-w-0 items-center gap-3"
     >
       <AgentAvatar execution={execution} />
-      <div className="min-w-0 flex-1">
-        <p
-          data-testid="agent-model"
-          className="text-fg truncate text-sm font-medium"
-        >
-          {execution.modelName ? (
+      <div className="min-w-0 flex-1 space-y-0.5">
+        {execution.modelName ? (
+          <p
+            data-testid="agent-model"
+            className="text-fg truncate text-sm font-medium"
+          >
             <ModelName
               modelKey={execution.modelKey ?? null}
               rawModelIdentifier={
@@ -224,17 +227,36 @@ export function AgentIdentity({
               showEffort={false}
               size={14}
             />
-          ) : (
-            primary
-          )}
-        </p>
-        {meta.length ? (
-          <p
-            data-testid="agent-meta"
-            className="text-fg-muted truncate text-xs"
-          >
-            {meta.join(' · ')}
           </p>
+        ) : harness ? (
+          <p
+            data-testid="agent-model"
+            className="text-fg flex min-w-0 items-center gap-1.5 text-sm font-medium"
+          >
+            <HarnessMark iconKey={execution.harnessIconKey} name={harness} />
+          </p>
+        ) : null}
+        {showMeta ? (
+          <div
+            data-testid="agent-meta"
+            className="text-fg-muted flex min-w-0 items-center gap-1.5 text-xs"
+          >
+            {execution.modelName && harness ? (
+              <HarnessMark
+                iconKey={execution.harnessIconKey}
+                name={harness}
+              />
+            ) : null}
+            {role ? (
+              <span
+                data-testid="agent-role"
+                title={capitalizeRole(role)}
+                className="bg-filled text-fg-muted inline-flex h-5 shrink-0 items-center rounded-full px-2 text-[11px] font-medium"
+              >
+                {capitalizeRole(role)}
+              </span>
+            ) : null}
+          </div>
         ) : null}
       </div>
       {execution.reasoning ? (
@@ -251,8 +273,8 @@ export function rowName(execution: PresenceExecution): string {
 
 /**
  * One worker's face: brand avatar beside its short name (up to two lines) and
- * one identity line, model · harness · effort. Summary, role, machine and
- * telemetry belong to the row's Details, never here.
+ * one identity line: harness mark before model · effort. Summary, role, machine
+ * and telemetry belong to the row's Details, never here.
  */
 export function AgentRow({
   execution,
@@ -268,7 +290,8 @@ export function AgentRow({
   /** Replaces the plain title text, e.g. a link; it may wrap. */
   titleNode?: ReactNode
 }) {
-  const meta = identityLine(execution, UNKNOWN_HARNESS)
+  const meta = identityLine(execution)
+  const harness = shownHarness(execution)
   const name = rowName(execution)
   return (
     <div
@@ -290,12 +313,15 @@ export function AgentRow({
         >
           {titleNode ?? name}
         </p>
-        {meta ? (
+        {harness || meta ? (
           <p
             data-testid="worker-meta"
-            title={meta}
-            className="text-fg-muted flex min-w-0 flex-wrap items-center gap-x-1 text-xs [overflow-wrap:anywhere]"
+            title={meta || undefined}
+            className="text-fg-muted flex min-w-0 flex-wrap items-center gap-x-1.5 text-xs [overflow-wrap:anywhere]"
           >
+            {harness ? (
+              <HarnessMark iconKey={execution.harnessIconKey} name={harness} />
+            ) : null}
             {execution.modelName ? (
               <>
                 <ModelName
@@ -309,16 +335,13 @@ export function AgentRow({
                   size={14}
                   className="text-fg-muted"
                 />
-                {shownHarness(execution) ? (
-                  <span>{' · '}{shownHarness(execution)}</span>
-                ) : null}
                 {execution.reasoning ? (
                   <span>{' · '}{execution.reasoning}</span>
                 ) : null}
               </>
-            ) : (
-              meta
-            )}
+            ) : meta ? (
+              <span>{meta}</span>
+            ) : null}
           </p>
         ) : null}
       </div>

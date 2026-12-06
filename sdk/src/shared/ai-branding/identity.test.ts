@@ -20,6 +20,9 @@ describe('canonical AI identity', () => {
     ['agy', 'Antigravity', 'harnesses/antigravity'],
     ['Muse Spark (Muse Code)', 'Muse Code', 'harnesses/muse-code'],
     ['OpenCode', 'OpenCode', 'harnesses/opencode'],
+    ['hermes', 'Hermes', 'harnesses/hermes-agent'],
+    ['hermes-agent', 'Hermes', 'harnesses/hermes-agent'],
+    ['pi', 'Pi', 'harnesses/pi'],
     ['cline', 'Cline', 'harnesses/cline'],
   ])('normalizes %s', (harness, name, iconKey) => {
     expect(resolveAiIdentity({ harness, model: 'gpt-6-sol' })).toMatchObject({

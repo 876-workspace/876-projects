@@ -1,9 +1,16 @@
 import Link from 'next/link'
+import { Badge } from '@/design-system/primitives/badge'
 import { cn } from '@/lib/utils'
 
-export type CatalogSection = 'models' | 'harnesses' | 'providers' | 'plans'
+export type CatalogSection =
+  | 'models'
+  | 'harnesses'
+  | 'providers'
+  | 'plans'
+  | 'review'
+  | 'admin'
 
-const NAV_ITEMS: ReadonlyArray<{
+const BASE_NAV_ITEMS: ReadonlyArray<{
   key: CatalogSection
   label: string
   href: string
@@ -14,13 +21,45 @@ const NAV_ITEMS: ReadonlyArray<{
   { key: 'plans', label: 'Plans', href: '/runs/ai-catalog/plans' },
 ]
 
-export function CatalogNav({ active }: { active: CatalogSection }) {
+export function CatalogNav({
+  active,
+  unresolvedCount,
+  canReview = false,
+  canAdmin = false,
+}: {
+  active: CatalogSection
+  unresolvedCount?: number
+  canReview?: boolean
+  canAdmin?: boolean
+}) {
+  const items = [
+    ...BASE_NAV_ITEMS,
+    ...(canReview || active === 'review'
+      ? [
+          {
+            key: 'review' as const,
+            label: 'Review',
+            href: '/runs/ai-catalog/review',
+          },
+        ]
+      : []),
+    ...(canAdmin || active === 'admin'
+      ? [
+          {
+            key: 'admin' as const,
+            label: 'Administration',
+            href: '/runs/ai-catalog/admin',
+          },
+        ]
+      : []),
+  ]
+
   return (
     <nav
       aria-label="AI catalogue sections"
       className="border-line mb-5 flex flex-wrap items-center gap-1 border-b pb-2"
     >
-      {NAV_ITEMS.map((item) => {
+      {items.map((item) => {
         const current = item.key === active
         return (
           <Link
@@ -28,13 +67,20 @@ export function CatalogNav({ active }: { active: CatalogSection }) {
             href={item.href}
             aria-current={current ? 'page' : undefined}
             className={cn(
-              'rounded-control px-3 py-1.5 text-sm font-medium transition-colors',
+              'rounded-control inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium transition-colors',
               current
                 ? 'bg-filled text-fg'
                 : 'text-fg-muted hover:text-fg hover:bg-hover'
             )}
           >
-            {item.label}
+            <span>{item.label}</span>
+            {item.key === 'review' &&
+            typeof unresolvedCount === 'number' &&
+            unresolvedCount > 0 ? (
+              <Badge tone="amber" data-testid="unresolved-observations-badge">
+                {unresolvedCount}
+              </Badge>
+            ) : null}
           </Link>
         )
       })}

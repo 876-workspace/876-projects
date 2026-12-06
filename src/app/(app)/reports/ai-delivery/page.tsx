@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
 
+import { DeprecationBannerData } from '@/ai/catalog/deprecation-banner-data'
 import { AiDeliveryCostDashboardData } from '@/features/reports/components/ai-delivery-cost-data'
 import {
   AiDeliveryBreakdownData,
@@ -139,6 +140,10 @@ export default async function AiDeliveryPage({ searchParams }: Props) {
       </Suspense>
 
       <div className="flex flex-col gap-5">
+        <Suspense fallback={null}>
+          <DeprecationBannerData orgId={orgId} />
+        </Suspense>
+
         <p className="text-fg-muted text-small">
           Executions and runs are counted by creation time; reports by
           submission time. {'Result'}s show their current state. Retry counts

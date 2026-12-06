@@ -96,6 +96,7 @@ import type {
 import {
   aiHarnessKindSchema,
   aiHarnessStatusSchema,
+  AI_MODEL_KEY_MAX,
   aiLifecycleSchema,
   aiOrganizationSchema,
   catalogRecordClassSchema,
@@ -4993,6 +4994,153 @@ export const aiCatalogDeveloperDetailSchema = z.object({
 })
 export type AiCatalogDeveloperDetail = z.infer<
   typeof aiCatalogDeveloperDetailSchema
+>
+
+export const aiObservationLookupResultSchema = z.object({
+  object: z.literal('projects.ai-observation-lookup'),
+  found: z.boolean(),
+  author: z.string().nullable(),
+  license: z.string().nullable(),
+  baseModels: z.array(z.string()),
+  suggestedModelKey: z.string().nullable(),
+})
+export type AiObservationLookupResult = z.infer<
+  typeof aiObservationLookupResultSchema
+>
+
+export const aiCatalogSyncRunSchema = z.object({
+  id: z.string(),
+  sourceKey: z.string(),
+  startedAt: z.number(),
+  completedAt: z.number().nullable(),
+  status: z.string(),
+  entitiesSeen: z.number().int().nonnegative(),
+  entitiesCreated: z.number().int().nonnegative(),
+  entitiesUpdated: z.number().int().nonnegative(),
+  entitiesUnchanged: z.number().int().nonnegative(),
+  entitiesSkippedByPrecedence: z.number().int().nonnegative(),
+  aliasesAdded: z.number().int().nonnegative(),
+  conflicts: z.number().int().nonnegative(),
+  failures: z.number().int().nonnegative(),
+  errorSummary: z.string().nullable(),
+  notModified: z.boolean(),
+})
+export type AiCatalogSyncRun = z.infer<typeof aiCatalogSyncRunSchema>
+export const aiCatalogSyncRunListSchema = createListSchema(
+  aiCatalogSyncRunSchema
+)
+export type AiCatalogSyncRunList = z.infer<typeof aiCatalogSyncRunListSchema>
+
+export const aiCatalogSourceStatusSchema = z.object({
+  key: z.string(),
+  name: z.string(),
+  type: z.string(),
+  enabled: z.boolean(),
+  priority: z.number().int(),
+  lastCheckedAt: z.number().nullable(),
+  lastSyncAt: z.number().nullable(),
+  lastSuccessfulSyncAt: z.number().nullable(),
+  lastRun: aiCatalogSyncRunSchema.nullable(),
+})
+export type AiCatalogSourceStatus = z.infer<typeof aiCatalogSourceStatusSchema>
+
+export const aiCatalogSyncStatusSchema = z.object({
+  object: z.literal('projects.ai-catalog-sync-status'),
+  sources: z.array(aiCatalogSourceStatusSchema),
+  runs: z.array(aiCatalogSyncRunSchema),
+})
+export type AiCatalogSyncStatus = z.infer<typeof aiCatalogSyncStatusSchema>
+
+export const aiCatalogDeprecationSchema = z.object({
+  modelKey: z.string(),
+  modelName: z.string(),
+  lifecycle: z.string(),
+  deprecatedAt: z.number().nullable(),
+  replacementModelKey: z.string().nullable(),
+  replacementModelName: z.string().nullable(),
+  executions30d: z.number().int().nonnegative(),
+  lastUsedAt: z.number().nullable(),
+  inRoutingPolicy: z.boolean(),
+})
+export type AiCatalogDeprecation = z.infer<typeof aiCatalogDeprecationSchema>
+export const aiCatalogDeprecationListSchema = createListSchema(
+  aiCatalogDeprecationSchema
+)
+export type AiCatalogDeprecationList = z.infer<
+  typeof aiCatalogDeprecationListSchema
+>
+
+export const aiCatalogFieldChangeSchema = z.object({
+  field: z.string(),
+  before: z.unknown(),
+  after: z.unknown(),
+})
+export type AiCatalogFieldChange = z.infer<typeof aiCatalogFieldChangeSchema>
+
+export const aiCatalogFamilyUpdateInputSchema = z.strictObject({
+  name: z.string().trim().min(1).max(200).optional(),
+  parentKey: z.string().trim().min(1).max(200).nullable().optional(),
+})
+export type AiCatalogFamilyUpdateInput = z.infer<
+  typeof aiCatalogFamilyUpdateInputSchema
+>
+
+export const aiCatalogFamilyUpdateResultSchema = z.object({
+  object: z.literal('projects.ai-model-family'),
+  key: z.string(),
+  name: z.string(),
+  developerOrgKey: z.string().nullable(),
+  parentKey: z.string().nullable(),
+  sourceKey: z.string().nullable(),
+  updatedAt: z.number(),
+  changes: z.array(aiCatalogFieldChangeSchema),
+})
+export type AiCatalogFamilyUpdateResult = z.infer<
+  typeof aiCatalogFamilyUpdateResultSchema
+>
+
+export const aiCatalogModelUpdateInputSchema = z.strictObject({
+  name: z.string().trim().min(1).max(200).optional(),
+  description: z.string().trim().max(4000).nullable().optional(),
+  lifecycle: aiLifecycleSchema.optional(),
+  deprecatedAt: z.number().int().nonnegative().nullable().optional(),
+  replacementModelKey: z
+    .string()
+    .trim()
+    .min(1)
+    .max(AI_MODEL_KEY_MAX)
+    .nullable()
+    .optional(),
+})
+export type AiCatalogModelUpdateInput = z.infer<
+  typeof aiCatalogModelUpdateInputSchema
+>
+
+export const aiCatalogModelUpdateResultSchema = z.object({
+  object: z.literal('projects.ai-model-update'),
+  model: aiModelSchema,
+  changes: z.array(aiCatalogFieldChangeSchema),
+})
+export type AiCatalogModelUpdateResult = z.infer<
+  typeof aiCatalogModelUpdateResultSchema
+>
+
+export const aiCatalogSyncTriggerResultSchema = z
+  .object({
+    object: z.literal('ai_catalog_sync').optional(),
+    skipped: z.literal('already-running').optional(),
+    runs: z.array(z.record(z.string(), z.unknown())).optional(),
+    reconciliation: z
+      .object({
+        examined: z.number().int().nonnegative(),
+        resolved: z.number().int().nonnegative(),
+        executionsUpdated: z.number().int().nonnegative(),
+      })
+      .optional(),
+  })
+  .passthrough()
+export type AiCatalogSyncTriggerResult = z.infer<
+  typeof aiCatalogSyncTriggerResultSchema
 >
 
 export const aiHarnessSchema = z.object({

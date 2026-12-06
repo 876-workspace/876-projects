@@ -945,6 +945,11 @@ export const PROJECTS_ERRORS = {
     message: 'The requested AI catalogue entry could not be found.',
     httpStatus: 404 as HttpStatusCode,
   },
+  'projects/ai-family-cycle': {
+    message:
+      'A model family cannot be placed under itself or one of its descendants.',
+    httpStatus: 422 as HttpStatusCode,
+  },
   'projects/verification-not-found': {
     message: 'The verification check could not be found.',
     httpStatus: 404 as HttpStatusCode,

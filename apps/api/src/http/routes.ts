@@ -55,6 +55,7 @@ import {
 import {
   createAiCatalogInternalRouter,
   createAiCatalogRouter,
+  createPlatformAiCatalogRouter,
 } from '../modules/ai-catalog/index.js'
 import { createRunTaskRouter } from '../modules/run-tasks/index.js'
 import { createAutomationRouter } from '../modules/automation/automation.routes.js'
@@ -170,6 +171,7 @@ export function buildRoutes(
   router.use(createAuthMethodsRouter())
   router.use(createServiceTokenRouter())
   router.use('/v1/platform', createPlatformStatisticsRouter())
+  router.use('/v1/platform', createPlatformAiCatalogRouter())
   router.use('/v1/host', createHostServicesRouter())
   router.use(
     '/v1/organizations/:organizationId/teams',

@@ -205,10 +205,55 @@ export async function reconcileObservation(input: {
   return withCatalogTransaction(work)
 }
 
+export async function countAffectedExecutionsForObservations(
+  tenantId: string,
+  observations: ReadonlyArray<{
+    id: string
+    rawModelIdentifier: string
+    harnessKey: string | null
+    routeKey: string | null
+    reportedProviderKey: string | null
+  }>
+): Promise<Map<string, number>> {
+  const counts = new Map<string, number>()
+  const eligible = observations.filter((obs) => !obs.reportedProviderKey)
+  if (eligible.length === 0) return counts
+
+  const rawIds = [...new Set(eligible.map((obs) => obs.rawModelIdentifier))]
+  const grouped = await db().execution.groupBy({
+    by: ['harnessKey', 'routeKey', 'rawModelIdentifier', 'modelKey'],
+    where: {
+      tenantId,
+      canonicalModelKey: null,
+      OR: [
+        { rawModelIdentifier: { in: rawIds } },
+        { rawModelIdentifier: null, modelKey: { in: rawIds } },
+      ],
+    },
+    _count: true,
+  })
+
+  for (const obs of eligible) {
+    let total = 0
+    for (const row of grouped) {
+      if (row.harnessKey !== obs.harnessKey) continue
+      if (row.routeKey !== obs.routeKey) continue
+      const matchesIdentifier =
+        row.rawModelIdentifier === obs.rawModelIdentifier ||
+        (row.rawModelIdentifier === null &&
+          row.modelKey === obs.rawModelIdentifier)
+      if (!matchesIdentifier) continue
+      total += typeof row._count === 'number' ? row._count : 0
+    }
+    counts.set(obs.id, total)
+  }
+  return counts
+}
+
 export async function listObservationsFiltered(
   filters: CatalogListFilters & { tenantId: string }
 ) {
-  return db().aiModelObservation.findMany({
+  const rows = await db().aiModelObservation.findMany({
     where: {
       tenantId: filters.tenantId,
       ...(filters.status === 'needs-review'
@@ -227,12 +272,20 @@ export async function listObservationsFiltered(
           }
         : {}),
     },
-    orderBy: [{ id: 'asc' }],
+    orderBy: [{ lastSeenAt: 'desc' }, { id: 'asc' }],
     take: Math.min(filters.limit ?? 100, 200) + 1,
     ...(filters.startingAfter
       ? { cursor: { id: filters.startingAfter }, skip: 1 }
       : {}),
   })
+  const counts = await countAffectedExecutionsForObservations(
+    filters.tenantId,
+    rows
+  )
+  return rows.map((row) => ({
+    ...row,
+    affectedExecutionCount: counts.get(row.id) ?? 0,
+  }))
 }
 
 export async function findObservationRecord(

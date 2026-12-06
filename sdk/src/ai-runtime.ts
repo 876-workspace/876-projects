@@ -495,6 +495,8 @@ export const aiModelObservationSchema = z.strictObject({
   firstSeenAt: z.number(),
   lastSeenAt: z.number(),
   occurrenceCount: z.number().int().nonnegative(),
+  affectedExecutionCount: z.number().int().nonnegative().optional(),
+  executionsUpdated: z.number().int().nonnegative().optional(),
   resolvedModelKey: z.string().nullable(),
   resolutionStatus: observationStatusSchema,
   resolvedAt: z.number().nullable().optional(),

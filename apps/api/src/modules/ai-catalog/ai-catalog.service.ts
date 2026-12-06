@@ -1,14 +1,23 @@
 import { Prisma } from '../../db/generated/prisma/client.js'
 import type {
+  AiCatalogDeprecation,
   AiCatalogDeveloperDetail,
   AiCatalogDeveloperSummary,
   AiCatalogFamilyDetail,
   AiCatalogFamilySummary,
+  AiCatalogFamilyUpdateInput,
+  AiCatalogFamilyUpdateResult,
+  AiCatalogFieldChange,
+  AiCatalogModelUpdateInput,
+  AiCatalogModelUpdateResult,
   AiCatalogSearchList,
+  AiCatalogSyncRun,
+  AiCatalogSyncStatus,
   AiHarness,
   AiHarnessRoute,
   AiModel,
   AiModelPrice,
+  AiObservationLookupResult,
   AiProvider,
   AiRoute,
   ResolvedAiAttribution,
@@ -18,7 +27,11 @@ import {
   aiCatalogDeveloperSummarySchema,
   aiCatalogFamilyDetailSchema,
   aiCatalogFamilySummarySchema,
+  aiCatalogFamilyUpdateResultSchema,
+  aiCatalogModelUpdateResultSchema,
   aiCatalogSearchListSchema,
+  aiCatalogSyncStatusSchema,
+  aiObservationLookupResultSchema,
 } from '@876/projects/contracts'
 import { parseCatalogQuery } from '@876/projects/ai-catalog/search-query'
 import type { ServiceResult } from '../../http/result.js'
@@ -42,6 +55,9 @@ import type {
 } from './ai-catalog.serializers.js'
 import {
   serializeAiAttribution,
+  serializeAiCatalogDeprecation,
+  serializeAiCatalogSourceStatus,
+  serializeAiCatalogSyncRun,
   serializeAiHarness,
   serializeAiHarnessModel,
   serializeAiHarnessRoute,
@@ -59,8 +75,15 @@ import {
   type CatalogFamiliesQuery,
   type CatalogListQuery,
   type CatalogSearchQuery,
+  type PlatformSyncRunsQuery,
   type ResolveAttributionBody,
 } from './ai-catalog.schemas.js'
+import {
+  HUGGINGFACE_SOURCE_KEY,
+  lookupHuggingFaceModel,
+} from './ai-catalog.discovery.js'
+import { recordHuggingFaceExternalRef } from './ai-catalog.enrichment.js'
+import { fromDbUnixSeconds } from '../../platform/timestamps.js'
 import { getError } from '../../http/errors.js'
 import { aiRuntimeOptionsResolutionSchema } from '@876/projects/ai-runtime'
 
@@ -386,7 +409,12 @@ export async function reconcileObservation(
     now: BigInt(nowUnixSeconds()),
   })
   return result
-    ? { data: serializeAiModelObservation(result.observation), error: null }
+    ? {
+        data: serializeAiModelObservation(result.observation, {
+          executionsUpdated: result.executionsUpdated,
+        }),
+        error: null,
+      }
     : { data: null, error: catalogNotFound() }
 }
 
@@ -856,6 +884,424 @@ export async function getDeveloper(
       })),
       providers: providers.map(serializeAiProvider),
     }),
+    error: null,
+  }
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+async function resolveSuggestedModelKeyFromHuggingFace(
+  tenantId: string,
+  repo: string,
+  baseModels: readonly string[]
+): Promise<string | null> {
+  const candidates = [repo, ...baseModels]
+  for (const candidate of candidates) {
+    const ref = await repository.findExternalRefRecord(
+      HUGGINGFACE_SOURCE_KEY,
+      candidate
+    )
+    if (ref) return ref.entityKey
+
+    const exact = await repository.findModelRow(candidate)
+    if (exact) return exact.key
+
+    const slash = candidate.indexOf('/')
+    if (slash > 0 && slash < candidate.length - 1) {
+      const org = candidate.slice(0, slash).toLowerCase()
+      const bare = candidate.slice(slash + 1).toLowerCase()
+      const byBare = await repository.findModelRow(bare)
+      if (byBare) {
+        const owner = (
+          byBare.developerOrgKey ?? byBare.providerKey
+        )?.toLowerCase()
+        if (owner === org) return byBare.key
+      }
+    }
+  }
+
+  const queryTarget = baseModels[0] ?? repo
+  const bareQuery = queryTarget.includes('/')
+    ? queryTarget.slice(queryTarget.indexOf('/') + 1)
+    : queryTarget
+  const parsed = parseCatalogQuery(bareQuery)
+  if (parsed.terms.length === 0) return null
+  const since30d = BigInt(nowUnixSeconds() - 30 * 86400)
+  const matches = await repository.searchCatalogModels({
+    tenantId,
+    since30d,
+    terms: parsed.terms,
+    normalized: parsed.normalized,
+    limit: 1,
+    cursor: null,
+  })
+  return matches[0]?.key ?? null
+}
+
+export async function lookupObservation(
+  organizationId: string,
+  id: string,
+  options?: { fetcher?: typeof fetch }
+): Promise<ServiceResult<AiObservationLookupResult>> {
+  const tenant = await requireTenant(organizationId)
+  if (tenant.error !== null) return { data: null, error: tenant.error }
+
+  const observation = await repository.findObservationForTenant(
+    tenant.data.id,
+    id
+  )
+  if (!observation) return { data: null, error: catalogNotFound() }
+
+  const lookup = await lookupHuggingFaceModel(
+    observation.rawModelIdentifier,
+    options?.fetcher
+  )
+  if (!lookup.found || !lookup.repo) {
+    return {
+      data: aiObservationLookupResultSchema.parse({
+        object: 'projects.ai-observation-lookup',
+        found: false,
+        author: null,
+        license: null,
+        baseModels: [],
+        suggestedModelKey: null,
+      }),
+      error: null,
+    }
+  }
+
+  const suggestedModelKey = await resolveSuggestedModelKeyFromHuggingFace(
+    tenant.data.id,
+    lookup.repo,
+    lookup.baseModels
+  )
+  const now = BigInt(nowUnixSeconds())
+
+  if (suggestedModelKey) {
+    try {
+      await recordHuggingFaceExternalRef({
+        modelKey: suggestedModelKey,
+        repo: lookup.repo,
+        now,
+      })
+    } catch (error) {
+      getLogger('ai-catalog').warn(
+        { err: error, modelKey: suggestedModelKey, repo: lookup.repo },
+        'ai_catalog_hf_lookup_external_ref_skipped'
+      )
+    }
+  }
+
+  return {
+    data: aiObservationLookupResultSchema.parse({
+      object: 'projects.ai-observation-lookup',
+      found: true,
+      author: lookup.author,
+      license: lookup.license,
+      baseModels: lookup.baseModels,
+      suggestedModelKey,
+    }),
+    error: null,
+  }
+}
+
+export async function getSyncStatus(
+  organizationId: string
+): Promise<ServiceResult<AiCatalogSyncStatus>> {
+  const tenant = await requireTenant(organizationId)
+  if (tenant.error !== null) return { data: null, error: tenant.error }
+
+  const [sources, runs] = await Promise.all([
+    repository.listCatalogSourcesOrdered(),
+    repository.listCatalogSyncRuns({ limit: 20 }),
+  ])
+
+  return {
+    data: aiCatalogSyncStatusSchema.parse({
+      object: 'projects.ai-catalog-sync-status',
+      sources: sources.map(serializeAiCatalogSourceStatus),
+      runs: runs.map(serializeAiCatalogSyncRun),
+    }),
+    error: null,
+  }
+}
+
+export async function listDeprecations(
+  organizationId: string
+): Promise<ServiceResult<AiCatalogDeprecation[]>> {
+  const tenant = await requireTenant(organizationId)
+  if (tenant.error !== null) return { data: null, error: tenant.error }
+
+  const now = nowUnixSeconds()
+  const since30d = BigInt(now - 30 * 86400)
+  const within30d = BigInt(now + 30 * 86400)
+  const rows = await repository.listOrganizationDeprecations(
+    tenant.data.id,
+    since30d,
+    within30d
+  )
+  return {
+    data: rows.map(serializeAiCatalogDeprecation),
+    error: null,
+  }
+}
+
+const MAX_FAMILY_CYCLE_DEPTH = 10
+
+export async function updatePlatformFamily(
+  key: string,
+  input: AiCatalogFamilyUpdateInput
+): Promise<ServiceResult<AiCatalogFamilyUpdateResult>> {
+  if (input.name === undefined && input.parentKey === undefined) {
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        message: 'Provide at least one field to update (name or parentKey).',
+      }),
+    }
+  }
+
+  const existing = await repository.findModelFamilyByKey(key)
+  if (!existing) return { data: null, error: catalogNotFound() }
+
+  const nextParentKey =
+    input.parentKey !== undefined ? input.parentKey : existing.parentKey
+  if (input.parentKey !== undefined && input.parentKey !== null) {
+    if (input.parentKey === key) {
+      return { data: null, error: getError('projects/ai-family-cycle') }
+    }
+    const allFamilies = await repository.findAllModelFamilies()
+    const byKey = new Map(allFamilies.map((row) => [row.key, row]))
+    const parentRow = byKey.get(input.parentKey)
+    if (!parentRow) {
+      return { data: null, error: catalogNotFound() }
+    }
+    if (
+      existing.developerOrgKey &&
+      parentRow.developerOrgKey &&
+      existing.developerOrgKey !== parentRow.developerOrgKey
+    ) {
+      return {
+        data: null,
+        error: getError('projects/invalid-request', {
+          param: 'parentKey',
+          message: 'Parent family must belong to the same developer.',
+        }),
+      }
+    }
+
+    const visited = new Set<string>([key])
+    let current: string | null = input.parentKey
+    let depth = 0
+    while (current !== null) {
+      if (visited.has(current) || depth >= MAX_FAMILY_CYCLE_DEPTH) {
+        return { data: null, error: getError('projects/ai-family-cycle') }
+      }
+      visited.add(current)
+      current = byKey.get(current)?.parentKey ?? null
+      depth += 1
+    }
+  }
+
+  const now = BigInt(nowUnixSeconds())
+  const nextName = input.name ?? existing.name
+  const updated = await repository.updateModelFamilyByKey(key, {
+    name: nextName,
+    developerOrgKey: existing.developerOrgKey,
+    parentKey: nextParentKey,
+    sourceKey: 'manual',
+    updatedAt: now,
+  })
+
+  const changes: AiCatalogFieldChange[] = []
+  if (input.name !== undefined && existing.name !== updated.name) {
+    changes.push({ field: 'name', before: existing.name, after: updated.name })
+  }
+  if (
+    input.parentKey !== undefined &&
+    existing.parentKey !== updated.parentKey
+  ) {
+    changes.push({
+      field: 'parentKey',
+      before: existing.parentKey,
+      after: updated.parentKey,
+    })
+  }
+  if (existing.sourceKey !== updated.sourceKey) {
+    changes.push({
+      field: 'sourceKey',
+      before: existing.sourceKey,
+      after: updated.sourceKey,
+    })
+  }
+
+  return {
+    data: aiCatalogFamilyUpdateResultSchema.parse({
+      object: 'projects.ai-model-family',
+      key: updated.key,
+      name: updated.name,
+      developerOrgKey: updated.developerOrgKey,
+      parentKey: updated.parentKey,
+      sourceKey: updated.sourceKey,
+      updatedAt: fromDbUnixSeconds(updated.updatedAt),
+      changes,
+    }),
+    error: null,
+  }
+}
+
+export async function updatePlatformModel(
+  key: string,
+  input: AiCatalogModelUpdateInput
+): Promise<ServiceResult<AiCatalogModelUpdateResult>> {
+  if (
+    input.name === undefined &&
+    input.description === undefined &&
+    input.lifecycle === undefined &&
+    input.deprecatedAt === undefined &&
+    input.replacementModelKey === undefined
+  ) {
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        message: 'Provide at least one model field to update.',
+      }),
+    }
+  }
+
+  const existing = await repository.findModel(key)
+  if (!existing) return { data: null, error: catalogNotFound() }
+
+  if (
+    input.replacementModelKey !== undefined &&
+    input.replacementModelKey !== null
+  ) {
+    if (input.replacementModelKey === key) {
+      return {
+        data: null,
+        error: getError('projects/invalid-request', {
+          param: 'replacementModelKey',
+          message: 'A model cannot replace itself.',
+        }),
+      }
+    }
+    const replacement = await repository.findModelRow(input.replacementModelKey)
+    if (!replacement) {
+      return { data: null, error: catalogNotFound() }
+    }
+  }
+
+  const existingMeta: Record<string, unknown> = isPlainRecord(existing.metadata)
+    ? { ...existing.metadata }
+    : {}
+  const existingOverrides: Record<string, unknown> = isPlainRecord(
+    existingMeta['manualOverrides']
+  )
+    ? { ...existingMeta['manualOverrides'] }
+    : {}
+
+  const patch: {
+    name?: string
+    description?: string | null
+    lifecycle?: string
+    deprecatedAt?: bigint | null
+  } = {}
+  const changes: AiCatalogFieldChange[] = []
+
+  if (input.name !== undefined) {
+    patch.name = input.name
+    existingOverrides['name'] = input.name
+    if (existing.name !== input.name) {
+      changes.push({ field: 'name', before: existing.name, after: input.name })
+    }
+  }
+  if (input.description !== undefined) {
+    patch.description = input.description
+    existingOverrides['description'] = input.description
+    if ((existing.description ?? null) !== input.description) {
+      changes.push({
+        field: 'description',
+        before: existing.description ?? null,
+        after: input.description,
+      })
+    }
+  }
+  if (input.lifecycle !== undefined) {
+    patch.lifecycle = input.lifecycle
+    existingOverrides['lifecycle'] = input.lifecycle
+    if ((existing.lifecycle ?? null) !== input.lifecycle) {
+      changes.push({
+        field: 'lifecycle',
+        before: existing.lifecycle ?? null,
+        after: input.lifecycle,
+      })
+    }
+  }
+  if (input.deprecatedAt !== undefined) {
+    patch.deprecatedAt =
+      input.deprecatedAt === null ? null : BigInt(input.deprecatedAt)
+    existingOverrides['deprecatedAt'] = input.deprecatedAt
+    const prevDeprecated =
+      existing.deprecatedAt == null
+        ? null
+        : fromDbUnixSeconds(existing.deprecatedAt)
+    if (prevDeprecated !== input.deprecatedAt) {
+      changes.push({
+        field: 'deprecatedAt',
+        before: prevDeprecated,
+        after: input.deprecatedAt,
+      })
+    }
+  }
+  if (input.replacementModelKey !== undefined) {
+    const prevReplacement =
+      typeof existingMeta['replacementModelKey'] === 'string'
+        ? existingMeta['replacementModelKey']
+        : null
+    existingMeta['replacementModelKey'] = input.replacementModelKey
+    existingOverrides['replacementModelKey'] = input.replacementModelKey
+    if (prevReplacement !== input.replacementModelKey) {
+      changes.push({
+        field: 'replacementModelKey',
+        before: prevReplacement,
+        after: input.replacementModelKey,
+      })
+    }
+  }
+
+  existingMeta['manualOverrides'] = existingOverrides
+  const now = BigInt(nowUnixSeconds())
+  const updated = await repository.updateModelManualFields(key, {
+    ...patch,
+    metadata: existingMeta as Prisma.InputJsonValue,
+    updatedAt: now,
+  })
+
+  return {
+    data: aiCatalogModelUpdateResultSchema.parse({
+      object: 'projects.ai-model-update',
+      model: serializeAiModel(updated),
+      changes,
+    }),
+    error: null,
+  }
+}
+
+export async function listPlatformSyncRuns(
+  query: PlatformSyncRunsQuery
+): Promise<ServiceResult<{ items: AiCatalogSyncRun[]; hasMore: boolean }>> {
+  const limit = query.limit ?? 20
+  const rows = await repository.listCatalogSyncRuns({
+    sourceKey: query.source,
+    limit: limit + 1,
+  })
+  return {
+    data: {
+      items: rows.slice(0, limit).map(serializeAiCatalogSyncRun),
+      hasMore: rows.length > limit,
+    },
     error: null,
   }
 }

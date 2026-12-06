@@ -249,9 +249,14 @@ describe('RunsGrid', () => {
     expect(within(table).getByText('2')).toBeInTheDocument()
     expect(within(table).getByText('Completed')).toBeInTheDocument()
     expect(within(table).getByText('In progress')).toBeInTheDocument()
+    const agentChips = table.querySelectorAll<HTMLElement>(
+      '[data-slot="agent-chip"]'
+    )
+    expect(agentChips.length).toBeGreaterThanOrEqual(2)
+    expect(agentChips[0]).not.toHaveTextContent('Codex')
     expect(
-      table.querySelectorAll('[data-slot="agent-chip"]').length
-    ).toBeGreaterThanOrEqual(2)
+      within(agentChips[0]!).getByRole('img', { name: 'Codex' })
+    ).toHaveAttribute('title', 'Codex')
     expect(
       table.querySelectorAll('[data-slot="owner-chip"]').length
     ).toBeGreaterThanOrEqual(2)

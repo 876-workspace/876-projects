@@ -21,6 +21,8 @@ const STATUS_BY_CODE: Readonly<Record<string, number>> = {
   'projects/run-immutable': 409,
   'projects/invalid-run-transition': 409,
   'projects/ai-catalog-entry-not-found': 404,
+  'projects/ai-family-cycle': 422,
+  'projects/forbidden': 403,
   'projects/project-not-found': 404,
   'projects/project-revision-conflict': 409,
   'projects/project-team-has-open-issues': 409,

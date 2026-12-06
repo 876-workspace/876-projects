@@ -1,4 +1,4 @@
-import type { Prisma } from '../../db/generated/prisma/client.js'
+import { Prisma } from '../../db/generated/prisma/client.js'
 import { resolveHarnessKey } from '@876/projects/shared/ai-branding/index'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
@@ -1446,4 +1446,176 @@ export async function createModelRoutePricingMany(
   await runChunked(rows, (data) =>
     db().aiModelRoutePricing.createMany({ data })
   )
+}
+
+export async function findModelFamilyByKey(key: string) {
+  return db().aiModelFamily.findUnique({ where: { key } })
+}
+
+export async function updateModelManualFields(
+  key: string,
+  data: {
+    name?: string
+    description?: string | null
+    lifecycle?: string
+    deprecatedAt?: bigint | null
+    metadata: Prisma.InputJsonValue
+    updatedAt: bigint
+  }
+) {
+  return db().aiModel.update({
+    where: { key },
+    data,
+    include: {
+      familyRecord: { select: { name: true } },
+      developerOrg: { select: { name: true } },
+    },
+  })
+}
+
+export async function listCatalogSyncRuns(options: {
+  sourceKey?: string
+  limit: number
+}) {
+  return db().aiCatalogSyncRun.findMany({
+    where: options.sourceKey ? { sourceKey: options.sourceKey } : undefined,
+    orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
+    take: options.limit,
+  })
+}
+
+export async function listCatalogSourcesOrdered() {
+  return db().aiCatalogSource.findMany({
+    orderBy: [{ priority: 'desc' }, { key: 'asc' }],
+    include: {
+      syncRuns: {
+        orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
+        take: 1,
+      },
+    },
+  })
+}
+
+export type OrganizationDeprecationRow = {
+  modelKey: string
+  modelName: string
+  lifecycle: string
+  deprecatedAt: bigint | null
+  replacementModelKey: string | null
+  replacementModelName: string | null
+  executions30d: number
+  lastUsedAt: bigint | null
+  inRoutingPolicy: boolean
+}
+
+type RawDeprecationRow = {
+  model_key: string
+  model_name: string
+  lifecycle: string
+  deprecated_at: bigint | number | string | null
+  replacement_model_key: string | null
+  replacement_model_name: string | null
+  executions_30d: number | bigint
+  last_used_at: bigint | number | string | null
+  in_routing_policy: boolean
+}
+
+function toNullableBigIntValue(
+  value: bigint | number | string | null | undefined
+): bigint | null {
+  if (value === null || value === undefined) return null
+  return typeof value === 'bigint' ? value : BigInt(value)
+}
+
+export async function listOrganizationDeprecations(
+  tenantId: string,
+  since30d: bigint,
+  within30d: bigint
+): Promise<OrganizationDeprecationRow[]> {
+  const rows = await db().$queryRaw<RawDeprecationRow[]>(Prisma.sql`
+    WITH recent_usage AS (
+      SELECT
+        e.canonical_model_key AS model_key,
+        COUNT(*)::int AS executions_30d,
+        MAX(e.created_at) AS last_used_at
+      FROM projects_executions e
+      WHERE e.tenant_id = ${tenantId}
+        AND e.canonical_model_key IS NOT NULL
+        AND e.created_at >= ${since30d}
+      GROUP BY e.canonical_model_key
+    ),
+    policy_models AS (
+      SELECT DISTINCT model_key
+      FROM (
+        SELECT jsonb_each_text(
+          CASE
+            WHEN jsonb_typeof(t.agent_routing_policy->'modelsByHarness') = 'object'
+            THEN t.agent_routing_policy->'modelsByHarness'
+            ELSE '{}'::jsonb
+          END
+        ) AS kv
+        FROM projects_tenants t
+        WHERE t.id = ${tenantId}
+      ) mh
+      CROSS JOIN LATERAL (SELECT (mh.kv).value AS model_key) m1
+      WHERE length(btrim(m1.model_key)) > 0
+      UNION
+      SELECT DISTINCT route_item->>'model' AS model_key
+      FROM projects_tenants t
+      CROSS JOIN LATERAL jsonb_each(
+        CASE
+          WHEN jsonb_typeof(t.agent_routing_policy->'routesByRole') = 'object'
+          THEN t.agent_routing_policy->'routesByRole'
+          ELSE '{}'::jsonb
+        END
+      ) AS role_entry(role_name, routes_json)
+      CROSS JOIN LATERAL jsonb_array_elements(
+        CASE
+          WHEN jsonb_typeof(role_entry.routes_json) = 'array'
+          THEN role_entry.routes_json
+          ELSE '[]'::jsonb
+        END
+      ) AS route_item
+      WHERE t.id = ${tenantId}
+        AND jsonb_typeof(route_item) = 'object'
+        AND route_item->>'model' IS NOT NULL
+        AND length(btrim(route_item->>'model')) > 0
+    )
+    SELECT
+      m.key AS model_key,
+      m.name AS model_name,
+      m.lifecycle,
+      m.deprecated_at,
+      m.metadata->>'replacementModelKey' AS replacement_model_key,
+      r.name AS replacement_model_name,
+      COALESCE(u.executions_30d, 0)::int AS executions_30d,
+      u.last_used_at,
+      (p.model_key IS NOT NULL) AS in_routing_policy
+    FROM projects_ai_models m
+    LEFT JOIN recent_usage u ON u.model_key = m.key
+    LEFT JOIN policy_models p ON p.model_key = m.key
+    LEFT JOIN projects_ai_models r ON r.key = m.metadata->>'replacementModelKey'
+    WHERE (u.model_key IS NOT NULL OR p.model_key IS NOT NULL)
+      AND (
+        m.lifecycle IN ('deprecated', 'retired')
+        OR (m.deprecated_at IS NOT NULL AND m.deprecated_at <= ${within30d})
+      )
+    ORDER BY
+      CASE WHEN m.lifecycle = 'retired' THEN 0 WHEN m.lifecycle = 'deprecated' THEN 1 ELSE 2 END,
+      m.deprecated_at ASC NULLS LAST,
+      COALESCE(u.executions_30d, 0) DESC,
+      m.key ASC
+  `)
+
+  return rows.map((row) => ({
+    modelKey: row.model_key,
+    modelName: row.model_name,
+    lifecycle: row.lifecycle,
+    deprecatedAt: toNullableBigIntValue(row.deprecated_at),
+    replacementModelKey: row.replacement_model_key,
+    replacementModelName: row.replacement_model_name,
+    executions30d: Number(row.executions_30d),
+    lastUsedAt: toNullableBigIntValue(row.last_used_at),
+    inRoutingPolicy: Boolean(row.in_routing_policy),
+  }))
 }

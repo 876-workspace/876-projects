@@ -6,8 +6,8 @@ import { useRouter } from 'next/navigation'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import type { SortingState, ColumnVisibilityState } from '@tanstack/react-table'
 
-import { AiBrandIcon } from '@/ai/branding/react/ai-brand-icon'
 import { ModelName } from '@/ai/catalog/model-name'
+import { HarnessMark } from '@/features/agents/presence/harness-mark'
 import {
   AlignLeft,
   Calendar,
@@ -219,9 +219,10 @@ export function RunsGrid({
                 data-slot="agent-chip"
                 className="bg-filled text-fg rounded-pill inline-flex max-w-[16rem] items-center gap-1.5 px-2 py-0.5 text-xs font-medium"
               >
-                <span className="text-fg-muted shrink-0 truncate">
-                  {item.harnessLabel} ·
-                </span>
+                <HarnessMark
+                  iconKey={item.harnessIconKey}
+                  name={item.harnessLabel}
+                />
                 <ModelName
                   modelKey={item.modelKey}
                   rawModelIdentifier={item.rawModelIdentifier}
@@ -238,10 +239,9 @@ export function RunsGrid({
               data-slot="agent-chip"
               className="bg-filled text-fg rounded-pill inline-flex max-w-[14rem] items-center gap-1.5 px-2 py-0.5 text-xs font-medium"
             >
-              <AiBrandIcon
+              <HarnessMark
                 iconKey={item.harnessIconKey}
-                name={item.agentChipLabel}
-                size={14}
+                name={item.harnessLabel}
               />
               <span className="truncate">{item.agentChipLabel}</span>
             </span>

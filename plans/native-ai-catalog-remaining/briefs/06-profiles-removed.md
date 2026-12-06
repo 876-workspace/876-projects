@@ -1,6 +1,6 @@
 # Remove launch profiles from the CLI, MCP and routing policy
 
-Issue: PROJ-360 · Plan: Native AI catalog, Phase 6 · Worker: Claude `claude-sonnet-5-5` high on claude3
+Issue: PROJ-360 · Plan: Native AI catalog, Phase 6 · Worker: Gemini Neon high
 
 ## Objective
 
@@ -108,3 +108,11 @@ Run and report each with its real output:
 ## Deliverables
 
 Write `plans/native-ai-catalog/reports/06-profiles-removed.md`: Summary, Changes, Changed files, the migration SQL, Verification table, Deviations, Known limitations, and a short "Announcement for other orchestrators" paragraph the orchestrator can send before merge: what changed in `eight76 delegate`, the new flags, and that `profiles.json` is migrated on daemon start.
+
+## Carried over from Phase 5
+
+- Daemon startup now calls `importProfiles` when `profiles.json` exists and `accounts.json` has no installs; that renames `profiles.json` to `profiles.json.migrated`. Callers that still read `profiles.json` (`usage-snapshot.ts`, `keepalive.ts`, `usage-command.ts`, `doctor.ts`, `accounts.ts`, `cli.ts`, `run-command.ts`) are yours: move every one of them to the install entries in `accounts.json`, then delete `readProfilesConfig`, `writeProfilesConfig`, the profile types and `resolveProfileWithSdk` and `resolveLaunchProfile` once nothing calls them. Do not leave a reader of `profiles.json` anywhere.
+- The `profile` stand-in object that `resolveLaunchWithSdk` returns (`profileName`, `profile`, `candidates[].profile`) is for you to replace with an install-shaped route type; rename the downstream `profile` variables in `delegations.ts` and `offline-launch.ts` as you go.
+- `checkLocalProfileBeforeLaunch` in `preflight.ts` keeps its behaviour; rename it to say what it checks (install) and update its callers and tests.
+- Provenance for offline and `run-command` launches was not finished (the helper the earlier Brief named does not exist; the server builds launch provenance in `apps/api/src/modules/delivery/delivery.managed-delegation-service.ts`). Leave provenance alone and list it under "Left over" in your report.
+- Work in passes, and run the scoped CLI tests after each pass (`env -u PROJECTS_DAEMON_DIR PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN=false pnpm exec vitest run <files> --maxWorkers=1` from `cli/`). Another worker edits `apps/api` and `src/app`; leave those alone.

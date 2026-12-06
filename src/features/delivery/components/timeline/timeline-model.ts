@@ -126,6 +126,7 @@ export type UsageBreakdown = {
   modelName: string
   modelIconKey: string | undefined
   harnessName: string | null
+  harnessIconKey?: string | null
   reasoningEffort: string | null
   routeName: string | null
   statusLabel: string | null
@@ -1702,6 +1703,7 @@ export function buildUsageBreakdown({
   const modelName = selectedLane?.modelName ?? 'Run models'
   const modelIconKey = selectedLane?.modelIconKey
   const harnessName = selectedLane?.harnessName ?? null
+  const harnessIconKey = selectedLane?.harnessIconKey ?? null
   const reasoningEffort = selectedLane?.reasoningEffort ?? null
   const routeName = selectedLane?.routeName ?? null
   const statusLabel = selectedLane?.status ?? null
@@ -1724,6 +1726,7 @@ export function buildUsageBreakdown({
       modelName,
       modelIconKey,
       harnessName,
+      harnessIconKey,
       reasoningEffort,
       routeName,
       statusLabel,
@@ -1765,6 +1768,7 @@ export function buildUsageBreakdown({
         modelName,
         modelIconKey,
         harnessName,
+        harnessIconKey,
         reasoningEffort,
         routeName,
         statusLabel,
@@ -1861,6 +1865,7 @@ export function buildUsageBreakdown({
         (modelGroups.length === 1 ? modelGroups[0]!.key : 'All models'),
       modelIconKey,
       harnessName,
+      harnessIconKey,
       reasoningEffort,
       routeName,
       statusLabel,
@@ -1893,6 +1898,7 @@ export function buildUsageBreakdown({
     modelName,
     modelIconKey,
     harnessName,
+    harnessIconKey,
     reasoningEffort,
     routeName,
     statusLabel,

@@ -260,3 +260,28 @@ export async function getDeveloper(req: Request, res: Response) {
     await service.getDeveloper(params.organizationId, params.key)
   )
 }
+
+export async function lookupObservation(req: Request, res: Response) {
+  const params = harnessModelEntryParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await service.lookupObservation(params.organizationId, params.id)
+  )
+}
+
+export async function getSyncStatus(req: Request, res: Response) {
+  const params = catalogParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await service.getSyncStatus(params.organizationId)
+  )
+}
+
+export async function listDeprecations(req: Request, res: Response) {
+  const params = catalogParamsSchema.parse(req.params)
+  return sendProjectsList(
+    res,
+    await service.listDeprecations(params.organizationId),
+    catalogUrl(params.organizationId, 'deprecations')
+  )
+}

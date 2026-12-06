@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/icons'
 import { deliveryClient } from '@/lib/client/delivery'
 import { ModelName } from '@/ai/catalog/model-name'
+import { HarnessMark } from '@/features/agents/presence/harness-mark'
 import { Callout } from '@/design-system/data/callout'
 import {
   Card,
@@ -387,7 +388,10 @@ export function TimelineStepList({
           </div>
           {selectedLane ? (
             <p className="text-caption text-fg-muted flex flex-wrap items-center gap-1.5 truncate">
-              <span>{selectedLane.harnessName} ·</span>
+              <HarnessMark
+                iconKey={selectedLane.harnessIconKey}
+                name={selectedLane.harnessName}
+              />
               <ModelName
                 modelKey={
                   selectedLane.execution.canonicalModelKey ??

@@ -361,6 +361,7 @@ describe('client / runtime', () => {
     })
 
     const adminResources = [
+      'aiCatalogAdmin',
       'guidanceAdmin',
       'importJobs',
       'integrationClients',
