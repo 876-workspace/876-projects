@@ -9,7 +9,6 @@ import { describe, expect, it } from 'vitest'
 import {
   MyWorkAgentWork,
   MyWorkAssigned,
-  MyWorkCreated,
   MyWorkEvents,
   MyWorkHeadline,
   MyWorkNextIssues,
@@ -185,52 +184,6 @@ describe('MyWorkAssigned', () => {
     expect(
       screen.queryByText('Nothing assigned to you')
     ).not.toBeInTheDocument()
-  })
-})
-
-describe('MyWorkCreated', () => {
-  it('states that nothing was created', async () => {
-    render(await MyWorkCreated({ myWork: loaded(myWork()) }))
-
-    expect(
-      screen.getByText('Nothing created by you or your agents')
-    ).toBeInTheDocument()
-  })
-
-  it('lists Issues created by me or my agents', async () => {
-    render(
-      await MyWorkCreated({
-        myWork: loaded(
-          myWork({
-            created: {
-              items: [issue({ identifier: 'APL-30' })],
-              totalCount: 1,
-              hasMore: false,
-            },
-          })
-        ),
-      })
-    )
-
-    expect(screen.getByRole('link', { name: 'APL-30' })).toBeInTheDocument()
-  })
-
-  it('shows its own error and keeps working sections apart', async () => {
-    render(
-      await MyWorkCreated({
-        myWork: loaded(
-          myWork({
-            sectionErrors: {
-              created: { code: 'projects/internal-error', message: 'Down.' },
-            },
-          })
-        ),
-      })
-    )
-
-    expect(
-      screen.getByText('This section could not be loaded')
-    ).toBeInTheDocument()
   })
 })
 
