@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "importedAt": 1796600564,
+  "project": "PROJ",
+  "planId": "wpg_01a24dbd08ac70ffabb7829a30796c8e",
+  "runId": "imprun_01a24dbd095575189a6277ae75e88b83",
+  "issueId": "iss_01a24dbcb678743fb95be6c25f9e4db9",
+  "goalId": "ms_01a24c44d7ea718585ef823e8908ee68",
+  "files": {
+    "plan.md": {
+      "kind": "plan",
+      "id": "wpg_01a24dbd08ac70ffabb7829a30796c8e",
+      "action": "created",
+      "base": {
+        "title": "Mobile layout of the Projects, Cycles, Goals and Initiatives list pages",
+        "body": "# Mobile layout of the Projects, Cycles, Goals and Initiatives list pages\n\nProject: PROJ\nIssue: PROJ-663\nGoal: Workflow automation in Projects\n\nOwner, 2026-12-06: the Issues page looks great on a phone; the Projects, Cycles, Goals and similar list pages should be modeled after it. No deploy yet; this merges in its own pull request.\n\n## Summary\n\nIssues renders through the shared `DataTable` (`src/design-system/data/data-table.tsx`) with a phone role on each column (`meta.mobile`: `primary`, `meta`, `trailing`, `hidden`). The other list pages render a plain `Table` with `data-phone=\"table\"`. Move them onto `DataTable` with the same roles.\n\n## Phases\n\n| Phase | Brief |\n| --- | --- |\n| 1 List pages on the Issues phone layout | 01 |\n\n## Out of scope\n\nThe Issues page, the Runs grid (already uses `DataTable`), detail pages, the desktop layout.\n\n## Checks\n\nScoped component tests for each page touched. No deploy.\n"
+      }
+    },
+    "plan.md#goal": {
+      "kind": "goal",
+      "id": "ms_01a24c44d7ea718585ef823e8908ee68",
+      "action": "unchanged"
+    },
+    "plan.md#issue": {
+      "kind": "issue",
+      "id": "iss_01a24dbcb678743fb95be6c25f9e4db9",
+      "action": "updated"
+    },
+    "briefs/01-list-pages-on-the-issues-phone-layout.md": {
+      "kind": "brief",
+      "id": "impbrf_01a24dbd09fd7654bffc5c243b1a7600",
+      "action": "created",
+      "base": {
+        "title": "List pages on the Issues phone layout",
+        "body": "# List pages on the Issues phone layout\n\nIssue: PROJ-663 · Plan: Mobile layout of the Projects, Cycles, Goals and Initiatives list pages, Phase 1 · Worker: Neon high\n\n## Objective\n\nThe Projects, Cycles, Goals and Initiatives list pages, and any other list page built on the plain table pattern, look and behave on a phone like the Issues page, and are unchanged on desktop.\n\n## Where you work\n\nThe worktree your launcher gave you, branch `feat/list-pages-phone-layout`. Edit only list page components and their tests, plus the report. Do not edit `issues-grid.tsx`, `runs-grid.tsx` or `data-table.tsx` unless a small shared fix is unavoidable; if so, say why in the report. Do not commit. Other workers edit the Home page files; do not touch `src/features/home/`.\n\n## Current code\n\n- The model: `src/features/projects/components/issues-grid.tsx` builds `ColumnDef`s whose `meta` is a `DataTableColumnMeta` with `mobile: 'primary' | 'meta' | 'trailing' | 'hidden'` (see lines ~300 to 620), rendered by `src/design-system/data/data-table.tsx`. Read `data-table.tsx` to see how each role is laid out on a phone (primary line, meta line, trailing slot, hidden).\n- The pages to convert use a plain `Table` with `data-phone=\"table\"` and `RecordTableRow` (`src/components/patterns/record-table-row.tsx`): `src/features/projects/components/cycle-list-data.tsx` (242 lines), `goal-list-data.tsx` (330 lines), and the list components behind `src/app/(app)/projects/(list)/page.tsx` and `src/app/(app)/initiatives/page.tsx`. `record-list.tsx` (`ProjectsRecordList`) serves custom module pages and is also a candidate.\n- Find every other `data-phone=\"table\"` use (search the repo) and treat the list pages among them as in scope: Task lists, Teams, Labels, Docs lists, Customers lists. Leave detail pages and settings tables alone.\n\n## Requirements\n\n1. For each list page, define columns with phone roles: the name or title is `primary`; status, dates and counts that fit one line are `meta`; one status badge or progress value is `trailing`; the rest are `hidden` on a phone.\n2. Render through `DataTable` as Issues does, keeping each page's row link, empty state, sorting and filters, and the desktop columns and widths.\n3. Server components that fetch data keep fetching on the server; pass rows to a small client component that owns the `DataTable` if the table needs the client, as `IssuesGrid` does.\n4. Check each page at a phone width and a desktop width through its component test (render and assert the roles and links); do not add screenshots.\n5. If a page does not fit the pattern (for example it is a card grid), leave it and list it in the report with the reason.\n\n## Tests\n\nUpdate or add one test per converted page asserting the link, the primary text and the empty state. Run only the tests of the files you changed. Do not run the whole suite or a repository-wide typecheck.\n\n## Out of scope\n\nThe Issues and Runs pages, detail pages, desktop restyling, deploying.\n\n## Report\n\nWrite `plans/list-pages-phone-layout/reports/01-list-pages-on-the-issues-phone-layout.md` with Summary, Changes (page by page), Changed files, Verification, Deviations, and the list of pages left unchanged with reasons.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "runbook.md": {
+      "kind": "runbook",
+      "id": "pdoc_01a24dbd08d37510b07b0971a6e713eb",
+      "action": "unchanged",
+      "base": {
+        "body": "# Runbook: Mobile layout of the list pages\n\nWorktree `/root/wt/list-pages-phone-layout` on hz-main, branch `feat/list-pages-phone-layout`. No deploy.\n\n| Phase | Issue | Brief | Worker | Status |\n| --- | --- | --- | --- | --- |\n| 1 | PROJ-663 | 01 | Neon high | Not started |\n"
+      }
+    }
+  }
+}
