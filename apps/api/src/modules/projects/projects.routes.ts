@@ -95,6 +95,15 @@ export function createProjectsRouter(): Router {
     controller.overview
   )
   router.get(
+    '/:projectId/logo/:fileId',
+    requireInternalKeyOrSession({
+      module: 'projects',
+      permission: 'projects.view',
+    }),
+    requireProjectAccess('read'),
+    controller.retrieveLogo
+  )
+  router.get(
     '/:projectId/runs',
     requireInternalKeyOrSession({
       module: 'delivery',

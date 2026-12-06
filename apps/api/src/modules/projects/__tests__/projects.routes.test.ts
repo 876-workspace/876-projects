@@ -17,8 +17,9 @@ const mocks = vi.hoisted(() => ({
   create: vi.fn(),
   list: vi.fn(),
   resolveTenant: vi.fn(),
+  readProjectLogoBytes: vi.fn(),
   prisma: {
-    project: { findMany: vi.fn() },
+    project: { findMany: vi.fn(), findFirst: vi.fn() },
     projectMember: { findMany: vi.fn() },
     projectTeam: { findMany: vi.fn() },
   },
@@ -28,6 +29,9 @@ vi.mock('../../../db/index.js', () => ({ prisma: mocks.prisma }))
 vi.mock('../../tenants/index.js', () => ({ resolveTenant: mocks.resolveTenant }))
 vi.mock('../../module-state/index.js', () => ({
   effectiveModules: mocks.effectiveModules,
+}))
+vi.mock('../../record-attachments/index.js', () => ({
+  readProjectLogoBytes: mocks.readProjectLogoBytes,
 }))
 vi.mock('../projects.service.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../projects.service.js')>()),
@@ -167,6 +171,48 @@ beforeEach(() => {
   mocks.list.mockResolvedValue({
     data: { items: [sampleProject], hasMore: false, totalCount: 1 },
     error: null,
+  })
+})
+
+describe('project logo content', () => {
+  const logoPath = `${BASE}/prj_1/logo/file_1`
+  const bytes = Buffer.from(
+    '<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0h1"/></svg>'
+  )
+
+  it('serves the current SVG with private caching and a restrictive policy', async () => {
+    mocks.prisma.project.findFirst.mockResolvedValueOnce({
+      ...sampleProject,
+      manualIdentity: { imageFileId: 'file_1' },
+    })
+    mocks.readProjectLogoBytes.mockResolvedValueOnce({
+      bytes,
+      contentType: 'image/svg+xml',
+    })
+    await request(buildApp())
+      .get(logoPath)
+      .set('x-876-service-token', SERVICE_TOKEN)
+      .expect(200)
+      .expect('Content-Type', 'image/svg+xml')
+      .expect(
+        'Content-Security-Policy',
+        "default-src 'none'; style-src 'unsafe-inline'"
+      )
+      .expect('Cache-Control', 'private, no-cache')
+      .expect('X-Content-Type-Options', 'nosniff')
+  })
+
+  it('does not fetch an old file or serve a logo without authorization', async () => {
+    mocks.prisma.project.findFirst.mockResolvedValueOnce({
+      ...sampleProject,
+      manualIdentity: { imageFileId: 'file_2' },
+    })
+    await request(buildApp())
+      .get(logoPath)
+      .set('x-876-service-token', SERVICE_TOKEN)
+      .expect(404)
+    await request(buildApp()).get(logoPath).expect(401)
+    expect(mocks.readProjectLogoBytes).not.toHaveBeenCalled()
   })
 })
 

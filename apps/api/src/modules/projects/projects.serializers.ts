@@ -4,7 +4,7 @@ import {
 } from '../../platform/timestamps.js'
 import type { SerializedProjectCustomFieldValue } from '../custom-fields/index.js'
 import {
-  manualProjectIdentitySchema,
+  storedProjectIdentitySchema,
   projectIdentitySchema,
   resolveProjectIdentity,
   type ProjectIdentity,
@@ -121,10 +121,11 @@ export function serializeProject(
     identity: resolveProjectIdentity(
       row.manualIdentity == null
         ? null
-        : manualProjectIdentitySchema.parse(row.manualIdentity),
+        : storedProjectIdentitySchema.parse(row.manualIdentity),
       row.detectedIdentity == null
         ? null
-        : projectIdentitySchema.parse(row.detectedIdentity)
+        : projectIdentitySchema.parse(row.detectedIdentity),
+      row
     ),
     id: row.id,
     tenantId: row.tenantId,

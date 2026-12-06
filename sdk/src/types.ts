@@ -51,6 +51,7 @@ import {
   projectIdentitySchema,
   type ManualProjectIdentity,
   type ProjectIdentityObservation,
+  type ProjectLogoUpload,
 } from './project-identity.js'
 import { runDocumentationEvidenceSchema } from './documentation-evidence.js'
 import { TAP_LEVELS } from './runtime/tap.js'
@@ -2073,6 +2074,8 @@ export interface UpdateProjectInput {
   /** Rejected with 409 `projects/project-revision-conflict` when stale. */
   expectedRevision?: number
   identity?: ManualProjectIdentity | null
+  /** Upload a logo or pass null to remove it. Omit to keep the current logo. */
+  logo?: ProjectLogoUpload | null
   identityObservation?: ProjectIdentityObservation
   refreshIdentity?: true
   name?: string

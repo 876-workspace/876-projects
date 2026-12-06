@@ -15,6 +15,7 @@ import {
   finalizationWaiverSchema,
   manualProjectIdentitySchema,
   projectIdentityObservationSchema,
+  projectLogoUploadSchema,
   repositoryRootPathSchema,
   budgetVarianceReportSchema,
   commentSchema,
@@ -370,6 +371,12 @@ export const projectUpdateSchema = z
       .nullable()
       .optional()
       .describe('Manual Project appearance; null resets to detected identity.'),
+    logo: projectLogoUploadSchema
+      .nullable()
+      .optional()
+      .describe(
+        'Project logo as base64 PNG, WebP or SVG up to 256 KB. Pass null to remove it.'
+      ),
     identityObservation: projectIdentityObservationSchema
       .optional()
       .describe(

@@ -2,7 +2,12 @@ import type { Request, Response } from 'express'
 
 import { getError } from '../../http/errors.js'
 
-import { sendProjectsList, sendProjectsResult } from '../../http/result.js'
+import {
+  sendProjectsList,
+  sendProjectsResult,
+  toClientError,
+} from '../../http/result.js'
+import { PROJECT_LOGO_CSP } from '@876/projects/project-identity'
 import { getSessionUserId } from '../../http/session-auth.js'
 import {
   actorFromRequest,
@@ -30,7 +35,8 @@ import {
   progressParamsSchema,
   projectLabelsBodySchema,
   projectParamsSchema,
-  updateProjectBodySchema,
+  projectLogoParamsSchema,
+  updateProjectWithLogoBodySchema,
 } from './projects.schemas.js'
 import { getProjectRunsRollup } from './project-runs.service.js'
 import { getProjectVerificationRollup } from './project-verification.service.js'
@@ -127,14 +133,38 @@ export async function retrieve(req: Request, res: Response) {
 
 export async function update(req: Request, res: Response) {
   const params = projectParamsSchema.parse(req.params)
-  const body = updateProjectBodySchema.parse(req.body)
+  const body = updateProjectWithLogoBodySchema.parse(req.body)
   const result = await service.update(
     params.organizationId,
     params.projectId,
     body,
-    actorOf(req, res)
+    actorOf(req, res),
+    body.logo !== undefined ? await resolveProjectActor(req, res) : undefined
   )
   return sendProjectsResult(res, result)
+}
+
+export async function retrieveLogo(req: Request, res: Response) {
+  const params = projectLogoParamsSchema.parse(req.params)
+  const result = await service.retrieveLogo(
+    params.organizationId,
+    params.projectId,
+    params.fileId,
+    await resolveProjectActor(req, res)
+  )
+  if (result.error)
+    return res.status(result.error.httpStatus).json({
+      data: null,
+      error: toClientError(result.error),
+    })
+  return res
+    .set({
+      'Content-Type': result.data.contentType,
+      'Content-Security-Policy': PROJECT_LOGO_CSP,
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'private, no-cache',
+    })
+    .send(result.data.bytes)
 }
 
 export async function remove(req: Request, res: Response) {

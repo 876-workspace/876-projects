@@ -25,7 +25,7 @@ export const projectTypeSchema = z.enum([
   'documentation',
   'other',
 ])
-export const projectIconSchema = z.discriminatedUnion('kind', [
+const projectIconFallbackSchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('icon'),
     key: z
@@ -34,6 +34,15 @@ export const projectIconSchema = z.discriminatedUnion('kind', [
       .max(80),
   }),
   z.strictObject({ kind: z.literal('initials') }),
+])
+export const projectIconSchema = z.discriminatedUnion('kind', [
+  ...projectIconFallbackSchema.options,
+  z.strictObject({
+    kind: z.literal('image'),
+    url: z.string(),
+    alt: z.string(),
+    fallback: projectIconFallbackSchema,
+  }),
 ])
 export const projectIdentitySchema = z.strictObject({
   projectType: projectTypeSchema,
@@ -60,6 +69,36 @@ export const manualProjectIdentitySchema = z.strictObject({
     ])
     .nullable(),
 })
+const imageFileIdSchema = z.string().startsWith('file_')
+export const storedProjectIdentitySchema = z.union([
+  manualProjectIdentitySchema.extend({
+    imageFileId: imageFileIdSchema.optional(),
+  }),
+  z.strictObject({ imageFileId: imageFileIdSchema }),
+])
+export type StoredProjectIdentity = z.infer<typeof storedProjectIdentitySchema>
+
+export const PROJECT_LOGO_MAX_BYTES = 256 * 1024
+export const PROJECT_LOGO_CSP = "default-src 'none'; style-src 'unsafe-inline'"
+export const projectLogoContentTypeSchema = z.enum(
+  ['image/png', 'image/webp', 'image/svg+xml'],
+  { error: 'Choose a PNG, WebP or SVG image.' }
+)
+export const projectLogoUploadSchema = z.strictObject({
+  contentType: projectLogoContentTypeSchema,
+  base64: z
+    .base64()
+    .min(1, 'Choose a non-empty image.')
+    .max(
+      Math.ceil(PROJECT_LOGO_MAX_BYTES / 3) * 4,
+      'Project logos must be 256 KB or smaller.'
+    ),
+})
+export type ProjectLogoUpload = z.infer<typeof projectLogoUploadSchema>
+
+export function projectLogoPath(projectId: string, fileId: string): string {
+  return `/projects/${encodeURIComponent(projectId)}/logo/${encodeURIComponent(fileId)}`
+}
 export type ProjectIcon = z.infer<typeof projectIconSchema>
 export type ProjectIdentity = z.infer<typeof projectIdentitySchema>
 export type ManualProjectIdentity = z.infer<typeof manualProjectIdentitySchema>
@@ -195,6 +234,28 @@ export function classifyProjectIdentity(
 }
 
 export function resolveProjectIdentity(
+  stored: StoredProjectIdentity | null,
+  detected: ProjectIdentity | null,
+  project?: { id: string; name: string }
+): ProjectIdentity {
+  const manual = stored && 'projectType' in stored ? stored : null
+  const identity = resolveProjectAppearance(manual, detected)
+  if (!stored?.imageFileId || !project) return identity
+  return {
+    ...identity,
+    icon: {
+      kind: 'image',
+      url: `/api${projectLogoPath(project.id, stored.imageFileId)}`,
+      alt: project.name,
+      fallback:
+        identity.icon.kind === 'image' ? identity.icon.fallback : identity.icon,
+    },
+    source: 'manual',
+    manualOverride: true,
+  }
+}
+
+function resolveProjectAppearance(
   manual: ManualProjectIdentity | null,
   detected: ProjectIdentity | null
 ): ProjectIdentity {

@@ -1,6 +1,9 @@
+'use client'
+
+import { useState } from 'react'
 import {
   projectInitials,
-  type ProjectIdentity,
+  type ProjectIcon,
 } from '@876/projects/project-identity'
 import {
   LayoutGrid,
@@ -28,10 +31,13 @@ export function ProjectMark({
   className = '',
 }: {
   name: string
-  identity?: ProjectIdentity | null
+  identity?: { icon: ProjectIcon } | null
   className?: string
 }) {
-  const icon = identity?.icon
+  const mark = identity?.icon
+  const image = mark?.kind === 'image' ? mark : null
+  const [failedUrl, setFailedUrl] = useState<string | null>(null)
+  const icon = image?.fallback ?? mark
   const Icon =
     icon?.kind === 'icon' && Object.hasOwn(icons, icon.key)
       ? icons[icon.key as keyof typeof icons]
@@ -42,7 +48,17 @@ export function ProjectMark({
       role="img"
       className={`bg-filled text-fg-muted inline-flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-lg text-xs font-semibold ${className}`}
     >
-      {Icon ? (
+      {image && image.url !== failedUrl ? (
+        // The authorized same-origin endpoint serves the original icon bytes.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          key={image.url}
+          src={image.url}
+          alt={name}
+          className="size-full object-cover"
+          onError={() => setFailedUrl(image.url)}
+        />
+      ) : Icon ? (
         <Icon aria-hidden className="size-5" />
       ) : (
         <span aria-hidden>{projectInitials(name)}</span>

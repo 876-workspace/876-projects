@@ -1,6 +1,9 @@
 import { request } from '../request.js'
+import { credentialHeaders } from '../credential-headers.js'
 import {
   projectIdentityBackfillResultSchema,
+  projectLogoContentTypeSchema,
+  projectLogoPath,
   type ProjectIdentityBackfillInput,
 } from '../project-identity.js'
 import {
@@ -35,9 +38,11 @@ import {
   type ActorRequestOptions,
   type AddProjectMemberInput,
   type CloneProjectInput,
+  type ClientError,
   type CreateProjectInput,
   type ListProjectsQuery,
   type RequestOptions,
+  type Result,
   type SetProjectLabelsInput,
   type SaveAsTemplateInput,
   type UpdateProjectInput,
@@ -143,6 +148,54 @@ export function createProjectsResource(runtime: Runtime) {
         },
         projectSchema
       )
+    },
+    async readLogo(
+      organizationId: string,
+      projectId: string,
+      fileId: string,
+      options: RequestOptions = {}
+    ): Promise<Result<{ bytes: Uint8Array; contentType: string }>> {
+      const credential = await credentialHeaders(runtime)
+      if (!credential || credential.error)
+        return {
+          data: null,
+          error: {
+            code: 'projects/not-configured',
+            message: 'The Projects client is not configured.',
+          },
+        }
+      const response = await runtime.fetch(
+        `${runtime.baseUrl}/v1/organizations/${encodeURIComponent(organizationId)}${projectLogoPath(projectId, fileId)}`,
+        {
+          headers: {
+            ...credential.data,
+            ...(runtime.requestId ? { 'x-request-id': runtime.requestId } : {}),
+          },
+          signal: options.signal,
+          cache: 'no-store',
+        }
+      )
+      const contentType = projectLogoContentTypeSchema.safeParse(
+        response.headers.get('content-type')
+      )
+      if (response.ok && contentType.success)
+        return {
+          data: {
+            bytes: new Uint8Array(await response.arrayBuffer()),
+            contentType: contentType.data,
+          },
+          error: null,
+        }
+      const payload = (await response.json().catch(() => null)) as {
+        error?: ClientError
+      } | null
+      return {
+        data: null,
+        error: payload?.error ?? {
+          code: 'projects/invalid-response',
+          message: 'The Projects service did not return a project logo.',
+        },
+      }
     },
     update(
       organizationId: string,
