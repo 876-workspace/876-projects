@@ -1,12 +1,21 @@
-import type { Execution } from '@876/projects/contracts'
-import { cleanRawModelIdentifier, resolveAiIdentity } from '@876/projects/shared/ai-branding/index'
+import type {
+  AiHarness,
+  AiModel,
+  AiRoute,
+  Execution,
+} from '@876/projects/contracts'
 import {
-  findDeliveryModel,
-  findDeliveryHarness,
-  findDeliveryRoute,
-  resolveDeliveryModelIconKey,
-} from '@876/projects/delivery-catalog'
+  cleanRawModelIdentifier,
+  resolveAiIdentity,
+  resolveBrandIcon,
+} from '@876/projects/shared/ai-branding/index'
 import type { ExecutionAttributionDisplay } from '@/types/delivery-display'
+
+export type ExecutionAttributionCatalog = {
+  models?: readonly Pick<AiModel, 'key' | 'name' | 'providerKey' | 'iconKey'>[]
+  harnesses?: readonly Pick<AiHarness, 'key' | 'name' | 'iconKey'>[]
+  routes?: readonly Pick<AiRoute, 'key' | 'name' | 'gatewayProviderKey'>[]
+}
 
 export function resolveExecutionAttribution(
   execution: Pick<
@@ -31,7 +40,8 @@ export function resolveExecutionAttribution(
         | 'harnessIconKey'
         | 'runtimeConfiguration'
       >
-    >
+    >,
+  catalog?: ExecutionAttributionCatalog
 ): ExecutionAttributionDisplay {
   execution = {
     ...execution,
@@ -44,15 +54,18 @@ export function resolveExecutionAttribution(
     modelKey:
       execution.runtimeConfiguration?.model.modelKey ?? execution.modelKey,
   }
-  const model = execution.modelKey
-    ? findDeliveryModel(execution.modelKey)
-    : undefined
-  const harness = execution.harnessKey
-    ? findDeliveryHarness(execution.harnessKey)
-    : undefined
-  const route = execution.routeKey
-    ? findDeliveryRoute(execution.routeKey)
-    : undefined
+  const model =
+    execution.modelKey && catalog?.models
+      ? catalog.models.find((entry) => entry.key === execution.modelKey)
+      : undefined
+  const harness =
+    execution.harnessKey && catalog?.harnesses
+      ? catalog.harnesses.find((entry) => entry.key === execution.harnessKey)
+      : undefined
+  const route =
+    execution.routeKey && catalog?.routes
+      ? catalog.routes.find((entry) => entry.key === execution.routeKey)
+      : undefined
   const rawModelIdentifier = execution.rawModelIdentifier?.trim()
   const catalogName = execution.modelName ?? model?.name
   const rawIsCatalogKey =
@@ -70,6 +83,12 @@ export function resolveExecutionAttribution(
     model: modelName,
     role: execution.role,
   })
+  const catalogModelIcon =
+    model?.iconKey && resolveBrandIcon(model.iconKey)
+      ? model.iconKey
+      : model?.providerKey && resolveBrandIcon(`providers/${model.providerKey}`)
+        ? `providers/${model.providerKey}`
+        : undefined
 
   return {
     model: {
@@ -78,19 +97,27 @@ export function resolveExecutionAttribution(
       iconKey:
         execution.modelIconKey ??
         identity.model.iconKey ??
-        (model ? resolveDeliveryModelIconKey(model) : undefined),
-      providerKey: execution.modelProviderKey ?? model?.providerKey ?? null,
+        catalogModelIcon ??
+        undefined,
+      providerKey:
+        execution.modelProviderKey ??
+        model?.providerKey ??
+        identity.model.providerKey ??
+        null,
     },
     harness: {
       key: execution.harnessKey,
       name:
         (execution.harnessName && execution.harnessName !== execution.harnessKey
           ? execution.harnessName
-          : null) ?? identity.harness.name,
+          : null) ??
+        harness?.name ??
+        identity.harness.name,
       iconKey:
         execution.harnessIconKey ??
         identity.harness.iconKey ??
-        harness?.iconKey,
+        harness?.iconKey ??
+        undefined,
     },
     route: {
       key: execution.routeKey,

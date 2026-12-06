@@ -51,10 +51,11 @@ async function runSeed(apply: boolean): Promise<boolean> {
   }
   console.log(
     `${apply ? 'Applied' : 'Dry run'} AI catalogue seed: ` +
-      `${data.modelsCreated} models created, ${data.modelsUpdated} updated, ` +
       `${data.harnessesCreated} harnesses created, ${data.harnessesUpdated} updated, ` +
       `${data.organizationsCreated} organizations created, ` +
+      `${data.providersCreated} providers created, ` +
       `${data.aliasesAdded} aliases, ${data.harnessModels} harness bindings, ` +
+      `${data.bindingsWaitingForModel} bindings waiting for models, ` +
       `${data.conflicts} conflicts.`
   )
   return true
@@ -150,29 +151,24 @@ async function main(): Promise<void> {
     return
   }
 
+  // Upstream model sources run before the harness seed so harness-model
+  // bindings and derived harness aliases find their canonical AiModel rows.
+  const orderedSources: ReadonlyArray<() => Promise<boolean>> =
+    source === all
+      ? [
+          () => runModelsDev(apply, null),
+          () => runOpenRouter(apply, null),
+          () => runSeed(apply),
+        ]
+      : source === models-dev
+        ? [() => runModelsDev(apply, filePath)]
+        : source === openrouter
+          ? [() => runOpenRouter(apply, filePath)]
+          : [() => runSeed(apply)]
+
   try {
-    if (source === 'seed' || source === 'all') {
-      const ok = await runSeed(apply)
-      if (!ok) {
-        process.exitCode = 1
-        return
-      }
-    }
-    if (source === 'models-dev' || source === 'all') {
-      const ok = await runModelsDev(
-        apply,
-        source === 'models-dev' ? filePath : null
-      )
-      if (!ok) {
-        process.exitCode = 1
-        return
-      }
-    }
-    if (source === 'openrouter' || source === 'all') {
-      const ok = await runOpenRouter(
-        apply,
-        source === 'openrouter' ? filePath : null
-      )
+    for (const runStep of orderedSources) {
+      const ok = await runStep()
       if (!ok) {
         process.exitCode = 1
         return

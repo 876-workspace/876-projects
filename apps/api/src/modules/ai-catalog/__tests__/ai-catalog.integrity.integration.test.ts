@@ -472,37 +472,19 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       ).toBe(0)
     })
 
-    it('persists all provider controls under concurrent seed invocations and preserves curated fields', async () => {
+    it('persists all harness seed rows under concurrent seed invocations and preserves curated fields', async () => {
       const results = await Promise.all([
         syncBootstrapAiCatalog(),
         syncBootstrapAiCatalog(),
       ])
       expect(results.map((result) => result.error)).toEqual([null, null])
       const catalog = validateSeedCatalog()
-      for (const model of catalog.models.filter(
-        (model) => model.runtimeOptions.length > 0
-      )) {
-        const profiles = await prisma.aiProviderModel.findMany({
-          where: {
-            providerKey: model.providerKey,
-            modelKey: model.key,
-            routeKey: null,
-          },
-        })
-        expect(profiles).toHaveLength(1)
-        expect(profiles[0]?.optionDescriptors).toEqual(model.runtimeOptions)
-      }
-      const model = catalog.models.find(
-        (model) =>
-          model.runtimeOptions.length > 0 &&
-          !catalog.harnessModels.some(
-            (binding) => binding.modelKey === model.key
-          )
+      expect(await prisma.aiHarness.count()).toBeGreaterThanOrEqual(
+        catalog.harnesses.length
       )
-      if (!model) throw new Error('Expected a provider-native-only seed model')
-      expect(
-        await repository.findRuntimeProfiles(harnessKey, model.key, null)
-      ).toEqual({ source: 'provider', descriptors: model.runtimeOptions })
+      expect(await prisma.aiRoute.count()).toBeGreaterThanOrEqual(
+        catalog.routes.length
+      )
       await prisma.aiOrganization.update({
         where: { key: 'openai' },
         data: { name: 'Curated OpenAI', sourceKey: 'manual' },

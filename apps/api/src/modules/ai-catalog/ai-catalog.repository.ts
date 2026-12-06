@@ -624,6 +624,7 @@ export async function upsertHarnessByKey(data: {
   openSource: boolean | null
   repositoryUrl: string | null
   discoveryAdapter: string | null
+  effortInModelId?: boolean
   verificationStatus: string
   sourceKey: string | null
   firstSeenAt: bigint | null
@@ -693,6 +694,7 @@ export async function upsertHarnessModelBinding(data: {
   displayName: string | null
   status: string
   optionDescriptors: unknown
+  impliedOptions?: Record<string, string>
   sourceKey: string | null
   lastVerifiedAt: bigint | null
   updatedAt: bigint
@@ -737,11 +739,15 @@ export async function upsertHarnessModelBinding(data: {
       ...data,
       routeIdentity,
       optionDescriptors: data.optionDescriptors ?? [],
+      impliedOptions: data.impliedOptions ?? {},
     },
     update: {
       displayName: data.displayName,
       status: data.status,
       optionDescriptors: data.optionDescriptors ?? [],
+      ...(data.impliedOptions !== undefined
+        ? { impliedOptions: data.impliedOptions }
+        : {}),
       sourceKey: data.sourceKey,
       lastVerifiedAt: data.lastVerifiedAt,
       updatedAt: data.updatedAt,

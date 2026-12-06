@@ -140,7 +140,16 @@ describe('shared Delivery presentation', () => {
         modelProviderKey: 'historical',
         harnessKey: 'codex-cli',
         routeKey: 'openrouter',
-      })
+      }),
+      {
+        routes: [
+          {
+            key: 'openrouter',
+            name: 'OpenRouter',
+            gatewayProviderKey: 'openrouter',
+          },
+        ],
+      }
     )
     expect(result.model.name).toBe('GPT 6 Sol')
     expect(

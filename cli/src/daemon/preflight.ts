@@ -9,7 +9,6 @@ import {
   CATALOG_LAUNCH_IDS,
   HARNESS_LAUNCH_PROFILES,
   SEED_HARNESS_MODELS,
-  SEED_MODELS,
   deriveHarnessAliases,
   type HarnessModelProbeParser,
 } from '@876/projects/ai-catalog/seed'
@@ -398,16 +397,6 @@ const CATALOG_ALIASES_BY_HARNESS: ReadonlyMap<
   return map
 })()
 
-const GLOBAL_MODEL_ALIASES: ReadonlyMap<string, string> = (() => {
-  const map = new Map<string, string>()
-  for (const model of SEED_MODELS) {
-    for (const entry of model.aliases ?? []) {
-      map.set(entry.alias.toLowerCase(), model.key)
-    }
-  }
-  return map
-})()
-
 export { isValidModelToken }
 
 /**
@@ -424,44 +413,26 @@ export function resolveHarnessModelAlias(
   if (docTarget) return docTarget
   const scopedTarget = CATALOG_ALIASES_BY_HARNESS.get(harnessId)?.get(lower)
   if (scopedTarget) return scopedTarget
-  // agy model IDs carry an effort suffix (e.g. claude-sonnet-5-5-high), so
-  // un-suffixed global catalog aliases never map to an ID agy accepts.
-  if (harnessId !== 'agy') {
-    const globalTarget = GLOBAL_MODEL_ALIASES.get(lower)
-    if (globalTarget) return globalTarget
-  }
   return trimmed
 }
 
 export function getCatalogModelsForHarness(harnessId: HarnessId): string[] {
   const models = new Set<string>()
+  const addBinding = (entry: (typeof SEED_HARNESS_MODELS)[number]) => {
+    models.add(entry.rawModelIdentifier)
+    if (Object.keys(entry.impliedOptions ?? {}).length === 0) {
+      models.add(entry.modelKey)
+    }
+  }
   for (const [catalogKey, launchId] of Object.entries(CATALOG_LAUNCH_IDS)) {
     if (launchId === harnessId) {
       for (const entry of SEED_HARNESS_MODELS) {
-        if (entry.harnessKey === catalogKey) {
-          models.add(entry.rawModelIdentifier)
-          models.add(entry.modelKey)
-        }
+        if (entry.harnessKey === catalogKey) addBinding(entry)
       }
     }
   }
   for (const entry of SEED_HARNESS_MODELS) {
-    if (entry.harnessKey === harnessId) {
-      models.add(entry.rawModelIdentifier)
-      models.add(entry.modelKey)
-    }
-  }
-  if (harnessId === 'claude') {
-    for (const model of SEED_MODELS) {
-      if (
-        model.providerKey === 'anthropic' &&
-        model.recordClass !== 'restricted' &&
-        (model.lifecycle === 'active' ||
-          model.verificationStatus === 'verified')
-      ) {
-        models.add(model.key)
-      }
-    }
+    if (entry.harnessKey === harnessId) addBinding(entry)
   }
   return Array.from(models)
 }

@@ -6,7 +6,6 @@ import { seedPlanSchema, seedRuntimeOptionSchema } from './types.js'
 import {
   SEED_HARNESSES,
   SEED_HARNESS_MODELS,
-  SEED_MODELS,
   SEED_ORGANIZATIONS,
   SEED_PLANS,
   SEED_PROVIDERS,
@@ -146,20 +145,32 @@ describe('ai catalog seed validity', () => {
   })
   it('parses the whole bootstrap dataset', () => {
     const catalog = validateSeedCatalog()
-    expect(catalog.models.length).toBeGreaterThanOrEqual(90)
     expect(catalog.harnesses.length).toBeGreaterThanOrEqual(35)
-    expect(catalog.organizations.length).toBeGreaterThanOrEqual(30)
+    expect(catalog.organizations.length).toBeGreaterThanOrEqual(10)
   })
 
-  it('gives every canonical model a developer organization', () => {
-    const orgKeys = new Set(SEED_ORGANIZATIONS.map((org) => org.key))
-    for (const model of SEED_MODELS) {
-      if (model.recordClass === 'custom') continue
-      expect(
-        orgKeys.has(model.developerOrganizationKey),
-        `${model.key} developer`
-      ).toBe(true)
+  it('keeps only organizations and providers referenced by harnesses or routes', () => {
+    const catalog = validateSeedCatalog()
+    const referencedProviders = new Set<string>()
+    for (const harness of catalog.harnesses) {
+      if (harness.providerKey) referencedProviders.add(harness.providerKey)
     }
+    for (const route of catalog.routes) {
+      if (route.gatewayProviderKey)
+        referencedProviders.add(route.gatewayProviderKey)
+    }
+    const providerKeys = new Set(SEED_PROVIDERS.map((p) => p.key))
+    expect(providerKeys).toEqual(referencedProviders)
+
+    const referencedOrgs = new Set<string>()
+    for (const harness of catalog.harnesses) {
+      if (harness.organizationKey) referencedOrgs.add(harness.organizationKey)
+    }
+    for (const provider of SEED_PROVIDERS) {
+      if (provider.organizationKey) referencedOrgs.add(provider.organizationKey)
+    }
+    const orgKeys = new Set(SEED_ORGANIZATIONS.map((org) => org.key))
+    expect(orgKeys).toEqual(referencedOrgs)
   })
 
   it('gives every provider a known organization or an explicit null', () => {
@@ -175,17 +186,6 @@ describe('ai catalog seed validity', () => {
   })
 
   it('never uses ultra as canonical reasoning effort', () => {
-    for (const model of SEED_MODELS) {
-      for (const option of model.runtimeOptions ?? []) {
-        if (
-          option.semanticKey !== 'reasoning.effort' ||
-          option.type !== 'select'
-        )
-          continue
-        for (const { value } of normalizeSelectOptions(option.options))
-          expect(isCanonicalReasoningEffort(value), `${model.key}`).toBe(true)
-      }
-    }
     for (const binding of SEED_HARNESS_MODELS) {
       for (const option of binding.optionDescriptors ?? []) {
         if (
@@ -202,18 +202,10 @@ describe('ai catalog seed validity', () => {
     }
   })
 
-  it('keeps model provider keys pointed at known providers', () => {
-    const providerKeys = new Set(SEED_PROVIDERS.map((provider) => provider.key))
-    for (const model of SEED_MODELS)
-      expect(providerKeys.has(model.providerKey), model.key).toBe(true)
-  })
-
-  it('resolves every harness-model binding to a known harness and model', () => {
+  it('resolves every harness-model binding to a known harness', () => {
     const harnessKeys = new Set(SEED_HARNESSES.map((harness) => harness.key))
-    const modelKeys = new Set(SEED_MODELS.map((model) => model.key))
     for (const binding of SEED_HARNESS_MODELS) {
       expect(harnessKeys.has(binding.harnessKey)).toBe(true)
-      expect(modelKeys.has(binding.modelKey), binding.modelKey).toBe(true)
     }
   })
 
@@ -237,6 +229,27 @@ describe('ai catalog seed validity', () => {
         alias.alias === 'gpt'
     )
     expect(junieGpt?.modelKey).toBe('gpt-6.1-sol')
+    expect(
+      aliases.some((alias) => alias.harnessKey === 'antigravity')
+    ).toBe(false)
+  })
+
+  it('marks antigravity as effortInModelId and binds suffixed model ids with impliedOptions', () => {
+    const { harnesses, harnessModels } = validateSeedCatalog()
+    const antigravity = harnesses.find((h) => h.key === 'antigravity')
+    expect(antigravity?.effortInModelId).toBe(true)
+
+    const agyBindings = harnessModels.filter(
+      (b) => b.harnessKey === 'antigravity'
+    )
+    expect(agyBindings.length).toBeGreaterThanOrEqual(17)
+    for (const binding of agyBindings) {
+      expect(binding.optionDescriptors).toEqual([])
+      expect(binding.impliedOptions.effort).toBeTruthy()
+      expect(binding.rawModelIdentifier).toBe(
+        `${binding.modelKey}-${binding.impliedOptions.effort}`
+      )
+    }
   })
 
   it('keeps controller harnesses distinct from execution harnesses', () => {
@@ -246,19 +259,10 @@ describe('ai catalog seed validity', () => {
 
   it('does not label unaudited bootstrap claims as authoritative', () => {
     expect(
-      [...SEED_MODELS, ...SEED_HARNESSES].filter(
+      SEED_HARNESSES.filter(
         (record) => record.verificationStatus === 'authoritative'
       )
     ).toEqual([])
-    expect(
-      SEED_MODELS.find((model) => model.key === 'gpt-4.1')?.runtimeOptions
-    ).toEqual([])
-    expect(
-      validateSeedCatalog()
-        .models.filter((model) => model.providerKey === 'openai')
-        .flatMap((model) => model.runtimeOptions)
-        .some((option) => option.semanticKey === 'reasoning.mode')
-    ).toBe(false)
   })
 
   it('validates boolean and integer seed descriptors with their native defaults and limits', () => {

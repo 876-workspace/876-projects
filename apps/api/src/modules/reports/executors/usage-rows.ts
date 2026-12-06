@@ -1,10 +1,4 @@
 import type { AiDeliveryUsageRow } from '@876/projects/contracts'
-import {
-  findDeliveryHarness,
-  findDeliveryModel,
-  findDeliveryProvider,
-  findDeliveryRoute,
-} from '@876/projects/delivery-catalog'
 
 import { resolveCatalogLabels } from '../../ai-catalog/index.js'
 import * as repository from '../reports.ai-repository.js'
@@ -17,16 +11,6 @@ import {
 } from './types.js'
 
 export type UsageDimension = 'model' | 'harness' | 'provider' | 'route'
-
-const FALLBACK: Record<
-  UsageDimension,
-  (key: string) => { name: string } | null
-> = {
-  model: findDeliveryModel,
-  provider: findDeliveryProvider,
-  harness: findDeliveryHarness,
-  route: findDeliveryRoute,
-}
 
 /** Usage rows of one dimension with their catalog names. */
 export async function listUsageCells(
@@ -49,9 +33,7 @@ export async function listUsageCells(
   return found.map((row) => ({
     key: row.key,
     label:
-      labels.get(row.key) ??
-      FALLBACK[dimension](row.key)?.name ??
-      (row.key === 'unknown' ? 'Unknown' : row.key),
+      labels.get(row.key) ?? (row.key === 'unknown' ? 'Unknown' : row.key),
     executions: row.executions,
     orchestrator: row.orchestrator,
     implementer: row.implementer,

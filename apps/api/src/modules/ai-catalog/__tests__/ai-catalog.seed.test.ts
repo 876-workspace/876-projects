@@ -73,65 +73,73 @@ describe('syncBootstrapAiCatalog', () => {
   it('dry-runs counts without writing', async () => {
     const result = await syncBootstrapAiCatalog({ apply: false })
     expect(result.error).toBeNull()
-    expect(result.data?.modelsCreated).toBeGreaterThanOrEqual(90)
     expect(result.data?.harnessesCreated).toBeGreaterThanOrEqual(35)
+    expect(result.data?.organizationsCreated).toBeGreaterThanOrEqual(30)
+    expect(result.data?.providersCreated).toBe(5)
     expect(repository.upsertModelByKey).not.toHaveBeenCalled()
+    expect(repository.upsertHarnessByKey).not.toHaveBeenCalled()
     expect(repository.createSyncRun).not.toHaveBeenCalled()
   })
 
-  it('creates rows and records a sync run on apply', async () => {
+  it('creates harness data without writing models and records a sync run on apply', async () => {
+    repository.findModelRow.mockImplementation(async (key: string) => ({
+      id: `aimod_${key}`,
+      key,
+    }))
     const result = await syncBootstrapAiCatalog({ apply: true })
     expect(result.error).toBeNull()
-    expect(
-      repository.upsertModelByKey.mock.calls.length
-    ).toBeGreaterThanOrEqual(90)
+    expect(repository.upsertModelByKey).not.toHaveBeenCalled()
+    expect(repository.upsertModelOrganizationLink).not.toHaveBeenCalled()
+    expect(repository.upsertExternalRef).not.toHaveBeenCalled()
+    expect(repository.upsertProviderModelBinding).not.toHaveBeenCalled()
     expect(
       repository.upsertHarnessModelBinding.mock.calls.length
     ).toBeGreaterThan(0)
     expect(repository.upsertModelAliasRecord.mock.calls.length).toBeGreaterThan(
       0
     )
+    expect(result.data?.bindingsWaitingForModel).toBe(0)
     expect(repository.createSyncRun).toHaveBeenCalledOnce()
     expect(repository.finishSyncRun).toHaveBeenCalledWith(
       expect.any(String),
-      expect.objectContaining({ status: 'completed' })
+      expect.objectContaining({ status: 'completed', errorSummary: null })
     )
   })
 
-  it('never reassigns a model claimed by another provider', async () => {
-    repository.findModelRow.mockImplementation(async (key: string) => {
-      if (key === 'gpt-6-sol')
-        return {
-          id: 'aimod_1',
-          key,
-          providerKey: 'someone-else',
-          sourceKey: 'seed',
-          createdAt: NOW,
-        }
-      return null
-    })
+  it('skips harness bindings and aliases whose models do not exist yet and reports them', async () => {
+    repository.findModelRow.mockImplementation(async (key: string) =>
+      key === 'gpt-6.1-sol' ? null : { id: `aimod_${key}`, key }
+    )
     const result = await syncBootstrapAiCatalog({ apply: true })
     expect(result.error).toBeNull()
-    expect(result.data?.conflicts).toBeGreaterThanOrEqual(1)
-    const writtenKeys = repository.upsertModelByKey.mock.calls.map(
-      (call) => (call[0] as { key: string }).key
+    expect(result.data?.bindingsWaitingForModel).toBeGreaterThan(0)
+    const writtenBindingModels =
+      repository.upsertHarnessModelBinding.mock.calls.map(
+        (call) => (call[0] as { modelKey: string }).modelKey
+      )
+    expect(writtenBindingModels).not.toContain('gpt-6.1-sol')
+    const writtenAliasModels = repository.upsertModelAliasRecord.mock.calls.map(
+      (call) => (call[0] as { modelKey: string }).modelKey
     )
-    expect(writtenKeys).not.toContain('gpt-6-sol')
+    expect(writtenAliasModels).not.toContain('gpt-6.1-sol')
+    expect(repository.finishSyncRun).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({
+        status: 'completed',
+        errorSummary: expect.stringContaining('gpt-6.1-sol'),
+      })
+    )
   })
 
-  it('fill-misses but never overwrites discovery-owned rows', async () => {
-    repository.findModelRow.mockImplementation(async (key: string) => {
-      if (key === 'gpt-6-sol')
+  it('fill-misses but never overwrites higher-precedence organization rows', async () => {
+    repository.findOrganization.mockImplementation(async (key: string) => {
+      if (key === 'openai')
         return {
-          id: 'aimod_1',
+          id: 'aiorg_1',
           key,
-          providerKey: 'openai',
-          sourceKey: 'anthropic',
-          familyKey: null,
-          developerOrgKey: null,
-          capabilities: null,
-          contextWindow: null,
-          maxOutputTokens: null,
+          name: 'OpenAI (models.dev)',
+          sourceKey: 'models-dev',
+          websiteUrl: null,
           documentationUrl: null,
           createdAt: NOW,
         }
@@ -139,15 +147,12 @@ describe('syncBootstrapAiCatalog', () => {
     })
     const result = await syncBootstrapAiCatalog({ apply: true })
     expect(result.error).toBeNull()
-    const writtenKeys = repository.upsertModelByKey.mock.calls.map(
-      (call) => (call[0] as { key: string }).key
-    )
-    expect(writtenKeys).toContain('gpt-6-sol')
-    expect(repository.upsertModelByKey).toHaveBeenCalledWith(
+    expect(repository.upsertOrganizationByKey).toHaveBeenCalledWith(
       expect.objectContaining({
-        key: 'gpt-6-sol',
-        familyKey: 'gpt-6',
-        sourceKey: 'anthropic',
+        key: 'openai',
+        name: 'OpenAI (models.dev)',
+        websiteUrl: 'https://openai.com',
+        sourceKey: 'models-dev',
       })
     )
   })

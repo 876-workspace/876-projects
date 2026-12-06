@@ -1694,6 +1694,30 @@ describe('executions', () => {
   ])(
     'captures known provider snapshots and preserves unknown identities (%s)',
     async (modelKey, routeKey, modelProviderKey, gatewayProviderKey) => {
+      vi.spyOn(aiCatalog, 'attributeExecutionRuntime').mockResolvedValueOnce({
+        modelProviderKey,
+        gatewayProviderKey,
+        harnessKey: null,
+        harnessVersion: null,
+        controllerHarnessKey: null,
+        routeKey,
+        rawProfile: null,
+        modelKey,
+        rawModelIdentifier: modelKey,
+        reasoningEffort: null,
+        rawReasoningEffort: null,
+        reasoningCanonical: null,
+        canonicalModelKey: modelProviderKey ? modelKey : null,
+        modelFamily: null,
+        modelDeveloperOrgKey: modelProviderKey,
+        harnessOrgKey: null,
+        runtimeConfiguration: {
+          model: { modelKey, rawIdentifier: modelKey },
+          harness: { harnessKey: null, version: null },
+          route: { routeKey, rawProfile: null },
+          options: [],
+        },
+      })
       repository.retrieveRun.mockResolvedValue(runRow())
       repository.createExecution.mockResolvedValue(executionRow())
       await executionService.createExecution('org_1', 'imprun_1', {

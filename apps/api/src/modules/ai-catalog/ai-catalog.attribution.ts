@@ -15,7 +15,6 @@ import type {
   ExecutionAttributionResolution,
 } from '@876/projects/contracts'
 import { getLogger } from '../../platform/logger.js'
-import { findDeliveryRoute } from '@876/projects/delivery-catalog'
 import * as repository from './ai-catalog.repository.js'
 import {
   resolveCatalogModel,
@@ -87,9 +86,7 @@ export async function attributeExecutionRuntime(
   let harnessOrgKey: string | null = null
   let impliedEffort: string | null = null
   let modelProviderKey = input.modelProviderKey ?? null
-  let gatewayProviderKey = routeKey
-    ? (findDeliveryRoute(routeKey)?.gatewayProviderKey ?? null)
-    : null
+  let gatewayProviderKey: string | null = null
   try {
     const resolved = await resolveCatalogModel({
       tenantId,

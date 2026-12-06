@@ -1,19 +1,5 @@
 import { z } from 'zod'
 
-import { OPENAI_MODELS } from './models/openai.js'
-import { ANTHROPIC_MODELS } from './models/anthropic.js'
-import { GOOGLE_MODELS } from './models/google.js'
-import { XAI_MODELS } from './models/xai.js'
-import { DEEPSEEK_MODELS } from './models/deepseek.js'
-import { MISTRAL_MODELS } from './models/mistral.js'
-import { QWEN_MODELS } from './models/qwen.js'
-import { ZAI_MODELS } from './models/zai.js'
-import { MOONSHOT_MODELS } from './models/moonshot.js'
-import { MINIMAX_MODELS } from './models/minimax.js'
-import { XIAOMI_MODELS } from './models/xiaomi.js'
-import { META_MODELS } from './models/meta.js'
-import { COHERE_MODELS } from './models/cohere.js'
-import { MICROSOFT_MODELS } from './models/microsoft.js'
 import { SEED_ORGANIZATIONS } from './organizations.js'
 import { SEED_PROVIDERS } from './providers.js'
 import { SEED_PLANS } from './plans.js'
@@ -31,30 +17,12 @@ import {
   seedHarnessRouteSchema,
   seedHarnessSchema,
   seedModelAliasSchema,
-  seedModelSchema,
   seedOrganizationSchema,
   seedPlanSchema,
   seedProviderSchema,
   seedRouteSchema,
   type SeedModelAlias,
 } from './types.js'
-
-export const SEED_MODELS = [
-  ...OPENAI_MODELS,
-  ...ANTHROPIC_MODELS,
-  ...GOOGLE_MODELS,
-  ...XAI_MODELS,
-  ...DEEPSEEK_MODELS,
-  ...MISTRAL_MODELS,
-  ...QWEN_MODELS,
-  ...ZAI_MODELS,
-  ...MOONSHOT_MODELS,
-  ...MINIMAX_MODELS,
-  ...XIAOMI_MODELS,
-  ...META_MODELS,
-  ...COHERE_MODELS,
-  ...MICROSOFT_MODELS,
-]
 
 export const SEED_HARNESSES = [
   ...FIRST_PARTY_HARNESSES,
@@ -75,11 +43,15 @@ export const SEED_HARNESSES = [
 })
 
 // Harness-scoped aliases derived from harness-model bindings whose exposed
-// identifier differs from the canonical key (e.g. Junie "gpt",
-// OpenCode "anthropic/claude-sonnet-5-5"). Global aliases stay on the model.
+// identifier differs from the canonical key without implying extra options
+// (e.g. Junie "gpt", OpenCode "anthropic/claude-sonnet-5-5"). Bindings that
+// encode options in the model id (e.g. Antigravity effort suffixes) stay on
+// AiHarnessModel.impliedOptions instead of bare aliases (D08).
 export function deriveHarnessAliases(): SeedModelAlias[] {
   return SEED_HARNESS_MODELS.filter(
-    (binding) => binding.rawModelIdentifier !== binding.modelKey
+    (binding) =>
+      binding.rawModelIdentifier !== binding.modelKey &&
+      Object.keys(binding.impliedOptions ?? {}).length === 0
   ).map((binding) =>
     seedModelAliasSchema.parse({
       modelKey: binding.modelKey,
@@ -94,7 +66,6 @@ export function deriveHarnessAliases(): SeedModelAlias[] {
 const seedCatalogSchema = z.strictObject({
   organizations: z.array(seedOrganizationSchema),
   providers: z.array(seedProviderSchema),
-  models: z.array(seedModelSchema),
   harnesses: z.array(seedHarnessSchema),
   routes: z.array(seedRouteSchema),
   harnessRoutes: z.array(seedHarnessRouteSchema),
@@ -114,7 +85,6 @@ export function validateSeedCatalog() {
   return seedCatalogSchema.parse({
     organizations: SEED_ORGANIZATIONS,
     providers: SEED_PROVIDERS,
-    models: SEED_MODELS,
     harnesses: SEED_HARNESSES,
     routes: SEED_ROUTES,
     harnessRoutes: SEED_HARNESS_ROUTES,

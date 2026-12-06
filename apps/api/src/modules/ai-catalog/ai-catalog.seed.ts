@@ -31,16 +31,14 @@ export type AiCatalogSeedSummary = AiCatalogPlanSeedSummary & {
   organizationsUpdated: number
   providersCreated: number
   providersUpdated: number
-  modelsCreated: number
-  modelsUpdated: number
   harnessesCreated: number
   harnessesUpdated: number
   routesCreated: number
   routesUpdated: number
   harnessRoutes: number
   harnessModels: number
+  bindingsWaitingForModel: number
   aliasesAdded: number
-  externalRefs: number
   conflicts: number
   unchanged: number
   skippedByPrecedence: number
@@ -52,16 +50,14 @@ function emptySummary(): AiCatalogSeedSummary {
     organizationsUpdated: 0,
     providersCreated: 0,
     providersUpdated: 0,
-    modelsCreated: 0,
-    modelsUpdated: 0,
     harnessesCreated: 0,
     harnessesUpdated: 0,
     routesCreated: 0,
     routesUpdated: 0,
     harnessRoutes: 0,
     harnessModels: 0,
+    bindingsWaitingForModel: 0,
     aliasesAdded: 0,
-    externalRefs: 0,
     plansCreated: 0,
     plansUpdated: 0,
     tenantPlansMerged: 0,
@@ -370,7 +366,7 @@ export async function syncBootstrapAiCatalog(options?: {
     existing: Partial<NoInfer<T>> | null,
     incoming: NoInfer<T>,
     write: (data: T) => Promise<unknown>,
-    kind: 'organizations' | 'providers' | 'models' | 'harnesses' | 'routes',
+    kind: 'organizations' | 'providers' | 'harnesses' | 'routes',
     identityFields?: readonly (keyof T)[]
   ) {
     const source = existing?.sourceKey
@@ -408,13 +404,10 @@ export async function syncBootstrapAiCatalog(options?: {
   const now = toDbUnixSeconds(nowUnixSeconds()) as bigint
   const runId = generateId('aiCatalogSyncRun')
   let failures = 0
+  const waitingModelKeys = new Set<string>()
 
   if (apply) {
     const sourceKeys = new Set([
-      ...catalog.models.flatMap((model) => [
-        model.sourceKey,
-        ...model.externalRefs.map((ref) => ref.sourceKey),
-      ]),
       ...catalog.harnesses.map((harness) => harness.sourceKey),
       ...catalog.harnessModels.map((binding) => binding.sourceKey),
     ])
@@ -520,135 +513,6 @@ export async function syncBootstrapAiCatalog(options?: {
         )
       }
 
-      for (const model of catalog.models) {
-        const existing = await repository.findModelRow(model.key)
-        if (apply && model.family) {
-          await repository.upsertModelFamilyByKey({
-            id: generateId('aiModelFamily'),
-            key: model.family,
-            name: model.family
-              .replace(/-/g, ' ')
-              .replace(/\b\w/g, (letter) => letter.toUpperCase()),
-            developerOrgKey: model.developerOrganizationKey ?? null,
-            sourceKey: 'seed',
-            createdAt: now,
-            updatedAt: now,
-          })
-        }
-
-        const base = {
-          id: existing?.id ?? generateId('aiModel'),
-          key: model.key,
-          name: model.name,
-          providerKey: model.providerKey,
-          iconKey: model.iconKey ?? null,
-          aliases: model.aliases.map((entry) => entry.alias),
-          familyKey: model.family ?? null,
-          upstreamModelId: null,
-          developerOrgKey: model.developerOrganizationKey,
-          lifecycle: model.lifecycle,
-          recordClass: model.recordClass,
-          verificationStatus: model.verificationStatus,
-          capabilities: model.capabilities,
-          contextWindow: model.contextWindow ?? null,
-          maxOutputTokens: model.maxOutputTokens ?? null,
-          releasedAt: null,
-          deprecatedAt: null,
-          documentationUrl: model.documentationUrl ?? null,
-          sourceKey: 'seed',
-          firstSeenAt: null,
-          lastSeenAt: null,
-          lastVerifiedAt:
-            model.verificationStatus === 'unverified'
-              ? null
-              : seedDateToDb(model.lastVerifiedAt),
-          metadata: {
-            evidenceSourceKey: model.sourceKey,
-            documentationUrl: model.documentationUrl ?? null,
-            seedAssertedDate: model.lastVerifiedAt,
-          },
-          updatedAt: now,
-          createdAt: existing?.createdAt ?? now,
-        }
-
-        const mergeResult = await saveEntity(
-          existing,
-          {
-            ...base,
-            firstSeenAt: existing?.firstSeenAt ?? now,
-            lastSeenAt: now,
-          },
-          repository.upsertModelByKey,
-          'models',
-          ['providerKey']
-        )
-        if (!apply || mergeResult === 'conflicted') continue
-
-        // Developer relationship (primary) for reporting.
-        if (model.runtimeOptions.length > 0)
-          await repository.upsertProviderModelBinding({
-            id: generateId('aiProviderModel'),
-            providerKey: model.providerKey,
-            modelKey: model.key,
-            routeKey: null,
-            rawModelIdentifier: model.key,
-            optionDescriptors: model.runtimeOptions,
-            sourceKey: 'seed',
-            lastVerifiedAt:
-              model.verificationStatus === 'unverified'
-                ? null
-                : seedDateToDb(model.lastVerifiedAt),
-            metadata: {
-              evidenceSourceKey: model.sourceKey,
-              documentationUrl: model.documentationUrl ?? null,
-              seedAssertedDate: model.lastVerifiedAt,
-            },
-            createdAt: now,
-            updatedAt: now,
-          })
-        await repository.upsertModelOrganizationLink({
-          id: generateId('aiModelOrganization'),
-          modelKey: model.key,
-          organizationKey:
-            existing?.sourceKey && existing.sourceKey !== 'seed'
-              ? (existing.developerOrgKey ?? model.developerOrganizationKey)
-              : model.developerOrganizationKey,
-          role: 'developer',
-          isPrimary: true,
-          createdAt: now,
-        })
-
-        for (const entry of model.aliases) {
-          const aliasId = generateId('aiModelAlias')
-          const alias = await repository.upsertModelAliasRecord({
-            id: aliasId,
-            modelKey: model.key,
-            alias: entry.alias,
-            scope: entry.scope,
-            harnessKey: entry.harnessKey ?? null,
-            routeKey: entry.routeKey ?? null,
-            sourceKey: 'seed',
-            createdAt: now,
-            lastSeenAt: now,
-          })
-          if (alias.id === aliasId) summary.aliasesAdded += 1
-        }
-
-        for (const ref of model.externalRefs) {
-          await repository.upsertExternalRef({
-            id: generateId('aiCatalogExternalRef'),
-            entityType: 'model',
-            entityKey: model.key,
-            sourceKey: ref.sourceKey,
-            externalId: ref.externalId,
-            externalUrl: ref.externalUrl ?? null,
-            firstSeenAt: now,
-            lastSeenAt: now,
-          })
-          summary.externalRefs += 1
-        }
-      }
-
       for (const harness of catalog.harnesses) {
         const existing = await repository.findHarness(harness.key)
         await saveEntity(
@@ -668,6 +532,7 @@ export async function syncBootstrapAiCatalog(options?: {
             openSource: harness.openSource ?? null,
             repositoryUrl: harness.repositoryUrl ?? null,
             discoveryAdapter: harness.discoveryAdapter ?? null,
+            effortInModelId: harness.effortInModelId,
             verificationStatus: harness.verificationStatus,
             sourceKey: 'seed',
             firstSeenAt: null,
@@ -705,6 +570,15 @@ export async function syncBootstrapAiCatalog(options?: {
       }
 
       if (apply) {
+        const modelExistsCache = new Map<string, boolean>()
+        const modelExists = async (modelKey: string): Promise<boolean> => {
+          const cached = modelExistsCache.get(modelKey)
+          if (cached !== undefined) return cached
+          const exists = (await repository.findModelRow(modelKey)) !== null
+          modelExistsCache.set(modelKey, exists)
+          return exists
+        }
+
         for (const link of catalog.harnessRoutes) {
           await repository.upsertHarnessRouteLink({
             id: generateId('aiHarnessRoute'),
@@ -717,6 +591,11 @@ export async function syncBootstrapAiCatalog(options?: {
         }
 
         for (const binding of catalog.harnessModels) {
+          if (!(await modelExists(binding.modelKey))) {
+            summary.bindingsWaitingForModel += 1
+            waitingModelKeys.add(binding.modelKey)
+            continue
+          }
           await repository.upsertHarnessModelBinding({
             id: generateId('aiHarnessModel'),
             harnessKey: binding.harnessKey,
@@ -726,6 +605,7 @@ export async function syncBootstrapAiCatalog(options?: {
             displayName: binding.displayName ?? null,
             status: binding.status,
             optionDescriptors: binding.optionDescriptors,
+            impliedOptions: binding.impliedOptions,
             sourceKey: 'seed',
             lastVerifiedAt: seedDateToDb(binding.lastVerifiedAt),
             updatedAt: now,
@@ -735,10 +615,14 @@ export async function syncBootstrapAiCatalog(options?: {
         }
 
         for (const alias of deriveHarnessAliases()) {
+          if (!(await modelExists(alias.modelKey))) {
+            waitingModelKeys.add(alias.modelKey)
+            continue
+          }
           const aliasId = generateId('aiModelAlias')
           const row = await repository.upsertModelAliasRecord({
             id: aliasId,
-            modelKey: alias.modelKey as string,
+            modelKey: alias.modelKey,
             alias: alias.alias,
             scope: alias.scope,
             harnessKey: alias.harnessKey ?? null,
@@ -773,27 +657,35 @@ export async function syncBootstrapAiCatalog(options?: {
   }
 
   if (apply) {
+    const waitingSummary =
+      waitingModelKeys.size > 0
+        ? `Bindings waiting for models (${waitingModelKeys.size}): ${[...waitingModelKeys].slice(0, 20).join(', ')}`
+        : null
+    const errorSummary =
+      failures > 0
+        ? waitingSummary
+          ? `See service logs (ai-catalog-seed). ${waitingSummary}`
+          : 'See service logs (ai-catalog-seed).'
+        : waitingSummary
+
     await repository.finishSyncRun(runId, {
       completedAt: toDbUnixSeconds(nowUnixSeconds()) as bigint,
       status: failures > 0 ? 'failed' : 'completed',
       entitiesSeen:
         catalog.organizations.length +
         catalog.providers.length +
-        catalog.models.length +
         catalog.harnesses.length +
         catalog.routes.length +
         catalog.plans.length,
       entitiesCreated:
         summary.organizationsCreated +
         summary.providersCreated +
-        summary.modelsCreated +
         summary.harnessesCreated +
         summary.routesCreated +
         summary.plansCreated,
       entitiesUpdated:
         summary.organizationsUpdated +
         summary.providersUpdated +
-        summary.modelsUpdated +
         summary.harnessesUpdated +
         summary.routesUpdated +
         summary.plansUpdated,
@@ -802,7 +694,7 @@ export async function syncBootstrapAiCatalog(options?: {
       aliasesAdded: summary.aliasesAdded,
       conflicts: summary.conflicts,
       failures,
-      errorSummary: failures > 0 ? 'See service logs (ai-catalog-seed).' : null,
+      errorSummary,
     })
   }
 

@@ -1,14 +1,14 @@
 import type { ReactNode } from 'react'
+import Link from 'next/link'
 
-import {
-  DELIVERY_HARNESSES,
-  DELIVERY_MODELS,
-  DELIVERY_PROVIDERS,
-  findDeliveryProvider,
-  listDeliveryHarnessRoutes,
-  findDeliveryRoute,
-  resolveDeliveryModelIconKey,
-} from '@876/projects/delivery-catalog'
+import type {
+  AiHarness,
+  AiHarnessRoute,
+  AiModel,
+  AiProvider,
+  AiRoute,
+} from '@876/projects/contracts'
+import { resolveBrandIcon } from '@876/projects/shared/ai-branding/index'
 
 import { AiBrandIcon as AiMark } from '../../../../../ai/branding/react/ai-brand-icon.js'
 import {
@@ -17,6 +17,14 @@ import {
   CardHeader,
   CardTitle,
 } from '@/design-system/data/card'
+
+export type DeliveryCatalogProps = {
+  providers: readonly Pick<AiProvider, 'key' | 'name' | 'iconKey'>[]
+  harnesses: readonly Pick<AiHarness, 'key' | 'name' | 'iconKey'>[]
+  models: readonly Pick<AiModel, 'key' | 'name' | 'providerKey' | 'iconKey'>[]
+  routes: readonly Pick<AiRoute, 'key' | 'name'>[]
+  harnessRoutes: readonly Pick<AiHarnessRoute, 'harnessKey' | 'routeKey'>[]
+}
 
 function CatalogSection({
   title,
@@ -61,31 +69,63 @@ function CatalogItem({
   )
 }
 
-/** The built-in provider, harness, and model catalog agents report against. */
-export function DeliveryCatalog() {
+function resolveModelIconKey(
+  model: Pick<AiModel, 'providerKey' | 'iconKey'>,
+  providerByKey: ReadonlyMap<string, Pick<AiProvider, 'key' | 'name' | 'iconKey'>>
+): string | undefined {
+  if (model.iconKey && resolveBrandIcon(model.iconKey)) return model.iconKey
+  const providerIcon = providerByKey.get(model.providerKey)?.iconKey
+  if (providerIcon) return providerIcon
+  if (resolveBrandIcon(`providers/${model.providerKey}`))
+    return `providers/${model.providerKey}`
+  return model.iconKey ?? undefined
+}
+
+/** Database-backed provider, harness, and model catalog agents report against. */
+export function DeliveryCatalog({
+  providers,
+  harnesses,
+  models,
+  routes,
+  harnessRoutes,
+}: DeliveryCatalogProps) {
+  const providerByKey = new Map(providers.map((p) => [p.key, p]))
+  const routeByKey = new Map(routes.map((r) => [r.key, r]))
+
   return (
     <div className="flex flex-col gap-6">
+      <div className="flex items-center justify-between">
+        <p className="text-fg-muted text-small">
+          Synced from the AI runtime catalogue.
+        </p>
+        <Link
+          href="/runs/ai-catalog"
+          className="text-small text-fg underline underline-offset-4"
+        >
+          Open AI runtime catalogue
+        </Link>
+      </div>
       <CatalogSection title="Providers">
-        {DELIVERY_PROVIDERS.map((provider) => (
+        {providers.map((provider) => (
           <CatalogItem
             key={provider.key}
-            iconKey={provider.iconKey}
+            iconKey={provider.iconKey ?? undefined}
             name={provider.name}
             detail={null}
           />
         ))}
       </CatalogSection>
       <CatalogSection title="Harnesses">
-        {DELIVERY_HARNESSES.map((harness) => (
+        {harnesses.map((harness) => (
           <CatalogItem
             key={harness.key}
-            iconKey={harness.iconKey}
+            iconKey={harness.iconKey ?? undefined}
             name={harness.name}
             detail={
-              listDeliveryHarnessRoutes(harness.key)
+              harnessRoutes
+                .filter((entry) => entry.harnessKey === harness.key)
                 .map(
-                  (entry) =>
-                    findDeliveryRoute(entry.routeKey)?.name ?? entry.routeKey
+                  (entry) => routeByKey.get(entry.routeKey)?.name ?? entry.routeKey
                 )
                 .join(' · ') || null
             }
@@ -93,12 +133,12 @@ export function DeliveryCatalog() {
         ))}
       </CatalogSection>
       <CatalogSection title="Models">
-        {DELIVERY_MODELS.map((model) => (
+        {models.map((model) => (
           <CatalogItem
             key={model.key}
-            iconKey={resolveDeliveryModelIconKey(model)}
+            iconKey={resolveModelIconKey(model, providerByKey)}
             name={model.name}
-            detail={findDeliveryProvider(model.providerKey)?.name ?? null}
+            detail={providerByKey.get(model.providerKey)?.name ?? null}
           />
         ))}
       </CatalogSection>

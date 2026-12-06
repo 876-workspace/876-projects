@@ -35,7 +35,7 @@
     "generate": "pnpm --filter @876/projects-api generate",
     "db:deploy": "pnpm --filter @876/projects-api db:deploy",
     "db:migrate:deploy": "pnpm --filter @876/projects-api db:deploy",
-    "db:seed:deployment": "pnpm generate && pnpm ai-catalog:seed && pnpm ai-catalog:sync --source=all --apply && pnpm guidance:seed",
+    "db:seed:deployment": "pnpm generate && pnpm ai-catalog:sync --source=all --apply && pnpm guidance:seed",
     "db:generate": "pnpm --filter @876/projects-api db:generate",
     "db:migrate": "pnpm --filter @876/projects-api db:migrate",
     "format:check": "prettier --check .",

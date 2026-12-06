@@ -94,3 +94,13 @@ export const PROJECTS_MODULES = {
       'Create organization-owned Custom Modules, records, and layouts.',
   },
 } as const satisfies Record<string, ProductModuleDefinition>
+
+export const DELIVERY_MODULE_KEY = PROJECTS_MODULES.delivery.key
+
+export const DELIVERY_MODULE_DEFINITION = {
+  key: DELIVERY_MODULE_KEY,
+  label: PROJECTS_MODULES.delivery.label,
+  description: PROJECTS_MODULES.delivery.description,
+  optional: true,
+  enabledByDefault: true,
+} as const

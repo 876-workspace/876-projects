@@ -6,10 +6,6 @@ import {
   EXECUTION_ROLES,
   REPORT_RESULTS,
 } from '@876/projects/contracts'
-import {
-  DELIVERY_MODELS,
-  DELIVERY_HARNESSES,
-} from '@876/projects/delivery-catalog'
 import { buildActiveFilterChips } from '@/components/patterns/filter-chips'
 import {
   ActiveFilterChips,
@@ -30,14 +26,19 @@ export async function ReportLibraryFilters({
   orgId: string
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
-  const [query, projectOptions] = await Promise.all([
-    searchParams,
-    projects.projects.list(orgId),
-  ])
+  const [query, projectOptions, catalogModels, catalogHarnesses] =
+    await Promise.all([
+      searchParams,
+      projects.projects.list(orgId),
+      projects.delivery.catalog.models(orgId, { limit: 200 }),
+      projects.delivery.catalog.harnesses(orgId, { limit: 200 }),
+    ])
   const value = (key: string) =>
     typeof query[key] === 'string' ? query[key] : ''
 
   const projectItems = projectOptions.data?.data ?? []
+  const modelItems = catalogModels.data?.data ?? []
+  const harnessItems = catalogHarnesses.data?.data ?? []
   const chipFields: UrlFilterField[] = [
     { kind: 'text', paramKey: 'q', label: 'Search' },
     {
@@ -151,14 +152,14 @@ export async function ReportLibraryFilters({
                 </NativeSelect>
               </FilterField>
               <datalist id="modelKey">
-                {DELIVERY_MODELS.map((model) => (
+                {modelItems.map((model) => (
                   <option key={model.key} value={model.key}>
                     {model.name}
                   </option>
                 ))}
               </datalist>
               <datalist id="harnessKey">
-                {DELIVERY_HARNESSES.map((harness) => (
+                {harnessItems.map((harness) => (
                   <option key={harness.key} value={harness.key}>
                     {harness.name}
                   </option>

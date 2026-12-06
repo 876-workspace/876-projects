@@ -1,9 +1,3 @@
-import {
-  findDeliveryHarness,
-  findDeliveryModel,
-  findDeliveryRoute,
-  isDeliveryRouteForHarness,
-} from '@876/projects/delivery-catalog'
 import type { AcceptExecutionInput } from '@876/projects/contracts'
 import {
   effectiveRuntimeSelection,
@@ -239,13 +233,9 @@ async function invalidExecutionRoute(
   routeKey: string | null
 ) {
   if (!harnessKey || !routeKey) return null
-  if (!findDeliveryHarness(harnessKey) || !findDeliveryRoute(routeKey))
-    return null
-  if (isDeliveryRouteForHarness(harnessKey, routeKey)) return null
-  // The registry may know mappings the frozen compiled catalogue lacks
-  // (e.g. opencode + openrouter). Unknown identities always pass.
-  if ((await isKnownHarnessRoute(harnessKey, routeKey)) !== false) return null
-  return getError('projects/invalid-execution-route')
+  if ((await isKnownHarnessRoute(harnessKey, routeKey)) === false)
+    return getError('projects/invalid-execution-route')
+  return null
 }
 
 export function mapBriefPlacementTxError(error: unknown): ProjectsError | null {
@@ -666,19 +656,9 @@ export async function createExecution(
     occurredAt: timestamp,
   }
   let row: Awaited<ReturnType<typeof repository.createExecution>>
-  const modelProviderKey = body.modelKey
-    ? (findDeliveryModel(body.modelKey)?.providerKey ?? null)
-    : null
-  const gatewayProviderKey = body.routeKey
-    ? (findDeliveryRoute(body.routeKey)?.gatewayProviderKey ?? null)
-    : null
   // Catalogue attribution never blocks creation: unknown models, harnesses,
   // and options resolve to null + observations, never errors.
-  const attribution = await attributeExecutionRuntime(tenantId, {
-    ...selection,
-    modelProviderKey,
-    gatewayProviderKey,
-  })
+  const attribution = await attributeExecutionRuntime(tenantId, selection)
   try {
     row = await repository.createExecution({
       id: executionId,
