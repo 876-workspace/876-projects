@@ -14,6 +14,7 @@ import type {
 } from '@876/projects/contracts'
 import type { PortfolioProjectItem } from '@876/projects/project-reads'
 import { formatDate } from '@/features/projects/format-date'
+import { ProjectMark } from '@/features/projects/project-mark'
 import {
   formatProjectHealth,
   formatProjectStatus,
@@ -704,6 +705,11 @@ function PortfolioTableRow({
     <RecordTableRow href={href}>
       <TableCell className="max-w-0 min-w-56">
         <div className="flex items-center gap-2">
+          <ProjectMark
+            name={project.name}
+            identity={project.identity}
+            className="size-6 shrink-0"
+          />
           <Link
             href={href}
             className="text-fg text-body focus-visible:outline-info block min-w-0 truncate rounded-sm font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
@@ -748,14 +754,23 @@ function PortfolioBoardCard({
   return (
     <Card className="flex flex-col gap-2.5 p-3.5">
       <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <Link
-            href={`/projects/${project.id}`}
-            className="text-fg hover:text-info block truncate text-sm font-semibold hover:underline"
-          >
-            {project.name}
-          </Link>
-          <span className="text-fg-muted font-mono text-xs">{project.key}</span>
+        <div className="flex min-w-0 items-center gap-2">
+          <ProjectMark
+            name={project.name}
+            identity={project.identity}
+            className="size-6 shrink-0"
+          />
+          <div className="min-w-0">
+            <Link
+              href={`/projects/${project.id}`}
+              className="text-fg hover:text-info block truncate text-sm font-semibold hover:underline"
+            >
+              {project.name}
+            </Link>
+            <span className="text-fg-muted font-mono text-xs">
+              {project.key}
+            </span>
+          </div>
         </div>
         {isHealthException ? (
           <Badge tone={projectHealthTone(project.health as Project['health'])}>

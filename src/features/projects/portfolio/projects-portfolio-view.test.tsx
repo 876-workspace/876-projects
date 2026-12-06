@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReactNode } from 'react'
+import type { PortfolioProjectItem } from '@876/projects/project-reads'
 
 const mocks = vi.hoisted(() => ({
   push: vi.fn(),
@@ -112,4 +113,84 @@ describe('ProjectsPortfolioView search and filter navigation', () => {
     ).toHaveAttribute('href', '/projects?q=console&status=all')
     expect(screen.queryByLabelText('Overdue')).toBeNull()
   })
+})
+
+describe('project marks', () => {
+  it.each(['list', 'board'] as const)(
+    'shows image and initials marks in the %s layout',
+    (initialLayout) => {
+      const items = [
+        {
+          project: {
+            id: 'prj_logo',
+            key: 'LOGO',
+            name: 'Logo Project',
+            status: 'active',
+            health: 'on-track',
+            identity: {
+              icon: {
+                kind: 'image',
+                url: '/api/projects/logo',
+                alt: 'Logo Project',
+                fallback: { kind: 'initials' },
+              },
+            },
+          },
+        },
+        {
+          project: {
+            id: 'prj_plain',
+            key: 'PLAIN',
+            name: 'Plain Project',
+            status: 'active',
+            health: 'on-track',
+          },
+        },
+      ].map((item) => ({
+        ...item,
+        teams: [],
+        memberUserIds: [],
+        blockedIssueCount: 0,
+        lastUpdateAt: null,
+        progress: {
+          work: {
+            started: 0,
+            notStarted: 0,
+            completed: 0,
+            total: 0,
+            countRatio: null,
+          },
+          runs: { active: 0, failed: 0 },
+        },
+      })) as PortfolioProjectItem[]
+
+      render(
+        <ProjectsPortfolioView
+          items={items}
+          people={{}}
+          availableTeams={[]}
+          availableCustomers={[]}
+          savedViews={[]}
+          activeViewId="active"
+          appliedFilters={{ v: 1 }}
+          canEdit={false}
+          initialLayout={initialLayout}
+        />
+      )
+
+      expect(screen.getByAltText('Logo Project')).toHaveAttribute(
+        'src',
+        '/api/projects/logo'
+      )
+      expect(
+        screen.getByRole('img', { name: 'Plain Project' })
+      ).toHaveTextContent('PP')
+      expect(
+        screen.getByRole('link', { name: 'Logo Project' })
+      ).toHaveAttribute('href', '/projects/prj_logo')
+      expect(
+        screen.getByRole('link', { name: 'Plain Project' })
+      ).toHaveAttribute('href', '/projects/prj_plain')
+    }
+  )
 })
