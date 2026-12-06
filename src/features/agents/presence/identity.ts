@@ -108,7 +108,7 @@ export function resolvePresenceIdentity({
     ? firstMatch(HARNESS_PATTERNS, rawHarness)!
     : resolveHarnessKey(rawHarness)
   const harnessIconKey =
-    resolveBrandIcon(`harnesses/${harnessKey}`)?.iconKey ?? base.harness.iconKey
+    resolveBrandIcon(`harnesses/${harnessKey}`)?.iconKey ?? null
   const harnessName = !rawHarness
     ? UNKNOWN_HARNESS
     : (harnessLabels[harnessKey] ??
