@@ -29,7 +29,7 @@ export async function resolveLaunchWithSdk(
   input: {
     target?: LaunchTarget & { profile?: string }
     role?: string
-    policy?: { harnessOrder?: string[]; modelsByHarness?: Record<string, string>; routesByRole?: Record<string, ...> }
+    policy?: { harnessOrder?: string[]; modelsByHarness?: Record<string, string> }
     rules?: ModelPolicyRules
     briefSize?: BriefSize | null
     now?: number
@@ -37,7 +37,7 @@ export async function resolveLaunchWithSdk(
 ): Promise<ResolvedProfileResult>
 ```
 
-It reads `accounts.json` with `readAccountsConfig`, builds `localModels` the way `resolveProfileWithSdk` and `preflight.ts` `resolveHarnessModels` do, gets `catalog` bindings and `modelFamilies` the way `catalogFamilies` does, calls `resolveLaunchTarget`, and maps the result:
+It reads `accounts.json` with `readAccountsConfig`, builds `localModels` the way `resolveProfileWithSdk` and `preflight.ts` `resolveHarnessModels` do, gets `modelFamilies` the way `catalogFamilies` does (do not pass `catalog` bindings or `policy.routesByRole`; the SDK attribution response and routing policy schema have neither, and the resolver treats both as optional), calls `resolveLaunchTarget`, and maps the result:
 
 | Field of the result | Value |
 | --- | --- |
@@ -74,3 +74,8 @@ The `tsc` exit code, and each vitest command with its counts. `offline-launch.ts
 ## Deliverables
 
 Append a "Part 2" section to `plans/native-ai-catalog-delivery/reports/05-launch-targets.md` with Changes, Changed files, Verification and anything you left undone.
+
+
+## Correction after the first attempt
+
+The first worker stopped on two contract mismatches. Both are settled: pass no `catalog` bindings and no `routesByRole` (leave them undefined). Do not change SDK schemas. Implement the seam, the `delegations.ts` switch and the tests, and finish the whole Brief.
