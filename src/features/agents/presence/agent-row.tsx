@@ -224,6 +224,7 @@ export function AgentIdentity({
               }
               name={execution.modelName}
               iconKey={execution.modelIconKey}
+              showIcon={false}
               showEffort={false}
               size={14}
             />
@@ -331,6 +332,7 @@ export function AgentRow({
                   }
                   name={execution.modelName}
                   iconKey={execution.modelIconKey}
+                  showIcon={false}
                   showEffort={false}
                   size={14}
                   className="text-fg-muted"

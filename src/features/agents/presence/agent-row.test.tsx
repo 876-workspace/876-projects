@@ -1,4 +1,6 @@
 /** @vitest-environment jsdom */
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import '@testing-library/jest-dom/vitest'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -49,6 +51,14 @@ describe('HarnessMark', () => {
     expect(img).toHaveAttribute('src', '/harnesses/claude-code.svg')
     expect(img).toHaveAttribute('width', '14')
     expect(img).toHaveAttribute('height', '14')
+
+    const svg = readFileSync(
+      resolve(process.cwd(), 'src/ai/branding/assets/harnesses/claude-code.svg'),
+      'utf8'
+    )
+    expect(svg).toContain('viewBox="0 0 24 24"')
+    expect(svg).toContain('fill="#D97757"')
+    expect(svg).not.toContain('fill-rule="evenodd"')
   })
 
   it('renders distinct logos for Claude Code, Codex, Antigravity, opencode, Pi, and Hermes', () => {
@@ -98,9 +108,17 @@ describe('AgentIdentity', () => {
     )
     expect(group.getAttribute('aria-label')).toContain('Claude Code')
 
-    expect(screen.getByTestId('agent-model')).toHaveTextContent(
-      'Claude Sonnet 5.5'
+    const avatar = within(group).getByRole('img', {
+      name: 'Claude Sonnet 5.5 · Claude Code',
+    })
+    expect(avatar.querySelector('img')).toHaveAttribute(
+      'src',
+      '/harnesses/claude-code.svg'
     )
+
+    const model = screen.getByTestId('agent-model')
+    expect(model).toHaveTextContent('Claude Sonnet 5.5')
+    expect(model.querySelector('img')).toBeNull()
     const meta = screen.getByTestId('agent-meta')
     expect(meta).not.toHaveTextContent('Claude Code')
     expect(within(meta).getByTestId('agent-role')).toHaveTextContent(
@@ -135,6 +153,7 @@ describe('AgentRow', () => {
     const execution = makeExecution({
       harnessName: 'Codex',
       harnessIconKey: 'harnesses/codex-cli',
+      modelKey: 'gpt-6.2-sol',
       modelName: 'GPT 6.2 Sol',
       modelIconKey: 'providers/openai',
       reasoning: 'Medium',
@@ -147,6 +166,7 @@ describe('AgentRow', () => {
     const meta = screen.getByTestId('worker-meta')
     expect(meta).toHaveTextContent(/^GPT 6\.2 Sol · Medium$/)
     expect(meta).not.toHaveTextContent('Codex')
+    expect(meta.querySelector('[data-slot="model-name"] img')).toBeNull()
     const mark = within(meta).getByRole('img', { name: 'Codex' })
     expect(mark).toHaveAttribute('title', 'Codex')
     expect(mark.querySelector('img')).toHaveAttribute(

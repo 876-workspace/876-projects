@@ -75,4 +75,30 @@ describe('ModelName', () => {
       vi.unstubAllGlobals()
     }
   })
+
+  it('hides the brand icon in both linked and unknown-model branches when showIcon is false', () => {
+    const { container, rerender } = render(
+      <ModelName
+        modelKey="claude-sonnet-5-5"
+        name="Claude Sonnet 5.5"
+        iconKey="organizations/anthropic"
+        showIcon={false}
+      />
+    )
+    expect(container.querySelector('img')).toBeNull()
+    expect(
+      screen.getByRole('link', { name: /Claude Sonnet 5\.5/i })
+    ).toBeInTheDocument()
+
+    rerender(
+      <ModelName
+        modelKey={null}
+        rawModelIdentifier="claude-sonnet-5-5"
+        iconKey="providers/anthropic"
+        showIcon={false}
+      />
+    )
+    expect(container.querySelector('img')).toBeNull()
+    expect(screen.getByText('claude-sonnet-5-5')).toBeInTheDocument()
+  })
 })

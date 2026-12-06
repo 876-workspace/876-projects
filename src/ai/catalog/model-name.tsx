@@ -20,6 +20,7 @@ export type ModelNameProps = {
   name?: string | null
   iconKey?: string | null
   size?: 14 | 16 | 20
+  showIcon?: boolean
   showEffort?: boolean
   className?: string
 }
@@ -32,6 +33,7 @@ export function ModelName({
   name = null,
   iconKey = null,
   size = 16,
+  showIcon = true,
   showEffort = true,
   className,
 }: ModelNameProps) {
@@ -76,11 +78,13 @@ export function ModelName({
               />
             }
           >
-            <AiBrandIcon
-              iconKey={resolvedIconKey}
-              name={displayName}
-              size={size}
-            />
+            {showIcon ? (
+              <AiBrandIcon
+                iconKey={resolvedIconKey}
+                name={displayName}
+                size={size}
+              />
+            ) : null}
             <span className="min-w-0 truncate">{displayName}</span>
             {effortSuffix}
           </TooltipTrigger>
@@ -117,11 +121,13 @@ export function ModelName({
         href={href}
         className="focus-visible:outline-info inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
       >
-        <AiBrandIcon
-          iconKey={resolvedIconKey}
-          name={displayName}
-          size={size}
-        />
+        {showIcon ? (
+          <AiBrandIcon
+            iconKey={resolvedIconKey}
+            name={displayName}
+            size={size}
+          />
+        ) : null}
         <span className="min-w-0 truncate">{displayName}</span>
       </ModelHoverCard>
       {effortSuffix}
