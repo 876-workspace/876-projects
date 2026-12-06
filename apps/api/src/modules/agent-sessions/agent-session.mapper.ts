@@ -691,8 +691,8 @@ export function mapSession(
   // here even before the sweep records it; the live view never counts them.
   const state: AgentSession['state'] =
     row.sessionOutcome || isTerminalRunStatus(row.run.status ?? '')
-    ? 'ended'
-    : agentSessionState({ endedAt, startedAt, lastActivityAt, process }, now)
+      ? 'ended'
+      : agentSessionState({ endedAt, startedAt, lastActivityAt, process }, now)
   const runtimeSummary = buildRuntimeSummary(
     row,
     state,
@@ -724,6 +724,7 @@ export function mapSession(
     goalName: issue.goal?.name ?? null,
     title: titleCandidates(row, executions)[0]!,
     stage: (row.sessionStage ?? 'implementing') as AgentSessionStage,
+    executionStatus: row.status,
     state,
     progressStatus: progressStatus(row, now),
     outcome: row.sessionOutcome as AgentSessionOutcome | null,

@@ -11,6 +11,7 @@ import type { PresenceExecution } from './types'
 export const FACE_STATUSES = [
   'Queued',
   'Working',
+  'Inactive',
   'Waiting on you',
   'Stuck',
   'Done',
@@ -125,7 +126,8 @@ export function shortDuration(seconds: number): string {
   const minutes = Math.floor(total / 60)
   if (minutes < 60) return `${minutes}m`
   const hours = Math.floor(minutes / 60)
-  if (hours < 24) return minutes % 60 ? `${hours}h ${minutes % 60}m` : `${hours}h`
+  if (hours < 24)
+    return minutes % 60 ? `${hours}h ${minutes % 60}m` : `${hours}h`
   return hours % 24
     ? `${Math.floor(hours / 24)}d ${hours % 24}h`
     : `${Math.floor(hours / 24)}d`
@@ -133,7 +135,10 @@ export function shortDuration(seconds: number): string {
 
 /** The single time on a row: "running for 4m", "queued for 30s" or "ended 21m ago". */
 export function faceTime(
-  execution: Pick<PresenceExecution, 'startedAt' | 'finishedAt' | 'lastActivityAt'>,
+  execution: Pick<
+    PresenceExecution,
+    'startedAt' | 'finishedAt' | 'lastActivityAt'
+  >,
   status: FaceStatus,
   now: number
 ): string {
@@ -154,7 +159,8 @@ export function faceStatusText(
 ): string {
   if (!reason || (status !== 'Stopped' && status !== 'Waiting on you'))
     return status
-  const reset = reason === 'out of quota' && resetsAt ? ` (resets ${resetsAt})` : ''
+  const reset =
+    reason === 'out of quota' && resetsAt ? ` (resets ${resetsAt})` : ''
   return `${status}: ${reason}${reset}`
 }
 
@@ -171,7 +177,7 @@ const NAME_MAX = 60
 export function shortName(title: string): string {
   const original = title.replace(/\s+/g, ' ').trim()
   let name = original
-  for (let previous = ''; previous !== name; ) {
+  for (let previous = ''; previous !== name;) {
     previous = name
     name = name
       .replace(PHASE_PREFIX, '')
@@ -181,16 +187,16 @@ export function shortName(title: string): string {
   }
   if (!name) return original
   const stripped = !original.startsWith(name)
-  name = name.split(/(?<=[a-z0-9)])[.!?]\s+(?=[A-Z])/)[0]!.replace(/[.\s]+$/, '')
+  name = name
+    .split(/(?<=[a-z0-9)])[.!?]\s+(?=[A-Z])/)[0]!
+    .replace(/[.\s]+$/, '')
   if (name.length > NAME_MAX) {
     const cut = name.slice(0, NAME_MAX + 1)
     const space = cut.lastIndexOf(' ')
     name = `${(space > NAME_MAX * 0.6 ? cut.slice(0, space) : cut.slice(0, NAME_MAX)).replace(/[\s,;:.\-–—]+$/, '')}…`
   }
   // Sentence-case only a name whose prefix was stripped.
-  return stripped
-    ? name.charAt(0).toUpperCase() + name.slice(1)
-    : name
+  return stripped ? name.charAt(0).toUpperCase() + name.slice(1) : name
 }
 
 /** Model · harness · effort, on one line. */

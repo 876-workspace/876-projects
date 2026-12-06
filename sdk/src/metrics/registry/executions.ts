@@ -10,7 +10,7 @@ export const executionsRunning = defineMetric({
   category: 'executions',
   key: 'executions-running',
   name: 'Running agent sessions',
-  description: 'How many agent sessions are queued or working right now.',
+  description: 'How many agent sessions are live right now.',
   scopes: [...SCOPES],
   unit: 'count',
   temporal: 'snapshot',
@@ -23,7 +23,7 @@ export const executionsRunning = defineMetric({
   direction: 'neutral',
   permission: 'delivery.view',
   requires: REQUIRES,
-  inclusion: `Executions with status queued or running. ${USER_SCOPE}`,
+  inclusion: `Running Executions with a live session. ${USER_SCOPE}`,
 })
 
 export const executionsFailed = defineMetric({

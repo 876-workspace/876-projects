@@ -271,6 +271,9 @@ describe('rowStatus', () => {
     })
     const stale = { ...live, activity: { ...live.activity!, at: NOW - 400 } }
     expect(rowStatus(stale, NOW).stale).toBe(true)
+    expect(
+      rowStatus({ ...live, live: false, state: 'inactive' }, NOW)
+    ).toMatchObject({ kind: 'attention', label: 'Inactive' })
   })
 })
 

@@ -7,6 +7,11 @@ const mocks = vi.hoisted(() => ({
   countOpenGoals: vi.fn(),
   getProjectProgress: vi.fn(),
   calculateExecutionFlow: vi.fn(),
+  countActiveAgentSessions: vi.fn(),
+}))
+
+vi.mock('../agent-sessions/agent-session.service.js', () => ({
+  countActiveAgentSessions: mocks.countActiveAgentSessions,
 }))
 
 vi.mock('./statistics.repository.js', () => ({
@@ -52,6 +57,7 @@ const result = { value: 4, series: null, breakdown: null }
 beforeEach(() => {
   vi.clearAllMocks()
   for (const mock of Object.values(mocks)) mock.mockResolvedValue(result)
+  mocks.countActiveAgentSessions.mockResolvedValue(4)
 })
 
 describe('metric runners', () => {
@@ -82,13 +88,24 @@ describe('metric runners', () => {
     expect(mocks.countIssues).toHaveBeenCalledWith(given, predicate)
   })
 
-  it.each([
-    ['executions-running', 'running'],
-    ['executions-failed', 'failed'],
-  ])('%s counts Executions with the %s rule', async (key, predicate) => {
+  it('counts failed executions', async () => {
     const given = input()
-    await metricRunners[key]!(given)
-    expect(mocks.countExecutions).toHaveBeenCalledWith(given, predicate)
+    await metricRunners['executions-failed']!(given)
+    expect(mocks.countExecutions).toHaveBeenCalledWith(given)
+  })
+
+  it('counts live agent sessions in the requested scope', async () => {
+    expect(
+      await metricRunners['executions-running']!(
+        input({ type: 'project', id: 'p' })
+      )
+    ).toEqual(result)
+    expect(mocks.countActiveAgentSessions).toHaveBeenCalledWith({
+      tenantId: 'ten_1',
+      projectIds: ['p'],
+      createdByUserId: undefined,
+      now: 1_700_000_000,
+    })
   })
 
   it.each([

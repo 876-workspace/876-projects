@@ -1,5 +1,6 @@
 import {
   agentSessionState,
+  isActiveAgentSession,
   type AgentSession,
   type Machine,
 } from '@876/projects/contracts'
@@ -61,8 +62,13 @@ export function groupSessionsByUser(
       userId,
       isMe,
       label: isMe ? 'Me' : (named ?? 'Teammate'),
-      running: states.filter((state) => state === 'active' || state === 'idle')
-        .length,
+      running: list.reduce(function count(total, session): number {
+        return (
+          total +
+          Number(isActiveAgentSession(session, now * 1000)) +
+          (session.children ?? []).reduce(count, 0)
+        )
+      }, 0),
       stalled: states.filter((state) => state === 'stalled').length,
       projects: [...byProject.entries()]
         .sort(([a], [b]) => a.localeCompare(b))

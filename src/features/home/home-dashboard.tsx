@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { ProjectMark } from '@/features/projects/project-mark'
 import { useCallback } from 'react'
 import type {
@@ -84,7 +85,7 @@ function HomeHeadline({ metrics }: { metrics: HomeHeadlineMetrics }) {
   const blockedCount = metricCount(blocked) ?? 0n
   const overdueCount = metricCount(overdue) ?? 0n
   const running = metricCount(
-    headlineMetric(organization, 'workers-confirmed-running')
+    headlineMetric(organization, 'executions-running')
   )
   const queued = metricCount(headlineMetric(organization, 'executions-queued'))
   const failed = metricCount(
@@ -463,6 +464,7 @@ export function HomeDashboard({
   projects,
   recentWork,
 }: HomeDashboardProps) {
+  const router = useRouter()
   const fetchSnapshot = useCallback(
     async ({
       signal,
@@ -475,6 +477,7 @@ export function HomeDashboard({
         return { kind: 'auth', status: response.status }
       if (!response.ok) return { kind: 'error', status: response.status }
       const body = await response.json()
+      router.refresh()
       return {
         kind: 'ok',
         data: body.data.sessions,
@@ -482,7 +485,7 @@ export function HomeDashboard({
         serverNow: Math.floor(Date.now() / 1000),
       }
     },
-    []
+    [router]
   )
   const agents = useLiveSnapshot(
     initialSessions,

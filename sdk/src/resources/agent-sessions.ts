@@ -295,6 +295,7 @@ const sessionSchema: z.ZodType<AgentSession> = z.lazy(() =>
       goalName: z.string().nullable().optional(),
       title: z.string().default(''),
       stage: openEnum<AgentSessionStage>(),
+      executionStatus: z.string(),
       stageHistory: tolerantOptional(z.array(stageHistoryEntrySchema)),
       milestones: tolerantOptional(z.array(tolerantMilestoneSchema)),
       attempts: tolerantOptional(z.array(tolerantAttemptSchema)),

@@ -16,10 +16,12 @@ const mocks = vi.hoisted(() => ({
   listFollowers: vi.fn(),
   memberLabels: vi.fn(),
   nextIssues: vi.fn(),
+  metrics: vi.fn(),
 }))
 
 vi.mock('@/lib/clients/projects', () => ({
   projects: {
+    metrics: { query: mocks.metrics },
     projects: {
       overview: mocks.overview,
       progress: { history: mocks.history },
@@ -175,6 +177,7 @@ describe('ProjectDetailData', () => {
       data: { data: [], cycles: [] },
       error: null,
     })
+    mocks.metrics.mockResolvedValue({ data: { data: [] }, error: null })
   })
 
   it('renders the overview dashboard from the overview payload', async () => {
@@ -188,6 +191,13 @@ describe('ProjectDetailData', () => {
     })
     expect(markup).toContain('Attachments')
     expect(markup).toContain('Project tabs')
+    expect(mocks.metrics).toHaveBeenCalledWith(
+      'org_1',
+      expect.objectContaining({
+        scope: { type: 'project', id: 'project_1' },
+        metrics: expect.arrayContaining([{ key: 'executions-running' }]),
+      })
+    )
   })
 
   it('lists only Issues with a live session or a genuine in-progress status as active work', async () => {

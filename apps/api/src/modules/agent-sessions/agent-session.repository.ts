@@ -169,6 +169,25 @@ export const retrieve = (
 /** Most rows one listing loads, so memory never grows with the tenant's history. */
 export const SESSION_LIST_LIMIT = 2000
 
+export const listOpenForMetrics = (
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  projectIds?: readonly string[],
+  createdByUserId?: string
+) =>
+  tx.execution.findMany({
+    where: {
+      tenantId,
+      status: 'running',
+      ...sessionExecution,
+      run: {
+        ...(projectIds ? { projectId: { in: [...projectIds] } } : {}),
+        ...(createdByUserId ? { createdByUserId } : {}),
+      },
+    },
+    include: sessionInclude,
+  })
+
 /** The newest open execution registered under a harness native session ref. */
 export const findOpenByNativeRef = (
   tx: Prisma.TransactionClient,
@@ -204,24 +223,23 @@ export const list = (
       tenantId,
       AND: [
         sessionExecution,
-        ...(projectIds ? [{ run: { projectId: { in: [...projectIds] } } }] : []),
+        ...(projectIds
+          ? [{ run: { projectId: { in: [...projectIds] } } }]
+          : []),
         ...(endedSince === undefined
           ? []
           : [
               {
-                OR: [
-                  { finishedAt: null },
-                  { finishedAt: { gte: endedSince } },
-                ],
+                OR: [{ finishedAt: null }, { finishedAt: { gte: endedSince } }],
               },
             ]),
       ],
     },
     include: sessionInclude,
     orderBy: [
-      ...(endedSince === undefined ? [] : [
-        { finishedAt: { sort: 'desc' as const, nulls: 'first' as const } },
-      ]),
+      ...(endedSince === undefined
+        ? []
+        : [{ finishedAt: { sort: 'desc' as const, nulls: 'first' as const } }]),
       { createdAt: 'desc' },
       { id: 'desc' },
     ],
@@ -493,7 +511,14 @@ export async function reconcile(
     sessionOutcome: null,
     status: { in: ['queued', 'running'] },
     ...(observedIds
-      ? { NOT: { AND: [observedIds, { runtimeBinding: { is: { runtimeStatus: 'lost' } } }] } }
+      ? {
+          NOT: {
+            AND: [
+              observedIds,
+              { runtimeBinding: { is: { runtimeStatus: 'lost' } } },
+            ],
+          },
+        }
       : {}),
     runtimeBinding: {
       is: {

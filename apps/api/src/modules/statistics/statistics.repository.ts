@@ -21,9 +21,6 @@ export const FAILED_EXECUTION_STATUSES = [
   'interrupted',
   'quota-exhausted',
 ] as const
-export const RUNNING_EXECUTION_STATUSES = ['queued', 'running'] as const
-
-export type ExecutionPredicate = 'running' | 'failed'
 export type ProjectPredicate = 'active' | 'at-risk'
 
 const LABELS: Record<string, string> = {
@@ -160,14 +157,8 @@ export function executionScope(scope: CalcInput['scope']): Prisma.Sql[] {
   }
 }
 
-export function executionMetricSql(
-  input: CalcInput,
-  predicate: ExecutionPredicate
-) {
-  const statuses =
-    predicate === 'running'
-      ? RUNNING_EXECUTION_STATUSES
-      : FAILED_EXECUTION_STATUSES
+export function executionMetricSql(input: CalcInput) {
+  const statuses = FAILED_EXECUTION_STATUSES
   const conditions = [
     Prisma.sql`e.tenant_id = ${input.tenantId}`,
     ...executionScope(input.scope),
@@ -180,12 +171,10 @@ export function executionMetricSql(
     ...filterConditions(input, EXECUTION_DIMENSIONS),
   ]
   const finished = Prisma.raw('e.finished_at')
-  if (predicate === 'failed') {
-    if (!input.window) throw new Error('A flow metric needs a window.')
-    conditions.push(
-      Prisma.sql`${finished} >= ${input.window.from}::bigint AND ${finished} < ${input.window.to}::bigint`
-    )
-  }
+  if (!input.window) throw new Error('A flow metric needs a window.')
+  conditions.push(
+    Prisma.sql`${finished} >= ${input.window.from}::bigint AND ${finished} < ${input.window.to}::bigint`
+  )
   const from = Prisma.sql`
     FROM projects_executions e
     JOIN projects_runs r ON r.id = e.run_id AND r.tenant_id = e.tenant_id
@@ -203,11 +192,8 @@ export function executionMetricSql(
   }
 }
 
-export async function countExecutions(
-  input: CalcInput,
-  predicate: ExecutionPredicate
-): Promise<CalcResult> {
-  const sql = executionMetricSql(input, predicate)
+export async function countExecutions(input: CalcInput): Promise<CalcResult> {
+  const sql = executionMetricSql(input)
   const [counted, breakdown] = await Promise.all([
     input.spine && input.spine.length > 0
       ? prisma.$queryRaw<{ idx: number; n: number }[]>(sql.series(input.spine))

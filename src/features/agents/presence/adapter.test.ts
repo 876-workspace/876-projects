@@ -18,6 +18,7 @@ function session(over: Partial<AgentSession> = {}): AgentSession {
     goalId: null,
     title: RUN,
     stage: 'implementing',
+    executionStatus: 'running',
     state: 'active',
     outcome: null,
     summary: null,

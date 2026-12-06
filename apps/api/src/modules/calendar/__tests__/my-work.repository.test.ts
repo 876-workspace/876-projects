@@ -148,88 +148,85 @@ describe('created Issues', () => {
 })
 
 describe('agent work', () => {
-  it('uses queued and running Executions on my Runs, falling back to the Run Issue', async () => {
-    prisma.execution.findMany.mockResolvedValue([
+  it('lists every live worker issue under one orchestrator and falls back to the Run issue', async () => {
+    const executions = [
       {
-        id: 'agex_a',
+        id: 'a',
         status: 'running',
-        startedAt: 10n,
-        assignedIssueId: 'iss_assigned',
-        run: { issueId: 'iss_run' },
+        startedAt: 1n,
+        assignedIssueId: 'iss_1',
+        run: { issueId: 'iss_root' },
       },
       {
-        id: 'agex_b',
-        status: 'queued',
-        startedAt: null,
-        assignedIssueId: null,
-        run: { issueId: 'iss_run' },
+        id: 'b',
+        status: 'running',
+        startedAt: 2n,
+        assignedIssueId: 'iss_2',
+        run: { issueId: 'iss_root' },
       },
-    ])
+      {
+        id: 'c',
+        status: 'running',
+        startedAt: 3n,
+        assignedIssueId: null,
+        run: { issueId: 'iss_root' },
+      },
+    ]
     prisma.issue.findMany.mockImplementationOnce(async () => [
-      match('iss_assigned', 'none', 1),
-      match('iss_run', 'none', 1),
+      match('iss_1', 'none', 1),
+      match('iss_2', 'none', 1),
+      match('iss_root', 'none', 1),
     ])
-
     const result = await repository.listAgentWorkMyWorkIssues(
       'ten_1',
-      'usr_1',
       OPEN,
-      everyone
+      everyone,
+      executions as never
     )
-
-    expect(prisma.execution.findMany.mock.calls[0]![0].where).toEqual({
-      tenantId: 'ten_1',
-      status: { in: ['queued', 'running'] },
-      run: { createdByUserId: 'usr_1' },
-    })
-    expect(prisma.issue.findMany.mock.calls[0]![0].where.AND).toEqual([
-      { id: { in: ['iss_assigned', 'iss_run'] } },
-    ])
+    expect(result.totalCount).toBe(3)
     expect(
       Object.fromEntries(result.rows.map((row) => [row.id, row.execution.id]))
-    ).toEqual({ iss_assigned: 'agex_a', iss_run: 'agex_b' })
+    ).toEqual({ iss_1: 'a', iss_2: 'b', iss_root: 'c' })
   })
 
-  it('shows the running Execution when an Issue also has a queued one', async () => {
-    prisma.execution.findMany.mockResolvedValue([
+  it('reads no Issues when none of my Executions is live', async () => {
+    const result = await repository.listAgentWorkMyWorkIssues(
+      'ten_1',
+      OPEN,
+      everyone,
+      []
+    )
+    expect(result).toEqual({ rows: [], totalCount: 0 })
+    expect(prisma.issue.findMany).not.toHaveBeenCalled()
+  })
+
+  it('uses the latest live execution when multiple agents share an Issue', async () => {
+    const executions = [
       {
-        id: 'agex_queued',
-        status: 'queued',
-        startedAt: null,
-        assignedIssueId: 'iss_1',
-        run: { issueId: 'iss_1' },
-      },
-      {
-        id: 'agex_running',
+        id: 'older',
         status: 'running',
-        startedAt: 5n,
+        startedAt: 1n,
         assignedIssueId: 'iss_1',
         run: { issueId: 'iss_1' },
       },
-    ])
+      {
+        id: 'newer',
+        status: 'running',
+        startedAt: 2n,
+        assignedIssueId: 'iss_1',
+        run: { issueId: 'iss_1' },
+      },
+    ]
     prisma.issue.findMany.mockImplementationOnce(async () => [
       match('iss_1', 'none', 1),
     ])
-
     const result = await repository.listAgentWorkMyWorkIssues(
       'ten_1',
-      'usr_1',
       OPEN,
-      everyone
+      everyone,
+      executions as never
     )
-
-    expect(result.rows.map((row) => row.execution.id)).toEqual(['agex_running'])
-  })
-
-  it('reads no Issues when none of my Executions is active', async () => {
-    const result = await repository.listAgentWorkMyWorkIssues(
-      'ten_1',
-      'usr_1',
-      OPEN,
-      everyone
-    )
-
-    expect(result).toEqual({ rows: [], totalCount: 0 })
-    expect(prisma.issue.findMany).not.toHaveBeenCalled()
+    expect(result.totalCount).toBe(1)
+    expect(result.rows.map((row) => row.execution.id)).toEqual(['newer'])
   })
 })

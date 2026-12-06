@@ -1,5 +1,6 @@
 import { prisma } from '../../db/index.js'
 import type { ProjectEventLinkRow } from './calendar.serializers.js'
+import type { SessionRow } from '../agent-sessions/agent-session.mapper.js'
 
 export type CreateEventLinkParams = {
   eventId: string
@@ -308,37 +309,18 @@ export async function listCreatedMyWorkIssues(
   )
 }
 
-const AGENT_WORK_STATUS_RANK: Record<string, number> = {
-  running: 0,
-  queued: 1,
-}
-
 /**
- * Open Issues with a queued or running Execution on a Run the user created.
+ * Open Issues with a live Execution on a Run the user created.
  * The Issue is the Execution's assigned Issue, or the Run's Issue when the
  * Execution has none.
  */
 export async function listAgentWorkMyWorkIssues(
   tenantId: string,
-  userId: string,
   openStateIds: readonly string[],
-  access: MyWorkAccess
+  access: MyWorkAccess,
+  executions: readonly SessionRow[]
 ): Promise<MyWorkSectionRows<MyWorkAgentIssueRow>> {
-  const executions = await prisma.execution.findMany({
-    where: {
-      tenantId,
-      status: { in: ['queued', 'running'] },
-      run: { createdByUserId: userId },
-    },
-    select: {
-      id: true,
-      status: true,
-      startedAt: true,
-      assignedIssueId: true,
-      run: { select: { issueId: true } },
-    },
-  })
-  // One current Execution per Issue: running before queued, then the latest.
+  // One current Execution per Issue: the latest live execution.
   const executionByIssue = new Map<
     string,
     { id: string; status: string; startedAt: bigint | number | null }
@@ -348,11 +330,7 @@ export async function listAgentWorkMyWorkIssues(
     const current = executionByIssue.get(issueId)
     const better =
       !current ||
-      (AGENT_WORK_STATUS_RANK[execution.status] ?? 2) <
-        (AGENT_WORK_STATUS_RANK[current.status] ?? 2) ||
-      ((AGENT_WORK_STATUS_RANK[execution.status] ?? 2) ===
-        (AGENT_WORK_STATUS_RANK[current.status] ?? 2) &&
-        Number(execution.startedAt ?? 0) > Number(current.startedAt ?? 0))
+      Number(execution.startedAt ?? 0) > Number(current.startedAt ?? 0)
     if (better)
       executionByIssue.set(issueId, {
         id: execution.id,

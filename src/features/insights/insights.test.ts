@@ -44,7 +44,10 @@ const options: ScopeOptions = {
   team: [],
 }
 
-const tile = (id: string, over: Partial<DashboardTile> = {}): DashboardTile => ({
+const tile = (
+  id: string,
+  over: Partial<DashboardTile> = {}
+): DashboardTile => ({
   id,
   insightKey: 'open-issues',
   scope: { type: 'organization' },
@@ -53,6 +56,11 @@ const tile = (id: string, over: Partial<DashboardTile> = {}): DashboardTile => (
 })
 
 describe('insight catalog', () => {
+  it('uses the live agent metric for the running agents insight', () => {
+    expect(insightDefinition('running-agents')!.requests({})).toEqual([
+      { key: 'executions-running' },
+    ])
+  })
   it('defines every required insight completely', () => {
     for (const key of REQUIRED) {
       const definition = insightDefinition(key)
@@ -103,13 +111,20 @@ describe('edit operations', () => {
   it('adds a tile with the insight defaults', () => {
     const next = addTile([], spec, options, 'n')
     expect(next).toEqual([
-      { id: 'n', insightKey: 'open-issues', scope: { type: 'user' }, size: 'compact' },
+      {
+        id: 'n',
+        insightKey: 'open-issues',
+        scope: { type: 'user' },
+        size: 'compact',
+      },
     ])
   })
 
   it('does not add when no scope can be chosen', () => {
     const projectOnly = insightDefinition('project-progress')!
-    expect(addTile([], projectOnly, { ...options, project: [] }, 'n')).toEqual([])
+    expect(addTile([], projectOnly, { ...options, project: [] }, 'n')).toEqual(
+      []
+    )
   })
 
   it('moves, resizes, rescopes, sets period and removes', () => {
@@ -117,7 +132,9 @@ describe('edit operations', () => {
     expect(moveTile(base, 'a', 1).map((t) => t.id)).toEqual(['b', 'a'])
     expect(moveTile(base, 'a', -1).map((t) => t.id)).toEqual(['a', 'b'])
     expect(resizeTile(base, 'a', 'wide')[0]!.size).toBe('wide')
-    expect(setTileScope(base, 'a', { type: 'user' })[0]!.scope).toEqual({ type: 'user' })
+    expect(setTileScope(base, 'a', { type: 'user' })[0]!.scope).toEqual({
+      type: 'user',
+    })
     expect(setTilePeriod(base, 'b', 'this-month')[1]!.period).toBe('this-month')
     expect(removeTile(base, 'a').map((t) => t.id)).toEqual(['b'])
   })

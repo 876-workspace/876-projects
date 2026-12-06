@@ -8,6 +8,7 @@ import type {
 } from '@876/projects/contracts'
 import {
   AGENT_SESSION_STAGES,
+  isActiveAgentSession,
   normalizeExecutionRole,
   sanitizeActivityText,
   unfinishedChildren,
@@ -56,6 +57,7 @@ import * as repository from './agent-session.repository.js'
 import {
   sessionInclude,
   sessionTree,
+  mapSession,
   type RuntimeEventInput,
   type RuntimeInputs,
   type RuntimeItemInput,
@@ -505,7 +507,8 @@ async function telemetryLostExecutions(
 async function loadRuntimeInputs(
   tx: Prisma.TransactionClient,
   tenantId: string,
-  executionIds: string[]
+  executionIds: string[],
+  includeDetails = true
 ): Promise<ReadonlyMap<string, RuntimeInputs>> {
   const byExecution = new Map<
     string,
@@ -534,35 +537,43 @@ async function loadRuntimeInputs(
       quotaExhaustedAt: true,
     },
   })
-  const items = await tx.executionItem.findMany({
-    where: { tenantId, executionId: { in: executionIds } },
-    select: {
-      id: true,
-      executionId: true,
-      kind: true,
-      title: true,
-      status: true,
-      startedAt: true,
-      endedAt: true,
-      safeAttributesJson: true,
-      modelCall: {
-        select: { tokensIn: true, tokensOut: true, tokensCached: true },
-      },
-    },
-    orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
-  })
-  const runtimeEvents = await tx.runtimeEvent.findMany({
-    where: { tenantId, executionId: { in: executionIds } },
-    select: {
-      executionId: true,
-      kind: true,
-      occurredAt: true,
-      receivedAt: true,
-      source: true,
-      safeAttributesJson: true,
-    },
-    orderBy: [{ occurredAt: 'desc' }, { receivedAt: 'desc' }, { id: 'desc' }],
-  })
+  const items = includeDetails
+    ? await tx.executionItem.findMany({
+        where: { tenantId, executionId: { in: executionIds } },
+        select: {
+          id: true,
+          executionId: true,
+          kind: true,
+          title: true,
+          status: true,
+          startedAt: true,
+          endedAt: true,
+          safeAttributesJson: true,
+          modelCall: {
+            select: { tokensIn: true, tokensOut: true, tokensCached: true },
+          },
+        },
+        orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
+      })
+    : []
+  const runtimeEvents = includeDetails
+    ? await tx.runtimeEvent.findMany({
+        where: { tenantId, executionId: { in: executionIds } },
+        select: {
+          executionId: true,
+          kind: true,
+          occurredAt: true,
+          receivedAt: true,
+          source: true,
+          safeAttributesJson: true,
+        },
+        orderBy: [
+          { occurredAt: 'desc' },
+          { receivedAt: 'desc' },
+          { id: 'desc' },
+        ],
+      })
+    : []
 
   const ensure = (executionId: string) => {
     const existing = byExecution.get(executionId)
@@ -588,6 +599,48 @@ async function loadRuntimeInputs(
     ensure(event.executionId).events.push(event)
   }
   return byExecution
+}
+
+export async function listActiveAgentSessions(input: {
+  tenantId: string
+  projectIds?: readonly string[]
+  createdByUserId?: string
+  now: number
+}) {
+  return repository.transaction(async (tx) => {
+    const rows = await repository.listOpenForMetrics(
+      tx,
+      input.tenantId,
+      input.projectIds,
+      input.createdByUserId
+    )
+    const runtime = await loadRuntimeInputs(
+      tx,
+      input.tenantId,
+      rows.map((row) => row.id),
+      false
+    )
+    return rows.filter((row) =>
+      isActiveAgentSession(
+        mapSession(
+          row,
+          row.id,
+          input.now * 1000,
+          null,
+          [],
+          null,
+          runtime.get(row.id) ?? null
+        ),
+        input.now * 1000
+      )
+    )
+  })
+}
+
+export async function countActiveAgentSessions(
+  input: Parameters<typeof listActiveAgentSessions>[0]
+): Promise<number> {
+  return (await listActiveAgentSessions(input)).length
 }
 
 async function treeWithReports(
@@ -2564,8 +2617,11 @@ export async function list(
       (query.state === 'all' ||
         (query.state === 'ended'
           ? session.state === 'ended'
-          : session.state === 'active' ||
-            (session.state === 'idle' && !idleExpired(session))))
+          : isActiveAgentSession(session) ||
+            (session.children ?? []).some((child) => matchesLiveTree(child))))
+    const matchesLiveTree = (session: AgentSession): boolean =>
+      isActiveAgentSession(session) ||
+      (session.children ?? []).some(matchesLiveTree)
     const limit = Math.min(query.limit ?? 50, 200)
     const scopedRoots = roots.filter(
       (root) => !query.rootId || root.id === query.rootId
