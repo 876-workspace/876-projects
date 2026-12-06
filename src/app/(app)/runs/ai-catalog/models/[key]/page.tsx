@@ -64,7 +64,7 @@ async function ModelDetailData({
             facts={[
               { label: 'Canonical key', value: model.key },
               { label: 'Provider', value: model.providerKey },
-              { label: 'Family', value: model.family ?? null },
+              { label: 'Family', value: model.familyKey ?? null },
               {
                 label: 'Developer organization',
                 value: model.developerOrgKey ?? 'Unknown',

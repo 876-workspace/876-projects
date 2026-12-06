@@ -110,6 +110,7 @@ export async function listHarnesses(): Promise<AiHarnessRow[]> {
 
 export async function listModels(): Promise<AiModelRow[]> {
   const rows = await db().aiModel.findMany({
+    include: { familyRecord: { select: { name: true } } },
     orderBy: [{ key: 'asc' }, { id: 'asc' }],
   })
   return rows as AiModelRow[]
@@ -141,7 +142,10 @@ export async function findHarness(key: string) {
 }
 
 export async function findModel(key: string): Promise<AiModelRow | null> {
-  const row = await db().aiModel.findFirst({ where: { key } })
+  const row = await db().aiModel.findFirst({
+    where: { key },
+    include: { familyRecord: { select: { name: true } } },
+  })
   return row as AiModelRow | null
 }
 
@@ -217,13 +221,19 @@ export async function listProvidersFiltered(filters: CatalogListFilters = {}) {
 
 export async function listModelsFiltered(filters: CatalogListFilters = {}) {
   return db().aiModel.findMany({
+    include: { familyRecord: { select: { name: true } } },
     where: {
       ...(filters.q
         ? {
             OR: [
               { key: { contains: filters.q, mode: 'insensitive' as const } },
               { name: { contains: filters.q, mode: 'insensitive' as const } },
-              { family: { contains: filters.q, mode: 'insensitive' as const } },
+              {
+                familyKey: {
+                  contains: filters.q,
+                  mode: 'insensitive' as const,
+                },
+              },
             ],
           }
         : {}),
@@ -231,7 +241,18 @@ export async function listModelsFiltered(filters: CatalogListFilters = {}) {
       ...(filters.organizationKey
         ? { developerOrgKey: filters.organizationKey }
         : {}),
-      ...(filters.family ? { family: filters.family } : {}),
+      ...(filters.family
+        ? {
+            AND: [
+              {
+                OR: [
+                  { familyKey: filters.family },
+                  { familyRecord: { parentKey: filters.family } },
+                ],
+              },
+            ],
+          }
+        : {}),
       ...(filters.lifecycle ? { lifecycle: filters.lifecycle } : {}),
       ...(filters.supportsReasoning !== undefined
         ? filters.supportsReasoning
@@ -520,6 +541,22 @@ export async function findModelRow(key: string) {
   return db().aiModel.findFirst({ where: { key } })
 }
 
+export async function upsertModelFamilyByKey(data: {
+  id: string
+  key: string
+  name: string
+  developerOrgKey: string | null
+  sourceKey: string | null
+  createdAt: bigint
+  updatedAt: bigint
+}) {
+  return db().aiModelFamily.upsert({
+    where: { key: data.key },
+    create: data,
+    update: {},
+  })
+}
+
 export async function upsertModelByKey(data: {
   id: string
   key: string
@@ -527,7 +564,7 @@ export async function upsertModelByKey(data: {
   providerKey: string
   iconKey: string | null
   aliases: string[]
-  family: string | null
+  familyKey: string | null
   upstreamModelId: string | null
   developerOrgKey: string | null
   lifecycle: string

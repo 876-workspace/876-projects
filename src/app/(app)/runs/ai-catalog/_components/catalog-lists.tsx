@@ -137,7 +137,7 @@ export async function CatalogModelsData({ orgId, query, search }: ListProps) {
             key={model.id}
             href={`/runs/ai-catalog/models/${encodeURIComponent(model.key)}`}
             name={model.name}
-            detail={model.family ?? model.providerKey}
+            detail={model.familyKey ?? model.providerKey}
             badge={model.lifecycle ?? null}
           />
         ))}

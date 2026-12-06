@@ -315,6 +315,7 @@ export const aiHarnessModelSchema = z.strictObject({
   displayName: z.string().nullable(),
   status: aiHarnessStatusSchema,
   optionDescriptors: z.array(aiRuntimeOptionDescriptorSchema).max(50),
+  impliedOptions: z.record(z.string(), z.string()).default({}),
   sourceKey: z.string().nullable(),
   firstSeenAt: z.number().nullable(),
   lastSeenAt: z.number().nullable(),

@@ -4799,6 +4799,15 @@ export type AiProvider = z.infer<typeof aiProviderSchema>
 export const aiProviderListSchema = createListSchema(aiProviderSchema)
 export type AiProviderList = z.infer<typeof aiProviderListSchema>
 
+export const aiModelFamilySchema = z.object({
+  key: z.string(),
+  name: z.string(),
+  developerOrgKey: z.string().nullable(),
+  parentKey: z.string().nullable(),
+  sourceKey: z.string().nullable(),
+})
+export type AiModelFamily = z.infer<typeof aiModelFamilySchema>
+
 export const aiModelSchema = z.object({
   object: z.literal('projects.ai-model'),
   id: z.string(),
@@ -4807,7 +4816,12 @@ export const aiModelSchema = z.object({
   providerKey: z.string(),
   iconKey: z.string().nullable(),
   aliases: z.array(z.string()),
-  family: z.string().nullable().optional(),
+  familyKey: z.string().nullable().optional(),
+  familyName: z.string().nullable().optional(),
+  description: z.string().nullable().optional(),
+  knowledgeCutoff: z.string().nullable().optional(),
+  openWeights: z.boolean().nullable().optional(),
+  lastUpdatedAt: z.number().nullable().optional(),
   upstreamModelId: z.string().nullable().optional(),
   developerOrgKey: z.string().nullable().optional(),
   firstSeenAt: z.number().nullable().optional(),

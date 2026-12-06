@@ -164,6 +164,7 @@ export const ENTITY_PREFIXES = {
   executionNotice: 'exntc_',
   aiProvider: 'aipvd_',
   aiModel: 'aimod_',
+  aiModelFamily: 'aifam_',
   aiHarness: 'aihar_',
   aiRoute: 'airte_',
   aiHarnessRoute: 'aiharr_',

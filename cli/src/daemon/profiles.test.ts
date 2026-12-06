@@ -428,7 +428,7 @@ describe('profiles configuration and resolution', () => {
     it('preserves configured role order through SDK resolution', async () => {
       await writeProfilesConfig(env, baseConfig)
       const resolveCatalog = vi.fn().mockResolvedValue({
-        data: { model: { family: 'gemini-3.8-flash' } },
+        data: { model: { familyKey: 'gemini-3.8-flash' } },
       })
       const mockClient = {
         delivery: {
@@ -458,7 +458,7 @@ describe('profiles configuration and resolution', () => {
         async (_org: string, input: { modelKey?: string | null }) => ({
           data: {
             model: {
-              family:
+              familyKey:
                 input.modelKey === 'gemini-3.8-flash-high'
                   ? 'gemini-3.8-flash'
                   : null,

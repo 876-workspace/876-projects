@@ -79,7 +79,8 @@ describe('filtered catalogue reads', () => {
         providerKey: 'openai',
         iconKey: null,
         aliases: [],
-        family: 'gpt-6',
+        familyKey: 'gpt-6',
+        familyRecord: { name: 'GPT 6' },
         lifecycle: 'legacy',
         createdAt: CREATED_AT,
         updatedAt: CREATED_AT,
@@ -96,6 +97,8 @@ describe('filtered catalogue reads', () => {
     expect(result.data?.items[0]).toMatchObject({
       object: 'projects.ai-model',
       key: 'gpt-6-sol',
+      familyKey: 'gpt-6',
+      familyName: 'GPT 6',
     })
   })
 

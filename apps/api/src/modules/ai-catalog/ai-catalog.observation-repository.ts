@@ -121,7 +121,7 @@ export async function reconcileObservation(input: {
         },
         data: {
           canonicalModelKey: model.key,
-          modelFamily: model.family,
+          modelFamily: model.familyKey,
           modelDeveloperOrgKey: model.developerOrgKey,
           modelProviderKey: model.providerKey,
         },

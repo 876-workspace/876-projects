@@ -43,7 +43,12 @@ export type AiModelRow = {
   providerKey: string
   iconKey: string | null
   aliases: string[]
-  family?: string | null
+  familyKey?: string | null
+  familyRecord?: { name: string } | null
+  description?: string | null
+  knowledgeCutoff?: string | null
+  openWeights?: boolean | null
+  lastUpdatedAt?: DbTime | null
   upstreamModelId?: string | null
   developerOrgKey?: string | null
   lifecycle?: string | null
@@ -136,6 +141,7 @@ export type AiHarnessModelRow = {
   displayName: string | null
   status: string
   optionDescriptors: unknown
+  impliedOptions?: unknown
   sourceKey: string | null
   firstSeenAt: DbTime | null
   lastSeenAt: DbTime | null
@@ -177,6 +183,10 @@ export function serializeAiModel(row: AiModelRow): AiModel {
   return aiModelSchema.parse({
     ...row,
     object: 'projects.ai-model',
+    familyKey: row.familyKey ?? null,
+    familyName: row.familyRecord?.name ?? null,
+    lastUpdatedAt:
+      row.lastUpdatedAt == null ? null : fromDbUnixSeconds(row.lastUpdatedAt),
     firstSeenAt:
       row.firstSeenAt == null ? null : fromDbUnixSeconds(row.firstSeenAt),
     lastSeenAt:
@@ -251,6 +261,7 @@ export function serializeAiHarnessModel(
     displayName: row.displayName,
     status: row.status,
     optionDescriptors: row.optionDescriptors,
+    impliedOptions: row.impliedOptions ?? {},
     sourceKey: row.sourceKey,
     object: 'projects.ai-harness-model',
     firstSeenAt:

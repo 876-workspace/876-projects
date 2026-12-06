@@ -146,13 +146,13 @@ export async function resolveCatalogModel(input: {
 
 function toResolved(row: {
   key: string
-  family?: string | null
+  familyKey?: string | null
   developerOrgKey?: string | null
   providerKey?: string | null
 }): ResolvedCatalogModel {
   return {
     canonicalModelKey: row.key,
-    modelFamily: row.family ?? null,
+    modelFamily: row.familyKey ?? null,
     modelDeveloperOrgKey: row.developerOrgKey ?? null,
     nativeModelProviderKey: row.providerKey ?? null,
     observationId: null,

@@ -235,6 +235,19 @@ export async function syncBootstrapAiCatalog(options?: {
 
       for (const model of catalog.models) {
         const existing = await repository.findModelRow(model.key)
+        if (apply && model.family) {
+          await repository.upsertModelFamilyByKey({
+            id: generateId('aiModelFamily'),
+            key: model.family,
+            name: model.family
+              .replace(/-/g, ' ')
+              .replace(/\b\w/g, (letter) => letter.toUpperCase()),
+            developerOrgKey: model.developerOrganizationKey ?? null,
+            sourceKey: 'seed',
+            createdAt: now,
+            updatedAt: now,
+          })
+        }
 
         const base = {
           id: existing?.id ?? generateId('aiModel'),
@@ -243,7 +256,7 @@ export async function syncBootstrapAiCatalog(options?: {
           providerKey: model.providerKey,
           iconKey: model.iconKey ?? null,
           aliases: model.aliases.map((entry) => entry.alias),
-          family: model.family ?? null,
+          familyKey: model.family ?? null,
           upstreamModelId: null,
           developerOrgKey: model.developerOrganizationKey,
           lifecycle: model.lifecycle,

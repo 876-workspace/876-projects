@@ -11,6 +11,7 @@ const { repository } = vi.hoisted(() => ({
     upsertProviderByKey: vi.fn(),
     findModelRow: vi.fn(),
     upsertModelByKey: vi.fn(),
+    upsertModelFamilyByKey: vi.fn(),
     findHarness: vi.fn(),
     upsertHarnessByKey: vi.fn(),
     findRoute: vi.fn(),
@@ -116,7 +117,7 @@ describe('syncBootstrapAiCatalog', () => {
           key,
           providerKey: 'openai',
           sourceKey: 'anthropic',
-          family: null,
+          familyKey: null,
           developerOrgKey: null,
           capabilities: null,
           contextWindow: null,
@@ -135,7 +136,7 @@ describe('syncBootstrapAiCatalog', () => {
     expect(repository.upsertModelByKey).toHaveBeenCalledWith(
       expect.objectContaining({
         key: 'gpt-6-sol',
-        family: 'gpt-6',
+        familyKey: 'gpt-6',
         sourceKey: 'anthropic',
       })
     )

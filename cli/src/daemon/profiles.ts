@@ -653,7 +653,7 @@ type CatalogResolver = {
   resolve: (
     orgId: string,
     input: { harnessKey?: string | null; modelKey?: string | null }
-  ) => Promise<{ data: { model: { family?: string | null } | null } | null }>
+  ) => Promise<{ data: { model: { familyKey?: string | null } | null } | null }>
 }
 
 export async function resolveProfileWithSdk(
@@ -717,7 +717,7 @@ async function catalogFamilies(
     const resolved = await client.delivery.catalog.resolve(orgId, {
       modelKey: model,
     })
-    families[model] = resolved.data?.model?.family ?? null
+    families[model] = resolved.data?.model?.familyKey ?? null
   }
   return families
 }

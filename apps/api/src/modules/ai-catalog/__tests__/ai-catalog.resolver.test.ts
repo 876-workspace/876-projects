@@ -43,7 +43,7 @@ describe('resolveCatalogModel', () => {
     repository.findModelRow.mockResolvedValue({
       id: 'aimod_1',
       key: 'gpt-6-sol',
-      family: 'gpt-6',
+      familyKey: 'gpt-6',
       developerOrgKey: 'openai',
     })
     const result = await resolveCatalogModel({
@@ -58,7 +58,7 @@ describe('resolveCatalogModel', () => {
     repository.findAliasRecord.mockResolvedValue({ modelKey: 'gpt-6.1-sol' })
     repository.findModelRow.mockImplementation(async (key: string) =>
       key === 'gpt-6.1-sol'
-        ? { id: 'a', key, family: 'gpt-6', developerOrgKey: 'openai' }
+        ? { id: 'a', key, familyKey: 'gpt-6', developerOrgKey: 'openai' }
         : null
     )
     const result = await resolveCatalogModel({
@@ -106,7 +106,7 @@ describe('attributeExecutionRuntime', () => {
     repository.findModelRow.mockResolvedValue({
       id: 'a',
       key: 'claude-sonnet-5-5',
-      family: 'claude-sonnet',
+      familyKey: 'claude-sonnet',
       developerOrgKey: 'anthropic',
     })
     const result = await attributeExecutionRuntime('tnt_1', {
