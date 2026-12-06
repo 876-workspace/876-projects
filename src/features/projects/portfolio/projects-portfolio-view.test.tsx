@@ -162,7 +162,7 @@ describe('project marks', () => {
           },
           runs: { active: 0, failed: 0 },
         },
-      })) as PortfolioProjectItem[]
+      })) as unknown as PortfolioProjectItem[]
 
       render(
         <ProjectsPortfolioView
