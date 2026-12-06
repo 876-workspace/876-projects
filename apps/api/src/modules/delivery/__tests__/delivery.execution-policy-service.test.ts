@@ -10,7 +10,10 @@ const mocks = vi.hoisted(() => ({
   },
   policyRepository: { retrieveExecutionRules: vi.fn() },
   accountsRepository: { findAccountByRef: vi.fn() },
-  aiCatalog: { attributeExecutionRuntime: vi.fn() },
+  aiCatalog: {
+    attributeExecutionRuntime: vi.fn(),
+    findModelFamilyAncestors: vi.fn(),
+  },
   issues: { retrieve: vi.fn() },
   attribution: { getAttribution: vi.fn() },
   events: { emitDeliveryEvent: vi.fn() },
@@ -84,6 +87,7 @@ beforeEach(() => {
       }
   )
   mocks.events.emitDeliveryEvent.mockResolvedValue(undefined)
+  mocks.aiCatalog.findModelFamilyAncestors.mockResolvedValue(null)
 })
 
 describe('checkDelegation', () => {
@@ -419,6 +423,28 @@ describe('checkAcceptance', () => {
       'projects/execution-policy-acceptance-blocked'
     )
   })
+
+  it.each([
+    { family: 'opus-child', ancestors: ['claude-opus'], accepted: true },
+    { family: 'unrelated', ancestors: ['other'], accepted: false },
+    { family: 'claude-opus-legacy', ancestors: null, accepted: true },
+  ])(
+    'checks reviewer family $family against the catalog',
+    async ({ family, ancestors, accepted }) => {
+      mocks.aiCatalog.findModelFamilyAncestors.mockResolvedValue(ancestors)
+      mocks.repository.retrieveExecution.mockImplementation(
+        async (_tenantId: string, id: string) =>
+          id === 'exec_worker'
+            ? worker
+            : { id, parentExecutionId: null, modelFamily: family }
+      )
+      const result = await checkAcceptance('org_1', 'exec_worker', {
+        acceptedByExecutionId: 'exec_reviewer',
+      })
+      expect(result.error === null).toBe(accepted)
+      expect(mocks.aiCatalog.findModelFamilyAncestors).toHaveBeenCalledWith(family)
+    }
+  )
 
   it('accepts an independent reviewer of the listed family and records the decision', async () => {
     const result = await checkAcceptance(

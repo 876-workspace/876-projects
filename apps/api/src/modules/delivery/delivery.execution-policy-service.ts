@@ -18,7 +18,7 @@ import { emitDeliveryEvent } from './delivery.event-write.js'
 import {
   describeViolation,
   evaluateExecutionRules,
-  reviewerSatisfies,
+  reviewerSatisfiesWithCatalog,
   type ExecutionEvaluation,
   type ExecutionSubject,
   type ExecutionWork,
@@ -85,7 +85,6 @@ async function resolveSubject(
           harnessKey: route.harness,
           harnessVersion: null,
           routeKey: null,
-          rawProfile: null,
           modelKey: null,
           rawModelIdentifier: route.model,
           reasoningEffort: null,
@@ -417,7 +416,11 @@ export async function checkAcceptance(
       : null
     if (
       !reviewer ||
-      !reviewerSatisfies(evaluation.reviewers, execution, reviewer)
+      !(await reviewerSatisfiesWithCatalog(
+        evaluation.reviewers,
+        execution,
+        reviewer
+      ))
     )
       return refuse(
         `${violationText}Acceptance needs an independent reviewer of model family ${[

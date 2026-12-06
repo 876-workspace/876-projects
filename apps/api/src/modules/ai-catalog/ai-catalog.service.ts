@@ -1,25 +1,39 @@
-import {
-  DELIVERY_PROVIDERS,
-  DELIVERY_HARNESSES,
-  DELIVERY_MODELS,
-  DELIVERY_ROUTES,
-  DELIVERY_HARNESS_ROUTES,
-  findDeliveryHarness,
-  findDeliveryModel,
-  findDeliveryProvider,
-  findDeliveryRoute,
-  isDeliveryRouteForHarness,
-  listDeliveryHarnessRoutes,
-} from '@876/projects/delivery-catalog'
-import { resolveHarnessKey } from '@876/projects/shared/ai-branding/index'
+import { Prisma } from '../../db/generated/prisma/client.js'
 import type {
+  AiCatalogDeprecation,
+  AiCatalogDeveloperDetail,
+  AiCatalogDeveloperSummary,
+  AiCatalogFamilyDetail,
+  AiCatalogFamilySummary,
+  AiCatalogFamilyUpdateInput,
+  AiCatalogFamilyUpdateResult,
+  AiCatalogFieldChange,
+  AiCatalogModelUpdateInput,
+  AiCatalogModelUpdateResult,
+  AiCatalogSearchList,
+  AiCatalogSyncRun,
+  AiCatalogSyncStatus,
   AiHarness,
   AiHarnessRoute,
   AiModel,
+  AiModelPrice,
+  AiObservationLookupResult,
   AiProvider,
   AiRoute,
   ResolvedAiAttribution,
 } from '@876/projects/contracts'
+import {
+  aiCatalogDeveloperDetailSchema,
+  aiCatalogDeveloperSummarySchema,
+  aiCatalogFamilyDetailSchema,
+  aiCatalogFamilySummarySchema,
+  aiCatalogFamilyUpdateResultSchema,
+  aiCatalogModelUpdateResultSchema,
+  aiCatalogSearchListSchema,
+  aiCatalogSyncStatusSchema,
+  aiObservationLookupResultSchema,
+} from '@876/projects/contracts'
+import { parseCatalogQuery } from '@876/projects/ai-catalog/search-query'
 import type { ServiceResult } from '../../http/result.js'
 import {
   aiProviderModelSchema,
@@ -37,114 +51,41 @@ import type {
   AiModelRow,
   AiProviderRow,
   AiRouteRow,
+  CatalogSearchModelRow,
 } from './ai-catalog.serializers.js'
 import {
   serializeAiAttribution,
+  serializeAiCatalogDeprecation,
+  serializeAiCatalogSourceStatus,
+  serializeAiCatalogSyncRun,
   serializeAiHarness,
   serializeAiHarnessModel,
   serializeAiHarnessRoute,
   serializeAiModel,
   serializeAiModelObservation,
+  serializeAiModelPrice,
   serializeAiOrganization,
   serializeAiProvider,
   serializeAiRoute,
+  serializeCatalogSearchResult,
 } from './ai-catalog.serializers.js'
-import type {
-  CatalogListQuery,
-  ResolveAttributionBody,
+import {
+  decodeCatalogSearchCursor,
+  encodeCatalogSearchCursor,
+  type CatalogFamiliesQuery,
+  type CatalogListQuery,
+  type CatalogSearchQuery,
+  type PlatformSyncRunsQuery,
+  type ResolveAttributionBody,
 } from './ai-catalog.schemas.js'
+import {
+  HUGGINGFACE_SOURCE_KEY,
+  lookupHuggingFaceModel,
+} from './ai-catalog.discovery.js'
+import { recordHuggingFaceExternalRef } from './ai-catalog.enrichment.js'
+import { fromDbUnixSeconds } from '../../platform/timestamps.js'
 import { getError } from '../../http/errors.js'
 import { aiRuntimeOptionsResolutionSchema } from '@876/projects/ai-runtime'
-
-// Database-first with code-catalog projection: the DB registry is the source
-// of truth once seeded, while the compiled catalog keeps resolving historical
-// keys no migration has (yet) absorbed. Projected rows carry a `code:` id so
-// they are never mistaken for registry records.
-function projectCodeProvider(key: string): AiProviderRow | null {
-  const found = findDeliveryProvider(key)
-  if (!found) return null
-  return {
-    id: `code:${found.key}`,
-    key: found.key,
-    name: found.name,
-    iconKey: found.iconKey,
-    createdAt: 0,
-    updatedAt: 0,
-  }
-}
-
-function projectCodeHarness(key: string): AiHarnessRow | null {
-  const found = findDeliveryHarness(resolveHarnessKey(key))
-  if (!found) return null
-  return {
-    id: `code:${found.key}`,
-    key: found.key,
-    name: found.name,
-    iconKey: found.iconKey,
-    providerKey: found.providerKey ?? null,
-    capabilities: [],
-    createdAt: 0,
-    updatedAt: 0,
-  }
-}
-
-function projectCodeModel(key: string): AiModelRow | null {
-  const found = findDeliveryModel(key)
-  if (!found) return null
-  return {
-    id: `code:${found.key}`,
-    key: found.key,
-    name: found.name,
-    providerKey: found.providerKey,
-    iconKey: found.iconKey ?? null,
-    aliases: [],
-    createdAt: 0,
-    updatedAt: 0,
-  }
-}
-
-function projectCodeRoute(key: string): AiRouteRow | null {
-  const found = findDeliveryRoute(key)
-  if (!found) return null
-  return {
-    id: `code:${found.key}`,
-    key: found.key,
-    name: found.name,
-    gatewayProviderKey: found.gatewayProviderKey,
-    createdAt: 0,
-    updatedAt: 0,
-  }
-}
-
-function projectCodeHarnessRoute(
-  harnessKey: string,
-  routeKey: string
-): AiHarnessRouteRow | null {
-  if (!isDeliveryRouteForHarness(harnessKey, routeKey)) return null
-  const entry = listDeliveryHarnessRoutes(harnessKey).find(
-    (candidate) => candidate.routeKey === routeKey
-  )
-  if (!entry) return null
-  return {
-    id: `code:${harnessKey}:${routeKey}`,
-    harnessKey,
-    routeKey,
-    providerKey: entry.providerKey,
-    createdAt: 0,
-  }
-}
-
-function catalogProjection<T>(
-  rows: T[],
-  compiled: T[],
-  identity: (row: T) => string
-): T[] {
-  const entries = new Map(compiled.map((row) => [identity(row), row]))
-  for (const row of rows) entries.set(identity(row), row)
-  return [...entries.values()].sort((left, right) =>
-    identity(left).localeCompare(identity(right))
-  )
-}
 
 export async function listProviders(
   organizationId: string
@@ -154,11 +95,7 @@ export async function listProviders(
     return { data: null, error: tenantResolution.error }
   const rows = await repository.listProviders()
   return {
-    data: catalogProjection(
-      rows,
-      DELIVERY_PROVIDERS.flatMap((row) => projectCodeProvider(row.key) ?? []),
-      (row) => row.key
-    ).map(serializeAiProvider),
+    data: rows.map(serializeAiProvider),
     error: null,
   }
 }
@@ -171,11 +108,7 @@ export async function listHarnesses(
     return { data: null, error: tenantResolution.error }
   const rows = await repository.listHarnesses()
   return {
-    data: catalogProjection(
-      rows,
-      DELIVERY_HARNESSES.flatMap((row) => projectCodeHarness(row.key) ?? []),
-      (row) => row.key
-    ).map(serializeAiHarness),
+    data: rows.map(serializeAiHarness),
     error: null,
   }
 }
@@ -188,11 +121,7 @@ export async function listModels(
     return { data: null, error: tenantResolution.error }
   const rows = await repository.listModels()
   return {
-    data: catalogProjection(
-      rows,
-      DELIVERY_MODELS.flatMap((row) => projectCodeModel(row.key) ?? []),
-      (row) => row.key
-    ).map(serializeAiModel),
+    data: rows.map(serializeAiModel),
     error: null,
   }
 }
@@ -205,11 +134,7 @@ export async function listRoutes(
     return { data: null, error: tenantResolution.error }
   const rows = await repository.listRoutes()
   return {
-    data: catalogProjection(
-      rows,
-      DELIVERY_ROUTES.flatMap((row) => projectCodeRoute(row.key) ?? []),
-      (row) => row.key
-    ).map(serializeAiRoute),
+    data: rows.map(serializeAiRoute),
     error: null,
   }
 }
@@ -222,13 +147,7 @@ export async function listHarnessRoutes(
     return { data: null, error: tenantResolution.error }
   const rows = await repository.listHarnessRoutes()
   return {
-    data: catalogProjection(
-      rows,
-      DELIVERY_HARNESS_ROUTES.flatMap(
-        (row) => projectCodeHarnessRoute(row.harnessKey, row.routeKey) ?? []
-      ),
-      (row) => `${row.harnessKey}:${row.routeKey}`
-    ).map(serializeAiHarnessRoute),
+    data: rows.map(serializeAiHarnessRoute),
     error: null,
   }
 }
@@ -241,21 +160,20 @@ export async function resolveAttribution(
   if (tenantResolution.error !== null)
     return { data: null, error: tenantResolution.error }
   const harness: AiHarnessRow | null = body.harnessKey
-    ? ((await repository.findHarness(body.harnessKey)) ??
-      projectCodeHarness(body.harnessKey))
+    ? await repository.findHarness(body.harnessKey)
     : null
   const model: AiModelRow | null = body.modelKey
-    ? ((await repository.findModel(body.modelKey)) ??
-      projectCodeModel(body.modelKey))
+    ? await repository.findModel(body.modelKey)
     : null
   const route: AiRouteRow | null = body.routeKey
-    ? ((await repository.findRoute(body.routeKey)) ??
-      projectCodeRoute(body.routeKey))
+    ? await repository.findRoute(body.routeKey)
     : null
   const harnessRoute: AiHarnessRouteRow | null =
     body.harnessKey && body.routeKey
-      ? ((await repository.findHarnessRoute(body.harnessKey, body.routeKey)) ??
-        projectCodeHarnessRoute(body.harnessKey, body.routeKey))
+      ? await repository.findHarnessRoute(
+          harness?.key ?? body.harnessKey,
+          body.routeKey
+        )
       : null
   // Model creator wins over inference gateway; native harness routes supply
   // the provider when an observed model has not entered the catalog yet.
@@ -265,8 +183,7 @@ export async function resolveAttribution(
     harnessRoute?.providerKey ??
     null
   const provider: AiProviderRow | null = providerKey
-    ? ((await repository.findProvider(providerKey)) ??
-      projectCodeProvider(providerKey))
+    ? await repository.findProvider(providerKey)
     : null
   return {
     data: serializeAiAttribution({
@@ -485,14 +402,19 @@ export async function reconcileObservation(
 ) {
   const tenant = await requireTenant(organizationId)
   if (tenant.error) return { data: null, error: tenant.error }
-  const row = await repository.reconcileObservation({
+  const result = await repository.reconcileObservation({
     ...body,
     tenantId: tenant.data.id,
     id,
     now: BigInt(nowUnixSeconds()),
   })
-  return row
-    ? { data: serializeAiModelObservation(row), error: null }
+  return result
+    ? {
+        data: serializeAiModelObservation(result.observation, {
+          executionsUpdated: result.executionsUpdated,
+        }),
+        error: null,
+      }
     : { data: null, error: catalogNotFound() }
 }
 
@@ -518,14 +440,20 @@ export async function getRuntimeOptions(
   }
 }
 
-// Database-backed route membership for execution validation. The compiled
-// catalogue stays frozen as a historical fallback; the registry decides.
+// Database-backed route membership for execution validation. Unknown harnesses
+// or routes always pass (return null); a known harness + known route without a
+// harness-route link returns false.
 export async function isKnownHarnessRoute(
   harnessKey: string,
   routeKey: string
 ): Promise<boolean | null> {
   try {
-    const row = await repository.findHarnessRoute(harnessKey, routeKey)
+    const [harness, route] = await Promise.all([
+      repository.findHarness(harnessKey),
+      repository.findRoute(routeKey),
+    ])
+    if (!harness || !route) return null
+    const row = await repository.findHarnessRoute(harness.key, route.key)
     return row !== null
   } catch (error) {
     getLogger('ai-catalog').warn(
@@ -536,11 +464,40 @@ export async function isKnownHarnessRoute(
   }
 }
 
+export type CatalogLookupIndex = {
+  models: Map<string, { key: string; providerKey: string }>
+  harnesses: Set<string>
+  routes: Map<string, { key: string; gatewayProviderKey: string | null }>
+}
+
+export async function loadCatalogLookupIndex(): Promise<CatalogLookupIndex> {
+  const [models, harnesses, routes] = await Promise.all([
+    repository.listModels(),
+    repository.listHarnesses(),
+    repository.listRoutes(),
+  ])
+  return {
+    models: new Map(
+      models.map((row) => [
+        row.key,
+        { key: row.key, providerKey: row.providerKey },
+      ])
+    ),
+    harnesses: new Set(harnesses.map((row) => row.key)),
+    routes: new Map(
+      routes.map((row) => [
+        row.key,
+        { key: row.key, gatewayProviderKey: row.gatewayProviderKey },
+      ])
+    ),
+  }
+}
+
 export async function getProvider(organizationId: string, key: string) {
   const tenantResolution = await requireTenant(organizationId)
   if (tenantResolution.error !== null)
     return { data: null, error: tenantResolution.error }
-  const row = (await repository.findProvider(key)) ?? projectCodeProvider(key)
+  const row = await repository.findProvider(key)
   if (!row) return { data: null, error: catalogNotFound() }
   return { data: serializeAiProvider(row), error: null }
 }
@@ -549,7 +506,7 @@ export async function getModel(organizationId: string, key: string) {
   const tenantResolution = await requireTenant(organizationId)
   if (tenantResolution.error !== null)
     return { data: null, error: tenantResolution.error }
-  const row = (await repository.findModel(key)) ?? projectCodeModel(key)
+  const row = await repository.findModel(key)
   if (!row) return { data: null, error: catalogNotFound() }
   return { data: serializeAiModel(row), error: null }
 }
@@ -558,7 +515,7 @@ export async function getHarness(organizationId: string, key: string) {
   const tenantResolution = await requireTenant(organizationId)
   if (tenantResolution.error !== null)
     return { data: null, error: tenantResolution.error }
-  const row = (await repository.findHarness(key)) ?? projectCodeHarness(key)
+  const row = await repository.findHarness(key)
   if (!row) return { data: null, error: catalogNotFound() }
   return { data: serializeAiHarness(row), error: null }
 }
@@ -567,7 +524,7 @@ export async function getRoute(organizationId: string, key: string) {
   const tenantResolution = await requireTenant(organizationId)
   if (tenantResolution.error !== null)
     return { data: null, error: tenantResolution.error }
-  const row = (await repository.findRoute(key)) ?? projectCodeRoute(key)
+  const row = await repository.findRoute(key)
   if (!row) return { data: null, error: catalogNotFound() }
   return { data: serializeAiRoute(row), error: null }
 }
@@ -592,6 +549,759 @@ export async function getOrganization(organizationId: string, key: string) {
   if (!row) return { data: null, error: catalogNotFound() }
   return {
     data: serializeAiOrganization(row),
+    error: null,
+  }
+}
+
+function toReleasedSeconds(
+  value: bigint | number | null | undefined
+): number | null {
+  if (value === null || value === undefined) return null
+  return Number(value)
+}
+
+export function compareCatalogSearchRows(
+  a: CatalogSearchModelRow,
+  b: CatalogSearchModelRow
+): number {
+  if (a.deprecated !== b.deprecated) return a.deprecated ? 1 : -1
+  if (a.usage30d !== b.usage30d) return b.usage30d - a.usage30d
+  if (a.installed !== b.installed) return a.installed ? -1 : 1
+  if (a.matchRank !== b.matchRank) return a.matchRank - b.matchRank
+  const aRel = toReleasedSeconds(a.releasedAt)
+  const bRel = toReleasedSeconds(b.releasedAt)
+  if (aRel !== bRel) {
+    if (aRel === null) return 1
+    if (bRel === null) return -1
+    return bRel - aRel
+  }
+  return a.key < b.key ? -1 : a.key > b.key ? 1 : 0
+}
+
+export async function searchCatalog(
+  organizationId: string,
+  query: CatalogSearchQuery
+): Promise<ServiceResult<AiCatalogSearchList>> {
+  const tenant = await requireTenant(organizationId)
+  if (tenant.error !== null) return { data: null, error: tenant.error }
+
+  const cursor = query.starting_after
+    ? decodeCatalogSearchCursor(query.starting_after)
+    : null
+  if (query.starting_after && cursor === null) {
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        param: 'starting_after',
+        message:
+          'Invalid starting_after: must be a valid catalog search cursor.',
+      }),
+    }
+  }
+
+  const parsed = parseCatalogQuery(query.q ?? '')
+  const limit = query.limit ?? 20
+  const since30d = BigInt(nowUnixSeconds() - 30 * 86400)
+
+  const rows = await repository.searchCatalogModels({
+    tenantId: tenant.data.id,
+    since30d,
+    terms: parsed.terms,
+    normalized: parsed.normalized,
+    developer: query.developer,
+    family: query.family,
+    capabilities: query.capability,
+    lifecycle: query.lifecycle,
+    harness: query.harness,
+    limit,
+    cursor,
+  })
+
+  const ordered = [...rows].sort(compareCatalogSearchRows)
+  const hasMore = ordered.length > limit
+  const pageRows = ordered.slice(0, limit)
+  const lastRow = pageRows.at(-1)
+  const nextCursor =
+    hasMore && lastRow
+      ? encodeCatalogSearchCursor({
+          deprecated: lastRow.deprecated,
+          usage30d: lastRow.usage30d,
+          installed: lastRow.installed,
+          matchRank: lastRow.matchRank,
+          releasedAt: toReleasedSeconds(lastRow.releasedAt),
+          key: lastRow.key,
+        })
+      : null
+
+  return {
+    data: aiCatalogSearchListSchema.parse({
+      object: 'list',
+      data: pageRows.map(serializeCatalogSearchResult),
+      has_more: hasMore,
+      next_cursor: nextCursor,
+      effort: parsed.effort,
+    }),
+    error: null,
+  }
+}
+
+function serializeFamilySummary(
+  row: repository.CatalogFamilySummaryRow
+): AiCatalogFamilySummary {
+  return aiCatalogFamilySummarySchema.parse({
+    key: row.key,
+    name: row.name,
+    developerOrgKey: row.developerOrgKey,
+    parentKey: row.parentKey,
+    modelCount: row.modelCount,
+    childCount: row.childCount,
+  })
+}
+
+export async function listFamilies(
+  organizationId: string,
+  query: CatalogFamiliesQuery
+): Promise<ServiceResult<AiCatalogFamilySummary[]>> {
+  const tenant = await requireTenant(organizationId)
+  if (tenant.error !== null) return { data: null, error: tenant.error }
+  const rows = await repository.listModelFamilies({
+    developer: query.developer,
+    parent: query.parent,
+  })
+  return {
+    data: rows.map(serializeFamilySummary),
+    error: null,
+  }
+}
+
+export async function getFamily(
+  organizationId: string,
+  key: string
+): Promise<ServiceResult<AiCatalogFamilyDetail>> {
+  const tenant = await requireTenant(organizationId)
+  if (tenant.error !== null) return { data: null, error: tenant.error }
+
+  const detail = await repository.findModelFamilyDetail(key)
+  if (!detail) return { data: null, error: catalogNotFound() }
+
+  const since30d = BigInt(nowUnixSeconds() - 30 * 86400)
+  const modelRows = await repository.searchCatalogModels({
+    tenantId: tenant.data.id,
+    since30d,
+    terms: [],
+    normalized: '',
+    family: key,
+    limit: 100,
+    cursor: null,
+  })
+  const orderedModels = [...modelRows]
+    .sort(compareCatalogSearchRows)
+    .slice(0, 100)
+    .map(serializeCatalogSearchResult)
+
+  return {
+    data: aiCatalogFamilyDetailSchema.parse({
+      object: 'projects.ai-model-family-detail',
+      family: {
+        ...serializeFamilySummary(detail.family),
+        sourceKey: detail.family.sourceKey,
+      },
+      path: detail.path,
+      children: detail.children.map(serializeFamilySummary),
+      models: orderedModels,
+    }),
+    error: null,
+  }
+}
+
+export async function listDevelopers(
+  organizationId: string
+): Promise<ServiceResult<AiCatalogDeveloperSummary[]>> {
+  const tenant = await requireTenant(organizationId)
+  if (tenant.error !== null) return { data: null, error: tenant.error }
+
+  const since30d = BigInt(nowUnixSeconds() - 30 * 86400)
+  const rows = await repository.listDevelopers(tenant.data.id, since30d)
+  const ordered = [...rows].sort((a, b) => {
+    if (a.usage30d !== b.usage30d) return b.usage30d - a.usage30d
+    const byName = a.name.localeCompare(b.name)
+    if (byName !== 0) return byName
+    return a.key.localeCompare(b.key)
+  })
+  return {
+    data: ordered.map((row) =>
+      aiCatalogDeveloperSummarySchema.parse({
+        key: row.key,
+        name: row.name,
+        logoKey: row.logoKey,
+        modelCount: row.modelCount,
+        familyCount: row.familyCount,
+      })
+    ),
+    error: null,
+  }
+}
+
+function parseDecimalOrNull(
+  value: { toString(): string } | string | null | undefined
+): Prisma.Decimal | null {
+  if (value === null || value === undefined) return null
+  try {
+    return new Prisma.Decimal(typeof value === 'string' ? value : value.toString())
+  } catch {
+    return null
+  }
+}
+
+export async function listModelPrices(
+  organizationId: string,
+  key: string
+): Promise<ServiceResult<AiModelPrice[]>> {
+  const tenant = await requireTenant(organizationId)
+  if (tenant.error !== null) return { data: null, error: tenant.error }
+
+  const model = await repository.findModel(key)
+  if (!model) return { data: null, error: catalogNotFound() }
+
+  const rows = await repository.listOpenModelRoutePricing(model.key)
+  const directRouteKey = `direct:${model.providerKey}`
+
+  // Deduplicate to the latest open row per (routeKey, serviceTier) just in case.
+  const deduped = new Map<string, (typeof rows)[number]>()
+  for (const row of rows) {
+    const idKey = `${row.routeKey}\u0000${row.serviceTier ?? ''}`
+    if (!deduped.has(idKey)) deduped.set(idKey, row)
+  }
+
+  // Group by routeKey; order the developer's direct route first, then remaining
+  // routes by their lowest input price (using exact Decimal comparison).
+  const routeGroups = new Map<string, (typeof rows)[number][]>()
+  for (const row of deduped.values()) {
+    const list = routeGroups.get(row.routeKey) ?? []
+    list.push(row)
+    routeGroups.set(row.routeKey, list)
+  }
+
+  const sortRowsInRoute = (
+    a: (typeof rows)[number],
+    b: (typeof rows)[number]
+  ): number => {
+    const aIsStandard = a.serviceTier === null ? 0 : 1
+    const bIsStandard = b.serviceTier === null ? 0 : 1
+    if (aIsStandard !== bIsStandard) return aIsStandard - bIsStandard
+    const aTier = a.serviceTier ?? ''
+    const bTier = b.serviceTier ?? ''
+    if (aTier !== bTier) return aTier.localeCompare(bTier)
+    const aPrice = parseDecimalOrNull(a.inputPerMillion)
+    const bPrice = parseDecimalOrNull(b.inputPerMillion)
+    if (aPrice && bPrice) return aPrice.comparedTo(bPrice)
+    if (aPrice) return -1
+    if (bPrice) return 1
+    return 0
+  }
+
+  const groupMinInput = (
+    group: (typeof rows)[number][]
+  ): Prisma.Decimal | null => {
+    let min: Prisma.Decimal | null = null
+    for (const row of group) {
+      if (row.serviceTier === null) {
+        const standard = parseDecimalOrNull(row.inputPerMillion)
+        if (standard) return standard
+      }
+      const price = parseDecimalOrNull(row.inputPerMillion)
+      if (price && (!min || price.comparedTo(min) < 0)) {
+        min = price
+      }
+    }
+    return min
+  }
+
+  const sortedGroups = [...routeGroups.entries()]
+    .map(([routeKey, group]) => ({
+      routeKey,
+      isDirect: routeKey === directRouteKey,
+      minInput: groupMinInput(group),
+      rows: [...group].sort(sortRowsInRoute),
+    }))
+    .sort((a, b) => {
+      if (a.isDirect !== b.isDirect) return a.isDirect ? -1 : 1
+      if (a.minInput && b.minInput) {
+        const cmp = a.minInput.comparedTo(b.minInput)
+        if (cmp !== 0) return cmp
+      } else if (a.minInput) {
+        return -1
+      } else if (b.minInput) {
+        return 1
+      }
+      return a.routeKey.localeCompare(b.routeKey)
+    })
+
+  return {
+    data: sortedGroups.flatMap((group) =>
+      group.rows.map((row) => serializeAiModelPrice(row))
+    ),
+    error: null,
+  }
+}
+
+export async function getDeveloper(
+  organizationId: string,
+  key: string
+): Promise<ServiceResult<AiCatalogDeveloperDetail>> {
+  const tenant = await requireTenant(organizationId)
+  if (tenant.error !== null) return { data: null, error: tenant.error }
+
+  const org = await repository.findOrganization(key)
+  if (!org) return { data: null, error: catalogNotFound() }
+
+  const [families, providers] = await Promise.all([
+    repository.listModelFamilies({ developer: key }),
+    repository.listProvidersByOrganization(key),
+  ])
+
+  const familyKeys = new Set(families.map((family) => family.key))
+  const childrenByParent = new Map<string, AiCatalogFamilySummary[]>()
+  const topLevel: repository.CatalogFamilySummaryRow[] = []
+
+  for (const family of families) {
+    if (family.parentKey && familyKeys.has(family.parentKey)) {
+      const bucket = childrenByParent.get(family.parentKey) ?? []
+      bucket.push(serializeFamilySummary(family))
+      childrenByParent.set(family.parentKey, bucket)
+    } else {
+      topLevel.push(family)
+    }
+  }
+
+  return {
+    data: aiCatalogDeveloperDetailSchema.parse({
+      object: 'projects.ai-developer-detail',
+      developer: serializeAiOrganization(org),
+      families: topLevel.map((family) => ({
+        ...serializeFamilySummary(family),
+        children: childrenByParent.get(family.key) ?? [],
+      })),
+      providers: providers.map(serializeAiProvider),
+    }),
+    error: null,
+  }
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+async function resolveSuggestedModelKeyFromHuggingFace(
+  tenantId: string,
+  repo: string,
+  baseModels: readonly string[]
+): Promise<string | null> {
+  const candidates = [repo, ...baseModels]
+  for (const candidate of candidates) {
+    const ref = await repository.findExternalRefRecord(
+      HUGGINGFACE_SOURCE_KEY,
+      candidate
+    )
+    if (ref) return ref.entityKey
+
+    const exact = await repository.findModelRow(candidate)
+    if (exact) return exact.key
+
+    const slash = candidate.indexOf('/')
+    if (slash > 0 && slash < candidate.length - 1) {
+      const org = candidate.slice(0, slash).toLowerCase()
+      const bare = candidate.slice(slash + 1).toLowerCase()
+      const byBare = await repository.findModelRow(bare)
+      if (byBare) {
+        const owner = (
+          byBare.developerOrgKey ?? byBare.providerKey
+        )?.toLowerCase()
+        if (owner === org) return byBare.key
+      }
+    }
+  }
+
+  const queryTarget = baseModels[0] ?? repo
+  const bareQuery = queryTarget.includes('/')
+    ? queryTarget.slice(queryTarget.indexOf('/') + 1)
+    : queryTarget
+  const parsed = parseCatalogQuery(bareQuery)
+  if (parsed.terms.length === 0) return null
+  const since30d = BigInt(nowUnixSeconds() - 30 * 86400)
+  const matches = await repository.searchCatalogModels({
+    tenantId,
+    since30d,
+    terms: parsed.terms,
+    normalized: parsed.normalized,
+    limit: 1,
+    cursor: null,
+  })
+  return matches[0]?.key ?? null
+}
+
+export async function lookupObservation(
+  organizationId: string,
+  id: string,
+  options?: { fetcher?: typeof fetch }
+): Promise<ServiceResult<AiObservationLookupResult>> {
+  const tenant = await requireTenant(organizationId)
+  if (tenant.error !== null) return { data: null, error: tenant.error }
+
+  const observation = await repository.findObservationForTenant(
+    tenant.data.id,
+    id
+  )
+  if (!observation) return { data: null, error: catalogNotFound() }
+
+  const lookup = await lookupHuggingFaceModel(
+    observation.rawModelIdentifier,
+    options?.fetcher
+  )
+  if (!lookup.found || !lookup.repo) {
+    return {
+      data: aiObservationLookupResultSchema.parse({
+        object: 'projects.ai-observation-lookup',
+        found: false,
+        author: null,
+        license: null,
+        baseModels: [],
+        suggestedModelKey: null,
+      }),
+      error: null,
+    }
+  }
+
+  const suggestedModelKey = await resolveSuggestedModelKeyFromHuggingFace(
+    tenant.data.id,
+    lookup.repo,
+    lookup.baseModels
+  )
+  const now = BigInt(nowUnixSeconds())
+
+  if (suggestedModelKey) {
+    try {
+      await recordHuggingFaceExternalRef({
+        modelKey: suggestedModelKey,
+        repo: lookup.repo,
+        now,
+      })
+    } catch (error) {
+      getLogger('ai-catalog').warn(
+        { err: error, modelKey: suggestedModelKey, repo: lookup.repo },
+        'ai_catalog_hf_lookup_external_ref_skipped'
+      )
+    }
+  }
+
+  return {
+    data: aiObservationLookupResultSchema.parse({
+      object: 'projects.ai-observation-lookup',
+      found: true,
+      author: lookup.author,
+      license: lookup.license,
+      baseModels: lookup.baseModels,
+      suggestedModelKey,
+    }),
+    error: null,
+  }
+}
+
+export async function getSyncStatus(
+  organizationId: string
+): Promise<ServiceResult<AiCatalogSyncStatus>> {
+  const tenant = await requireTenant(organizationId)
+  if (tenant.error !== null) return { data: null, error: tenant.error }
+
+  const [sources, runs] = await Promise.all([
+    repository.listCatalogSourcesOrdered(),
+    repository.listCatalogSyncRuns({ limit: 20 }),
+  ])
+
+  return {
+    data: aiCatalogSyncStatusSchema.parse({
+      object: 'projects.ai-catalog-sync-status',
+      sources: sources.map(serializeAiCatalogSourceStatus),
+      runs: runs.map(serializeAiCatalogSyncRun),
+    }),
+    error: null,
+  }
+}
+
+export async function listDeprecations(
+  organizationId: string
+): Promise<ServiceResult<AiCatalogDeprecation[]>> {
+  const tenant = await requireTenant(organizationId)
+  if (tenant.error !== null) return { data: null, error: tenant.error }
+
+  const now = nowUnixSeconds()
+  const since30d = BigInt(now - 30 * 86400)
+  const within30d = BigInt(now + 30 * 86400)
+  const rows = await repository.listOrganizationDeprecations(
+    tenant.data.id,
+    since30d,
+    within30d
+  )
+  return {
+    data: rows.map(serializeAiCatalogDeprecation),
+    error: null,
+  }
+}
+
+const MAX_FAMILY_CYCLE_DEPTH = 10
+
+export async function updatePlatformFamily(
+  key: string,
+  input: AiCatalogFamilyUpdateInput
+): Promise<ServiceResult<AiCatalogFamilyUpdateResult>> {
+  if (input.name === undefined && input.parentKey === undefined) {
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        message: 'Provide at least one field to update (name or parentKey).',
+      }),
+    }
+  }
+
+  const existing = await repository.findModelFamilyByKey(key)
+  if (!existing) return { data: null, error: catalogNotFound() }
+
+  const nextParentKey =
+    input.parentKey !== undefined ? input.parentKey : existing.parentKey
+  if (input.parentKey !== undefined && input.parentKey !== null) {
+    if (input.parentKey === key) {
+      return { data: null, error: getError('projects/ai-family-cycle') }
+    }
+    const allFamilies = await repository.findAllModelFamilies()
+    const byKey = new Map(allFamilies.map((row) => [row.key, row]))
+    const parentRow = byKey.get(input.parentKey)
+    if (!parentRow) {
+      return { data: null, error: catalogNotFound() }
+    }
+    if (
+      existing.developerOrgKey &&
+      parentRow.developerOrgKey &&
+      existing.developerOrgKey !== parentRow.developerOrgKey
+    ) {
+      return {
+        data: null,
+        error: getError('projects/invalid-request', {
+          param: 'parentKey',
+          message: 'Parent family must belong to the same developer.',
+        }),
+      }
+    }
+
+    const visited = new Set<string>([key])
+    let current: string | null = input.parentKey
+    let depth = 0
+    while (current !== null) {
+      if (visited.has(current) || depth >= MAX_FAMILY_CYCLE_DEPTH) {
+        return { data: null, error: getError('projects/ai-family-cycle') }
+      }
+      visited.add(current)
+      current = byKey.get(current)?.parentKey ?? null
+      depth += 1
+    }
+  }
+
+  const now = BigInt(nowUnixSeconds())
+  const nextName = input.name ?? existing.name
+  const updated = await repository.updateModelFamilyByKey(key, {
+    name: nextName,
+    developerOrgKey: existing.developerOrgKey,
+    parentKey: nextParentKey,
+    sourceKey: 'manual',
+    updatedAt: now,
+  })
+
+  const changes: AiCatalogFieldChange[] = []
+  if (input.name !== undefined && existing.name !== updated.name) {
+    changes.push({ field: 'name', before: existing.name, after: updated.name })
+  }
+  if (
+    input.parentKey !== undefined &&
+    existing.parentKey !== updated.parentKey
+  ) {
+    changes.push({
+      field: 'parentKey',
+      before: existing.parentKey,
+      after: updated.parentKey,
+    })
+  }
+  if (existing.sourceKey !== updated.sourceKey) {
+    changes.push({
+      field: 'sourceKey',
+      before: existing.sourceKey,
+      after: updated.sourceKey,
+    })
+  }
+
+  return {
+    data: aiCatalogFamilyUpdateResultSchema.parse({
+      object: 'projects.ai-model-family',
+      key: updated.key,
+      name: updated.name,
+      developerOrgKey: updated.developerOrgKey,
+      parentKey: updated.parentKey,
+      sourceKey: updated.sourceKey,
+      updatedAt: fromDbUnixSeconds(updated.updatedAt),
+      changes,
+    }),
+    error: null,
+  }
+}
+
+export async function updatePlatformModel(
+  key: string,
+  input: AiCatalogModelUpdateInput
+): Promise<ServiceResult<AiCatalogModelUpdateResult>> {
+  if (
+    input.name === undefined &&
+    input.description === undefined &&
+    input.lifecycle === undefined &&
+    input.deprecatedAt === undefined &&
+    input.replacementModelKey === undefined
+  ) {
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        message: 'Provide at least one model field to update.',
+      }),
+    }
+  }
+
+  const existing = await repository.findModel(key)
+  if (!existing) return { data: null, error: catalogNotFound() }
+
+  if (
+    input.replacementModelKey !== undefined &&
+    input.replacementModelKey !== null
+  ) {
+    if (input.replacementModelKey === key) {
+      return {
+        data: null,
+        error: getError('projects/invalid-request', {
+          param: 'replacementModelKey',
+          message: 'A model cannot replace itself.',
+        }),
+      }
+    }
+    const replacement = await repository.findModelRow(input.replacementModelKey)
+    if (!replacement) {
+      return { data: null, error: catalogNotFound() }
+    }
+  }
+
+  const existingMeta: Record<string, unknown> = isPlainRecord(existing.metadata)
+    ? { ...existing.metadata }
+    : {}
+  const existingOverrides: Record<string, unknown> = isPlainRecord(
+    existingMeta['manualOverrides']
+  )
+    ? { ...existingMeta['manualOverrides'] }
+    : {}
+
+  const patch: {
+    name?: string
+    description?: string | null
+    lifecycle?: string
+    deprecatedAt?: bigint | null
+  } = {}
+  const changes: AiCatalogFieldChange[] = []
+
+  if (input.name !== undefined) {
+    patch.name = input.name
+    existingOverrides['name'] = input.name
+    if (existing.name !== input.name) {
+      changes.push({ field: 'name', before: existing.name, after: input.name })
+    }
+  }
+  if (input.description !== undefined) {
+    patch.description = input.description
+    existingOverrides['description'] = input.description
+    if ((existing.description ?? null) !== input.description) {
+      changes.push({
+        field: 'description',
+        before: existing.description ?? null,
+        after: input.description,
+      })
+    }
+  }
+  if (input.lifecycle !== undefined) {
+    patch.lifecycle = input.lifecycle
+    existingOverrides['lifecycle'] = input.lifecycle
+    if ((existing.lifecycle ?? null) !== input.lifecycle) {
+      changes.push({
+        field: 'lifecycle',
+        before: existing.lifecycle ?? null,
+        after: input.lifecycle,
+      })
+    }
+  }
+  if (input.deprecatedAt !== undefined) {
+    patch.deprecatedAt =
+      input.deprecatedAt === null ? null : BigInt(input.deprecatedAt)
+    existingOverrides['deprecatedAt'] = input.deprecatedAt
+    const prevDeprecated =
+      existing.deprecatedAt == null
+        ? null
+        : fromDbUnixSeconds(existing.deprecatedAt)
+    if (prevDeprecated !== input.deprecatedAt) {
+      changes.push({
+        field: 'deprecatedAt',
+        before: prevDeprecated,
+        after: input.deprecatedAt,
+      })
+    }
+  }
+  if (input.replacementModelKey !== undefined) {
+    const prevReplacement =
+      typeof existingMeta['replacementModelKey'] === 'string'
+        ? existingMeta['replacementModelKey']
+        : null
+    existingMeta['replacementModelKey'] = input.replacementModelKey
+    existingOverrides['replacementModelKey'] = input.replacementModelKey
+    if (prevReplacement !== input.replacementModelKey) {
+      changes.push({
+        field: 'replacementModelKey',
+        before: prevReplacement,
+        after: input.replacementModelKey,
+      })
+    }
+  }
+
+  existingMeta['manualOverrides'] = existingOverrides
+  const now = BigInt(nowUnixSeconds())
+  const updated = await repository.updateModelManualFields(key, {
+    ...patch,
+    metadata: existingMeta as Prisma.InputJsonValue,
+    updatedAt: now,
+  })
+
+  return {
+    data: aiCatalogModelUpdateResultSchema.parse({
+      object: 'projects.ai-model-update',
+      model: serializeAiModel(updated),
+      changes,
+    }),
+    error: null,
+  }
+}
+
+export async function listPlatformSyncRuns(
+  query: PlatformSyncRunsQuery
+): Promise<ServiceResult<{ items: AiCatalogSyncRun[]; hasMore: boolean }>> {
+  const limit = query.limit ?? 20
+  const rows = await repository.listCatalogSyncRuns({
+    sourceKey: query.source,
+    limit: limit + 1,
+  })
+  return {
+    data: {
+      items: rows.slice(0, limit).map(serializeAiCatalogSyncRun),
+      hasMore: rows.length > limit,
+    },
     error: null,
   }
 }

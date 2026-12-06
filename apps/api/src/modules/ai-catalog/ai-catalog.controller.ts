@@ -8,8 +8,10 @@ import { sendProjectsList, sendProjectsResult } from '../../http/result.js'
 import * as service from './ai-catalog.service.js'
 import {
   catalogEntryParamsSchema,
+  catalogFamiliesQuerySchema,
   catalogListQuerySchema,
   catalogParamsSchema,
+  catalogSearchQuerySchema,
   harnessModelEntryParamsSchema,
   resolveAttributionBodySchema,
 } from './ai-catalog.schemas.js'
@@ -142,6 +144,18 @@ export async function getModel(req: Request, res: Response) {
   )
 }
 
+export async function listModelPrices(req: Request, res: Response) {
+  const params = catalogEntryParamsSchema.parse(req.params)
+  return sendProjectsList(
+    res,
+    await service.listModelPrices(params.organizationId, params.key),
+    catalogUrl(
+      params.organizationId,
+      `models/${encodeURIComponent(params.key)}/prices`
+    )
+  )
+}
+
 export async function getRoute(req: Request, res: Response) {
   const params = catalogEntryParamsSchema.parse(req.params)
   return sendProjectsResult(
@@ -200,5 +214,74 @@ export async function reconcileObservation(req: Request, res: Response) {
       params.id,
       aiObservationResolutionInputSchema.parse(req.body)
     )
+  )
+}
+
+export async function searchCatalog(req: Request, res: Response) {
+  const params = catalogParamsSchema.parse(req.params)
+  const query = catalogSearchQuerySchema.parse(req.query)
+  return sendProjectsResult(
+    res,
+    await service.searchCatalog(params.organizationId, query)
+  )
+}
+
+export async function listFamilies(req: Request, res: Response) {
+  const params = catalogParamsSchema.parse(req.params)
+  const query = catalogFamiliesQuerySchema.parse(req.query)
+  return sendProjectsList(
+    res,
+    await service.listFamilies(params.organizationId, query),
+    catalogUrl(params.organizationId, 'families')
+  )
+}
+
+export async function getFamily(req: Request, res: Response) {
+  const params = catalogEntryParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await service.getFamily(params.organizationId, params.key)
+  )
+}
+
+export async function listDevelopers(req: Request, res: Response) {
+  const params = catalogParamsSchema.parse(req.params)
+  return sendProjectsList(
+    res,
+    await service.listDevelopers(params.organizationId),
+    catalogUrl(params.organizationId, 'developers')
+  )
+}
+
+export async function getDeveloper(req: Request, res: Response) {
+  const params = catalogEntryParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await service.getDeveloper(params.organizationId, params.key)
+  )
+}
+
+export async function lookupObservation(req: Request, res: Response) {
+  const params = harnessModelEntryParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await service.lookupObservation(params.organizationId, params.id)
+  )
+}
+
+export async function getSyncStatus(req: Request, res: Response) {
+  const params = catalogParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await service.getSyncStatus(params.organizationId)
+  )
+}
+
+export async function listDeprecations(req: Request, res: Response) {
+  const params = catalogParamsSchema.parse(req.params)
+  return sendProjectsList(
+    res,
+    await service.listDeprecations(params.organizationId),
+    catalogUrl(params.organizationId, 'deprecations')
   )
 }

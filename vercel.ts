@@ -51,6 +51,10 @@ export const config = api
           path: '/internal/updates/reminders',
           schedule: '0 8 * * *',
         },
+        {
+          path: '/internal/ai-catalog/sync',
+          schedule: '17 * * * *',
+        },
       ],
     }
   : { framework: 'nextjs', buildCommand: 'pnpm build:next' }

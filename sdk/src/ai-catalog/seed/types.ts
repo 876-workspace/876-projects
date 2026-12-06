@@ -8,12 +8,18 @@ import {
   AI_RAW_MODEL_IDENTIFIER_MAX,
   aiHarnessKindSchema,
   aiHarnessStatusSchema,
-  aiLifecycleSchema,
-  catalogRecordClassSchema,
   modelAliasScopeSchema,
   aiRuntimeOptionDescriptorSchema,
   verificationStatusSchema,
 } from '../../ai-runtime.js'
+import {
+  aiPlanFamilyInputSchema,
+  aiPlanKindSchema,
+  aiPlanStatusSchema,
+  planBucketSchema,
+  planKeySchema,
+  planPriceSchema,
+} from '../../plan-catalog.js'
 
 // Typed bootstrap seed format for the AI Runtime Catalogue.
 //
@@ -69,11 +75,9 @@ export const seedRuntimeOptionSchema = aiRuntimeOptionDescriptorSchema
 export type SeedRuntimeOption = z.infer<typeof seedRuntimeOptionSchema>
 
 export const seedModelAliasSchema = z.strictObject({
-  // Optional when nested inside a SeedModel (the parent key applies);
-  // required for standalone harness-derived aliases.
-  modelKey: z.string().trim().min(1).max(AI_MODEL_KEY_MAX).optional(),
+  modelKey: z.string().trim().min(1).max(AI_MODEL_KEY_MAX),
   alias: z.string().trim().min(1).max(AI_RAW_MODEL_IDENTIFIER_MAX),
-  scope: modelAliasScopeSchema.default('global'),
+  scope: modelAliasScopeSchema.default('harness'),
   harnessKey: z
     .string()
     .trim()
@@ -90,35 +94,6 @@ export const seedModelAliasSchema = z.strictObject({
     .optional(),
 })
 export type SeedModelAlias = z.infer<typeof seedModelAliasSchema>
-
-export const seedExternalRefSchema = z.strictObject({
-  sourceKey: z.string().trim().min(1).max(100),
-  externalId: z.string().trim().min(1).max(300),
-  externalUrl: z.string().trim().min(1).max(1000).nullable().optional(),
-})
-export type SeedExternalRef = z.infer<typeof seedExternalRefSchema>
-
-export const seedModelSchema = z.strictObject({
-  key: z.string().trim().min(1).max(AI_MODEL_KEY_MAX),
-  name: z.string().trim().min(1).max(200),
-  family: z.string().trim().min(1).max(200).nullable().optional(),
-  providerKey: z.string().trim().min(1).max(100),
-  developerOrganizationKey: z.string().trim().min(1).max(100),
-  lifecycle: aiLifecycleSchema,
-  recordClass: catalogRecordClassSchema.default('canonical'),
-  verificationStatus: verificationStatusSchema,
-  capabilities: z.record(z.string(), z.boolean()).default({}),
-  contextWindow: z.number().int().positive().nullable().optional(),
-  maxOutputTokens: z.number().int().positive().nullable().optional(),
-  runtimeOptions: z.array(seedRuntimeOptionSchema).default([]),
-  aliases: z.array(seedModelAliasSchema).default([]),
-  externalRefs: z.array(seedExternalRefSchema).default([]),
-  iconKey: z.string().trim().min(1).max(200).nullable().optional(),
-  documentationUrl: z.string().trim().min(1).max(500).nullable().optional(),
-  sourceKey: z.string().trim().min(1).max(100),
-  lastVerifiedAt: dateSchema,
-})
-export type SeedModel = z.infer<typeof seedModelSchema>
 
 export const seedHarnessSchema = z.strictObject({
   launchability: z
@@ -139,6 +114,7 @@ export const seedHarnessSchema = z.strictObject({
   openSource: z.boolean().nullable().optional(),
   repositoryUrl: z.string().trim().min(1).max(500).nullable().optional(),
   discoveryAdapter: z.string().trim().min(1).max(100).nullable().optional(),
+  effortInModelId: z.boolean().default(false),
   verificationStatus: verificationStatusSchema,
   sourceKey: z.string().trim().min(1).max(100),
   lastVerifiedAt: dateSchema,
@@ -180,15 +156,59 @@ export const seedHarnessModelSchema = z.strictObject({
   displayName: z.string().trim().min(1).max(200).nullable().optional(),
   status: aiHarnessStatusSchema.default('active'),
   optionDescriptors: z.array(seedRuntimeOptionSchema).default([]),
+  impliedOptions: z.record(z.string(), z.string()).default({}),
   sourceKey: z.string().trim().min(1).max(100),
   lastVerifiedAt: dateSchema,
 })
 export type SeedHarnessModel = z.infer<typeof seedHarnessModelSchema>
 export type SeedHarnessModelInput = z.input<typeof seedHarnessModelSchema>
 
+export const seedPlanFamilySchema = aiPlanFamilyInputSchema
+export type SeedPlanFamily = z.infer<typeof seedPlanFamilySchema>
+
+export const seedPlanSchema = z.strictObject({
+  providerKey: z.string().trim().min(1).max(100),
+  modelDeveloperKey: z.string().trim().min(1).max(100).nullable().optional(),
+  key: planKeySchema,
+  name: z.string().trim().min(1).max(200),
+  aliases: z.array(z.string().trim().min(1).max(200)).max(30).default([]),
+  families: z
+    .array(seedPlanFamilySchema)
+    .max(50)
+    .refine(
+      (families) =>
+        new Set(families.map((family) => family.familyKey)).size ===
+        families.length,
+      'Family keys must be unique within a plan.'
+    )
+    .default([]),
+  kind: aiPlanKindSchema,
+  status: aiPlanStatusSchema.default('active'),
+  prices: z.array(planPriceSchema).max(30).default([]),
+  buckets: z
+    .array(planBucketSchema)
+    .max(60)
+    .refine(
+      (buckets) =>
+        new Set(buckets.map((bucket) => bucket.key)).size === buckets.length,
+      'Bucket keys must be unique within a plan.'
+    )
+    .default([]),
+  trainsOnInputsByDefault: z.boolean().nullable().optional(),
+  optOutAvailable: z.boolean().nullable().optional(),
+  zeroRetentionAvailable: z.boolean().nullable().optional(),
+  supersedesPlanId: z.string().trim().min(1).max(200).nullable().optional(),
+  effectiveFrom: dateSchema.nullable().optional(),
+  effectiveTo: dateSchema.nullable().optional(),
+  sourceUrl: z.string().trim().url().max(2000).nullable().optional(),
+  checkedAt: dateSchema,
+  notes: z.string().trim().max(2000).nullable().optional(),
+})
+export type SeedPlan = z.infer<typeof seedPlanSchema>
+export type SeedPlanInput = z.input<typeof seedPlanSchema>
+
 // Input variants for seed authors: defaulted fields may be omitted in the
 // dataset and are filled during validation.
-export type SeedModelInput = z.input<typeof seedModelSchema>
 export type SeedHarnessInput = z.input<typeof seedHarnessSchema>
 export type SeedOrganizationInput = z.input<typeof seedOrganizationSchema>
 export type SeedProviderInput = z.input<typeof seedProviderSchema>

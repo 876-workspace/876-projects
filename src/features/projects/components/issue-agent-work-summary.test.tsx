@@ -8,7 +8,7 @@ describe('IssueAgentWorkSummary', () => {
     const execution = executionSchema.parse({
       object: 'projects.execution', id: 'agex_1', tenantId: 'tenant_1', runId: 'run_1',
       stepId: null, briefId: null, parentExecutionId: null, role: 'implementer',
-      harnessKey: 'codex', harnessVersion: null, routeKey: null, rawProfile: null,
+      harnessKey: 'codex', harnessVersion: null, routeKey: null,
       modelKey: 'gpt-6-sol', rawModelIdentifier: null, reasoningEffort: null,
       rawReasoningEffort: null, status: 'running', startedAt: 100, finishedAt: null,
       exitCode: null, terminationReason: null, reportMarkdown: null, reportSummary: null,

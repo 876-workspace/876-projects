@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { commandUsage } from './usage-command.js'
 import { UsageLedger, normalizeLedgerRow } from './usage-ledger.js'
 import { spawnRunner } from './usage-collector.js'
-import { writeProfilesConfig } from './profiles.js'
+import { writeInstalls } from './test-installs.js'
 import type { UsageStepDeps } from './usage-preflight.js'
 
 describe('usage commands', () => {
@@ -74,7 +74,7 @@ describe('usage commands', () => {
   })
 
   it('snapshots each account with a turn-free command and dates cached readings after a timeout', async () => {
-    await writeProfilesConfig(deps.host, {
+    await writeInstalls(deps.host, {
       profiles: {
         agy: {
           harness: 'agy',
@@ -185,7 +185,6 @@ describe('usage commands', () => {
       accounts: [
         {
           account: 'agy2',
-          profiles: ['agy', 'gemini'],
           status: 'read',
           observedAt: 1000,
           stale: false,

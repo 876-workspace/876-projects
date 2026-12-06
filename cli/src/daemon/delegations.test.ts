@@ -7,7 +7,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AgentSession } from '@876/projects'
 import { createDaemonClient, daemonPaths } from '@876/projects/agent-daemon'
 
-import type { HostEnvironment } from '../env.js'
 import type { DaemonApi } from './api.js'
 import {
   buildWorkerPreamble,
@@ -21,7 +20,8 @@ import {
   type RunDaemonOptions,
   type RunningDaemon,
 } from './index.js'
-import { writeProfilesConfig } from './profiles.js'
+import { writeAccountsConfig } from './accounts.js'
+import { writeInstalls } from './test-installs.js'
 import { startT3Delegation } from './runtimes/t3.js'
 import { UsageLedger } from './usage-ledger.js'
 
@@ -80,7 +80,7 @@ type StoredExecution = {
   role: string
   taskId?: string
   assignedIssueId?: string
-  rawProfile?: string | null
+  requestedAccount?: string
   harnessKey?: string | null
   rawModelIdentifier?: string | null
   rawReasoningEffort?: string | null
@@ -188,7 +188,8 @@ function fakeApi(
               key: 'PRJ-42',
               title: 'Test Brief',
               objective: briefObjective,
-              bodyMarkdown: 'Detailed brief instructions for offline/no-MCP workers.',
+              bodyMarkdown:
+                'Detailed brief instructions for offline/no-MCP workers.',
               scopePaths: ['src/'],
               forbiddenPaths: [],
             }),
@@ -229,6 +230,7 @@ function fakeApi(
                 .filter((execution) => execution.id === query.taskId)
                 .map((execution) => ({
                   executionId: execution.id,
+                  requestedAccount: execution.requestedAccount,
                   ...(execution.after ? { after: execution.after } : {}),
                 })),
             }),
@@ -256,7 +258,7 @@ function fakeApi(
       agentConfiguration: {
         routing: async () =>
           ok({
-            policy: { profilesByRole: { implementer: ['fast', 'slow'] } },
+            policy: { modelsByHarness: { codex: 'gpt-5.4' } },
           }),
       },
     },
@@ -398,7 +400,7 @@ require('node:fs').writeFileSync(
   ${JSON.stringify(join(work, 'launch.json'))},
   JSON.stringify({ args, env: process.env })
 )
-if (args.includes('gpt-5.4')) {
+if (process.env.TEST_QUOTA === '1') {
   console.error('RESOURCE_EXHAUSTED (429): Individual quota reached for model gpt-5.4. Resets in 160h28m')
   process.exit(1)
 }
@@ -416,10 +418,15 @@ console.log('ran ' + args.join(' '))
       PATH: `${bin}:${process.env.PATH}`,
       HOME: home,
     }
-    await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
+    await writeInstalls(home, {
       profiles: {
-        fast: { harness: 'codex', model: 'gpt-5.4', account: 'codex-a' },
-        slow: { harness: 'codex', model: 'gpt-5.1', account: 'codex-b' },
+        fast: {
+          harness: 'codex',
+          model: 'gpt-5.4',
+          account: 'codex-a',
+          env: { TEST_QUOTA: '1' },
+        },
+        slow: { harness: 'codex', model: 'gpt-5.4', account: 'codex-b' },
       },
     })
   })
@@ -512,13 +519,14 @@ console.log('ran ' + args.join(' '))
       executionId: 'exec_initial',
       cwd: work,
     })
-    expect(started).toMatchObject({ ok: true, profile: 'fast' })
+    expect(started).toMatchObject({ ok: true, route: 'fast·gpt-5.4' })
 
-    await waitFor(() =>
-      delivered.some(
-        (op) =>
-          op.body.runtimeStatus === 'starting' && op.body.model === 'gpt-5.1'
-      )
+    await waitFor(
+      () =>
+        delivered.filter(
+          (op) =>
+            op.body.runtimeStatus === 'starting' && op.body.model === 'gpt-5.4'
+        ).length === 2
     )
     expect(fake.upserts).toHaveLength(1)
     expect(fake.upserts[0]).toMatchObject({
@@ -557,7 +565,7 @@ console.log('ran ' + args.join(' '))
     await writeFile(
       join(work, 'fake-harness.js'),
       `const args = process.argv.slice(2)
-if (args.includes('gpt-5.4')) {
+if (process.env.TEST_QUOTA === '1') {
   console.error("You've hit your usage limit. Resets in 20h48m")
   setTimeout(() => process.exit(1), 110)
 } else {
@@ -580,7 +588,7 @@ if (args.includes('gpt-5.4')) {
       executionId: 'exec_initial',
       cwd: work,
     })
-    expect(started).toMatchObject({ ok: true, profile: 'fast' })
+    expect(started).toMatchObject({ ok: true, route: 'fast·gpt-5.4' })
 
     const { event } = await nextEvent(client, 'exec_initial')
     expect(event).toMatchObject({
@@ -604,17 +612,16 @@ if (args.includes('gpt-5.4')) {
     )
   }, 20_000)
 
-  it('skips a denied candidate profile and starts the next allowed one', async () => {
-    const fake = fakeApi(
-      [initial],
-      [{ key: 'delegation.models.denied', value: [{ model: 'gpt-5.4' }] }]
-    )
+  it('skips a denied install and starts the next allowed one', async () => {
+    const fake = fakeApi([initial], [], 'Complete the task', null, undefined, [
+      'fast·gpt-5.4',
+    ])
     const client = await startDaemon(fake)
     const started = await client.call('delegation.start', {
       executionId: 'exec_initial',
       cwd: work,
     })
-    expect(started).toMatchObject({ ok: true, profile: 'slow' })
+    expect(started).toMatchObject({ ok: true, route: 'slow·gpt-5.4' })
     await nextEvent(client, 'exec_initial')
   }, 20_000)
 
@@ -629,7 +636,7 @@ if (args.includes('gpt-5.4')) {
         join(work, 'fake-harness.js'),
         `
 const args = process.argv.slice(2)
-if (args.includes('gpt-5.4')) {
+if (process.env.TEST_QUOTA === '1') {
   process.on('SIGTERM', () => {})
   console.error(${JSON.stringify(message)})
   setInterval(() => {}, 1000)
@@ -638,14 +645,15 @@ if (args.includes('gpt-5.4')) {
       )
       const fake = fakeApi([initial])
       const client = await startDaemon(fake)
-      await client.call('delegation.start', {
-        executionId: 'exec_initial',
-        cwd: work,
-      })
-      await client.call('events.next', {
-        executionId: 'exec_initial',
-        timeoutMs: 5000,
-      })
+      await client.call(
+        'delegation.start',
+        {
+          executionId: 'exec_initial',
+          cwd: work,
+        },
+        7000
+      )
+      await nextEvent(client, 'exec_initial')
       await waitFor(
         () => fake.launch.revokeDelegationToken.mock.calls.length === 2
       )
@@ -712,18 +720,21 @@ if (args.includes('gpt-5.4')) {
       executionId: 'exec_initial',
       cwd: work,
     })
-    expect(started).toMatchObject({ ok: true, profile: 'fast' })
-    await waitFor(() =>
-      delivered.some(
-        (op) =>
-          op.body.runtimeStatus === 'starting' && op.body.model === 'gpt-5.1'
-      )
+    expect(started).toMatchObject({ ok: true, route: 'fast·gpt-5.4' })
+    await waitFor(
+      () =>
+        delivered.filter(
+          (op) =>
+            op.body.runtimeStatus === 'starting' && op.body.model === 'gpt-5.4'
+        ).length === 2
     )
     await nextEvent(client, 'exec_initial')
   }, 20_000)
 
   it('does not fall back when the delegation named a target', async () => {
-    const fake = fakeApi([{ ...initial, rawProfile: 'fast' }])
+    const fake = fakeApi([
+      { ...initial, rawModelIdentifier: 'gpt-5.4', requestedAccount: 'fast' },
+    ])
     const client = await startDaemon(fake)
 
     await client.call('delegation.start', {
@@ -738,7 +749,9 @@ if (args.includes('gpt-5.4')) {
   }, 20_000)
 
   it('forwards the worker credentials to the Codex MCP server', async () => {
-    const fake = fakeApi([{ ...initial, rawProfile: 'slow' }])
+    const fake = fakeApi([
+      { ...initial, rawModelIdentifier: 'gpt-5.1', requestedAccount: 'slow' },
+    ])
     const client = await startDaemon(fake)
 
     await client.call('delegation.start', {
@@ -772,50 +785,59 @@ if (args.includes('gpt-5.4')) {
   }, 20_000)
 
   it.each([
-    { route: 'named', target: { rawProfile: 'slow' } },
+    {
+      route: 'named',
+      target: { rawModelIdentifier: 'gpt-5.1', requestedAccount: 'slow' },
+    },
     {
       route: 'harness and model',
       target: { harnessKey: 'codex', rawModelIdentifier: 'gpt-5.1' },
     },
-  ])('launches Codex at the requested effort over matching profile defaults ($route)', async ({ target }) => {
-    await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
-      profiles: {
-        slow: {
-          harness: 'codex',
-          model: 'gpt-5.1',
-          effort: 'medium',
-          account: 'codex-b',
-          args: [
-            '--config',
-            'model_reasoning_effort = "medium"',
-            '-c',
-            'hide_agent_reasoning=true',
-          ],
+  ])(
+    'launches Codex at the requested effort over matching profile defaults ($route)',
+    async ({ target }) => {
+      await writeInstalls(home, {
+        profiles: {
+          slow: {
+            harness: 'codex',
+            model: 'gpt-5.1',
+            effort: 'medium',
+            account: 'codex-b',
+            args: [
+              '--config',
+              'model_reasoning_effort = "medium"',
+              '-c',
+              'hide_agent_reasoning=true',
+            ],
+          },
         },
-      },
-    })
-    const fake = fakeApi([{ ...initial, ...target, rawReasoningEffort: 'high' }])
-    const client = await startDaemon(fake)
+      })
+      const fake = fakeApi([
+        { ...initial, ...target, rawReasoningEffort: 'high' },
+      ])
+      const client = await startDaemon(fake)
 
-    const started = await client.call('delegation.start', {
-      executionId: 'exec_initial',
-      cwd: work,
-    })
-    expect(started).toMatchObject({
-      ok: true,
-      profile: 'slow',
-      harness: 'codex',
-      model: 'gpt-5.1',
-      effort: 'high',
-    })
-    await nextEvent(client, 'exec_initial')
-    const launched = JSON.parse(
-      await readFile(join(work, 'launch.json'), 'utf8')
-    ) as { args: string[] }
-    expect(launched.args).toContain('model_reasoning_effort="high"')
-    expect(launched.args).not.toContain('model_reasoning_effort = "medium"')
-    expect(launched.args).toContain('hide_agent_reasoning=true')
-  }, 20_000)
+      const started = await client.call('delegation.start', {
+        executionId: 'exec_initial',
+        cwd: work,
+      })
+      expect(started).toMatchObject({
+        ok: true,
+        route: 'slow·gpt-5.1·high',
+        harness: 'codex',
+        model: 'gpt-5.1',
+        effort: 'high',
+      })
+      await nextEvent(client, 'exec_initial')
+      const launched = JSON.parse(
+        await readFile(join(work, 'launch.json'), 'utf8')
+      ) as { args: string[] }
+      expect(launched.args).toContain('model_reasoning_effort="high"')
+      expect(launched.args).not.toContain('model_reasoning_effort = "medium"')
+      expect(launched.args).toContain('hide_agent_reasoning=true')
+    },
+    20_000
+  )
 
   it('does not suspend or fall back on other failures', async () => {
     const fake = fakeApi([initial])
@@ -837,11 +859,10 @@ if (args.includes('gpt-5.4')) {
 
   it('launches an unknown model with a warning, and records startup_failed without starting a process when a flag-like model is refused', async () => {
     const fake = fakeApi([
-      { ...initial, rawProfile: 'fast' },
+      { ...initial, rawModelIdentifier: 'gpt-5.4', requestedAccount: 'fast' },
       {
         ...initial,
         id: 'exec_bad_model',
-        rawProfile: null,
         harnessKey: 'codex',
         rawModelIdentifier: '-p',
       },
@@ -857,7 +878,7 @@ if (args.includes('gpt-5.4')) {
     })
     expect(launched).toMatchObject({
       ok: true,
-      profile: 'fast',
+      route: 'fast·gpt-5.4',
       warnings: expect.arrayContaining([
         expect.stringContaining('model "gpt-5.4" is not in the known models'),
       ]),
@@ -877,7 +898,9 @@ if (args.includes('gpt-5.4')) {
   }, 20_000)
 
   it('surfaces a harness model rejection as a model error and never suspends the account', async () => {
-    const fake = fakeApi([{ ...initial, rawProfile: 'fast' }])
+    const fake = fakeApi([
+      { ...initial, rawModelIdentifier: 'gpt-5.4', requestedAccount: 'fast' },
+    ])
     const client = await startDaemon(fake)
     await writeFile(
       join(work, 'fake-harness.js'),
@@ -907,7 +930,9 @@ if (args.includes('gpt-5.4')) {
   }, 20_000)
 
   it('asks the execution rules about every candidate and its account before launch', async () => {
-    const fake = fakeApi([{ ...initial, rawProfile: 'fast' }])
+    const fake = fakeApi([
+      { ...initial, rawModelIdentifier: 'gpt-5.4', requestedAccount: 'fast' },
+    ])
     const client = await startDaemon(fake)
     await client.call('delegation.start', {
       executionId: 'exec_initial',
@@ -918,7 +943,7 @@ if (args.includes('gpt-5.4')) {
       id: 'exec_initial',
       candidates: [
         expect.objectContaining({
-          key: 'fast',
+          key: 'fast·gpt-5.4',
           harness: expect.any(String),
           accountRef: expect.any(String),
         }),
@@ -928,12 +953,12 @@ if (args.includes('gpt-5.4')) {
 
   it('refuses a route the execution rules forbid, naming the rule, and starts no process', async () => {
     const fake = fakeApi(
-      [{ ...initial, rawProfile: 'fast' }],
+      [{ ...initial, rawModelIdentifier: 'gpt-5.4', requestedAccount: 'fast' }],
       [],
       'Complete the task',
       null,
       undefined,
-      ['fast']
+      ['fast·gpt-5.4']
     )
     const client = await startDaemon(fake)
 
@@ -962,7 +987,7 @@ if (args.includes('gpt-5.4')) {
   })
 
   it('fails a launch for a signed-out account and leaves no Execution running', async () => {
-    await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
+    await writeInstalls(home, {
       profiles: {
         signed: {
           harness: 'codex',
@@ -972,7 +997,9 @@ if (args.includes('gpt-5.4')) {
         },
       },
     })
-    const fake = fakeApi([{ ...initial, rawProfile: 'signed' }])
+    const fake = fakeApi([
+      { ...initial, rawModelIdentifier: 'gpt-5.1', requestedAccount: 'signed' },
+    ])
     const client = await startDaemon(fake, {
       ...PROBES,
       runAuthCheck: async () => ({ ok: false, detail: 'Not logged in' }),
@@ -1003,7 +1030,7 @@ if (args.includes('gpt-5.4')) {
   it('adds the ask note and strips disallowed trigger words with warnings', async () => {
     const triggerWord = 'ultra' + 'code'
     const fake = fakeApi(
-      [{ ...initial, rawProfile: 'slow' }],
+      [{ ...initial, rawModelIdentifier: 'gpt-5.1', requestedAccount: 'slow' }],
       [{ key: 'agents.feature.codex-goals', value: 'ask' }],
       `Ship the feature using ${triggerWord} now.`
     )
@@ -1043,7 +1070,13 @@ if (args.includes('gpt-5.4')) {
       userId: string | null
     ) => {
       const fake = fakeApi(
-        [{ ...initial, rawProfile: 'slow' }],
+        [
+          {
+            ...initial,
+            rawModelIdentifier: 'gpt-5.1',
+            requestedAccount: 'slow',
+          },
+        ],
         preferences,
         'Complete the task',
         userId
@@ -1115,7 +1148,7 @@ if (args.includes('gpt-5.4')) {
 
   describe('on a T3 profile', () => {
     beforeEach(async () => {
-      await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
+      await writeInstalls(home, {
         profiles: {
           remote: {
             harness: 'codex',
@@ -1132,13 +1165,19 @@ if (args.includes('gpt-5.4')) {
     })
 
     it('puts the brief id right after the identity sentence, after the Codex goal line', async () => {
-      const fake = fakeApi([{ ...initial, rawProfile: 'remote' }])
+      const fake = fakeApi([
+        {
+          ...initial,
+          rawModelIdentifier: 'gpt-5.1',
+          requestedAccount: 'remote',
+        },
+      ])
       const client = await startDaemon(fake)
       const started = await client.call('delegation.start', {
         executionId: 'exec_initial',
         cwd: work,
       })
-      expect(started).toMatchObject({ ok: true, profile: 'remote' })
+      expect(started).toMatchObject({ ok: true, route: 'remote·gpt-5.1' })
       const { prompt } = vi.mocked(startT3Delegation).mock.calls.at(-1)![0]
       const lines = prompt.split('\n')
       expect(lines[0]).toBe(
@@ -1153,7 +1192,13 @@ if (args.includes('gpt-5.4')) {
 
     it('keeps the identity sentence first when no goal is requested', async () => {
       const fake = fakeApi(
-        [{ ...initial, rawProfile: 'remote' }],
+        [
+          {
+            ...initial,
+            rawModelIdentifier: 'gpt-5.1',
+            requestedAccount: 'remote',
+          },
+        ],
         [{ key: 'agents.feature.codex-goals', value: 'disable' }]
       )
       const client = await startDaemon(fake)
@@ -1170,7 +1215,12 @@ if (args.includes('gpt-5.4')) {
 
     it('refuses to start a T3 thread when --after requires the local queue', async () => {
       const fake = fakeApi([
-        { ...initial, rawProfile: 'remote', after: ['agex_first'] },
+        {
+          ...initial,
+          rawModelIdentifier: 'gpt-5.1',
+          requestedAccount: 'remote',
+          after: ['agex_first'],
+        },
       ])
       const client = await startDaemon(fake)
 
@@ -1182,7 +1232,8 @@ if (args.includes('gpt-5.4')) {
       expect(started).toEqual({
         ok: false,
         executionId: 'exec_initial',
-        error: 'A local process profile is required to queue a delegation with --after.',
+        error:
+          'A local process route is required to queue a delegation with --after.',
       })
       expect(startT3Delegation).not.toHaveBeenCalled()
     })
@@ -1197,14 +1248,20 @@ if (args.includes('gpt-5.4')) {
         `#!/bin/sh\nexec "${process.execPath}" "${join(work, 'fake-harness.js')}" "$@"\n`
       )
       chmodSync(claude, 0o755)
-      await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
+      await writeInstalls(home, {
         profiles: {
           bare: { harness: 'claude', model: 'sonnet' },
           boxed: { harness: 'claude', model: 'sonnet', rootSandbox: true },
         },
       })
       return await startDaemon(
-        fakeApi([{ ...initial, rawProfile: profile }]),
+        fakeApi([
+          {
+            ...initial,
+            rawModelIdentifier: 'sonnet',
+            requestedAccount: profile,
+          },
+        ]),
         { ...PROBES, listModels: async () => ['sonnet'] }
       )
     }
@@ -1215,7 +1272,7 @@ if (args.includes('gpt-5.4')) {
         executionId: 'exec_initial',
         cwd: work,
       })
-      expect(started).toMatchObject({ ok: true, profile: 'boxed' })
+      expect(started).toMatchObject({ ok: true, route: 'boxed·sonnet' })
       await nextEvent(client, 'exec_initial')
       const launched = JSON.parse(
         await readFile(join(work, 'launch.json'), 'utf8')
@@ -1240,7 +1297,7 @@ if (args.includes('gpt-5.4')) {
         `#!/bin/sh\nexec "${process.execPath}" "${join(work, 'fake-harness.js')}" "$@"\n`
       )
       chmodSync(claude, 0o755)
-      await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
+      await writeInstalls(home, {
         profiles: {
           claude_stream: { harness: 'claude', model: 'sonnet' },
         },
@@ -1252,7 +1309,13 @@ if (args.includes('gpt-5.4')) {
       env.PROJECTS_OBSERVER_ID = 'stale-obs'
       env.PROJECTS_EXTERNAL_SESSION_ID = 'stale-ext'
 
-      const fake = fakeApi([{ ...initial, rawProfile: 'claude_stream' }])
+      const fake = fakeApi([
+        {
+          ...initial,
+          rawModelIdentifier: 'sonnet',
+          requestedAccount: 'claude_stream',
+        },
+      ])
       const client = await startDaemon(fake, {
         ...PROBES,
         listModels: async () => ['sonnet'],
@@ -1262,7 +1325,10 @@ if (args.includes('gpt-5.4')) {
         executionId: 'exec_initial',
         cwd: work,
       })
-      expect(started).toMatchObject({ ok: true, profile: 'claude_stream' })
+      expect(started).toMatchObject({
+        ok: true,
+        route: 'claude_stream·sonnet',
+      })
       await nextEvent(client, 'exec_initial')
 
       const launched = JSON.parse(
@@ -1290,19 +1356,28 @@ if (args.includes('gpt-5.4')) {
     it('strips orchestrator PROJECTS_PARENT_SESSION and PROJECTS_PARENT_EXECUTION_ID from spawned worker env', async () => {
       env.PROJECTS_PARENT_SESSION = 'claude-code:31fc5ee3-orchestrator'
       env.PROJECTS_PARENT_EXECUTION_ID = 'agex_orchestrator'
-      await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
+      await writeInstalls(home, {
         profiles: {
           codex_worker: { harness: 'codex', model: 'gpt-5.1' },
         },
       })
-      const fake = fakeApi([{ ...initial, rawProfile: 'codex_worker' }])
+      const fake = fakeApi([
+        {
+          ...initial,
+          rawModelIdentifier: 'gpt-5.1',
+          requestedAccount: 'codex_worker',
+        },
+      ])
       const client = await startDaemon(fake)
 
       const started = await client.call('delegation.start', {
         executionId: 'exec_initial',
         cwd: work,
       })
-      expect(started).toMatchObject({ ok: true, profile: 'codex_worker' })
+      expect(started).toMatchObject({
+        ok: true,
+        route: 'codex_worker·gpt-5.1',
+      })
       await nextEvent(client, 'exec_initial')
 
       const launched = JSON.parse(
@@ -1320,7 +1395,7 @@ if (args.includes('gpt-5.4')) {
         `#!/bin/sh\nexec "${process.execPath}" "${join(work, 'fake-harness.js')}" "$@"\n`
       )
       chmodSync(claude, 0o755)
-      await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
+      await writeInstalls(home, {
         profiles: {
           claude_text: {
             harness: 'claude',
@@ -1330,7 +1405,13 @@ if (args.includes('gpt-5.4')) {
         },
       })
 
-      const fake = fakeApi([{ ...initial, rawProfile: 'claude_text' }])
+      const fake = fakeApi([
+        {
+          ...initial,
+          rawModelIdentifier: 'sonnet',
+          requestedAccount: 'claude_text',
+        },
+      ])
       const client = await startDaemon(fake, {
         ...PROBES,
         listModels: async () => ['sonnet'],
@@ -1356,7 +1437,8 @@ if (args.includes('gpt-5.4')) {
       const fake = fakeApi([
         {
           ...initial,
-          rawProfile: 'slow',
+          rawModelIdentifier: 'gpt-5.1',
+          requestedAccount: 'slow',
           after: ['agex_first', 'agex_second'],
         },
       ])
@@ -1403,7 +1485,9 @@ if (args.includes('gpt-5.4')) {
     }, 20_000)
 
     it('does not start a worker when its delegation snapshot is missing', async () => {
-      const fake = fakeApi([{ ...initial, rawProfile: 'slow' }])
+      const fake = fakeApi([
+        { ...initial, rawModelIdentifier: 'gpt-5.1', requestedAccount: 'slow' },
+      ])
       vi.spyOn(
         fake.api.projects.delivery.delegations,
         'list'
@@ -1426,7 +1510,8 @@ if (args.includes('gpt-5.4')) {
       expect(result).toEqual({
         ok: false,
         executionId: 'exec_initial',
-        error: 'Could not read what exec_initial waits for: delegation was not found',
+        error:
+          'Could not read what exec_initial waits for: delegation was not found',
       })
       expect((await client.call('status', {})).processes).toEqual([])
     })
@@ -1443,14 +1528,20 @@ if (args.includes('gpt-5.4')) {
         }),
       } as unknown as Engine
 
-      await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
+      await writeInstalls(home, {
         profiles: {
           claude_tap: { harness: 'claude', model: 'sonnet' },
         },
       })
 
       const fake = fakeApi(
-        [{ ...initial, rawProfile: 'claude_tap' }],
+        [
+          {
+            ...initial,
+            rawModelIdentifier: 'sonnet',
+            requestedAccount: 'claude_tap',
+          },
+        ],
         [],
         'Complete the task',
         null,
@@ -1510,7 +1601,13 @@ if (args.includes('gpt-5.4')) {
 
       clearLiveCaptureCache()
       const failingFake = fakeApi(
-        [{ ...initial, rawProfile: 'claude_tap' }],
+        [
+          {
+            ...initial,
+            rawModelIdentifier: 'sonnet',
+            requestedAccount: 'claude_tap',
+          },
+        ],
         [],
         'Complete the task',
         null,
@@ -1542,7 +1639,7 @@ if (args.includes('gpt-5.4')) {
       )
       chmodSync(agyBin, 0o755)
 
-      await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
+      await writeInstalls(home, {
         profiles: {
           agy3: {
             harness: 'agy',
@@ -1552,7 +1649,13 @@ if (args.includes('gpt-5.4')) {
         },
       })
 
-      const fake = fakeApi([{ ...initial, rawProfile: 'agy3' }])
+      const fake = fakeApi([
+        {
+          ...initial,
+          rawModelIdentifier: 'gemini-4-argon-high',
+          requestedAccount: 'agy3',
+        },
+      ])
       const client = await startDaemon(fake, {
         ...PROBES,
         listModels: async () => ['gemini-4-argon-high'],
@@ -1564,7 +1667,7 @@ if (args.includes('gpt-5.4')) {
       })
       expect(started).toMatchObject({
         ok: true,
-        profile: 'agy3',
+        route: 'agy3·gemini-4-argon·high',
         warnings: expect.arrayContaining([
           expect.stringContaining('no 876 MCP server is registered'),
         ]),
@@ -1580,9 +1683,7 @@ if (args.includes('gpt-5.4')) {
       )
       expect(launched.env.PROJECTS_ORGANIZATION_ID).toBe('org_test')
       expect(launched.env.PROJECTS_DELEGATION_TOKEN).toBe('secret-token')
-      expect(launched.env.PROJECTS_DAEMON_DIR).toBe(
-        daemonPaths(home, env).dir
-      )
+      expect(launched.env.PROJECTS_DAEMON_DIR).toBe(daemonPaths(home, env).dir)
       expect(launched.env.GIT_TERMINAL_PROMPT).toBe('0')
       expect(launched.env.GIT_SSH_COMMAND).toContain('BatchMode=yes')
 
@@ -1623,7 +1724,7 @@ if (args.includes('gpt-5.4')) {
         }),
       } as unknown as Engine
 
-      await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
+      await writeInstalls(home, {
         profiles: {
           codex_wt: {
             harness: 'codex',
@@ -1632,7 +1733,13 @@ if (args.includes('gpt-5.4')) {
           },
         },
       })
-      const fake = fakeApi([{ ...initial, rawProfile: 'codex_wt' }])
+      const fake = fakeApi([
+        {
+          ...initial,
+          rawModelIdentifier: 'gpt-5.1',
+          requestedAccount: 'codex_wt',
+        },
+      ])
       const result = await startDelegation({
         api: fake.api,
         engine: fakeEngine,
@@ -1644,7 +1751,7 @@ if (args.includes('gpt-5.4')) {
         cwd: repoDir,
       })
 
-      expect(result).toMatchObject({ ok: true, profile: 'codex_wt' })
+      expect(result).toMatchObject({ ok: true, route: 'codex_wt·gpt-5.1' })
       if (result.ok) {
         expect(result.cwd).toBeDefined()
         expect(result.cwd).not.toBe(repoDir)
@@ -1695,14 +1802,20 @@ if (args.includes('gpt-5.4')) {
         ),
       } as unknown as Engine
 
-      await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
+      await writeInstalls(home, {
         profiles: {
           claude_refused: { harness: 'claude', model: 'sonnet' },
         },
       })
 
       let attempts = 0
-      const fake = fakeApi([{ ...initial, rawProfile: 'claude_refused' }])
+      const fake = fakeApi([
+        {
+          ...initial,
+          rawModelIdentifier: 'sonnet',
+          requestedAccount: 'claude_refused',
+        },
+      ])
       const registerMock = vi.fn(async () => {
         attempts += 1
         if (attempts <= 2) {
@@ -1774,7 +1887,7 @@ if (args.includes('gpt-5.4')) {
       expect(observerWarnings()).toHaveLength(1)
     })
 
-    it('passes trusted write-access flags for headless Claude and Codex profiles even with standard access', async () => {
+    it('passes trusted write-access flags for headless Claude and Codex installs even with standard access', async () => {
       const capturedCommands: string[][] = []
       const logged: string[] = []
       const fakeEngine = {
@@ -1784,7 +1897,7 @@ if (args.includes('gpt-5.4')) {
         }),
       } as unknown as Engine
 
-      await writeProfilesConfig({ homeDir: home } as HostEnvironment, {
+      await writeInstalls(home, {
         profiles: {
           claude_std: {
             harness: 'claude',
@@ -1811,7 +1924,13 @@ if (args.includes('gpt-5.4')) {
         'claude_dup',
       ].entries()) {
         const fake = fakeApi([
-          { ...initial, id: `exec_${index}`, rawProfile: profileName },
+          {
+            ...initial,
+            id: `exec_${index}`,
+            rawModelIdentifier:
+              profileName === 'codex_std' ? 'gpt-5.4' : 'sonnet',
+            requestedAccount: profileName,
+          },
         ])
         const res = await startDelegation({
           api: fake.api,
@@ -1826,10 +1945,6 @@ if (args.includes('gpt-5.4')) {
         })
         expect(res).toMatchObject({ ok: true })
       }
-
-      expect(
-        logged.filter((line) => /raised to trusted/.test(line))
-      ).toHaveLength(3)
 
       expect(capturedCommands[0]).toContain('--dangerously-skip-permissions')
       expect(capturedCommands[1]).toContain(

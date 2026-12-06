@@ -85,6 +85,7 @@ export type SemanticOptionKey = z.infer<typeof semanticOptionKeySchema>
 // explicit (user chose it, including an explicit `none`).
 export const OPTION_SOURCES = [
   'explicit',
+  'model-identifier',
   'model-default',
   'harness-default',
   'project-default',
@@ -210,7 +211,6 @@ export const executionConfigurationSchema = z.strictObject({
   }),
   route: z.strictObject({
     routeKey: z.string().trim().min(1).max(AI_ROUTE_KEY_MAX).nullable(),
-    rawProfile: z.string().trim().min(1).max(100).nullable(),
   }),
   options: z.array(aiExecutionOptionSchema).max(50),
 })
@@ -315,6 +315,7 @@ export const aiHarnessModelSchema = z.strictObject({
   displayName: z.string().nullable(),
   status: aiHarnessStatusSchema,
   optionDescriptors: z.array(aiRuntimeOptionDescriptorSchema).max(50),
+  impliedOptions: z.record(z.string(), z.string()).default({}),
   sourceKey: z.string().nullable(),
   firstSeenAt: z.number().nullable(),
   lastSeenAt: z.number().nullable(),
@@ -365,6 +366,28 @@ export const aiCatalogUsageSummarySchema = z.strictObject({
       executions: z.number().int().nonnegative(),
     })
   ),
+  efforts: z
+    .array(
+      z.strictObject({
+        effort: z.string().nullable(),
+        executions: z.number().int().nonnegative(),
+      })
+    )
+    .optional()
+    .default([]),
+  recentExecutions: z
+    .array(
+      z.strictObject({
+        id: z.string(),
+        runId: z.string(),
+        status: z.string(),
+        harnessKey: z.string().nullable(),
+        reasoningEffort: z.string().nullable(),
+        createdAt: z.number(),
+      })
+    )
+    .optional()
+    .default([]),
 })
 export const aiRuntimeOptionsResolutionSchema = z.strictObject({
   harness: z.string(),
@@ -471,6 +494,8 @@ export const aiModelObservationSchema = z.strictObject({
   firstSeenAt: z.number(),
   lastSeenAt: z.number(),
   occurrenceCount: z.number().int().nonnegative(),
+  affectedExecutionCount: z.number().int().nonnegative().optional(),
+  executionsUpdated: z.number().int().nonnegative().optional(),
   resolvedModelKey: z.string().nullable(),
   resolutionStatus: observationStatusSchema,
   resolvedAt: z.number().nullable().optional(),

@@ -71,7 +71,8 @@ export type LaunchParams = {
   after?: string[]
   join?: boolean
   minMemoryMb?: number
-  profile?: string
+  /** Display label of the route this launch uses, such as `claude2·claude-sonnet-5-5·high`. */
+  route?: string
   /** What the binding records about the launched process. */
   harness?: string
   model?: string
@@ -127,7 +128,8 @@ export type DelegationStartResult =
   | {
       ok: true
       executionId: string
-      profile: string
+      /** Display label of the route this launch uses. */
+      route: string
       /** The route this launch actually uses, after any explicit effort override. */
       harness?: string
       model?: string
@@ -145,7 +147,7 @@ export type DelegationStartResult =
   | {
       ok: false
       executionId: string
-      profile?: string
+      route?: string
       code?: string
       error: string
       details?: Record<string, unknown>
@@ -412,7 +414,7 @@ export type DaemonMethods = {
     }
     result: LaunchAdmission
   }
-  /** Starts a queued delegation Execution: profile, preflight, launch. */
+  /** Starts a queued delegation Execution: route, preflight, launch. */
   'delegation.start': {
     params: {
       executionId: string

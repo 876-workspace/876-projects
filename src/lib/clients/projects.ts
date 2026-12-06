@@ -335,6 +335,9 @@ export const projects = {
   get guidance() {
     return getServiceClient().guidance
   },
+  get aiCatalogAdmin() {
+    return getOperatorClient().aiCatalogAdmin
+  },
   get guidanceAdmin() {
     return getOperatorClient().guidanceAdmin
   },

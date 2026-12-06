@@ -80,33 +80,54 @@ describe('route health scope key and sanitization', () => {
   })
 })
 
-describe('agentRoutingPolicySchema profilesByRole', () => {
-  it('defaults profilesByRole to {} and enforces max 20 profile names per role', () => {
+describe('agentRoutingPolicySchema routesByRole', () => {
+  it('defaults routesByRole to {} and enforces max 20 routes per role', () => {
     expect(agentRoutingPolicySchema.parse({})).toEqual({
       harnessOrder: [],
       modelsByHarness: {},
-      profilesByRole: {},
+      routesByRole: {},
     })
 
-    const withProfiles = agentRoutingPolicySchema.parse({
+    const withRoutes = agentRoutingPolicySchema.parse({
       harnessOrder: ['agy', 'claude-code'],
       modelsByHarness: { agy: 'claude-sonnet-4-6' },
-      profilesByRole: {
-        implementer: ['agy-sonnet', 'agy-argon', 'claude2'],
-        researcher: ['agy-flash'],
+      routesByRole: {
+        implementer: [
+          { model: 'gpt-6.2-sol', effort: 'medium', harness: 'codex' },
+          { model: 'gemini-4-neon', effort: 'high' },
+          { model: 'claude-sonnet-5-5' },
+        ],
+        researcher: [{ model: 'gemini-4-hydrogen' }],
       },
     })
-    expect(withProfiles.profilesByRole).toEqual({
-      implementer: ['agy-sonnet', 'agy-argon', 'claude2'],
-      researcher: ['agy-flash'],
+    expect(withRoutes.routesByRole).toEqual({
+      implementer: [
+        { model: 'gpt-6.2-sol', effort: 'medium', harness: 'codex' },
+        { model: 'gemini-4-neon', effort: 'high' },
+        { model: 'claude-sonnet-5-5' },
+      ],
+      researcher: [{ model: 'gemini-4-hydrogen' }],
     })
 
-    const tooManyProfiles = Array.from({ length: 21 }, (_, idx) => `p_${idx}`)
+    const tooManyRoutes = Array.from({ length: 21 }, (_, idx) => ({
+      model: `m_${idx}`,
+    }))
     expect(
       agentRoutingPolicySchema.safeParse({
-        profilesByRole: {
-          implementer: tooManyProfiles,
-        },
+        routesByRole: { implementer: tooManyRoutes },
+      }).success
+    ).toBe(false)
+  })
+
+  it('rejects the removed profilesByRole field and unknown route fields', () => {
+    expect(
+      agentRoutingPolicySchema.safeParse({
+        profilesByRole: { implementer: ['codex-sol'] },
+      }).success
+    ).toBe(false)
+    expect(
+      agentRoutingPolicySchema.safeParse({
+        routesByRole: { implementer: [{ model: 'm', profile: 'p' }] },
       }).success
     ).toBe(false)
   })

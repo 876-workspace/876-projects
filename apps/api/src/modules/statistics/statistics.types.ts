@@ -27,13 +27,28 @@ export type CalcInput = {
   filters: Readonly<Record<string, string>>
 }
 
-export type CalcBreakdownRow = { key: string; label: string; value: number }
+export type CalcBreakdownRow = {
+  key: string
+  label: string
+  value: number | string
+}
+
+export type CalcGroupResult = {
+  currency: string | null
+  value: number | string
+  /** One value per spine bucket, in spine order; `null` leaves a bucket out. */
+  series: (number | string | null)[] | null
+  breakdown: CalcBreakdownRow[] | null
+}
 
 export type CalcResult = {
-  value: number
+  value: number | string
+  currency?: string | null
   /** One value per spine bucket, in spine order; `null` leaves a bucket out. */
-  series: (number | null)[] | null
+  series: (number | string | null)[] | null
   breakdown: CalcBreakdownRow[] | null
+  /** Multi-currency money metrics return one group per currency. */
+  groups?: CalcGroupResult[]
 }
 
 export type MetricRunner = (input: CalcInput) => Promise<CalcResult>

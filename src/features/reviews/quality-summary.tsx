@@ -1,4 +1,5 @@
 import type { ModelQuality } from '@876/projects/reviews'
+import { ModelName } from '@/ai/catalog/model-name'
 import { formatRate } from './review-labels'
 
 /**
@@ -34,7 +35,14 @@ export function QualitySummary({ quality }: { quality: ModelQuality }) {
           <tbody>
             {quality.groups.map((group) => (
               <tr key={`${group.modelKey}|${group.effort}|${group.harnessKey}`}>
-                <td>{group.modelKey ?? 'Unknown'}</td>
+                <td>
+                  <ModelName
+                    modelKey={group.modelKey}
+                    rawModelIdentifier={group.modelKey ?? 'Unknown'}
+                    showEffort={false}
+                    size={14}
+                  />
+                </td>
                 <td>{group.effort ?? 'n/a'}</td>
                 <td>{group.harnessKey ?? 'n/a'}</td>
                 <td>

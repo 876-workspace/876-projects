@@ -1,14 +1,17 @@
 import type { Execution } from '@876/projects/contracts'
 import type { ExecutionAttributionDisplay } from '@/types/delivery-display'
+import { ModelName } from '@/ai/catalog/model-name'
 import { resolveExecutionAttribution } from '../lib/execution-attribution.js'
 import { AiBrandIcon as AiMark } from '../../../ai/branding/react/ai-brand-icon.js'
 
 export function AgentAttribution({
   attribution,
   compact = false,
+  rawModelIdentifier = null,
 }: {
   attribution: ExecutionAttributionDisplay
   compact?: boolean
+  rawModelIdentifier?: string | null
 }) {
   // Legacy rows can carry a role outside the canonical set; it reads as null.
   const role = (attribution.role ?? 'agent')
@@ -21,20 +24,15 @@ export function AgentAttribution({
   if (compact) {
     return (
       <div className="text-fg text-caption flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-        <span className="bg-filled border-line inline-flex size-5 shrink-0 items-center justify-center rounded-md border">
-          <AiMark
-            iconKey={attribution.model.iconKey}
-            name={attribution.model.name}
-            className="!size-3.5"
-          />
-        </span>
-        <span
-          className="max-w-40 truncate font-medium"
-          title={attribution.model.name}
-        >
-          {attribution.model.name}
-          {attribution.reasoningEffort ? ` · ${reasoningEffort}` : ''}
-        </span>
+        <ModelName
+          modelKey={attribution.model.key}
+          rawModelIdentifier={rawModelIdentifier}
+          name={attribution.model.name}
+          iconKey={attribution.model.iconKey}
+          effort={reasoningEffort}
+          size={14}
+          className="max-w-48 font-medium"
+        />
         <span aria-hidden="true" className="bg-line h-4 w-px" />
         <span className="bg-filled border-line inline-flex size-5 shrink-0 items-center justify-center rounded-md border">
           <AiMark
@@ -56,14 +54,14 @@ export function AgentAttribution({
   return (
     <div className="min-w-0 space-y-1">
       <div className="text-fg flex items-center gap-2 font-medium">
-        <AiMark
-          iconKey={attribution.model.iconKey}
+        <ModelName
+          modelKey={attribution.model.key}
+          rawModelIdentifier={rawModelIdentifier}
           name={attribution.model.name}
+          iconKey={attribution.model.iconKey}
+          effort={reasoningEffort}
+          size={16}
         />
-        <span className="break-words">
-          {attribution.model.name}
-          {attribution.reasoningEffort ? ` · ${reasoningEffort}` : ''}
-        </span>
       </div>
       <div className="text-fg-muted text-caption flex flex-wrap items-center gap-x-2 gap-y-1">
         <AiMark
@@ -82,6 +80,9 @@ export function AgentAttribution({
 
 export function ExecutionAttribution({ execution }: { execution: Execution }) {
   return (
-    <AgentAttribution attribution={resolveExecutionAttribution(execution)} />
+    <AgentAttribution
+      attribution={resolveExecutionAttribution(execution)}
+      rawModelIdentifier={execution.rawModelIdentifier}
+    />
   )
 }

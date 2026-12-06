@@ -19,6 +19,8 @@ import {
   readOfflineExecution,
   saveOfflineExecution,
 } from './offline-executions.js'
+import { readAccountsConfig, writeAccountsConfig } from './accounts.js'
+import { launchOffline } from './offline-launch.js'
 import { isProcessAlive } from './watcher.js'
 
 const origin = 'https://projects.test'
@@ -181,6 +183,65 @@ describe('offline eight76 launches', () => {
       expect(update?.body.signal).toBe(signal)
     }
   )
+
+  it('imports profiles into installs on daemon startup', async () => {
+    await mkdir(join(home, '.876'), { recursive: true })
+    await writeFile(
+      join(home, '.876', 'profiles.json'),
+      JSON.stringify({
+        profiles: { local: { harness: 'codex', model: 'gpt-test' } },
+      })
+    )
+    const daemon = await runDaemon({
+      homeDir: home,
+      env: { PROJECTS_DAEMON_DIR: state },
+      version: 'test',
+      api: () => null,
+    })
+    try {
+      expect((await readAccountsConfig(home)).instances.local).toMatchObject({
+        harness: 'codex',
+        accountKey: 'local',
+      })
+    } finally {
+      await daemon?.stop()
+    }
+  })
+
+  it('launches an unknown model from an install without profiles', async () => {
+    await writeAccountsConfig(home, {
+      accounts: {},
+      instances: {
+        local: { id: 'local', harness: 'codex', accountKey: 'local' },
+      },
+    })
+    const id = newOfflineExecutionId()
+    expect(
+      await launchOffline(
+        env,
+        { log: (line) => lines.push(line), error: (line) => errors.push(line) },
+        {
+          id,
+          organizationId: 'org_1',
+          outage: 'offline',
+          parentExecutionId: null,
+          cwd: home,
+          request: { task: 'Work', target: { model: 'unknown-new-model' } },
+          json: true,
+          attach: async () => ({ pid: 12345, startTime: null }),
+        }
+      )
+    ).toBe(0)
+    expect(
+      errors.some(
+        (line) => line.includes('unknown-new-model') && line.includes('launch')
+      )
+    ).toBe(true)
+    expect(await readOfflineExecution(home, id)).toMatchObject({
+      harness: 'codex',
+      model: 'unknown-new-model',
+    })
+  })
 
   it('does not start an offline delegate whose predecessors cannot be checked', async () => {
     vi.stubEnv('PROJECTS_EXECUTION_ID', 'agex_caller')

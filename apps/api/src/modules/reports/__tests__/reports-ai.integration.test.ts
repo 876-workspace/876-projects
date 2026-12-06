@@ -160,7 +160,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
     it('groups every fixed dimension without multiplying executions by reports', async () => {
       for (const dimension of [
         'model',
-        'provider',
+        'model-provider',
         'harness',
         'route',
       ] as const) {

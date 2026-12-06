@@ -226,6 +226,10 @@ export function toPresenceExecution(
     queued,
     harnessName: identity.harnessName,
     harnessIconKey: identity.harnessIconKey,
+    modelKey: identity.modelName
+      ? (session.identity.model.value?.trim() || null)
+      : null,
+    rawModelIdentifier: session.identity.model.value?.trim() || null,
     modelName: identity.modelName,
     modelIconKey: identity.modelIconKey,
     title:

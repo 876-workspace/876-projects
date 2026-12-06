@@ -82,8 +82,18 @@ import {
   aiHarnessModelSchema,
   aiHarnessRouteListSchema,
   aiHarnessSchema,
+  aiCatalogDeveloperDetailSchema,
+  aiCatalogDeveloperListSchema,
+  aiCatalogDeprecationListSchema,
+  aiCatalogFamilyDetailSchema,
+  aiCatalogFamilyListSchema,
+  aiCatalogSearchListSchema,
+  aiCatalogSyncStatusSchema,
+  aiObservationLookupResultSchema,
+  type AiCatalogSearchCapability,
   aiModelListSchema,
   aiModelObservationListSchema,
+  aiModelPriceListSchema,
   aiModelSchema,
   aiOrganizationListSchema,
   aiOrganizationSchema,
@@ -198,6 +208,7 @@ import {
   type RecordUsageInput,
   type RecordLimitSnapshotsInput,
   type UsageSummaryQuery,
+  executionUsageRollupSchema,
   recordUsageResultSchema,
   recordLimitSnapshotsResultSchema,
   usageSummarySchema,
@@ -292,6 +303,53 @@ function toAiCatalogQueryString(params?: AiCatalogQuery): string {
     search.set('supportsReasoning', params.supportsReasoning ? 'true' : 'false')
   if (typeof params.limit === 'number')
     search.set('limit', String(params.limit))
+  const qs = search.toString()
+  return qs ? `?${qs}` : ''
+}
+
+export type AiCatalogSearchQuery = {
+  q?: string
+  developer?: string
+  family?: string
+  capabilities?: AiCatalogSearchCapability[]
+  lifecycle?: string
+  harness?: string
+  limit?: number
+  startingAfter?: string
+}
+
+function toAiCatalogSearchQueryString(params?: AiCatalogSearchQuery): string {
+  if (!params) return ''
+  const search = new URLSearchParams()
+  if (params.q) search.set('q', params.q)
+  if (params.developer) search.set('developer', params.developer)
+  if (params.family) search.set('family', params.family)
+  if (params.capabilities) {
+    for (const capability of params.capabilities) {
+      search.append('capability', capability)
+    }
+  }
+  if (params.lifecycle) search.set('lifecycle', params.lifecycle)
+  if (params.harness) search.set('harness', params.harness)
+  if (typeof params.limit === 'number')
+    search.set('limit', String(params.limit))
+  if (params.startingAfter) search.set('starting_after', params.startingAfter)
+  const qs = search.toString()
+  return qs ? `?${qs}` : ''
+}
+
+export type AiCatalogFamiliesQuery = {
+  developer?: string
+  parent?: string
+}
+
+function toAiCatalogFamiliesQueryString(
+  params?: AiCatalogFamiliesQuery
+): string {
+  if (!params) return ''
+  const search = new URLSearchParams()
+  if (params.developer) search.set('developer', params.developer)
+  if (params.parent) search.set('parent', params.parent)
   const qs = search.toString()
   return qs ? `?${qs}` : ''
 }
@@ -2689,6 +2747,21 @@ export function createDeliveryResource(
           aiModelSchema
         )
       },
+      modelPrices(
+        organizationId: string,
+        key: string,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/ai-catalog/models/${encodeURIComponent(key)}/prices`,
+            signal: options.signal,
+          },
+          aiModelPriceListSchema
+        )
+      },
       routes(
         organizationId: string,
         query: AiCatalogQuery & RequestOptions = {}
@@ -2811,6 +2884,112 @@ export function createDeliveryResource(
             signal: options.signal,
           },
           resolvedAiAttributionSchema
+        )
+      },
+      search(
+        organizationId: string,
+        query: AiCatalogSearchQuery & RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/ai-catalog/search${toAiCatalogSearchQueryString(query)}`,
+            signal: query.signal,
+          },
+          aiCatalogSearchListSchema
+        )
+      },
+      families(
+        organizationId: string,
+        query: AiCatalogFamiliesQuery & RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/ai-catalog/families${toAiCatalogFamiliesQueryString(query)}`,
+            signal: query.signal,
+          },
+          aiCatalogFamilyListSchema
+        )
+      },
+      family(
+        organizationId: string,
+        key: string,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/ai-catalog/families/${encodeURIComponent(key)}`,
+            signal: options.signal,
+          },
+          aiCatalogFamilyDetailSchema
+        )
+      },
+      developers(organizationId: string, query: RequestOptions = {}) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/ai-catalog/developers`,
+            signal: query.signal,
+          },
+          aiCatalogDeveloperListSchema
+        )
+      },
+      developer(
+        organizationId: string,
+        key: string,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/ai-catalog/developers/${encodeURIComponent(key)}`,
+            signal: options.signal,
+          },
+          aiCatalogDeveloperDetailSchema
+        )
+      },
+      lookupObservation(
+        organizationId: string,
+        id: string,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${base(organizationId)}/ai-catalog/observations/${encodeURIComponent(id)}/lookup`,
+            signal: options.signal,
+          },
+          aiObservationLookupResultSchema
+        )
+      },
+      syncStatus(organizationId: string, options: RequestOptions = {}) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/ai-catalog/sync-status`,
+            signal: options.signal,
+          },
+          aiCatalogSyncStatusSchema
+        )
+      },
+      deprecations(organizationId: string, options: RequestOptions = {}) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/ai-catalog/deprecations`,
+            signal: options.signal,
+          },
+          aiCatalogDeprecationListSchema
         )
       },
     },
@@ -3112,6 +3291,21 @@ export function createDeliveryResource(
       },
     },
     usage: {
+      retrieve(
+        organizationId: string,
+        executionId: string,
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'GET',
+            path: `${base(organizationId)}/executions/${encodeURIComponent(executionId)}/usage`,
+            signal: options.signal,
+          },
+          executionUsageRollupSchema
+        )
+      },
       record(
         organizationId: string,
         executionId: string,

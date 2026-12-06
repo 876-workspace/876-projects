@@ -155,8 +155,12 @@ it('renders the Live card with identity, progress and issue link', () => {
   expect(screen.getByTestId('agent-title')).toHaveTextContent('Build Agents')
   expect(screen.queryByText(/unknown/i)).toBeNull()
   expect(screen.getByTestId('agent-model')).toHaveTextContent('GPT 6')
-  expect(screen.getByTestId('agent-meta')).toHaveTextContent(
-    'Codex · Orchestrator'
+  const meta = screen.getByTestId('agent-meta')
+  expect(meta).toHaveTextContent(/^Orchestrator$/)
+  expect(meta).not.toHaveTextContent('Codex')
+  expect(within(meta).getByRole('img', { name: 'Codex' })).toHaveAttribute(
+    'title',
+    'Codex'
   )
   expect(screen.getByText('876 Projects')).toBeInTheDocument()
   expect(screen.getByText('Working')).toBeInTheDocument()
@@ -542,7 +546,12 @@ it('never names a worker by a raw model id or general-purpose', () => {
   expect(screen.getByTestId('agent-model')).toHaveTextContent(
     'Claude Sonnet 5.5'
   )
-  expect(screen.getByTestId('agent-meta')).toHaveTextContent(/^Claude Code$/)
+  const meta = screen.getByTestId('agent-meta')
+  expect(meta).toHaveTextContent(/^$/)
+  expect(within(meta).getByRole('img', { name: 'Claude Code' })).toHaveAttribute(
+    'title',
+    'Claude Code'
+  )
 })
 it('names hook placeholder sessions after their current task', () => {
   render(

@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { SrTable } from '@/components/ui/dashboard/charts/sr-table'
 import { XCircle } from '@/components/ui/icons'
-import { AiBrandIcon } from '@/ai/branding/react/ai-brand-icon'
+import { HarnessMark } from '@/features/agents/presence/harness-mark'
 import {
   Card,
   CardContent,
@@ -16,6 +16,7 @@ import { cn } from '@/lib/utils'
 import {
   BAR_KIND_META,
   TIMELINE_SR_COLUMNS,
+  costBasisLabel,
   formatCompactNumber,
   formatTimelineDuration,
   formatUsd,
@@ -193,9 +194,16 @@ export function AgentTimeline({
     if (data.totalTokens !== null) {
       parts.push(`${formatCompactNumber(data.totalTokens)} tokens`)
     }
-    const cost = formatUsd(data.totalCostUsd, data.costCurrency)
+    const cost =
+      data.costBasis === 'unknown'
+        ? null
+        : formatUsd(data.totalCostUsd, data.costCurrency)
     if (cost) {
-      parts.push(`${cost}${data.isCostEstimate ? ' est.' : ''}`)
+      const suffix =
+        data.costBasis === 'api-equivalent' || data.costBasis === 'mixed'
+          ? ` ${costBasisLabel(data.costBasis)}`
+          : ''
+      parts.push(`${cost}${suffix}`)
     }
     return parts
   }, [data])
@@ -321,16 +329,15 @@ export function AgentTimeline({
                           ) : null}
                         </span>
                         <span className="text-caption text-fg-muted flex min-w-0 items-center gap-1.5 pl-4">
-                          <AiBrandIcon
-                            iconKey={lane.modelIconKey ?? lane.harnessIconKey}
-                            name={lane.modelName}
-                            size={14}
+                          <HarnessMark
+                            iconKey={lane.harnessIconKey}
+                            name={lane.harnessName}
                           />
                           <span
                             className="min-w-0 truncate"
-                            title={`${lane.harnessName} · ${lane.modelName}`}
+                            title={lane.modelName}
                           >
-                            {lane.harnessName} · {lane.modelName}
+                            {lane.modelName}
                           </span>
                         </span>
                       </button>
@@ -645,14 +652,11 @@ export function AgentTimeline({
                           </span>
                         </div>
                         <p className="text-caption text-fg-muted mt-0.5 flex items-center gap-1.5 pl-4">
-                          <AiBrandIcon
-                            iconKey={lane.modelIconKey ?? lane.harnessIconKey}
-                            name={lane.modelName}
-                            size={14}
+                          <HarnessMark
+                            iconKey={lane.harnessIconKey}
+                            name={lane.harnessName}
                           />
-                          <span className="truncate">
-                            {lane.harnessName} · {lane.modelName}
-                          </span>
+                          <span className="truncate">{lane.modelName}</span>
                         </p>
                       </div>
                       <div className="flex shrink-0 flex-col items-end gap-1">

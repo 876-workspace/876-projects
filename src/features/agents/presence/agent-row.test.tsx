@@ -1,0 +1,157 @@
+/** @vitest-environment jsdom */
+import '@testing-library/jest-dom/vitest'
+import { cleanup, render, screen, within } from '@testing-library/react'
+import { afterEach, describe, expect, it } from 'vitest'
+import { AgentIdentity, AgentRow, agentChipLabel } from './agent-row'
+import { HarnessMark } from './harness-mark'
+import { resolvePresenceIdentity } from './identity'
+import type { PresenceExecution } from './types'
+
+afterEach(cleanup)
+
+const NOW = 1_800_000_000
+
+function makeExecution(
+  overrides: Partial<PresenceExecution> = {}
+): PresenceExecution {
+  return {
+    id: 'exec_1',
+    parentId: null,
+    depth: 0,
+    startedAt: NOW - 120,
+    finishedAt: null,
+    lastActivityAt: NOW - 10,
+    state: 'live',
+    live: true,
+    harnessName: 'Claude Code',
+    harnessIconKey: 'harnesses/claude-code',
+    modelName: 'Claude Sonnet 5.5',
+    modelIconKey: 'providers/anthropic',
+    title: 'Show harness logos on live cards',
+    todos: [],
+    taskCounts: { total: 0, completed: 0, inProgress: 0 },
+    role: 'orchestrator',
+    reasoning: 'High',
+    currentTask: null,
+    ...overrides,
+  }
+}
+
+describe('HarnessMark', () => {
+  it('renders a known harness logo at 14px with accessible label and tooltip', () => {
+    render(
+      <HarnessMark iconKey="harnesses/claude-code" name="Claude Code" />
+    )
+    const mark = screen.getByRole('img', { name: 'Claude Code' })
+    expect(mark).toHaveAttribute('title', 'Claude Code')
+    expect(mark).toHaveTextContent('')
+    const img = mark.querySelector('img')
+    expect(img).toHaveAttribute('src', '/harnesses/claude-code.svg')
+    expect(img).toHaveAttribute('width', '14')
+    expect(img).toHaveAttribute('height', '14')
+  })
+
+  it('renders distinct logos for Claude Code, Codex, Antigravity, opencode, Pi, and Hermes', () => {
+    const harnesses = [
+      'claude-code',
+      'codex',
+      'antigravity',
+      'opencode',
+      'pi',
+      'hermes',
+    ]
+    const srcs = new Set<string>()
+    for (const raw of harnesses) {
+      const id = resolvePresenceIdentity({ harness: raw })
+      const { unmount } = render(
+        <HarnessMark iconKey={id.harnessIconKey} name={id.harnessName} />
+      )
+      const mark = screen.getByRole('img', { name: id.harnessName })
+      const src = mark.querySelector('img')?.getAttribute('src')
+      expect(src, raw).toBeTruthy()
+      srcs.add(src!)
+      unmount()
+    }
+    expect(srcs.size).toBe(harnesses.length)
+  })
+
+  it('falls back to the generic terminal mark with the raw name for an unknown harness', () => {
+    render(<HarnessMark iconKey={null} name="my-custom-harness" />)
+    const mark = screen.getByRole('img', { name: 'my-custom-harness' })
+    expect(mark).toHaveAttribute('title', 'my-custom-harness')
+    expect(mark.querySelector('img')).toBeNull()
+    expect(
+      within(mark).getByTestId('harness-mark-fallback')
+    ).toBeInTheDocument()
+  })
+})
+
+describe('AgentIdentity', () => {
+  it('replaces harness text with HarnessMark, renders Orchestrator as a role chip, and keeps agentChipLabel complete', () => {
+    const execution = makeExecution()
+    render(<AgentIdentity execution={execution} now={NOW} />)
+
+    const group = screen.getByTestId('agent-identity')
+    expect(group).toHaveAttribute(
+      'aria-label',
+      agentChipLabel(execution, NOW)
+    )
+    expect(group.getAttribute('aria-label')).toContain('Claude Code')
+
+    expect(screen.getByTestId('agent-model')).toHaveTextContent(
+      'Claude Sonnet 5.5'
+    )
+    const meta = screen.getByTestId('agent-meta')
+    expect(meta).not.toHaveTextContent('Claude Code')
+    expect(within(meta).getByTestId('agent-role')).toHaveTextContent(
+      'Orchestrator'
+    )
+    const mark = within(meta).getByRole('img', { name: 'Claude Code' })
+    expect(mark).toHaveAttribute('title', 'Claude Code')
+    expect(mark.querySelector('img')).toHaveAttribute(
+      'src',
+      '/harnesses/claude-code.svg'
+    )
+  })
+
+  it('omits generic roles while still rendering HarnessMark with no harness text', () => {
+    render(
+      <AgentIdentity
+        execution={makeExecution({ role: 'worker' })}
+        now={NOW}
+      />
+    )
+    const meta = screen.getByTestId('agent-meta')
+    expect(meta).toHaveTextContent('')
+    expect(within(meta).queryByTestId('agent-role')).toBeNull()
+    expect(
+      within(meta).getByRole('img', { name: 'Claude Code' })
+    ).toHaveAttribute('title', 'Claude Code')
+  })
+})
+
+describe('AgentRow', () => {
+  it('shows HarnessMark before model and effort with no harness text in worker-meta, while keeping harness in aria-label', () => {
+    const execution = makeExecution({
+      harnessName: 'Codex',
+      harnessIconKey: 'harnesses/codex-cli',
+      modelName: 'GPT 6.2 Sol',
+      modelIconKey: 'providers/openai',
+      reasoning: 'Medium',
+    })
+    render(<AgentRow execution={execution} now={NOW} />)
+
+    const group = screen.getByTestId('agent-identity')
+    expect(group.getAttribute('aria-label')).toContain('Codex')
+
+    const meta = screen.getByTestId('worker-meta')
+    expect(meta).toHaveTextContent(/^GPT 6\.2 Sol · Medium$/)
+    expect(meta).not.toHaveTextContent('Codex')
+    const mark = within(meta).getByRole('img', { name: 'Codex' })
+    expect(mark).toHaveAttribute('title', 'Codex')
+    expect(mark.querySelector('img')).toHaveAttribute(
+      'src',
+      '/harnesses/codex-cli.svg'
+    )
+  })
+})

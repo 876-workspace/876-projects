@@ -1,9 +1,14 @@
 import { createReportRegistry } from '../registry.js'
 import {
+  developerUsage,
+  effortUsage,
   executionDetails,
   executionRetries,
   executionSummary,
+  familyRootUsage,
+  familyUsage,
   harnessUsage,
+  modelEffortUsage,
   modelUsage,
   orchestration,
   providerUsage,
@@ -47,7 +52,12 @@ export const projectsReportRegistry = createReportRegistry([
   executionSummary,
   executionDetails,
   executionRetries,
+  developerUsage,
+  familyRootUsage,
+  familyUsage,
   modelUsage,
+  effortUsage,
+  modelEffortUsage,
   harnessUsage,
   providerUsage,
   routeUsage,
@@ -73,7 +83,12 @@ export type ProjectsReportKey =
   | 'execution-summary'
   | 'execution-details'
   | 'execution-retries'
+  | 'developer-usage'
+  | 'family-root-usage'
+  | 'family-usage'
   | 'model-usage'
+  | 'effort-usage'
+  | 'model-effort-usage'
   | 'harness-usage'
   | 'provider-usage'
   | 'route-usage'

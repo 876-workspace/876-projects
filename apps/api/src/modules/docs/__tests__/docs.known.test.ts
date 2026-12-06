@@ -216,7 +216,6 @@ const baseExecutionRow = {
   harnessKey: 'codex',
   harnessVersion: null,
   routeKey: null,
-  rawProfile: null,
   modelKey: null,
   rawModelIdentifier: null,
   reasoningEffort: null,

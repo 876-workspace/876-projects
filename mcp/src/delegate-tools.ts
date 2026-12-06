@@ -47,7 +47,7 @@ export const DAEMON_PREFLIGHT_TO_PROJECTS_CODE: Record<string, string> = {
   'workspace-missing': 'projects/workspace-missing',
   'workspace-not-installed': 'projects/workspace-not-installed',
   'mcp-unavailable': 'projects/mcp-unavailable',
-  'profile-not-found': 'projects/profile-not-found',
+  'no-install': 'projects/no-install',
   'no-healthy-route': 'projects/no-healthy-route',
   'policy-refused': 'projects/execution-policy-refused',
   'not-process-owner': 'projects/not-process-owner',
@@ -159,10 +159,9 @@ function pendingQuestionLines(child: DelegationStatus): string[] {
 
 export function formatDelegationStatusLines(child: DelegationStatus): string {
   const route =
-    child.profile ??
-    (child.harness && child.model
+    child.harness && child.model
       ? `${child.harness}/${child.model}`
-      : (child.harness ?? '-'))
+      : (child.harness ?? '-')
   const briefKey = child.briefId ?? '-'
   const elapsed = '-'
   const summary = child.summary ?? '-'
@@ -393,14 +392,38 @@ export function registerDelegateTools(
           ),
         target: z
           .object({
-            profile: z.string().trim().min(1).max(100).optional(),
-            harness: z.string().trim().min(1).max(100).optional(),
-            model: z.string().trim().min(1).max(200).optional(),
-            effort: z.string().trim().min(1).max(50).optional(),
+            harness: z
+              .string()
+              .trim()
+              .min(1)
+              .max(100)
+              .optional()
+              .describe('Harness to run the worker, such as codex or claude.'),
+            account: z
+              .string()
+              .trim()
+              .min(1)
+              .max(200)
+              .optional()
+              .describe('Account or install to run under, such as claude2.'),
+            model: z
+              .string()
+              .trim()
+              .min(1)
+              .max(200)
+              .optional()
+              .describe('Model key or alias, such as gpt-6.2-sol.'),
+            effort: z
+              .string()
+              .trim()
+              .min(1)
+              .max(50)
+              .optional()
+              .describe('Reasoning effort, such as medium or high.'),
           })
           .optional()
           .describe(
-            'Optional route: a profile name, or harness with model and effort. Omit to use the first healthy route for the role.'
+            'Optional launch target: model, effort, harness and account, each optional. Omit to use the first healthy route for the role.'
           ),
         cwd: z
           .string()
@@ -577,8 +600,8 @@ export function registerDelegateTools(
         })
         if (!nativeCommand) {
           return toolError(
-            'projects/profile-not-found',
-            'No launch profile on this machine to build a worker command from. Add one with eight76 profiles add.'
+            'projects/no-install',
+            'No install on this machine to build a worker command from. Detect installs with eight76 accounts detect.'
           )
         }
         const summary = [
@@ -631,27 +654,25 @@ export function registerDelegateTools(
         })
       }
 
-      const profile = startResult.profile
       const route = formatLaunchRoute({
         harness:
           startResult.harness ??
           created.harness ??
           input.target?.harness ??
-          profile,
+          startResult.route,
         model: startResult.model ?? created.model ?? input.target?.model,
         effort: startResult.effort ?? input.target?.effort,
       })
 
       const summary =
         startResult.state === 'running'
-          ? `Started ${profile} (${route}) on Brief ${briefKey} as task ${created.taskId}. You will get a notice when it finishes; check projects_read resource delegation before reporting its state.`
+          ? `Started ${startResult.route} (${route}) on Brief ${briefKey} as task ${created.taskId}. You will get a notice when it finishes; check projects_read resource delegation before reporting its state.`
           : `Queued task ${created.taskId} on Brief ${briefKey}: waiting for admission. It starts automatically; you will get a notice.`
 
       let currentStatus: DelegationStatus = {
         ...created,
         status: startResult.state === 'running' ? 'starting' : 'queued',
         workState: startResult.state === 'running' ? 'working' : 'none',
-        profile,
         summary,
       }
 

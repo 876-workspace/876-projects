@@ -9,7 +9,7 @@ import { CATALOG_LAUNCH_IDS } from '@876/projects/ai-catalog/seed'
 import type { AgentRouteHealth } from '@876/projects/route-health'
 
 import { createBucketMap, readBucketOverrides, type BucketMap } from './buckets.js'
-import { isRouteSuspended } from './profiles.js'
+import { isRouteSuspended } from './route-suspension.js'
 import { bucketStatus, UsageLedger, type LedgerRow } from './usage-ledger.js'
 
 /** Normalizes a catalog harness key (e.g. `antigravity`, `claude-code`, `codex-cli`) to its launch harness id. */

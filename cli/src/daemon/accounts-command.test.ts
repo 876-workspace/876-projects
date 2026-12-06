@@ -8,7 +8,7 @@ import {
   computeLinkedAccountRef,
 } from '@876/projects/agent-daemon'
 import type { HostEnvironment } from '../env.js'
-import { readAccountsConfig, resolveProfileAccount, writeAccountsConfig } from './accounts.js'
+import { readAccountsConfig, resolveRouteAccount, writeAccountsConfig } from './accounts.js'
 import { commandAccounts, type AccountsOutput } from './accounts-command.js'
 import { UsageLedger } from './usage-ledger.js'
 import type { UsageStepDeps } from './usage-preflight.js'
@@ -89,7 +89,7 @@ describe('eight76 accounts CLI commands', () => {
     const linkId = 'c60508cf-2030-4b1f-b961-2a83c848a12f'
     const salt = 'tenant-salt'
     const getRef = (host: HostEnvironment, agyHome: string, machineId: string) =>
-      resolveProfileAccount(host, { harness: 'agy', model: 'gemini', env: { HOME: agyHome } }, { salt, machineId, readOnly: true })
+      resolveRouteAccount(host, { harness: 'agy', model: 'gemini', env: { HOME: agyHome } }, { salt, machineId, readOnly: true })
     const otherHome = join(home, 'machine2')
     const destinations = [
       { host: env, agyHome: join(home, 'agy2-home'), machineId: 'machine1' },
@@ -141,7 +141,7 @@ describe('eight76 accounts CLI commands', () => {
       ).toBe(0)
       linkId ??= /^Link ID: (.+)$/.exec(out.lines[0]!)![1]
       expect(out.lines).toEqual([`Link ID: ${linkId}`])
-      refs.push((await resolveProfileAccount(host, { harness: 'agy', model: 'gemini', account: 'agy' }, { readOnly: true })).accountRef)
+      refs.push((await resolveRouteAccount(host, { harness: 'agy', model: 'gemini', account: 'agy' }, { readOnly: true })).accountRef)
     }
     const expected = computeLinkedAccountRef({ providerKey: 'google', salt, linkId: linkId! })
     expect(refs).toEqual([expected, expected])

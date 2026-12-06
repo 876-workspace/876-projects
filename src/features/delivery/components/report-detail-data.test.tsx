@@ -27,7 +27,6 @@ function execution(id: string, overrides: Partial<Execution> = {}) {
     routeKey: null,
     modelProviderKey: null,
     gatewayProviderKey: null,
-    rawProfile: null,
     modelKey: null,
     rawModelIdentifier: null,
     reasoningEffort: null,

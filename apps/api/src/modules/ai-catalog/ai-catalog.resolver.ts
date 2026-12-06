@@ -2,7 +2,10 @@ import { normalizeRawModelIdentifier } from '@876/projects/ai-runtime'
 import { getLogger } from '../../platform/logger.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
+import { extractImpliedEffort, splitEffortSuffix } from './ai-catalog.effort.js'
 import * as repository from './ai-catalog.repository.js'
+
+export { extractImpliedEffort, splitEffortSuffix } from './ai-catalog.effort.js'
 
 const log = getLogger('ai-catalog-resolver')
 
@@ -14,11 +17,69 @@ export type ResolvedCatalogModel = {
   modelDeveloperOrgKey: string | null
   nativeModelProviderKey: string | null
   observationId: string | null
+  impliedEffort: string | null
+}
+
+async function resolveCoreLookup(
+  candidate: string,
+  input: {
+    tenantId?: string | null
+    harnessKey?: string | null
+    routeKey?: string | null
+    reportedProviderKey?: string | null
+  }
+): Promise<ResolvedCatalogModel | null> {
+  // Step 2: Serving-provider and harness bindings are scoped identities, not
+  // guesses based on a creator prefix. Never fall back to another route's binding.
+  const binding = input.reportedProviderKey
+    ? await repository.findProviderModelRecord(
+        input.reportedProviderKey,
+        input.routeKey ?? null,
+        candidate
+      )
+    : input.harnessKey
+      ? await repository.findHarnessModelRecord(
+          input.harnessKey,
+          input.routeKey ?? null,
+          candidate
+        )
+      : null
+  if (binding?.modelKey) {
+    const row = await repository.findModelRow(binding.modelKey)
+    if (row) {
+      const impliedEffort = input.reportedProviderKey
+        ? null
+        : extractImpliedEffort(binding)
+      return toResolved(row, impliedEffort)
+    }
+  }
+
+  // Steps 3–5: scoped alias -> exact model key -> global alias.
+  const alias = await repository.findAliasRecord(candidate, {
+    tenantId: input.tenantId ?? null,
+    harnessKey: input.harnessKey ?? null,
+    routeKey: input.routeKey ?? null,
+  })
+  const aliasRow = alias?.modelKey
+    ? await repository.findModelRow(alias.modelKey)
+    : null
+  // An explicit serving namespace must be verified by a provider binding or
+  // match the model's native provider. A gateway isn't the model developer.
+  const compatible = (row: { providerKey?: string | null }) =>
+    !input.reportedProviderKey || row.providerKey === input.reportedProviderKey
+  if (aliasRow && alias?.scope !== 'global' && compatible(aliasRow))
+    return toResolved(aliasRow)
+
+  const direct = await repository.findModelRow(candidate)
+  if (direct && compatible(direct)) return toResolved(direct)
+  if (aliasRow && compatible(aliasRow)) return toResolved(aliasRow)
+
+  return null
 }
 
 // Resolves a harness-reported model identifier to the canonical catalogue:
 // reviewed observation -> scoped bindings/aliases -> exact key -> global alias
-// -> source-qualified external reference.
+// -> source-qualified external reference -> effort-in-model-id split (D08).
 // Unknown identifiers create (or bump) an AiModelObservation and resolve to
 // null. Never throws: resolution failure must not fail execution tracking.
 export async function resolveCatalogModel(input: {
@@ -37,6 +98,7 @@ export async function resolveCatalogModel(input: {
     modelDeveloperOrgKey: null,
     nativeModelProviderKey: null,
     observationId: null,
+    impliedEffort: null,
   }
   try {
     // A precise observed ID must not be replaced by a coarse legacy modelKey.
@@ -46,7 +108,7 @@ export async function resolveCatalogModel(input: {
     const candidate = raw?.trim()
     if (!candidate) return unresolved
 
-    // A reviewed, tenant-scoped observation is more specific than any global
+    // 1. A reviewed, tenant-scoped observation is more specific than any global
     // catalogue name. Include provider so private deployment names cannot leak
     // across serving endpoints represented by distinct routes/providers.
     if (input.tenantId) {
@@ -66,47 +128,15 @@ export async function resolveCatalogModel(input: {
       }
     }
 
-    // Serving-provider and harness bindings are scoped identities, not guesses
-    // based on a creator prefix. Never fall back to another route's binding.
-    const binding = input.reportedProviderKey
-      ? await repository.findProviderModelRecord(
-          input.reportedProviderKey,
-          input.routeKey ?? null,
-          candidate
-        )
-      : input.harnessKey
-        ? await repository.findHarnessModelRecord(
-            input.harnessKey,
-            input.routeKey ?? null,
-            candidate
-          )
-        : null
-    if (binding?.modelKey) {
-      const row = await repository.findModelRow(binding.modelKey)
-      if (row) return toResolved(row)
-    }
+    // 2–5. Bindings, scoped alias, exact model key, global alias.
+    const coreMatch = await resolveCoreLookup(candidate, input)
+    if (coreMatch) return coreMatch
 
-    const alias = await repository.findAliasRecord(candidate, {
-      tenantId: input.tenantId ?? null,
-      harnessKey: input.harnessKey ?? null,
-      routeKey: input.routeKey ?? null,
-    })
-    const aliasRow = alias?.modelKey
-      ? await repository.findModelRow(alias.modelKey)
-      : null
-    // An explicit serving namespace must be verified by a provider binding or
-    // match the model's native provider. A gateway isn't the model developer.
     const compatible = (row: { providerKey?: string | null }) =>
       !input.reportedProviderKey ||
       row.providerKey === input.reportedProviderKey
-    if (aliasRow && alias?.scope !== 'global' && compatible(aliasRow))
-      return toResolved(aliasRow)
 
-    const direct = await repository.findModelRow(candidate)
-    if (direct && compatible(direct)) return toResolved(direct)
-    if (aliasRow && compatible(aliasRow)) return toResolved(aliasRow)
-
-    // Bare external IDs are not globally unique. Require their source namespace.
+    // 6. Bare external IDs are not globally unique. Require their source namespace.
     if (input.catalogSourceKey) {
       const ref = await repository.findExternalRefRecord(
         input.catalogSourceKey,
@@ -118,6 +148,23 @@ export async function resolveCatalogModel(input: {
       }
     }
 
+    // 6b. Effort inside model names (D08): on harnesses flagged with
+    // `effortInModelId`, strip a canonical `-<effort>` suffix and resolve the
+    // base identifier through steps 2–5 without recording an observation.
+    if (input.harnessKey) {
+      const harness = await repository.findHarness(input.harnessKey)
+      if (harness?.effortInModelId) {
+        const split = splitEffortSuffix(candidate)
+        if (split) {
+          const baseMatch = await resolveCoreLookup(split.base, input)
+          if (baseMatch) {
+            return { ...baseMatch, impliedEffort: split.effort }
+          }
+        }
+      }
+    }
+
+    // 7. Record an observation under the full raw identifier.
     if (raw?.trim() && input.recordObservation !== false) {
       const now = toDbUnixSeconds(nowUnixSeconds()) as bigint
       const normalized = normalizeRawModelIdentifier(raw)
@@ -144,18 +191,22 @@ export async function resolveCatalogModel(input: {
   }
 }
 
-function toResolved(row: {
-  key: string
-  family?: string | null
-  developerOrgKey?: string | null
-  providerKey?: string | null
-}): ResolvedCatalogModel {
+function toResolved(
+  row: {
+    key: string
+    familyKey?: string | null
+    developerOrgKey?: string | null
+    providerKey?: string | null
+  },
+  impliedEffort: string | null = null
+): ResolvedCatalogModel {
   return {
     canonicalModelKey: row.key,
-    modelFamily: row.family ?? null,
+    modelFamily: row.familyKey ?? null,
     modelDeveloperOrgKey: row.developerOrgKey ?? null,
     nativeModelProviderKey: row.providerKey ?? null,
     observationId: null,
+    impliedEffort,
   }
 }
 

@@ -38,6 +38,8 @@ const HARNESS_PATTERNS: readonly [RegExp, string][] = [
   [/codex/i, 'codex-cli'],
   [/open[-\s]?code/i, 'opencode'],
   [/agy|antigravity/i, 'antigravity'],
+  [/hermes/i, 'hermes-agent'],
+  [/^pi(?:[-\s]?(?:agent|coding[-\s]?agent))?$/i, 'pi'],
   [/^gemini(?:-cli)?$/i, 'gemini-cli'],
   [/cursor/i, 'cursor'],
   [/command[-\s]?code/i, 'command-code'],
@@ -53,6 +55,8 @@ const harnessLabels: Record<string, string> = {
   opencode: 'OpenCode',
   'gemini-cli': 'Gemini CLI (legacy)',
   antigravity: 'Antigravity',
+  'hermes-agent': 'Hermes',
+  pi: 'Pi',
 }
 
 /** "claude-sonnet-5-5" -> "Claude Sonnet 5.5"; drops vendor prefix and dates. */
@@ -108,9 +112,7 @@ export function resolvePresenceIdentity({
   const harnessName = !rawHarness
     ? UNKNOWN_HARNESS
     : (harnessLabels[harnessKey] ??
-      (base.harness.iconKey
-        ? base.harness.name
-        : prettifyModelName(rawHarness)))
+      (base.harness.iconKey ? base.harness.name : rawHarness))
 
   const hasModel = rawModel.length > 0 && !isGenericAgentName(rawModel)
   const iconKey = hasModel

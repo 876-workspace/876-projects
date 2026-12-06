@@ -75,5 +75,8 @@ const MONO_SINGLETONS = new Set([
 
 export function looksMonochrome(svg) {
   const colors = svgColors(svg).filter((color) => !MONO_SINGLETONS.has(color))
-  return colors.length === 0 && svgColors(svg).length > 0
+  // SVG paths default to black when no fill or stroke is specified.
+  const implicitBlack =
+    svgColors(svg).length === 0 && !/\b(?:stroke|color)\s*[:=]/i.test(svg)
+  return colors.length === 0 && (svgColors(svg).length > 0 || implicitBlack)
 }

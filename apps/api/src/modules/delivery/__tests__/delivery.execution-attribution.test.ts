@@ -52,7 +52,6 @@ function executionRow(overrides: Record<string, unknown> = {}) {
     harnessKey: 'codex-cli',
     harnessVersion: null,
     routeKey: null,
-    rawProfile: null,
     modelKey: 'gpt-6-sol',
     rawModelIdentifier: null,
     reasoningEffort: null,

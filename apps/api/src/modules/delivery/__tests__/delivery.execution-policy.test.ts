@@ -1,11 +1,13 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { ExecutionRule } from '@876/projects/contracts'
 import { executionRulesSchema } from '@876/projects/contracts'
 import {
   describeViolation,
   evaluateExecutionRules,
+  familyMatches,
   pathMatchesGlob,
   reviewerSatisfies,
+  reviewerSatisfiesWithCatalog,
   ruleMatches,
   type ExecutionSubject,
   type ExecutionWork,
@@ -321,6 +323,51 @@ describe('reviewerSatisfies', () => {
         { id: 'r', parentExecutionId: null, modelFamily: 'claude-opus-5' }
       )
     ).toBe(false)
+  })
+
+  it('matches child families against ancestor requirements via familyMatches and catalog lookup', async () => {
+    expect(familyMatches('claude', 'claude-opus', ['claude'])).toBe(true)
+    expect(
+      familyMatches('claude', 'claude-opus-5', ['claude-opus', 'claude'])
+    ).toBe(true)
+    // When a family row exists without `claude` as an ancestor, reject it.
+    expect(familyMatches('claude', 'claude-opus', [])).toBe(false)
+    // Fallback prefix behaviour when the family row is missing (ancestors = null).
+    expect(familyMatches('claude', 'claude-opus', null)).toBe(true)
+    expect(familyMatches('claude', 'claudette', null)).toBe(false)
+    expect(familyMatches('claude-opus*', 'claude-opus-5', null)).toBe(true)
+
+    const loadAncestors = vi.fn(async (family: string) =>
+      family === 'claude-opus' ? ['claude'] : null
+    )
+    expect(
+      await reviewerSatisfiesWithCatalog(
+        [{ ruleIndex: 0, modelFamilies: ['claude'] }],
+        worker,
+        {
+          id: 'exec_review',
+          parentExecutionId: null,
+          modelFamily: 'claude-opus',
+        },
+        loadAncestors
+      )
+    ).toBe(true)
+    expect(loadAncestors).toHaveBeenCalledTimes(1)
+    expect(loadAncestors).toHaveBeenCalledWith('claude-opus')
+
+    // Missing family row falls back to prefix matching.
+    expect(
+      await reviewerSatisfiesWithCatalog(
+        [{ ruleIndex: 0, modelFamilies: ['claude'] }],
+        worker,
+        {
+          id: 'exec_review_2',
+          parentExecutionId: null,
+          modelFamily: 'claude-sonnet',
+        },
+        loadAncestors
+      )
+    ).toBe(true)
   })
 })
 

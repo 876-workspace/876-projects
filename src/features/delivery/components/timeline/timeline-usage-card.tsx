@@ -1,19 +1,35 @@
+'use client'
+
 import { SrTable } from '@/components/ui/dashboard/charts/sr-table'
 import { AiBrandIcon } from '@/ai/branding/react/ai-brand-icon'
+import { ModelName } from '@/ai/catalog/model-name'
+import { HarnessMark } from '@/features/agents/presence/harness-mark'
+import { resolvePresenceIdentity } from '@/features/agents/presence/identity'
 import {
   Card,
   CardContent,
   CardHeader,
   CardTitle,
 } from '@/design-system/data/card'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/design-system/overlays/tooltip'
 import { Badge } from '@/design-system/primitives/badge'
 import { cn } from '@/lib/utils'
 import {
+  costBasisLabel,
+  formatCacheHitRate,
   formatCompactNumber,
   formatUsd,
   statusBadgeTone,
   type UsageBreakdown,
 } from './timeline-model.js'
+
+const API_EQUIVALENT_TOOLTIP =
+  "List price on the developer's API for these tokens. Not your subscription bill."
 
 export type TimelineUsageCardProps = {
   usage: UsageBreakdown
@@ -37,7 +53,16 @@ export function TimelineUsageCard({
   usage,
   className,
 }: TimelineUsageCardProps) {
-  const formattedCost = formatUsd(usage.costUsd, usage.currency)
+  const isUnknownCost =
+    usage.costBasis === 'unknown' || usage.costUsd === null
+  const formattedCost = isUnknownCost
+    ? null
+    : formatUsd(usage.costUsd, usage.currency)
+  const formattedCacheHitRate = formatCacheHitRate(usage.cacheHitRate)
+  const formattedCacheSavings =
+    usage.cacheSavings !== null
+      ? formatUsd(usage.cacheSavings, usage.currency)
+      : null
 
   const segments: BarSegment[] = [
     ...(usage.plainInputTokens > 0
@@ -93,38 +118,62 @@ export function TimelineUsageCard({
   ]
 
   const segmentTotal = segments.reduce((sum, seg) => sum + seg.tokens, 0)
+  const harnessIconKey =
+    usage.harnessIconKey ??
+    (usage.harnessName
+      ? resolvePresenceIdentity({ harness: usage.harnessName }).harnessIconKey
+      : null)
+  const detailText = [
+    usage.reasoningEffort ? `${usage.reasoningEffort} reasoning` : null,
+    usage.routeName && usage.routeName !== 'native'
+      ? `via ${usage.routeName}`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(' · ')
 
   return (
     <Card data-slot="timeline-usage-card" className={cn('min-w-0', className)}>
       <CardHeader className="gap-2">
         <div className="flex items-start justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
-            <AiBrandIcon
-              iconKey={usage.modelIconKey}
-              name={usage.modelName}
-              size={16}
-            />
+            {!usage.modelKey && !usage.rawModelIdentifier ? (
+              <AiBrandIcon
+                iconKey={usage.modelIconKey}
+                name={usage.modelName}
+                size={16}
+              />
+            ) : null}
             <div className="min-w-0">
               <CardTitle
                 role="heading"
                 aria-level={2}
                 className="truncate text-sm font-medium"
               >
-                {usage.modelName}
+                {usage.modelKey || usage.rawModelIdentifier ? (
+                  <ModelName
+                    modelKey={usage.modelKey ?? null}
+                    rawModelIdentifier={usage.rawModelIdentifier ?? null}
+                    name={usage.modelName}
+                    iconKey={usage.modelIconKey ?? null}
+                    showEffort={false}
+                    size={16}
+                  />
+                ) : (
+                  usage.modelName
+                )}
               </CardTitle>
-              {usage.harnessName || usage.reasoningEffort ? (
-                <p className="text-caption text-fg-muted truncate">
-                  {[
-                    usage.harnessName,
-                    usage.reasoningEffort
-                      ? `${usage.reasoningEffort} reasoning`
-                      : null,
-                    usage.routeName && usage.routeName !== 'native'
-                      ? `via ${usage.routeName}`
-                      : null,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
+              {usage.harnessName || detailText ? (
+                <p className="text-caption text-fg-muted flex min-w-0 items-center gap-1.5">
+                  {usage.harnessName ? (
+                    <HarnessMark
+                      iconKey={harnessIconKey}
+                      name={usage.harnessName}
+                    />
+                  ) : null}
+                  {detailText ? (
+                    <span className="min-w-0 truncate">{detailText}</span>
+                  ) : null}
                 </p>
               ) : null}
             </div>
@@ -164,13 +213,61 @@ export function TimelineUsageCard({
               </div>
               <div className="min-w-0">
                 <dt className="text-caption text-fg-muted">
-                  {usage.isCostEstimate ? 'Est. cost' : 'Cost'}
+                  {formattedCost !== null &&
+                  usage.costBasis === 'api-equivalent' ? (
+                    <TooltipProvider>
+                      <Tooltip>
+                        <TooltipTrigger
+                          type="button"
+                          className="cursor-help underline decoration-dotted underline-offset-2"
+                        >
+                          {costBasisLabel(usage.costBasis)}
+                        </TooltipTrigger>
+                        <TooltipContent>{API_EQUIVALENT_TOOLTIP}</TooltipContent>
+                      </Tooltip>
+                    </TooltipProvider>
+                  ) : formattedCost !== null ? (
+                    costBasisLabel(usage.costBasis)
+                  ) : (
+                    'Cost'
+                  )}
                 </dt>
                 <dd className="text-heading text-fg font-medium">
-                  {formattedCost ?? '—'}
+                  {formattedCost ?? 'Unknown'}
                 </dd>
+                {usage.unpricedObservations > 0 ? (
+                  <p className="text-caption text-fg-muted">
+                    excludes {usage.unpricedObservations} unpriced
+                  </p>
+                ) : null}
               </div>
             </dl>
+
+            {formattedCacheHitRate !== null ||
+            formattedCacheSavings !== null ? (
+              <p className="text-caption text-fg-muted tabular-nums">
+                {formattedCacheHitRate !== null ? (
+                  <>
+                    Cache hit:{' '}
+                    <span className="text-fg font-medium">
+                      {formattedCacheHitRate}
+                    </span>
+                  </>
+                ) : null}
+                {formattedCacheHitRate !== null &&
+                formattedCacheSavings !== null
+                  ? ' · '
+                  : null}
+                {formattedCacheSavings !== null ? (
+                  <>
+                    Cache savings:{' '}
+                    <span className="text-fg font-medium">
+                      {formattedCacheSavings}
+                    </span>
+                  </>
+                ) : null}
+              </p>
+            ) : null}
 
             {usage.latencyMs !== null ? (
               <p className="text-caption text-fg-muted tabular-nums">
@@ -253,21 +350,30 @@ export function TimelineUsageCard({
                 <ul className="divide-divider flex flex-col divide-y text-xs tabular-nums">
                   {usage.modelGroups.map((group) => {
                     const groupTotal = group.inputTokens + group.outputTokens
-                    const groupCost = formatUsd(
-                      group.estimatedCost,
-                      group.currency ?? usage.currency
-                    )
+                    const groupCost =
+                      group.costBasis === 'unknown' || group.cost === null
+                        ? null
+                        : formatUsd(
+                            group.cost,
+                            group.currency ?? usage.currency
+                          )
                     return (
                       <li
                         key={group.key}
                         className="flex items-center justify-between gap-2 py-1.5 first:pt-0 last:pb-0"
                       >
-                        <span className="text-fg min-w-0 truncate font-medium">
-                          {group.key}
-                        </span>
+                        <ModelName
+                          modelKey={
+                            group.key === 'unknown' ? null : group.key
+                          }
+                          rawModelIdentifier={group.key}
+                          showEffort={false}
+                          size={14}
+                          className="text-fg min-w-0 font-medium"
+                        />
                         <span className="text-fg-muted shrink-0">
                           {formatCompactNumber(groupTotal)}
-                          {groupCost ? ` · ${groupCost}` : ''}
+                          {groupCost ? ` · ${groupCost}` : ' · Unknown'}
                         </span>
                       </li>
                     )

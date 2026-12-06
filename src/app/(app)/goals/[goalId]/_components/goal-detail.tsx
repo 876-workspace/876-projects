@@ -73,6 +73,7 @@ export function GoalDetailView({
   visibilityToggle,
   cloneHref,
   editHref,
+  aiUsage,
 }: {
   goal: GoalDetail
   previewIssue?: Issue | null
@@ -93,6 +94,7 @@ export function GoalDetailView({
   visibilityToggle?: ReactNode
   cloneHref?: string
   editHref?: string
+  aiUsage?: ReactNode
 }) {
   const goalNoun = GOAL_SINGULAR
   const fieldLabels = new Map(fields.map((field) => [field.id, field.label]))
@@ -178,6 +180,7 @@ export function GoalDetailView({
         <div className="flex min-w-0 flex-col gap-4">
           <GoalProgressTile goal={goal} summary={summary} now={now} />
           <GoalHeadlineGrid goal={goal} metrics={metrics} now={now} />
+          {aiUsage}
           <GoalTargetTile goal={goal} now={now} />
           <GoalAttentionTile
             goal={goal}

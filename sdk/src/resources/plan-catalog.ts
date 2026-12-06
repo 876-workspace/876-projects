@@ -14,6 +14,7 @@ import {
   type ListAccountSubscriptionsQuery,
   type ListAiPlansQuery,
   type UpdateAccountSubscriptionInput,
+  type UpdateAiPlanInput,
   type UpsertAiPlanInput,
 } from '../plan-catalog.js'
 
@@ -80,6 +81,38 @@ export function createAiPlansResource(runtime: Runtime, base: Base) {
         {
           method: 'GET',
           path: `${base(organizationId)}/ai-plans/${encodeURIComponent(planId)}`,
+          signal: options.signal,
+        },
+        aiPlanSchema
+      )
+    },
+    update(
+      organizationId: string,
+      planId: string,
+      body: UpdateAiPlanInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'PATCH',
+          path: `${base(organizationId)}/ai-plans/${encodeURIComponent(planId)}`,
+          body,
+          signal: options.signal,
+        },
+        aiPlanSchema
+      )
+    },
+    retire(
+      organizationId: string,
+      planId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${base(organizationId)}/ai-plans/${encodeURIComponent(planId)}/retire`,
           signal: options.signal,
         },
         aiPlanSchema

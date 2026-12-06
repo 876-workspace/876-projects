@@ -2618,7 +2618,20 @@ export async function retrieveExecution(
 ): Promise<ExecutionRow | null> {
   const row = await prisma.execution.findFirst({
     where: { id, tenantId },
-    include: { briefRevision: { select: { revision: true } } },
+    include: {
+      briefRevision: { select: { revision: true } },
+      launchProvenance: {
+        select: {
+          launchSource: true,
+          requestedHarness: true,
+          resolvedHarness: true,
+          requestedModel: true,
+          resolvedModel: true,
+          requestedEffort: true,
+          resolvedEffort: true,
+        },
+      },
+    },
   })
   return row as ExecutionRow | null
 }
@@ -2986,7 +2999,7 @@ export async function updateProcessRuntime(params: {
             params.updatedAt
           )
       }
-      // A launch by profile names no harness on the Execution; the daemon
+      // A launch that names no harness on the Execution; the daemon
       // reports it here so the live view never reads "Unknown harness".
       if (params.harness !== undefined && !execution.harnessKey) {
         await tx.execution.update({
@@ -3540,7 +3553,6 @@ export async function createExecution(
     harnessKey: string | null
     harnessVersion: string | null
     routeKey: string | null
-    rawProfile: string | null
     modelKey: string | null
     rawModelIdentifier: string | null
     reasoningEffort: string | null
@@ -3886,7 +3898,6 @@ export type ExecutionUpdate = {
   harnessVersion?: string | null
   controllerHarnessKey?: string | null
   routeKey?: string | null
-  rawProfile?: string | null
   rawModelIdentifier?: string | null
   rawReasoningEffort?: string | null
   reasoningCanonical?: string | null
@@ -3964,6 +3975,86 @@ export async function upsertExecutionUsage(
     },
     update: shared,
   })
+}
+
+export type UsageExecutionScopeFilter = {
+  projectId?: string
+  projectIds?: string[]
+  runId?: string
+  issueId?: string
+  goalId?: string
+}
+
+/**
+ * Resolves all execution IDs matching a usage scope filter plus every
+ * delegated descendant via `parent_execution_id` (even across runs) in one
+ * recursive CTE query.
+ */
+export async function findExecutionIdsWithDescendants(
+  tenantId: string,
+  filter: UsageExecutionScopeFilter,
+  db: Prisma.TransactionClient | typeof prisma = prisma
+): Promise<string[]> {
+  if (filter.projectIds !== undefined && filter.projectIds.length === 0) {
+    return []
+  }
+  if (
+    filter.projectId &&
+    filter.projectIds !== undefined &&
+    !filter.projectIds.includes(filter.projectId)
+  ) {
+    return []
+  }
+
+  const conditions: Prisma.Sql[] = [Prisma.sql`e.tenant_id = ${tenantId}`]
+  if (filter.projectId) {
+    conditions.push(Prisma.sql`r.project_id = ${filter.projectId}`)
+  } else if (filter.projectIds !== undefined) {
+    conditions.push(
+      Prisma.sql`r.project_id = ANY(${filter.projectIds}::text[])`
+    )
+  }
+  if (filter.runId) {
+    conditions.push(Prisma.sql`e.run_id = ${filter.runId}`)
+  }
+  if (filter.issueId) {
+    conditions.push(
+      Prisma.sql`(e.assigned_issue_id = ${filter.issueId} OR r.issue_id = ${filter.issueId})`
+    )
+  }
+  if (filter.goalId) {
+    conditions.push(
+      Prisma.sql`(ri.goal_id = ${filter.goalId} OR ai.goal_id = ${filter.goalId})`
+    )
+  }
+
+  const whereClause = Prisma.join(conditions, ' AND ')
+  const rows = await db.$queryRaw<{ id: string }[]>(Prisma.sql`
+    WITH RECURSIVE seed AS (
+      SELECT e.id
+      FROM projects_executions e
+      INNER JOIN projects_runs r
+        ON r.tenant_id = e.tenant_id AND r.id = e.run_id
+      LEFT JOIN projects_issues ri
+        ON ri.tenant_id = r.tenant_id AND ri.id = r.issue_id
+      LEFT JOIN projects_issues ai
+        ON ai.tenant_id = e.tenant_id AND ai.id = e.assigned_issue_id
+      WHERE ${whereClause}
+    ),
+    tree AS (
+      SELECT id, ARRAY[id] AS path
+      FROM seed
+      UNION ALL
+      SELECT child.id, t.path || child.id
+      FROM projects_executions child
+      INNER JOIN tree t
+        ON child.parent_execution_id = t.id
+      WHERE child.tenant_id = ${tenantId}
+        AND NOT (child.id = ANY(t.path))
+    )
+    SELECT DISTINCT id FROM tree
+  `)
+  return rows.map((row) => row.id)
 }
 
 type ExecutionMutationEvent = {
@@ -4682,7 +4773,6 @@ export async function createManagedDelegation(params: {
     continuationNote: string | null
     role: string
     harnessKey: string | null
-    rawProfile: string | null
     modelKey: string | null
     rawModelIdentifier: string | null
     reasoningEffort: string | null
@@ -4857,7 +4947,6 @@ export async function createManagedDelegation(params: {
         harnessKey: params.execution.harnessKey,
         harnessVersion: null,
         routeKey: null,
-        rawProfile: params.execution.rawProfile,
         modelKey: params.execution.modelKey,
         rawModelIdentifier: params.execution.rawModelIdentifier,
         reasoningEffort: params.execution.reasoningEffort,

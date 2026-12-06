@@ -9,7 +9,6 @@ import {
   CATALOG_LAUNCH_IDS,
   HARNESS_LAUNCH_PROFILES,
   SEED_HARNESS_MODELS,
-  SEED_MODELS,
   deriveHarnessAliases,
   type HarnessModelProbeParser,
 } from '@876/projects/ai-catalog/seed'
@@ -22,17 +21,16 @@ import { isValidModelToken } from '../model-token.js'
 import { registrationStatus } from '../registration.js'
 import { nonInteractiveGitEnv } from './git-env.js'
 import { accountInstance } from './observer.js'
-import { missingAccountConfig } from './accounts.js'
 import { parseHarnessEnd } from './quota-parsers.js'
 import { spawnHarnessProcess } from './processes.js'
+import { checkSecretLookingEnv, readAccountsConfig } from './accounts.js'
 import {
-  checkSecretLookingEnv,
-  ProfileResolutionError,
-  readProfilesConfig,
-  resolveLaunchProfile,
-  type LaunchProfileEntry,
-  type TargetSpec,
-} from './profiles.js'
+  LaunchTargetError,
+  mapResolvedLaunch,
+  resolveLaunchTarget,
+  type InstallRoute,
+  type LaunchTarget,
+} from './launch-target.js'
 import {
   runEligibilityStep,
   type EligibilityCandidate,
@@ -41,7 +39,7 @@ import {
 import { redactSecrets } from './redact.js'
 import {
   ROOT_REFUSAL_PATTERN,
-  headlessProfileEnv,
+  headlessInstallEnv,
   rootSandboxFailure,
   runningAsRoot,
 } from './root-sandbox.js'
@@ -62,7 +60,7 @@ export const MCP_START_PROBE_TIMEOUT_MS = 90_000
 export type ProbeMcpFn = (host: HostEnvironment) => Promise<string | null>
 
 export type ProbeHeadlessLaunchFn = (
-  profile: LaunchProfileEntry,
+  route: InstallRoute,
   host: HostEnvironment,
   isRoot: boolean
 ) => Promise<string | null>
@@ -73,22 +71,22 @@ export type ProbeHeadlessLaunchFn = (
  * (and root) before it reads any prompt, so `--version` spends no tokens.
  */
 export const probeHeadlessLaunch: ProbeHeadlessLaunchFn = async (
-  profile,
+  route,
   host,
   isRoot
 ) => {
-  const harness = profile.harness as HarnessId
+  const harness = route.harness as HarnessId
   const launch = HARNESS_LAUNCH_PROFILES[harness]
   if (!launch?.fullAccessFlags.length) return null
-  const profileEnv = headlessProfileEnv(profile, isRoot)
+  const installEnv = headlessInstallEnv(route, isRoot)
   const path = [
-    ...(profileEnv.PATH?.split(host.pathSeparator) ?? []),
+    ...(installEnv.PATH?.split(host.pathSeparator) ?? []),
     ...host.pathDirs,
     ...(process.env.PATH?.split(host.pathSeparator) ?? []),
   ]
     .filter(Boolean)
     .join(host.pathSeparator)
-  const env = { ...process.env, ...profileEnv, PATH: path }
+  const env = { ...process.env, ...installEnv, PATH: path }
   const binary = host.platform === 'win32'
     ? await findBinary(hostEnvironmentFromProcess(env, host.platform), launch.binaries)
     : launch.binaries[0]
@@ -137,13 +135,13 @@ export const probeHeadlessLaunch: ProbeHeadlessLaunchFn = async (
 export type ProbeVersionFn = (
   harnessId: HarnessId,
   host: HostEnvironment,
-  profileEnv?: Record<string, string>
+  installEnv?: Record<string, string>
 ) => Promise<string | null>
 
 export const HARNESS_VERSION_COMMANDS = Object.fromEntries(
-  Object.entries(HARNESS_LAUNCH_PROFILES).map(([id, profile]) => [
+  Object.entries(HARNESS_LAUNCH_PROFILES).map(([id, launch]) => [
     id,
-    [profile.binaries[0]!, ...profile.probes.version],
+    [launch.binaries[0]!, ...launch.probes.version],
   ])
 ) as Record<HarnessId, string[]>
 
@@ -152,18 +150,18 @@ const VERSION_PATTERN = /(\d+\.\d+\.\d+[^\s]*)/
 export async function probeHarnessVersion(
   harnessId: HarnessId,
   host: HostEnvironment,
-  profileEnv?: Record<string, string>
+  installEnv?: Record<string, string>
 ): Promise<string | null> {
   const command = HARNESS_VERSION_COMMANDS[harnessId]
   if (!command) return null
   const path = [
-    ...(profileEnv?.PATH?.split(host.pathSeparator) ?? []),
+    ...(installEnv?.PATH?.split(host.pathSeparator) ?? []),
     ...host.pathDirs,
     ...(process.env.PATH?.split(host.pathSeparator) ?? []),
   ]
     .filter(Boolean)
     .join(host.pathSeparator)
-  const env = { ...process.env, ...(profileEnv ?? {}), PATH: path }
+  const env = { ...process.env, ...(installEnv ?? {}), PATH: path }
   const binary = host.platform === 'win32'
     ? await findBinary(
         hostEnvironmentFromProcess(env, host.platform),
@@ -325,8 +323,7 @@ export type PreflightCode =
   | 'workspace-not-installed'
   | 'mcp-unavailable'
   | 'access-unsupported'
-  | 'profile-not-found'
-  | 'account-config-required'
+  | 'no-install'
   | 'no-healthy-route'
   | 'policy-refused'
 
@@ -339,8 +336,7 @@ export const PREFLIGHT_ERROR_CODES: Record<PreflightCode, string> = {
   'workspace-not-installed': 'projects/workspace-not-installed',
   'mcp-unavailable': 'projects/mcp-unavailable',
   'access-unsupported': 'projects/access-unsupported',
-  'profile-not-found': 'projects/profile-not-found',
-  'account-config-required': 'projects/account-config-required',
+  'no-install': 'projects/no-install',
   'no-healthy-route': 'projects/no-healthy-route',
   'policy-refused': 'projects/execution-policy-refused',
 }
@@ -351,7 +347,7 @@ export interface PreflightResult {
   message?: string
   details?: Record<string, unknown>
   warning?: string
-  /** True when the profile's effective HOME/config lacks working 876 MCP tools. */
+  /** True when the install's effective HOME/config lacks working 876 MCP tools. */
   mcpToolsMissing?: boolean
   /** The candidate the usage step picked, when it is not the one asked for. */
   chosen?: UsageCandidate
@@ -398,16 +394,6 @@ const CATALOG_ALIASES_BY_HARNESS: ReadonlyMap<
   return map
 })()
 
-const GLOBAL_MODEL_ALIASES: ReadonlyMap<string, string> = (() => {
-  const map = new Map<string, string>()
-  for (const model of SEED_MODELS) {
-    for (const entry of model.aliases ?? []) {
-      map.set(entry.alias.toLowerCase(), model.key)
-    }
-  }
-  return map
-})()
-
 export { isValidModelToken }
 
 /**
@@ -424,44 +410,26 @@ export function resolveHarnessModelAlias(
   if (docTarget) return docTarget
   const scopedTarget = CATALOG_ALIASES_BY_HARNESS.get(harnessId)?.get(lower)
   if (scopedTarget) return scopedTarget
-  // agy model IDs carry an effort suffix (e.g. claude-sonnet-5-5-high), so
-  // un-suffixed global catalog aliases never map to an ID agy accepts.
-  if (harnessId !== 'agy') {
-    const globalTarget = GLOBAL_MODEL_ALIASES.get(lower)
-    if (globalTarget) return globalTarget
-  }
   return trimmed
 }
 
 export function getCatalogModelsForHarness(harnessId: HarnessId): string[] {
   const models = new Set<string>()
+  const addBinding = (entry: (typeof SEED_HARNESS_MODELS)[number]) => {
+    models.add(entry.rawModelIdentifier)
+    if (Object.keys(entry.impliedOptions ?? {}).length === 0) {
+      models.add(entry.modelKey)
+    }
+  }
   for (const [catalogKey, launchId] of Object.entries(CATALOG_LAUNCH_IDS)) {
     if (launchId === harnessId) {
       for (const entry of SEED_HARNESS_MODELS) {
-        if (entry.harnessKey === catalogKey) {
-          models.add(entry.rawModelIdentifier)
-          models.add(entry.modelKey)
-        }
+        if (entry.harnessKey === catalogKey) addBinding(entry)
       }
     }
   }
   for (const entry of SEED_HARNESS_MODELS) {
-    if (entry.harnessKey === harnessId) {
-      models.add(entry.rawModelIdentifier)
-      models.add(entry.modelKey)
-    }
-  }
-  if (harnessId === 'claude') {
-    for (const model of SEED_MODELS) {
-      if (
-        model.providerKey === 'anthropic' &&
-        model.recordClass !== 'restricted' &&
-        (model.lifecycle === 'active' ||
-          model.verificationStatus === 'verified')
-      ) {
-        models.add(model.key)
-      }
-    }
+    if (entry.harnessKey === harnessId) addBinding(entry)
   }
   return Array.from(models)
 }
@@ -469,11 +437,11 @@ export function getCatalogModelsForHarness(harnessId: HarnessId): string[] {
 export function getHarnessModelListingProbe(
   harnessId: HarnessId
 ): { command: string[]; parser: HarnessModelProbeParser } | null {
-  const profile = HARNESS_LAUNCH_PROFILES[harnessId]
-  const modelsProbe = profile?.probes?.models
+  const launch = HARNESS_LAUNCH_PROFILES[harnessId]
+  const modelsProbe = launch?.probes?.models
   if (!modelsProbe) return null
   return {
-    command: [profile.binaries[0]!, ...modelsProbe.args],
+    command: [launch.binaries[0]!, ...modelsProbe.args],
     parser: modelsProbe.parser,
   }
 }
@@ -555,16 +523,16 @@ export function parseModelsOutput(
 function candidateConfigFilesForDefaultModel(
   harnessId: HarnessId,
   homeDir: string,
-  profileEnv: Record<string, string>
+  installEnv: Record<string, string>
 ): string[] {
-  const effectiveHome = profileEnv.HOME || homeDir
+  const effectiveHome = installEnv.HOME || homeDir
   if (harnessId === 'claude') {
     const claudeDir =
-      profileEnv.CLAUDE_CONFIG_DIR || join(effectiveHome, '.claude')
+      installEnv.CLAUDE_CONFIG_DIR || join(effectiveHome, '.claude')
     return [join(claudeDir, 'settings.json')]
   }
   if (harnessId === 'codex') {
-    const codexDir = profileEnv.CODEX_HOME || join(effectiveHome, '.codex')
+    const codexDir = installEnv.CODEX_HOME || join(effectiveHome, '.codex')
     return [join(codexDir, 'config.toml')]
   }
   if (harnessId === 'muse') {
@@ -592,12 +560,12 @@ function candidateConfigFilesForDefaultModel(
 export async function readConfiguredDefaultModel(
   harnessId: HarnessId,
   homeDir: string,
-  profileEnv: Record<string, string> = {}
+  installEnv: Record<string, string> = {}
 ): Promise<string | null> {
   const candidates = candidateConfigFilesForDefaultModel(
     harnessId,
     homeDir,
-    profileEnv
+    installEnv
   )
   const keys = ['model', 'defaultModel']
   for (const file of candidates) {
@@ -638,16 +606,16 @@ export async function readConfiguredDefaultModel(
 function candidateLoginFiles(
   harnessId: HarnessId,
   homeDir: string,
-  profileEnv: Record<string, string>
+  installEnv: Record<string, string>
 ): string[] {
-  const effectiveHome = profileEnv.HOME || homeDir
+  const effectiveHome = installEnv.HOME || homeDir
   if (harnessId === 'claude') {
     const claudeDir =
-      profileEnv.CLAUDE_CONFIG_DIR || join(effectiveHome, '.claude')
+      installEnv.CLAUDE_CONFIG_DIR || join(effectiveHome, '.claude')
     return [join(claudeDir, '.credentials.json')]
   }
   if (harnessId === 'codex') {
-    const codexDir = profileEnv.CODEX_HOME || join(effectiveHome, '.codex')
+    const codexDir = installEnv.CODEX_HOME || join(effectiveHome, '.codex')
     return [join(codexDir, 'auth.json')]
   }
   if (harnessId === 'agy') {
@@ -679,10 +647,10 @@ function candidateLoginFiles(
 export async function computeHarnessLoginFingerprint(
   harnessId: HarnessId,
   homeDir: string,
-  profileEnv: Record<string, string> = {}
+  installEnv: Record<string, string> = {}
 ): Promise<string | null> {
   const files = Array.from(
-    new Set(candidateLoginFiles(harnessId, homeDir, profileEnv))
+    new Set(candidateLoginFiles(harnessId, homeDir, installEnv))
   )
   const parts: string[] = []
   for (let i = 0; i < files.length; i++) {
@@ -703,12 +671,12 @@ export function resolveModelCacheAccountKey(
   harnessId: HarnessId,
   account: string | undefined,
   homeDir: string,
-  profileEnv: Record<string, string> = {}
+  installEnv: Record<string, string> = {}
 ): string {
   const scopedDir =
-    (harnessId === 'claude' ? profileEnv.CLAUDE_CONFIG_DIR : undefined) ||
-    (harnessId === 'codex' ? profileEnv.CODEX_HOME : undefined) ||
-    profileEnv.HOME
+    (harnessId === 'claude' ? installEnv.CLAUDE_CONFIG_DIR : undefined) ||
+    (harnessId === 'codex' ? installEnv.CODEX_HOME : undefined) ||
+    installEnv.HOME
   if (scopedDir && resolve(scopedDir) !== resolve(homeDir)) {
     return createHash('sha256')
       .update(resolve(scopedDir))
@@ -728,13 +696,13 @@ function getModelCacheFilePath(
   harnessId: HarnessId,
   account: string | undefined,
   homeDir: string,
-  profileEnv: Record<string, string> = {}
+  installEnv: Record<string, string> = {}
 ): string {
   const accountKey = resolveModelCacheAccountKey(
     harnessId,
     account,
     homeDir,
-    profileEnv
+    installEnv
   )
   return join(homeDir, '.876', 'cache', `models-${harnessId}-${accountKey}.json`)
 }
@@ -759,7 +727,7 @@ export interface ResolveHarnessModelsOptions {
 async function probeHarnessModels(
   listingProbe: { command: string[]; parser: HarnessModelProbeParser },
   host: HostEnvironment,
-  profileEnv: Record<string, string>
+  installEnv: Record<string, string>
 ): Promise<string[] | null> {
   try {
     const output = await new Promise<string | null>((resolvePromise) => {
@@ -787,7 +755,7 @@ async function probeHarnessModels(
         listingProbe.command[0]!,
         listingProbe.command.slice(1),
         {
-          env: { ...process.env, PATH: path, ...profileEnv },
+          env: { ...process.env, PATH: path, ...installEnv },
           stdio: ['ignore', 'pipe', 'ignore'],
         }
       )
@@ -825,26 +793,26 @@ export async function resolveHarnessModels(
     harnessId: HarnessId,
     account?: string
   ) => Promise<string[] | null>,
-  /** The profile's env (for example HOME for a second agy account); the listing must see the same account. */
-  profileEnv: Record<string, string> = {},
+  /** The install's env (for example HOME for a second agy account); the listing must see the same account. */
+  installEnv: Record<string, string> = {},
   options: ResolveHarnessModelsOptions = {}
 ): Promise<string[] | null> {
   const accountKey = resolveModelCacheAccountKey(
     harnessId,
     account,
     host.homeDir,
-    profileEnv
+    installEnv
   )
   const cacheFile = getModelCacheFilePath(
     harnessId,
     account,
     host.homeDir,
-    profileEnv
+    installEnv
   )
   const loginFingerprint = await computeHarnessLoginFingerprint(
     harnessId,
     host.homeDir,
-    profileEnv
+    installEnv
   )
 
   let cachedData: ModelCacheRecord | null = null
@@ -941,7 +909,7 @@ export async function resolveHarnessModels(
       discovered = null
     }
   } else if (listingProbe) {
-    discovered = await probeHarnessModels(listingProbe, host, profileEnv)
+    discovered = await probeHarnessModels(listingProbe, host, installEnv)
   }
 
   const models = new Set<string>()
@@ -957,7 +925,7 @@ export async function resolveHarnessModels(
     const configuredDefault = await readConfiguredDefaultModel(
       harnessId,
       host.homeDir,
-      profileEnv
+      installEnv
     )
     if (configuredDefault) {
       models.add(configuredDefault)
@@ -1018,24 +986,24 @@ export async function recordLaunchedHarnessModel(options: {
   model: string
   account?: string
   host: HostEnvironment
-  profileEnv?: Record<string, string>
+  installEnv?: Record<string, string>
   harnessVersion?: string | null
   probeVersion?: ProbeVersionFn
 }): Promise<void> {
   const trimmed = options.model.trim()
   if (!isValidModelToken(trimmed) || trimmed === 'default') return
-  const profileEnv = options.profileEnv ?? {}
+  const installEnv = options.installEnv ?? {}
   const accountKey = resolveModelCacheAccountKey(
     options.harness,
     options.account,
     options.host.homeDir,
-    profileEnv
+    installEnv
   )
   const cacheFile = getModelCacheFilePath(
     options.harness,
     options.account,
     options.host.homeDir,
-    profileEnv
+    installEnv
   )
   let existing: ModelCacheRecord = {}
   try {
@@ -1050,7 +1018,7 @@ export async function recordLaunchedHarnessModel(options: {
   const loginFingerprint = await computeHarnessLoginFingerprint(
     options.harness,
     options.host.homeDir,
-    profileEnv
+    installEnv
   )
   const resolved = resolveHarnessModelAlias(options.harness, trimmed)
   const toRecord = resolved !== trimmed ? [trimmed, resolved] : [trimmed]
@@ -1108,8 +1076,8 @@ export async function recordLaunchedHarnessModel(options: {
 
 export interface RunPreflightOptions {
   headless?: boolean
-  profile: LaunchProfileEntry
-  profileName?: string
+  route: InstallRoute
+  routeName?: string
   /** The machine's label, named in a signed-out failure. */
   machineLabel?: string
   cwd?: string
@@ -1136,7 +1104,7 @@ export interface RunPreflightOptions {
   isRoot?: boolean
   /**
    * Runs the harness with the headless trusted flag and the env the daemon
-   * would give it, failing when that launch would be refused. `profiles check`
+   * would give it, failing when that launch would be refused. The doctor
    * sets it; the daemon's own launches skip the extra process.
    */
   probeHeadlessLaunch?: boolean
@@ -1176,7 +1144,7 @@ export async function validateHarnessModel(options: {
   model: string
   account?: string
   host: HostEnvironment
-  profileEnv?: Record<string, string>
+  installEnv?: Record<string, string>
   harnessVersion?: string | null
   probeVersion?: ProbeVersionFn
   listModels?: (
@@ -1210,7 +1178,7 @@ export async function validateHarnessModel(options: {
     options.account,
     options.host,
     options.listModels,
-    options.profileEnv ?? {},
+    options.installEnv ?? {},
     {
       expectedModel: resolvedModel,
       ...(options.harnessVersion !== undefined
@@ -1241,40 +1209,23 @@ export async function validateHarnessModel(options: {
   return { ok: true, resolvedModel }
 }
 
-async function checkAccountConfig(
-  host: HostEnvironment,
-  profile: LaunchProfileEntry,
-  name: string
-): Promise<PreflightResult | null> {
-  const variable = await missingAccountConfig(host, profile)
-  return variable ? {
-    ok: false,
-    code: 'account-config-required',
-    message: `Profile ${name} must set ${variable} because multiple ${profile.harness} accounts are configured.`,
-    details: { profile: name, harness: profile.harness, variable },
-  } : null
-}
-
 export async function runPreflight(
   options: RunPreflightOptions
 ): Promise<PreflightResult> {
-  let profile = options.profile
-  let profileName = options.profileName ?? profile.harness
+  let route = options.route
+  let routeName = options.routeName ?? route.harness
   const cwd = options.cwd ?? process.cwd()
   const host = options.env ?? hostEnvironmentFromProcess()
   const probes = options.probes ?? {}
   const warnings: string[] = []
-  const accountFailure = await checkAccountConfig(host, profile, profileName)
-  if (accountFailure) return accountFailure
-
-  if (profile.runtime !== 't3' && !isValidModelToken(profile.model)) {
+  if (route.runtime !== 't3' && !isValidModelToken(route.model)) {
     return {
       ok: false,
       code: 'invalid-model',
-      message: `Invalid model "${profile.model}" for ${profile.harness}: model must be a single non-empty value and must not start with "-".`,
+      message: `Invalid model "${route.model}" for ${route.harness}: model must be a single non-empty value and must not start with "-".`,
       details: {
-        harness: profile.harness,
-        model: profile.model,
+        harness: route.harness,
+        model: route.model,
       },
     }
   }
@@ -1329,19 +1280,13 @@ export async function runPreflight(
     }
     return null
   }
-  if (profile.runtime !== 't3' && !options.usageOnly) {
+  if (route.runtime !== 't3' && !options.usageOnly) {
     const failure = workspaceFailure()
     if (failure) return failure
   }
 
   // 2. Eligibility: may this route work on this Brief at all?
   let usageCandidates = options.usage?.candidates
-  if (usageCandidates) {
-    const checks = await Promise.all(usageCandidates.map(async (candidate) =>
-      (await missingAccountConfig(host, candidate.profile)) ? null : candidate
-    ))
-    usageCandidates = checks.filter((candidate) => candidate !== null)
-  }
   if (options.eligibility) {
     const eligibility = await runEligibilityStep(
       options.eligibility.candidates,
@@ -1358,12 +1303,10 @@ export async function runPreflight(
     usageCandidates = usageCandidates?.filter((entry) =>
       allowed.has(entry.name)
     )
-    if (!allowed.has(profileName)) {
+    if (!allowed.has(routeName)) {
       const next = usageCandidates?.[0] ?? eligibility.eligible[0]!
-      profile = next.profile
-      profileName = next.name
-      const failure = await checkAccountConfig(host, profile, profileName)
-      if (failure) return failure
+      route = next.route
+      routeName = next.name
     }
   }
 
@@ -1377,15 +1320,15 @@ export async function runPreflight(
       })) },
       options.usage.deps
     )
-    profile = usage.chosen.profile
-    profileName = usage.chosen.name
+    route = usage.chosen.route
+    routeName = usage.chosen.name
     if (usage.chose) chose = usage.chose
     if (usage.warning) warnings.push(usage.warning)
   }
   const withUsage = (result: PreflightResult): PreflightResult => ({
     ...result,
-    ...(profileName !== (options.profileName ?? options.profile.harness)
-      ? { chosen: { name: profileName, profile } }
+    ...(routeName !== (options.routeName ?? options.route.harness)
+      ? { chosen: { name: routeName, route } }
       : {}),
     ...(chose ? { chose } : {}),
     ...(warnings.length
@@ -1393,13 +1336,13 @@ export async function runPreflight(
       : {}),
   })
   if (options.usageOnly) {
-    if (profile.runtime !== 't3') {
+    if (route.runtime !== 't3') {
       const modelCheck = await validateHarnessModel({
-        harness: profile.harness as HarnessId,
-        model: profile.model,
-        account: profile.account,
+        harness: route.harness as HarnessId,
+        model: route.model,
+        account: route.account,
         host,
-        profileEnv: profile.env ?? {},
+        installEnv: route.env ?? {},
         listModels: probes.listModels,
         probeVersion: probes.probeVersion,
       })
@@ -1408,35 +1351,35 @@ export async function runPreflight(
     }
     return withUsage({ ok: true })
   }
-  // T3 profiles launch no local harness; T3 credentials are checked at launch.
-  if (profile.runtime === 't3') return withUsage({ ok: true })
-  if (options.profile.runtime === 't3') {
-    // The step moved a T3 request onto a local profile: its workspace matters now.
+  // T3 routes launch no local harness; T3 credentials are checked at launch.
+  if (route.runtime === 't3') return withUsage({ ok: true })
+  if (options.route.runtime === 't3') {
+    // The step moved a T3 request onto a local route: its workspace matters now.
     const failure = workspaceFailure()
     if (failure) return failure
   }
 
-  // 4. Access mode and profile environment checks
-  if (profile.env?.HOME && !existsSync(profile.env.HOME)) {
+  // 4. Access mode and route environment checks
+  if (route.env?.HOME && !existsSync(route.env.HOME)) {
     return {
       ok: false,
       code: 'workspace-missing',
-      message: `Profile ${profileName} sets HOME=${profile.env.HOME}, which does not exist.`,
-      details: { profile: profileName, home: profile.env.HOME },
+      message: `Route ${routeName} sets HOME=${route.env.HOME}, which does not exist.`,
+      details: { route: routeName, home: route.env.HOME },
     }
   }
-  const accessMode = profile.access ?? 'standard'
+  const accessMode = route.access ?? 'standard'
   if (!options.headless && accessMode === 'trusted') {
-    if (!HARNESS_LAUNCH_PROFILES[profile.harness]?.fullAccessFlags.length) {
-      const detail = `${profile.harness} cannot represent trusted access`
+    if (!HARNESS_LAUNCH_PROFILES[route.harness]?.fullAccessFlags.length) {
+      const detail = `${route.harness} cannot represent trusted access`
       return {
         ok: false,
         code: 'access-unsupported',
-        message: `Profile ${profileName} needs ${accessMode} access, which ${profile.harness} cannot provide here (${detail}). Choose another profile or access mode.`,
+        message: `Route ${routeName} needs ${accessMode} access, which ${route.harness} cannot provide here (${detail}). Choose another route or access mode.`,
         details: {
-          profile: profileName,
+          route: routeName,
           access: accessMode,
-          harness: profile.harness,
+          harness: route.harness,
           detail,
         },
       }
@@ -1444,8 +1387,8 @@ export async function runPreflight(
   }
 
   const rootFailure = rootSandboxFailure(
-    profile,
-    profileName,
+    route,
+    routeName,
     options.isRoot
   )
   if (rootFailure) {
@@ -1454,8 +1397,8 @@ export async function runPreflight(
       code: 'access-unsupported',
       message: rootFailure,
       details: {
-        profile: profileName,
-        harness: profile.harness,
+        route: routeName,
+        harness: route.harness,
         setting: 'rootSandbox',
       },
     }
@@ -1464,23 +1407,23 @@ export async function runPreflight(
   // 5. Harness availability check
   const probeVersion = probes.probeVersion ?? probeHarnessVersion
   const harnessVersion = await probeVersion(
-    profile.harness as HarnessId,
+    route.harness as HarnessId,
     host,
-    profile.env
+    route.env
   )
   if (harnessVersion === null) {
     const detail = 'binary not found or exited with failure'
     return {
       ok: false,
       code: 'harness-unavailable',
-      message: `${profile.harness} is not installed or did not start (${detail}). Install it or choose another profile.`,
-      details: { harness: profile.harness, detail },
+      message: `${route.harness} is not installed or did not start (${detail}). Install it or choose another route.`,
+      details: { harness: route.harness, detail },
     }
   }
 
-  if (options.probeHeadlessLaunch && HARNESS_LAUNCH_PROFILES[profile.harness]?.fullAccessFlags.length) {
+  if (options.probeHeadlessLaunch && HARNESS_LAUNCH_PROFILES[route.harness]?.fullAccessFlags.length) {
     const refusal = await (probes.probeLaunch ?? probeHeadlessLaunch)(
-      profile,
+      route,
       host,
       options.isRoot ?? runningAsRoot()
     )
@@ -1488,8 +1431,8 @@ export async function runPreflight(
       return {
         ok: false,
         code: 'access-unsupported',
-        message: `Headless launch of ${profileName} would fail: ${refusal}`,
-        details: { profile: profileName, harness: profile.harness },
+        message: `Headless launch of ${routeName} would fail: ${refusal}`,
+        details: { route: routeName, harness: route.harness },
       }
     }
   }
@@ -1499,26 +1442,26 @@ export async function runPreflight(
     if (!detail) return
     const parsed = parseHarnessEnd({
       exitCode: 1, signal: null, tail: detail,
-      launch: { harness: profile.harness, model: profile.model },
+      launch: { harness: route.harness, model: route.model },
     })
     if (parsed.class !== 'auth') return
     return {
       ok: false, code: 'auth-required', message: parsed.evidence,
-      details: { profile: profileName, harness: profile.harness },
+      details: { route: routeName, harness: route.harness },
     }
   }
-  if (profile.authCheck && profile.authCheck.length > 0) {
+  if (route.authCheck && route.authCheck.length > 0) {
     if (probes.runAuthCheck) {
       const authResult = await probes.runAuthCheck(
-        profile.authCheck,
-        profile.env ?? {}
+        route.authCheck,
+        route.env ?? {}
       )
       if (!authResult.ok) {
         const failure = reportedAuthRefusal(authResult.detail)
         if (failure) return failure
       }
     } else {
-      const authCmd = profile.authCheck
+      const authCmd = route.authCheck
       const authExit = await new Promise<{ ok: boolean; detail?: string }>(
         (resolve) => {
           let output = ''
@@ -1542,7 +1485,7 @@ export async function runPreflight(
             .join(host.pathSeparator)
 
           const child = nodeSpawn(authCmd[0], authCmd.slice(1), {
-            env: { ...process.env, PATH: path, ...(profile.env ?? {}) },
+            env: { ...process.env, PATH: path, ...(route.env ?? {}) },
             stdio: ['ignore', 'pipe', 'pipe'],
           })
           const record = (chunk: Buffer) => { output = (output + chunk.toString()).slice(-4000) }
@@ -1581,11 +1524,11 @@ export async function runPreflight(
 
   // 7. Model validation check
   const modelCheck = await validateHarnessModel({
-    harness: profile.harness as HarnessId,
-    model: profile.model,
-    account: profile.account,
+    harness: route.harness as HarnessId,
+    model: route.model,
+    account: route.account,
     host,
-    profileEnv: profile.env ?? {},
+    installEnv: route.env ?? {},
     harnessVersion,
     listModels: probes.listModels,
   })
@@ -1599,7 +1542,7 @@ export async function runPreflight(
   // 8. MCP server availability check
   if (
     !options.skipMcp &&
-    HARNESS_LAUNCH_PROFILES[profile.harness as HarnessId]?.mcp
+    HARNESS_LAUNCH_PROFILES[route.harness as HarnessId]?.mcp
   ) {
     const probeMcp = probes.probeMcp ?? probeProjectsMcp
     const mcpError = await probeMcp(host)
@@ -1607,9 +1550,9 @@ export async function runPreflight(
       return {
         ok: false,
         code: 'mcp-unavailable',
-        message: `The 876 MCP server does not start for ${profile.harness} in ${cwd} (${mcpError}). Run eight76 doctor and fix what it reports.`,
+        message: `The 876 MCP server does not start for ${route.harness} in ${cwd} (${mcpError}). Run eight76 doctor and fix what it reports.`,
         details: {
-          harness: profile.harness,
+          harness: route.harness,
           cwd,
           detail: mcpError,
         },
@@ -1617,7 +1560,7 @@ export async function runPreflight(
     }
   }
 
-  const mcpTools = await checkProfileMcpTools(profile, cwd, host)
+  const mcpTools = await checkInstallMcpTools(route, cwd, host)
   if (mcpTools.warning) warnings.push(mcpTools.warning)
 
   return withUsage({
@@ -1629,15 +1572,15 @@ export async function runPreflight(
   })
 }
 
-export type ProfileMcpToolsStatus =
+export type InstallMcpToolsStatus =
   | 'registered'
   | 'missing'
   | 'broken'
   | 'unknown'
   | 'unsupported'
 
-export type ProfileMcpToolsResult = {
-  status: ProfileMcpToolsStatus
+export type InstallMcpToolsResult = {
+  status: InstallMcpToolsStatus
   warning: string | null
   configPaths: string[]
   effectiveHome: string
@@ -1690,18 +1633,18 @@ function claudeTextHas876Mcp(text: string): boolean {
 }
 
 /**
- * Inspects the harness MCP configuration that a launch profile will actually
+ * Inspects the harness MCP configuration that a launch route will actually
  * see at runtime (honoring custom `HOME`, `CLAUDE_CONFIG_DIR`, `CODEX_HOME`,
  * and project `.mcp.json` for Claude). Reports when 876 MCP tools are missing
  * or broken so the launcher can warn and inline the Brief text in the prompt.
  */
-export async function checkProfileMcpTools(
-  profile: { harness: HarnessId | string; env?: Record<string, string> },
+export async function checkInstallMcpTools(
+  route: { harness: HarnessId | string; env?: Record<string, string> },
   cwd: string,
   host: HostEnvironment
-): Promise<ProfileMcpToolsResult> {
-  const harness = profile.harness as HarnessId
-  const effectiveHome = profile.env?.HOME || host.homeDir
+): Promise<InstallMcpToolsResult> {
+  const harness = route.harness as HarnessId
+  const effectiveHome = route.env?.HOME || host.homeDir
   const launchProfile = HARNESS_LAUNCH_PROFILES[harness]
   if (!launchProfile?.mcp) {
     return {
@@ -1712,14 +1655,14 @@ export async function checkProfileMcpTools(
     }
   }
   const hasCustomHome = Boolean(
-    profile.env?.HOME && resolve(profile.env.HOME) !== resolve(host.homeDir)
+    route.env?.HOME && resolve(route.env.HOME) !== resolve(host.homeDir)
   )
   let files: string[]
   let configDir: string
   if (harness === 'claude') {
     const dir =
-      profile.env?.CLAUDE_CONFIG_DIR ??
-      (profile.env?.HOME
+      route.env?.CLAUDE_CONFIG_DIR ??
+      (route.env?.HOME
         ? join(effectiveHome, '.claude')
         : (process.env.CLAUDE_CONFIG_DIR ?? join(effectiveHome, '.claude')))
     configDir = dir
@@ -1732,8 +1675,8 @@ export async function checkProfileMcpTools(
     ]
   } else if (harness === 'codex') {
     const dir =
-      profile.env?.CODEX_HOME ??
-      (profile.env?.HOME
+      route.env?.CODEX_HOME ??
+      (route.env?.HOME
         ? join(effectiveHome, '.codex')
         : (process.env.CODEX_HOME ?? join(effectiveHome, '.codex')))
     configDir = dir
@@ -1790,118 +1733,116 @@ export async function checkProfileMcpTools(
 
   return {
     status: 'missing',
-    warning: `Warning: no 876 MCP server is registered for ${harness} in ${files.join(' or ')}, so a ${harness} worker with this profile will run without 876 tools. Run eight76 setup with HOME=${effectiveHome}.`,
+    warning: `Warning: no 876 MCP server is registered for ${harness} in ${files.join(' or ')}, so a ${harness} worker with this route will run without 876 tools. Run eight76 setup with HOME=${effectiveHome}.`,
     configPaths: files,
     effectiveHome,
   }
 }
 
 /**
- * Validates a local launch profile before creating a server Execution so
+ * Validates a local launch route before creating a server Execution so
  * missing profiles, unsupported access modes, invalid models, missing custom
  * HOME directories, missing binaries, or failing `authCheck` commands refuse
  * immediately without leaving an orphaned queued Execution in 876 Projects.
  */
-export async function checkLocalProfileBeforeLaunch(options: {
+export async function checkLocalInstallBeforeLaunch(options: {
   env: HostEnvironment
-  target?: TargetSpec
+  target?: LaunchTarget
+  /** A route the caller already resolved; checked instead of resolving `target`. */
+  resolved?: { route: InstallRoute; routeName: string }
   cwd?: string
-  profiles?: Record<string, LaunchProfileEntry>
   checkBinary?: boolean
   checkAuth?: boolean
   headless?: boolean
 }): Promise<PreflightResult> {
   const { env, target } = options
-  if (!target?.profile && !target?.harness) return { ok: true }
-  const profiles = options.profiles ?? (await readProfilesConfig(env)).profiles
-  let profile: LaunchProfileEntry
-  let profileName: string
-  if (target.profile || target.account) {
-    try {
-      const selected = resolveLaunchProfile({ target, profilesConfig: { profiles } })
-      profile = selected.profile
-      profileName = selected.profileName
-    } catch (error) {
-      if (!(error instanceof ProfileResolutionError)) throw error
+  if (!options.resolved && !target?.harness && !target?.account)
+    return { ok: true }
+  let route: InstallRoute
+  let routeName: string
+  if (options.resolved) {
+    route = options.resolved.route
+    routeName = options.resolved.routeName
+  } else {
+    const named = target!
+    if (named.harness && !Object.hasOwn(HARNESS_LAUNCH_PROFILES, named.harness)) {
       return {
         ok: false,
-        code: error.code === 'profile-not-found' ? error.code : 'invalid-model',
+        code: 'harness-unavailable',
+        message: `Unsupported harness "${named.harness}".`,
+        details: { harness: named.harness },
+      }
+    }
+    try {
+      const selected = mapResolvedLaunch(
+        resolveLaunchTarget({
+          target: { ...named, model: named.model ?? 'default' },
+          accounts: await readAccountsConfig(env.homeDir),
+        })
+      )
+      route = selected.route
+      routeName = selected.routeName
+    } catch (error) {
+      if (!(error instanceof LaunchTargetError)) throw error
+      return {
+        ok: false,
+        code: error.code === 'no-install' ? 'no-install' : 'invalid-model',
         message: error.message,
         details: error.details,
       }
     }
-  } else {
-    const harness = target.harness!
-    if (!Object.hasOwn(HARNESS_LAUNCH_PROFILES, harness)) {
-      return {
-        ok: false,
-        code: 'harness-unavailable',
-        message: `Unsupported harness "${harness}".`,
-        details: { harness },
-      }
-    }
-    const model = target.model ?? 'default'
-    profile = {
-      harness: harness as HarnessId,
-      model,
-      ...(target.effort ? { effort: target.effort } : {}),
-      access: 'standard',
-    }
-    profileName = harness
   }
 
-  const accountFailure = await checkAccountConfig(env, profile, profileName)
-  if (accountFailure) return accountFailure
-  if (profile.runtime === 't3') return { ok: true }
+  if (route.runtime === 't3') return { ok: true }
 
-  if (!Object.hasOwn(HARNESS_LAUNCH_PROFILES, profile.harness)) {
+  if (!Object.hasOwn(HARNESS_LAUNCH_PROFILES, route.harness)) {
     return {
       ok: false,
       code: 'harness-unavailable',
-      message: `Profile ${profileName} uses unsupported harness "${profile.harness}".`,
-      details: { profile: profileName, harness: profile.harness },
+      message: `Route ${routeName} uses unsupported harness "${route.harness}".`,
+      details: { route: routeName, harness: route.harness },
     }
   }
-  if (!isValidModelToken(profile.model)) {
+  if (!isValidModelToken(route.model)) {
     return {
       ok: false,
       code: 'invalid-model',
-      message: `Invalid model "${profile.model}" for ${profile.harness}: model must be a single non-empty value and must not start with "-".`,
-      details: { harness: profile.harness, model: profile.model },
+      message: `Invalid model "${route.model}" for ${route.harness}: model must be a single non-empty value and must not start with "-".`,
+      details: { harness: route.harness, model: route.model },
     }
   }
-  if (profile.env?.HOME && !existsSync(profile.env.HOME)) {
+  if (route.env?.HOME && !existsSync(route.env.HOME)) {
     return {
       ok: false,
       code: 'workspace-missing',
-      message: `Profile ${profileName} sets HOME=${profile.env.HOME}, which does not exist.`,
-      details: { profile: profileName, home: profile.env.HOME },
+      message: `Route ${routeName} sets HOME=${route.env.HOME}, which does not exist.`,
+      details: { route: routeName, home: route.env.HOME },
     }
   }
-  const accessMode = profile.access ?? 'standard'
+  const accessMode = route.access ?? 'standard'
   if (
     !options.headless &&
     accessMode === 'trusted' &&
-    !HARNESS_LAUNCH_PROFILES[profile.harness]?.fullAccessFlags.length
+    !HARNESS_LAUNCH_PROFILES[route.harness]?.fullAccessFlags.length
   ) {
-    const detail = `${profile.harness} cannot represent trusted access`
+    const detail = `${route.harness} cannot represent trusted access`
     return {
       ok: false,
       code: 'access-unsupported',
-      message: `Profile ${profileName} needs ${accessMode} access, which ${profile.harness} cannot provide here (${detail}). Choose another profile or access mode.`,
+      message: `Route ${routeName} needs ${accessMode} access, which ${route.harness} cannot provide here (${detail}). Choose another route or access mode.`,
       details: {
-        profile: profileName,
+        route: routeName,
         access: accessMode,
-        harness: profile.harness,
+        harness: route.harness,
         detail,
       },
     }
   }
 
   if (options.checkBinary) {
-    const launchProfile = HARNESS_LAUNCH_PROFILES[profile.harness]
+    const launchProfile = HARNESS_LAUNCH_PROFILES[route.harness]
     const searchDirs = [
-      ...(profile.env?.PATH?.split(env.pathSeparator) ?? []),
+      ...(route.env?.PATH?.split(env.pathSeparator) ?? []),
       ...env.pathDirs,
     ].filter(Boolean)
     if (searchDirs.length > 0) {
@@ -1914,15 +1855,15 @@ export async function checkLocalProfileBeforeLaunch(options: {
         return {
           ok: false,
           code: 'harness-unavailable',
-          message: `${profile.harness} is not installed or did not start (${detail}). Install it or choose another profile.`,
-          details: { harness: profile.harness, detail },
+          message: `${route.harness} is not installed or did not start (${detail}). Install it or choose another route.`,
+          details: { harness: route.harness, detail },
         }
       }
     }
   }
 
-  if (options.checkAuth && profile.authCheck && profile.authCheck.length > 0) {
-    const authCmd = profile.authCheck
+  if (options.checkAuth && route.authCheck && route.authCheck.length > 0) {
+    const authCmd = route.authCheck
     const authExit = await new Promise<{ ok: boolean; detail?: string }>(
       (resolvePromise) => {
         let stderr = ''
@@ -1938,14 +1879,14 @@ export async function checkLocalProfileBeforeLaunch(options: {
         }, 10_000)
         timer.unref?.()
         const path = [
-          ...(profile.env?.PATH?.split(env.pathSeparator) ?? []),
+          ...(route.env?.PATH?.split(env.pathSeparator) ?? []),
           ...env.pathDirs,
           ...(process.env.PATH?.split(env.pathSeparator) ?? []),
         ]
           .filter(Boolean)
           .join(env.pathSeparator)
         const child = nodeSpawn(authCmd[0]!, authCmd.slice(1), {
-          env: { ...process.env, ...(profile.env ?? {}), PATH: path },
+          env: { ...process.env, ...(route.env ?? {}), PATH: path },
           stdio: ['ignore', 'pipe', 'pipe'],
         })
         child.stderr?.on('data', (d) => {
@@ -1976,24 +1917,24 @@ export async function checkLocalProfileBeforeLaunch(options: {
     )
     if (!authExit.ok) {
       const accountLabel =
-        profile.account ??
-        accountInstance(profile.harness, profile.env ?? {}, env.homeDir) ??
-        profileName
+        route.account ??
+        accountInstance(route.harness, route.env ?? {}, env.homeDir) ??
+        routeName
       return {
         ok: false,
         code: 'auth-required',
         message: `auth: ${accountLabel} on ${hostname()} is signed out`,
         details: {
-          profile: profileName,
-          harness: profile.harness,
+          route: routeName,
+          harness: route.harness,
           detail: authExit.detail ?? 'authCheck exited non-zero',
         },
       }
     }
   }
 
-  const mcpTools = await checkProfileMcpTools(
-    profile,
+  const mcpTools = await checkInstallMcpTools(
+    route,
     options.cwd ?? process.cwd(),
     env
   )

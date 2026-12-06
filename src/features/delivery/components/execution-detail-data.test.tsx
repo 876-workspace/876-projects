@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { executionSchema, type Execution } from '@876/projects/contracts'
 
 const mocks = vi.hoisted(() => ({
@@ -33,7 +33,6 @@ function execution(id: string, overrides: Partial<Execution> = {}) {
     routeKey: null,
     modelProviderKey: null,
     gatewayProviderKey: null,
-    rawProfile: null,
     modelKey: null,
     rawModelIdentifier: null,
     reasoningEffort: null,
@@ -143,4 +142,61 @@ it('renders a primary error without a misleading execution summary', async () =>
   )
   expect(screen.getByText('Execution could not be loaded')).toBeInTheDocument()
   expect(screen.queryByText('Report history')).not.toBeInTheDocument()
+})
+
+it('shows Requested high, ran medium when requested and effective efforts differ and shows from model name tooltip', async () => {
+  mocks.load.mockResolvedValue({
+    data: {
+      execution: execution('worker-effort', {
+        canonicalModelKey: 'claude-sonnet-5-5',
+        modelKey: 'claude-sonnet-5-5',
+        rawModelIdentifier: 'claude-sonnet-5-5-medium',
+        reasoningCanonical: 'medium',
+        reasoningEffort: 'medium',
+        launchProvenance: {
+          requestedEffort: 'high',
+          resolvedEffort: 'medium',
+        },
+        runtimeConfiguration: {
+          model: {
+            modelKey: 'claude-sonnet-5-5',
+            rawIdentifier: 'claude-sonnet-5-5-medium',
+          },
+          harness: { harnessKey: 'claude-code', version: null },
+          route: { routeKey: 'native' },
+          options: [
+            {
+              semanticKey: 'reasoning.effort',
+              effectiveValue: 'medium',
+              source: 'model-identifier',
+              reportedBy: 'projects',
+            },
+          ],
+        },
+      }),
+      run: unavailable,
+      issue: unavailable,
+      executions: list(),
+      reports: list(),
+      checks: list(),
+      step: null,
+      brief: null,
+      development: unavailable,
+    },
+    error: null,
+  })
+
+  render(
+    await ExecutionDetailData({
+      orgId: 'org',
+      canReview: false,
+      params: Promise.resolve({ executionId: 'worker-effort' }),
+      searchParams: Promise.resolve({}),
+    })
+  )
+
+  const effortLabel = screen.getByText('Requested high, ran medium')
+  expect(effortLabel).toBeInTheDocument()
+  fireEvent.focus(effortLabel)
+  expect(await screen.findByText('from model name')).toBeInTheDocument()
 })

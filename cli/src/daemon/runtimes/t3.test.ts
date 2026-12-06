@@ -8,10 +8,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { startDelegation, type DelegationApi } from '../delegations.js'
 import type { Engine } from '../engine.js'
 import { machineId } from '../machine.js'
-import { writeProfilesConfig } from '../profiles.js'
+import { writeInstalls } from '../test-installs.js'
 import type { LaunchProjectsClient } from '../../projects.js'
 import { hostEnvironmentFromProcess } from '../../env.js'
-import type { HarnessId } from '../../harness.js'
 import {
   cancelT3Delegation,
   matchT3ThreadByCwd,
@@ -257,7 +256,7 @@ describe('t3 runtime adapter', () => {
   })
 })
 
-describe('startDelegation with a t3 profile', () => {
+describe('startDelegation with a t3 install', () => {
   it('never starts a local process', async () => {
     const t3 = await fakeT3({ wait: () => ({ status: 'failed' }) })
     await writeT3Token(home, t3.url, {
@@ -265,10 +264,10 @@ describe('startDelegation with a t3 profile', () => {
       expiresAt: Math.floor(Date.now() / 1000) + 1000,
     })
     const host = { ...hostEnvironmentFromProcess({}), homeDir: home }
-    await writeProfilesConfig(host, {
+    await writeInstalls(host, {
       profiles: {
         remote: {
-          harness: 't3' as HarnessId,
+          harness: 'claude',
           model: 'default',
           runtime: 't3',
           environmentUrl: t3.url,
@@ -305,10 +304,9 @@ describe('startDelegation with a t3 profile', () => {
               briefId: 'brf_9',
               parentExecutionId: null,
               role: 'implementer',
-              rawProfile: 'remote',
-              rawModelIdentifier: null,
+              rawModelIdentifier: 'default',
               rawReasoningEffort: null,
-              harnessKey: null,
+              harnessKey: 'claude',
               taskId: 'task',
               continuationNote: null,
             },
@@ -344,7 +342,7 @@ describe('startDelegation with a t3 profile', () => {
       executionId: 'exec_4',
       cwd: home,
     })
-    expect(result).toMatchObject({ ok: true, profile: 'remote' })
+    expect(result).toMatchObject({ ok: true, route: 'remote·default' })
     expect(launch).not.toHaveBeenCalled()
     expect(binds[0]).toMatchObject({ provider: 't3', authority: 'external' })
     const prompt = String(t3.calls[0]!.args.message).split('\n')

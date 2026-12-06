@@ -1,20 +1,40 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
-const mocks = vi.hoisted(() => ({ projects: vi.fn() }))
+const mocks = vi.hoisted(() => ({
+  projects: vi.fn(),
+  models: vi.fn(),
+  harnesses: vi.fn(),
+}))
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
 }))
 vi.mock('@/lib/clients/projects', () => ({
-  projects: { projects: { list: mocks.projects } },
+  projects: {
+    projects: { list: mocks.projects },
+    delivery: {
+      catalog: {
+        models: mocks.models,
+        harnesses: mocks.harnesses,
+      },
+    },
+  },
 }))
 const { ReportLibraryFilters } = await import('./report-library-filters.js')
-beforeEach(() =>
+beforeEach(() => {
   mocks.projects.mockResolvedValue({
     data: { data: [{ id: 'project', name: 'Projects' }] },
     error: null,
   })
-)
+  mocks.models.mockResolvedValue({
+    data: { data: [{ key: 'gpt-6.2-sol', name: 'GPT-6.2 Sol' }] },
+    error: null,
+  })
+  mocks.harnesses.mockResolvedValue({
+    data: { data: [{ key: 'codex-cli', name: 'Codex CLI' }] },
+    error: null,
+  })
+})
 it('uses named tenant project choices in the single Filter menu and preserves filters while resetting pagination', async () => {
   render(
     await ReportLibraryFilters({

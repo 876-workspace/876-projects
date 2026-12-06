@@ -44,7 +44,10 @@ export async function planExists(
   planId: string
 ): Promise<boolean> {
   const plan = await db.aiPlan.findFirst({
-    where: { tenantId, id: planId },
+    where: {
+      id: planId,
+      OR: [{ tenantId }, { tenantId: null }],
+    },
     select: { id: true },
   })
   return plan !== null

@@ -12,6 +12,7 @@ import {
   normalizeScopePath,
   scopePathsOverlap,
 } from './delivery.scope-overlap.js'
+import { findModelFamilyAncestors } from '../ai-catalog/index.js'
 
 /** What the work touches: Brief scope globs before a delegation, changed paths after. */
 export type ExecutionWork = {
@@ -235,16 +236,33 @@ export function evaluateExecutionRules(
   return evaluation
 }
 
-function familyMatches(pattern: string, family: string): boolean {
+export function familyMatches(
+  pattern: string,
+  family: string,
+  ancestors?: readonly string[] | null
+): boolean {
   const want = lower(pattern)
   const have = lower(family)
-  return want.endsWith('*') ? have.startsWith(want.slice(0, -1)) : want === have
+  if (want.endsWith('*')) {
+    const prefix = want.slice(0, -1)
+    return (
+      have.startsWith(prefix) ||
+      (ancestors != null &&
+        ancestors.some((ancestor) => lower(ancestor).startsWith(prefix)))
+    )
+  }
+  if (want === have) return true
+  if (ancestors != null) {
+    return ancestors.some((ancestor) => lower(ancestor) === want)
+  }
+  // Fallback when a family row is missing: accept a hyphen-delimited child prefix.
+  return have.startsWith(`${want}-`)
 }
 
 /**
  * Whether `reviewer` meets every required reviewer. It must be a different
  * Execution than the worker, must not have been started by the worker, and its
- * model family must be listed by each requirement.
+ * model family (or an ancestor in `AiModelFamily`) must match each requirement.
  */
 export function reviewerSatisfies(
   reviewers: readonly ExecutionPolicyReviewer[],
@@ -253,16 +271,49 @@ export function reviewerSatisfies(
     id: string
     parentExecutionId: string | null
     modelFamily?: string | null
-  }
+    modelFamilyAncestors?: readonly string[] | null
+  },
+  familyAncestors?: readonly string[] | null
 ): boolean {
   if (reviewer.id === worker.id || reviewer.parentExecutionId === worker.id)
     return false
   const family = reviewer.modelFamily ?? null
+  const ancestors =
+    familyAncestors !== undefined
+      ? familyAncestors
+      : (reviewer.modelFamilyAncestors ?? null)
   return reviewers.every(
     (required) =>
       family !== null &&
-      required.modelFamilies.some((pattern) => familyMatches(pattern, family))
+      required.modelFamilies.some((pattern) =>
+        familyMatches(pattern, family, ancestors)
+      )
   )
+}
+
+/**
+ * Evaluates `reviewerSatisfies` after loading the reviewer's family ancestors
+ * in one query via the AI catalog repository. Falls back to prefix matching
+ * when no `AiModelFamily` row exists for the reviewer's family.
+ */
+export async function reviewerSatisfiesWithCatalog(
+  reviewers: readonly ExecutionPolicyReviewer[],
+  worker: { id: string },
+  reviewer: {
+    id: string
+    parentExecutionId: string | null
+    modelFamily?: string | null
+  },
+  loadAncestors: (
+    familyKey: string
+  ) => Promise<string[] | null> = findModelFamilyAncestors
+): Promise<boolean> {
+  if (reviewer.id === worker.id || reviewer.parentExecutionId === worker.id)
+    return false
+  const family = reviewer.modelFamily ?? null
+  if (!family) return reviewers.length === 0
+  const ancestors = await loadAncestors(family)
+  return reviewerSatisfies(reviewers, worker, reviewer, ancestors)
 }
 
 /** One sentence naming the rule and the reason, for an error or a notice. */

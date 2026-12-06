@@ -106,8 +106,11 @@ export type RunsGridRow = {
   harnessKey: string
   harnessLabel: string
   harnessIconKey: string | null
+  modelKey: string | null
+  rawModelIdentifier: string | null
   modelLabel: string | null
   modelIconKey: string | null
+  reasoningEffort: string | null
   agentChipLabel: string
   workerCount: number
   statusKey: string
@@ -330,8 +333,8 @@ export function buildRunUsageByRunId(
     map[group.key] = {
       totalTokens: tokens > 0 ? tokens : null,
       estimatedCost:
-        group.estimatedCost !== null && Number.isFinite(group.estimatedCost)
-          ? group.estimatedCost
+        group.cost !== null && Number.isFinite(group.cost)
+          ? group.cost
           : null,
       currency: group.currency ?? null,
     }
@@ -375,7 +378,11 @@ export function buildRunsGridRows({
     })
     const harnessLabel = rawHarness ? ai.harness.name : 'Unknown agent'
     const hasModel = rawModel.length > 0 && !GENERIC_MODEL.test(rawModel)
+    const modelKey = hasModel ? rawModel : null
+    const rawModelIdentifier = hasModel ? rawModel : null
     const modelLabel = hasModel ? ai.model.name : null
+    const reasoningEffort =
+      session.identity.reasoningEffort.value?.trim() || null
     const harnessIconKey =
       ai.harness.iconKey && resolveBrandIcon(ai.harness.iconKey)
         ? ai.harness.iconKey
@@ -430,8 +437,11 @@ export function buildRunsGridRows({
       harnessKey: rawHarness || 'unknown',
       harnessLabel,
       harnessIconKey,
+      modelKey,
+      rawModelIdentifier,
       modelLabel,
       modelIconKey,
+      reasoningEffort,
       agentChipLabel,
       workerCount,
       statusKey: status.key,

@@ -64,7 +64,7 @@ describe('resolveExecutionAttribution', () => {
     })
   })
 
-  it('falls back to the static catalogue when the API projects nothing', () => {
+  it('falls back to brand identity resolution when the API projects nothing', () => {
     expect(
       resolveExecutionAttribution({
         modelKey: 'gpt-6-sol',
@@ -81,6 +81,57 @@ describe('resolveExecutionAttribution', () => {
     ).toMatchObject({
       model: { name: 'GPT 6 Sol', iconKey: 'providers/openai' },
       harness: { name: 'Codex', iconKey: 'harnesses/codex-cli' },
+    })
+  })
+
+  it('uses database catalog entries when provided to resolve route and model metadata', () => {
+    expect(
+      resolveExecutionAttribution(
+        {
+          modelKey: 'custom-model',
+          rawModelIdentifier: null,
+          modelProviderKey: null,
+          harnessKey: 'custom-harness',
+          routeKey: 'openrouter',
+          role: 'implementer',
+        },
+        {
+          models: [
+            {
+              key: 'custom-model',
+              name: 'Custom Model',
+              providerKey: 'openai',
+              iconKey: null,
+            },
+          ],
+          harnesses: [
+            {
+              key: 'custom-harness',
+              name: 'Custom Harness',
+              iconKey: 'harnesses/codex-cli',
+            },
+          ],
+          routes: [
+            {
+              key: 'openrouter',
+              name: 'OpenRouter',
+              gatewayProviderKey: 'openrouter',
+            },
+          ],
+        }
+      )
+    ).toMatchObject({
+      model: {
+        name: 'Custom Model',
+        providerKey: 'openai',
+        iconKey: 'providers/openai',
+      },
+      harness: { name: 'Custom Harness', iconKey: 'harnesses/codex-cli' },
+      route: {
+        key: 'openrouter',
+        name: 'OpenRouter',
+        gatewayProviderKey: 'openrouter',
+      },
     })
   })
 
@@ -169,7 +220,7 @@ describe('resolveExecutionAttribution', () => {
             rawIdentifier: 'Muse Spark 1.3 Contributor',
           },
           harness: { harnessKey: 'muse-code', version: null },
-          route: { routeKey: null, rawProfile: null },
+          route: { routeKey: null },
           options: [],
         },
       })

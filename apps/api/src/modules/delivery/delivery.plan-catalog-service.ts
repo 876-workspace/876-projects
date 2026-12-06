@@ -2,6 +2,7 @@ import { z } from 'zod'
 import {
   planBucketSchema,
   planPriceSchema,
+  updateAiPlanInputSchema as updateInputShape,
   upsertAiPlanInputSchema as upsertInputShape,
   type AiPlan,
   type AiPlanList,
@@ -21,6 +22,7 @@ import * as repository from './delivery.plan-catalog-repository.js'
 import { resolveEnabledTenant, type ServiceResult } from './delivery.service.js'
 
 type PlanInput = z.output<typeof upsertInputShape>
+type PlanUpdateInput = z.output<typeof updateInputShape>
 
 const pricesSchema = z.array(planPriceSchema)
 const bucketsSchema = z.array(planBucketSchema)
@@ -47,14 +49,24 @@ function slugifyName(name: string): string {
     .replace(/^-+|-+$/g, '')
 }
 
-export function serializeAiPlan(row: repository.AiPlanRow): AiPlan {
+export function serializeAiPlan(
+  row: repository.AiPlanRow,
+  familyNames: Map<string, string> = new Map()
+): AiPlan {
   return {
     id: row.id,
+    tenantId: row.tenantId,
+    shared: row.tenantId === null,
     providerKey: row.providerKey,
     modelDeveloperKey: row.modelDeveloperKey,
     key: row.key,
     name: row.name,
     aliases: row.aliases.map((alias) => alias.alias),
+    families: row.families.map((family) => ({
+      familyKey: family.familyKey,
+      familyName: familyNames.get(family.familyKey) ?? null,
+      notes: family.notes,
+    })),
     kind: row.kind as AiPlan['kind'],
     status: row.status as AiPlan['status'],
     prices: pricesSchema.parse(row.prices),
@@ -119,7 +131,7 @@ function changedFields(
 }
 
 function buildPatch(
-  input: PlanInput,
+  input: Partial<PlanInput>,
   now: bigint,
   existing: repository.AiPlanRow | null,
   supersedesPlanId: string | undefined
@@ -146,6 +158,52 @@ function buildPatch(
     checkedAt: nullableTimestamp(input.checkedAt),
     notes: input.notes,
   })
+}
+
+function normalizedFamilies(
+  families: Array<{ familyKey: string; notes?: string | null }>
+): Array<{ familyKey: string; notes: string | null }> {
+  return families.map((family) => ({
+    familyKey: family.familyKey,
+    notes: family.notes ?? null,
+  }))
+}
+
+function familiesEqual(
+  existing: repository.AiPlanRow['families'],
+  next: Array<{ familyKey: string; notes: string | null }>
+): boolean {
+  if (existing.length !== next.length) return false
+  const byKey = new Map(existing.map((f) => [f.familyKey, f.notes ?? null]))
+  return next.every(
+    (entry) =>
+      byKey.has(entry.familyKey) && byKey.get(entry.familyKey) === entry.notes
+  )
+}
+
+function normalizedAliases(
+  planName: string,
+  aliases: string[]
+): Array<{ alias: string; aliasKey: string }> {
+  const ownNameKey = normalizeAliasKey(planName)
+  const wanted = new Map<string, string>()
+  for (const alias of aliases) {
+    const aliasKey = normalizeAliasKey(alias)
+    if (!aliasKey || aliasKey === ownNameKey) continue
+    if (!wanted.has(aliasKey)) wanted.set(aliasKey, alias.trim())
+  }
+  return [...wanted].map(([aliasKey, alias]) => ({ alias, aliasKey }))
+}
+
+function aliasesEqual(
+  existing: repository.AiPlanRow['aliases'],
+  next: Array<{ alias: string; aliasKey: string }>
+): boolean {
+  if (existing.length !== next.length) return false
+  const byKey = new Map(existing.map((a) => [a.aliasKey, a.alias]))
+  return next.every(
+    (entry) => byKey.has(entry.aliasKey) && byKey.get(entry.aliasKey) === entry.alias
+  )
 }
 
 async function applyPlan(
@@ -228,6 +286,22 @@ async function applyPlan(
     now,
   })
 
+  let familiesChanged = false
+  if (input.families !== undefined) {
+    const nextFamilies = normalizedFamilies(input.families)
+    if (!existing || !familiesEqual(row.families, nextFamilies)) {
+      await repository.replacePlanFamilies(tx, {
+        planId: row.id,
+        families: nextFamilies.map((entry) => ({
+          id: generateId('aiPlanModelFamily'),
+          ...entry,
+        })),
+        now,
+      })
+      familiesChanged = true
+    }
+  }
+
   let predecessorChanged = false
   if (
     predecessor &&
@@ -251,7 +325,7 @@ async function applyPlan(
   const outcome =
     existing === null
       ? 'created'
-      : changed || wanted.size > 0 || predecessorChanged
+      : changed || wanted.size > 0 || familiesChanged || predecessorChanged
         ? 'updated'
         : 'unchanged'
   const fresh = await repository.findPlanById(tx, tenantId, row.id)
@@ -268,12 +342,21 @@ async function applyPlans(
   const now = toDbUnixSeconds(nowUnixSeconds())
   try {
     const results = await repository.inTransaction(async (tx) => {
-      const applied: AiPlanResult[] = []
+      const applied: Array<{
+        outcome: AiPlanResult['outcome']
+        row: repository.AiPlanRow
+      }> = []
       for (const input of inputs) {
-        const { outcome, row } = await applyPlan(tx, tenant.data.id, input, now)
-        applied.push({ outcome, plan: serializeAiPlan(row) })
+        applied.push(await applyPlan(tx, tenant.data.id, input, now))
       }
-      return applied
+      const familyNames = await repository.findFamilyNamesByKeys(
+        applied.flatMap(({ row }) => row.families.map((f) => f.familyKey)),
+        tx
+      )
+      return applied.map(({ outcome, row }) => ({
+        outcome,
+        plan: serializeAiPlan(row, familyNames),
+      }))
     })
     return { data: results, error: null }
   } catch (error) {
@@ -302,6 +385,121 @@ export async function importAiPlans(
   return { data: { results: result.data }, error: null }
 }
 
+export async function updateAiPlan(
+  organizationId: string,
+  planId: string,
+  input: PlanUpdateInput
+): Promise<ServiceResult<AiPlan>> {
+  const tenant = await resolveEnabledTenant(organizationId)
+  if (tenant.error) return tenant
+  const now = toDbUnixSeconds(nowUnixSeconds())
+  try {
+    const plan = await repository.inTransaction(async (tx) => {
+      const existing = await repository.findPlanById(tx, tenant.data.id, planId)
+      if (!existing) {
+        throw new CatalogRejection(getError('projects/ai-plan-not-found'))
+      }
+      if (existing.tenantId === null) {
+        throw new CatalogRejection(getError('projects/ai-plan-shared'))
+      }
+
+      const patch = buildPatch(input, now, existing, undefined)
+      const delta = changedFields(existing, patch)
+      let row =
+        Object.keys(delta).length > 0
+          ? await repository.updatePlan(tx, existing.id, delta, now)
+          : existing
+
+      if (input.aliases !== undefined) {
+        const nextAliases = normalizedAliases(row.name, input.aliases)
+        if (!aliasesEqual(row.aliases, nextAliases)) {
+          await repository.replaceAliases(tx, {
+            tenantId: tenant.data.id,
+            planId: row.id,
+            aliases: nextAliases.map((entry) => ({
+              id: generateId('aiPlanAlias'),
+              ...entry,
+            })),
+            now,
+          })
+        }
+      }
+
+      if (input.families !== undefined) {
+        const nextFamilies = normalizedFamilies(input.families)
+        if (!familiesEqual(row.families, nextFamilies)) {
+          await repository.replacePlanFamilies(tx, {
+            planId: row.id,
+            families: nextFamilies.map((entry) => ({
+              id: generateId('aiPlanModelFamily'),
+              ...entry,
+            })),
+            now,
+          })
+        }
+      }
+
+      const fresh = await repository.findPlanById(tx, tenant.data.id, row.id)
+      if (!fresh) throw invalid('The plan could not be read back.')
+      row = fresh
+      const familyNames = await repository.findFamilyNamesByKeys(
+        row.families.map((f) => f.familyKey),
+        tx
+      )
+      return serializeAiPlan(row, familyNames)
+    })
+    return { data: plan, error: null }
+  } catch (error) {
+    if (error instanceof CatalogRejection) {
+      return { data: null, error: error.error }
+    }
+    throw error
+  }
+}
+
+export async function retireAiPlan(
+  organizationId: string,
+  planId: string
+): Promise<ServiceResult<AiPlan>> {
+  const tenant = await resolveEnabledTenant(organizationId)
+  if (tenant.error) return tenant
+  const now = toDbUnixSeconds(nowUnixSeconds())
+  try {
+    const plan = await repository.inTransaction(async (tx) => {
+      const existing = await repository.findPlanById(tx, tenant.data.id, planId)
+      if (!existing) {
+        throw new CatalogRejection(getError('projects/ai-plan-not-found'))
+      }
+      if (existing.tenantId === null) {
+        throw new CatalogRejection(getError('projects/ai-plan-shared'))
+      }
+      const row =
+        existing.status === 'retired' && existing.effectiveTo !== null
+          ? existing
+          : await repository.updatePlan(
+              tx,
+              existing.id,
+              {
+                status: 'retired',
+                effectiveTo: existing.effectiveTo ?? now,
+              },
+              now
+            )
+      const familyNames = await repository.findFamilyNamesByKeys(
+        row.families.map((f) => f.familyKey),
+        tx
+      )
+      return serializeAiPlan(row, familyNames)
+    })
+    return { data: plan, error: null }
+  } catch (error) {
+    if (error instanceof CatalogRejection) {
+      return { data: null, error: error.error }
+    }
+    throw error
+  }
+}
+
 export async function listAiPlans(
   organizationId: string,
   query: ListAiPlansQuery = {}
@@ -316,7 +514,13 @@ export async function listAiPlans(
       ? { name: query.name, aliasKey: normalizeAliasKey(query.name) }
       : {}),
   })
-  return { data: { plans: rows.map(serializeAiPlan) }, error: null }
+  const familyNames = await repository.findFamilyNamesByKeys(
+    rows.flatMap((row) => row.families.map((f) => f.familyKey))
+  )
+  return {
+    data: { plans: rows.map((row) => serializeAiPlan(row, familyNames)) },
+    error: null,
+  }
 }
 
 export async function retrieveAiPlan(
@@ -327,5 +531,8 @@ export async function retrieveAiPlan(
   if (tenant.error) return tenant
   const row = await repository.retrievePlan(tenant.data.id, planId)
   if (!row) return { data: null, error: getError('projects/ai-plan-not-found') }
-  return { data: serializeAiPlan(row), error: null }
+  const familyNames = await repository.findFamilyNamesByKeys(
+    row.families.map((f) => f.familyKey)
+  )
+  return { data: serializeAiPlan(row, familyNames), error: null }
 }

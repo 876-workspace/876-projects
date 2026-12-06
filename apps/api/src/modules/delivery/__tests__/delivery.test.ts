@@ -283,7 +283,6 @@ function executionRow(overrides: Record<string, unknown> = {}) {
     harnessKey: 'codex-cli',
     harnessVersion: null,
     routeKey: null,
-    rawProfile: null,
     modelKey: null,
     rawModelIdentifier: null,
     reasoningEffort: null,
@@ -308,7 +307,10 @@ function executionRow(overrides: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  acceptancePolicy.checkAcceptance.mockResolvedValue({ data: null, error: null })
+  acceptancePolicy.checkAcceptance.mockResolvedValue({
+    data: null,
+    error: null,
+  })
   statusCascade.findOpenDecisionBlockersForBrief.mockResolvedValue([])
   statusCascade.cascadeBriefExecutionBoundSafely.mockResolvedValue(null)
   // Admission itself is covered in delivery.admission.service.test.ts; these
@@ -1669,23 +1671,21 @@ describe('executions', () => {
     )
   })
 
-  it('stores a catalog route and raw profile on create', async () => {
+  it('stores a catalog route on create', async () => {
     repository.retrieveRun.mockResolvedValue(runRow())
     repository.createExecution.mockResolvedValue(
-      executionRow({ routeKey: 'muse', rawProfile: 'muse' })
+      executionRow({ routeKey: 'muse' })
     )
     const result = await executionService.createExecution('org_1', 'imprun_1', {
       role: 'implementer',
       harnessKey: 'codex-cli',
       routeKey: 'muse',
-      rawProfile: 'muse',
     })
     expect(result.error).toBeNull()
     expect(repository.createExecution).toHaveBeenCalledWith(
-      expect.objectContaining({ routeKey: 'muse', rawProfile: 'muse' })
+      expect.objectContaining({ routeKey: 'muse' })
     )
     expect(result.data?.routeKey).toBe('muse')
-    expect(result.data?.rawProfile).toBe('muse')
   })
 
   it.each([
@@ -1694,6 +1694,29 @@ describe('executions', () => {
   ])(
     'captures known provider snapshots and preserves unknown identities (%s)',
     async (modelKey, routeKey, modelProviderKey, gatewayProviderKey) => {
+      vi.spyOn(aiCatalog, 'attributeExecutionRuntime').mockResolvedValueOnce({
+        modelProviderKey,
+        gatewayProviderKey,
+        harnessKey: null,
+        harnessVersion: null,
+        controllerHarnessKey: null,
+        routeKey,
+        modelKey,
+        rawModelIdentifier: modelKey,
+        reasoningEffort: null,
+        rawReasoningEffort: null,
+        reasoningCanonical: null,
+        canonicalModelKey: modelProviderKey ? modelKey : null,
+        modelFamily: null,
+        modelDeveloperOrgKey: modelProviderKey,
+        harnessOrgKey: null,
+        runtimeConfiguration: {
+          model: { modelKey, rawIdentifier: modelKey },
+          harness: { harnessKey: null, version: null },
+          route: { routeKey },
+          options: [],
+        },
+      })
       repository.retrieveRun.mockResolvedValue(runRow())
       repository.createExecution.mockResolvedValue(executionRow())
       await executionService.createExecution('org_1', 'imprun_1', {
@@ -1840,18 +1863,15 @@ describe('executions', () => {
       executionRow({
         harnessKey: 'custom-harness',
         routeKey: 'custom-route',
-        rawProfile: 'custom-profile',
       })
     )
     const result = await executionService.createExecution('org_1', 'imprun_1', {
       role: 'implementer',
       harnessKey: 'custom-harness',
       routeKey: 'custom-route',
-      rawProfile: 'custom-profile',
     })
     expect(result.error).toBeNull()
     expect(result.data?.routeKey).toBe('custom-route')
-    expect(result.data?.rawProfile).toBe('custom-profile')
   })
 
   it('rejects a mismatched route on update', async () => {
@@ -1873,18 +1893,17 @@ describe('executions', () => {
     )
     repository.retrieveRun.mockResolvedValue(runRow())
     repository.updateExecutionIfStatus.mockResolvedValue(
-      executionRow({ routeKey: 'future-route', rawProfile: 'p1' })
+      executionRow({ routeKey: 'future-route' })
     )
     const result = await executionService.updateExecution('org_1', 'agex_1', {
       routeKey: 'future-route',
-      rawProfile: 'p1',
     })
     expect(result.error).toBeNull()
     expect(repository.updateExecutionIfStatus).toHaveBeenCalledWith(
       tenant.id,
       'agex_1',
       'running',
-      expect.objectContaining({ routeKey: 'future-route', rawProfile: 'p1' }),
+      expect.objectContaining({ routeKey: 'future-route' }),
       expect.arrayContaining([
         expect.objectContaining({
           eventType: 'execution.runtime-attribution-changed',

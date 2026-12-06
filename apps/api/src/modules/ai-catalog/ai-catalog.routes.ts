@@ -7,6 +7,31 @@ import * as controller from './ai-catalog.controller.js'
 export function createAiCatalogRouter(): Router {
   const router = Router({ mergeParams: true })
   router.get(
+    '/delivery/ai-catalog/search',
+    [requireInternalKey, requireModules('delivery')],
+    controller.searchCatalog
+  )
+  router.get(
+    '/delivery/ai-catalog/families',
+    [requireInternalKey, requireModules('delivery')],
+    controller.listFamilies
+  )
+  router.get(
+    '/delivery/ai-catalog/families/:key',
+    [requireInternalKey, requireModules('delivery')],
+    controller.getFamily
+  )
+  router.get(
+    '/delivery/ai-catalog/developers',
+    [requireInternalKey, requireModules('delivery')],
+    controller.listDevelopers
+  )
+  router.get(
+    '/delivery/ai-catalog/developers/:key',
+    [requireInternalKey, requireModules('delivery')],
+    controller.getDeveloper
+  )
+  router.get(
     '/delivery/ai-catalog/usage/:kind/:key',
     [requireInternalKey, requireModules('delivery')],
     controller.getCatalogUsage
@@ -20,6 +45,21 @@ export function createAiCatalogRouter(): Router {
     '/delivery/ai-catalog/observations/:id/reconcile',
     [requireInternalKey, requireModules('delivery')],
     controller.reconcileObservation
+  )
+  router.post(
+    '/delivery/ai-catalog/observations/:id/lookup',
+    [requireInternalKey, requireModules('delivery')],
+    controller.lookupObservation
+  )
+  router.get(
+    '/delivery/ai-catalog/sync-status',
+    [requireInternalKey, requireModules('delivery')],
+    controller.getSyncStatus
+  )
+  router.get(
+    '/delivery/ai-catalog/deprecations',
+    [requireInternalKey, requireModules('delivery')],
+    controller.listDeprecations
   )
   router.get(
     '/delivery/ai-catalog/runtime-options',
@@ -81,6 +121,11 @@ export function createAiCatalogRouter(): Router {
     '/delivery/ai-catalog/harnesses/:key',
     [requireInternalKey, requireModules('delivery')],
     controller.getHarness
+  )
+  router.get(
+    '/delivery/ai-catalog/models/:key/prices',
+    [requireInternalKey, requireModules('delivery')],
+    controller.listModelPrices
   )
   router.get(
     '/delivery/ai-catalog/models/:key',

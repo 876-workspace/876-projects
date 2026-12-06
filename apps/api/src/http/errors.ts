@@ -945,6 +945,11 @@ export const PROJECTS_ERRORS = {
     message: 'The requested AI catalogue entry could not be found.',
     httpStatus: 404 as HttpStatusCode,
   },
+  'projects/ai-family-cycle': {
+    message:
+      'A model family cannot be placed under itself or one of its descendants.',
+    httpStatus: 422 as HttpStatusCode,
+  },
   'projects/verification-not-found': {
     message: 'The verification check could not be found.',
     httpStatus: 404 as HttpStatusCode,
@@ -1927,6 +1932,10 @@ export const PROJECTS_ERRORS = {
   'projects/ai-plan-not-found': {
     message: 'Plan not found.',
     httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/ai-plan-shared': {
+    message: "Shared plans can't be changed. Create a private plan instead.",
+    httpStatus: 403 as HttpStatusCode,
   },
   'projects/subscription-not-found': {
     message: 'Subscription not found.',

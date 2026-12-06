@@ -6,10 +6,6 @@ import {
   EXECUTION_ROLES,
   REPORT_RESULTS,
 } from '@876/projects/contracts'
-import {
-  DELIVERY_MODELS,
-  DELIVERY_HARNESSES,
-} from '@876/projects/delivery-catalog'
 import { buildActiveFilterChips } from '@/components/patterns/filter-chips'
 import {
   ActiveFilterChips,
@@ -22,6 +18,7 @@ import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
 import { Input } from '@/design-system/forms/input'
 import { NativeSelect } from '@/design-system/forms/native-select'
 import { Button } from '@/design-system/primitives/button'
+import { ReportModelFilterPicker } from './report-model-filter-picker'
 
 export async function ReportLibraryFilters({
   orgId,
@@ -30,14 +27,16 @@ export async function ReportLibraryFilters({
   orgId: string
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
-  const [query, projectOptions] = await Promise.all([
+  const [query, projectOptions, catalogHarnesses] = await Promise.all([
     searchParams,
     projects.projects.list(orgId),
+    projects.delivery.catalog.harnesses(orgId, { limit: 200 }),
   ])
   const value = (key: string) =>
     typeof query[key] === 'string' ? query[key] : ''
 
   const projectItems = projectOptions.data?.data ?? []
+  const harnessItems = catalogHarnesses.data?.data ?? []
   const chipFields: UrlFilterField[] = [
     { kind: 'text', paramKey: 'q', label: 'Search' },
     {
@@ -104,7 +103,6 @@ export async function ReportLibraryFilters({
             >
               {[
                 { key: 'q', label: 'Search', type: 'search', max: 300 },
-                { key: 'modelKey', label: 'Model', type: 'text', max: 200 },
                 { key: 'harnessKey', label: 'Harness', type: 'text', max: 200 },
                 {
                   key: 'modelProviderKey',
@@ -122,14 +120,13 @@ export async function ReportLibraryFilters({
                     type={field.type}
                     maxLength={field.max}
                     defaultValue={value(field.key)}
-                    list={
-                      field.key === 'modelKey' || field.key === 'harnessKey'
-                        ? field.key
-                        : undefined
-                    }
+                    list={field.key === 'harnessKey' ? field.key : undefined}
                   />
                 </FilterField>
               ))}
+              <FilterField label="Model">
+                <ReportModelFilterPicker initialValue={value('modelKey')} />
+              </FilterField>
               <FilterField label="Project">
                 <NativeSelect
                   name="projectId"
@@ -150,15 +147,8 @@ export async function ReportLibraryFilters({
                   ))}
                 </NativeSelect>
               </FilterField>
-              <datalist id="modelKey">
-                {DELIVERY_MODELS.map((model) => (
-                  <option key={model.key} value={model.key}>
-                    {model.name}
-                  </option>
-                ))}
-              </datalist>
               <datalist id="harnessKey">
-                {DELIVERY_HARNESSES.map((harness) => (
+                {harnessItems.map((harness) => (
                   <option key={harness.key} value={harness.key}>
                     {harness.name}
                   </option>

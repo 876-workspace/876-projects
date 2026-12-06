@@ -1,8 +1,7 @@
 import type { SeedOrganizationInput as SeedOrganization } from './types.js'
 
-// Canonical model developers, harness vendors/stewards, and inference
-// platforms. Website/documentation URLs are included only where
-// authoritative; otherwise null until a source adapter verifies them.
+// Harness vendors/stewards and route providers referenced by the seed.
+// Model developers arrive from models.dev with higher source precedence.
 export const SEED_ORGANIZATIONS: SeedOrganization[] = [
   {
     key: 'openai',
@@ -50,15 +49,6 @@ export const SEED_ORGANIZATIONS: SeedOrganization[] = [
     countryCode: 'CN',
   },
   {
-    key: 'mistral',
-    name: 'Mistral AI',
-    type: 'company',
-    status: 'active',
-    websiteUrl: 'https://mistral.ai',
-    documentationUrl: 'https://docs.mistral.ai',
-    countryCode: 'FR',
-  },
-  {
     key: 'alibaba',
     name: 'Alibaba',
     type: 'company',
@@ -86,15 +76,6 @@ export const SEED_ORGANIZATIONS: SeedOrganization[] = [
     countryCode: 'CN',
   },
   {
-    key: 'minimax',
-    name: 'MiniMax',
-    type: 'company',
-    status: 'active',
-    websiteUrl: 'https://www.minimax.io',
-    documentationUrl: 'https://platform.minimaxi.com/document',
-    countryCode: 'CN',
-  },
-  {
     key: 'xiaomi',
     name: 'Xiaomi',
     type: 'company',
@@ -110,15 +91,6 @@ export const SEED_ORGANIZATIONS: SeedOrganization[] = [
     websiteUrl: 'https://www.meta.com',
     documentationUrl: 'https://developers.facebook.com/docs/llama',
     countryCode: 'US',
-  },
-  {
-    key: 'cohere',
-    name: 'Cohere',
-    type: 'company',
-    status: 'active',
-    websiteUrl: 'https://cohere.com',
-    documentationUrl: 'https://docs.cohere.com',
-    countryCode: 'CA',
   },
   {
     key: 'microsoft',

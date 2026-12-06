@@ -17,6 +17,8 @@ const harnessNames: Record<string, string> = {
   'claude-code': 'Claude Code',
   'muse-code': 'Muse Code',
   opencode: 'OpenCode',
+  'hermes-agent': 'Hermes',
+  pi: 'Pi',
   cline: 'Cline',
   vscode: 'Visual Studio Code',
   'github-copilot': 'GitHub Copilot',
@@ -31,6 +33,9 @@ const aliases: Record<string, string> = {
   muse: 'muse-code',
   agy: 'antigravity',
   gemini: 'gemini-cli',
+  hermes: 'hermes-agent',
+  'pi-agent': 'pi',
+  'pi-coding-agent': 'pi',
   'muse-spark-(muse-code)': 'muse-code',
   'open-code': 'opencode',
 }

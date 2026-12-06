@@ -43,7 +43,6 @@ export const runtimeSelectionInputSchema = z.strictObject({
   harnessVersion: optionalKey(100),
   controllerHarnessKey: optionalKey(AI_HARNESS_KEY_MAX),
   routeKey: optionalKey(AI_ROUTE_KEY_MAX),
-  rawProfile: optionalKey(100),
   modelKey: optionalKey(AI_MODEL_KEY_MAX),
   rawModelIdentifier: z
     .string()
@@ -68,7 +67,6 @@ export const RUNTIME_ATTRIBUTION_FIELDS = [
   'modelKey',
   'rawModelIdentifier',
   'routeKey',
-  'rawProfile',
   'reasoningEffort',
   'rawReasoningEffort',
 ] as const
@@ -132,7 +130,6 @@ export function effectiveRuntimeSelection(
     modelKey: pick('modelKey'),
     rawModelIdentifier: pick('rawModelIdentifier'),
     routeKey: pick('routeKey'),
-    rawProfile: pick('rawProfile'),
     reasoningEffort: pick('reasoningEffort'),
     rawReasoningEffort: pick('rawReasoningEffort'),
     options,
@@ -278,7 +275,6 @@ export function buildExecutionConfiguration(
     },
     route: {
       routeKey: input.routeKey ?? null,
-      rawProfile: input.rawProfile ?? null,
     },
     options,
   })

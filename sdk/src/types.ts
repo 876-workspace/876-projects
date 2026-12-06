@@ -97,7 +97,9 @@ import type {
 import {
   aiHarnessKindSchema,
   aiHarnessStatusSchema,
+  AI_MODEL_KEY_MAX,
   aiLifecycleSchema,
+  aiOrganizationSchema,
   catalogRecordClassSchema,
   executionConfigurationSchema,
   verificationStatusSchema,
@@ -107,6 +109,8 @@ import {
   executionAttributionResolutionSchema,
   trackingHealthResultSchema,
   type CompletionBlocker,
+  type CostBasis,
+  costBasisSchema,
 } from './delivery-provenance-types.js'
 
 export * from './delivery-enums.js'
@@ -4802,6 +4806,15 @@ export type AiProvider = z.infer<typeof aiProviderSchema>
 export const aiProviderListSchema = createListSchema(aiProviderSchema)
 export type AiProviderList = z.infer<typeof aiProviderListSchema>
 
+export const aiModelFamilySchema = z.object({
+  key: z.string(),
+  name: z.string(),
+  developerOrgKey: z.string().nullable(),
+  parentKey: z.string().nullable(),
+  sourceKey: z.string().nullable(),
+})
+export type AiModelFamily = z.infer<typeof aiModelFamilySchema>
+
 export const aiModelSchema = z.object({
   object: z.literal('projects.ai-model'),
   id: z.string(),
@@ -4810,9 +4823,15 @@ export const aiModelSchema = z.object({
   providerKey: z.string(),
   iconKey: z.string().nullable(),
   aliases: z.array(z.string()),
-  family: z.string().nullable().optional(),
+  familyKey: z.string().nullable().optional(),
+  familyName: z.string().nullable().optional(),
+  description: z.string().nullable().optional(),
+  knowledgeCutoff: z.string().nullable().optional(),
+  openWeights: z.boolean().nullable().optional(),
+  lastUpdatedAt: z.number().nullable().optional(),
   upstreamModelId: z.string().nullable().optional(),
   developerOrgKey: z.string().nullable().optional(),
+  developerName: z.string().nullable().optional(),
   firstSeenAt: z.number().nullable().optional(),
   lastSeenAt: z.number().nullable().optional(),
   lastVerifiedAt: z.number().nullable().optional(),
@@ -4833,6 +4852,299 @@ export const aiModelSchema = z.object({
 export type AiModel = z.infer<typeof aiModelSchema>
 export const aiModelListSchema = createListSchema(aiModelSchema)
 export type AiModelList = z.infer<typeof aiModelListSchema>
+
+export const aiModelPricingRuleSchema = z
+  .object({
+    type: z.string(),
+    above: z.number().optional(),
+    input: z.union([z.string(), z.number()]).optional(),
+    output: z.union([z.string(), z.number()]).optional(),
+    cacheRead: z.union([z.string(), z.number()]).optional(),
+    cacheWrite: z.union([z.string(), z.number()]).optional(),
+  })
+  .passthrough()
+export type AiModelPricingRule = z.infer<typeof aiModelPricingRuleSchema>
+
+export const aiModelPriceSchema = z.object({
+  routeKey: z.string(),
+  routeName: z.string(),
+  providerKey: z.string().nullable(),
+  providerName: z.string().nullable(),
+  serviceTier: z.string().nullable(),
+  inputPerMillion: z.string().nullable(),
+  outputPerMillion: z.string().nullable(),
+  cachedInputPerMillion: z.string().nullable(),
+  cacheWritePerMillion: z.string().nullable(),
+  reasoningPerMillion: z.string().nullable(),
+  pricingRules: z.array(aiModelPricingRuleSchema),
+  currency: z.string(),
+  effectiveFrom: z.number(),
+  sourceKey: z.string().nullable(),
+})
+export type AiModelPrice = z.infer<typeof aiModelPriceSchema>
+export const aiModelPriceListSchema = createListSchema(aiModelPriceSchema)
+export type AiModelPriceList = z.infer<typeof aiModelPriceListSchema>
+
+export const AI_CATALOG_SEARCH_CAPABILITIES = [
+  'tools',
+  'reasoning',
+  'image-input',
+  'open-weights',
+  'text-output',
+] as const
+export const aiCatalogSearchCapabilitySchema = z.enum(
+  AI_CATALOG_SEARCH_CAPABILITIES
+)
+export type AiCatalogSearchCapability = z.infer<
+  typeof aiCatalogSearchCapabilitySchema
+>
+
+export const aiCatalogFamilyPathNodeSchema = z.object({
+  key: z.string(),
+  name: z.string(),
+})
+export type AiCatalogFamilyPathNode = z.infer<
+  typeof aiCatalogFamilyPathNodeSchema
+>
+
+export const AI_CATALOG_MATCH_FIELDS = [
+  'key',
+  'name',
+  'alias',
+  'family',
+  'developer',
+] as const
+export const aiCatalogMatchFieldSchema = z.enum(AI_CATALOG_MATCH_FIELDS)
+export type AiCatalogMatchField = z.infer<typeof aiCatalogMatchFieldSchema>
+
+export const aiCatalogSearchResultSchema = z.object({
+  model: aiModelSchema,
+  familyPath: z.array(aiCatalogFamilyPathNodeSchema),
+  efforts: z.array(z.string()),
+  matchedOn: aiCatalogMatchFieldSchema,
+  usage30d: z.number().int().nonnegative(),
+  installed: z.boolean(),
+  deprecated: z.boolean(),
+})
+export type AiCatalogSearchResult = z.infer<typeof aiCatalogSearchResultSchema>
+
+export const aiCatalogSearchListSchema = z.object({
+  object: z.literal('list'),
+  data: z.array(aiCatalogSearchResultSchema),
+  has_more: z.boolean(),
+  next_cursor: z.string().nullable().optional(),
+  effort: z.string().nullable(),
+})
+export type AiCatalogSearchList = z.infer<typeof aiCatalogSearchListSchema>
+
+export const aiCatalogFamilySummarySchema = z.object({
+  key: z.string(),
+  name: z.string(),
+  developerOrgKey: z.string().nullable(),
+  parentKey: z.string().nullable(),
+  modelCount: z.number().int().nonnegative(),
+  childCount: z.number().int().nonnegative(),
+})
+export type AiCatalogFamilySummary = z.infer<
+  typeof aiCatalogFamilySummarySchema
+>
+export const aiCatalogFamilyListSchema = createListSchema(
+  aiCatalogFamilySummarySchema
+)
+export type AiCatalogFamilyList = z.infer<typeof aiCatalogFamilyListSchema>
+
+export const aiCatalogFamilyTreeNodeSchema =
+  aiCatalogFamilySummarySchema.extend({
+    children: z.array(aiCatalogFamilySummarySchema),
+  })
+export type AiCatalogFamilyTreeNode = z.infer<
+  typeof aiCatalogFamilyTreeNodeSchema
+>
+
+export const aiCatalogFamilyDetailSchema = z.object({
+  object: z.literal('projects.ai-model-family-detail'),
+  family: aiCatalogFamilySummarySchema.extend({
+    sourceKey: z.string().nullable().optional(),
+  }),
+  path: z.array(aiCatalogFamilyPathNodeSchema),
+  children: z.array(aiCatalogFamilySummarySchema),
+  models: z.array(aiCatalogSearchResultSchema),
+})
+export type AiCatalogFamilyDetail = z.infer<typeof aiCatalogFamilyDetailSchema>
+
+export const aiCatalogDeveloperSummarySchema = z.object({
+  key: z.string(),
+  name: z.string(),
+  logoKey: z.string().nullable(),
+  modelCount: z.number().int().nonnegative(),
+  familyCount: z.number().int().nonnegative(),
+})
+export type AiCatalogDeveloperSummary = z.infer<
+  typeof aiCatalogDeveloperSummarySchema
+>
+export const aiCatalogDeveloperListSchema = createListSchema(
+  aiCatalogDeveloperSummarySchema
+)
+export type AiCatalogDeveloperList = z.infer<
+  typeof aiCatalogDeveloperListSchema
+>
+
+export const aiCatalogDeveloperDetailSchema = z.object({
+  object: z.literal('projects.ai-developer-detail'),
+  developer: aiOrganizationSchema,
+  families: z.array(aiCatalogFamilyTreeNodeSchema),
+  providers: z.array(aiProviderSchema),
+})
+export type AiCatalogDeveloperDetail = z.infer<
+  typeof aiCatalogDeveloperDetailSchema
+>
+
+export const aiObservationLookupResultSchema = z.object({
+  object: z.literal('projects.ai-observation-lookup'),
+  found: z.boolean(),
+  author: z.string().nullable(),
+  license: z.string().nullable(),
+  baseModels: z.array(z.string()),
+  suggestedModelKey: z.string().nullable(),
+})
+export type AiObservationLookupResult = z.infer<
+  typeof aiObservationLookupResultSchema
+>
+
+export const aiCatalogSyncRunSchema = z.object({
+  id: z.string(),
+  sourceKey: z.string(),
+  startedAt: z.number(),
+  completedAt: z.number().nullable(),
+  status: z.string(),
+  entitiesSeen: z.number().int().nonnegative(),
+  entitiesCreated: z.number().int().nonnegative(),
+  entitiesUpdated: z.number().int().nonnegative(),
+  entitiesUnchanged: z.number().int().nonnegative(),
+  entitiesSkippedByPrecedence: z.number().int().nonnegative(),
+  aliasesAdded: z.number().int().nonnegative(),
+  conflicts: z.number().int().nonnegative(),
+  failures: z.number().int().nonnegative(),
+  errorSummary: z.string().nullable(),
+  notModified: z.boolean(),
+})
+export type AiCatalogSyncRun = z.infer<typeof aiCatalogSyncRunSchema>
+export const aiCatalogSyncRunListSchema = createListSchema(
+  aiCatalogSyncRunSchema
+)
+export type AiCatalogSyncRunList = z.infer<typeof aiCatalogSyncRunListSchema>
+
+export const aiCatalogSourceStatusSchema = z.object({
+  key: z.string(),
+  name: z.string(),
+  type: z.string(),
+  enabled: z.boolean(),
+  priority: z.number().int(),
+  lastCheckedAt: z.number().nullable(),
+  lastSyncAt: z.number().nullable(),
+  lastSuccessfulSyncAt: z.number().nullable(),
+  lastRun: aiCatalogSyncRunSchema.nullable(),
+})
+export type AiCatalogSourceStatus = z.infer<typeof aiCatalogSourceStatusSchema>
+
+export const aiCatalogSyncStatusSchema = z.object({
+  object: z.literal('projects.ai-catalog-sync-status'),
+  sources: z.array(aiCatalogSourceStatusSchema),
+  runs: z.array(aiCatalogSyncRunSchema),
+})
+export type AiCatalogSyncStatus = z.infer<typeof aiCatalogSyncStatusSchema>
+
+export const aiCatalogDeprecationSchema = z.object({
+  modelKey: z.string(),
+  modelName: z.string(),
+  lifecycle: z.string(),
+  deprecatedAt: z.number().nullable(),
+  replacementModelKey: z.string().nullable(),
+  replacementModelName: z.string().nullable(),
+  executions30d: z.number().int().nonnegative(),
+  lastUsedAt: z.number().nullable(),
+  inRoutingPolicy: z.boolean(),
+})
+export type AiCatalogDeprecation = z.infer<typeof aiCatalogDeprecationSchema>
+export const aiCatalogDeprecationListSchema = createListSchema(
+  aiCatalogDeprecationSchema
+)
+export type AiCatalogDeprecationList = z.infer<
+  typeof aiCatalogDeprecationListSchema
+>
+
+export const aiCatalogFieldChangeSchema = z.object({
+  field: z.string(),
+  before: z.unknown(),
+  after: z.unknown(),
+})
+export type AiCatalogFieldChange = z.infer<typeof aiCatalogFieldChangeSchema>
+
+export const aiCatalogFamilyUpdateInputSchema = z.strictObject({
+  name: z.string().trim().min(1).max(200).optional(),
+  parentKey: z.string().trim().min(1).max(200).nullable().optional(),
+})
+export type AiCatalogFamilyUpdateInput = z.infer<
+  typeof aiCatalogFamilyUpdateInputSchema
+>
+
+export const aiCatalogFamilyUpdateResultSchema = z.object({
+  object: z.literal('projects.ai-model-family'),
+  key: z.string(),
+  name: z.string(),
+  developerOrgKey: z.string().nullable(),
+  parentKey: z.string().nullable(),
+  sourceKey: z.string().nullable(),
+  updatedAt: z.number(),
+  changes: z.array(aiCatalogFieldChangeSchema),
+})
+export type AiCatalogFamilyUpdateResult = z.infer<
+  typeof aiCatalogFamilyUpdateResultSchema
+>
+
+export const aiCatalogModelUpdateInputSchema = z.strictObject({
+  name: z.string().trim().min(1).max(200).optional(),
+  description: z.string().trim().max(4000).nullable().optional(),
+  lifecycle: aiLifecycleSchema.optional(),
+  deprecatedAt: z.number().int().nonnegative().nullable().optional(),
+  replacementModelKey: z
+    .string()
+    .trim()
+    .min(1)
+    .max(AI_MODEL_KEY_MAX)
+    .nullable()
+    .optional(),
+})
+export type AiCatalogModelUpdateInput = z.infer<
+  typeof aiCatalogModelUpdateInputSchema
+>
+
+export const aiCatalogModelUpdateResultSchema = z.object({
+  object: z.literal('projects.ai-model-update'),
+  model: aiModelSchema,
+  changes: z.array(aiCatalogFieldChangeSchema),
+})
+export type AiCatalogModelUpdateResult = z.infer<
+  typeof aiCatalogModelUpdateResultSchema
+>
+
+export const aiCatalogSyncTriggerResultSchema = z
+  .object({
+    object: z.literal('ai_catalog_sync').optional(),
+    skipped: z.literal('already-running').optional(),
+    runs: z.array(z.record(z.string(), z.unknown())).optional(),
+    reconciliation: z
+      .object({
+        examined: z.number().int().nonnegative(),
+        resolved: z.number().int().nonnegative(),
+        executionsUpdated: z.number().int().nonnegative(),
+      })
+      .optional(),
+  })
+  .passthrough()
+export type AiCatalogSyncTriggerResult = z.infer<
+  typeof aiCatalogSyncTriggerResultSchema
+>
 
 export const aiHarnessSchema = z.object({
   object: z.literal('projects.ai-harness'),
@@ -5726,6 +6038,19 @@ export const decisionCheckSchema = z.object({
 })
 export type DecisionCheck = z.infer<typeof decisionCheckSchema>
 
+export const executionLaunchProvenanceSchema = z.object({
+  launchSource: z.string().nullable().optional(),
+  requestedHarness: z.string().nullable().optional(),
+  resolvedHarness: z.string().nullable().optional(),
+  requestedModel: z.string().nullable().optional(),
+  resolvedModel: z.string().nullable().optional(),
+  requestedEffort: z.string().nullable().optional(),
+  resolvedEffort: z.string().nullable().optional(),
+})
+export type ExecutionLaunchProvenance = z.infer<
+  typeof executionLaunchProvenanceSchema
+>
+
 export const executionSchema = z.object({
   taskId: z.string().nullable().optional(),
   object: z.literal('projects.execution'),
@@ -5750,7 +6075,6 @@ export const executionSchema = z.object({
   harnessKey: z.string().nullable(),
   harnessVersion: z.string().nullable(),
   routeKey: z.string().nullable(),
-  rawProfile: z.string().nullable(),
   modelKey: z.string().nullable(),
   rawModelIdentifier: z.string().nullable(),
   reasoningEffort: reasoningEffortSchema.nullable(),
@@ -5768,6 +6092,7 @@ export const executionSchema = z.object({
   attributionResolution:
     executionAttributionResolutionSchema.default('unknown'),
   runtimeConfiguration: executionConfigurationSchema.nullable().optional(),
+  launchProvenance: executionLaunchProvenanceSchema.nullable().optional(),
   status: executionStatusSchema,
   startedAt: z.number().nullable(),
   finishedAt: z.number().nullable(),
@@ -5919,7 +6244,6 @@ export type CreateExecutionInput = {
   harnessVersion?: string | null
   controllerHarnessKey?: string | null
   routeKey?: string | null
-  rawProfile?: string | null
   modelKey?: string | null
   rawModelIdentifier?: string | null
   reasoningEffort?: z.infer<typeof canonicalReasoningEffortSchema> | null
@@ -5936,7 +6260,6 @@ export type UpdateExecutionInput = {
   harnessVersion?: string | null
   controllerHarnessKey?: string | null
   routeKey?: string | null
-  rawProfile?: string | null
   rawModelIdentifier?: string | null
   rawReasoningEffort?: string | null
   runtime?: CreateExecutionInput['runtime']
@@ -7251,23 +7574,28 @@ export const recordUsageInputSchema = z.strictObject({
 })
 export type RecordUsageInput = z.input<typeof recordUsageInputSchema>
 
+export const executionUsageRollupSchema = z.object({
+  executionId: z.string(),
+  inputTokens: z.number().int(),
+  cachedInputTokens: z.number().int(),
+  cacheWriteTokens: z.number().int(),
+  outputTokens: z.number().int(),
+  reasoningTokens: z.number().int(),
+  requestCount: z.number().int(),
+  reportedCost: z.string().nullable(),
+  calculatedCost: z.string().nullable(),
+  calculatedCurrency: z.string().nullable(),
+  pricingId: z.string().nullable(),
+  unpricedObservations: z.number().int(),
+  cacheHitRate: z.number().nullable(),
+  cacheSavings: z.number().nullable(),
+})
+export type ExecutionUsageRollup = z.infer<typeof executionUsageRollupSchema>
+
 export const recordUsageResultSchema = z.object({
   inserted: z.number().int(),
   duplicates: z.number().int(),
-  rollup: z.object({
-    executionId: z.string(),
-    inputTokens: z.number().int(),
-    cachedInputTokens: z.number().int(),
-    cacheWriteTokens: z.number().int(),
-    outputTokens: z.number().int(),
-    reasoningTokens: z.number().int(),
-    requestCount: z.number().int(),
-    reportedCost: z.string().nullable(),
-    calculatedCost: z.string().nullable(),
-    calculatedCurrency: z.string().nullable(),
-    pricingId: z.string().nullable(),
-    unpricedObservations: z.number().int(),
-  }),
+  rollup: executionUsageRollupSchema,
 })
 export type RecordUsageResult = z.infer<typeof recordUsageResultSchema>
 
@@ -7322,6 +7650,8 @@ export const usageSummaryGroupBySchema = z.enum([
   'project',
   'user',
   'run',
+  'execution',
+  'reasoning',
 ])
 export type UsageSummaryGroupBy = z.infer<typeof usageSummaryGroupBySchema>
 
@@ -7346,6 +7676,8 @@ export const usageSummaryQuerySchema = z
     groupBy: usageSummaryGroupBySchema.default('model'),
     projectId: z.string().min(1).optional(),
     runId: z.string().min(1).optional(),
+    issueId: z.string().min(1).optional(),
+    goalId: z.string().min(1).optional(),
   })
   .refine((query) => !query.until || query.since <= query.until, {
     message: 'since must not be after until.',
@@ -7370,10 +7702,14 @@ export const usageSummaryGroupSchema = z.object({
   cacheWriteTokens: z.number().int(),
   outputTokens: z.number().int(),
   reasoningTokens: z.number().int(),
-  estimatedCost: z.number().nullable(),
+  /** Priced sum even when some observations are unpriced; a consumer must show "excludes N unpriced" when unpricedObservations > 0. */
+  cost: z.number().nullable(),
+  costBasis: costBasisSchema,
   currency: z.string().nullable(),
-  /** Observations in this group without a price; the estimate is null while any exist. */
+  /** Observations in this group without a price; a consumer must show "excludes N unpriced" when > 0. */
   unpricedObservations: z.number().int(),
+  cacheHitRate: z.number().nullable(),
+  cacheSavings: z.number().nullable(),
 })
 export type UsageSummaryGroup = z.infer<typeof usageSummaryGroupSchema>
 
@@ -7392,7 +7728,6 @@ export const usageSummarySchema = z.object({
   since: z.string(),
   until: z.string(),
   groupBy: usageSummaryGroupBySchema,
-  costLabel: z.literal('estimate'),
   groups: z.array(usageSummaryGroupSchema),
   limits: z.array(usageAccountLimitsSchema),
 })

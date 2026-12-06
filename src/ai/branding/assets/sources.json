@@ -19,10 +19,11 @@
     "monochrome": true
   },
   "harnesses/claude-code": {
-    "source": "manual",
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/claudecode-color.svg",
+    "license": "MIT",
     "monochrome": false,
-    "verifiedAt": "2026-12-04",
-    "sourceUrl": "https://claude.ai/favicon.svg"
+    "verifiedAt": "2026-12-06"
   },
   "harnesses/cline": {
     "source": "lobe-icons",
@@ -144,6 +145,12 @@
     "monochrome": true,
     "verifiedAt": "2026-10-12"
   },
+  "harnesses/pi": {
+    "source": "official",
+    "sourceUrl": "https://pi.dev/logo.svg",
+    "monochrome": false,
+    "verifiedAt": "2026-12-06"
+  },
   "harnesses/replit-agent": {
     "source": "lobe-icons",
     "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/replit.svg",
@@ -187,12 +194,327 @@
     "source": "manual",
     "monochrome": false
   },
+  "organizations/ai21": {
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/ai21.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "organizations/alibaba": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/labs/alibaba.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "organizations/anthropic": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/labs/anthropic.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "organizations/arcee-ai": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/labs/arcee-ai.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "organizations/baai": {
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/baai.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "organizations/baichuan": {
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/baichuan.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "organizations/baidu": {
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/baidu.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "organizations/cohere": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/labs/cohere.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "organizations/deepseek": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/labs/deepseek.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "organizations/essentialai": {
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/essentialai.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "organizations/fireworks": {
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/fireworks.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "organizations/google": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/labs/google.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "organizations/huawei": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/labs/huawei.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "organizations/ibm": {
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/ibm.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "organizations/inception": {
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/inception.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "organizations/liquid": {
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/liquid.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "organizations/meituan": {
+    "source": "simple-icons",
+    "sourceUrl": "https://cdn.jsdelivr.net/npm/simple-icons@16.35.0/icons/meituan.svg",
+    "license": "CC0-1.0",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "organizations/meta": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/labs/meta.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "organizations/microsoft": {
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/microsoft.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "organizations/minimax": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/labs/minimax.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "organizations/mistral": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/labs/mistral.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "organizations/moonshotai": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/labs/moonshotai.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "organizations/morph": {
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/morph.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "organizations/nousresearch": {
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/nousresearch.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "organizations/nvidia": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/labs/nvidia.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "organizations/openai": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/labs/openai.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "organizations/ovh": {
+    "source": "simple-icons",
+    "sourceUrl": "https://cdn.jsdelivr.net/npm/simple-icons@16.35.0/icons/ovh.svg",
+    "license": "CC0-1.0",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "organizations/paddlepaddle": {
+    "source": "simple-icons",
+    "sourceUrl": "https://cdn.jsdelivr.net/npm/simple-icons@16.35.0/icons/paddlepaddle.svg",
+    "license": "CC0-1.0",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "organizations/perceptron": {
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/perceptron.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "organizations/perplexity": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/labs/perplexity.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "organizations/poolside": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/labs/poolside.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "organizations/reflection": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/labs/reflection.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "organizations/relace": {
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/relace.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "organizations/sakana": {
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/sakana.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "organizations/stepfun": {
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/stepfun.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "organizations/tencent": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/labs/tencent.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "organizations/upstage": {
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/upstage.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "organizations/vispark": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/labs/vispark.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "organizations/xai": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/labs/xai.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "organizations/xiaomi": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/labs/xiaomi.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "organizations/zhipuai": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/labs/zhipuai.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "providers/alibaba": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/alibaba.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "providers/amazon-bedrock": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/amazon-bedrock.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
   "providers/anthropic": {
     "source": "manual",
     "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/anthropic.svg",
     "license": "MIT",
     "monochrome": false,
     "verifiedAt": "2026-12-04"
+  },
+  "providers/azure": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/azure.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "providers/cerebras": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/cerebras.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
   },
   "providers/cohere": {
     "source": "lobe-icons",
@@ -201,9 +523,23 @@
     "monochrome": true,
     "verifiedAt": "2026-10-12"
   },
+  "providers/deepinfra": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/deepinfra.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
   "providers/deepseek": {
     "source": "manual",
     "monochrome": false
+  },
+  "providers/fireworks-ai": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/fireworks-ai.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
   },
   "providers/google": {
     "source": "lobe-icons",
@@ -211,6 +547,41 @@
     "license": "MIT",
     "monochrome": false,
     "verifiedAt": "2026-12-04"
+  },
+  "providers/google-vertex": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/google-vertex.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "providers/groq": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/groq.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "providers/inception": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/inception.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "providers/liquid": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/liquid.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "providers/meragpt": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/meragpt.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
   },
   "providers/meta": {
     "source": "manual",
@@ -235,6 +606,27 @@
     "source": "manual",
     "monochrome": false
   },
+  "providers/moonshotai": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/moonshotai.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "providers/morph": {
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/morph.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "providers/nvidia": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/nvidia.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
   "providers/openai": {
     "source": "manual",
     "monochrome": true,
@@ -248,9 +640,93 @@
     "monochrome": true,
     "verifiedAt": "2026-12-04"
   },
+  "providers/perplexity": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/perplexity.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "providers/poolside": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/poolside.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
   "providers/qwen": {
     "source": "manual",
     "monochrome": true
+  },
+  "providers/reflection": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/reflection.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "providers/sakana": {
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/sakana.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "providers/sarvam": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/sarvam.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "providers/stepfun": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/stepfun.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "providers/thinkingmachines": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/thinkingmachines.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "providers/unbiased": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/unbiased.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "providers/upstage": {
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/upstage.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "providers/vercel": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/vercel.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "providers/vispark": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/vispark.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "providers/vivgrid": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/vivgrid.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
   },
   "providers/xai": {
     "source": "manual",
@@ -269,5 +745,12 @@
     "license": "MIT",
     "monochrome": true,
     "verifiedAt": "2026-10-12"
+  },
+  "providers/zhipuai": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/zhipuai.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-06"
   }
 }

@@ -1,4 +1,8 @@
-import { PROJECTS_MODULES } from './product/modules.js'
+import {
+  DELIVERY_MODULE_DEFINITION,
+  DELIVERY_MODULE_KEY,
+  PROJECTS_MODULES,
+} from './product/modules.js'
 import {
   PROJECTS_PERMISSION_CATALOG,
   PROJECTS_PERMISSIONS,
@@ -8,6 +12,8 @@ import { PROJECTS_MODULE_CATALOG } from './settings-catalog.js'
 import type { ProjectsProductManifest } from './types/product.js'
 
 export {
+  DELIVERY_MODULE_DEFINITION,
+  DELIVERY_MODULE_KEY,
   PROJECTS_MODULES,
   PROJECTS_PERMISSIONS,
   PROJECTS_PERMISSION_CATALOG,

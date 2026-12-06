@@ -8,12 +8,16 @@ import type {
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 
-/** A half-open [from, to) period, optionally one Project or one Run creator. */
+/** A half-open [from, to) period, optionally scoped by Project, Run creator, or AI catalog tree filters. */
 export type AiReportFilter = {
   from: number
   to: number
   projectId?: string
   userId?: string
+  developer?: string
+  family?: string
+  model?: string
+  effort?: string
 }
 
 /** The Run conditions of a filter and the caller's read limit, aliased `r`. */
@@ -106,21 +110,157 @@ export async function retrieveAiOverview(
 }
 
 export type AiUsageDimension = AiDeliveryUsageReport['dimension']
-const usageColumns: Record<AiUsageDimension, Prisma.Sql> = {
-  model: Prisma.sql`e.model_key`,
-  'canonical-model': Prisma.sql`e.canonical_model_key`,
-  'reported-model': Prisma.sql`COALESCE(e.raw_model_identifier, e.model_key)`,
-  'model-family': Prisma.sql`e.model_family`,
-  'model-developer': Prisma.sql`e.model_developer_org_key`,
-  'model-provider': Prisma.sql`e.model_provider_key`,
-  'gateway-provider': Prisma.sql`e.gateway_provider_key`,
-  'harness-organization': Prisma.sql`e.harness_org_key`,
-  developer: Prisma.sql`e.model_developer_org_key`,
-  provider: Prisma.sql`e.model_provider_key`,
-  harness: Prisma.sql`e.harness_key`,
-  controller: Prisma.sql`e.controller_harness_key`,
-  route: Prisma.sql`e.route_key`,
-  reasoning: Prisma.sql`e.reasoning_canonical`,
+
+type UsageDimensionSpec = {
+  key: Prisma.Sql
+  label: Prisma.Sql
+  join: Prisma.Sql
+  usesFamilyRoots?: boolean
+  tracksRequestedEffort?: boolean
+}
+
+const EFFECTIVE_OR_REQUESTED_EFFORT = Prisma.sql`COALESCE(e.reasoning_canonical, lp.requested_effort)`
+const CANONICAL_OR_MODEL_KEY = Prisma.sql`COALESCE(e.canonical_model_key, e.model_key)`
+
+const usageColumns: Record<AiUsageDimension, UsageDimensionSpec> = {
+  model: {
+    key: Prisma.sql`e.model_key`,
+    label: Prisma.sql`m.name`,
+    join: Prisma.sql`LEFT JOIN projects_ai_models m ON m.key = e.model_key`,
+  },
+  'canonical-model': {
+    key: Prisma.sql`e.canonical_model_key`,
+    label: Prisma.sql`m.name`,
+    join: Prisma.sql`LEFT JOIN projects_ai_models m ON m.key = e.canonical_model_key`,
+  },
+  'reported-model': {
+    key: Prisma.sql`COALESCE(e.raw_model_identifier, e.model_key)`,
+    label: Prisma.sql`m.name`,
+    join: Prisma.sql`LEFT JOIN projects_ai_models m ON m.key = COALESCE(e.raw_model_identifier, e.model_key)`,
+  },
+  'model-family': {
+    key: Prisma.sql`e.model_family`,
+    label: Prisma.sql`f.name`,
+    join: Prisma.sql`LEFT JOIN projects_ai_model_families f ON f.key = e.model_family`,
+  },
+  'model-family-root': {
+    key: Prisma.sql`COALESCE(ft.root_key, e.model_family)`,
+    label: Prisma.sql`rf.name`,
+    join: Prisma.sql`LEFT JOIN family_top ft ON ft.leaf_key = e.model_family LEFT JOIN projects_ai_model_families rf ON rf.key = COALESCE(ft.root_key, e.model_family)`,
+    usesFamilyRoots: true,
+  },
+  'model-developer': {
+    key: Prisma.sql`e.model_developer_org_key`,
+    label: Prisma.sql`o.name`,
+    join: Prisma.sql`LEFT JOIN projects_ai_organizations o ON o.key = e.model_developer_org_key`,
+  },
+  'model-provider': {
+    key: Prisma.sql`e.model_provider_key`,
+    label: Prisma.sql`p.name`,
+    join: Prisma.sql`LEFT JOIN projects_ai_providers p ON p.key = e.model_provider_key`,
+  },
+  'gateway-provider': {
+    key: Prisma.sql`e.gateway_provider_key`,
+    label: Prisma.sql`gp.name`,
+    join: Prisma.sql`LEFT JOIN projects_ai_providers gp ON gp.key = e.gateway_provider_key`,
+  },
+  'harness-organization': {
+    key: Prisma.sql`e.harness_org_key`,
+    label: Prisma.sql`ho.name`,
+    join: Prisma.sql`LEFT JOIN projects_ai_organizations ho ON ho.key = e.harness_org_key`,
+  },
+  harness: {
+    key: Prisma.sql`e.harness_key`,
+    label: Prisma.sql`h.name`,
+    join: Prisma.sql`LEFT JOIN projects_ai_harnesses h ON h.key = e.harness_key`,
+  },
+  controller: {
+    key: Prisma.sql`e.controller_harness_key`,
+    label: Prisma.sql`ch.name`,
+    join: Prisma.sql`LEFT JOIN projects_ai_harnesses ch ON ch.key = e.controller_harness_key`,
+  },
+  route: {
+    key: Prisma.sql`e.route_key`,
+    label: Prisma.sql`rt.name`,
+    join: Prisma.sql`LEFT JOIN projects_ai_routes rt ON rt.key = e.route_key`,
+  },
+  reasoning: {
+    key: EFFECTIVE_OR_REQUESTED_EFFORT,
+    label: EFFECTIVE_OR_REQUESTED_EFFORT,
+    join: Prisma.empty,
+    tracksRequestedEffort: true,
+  },
+  'model-effort': {
+    key: Prisma.sql`CASE
+      WHEN ${CANONICAL_OR_MODEL_KEY} IS NULL AND ${EFFECTIVE_OR_REQUESTED_EFFORT} IS NULL THEN NULL
+      ELSE COALESCE(${CANONICAL_OR_MODEL_KEY}, 'unknown') || ' · ' || COALESCE(${EFFECTIVE_OR_REQUESTED_EFFORT}, 'unknown')
+    END`,
+    label: Prisma.sql`CASE
+      WHEN ${CANONICAL_OR_MODEL_KEY} IS NULL AND ${EFFECTIVE_OR_REQUESTED_EFFORT} IS NULL THEN NULL
+      ELSE COALESCE(m.name, ${CANONICAL_OR_MODEL_KEY}, 'Unknown') || ' · ' || COALESCE(${EFFECTIVE_OR_REQUESTED_EFFORT}, 'Unknown')
+    END`,
+    join: Prisma.sql`LEFT JOIN projects_ai_models m ON m.key = ${CANONICAL_OR_MODEL_KEY}`,
+    tracksRequestedEffort: true,
+  },
+}
+
+const FAMILY_ROOTS_CTE = Prisma.sql`family_roots AS (
+  SELECT f.key AS leaf_key, f.key AS root_key, f.parent_key, ARRAY[f.key]::text[] AS visited
+  FROM projects_ai_model_families f
+  UNION ALL
+  SELECT fr.leaf_key, p.key AS root_key, p.parent_key, fr.visited || p.key
+  FROM family_roots fr
+  JOIN projects_ai_model_families p ON p.key = fr.parent_key
+  WHERE NOT (p.key = ANY(fr.visited))
+),
+family_top AS (
+  SELECT leaf_key, root_key
+  FROM family_roots
+  WHERE parent_key IS NULL
+)`
+
+function familyDescendantsCte(family: string): Prisma.Sql {
+  return Prisma.sql`family_descendants AS (
+    SELECT ${family}::text AS key, ARRAY[${family}::text]::text[] AS visited
+    UNION ALL
+    SELECT f.key, fd.visited || f.key
+    FROM projects_ai_model_families f
+    JOIN family_descendants fd ON f.parent_key = fd.key
+    WHERE NOT (f.key = ANY(fd.visited))
+  )`
+}
+
+function executionTreeFilterSql(query: AiReportFilter): Prisma.Sql {
+  const clauses: Prisma.Sql[] = []
+  if (query.developer) {
+    clauses.push(
+      query.developer === 'unknown'
+        ? Prisma.sql`AND e.model_developer_org_key IS NULL`
+        : Prisma.sql`AND e.model_developer_org_key = ${query.developer}`
+    )
+  }
+  if (query.family) {
+    clauses.push(
+      query.family === 'unknown'
+        ? Prisma.sql`AND e.model_family IS NULL`
+        : Prisma.sql`AND e.model_family IN (SELECT key FROM family_descendants)`
+    )
+  }
+  if (query.model) {
+    clauses.push(
+      query.model === 'unknown'
+        ? Prisma.sql`AND e.canonical_model_key IS NULL AND e.model_key IS NULL`
+        : Prisma.sql`AND (e.canonical_model_key = ${query.model} OR e.model_key = ${query.model})`
+    )
+  }
+  if (query.effort) {
+    clauses.push(
+      query.effort === 'unknown'
+        ? Prisma.sql`AND ${EFFECTIVE_OR_REQUESTED_EFFORT} IS NULL`
+        : Prisma.sql`AND ${EFFECTIVE_OR_REQUESTED_EFFORT} = ${query.effort}`
+    )
+  }
+  return clauses.length > 0 ? Prisma.join(clauses, ' ') : Prisma.empty
 }
 
 export function buildAiUsageQuery(
@@ -130,12 +270,27 @@ export function buildAiUsageQuery(
   orchestratorsOnly = false,
   readableProjectIds?: string[]
 ) {
-  const key = usageColumns[dimension]
-  if (!key) throw new Error('Unsupported AI usage dimension')
+  const spec = usageColumns[dimension]
+  if (!spec) throw new Error('Unsupported AI usage dimension')
   const project = runFilterSql(query, readableProjectIds)
+  const treeFilter = executionTreeFilterSql(query)
+  const ctes: Prisma.Sql[] = []
+  if (spec.usesFamilyRoots) ctes.push(FAMILY_ROOTS_CTE)
+  if (query.family && query.family !== 'unknown') {
+    ctes.push(familyDescendantsCte(query.family))
+  }
+  const withClause =
+    ctes.length > 0
+      ? Prisma.sql`WITH RECURSIVE ${Prisma.join(ctes, ', ')}`
+      : Prisma.empty
+  const requestedExpr = spec.tracksRequestedEffort
+    ? Prisma.sql`(count(*) FILTER (WHERE e.reasoning_canonical IS NOT NULL) = 0 AND count(*) FILTER (WHERE lp.requested_effort IS NOT NULL) > 0)`
+    : Prisma.sql`false`
   return Prisma.sql`
-    SELECT COALESCE(${key}, 'unknown') AS key,
-      COALESCE(${key}, 'unknown') AS label,
+    ${withClause}
+    SELECT COALESCE(${spec.key}, 'unknown') AS key,
+      CASE WHEN ${spec.key} IS NULL THEN 'Unknown' ELSE COALESCE(MAX(${spec.label}), ${spec.key}) END AS label,
+      ${requestedExpr} AS requested,
       count(*)::integer AS executions,
       count(*) FILTER (WHERE e.role = 'orchestrator')::integer AS orchestrator,
       count(*) FILTER (WHERE e.role = 'implementer')::integer AS implementer,
@@ -148,17 +303,48 @@ export function buildAiUsageQuery(
       avg(CASE WHEN e.started_at IS NOT NULL AND e.finished_at >= e.started_at
         THEN (e.finished_at - e.started_at) * 1000 END)::double precision AS "averageDurationMs",
       count(DISTINCT e.run_id)::integer AS "distinctRuns",
-      count(DISTINCT r.issue_id)::integer AS "distinctIssues"
+      count(DISTINCT r.issue_id)::integer AS "distinctIssues",
+      COALESCE(sum(u.input_tokens), 0)::double precision AS "inputTokens",
+      COALESCE(sum(u.cached_input_tokens), 0)::double precision AS "cachedInputTokens",
+      COALESCE(sum(u.output_tokens), 0)::double precision AS "outputTokens",
+      COALESCE(sum(u.reasoning_tokens), 0)::double precision AS "reasoningTokens",
+      CASE
+        WHEN count(*) FILTER (WHERE u.reported_cost IS NOT NULL OR u.calculated_cost IS NOT NULL) = 0
+          OR count(DISTINCT CASE
+            WHEN u.reported_cost IS NOT NULL THEN COALESCE(u.reported_currency, 'USD')
+            WHEN u.calculated_cost IS NOT NULL THEN COALESCE(u.calculated_currency, 'USD')
+          END) <> 1
+          THEN NULL
+        ELSE sum(COALESCE(u.reported_cost, u.calculated_cost))::text
+      END AS cost,
+      count(*) FILTER (WHERE u.reported_cost IS NULL AND u.calculated_cost IS NULL)::integer AS "unpricedExecutions",
+      CASE
+        WHEN count(*) FILTER (WHERE u.reported_cost IS NOT NULL OR u.calculated_cost IS NOT NULL) = 0
+          OR count(DISTINCT CASE
+            WHEN u.reported_cost IS NOT NULL THEN COALESCE(u.reported_currency, 'USD')
+            WHEN u.calculated_cost IS NOT NULL THEN COALESCE(u.calculated_currency, 'USD')
+          END) <> 1
+          THEN 'unknown'
+        WHEN count(*) FILTER (WHERE u.reported_cost IS NOT NULL) > 0
+          AND count(*) FILTER (WHERE u.reported_cost IS NULL AND u.calculated_cost IS NOT NULL) > 0
+          THEN 'mixed'
+        WHEN count(*) FILTER (WHERE u.reported_cost IS NOT NULL) > 0
+          THEN 'reported'
+        ELSE 'api-equivalent'
+      END AS "costBasis"
     FROM projects_executions e
     JOIN projects_runs r ON r.id = e.run_id AND r.tenant_id = ${tenantId}
+    LEFT JOIN projects_execution_launch_provenance lp ON lp.execution_id = e.id AND lp.tenant_id = ${tenantId}
+    LEFT JOIN projects_execution_usage u ON u.execution_id = e.id AND u.tenant_id = ${tenantId}
+    ${spec.join}
     LEFT JOIN LATERAL (
       SELECT count(*) AS final_count FROM projects_execution_reports p
       WHERE p.tenant_id = ${tenantId} AND p.execution_id = e.id AND p.status = 'final'
     ) reports ON true
-    WHERE e.tenant_id = ${tenantId} ${project}
+    WHERE e.tenant_id = ${tenantId} ${project} ${treeFilter}
       AND e.created_at >= ${BigInt(query.from)} AND e.created_at < ${BigInt(query.to)}
       ${orchestratorsOnly ? Prisma.sql`AND e.role = 'orchestrator'` : Prisma.empty}
-    GROUP BY ${key}
+    GROUP BY ${spec.key}
     ORDER BY executions DESC, key ASC
   `
 }
@@ -258,7 +444,13 @@ export function buildAiExecutionListQuery(
   readableProjectIds?: string[]
 ) {
   const project = runFilterSql(query, readableProjectIds)
+  const treeFilter = executionTreeFilterSql(query)
+  const withClause =
+    query.family && query.family !== 'unknown'
+      ? Prisma.sql`WITH RECURSIVE ${familyDescendantsCte(query.family)}`
+      : Prisma.empty
   return Prisma.sql`
+    ${withClause}
     SELECT e.id, e.created_at AS "createdAt", e.status, e.role,
       e.model_key AS "modelKey", e.harness_key AS "harnessKey", e.route_key AS "routeKey",
       r.project_id AS "projectId", i.identifier, e.run_id AS "runId",
@@ -266,8 +458,9 @@ export function buildAiExecutionListQuery(
       e.report_result AS "reportResult"
     FROM projects_executions e
     JOIN projects_runs r ON r.id = e.run_id AND r.tenant_id = ${tenantId}
+    LEFT JOIN projects_execution_launch_provenance lp ON lp.execution_id = e.id AND lp.tenant_id = ${tenantId}
     LEFT JOIN projects_issues i ON i.id = r.issue_id AND i.tenant_id = ${tenantId}
-    WHERE e.tenant_id = ${tenantId} ${project}
+    WHERE e.tenant_id = ${tenantId} ${project} ${treeFilter}
       AND e.created_at >= ${BigInt(query.from)} AND e.created_at < ${BigInt(query.to)}
     ORDER BY e.created_at DESC, e.id
   `

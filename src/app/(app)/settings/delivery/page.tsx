@@ -42,8 +42,55 @@ export default async function DeliverySettingsPage() {
           Orchestration providers and module state.
         </PageDescription>
       </PageHeader>
-      <DeliveryCatalog />
+      <Suspense fallback={null}>
+        <DeliveryCatalogData orgId={orgId} />
+      </Suspense>
     </div>
+  )
+}
+
+async function DeliveryCatalogData({ orgId }: { orgId: string }) {
+  const [providers, harnesses, models, routes, harnessRoutes] =
+    await Promise.all([
+      projects.delivery.catalog.providers(orgId, { limit: 200 }),
+      projects.delivery.catalog.harnesses(orgId, { limit: 200 }),
+      projects.delivery.catalog.models(orgId, { limit: 200 }),
+      projects.delivery.catalog.routes(orgId, { limit: 200 }),
+      projects.delivery.catalog.harnessRoutes(orgId),
+    ])
+
+  if (
+    providers.error ||
+    harnesses.error ||
+    models.error ||
+    routes.error ||
+    harnessRoutes.error
+  ) {
+    const firstError =
+      providers.error ??
+      harnesses.error ??
+      models.error ??
+      routes.error ??
+      harnessRoutes.error
+    return (
+      <Callout
+        tone="negative"
+        role="alert"
+        label="AI runtime catalogue could not be loaded"
+      >
+        {firstError?.message}
+      </Callout>
+    )
+  }
+
+  return (
+    <DeliveryCatalog
+      providers={providers.data.data}
+      harnesses={harnesses.data.data}
+      models={models.data.data}
+      routes={routes.data.data}
+      harnessRoutes={harnessRoutes.data.data}
+    />
   )
 }
 

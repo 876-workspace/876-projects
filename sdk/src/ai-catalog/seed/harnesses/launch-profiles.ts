@@ -264,6 +264,7 @@ export const HARNESS_LAUNCH_PROFILES = {
       fullAccessFlags: ['--dangerously-skip-permissions'],
       notes: 'Full-access flag verified with agy --help.',
       effortFlags: ['--effort'],
+      effortInModelId: true,
       modelFlags: ['--model'],
       mcp: json('.gemini/config/mcp_config.json'),
       hooks: {

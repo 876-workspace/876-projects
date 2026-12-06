@@ -25,6 +25,7 @@ import * as tenants from '../tenants/index.js'
 import { metricRunners } from './metric-runners.js'
 import {
   MetricUnavailableError,
+  type CalcGroupResult,
   type CalcInput,
   type CalcResult,
   type ReadAccess,
@@ -179,15 +180,15 @@ export function resolveWindows(
   }
 }
 
-function mergeGroup(
-  current: CalcResult,
-  previous: CalcResult | null,
+function mergeSingleGroup(
+  current: CalcGroupResult,
+  previous: CalcGroupResult | null,
   windows: Windows,
   request: MetricRequest
 ): MetricGroup {
   const spine = windows.spine
   return {
-    currency: null,
+    currency: current.currency,
     value: String(current.value),
     previous: previous ? String(previous.value) : null,
     series:
@@ -220,6 +221,57 @@ function mergeGroup(
         }))
       : null,
   }
+}
+
+function mergeGroups(
+  current: CalcResult,
+  previous: CalcResult | null,
+  windows: Windows,
+  request: MetricRequest
+): MetricGroup[] {
+  if (current.groups && current.groups.length > 0) {
+    const previousByCurrency = new Map<string | null, CalcGroupResult>()
+    if (previous?.groups) {
+      for (const group of previous.groups) {
+        previousByCurrency.set(group.currency, group)
+      }
+    } else if (previous) {
+      previousByCurrency.set(previous.currency ?? null, {
+        currency: previous.currency ?? null,
+        value: previous.value,
+        series: previous.series,
+        breakdown: previous.breakdown,
+      })
+    }
+    return current.groups.map((group) =>
+      mergeSingleGroup(
+        group,
+        previousByCurrency.get(group.currency) ?? null,
+        windows,
+        request
+      )
+    )
+  }
+  return [
+    mergeSingleGroup(
+      {
+        currency: current.currency ?? null,
+        value: current.value,
+        series: current.series,
+        breakdown: current.breakdown,
+      },
+      previous
+        ? {
+            currency: previous.currency ?? null,
+            value: previous.value,
+            series: previous.series,
+            breakdown: previous.breakdown,
+          }
+        : null,
+      windows,
+      request
+    ),
+  ]
 }
 
 async function queryOne(
@@ -313,7 +365,7 @@ async function queryOne(
       window: windows.resultWindow,
       comparisonWindow: windows.comparisonWindow,
       granularity: windows.granularity,
-      groups: [mergeGroup(current, previous, windows, request)],
+      groups: mergeGroups(current, previous, windows, request),
       computedAt: now,
       dataAsOf: now,
     }

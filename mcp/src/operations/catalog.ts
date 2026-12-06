@@ -84,11 +84,33 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
     cli: 'eight76 routing show',
     legacy: 'agent_routing_get',
   },
+  'ai_catalog.search': {
+    route: 'read',
+    effect: 'read',
+  },
   'ai_catalog_attribution.resolve': {
     route: 'cli',
     effect: 'read',
     cli: 'eight76 catalog attribution',
     legacy: 'ai_catalog_attribution_resolve',
+  },
+  'ai_catalog_developer.get': {
+    route: 'read',
+    effect: 'read',
+    refParam: 'developer',
+  },
+  'ai_catalog_developer.list': {
+    route: 'read',
+    effect: 'read',
+  },
+  'ai_catalog_family.get': {
+    route: 'read',
+    effect: 'read',
+    refParam: 'family',
+  },
+  'ai_catalog_family.list': {
+    route: 'read',
+    effect: 'read',
   },
   'ai_catalog_harness.get': {
     route: 'cli',

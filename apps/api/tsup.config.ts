@@ -1,4 +1,7 @@
+import { copyFileSync, existsSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { defineConfig } from 'tsup'
+
 export default defineConfig({
   entry: ['src/server.ts', 'src/index.ts'],
   outDir: 'dist',
@@ -7,6 +10,15 @@ export default defineConfig({
   platform: 'node',
   sourcemap: true,
   clean: true,
+  async onSuccess() {
+    const snapshotSrc = resolve(
+      'src/modules/ai-catalog/sources/models-dev.snapshot.json.gz'
+    )
+    const snapshotDest = resolve('dist/models-dev.snapshot.json.gz')
+    if (existsSync(snapshotSrc)) {
+      copyFileSync(snapshotSrc, snapshotDest)
+    }
+  },
   // The private provider package is installed beside a hosted release and
   // loaded at startup from this fixed name; it is never bundled.
   external: ['@prisma/client', '.prisma/client', '@876/projects-provider-876'],

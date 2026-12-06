@@ -36,7 +36,12 @@ const period = {
 it.each([
   ['orchestration', 'orchestration'],
   ['retries', 'execution-retries'],
+  ['usage/developer', 'developer-usage'],
+  ['usage/family-root', 'family-root-usage'],
+  ['usage/family', 'family-usage'],
   ['usage/model', 'model-usage'],
+  ['usage/effort', 'effort-usage'],
+  ['usage/model-effort', 'model-effort-usage'],
   ['usage/provider', 'provider-usage'],
   ['usage/harness', 'harness-usage'],
   ['usage/route', 'route-usage'],

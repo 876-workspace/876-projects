@@ -1,10 +1,10 @@
 import type { ExecutionPolicyEligibility } from '@876/projects/contracts'
-import type { LaunchProfileEntry } from './profiles.js'
+import type { InstallRoute } from './launch-target.js'
 
-/** A launch profile with the Account it would run on, as the execution rules see it. */
+/** A launch route with the Account it would run on, as the execution rules see it. */
 export type EligibilityCandidate = {
   name: string
-  profile: LaunchProfileEntry
+  route: InstallRoute
   accountRef?: string
 }
 
@@ -42,7 +42,7 @@ export async function runEligibilityStep(
   )
   if (eligible.length > 0) return { ok: true, eligible }
   const refused = candidates.map((candidate) => ({
-    profile: candidate.name,
+    route: candidate.name,
     violations: verdicts.get(candidate.name)?.violations ?? [],
   }))
   const first = refused.find((entry) => entry.violations.length > 0)
@@ -50,8 +50,8 @@ export async function runEligibilityStep(
   return {
     ok: false,
     message: violation
-      ? `Profile ${first!.profile} may not work on this Brief. Execution rule ${violation.ruleIndex + 1}: ${violation.detail}. ${violation.reason}`
-      : 'No profile may work on this Brief under the project execution rules.',
+      ? `Route ${first!.route} may not work on this Brief. Execution rule ${violation.ruleIndex + 1}: ${violation.detail}. ${violation.reason}`
+      : 'No route may work on this Brief under the project execution rules.',
     details: { refused },
   }
 }

@@ -547,7 +547,6 @@ model Execution {
   harnessKey            String? @map("harness_key")
   harnessVersion        String? @map("harness_version")
   routeKey              String? @map("route_key")
-  rawProfile            String? @map("raw_profile")
   modelKey              String? @map("model_key")
   rawModelIdentifier    String? @map("raw_model_identifier")
   reasoningEffort       String? @map("reasoning_effort")
@@ -949,24 +948,26 @@ model AccountInstance {
 }
 
 /// A provider plan as data with a lifecycle. Renames and new tiers are rows, never code.
+// @schema-check-ignore tenant-unique: shared plans have null tenantId so relations reference id alone (D12)
 model AiPlan {
-  id                      String  @id
-  tenantId                String  @map("tenant_id")
+  id                      String   @id
+  // @schema-check-ignore tenant-nullable: null means a shared plan visible to every organization (D12)
+  tenantId                String?  @map("tenant_id")
   /// Seller of access; the same opaque key an Account carries.
-  providerKey             String  @map("provider_key")
+  providerKey             String   @map("provider_key")
   /// Maker of the models when it differs from the seller of access.
-  modelDeveloperKey       String? @map("model_developer_key")
-  /// Stable slug, unique per tenant and provider; imports upsert on it.
+  modelDeveloperKey       String?  @map("model_developer_key")
+  /// Stable slug, unique per tenant and provider (or globally when tenantId is null); imports upsert on it.
   key                     String
   name                    String
   /// `consumer`, `coding`, `bundled`, `api`, `credits`, or `organization`.
   kind                    String
   /// `draft`, `active`, `renamed`, or `retired`.
-  status                  String  @default("active")
+  status                  String   @default("active")
   /// List prices: [{ amount, currency, period, billing, basis, label }].
-  prices                  Json    @default("[]")
+  prices                  Json     @default("[]")
   /// Quota buckets as data: [{ key, kind, unit, windowMinutes, scope, poolKey, notes }].
-  buckets                 Json    @default("[]")
+  buckets                 Json     @default("[]")
   /// Null means unknown.
   trainsOnInputsByDefault Boolean? @map("trains_on_inputs_by_default")
   optOutAvailable         Boolean? @map("opt_out_available")
@@ -980,37 +981,56 @@ model AiPlan {
   createdAt               BigInt   @map("created_at")
   updatedAt               BigInt   @map("updated_at")
 
-  tenant        Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  supersedes    AiPlan?        @relation("AiPlanSupersession", fields: [tenantId, supersedesPlanId], references: [tenantId, id], onDelete: SetNull)
-  supersededBy  AiPlan[]       @relation("AiPlanSupersession")
+  tenant        Tenant?             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  // @schema-check-ignore cross-tenant-fk: shared plans have null tenantId so supersession references id alone (D12)
+  supersedes    AiPlan?             @relation("AiPlanSupersession", fields: [supersedesPlanId], references: [id], onDelete: SetNull)
+  supersededBy  AiPlan[]            @relation("AiPlanSupersession")
   aliases       AiPlanAlias[]
+  families      AiPlanModelFamily[]
   subscriptions Subscription[]
 
   @@unique([tenantId, providerKey, key])
   @@index([tenantId, providerKey, status])
   @@index([supersedesPlanId])
-  @@unique([tenantId, id])
-  @@index([tenantId, supersedesPlanId])
   @@map("projects_ai_plans")
 }
 
 /// An old or alternative name that still resolves to a plan.
 model AiPlanAlias {
-  id        String @id
-  tenantId  String @map("tenant_id")
-  planId    String @map("plan_id")
+  id        String  @id
+  // @schema-check-ignore tenant-nullable: null for shared plan aliases (D12)
+  tenantId  String? @map("tenant_id")
+  planId    String  @map("plan_id")
   alias     String
   /// Lower-cased, whitespace-collapsed alias used for matching.
-  aliasKey  String @map("alias_key")
-  createdAt BigInt @map("created_at")
+  aliasKey  String  @map("alias_key")
+  createdAt BigInt  @map("created_at")
 
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  plan   AiPlan @relation(fields: [tenantId, planId], references: [tenantId, id], onDelete: Cascade)
+  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  // @schema-check-ignore cross-tenant-fk: shared plan aliases have null tenantId so relation references AiPlan.id alone (D12)
+  plan   AiPlan  @relation(fields: [planId], references: [id], onDelete: Cascade)
 
   @@unique([planId, aliasKey])
   @@index([tenantId, aliasKey])
-  @@index([tenantId, planId])
   @@map("projects_ai_plan_aliases")
+}
+
+/// Model families included in an AI plan (shared or tenant-private).
+// @schema-check-ignore tenant-column: inherits tenancy from AiPlan (shared or tenant-private) (D12)
+model AiPlanModelFamily {
+  id        String  @id
+  planId    String  @map("plan_id")
+  /// Plain family key with no FK so plan seeds can apply before sync creates AiModelFamily rows.
+  familyKey String  @map("family_key")
+  notes     String?
+  createdAt BigInt  @map("created_at")
+
+  // @schema-check-ignore cross-tenant-fk: references AiPlan by id alone because shared plans have null tenantId (D12)
+  plan AiPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@unique([planId, familyKey])
+  @@index([familyKey])
+  @@map("projects_ai_plan_model_families")
 }
 
 /// What an account actually pays for a plan. Every change appends a history row.
@@ -1035,11 +1055,13 @@ model Subscription {
 
   tenant  Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   account Account               @relation(fields: [tenantId, accountId], references: [tenantId, id], onDelete: Cascade)
-  plan    AiPlan                @relation(fields: [tenantId, planId], references: [tenantId, id], onDelete: Restrict)
+  // @schema-check-ignore cross-tenant-fk: subscriptions may point to shared plans (null tenantId); service enforces shared or same-tenant scope (D12)
+  plan    AiPlan                @relation(fields: [planId], references: [id], onDelete: Restrict)
   history SubscriptionHistory[]
 
   @@index([tenantId, accountId])
   @@index([tenantId, planId])
+  @@index([planId])
   @@unique([tenantId, id])
   @@map("projects_subscriptions")
 }

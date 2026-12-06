@@ -1,18 +1,30 @@
 import {
+  aiCatalogDeprecationSchema,
+  aiCatalogSearchResultSchema,
+  aiCatalogSourceStatusSchema,
+  aiCatalogSyncRunSchema,
   aiHarnessModelSchema,
   aiHarnessRouteSchema,
   aiHarnessSchema,
   aiModelObservationSchema,
+  aiModelPriceSchema,
   aiModelSchema,
   aiOrganizationSchema,
   aiProviderSchema,
   aiRouteSchema,
   resolvedAiAttributionSchema,
+  type AiCatalogDeprecation,
+  type AiCatalogFamilyPathNode,
+  type AiCatalogMatchField,
+  type AiCatalogSearchResult,
+  type AiCatalogSourceStatus,
+  type AiCatalogSyncRun,
   type AiHarness,
   type AiHarnessModel,
   type AiHarnessRoute,
   type AiModel,
   type AiModelObservation,
+  type AiModelPrice,
   type AiOrganization,
   type AiProvider,
   type AiRoute,
@@ -43,9 +55,16 @@ export type AiModelRow = {
   providerKey: string
   iconKey: string | null
   aliases: string[]
-  family?: string | null
+  familyKey?: string | null
+  familyRecord?: { name: string } | null
+  description?: string | null
+  knowledgeCutoff?: string | null
+  openWeights?: boolean | null
+  lastUpdatedAt?: DbTime | null
   upstreamModelId?: string | null
   developerOrgKey?: string | null
+  developerName?: string | null
+  developerOrg?: { name: string } | null
   lifecycle?: string | null
   recordClass?: string | null
   verificationStatus?: string | null
@@ -136,6 +155,7 @@ export type AiHarnessModelRow = {
   displayName: string | null
   status: string
   optionDescriptors: unknown
+  impliedOptions?: unknown
   sourceKey: string | null
   firstSeenAt: DbTime | null
   lastSeenAt: DbTime | null
@@ -156,6 +176,8 @@ export type AiModelObservationRow = {
   firstSeenAt: DbTime
   lastSeenAt: DbTime
   occurrenceCount: number
+  affectedExecutionCount?: number
+  executionsUpdated?: number
   resolvedModelKey: string | null
   resolutionStatus: string
   resolvedAt?: DbTime | null
@@ -177,6 +199,11 @@ export function serializeAiModel(row: AiModelRow): AiModel {
   return aiModelSchema.parse({
     ...row,
     object: 'projects.ai-model',
+    familyKey: row.familyKey ?? null,
+    familyName: row.familyRecord?.name ?? null,
+    developerName: row.developerName ?? row.developerOrg?.name ?? null,
+    lastUpdatedAt:
+      row.lastUpdatedAt == null ? null : fromDbUnixSeconds(row.lastUpdatedAt),
     firstSeenAt:
       row.firstSeenAt == null ? null : fromDbUnixSeconds(row.firstSeenAt),
     lastSeenAt:
@@ -251,6 +278,7 @@ export function serializeAiHarnessModel(
     displayName: row.displayName,
     status: row.status,
     optionDescriptors: row.optionDescriptors,
+    impliedOptions: row.impliedOptions ?? {},
     sourceKey: row.sourceKey,
     object: 'projects.ai-harness-model',
     firstSeenAt:
@@ -271,10 +299,14 @@ export function serializeAiHarnessModel(
 }
 
 export function serializeAiModelObservation(
-  row: AiModelObservationRow
+  row: AiModelObservationRow,
+  extra?: { affectedExecutionCount?: number; executionsUpdated?: number }
 ): AiModelObservation {
   const metadata = row.metadata as { enrichment?: unknown } | null | undefined
   const enrichment = aiModelEnrichmentSchema.safeParse(metadata?.enrichment)
+  const affectedExecutionCount =
+    extra?.affectedExecutionCount ?? row.affectedExecutionCount
+  const executionsUpdated = extra?.executionsUpdated ?? row.executionsUpdated
   return aiModelObservationSchema.parse({
     id: row.id,
     tenantId: row.tenantId,
@@ -285,6 +317,8 @@ export function serializeAiModelObservation(
     reportedProviderKey: row.reportedProviderKey,
     ...(enrichment.success ? { enrichment: enrichment.data } : {}),
     occurrenceCount: row.occurrenceCount,
+    ...(affectedExecutionCount !== undefined ? { affectedExecutionCount } : {}),
+    ...(executionsUpdated !== undefined ? { executionsUpdated } : {}),
     resolvedModelKey: row.resolvedModelKey,
     resolutionStatus: row.resolutionStatus,
     resolvedAt:
@@ -318,5 +352,212 @@ export function serializeAiAttribution(attribution: {
     harnessRoute: attribution.harnessRoute
       ? serializeAiHarnessRoute(attribution.harnessRoute)
       : null,
+  })
+}
+
+export function extractModelEfforts(metadata: unknown): string[] {
+  if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) {
+    return []
+  }
+  const raw = (metadata as { reasoningOptions?: unknown }).reasoningOptions
+  if (!Array.isArray(raw)) return []
+  const efforts: string[] = []
+  const seen = new Set<string>()
+  const push = (value: unknown) => {
+    if (typeof value !== 'string') return
+    const trimmed = value.trim()
+    if (!trimmed || seen.has(trimmed)) return
+    seen.add(trimmed)
+    efforts.push(trimmed)
+  }
+  for (const entry of raw) {
+    if (typeof entry === 'string') {
+      push(entry)
+    } else if (
+      entry &&
+      typeof entry === 'object' &&
+      (entry as { type?: unknown }).type === 'effort' &&
+      Array.isArray((entry as { values?: unknown }).values)
+    ) {
+      for (const value of (entry as { values: unknown[] }).values) {
+        push(value)
+      }
+    }
+  }
+  return efforts
+}
+
+export type CatalogSearchModelRow = AiModelRow & {
+  familyPath: AiCatalogFamilyPathNode[]
+  matchedOn: AiCatalogMatchField
+  matchRank: number
+  usage30d: number
+  installed: boolean
+  deprecated: boolean
+}
+
+export type DecimalLike = { toString(): string } | string
+
+export type AiModelRoutePricingRow = {
+  id: string
+  modelKey: string
+  routeKey: string
+  providerKey: string | null
+  serviceTier: string | null
+  pricingRules: unknown
+  inputPerMillion: DecimalLike | null
+  outputPerMillion: DecimalLike | null
+  cachedInputPerMillion: DecimalLike | null
+  cacheWritePerMillion: DecimalLike | null
+  reasoningPerMillion: DecimalLike | null
+  currency: string
+  effectiveFrom: DbTime
+  effectiveTo: DbTime | null
+  sourceKey: string | null
+  route?: { key: string; name: string } | null
+  provider?: { key: string; name: string } | null
+}
+
+function serializeDecimalString(
+  value: DecimalLike | null | undefined
+): string | null {
+  if (value === null || value === undefined) return null
+  return typeof value === 'string' ? value : value.toString()
+}
+
+export function serializeAiModelPrice(row: AiModelRoutePricingRow): AiModelPrice {
+  const rawRules = Array.isArray(row.pricingRules) ? row.pricingRules : []
+  return aiModelPriceSchema.parse({
+    routeKey: row.routeKey,
+    routeName: row.route?.name ?? row.routeKey,
+    providerKey: row.providerKey ?? null,
+    providerName: row.provider?.name ?? row.providerKey ?? null,
+    serviceTier: row.serviceTier ?? null,
+    inputPerMillion: serializeDecimalString(row.inputPerMillion),
+    outputPerMillion: serializeDecimalString(row.outputPerMillion),
+    cachedInputPerMillion: serializeDecimalString(row.cachedInputPerMillion),
+    cacheWritePerMillion: serializeDecimalString(row.cacheWritePerMillion),
+    reasoningPerMillion: serializeDecimalString(row.reasoningPerMillion),
+    pricingRules: rawRules,
+    currency: row.currency,
+    effectiveFrom: fromDbUnixSeconds(row.effectiveFrom),
+    sourceKey: row.sourceKey ?? null,
+  })
+}
+
+export function serializeCatalogSearchResult(
+  row: CatalogSearchModelRow
+): AiCatalogSearchResult {
+  const model = serializeAiModel(row)
+  return aiCatalogSearchResultSchema.parse({
+    model,
+    familyPath: row.familyPath,
+    efforts: extractModelEfforts(row.metadata),
+    matchedOn: row.matchedOn,
+    usage30d: row.usage30d,
+    installed: row.installed,
+    deprecated: row.deprecated,
+  })
+}
+
+export type AiCatalogSyncRunRow = {
+  id: string
+  sourceKey: string
+  startedAt: DbTime
+  completedAt: DbTime | null
+  status: string
+  entitiesSeen: number
+  entitiesCreated: number
+  entitiesUpdated: number
+  entitiesUnchanged: number
+  entitiesSkippedByPrecedence: number
+  aliasesAdded: number
+  conflicts: number
+  failures: number
+  errorSummary: string | null
+}
+
+export function serializeAiCatalogSyncRun(
+  row: AiCatalogSyncRunRow
+): AiCatalogSyncRun {
+  return aiCatalogSyncRunSchema.parse({
+    id: row.id,
+    sourceKey: row.sourceKey,
+    startedAt: fromDbUnixSeconds(row.startedAt),
+    completedAt:
+      row.completedAt == null ? null : fromDbUnixSeconds(row.completedAt),
+    status: row.status,
+    entitiesSeen: row.entitiesSeen,
+    entitiesCreated: row.entitiesCreated,
+    entitiesUpdated: row.entitiesUpdated,
+    entitiesUnchanged: row.entitiesUnchanged,
+    entitiesSkippedByPrecedence: row.entitiesSkippedByPrecedence,
+    aliasesAdded: row.aliasesAdded,
+    conflicts: row.conflicts,
+    failures: row.failures,
+    errorSummary: row.errorSummary,
+    notModified: row.errorSummary === 'not-modified',
+  })
+}
+
+export type AiCatalogSourceWithRunsRow = {
+  key: string
+  name: string
+  type: string
+  enabled: boolean
+  priority: number
+  lastCheckedAt: DbTime | null
+  lastSyncAt: DbTime | null
+  lastSuccessfulSyncAt: DbTime | null
+  syncRuns?: AiCatalogSyncRunRow[]
+}
+
+export function serializeAiCatalogSourceStatus(
+  row: AiCatalogSourceWithRunsRow
+): AiCatalogSourceStatus {
+  const lastRun = row.syncRuns?.[0]
+    ? serializeAiCatalogSyncRun(row.syncRuns[0])
+    : null
+  return aiCatalogSourceStatusSchema.parse({
+    key: row.key,
+    name: row.name,
+    type: row.type,
+    enabled: row.enabled,
+    priority: row.priority,
+    lastCheckedAt:
+      row.lastCheckedAt == null ? null : fromDbUnixSeconds(row.lastCheckedAt),
+    lastSyncAt:
+      row.lastSyncAt == null ? null : fromDbUnixSeconds(row.lastSyncAt),
+    lastSuccessfulSyncAt:
+      row.lastSuccessfulSyncAt == null
+        ? null
+        : fromDbUnixSeconds(row.lastSuccessfulSyncAt),
+    lastRun,
+  })
+}
+
+export function serializeAiCatalogDeprecation(row: {
+  modelKey: string
+  modelName: string
+  lifecycle: string
+  deprecatedAt: DbTime | null
+  replacementModelKey: string | null
+  replacementModelName: string | null
+  executions30d: number
+  lastUsedAt: DbTime | null
+  inRoutingPolicy: boolean
+}): AiCatalogDeprecation {
+  return aiCatalogDeprecationSchema.parse({
+    modelKey: row.modelKey,
+    modelName: row.modelName,
+    lifecycle: row.lifecycle,
+    deprecatedAt:
+      row.deprecatedAt == null ? null : fromDbUnixSeconds(row.deprecatedAt),
+    replacementModelKey: row.replacementModelKey,
+    replacementModelName: row.replacementModelName,
+    executions30d: row.executions30d,
+    lastUsedAt:
+      row.lastUsedAt == null ? null : fromDbUnixSeconds(row.lastUsedAt),
+    inRoutingPolicy: row.inRoutingPolicy,
   })
 }

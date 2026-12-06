@@ -3,12 +3,12 @@
 import type { AgentSession } from '@876/projects/contracts'
 import { cn } from '@/lib/utils'
 import { toPresenceExecution } from '@/features/agents/presence/adapter'
-import { rowName } from '@/features/agents/presence/agent-row'
+import { rowName, shownHarness } from '@/features/agents/presence/agent-row'
 import {
   rowFaceLine,
   useRouteResetAt,
 } from '@/features/agents/presence/execution-list'
-import { UNKNOWN_HARNESS } from '@/features/agents/presence/identity'
+import { HarnessMark } from '@/features/agents/presence/harness-mark'
 import { identityLine } from '@/features/agents/presence/row-face'
 import { rowStatus } from '@/features/agents/presence/row-status'
 import { StatusIcon } from '@/features/agents/presence/row-status-ui'
@@ -25,8 +25,8 @@ function flatten(
 }
 
 /**
- * One sub-agent, by the live view display standard: short name, model ·
- * harness · effort, and one status with a fixed reason and one time.
+ * One sub-agent, by the live view display standard: short name, harness mark +
+ * model · effort, and one status with a fixed reason and one time.
  */
 function CrewMember({
   execution,
@@ -39,7 +39,8 @@ function CrewMember({
 }) {
   const status = rowStatus(execution, now)
   const face = rowFaceLine(execution, status, now, useRouteResetAt(execution))
-  const identity = identityLine(execution, UNKNOWN_HARNESS)
+  const identity = identityLine(execution)
+  const harness = shownHarness(execution)
   return (
     <li
       data-testid="crew-member"
@@ -52,8 +53,16 @@ function CrewMember({
       >
         {rowName(execution)}
       </p>
-      {identity ? (
-        <p className="text-fg-muted text-xs break-words">{identity}</p>
+      {harness || identity ? (
+        <p
+          data-testid="crew-identity"
+          className="text-fg-muted flex min-w-0 flex-wrap items-center gap-1.5 text-xs break-words"
+        >
+          {harness ? (
+            <HarnessMark iconKey={execution.harnessIconKey} name={harness} />
+          ) : null}
+          {identity ? <span>{identity}</span> : null}
+        </p>
       ) : null}
       <p
         data-testid="crew-face"

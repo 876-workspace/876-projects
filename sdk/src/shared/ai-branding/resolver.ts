@@ -23,6 +23,13 @@ export function resolveBrandIcon(
   return manifest[iconKey] ?? null
 }
 
+export function isKnownDeliveryIcon(
+  iconKey: string,
+  manifest: AiBrandManifest = AI_BRAND_MANIFEST
+): boolean {
+  return resolveBrandIcon(iconKey, manifest) !== null
+}
+
 function assetResolution(meta: AiBrandAssetMeta): BrandResolution {
   return {
     kind: 'asset',

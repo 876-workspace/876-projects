@@ -190,7 +190,11 @@ describe('FleetPage', () => {
     renderFleet()
     const agents = screen.getAllByTestId('machine-agent')
     expect(agents).toHaveLength(2)
-    expect(agents[0]).toHaveTextContent('claude · claude-sonnet-5-5')
+    expect(agents[0]).toHaveTextContent('claude-sonnet-5-5')
+    expect(agents[0]).not.toHaveTextContent('claude ·')
+    expect(
+      within(agents[0]!).getByRole('img', { name: 'Claude Code' })
+    ).toHaveAttribute('title', 'Claude Code')
     expect(agents[0]).toHaveTextContent('Managed')
     const flag = within(agents[0]!).getByTestId('stop-candidate-badge')
     expect(flag).toHaveTextContent('Can be stopped')

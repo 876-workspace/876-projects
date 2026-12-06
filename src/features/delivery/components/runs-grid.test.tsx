@@ -101,7 +101,6 @@ const USAGE_SUMMARY: UsageSummary = {
   since: '2026-11-01',
   until: '2026-11-30',
   groupBy: 'run',
-  costLabel: 'estimate',
   groups: [
     {
       key: 'imprun_1',
@@ -110,9 +109,12 @@ const USAGE_SUMMARY: UsageSummary = {
       cacheWriteTokens: 0,
       outputTokens: 3000,
       reasoningTokens: 0,
-      estimatedCost: 1.25,
+      cost: 1.25,
+      costBasis: 'api-equivalent',
       currency: 'USD',
       unpricedObservations: 0,
+      cacheHitRate: 0.2,
+      cacheSavings: 0.01,
     },
     {
       key: 'imprun_2',
@@ -121,9 +123,12 @@ const USAGE_SUMMARY: UsageSummary = {
       cacheWriteTokens: 0,
       outputTokens: 1000,
       reasoningTokens: 0,
-      estimatedCost: 0.75,
+      cost: 0.75,
+      costBasis: 'api-equivalent',
       currency: 'USD',
       unpricedObservations: 0,
+      cacheHitRate: 0,
+      cacheSavings: 0,
     },
   ],
   limits: [],
@@ -244,9 +249,14 @@ describe('RunsGrid', () => {
     expect(within(table).getByText('2')).toBeInTheDocument()
     expect(within(table).getByText('Completed')).toBeInTheDocument()
     expect(within(table).getByText('In progress')).toBeInTheDocument()
+    const agentChips = table.querySelectorAll<HTMLElement>(
+      '[data-slot="agent-chip"]'
+    )
+    expect(agentChips.length).toBeGreaterThanOrEqual(2)
+    expect(agentChips[0]).not.toHaveTextContent('Codex')
     expect(
-      table.querySelectorAll('[data-slot="agent-chip"]').length
-    ).toBeGreaterThanOrEqual(2)
+      within(agentChips[0]!).getByRole('img', { name: 'Codex' })
+    ).toHaveAttribute('title', 'Codex')
     expect(
       table.querySelectorAll('[data-slot="owner-chip"]').length
     ).toBeGreaterThanOrEqual(2)

@@ -816,7 +816,7 @@ describe('reboot recovery', () => {
       maxRuntimeMs: null,
       after: [],
       minMemoryMb: 0,
-      profile: null,
+      route: null,
       harness: null,
       model: null,
       account: null,
@@ -1435,7 +1435,7 @@ describe('Engine stream tap', () => {
     expect(files).toEqual([])
   })
 
-  it('records models after a successful model turn under the profile HOME key without leaking to other agy HOME profiles', async () => {
+  it('records models after a successful model turn under the install HOME key without leaking to other agy HOME installs', async () => {
     const agyHome1 = join(home, 'agy-home-1')
     const agyHome2 = join(home, 'agy-home-2')
     await mkdir(agyHome1, { recursive: true })
@@ -1497,7 +1497,7 @@ describe('Engine stream tap', () => {
         },
       },
       {
-        profileEnv: { HOME: agyHome1 },
+        installEnv: { HOME: agyHome1 },
         harnessVersion: '1.5.9',
       }
     )
@@ -1526,7 +1526,7 @@ describe('Engine stream tap', () => {
       harness: 'agy',
       model: 'gemini-profile1-only-high',
       host,
-      profileEnv: { HOME: agyHome1 },
+      installEnv: { HOME: agyHome1 },
       harnessVersion: '1.5.9',
       listModels: probeHome1,
     })
@@ -1541,7 +1541,7 @@ describe('Engine stream tap', () => {
       harness: 'agy',
       model: 'gemini-profile1-only-high',
       host,
-      profileEnv: { HOME: agyHome2 },
+      installEnv: { HOME: agyHome2 },
       harnessVersion: '1.5.9',
       listModels: probeHome2,
     })
@@ -1867,7 +1867,7 @@ describe('PROJ-180: Execution ends only when its process and descendants exit', 
     }
   })
 
-  it('passes PROJECTS_DAEMON_DIR to managed workers whose profile overrides HOME', async () => {
+  it('passes PROJECTS_DAEMON_DIR to managed workers whose install overrides HOME', async () => {
     const { engine, outbox } = await createEngine()
     const profileHome = join(home, 'agy2-home')
     await mkdir(profileHome, { recursive: true })

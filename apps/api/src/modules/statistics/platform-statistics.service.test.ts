@@ -6,6 +6,9 @@ const mocks = vi.hoisted(() => ({
   countExecutionsRecorded: vi.fn(),
   countActiveOrganizations: vi.fn(),
   countActiveUsers: vi.fn(),
+  queryPlatformAiExecutions: vi.fn(),
+  queryPlatformAiOrganizationsByModel: vi.fn(),
+  queryPlatformAiApiEquivalentCost: vi.fn(),
 }))
 
 vi.mock('./platform-statistics.repository.js', () => mocks)
@@ -22,7 +25,14 @@ import {
 
 const scope = { type: 'platform' } as const
 
-async function query(metrics: { key: string; compare?: 'previous-period' }[]) {
+async function query(
+  metrics: {
+    key: string
+    compare?: 'previous-period'
+    breakdown?: string
+    limit?: number
+  }[]
+) {
   const result = await queryPlatformMetrics({ scope, metrics })
   if (result.error) throw new Error(result.error.code)
   return result.data.data
@@ -30,7 +40,32 @@ async function query(metrics: { key: string; compare?: 'previous-period' }[]) {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  for (const mock of Object.values(mocks)) mock.mockResolvedValue(4)
+  mocks.countIssuesCreated.mockResolvedValue(4)
+  mocks.countActiveProjects.mockResolvedValue(4)
+  mocks.countExecutionsRecorded.mockResolvedValue(4)
+  mocks.countActiveOrganizations.mockResolvedValue(4)
+  mocks.countActiveUsers.mockResolvedValue(4)
+  mocks.queryPlatformAiExecutions.mockResolvedValue([
+    {
+      currency: null,
+      value: '14',
+      breakdown: [{ key: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', value: '14' }],
+    },
+  ])
+  mocks.queryPlatformAiOrganizationsByModel.mockResolvedValue([
+    {
+      currency: null,
+      value: '5',
+      breakdown: [{ key: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', value: '5' }],
+    },
+  ])
+  mocks.queryPlatformAiApiEquivalentCost.mockResolvedValue([
+    {
+      currency: 'USD',
+      value: '1850',
+      breakdown: [{ key: 'anthropic', label: 'Anthropic', value: '1850' }],
+    },
+  ])
 })
 
 describe('queryPlatformMetrics', () => {
@@ -117,9 +152,69 @@ describe('platform metrics', () => {
     expect(Object.keys(platformCounters).sort()).toEqual([...keys].sort())
   })
 
-  it('lists counts only, with no dimension to break down by', () => {
+  it('answers platform AI breakdowns with catalog labels and no tenant identifiers', async () => {
+    const [execs, byModel, cost] = await query([
+      { key: 'ai-executions-platform', breakdown: 'model' },
+      { key: 'ai-organizations-by-model', breakdown: 'model' },
+      { key: 'ai-api-equivalent-cost-platform', breakdown: 'model-developer' },
+    ])
+
+    expect(execs).toMatchObject({
+      status: 'ok',
+      unit: 'count',
+      groups: [
+        {
+          currency: null,
+          value: '14',
+          breakdown: [
+            {
+              key: 'claude-sonnet-5-5',
+              label: 'Claude Sonnet 5.5',
+              value: '14',
+            },
+          ],
+        },
+      ],
+    })
+    expect(byModel).toMatchObject({
+      status: 'ok',
+      unit: 'count',
+      groups: [
+        {
+          currency: null,
+          value: '5',
+          breakdown: [
+            {
+              key: 'claude-sonnet-5-5',
+              label: 'Claude Sonnet 5.5',
+              value: '5',
+            },
+          ],
+        },
+      ],
+    })
+    expect(mocks.queryPlatformAiOrganizationsByModel).toHaveBeenCalledWith(
+      expect.any(Object),
+      'model',
+      50
+    )
+    expect(cost).toMatchObject({
+      status: 'ok',
+      unit: 'money',
+      groups: [
+        {
+          currency: 'USD',
+          value: '1850',
+          breakdown: [{ key: 'anthropic', label: 'Anthropic', value: '1850' }],
+        },
+      ],
+    })
+    expect(JSON.stringify([execs, byModel, cost])).not.toMatch(/ten_|org_/)
+  })
+
+  it('lists aggregate counts and grouped money metrics only, never split by organization', () => {
     for (const definition of listPlatformDefinitions()) {
-      expect(definition.unit).toBe('count')
+      expect(['count', 'money']).toContain(definition.unit)
       expect(projectsMetricRegistry.get(definition.key)?.scopes).toContain(
         'platform'
       )

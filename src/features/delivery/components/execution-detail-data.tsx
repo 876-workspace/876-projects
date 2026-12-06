@@ -1,6 +1,8 @@
 import Link from 'next/link'
+import type { ReactNode } from 'react'
 import { nowUnixSeconds } from '@876/projects/shared/core/lib/timestamps'
 import type { ExecutionTimelineContract } from '@876/projects/contracts'
+import { ModelName } from '@/ai/catalog/model-name'
 import { Markdown } from '@/components/ui/components/markdown'
 import { ExecutionReviewSection } from '@/features/reviews/execution-review-section'
 import {
@@ -10,6 +12,7 @@ import {
 import { resolveExecutionAttribution } from '../lib/execution-attribution.js'
 import { runLabel } from '../lib/run-label'
 import { ExecutionAttribution } from './execution-attribution.js'
+import { ExecutionEffortDisplay } from './execution-effort-display.js'
 import { ExecutionRuntimeSnapshot } from './execution-runtime-snapshot.js'
 import { RunDevelopmentPanel } from './run-detail-panels.js'
 import { RunTimelineWorkspace } from './timeline/run-timeline-workspace.js'
@@ -219,13 +222,24 @@ export async function ExecutionDetailData({
   ) : step?.data ? (
     <span>Step: {step.data.title}</span>
   ) : (
-    <span>
-      {attribution.harness.name} · {attribution.model.name}
+    <span className="inline-flex flex-wrap items-center gap-1.5">
+      <span>{attribution.harness.name} ·</span>
+      <ModelName
+        modelKey={execution.canonicalModelKey ?? attribution.model.key}
+        rawModelIdentifier={execution.rawModelIdentifier}
+        name={attribution.model.name}
+        iconKey={attribution.model.iconKey}
+        effort={attribution.reasoningEffort}
+        size={14}
+      />
     </span>
   )
 
-  const facts: Array<{ label: string; value: string | number; mono?: boolean }> =
-    [
+  const facts: Array<{
+    label: string
+    value: ReactNode
+    mono?: boolean
+  }> = [
       { label: 'Role', value: capitalizeRole(execution.role) },
       { label: 'Status', value: execution.status },
       {
@@ -258,16 +272,23 @@ export async function ExecutionDetailData({
       },
       {
         label: 'Canonical model',
-        value: execution.canonicalModelKey ?? 'Not recorded',
-        mono: true,
+        value:
+          execution.canonicalModelKey || execution.modelKey ? (
+            <ModelName
+              modelKey={execution.canonicalModelKey ?? execution.modelKey}
+              rawModelIdentifier={execution.rawModelIdentifier}
+              name={attribution.model.name}
+              iconKey={attribution.model.iconKey}
+              showEffort={false}
+              size={14}
+            />
+          ) : (
+            'Not recorded'
+          ),
       },
       {
         label: 'Reasoning',
-        value:
-          execution.reasoningCanonical ??
-          execution.reasoningEffort ??
-          execution.rawReasoningEffort ??
-          'Not recorded',
+        value: <ExecutionEffortDisplay execution={execution} />,
       },
       { label: 'Started', value: formatTimestampUtc(execution.startedAt) },
       { label: 'Finished', value: formatTimestampUtc(execution.finishedAt) },
@@ -597,14 +618,15 @@ export async function ExecutionDetailData({
                     )
                     .map((child) => (
                       <li key={child.id}>
-                        <Link
-                          className={`${linkClass} block`}
-                          href={`/runs/executions/${child.id}`}
-                        >
-                          <ExecutionAttribution execution={child} />
-                        </Link>
-                        <p className="text-fg-muted text-caption mt-0.5">
-                          {child.status}
+                        <ExecutionAttribution execution={child} />
+                        <p className="text-fg-muted text-caption mt-0.5 flex items-center gap-2">
+                          <span>{child.status}</span>
+                          <Link
+                            className={linkClass}
+                            href={`/runs/executions/${child.id}`}
+                          >
+                            Open execution
+                          </Link>
                         </p>
                       </li>
                     ))}
@@ -649,7 +671,7 @@ export async function ExecutionDetailData({
             : null
         }
         costCurrency={headerUsage.currency}
-        isCostEstimate={headerUsage.isCostEstimate}
+        costBasis={headerUsage.costBasis}
       />
 
       {run.error ? (

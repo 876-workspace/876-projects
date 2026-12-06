@@ -8,7 +8,7 @@ export const AI_BRAND_CATEGORIES = [
 export type AiBrandCategory = (typeof AI_BRAND_CATEGORIES)[number]
 
 export type AiBrandAssetSource =
-  'official' | 'lobe-icons' | 'simple-icons' | 'manual'
+  'official' | 'models-dev' | 'lobe-icons' | 'simple-icons' | 'manual'
 
 export interface AiBrandAssetMeta {
   /** Catalogue key, e.g. `providers/anthropic`. */

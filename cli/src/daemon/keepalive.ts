@@ -8,11 +8,15 @@ import {
 } from '@876/projects/accounts'
 
 import type { HostEnvironment } from '../env.js'
-import { missingAccountConfig, resolveProfileAccount } from './accounts.js'
+import {
+  missingAccountConfig,
+  readInstallRoutes,
+  resolveRouteAccount,
+} from './accounts.js'
 import type { BucketMap } from './buckets.js'
 import { getCatalogModelsForHarness } from './preflight.js'
 import { readAgyOfferedModels } from './ping-models.js'
-import { readProfilesConfig, type LaunchProfileEntry } from './profiles.js'
+import type { InstallRoute } from './launch-target.js'
 import { parseHarnessEnd } from './quota-parsers.js'
 import { binaryOf, type RunCommand } from './usage-collector.js'
 import { isLiveReading, mergeRows, type LedgerRow } from './usage-ledger.js'
@@ -517,7 +521,7 @@ async function recordPingChanges(
 // Accounts
 
 export type KeepAliveAccount = {
-  /** Profile name used to read this account's usage. */
+  /** Install id used to read this account's usage. */
   name: string
   harness: string
   accountRef: string
@@ -525,36 +529,36 @@ export type KeepAliveAccount = {
   display: string
   status: 'active' | 'exhausted' | 'suspended' | 'disabled'
   env: Record<string, string>
-  profile: LaunchProfileEntry
+  route: InstallRoute
 }
 
-/** One entry per subscription this machine can reach, from launch profiles. */
+/** One entry per subscription this machine can reach, from installs. */
 export async function listKeepAliveAccounts(
   host: HostEnvironment
 ): Promise<KeepAliveAccount[]> {
   const found = new Map<string, KeepAliveAccount>()
-  const { profiles } = await readProfilesConfig(host)
-  for (const [name, profile] of Object.entries(profiles)) {
-    if (!PINGABLE_HARNESSES.has(profile.harness) || profile.runtime === 't3')
+  const routes = await readInstallRoutes(host.homeDir)
+  for (const [name, route] of Object.entries(routes)) {
+    if (!PINGABLE_HARNESSES.has(route.harness) || route.runtime === 't3')
       continue
-    if (await missingAccountConfig(host, profile)) continue
-    const env = profileEnvironment(profile, host.homeDir)
-    const resolved = await resolveProfileAccount(
+    if (await missingAccountConfig(host, route)) continue
+    const env = profileEnvironment(route, host.homeDir)
+    const resolved = await resolveRouteAccount(
       host,
-      { ...profile, env },
+      { ...route, env },
       { readOnly: true }
     )
-    const key = `${profile.harness}|${resolved.accountRef}`
+    const key = `${route.harness}|${resolved.accountRef}`
     if (found.has(key)) continue
     const plan = resolved.account?.planLabel
     found.set(key, {
       name,
-      harness: profile.harness,
+      harness: route.harness,
       accountRef: resolved.accountRef,
       display: [resolved.label, plan].filter(Boolean).join(' '),
       status: resolved.account?.status ?? 'active',
       env,
-      profile,
+      route,
     })
   }
   return [...found.values()]

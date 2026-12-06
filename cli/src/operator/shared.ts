@@ -10,6 +10,8 @@ export type OperatorContext = {
   homeDir: string
   out: OperatorOut
   api?: DelegationApi | null
+  env?: NodeJS.ProcessEnv
+  fetch?: typeof fetch
 }
 
 export type OptionSpec = Record<

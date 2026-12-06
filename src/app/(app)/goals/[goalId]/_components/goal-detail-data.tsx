@@ -6,6 +6,7 @@ import { goalMetricQuery } from '@/app/(app)/goals/[goalId]/_components/goal-ins
 import { ClientVisibleToggle } from '@/features/collaboration/components/client-visible-toggle'
 import { FollowData } from '@/features/collaboration/components/follow-data'
 import { PlansData } from '@/features/collaboration/components/plans-data'
+import { AiUsageSummary } from '@/features/delivery/components/ai-usage-summary'
 import { AttachmentsData } from '@/features/projects/components/attachments-data'
 import { GoalComments } from '@/features/projects/components/goal-comments'
 import { GoalCustomFieldsForm } from '@/features/projects/components/goal-custom-fields-form'
@@ -158,6 +159,11 @@ export async function GoalDetailData({
         }
         cloneHref={
           canCreate ? `/goals/${encodeURIComponent(goal.id)}/clone` : undefined
+        }
+        aiUsage={
+          <Suspense fallback={null}>
+            <AiUsageSummary orgId={orgId} scope={{ goalId: goal.id }} />
+          </Suspense>
         }
       />
 

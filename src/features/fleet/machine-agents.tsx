@@ -1,6 +1,8 @@
 import type { FleetAgent, Machine } from '@876/projects/contracts'
 import { formatRelativeTime } from '@/features/agents/polling/relative-time'
 import { StopCandidateBadge } from '@/features/agents/fleet/session-fleet-line'
+import { HarnessMark } from '@/features/agents/presence/harness-mark'
+import { resolvePresenceIdentity } from '@/features/agents/presence/identity'
 import { FleetBadge } from './fleet-badge'
 import {
   PROVENANCE_HINTS,
@@ -9,8 +11,23 @@ import {
 } from './provenance'
 import { T3ThreadLink, t3EnvironmentUrl } from './t3-thread-link'
 
-function agentName(agent: FleetAgent): string {
-  return [agent.harness, agent.model].filter(Boolean).join(' · ') || 'Agent'
+function MachineAgentIdentity({ agent }: { agent: FleetAgent }) {
+  const rawHarness = agent.harness?.trim() || null
+  const identity = rawHarness
+    ? resolvePresenceIdentity({ harness: rawHarness, model: agent.model })
+    : null
+  const label = agent.model?.trim() || (!rawHarness ? 'Agent' : null)
+  return (
+    <span className="text-fg flex min-w-0 flex-1 items-center gap-1.5 text-sm font-medium">
+      {identity ? (
+        <HarnessMark
+          iconKey={identity.harnessIconKey}
+          name={identity.harnessName}
+        />
+      ) : null}
+      {label ? <span className="min-w-0 truncate">{label}</span> : null}
+    </span>
+  )
 }
 
 /** The agents on one machine, each with who it is, where it stands and how we know. */
@@ -44,9 +61,7 @@ export function MachineAgents({
                 data-testid="machine-agent"
                 className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 py-2"
               >
-                <span className="text-fg min-w-0 flex-1 truncate text-sm font-medium">
-                  {agentName(agent)}
-                </span>
+                <MachineAgentIdentity agent={agent} />
                 <FleetBadge
                   tone={provenance === 'managed' ? 'info' : 'neutral'}
                   title={PROVENANCE_HINTS[provenance]}

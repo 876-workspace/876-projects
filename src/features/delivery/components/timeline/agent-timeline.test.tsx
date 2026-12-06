@@ -74,7 +74,6 @@ const orchestratorExec = executionSchema.parse({
   routeKey: null,
   modelProviderKey: 'anthropic',
   gatewayProviderKey: null,
-  rawProfile: null,
   modelKey: 'claude-opus-4-6',
   modelName: 'Claude Opus 4.6',
   rawModelIdentifier: 'claude-opus-4-6',
@@ -284,7 +283,6 @@ const usageSummary = usageSummarySchema.parse({
   since: '2026-12-01',
   until: '2026-12-01',
   groupBy: 'model',
-  costLabel: 'estimate',
   groups: [
     {
       key: 'claude-opus-4-6',
@@ -293,9 +291,12 @@ const usageSummary = usageSummarySchema.parse({
       cacheWriteTokens: 0,
       outputTokens: 9200,
       reasoningTokens: 0,
-      estimatedCost: 0.16,
+      cost: 0.16,
+      costBasis: 'api-equivalent',
       currency: 'USD',
       unpricedObservations: 0,
+      cacheHitRate: 22100 / 49000,
+      cacheSavings: 0.04,
     },
   ],
   limits: [],
@@ -649,6 +650,14 @@ describe('RunTimelineWorkspace', () => {
       '[data-slot="agent-timeline-phone"]'
     ) as HTMLElement
     expect(phoneTimeline).toBeTruthy()
+    const orchLane = container.querySelector(
+      '[data-lane-id="exec_orch"]'
+    ) as HTMLElement
+    expect(orchLane).toBeTruthy()
+    expect(orchLane).not.toHaveTextContent('Claude Code ·')
+    expect(
+      within(orchLane).getByRole('img', { name: 'Claude Code' })
+    ).toHaveAttribute('title', 'Claude Code')
     const phoneOrchBar = within(phoneTimeline).getByRole('button', {
       name: /Inspect deployment diff/i,
     })

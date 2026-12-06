@@ -477,8 +477,7 @@ export function formatSuggestedMachines(
 }
 
 export function formatDryRunPreview(input: {
-  profile: string | null
-  route: string
+  route?: string | null
   machineLabel: string
   machineId: string | null
   local: boolean
@@ -495,7 +494,7 @@ export function formatDryRunPreview(input: {
         : `queued (${formatAdmissionHold(input.admission)})`
   const lines = [
     'Dry run (no Brief, Execution, or worker created):',
-    `  profile: ${input.profile ?? 'auto'}${input.route ? ` (${input.route})` : ''}`,
+    `  route: ${input.route || 'auto'}`,
     `  machine: ${machineDesc}`,
     `  cwd: ${input.cwd}`,
     `  admission: ${verdict}`,

@@ -101,7 +101,7 @@ export function createKeepAliveDeps(input: {
     readLedger: () => usage.ledger.read(),
     readAccount: async (account) => {
       await collectUsageSnapshot(usage, {
-        profiles: { [account.name]: account.profile },
+        routes: { [account.name]: account.route },
         record: true,
         runtimeDir: stateDir,
       })

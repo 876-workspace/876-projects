@@ -1160,6 +1160,17 @@ export async function reconcilePlans(req: Request, res: Response) {
   )
 }
 
+export async function getExecutionUsage(req: Request, res: Response) {
+  const params = executionParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await usageService.getExecutionUsage(
+      params.organizationId,
+      params.executionId
+    )
+  )
+}
+
 export async function recordUsage(req: Request, res: Response) {
   const params = executionParamsSchema.parse(req.params)
   return sendProjectsResult(

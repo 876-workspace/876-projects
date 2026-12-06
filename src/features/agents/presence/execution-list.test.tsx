@@ -463,8 +463,12 @@ describe('display standard (PROJ-214)', () => {
     expect(screen.getByTestId('worker-title')).toHaveTextContent(
       /^Session lifetime follows policy$/
     )
-    expect(screen.getByTestId('worker-meta')).toHaveTextContent(
-      /^GPT 6.2 Sol · Codex · Low$/
+    const meta = screen.getByTestId('worker-meta')
+    expect(meta).toHaveTextContent(/^GPT 6\.2 Sol · Low$/)
+    expect(meta).not.toHaveTextContent('Codex')
+    expect(meta.querySelector('[data-testid="harness-mark"]')).toHaveAttribute(
+      'aria-label',
+      'Codex'
     )
     expect(screen.getByTestId('row-face')).toHaveTextContent(
       /^Stopped: out of quota \(resets 9:15 PM\) · ended 21m ago$/

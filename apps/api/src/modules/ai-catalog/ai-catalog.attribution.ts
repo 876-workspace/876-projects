@@ -4,7 +4,10 @@ import {
   effectiveRuntimeSelection,
   type RuntimeSelectionInput,
 } from '@876/projects/ai-execution-runtime'
-import { cleanRawModelIdentifier, resolveAiIdentity } from '@876/projects/shared/ai-branding/index'
+import {
+  cleanRawModelIdentifier,
+  resolveAiIdentity,
+} from '@876/projects/shared/ai-branding/index'
 import type { ExecutionConfiguration } from '@876/projects/ai-runtime'
 import type {
   AiHarness,
@@ -12,7 +15,6 @@ import type {
   ExecutionAttributionResolution,
 } from '@876/projects/contracts'
 import { getLogger } from '../../platform/logger.js'
-import { findDeliveryRoute } from '@876/projects/delivery-catalog'
 import * as repository from './ai-catalog.repository.js'
 import {
   resolveCatalogModel,
@@ -26,7 +28,6 @@ export type ExecutionRuntimeInput = {
   harnessVersion?: string | null
   controllerHarnessKey?: string | null
   routeKey?: string | null
-  rawProfile?: string | null
   modelKey?: string | null
   rawModelIdentifier?: string | null
   reasoningEffort?: string | null
@@ -44,7 +45,6 @@ export type ExecutionRuntimeAttribution = {
   harnessVersion: string | null
   controllerHarnessKey: string | null
   routeKey: string | null
-  rawProfile: string | null
   modelKey: string | null
   rawModelIdentifier: string | null
   reasoningEffort: string | null
@@ -70,7 +70,6 @@ export async function attributeExecutionRuntime(
     harnessVersion,
     controllerHarnessKey,
     routeKey,
-    rawProfile,
     modelKey,
     rawModelIdentifier,
     reasoningEffort,
@@ -82,10 +81,9 @@ export async function attributeExecutionRuntime(
   let modelFamily: string | null = null
   let modelDeveloperOrgKey: string | null = null
   let harnessOrgKey: string | null = null
+  let impliedEffort: string | null = null
   let modelProviderKey = input.modelProviderKey ?? null
-  let gatewayProviderKey = routeKey
-    ? (findDeliveryRoute(routeKey)?.gatewayProviderKey ?? null)
-    : null
+  let gatewayProviderKey: string | null = null
   try {
     const resolved = await resolveCatalogModel({
       tenantId,
@@ -100,6 +98,7 @@ export async function attributeExecutionRuntime(
     modelFamily = resolved.modelFamily
     modelDeveloperOrgKey = resolved.modelDeveloperOrgKey
     modelProviderKey = resolved.nativeModelProviderKey ?? modelProviderKey
+    impliedEffort = resolved.impliedEffort ?? null
     harnessOrgKey = await resolveHarnessOrg(harnessKey)
     if (routeKey) {
       const route = await repository.findRoute(routeKey)
@@ -109,22 +108,44 @@ export async function attributeExecutionRuntime(
     log.warn({ err: error }, 'ai_catalog_attribution_failed')
   }
 
+  const hasReportedEffort =
+    Boolean(reasoningEffort?.trim()) || Boolean(rawReasoningEffort?.trim())
+  const effectiveReasoningEffort =
+    !hasReportedEffort && impliedEffort ? impliedEffort : reasoningEffort
+
   const reasoningCanonical = resolveExecutionReasoningCanonical({
-    reasoningEffort,
+    reasoningEffort: effectiveReasoningEffort,
     rawReasoningEffort,
   })
+
+  const hasReasoningOption = options.some(
+    (option) => option.key === 'reasoning.effort'
+  )
+  const effectiveOptions =
+    !hasReportedEffort && impliedEffort && !hasReasoningOption
+      ? [
+          ...options,
+          {
+            key: 'reasoning.effort',
+            value: impliedEffort,
+            requestedValue: impliedEffort,
+            effectiveValue: impliedEffort,
+            source: 'model-identifier' as const,
+            reportedBy: 'projects' as const,
+          },
+        ]
+      : options
 
   const runtimeConfiguration = buildExecutionConfiguration({
     harnessKey,
     harnessVersion,
     controllerHarnessKey,
     routeKey,
-    rawProfile,
     modelKey,
     rawModelIdentifier,
-    reasoningEffort,
+    reasoningEffort: effectiveReasoningEffort,
     rawReasoningEffort,
-    options,
+    options: effectiveOptions,
   })
 
   return {
@@ -134,10 +155,9 @@ export async function attributeExecutionRuntime(
     harnessVersion,
     controllerHarnessKey,
     routeKey,
-    rawProfile,
     modelKey,
     rawModelIdentifier,
-    reasoningEffort,
+    reasoningEffort: effectiveReasoningEffort,
     rawReasoningEffort,
     reasoningCanonical,
     canonicalModelKey,

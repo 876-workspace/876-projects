@@ -18,10 +18,18 @@ export const agentRoutingPolicySchema = z.strictObject({
   modelsByHarness: z
     .record(z.string().min(1).max(100), z.string().min(1).max(200))
     .default({}),
-  profilesByRole: z
+  routesByRole: z
     .record(
       z.string().min(1).max(100),
-      z.array(z.string().min(1).max(100)).max(20)
+      z
+        .array(
+          z.strictObject({
+            model: z.string().min(1).max(200),
+            effort: z.string().min(1).max(40).optional(),
+            harness: z.string().min(1).max(100).optional(),
+          })
+        )
+        .max(20)
     )
     .default({}),
 })

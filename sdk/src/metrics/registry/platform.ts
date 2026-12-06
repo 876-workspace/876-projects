@@ -1,4 +1,5 @@
 import { defineMetric, type MetricDefinition } from '../definition.js'
+import { AI_EXECUTION_DIMENSIONS } from './ai.js'
 
 const platform: Omit<
   MetricDefinition,
@@ -47,4 +48,42 @@ export const executionsRecorded = defineMetric({
   dateField: 'created-at',
   inclusion:
     'Executions whose creation time falls in the period, whatever their status now, across all organizations. Platform scope only.',
+})
+
+export const aiExecutionsPlatform = defineMetric({
+  ...platform,
+  key: 'ai-executions-platform',
+  name: 'Platform AI executions',
+  description:
+    'How many agent sessions ran across all organizations in the period, by catalog dimension.',
+  dateField: 'created-at',
+  dimensions: [...AI_EXECUTION_DIMENSIONS],
+  inclusion:
+    'Executions whose creation time falls in the period, aggregated across all organizations by catalog dimension. Platform scope only; never names an organization.',
+})
+
+export const aiOrganizationsByModel = defineMetric({
+  ...platform,
+  key: 'ai-organizations-by-model',
+  name: 'Organizations using each model',
+  description:
+    'How many distinct organizations ran each catalog model in the period, top 50 models.',
+  dateField: 'created-at',
+  dimensions: [{ key: 'model', label: 'Model' }],
+  inclusion:
+    'Distinct organizations with at least one Execution per model in the period, limited to the top 50 models. Platform scope only; never names an organization.',
+})
+
+export const aiApiEquivalentCostPlatform = defineMetric({
+  ...platform,
+  key: 'ai-api-equivalent-cost-platform',
+  name: 'Platform AI API-equivalent cost',
+  description:
+    'Sum of reported and API-equivalent calculated cost across all organizations in the period.',
+  unit: 'money',
+  currencyMode: 'grouped',
+  dateField: 'created-at',
+  dimensions: [{ key: 'model-developer', label: 'Developer' }],
+  inclusion:
+    'Sum of reported and API-equivalent calculated cost across all organizations in the period, grouped by currency and model developer. Platform scope only; never names an organization.',
 })

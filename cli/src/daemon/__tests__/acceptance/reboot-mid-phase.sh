@@ -7,17 +7,18 @@
 #   reboot-mid-phase.sh post   after the daemon is back, read what 876 says about it
 #
 # `pre` starts one real harness through `eight76 run`. Choose the cheapest
-# profile: ACCEPTANCE_PROFILE=<name> (see eight76 profiles list).
+# route: ACCEPTANCE_HARNESS=<harness> ACCEPTANCE_MODEL=<model> (see eight76 accounts list).
 . "$(dirname "$0")/lib.sh"
 need eight76
 STATE=${ACCEPTANCE_STATE:-"$HOME/.876-acceptance-reboot"}
 
 case "${1:-}" in
   pre)
-    : "${ACCEPTANCE_PROFILE:?set ACCEPTANCE_PROFILE to a launch profile name}"
+    : "${ACCEPTANCE_HARNESS:?set ACCEPTANCE_HARNESS to a harness name}"
+    : "${ACCEPTANCE_MODEL:?set ACCEPTANCE_MODEL to a model name}"
     capture daemon-before eight76 daemon status
     # The worker waits; it never finishes before the reboot.
-    eight76 run "$ACCEPTANCE_PROFILE" --name acceptance-reboot --max-runtime 3600000 --json -- \
+    eight76 run --harness "$ACCEPTANCE_HARNESS" --model "$ACCEPTANCE_MODEL" --name acceptance-reboot --max-runtime 3600000 --json -- \
       "Run the shell command 'sleep 1500' and wait for it. Do nothing else." >"$ACCEPTANCE_OUT/run.json" 2>&1 &
     sleep 20
     capture children-before eight76 children --json

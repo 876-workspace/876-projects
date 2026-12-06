@@ -19,12 +19,11 @@ else
 fi
 
 capture accounts eight76 accounts list || failed accounts "accounts list failed"
-capture profiles eight76 profiles list || failed profiles "profiles list failed"
 for account in ${ACCEPTANCE_ACCOUNTS:-account-2 agy2 agy3}; do
-  if grep -q "$account" "$ACCEPTANCE_OUT/accounts.out" "$ACCEPTANCE_OUT/profiles.out"; then
+  if grep -q "$account" "$ACCEPTANCE_OUT/accounts.out"; then
     passed "account-$account" "known to this machine"
   else
-    failed "account-$account" "not in eight76 accounts list or profiles list"
+    failed "account-$account" "not in eight76 accounts list"
   fi
 done
 

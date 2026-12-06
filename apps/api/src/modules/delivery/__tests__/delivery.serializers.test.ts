@@ -30,7 +30,6 @@ function baseExecutionRow(overrides: Partial<ExecutionRow> = {}): ExecutionRow {
     harnessKey: 'claude-code',
     harnessVersion: '1.0.0',
     routeKey: 'anthropic-max',
-    rawProfile: null,
     modelKey: 'claude-sonnet-4-6',
     rawModelIdentifier: 'claude-sonnet-4-6',
     reasoningEffort: 'medium',
@@ -72,7 +71,6 @@ const VALID_RUNTIME_CONFIG = {
   },
   route: {
     routeKey: 'anthropic-max',
-    rawProfile: null,
   },
   options: [],
 }
@@ -96,7 +94,9 @@ describe('delivery execution serializers (PROJ-258 and status mapping)', () => {
     const serialized = serializeExecution(
       baseExecutionRow({
         runtimeConfiguration: {
-          changedPaths: ['apps/api/src/modules/delivery/delivery.serializers.ts'],
+          changedPaths: [
+            'apps/api/src/modules/delivery/delivery.serializers.ts',
+          ],
         },
       })
     )

@@ -12,7 +12,7 @@ import {
 } from './usage-ledger.js'
 import { runUsageStep, type UsageStepDeps } from './usage-preflight.js'
 import { readAgyUsage } from './usage-readers.js'
-import type { LaunchProfileEntry } from './profiles.js'
+import type { InstallRoute } from './launch-target.js'
 
 const at = (iso: string) => Math.floor(Date.parse(iso) / 1000)
 const NOW = at('2026-11-24T12:00:00Z')
@@ -48,15 +48,15 @@ const twoBucketReading = (geminiRemaining: number) =>
 
 const gemini = (model = 'gemini-4-neon-xhigh') => ({
   name: 'agy1-neon',
-  profile: { harness: 'agy', account: 'agy1', model } as LaunchProfileEntry,
+  route: { harness: 'agy', account: 'agy1', model } as InstallRoute,
 })
 const claude = () => ({
   name: 'agy1-claude',
-  profile: {
+  route: {
     harness: 'agy',
     account: 'agy1',
     model: 'claude-sonnet-5-5-low',
-  } as LaunchProfileEntry,
+  } as InstallRoute,
 })
 
 /** The guess a failed launch left: the window named from a reset time, not reported. */

@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { deliveryClient } from '@/lib/client/delivery'
-import { AI_MODEL_KEY_MAX } from '@876/projects/ai-runtime'
+import { ModelPicker } from '@/ai/catalog/model-picker'
 import { Callout } from '@/design-system/data/callout'
 
 export function CatalogObservationReview({
@@ -32,32 +32,37 @@ export function CatalogObservationReview({
   }
   return (
     <div className="mt-2 flex flex-col gap-2">
-      <div className="flex flex-wrap gap-2">
-        <label>
-          Canonical model key{' '}
-          <input
-            value={modelKey}
-            onChange={(event) => setModelKey(event.target.value)}
-            maxLength={AI_MODEL_KEY_MAX}
-            className="border-line rounded border p-1"
+      <div className="flex flex-wrap items-end gap-2">
+        <div className="flex min-w-56 flex-col gap-1">
+          <span className="text-fg-muted text-xs">Canonical model</span>
+          <ModelPicker
+            value={modelKey ? { modelKey } : null}
+            onChange={(next) => setModelKey(next?.modelKey ?? '')}
+            placeholder="Choose canonical model"
+            disabled={pending}
           />
-        </label>
-        <label>
-          Resolution note{' '}
+        </div>
+        <label className="flex flex-col gap-1">
+          <span className="text-fg-muted text-xs">Resolution note</span>
           <input
             value={note}
             onChange={(event) => setNote(event.target.value)}
             maxLength={2000}
-            className="border-line rounded border p-1"
+            className="border-line h-control rounded-control border px-2"
           />
         </label>
         <button
+          type="button"
           disabled={pending || !modelKey.trim()}
           onClick={() => void submit('resolve')}
         >
           Resolve
         </button>
-        <button disabled={pending} onClick={() => void submit('reject')}>
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() => void submit('reject')}
+        >
           Reject
         </button>
       </div>

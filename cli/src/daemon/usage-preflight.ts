@@ -4,15 +4,16 @@ import type { AgentRouteHealth } from '@876/projects/route-health'
 import { usageReadingAge } from '@876/projects/usage-ledger'
 
 import type { HostEnvironment } from '../env.js'
-import { resolveProfileAccount } from './accounts.js'
+import { resolveRouteAccount } from './accounts.js'
 import { createBucketMap, readBucketOverrides, type BucketMap } from './buckets.js'
-import { isRouteSuspended, type LaunchProfileEntry } from './profiles.js'
+import type { InstallRoute } from './launch-target.js'
+import { isRouteSuspended } from './route-suspension.js'
 import { bucketStatus, normalizeLedgerRow, UsageLedger } from './usage-ledger.js'
 import { readMachineCredential } from './machine-monitor.js'
 import { readHarnessUsage, spawnRunner, type RunCommand } from './usage-collector.js'
 import type { T3UsageWindowSource } from './usage-readers.js'
 
-/** Built-in login status command for a harness when a profile sets no `authCheck`. */
+/** Built-in login status command for a harness when a route sets no `authCheck`. */
 export function getHarnessAuthCheckCommand(harness: string): string[] | null {
   const bin = (HARNESS_LAUNCH_PROFILES as Record<string, { binaries: string[] }>)[harness]
     ?.binaries[0] ?? harness
@@ -28,12 +29,12 @@ export function getHarnessAuthCheckCommand(harness: string): string[] | null {
 
 export type UsageCandidate = {
   name: string
-  profile: LaunchProfileEntry
+  route: InstallRoute
   accountRef?: string
 }
 
-export const usageAccountLabel = (profile: LaunchProfileEntry): string =>
-  profile.account ?? profile.harness
+export const usageAccountLabel = (route: InstallRoute): string =>
+  route.account ?? route.harness
 
 export type UsageReaderDeps = {
   host: HostEnvironment
@@ -75,22 +76,22 @@ export async function runUsageStep(
     .filter((route) => route.reason === 'quota')
     .sort((a, b) => b.observedAt - a.observedAt)
   const ranked = await Promise.all(input.candidates.map(async (candidate) => {
-    const { profile } = candidate
-    const accountRef = candidate.accountRef ?? (await resolveProfileAccount(deps.host, profile)).accountRef
-    const bucket = buckets.bucketOf(profile.harness, profile.model)
-    const status = bucketStatus(rows, { harnessKey: profile.harness, accountRef, bucket, model: profile.model }, deps.now)
-    const route = isRouteSuspended(profile.harness, accountRef, profile.model, quotaRoutes, deps.now, buckets).record
-    const routeExhausted = route &&
-      (status.observedAt === null || route.observedAt >= status.observedAt)
+    const { route } = candidate
+    const accountRef = candidate.accountRef ?? (await resolveRouteAccount(deps.host, route)).accountRef
+    const bucket = buckets.bucketOf(route.harness, route.model)
+    const status = bucketStatus(rows, { harnessKey: route.harness, accountRef, bucket, model: route.model }, deps.now)
+    const suspendedRecord = isRouteSuspended(route.harness, accountRef, route.model, quotaRoutes, deps.now, buckets).record
+    const routeExhausted = suspendedRecord &&
+      (status.observedAt === null || suspendedRecord.observedAt >= status.observedAt)
     const exhaustedAt = routeExhausted
-      ? route.observedAt
+      ? suspendedRecord.observedAt
       : status.state === 'exhausted' ? status.observedAt : null
     return { candidate: { ...candidate, accountRef }, bucket, exhaustedAt,
       rank: exhaustedAt !== null ? 2 : status.state === 'available' ? 0 : 1 }
   }))
   const ordered = [...ranked].sort((a, b) => a.rank - b.rank)
   const { candidate: chosen, bucket, exhaustedAt } = ordered[0]!
-  const account = (await resolveProfileAccount(deps.host, chosen.profile)).label ?? usageAccountLabel(chosen.profile)
+  const account = (await resolveRouteAccount(deps.host, chosen.route)).label ?? usageAccountLabel(chosen.route)
   const date = exhaustedAt === null ? null : new Date(exhaustedAt * 1000).toISOString()
   const stale = exhaustedAt !== null && usageReadingAge(exhaustedAt, deps.now).stale
   return {

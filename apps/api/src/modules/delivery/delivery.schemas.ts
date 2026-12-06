@@ -852,7 +852,13 @@ export const createDependencyBodySchema = z.strictObject({
 export const createDecisionBodySchema = z.strictObject({
   title: requiredText(300),
   kind: z
-    .enum(['decision', 'deviation', 'constraint', 'assumption', 'open-question'])
+    .enum([
+      'decision',
+      'deviation',
+      'constraint',
+      'assumption',
+      'open-question',
+    ])
     .default('decision'),
   bodyMarkdown: z.string().trim().min(1).max(50000),
   category: decisionCategorySchema.nullable().optional(),
@@ -980,7 +986,6 @@ export const createExecutionBodySchema = z.strictObject({
     .max(AI_ROUTE_KEY_MAX)
     .nullable()
     .optional(),
-  rawProfile: z.string().trim().min(1).max(100).nullable().optional(),
   modelKey: z
     .string()
     .trim()
@@ -1022,7 +1027,6 @@ export const updateExecutionBodySchema = z
       .max(AI_ROUTE_KEY_MAX)
       .nullable()
       .optional(),
-    rawProfile: z.string().trim().min(1).max(100).nullable().optional(),
     rawModelIdentifier: z
       .string()
       .min(1)
@@ -1207,7 +1211,6 @@ export const joinBriefAttemptBodySchema = z.strictObject({
 })
 
 export const delegationTargetBodySchema = z.strictObject({
-  profile: requiredText(100).optional(),
   harness: requiredText(100).optional(),
   account: requiredText(200).optional(),
   model: requiredText(200).optional(),

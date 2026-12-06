@@ -1,5 +1,7 @@
-import type { Prisma } from '../../db/generated/prisma/client.js'
+import { Prisma } from '../../db/generated/prisma/client.js'
 import { resolveHarnessKey } from '@876/projects/shared/ai-branding/index'
+import { generateId } from '../../platform/ids.js'
+import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import { mergeCatalogEntity } from './ai-catalog.merge.js'
 import {
   db,
@@ -7,6 +9,7 @@ import {
 } from './ai-catalog.transaction-repository.js'
 export { withCatalogTransaction } from './ai-catalog.transaction-repository.js'
 export * from './ai-catalog.observation-repository.js'
+export * from './ai-catalog.search-repository.js'
 import type {
   AiHarnessRouteRow,
   AiHarnessRow,
@@ -60,30 +63,53 @@ export async function getCatalogUsage(
             ? { OR: [{ modelProviderKey: key }, { gatewayProviderKey: key }] }
             : { routeKey: key }
   const where = { tenantId, ...identity, createdAt: { gte: from, lt: to } }
-  const [executions, versions, routes, controllers] = await Promise.all([
-    db().execution.count({ where }),
-    db().execution.groupBy({
-      by: ['harnessVersion'],
-      where,
-      _count: true,
-      orderBy: { _count: { harnessVersion: 'desc' } },
-      take: 20,
-    }),
-    db().execution.groupBy({
-      by: ['routeKey'],
-      where,
-      _count: true,
-      orderBy: { _count: { routeKey: 'desc' } },
-      take: 20,
-    }),
-    db().execution.groupBy({
-      by: ['controllerHarnessKey'],
-      where,
-      _count: true,
-      orderBy: { _count: { controllerHarnessKey: 'desc' } },
-      take: 20,
-    }),
-  ])
+  const [executions, versions, routes, controllers, efforts, recentExecutions] =
+    await Promise.all([
+      db().execution.count({ where }),
+      db().execution.groupBy({
+        by: ['harnessVersion'],
+        where,
+        _count: true,
+        orderBy: { _count: { harnessVersion: 'desc' } },
+        take: 20,
+      }),
+      db().execution.groupBy({
+        by: ['routeKey'],
+        where,
+        _count: true,
+        orderBy: { _count: { routeKey: 'desc' } },
+        take: 20,
+      }),
+      db().execution.groupBy({
+        by: ['controllerHarnessKey'],
+        where,
+        _count: true,
+        orderBy: { _count: { controllerHarnessKey: 'desc' } },
+        take: 20,
+      }),
+      db().execution.groupBy({
+        by: ['reasoningCanonical'],
+        where,
+        _count: true,
+        orderBy: { _count: { reasoningCanonical: 'desc' } },
+        take: 20,
+      }),
+      db().execution.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: 10,
+        select: {
+          id: true,
+          runId: true,
+          status: true,
+          harnessKey: true,
+          reasoningCanonical: true,
+          reasoningEffort: true,
+          rawReasoningEffort: true,
+          createdAt: true,
+        },
+      }),
+    ])
   return {
     executions,
     harnessVersions: versions.map((row) => ({
@@ -98,6 +124,22 @@ export async function getCatalogUsage(
       harnessKey: row.controllerHarnessKey,
       executions: row._count,
     })),
+    efforts: efforts.map((row) => ({
+      effort: row.reasoningCanonical,
+      executions: row._count,
+    })),
+    recentExecutions: recentExecutions.map((row) => ({
+      id: row.id,
+      runId: row.runId,
+      status: row.status,
+      harnessKey: row.harnessKey,
+      reasoningEffort:
+        row.reasoningCanonical ??
+        row.reasoningEffort ??
+        row.rawReasoningEffort ??
+        null,
+      createdAt: Number(row.createdAt),
+    })),
   }
 }
 
@@ -110,6 +152,7 @@ export async function listHarnesses(): Promise<AiHarnessRow[]> {
 
 export async function listModels(): Promise<AiModelRow[]> {
   const rows = await db().aiModel.findMany({
+    include: { familyRecord: { select: { name: true } } },
     orderBy: [{ key: 'asc' }, { id: 'asc' }],
   })
   return rows as AiModelRow[]
@@ -141,7 +184,13 @@ export async function findHarness(key: string) {
 }
 
 export async function findModel(key: string): Promise<AiModelRow | null> {
-  const row = await db().aiModel.findFirst({ where: { key } })
+  const row = await db().aiModel.findFirst({
+    where: { key },
+    include: {
+      familyRecord: { select: { name: true } },
+      developerOrg: { select: { name: true } },
+    },
+  })
   return row as AiModelRow | null
 }
 
@@ -217,21 +266,25 @@ export async function listProvidersFiltered(filters: CatalogListFilters = {}) {
 
 export async function listModelsFiltered(filters: CatalogListFilters = {}) {
   return db().aiModel.findMany({
+    include: { familyRecord: { select: { name: true } } },
     where: {
-      ...(filters.q
-        ? {
-            OR: [
-              { key: { contains: filters.q, mode: 'insensitive' as const } },
-              { name: { contains: filters.q, mode: 'insensitive' as const } },
-              { family: { contains: filters.q, mode: 'insensitive' as const } },
-            ],
-          }
-        : {}),
+      ...(filters.q ? { OR: containsQuery(filters.q) } : {}),
       ...(filters.providerKey ? { providerKey: filters.providerKey } : {}),
       ...(filters.organizationKey
         ? { developerOrgKey: filters.organizationKey }
         : {}),
-      ...(filters.family ? { family: filters.family } : {}),
+      ...(filters.family
+        ? {
+            AND: [
+              {
+                OR: [
+                  { familyKey: filters.family },
+                  { familyRecord: { parentKey: filters.family } },
+                ],
+              },
+            ],
+          }
+        : {}),
       ...(filters.lifecycle ? { lifecycle: filters.lifecycle } : {}),
       ...(filters.supportsReasoning !== undefined
         ? filters.supportsReasoning
@@ -520,6 +573,22 @@ export async function findModelRow(key: string) {
   return db().aiModel.findFirst({ where: { key } })
 }
 
+export async function upsertModelFamilyByKey(data: {
+  id: string
+  key: string
+  name: string
+  developerOrgKey: string | null
+  sourceKey: string | null
+  createdAt: bigint
+  updatedAt: bigint
+}) {
+  return db().aiModelFamily.upsert({
+    where: { key: data.key },
+    create: data,
+    update: {},
+  })
+}
+
 export async function upsertModelByKey(data: {
   id: string
   key: string
@@ -527,7 +596,11 @@ export async function upsertModelByKey(data: {
   providerKey: string
   iconKey: string | null
   aliases: string[]
-  family: string | null
+  familyKey: string | null
+  description?: string | null
+  knowledgeCutoff?: string | null
+  openWeights?: boolean | null
+  lastUpdatedAt?: bigint | null
   upstreamModelId: string | null
   developerOrgKey: string | null
   lifecycle: string
@@ -581,6 +654,7 @@ export async function upsertHarnessByKey(data: {
   openSource: boolean | null
   repositoryUrl: string | null
   discoveryAdapter: string | null
+  effortInModelId?: boolean
   verificationStatus: string
   sourceKey: string | null
   firstSeenAt: bigint | null
@@ -650,6 +724,7 @@ export async function upsertHarnessModelBinding(data: {
   displayName: string | null
   status: string
   optionDescriptors: unknown
+  impliedOptions?: Record<string, string>
   sourceKey: string | null
   lastVerifiedAt: bigint | null
   updatedAt: bigint
@@ -694,11 +769,15 @@ export async function upsertHarnessModelBinding(data: {
       ...data,
       routeIdentity,
       optionDescriptors: data.optionDescriptors ?? [],
+      impliedOptions: data.impliedOptions ?? {},
     },
     update: {
       displayName: data.displayName,
       status: data.status,
       optionDescriptors: data.optionDescriptors ?? [],
+      ...(data.impliedOptions !== undefined
+        ? { impliedOptions: data.impliedOptions }
+        : {}),
       sourceKey: data.sourceKey,
       lastVerifiedAt: data.lastVerifiedAt,
       updatedAt: data.updatedAt,
@@ -993,4 +1072,550 @@ export async function findProviderModelRecord(
   return db().aiProviderModel.findFirst({
     where: { providerKey, routeKey, rawModelIdentifier },
   })
+}
+
+// Bulk catalog sync helpers used by upstream source sync services (models.dev,
+// OpenRouter) to diff in memory and batch-insert newly created rows while
+// running individual updates only for changed rows.
+
+const CREATE_MANY_CHUNK_SIZE = 1000
+
+async function runChunked<T>(
+  rows: readonly T[],
+  fn: (chunk: T[]) => Promise<unknown>
+): Promise<void> {
+  for (let i = 0; i < rows.length; i += CREATE_MANY_CHUNK_SIZE) {
+    await fn(rows.slice(i, i + CREATE_MANY_CHUNK_SIZE))
+  }
+}
+
+export async function findAllCatalogSources() {
+  return db().aiCatalogSource.findMany()
+}
+
+export async function updateCatalogSourceSyncState(
+  key: string,
+  patch: {
+    etag?: string | null
+    contentHash?: string | null
+    lastCheckedAt?: bigint | null
+    lastSyncAt?: bigint | null
+    lastSuccessfulSyncAt?: bigint | null
+    metadata?: Prisma.InputJsonValue | null
+    updatedAt: bigint
+  }
+) {
+  const { metadata, ...rest } = patch
+  return db().aiCatalogSource.update({
+    where: { key },
+    data: {
+      ...rest,
+      ...(metadata !== undefined ? { metadata: metadata ?? undefined } : {}),
+    },
+  })
+}
+
+export async function findAllOrganizations() {
+  return db().aiOrganization.findMany()
+}
+
+export async function createOrganizationsMany(
+  rows: Prisma.AiOrganizationCreateManyInput[]
+) {
+  if (rows.length === 0) return
+  await runChunked(rows, (data) =>
+    db().aiOrganization.createMany({ data, skipDuplicates: true })
+  )
+}
+
+export async function findAllProviders() {
+  return db().aiProvider.findMany()
+}
+
+export async function createProvidersMany(
+  rows: Prisma.AiProviderCreateManyInput[]
+) {
+  if (rows.length === 0) return
+  await runChunked(rows, (data) =>
+    db().aiProvider.createMany({ data, skipDuplicates: true })
+  )
+}
+
+export async function findAllModelFamilies() {
+  return db().aiModelFamily.findMany()
+}
+
+const MAX_MODEL_FAMILY_ANCESTOR_DEPTH = 5
+
+/**
+ * Loads ancestor family keys for `familyKey` in a single query, walking
+ * `AiModelFamily.parentKey` at most 5 levels with cycle protection.
+ * Returns `null` when `familyKey` has no row in `AiModelFamily`.
+ */
+export async function findModelFamilyAncestors(
+  familyKey: string
+): Promise<string[] | null> {
+  const rows = await db().aiModelFamily.findMany({
+    select: { key: true, parentKey: true },
+  })
+  const parentByKey = new Map<string, string | null>()
+  for (const row of rows) {
+    parentByKey.set(row.key.trim().toLowerCase(), row.parentKey)
+  }
+  const start = familyKey.trim().toLowerCase()
+  if (!parentByKey.has(start)) return null
+  const ancestors: string[] = []
+  const seen = new Set<string>([start])
+  let current = parentByKey.get(start) ?? null
+  for (
+    let depth = 0;
+    depth < MAX_MODEL_FAMILY_ANCESTOR_DEPTH && current;
+    depth += 1
+  ) {
+    const normalized = current.trim().toLowerCase()
+    if (seen.has(normalized)) break
+    seen.add(normalized)
+    ancestors.push(normalized)
+    current = parentByKey.get(normalized) ?? null
+  }
+  return ancestors
+}
+
+export async function createModelFamiliesMany(
+  rows: Prisma.AiModelFamilyCreateManyInput[]
+) {
+  if (rows.length === 0) return
+  await runChunked(rows, (data) =>
+    db().aiModelFamily.createMany({ data, skipDuplicates: true })
+  )
+}
+
+export async function updateModelFamilyByKey(
+  key: string,
+  data: {
+    name: string
+    developerOrgKey: string | null
+    parentKey: string | null
+    sourceKey: string | null
+    updatedAt: bigint
+  }
+) {
+  return db().aiModelFamily.update({
+    where: { key },
+    data,
+  })
+}
+
+export async function findAllModels() {
+  return db().aiModel.findMany()
+}
+
+export async function createModelsMany(rows: Prisma.AiModelCreateManyInput[]) {
+  if (rows.length === 0) return
+  await runChunked(rows, (data) =>
+    db().aiModel.createMany({ data, skipDuplicates: true })
+  )
+}
+
+export async function findAllExternalRefsBySource(
+  entityType: string,
+  sourceKey: string
+) {
+  return db().aiCatalogExternalRef.findMany({
+    where: { entityType, sourceKey },
+  })
+}
+
+export async function createExternalRefsMany(
+  rows: Prisma.AiCatalogExternalRefCreateManyInput[]
+) {
+  if (rows.length === 0) return
+  await runChunked(rows, (data) =>
+    db().aiCatalogExternalRef.createMany({ data, skipDuplicates: true })
+  )
+}
+
+export async function updateExternalRefById(
+  id: string,
+  patch: {
+    externalUrl?: string | null
+    lastSeenAt: bigint
+  }
+) {
+  return db().aiCatalogExternalRef.update({
+    where: { id },
+    data: patch,
+  })
+}
+
+export async function touchExternalRefsLastSeen(
+  ids: string[],
+  lastSeenAt: bigint
+) {
+  if (ids.length === 0) return
+  await runChunked(ids, (chunk) =>
+    db().aiCatalogExternalRef.updateMany({
+      where: { id: { in: chunk } },
+      data: { lastSeenAt },
+    })
+  )
+}
+
+export async function findAllProviderModels() {
+  return db().aiProviderModel.findMany()
+}
+
+export async function createProviderModelsMany(
+  rows: Prisma.AiProviderModelCreateManyInput[]
+) {
+  if (rows.length === 0) return
+  await runChunked(rows, (data) =>
+    db().aiProviderModel.createMany({ data, skipDuplicates: true })
+  )
+}
+
+export async function updateProviderModelById(
+  id: string,
+  patch: {
+    status: string
+    optionDescriptors: Prisma.InputJsonValue
+    metadata: Prisma.InputJsonValue | null
+    sourceKey: string | null
+    lastSeenAt: bigint
+    updatedAt: bigint
+  }
+) {
+  return db().aiProviderModel.update({
+    where: { id },
+    data: {
+      status: patch.status,
+      optionDescriptors: patch.optionDescriptors,
+      metadata: patch.metadata ?? undefined,
+      sourceKey: patch.sourceKey,
+      lastSeenAt: patch.lastSeenAt,
+      updatedAt: patch.updatedAt,
+    },
+  })
+}
+
+export async function findAllModelOrganizationLinks(role: string) {
+  return db().aiModelOrganization.findMany({
+    where: { role },
+    select: { modelKey: true, organizationKey: true, isPrimary: true },
+  })
+}
+
+export async function createModelOrganizationLinksMany(
+  rows: Prisma.AiModelOrganizationCreateManyInput[]
+) {
+  if (rows.length === 0) return
+  await runChunked(rows, (data) =>
+    db().aiModelOrganization.createMany({ data, skipDuplicates: true })
+  )
+}
+
+export async function ensureDirectRoute(
+  providerKey: string,
+  options?: {
+    providerName?: string
+    now?: bigint
+    sourceKey?: string
+  }
+) {
+  const key = `direct:${providerKey}`
+  const existing = await db().aiRoute.findUnique({ where: { key } })
+  if (existing) return existing
+
+  const providerName =
+    options?.providerName ??
+    (
+      await db().aiProvider.findUnique({
+        where: { key: providerKey },
+        select: { name: true },
+      })
+    )?.name ??
+    providerKey
+  const ts = options?.now ?? (toDbUnixSeconds(nowUnixSeconds()) as bigint)
+
+  return db().aiRoute.upsert({
+    where: { key },
+    create: {
+      id: generateId('aiRoute'),
+      key,
+      name: `${providerName} API`,
+      kind: 'native',
+      gatewayProviderKey: providerKey,
+      status: 'active',
+      sourceKey: options?.sourceKey ?? 'models-dev',
+      createdAt: ts,
+      updatedAt: ts,
+    },
+    update: {},
+  })
+}
+
+export async function ensureGatewayRoute(
+  routeKey: string,
+  options: {
+    name: string
+    gatewayProviderKey: string
+    now?: bigint
+    sourceKey?: string
+  }
+) {
+  const existing = await db().aiRoute.findUnique({ where: { key: routeKey } })
+  if (existing) return existing
+  const ts = options.now ?? (toDbUnixSeconds(nowUnixSeconds()) as bigint)
+  return db().aiRoute.upsert({
+    where: { key: routeKey },
+    create: {
+      id: generateId('aiRoute'),
+      key: routeKey,
+      name: options.name,
+      kind: 'gateway',
+      gatewayProviderKey: options.gatewayProviderKey,
+      status: 'active',
+      sourceKey: options.sourceKey ?? null,
+      createdAt: ts,
+      updatedAt: ts,
+    },
+    update: {},
+  })
+}
+
+export async function findProviderModelsBySources(sourceKeys: string[]) {
+  return db().aiProviderModel.findMany({
+    where: { sourceKey: { in: sourceKeys } },
+  })
+}
+
+export async function findOpenModelRoutePricingBySources(sourceKeys: string[]) {
+  return db().aiModelRoutePricing.findMany({
+    where: {
+      effectiveTo: null,
+      sourceKey: { in: sourceKeys },
+    },
+  })
+}
+
+export async function findHistoricalModelRoutePricingTriples(
+  sourceKeys: string[]
+) {
+  return db().aiModelRoutePricing.findMany({
+    where: { sourceKey: { in: sourceKeys } },
+    select: {
+      modelKey: true,
+      routeKey: true,
+      serviceTier: true,
+    },
+    distinct: ['modelKey', 'routeKey', 'serviceTier'],
+  })
+}
+
+export async function closeModelRoutePricingRows(
+  ids: string[],
+  effectiveTo: bigint
+) {
+  if (ids.length === 0) return
+  await runChunked(ids, (chunk) =>
+    db().aiModelRoutePricing.updateMany({
+      where: { id: { in: chunk }, effectiveTo: null },
+      data: { effectiveTo },
+    })
+  )
+}
+
+export async function listOpenModelRoutePricing(modelKey: string) {
+  return db().aiModelRoutePricing.findMany({
+    where: {
+      modelKey,
+      effectiveTo: null,
+    },
+    include: {
+      route: { select: { key: true, name: true } },
+      provider: { select: { key: true, name: true } },
+    },
+    orderBy: [{ routeKey: 'asc' }, { effectiveFrom: 'desc' }, { id: 'asc' }],
+  })
+}
+
+export async function createModelRoutePricingMany(
+  rows: Prisma.AiModelRoutePricingCreateManyInput[]
+) {
+  if (rows.length === 0) return
+  await runChunked(rows, (data) =>
+    db().aiModelRoutePricing.createMany({ data })
+  )
+}
+
+export async function findModelFamilyByKey(key: string) {
+  return db().aiModelFamily.findUnique({ where: { key } })
+}
+
+export async function updateModelManualFields(
+  key: string,
+  data: {
+    name?: string
+    description?: string | null
+    lifecycle?: string
+    deprecatedAt?: bigint | null
+    metadata: Prisma.InputJsonValue
+    updatedAt: bigint
+  }
+) {
+  return db().aiModel.update({
+    where: { key },
+    data,
+    include: {
+      familyRecord: { select: { name: true } },
+      developerOrg: { select: { name: true } },
+    },
+  })
+}
+
+export async function listCatalogSyncRuns(options: {
+  sourceKey?: string
+  limit: number
+}) {
+  return db().aiCatalogSyncRun.findMany({
+    where: options.sourceKey ? { sourceKey: options.sourceKey } : undefined,
+    orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
+    take: options.limit,
+  })
+}
+
+export async function listCatalogSourcesOrdered() {
+  return db().aiCatalogSource.findMany({
+    orderBy: [{ priority: 'desc' }, { key: 'asc' }],
+    include: {
+      syncRuns: {
+        orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
+        take: 1,
+      },
+    },
+  })
+}
+
+export type OrganizationDeprecationRow = {
+  modelKey: string
+  modelName: string
+  lifecycle: string
+  deprecatedAt: bigint | null
+  replacementModelKey: string | null
+  replacementModelName: string | null
+  executions30d: number
+  lastUsedAt: bigint | null
+  inRoutingPolicy: boolean
+}
+
+type RawDeprecationRow = {
+  model_key: string
+  model_name: string
+  lifecycle: string
+  deprecated_at: bigint | number | string | null
+  replacement_model_key: string | null
+  replacement_model_name: string | null
+  executions_30d: number | bigint
+  last_used_at: bigint | number | string | null
+  in_routing_policy: boolean
+}
+
+function toNullableBigIntValue(
+  value: bigint | number | string | null | undefined
+): bigint | null {
+  if (value === null || value === undefined) return null
+  return typeof value === 'bigint' ? value : BigInt(value)
+}
+
+export async function listOrganizationDeprecations(
+  tenantId: string,
+  since30d: bigint,
+  within30d: bigint
+): Promise<OrganizationDeprecationRow[]> {
+  const rows = await db().$queryRaw<RawDeprecationRow[]>(Prisma.sql`
+    WITH recent_usage AS (
+      SELECT
+        e.canonical_model_key AS model_key,
+        COUNT(*)::int AS executions_30d,
+        MAX(e.created_at) AS last_used_at
+      FROM projects_executions e
+      WHERE e.tenant_id = ${tenantId}
+        AND e.canonical_model_key IS NOT NULL
+        AND e.created_at >= ${since30d}
+      GROUP BY e.canonical_model_key
+    ),
+    policy_models AS (
+      SELECT DISTINCT model_key
+      FROM (
+        SELECT jsonb_each_text(
+          CASE
+            WHEN jsonb_typeof(t.agent_routing_policy->'modelsByHarness') = 'object'
+            THEN t.agent_routing_policy->'modelsByHarness'
+            ELSE '{}'::jsonb
+          END
+        ) AS kv
+        FROM projects_tenants t
+        WHERE t.id = ${tenantId}
+      ) mh
+      CROSS JOIN LATERAL (SELECT (mh.kv).value AS model_key) m1
+      WHERE length(btrim(m1.model_key)) > 0
+      UNION
+      SELECT DISTINCT route_item->>'model' AS model_key
+      FROM projects_tenants t
+      CROSS JOIN LATERAL jsonb_each(
+        CASE
+          WHEN jsonb_typeof(t.agent_routing_policy->'routesByRole') = 'object'
+          THEN t.agent_routing_policy->'routesByRole'
+          ELSE '{}'::jsonb
+        END
+      ) AS role_entry(role_name, routes_json)
+      CROSS JOIN LATERAL jsonb_array_elements(
+        CASE
+          WHEN jsonb_typeof(role_entry.routes_json) = 'array'
+          THEN role_entry.routes_json
+          ELSE '[]'::jsonb
+        END
+      ) AS route_item
+      WHERE t.id = ${tenantId}
+        AND jsonb_typeof(route_item) = 'object'
+        AND route_item->>'model' IS NOT NULL
+        AND length(btrim(route_item->>'model')) > 0
+    )
+    SELECT
+      m.key AS model_key,
+      m.name AS model_name,
+      m.lifecycle,
+      m.deprecated_at,
+      m.metadata->>'replacementModelKey' AS replacement_model_key,
+      r.name AS replacement_model_name,
+      COALESCE(u.executions_30d, 0)::int AS executions_30d,
+      u.last_used_at,
+      (p.model_key IS NOT NULL) AS in_routing_policy
+    FROM projects_ai_models m
+    LEFT JOIN recent_usage u ON u.model_key = m.key
+    LEFT JOIN policy_models p ON p.model_key = m.key
+    LEFT JOIN projects_ai_models r ON r.key = m.metadata->>'replacementModelKey'
+    WHERE (u.model_key IS NOT NULL OR p.model_key IS NOT NULL)
+      AND (
+        m.lifecycle IN ('deprecated', 'retired')
+        OR (m.deprecated_at IS NOT NULL AND m.deprecated_at <= ${within30d})
+      )
+    ORDER BY
+      CASE WHEN m.lifecycle = 'retired' THEN 0 WHEN m.lifecycle = 'deprecated' THEN 1 ELSE 2 END,
+      m.deprecated_at ASC NULLS LAST,
+      COALESCE(u.executions_30d, 0) DESC,
+      m.key ASC
+  `)
+
+  return rows.map((row) => ({
+    modelKey: row.model_key,
+    modelName: row.model_name,
+    lifecycle: row.lifecycle,
+    deprecatedAt: toNullableBigIntValue(row.deprecated_at),
+    replacementModelKey: row.replacement_model_key,
+    replacementModelName: row.replacement_model_name,
+    executions30d: Number(row.executions_30d),
+    lastUsedAt: toNullableBigIntValue(row.last_used_at),
+    inRoutingPolicy: Boolean(row.in_routing_policy),
+  }))
 }

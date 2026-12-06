@@ -2,6 +2,7 @@ import type {
   AiExecutionOption,
   ExecutionConfiguration,
 } from '@876/projects/contracts'
+import { ModelName } from '@/ai/catalog/model-name'
 
 function prettifyKey(key: string): string {
   return key
@@ -19,6 +20,8 @@ function provenanceLabel(option: AiExecutionOption): string {
   switch (option.source) {
     case 'explicit':
       return 'Explicit'
+    case 'model-identifier':
+      return 'From model name'
     case 'model-default':
       return 'Model default'
     case 'harness-default':
@@ -67,7 +70,16 @@ export function ExecutionRuntimeSnapshot({
         <div className="border-line flex min-h-[34px] items-baseline justify-between gap-3 border-b py-2">
           <dt className="text-fg-muted text-caption shrink-0">Model</dt>
           <dd className="text-fg min-w-0 text-right text-xs font-medium break-words">
-            {model.modelKey ?? model.rawIdentifier ?? 'Not recorded'}
+            {model.modelKey || model.rawIdentifier ? (
+              <ModelName
+                modelKey={model.modelKey ?? null}
+                rawModelIdentifier={model.rawIdentifier ?? null}
+                showEffort={false}
+                size={14}
+              />
+            ) : (
+              'Not recorded'
+            )}
           </dd>
         </div>
         <div className="border-line flex min-h-[34px] items-baseline justify-between gap-3 border-b py-2">
@@ -88,7 +100,7 @@ export function ExecutionRuntimeSnapshot({
         <div className="border-line flex min-h-[34px] items-baseline justify-between gap-3 border-b py-2">
           <dt className="text-fg-muted text-caption shrink-0">Route</dt>
           <dd className="text-fg min-w-0 text-right text-xs font-medium break-words">
-            {route.routeKey ?? route.rawProfile ?? 'Not recorded'}
+            {route.routeKey ?? 'Not recorded'}
           </dd>
         </div>
         {options.map((option) => (

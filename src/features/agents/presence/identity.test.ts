@@ -63,6 +63,30 @@ describe('resolvePresenceIdentity', () => {
       'Claude Code',
       'Gemini 3 Pro',
     ],
+    [
+      'agy',
+      'gemini-4-neon',
+      'harnesses/antigravity',
+      'providers/google',
+      'Antigravity',
+      'Gemini 4 Neon',
+    ],
+    [
+      'pi',
+      'claude-sonnet-5-5',
+      'harnesses/pi',
+      'providers/anthropic',
+      'Pi',
+      'Claude Sonnet 5.5',
+    ],
+    [
+      'hermes',
+      'gpt-6.2-sol',
+      'harnesses/hermes-agent',
+      'providers/openai',
+      'Hermes',
+      'GPT 6.2 Sol',
+    ],
   ])('%s + %s', (harness, model, hIcon, mIcon, hName, mName) => {
     expect(resolvePresenceIdentity({ harness, model })).toEqual({
       harnessName: hName,
@@ -90,6 +114,18 @@ describe('resolvePresenceIdentity', () => {
     ).toMatchObject({
       modelName: 'Secret Labs/stealth V7 Preview',
       modelIconKey: null,
+    })
+  })
+  it('preserves the raw harness name with a null icon key when unknown', () => {
+    expect(
+      resolvePresenceIdentity({
+        harness: 'custom-cli_v2',
+        model: 'gpt-6.2-sol',
+      })
+    ).toMatchObject({
+      harnessName: 'custom-cli_v2',
+      harnessIconKey: null,
+      modelName: 'GPT 6.2 Sol',
     })
   })
 })

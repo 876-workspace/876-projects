@@ -1,4 +1,5 @@
 import { createMetricRegistry } from '../registry.js'
+import { aiApiEquivalentCost, aiExecutions } from './ai.js'
 import { executionsFailed, executionsRunning } from './executions.js'
 import {
   executionOutcomes,
@@ -13,6 +14,9 @@ import {
 } from './fleet.js'
 import { goalsOpen } from './goals.js'
 import {
+  aiApiEquivalentCostPlatform,
+  aiExecutionsPlatform,
+  aiOrganizationsByModel,
   executionsRecorded,
   organizationsActive,
   usersActive,
@@ -68,6 +72,8 @@ export const projectsMetricRegistry = createMetricRegistry(
     goalsOpen,
     executionsRunning,
     executionsFailed,
+    aiExecutions,
+    aiApiEquivalentCost,
     workersConfirmedRunning,
     executionsQueued,
     executionQueueWait,
@@ -80,6 +86,9 @@ export const projectsMetricRegistry = createMetricRegistry(
     organizationsActive,
     usersActive,
     executionsRecorded,
+    aiExecutionsPlatform,
+    aiOrganizationsByModel,
+    aiApiEquivalentCostPlatform,
   ] as const,
   {
     categories: [

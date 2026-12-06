@@ -1,3 +1,4 @@
+import { aiMetricRunners } from './ai-metric-runners.js'
 import {
   calculateExecutionFlow,
   type ExecutionFlowPredicate,
@@ -46,5 +47,6 @@ export const executionMetricRunners: Record<string, MetricRunner> = {
   'execution-success-rate': flowRunner('success-rate'),
   'executions-per-issue': flowRunner('per-issue'),
   'executions-missing-report': flowRunner('missing-report'),
+  ...aiMetricRunners,
   ...fleetMetricRunners,
 }

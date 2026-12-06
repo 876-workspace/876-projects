@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { AiBrandManifest } from './types.js'
 import {
   fallbackInitials,
+  isKnownDeliveryIcon,
   resolveBrandIcon,
   resolveHarnessBrand,
   resolveModelBrand,
@@ -141,5 +142,13 @@ describe('fallbackInitials', () => {
     ['', '?'],
   ])('renders %s as %s', (name, initials) => {
     expect(fallbackInitials(name)).toBe(initials)
+  })
+})
+
+describe('isKnownDeliveryIcon', () => {
+  it('checks membership in the brand manifest', () => {
+    expect(isKnownDeliveryIcon('providers/anthropic', manifest)).toBe(true)
+    expect(isKnownDeliveryIcon('harnesses/codex-cli', manifest)).toBe(true)
+    expect(isKnownDeliveryIcon('providers/missing', manifest)).toBe(false)
   })
 })

@@ -53,9 +53,14 @@ import {
   handleExecutionReportSubmit,
   handleExecutionReportsList,
   handleExecutionUpdate,
+  handleAiCatalogDeveloperGet,
+  handleAiCatalogDevelopersList,
+  handleAiCatalogFamiliesList,
+  handleAiCatalogFamilyGet,
   handleAiCatalogHarnessGet,
   handleAiCatalogModelsList,
   handleAiCatalogRuntimeOptionsGet,
+  handleAiCatalogSearch,
   handleBriefContext,
   handleBriefsCreate,
   handleBriefsUpdate,
@@ -249,7 +254,6 @@ describe('delivery handlers', () => {
     harnessKey: 'codex-cli',
     harnessVersion: null,
     routeKey: 'openrouter',
-    rawProfile: null,
     modelKey: 'gpt-6-sol',
     rawModelIdentifier: null,
     reasoningEffort: null,
@@ -1516,7 +1520,7 @@ describe('delivery handlers', () => {
     expect(textOf(result)).toContain('via openrouter')
   })
 
-  it('execution.create passes route and profile through', async () => {
+  it('execution.create passes the route through', async () => {
     const createSpy = vi
       .spyOn(client.delivery.executions, 'create')
       .mockResolvedValueOnce({ data: mockExecution, error: null })
@@ -1525,29 +1529,25 @@ describe('delivery handlers', () => {
       role: 'implementer',
       harnessKey: 'codex-cli',
       routeKey: 'muse',
-      rawProfile: 'muse',
     })
     expect(createSpy).toHaveBeenCalledWith('org_test_123', 'imprun_1', {
       role: 'implementer',
       harnessKey: 'codex-cli',
       routeKey: 'muse',
-      rawProfile: 'muse',
     })
     expect(result.isError).toBeUndefined()
   })
 
-  it('execution.update passes route and profile through', async () => {
+  it('execution.update passes the route through', async () => {
     const updateSpy = vi
       .spyOn(client.delivery.executions, 'update')
       .mockResolvedValueOnce({ data: mockExecution, error: null })
     const result = await handleExecutionUpdate(client, config, {
       execution: 'agex_1',
       routeKey: 'muse',
-      rawProfile: 'muse',
     })
     expect(updateSpy).toHaveBeenCalledWith('org_test_123', 'agex_1', {
       routeKey: 'muse',
-      rawProfile: 'muse',
     })
     expect(result.isError).toBeUndefined()
   })
@@ -2182,6 +2182,190 @@ describe('ai catalogue tools', () => {
       harness: 'codex-cli',
     })
     expect(textOf(result)).toContain('codex-cli')
+  })
+
+  it('ai_catalog.search forwards search params and formats results with effort', async () => {
+    const searchSpy = vi
+      .spyOn(client.delivery.catalog, 'search')
+      .mockResolvedValueOnce({
+        data: {
+          object: 'list',
+          data: [
+            {
+              model: {
+                object: 'projects.ai-model',
+                id: 'aimod_1',
+                key: 'claude-sonnet-5-5',
+                name: 'Claude Sonnet 5.5',
+                providerKey: 'anthropic',
+                iconKey: 'organizations/anthropic',
+                aliases: [],
+                familyKey: 'claude-sonnet',
+                familyName: 'Claude Sonnet',
+                developerOrgKey: 'anthropic',
+                developerName: 'Anthropic',
+                lifecycle: 'active',
+                createdAt: 1788400000,
+                updatedAt: 1788400000,
+              },
+              familyPath: [
+                { key: 'claude', name: 'Claude' },
+                { key: 'claude-sonnet', name: 'Claude Sonnet' },
+              ],
+              efforts: ['low', 'medium', 'high'],
+              matchedOn: 'key',
+              usage30d: 12,
+              installed: true,
+              deprecated: false,
+            },
+          ],
+          has_more: false,
+          next_cursor: null,
+          effort: 'high',
+        },
+        error: null,
+      })
+
+    const result = await handleAiCatalogSearch(client, config, {
+      q: 'sonnet high',
+      developer: 'anthropic',
+      capabilities: ['tools', 'reasoning'],
+      limit: 10,
+    })
+
+    expect(searchSpy).toHaveBeenCalledWith('org_test_123', {
+      q: 'sonnet high',
+      developer: 'anthropic',
+      capabilities: ['tools', 'reasoning'],
+      limit: 10,
+    })
+    expect(textOf(result)).toContain('effort: high')
+    expect(textOf(result)).toContain('claude-sonnet-5-5')
+    expect(result.structuredContent).toMatchObject({
+      object: 'list',
+      effort: 'high',
+    })
+  })
+
+  it('ai_catalog_family.list and ai_catalog_family.get call catalog family methods', async () => {
+    const listSpy = vi
+      .spyOn(client.delivery.catalog, 'families')
+      .mockResolvedValueOnce({
+        data: {
+          object: 'list',
+          data: [
+            {
+              key: 'claude-sonnet',
+              name: 'Claude Sonnet',
+              developerOrgKey: 'anthropic',
+              parentKey: 'claude',
+              modelCount: 4,
+              childCount: 0,
+            },
+          ],
+          has_more: false,
+          total_count: 1,
+          url: '/ai-catalog/families',
+        },
+        error: null,
+      })
+    const getSpy = vi
+      .spyOn(client.delivery.catalog, 'family')
+      .mockResolvedValueOnce({
+        data: {
+          object: 'projects.ai-model-family-detail',
+          family: {
+            key: 'claude-sonnet',
+            name: 'Claude Sonnet',
+            developerOrgKey: 'anthropic',
+            parentKey: 'claude',
+            sourceKey: 'models-dev',
+            modelCount: 4,
+            childCount: 0,
+          },
+          path: [{ key: 'claude', name: 'Claude' }],
+          children: [],
+          models: [],
+        },
+        error: null,
+      })
+
+    const listed = await handleAiCatalogFamiliesList(client, config, {
+      developer: 'anthropic',
+      parent: 'claude',
+    })
+    expect(listSpy).toHaveBeenCalledWith('org_test_123', {
+      developer: 'anthropic',
+      parent: 'claude',
+    })
+    expect(textOf(listed)).toContain('claude-sonnet')
+
+    const got = await handleAiCatalogFamilyGet(client, config, {
+      family: 'claude-sonnet',
+    })
+    expect(getSpy).toHaveBeenCalledWith('org_test_123', 'claude-sonnet')
+    expect(textOf(got)).toContain('claude-sonnet')
+  })
+
+  it('ai_catalog_developer.list and ai_catalog_developer.get call catalog developer methods', async () => {
+    const listSpy = vi
+      .spyOn(client.delivery.catalog, 'developers')
+      .mockResolvedValueOnce({
+        data: {
+          object: 'list',
+          data: [
+            {
+              key: 'anthropic',
+              name: 'Anthropic',
+              logoKey: 'organizations/anthropic',
+              modelCount: 8,
+              familyCount: 4,
+            },
+          ],
+          has_more: false,
+          total_count: 1,
+          url: '/ai-catalog/developers',
+        },
+        error: null,
+      })
+    const getSpy = vi
+      .spyOn(client.delivery.catalog, 'developer')
+      .mockResolvedValueOnce({
+        data: {
+          object: 'projects.ai-developer-detail',
+          developer: {
+            object: 'projects.ai-organization',
+            id: 'aiorg_anthropic',
+            key: 'anthropic',
+            name: 'Anthropic',
+            legalName: null,
+            type: 'company',
+            status: 'active',
+            websiteUrl: 'https://www.anthropic.com',
+            documentationUrl: null,
+            description: null,
+            countryCode: 'US',
+            logoKey: 'organizations/anthropic',
+            sourceKey: 'models-dev',
+            verificationStatus: 'verified',
+            createdAt: 1788400000,
+            updatedAt: 1788400000,
+          },
+          families: [],
+          providers: [],
+        },
+        error: null,
+      })
+
+    const listed = await handleAiCatalogDevelopersList(client, config, {})
+    expect(listSpy).toHaveBeenCalledWith('org_test_123')
+    expect(textOf(listed)).toContain('anthropic')
+
+    const got = await handleAiCatalogDeveloperGet(client, config, {
+      developer: 'anthropic',
+    })
+    expect(getSpy).toHaveBeenCalledWith('org_test_123', 'anthropic')
+    expect(textOf(got)).toContain('anthropic')
   })
 
   it('execution.create passes runtime and controller through', async () => {

@@ -8,11 +8,20 @@ import { format, resolveConfig } from 'prettier'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const assetsDir = join(root, 'assets')
-const manifestPath = join(root, '../../../sdk/src/shared/ai-branding/manifest.ts')
+const manifestPath = join(
+  root,
+  '../../../sdk/src/shared/ai-branding/manifest.ts'
+)
 
 const CATEGORIES = ['providers', 'models', 'harnesses', 'organizations']
 const KEY_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/
-const SOURCES = new Set(['official', 'lobe-icons', 'simple-icons', 'manual'])
+const SOURCES = new Set([
+  'official',
+  'models-dev',
+  'lobe-icons',
+  'simple-icons',
+  'manual',
+])
 
 function fail(message) {
   process.stderr.write(`[ai-branding] ${message}\n`)

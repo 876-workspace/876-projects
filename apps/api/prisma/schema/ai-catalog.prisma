@@ -35,6 +35,7 @@ model AiOrganization {
   harnesses       AiHarness[]
   modelLinks      AiModelOrganization[]
   developedModels AiModel[]             @relation("ModelDeveloper")
+  modelFamilies   AiModelFamily[]
 
   @@map("projects_ai_organizations")
 }
@@ -62,6 +63,27 @@ model AiProvider {
   @@map("projects_ai_providers")
 }
 
+// Model families from models.dev, with parents derived by the sync or set manually (D04).
+model AiModelFamily {
+  id              String  @id
+  key             String  @unique
+  name            String
+  developerOrgKey String? @map("developer_org_key")
+  parentKey       String? @map("parent_key")
+  sourceKey       String? @map("source_key")
+  createdAt       BigInt  @map("created_at")
+  updatedAt       BigInt  @map("updated_at")
+
+  developerOrg AiOrganization? @relation(fields: [developerOrgKey], references: [key], onDelete: SetNull)
+  parent       AiModelFamily?  @relation("FamilyTree", fields: [parentKey], references: [key], onDelete: SetNull)
+  children     AiModelFamily[] @relation("FamilyTree")
+  models       AiModel[]
+
+  @@index([developerOrgKey])
+  @@index([parentKey])
+  @@map("projects_ai_model_families")
+}
+
 model AiModel {
   id                 String   @id
   key                String   @unique
@@ -69,7 +91,11 @@ model AiModel {
   providerKey        String   @map("provider_key")
   iconKey            String?  @map("icon_key")
   aliases            String[] @map("aliases")
-  family             String?
+  familyKey          String?  @map("family_key")
+  description        String?
+  knowledgeCutoff    String?  @map("knowledge_cutoff")
+  openWeights        Boolean? @map("open_weights")
+  lastUpdatedAt      BigInt?  @map("last_updated_at")
   upstreamModelId    String?  @map("upstream_model_id")
   developerOrgKey    String?  @map("developer_org_key")
   lifecycle          String   @default("unknown")
@@ -89,6 +115,7 @@ model AiModel {
   createdAt          BigInt   @map("created_at")
   updatedAt          BigInt   @map("updated_at")
 
+  familyRecord   AiModelFamily?        @relation(fields: [familyKey], references: [key], onDelete: SetNull)
   provider       AiProvider            @relation(fields: [providerKey], references: [key], onDelete: Cascade)
   developerOrg   AiOrganization?       @relation("ModelDeveloper", fields: [developerOrgKey], references: [key], onDelete: SetNull)
   organizations  AiModelOrganization[]
@@ -100,7 +127,7 @@ model AiModel {
 
   @@index([providerKey])
   @@index([developerOrgKey])
-  @@index([family])
+  @@index([familyKey])
   @@index([lifecycle])
   @@map("projects_ai_models")
 }
@@ -136,6 +163,7 @@ model AiHarness {
   openSource         Boolean? @map("open_source")
   repositoryUrl      String?  @map("repository_url")
   discoveryAdapter   String?  @map("discovery_adapter")
+  effortInModelId    Boolean  @default(false) @map("effort_in_model_id")
   verificationStatus String   @default("unverified") @map("verification_status")
   sourceKey          String?  @map("source_key")
   firstSeenAt        BigInt?  @map("first_seen_at")
@@ -202,6 +230,7 @@ model AiHarnessModel {
   displayName        String? @map("display_name")
   status             String  @default("active")
   optionDescriptors  Json    @default("[]") @map("option_descriptors")
+  impliedOptions     Json    @default("{}") @map("implied_options")
   sourceKey          String? @map("source_key")
   firstSeenAt        BigInt? @map("first_seen_at")
   lastSeenAt         BigInt? @map("last_seen_at")
@@ -299,6 +328,9 @@ model AiCatalogSource {
   type                 String
   enabled              Boolean @default(true)
   priority             Int     @default(100)
+  etag                 String?
+  contentHash          String? @map("content_hash")
+  lastCheckedAt        BigInt? @map("last_checked_at")
   lastSyncAt           BigInt? @map("last_sync_at")
   lastSuccessfulSyncAt BigInt? @map("last_successful_sync_at")
   metadata             Json?
@@ -382,6 +414,8 @@ model AiModelRoutePricing {
   routeKey              String           @map("route_key")
   providerKey           String?          @map("provider_key")
   serviceTier           String?          @map("service_tier")
+  pricingRules          Json             @default("[]") @map("pricing_rules")
+  reasoningPerMillion   Decimal?         @map("reasoning_per_million") @db.Decimal(18, 8)
   inputPerMillion       Decimal?         @map("input_per_million") @db.Decimal(18, 8)
   outputPerMillion      Decimal?         @map("output_per_million") @db.Decimal(18, 8)
   cachedInputPerMillion Decimal?         @map("cached_input_per_million") @db.Decimal(18, 8)

@@ -12,6 +12,16 @@ import type {
   CompleteRunInput,
   AiObservationResolutionInput,
   AiModelObservation,
+  AiObservationLookupResult,
+  AiCatalogDeprecationList,
+  AiCatalogSyncStatus,
+  AiCatalogSyncRunList,
+  AiCatalogSyncTriggerResult,
+  AiCatalogFamilyUpdateInput,
+  AiCatalogFamilyUpdateResult,
+  AiCatalogModelUpdateInput,
+  AiCatalogModelUpdateResult,
+  AiModel,
   AccountKeepAliveResult,
   KeepAliveSettings,
   DocsApplyPatchResult,
@@ -88,6 +98,67 @@ export const deliveryClient = {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(body),
       }
+    )
+  },
+  lookupObservation(id: string) {
+    return request<AiObservationLookupResult>(
+      `/api/ai-catalog/observations/${encodeURIComponent(id)}/lookup`,
+      { method: 'POST' }
+    )
+  },
+  catalogSyncStatus(signal?: AbortSignal) {
+    return request<AiCatalogSyncStatus>('/api/ai-catalog/sync-status', {
+      signal,
+    })
+  },
+  catalogDeprecations(signal?: AbortSignal) {
+    return request<AiCatalogDeprecationList>('/api/ai-catalog/deprecations', {
+      signal,
+    })
+  },
+  triggerPlatformCatalogSync() {
+    return request<AiCatalogSyncTriggerResult>(
+      '/api/platform/ai-catalog/sync',
+      { method: 'POST' }
+    )
+  },
+  updatePlatformCatalogFamily(key: string, body: AiCatalogFamilyUpdateInput) {
+    return request<AiCatalogFamilyUpdateResult>(
+      `/api/platform/ai-catalog/families/${encodeURIComponent(key)}`,
+      {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      }
+    )
+  },
+  getPlatformCatalogModel(key: string, signal?: AbortSignal) {
+    return request<AiModel>(
+      `/api/platform/ai-catalog/models/${encodeURIComponent(key)}`,
+      { signal }
+    )
+  },
+  updatePlatformCatalogModel(key: string, body: AiCatalogModelUpdateInput) {
+    return request<AiCatalogModelUpdateResult>(
+      `/api/platform/ai-catalog/models/${encodeURIComponent(key)}`,
+      {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      }
+    )
+  },
+  listPlatformSyncRuns(
+    query: { source?: string; limit?: number } = {},
+    signal?: AbortSignal
+  ) {
+    const search = new URLSearchParams()
+    if (query.source) search.set('source', query.source)
+    if (query.limit !== undefined) search.set('limit', String(query.limit))
+    const suffix = search.size > 0 ? `?${search}` : ''
+    return request<AiCatalogSyncRunList>(
+      `/api/platform/ai-catalog/sync-runs${suffix}`,
+      { signal }
     )
   },
   retrieveRun(runId: string, signal?: AbortSignal) {

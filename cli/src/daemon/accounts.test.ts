@@ -16,12 +16,12 @@ import {
   readAccountsConfig,
   readProviderAccountMetadata,
   resolveAccountTargetRef,
-  resolveProfileAccount,
+  resolveRouteAccount,
   syncAccountsToApi,
   upsertLocalAccount,
   writeAccountsConfig,
 } from './accounts.js'
-import { writeProfilesConfig } from './profiles.js'
+import { writeInstalls } from './test-installs.js'
 
 describe('accounts registry, salted refs, metadata readers, and API sync', () => {
   let home: string
@@ -253,7 +253,7 @@ describe('accounts registry, salted refs, metadata readers, and API sync', () =>
       account
     )
     expect(
-      await resolveProfileAccount(
+      await resolveRouteAccount(
         host,
         { harness: 'agy', model: 'gemini', account: 'agy' },
         { salt: 's', machineId: 'm1', readOnly: true }
@@ -470,7 +470,7 @@ describe('accounts registry, salted refs, metadata readers, and API sync', () =>
     expect(detected.find((d) => d.id === 'opencode')?.kind).toBe('install')
   })
 
-  it('syncs configured accounts and instances to the API and resolves profiles to salted refs', async () => {
+  it('syncs configured accounts and instances to the API and resolves routes to salted refs', async () => {
     const salt = 'tenant-salt-sync-1'
     await mkdir(join(home, '.876'), { recursive: true })
     await writeFile(
@@ -486,7 +486,7 @@ describe('accounts registry, salted refs, metadata readers, and API sync', () =>
       join(home, '.claude-account2', '.claude.json'),
       JSON.stringify({ oauthAccount: { accountUuid: 'synth-claude-2' } })
     )
-    await writeProfilesConfig(host, {
+    await writeInstalls(host, {
       profiles: {
         claude2: {
           harness: 'claude',
@@ -595,7 +595,7 @@ describe('accounts registry, salted refs, metadata readers, and API sync', () =>
       })
     )
 
-    const resolved = await resolveProfileAccount(host, {
+    const resolved = await resolveRouteAccount(host, {
       harness: 'claude',
       account: 'claude2',
       model: 'claude-sonnet-5-5',
@@ -611,12 +611,12 @@ describe('accounts registry, salted refs, metadata readers, and API sync', () =>
     })
   })
 
-  it('resolves a profile without account from its HOME/config dir instead of collapsing to the default harness account', async () => {
+  it('resolves a route without account from its HOME/config dir instead of collapsing to the default harness account', async () => {
     const agy2Home = join(home, 'agy2-home')
     await mkdir(join(agy2Home, '.gemini'), { recursive: true })
 
     // Even before accounts.json is written, HOME=/.../agy2-home resolves to agy2, never agy.
-    const withoutConfig = await resolveProfileAccount(host, {
+    const withoutConfig = await resolveRouteAccount(host, {
       harness: 'agy',
       model: 'claude-sonnet-5-5-medium',
       env: { HOME: agy2Home },
@@ -624,7 +624,7 @@ describe('accounts registry, salted refs, metadata readers, and API sync', () =>
     expect(withoutConfig.label).toBe('agy2')
     expect(withoutConfig.accountRef).toBe('agy2')
 
-    // With accounts.json mapping agy and agy2, HOME=/.../agy2-home matches agy2 even without profile.account.
+    // With accounts.json mapping agy and agy2, HOME=/.../agy2-home matches agy2 even without route.account.
     await writeAccountsConfig(home, {
       accounts: {
         agy: {
@@ -658,7 +658,7 @@ describe('accounts registry, salted refs, metadata readers, and API sync', () =>
       },
     })
 
-    const withConfig = await resolveProfileAccount(host, {
+    const withConfig = await resolveRouteAccount(host, {
       harness: 'agy',
       model: 'claude-sonnet-5-5-medium',
       env: { HOME: agy2Home },
@@ -667,7 +667,7 @@ describe('accounts registry, salted refs, metadata readers, and API sync', () =>
     expect(withConfig.accountRef).toBe('acct_agy2')
   })
 
-  it('registers a detected instance from a profile CLAUDE_CONFIG_DIR and keeps usage on its identity', async () => {
+  it('registers a detected instance from an install CLAUDE_CONFIG_DIR and keeps usage on its identity', async () => {
     const dir = join(home, 'claude-third')
     await mkdir(dir, { recursive: true })
     await writeFile(
@@ -683,16 +683,6 @@ describe('accounts registry, salted refs, metadata readers, and API sync', () =>
         accountRefSalt: 'tenant-salt-claude3',
       })
     )
-    await writeProfilesConfig(host, {
-      profiles: {
-        'claude3-sonnet-medium': {
-          harness: 'claude',
-          account: 'claude3',
-          model: 'claude-sonnet-5-5',
-          env: { CLAUDE_CONFIG_DIR: dir },
-        },
-      },
-    })
     await writeAccountsConfig(home, {
       accounts: {
         claude3: {
@@ -702,20 +692,26 @@ describe('accounts registry, salted refs, metadata readers, and API sync', () =>
           kind: 'subscription',
         },
       },
-      instances: {},
+      instances: {
+        claude3: {
+          id: 'claude3',
+          harness: 'claude',
+          accountKey: 'claude3',
+          configDir: dir,
+        },
+      },
     })
 
-    // Only the profile names this directory; it is not a ~/.claude-* entry.
+    // Only the install names this directory; it is not a ~/.claude-* entry.
     const config = await attachDetectedInstances(host)
     expect(config.instances.claude3).toEqual({
       id: 'claude3',
       harness: 'claude',
       accountKey: 'claude3',
       configDir: dir,
-      confidence: 'high',
     })
 
-    const resolved = await resolveProfileAccount(host, {
+    const resolved = await resolveRouteAccount(host, {
       harness: 'claude',
       account: 'claude3',
       model: 'claude-sonnet-5-5',

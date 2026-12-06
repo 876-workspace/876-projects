@@ -17,13 +17,8 @@
  * Usage: `pnpm exec tsx -C react-server -C projects-source src/scripts/backfill-execution-reports.ts [--apply]`
  * Default is a dry run that prints the audit summary and writes nothing.
  */
-import {
-  findDeliveryHarness,
-  findDeliveryModel,
-  findDeliveryRoute,
-} from '@876/projects/delivery-catalog'
-
 import { disconnectDb, prisma } from '../db/index.js'
+import { loadCatalogLookupIndex } from '../modules/ai-catalog/index.js'
 import {
   buildLegacyBackfillReport,
   preserveLegacyExecutionReport,
@@ -67,6 +62,8 @@ async function main(): Promise<void> {
     gatewaySnapshotsApplied: 0,
   }
 
+  const catalog = await loadCatalogLookupIndex()
+
   let cursor: string | undefined
   while (true) {
     const executions = await prisma.execution.findMany({
@@ -94,22 +91,22 @@ async function main(): Promise<void> {
     audit.executionsScanned += executions.length
     cursor = executions[executions.length - 1]!.id
     for (const execution of executions) {
-      if (execution.modelKey && !findDeliveryModel(execution.modelKey))
+      if (execution.modelKey && !catalog.models.has(execution.modelKey))
         audit.unknownModelKeys.add(execution.modelKey)
-      if (execution.harnessKey && !findDeliveryHarness(execution.harnessKey))
+      if (execution.harnessKey && !catalog.harnesses.has(execution.harnessKey))
         audit.unknownHarnessKeys.add(execution.harnessKey)
-      if (execution.routeKey && !findDeliveryRoute(execution.routeKey))
+      if (execution.routeKey && !catalog.routes.has(execution.routeKey))
         audit.unknownRouteKeys.add(execution.routeKey)
       const providerPatch: {
         modelProviderKey?: string
         gatewayProviderKey?: string
       } = {}
       if (execution.modelKey && execution.modelProviderKey === null) {
-        const model = findDeliveryModel(execution.modelKey)
+        const model = catalog.models.get(execution.modelKey)
         if (model) providerPatch.modelProviderKey = model.providerKey
       }
       if (execution.routeKey && execution.gatewayProviderKey === null) {
-        const route = findDeliveryRoute(execution.routeKey)
+        const route = catalog.routes.get(execution.routeKey)
         if (route?.gatewayProviderKey)
           providerPatch.gatewayProviderKey = route.gatewayProviderKey
       }

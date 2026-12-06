@@ -86,6 +86,7 @@ export const FIRST_PARTY_HARNESSES: SeedHarness[] = [
     organizationKey: 'google',
     kind: 'terminal-agent',
     discoveryAdapter: 'agy',
+    effortInModelId: true,
     providerKey: 'google',
     capabilities: {
       'model-selection': true,
@@ -104,7 +105,7 @@ export const FIRST_PARTY_HARNESSES: SeedHarness[] = [
     iconKey: 'harnesses/antigravity',
     verificationStatus: 'verified',
     sourceKey: 'google',
-    lastVerifiedAt: V,
+    lastVerifiedAt: '2026-12-06',
   },
   {
     key: 'grok-build',

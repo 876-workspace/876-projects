@@ -1,7 +1,7 @@
 import type { SeedProvider } from './types.js'
 
-// Inference platforms / model providers. Model *developer* is recorded per
-// model; the company serving a model is not assumed to be its maker.
+// Providers referenced by seeded harnesses or routes. Model providers arrive
+// from models.dev with higher source precedence.
 export const SEED_PROVIDERS: SeedProvider[] = [
   {
     key: 'openai',
@@ -10,14 +10,6 @@ export const SEED_PROVIDERS: SeedProvider[] = [
     organizationKey: 'openai',
     websiteUrl: 'https://openai.com',
     documentationUrl: 'https://platform.openai.com/docs',
-  },
-  {
-    key: 'anthropic',
-    name: 'Anthropic',
-    iconKey: 'providers/anthropic',
-    organizationKey: 'anthropic',
-    websiteUrl: 'https://www.anthropic.com',
-    documentationUrl: 'https://docs.anthropic.com',
   },
   {
     key: 'google',
@@ -35,22 +27,6 @@ export const SEED_PROVIDERS: SeedProvider[] = [
     websiteUrl: 'https://www.meta.com',
   },
   {
-    key: 'deepseek',
-    name: 'DeepSeek',
-    iconKey: 'providers/deepseek',
-    organizationKey: 'deepseek',
-    websiteUrl: 'https://www.deepseek.com',
-    documentationUrl: 'https://api-docs.deepseek.com',
-  },
-  {
-    key: 'moonshot',
-    name: 'Moonshot',
-    iconKey: 'providers/moonshot',
-    organizationKey: 'moonshot',
-    websiteUrl: 'https://www.moonshot.ai',
-    documentationUrl: 'https://platform.moonshot.ai/docs',
-  },
-  {
     key: 'openrouter',
     name: 'OpenRouter',
     iconKey: 'providers/openrouter',
@@ -59,71 +35,10 @@ export const SEED_PROVIDERS: SeedProvider[] = [
     documentationUrl: 'https://openrouter.ai/docs',
   },
   {
-    key: 'xai',
-    name: 'Grok',
-    iconKey: 'providers/xai',
-    organizationKey: 'xai',
-    websiteUrl: 'https://x.ai',
-    documentationUrl: 'https://docs.x.ai',
-  },
-  {
-    key: 'mistral',
-    name: 'Mistral',
-    iconKey: 'providers/mistral',
-    organizationKey: 'mistral',
-    websiteUrl: 'https://mistral.ai',
-    documentationUrl: 'https://docs.mistral.ai',
-  },
-  {
-    key: 'alibaba',
-    name: 'Alibaba',
-    iconKey: 'providers/qwen',
-    organizationKey: 'alibaba',
-    documentationUrl: 'https://www.alibabacloud.com/help/en/model-studio',
-  },
-  {
     key: 'microsoft',
     name: 'Microsoft',
     iconKey: 'providers/microsoft',
     organizationKey: 'microsoft',
     websiteUrl: 'https://www.microsoft.com',
-  },
-  {
-    key: 'zhipu',
-    name: 'Zhipu',
-    iconKey: 'providers/zhipu',
-    organizationKey: 'zai',
-    websiteUrl: 'https://z.ai',
-    documentationUrl: 'https://docs.z.ai',
-  },
-  {
-    key: 'cohere',
-    name: 'Cohere',
-    iconKey: 'providers/cohere',
-    organizationKey: 'cohere',
-    websiteUrl: 'https://cohere.com',
-    documentationUrl: 'https://docs.cohere.com',
-  },
-  {
-    key: 'minimax',
-    name: 'MiniMax',
-    iconKey: 'providers/minimax',
-    organizationKey: 'minimax',
-    websiteUrl: 'https://www.minimax.io',
-  },
-  {
-    key: 'amazon',
-    name: 'Amazon Bedrock',
-    iconKey: 'providers/amazon',
-    organizationKey: 'amazon',
-    websiteUrl: 'https://aws.amazon.com',
-    documentationUrl: 'https://docs.aws.amazon.com/bedrock',
-  },
-  {
-    key: 'xiaomi',
-    name: 'Xiaomi',
-    iconKey: 'providers/xiaomi',
-    organizationKey: 'xiaomi',
-    websiteUrl: 'https://www.mi.com',
   },
 ]

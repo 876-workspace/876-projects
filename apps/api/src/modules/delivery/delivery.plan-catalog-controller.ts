@@ -6,6 +6,7 @@ import {
   listAccountSubscriptionsQuerySchema,
   listAiPlansQuerySchema,
   updateAccountSubscriptionInputSchema,
+  updateAiPlanInputSchema,
   upsertAiPlanInputSchema,
 } from '@876/projects/contracts'
 import { sendProjectsResult } from '../../http/result.js'
@@ -56,6 +57,26 @@ export async function retrieveAiPlan(req: Request, res: Response) {
   return sendProjectsResult(
     res,
     await plans.retrieveAiPlan(organizationId, planId)
+  )
+}
+
+export async function updateAiPlan(req: Request, res: Response) {
+  const { organizationId, planId } = planParams.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await plans.updateAiPlan(
+      organizationId,
+      planId,
+      updateAiPlanInputSchema.parse(req.body)
+    )
+  )
+}
+
+export async function retireAiPlan(req: Request, res: Response) {
+  const { organizationId, planId } = planParams.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await plans.retireAiPlan(organizationId, planId)
   )
 }
 

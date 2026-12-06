@@ -1,0 +1,130 @@
+import { readFile, rename, stat } from 'node:fs/promises'
+import { join } from 'node:path'
+import { z } from 'zod'
+import type { HostEnvironment } from '../env.js'
+import {
+  ACCOUNT_CONFIG_VARIABLES,
+  readAccountsConfig,
+  writeAccountsConfig,
+  type LocalInstanceEntry,
+} from './accounts.js'
+
+/** The file older versions kept launch profiles in; only this import reads it. */
+export function legacyProfilesPath(env: HostEnvironment): string {
+  return join(env.homeDir, '.876', 'profiles.json')
+}
+
+const legacyProfileSchema = z.looseObject({
+  harness: z.string().min(1),
+  account: z.string().trim().min(1).optional(),
+  model: z.string().trim().min(1),
+  effort: z.string().trim().min(1).optional(),
+  env: z.record(z.string().min(1), z.string()).optional(),
+  access: z.enum(['standard', 'trusted']).optional(),
+  rootSandbox: z.boolean().optional(),
+  args: z.array(z.string()).optional(),
+  minMemoryMb: z.number().int().positive().optional(),
+  authCheck: z.array(z.string()).optional(),
+  maxRuntimeMs: z.number().int().positive().optional(),
+  runtime: z.enum(['process', 't3']).optional(),
+  environmentUrl: z.string().trim().url().optional(),
+  providerInstanceId: z.string().trim().min(1).optional(),
+  workspaceStrategy: z
+    .enum(['worktree', 'existing_worktree', 'root'])
+    .optional(),
+})
+const legacyProfilesSchema = z.object({
+  profiles: z.record(z.string().min(1), legacyProfileSchema).default({}),
+})
+
+export async function importProfiles(
+  env: HostEnvironment,
+  dryRun = false
+): Promise<string[]> {
+  const path = legacyProfilesPath(env)
+  try {
+    await stat(path)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT')
+      return ['No profiles to import.']
+    throw error
+  }
+  const profiles = legacyProfilesSchema.parse(
+    JSON.parse(await readFile(path, 'utf8'))
+  )
+  const config = await readAccountsConfig(env.homeDir)
+  const lines: string[] = []
+  for (const [name, profile] of Object.entries(profiles.profiles)) {
+    const variable = ACCOUNT_CONFIG_VARIABLES[profile.harness]
+    const location = variable && profile.env?.[variable]
+    const instances = Object.values(config.instances)
+    let instance =
+      instances.find(
+        (item) =>
+          item.harness === profile.harness &&
+          profile.account &&
+          (item.id === profile.account || item.accountKey === profile.account)
+      ) ??
+      instances.find(
+        (item) =>
+          item.harness === profile.harness &&
+          location &&
+          (item.env?.[variable!] === location || item.configDir === location)
+      )
+    const created = !instance
+    if (!instance) {
+      if (config.instances[name])
+        throw new Error(
+          `Cannot import profile "${name}": instance id already exists.`
+        )
+      instance = {
+        id: name,
+        harness: profile.harness,
+        accountKey: profile.account ?? name,
+      }
+    }
+    const {
+      env: profileEnv,
+      access,
+      rootSandbox,
+      args,
+      minMemoryMb,
+      authCheck,
+      maxRuntimeMs,
+      runtime,
+      environmentUrl,
+      providerInstanceId,
+      workspaceStrategy,
+    } = profile
+    const settings = {
+      access,
+      rootSandbox,
+      args,
+      minMemoryMb,
+      authCheck,
+      maxRuntimeMs,
+      runtime,
+      environmentUrl,
+      providerInstanceId,
+      workspaceStrategy,
+    }
+    const merged: LocalInstanceEntry = {
+      ...Object.fromEntries(
+        Object.entries(settings).filter(([, value]) => value !== undefined)
+      ),
+      ...instance,
+      ...(profileEnv || instance.env
+        ? { env: { ...profileEnv, ...instance.env } }
+        : {}),
+    }
+    config.instances[instance.id] = merged
+    lines.push(
+      `${name} -> ${instance.id}${created ? ' (created)' : ''}: model=${profile.model} effort=${profile.effort ?? '(none)'}`
+    )
+  }
+  if (!dryRun) {
+    await writeAccountsConfig(env.homeDir, config)
+    await rename(path, `${path}.migrated`)
+  }
+  return lines
+}

@@ -76,7 +76,7 @@ describe('MCP delegate tools', () => {
         return {
           ok: true,
           executionId: 'agex_child_456',
-          profile: 'claude-sonnet',
+          route: 'claude-sonnet',
           state: 'running',
           warnings: [],
         }
@@ -124,7 +124,6 @@ describe('MCP delegate tools', () => {
       expect(structured.taskId).toBe('agex_child_456')
       expect(structured.status).toBe('starting')
       expect(structured.workState).toBe('working')
-      expect(structured.profile).toBe('claude-sonnet')
 
       expect(daemonCallMock).toHaveBeenCalledWith(
         'delegation.start',
@@ -137,7 +136,7 @@ describe('MCP delegate tools', () => {
     }
   })
 
-  it('sends a profile with an effort and reports the route the daemon launched (PROJ-230)', async () => {
+  it('sends a model with an effort and reports the route the daemon launched (PROJ-230)', async () => {
     const { client: operator } = createClient()
     process.env.PROJECTS_CALLER_EXECUTION_ID = 'agex_parent_123'
     const create = vi
@@ -163,7 +162,7 @@ describe('MCP delegate tools', () => {
         return {
           ok: true,
           executionId: 'agex_child_eff',
-          profile: 'claude2-sonnet',
+          route: 'claude2-sonnet',
           harness: 'claude',
           model: 'claude-sonnet-5-5',
           effort: 'high',
@@ -197,12 +196,12 @@ describe('MCP delegate tools', () => {
 
     const result = await callOperation(registry, 'delegate.start', {
       task: 'Work at high effort.',
-      target: { profile: 'claude2-sonnet', effort: 'high' },
+      target: { model: 'claude-sonnet-5-5', effort: 'high' },
     })
 
     expect(result.isError).toBeFalsy()
     expect(create.mock.calls[0]![1]).toMatchObject({
-      target: { profile: 'claude2-sonnet', effort: 'high' },
+      target: { model: 'claude-sonnet-5-5', effort: 'high' },
     })
     const content = result.content[0] as { type: 'text'; text: string }
     expect(content.text).toContain(
@@ -211,7 +210,7 @@ describe('MCP delegate tools', () => {
     expect(content.text).not.toContain('default')
   })
 
-  it('reports an effort the profile cannot take as a model error, not a silent drop (PROJ-230)', () => {
+  it('reports an effort the harness cannot take as a model error, not a silent drop (PROJ-230)', () => {
     expect(mapDaemonPreflightCode('effort-unsupported')).toBe(
       'projects/invalid-model'
     )
@@ -248,7 +247,7 @@ describe('MCP delegate tools', () => {
         return {
           ok: true,
           executionId: 'agex_child_override',
-          profile: 'claude-sonnet',
+          route: 'claude-sonnet',
           state: 'running',
           warnings: [],
         }
@@ -466,7 +465,8 @@ describe('MCP delegate tools', () => {
             runId: 'run_1',
             status: 'running',
             workState: 'working',
-            profile: 'claude-sonnet',
+            harness: 'claude',
+            model: 'sonnet',
             summary: 'Working on phase 05',
             hasPendingQuestion: false,
           },
@@ -477,7 +477,6 @@ describe('MCP delegate tools', () => {
             runId: 'run_1',
             status: 'completed',
             workState: 'done',
-            profile: 'codex-mini',
             harness: 'codex',
             goal: 'created',
             summary: 'Finished report',
@@ -493,7 +492,6 @@ describe('MCP delegate tools', () => {
             runId: 'run_1',
             status: 'failed',
             workState: 'done',
-            profile: 'codex-mini',
             summary: 'Process lost',
             reportId: 'rpt_synth',
             reportStatus: 'partial',
@@ -507,7 +505,6 @@ describe('MCP delegate tools', () => {
             runId: 'run_1',
             status: 'failed',
             workState: 'done',
-            profile: 'claude-sonnet',
             summary: 'Route limit hit',
             latestTerminalReason: 'quota reached, resets 22:35 UTC',
             hasPendingQuestion: false,
@@ -519,7 +516,6 @@ describe('MCP delegate tools', () => {
             runId: 'run_1',
             status: 'running',
             workState: 'waiting',
-            profile: 'claude-sonnet',
             summary: 'Waiting on approval',
             hasPendingQuestion: true,
           },
@@ -530,7 +526,6 @@ describe('MCP delegate tools', () => {
             runId: 'run_1',
             status: 'completed',
             workState: 'done',
-            profile: 'claude-sonnet',
             harness: 'claude-code',
             goal: 'created',
             summary: 'Accepted work',
@@ -575,14 +570,14 @@ describe('MCP delegate tools', () => {
       expect(result.isError).toBeFalsy()
       const content = result.content[0] as { type: 'text'; text: string }
       expect(content.text).toContain(
-        'agex_child_1  running  claude-sonnet  Brief brief_1  -  Working on phase 05'
+        'agex_child_1  running  claude/sonnet  Brief brief_1  -  Working on phase 05'
       )
       expect(content.text).toContain(
         'report: none   review: not reviewed   next: wait'
       )
 
       expect(content.text).toContain(
-        'agex_child_2  completed  codex-mini  Brief brief_2  -  Finished report\n  report: rpt_99 (final)   review: not reviewed   next: review report\ngoal: created'
+        'agex_child_2  completed  codex  Brief brief_2  -  Finished report\n  report: rpt_99 (final)   review: not reviewed   next: review report\ngoal: created'
       )
 
       expect(content.text).toContain(
@@ -621,7 +616,6 @@ describe('MCP delegate tools', () => {
             runId: 'run_1',
             status: 'running',
             workState: 'working',
-            profile: 'claude-sonnet',
             hasPendingQuestion: false,
           },
         ],
@@ -949,7 +943,7 @@ describe('MCP delegate tools', () => {
     }
   })
 
-  it('delegate reports a missing launch profile when the daemon is down and no harness can be determined', async () => {
+  it('delegate reports a missing install when the daemon is down and no harness can be determined', async () => {
     const { client: operator } = createClient()
     const home = await mkdtemp(join(tmpdir(), '876-delegate-home-'))
     const previousHome = process.env.HOME
@@ -973,9 +967,7 @@ describe('MCP delegate tools', () => {
           task: 'No profile anywhere',
         })
         expect(result.isError).toBe(true)
-        expect(JSON.stringify(result.content)).toContain(
-          'projects/profile-not-found'
-        )
+        expect(JSON.stringify(result.content)).toContain('projects/no-install')
       } finally {
         await close()
       }
@@ -1044,7 +1036,7 @@ describe('MCP delegate tools', () => {
           : {
               ok: true,
               executionId: 'agex_child_1',
-              profile: 'p',
+              route: 'p',
               state: 'running',
               warnings: [],
             }
@@ -1172,7 +1164,6 @@ describe('MCP delegate tools', () => {
               runId: 'run_1',
               status: 'running',
               workState: 'waiting',
-              profile: 'claude-sonnet',
               summary: 'Blocked on access',
               hasPendingQuestion: true,
               pendingQuestions,

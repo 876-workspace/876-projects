@@ -14,7 +14,7 @@ const brief = briefSchema.parse({
 const execution = executionSchema.parse({
   object: 'projects.execution', id: 'execution', tenantId: 'tenant', runId: 'run', stepId: null,
   briefId: 'research', parentExecutionId: null, sourceRef: null, role: 'researcher', harnessKey: 'codex', harnessVersion: null,
-  routeKey: null, modelProviderKey: null, gatewayProviderKey: null, rawProfile: null, modelKey: null,
+  routeKey: null, modelProviderKey: null, gatewayProviderKey: null, modelKey: null,
   rawModelIdentifier: 'gpt-6.1-sol', reasoningEffort: null, rawReasoningEffort: null,
   status: 'completed', startedAt: 1, finishedAt: 2, exitCode: null, terminationReason: null,
   reportMarkdown: null, reportSummary: null, reportResult: null, accepted: false, acceptedAt: null,

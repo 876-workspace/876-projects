@@ -8,14 +8,16 @@ import {
   CHILD_SCOPED_VARS,
   STRIPPED_ORCHESTRATOR_VARS,
 } from './daemon/child-env.js'
-import { ACCOUNT_CONFIG_VARIABLES } from './daemon/accounts.js'
 import {
-  listProfiles,
-  ProfileResolutionError,
-  resolveLaunchProfile,
-  type LaunchProfileEntry,
-} from './daemon/profiles.js'
-import { headlessProfileEnv } from './daemon/root-sandbox.js'
+  ACCOUNT_CONFIG_VARIABLES,
+  readAccountsConfig,
+} from './daemon/accounts.js'
+import {
+  LaunchTargetError,
+  resolveLaunchTarget,
+  type LaunchRoute,
+} from './daemon/launch-target.js'
+import { headlessInstallEnv } from './daemon/root-sandbox.js'
 import type { HostEnvironment } from './env.js'
 import { launchHarnessId } from './harness.js'
 import {
@@ -25,7 +27,7 @@ import {
 } from './harnesses/command.js'
 
 export type NativeWorkerTarget = {
-  profile?: string
+  route?: string
   harness?: string
   account?: string
   model?: string
@@ -60,33 +62,35 @@ const quote = (word: string) =>
 export async function buildNativeWorkerCommand(
   input: NativeWorkerCommandInput
 ): Promise<string | null> {
-  const profiles: Awaited<ReturnType<typeof listProfiles>> = await listProfiles(
-    input.env
-  ).catch(() => ({}))
-  const requested = input.target?.profile || input.target?.harness
+  const requested = input.target?.harness
     ? input.target
     : { ...input.routed, ...input.target }
   const harness = requested?.harness && launchHarnessId(requested.harness)
-  let profile: LaunchProfileEntry
+  let route: LaunchRoute
   try {
-    profile = resolveLaunchProfile({
+    const resolved = resolveLaunchTarget({
       target: { ...requested, ...(harness ? { harness } : {}) },
-      profilesConfig: { profiles },
-    }).profile
+      accounts: await readAccountsConfig(input.env.homeDir),
+    })
+    for (const warning of resolved.warnings) input.onWarning?.(warning)
+    route = resolved.route
   } catch (error) {
-    if (error instanceof ProfileResolutionError) return null
+    if (error instanceof LaunchTargetError) return null
     throw error
   }
-  if (!launchHarnessId(profile.harness) || profile.runtime === 't3') return null
+  if (!launchHarnessId(route.harness) || route.runtime === 't3') return null
 
   const command = buildDelegatedHarnessCommand(
     {
       taskId: input.taskId,
       briefId: input.brief.id,
-      harness: profile.harness,
-      model: input.target?.model ?? (profile.model === 'default' ? undefined : profile.model),
-      effort: input.target?.effort ?? profile.effort,
-      access: headlessAccessFor(profile.harness),
+      harness: route.harness,
+      model: route.rawModelIdentifier,
+      effort:
+        route.rawModelIdentifier === route.model
+          ? route.effort
+          : undefined,
+      access: headlessAccessFor(route.harness),
     },
     buildWorkerPreamble({
       brief: input.brief,
@@ -94,18 +98,18 @@ export async function buildNativeWorkerCommand(
       continuationNote: input.continuationNote,
     })
   )
-  const accessWarning = headlessAccessWarning(profile.harness)
+  const accessWarning = headlessAccessWarning(route.harness)
   if (accessWarning) input.onWarning?.(accessWarning)
-  const profileEnv = headlessProfileEnv(profile)
+  const installEnv = headlessInstallEnv(route)
   // The fallback prints a shell command. Only expose installation paths and
-  // the root sandbox setting, since other profile variables can hold secrets.
+  // the root sandbox setting, since other route variables can hold secrets.
   const installKeys = new Set([
     'HOME',
     'PATH',
     'IS_SANDBOX',
-    ACCOUNT_CONFIG_VARIABLES[profile.harness],
+    ACCOUNT_CONFIG_VARIABLES[route.harness],
   ])
-  const installEnv = Object.entries(profileEnv)
+  const installEnvPairs = Object.entries(installEnv)
     .filter(([name]) => installKeys.has(name))
     .map(([name, value]) => `${name}=${quote(value)}`)
   return [
@@ -116,7 +120,7 @@ export async function buildNativeWorkerCommand(
     ]),
     `${BRIEF_ENV}=${quote(input.brief.id)}`,
     `${PARENT_SESSION_ENV}=${quote(input.parentExecutionId)}`,
-    ...installEnv,
+    ...installEnvPairs,
     ...command.map(quote),
   ].join(' ')
 }

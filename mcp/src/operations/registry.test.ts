@@ -141,6 +141,11 @@ describe('operation registry', () => {
           .map(([name]) => name)
           .sort()
       ).toEqual([
+        'ai_catalog.search',
+        'ai_catalog_developer.get',
+        'ai_catalog_developer.list',
+        'ai_catalog_family.get',
+        'ai_catalog_family.list',
         'behaviour_change.create',
         'behaviour_change.get',
         'behaviour_change.list',

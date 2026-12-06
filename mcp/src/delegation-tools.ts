@@ -52,14 +52,22 @@ export function registerDelegationTools(
           .describe(
             'Catalog model key or exposed identifier for each harness.'
           ),
-        profilesByRole: z
+        routesByRole: z
           .record(
             z.string().min(1).max(100),
-            z.array(z.string().min(1).max(100)).max(20)
+            z
+              .array(
+                z.strictObject({
+                  model: z.string().min(1).max(200),
+                  effort: z.string().min(1).max(40).optional(),
+                  harness: z.string().min(1).max(100).optional(),
+                })
+              )
+              .max(20)
           )
           .optional()
           .describe(
-            'Ordered launch profile names per execution role (max 20 per role).'
+            'Preferred model routes per execution role (model, optional effort and harness), in order.'
           ),
       }),
       outputSchema: z.object({}).passthrough(),
@@ -69,7 +77,10 @@ export function registerDelegationTools(
       async (policy: {
         harnessOrder: string[]
         modelsByHarness: Record<string, string>
-        profilesByRole?: Record<string, string[]>
+        routesByRole?: Record<
+          string,
+          Array<{ model: string; effort?: string; harness?: string }>
+        >
       }) => {
         const result = await client.agentConfiguration.updateRouting(
           config.organizationId,

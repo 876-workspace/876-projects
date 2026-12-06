@@ -31,6 +31,7 @@ import {
   commandAccountKeepAlive,
   type AccountKeepAliveDeps,
 } from './accounts-keepalive-command.js'
+import { importProfiles } from './import-profiles.js'
 import { machineId } from './machine.js'
 import { readMachineCredential } from './machine-monitor.js'
 import { UsageLedger, type LedgerRowInput } from './usage-ledger.js'
@@ -128,7 +129,7 @@ function parseDurationSeconds(raw: string): number {
 
 function accountsUsage(out: AccountsOutput): number {
   out.log(
-    'Usage: eight76 accounts <list|add|map|link|claim|disable|enable|detect|set-window|keepalive> [options]'
+    'Usage: eight76 accounts <list|add|map|link|claim|disable|enable|detect|set-window|keepalive|import-profiles> [options]'
   )
   return 2
 }
@@ -203,6 +204,12 @@ export async function commandAccounts(
 
   try {
     switch (subcommand) {
+      case 'import-profiles': {
+        const lines = await importProfiles(env, rest.includes('--dry-run'))
+        for (const line of lines) out.log(line)
+        return 0
+      }
+
       case 'list': {
         const config = await attachDetectedInstances(env)
         const cred = await readMachineCredential(env.homeDir)

@@ -176,7 +176,6 @@ describe('accounts and open quota window contracts', () => {
       since: '2026-11-01',
       until: '2026-11-15',
       groupBy: 'model',
-      costLabel: 'estimate',
       groups: [],
       limits: [
         {

@@ -44,16 +44,7 @@ import {
   commandWait,
   resolveCallingExecutionId,
 } from './daemon/commands.js'
-import {
-  addProfile,
-  checkMissingAccountWarning,
-  launchProfileEntrySchema,
-  listProfiles,
-  withProfileIdentity,
-  readProfilesConfig,
-  removeProfile,
-  type LaunchProfileEntry,
-} from './daemon/profiles.js'
+import { readAccountsConfig } from './daemon/accounts.js'
 import {
   createDaemonClient,
   daemonPaths,
@@ -116,12 +107,9 @@ import {
 import { daemonEntryOf } from './daemon/hook.js'
 import { buildNativeWorkerCommand } from './native-worker-command.js'
 import {
-  checkLocalProfileBeforeLaunch,
+  checkLocalInstallBeforeLaunch,
   PREFLIGHT_ERROR_CODES,
-  runPreflight,
-  validateHarnessModel,
   type PreflightCode,
-  type PreflightResult,
 } from './daemon/preflight.js'
 import { commandGuidance } from './guidance-archive.js'
 import { commandKnowledge } from './knowledge-sync.js'
@@ -485,7 +473,7 @@ async function commandEnsure(
 
 function usage(out: CliOutput): number {
   out.log(
-    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|fleet|heavy|claim|wait|children|reparent|cancel|profiles|accounts|delegate|run|usage|resume|t3|guidance|knowledge|software|commits|plans|release|deploy|routing|policy|repos|projects|labels|catalog>'
+    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|fleet|heavy|claim|wait|children|reparent|cancel|accounts|delegate|run|usage|resume|t3|guidance|knowledge|software|commits|plans|release|deploy|routing|policy|repos|projects|labels|catalog>'
   )
   out.log('       eight76 connect [--url <origin>] [--device]')
   out.log('       eight76 login --org <id> [--project <key>] [--url <origin>]')
@@ -507,7 +495,6 @@ function usage(out: CliOutput): number {
   out.log('       eight76 children [--parent <id>] [--json]')
   out.log('       eight76 reparent <executionId> [--parent <id>] [--json]')
   out.log('       eight76 cancel <executionId> [--reason <text>]')
-  out.log('       eight76 profiles <list|add|remove|check>')
   out.log('       eight76 accounts <list|add|map|detect|set-window>')
   out.log(
     '       eight76 accounts keepalive <account> [--enable|--disable] [--policy after-reset|schedule|before-work] [--model <m>] [--effort <e>] [--at HH:MM ...] [--json]'
@@ -518,7 +505,7 @@ function usage(out: CliOutput): number {
   )
   out.log(`       ${DELEGATE_USAGE}`)
   out.log(
-    '       eight76 run <profile>|--harness <h> --model <m> --name <name> [--title <text>] [--cwd <dir>] [--brief <id>] [--issue <key>] [--allow-open-decisions] [--join] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--json] -- [prompt args]'
+    '       eight76 run --name <name> [--model <m>] [--effort <e>] [--harness <h>] [--account <a>] [--title <text>] [--cwd <dir>] [--worktree] [--brief <id>] [--issue <key>] [--role <role>] [--grant <cap,cap>] [--allow-open-decisions] [--join] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--attach] [--json] -- [prompt args]'
   )
   out.log(
     '       eight76 run finalize [--run <id>] [--pr <url>] [--plan <folder>] [--remove-plan-folder] [--dry-run]'
@@ -619,278 +606,8 @@ function flagValue(args: string[], flag: string): string | undefined {
   return index >= 0 ? args[index + 1] : undefined
 }
 
-function flagValues(args: string[], flag: string): string[] {
-  const values: string[] = []
-  for (let i = 0; i < args.length; i++) {
-    if (args[i] === flag && args[i + 1] !== undefined)
-      values.push(args[i + 1] as string)
-  }
-  return values
-}
-
-export async function commandProfiles(
-  env: HostEnvironment,
-  out: CliOutput,
-  args: string[]
-): Promise<number> {
-  const [subcommand, ...rest] = args
-  if (!subcommand || subcommand === '--help' || subcommand === '-h') {
-    out.log('Usage: eight76 profiles list [--json]')
-    out.log(
-      '       eight76 profiles add <name> --harness <harness> --model <model> [--effort <effort>] [--account <account>] [--env K=V...] [--access standard|trusted] [--auth-check <cmd>] [--root-sandbox|--no-root-sandbox]'
-    )
-    out.log('       eight76 profiles remove <name>')
-    out.log('       eight76 profiles check [<name>] [--json]')
-    return subcommand ? 0 : 2
-  }
-
-  if (subcommand === 'list') {
-    const config = await readProfilesConfig(env)
-    if (rest.includes('--json')) {
-      out.log(JSON.stringify(config, null, 2))
-      return 0
-    }
-    const names = Object.keys(config.profiles)
-    if (names.length === 0) {
-      out.log(
-        'No launch profiles configured in ~/.876/profiles.json. Add one with eight76 profiles add.'
-      )
-      return 0
-    }
-    for (const name of names) {
-      const p = config.profiles[name]!
-      out.log(`Profile: ${name}`)
-      out.log(`  Harness: ${p.harness}`)
-      out.log(`  Model: ${p.model}`)
-      if (p.account) out.log(`  Account: ${p.account}`)
-      if (p.effort) out.log(`  Effort: ${p.effort}`)
-      if (p.access) out.log(`  Access: ${p.access}`)
-      if (p.minMemoryMb) out.log(`  Min Memory: ${p.minMemoryMb} MB`)
-      if (p.maxRuntimeMs) out.log(`  Max Runtime: ${p.maxRuntimeMs} ms`)
-      if (p.authCheck?.length) out.log(`  Auth Check: ${p.authCheck.join(' ')}`)
-      if (p.args?.length) out.log(`  Args: ${p.args.join(' ')}`)
-      if (p.env && Object.keys(p.env).length > 0) {
-        out.log(
-          `  Env: ${Object.entries(p.env)
-            .map(([k, v]) => `${k}=${v}`)
-            .join(' ')}`
-        )
-      }
-    }
-    return 0
-  }
-
-  if (subcommand === 'add') {
-    const name = rest[0] && !rest[0].startsWith('--') ? rest[0] : undefined
-    if (!name) {
-      out.log(
-        'Usage: eight76 profiles add <name> --harness <harness> --model <model> [--effort <effort>] [--account <account>] [--env K=V...] [--access standard|trusted] [--auth-check <cmd>] [--root-sandbox|--no-root-sandbox]'
-      )
-      return 1
-    }
-
-    const harness = flagValue(rest, '--harness')
-    const model = flagValue(rest, '--model')
-    const effort = flagValue(rest, '--effort')
-    const account = flagValue(rest, '--account')
-    const access = flagValue(rest, '--access')
-    const minMemoryMbRaw = flagValue(rest, '--min-memory-mb')
-    const maxRuntimeMsRaw = flagValue(rest, '--max-runtime-ms')
-
-    const runtime = flagValue(rest, '--runtime')
-    const environmentUrl = flagValue(rest, '--environment-url')
-    const providerInstanceId = flagValue(rest, '--provider-instance')
-    const workspaceStrategy = flagValue(rest, '--workspace-strategy')
-    const isT3 = runtime === 't3'
-    if (isT3 ? !environmentUrl : !harness || !model) {
-      out.log(
-        isT3
-          ? 'Error: --environment-url is required for --runtime t3.'
-          : 'Error: --harness and --model are required.'
-      )
-      return 1
-    }
-
-    const envFlags = flagValues(rest, '--env')
-    const envEntries: Record<string, string> = {}
-    for (const pair of envFlags) {
-      const eqIdx = pair.indexOf('=')
-      if (eqIdx > 0) {
-        envEntries[pair.slice(0, eqIdx)] = pair.slice(eqIdx + 1)
-      }
-    }
-
-    const authCheckRaw = flagValue(rest, '--auth-check')
-    const authCheck = authCheckRaw
-      ? authCheckRaw.trim().split(/\s+/).filter(Boolean)
-      : undefined
-
-    const argsRaw = flagValue(rest, '--args')
-    const profileArgs = argsRaw ? argsRaw.split(' ').filter(Boolean) : undefined
-
-    const entry: LaunchProfileEntry = {
-      harness: (harness ?? 't3') as HarnessId,
-      model: model ?? 'default',
-      ...(isT3 ? { runtime: 't3' as const, environmentUrl } : {}),
-      ...(providerInstanceId ? { providerInstanceId } : {}),
-      ...(workspaceStrategy === 'worktree' ||
-      workspaceStrategy === 'existing_worktree' ||
-      workspaceStrategy === 'root'
-        ? { workspaceStrategy }
-        : {}),
-      ...(effort ? { effort } : {}),
-      ...(account ? { account } : {}),
-      ...(access === 'standard' || access === 'trusted' ? { access } : {}),
-      ...(Object.keys(envEntries).length > 0 ? { env: envEntries } : {}),
-      ...(rest.includes('--root-sandbox')
-        ? { rootSandbox: true }
-        : rest.includes('--no-root-sandbox')
-          ? { rootSandbox: false }
-          : {}),
-      ...(authCheck?.length ? { authCheck } : {}),
-      ...(profileArgs ? { args: profileArgs } : {}),
-      ...(minMemoryMbRaw ? { minMemoryMb: parseInt(minMemoryMbRaw, 10) } : {}),
-      ...(maxRuntimeMsRaw
-        ? { maxRuntimeMs: parseInt(maxRuntimeMsRaw, 10) }
-        : {}),
-    }
-
-    try {
-      const validated = launchProfileEntrySchema.parse(entry)
-      let modelWarning: string | undefined
-      if (!isT3) {
-        const modelCheck = await validateHarnessModel({
-          harness: validated.harness,
-          model: validated.model,
-          account: validated.account,
-          host: env,
-          profileEnv: validated.env ?? {},
-        })
-        if (!modelCheck.ok) {
-          throw new Error(modelCheck.message)
-        }
-        modelWarning = modelCheck.warning
-      }
-      const warnings = await addProfile(env, name, validated)
-      if (modelWarning) {
-        out.log(modelWarning)
-      }
-      for (const w of warnings) {
-        out.log(w)
-      }
-      out.log(`Profile "${name}" added.`)
-      return 0
-    } catch (error) {
-      out.log(
-        `Failed to add profile "${name}": ${error instanceof Error ? error.message : String(error)}`
-      )
-      return 1
-    }
-  }
-
-  if (subcommand === 'remove') {
-    const name = rest[0]
-    if (!name || name.startsWith('--')) {
-      out.log('Usage: eight76 profiles remove <name>')
-      return 1
-    }
-    const removed = await removeProfile(env, name)
-    if (!removed) {
-      out.log(`No profile named "${name}" found.`)
-      return 1
-    }
-    out.log(`Profile "${name}" removed.`)
-    return 0
-  }
-
-  if (subcommand === 'check') {
-    const isJson = rest.includes('--json')
-    const checkCwd = flagValue(rest, '--cwd')
-    const name = rest.find(
-      (arg, index) => !arg.startsWith('--') && rest[index - 1] !== '--cwd'
-    )
-    const config = await readProfilesConfig(env)
-
-    if (name) {
-      const profile = config.profiles[name]
-      if (!profile) {
-        const available = Object.keys(config.profiles).join(', ') || 'none'
-        out.log(
-          `No launch profile named "${name}" on this machine. Available: ${available}. Add one with eight76 profiles add.`
-        )
-        return 1
-      }
-      const result = await runPreflight({
-        profile,
-        profileName: name,
-        cwd: checkCwd,
-        env,
-        probeHeadlessLaunch: true,
-      })
-      if (isJson) {
-        out.log(JSON.stringify(result, null, 2))
-      } else {
-        const accountWarning = checkMissingAccountWarning(profile, env.homeDir)
-        if (accountWarning) out.log(accountWarning)
-        if (result.ok) {
-          out.log(`Profile "${name}": OK`)
-          if (result.warning) out.log(`  ${result.warning}`)
-        } else {
-          out.log(
-            `Profile "${name}": FAILED [${result.code}] - ${result.message}`
-          )
-        }
-      }
-      return result.ok ? 0 : 1
-    }
-
-    const names = Object.keys(config.profiles)
-    if (names.length === 0) {
-      if (isJson) {
-        out.log(JSON.stringify({}, null, 2))
-      } else {
-        out.log('No launch profiles configured.')
-      }
-      return 0
-    }
-
-    let anyFailed = false
-    const results: Record<string, PreflightResult> = {}
-    for (const pName of names) {
-      const pEntry = config.profiles[pName]!
-      const res = await runPreflight({
-        profile: pEntry,
-        profileName: pName,
-        cwd: checkCwd,
-        env,
-        probeHeadlessLaunch: true,
-      })
-      results[pName] = res
-      if (!res.ok) anyFailed = true
-      if (!isJson) {
-        const accountWarning = checkMissingAccountWarning(pEntry, env.homeDir)
-        if (accountWarning) out.log(`Profile "${pName}": ${accountWarning}`)
-        if (res.ok) {
-          out.log(`Profile "${pName}": OK`)
-          if (res.warning) out.log(`  ${res.warning}`)
-        } else {
-          out.log(`Profile "${pName}": FAILED [${res.code}] - ${res.message}`)
-        }
-      }
-    }
-    if (isJson) {
-      out.log(JSON.stringify(results, null, 2))
-    }
-    return anyFailed ? 1 : 0
-  }
-
-  out.log(`Unknown profiles command: ${subcommand}`)
-  out.log('Usage: eight76 profiles <list|add|remove|check>')
-  return 1
-}
-
 const DELEGATE_USAGE =
-  'eight76 delegate [<harness>] --task <text>|--brief <id> [--issue <key>] [--parent <id>] [--machine <label|id>] [--dry-run] [--role <role>] [--grant <cap,cap>] [--profile <name>|--harness <harness>] [--model <model>] [--effort <effort>] [--account <name>] [--cwd] [--worktree] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--join] [--max-runtime <ms>] [--max-wait <duration>] [--confirm-timeout <duration>] [--wait [--timeout <ms>]] [--install] [--json]'
+  'eight76 delegate [<harness>] --task <text>|--brief <id> [--issue <key>] [--parent <id>] [--machine <label|id>] [--dry-run] [--role <role>] [--grant <cap,cap>] [--harness <harness>] [--model <model>] [--effort <effort>] [--account <name>] [--cwd] [--worktree] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--join] [--max-runtime <ms>] [--max-wait <duration>] [--confirm-timeout <duration>] [--wait [--timeout <ms>]] [--install] [--json]'
 
 const REMOTE_DISPATCH_WAIT_MS = 15_000
 const REMOTE_POLL_DELAYS_MS = [25, 100, 250] as const
@@ -904,7 +621,6 @@ type ParsedDelegateArgs = {
   machine?: string
   role?: ReturnType<typeof delegationRoleSchema.parse>
   grants?: string[]
-  profile?: string
   harness?: string
   account?: string
   model?: string
@@ -963,7 +679,6 @@ function parseDelegateArgs(
   let machine: string | undefined
   let role: ParsedDelegateArgs['role']
   let grants: string[] | undefined
-  let profile: string | undefined
   let harness: string | undefined
   let account: string | undefined
   let model: string | undefined
@@ -1056,13 +771,6 @@ function parseDelegateArgs(
           return fail('--grant needs a comma-separated list of capabilities.')
         }
         grants = parsedGrants
-        i++
-        break
-      }
-      case '--profile': {
-        const value = takeValue(i)
-        if (!value) return fail('--profile needs a value.')
-        profile = value
         i++
         break
       }
@@ -1200,7 +908,7 @@ function parseDelegateArgs(
     }
   }
 
-  if ((!task && !brief) || (account && !harness && !profile)) {
+  if (!task && !brief) {
     return fail(`Usage: ${DELEGATE_USAGE}`)
   }
 
@@ -1214,7 +922,6 @@ function parseDelegateArgs(
       machine,
       role,
       grants,
-      profile,
       harness,
       account,
       model,
@@ -1368,7 +1075,6 @@ async function commandDelegateInner(
     machine: requestedMachine,
     role,
     grants,
-    profile,
     harness,
     account,
     model,
@@ -1433,9 +1139,8 @@ async function commandDelegateInner(
     parentSource = 'environment'
   }
   const rawTarget =
-    profile || harness || model || effort || account
+    harness || model || effort || account
       ? {
-          ...(profile ? { profile } : {}),
           ...(harness ? { harness } : {}),
           ...(account ? { account } : {}),
           ...(model ? { model } : {}),
@@ -1490,13 +1195,7 @@ async function commandDelegateInner(
       ...(wait ? { waitMs: timeoutMs } : {}),
     })
   }
-  const localProfiles =
-    profile || dryRun
-      ? await listProfiles(env).catch(
-          (): Record<string, LaunchProfileEntry> => ({})
-        )
-      : {}
-  const localTarget = withProfileIdentity(rawTarget, localProfiles)
+  const localTarget = rawTarget
 
   if (!parentExecutionId) {
     const nativeId = nativeSessionIdFromEnv()
@@ -1663,28 +1362,28 @@ async function commandDelegateInner(
   const target = targetMachine.local ? localTarget : rawTarget
   const request = buildRequest(target)
 
-  if (targetMachine.local && (target?.profile || target?.harness)) {
-    const profileCheck = await withPhaseDeadline(
-      'checking the launch profile',
+  if (targetMachine.local && (target?.harness || target?.account)) {
+    const installCheck = await withPhaseDeadline(
+      'checking the local install',
       () =>
-        checkLocalProfileBeforeLaunch({
+        checkLocalInstallBeforeLaunch({
           env,
           cwd,
           target,
-          checkBinary: Boolean(target.profile),
-          checkAuth: Boolean(target.profile),
+          checkBinary: Boolean(target.account),
+          checkAuth: Boolean(target.account),
           headless: true,
         })
     )
-    if (!profileCheck.ok) {
+    if (!installCheck.ok) {
       const code =
-        (profileCheck.code && PREFLIGHT_ERROR_CODES[profileCheck.code]) ??
-        profileCheck.code ??
+        (installCheck.code && PREFLIGHT_ERROR_CODES[installCheck.code]) ??
+        installCheck.code ??
         'projects/startup-failed'
       return failDelegate(
         out,
         json,
-        profileCheck.message || 'Profile check failed.',
+        installCheck.message || 'Install check failed.',
         1,
         { errorCode: code }
       )
@@ -1693,17 +1392,19 @@ async function commandDelegateInner(
 
   if (dryRun) {
     const [fleet, board] = await Promise.all([readFleet(), readBoard()])
-    let previewProfile: string | null = target?.profile ?? null
     let previewHarness: string | null = target?.harness ?? null
-    let previewModel: string | null = target?.model ?? null
-    let previewEffort: string | null = target?.effort ?? null
-    if (targetMachine.local && !previewProfile && !previewHarness) {
-      const first = Object.entries(localProfiles)[0]
-      if (first) {
-        previewProfile = first[0]
-        previewHarness = first[1].harness
-        previewModel = first[1].model
-        previewEffort = first[1].effort ?? null
+    const previewAccount: string | null = target?.account ?? null
+    const previewModel: string | null = target?.model ?? null
+    const previewEffort: string | null = target?.effort ?? null
+    if (targetMachine.local && !previewHarness) {
+      const accounts = await readAccountsConfig(env.homeDir).catch(() => null)
+      const instance = previewAccount
+        ? Object.values(accounts?.instances ?? {}).find(
+            (i) => i.id === previewAccount || i.accountKey === previewAccount
+          )
+        : Object.values(accounts?.instances ?? {})[0]
+      if (instance) {
+        previewHarness = instance.harness
       }
     }
 
@@ -1806,7 +1507,7 @@ async function commandDelegateInner(
       ...(suggested.length ? { suggestedMachines: suggested } : {}),
     }
     const route = formatLaunchRoute({
-      harness: previewHarness ?? previewProfile ?? undefined,
+      harness: previewHarness ?? undefined,
       model: previewModel ?? undefined,
       effort: previewEffort ?? undefined,
     })
@@ -1817,7 +1518,6 @@ async function commandDelegateInner(
     const dryParent = parentLine()
     const summary = [
       formatDryRunPreview({
-        profile: previewProfile,
         route,
         machineLabel: targetMachine.label,
         machineId: targetMachine.id,
@@ -1836,8 +1536,9 @@ async function commandDelegateInner(
             ok: true,
             dryRun: true,
             status: 'dry-run',
-            profile: previewProfile,
+            route: route || 'auto',
             ...(previewHarness ? { harness: previewHarness } : {}),
+            ...(previewAccount ? { account: previewAccount } : {}),
             ...(previewModel ? { model: previewModel } : {}),
             ...(previewEffort ? { effort: previewEffort } : {}),
             cwd,
@@ -2026,8 +1727,12 @@ async function commandDelegateInner(
         startResult = {
           ok: true,
           executionId: created.executionId,
-          profile:
-            target?.profile ?? created.profile ?? created.harness ?? 'auto',
+          route:
+            formatLaunchRoute({
+              harness: created.harness ?? target?.harness,
+              model: created.model ?? target?.model,
+              effort: target?.effort,
+            }) || 'auto',
           harness: created.harness ?? target?.harness,
           model: created.model ?? target?.model,
           effort: target?.effort,
@@ -2068,8 +1773,12 @@ async function commandDelegateInner(
       startResult = {
         ok: true,
         executionId: created.executionId,
-        profile:
-          target?.profile ?? created.profile ?? created.harness ?? 'auto',
+        route:
+          formatLaunchRoute({
+            harness: created.harness ?? target?.harness,
+            model: created.model ?? target?.model,
+            effort: target?.effort,
+          }) || 'auto',
         harness: created.harness ?? target?.harness,
         model: created.model ?? target?.model,
         effort: target?.effort,
@@ -2116,7 +1825,7 @@ async function commandDelegateInner(
         return failDelegate(
           out,
           json,
-          'No launch profile found on this machine to build a worker command from. Add one with eight76 profiles add.',
+          'No matching local install found on this machine to build a worker command from. Configure one in ~/.876/accounts.json (eight76 accounts detect).',
           1
         )
       }
@@ -2415,13 +2124,14 @@ async function commandDelegateInner(
     )
   }
 
-  const pName = startResult.profile
+  const routeName = startResult.route
   if (!json) {
     if (targetMachine.autoPlacedReason) out.log(targetMachine.autoPlacedReason)
     if (startResult.chose) out.log(startResult.chose)
   }
   const route = formatLaunchRoute({
-    harness: startResult.harness ?? created.harness ?? target?.harness ?? pName,
+    harness:
+      startResult.harness ?? created.harness ?? target?.harness ?? routeName,
     model: startResult.model ?? created.model ?? target?.model,
     effort: startResult.effort ?? target?.effort,
   })
@@ -2464,7 +2174,7 @@ async function commandDelegateInner(
     baseSummary =
       confirmation.status === 'unconfirmed'
         ? `Worker ${created.executionId} not confirmed running after ${Math.round(confirmTimeoutMs / 1000)}s; check eight76 children. ${waitHint}`
-        : `Started ${pName} (${route})${machineSuffix} on Brief ${briefKey} as task ${created.taskId}. Start was not checked. ${waitHint}`
+        : `Started ${routeName} (${route})${machineSuffix} on Brief ${briefKey} as task ${created.taskId}. Start was not checked. ${waitHint}`
   }
   const summary = suggestionText
     ? `${baseSummary}\n${suggestionText}`
@@ -2489,7 +2199,7 @@ async function commandDelegateInner(
             : {}),
           waitCommand,
           parent: { id: parentExecutionId, source: parentSource },
-          profile: pName,
+          route: routeName,
           machine: {
             id: targetMachine.id,
             label: targetMachine.label,
@@ -2634,13 +2344,6 @@ export async function runCli(
       : group === 'children'
         ? commandChildren(env, out, args)
         : commandCancel(env, out, args)
-  }
-  if (group === 'profiles') {
-    return commandProfiles(
-      env,
-      out,
-      [command, ...rest].filter((a): a is string => a !== undefined)
-    )
   }
   if (group === 'reparent')
     return commandReparent(

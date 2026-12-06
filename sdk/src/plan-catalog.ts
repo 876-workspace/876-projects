@@ -75,13 +75,32 @@ export type PlanBucket = z.infer<typeof planBucketSchema>
 const uniqueBucketKeys = (buckets: PlanBucket[]) =>
   new Set(buckets.map((bucket) => bucket.key)).size === buckets.length
 
+export const aiPlanFamilySchema = z.object({
+  familyKey: z.string(),
+  familyName: z.string().nullable(),
+  notes: z.string().nullable(),
+})
+export type AiPlanFamily = z.infer<typeof aiPlanFamilySchema>
+
+export const aiPlanFamilyInputSchema = z.strictObject({
+  familyKey: z.string().trim().min(1).max(120),
+  notes: z.string().trim().max(1000).nullable().optional(),
+})
+export type AiPlanFamilyInput = z.input<typeof aiPlanFamilyInputSchema>
+
+const uniqueFamilyKeys = (families: Array<{ familyKey: string }>) =>
+  new Set(families.map((family) => family.familyKey)).size === families.length
+
 export const aiPlanSchema = z.object({
   id: z.string(),
+  tenantId: z.string().nullable(),
+  shared: z.boolean(),
   providerKey: z.string(),
   modelDeveloperKey: z.string().nullable(),
   key: z.string(),
   name: z.string(),
   aliases: z.array(z.string()),
+  families: z.array(aiPlanFamilySchema),
   kind: aiPlanKindSchema,
   status: aiPlanStatusSchema,
   prices: z.array(planPriceSchema),
@@ -114,6 +133,11 @@ export const upsertAiPlanInputSchema = z.strictObject({
   key: planKeySchema.optional(),
   name: z.string().trim().min(1).max(200),
   aliases: z.array(z.string().trim().min(1).max(200)).max(30).optional(),
+  families: z
+    .array(aiPlanFamilyInputSchema)
+    .max(50)
+    .refine(uniqueFamilyKeys, 'Family keys must be unique within a plan.')
+    .optional(),
   kind: aiPlanKindSchema,
   status: aiPlanStatusSchema.optional(),
   prices: z.array(planPriceSchema).max(30).optional(),
@@ -133,6 +157,39 @@ export const upsertAiPlanInputSchema = z.strictObject({
   notes: z.string().trim().max(2000).nullable().optional(),
 })
 export type UpsertAiPlanInput = z.input<typeof upsertAiPlanInputSchema>
+
+export const updateAiPlanInputSchema = z
+  .strictObject({
+    modelDeveloperKey: z.string().trim().min(1).max(100).nullable().optional(),
+    name: z.string().trim().min(1).max(200).optional(),
+    aliases: z.array(z.string().trim().min(1).max(200)).max(30).optional(),
+    families: z
+      .array(aiPlanFamilyInputSchema)
+      .max(50)
+      .refine(uniqueFamilyKeys, 'Family keys must be unique within a plan.')
+      .optional(),
+    kind: aiPlanKindSchema.optional(),
+    status: aiPlanStatusSchema.optional(),
+    prices: z.array(planPriceSchema).max(30).optional(),
+    buckets: z
+      .array(planBucketSchema)
+      .max(60)
+      .refine(uniqueBucketKeys, 'Bucket keys must be unique within a plan.')
+      .optional(),
+    trainsOnInputsByDefault: z.boolean().nullable().optional(),
+    optOutAvailable: z.boolean().nullable().optional(),
+    zeroRetentionAvailable: z.boolean().nullable().optional(),
+    effectiveFrom: z.number().int().nullable().optional(),
+    effectiveTo: z.number().int().nullable().optional(),
+    sourceUrl: z.string().trim().url().max(2000).nullable().optional(),
+    checkedAt: z.number().int().nullable().optional(),
+    notes: z.string().trim().max(2000).nullable().optional(),
+  })
+  .refine(
+    (value) => Object.values(value).some((entry) => entry !== undefined),
+    'Plan update requires at least one field.'
+  )
+export type UpdateAiPlanInput = z.input<typeof updateAiPlanInputSchema>
 
 export const importAiPlansInputSchema = z.strictObject({
   plans: z.array(upsertAiPlanInputSchema).min(1).max(200),

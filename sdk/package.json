@@ -484,12 +484,6 @@
       "import": "./dist/delivery-capabilities.js",
       "default": "./dist/delivery-capabilities.js"
     },
-    "./delivery-catalog": {
-      "projects-source": "./src/delivery-catalog.ts",
-      "types": "./dist/delivery-catalog.d.ts",
-      "import": "./dist/delivery-catalog.js",
-      "default": "./dist/delivery-catalog.js"
-    },
     "./ai-runtime": {
       "projects-source": "./src/ai-runtime.ts",
       "types": "./dist/ai-runtime.d.ts",
@@ -501,6 +495,12 @@
       "types": "./dist/ai-execution-runtime.d.ts",
       "import": "./dist/ai-execution-runtime.js",
       "default": "./dist/ai-execution-runtime.js"
+    },
+    "./ai-catalog/search-query": {
+      "projects-source": "./src/ai-catalog/search-query.ts",
+      "types": "./dist/ai-catalog/search-query.d.ts",
+      "import": "./dist/ai-catalog/search-query.js",
+      "default": "./dist/ai-catalog/search-query.js"
     },
     "./ai-catalog/seed": {
       "projects-source": "./src/ai-catalog/seed/index.ts",
