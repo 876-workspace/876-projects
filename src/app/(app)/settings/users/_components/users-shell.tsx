@@ -29,7 +29,12 @@ import { NativeSelect } from '@/design-system/forms/native-select'
 import { USER_STATUS_OPTIONS, resolveUserStatus } from '../_lib/user-status.js'
 
 const BASE_PATH = '/settings/users'
-const FILTER_PARAMS = ['projects_access', 'member_type', 'role', 'team'] as const
+const FILTER_PARAMS = [
+  'projects_access',
+  'member_type',
+  'role',
+  'team',
+] as const
 
 const ACCESS_LABELS: Record<string, string> = {
   yes: 'Projects users',
@@ -170,121 +175,123 @@ export function UsersShell({
   return (
     <UsersToolbarContext.Provider value={contextValue}>
       <div className="flex min-w-0 flex-col">
-        <ResourceToolbar
-          titleView={
-            <ViewHeading
-              label="Users"
-              paramKey="status"
-              basePath={BASE_PATH}
-              defaultValue="active"
-              value={status}
-              views={USER_STATUS_OPTIONS.map((option) => ({
-                value: option.value,
-                label: option.label,
-                href: hrefWith({
-                  status: option.value === 'active' ? null : option.value,
-                }),
-              }))}
-            />
-          }
-          controls={
-            <>
-              <ListFilterMenu
-                label="Filter"
-                activeCount={chips.length}
-                clearHref={chips.length > 0 ? clearHref : undefined}
-              >
-                <FilterField
-                  label="Projects access"
-                  htmlFor="users-filter-access"
+        <div className={open ? 'hidden lg:block' : undefined}>
+          <ResourceToolbar
+            titleView={
+              <ViewHeading
+                label="Users"
+                paramKey="status"
+                basePath={BASE_PATH}
+                defaultValue="active"
+                value={status}
+                views={USER_STATUS_OPTIONS.map((option) => ({
+                  value: option.value,
+                  label: option.label,
+                  href: hrefWith({
+                    status: option.value === 'active' ? null : option.value,
+                  }),
+                }))}
+              />
+            }
+            controls={
+              <>
+                <ListFilterMenu
+                  label="Filter"
+                  activeCount={chips.length}
+                  clearHref={chips.length > 0 ? clearHref : undefined}
                 >
-                  <NativeSelect
-                    id="users-filter-access"
-                    aria-label="Projects access"
-                    value={accessFilter}
-                    onChange={(event) =>
-                      updateFilter('projects_access', event.target.value)
-                    }
-                    className="w-full"
+                  <FilterField
+                    label="Projects access"
+                    htmlFor="users-filter-access"
                   >
-                    <option value="all">Access: All</option>
-                    <option value="yes">Projects users</option>
-                    <option value="no">No Projects access</option>
-                  </NativeSelect>
-                </FilterField>
+                    <NativeSelect
+                      id="users-filter-access"
+                      aria-label="Projects access"
+                      value={accessFilter}
+                      onChange={(event) =>
+                        updateFilter('projects_access', event.target.value)
+                      }
+                      className="w-full"
+                    >
+                      <option value="all">Access: All</option>
+                      <option value="yes">Projects users</option>
+                      <option value="no">No Projects access</option>
+                    </NativeSelect>
+                  </FilterField>
 
-                <FilterField label="Type" htmlFor="users-filter-type">
-                  <NativeSelect
-                    id="users-filter-type"
-                    aria-label="Type"
-                    value={typeFilter}
-                    onChange={(event) =>
-                      updateFilter('member_type', event.target.value)
-                    }
-                    className="w-full"
-                  >
-                    <option value="all">All types</option>
-                    <option value="guest">Guests</option>
-                  </NativeSelect>
-                </FilterField>
+                  <FilterField label="Type" htmlFor="users-filter-type">
+                    <NativeSelect
+                      id="users-filter-type"
+                      aria-label="Type"
+                      value={typeFilter}
+                      onChange={(event) =>
+                        updateFilter('member_type', event.target.value)
+                      }
+                      className="w-full"
+                    >
+                      <option value="all">All types</option>
+                      <option value="guest">Guests</option>
+                    </NativeSelect>
+                  </FilterField>
 
-                <FilterField label="Role" htmlFor="users-filter-role">
-                  <NativeSelect
-                    id="users-filter-role"
-                    aria-label="Role"
-                    value={roleFilter}
-                    onChange={(event) =>
-                      updateFilter('role', event.target.value)
-                    }
-                    className="w-full"
-                  >
-                    <option value="all">All roles</option>
-                    {allRoles.map((role) => (
-                      <option key={role} value={role}>
-                        {role}
-                      </option>
-                    ))}
-                  </NativeSelect>
-                </FilterField>
+                  <FilterField label="Role" htmlFor="users-filter-role">
+                    <NativeSelect
+                      id="users-filter-role"
+                      aria-label="Role"
+                      value={roleFilter}
+                      onChange={(event) =>
+                        updateFilter('role', event.target.value)
+                      }
+                      className="w-full"
+                    >
+                      <option value="all">All roles</option>
+                      {allRoles.map((role) => (
+                        <option key={role} value={role}>
+                          {role}
+                        </option>
+                      ))}
+                    </NativeSelect>
+                  </FilterField>
 
-                <FilterField label="Team" htmlFor="users-filter-team">
-                  <NativeSelect
-                    id="users-filter-team"
-                    aria-label="Team"
-                    value={teamFilter}
-                    onChange={(event) =>
-                      updateFilter('team', event.target.value)
-                    }
-                    className="w-full"
-                  >
-                    <option value="all">All Teams</option>
-                    {teamOptions.map(([id, name]) => (
-                      <option key={id} value={id}>
-                        {name}
-                      </option>
-                    ))}
-                  </NativeSelect>
-                </FilterField>
-              </ListFilterMenu>
+                  <FilterField label="Team" htmlFor="users-filter-team">
+                    <NativeSelect
+                      id="users-filter-team"
+                      aria-label="Team"
+                      value={teamFilter}
+                      onChange={(event) =>
+                        updateFilter('team', event.target.value)
+                      }
+                      className="w-full"
+                    >
+                      <option value="all">All Teams</option>
+                      {teamOptions.map(([id, name]) => (
+                        <option key={id} value={id}>
+                          {name}
+                        </option>
+                      ))}
+                    </NativeSelect>
+                  </FilterField>
+                </ListFilterMenu>
 
-              {!open ? (
-                <ListMenuButton label="Display" contentClassName="w-60">
-                  <div className="flex flex-col gap-1.5">
-                    <span className="text-fg-muted text-caption font-medium">
-                      Density
-                    </span>
-                    <DensityControl value={density} onChange={setDensity} />
-                  </div>
-                </ListMenuButton>
-              ) : null}
-            </>
-          }
-          filters={
-            chips.length > 0 ? (
-              <ActiveFilterChips chips={chips} clearHref={clearHref} />
-            ) : undefined
-          }
-        />
+                {!open ? (
+                  <ListMenuButton label="Display" contentClassName="w-60">
+                    <div className="flex flex-col gap-1.5">
+                      <span className="text-fg-muted text-caption font-medium">
+                        Density
+                      </span>
+                      <DensityControl value={density} onChange={setDensity} />
+                    </div>
+                  </ListMenuButton>
+                ) : null}
+              </>
+            }
+            filters={
+              chips.length > 0 ? (
+                <ActiveFilterChips chips={chips} clearHref={clearHref} />
+              ) : undefined
+            }
+          />
+        </div>
         <div
           className={
             open

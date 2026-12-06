@@ -50,7 +50,6 @@ export function MemberCardHeader({ member }: { member: OrgMember }) {
       className="max-sm:border-0 max-sm:bg-transparent max-sm:p-0"
       icon={<MemberAvatar member={member} size="lg" />}
       title={memberName(member)}
-      titleAs="h2"
       status={
         member.status === 'active' ? undefined : (
           <Badge tone="warning">

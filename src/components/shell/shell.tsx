@@ -143,26 +143,25 @@ export async function Shell({
           />
 
           <AppShellBody>
-            <AppShellMain>
-              <div data-has-fab={uiFeatures.globalAdd ? 'true' : undefined}>
-                <MobileDock
-                  navigation={navigation}
-                  settingsEntries={settingsEntries}
-                  createActions={createActions}
-                  quickCreateEnabled={canCreateIssue}
-                  showSearch={uiFeatures.searchBar}
-                  notificationCount={notificationCount}
-                  triageCount={triageCount}
-                />
-              </div>
-              <FloatingGlobalAdd
-                actions={createActions}
-                enabled={uiFeatures.globalAdd}
-              />
-              {children}
-            </AppShellMain>
+            <AppShellMain>{children}</AppShellMain>
           </AppShellBody>
         </AppShellContent>
+
+        <div data-has-fab={uiFeatures.globalAdd ? 'true' : undefined}>
+          <MobileDock
+            navigation={navigation}
+            settingsEntries={settingsEntries}
+            createActions={createActions}
+            quickCreateEnabled={canCreateIssue}
+            showSearch={uiFeatures.searchBar}
+            notificationCount={notificationCount}
+            triageCount={triageCount}
+          />
+        </div>
+        <FloatingGlobalAdd
+          actions={createActions}
+          enabled={uiFeatures.globalAdd}
+        />
       </AppShell>
     </ShellChromeProvider>
   )

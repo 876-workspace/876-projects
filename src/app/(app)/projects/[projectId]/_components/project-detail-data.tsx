@@ -175,17 +175,14 @@ export async function ProjectDetailData({
         </Callout>
       ) : null}
 
-      <nav aria-label="Breadcrumb" className="projects-breadcrumb">
-        <Link href="/projects">Projects</Link>
+      <nav
+        aria-label="Breadcrumb"
+        className="text-fg-muted text-small hidden items-center gap-1.5 md:flex"
+      >
+        <Link href="/projects" className="hover:text-fg">
+          Projects
+        </Link>
       </nav>
-
-      <ProjectTabsData
-        projectId={projectId}
-        orgId={orgId}
-        roleKeys={roleKeys}
-      />
-
-      <ProjectInitiativeChips orgId={orgId} projectId={projectId} />
 
       <ProjectOverview
         project={project}
@@ -205,6 +202,16 @@ export async function ProjectDetailData({
         now={now}
         metrics={metricsResult}
         nextIssues={nextIssues}
+        tabs={
+          <ProjectTabsData
+            projectId={projectId}
+            orgId={orgId}
+            roleKeys={roleKeys}
+          />
+        }
+        initiatives={
+          <ProjectInitiativeChips orgId={orgId} projectId={projectId} />
+        }
         actions={
           <>
             <SubscribeButton subjectType="project" subjectId={project.id} />

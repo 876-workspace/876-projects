@@ -17,11 +17,16 @@ import { PhoneTitleBar } from './phone-title-bar'
 type ObserverCallback = (entries: Partial<IntersectionObserverEntry>[]) => void
 
 let latestCallback: ObserverCallback | null = null
+let latestOptions: IntersectionObserverInit | undefined
 let observedElements: Element[] = []
 
 class FakeIntersectionObserver {
-  constructor(callback: IntersectionObserverCallback) {
+  constructor(
+    callback: IntersectionObserverCallback,
+    options?: IntersectionObserverInit
+  ) {
     latestCallback = callback as unknown as ObserverCallback
+    latestOptions = options
   }
   observe(element: Element) {
     observedElements.push(element)
@@ -43,6 +48,7 @@ describe('PhoneTitleBar', () => {
 
   beforeEach(() => {
     latestCallback = null
+    latestOptions = undefined
     observedElements = []
     globalThis.IntersectionObserver =
       FakeIntersectionObserver as unknown as typeof IntersectionObserver
@@ -104,5 +110,50 @@ describe('PhoneTitleBar', () => {
     )
 
     expect(observedElements).toHaveLength(0)
+  })
+
+  it('observes against the viewport when main is not an overflow scroller and against main when it is', () => {
+    usePathname.mockReturnValue('/projects')
+    const { rerender } = render(
+      <div>
+        <main data-console-main="">
+          <h1 data-slot="page-title" className="text-title">
+            <button type="button">Active projects</button>
+          </h1>
+        </main>
+        <PhoneTitleBar />
+      </div>
+    )
+
+    expect(latestOptions?.root).toBeNull()
+
+    act(() => {
+      latestCallback?.([
+        {
+          isIntersecting: false,
+          boundingClientRect: { top: -16 } as DOMRectReadOnly,
+        },
+      ])
+    })
+
+    const bar = document.querySelector('[data-slot="phone-title-bar"]')
+    expect(bar).toHaveAttribute('data-visible', 'true')
+    expect(bar).toHaveTextContent('Active projects')
+
+    usePathname.mockReturnValue('/my-work')
+    rerender(
+      <div>
+        <main data-console-main="" style={{ overflowY: 'auto' }}>
+          <h1 data-slot="page-title" className="text-title">
+            My Work
+          </h1>
+        </main>
+        <PhoneTitleBar />
+      </div>
+    )
+
+    expect(latestOptions?.root).toBe(
+      document.querySelector('[data-console-main]')
+    )
   })
 })

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { PageTitle } from '@/design-system/layout/page'
 import type { CustomerSummaryDto } from '@876/projects/customers'
 import { customerDetailHref, customersOrgHref } from '../data/hrefs.js'
 import { formatContactName } from './constants.js'
@@ -25,7 +26,7 @@ export function CustomersListView({
       <CustomersSubnav active="customers" />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-xl font-semibold">Customers</h2>
+        <PageTitle>Customers</PageTitle>
         <span className="text-muted-foreground text-xs">
           {customers.length} {customers.length === 1 ? 'customer' : 'customers'}
         </span>

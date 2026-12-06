@@ -12,6 +12,7 @@ import {
   FloatingActions,
   type DropdownAction,
 } from '@/design-system/layout/floating-actions'
+import { PageTitle } from '@/design-system/layout/page'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -130,7 +131,6 @@ export function ResourceToolbar({
   ) : null
 
   const hasDropdown = refresh || actions.length > 0
-  const titleClassName = variant === 'page' ? 'text-title' : 'text-heading'
 
   // The phone shows these in the floating capsule instead of as buttons.
   const phoneMenu: DropdownAction[] = [
@@ -180,16 +180,14 @@ export function ResourceToolbar({
       */}
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 md:flex-nowrap">
           <div className="min-w-0 max-md:basis-full md:flex-1">
-            {titleView ?? (
-              <h1
-                className={cn(
-                  titleClassName,
-                  'text-fg max-md:group-data-[capsule=true]/toolbar:pr-26'
-                )}
-              >
-                {title}
-              </h1>
-            )}
+            {titleView ??
+              (variant === 'page' ? (
+                <PageTitle className="max-md:group-data-[capsule=true]/toolbar:pr-26">
+                  {title}
+                </PageTitle>
+              ) : (
+                <h2 className="text-heading text-fg">{title}</h2>
+              ))}
             {description ? <p className="sr-only">{description}</p> : null}
           </div>
 

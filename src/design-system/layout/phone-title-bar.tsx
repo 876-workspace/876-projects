@@ -38,7 +38,13 @@ export function PhoneTitleBar() {
       if (!heading || heading.dataset.phoneCollapse === 'off') return
 
       // The bar covers the top safe area plus the 56px top row; the title has
-      // collapsed once its bottom edge passes under the bar.
+      // collapsed once its bottom edge passes under the bar. On phone the
+      // document scrolls (root: null); when main itself is a scroll container,
+      // observe against main.
+      const overflowY = window.getComputedStyle(main).overflowY
+      const scrollRoot =
+        overflowY === 'auto' || overflowY === 'scroll' ? main : null
+
       intersection = new IntersectionObserver(
         ([entry]) => {
           if (!entry) return
@@ -46,7 +52,7 @@ export function PhoneTitleBar() {
             !entry.isIntersecting && entry.boundingClientRect.top < 72
           setTitle(hidden ? (heading.textContent ?? '').trim() || null : null)
         },
-        { root: main, rootMargin: '-56px 0px 0px 0px', threshold: 0 }
+        { root: scrollRoot, rootMargin: '-56px 0px 0px 0px', threshold: 0 }
       )
       intersection.observe(heading)
     }

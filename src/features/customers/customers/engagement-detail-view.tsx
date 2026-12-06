@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { PageTitle } from '@/design-system/layout/page'
 import type {
   ApprovalDto,
   ChangeOrderDto,
@@ -112,9 +113,9 @@ export function EngagementDetailView({
             </a>{' '}
             / {engagement.key}
           </div>
-          <h2 className="mt-1 text-xl font-semibold">
+          <PageTitle className="mt-1">
             {engagement.key} — {engagement.name}
-          </h2>
+          </PageTitle>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
