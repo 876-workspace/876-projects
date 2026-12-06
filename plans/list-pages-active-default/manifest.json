@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "importedAt": 1796600755,
+  "project": "PROJ",
+  "planId": "wpg_01a24dbff47870019afe066de4f50797",
+  "runId": "imprun_01a24dbff542728ea5924cedcf9beadc",
+  "issueId": "iss_01a24dbfa7aa73d89a00e0e8a85393f1",
+  "goalId": "ms_01a24c44d7ea718585ef823e8908ee68",
+  "files": {
+    "plan.md": {
+      "kind": "plan",
+      "id": "wpg_01a24dbff47870019afe066de4f50797",
+      "action": "created",
+      "base": {
+        "title": "Active status default and status header on the list pages",
+        "body": "# Active status default and status header on the list pages\n\nProject: PROJ\nIssue: PROJ-664\nGoal: Workflow automation in Projects\n\nOwner, 2026-12-06: the Issues page is the standard. A project's work page and the main list pages open on Active and use the Issues status header. No deploy yet; this merges in its own pull request.\n\n## Summary\n\n`/issues` resolves its status view with `resolveListView('issues.status', params.status, ISSUE_STATUS_VIEWS, 'active')` and renders `IssueFilterBar` with `statusInHeading` and `defaultStatus=\"active\"`. The project work page `src/app/(app)/projects/[projectId]/issues/page.tsx` applies no status filter, so it shows Done work. Other list pages have their own defaults.\n\n## Order\n\nThis work starts after PROJ-663 (phone layout of the same list pages) is merged or its branch is available, because both edit the same pages. The branch is cut from `feat/list-pages-phone-layout`; rebase it on main after PROJ-663 merges.\n\n## Phases\n\n| Phase | Brief |\n| --- | --- |\n| 1 Active default and status header on the list pages | 01 |\n\n## Out of scope\n\nThe Issues page itself, desktop layout changes beyond the header, deploying.\n\n## Checks\n\nScoped page tests for each page touched. No deploy.\n"
+      }
+    },
+    "plan.md#goal": {
+      "kind": "goal",
+      "id": "ms_01a24c44d7ea718585ef823e8908ee68",
+      "action": "unchanged"
+    },
+    "plan.md#issue": {
+      "kind": "issue",
+      "id": "iss_01a24dbfa7aa73d89a00e0e8a85393f1",
+      "action": "updated"
+    },
+    "briefs/01-active-default-and-status-header-on-the-list-pages.md": {
+      "kind": "brief",
+      "id": "impbrf_01a24dbff604742d856cf3422df4ce21",
+      "action": "created",
+      "base": {
+        "title": "Active default and status header on the list pages",
+        "body": "# Active default and status header on the list pages\n\nIssue: PROJ-664 · Plan: Active status default and status header on the list pages, Phase 1 · Worker: Neon high\n\n## Objective\n\nA project's work page, and every main list page, opens on Active and shows the same status header as `/issues`.\n\n## Where you work\n\nThe worktree your launcher gave you, branch `feat/list-pages-active-default` (cut from `feat/list-pages-phone-layout`). Edit the list pages and their data components, tests and the report. Do not edit `src/app/(app)/issues/(list)/page.tsx` or `src/features/home/`. Do not commit.\n\n## Current code\n\n- The standard: `src/app/(app)/issues/(list)/page.tsx` defines `ISSUE_STATUS_VIEWS` (line ~44, `active` first), calls `resolveListView('issues.status', params.status, ISSUE_STATUS_VIEWS, 'active')` (line ~76), converts it to `statusIds` for the query (about line 95: `active` means categories `backlog`, `unstarted`, `started`), and passes `statusInHeading` and `defaultStatus=\"active\"` to `IssueFilterBar` (line ~209).\n- `src/features/projects/components/issue-filter-bar.tsx` implements the header (`statusInHeading`, `defaultStatus`; defaults to `all` unless `action === '/board'`).\n- `resolveListView` lives in `src/lib/personalization/list-view.ts`. It is already used by `src/app/(app)/goals/page.tsx`, `src/app/(app)/projects/(list)/page.tsx`, `src/app/(app)/projects/[projectId]/decisions/page.tsx`, `src/app/(app)/projects/[projectId]/plans/page.tsx` and `src/features/initiatives/initiatives-data.tsx`; read each to see its default and options.\n- The bug: `src/app/(app)/projects/[projectId]/issues/page.tsx` builds `baseQuery` with no status filter, so Done work shows. It uses `ProjectWorkTabs` and `IssuesGridControlsProvider`.\n\n## Requirements\n\n1. Project work page: resolve the status view with `resolveListView('project-issues.status', search.status, ISSUE_STATUS_VIEWS, 'active')`, map it to `statusIds` exactly as `/issues` does (reuse or extract the helper rather than copying it), and render the same status header. Keep the existing saved views, team and priority filters and paging; carry the status in `pagingParams` and links.\n2. Main list pages: for each of Projects, Goals, Initiatives, Cycles, Plans, Decisions, Task lists, Teams, Labels and any other main list found, make Active the default and offer the same status header control, with the status views that apply to that resource (for example open and closed for goals). Where a page already has a default, change it to Active unless Active has no meaning for that resource, and say so in the report.\n3. An explicit status in the URL wins. The choice persists as on `/issues` (same preference key pattern per page).\n4. Share code: extract the status-view to `statusIds` mapping used by `/issues` into one helper under `src/features/projects/` and use it from both pages. Do not duplicate it.\n5. Pages that PROJ-663 moved onto `DataTable` keep that layout.\n\n## Tests\n\nOne test per page asserting the default status, that an explicit status wins, and (for the project work page) that Done work is not requested by default. Run only the tests of files you changed. No repository-wide typecheck or full suite.\n\n## Out of scope\n\nThe Issues page itself, new status categories, deploying.\n\n## Report\n\nWrite `plans/list-pages-active-default/reports/01-active-default-and-status-header-on-the-list-pages.md` with Summary, Changes (page by page), Changed files, Verification, Deviations and pages where Active does not apply.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "runbook.md": {
+      "kind": "runbook",
+      "id": "pdoc_01a24dbff4a572f599267edcd8bfc0c5",
+      "action": "unchanged",
+      "base": {
+        "body": "# Runbook: Active status default and status header on the list pages\n\nWorktree `/root/wt/list-pages-active-default` on hz-main, branch `feat/list-pages-active-default`, cut from `feat/list-pages-phone-layout`. No deploy.\n\n| Phase | Issue | Brief | Worker | Status |\n| --- | --- | --- | --- | --- |\n| 1 | PROJ-664 | 01 | Neon high (after PROJ-663) | Not started |\n"
+      }
+    }
+  }
+}
