@@ -1,5 +1,6 @@
 import {
   agentSessionState,
+  isActiveAgentSession,
   cleanWorkName,
   resolveWorkName,
   summarizeWork,
@@ -134,15 +135,19 @@ function stableTitle(session: AgentSession): string {
   })
 }
 
-/** A root session is live work only while not ended. */
+/** A root remains visible while it or one of its descendants is live. */
 export function isLiveSession(session: AgentSession, now: number): boolean {
-  const state = agentSessionState(session, now * 1000)
   return (
     session.parentId === null &&
     session.rootId === session.id &&
-    session.state !== 'ended' &&
-    !session.outcome &&
-    (state === 'active' || state === 'idle')
+    hasLiveAgent(session, now)
+  )
+}
+
+export function hasLiveAgent(session: AgentSession, now: number): boolean {
+  return (
+    isActiveAgentSession(session, now * 1000) ||
+    (session.children ?? []).some((child) => hasLiveAgent(child, now))
   )
 }
 
@@ -173,7 +178,18 @@ export function toPresenceExecution(
       : null
   // Age the stored activity timestamp client-side; the server recomputes the
   // same value on each read, so the card never goes stale between polls.
-  const aged = agentSessionState(session, now * 1000)
+  const aged = agentSessionState(
+    {
+      ...session,
+      process: session.processStatus
+        ? {
+            status: session.processStatus,
+            heartbeatAt: session.processHeartbeatAt ?? null,
+          }
+        : null,
+    },
+    now * 1000
+  )
   const state: PresenceState =
     session.outcome || session.state === 'ended'
       ? 'ended'
@@ -189,7 +205,7 @@ export function toPresenceExecution(
   const effort = session.identity.reasoningEffort.value?.trim()
   const todos = toTodos(session)
   const queued = session.processStatus === 'pending' && state !== 'ended'
-  const live = aged === 'active' && state !== 'ended' && !queued
+  const live = isActiveAgentSession(session, now * 1000)
   // While live, the title follows the in-progress task (like Claude Code's
   // subagent list); ended rows read as the stable name. Generic labels never win.
   const activity = cleanWorkName(session.activity?.title || session.currentTask)
@@ -301,7 +317,8 @@ export function toPresenceCard(
       ? { ...execution, title: fallback, stableTitle: fallback }
       : execution
   )
-  const terminal = own.state === 'ended'
+  const terminal =
+    own.state === 'ended' && !executions.some((entry) => entry.live)
   const status = terminal
     ? session.outcome
       ? OUTCOME_LABEL[session.outcome]

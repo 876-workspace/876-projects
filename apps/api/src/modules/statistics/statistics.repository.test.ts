@@ -225,13 +225,8 @@ describe('issue metric SQL', () => {
 })
 
 describe('execution metric SQL', () => {
-  it('counts queued and running Executions', () => {
-    const query = executionMetricSql(base, 'running').total
-    expect(query.values).toContainEqual(['queued', 'running'])
-  })
-
   it('counts failures that finished in the window and not canceled ones', () => {
-    const query = executionMetricSql({ ...base, window }, 'failed').total
+    const query = executionMetricSql({ ...base, window }).total
     expect(text(query)).toContain('e.finished_at >=')
     expect(query.values).toContainEqual([
       'failed',
@@ -245,44 +240,45 @@ describe('execution metric SQL', () => {
   it('reads the project and user from the Run', () => {
     expect(
       text(
-        executionMetricSql(
-          { ...base, scope: { type: 'user', id: 'user_1' } },
-          'running'
-        ).total
+        executionMetricSql({
+          ...base,
+          window,
+          scope: { type: 'user', id: 'user_1' },
+        }).total
       )
     ).toContain('r.created_by_user_id =')
     expect(
       text(
-        executionMetricSql(
-          { ...base, scope: { type: 'project', id: 'prj_1' } },
-          'running'
-        ).total
+        executionMetricSql({
+          ...base,
+          window,
+          scope: { type: 'project', id: 'prj_1' },
+        }).total
       )
     ).toContain('r.project_id =')
   })
 
   it('limits a restricted caller to readable Projects', () => {
-    const query = executionMetricSql(
-      {
-        ...base,
-        access: {
-          projectIds: ['prj_1'],
-          allowShared: false,
-          teamIds: undefined,
-        },
+    const query = executionMetricSql({
+      ...base,
+      window,
+      access: {
+        projectIds: ['prj_1'],
+        allowShared: false,
+        teamIds: undefined,
       },
-      'running'
-    ).total
+    }).total
     expect(text(query)).toContain('r.project_id = ANY(')
     expect(query.values).toContainEqual(['prj_1'])
   })
 
   it('rejects a scope Executions do not have', () =>
     expect(() =>
-      executionMetricSql(
-        { ...base, scope: { type: 'goal', id: 'g_1' } },
-        'running'
-      )
+      executionMetricSql({
+        ...base,
+        window,
+        scope: { type: 'goal', id: 'g_1' },
+      })
     ).toThrow(/no goal scope/))
 })
 

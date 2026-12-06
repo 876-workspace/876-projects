@@ -29,6 +29,7 @@ const session: AgentSession = {
   goalId: null,
   title: 'Build Agents',
   stage: 'implementing',
+  executionStatus: 'running',
   state: 'active',
   outcome: null,
   summary: null,
@@ -73,6 +74,49 @@ it('keeps lost, ended, and flat worker snapshots out of Live on both surfaces', 
   expect(isLiveSession({ ...session, parentId: 'parent' }, now)).toBe(false)
   expect(isLiveSession({ ...session, rootId: 'parent' }, now)).toBe(false)
   expect(isLiveSession({ ...session, outcome: 'completed' }, now)).toBe(false)
+})
+it('includes a live child and excludes queued or stale processes', () => {
+  const now = Date.parse(session.startedAt) / 1000
+  const worker = {
+    ...session,
+    id: 'worker',
+    rootId: session.id,
+    parentId: session.id,
+    identity: { ...session.identity, role: 'worker' as const },
+  }
+  const endedRoot = {
+    ...session,
+    executionStatus: 'failed',
+    children: [worker],
+  }
+  expect(isLiveSession(endedRoot, now)).toBe(true)
+  expect(
+    isLiveSession(
+      { ...endedRoot, children: [{ ...worker, executionStatus: 'queued' }] },
+      now
+    )
+  ).toBe(false)
+  expect(
+    isLiveSession(
+      { ...endedRoot, children: [{ ...worker, processStatus: 'exited' }] },
+      now
+    )
+  ).toBe(false)
+  expect(
+    isLiveSession(
+      {
+        ...endedRoot,
+        children: [
+          {
+            ...worker,
+            processStatus: 'running',
+            processHeartbeatAt: new Date((now - 181) * 1000).toISOString(),
+          },
+        ],
+      },
+      now
+    )
+  ).toBe(false)
 })
 it.each([
   ['none', 0],

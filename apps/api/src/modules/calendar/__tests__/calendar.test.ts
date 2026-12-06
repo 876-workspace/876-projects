@@ -257,10 +257,7 @@ vi.mock(
   '../../work-structure/goal-details.repository.js',
   () => goalDetailsRepo
 )
-vi.mock(
-  '../../work-structure/goal-list.repository.js',
-  () => goalListRepo
-)
+vi.mock('../../work-structure/goal-list.repository.js', () => goalListRepo)
 vi.mock('../../work-structure/task-lists.repository.js', () => taskListsRepo)
 vi.mock('../../work-structure/cycles.repository.js', () => cyclesRepo)
 vi.mock('../../work-structure/work-item-type-access.js', () => typeAccess)
@@ -271,6 +268,9 @@ vi.mock('../../comments/comments.repository.js', () => commentsRepo)
 vi.mock('../../projects/gantt.repository.js', () => ganttRepo)
 vi.mock('../../projects/baselines.repository.js', () => baselinesRepo)
 vi.mock('../calendar.repository.js', () => calendarRepo)
+vi.mock('../../agent-sessions/agent-session.service.js', () => ({
+  listActiveAgentSessions: vi.fn().mockResolvedValue([]),
+}))
 
 vi.mock('../../layouts/layouts.repository.js', () => layoutsRepo)
 vi.mock(
@@ -1813,7 +1813,6 @@ describe('my work', () => {
     for (const section of [
       calendarRepo.listAssignedMyWorkIssues,
       calendarRepo.listCreatedMyWorkIssues,
-      calendarRepo.listAgentWorkMyWorkIssues,
     ]) {
       expect(section).toHaveBeenCalledTimes(1)
       const [tenantId, userId, openStateIds, scope] = section.mock.calls[0]!
@@ -1822,6 +1821,12 @@ describe('my work', () => {
       expect([...openStateIds].sort()).toEqual(['wfs_backlog', 'wfs_started'])
       expect(scope).toEqual(access)
     }
+    expect(calendarRepo.listAgentWorkMyWorkIssues).toHaveBeenCalledWith(
+      'prjten_cal_1',
+      expect.arrayContaining(['wfs_backlog', 'wfs_started']),
+      access,
+      []
+    )
   })
 
   it('reports workflow category and the state name, so a renamed state still counts as open', async () => {

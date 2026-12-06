@@ -35,6 +35,7 @@ import {
   toDbUnixSeconds,
 } from '../../platform/timestamps.js'
 import * as projects from '../projects/index.js'
+import { listActiveAgentSessions } from '../agent-sessions/agent-session.service.js'
 import * as tenants from '../tenants/index.js'
 import { listVisibleWorkflowStates } from '../work-structure/index.js'
 import * as repository from './calendar.repository.js'
@@ -1309,11 +1310,17 @@ export async function getMyWork(
             openStateIds,
             access
           ),
-          repository.listAgentWorkMyWorkIssues(
+          listActiveAgentSessions({
             tenantId,
-            userId,
-            openStateIds,
-            access
+            createdByUserId: userId,
+            now: moment,
+          }).then((executions) =>
+            repository.listAgentWorkMyWorkIssues(
+              tenantId,
+              openStateIds,
+              access,
+              executions
+            )
           ),
         ])
       const failure = {

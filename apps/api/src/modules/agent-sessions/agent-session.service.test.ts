@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   transaction: vi.fn(),
   retrieve: vi.fn(),
   list: vi.fn(),
+  listOpenForMetrics: vi.fn(),
   listRun: vi.fn(),
   reports: vi.fn(),
   accessRequests: vi.fn(),
@@ -68,6 +69,7 @@ vi.mock('./agent-session.repository.js', () => ({
   transaction: mocks.transaction,
   retrieve: mocks.retrieve,
   list: mocks.list,
+  listOpenForMetrics: mocks.listOpenForMetrics,
   listRun: mocks.listRun,
   reports: mocks.reports,
   accessRequests: mocks.accessRequests,
@@ -110,6 +112,7 @@ function row(id = 'root', extra: Record<string, unknown> = {}): SessionRow {
     rawReasoningEffort: null,
     reasoningEffort: null,
     role: 'implementer',
+    status: 'running',
     startedAt: timestamp,
     createdAt: timestamp,
     lastServerActivityAt: timestamp,
@@ -848,7 +851,13 @@ describe('agent sessions', () => {
             tenantId: 'tenant',
             id: run.id,
             createdByUserId: null,
-            status: { notIn: expect.arrayContaining(['completed', 'canceled', 'failed']) },
+            status: {
+              notIn: expect.arrayContaining([
+                'completed',
+                'canceled',
+                'failed',
+              ]),
+            },
           },
           data: { createdByUserId: creator },
         })
@@ -1422,6 +1431,72 @@ Without Projects access, return report for orchestrator to save, then:
     ).toHaveLength(1)
     expect((await service.retrieve('org', 'child')).data?.rootId).toBe('live')
   })
+  it('uses the same liveness projection for the running metric and live tree', async () => {
+    const binding = (status: string, heartbeatAt: bigint) => ({
+      runtimeStatus: status,
+      heartbeatAt,
+      runtimeUpdatedAt: heartbeatAt,
+      authority: 'projects',
+    })
+    rows.push(
+      row('orchestrator', {
+        role: 'orchestrator',
+        assignedIssueId: null,
+        runtimeBinding: binding('running', timestamp),
+      }),
+      row('worker', {
+        parentExecutionId: 'orchestrator',
+        delegationDepth: 1,
+        assignedIssueId: 'issue-1',
+        runtimeBinding: binding('running', timestamp),
+      }),
+      row('worker-2', {
+        parentExecutionId: 'orchestrator',
+        delegationDepth: 1,
+        assignedIssueId: 'issue-2',
+        runtimeBinding: binding('running', timestamp),
+      }),
+      row('worker-3', {
+        parentExecutionId: 'orchestrator',
+        delegationDepth: 1,
+        assignedIssueId: 'issue-3',
+        runtimeBinding: binding('running', timestamp),
+      }),
+      row('queued', {
+        parentExecutionId: 'orchestrator',
+        delegationDepth: 1,
+        status: 'queued',
+        runtimeBinding: binding('pending', timestamp),
+      }),
+      row('exited', {
+        parentExecutionId: 'orchestrator',
+        delegationDepth: 1,
+        runtimeBinding: binding('exited', timestamp),
+      }),
+      row('stale', {
+        parentExecutionId: 'orchestrator',
+        delegationDepth: 1,
+        runtimeBinding: binding('running', timestamp - 181n),
+      })
+    )
+    mocks.listOpenForMetrics.mockResolvedValue(rows)
+    const count = await service.countActiveAgentSessions({
+      tenantId: 'tenant',
+      now: Number(timestamp),
+    })
+    expect(count).toBe(4)
+    expect(
+      (
+        await service.listActiveAgentSessions({
+          tenantId: 'tenant',
+          now: Number(timestamp),
+        })
+      ).map((execution) => execution.assignedIssueId)
+    ).toEqual([null, 'issue-1', 'issue-2', 'issue-3'])
+    const tree = (await service.list('org')).data!.sessions
+    expect(tree.map((session) => session.id)).toEqual(['orchestrator'])
+    expect(tree[0]!.children?.map((session) => session.id)).toContain('worker')
+  })
   it('lists every live top-level session of one Run even when the oldest one ended (PROJ-261)', async () => {
     rows.push(
       row('dead-oldest', {
@@ -1442,7 +1517,7 @@ Without Projects access, return report for orchestrator to save, then:
       listed.find((session) => session.id === 'live-b')!.children
     ).toHaveLength(1)
   })
-  it('does not retain ended or lost roots because their workers are live', async () => {
+  it('retains the tree when a worker is live after its root ended or stalled', async () => {
     rows.push(
       row('ended', { finishedAt: timestamp, sessionOutcome: 'completed' }),
       row('worker', { parentExecutionId: 'ended', delegationDepth: 1 }),
@@ -1453,7 +1528,11 @@ Without Projects access, return report for orchestrator to save, then:
         delegationDepth: 1,
       })
     )
-    expect((await service.list('org')).data?.sessions).toEqual([])
+    expect(
+      (await service.list('org')).data?.sessions
+        .map((session) => session.id)
+        .sort()
+    ).toEqual(['ended', 'lost'])
     expect(mocks.reconcile).toHaveBeenCalledWith(
       tx,
       'tenant',

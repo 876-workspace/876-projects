@@ -31,6 +31,7 @@ function root(id: string, machineId: string | null): AgentSession {
     title: `Session ${id}`,
     stage: 'implementing',
     state: 'active',
+    executionStatus: 'running',
     outcome: null,
     summary: null,
     note: null,
