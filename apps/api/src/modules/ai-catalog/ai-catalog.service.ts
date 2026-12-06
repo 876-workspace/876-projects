@@ -36,7 +36,6 @@ import {
 import { parseCatalogQuery } from '@876/projects/ai-catalog/search-query'
 import type { ServiceResult } from '../../http/result.js'
 import {
-  aiProviderModelSchema,
   type AiObservationResolutionInput,
   type AiCatalogUsageKind,
   aiCatalogUsageSummarySchema,
@@ -66,6 +65,7 @@ import {
   serializeAiModelPrice,
   serializeAiOrganization,
   serializeAiProvider,
+  serializeAiProviderModel,
   serializeAiRoute,
   serializeCatalogSearchResult,
 } from './ai-catalog.serializers.js'
@@ -243,18 +243,7 @@ export async function listProviderModels(
     toRepositoryFilters(query)
   )
   return {
-    data: catalogPage(rows, query, (row) =>
-      aiProviderModelSchema.parse({
-        ...row,
-        object: 'projects.ai-provider-model',
-        firstSeenAt: row.firstSeenAt === null ? null : Number(row.firstSeenAt),
-        lastSeenAt: row.lastSeenAt === null ? null : Number(row.lastSeenAt),
-        lastVerifiedAt:
-          row.lastVerifiedAt === null ? null : Number(row.lastVerifiedAt),
-        createdAt: Number(row.createdAt),
-        updatedAt: Number(row.updatedAt),
-      })
-    ),
+    data: catalogPage(rows, query, serializeAiProviderModel),
     error: null,
   }
 }
