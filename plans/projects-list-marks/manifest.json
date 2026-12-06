@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "importedAt": 1796571885,
+  "project": "PROJ",
+  "planId": "wpg_01a24c076fa772f49fcfd46d26e57d36",
+  "runId": "imprun_01a24c0718287611b9c0978b211fbf20",
+  "issueId": "iss_01a24c06933d73d88dd432be2b4c98af",
+  "goalId": "ms_01a249659a2576ca8751196a4d24199d",
+  "files": {
+    "plan.md": {
+      "kind": "plan",
+      "id": "wpg_01a24c076fa772f49fcfd46d26e57d36",
+      "action": "created",
+      "base": {
+        "title": "Project marks on the projects list",
+        "body": "# Project marks on the projects list\n\nProject: PROJ\nIssue: PROJ-380\nGoal: Project appearance\nRelated: PROJ-374, PROJ-379\n\n## Summary\n\nThe projects list page (`Projects: Active`) shows each project's name, counts and lead but no project mark, so the\nsix application logos set in PROJ-374 do not appear there. `ProjectMark` already draws the mark on the project\noverview, the project actions menu and the home dashboard. This plan adds it to both layouts of the portfolio view,\nthe table row and the board card.\n\n## Phases\n\n1. Project mark in the portfolio table row and board card. Brief `briefs/01-portfolio-project-marks.md`.\n\n## Risks\n\n- Portfolio items may not carry `identity`. If they do not, the portfolio read model has to return it; the Brief says\n  how to check.\n- The change reaches users only with a Projects Cloud release, which has one release owner.\n\n## Verification\n\n- Portfolio view tests pass for the image and fallback cases.\n- The Projects page on a phone-width screen shows a mark beside each name without breaking the row.\n"
+      }
+    },
+    "plan.md#goal": {
+      "kind": "goal",
+      "id": "ms_01a249659a2576ca8751196a4d24199d",
+      "action": "unchanged"
+    },
+    "plan.md#issue": {
+      "kind": "issue",
+      "id": "iss_01a24c06933d73d88dd432be2b4c98af",
+      "action": "updated"
+    },
+    "briefs/01-portfolio-project-marks.md": {
+      "kind": "brief",
+      "id": "impbrf_01a24c07710973119e626a4203ae0467",
+      "action": "created",
+      "base": {
+        "title": "Show the project mark in the portfolio table row and board card",
+        "body": "# Show the project mark in the portfolio table row and board card\n\nPhase: 1\nIssue: PROJ-380\nReport: `plans/projects-list-marks/reports/01-portfolio-project-marks.md`\nDepends on: nothing.\n\nRead `plan.md` first.\n\n## Objective\n\nEvery project on the projects list page shows its mark, its image logo, stock icon or initials, to the left of its\nname, in the table layout and the board layout, on desktop and phone widths.\n\n## Scope\n\nWorktree `/root/wt/projects-list-marks`, branch `feature/projects-list-marks`, repository `raheemja/876-projects`.\nDo not commit.\n\n## Current code (verified 2026-12-06 at origin/main, rc.21 plus PR #30)\n\n- The page is `src/app/(app)/projects/(list)/page.tsx` -> `ProjectsData`\n  (`src/features/projects/components/projects-data.tsx`) -> `ProjectsPortfolioView`\n  (`src/features/projects/portfolio/projects-portfolio-view.tsx`, test `projects-portfolio-view.test.tsx`).\n- In that file the table row component (around line 695) renders the name cell as\n  `<div className=\"flex items-center gap-2\"><Link ...>{project.name}</Link></div>` with `const { project, progress } = item`.\n  The board card (around line 745) renders `<Link ...>{project.name}</Link>` above `<span>{project.key}</span>`.\n  Neither uses `ProjectMark`. This is why the live list shows no marks.\n- `ProjectMark` is `src/features/projects/project-mark.tsx`:\n  `ProjectMark({ name, identity, className })`, where `identity` is `{ icon: ProjectIcon } | null`. It draws the\n  image with a fallback to the stock icon or initials, and the test is `project-mark.test.tsx`.\n- Other users to copy the call from: `src/features/projects/overview/project-overview.tsx` (line 263,\n  `<ProjectMark name={project.name} identity={project.identity} />`) and `src/features/home/home-dashboard.tsx`\n  (around line 287). The older `project-list.tsx` `ProjectCell` passes `className` through `avatarClassName`; the\n  portfolio view does not use it.\n- `PortfolioProjectItem` comes from `@876/projects/project-reads` (`sdk/src/project-reads.ts`,\n  `projectPortfolioSchema`). Whether `item.project` carries `identity` is not yet verified.\n\n## Requirements\n\n- First check that `item.project.identity` is present in the portfolio payload: read `projectPortfolioSchema` and the\n  API's portfolio serializer (`apps/api/src/modules/projects/`, search for `portfolio`). If `identity` is missing,\n  return it from the API and add it to the SDK schema, using the same serializer that the project `get` and `list`\n  reads use for `identity`. Do not add a second identity computation.\n- Table row: render `ProjectMark` before the name link inside the existing flex wrapper, at the row's text-height\n  size (look at how the other call sites size it with `className`), `shrink-0`, with the name still truncating.\n- Board card: render the mark before the name and key block in a flex row; keep the health or status badge on the\n  right.\n- The mark is decorative beside the visible name, so it must not add a second link or a second accessible name for\n  the project (`ProjectMark` already sets `alt` to the project name for images; if that makes screen readers repeat\n  the name next to the link, pass the existing decorative option if it has one, otherwise leave it).\n- Tests in `projects-portfolio-view.test.tsx`: a project with an image icon renders an image with the logo url, a\n  project without one renders the fallback, in the table layout and in the board layout.\n\n## Constraints\n\n- pnpm only; no new dependencies; no edits to `pnpm-lock.yaml`.\n- No heavy commands on this machine (hz-main is shared): no build, no full typecheck, no full test suite. Run only\n  `pnpm exec vitest run src/features/projects/portfolio` and, if you changed the API or SDK, the single test file for\n  the serializer you touched, each only if it finishes within a few minutes. The orchestrator runs the rest.\n- No version fields, no compatibility aliases, no docs files.\n\n## Out of scope\n\nMarks on other lists (issues, goals, cycles); new icons; releasing or deploying.\n\n## Verification\n\n- `git status` lists only the paths you changed.\n- The scoped tests pass.\n\n## Deliverables\n\nThe change and a report at the Report path: Summary, Changes, Changed files, Verification (table), Deviations,\nKnown limitations.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "runbook.md": {
+      "kind": "runbook",
+      "id": "pdoc_01a24c076fc872268640b97500bcb3fa",
+      "action": "unchanged",
+      "base": {
+        "body": "# Projects list marks runbook\n\n| Phase | Brief | Worker | Status |\n| --- | --- | --- | --- |\n| 1 | `briefs/01-portfolio-project-marks.md` | Codex Terra high | Not started |\n"
+      }
+    }
+  }
+}
