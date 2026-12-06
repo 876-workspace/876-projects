@@ -77,6 +77,18 @@ export const localInstanceEntrySchema = z.strictObject({
   apiKeyEnv: z.string().min(1).max(120).nullable().optional(),
   t3InstanceId: z.string().min(1).max(200).nullable().optional(),
   confidence: z.enum(LIMIT_CONFIDENCES).optional(),
+  runtime: z.enum(['process', 't3']).optional(),
+  environmentUrl: z.string().trim().url().optional(),
+  providerInstanceId: z.string().trim().min(1).optional(),
+  workspaceStrategy: z
+    .enum(['worktree', 'existing_worktree', 'root'])
+    .optional(),
+  access: z.enum(['standard', 'trusted']).optional(),
+  rootSandbox: z.boolean().optional(),
+  args: z.array(z.string()).optional(),
+  minMemoryMb: z.number().int().positive().optional(),
+  authCheck: z.array(z.string()).optional(),
+  maxRuntimeMs: z.number().int().positive().optional(),
 })
 export type LocalInstanceEntry = z.infer<typeof localInstanceEntrySchema>
 
