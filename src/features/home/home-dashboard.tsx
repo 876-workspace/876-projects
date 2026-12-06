@@ -235,7 +235,11 @@ function MyWorkSection({ myWork }: { myWork: MyWorkResult }) {
   return (
     <Section className="lg:col-span-5">
       <SectionHeader title="My work" href="/my-work" />
-      <MyWorkBody myWork={myWork} />
+      <Card>
+        <CardContent>
+          <MyWorkBody myWork={myWork} />
+        </CardContent>
+      </Card>
     </Section>
   )
 }
