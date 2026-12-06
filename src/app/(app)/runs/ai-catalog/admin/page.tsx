@@ -24,7 +24,7 @@ function isForbiddenCode(code: string | undefined): boolean {
   return code === 'projects/forbidden' || code === 'projects/unauthorized'
 }
 
-export function CatalogAdminForbidden({ message }: { message?: string }) {
+function CatalogAdminForbidden({ message }: { message?: string }) {
   return (
     <Callout
       tone="negative"
