@@ -137,7 +137,6 @@ export function DeprecationBanner({
                 <ModelName
                   modelKey={item.modelKey}
                   name={item.modelName}
-                  showIcon={false}
                 />{' '}
                 {retiringLater
                   ? `retires on ${formatUtcDate(item.deprecatedAt)}`
@@ -150,7 +149,6 @@ export function DeprecationBanner({
                       name={
                         item.replacementModelName ?? item.replacementModelKey
                       }
-                      showIcon={false}
                     />{' '}
                     instead.
                   </>

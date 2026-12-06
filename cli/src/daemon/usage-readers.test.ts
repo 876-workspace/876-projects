@@ -660,7 +660,7 @@ describe('Engine finalize usage capture', () => {
         maxRuntimeMs: null,
         after: [],
         minMemoryMb: 50,
-        profile: 'standard',
+        route: null,
         usageAccount: 'codex-personal',
         harness: null,
         model: null,
