@@ -113,7 +113,7 @@ function priorityTone(priority: string): 'negative' | 'warning' | 'neutral' {
   return 'neutral'
 }
 
-type IssueSectionKey = 'assigned' | 'created' | 'agentWork'
+type IssueSectionKey = 'assigned' | 'agentWork'
 
 const ISSUE_SECTIONS: Record<
   IssueSectionKey,
@@ -123,11 +123,6 @@ const ISSUE_SECTIONS: Record<
     label: 'Assigned work items',
     empty: 'Nothing assigned to you',
     href: '/issues?view=mine',
-  },
-  created: {
-    label: 'Work items created by you or your agents',
-    empty: 'Nothing created by you or your agents',
-    href: '/issues?view=created',
   },
   agentWork: {
     label: 'Work items your agents are working on',
@@ -218,14 +213,6 @@ export async function MyWorkAssigned({
   myWork: Promise<MyWorkResult>
 }) {
   return MyWorkIssueList({ myWork, section: 'assigned' })
-}
-
-export async function MyWorkCreated({
-  myWork,
-}: {
-  myWork: Promise<MyWorkResult>
-}) {
-  return MyWorkIssueList({ myWork, section: 'created' })
 }
 
 export async function MyWorkAgentWork({

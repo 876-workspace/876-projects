@@ -8,7 +8,6 @@ import {
   MyWorkSection,
   MyWorkAgentWork,
   MyWorkAssigned,
-  MyWorkCreated,
   MyWorkNextIssues,
   MyWorkReminders,
   MyWorkSectionSkeleton,
@@ -42,7 +41,7 @@ export default async function MyWorkPage() {
     <Page>
       <ResourceToolbar
         title="My Work"
-        description="Everything assigned to you, created by you or your agents, being worked on by your agents, or waiting on a reminder."
+        description="Everything assigned to you, being worked on by your agents, or waiting on a reminder."
       />
       <Suspense fallback={<MyWorkSectionSkeleton />}>
         <MyWorkHeadline myWork={myWork} metrics={metrics} />
@@ -60,11 +59,6 @@ export default async function MyWorkPage() {
           <MyWorkSection title="My agents' work">
             <Suspense fallback={<MyWorkSectionSkeleton />}>
               <MyWorkAgentWork myWork={myWork} />
-            </Suspense>
-          </MyWorkSection>
-          <MyWorkSection title="Created by me or my agents">
-            <Suspense fallback={<MyWorkSectionSkeleton />}>
-              <MyWorkCreated myWork={myWork} />
             </Suspense>
           </MyWorkSection>
         </div>
