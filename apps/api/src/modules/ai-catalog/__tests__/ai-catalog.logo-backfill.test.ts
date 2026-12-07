@@ -149,6 +149,47 @@ describe('backfillCatalogLogos', () => {
     expect(repository.updateModelIconIfNull).not.toHaveBeenCalled()
   })
 
+  it('sets newly bundled keys on records saved by models-dev', async () => {
+    repository.findOrganizationsWithoutLogo.mockResolvedValue([
+      { key: 'anthropic', logoKey: null, sourceKey: 'models-dev' },
+    ])
+    repository.findProvidersWithoutIcon.mockResolvedValue([
+      { key: '302ai', iconKey: null, sourceKey: 'models-dev' },
+    ])
+    repository.findModelsWithoutIcon.mockResolvedValue([
+      {
+        key: 'claude-sonnet-5-5',
+        iconKey: null,
+        developerOrgKey: 'anthropic',
+        sourceKey: 'models-dev',
+      },
+    ])
+
+    const summary = await backfillCatalogLogos({ apply: true })
+
+    expect(summary).toEqual({
+      apply: true,
+      organizationsUpdated: 1,
+      providersUpdated: 1,
+      modelsUpdated: 1,
+    })
+    expect(repository.updateOrganizationLogoIfNull).toHaveBeenCalledWith(
+      'anthropic',
+      'organizations/anthropic',
+      expect.any(BigInt)
+    )
+    expect(repository.updateProviderIconIfNull).toHaveBeenCalledWith(
+      '302ai',
+      'providers/302ai',
+      expect.any(BigInt)
+    )
+    expect(repository.updateModelIconIfNull).toHaveBeenCalledWith(
+      'claude-sonnet-5-5',
+      'organizations/anthropic',
+      expect.any(BigInt)
+    )
+  })
+
   it('skips transaction when no rows qualify on apply', async () => {
     repository.findOrganizationsWithoutLogo.mockResolvedValue([
       { key: 'unbundled-org', logoKey: null, sourceKey: 'openrouter' },

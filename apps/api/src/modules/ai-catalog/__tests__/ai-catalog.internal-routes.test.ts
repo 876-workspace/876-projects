@@ -28,6 +28,8 @@ import {
   AI_CATALOG_SYNC_ADVISORY_LOCK_KEY,
   createAiCatalogInternalRouter,
 } from '../ai-catalog.internal-routes.js'
+import type { BackfillCatalogLogosSummary } from '../ai-catalog.logo-backfill.js'
+import type { AiCatalogPlanSeedSummary } from '../ai-catalog.seed.js'
 import type { ModelsDevSyncSummary } from '../sources/models-dev.sync.js'
 import type { OpenRouterSyncSummary } from '../sources/openrouter.sync.js'
 
@@ -123,15 +125,53 @@ function fakeOpenRouterSummary(
   }
 }
 
-function buildApp(
-  runModelsDevSync: () => Promise<ModelsDevSyncSummary>,
-  runOpenRouterSync: () => Promise<OpenRouterSyncSummary> = async () =>
-    fakeOpenRouterSummary()
-) {
+function fakePlanSeedSummary(): AiCatalogPlanSeedSummary {
+  return {
+    plansCreated: 3,
+    plansUpdated: 1,
+    tenantPlansMerged: 0,
+    subscriptionsRepointed: 0,
+  }
+}
+
+function fakeLogoBackfillSummary(): BackfillCatalogLogosSummary {
+  return {
+    apply: true,
+    organizationsUpdated: 2,
+    providersUpdated: 5,
+    modelsUpdated: 10,
+  }
+}
+
+function fakeExecutionBackfillSummary() {
+  return {
+    examined: 0,
+    resolved: 0,
+    executionsUpdated: 0,
+    observationsUpdated: 0,
+  }
+}
+
+function buildApp(deps: {
+  runModelsDevSync: () => Promise<ModelsDevSyncSummary>
+  runOpenRouterSync?: () => Promise<OpenRouterSyncSummary>
+  runSeedPlans?: () => Promise<AiCatalogPlanSeedSummary>
+  runLogoBackfill?: () => Promise<BackfillCatalogLogosSummary>
+  runBackfill?: () => Promise<ReturnType<typeof fakeExecutionBackfillSummary>>
+}) {
   const app = express()
   app.use(
     '/internal',
-    createAiCatalogInternalRouter({ runModelsDevSync, runOpenRouterSync })
+    createAiCatalogInternalRouter({
+      runModelsDevSync: deps.runModelsDevSync,
+      runOpenRouterSync:
+        deps.runOpenRouterSync ?? (async () => fakeOpenRouterSummary()),
+      runSeedPlans: deps.runSeedPlans ?? (async () => fakePlanSeedSummary()),
+      runLogoBackfill:
+        deps.runLogoBackfill ?? (async () => fakeLogoBackfillSummary()),
+      runBackfill:
+        deps.runBackfill ?? (async () => fakeExecutionBackfillSummary()),
+    })
   )
   app.use(errorHandler)
   return app
@@ -160,15 +200,24 @@ describe('GET /internal/ai-catalog/sync', () => {
   it('enforces requireInternalKeyOrCron guard', async () => {
     const runModelsDevSync = vi.fn(async () => fakeModelsDevSummary())
     const runOpenRouterSync = vi.fn(async () => fakeOpenRouterSummary())
-    const app = buildApp(runModelsDevSync, runOpenRouterSync)
+    const runSeedPlans = vi.fn(async () => fakePlanSeedSummary())
+    const runLogoBackfill = vi.fn(async () => fakeLogoBackfillSummary())
+    const app = buildApp({
+      runModelsDevSync,
+      runOpenRouterSync,
+      runSeedPlans,
+      runLogoBackfill,
+    })
 
     const res = await request(app).get('/internal/ai-catalog/sync')
     expect(res.status).toBe(401)
     expect(runModelsDevSync).not.toHaveBeenCalled()
     expect(runOpenRouterSync).not.toHaveBeenCalled()
+    expect(runSeedPlans).not.toHaveBeenCalled()
+    expect(runLogoBackfill).not.toHaveBeenCalled()
   })
 
-  it('acquires the advisory lock, runs models.dev then OpenRouter, returns reconciliation totals, and releases the lock', async () => {
+  it('acquires the advisory lock, runs models.dev, OpenRouter, shared plans, logo backfill and execution backfill, returns all results, and releases the lock', async () => {
     mockClient.query
       .mockResolvedValueOnce({ rows: [{ locked: true }] })
       .mockResolvedValueOnce({ rows: [{ pg_advisory_unlock: true }] })
@@ -183,6 +232,9 @@ describe('GET /internal/ai-catalog/sync', () => {
       resolved: 2,
       executionsUpdated: 5,
     })
+    const planSummary = fakePlanSeedSummary()
+    const logoSummary = fakeLogoBackfillSummary()
+    const executionBackfill = fakeExecutionBackfillSummary()
     const runModelsDevSync = vi.fn(async () => {
       order.push('models-dev')
       return modelsDevSummary
@@ -191,14 +243,38 @@ describe('GET /internal/ai-catalog/sync', () => {
       order.push('openrouter')
       return openRouterSummary
     })
-    const app = buildApp(runModelsDevSync, runOpenRouterSync)
+    const runSeedPlans = vi.fn(async () => {
+      order.push('plans')
+      return planSummary
+    })
+    const runLogoBackfill = vi.fn(async () => {
+      order.push('logos')
+      return logoSummary
+    })
+    const runBackfill = vi.fn(async () => {
+      order.push('backfill')
+      return executionBackfill
+    })
+    const app = buildApp({
+      runModelsDevSync,
+      runOpenRouterSync,
+      runSeedPlans,
+      runLogoBackfill,
+      runBackfill,
+    })
 
     const res = await request(app)
       .get('/internal/ai-catalog/sync')
       .set('Authorization', `Bearer ${CRON_SECRET}`)
 
     expect(res.status).toBe(200)
-    expect(order).toEqual(['models-dev', 'openrouter'])
+    expect(order).toEqual([
+      'models-dev',
+      'openrouter',
+      'plans',
+      'logos',
+      'backfill',
+    ])
     expect(res.body).toEqual({
       object: 'ai_catalog_sync',
       runs: [modelsDevSummary, openRouterSummary],
@@ -207,9 +283,23 @@ describe('GET /internal/ai-catalog/sync', () => {
         resolved: 3,
         executionsUpdated: 8,
       },
+      plans: {
+        status: 'succeeded',
+        summary: planSummary,
+        error: null,
+      },
+      logos: {
+        status: 'succeeded',
+        summary: logoSummary,
+        error: null,
+      },
+      backfill: executionBackfill,
     })
     expect(runModelsDevSync).toHaveBeenCalledOnce()
     expect(runOpenRouterSync).toHaveBeenCalledOnce()
+    expect(runSeedPlans).toHaveBeenCalledOnce()
+    expect(runLogoBackfill).toHaveBeenCalledOnce()
+    expect(runBackfill).toHaveBeenCalledOnce()
     expect(mockClient.query).toHaveBeenNthCalledWith(
       1,
       'SELECT pg_try_advisory_lock($1::bigint) AS locked',
@@ -223,11 +313,94 @@ describe('GET /internal/ai-catalog/sync', () => {
     expect(mockClient.release).toHaveBeenCalledOnce()
   })
 
+  it('reports a failure in shared plan seeding without discarding sync results or skipping logo backfill', async () => {
+    mockClient.query
+      .mockResolvedValueOnce({ rows: [{ locked: true }] })
+      .mockResolvedValueOnce({ rows: [{ pg_advisory_unlock: true }] })
+    const modelsDevSummary = fakeModelsDevSummary()
+    const openRouterSummary = fakeOpenRouterSummary()
+    const logoSummary = fakeLogoBackfillSummary()
+    const runSeedPlans = vi.fn(async () => {
+      throw new Error('plan seed failed')
+    })
+    const runLogoBackfill = vi.fn(async () => logoSummary)
+    const app = buildApp({
+      runModelsDevSync: async () => modelsDevSummary,
+      runOpenRouterSync: async () => openRouterSummary,
+      runSeedPlans,
+      runLogoBackfill,
+    })
+
+    const res = await request(app)
+      .get('/internal/ai-catalog/sync')
+      .set('Authorization', `Bearer ${CRON_SECRET}`)
+
+    expect(res.status).toBe(200)
+    expect(res.body.runs).toEqual([modelsDevSummary, openRouterSummary])
+    expect(res.body.plans).toEqual({
+      status: 'failed',
+      summary: null,
+      error: 'plan seed failed',
+    })
+    expect(res.body.logos).toEqual({
+      status: 'succeeded',
+      summary: logoSummary,
+      error: null,
+    })
+    expect(runLogoBackfill).toHaveBeenCalledOnce()
+    expect(mockClient.release).toHaveBeenCalledOnce()
+  })
+
+  it('reports a failure in logo backfill without discarding sync results or shared plan summary', async () => {
+    mockClient.query
+      .mockResolvedValueOnce({ rows: [{ locked: true }] })
+      .mockResolvedValueOnce({ rows: [{ pg_advisory_unlock: true }] })
+    const modelsDevSummary = fakeModelsDevSummary()
+    const openRouterSummary = fakeOpenRouterSummary()
+    const planSummary = fakePlanSeedSummary()
+    const runSeedPlans = vi.fn(async () => planSummary)
+    const runLogoBackfill = vi.fn(async () => {
+      throw new Error('logo backfill failed')
+    })
+    const app = buildApp({
+      runModelsDevSync: async () => modelsDevSummary,
+      runOpenRouterSync: async () => openRouterSummary,
+      runSeedPlans,
+      runLogoBackfill,
+    })
+
+    const res = await request(app)
+      .get('/internal/ai-catalog/sync')
+      .set('Authorization', `Bearer ${CRON_SECRET}`)
+
+    expect(res.status).toBe(200)
+    expect(res.body.runs).toEqual([modelsDevSummary, openRouterSummary])
+    expect(res.body.plans).toEqual({
+      status: 'succeeded',
+      summary: planSummary,
+      error: null,
+    })
+    expect(res.body.logos).toEqual({
+      status: 'failed',
+      summary: null,
+      error: 'logo backfill failed',
+    })
+    expect(runSeedPlans).toHaveBeenCalledOnce()
+    expect(mockClient.release).toHaveBeenCalledOnce()
+  })
+
   it('returns { skipped: "already-running" } when the advisory lock is already held', async () => {
     mockClient.query.mockResolvedValueOnce({ rows: [{ locked: false }] })
     const runModelsDevSync = vi.fn(async () => fakeModelsDevSummary())
     const runOpenRouterSync = vi.fn(async () => fakeOpenRouterSummary())
-    const app = buildApp(runModelsDevSync, runOpenRouterSync)
+    const runSeedPlans = vi.fn(async () => fakePlanSeedSummary())
+    const runLogoBackfill = vi.fn(async () => fakeLogoBackfillSummary())
+    const app = buildApp({
+      runModelsDevSync,
+      runOpenRouterSync,
+      runSeedPlans,
+      runLogoBackfill,
+    })
 
     const res = await request(app)
       .get('/internal/ai-catalog/sync')
@@ -237,6 +410,8 @@ describe('GET /internal/ai-catalog/sync', () => {
     expect(res.body).toEqual({ skipped: 'already-running' })
     expect(runModelsDevSync).not.toHaveBeenCalled()
     expect(runOpenRouterSync).not.toHaveBeenCalled()
+    expect(runSeedPlans).not.toHaveBeenCalled()
+    expect(runLogoBackfill).not.toHaveBeenCalled()
     expect(mockClient.query).toHaveBeenCalledTimes(1)
     expect(mockClient.release).toHaveBeenCalledOnce()
   })
@@ -248,7 +423,7 @@ describe('GET /internal/ai-catalog/sync', () => {
     const runModelsDevSync = vi.fn(async () => {
       throw new Error('boom')
     })
-    const app = buildApp(runModelsDevSync)
+    const app = buildApp({ runModelsDevSync })
 
     const res = await request(app)
       .get('/internal/ai-catalog/sync')

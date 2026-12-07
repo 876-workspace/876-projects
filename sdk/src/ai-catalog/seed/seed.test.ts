@@ -292,7 +292,7 @@ describe('ai catalog seed validity', () => {
 
   it('validates all seeded shared AI plans and rejects malformed prices or duplicate families', () => {
     const catalog = validateSeedCatalog()
-    expect(catalog.plans).toHaveLength(12)
+    expect(catalog.plans).toHaveLength(15)
     expect(SEED_PLANS.map((plan) => plan.key)).toEqual([
       'claude-pro',
       'claude-max-5x',
@@ -303,12 +303,23 @@ describe('ai catalog seed validity', () => {
       'google-ai-ultra',
       'github-copilot-pro',
       'github-copilot-pro-plus',
+      'cursor-pro',
+      'cursor-ultra',
+      'openrouter-credits',
       'opencode-go',
       'opencode-go-plus',
       'opencode-go-teams',
     ])
     expect(new Set(SEED_PLANS.map((plan) => plan.providerKey))).toEqual(
-      new Set(['anthropic', 'openai', 'google', 'github-copilot', 'opencode'])
+      new Set([
+        'anthropic',
+        'openai',
+        'google',
+        'github-copilot',
+        'cursor',
+        'openrouter',
+        'opencode',
+      ])
     )
 
     const validPlan = SEED_PLANS[0]!

@@ -2,7 +2,15 @@ import { Router, type Request, type Response } from 'express'
 import { pool } from '../../db/index.js'
 import { requireInternalKeyOrCron } from '../../http/internal-auth.js'
 import { backfillCatalogExecutions } from './ai-catalog.execution-backfill.js'
+import {
+  backfillCatalogLogos,
+  type BackfillCatalogLogosSummary,
+} from './ai-catalog.logo-backfill.js'
 import type { ExactReconciliationTotals } from './ai-catalog.reconciliation.js'
+import {
+  applySeedPlans,
+  type AiCatalogPlanSeedSummary,
+} from './ai-catalog.seed.js'
 import {
   syncModelsDevCatalog,
   type ModelsDevSyncSummary,
@@ -21,6 +29,24 @@ export type AdvisoryLockRunner = <T>(
   lockKey: bigint,
   work: () => Promise<T>
 ) => Promise<{ acquired: false } | { acquired: true; value: T }>
+
+export type SyncStepResult<T> =
+  | { status: 'succeeded'; summary: T; error: null }
+  | { status: 'failed'; summary: null; error: string }
+
+async function runIsolatedStep<T>(
+  work: () => Promise<T>
+): Promise<SyncStepResult<T>> {
+  try {
+    return { status: 'succeeded', summary: await work(), error: null }
+  } catch (error) {
+    return {
+      status: 'failed',
+      summary: null,
+      error: error instanceof Error ? error.message : String(error),
+    }
+  }
+}
 
 export async function withSessionAdvisoryLock<T>(
   lockKey: bigint,
@@ -55,6 +81,8 @@ export function createAiCatalogInternalRouter(deps?: {
   runBackfill?: typeof backfillCatalogExecutions
   runModelsDevSync?: () => Promise<ModelsDevSyncSummary>
   runOpenRouterSync?: () => Promise<OpenRouterSyncSummary>
+  runSeedPlans?: () => Promise<AiCatalogPlanSeedSummary>
+  runLogoBackfill?: () => Promise<BackfillCatalogLogosSummary>
 }): Router {
   const router = Router()
   const withLock = deps?.withLock ?? withSessionAdvisoryLock
@@ -63,6 +91,10 @@ export function createAiCatalogInternalRouter(deps?: {
     deps?.runModelsDevSync ?? (() => syncModelsDevCatalog({ apply: true }))
   const runOpenRouterSync =
     deps?.runOpenRouterSync ?? (() => syncOpenRouterCatalog({ apply: true }))
+  const runSeedPlans =
+    deps?.runSeedPlans ?? (() => applySeedPlans({ apply: true }))
+  const runLogoBackfill =
+    deps?.runLogoBackfill ?? (() => backfillCatalogLogos({ apply: true }))
 
   router.get(
     '/ai-catalog/sync',
@@ -85,8 +117,10 @@ export function createAiCatalogInternalRouter(deps?: {
               modelsDev.reconciliation.executionsUpdated +
               openRouter.reconciliation.executionsUpdated,
           }
+          const plans = await runIsolatedStep(runSeedPlans)
+          const logos = await runIsolatedStep(runLogoBackfill)
           const backfill = await runBackfill()
-          return { runs, reconciliation, backfill }
+          return { runs, reconciliation, plans, logos, backfill }
         }
       )
 
@@ -98,6 +132,8 @@ export function createAiCatalogInternalRouter(deps?: {
         object: 'ai_catalog_sync',
         runs: outcome.value.runs,
         reconciliation: outcome.value.reconciliation,
+        plans: outcome.value.plans,
+        logos: outcome.value.logos,
         backfill: outcome.value.backfill,
       })
     }
