@@ -201,7 +201,7 @@ describe('contextual guidance seed', () => {
     )!.revision.card
 
     const statusSentence =
-      'Statuses of Briefs, phases, Runs, Issues, Plans and Goals follow from final reports and Run completion on their own.'
+      'Server transitions only advance forward when triggered by finalize or webhooks; they never revert failed work, and merges without the GitHub App do not close Issues automatically. Close merged and non-PR work yourself, and move stopped or undelivered Issues back to To do before ending.'
     const decisionsPrefix = 'Starting implementation accepts agreed Decisions'
 
     expect(planningFolder).toContain('--issue')
@@ -262,9 +262,11 @@ describe('contextual guidance seed', () => {
     expect(body).toContain('**Skip when:**')
     expect(body).toContain('--issue')
     expect(body).toContain('--goal')
-    expect(body).toContain('Merging is acceptance')
+    expect(body).toContain('Merging is acceptance; close merged work yourself.')
     expect(body).toContain('eight76 run finalize --run <id> --pr <url>')
-    expect(body).toContain('In review means a pull request is open')
+    expect(body).toContain('In review only while a pull request is open')
+    expect(body).toContain('Check statuses before ending a session.')
+    expect(body).toContain('Split partial delivery.')
     expect(body).not.toContain('Statuses flow on their own')
     expect(body).toContain('Starting implementation accepts agreed Decisions')
     expect(body).toContain('An open Decision blocks only its own part')

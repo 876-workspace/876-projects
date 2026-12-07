@@ -63,7 +63,7 @@ describe('MCP instructions', () => {
     )
   })
 
-  it('documents automatic status flow, open-decision marking, import flags, and plan.reconcile once per surface', () => {
+  it('documents close-out ownership, open-decision marking, import flags, and plan.reconcile once per surface', () => {
     const surfaces = [
       MCP_INSTRUCTIONS,
       AGENT_INSTRUCTIONS,
@@ -71,7 +71,7 @@ describe('MCP instructions', () => {
       ORCHESTRATOR_INSTRUCTIONS,
     ]
     const statusSentence =
-      'Statuses of Briefs, phases, Runs, Issues, Plans and Goals follow from final reports and Run completion on their own.'
+      'Server transitions only advance forward when triggered by finalize or webhooks; they never revert failed work, and merges without the GitHub App do not close Issues automatically. Close merged and non-PR work yourself, and move stopped or undelivered Issues back to To do before ending.'
     const decisionsSentence =
       'Starting implementation accepts agreed Decisions; an open Decision blocks only its own part, so propose a default for each and keep going elsewhere.'
 
@@ -82,6 +82,15 @@ describe('MCP instructions', () => {
     expect(
       surfaces.filter((text) => text.includes(decisionsSentence))
     ).toEqual([ORCHESTRATOR_INSTRUCTIONS])
+    expect(ORCHESTRATOR_INSTRUCTIONS).toContain(
+      'Close out every record before ending your session:'
+    )
+    expect(ORCHESTRATOR_INSTRUCTIONS).toContain(
+      'eight76 run finalize --run <id> --pr <url>'
+    )
+    expect(ORCHESTRATOR_INSTRUCTIONS).toContain(
+      'move every undelivered Issue back to todo'
+    )
 
     // Where Decisions are described, guidance explains how to mark a Decision open.
     expect(ORCHESTRATOR_INSTRUCTIONS).toContain('kind: "open-question"')

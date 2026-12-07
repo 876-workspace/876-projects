@@ -2782,6 +2782,146 @@ export async function advanceForDeliverySafely(
   return results
 }
 
+export type RevertAbandonedIssueResult =
+  | { reverted: true; from: string; to: string }
+  | {
+      reverted: false
+      reason:
+        | 'not-found'
+        | 'not-in-progress'
+        | 'active-execution'
+        | 'open-pr'
+        | 'completed-report'
+        | 'no-todo-state'
+        | 'error'
+    }
+
+/**
+ * Reverts an `in-progress` Issue back to `todo` when its last active execution
+ * stops without delivering (failed or cancelled), mirroring Linear's abandoned-work
+ * safeguard. Never touches Issues with another active execution, an open or merged
+ * pull request, a completed final report, or a non-started state (`in-review`, `done`,
+ * `canceled`, `todo`).
+ */
+export async function revertAbandonedIssue(
+  organizationId: string,
+  issueRef: string,
+  transaction: repository.TransactionRepo,
+  actor: IssueActor
+): Promise<RevertAbandonedIssueResult> {
+  const client = transaction.transactionClient
+  const issue = await client.issue.findFirst({
+    where: {
+      tenant: { organizationId },
+      deletedAt: null,
+      ...(issueRef.startsWith('iss_')
+        ? { id: issueRef }
+        : { identifier: issueRef.toUpperCase() }),
+    },
+    select: {
+      id: true,
+      tenantId: true,
+      teamId: true,
+      status: true,
+      workflowState: { select: { key: true, category: true } },
+    },
+  })
+  if (!issue) return { reverted: false, reason: 'not-found' }
+
+  const isStarted =
+    issue.workflowState?.category === 'started' &&
+    issue.status !== 'in-review' &&
+    issue.workflowState.key !== 'in-review'
+  if (!isStarted) return { reverted: false, reason: 'not-in-progress' }
+
+  if (typeof client.execution?.findFirst === 'function') {
+    const activeExecution = await client.execution.findFirst({
+      where: {
+        tenantId: issue.tenantId,
+        finishedAt: null,
+        sessionOutcome: null,
+        status: { in: ['queued', 'running'] },
+        OR: [{ assignedIssueId: issue.id }, { run: { issueId: issue.id } }],
+      },
+      select: { id: true },
+    })
+    if (activeExecution) return { reverted: false, reason: 'active-execution' }
+  }
+
+  if (typeof client.workItemDevelopmentLink?.findFirst === 'function') {
+    const activePr = await client.workItemDevelopmentLink.findFirst({
+      where: {
+        tenantId: issue.tenantId,
+        workItemId: issue.id,
+        kind: 'pull-request',
+        state: { in: ['open', 'merged'] },
+      },
+      select: { id: true },
+    })
+    if (activePr) return { reverted: false, reason: 'open-pr' }
+  }
+
+  if (typeof client.executionReport?.findFirst === 'function') {
+    const completedReport = await client.executionReport.findFirst({
+      where: {
+        tenantId: issue.tenantId,
+        status: 'final',
+        result: 'completed',
+        execution: {
+          OR: [{ assignedIssueId: issue.id }, { run: { issueId: issue.id } }],
+        },
+      },
+      select: { id: true },
+    })
+    if (completedReport) return { reverted: false, reason: 'completed-report' }
+  }
+
+  const todoState = issue.teamId
+    ? await client.workflowState.findFirst({
+        where: {
+          tenantId: issue.tenantId,
+          teamId: issue.teamId,
+          category: 'unstarted',
+        },
+        orderBy: [{ isDefault: 'desc' }, { position: 'asc' }],
+        select: { key: true },
+      })
+    : null
+  const targetStatus = todoState?.key ?? 'todo'
+  if (targetStatus === issue.status) {
+    return { reverted: false, reason: 'no-todo-state' }
+  }
+
+  const updated = await updateWithoutOutbound(
+    organizationId,
+    issue.id,
+    { status: targetStatus, actor },
+    undefined,
+    transaction
+  )
+  if (updated.error !== null) return { reverted: false, reason: 'error' }
+  return { reverted: true, from: issue.status, to: targetStatus }
+}
+
+/** Opens its own transaction; failures never block the caller's work. */
+export async function revertAbandonedIssueSafely(
+  organizationId: string,
+  issueRef: string,
+  actor: IssueActor
+): Promise<RevertAbandonedIssueResult> {
+  try {
+    return await repository.transaction((tx) =>
+      revertAbandonedIssue(organizationId, issueRef, tx, actor)
+    )
+  } catch (error) {
+    getLogger('delivery-workflow').warn(
+      { issueRef, err: error },
+      'delivery.issue_revert_abandoned_failed'
+    )
+    return { reverted: false, reason: 'error' }
+  }
+}
+
 export async function listDueSoon(
   organizationId: string,
   fromSeconds: number,

@@ -16,6 +16,7 @@ import {
 import { formatEndReason } from '@876/projects/agent-end-reason'
 import { projectsWebOrigin } from '@876/projects/shared/projects-origins'
 import { Prisma } from '../../db/generated/prisma/client.js'
+import { prisma } from '../../db/index.js'
 import {
   getError,
   type ErrorOptions,
@@ -35,7 +36,11 @@ import {
   expirePendingAccessRequests,
   isTerminalExecutionStatus,
 } from '../delivery/index.js'
-import { createIssueInTransaction, resolveIssue } from '../issues/index.js'
+import {
+  createIssueInTransaction,
+  resolveIssue,
+  revertAbandonedIssueSafely,
+} from '../issues/index.js'
 import {
   claimIssue,
   claimRefusal,
@@ -2283,6 +2288,73 @@ export async function moveBucketSessionToIssue(
   return result.error === null
 }
 
+export async function collectSessionCloseoutWarnings(
+  tenantId: string,
+  issueId: string
+): Promise<NonNullable<AgentSession['warnings']>> {
+  const warnings: NonNullable<AgentSession['warnings']> = []
+  try {
+    const issue = await prisma.issue.findFirst({
+      where: { id: issueId, tenantId, deletedAt: null },
+      select: {
+        id: true,
+        identifier: true,
+        status: true,
+        goalId: true,
+        workflowState: { select: { key: true, category: true } },
+      },
+    })
+    if (!issue) return warnings
+
+    const isStillInProgress =
+      issue.workflowState?.category === 'started' &&
+      issue.status !== 'in-review' &&
+      issue.workflowState.key !== 'in-review'
+    if (isStillInProgress) {
+      warnings.push({
+        code: 'CLOSEOUT_ISSUE_STILL_IN_PROGRESS',
+        required: false,
+        message: `Issue ${issue.identifier} is still in-progress after session ended. Move it to in-review (if a PR is open), done (if merged or non-PR work is verified), or back to todo with a comment saying what remains.`,
+      })
+    }
+
+    if (issue.goalId && typeof prisma.goal?.findFirst === 'function') {
+      const goal = await prisma.goal.findFirst({
+        where: { id: issue.goalId, tenantId, deletedAt: null, status: 'open' },
+        select: {
+          id: true,
+          name: true,
+          issues: {
+            where: { deletedAt: null },
+            select: {
+              workflowState: { select: { category: true } },
+            },
+          },
+        },
+      })
+      if (goal && goal.issues.length > 0) {
+        const categories = goal.issues.map(
+          (member) => member.workflowState?.category ?? 'unstarted'
+        )
+        const allTerminal = categories.every(
+          (cat) => cat === 'completed' || cat === 'canceled'
+        )
+        const hasCompleted = categories.some((cat) => cat === 'completed')
+        if (allTerminal && hasCompleted) {
+          warnings.push({
+            code: 'CLOSEOUT_GOAL_READY_TO_COMPLETE',
+            required: false,
+            message: `Goal "${goal.name}" has no open Issues remaining; mark it completed.`,
+          })
+        }
+      }
+    }
+  } catch {
+    // Non-blocking audit; never fail session.end if optional tables/mocks are unavailable.
+  }
+  return warnings
+}
+
 export async function end(
   organizationId: string,
   id: string,
@@ -2290,6 +2362,9 @@ export async function end(
 ) {
   let ownerTenantId = ''
   let closedRunExecutions: string[] = []
+  let closedRun = false
+  let wasRoot = false
+  let wasStanding = false
   const result = await execute(organizationId, async (tx, tenantId) => {
     ownerTenantId = tenantId
     const row = await lockedSession(tx, tenantId, id)
@@ -2421,7 +2496,9 @@ export async function end(
       },
     })
     if (!row.parentExecutionId && !input.onlyUnowned) {
+      wasRoot = true
       const standing = await onStandingIssue(tx, tenantId, row)
+      wasStanding = standing
       const otherLiveRoot =
         !standing && typeof tx.execution?.findFirst === 'function'
           ? await tx.execution.findFirst({
@@ -2455,6 +2532,7 @@ export async function end(
         )
         closedRunExecutions = endedChildren
       } else {
+        closedRun = true
         await tx.run.update({
           where: { id: row.runId },
           data: {
@@ -2482,7 +2560,46 @@ export async function end(
   })
   if (result.error === null) {
     await checkpointEnded(ownerTenantId, [id, ...closedRunExecutions])
+    if (closedRun && ownerTenantId) {
+      if (input.outcome === 'completed') {
+        try {
+          const { cascadeRunCompletedSafely } =
+            await import('../delivery/delivery.status-cascade.js')
+          await cascadeRunCompletedSafely(ownerTenantId, result.data.runId, {
+            organizationId,
+            skipIssueTransition: true,
+            cascadeGoal: true,
+          })
+        } catch {
+          // Non-blocking cascade when optional runtime mocks or tables are unavailable.
+        }
+      } else if (
+        (input.outcome === 'failed' || input.outcome === 'cancelled') &&
+        result.data.issueId
+      ) {
+        await revertAbandonedIssueSafely(
+          organizationId,
+          result.data.issueId,
+          { type: 'system', id: 'session-ended' }
+        )
+      }
+    }
+    const closeoutWarnings =
+      wasRoot &&
+      !wasStanding &&
+      input.outcome === 'completed' &&
+      ownerTenantId &&
+      result.data.issueId
+        ? await collectSessionCloseoutWarnings(
+            ownerTenantId,
+            result.data.issueId
+          )
+        : []
     const changedPaths = result.data.changedPaths ?? input.changedPaths ?? []
+    let releaseNotices: AgentSession['releaseNotices']
+    const warnings: NonNullable<AgentSession['warnings']> = [
+      ...closeoutWarnings,
+    ]
     if (changedPaths.length > 0 && ownerTenantId) {
       const { notices, required } = await missingChangesetNotices({
         organizationId,
@@ -2492,24 +2609,28 @@ export async function end(
         changedPaths,
       })
       if (notices.length > 0) {
-        return {
-          error: null,
-          data: {
-            ...result.data,
-            releaseNotices: notices,
-            ...(required
-              ? {
-                  warnings: notices.map((notice) => ({
-                    code: 'RELEASE_CHANGESET_MISSING',
-                    message: notice.message,
-                    required: true,
-                    unit: notice.unit,
-                    fileCount: notice.fileCount,
-                  })),
-                }
-              : {}),
-          },
+        releaseNotices = notices
+        if (required) {
+          warnings.push(
+            ...notices.map((notice) => ({
+              code: 'RELEASE_CHANGESET_MISSING',
+              message: notice.message,
+              required: true,
+              unit: notice.unit,
+              fileCount: notice.fileCount,
+            }))
+          )
         }
+      }
+    }
+    if (releaseNotices?.length || warnings.length > 0) {
+      return {
+        error: null,
+        data: {
+          ...result.data,
+          ...(releaseNotices?.length ? { releaseNotices } : {}),
+          ...(warnings.length > 0 ? { warnings } : {}),
+        },
       }
     }
   }

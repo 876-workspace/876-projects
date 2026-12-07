@@ -52,6 +52,10 @@ vi.mock('../plans/index.js', () => ({
 vi.mock('../issues/index.js', () => ({
   createIssueInTransaction: mocks.issue,
   resolveIssue: mocks.resolveIssue,
+  revertAbandonedIssueSafely: vi.fn(async () => ({
+    reverted: false,
+    reason: 'not-in-progress',
+  })),
 }))
 vi.mock('../issue-claims/index.js', () => ({
   claimIssue: vi.fn(async () => ({ claimId: 'iclm_1', created: true })),
