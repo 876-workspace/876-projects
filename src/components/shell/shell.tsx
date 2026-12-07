@@ -60,7 +60,6 @@ export async function Shell({
   apps: AppSwitcherApp[]
   uiFeatures: ProjectsUiFeatures
   navigation: NavGroupDefinition[]
-  /** Tenant-level saved views shown in the desktop sidebar and command search. */
   /** Reachable settings sub-pages offered in phone search. */
   settingsEntries?: readonly ShellSettingsEntry[]
   notificationCount?: number
@@ -119,7 +118,6 @@ export async function Shell({
             currentOrg={currentOrg}
             orgs={orgs}
             uiFeatures={uiFeatures}
-            notificationCount={notificationCount}
             triageCount={triageCount}
             searchNavigation={searchNavigation}
             createActions={createActions}

@@ -57,7 +57,7 @@ function dropHiddenEntries(
   }))
 }
 
-/** Settings is always the final group, whatever hosted navigation adds. */
+/** Hosted 'work' entries join the workspace group. */
 function intoWorkspace(
   groups: readonly NavGroupDefinition[]
 ): NavGroupDefinition[] {
@@ -66,6 +66,7 @@ function intoWorkspace(
   )
 }
 
+/** Settings is always the final group, whatever hosted navigation adds. */
 function settingsLast(
   groups: readonly NavGroupDefinition[]
 ): NavGroupDefinition[] {
