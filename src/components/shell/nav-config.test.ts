@@ -65,6 +65,38 @@ function routeSource(href: string): string {
   throw new Error(`No guarded route source found for ${href}`)
 }
 
+function guardObjectSource(source: string): string | null {
+  const inline = source.match(/requireAppAccess\(\s*(\{[\s\S]*?\})\s*\)/)
+  if (inline) return inline[1]
+
+  const imported = source.match(/requireAppAccess\(\s*([A-Za-z_$][\w$]*)\s*\)/)
+  if (!imported) return null
+
+  const ident = imported[1]
+  const importMatch = source.match(
+    new RegExp(
+      `import\\s*\\{[^}]*\\b${ident}\\b[^}]*\\}\\s*from\\s*'@\\/([^']+)'`
+    )
+  )
+  if (!importMatch) return null
+
+  const candidates = [
+    `src/${importMatch[1]}.ts`,
+    `src/${importMatch[1]}.tsx`,
+    `src/${importMatch[1]}/index.ts`,
+  ]
+  for (const candidate of candidates) {
+    const file = join(process.cwd(), candidate)
+    if (!existsSync(file)) continue
+    const moduleSource = readFileSync(file, 'utf8')
+    const def = moduleSource.match(
+      new RegExp(`export\\s+const\\s+${ident}\\s*=\\s*(\\{[\\s\\S]*?\\})`)
+    )
+    if (def) return def[1]
+  }
+  return null
+}
+
 /**
  * Reads the permission each destination route actually guards on, so the
  * binding assertion compares the registry against source rather than a second
@@ -75,9 +107,8 @@ function guardedPermissionOf(href: string): string {
   const direct = source.match(/requireAppPermission\(\s*'([^']+)'/)
   if (direct) return direct[1]
 
-  const moduleAware = source.match(
-    /requireAppAccess\(\s*\{[\s\S]*?permission:\s*'([^']+)'[\s\S]*?\}\s*\)/
-  )
+  const guardObject = guardObjectSource(source)
+  const moduleAware = guardObject?.match(/permission:\s*'([^']+)'/)
   if (moduleAware) return moduleAware[1]
 
   throw new Error(`No app permission guard found for ${href}`)
@@ -96,9 +127,8 @@ function guardedAnyPermissionsOf(href: string): readonly string[] {
 
 function guardedModuleOf(href: string): string | null {
   const source = routeSource(href)
-  const moduleAware = source.match(
-    /requireAppAccess\(\s*\{[\s\S]*?module:\s*'([^']+)'[\s\S]*?\}\s*\)/
-  )
+  const guardObject = guardObjectSource(source)
+  const moduleAware = guardObject?.match(/module:\s*'([^']+)'/)
   return moduleAware?.[1] ?? null
 }
 
@@ -111,19 +141,23 @@ describe('Projects navigation access binding', () => {
       ).flatMap((group) => group.entries.map(({ href }) => href))
     ).toEqual([
       '/',
-      '/inbox',
       '/my-work',
       '/review',
+      '/time',
       '/projects',
+      '/docs',
       '/initiatives',
       '/goals',
-      '/docs',
-      '/dashboards',
-      '/reports',
-      '/issues',
       '/cycles',
       '/calendar',
       '/runs',
+      '/issues',
+      '/board',
+      '/inbox',
+      '/dashboards',
+      '/reports',
+      '/labels',
+      '/settings/users',
       '/settings',
     ])
   })
@@ -182,11 +216,13 @@ describe('Projects navigation access binding', () => {
     expect(withoutSources).not.toContain('/my-work')
   })
 
-  it('groups entries the way Linear does: primary, Workspace, Track, Settings', () => {
+  it('groups entries into Work, Plan, Track and Insights', () => {
     expect(navConfig.map((group) => group.key)).toEqual([
-      'primary',
-      'workspace',
+      'work',
+      'plan',
       'track',
+      'insights',
+      'configuration',
       'settings',
     ])
 
@@ -195,23 +231,29 @@ describe('Projects navigation access binding', () => {
         .find((candidate) => candidate.key === key)!
         .entries.map(({ href }) => href)
 
-    expect(group('primary')).toEqual(['/', '/inbox', '/my-work', '/review'])
-    expect(group('workspace')).toEqual([
+    expect(group('work')).toEqual([
+      '/',
+      '/my-work',
+      '/review',
+      '/time',
+      '/x/customers',
+      '/x/delivery-library',
+    ])
+    expect(group('plan')).toEqual([
       '/projects',
+      '/docs',
       '/initiatives',
       '/goals',
-      '/docs',
-      '/x/customers',
-      '/dashboards',
-      '/reports',
-    ])
-    expect(group('track')).toEqual([
-      '/issues',
       '/cycles',
       '/calendar',
-      '/runs',
+    ])
+    expect(group('track')).toEqual([
       '/agents',
       '/fleet',
+      '/runs',
+      '/issues',
+      '/board',
+      '/inbox',
     ])
   })
 
@@ -223,7 +265,7 @@ describe('Projects navigation access binding', () => {
       ).flatMap((group) => group.entries.map(({ href }) => href))
 
     const withDocs = hrefs(['projects', 'documentation'])
-    expect(withDocs).toContain('/docs')
+    expect(withDocs.indexOf('/docs')).toBe(withDocs.indexOf('/projects') + 1)
     expect(hrefs(['projects'])).not.toContain('/docs')
     expect(hrefs(['documentation'])).toContain('/docs')
     const entry = navConfig

@@ -139,6 +139,31 @@ describe('splitDockEntries', () => {
       'Docs',
     ])
   })
+
+  it('keeps PROJECTS_NAVIGATION phone tabs and More items unchanged without a primary group', () => {
+    const { tabs, remaining } = splitDockEntries(PROJECTS_NAVIGATION)
+
+    expect(tabs.map((entry) => entry.key)).toEqual([
+      'dashboard',
+      'my-work',
+      'projects',
+      'issues',
+    ])
+
+    const remainingKeys = remaining.flatMap((group) =>
+      group.entries.map((entry) => entry.key)
+    )
+    expect(remainingKeys).toEqual(
+      expect.arrayContaining([
+        'time',
+        'delivery-library',
+        'board',
+        'labels',
+        'members',
+      ])
+    )
+    expect(remaining.map((group) => group.key)).not.toContain('primary')
+  })
 })
 
 describe('phoneBackTarget', () => {

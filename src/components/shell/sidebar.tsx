@@ -40,6 +40,7 @@ import {
 
 import { isActiveProjectsPath } from './nav-active.js'
 import { NavIcon } from './nav-icons.js'
+import { arrangeSidebarNavigation } from './sidebar-navigation.js'
 
 /** Groups rendered without a heading, as in Linear's top and bottom rows. */
 const UNTITLED_GROUPS: ReadonlySet<string> = new Set(['primary', 'settings'])
@@ -165,7 +166,7 @@ export function Sidebar({
   const orgRole =
     currentOrg.role ?? orgs.find((org) => org.id === currentOrg.id)?.role
 
-  const visibleGroups = navigation.filter((group) => group.entries.length > 0)
+  const visibleGroups = arrangeSidebarNavigation(navigation)
 
   const renderEntries = (group: (typeof navigation)[number]) =>
     group.entries.map((item) => (

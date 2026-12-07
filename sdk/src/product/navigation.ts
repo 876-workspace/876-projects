@@ -3,7 +3,7 @@ import type { ProductNavigationGroup } from '../types/product.js'
 /** Plain product navigation shared by the web app and hosted integrations. */
 export const PROJECTS_NAVIGATION: readonly ProductNavigationGroup[] = [
   {
-    key: 'primary',
+    key: 'work',
     entries: [
       {
         key: 'dashboard',
@@ -12,14 +12,6 @@ export const PROJECTS_NAVIGATION: readonly ProductNavigationGroup[] = [
         icon: 'dashboard',
         colorClassName: 'text-blue-500 dark:text-blue-400',
         requires: { permission: 'dashboard.view' },
-      },
-      {
-        key: 'inbox',
-        title: 'Inbox',
-        href: '/inbox',
-        icon: 'issues',
-        colorClassName: 'text-amber-500 dark:text-amber-400',
-        requires: { module: 'issues', permission: 'issues.view' },
       },
       {
         key: 'my-work',
@@ -39,11 +31,34 @@ export const PROJECTS_NAVIGATION: readonly ProductNavigationGroup[] = [
         colorClassName: 'text-amber-500 dark:text-amber-400',
         requires: { module: 'documentation', permission: 'projects.view' },
       },
+      {
+        key: 'time',
+        title: 'Time',
+        href: '/time',
+        icon: 'time',
+        colorClassName: 'text-lime-500 dark:text-lime-400',
+        requires: { module: 'time-tracking', permission: 'projects.view' },
+      },
+      {
+        key: 'customers',
+        title: 'Customers',
+        href: '/x/customers',
+        icon: 'members',
+        colorClassName: 'text-teal-500 dark:text-teal-400',
+        requires: { module: 'customers', permission: 'projects.view' },
+      },
+      {
+        key: 'delivery-library',
+        title: 'Delivery Library',
+        href: '/x/delivery-library',
+        icon: 'delivery',
+        colorClassName: 'text-indigo-500 dark:text-indigo-400',
+        requires: { module: 'delivery-library', permission: 'projects.view' },
+      },
     ],
   },
   {
-    key: 'workspace',
-    label: 'Workspace',
+    key: 'plan',
     entries: [
       {
         key: 'projects',
@@ -52,6 +67,14 @@ export const PROJECTS_NAVIGATION: readonly ProductNavigationGroup[] = [
         icon: 'projects',
         colorClassName: 'text-purple-500 dark:text-purple-400',
         requires: { module: 'projects', permission: 'projects.view' },
+      },
+      {
+        key: 'docs',
+        title: 'Docs',
+        href: '/docs',
+        icon: 'forms',
+        colorClassName: 'text-teal-500 dark:text-teal-400',
+        requires: { module: 'documentation', permission: 'projects.view' },
       },
       {
         key: 'initiatives',
@@ -70,52 +93,6 @@ export const PROJECTS_NAVIGATION: readonly ProductNavigationGroup[] = [
         requires: { module: 'goals', permission: 'projects.view' },
       },
       {
-        key: 'docs',
-        title: 'Docs',
-        href: '/docs',
-        icon: 'forms',
-        colorClassName: 'text-teal-500 dark:text-teal-400',
-        requires: { module: 'documentation', permission: 'projects.view' },
-      },
-      {
-        key: 'customers',
-        title: 'Customers',
-        href: '/x/customers',
-        icon: 'members',
-        colorClassName: 'text-teal-500 dark:text-teal-400',
-        requires: { module: 'customers', permission: 'projects.view' },
-      },
-      {
-        key: 'dashboards',
-        title: 'Dashboards',
-        href: '/dashboards',
-        icon: 'dashboard',
-        colorClassName: 'text-sky-500 dark:text-sky-400',
-        requires: { permission: 'dashboard.view' },
-      },
-      {
-        key: 'reports',
-        title: 'Reports',
-        href: '/reports',
-        icon: 'reports',
-        colorClassName: 'text-violet-500 dark:text-violet-400',
-        requires: { module: 'reports', permission: 'projects.view' },
-      },
-    ],
-  },
-  {
-    key: 'track',
-    label: 'Track',
-    entries: [
-      {
-        key: 'issues',
-        title: 'Issues',
-        href: '/issues',
-        icon: 'issues',
-        colorClassName: 'text-amber-500 dark:text-amber-400',
-        requires: { module: 'issues', permission: 'issues.view' },
-      },
-      {
         key: 'cycles',
         title: 'Cycles',
         href: '/cycles',
@@ -131,14 +108,11 @@ export const PROJECTS_NAVIGATION: readonly ProductNavigationGroup[] = [
         colorClassName: 'text-fuchsia-500 dark:text-fuchsia-400',
         requires: { module: 'calendar', permission: 'projects.view' },
       },
-      {
-        key: 'delivery',
-        title: 'Runs',
-        href: '/runs',
-        icon: 'delivery',
-        colorClassName: 'text-indigo-500 dark:text-indigo-400',
-        requires: { module: 'delivery', permission: 'delivery.view' },
-      },
+    ],
+  },
+  {
+    key: 'track',
+    entries: [
       {
         key: 'agents',
         title: 'Agents',
@@ -162,6 +136,80 @@ export const PROJECTS_NAVIGATION: readonly ProductNavigationGroup[] = [
           permission: 'delivery.view',
           feature: 'projects-agents',
         },
+      },
+      {
+        key: 'delivery',
+        title: 'Runs',
+        href: '/runs',
+        icon: 'delivery',
+        colorClassName: 'text-indigo-500 dark:text-indigo-400',
+        requires: { module: 'delivery', permission: 'delivery.view' },
+      },
+      {
+        key: 'issues',
+        title: 'Issues',
+        href: '/issues',
+        icon: 'issues',
+        colorClassName: 'text-amber-500 dark:text-amber-400',
+        requires: { module: 'issues', permission: 'issues.view' },
+      },
+      {
+        key: 'board',
+        title: 'Board',
+        href: '/board',
+        icon: 'board',
+        colorClassName: 'text-teal-500 dark:text-teal-400',
+        requires: { module: 'issues', permission: 'issues.view' },
+      },
+      {
+        key: 'inbox',
+        title: 'Inbox',
+        href: '/inbox',
+        icon: 'issues',
+        colorClassName: 'text-amber-500 dark:text-amber-400',
+        requires: { module: 'issues', permission: 'issues.view' },
+      },
+    ],
+  },
+  {
+    key: 'insights',
+    entries: [
+      {
+        key: 'dashboards',
+        title: 'Dashboards',
+        href: '/dashboards',
+        icon: 'dashboard',
+        colorClassName: 'text-sky-500 dark:text-sky-400',
+        requires: { permission: 'dashboard.view' },
+      },
+      {
+        key: 'reports',
+        title: 'Reports',
+        href: '/reports',
+        icon: 'reports',
+        colorClassName: 'text-violet-500 dark:text-violet-400',
+        requires: { module: 'reports', permission: 'projects.view' },
+      },
+    ],
+  },
+  {
+    key: 'configuration',
+    entries: [
+      {
+        key: 'labels',
+        title: 'Labels',
+        href: '/labels',
+        icon: 'labels',
+        colorClassName: 'text-rose-500 dark:text-rose-400',
+        requires: { module: 'issues', permission: 'labels.view' },
+      },
+      {
+        key: 'members',
+        title: 'Members',
+        href: '/settings/users',
+        icon: 'members',
+        colorClassName: 'text-indigo-500 dark:text-indigo-400',
+        requires: { permission: 'members.view' },
       },
     ],
   },
