@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "importedAt": 1796600423,
+  "project": "PROJ",
+  "planId": "wpg_01a24dbae3b076219bf92ce5660d0dba",
+  "runId": "imprun_01a24dbae47e705fa8b4fa7a0b04ad0a",
+  "issueId": "iss_01a24dba79c4767d9330038a049be381",
+  "goalId": "ms_01a24c44d7ea718585ef823e8908ee68",
+  "files": {
+    "plan.md": {
+      "kind": "plan",
+      "id": "wpg_01a24dbae3b076219bf92ce5660d0dba",
+      "action": "created",
+      "base": {
+        "title": "Home recently completed card for organization-wide finished work",
+        "body": "# Home recently completed card for organization-wide finished work\n\nProject: PROJ\nIssue: PROJ-661\nGoal: Workflow automation in Projects\n\nOwner, 2026-12-06: the Recently completed card on Home shows only successfully finished work, for the whole organization, with the harness, model and team member. No deploy yet; this merges in its own pull request.\n\n## Summary\n\nToday `buildRecentWork` returns every finished execution (completed, partial, failed, cancelled, killed) the viewer can read and the card labels each with an outcome. Narrow it to completed work across the organization, drop the outcome tag and the effort, and add the harness, model and person.\n\n## Phases\n\n| Phase | Brief |\n| --- | --- |\n| 1 Completed work only, with harness, model and person | 01 |\n\n## Out of scope\n\nA shared report and outcome status vocabulary (its own Issue), the Reports pages, other Home cards.\n\n## Checks\n\nScoped tests for the home-dashboard module, the delivery report repository query and the Home component. No deploy.\n"
+      }
+    },
+    "plan.md#goal": {
+      "kind": "goal",
+      "id": "ms_01a24c44d7ea718585ef823e8908ee68",
+      "action": "unchanged"
+    },
+    "plan.md#issue": {
+      "kind": "issue",
+      "id": "iss_01a24dba79c4767d9330038a049be381",
+      "action": "updated"
+    },
+    "briefs/01-completed-work-only-with-harness-model-and-person.md": {
+      "kind": "brief",
+      "id": "impbrf_01a24dbae56677bd8b449bcd1bd3487e",
+      "action": "created",
+      "base": {
+        "title": "Completed work only, with harness, model and person",
+        "body": "# Completed work only, with harness, model and person\n\nIssue: PROJ-661 · Plan: Home recently completed card for organization-wide finished work, Phase 1 · Worker: Neon high\n\n## Objective\n\nThe Recently completed card on Home lists only executions whose outcome is `completed`, for the whole organization, with the Issue identifier and title, the Issue summary, relative time and changed paths as today, plus the harness icon and name, the model icon and name, and the team member. It shows no outcome tag and no effort.\n\n## Where you work\n\nThe worktree your launcher gave you, branch `feat/home-recently-completed`. Edit `apps/api/src/modules/home-dashboard/`, `apps/api/src/modules/delivery/delivery.report-service.ts` and `delivery.report-repository.ts` (the finished-work query), `sdk/src/home-dashboard.ts`, `src/features/home/home-dashboard.tsx`, their tests, and the report file. Do not commit. Another worker edits the same Home files for a separate Issue (the projects card); keep your edits to the recent-work parts so the merge is clean.\n\n## Current code\n\n- `apps/api/src/modules/home-dashboard/home-dashboard.recent-work.ts` `buildRecentWork` loops `finished` rows, counts `cancelledBeforeStart`, de-duplicates by brief, and calls `outcomeOf(work, report)` for the outcome (`completed`, `partial`, `failed`, `cancelled`, `killed`) and `workerOf(work)` for a text label.\n- `home-dashboard.service.ts` calls `listRecentFinishedWork(organizationId, { limit: FINISHED_WINDOW, readableProjectIds })` and passes `scope.readableIds` when the viewer's scope is not unrestricted. `FINISHED_WINDOW` is 40.\n- `listRecentFinishedExecutions` in `delivery.report-repository.ts` (line ~397) selects `status`, `terminationReason`, `harnessKey`, `modelKey` and reports, filtered by `FINISHED_EXECUTION_STATUSES`. It does not select a person.\n- `homeRecentWorkSchema` and `HOME_RECENT_WORK_OUTCOMES` are in `sdk/src/home-dashboard.ts` (line ~36).\n- The card is `RecentWork` in `src/features/home/home-dashboard.tsx` (around line 360). It renders a `Badge` from `OUTCOME_TONES`, `outcomeLabel`, `work.worker` and the changed paths.\n- Harness and model icons: `src/ai/branding/react/ai-brand-icon.tsx`, used in `src/features/delivery/components/catalog-usage.tsx` and `execution-runtime-snapshot.tsx`. Read how they resolve a harness key and a model key to an icon and a display name, and reuse that.\n\n## Target shape\n\n1. Server: keep only rows where the derived outcome is `completed`. Filter in the repository query where the status and report result make that possible, and in `buildRecentWork` for the rest, so the window of 40 does not run out before five completed rows are found (raise the fetch window or filter in the query). Remove the `cancelledBeforeStart` count from the result and the schema.\n2. Server: do not pass `readableProjectIds`. The card covers the whole organization for every viewer. Keep the tenant filter.\n3. Server: add `harness { key, name }`, `model { key, name }` and `person { userId, name, avatar } | null` to each item. The person is the Run creator (`createdByUserId`, the user who started the Run), or the Issue assignee when there is none, or null. Resolve names from the catalog the delivery pages already use, and the user's display name from the existing member lookup. Drop `worker` and `outcome`/`outcomeDetail` from the item if nothing else reads them; search for other readers first.\n4. Web: keep the layout. Remove the `Badge` and `OUTCOME_TONES` and `outcomeLabel`. Replace the `worker` line with the harness icon and name, the model icon and name, and the person (avatar and name). Show no effort. Keep the time on the right.\n5. If the person or catalog name cannot be resolved, omit that piece instead of showing an id.\n\n## Behaviour table\n\n| Execution | Shown |\n| --- | --- |\n| completed with a final report | yes |\n| partial, failed, cancelled, killed (including out of memory) | no |\n| cancelled before start | no, and no count |\n| finished in a project the viewer cannot read | yes (whole organization) |\n| more than 5 completed | the newest 5 (the existing display limit) |\n\n## Tests\n\nUpdate `home-dashboard.recent-work` tests for the table. Update the Home component test for the removed badge and the added harness, model and person. Run only the home-dashboard module tests, the delivery report repository tests you touch, and `src/features/home`. Do not run the whole suite or a repository-wide typecheck.\n\n## Out of scope\n\nA shared status vocabulary, the Reports pages, other Home cards, deploying.\n\n## Report\n\nWrite `plans/home-recently-completed/reports/01-completed-work-only-with-harness-model-and-person.md` with Summary, Changes, Changed files, Verification, Deviations and Known limitations.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "runbook.md": {
+      "kind": "runbook",
+      "id": "pdoc_01a24dbae3e47254936814057e7c2bb9",
+      "action": "unchanged",
+      "base": {
+        "body": "# Runbook: Home recently completed card for organization-wide finished work\n\nWorktree `/root/wt/home-recently-completed` on hz-main, branch `feat/home-recently-completed`. No deploy.\n\n| Phase | Issue | Brief | Worker | Status |\n| --- | --- | --- | --- | --- |\n| 1 | PROJ-661 | 01 | Neon high | Not started |\n"
+      }
+    }
+  }
+}

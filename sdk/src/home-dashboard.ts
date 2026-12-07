@@ -32,13 +32,17 @@ export type HomeDashboardProjectSummary = z.infer<
   typeof homeDashboardProjectSummarySchema
 >
 
-export const HOME_RECENT_WORK_OUTCOMES = [
-  'completed',
-  'partial',
-  'failed',
-  'cancelled',
-  'killed',
-] as const
+export const homeRecentWorkCatalogEntitySchema = z.object({
+  key: z.string(),
+  name: z.string(),
+})
+
+export const homeRecentWorkPersonSchema = z.object({
+  userId: z.string(),
+  name: z.string(),
+  avatar: z.string().nullable(),
+})
+
 export const homeRecentWorkSchema = z.object({
   executionId: z.string(),
   /** The report shown for this work: the worker's own when it filed one. */
@@ -46,10 +50,9 @@ export const homeRecentWorkSchema = z.object({
   issueIdentifier: z.string(),
   projectKey: z.string(),
   title: z.string(),
-  outcome: z.enum(HOME_RECENT_WORK_OUTCOMES),
-  /** Why a killed worker was killed, such as `memory`. */
-  outcomeDetail: z.string().nullable(),
-  worker: z.string().nullable(),
+  harness: homeRecentWorkCatalogEntitySchema.nullable(),
+  model: homeRecentWorkCatalogEntitySchema.nullable(),
+  person: homeRecentWorkPersonSchema.nullable(),
   /** False when 876 wrote the only report because the worker filed none. */
   ownReport: z.boolean(),
   summary: z.string(),
@@ -71,8 +74,6 @@ export const homeDashboardSchema = z.object({
   projects: z.array(homeDashboardProjectSummarySchema),
   recentWork: z.object({
     items: z.array(homeRecentWorkSchema),
-    /** Workers cancelled while queued; they never ran, so they get no row. */
-    cancelledBeforeStart: count,
   }),
 })
 export type HomeDashboard = z.infer<typeof homeDashboardSchema>

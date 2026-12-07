@@ -6,6 +6,9 @@ const mocks = vi.hoisted(() => ({
   listActiveWork: vi.fn(),
   listRecentFinishedWork: vi.fn(),
   listWorkflowStates: vi.fn(),
+  listModels: vi.fn(),
+  listHarnesses: vi.fn(),
+  retrieveUser: vi.fn(),
 }))
 
 vi.mock('../issues/index.js', () => ({ list: mocks.listIssues }))
@@ -17,7 +20,12 @@ vi.mock('../delivery/index.js', () => ({
 vi.mock('../work-structure/index.js', () => ({
   listWorkflowStates: mocks.listWorkflowStates,
 }))
+vi.mock('../ai-catalog/index.js', () => ({
+  listModels: mocks.listModels,
+  listHarnesses: mocks.listHarnesses,
+}))
 
+import { providers } from '../../providers/index.js'
 import { retrieveHomeDashboard } from './home-dashboard.service.js'
 
 const openIssue = {
@@ -185,6 +193,12 @@ beforeEach(() => {
   mocks.listProjects.mockResolvedValue(listResult([project], 1))
   mocks.listActiveWork.mockResolvedValue(listResult([scope(work)]))
   mocks.listRecentFinishedWork.mockResolvedValue({ data: [], error: null })
+  mocks.listModels.mockResolvedValue({ data: [], error: null })
+  mocks.listHarnesses.mockResolvedValue({ data: [], error: null })
+  mocks.retrieveUser.mockResolvedValue({ data: null, error: null })
+  vi.spyOn(providers.identity, 'createHostPlatformClient').mockReturnValue({
+    users: { retrieve: mocks.retrieveUser },
+  } as unknown as ReturnType<typeof providers.identity.createHostPlatformClient>)
 })
 
 describe('Home dashboard projection', () => {
@@ -369,5 +383,104 @@ describe('Home dashboard projection', () => {
       actor
     )
     expect(result.data?.projects.map((item) => item.id)).toEqual(['prj_mine'])
+  })
+
+  it('loads organization-wide completed recent work without readableProjectIds and resolves catalog and person', async () => {
+    mocks.listRecentFinishedWork.mockResolvedValue({
+      data: [
+        {
+          id: 'agex_other_project',
+          briefId: 'impbrf_1',
+          status: 'completed',
+          terminationReason: null,
+          sessionTitle: null,
+          harnessKey: 'codex-cli',
+          modelKey: 'gpt-6-sol',
+          canonicalModelKey: 'gpt-6-sol',
+          rawModelIdentifier: null,
+          startedAt: 100n,
+          finishedAt: 500n,
+          updatedAt: 500n,
+          brief: { title: 'Ship org-wide card' },
+          assignedIssue: null,
+          run: {
+            createdByUserId: 'user_2',
+            issue: { identifier: 'SEC-9', assigneeUserId: null },
+            project: { key: 'SEC' },
+          },
+          reports: [
+            {
+              id: 'rpt_9',
+              kind: 'implementation',
+              status: 'final',
+              result: 'completed',
+              title: 'Shipped',
+              summary: 'Updated Home card.',
+              submittedAt: 495n,
+            },
+          ],
+          changedPaths: ['src/features/home/home-dashboard.tsx'],
+        },
+      ],
+      error: null,
+    })
+    mocks.listHarnesses.mockResolvedValue({
+      data: [{ key: 'codex-cli', name: 'Codex' }],
+      error: null,
+    })
+    mocks.listModels.mockResolvedValue({
+      data: [{ key: 'gpt-6-sol', name: 'GPT-6 Sol', aliases: [] }],
+      error: null,
+    })
+    mocks.retrieveUser.mockResolvedValue({
+      data: {
+        id: 'user_2',
+        email: 'ada@example.test',
+        first_name: 'Ada',
+        last_name: 'Lovelace',
+        avatar: 'https://cdn.example/ada.png',
+      },
+      error: null,
+    })
+
+    const result = await retrieveHomeDashboard(
+      'org_1',
+      { assigneeUserId: 'user_1', includeDelivery: true },
+      ['delivery'],
+      {
+        scope: {
+          unrestricted: false,
+          readableIds: new Set(['prj_1']),
+        } as never,
+      }
+    )
+
+    expect(result.error).toBeNull()
+    expect(mocks.listRecentFinishedWork).toHaveBeenCalledWith('org_1', {
+      limit: 40,
+    })
+    expect(result.data?.recentWork).toEqual({
+      items: [
+        {
+          executionId: 'agex_other_project',
+          reportId: 'rpt_9',
+          issueIdentifier: 'SEC-9',
+          projectKey: 'SEC',
+          title: 'Ship org-wide card',
+          harness: { key: 'codex-cli', name: 'Codex' },
+          model: { key: 'gpt-6-sol', name: 'GPT-6 Sol' },
+          person: {
+            userId: 'user_2',
+            name: 'Ada Lovelace',
+            avatar: 'https://cdn.example/ada.png',
+          },
+          ownReport: true,
+          summary: 'Updated Home card.',
+          changedPaths: ['src/features/home/home-dashboard.tsx'],
+          changedPathCount: 1,
+          finishedAt: 500,
+        },
+      ],
+    })
   })
 })
