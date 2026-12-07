@@ -45,7 +45,7 @@ function root(id: string, extra: Partial<AgentSession> = {}): AgentSession {
 }
 const GENERATED_AT = Date.parse('2026-11-15T00:00:10Z') / 1000
 
-it('groups live sessions by user then project, and switches between Me and Organization', () => {
+it('groups live sessions by user then project, and switches between Organization and Mine', () => {
   vi.stubGlobal(
     'fetch',
     vi.fn(async () => ({
@@ -64,13 +64,27 @@ it('groups live sessions by user then project, and switches between Me and Organ
       viewer={{ id: 'u_me' }}
     />
   )
-  // Me is the default: only the viewer's group.
+  // Organization is the default: both the viewer's and teammate's groups appear.
   let groups = screen.getAllByTestId('user-group')
-  expect(groups).toHaveLength(1)
+  expect(groups.map((group) => group.getAttribute('aria-label'))).toEqual([
+    'Agents of Me',
+    'Agents of Sam',
+  ])
   expect(groups[0]).toHaveTextContent('Me')
   expect(groups[0]).toHaveTextContent('1 running')
   expect(within(groups[0]!).getByText('PROJ')).toBeInTheDocument()
+  expect(groups[1]).toHaveTextContent('Sam')
+  expect(groups[1]).toHaveTextContent('1 running')
+  expect(within(groups[1]!).getByText('OPS')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Display' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Mine' }))
+  groups = screen.getAllByTestId('user-group')
+  expect(groups.map((group) => group.getAttribute('aria-label'))).toEqual([
+    'Agents of Me',
+  ])
+  expect(groups[0]).toHaveTextContent('Me')
+  expect(groups[0]).toHaveTextContent('1 running')
+  expect(within(groups[0]!).getByText('PROJ')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Organization' }))
   groups = screen.getAllByTestId('user-group')
   expect(groups.map((group) => group.getAttribute('aria-label'))).toEqual([
