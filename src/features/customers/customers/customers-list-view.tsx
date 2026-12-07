@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
 import { PageTitle } from '@/design-system/layout/page'
 import type { CustomerSummaryDto } from '@876/projects/customers'
-import { customerDetailHref, customersOrgHref } from '../data/hrefs.js'
-import { formatContactName } from './constants.js'
+import { customersOrgHref } from '../data/hrefs.js'
+import { CustomersListTable } from './customers-list-table.js'
 import {
   CustomersSubnav,
   INPUT_CLASS,
@@ -81,71 +81,7 @@ export function CustomersListView({
           No customers found.
         </p>
       ) : (
-        <div className="overflow-x-auto rounded border">
-          <table
-            className="w-full text-left text-sm"
-            data-testid="customers-table"
-          >
-            <thead>
-              <tr className="text-muted-foreground border-b text-xs">
-                <th className="px-3 py-2 font-medium">Customer</th>
-                <th className="px-3 py-2 font-medium">Type</th>
-                <th className="px-3 py-2 font-medium">Primary contact</th>
-                <th className="px-3 py-2 font-medium">Status</th>
-                <th className="px-3 py-2 text-right font-medium">Projects</th>
-                <th className="px-3 py-2 text-right font-medium">
-                  Engagements
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {customers.map((customer) => (
-                <tr key={customer.id} className="border-b last:border-b-0">
-                  <td className="px-3 py-2">
-                    <a
-                      href={customerDetailHref(customer.id)}
-                      className="text-primary font-medium hover:underline"
-                    >
-                      {customer.name}
-                    </a>
-                    {customer.companyName &&
-                    customer.companyName !== customer.name ? (
-                      <div className="text-muted-foreground text-xs">
-                        {customer.companyName}
-                      </div>
-                    ) : null}
-                  </td>
-                  <td className="text-muted-foreground px-3 py-2 text-xs">
-                    {customer.customerType}
-                    {customer.customerKind ? ` · ${customer.customerKind}` : ''}
-                  </td>
-                  <td className="px-3 py-2">
-                    <div>{formatContactName(customer.primaryContact)}</div>
-                    <div className="text-muted-foreground text-xs">
-                      {customer.primaryContact?.email ?? customer.email ?? '—'}
-                    </div>
-                  </td>
-                  <td className="px-3 py-2">
-                    <span className="bg-muted text-foreground inline-flex items-center rounded px-2 py-0.5 text-xs font-medium">
-                      {customer.status}
-                    </span>
-                  </td>
-                  <td className="px-3 py-2 text-right">
-                    {customer.projectLinkCount}
-                  </td>
-                  <td className="px-3 py-2 text-right">
-                    {customer.engagementCount}
-                    {customer.activeEngagementCount > 0 ? (
-                      <span className="text-muted-foreground ml-1 text-xs">
-                        ({customer.activeEngagementCount} active)
-                      </span>
-                    ) : null}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <CustomersListTable customers={customers} />
       )}
     </div>
   )

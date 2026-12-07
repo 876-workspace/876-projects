@@ -1,7 +1,9 @@
 'use client'
 
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import {
   DOCS_READINESS_LABELS,
   DOCS_READINESS_STATES,
@@ -19,16 +21,11 @@ import {
   CardHeader,
 } from '@/design-system/data/card'
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/design-system/data/table'
+  DataTable,
+  type DataTableColumnMeta,
+} from '@/design-system/data/data-table'
 import { Empty, EmptyHeader, EmptyTitle } from '@/design-system/data/empty'
 import { SegmentedControl } from '@/design-system/data/segmented-control'
-import { RecordTableRow } from '@/components/patterns/record-table-row'
 import { docsPageHref } from '@/features/docs/docs-tree'
 import { maintainPageHref } from '@/features/projects/docs/maintain-page-href'
 import type { TraceLinkItem } from '@/features/projects/traces/traces-to-section'
@@ -126,11 +123,19 @@ export function buildDocTraceItems(
   return items
 }
 
+function pageHrefFor(base: string, row: ProjectDocReadinessRow): string | null {
+  if (!row.pageKey) return null
+  return row.readiness === 'awaiting-approval'
+    ? maintainPageHref(base, row.pageKey)
+    : docsPageHref(base, row.pageKey)
+}
+
 export function ProjectDocsReadiness({
   projectId,
   data,
   placements = {},
 }: ProjectDocsReadinessProps) {
+  const router = useRouter()
   const [activeTab, setActiveTab] = useState<ReadinessTabKey>('all')
   const base = `/projects/${encodeURIComponent(projectId)}/docs`
 
@@ -144,14 +149,6 @@ export function ProjectDocsReadiness({
     (displayedRows.length >= 2 &&
       new Set(displayedRows.map((row) => row.readiness)).size === 1)
   const activeTabLabel = tabs.find((tab) => tab.key === activeTab)?.label
-  const columns = [
-    { key: 'page', header: 'Page' },
-    { key: 'product', header: 'Product' },
-    { key: 'doc-set', header: 'Doc set' },
-    ...(!foldState ? [{ key: 'state', header: 'State' }] : []),
-    { key: 'changed-by', header: 'Changed by' },
-    { key: 'updated', header: 'Updated' },
-  ]
 
   const cardDescription =
     foldState && activeTab !== 'all'
@@ -159,6 +156,150 @@ export function ProjectDocsReadiness({
       : foldState && displayedRows[0]
         ? `All ${displayedRows[0].readinessLabel}`
         : undefined
+
+  const columns = useMemo<ColumnDef<ProjectDocReadinessRow, unknown>[]>(() => {
+    const cols: ColumnDef<ProjectDocReadinessRow, unknown>[] = [
+      {
+        id: 'page',
+        accessorKey: 'title',
+        enableSorting: false,
+        meta: {
+          mobile: 'primary',
+          cellClassName: 'max-w-xs whitespace-normal',
+        } satisfies DataTableColumnMeta,
+        header: 'Page',
+        cell: ({ row }) => {
+          const item = row.original
+          const pageHref = pageHrefFor(base, item)
+          return pageHref ? (
+            <Link
+              href={pageHref}
+              className="focus-visible:outline-info text-fg hover:text-info text-body font-medium hover:underline focus-visible:outline-2"
+            >
+              {item.title}
+            </Link>
+          ) : (
+            <span className="text-fg text-body font-medium">{item.title}</span>
+          )
+        },
+      },
+      {
+        id: 'product',
+        accessorFn: (row) =>
+          (row.pageKey ? placements[row.pageKey]?.product : undefined) ?? '',
+        enableSorting: false,
+        meta: {
+          mobile: 'meta',
+          cellClassName: 'text-fg-muted text-small',
+        } satisfies DataTableColumnMeta,
+        header: 'Product',
+        cell: ({ row }) => {
+          const placement = row.original.pageKey
+            ? placements[row.original.pageKey]
+            : undefined
+          return placement?.product ?? '—'
+        },
+      },
+      {
+        id: 'doc-set',
+        accessorFn: (row) =>
+          (row.pageKey ? placements[row.pageKey]?.set : undefined) ?? '',
+        enableSorting: false,
+        meta: {
+          mobile: 'meta',
+          cellClassName: 'text-fg-muted text-small',
+        } satisfies DataTableColumnMeta,
+        header: 'Doc set',
+        cell: ({ row }) => {
+          const placement = row.original.pageKey
+            ? placements[row.original.pageKey]
+            : undefined
+          return placement?.set ?? '—'
+        },
+      },
+    ]
+
+    if (!foldState) {
+      cols.push({
+        id: 'state',
+        accessorKey: 'readinessLabel',
+        enableSorting: false,
+        meta: { mobile: 'trailing' } satisfies DataTableColumnMeta,
+        header: 'State',
+        cell: ({ row }) => {
+          const item = row.original
+          return (
+            <>
+              {item.readiness === 'current' ? (
+                <span className="text-fg-muted text-small">
+                  {item.readinessLabel}
+                </span>
+              ) : (
+                <Badge tone={readinessTone(item.readiness)}>
+                  {item.readinessLabel}
+                </Badge>
+              )}
+              {item.needsRewriting ? (
+                <span className="text-amber-fg ml-2 text-xs font-medium">
+                  Needs rewriting
+                </span>
+              ) : null}
+            </>
+          )
+        },
+      })
+    }
+
+    cols.push(
+      {
+        id: 'changed-by',
+        enableSorting: false,
+        meta: {
+          mobile: 'hidden',
+          cellClassName: 'text-xs whitespace-normal',
+        } satisfies DataTableColumnMeta,
+        header: 'Changed by',
+        cell: ({ row }) => {
+          const traceItems = buildDocTraceItems(projectId, row.original)
+          return traceItems.length > 0 ? (
+            <ul className="flex flex-wrap gap-x-2 gap-y-1">
+              {traceItems.map((item) => (
+                <li key={`${item.kind}:${item.id}`}>
+                  {item.href ? (
+                    <Link
+                      href={item.href}
+                      className="focus-visible:outline-info text-info hover:underline focus-visible:outline-2"
+                    >
+                      {item.label}
+                    </Link>
+                  ) : (
+                    item.label
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <span className="text-fg-muted">—</span>
+          )
+        },
+      },
+      {
+        id: 'updated',
+        accessorFn: (row) =>
+          new Date(row.updatedAt * 1000).toLocaleDateString('en-GB', {
+            timeZone: 'UTC',
+          }),
+        enableSorting: false,
+        meta: {
+          mobile: 'meta',
+          cellClassName: 'text-fg-muted text-right text-xs tabular-nums',
+        } satisfies DataTableColumnMeta,
+        header: 'Updated',
+      }
+    )
+
+    return cols
+  }, [base, foldState, placements, projectId])
 
   return (
     <section aria-label="Coverage" className="flex flex-col gap-4">
@@ -179,122 +320,32 @@ export function ProjectDocsReadiness({
         }))}
       />
 
-      <Card aria-label="Coverage" className={cardDescription ? undefined : 'py-2'}>
+      <Card
+        aria-label="Coverage"
+        className={cardDescription ? undefined : 'py-2'}
+      >
         {cardDescription ? (
           <CardHeader>
             <CardDescription>{cardDescription}</CardDescription>
           </CardHeader>
         ) : null}
         <CardContent className="px-0">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                {columns.map((column) => (
-                  <TableHead key={column.key}>{column.header}</TableHead>
-                ))}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {displayedRows.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={columns.length} className="py-8">
-                    <Empty>
-                      <EmptyHeader>
-                        <EmptyTitle>Nothing is in this state.</EmptyTitle>
-                      </EmptyHeader>
-                    </Empty>
-                  </TableCell>
-                </TableRow>
-              ) : (
-                displayedRows.map((row) => {
-                  const traceItems = buildDocTraceItems(projectId, row)
-                  const placement = row.pageKey
-                    ? placements[row.pageKey]
-                    : undefined
-                  const pageHref = row.pageKey
-                    ? row.readiness === 'awaiting-approval'
-                      ? maintainPageHref(base, row.pageKey)
-                      : docsPageHref(base, row.pageKey)
-                    : null
-                  return (
-                    <RecordTableRow
-                      key={`${row.kind}:${row.id}`}
-                      href={pageHref ?? base}
-                    >
-                      <TableCell className="max-w-xs whitespace-normal">
-                        {pageHref ? (
-                          <Link
-                            href={pageHref}
-                            className="focus-visible:outline-info text-fg hover:text-info text-body font-medium hover:underline focus-visible:outline-2"
-                          >
-                            {row.title}
-                          </Link>
-                        ) : (
-                          <span className="text-fg text-body font-medium">
-                            {row.title}
-                          </span>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-fg-muted text-small">
-                        {placement?.product ?? '—'}
-                      </TableCell>
-                      <TableCell className="text-fg-muted text-small">
-                        {placement?.set ?? '—'}
-                      </TableCell>
-                      {!foldState ? (
-                        <TableCell>
-                          {row.readiness === 'current' ? (
-                            <span className="text-fg-muted text-small">
-                              {row.readinessLabel}
-                            </span>
-                          ) : (
-                            <Badge tone={readinessTone(row.readiness)}>
-                              {row.readinessLabel}
-                            </Badge>
-                          )}
-                          {row.needsRewriting ? (
-                            <span className="text-amber-fg ml-2 text-xs font-medium">
-                              Needs rewriting
-                            </span>
-                          ) : null}
-                        </TableCell>
-                      ) : null}
-                      <TableCell className="text-xs whitespace-normal">
-                        {traceItems.length > 0 ? (
-                          <ul className="flex flex-wrap gap-x-2 gap-y-1">
-                            {traceItems.map((item) => (
-                              <li key={`${item.kind}:${item.id}`}>
-                                {item.href ? (
-                                  <Link
-                                    href={item.href}
-                                    className="focus-visible:outline-info text-info hover:underline focus-visible:outline-2"
-                                  >
-                                    {item.label}
-                                  </Link>
-                                ) : (
-                                  item.label
-                                )}
-                              </li>
-                            ))}
-                          </ul>
-                        ) : (
-                          <span className="text-fg-muted">—</span>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-fg-muted text-right text-xs tabular-nums">
-                        {new Date(row.updatedAt * 1000).toLocaleDateString(
-                          'en-GB',
-                          {
-                            timeZone: 'UTC',
-                          }
-                        )}
-                      </TableCell>
-                    </RecordTableRow>
-                  )
-                })
-              )}
-            </TableBody>
-          </Table>
+          <DataTable
+            columns={columns}
+            data={displayedRows}
+            getRowId={(row) => `${row.kind}:${row.id}`}
+            getRowHref={(row) => pageHrefFor(base, row) ?? base}
+            onRowClick={(row) => {
+              if (!row.pageKey) router.push(base)
+            }}
+            emptyState={
+              <Empty>
+                <EmptyHeader>
+                  <EmptyTitle>Nothing is in this state.</EmptyTitle>
+                </EmptyHeader>
+              </Empty>
+            }
+          />
         </CardContent>
       </Card>
     </section>

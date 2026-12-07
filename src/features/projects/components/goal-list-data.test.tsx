@@ -1,5 +1,8 @@
+/** @vitest-environment jsdom */
+import '@testing-library/jest-dom/vitest'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   context: vi.fn(),
@@ -32,6 +35,8 @@ vi.mock('@/features/projects/components/goal-filter-bar', () => ({
 }))
 
 import { GoalListData } from './goal-list-data.js'
+
+afterEach(cleanup)
 
 const GOAL = {
   id: 'goal-1',
@@ -151,7 +156,7 @@ describe('GoalListData', () => {
       await GoalListData({ filterStatus: 'all' })
     )
 
-    expect(markup).toContain('class="ds-mrow"')
+    expect(markup).toContain('ds-mrow')
     expect(markup).toContain('class="ds-mrow-lead"')
     expect(markup).toContain('class="ds-mrow-meta"')
     expect(markup).toContain('class="ds-mrow-trailing"')
@@ -166,5 +171,54 @@ describe('GoalListData', () => {
     ]) {
       expect(markup).not.toContain(undefinedClass)
     }
+  })
+
+  it('renders desktop and phone roles with links and empty state', async () => {
+    mocks.listProjects.mockResolvedValue({
+      data: { data: [{ id: 'project-1', name: 'Console' }] },
+      error: null,
+    })
+    mocks.listGoals.mockResolvedValue({
+      data: {
+        data: [{ ...GOAL, status: 'completed', summary: 'All checks passing' }],
+      },
+      error: null,
+    })
+    const { container, unmount } = render(
+      await GoalListData({ filterStatus: 'all' })
+    )
+
+    const table = screen.getByRole('table')
+    expect(
+      within(table).getByRole('link', { name: 'Launch readiness' })
+    ).toHaveAttribute('href', '/goals/goal-1')
+
+    const phoneRow = container.querySelector(
+      '[data-slot="data-table-rows"] li.ds-mrow'
+    )!
+    expect(
+      within(phoneRow.querySelector('.ds-mrow-lead') as HTMLElement).getByRole(
+        'link',
+        { name: 'Launch readiness' }
+      )
+    ).toHaveAttribute('href', '/goals/goal-1')
+    expect(phoneRow.querySelector('.ds-mrow-trailing')).toHaveTextContent(
+      'Completed'
+    )
+    expect(phoneRow.querySelector('.ds-mrow-meta')).toHaveTextContent('Console')
+    unmount()
+
+    mocks.listGoals.mockResolvedValue({ data: { data: [] }, error: null })
+    const emptyRender = render(await GoalListData({ filterStatus: 'active' }))
+    expect(
+      within(screen.getByRole('table')).getByText('No goals in this view')
+    ).toBeInTheDocument()
+    expect(
+      within(
+        emptyRender.container.querySelector(
+          '[data-slot="data-table-rows"]'
+        ) as HTMLElement
+      ).getByText('No goals in this view')
+    ).toBeInTheDocument()
   })
 })

@@ -1,5 +1,12 @@
 /** @vitest-environment jsdom */
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReactNode } from 'react'
 import type { PortfolioProjectItem } from '@876/projects/project-reads'
@@ -164,7 +171,7 @@ describe('project marks', () => {
         },
       })) as unknown as PortfolioProjectItem[]
 
-      render(
+      const { container } = render(
         <ProjectsPortfolioView
           items={items}
           people={{}}
@@ -178,19 +185,46 @@ describe('project marks', () => {
         />
       )
 
-      expect(screen.getByAltText('Logo Project')).toHaveAttribute(
+      const scope =
+        initialLayout === 'list' ? within(screen.getByRole('table')) : screen
+      expect(scope.getByAltText('Logo Project')).toHaveAttribute(
         'src',
         '/api/projects/logo'
       )
       expect(
-        screen.getByRole('img', { name: 'Plain Project' })
+        scope.getByRole('img', { name: 'Plain Project' })
       ).toHaveTextContent('PP')
+      expect(scope.getByRole('link', { name: 'Logo Project' })).toHaveAttribute(
+        'href',
+        '/projects/prj_logo'
+      )
       expect(
-        screen.getByRole('link', { name: 'Logo Project' })
-      ).toHaveAttribute('href', '/projects/prj_logo')
-      expect(
-        screen.getByRole('link', { name: 'Plain Project' })
+        scope.getByRole('link', { name: 'Plain Project' })
       ).toHaveAttribute('href', '/projects/prj_plain')
+
+      if (initialLayout === 'list') {
+        const phoneRows = container.querySelectorAll(
+          '[data-slot="data-table-rows"] li.ds-mrow'
+        )
+        expect(phoneRows).toHaveLength(2)
+        const firstLead = phoneRows[0]!.querySelector('.ds-mrow-lead')!
+        expect(
+          within(firstLead as HTMLElement).getByRole('link', {
+            name: 'Logo Project',
+          })
+        ).toHaveAttribute('href', '/projects/prj_logo')
+        expect(phoneRows[0]!.querySelector('.ds-mrow-meta')).toHaveTextContent(
+          'No lead'
+        )
+        expect(
+          phoneRows[0]!.querySelector('.ds-mrow-trailing')
+        ).toHaveTextContent('0/0')
+      }
     }
   )
+
+  it('renders the empty state when there are no projects', () => {
+    renderPortfolio()
+    expect(screen.getByText('No projects yet')).toBeInTheDocument()
+  })
 })

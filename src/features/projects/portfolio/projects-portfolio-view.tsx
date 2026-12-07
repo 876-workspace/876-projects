@@ -4,7 +4,8 @@ import { ListFilterMenu } from '@/components/patterns/list-filter-menu'
 import { buildParamsUrl } from '@/components/patterns/filter-href'
 import { PROJECT_STATUS_VIEWS } from '@/features/projects/status-options'
 import type { ViewPreference } from '@/lib/personalization/views'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import type {
@@ -22,20 +23,14 @@ import {
 import { personLabel, type PersonLabels } from '@/lib/people/display'
 import { InlineSearchInput } from '@/design-system/forms/inline-search-input'
 import {
-  Table,
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/design-system/data/table'
+  DataTable,
+  type DataTableColumnMeta,
+} from '@/design-system/data/data-table'
 import { Badge } from '@/design-system/primitives/badge'
 import {
   projectHealthTone,
   projectStatusTone,
 } from '@/features/projects/status-tones'
-import { RecordTableRow } from '@/components/patterns/record-table-row'
 import { useListDensity } from '@/components/patterns/density-control'
 import { CheckCircleIcon, Plus } from '@/components/ui/icons'
 import { Input } from '@/design-system/forms/input'
@@ -455,6 +450,101 @@ export function ProjectsPortfolioView({
     })
   }
 
+  const portfolioColumns = useMemo<ColumnDef<PortfolioProjectItem, unknown>[]>(
+    () => [
+      {
+        id: 'project',
+        accessorFn: (row) => row.project.name,
+        enableSorting: false,
+        meta: {
+          mobile: 'primary',
+          cellClassName: 'max-w-0 min-w-56',
+        } satisfies DataTableColumnMeta,
+        header: 'Project',
+        cell: ({ row }) => {
+          const { project } = row.original
+          const href = `/projects/${project.id}`
+          return (
+            <div className="flex items-center gap-2">
+              <ProjectMark
+                name={project.name}
+                identity={project.identity}
+                className="size-6 shrink-0"
+              />
+              <Link
+                href={href}
+                className="text-fg text-body focus-visible:outline-info block min-w-0 truncate rounded-sm font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+              >
+                {project.name}
+              </Link>
+            </div>
+          )
+        },
+      },
+      {
+        id: 'openWork',
+        accessorFn: (row) =>
+          row.progress.work.started + row.progress.work.notStarted,
+        enableSorting: false,
+        meta: {
+          mobile: 'hidden',
+          cellClassName: 'text-right text-xs tabular-nums',
+        } satisfies DataTableColumnMeta,
+        header: 'Open work',
+        cell: ({ row }) =>
+          row.original.progress.work.started +
+          row.original.progress.work.notStarted,
+      },
+      {
+        id: 'workProgress',
+        accessorFn: (row) =>
+          `${row.progress.work.completed}/${row.progress.work.total}`,
+        enableSorting: false,
+        meta: {
+          mobile: 'trailing',
+          cellClassName: 'text-right text-xs tabular-nums',
+        } satisfies DataTableColumnMeta,
+        header: 'Work progress',
+        cell: ({ row }) => {
+          const { progress } = row.original
+          return (
+            <>
+              <span className="text-fg font-medium">
+                {progress.work.completed}/{progress.work.total}
+              </span>
+              {progress.work.countRatio !== null && (
+                <span className="text-fg-muted ml-1">
+                  ({Math.round(progress.work.countRatio * 100)}%)
+                </span>
+              )}
+            </>
+          )
+        },
+      },
+      {
+        id: 'lead',
+        accessorFn: (row) =>
+          personLabel(people, row.project.leadUserId, 'No lead'),
+        enableSorting: false,
+        meta: {
+          mobile: 'meta',
+        } satisfies DataTableColumnMeta,
+        header: 'Lead',
+        cell: ({ row }) => {
+          const { project } = row.original
+          return (
+            <span
+              className={project.leadUserId ? 'text-fg-body' : 'text-fg-muted'}
+            >
+              {personLabel(people, project.leadUserId, 'No lead')}
+            </span>
+          )
+        },
+      },
+    ],
+    [people]
+  )
+
   return (
     <div className="flex flex-col" data-slot="projects-portfolio">
       <ResourceToolbar
@@ -642,45 +732,24 @@ export function ProjectsPortfolioView({
                   ) : null}
                 </CardHeader>
                 <CardContent className="px-0">
-                  <Table density={density}>
-                    <TableCaption className="sr-only">
-                      {group.label}
-                    </TableCaption>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Project</TableHead>
-                        <TableHead>Open work</TableHead>
-                        <TableHead>Work progress</TableHead>
-                        <TableHead>Lead</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {group.items.length === 0 ? (
-                        <TableRow>
-                          <TableCell colSpan={4} className="py-8">
-                            <Empty>
-                              <EmptyHeader>
-                                <EmptyTitle>
-                                  No projects in this group
-                                </EmptyTitle>
-                                <EmptyDescription>
-                                  No projects match this bucket.
-                                </EmptyDescription>
-                              </EmptyHeader>
-                            </Empty>
-                          </TableCell>
-                        </TableRow>
-                      ) : (
-                        group.items.map((item) => (
-                          <PortfolioTableRow
-                            key={item.project.id}
-                            item={item}
-                            people={people}
-                          />
-                        ))
-                      )}
-                    </TableBody>
-                  </Table>
+                  <DataTable
+                    columns={portfolioColumns}
+                    data={group.items}
+                    density={density}
+                    caption={group.label}
+                    getRowId={(item) => item.project.id}
+                    getRowHref={(item) => `/projects/${item.project.id}`}
+                    emptyState={
+                      <Empty>
+                        <EmptyHeader>
+                          <EmptyTitle>No projects in this group</EmptyTitle>
+                          <EmptyDescription>
+                            No projects match this bucket.
+                          </EmptyDescription>
+                        </EmptyHeader>
+                      </Empty>
+                    }
+                  />
                 </CardContent>
               </Card>
             )
@@ -688,55 +757,6 @@ export function ProjectsPortfolioView({
         </div>
       )}
     </div>
-  )
-}
-
-function PortfolioTableRow({
-  item,
-  people,
-}: {
-  item: PortfolioProjectItem
-  people: PersonLabels
-}) {
-  const { project, progress } = item
-  const href = `/projects/${project.id}`
-
-  return (
-    <RecordTableRow href={href}>
-      <TableCell className="max-w-0 min-w-56">
-        <div className="flex items-center gap-2">
-          <ProjectMark
-            name={project.name}
-            identity={project.identity}
-            className="size-6 shrink-0"
-          />
-          <Link
-            href={href}
-            className="text-fg text-body focus-visible:outline-info block min-w-0 truncate rounded-sm font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
-          >
-            {project.name}
-          </Link>
-        </div>
-      </TableCell>
-      <TableCell className="text-right text-xs tabular-nums">
-        {progress.work.started + progress.work.notStarted}
-      </TableCell>
-      <TableCell className="text-right text-xs tabular-nums">
-        <span className="text-fg font-medium">
-          {progress.work.completed}/{progress.work.total}
-        </span>
-        {progress.work.countRatio !== null && (
-          <span className="text-fg-muted ml-1">
-            ({Math.round(progress.work.countRatio * 100)}%)
-          </span>
-        )}
-      </TableCell>
-      <TableCell
-        className={project.leadUserId ? 'text-fg-body' : 'text-fg-muted'}
-      >
-        {personLabel(people, project.leadUserId, 'No lead')}
-      </TableCell>
-    </RecordTableRow>
   )
 }
 

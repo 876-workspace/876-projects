@@ -372,7 +372,8 @@
        the row. Menus and buttons in this cell stay tappable. */
     pointer-events: none;
   }
-  .ds-mrow-trailing :is(button, a, input, [role='button'], [role='checkbox']) {
+  .ds-mrow-trailing
+    :is(button, a, input, select, [role='button'], [role='checkbox']) {
     pointer-events: auto;
   }
   .ds-mrow-chevron {
@@ -420,6 +421,16 @@
   content: '';
   position: absolute;
   inset: 0;
+}
+/* Secondary links inside a lead paragraph (such as Issue and Run links under
+   a report title) must not stretch over the row; lift them above the primary
+   link's ::after overlay so they stay tappable on their own. */
+.ds-mrow-lead p a {
+  position: relative;
+  z-index: 1;
+}
+.ds-mrow-lead p a::after {
+  content: none;
 }
 .ds-mrow-lead p,
 .ds-mrow-lead [class*='text-muted'],

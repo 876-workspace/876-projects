@@ -1,8 +1,10 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 const mocks = vi.hoisted(() => ({ list: vi.fn() }))
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn() }),
+  usePathname: () => '/reports/runs',
+  useSearchParams: () => new URLSearchParams(),
 }))
 vi.mock('@/lib/clients/projects', () => ({
   projects: { delivery: { reports: { list: mocks.list } } },
@@ -37,7 +39,7 @@ it('passes tenant filters and renders historical summary navigation without bodi
     },
     error: null,
   })
-  render(
+  const { container } = render(
     await ReportLibraryData({
       orgId: 'org',
       searchParams: Promise.resolve({ result: 'failed', q: 'retry' }),
@@ -47,12 +49,37 @@ it('passes tenant filters and renders historical summary navigation without bodi
     'org',
     expect.objectContaining({ result: 'failed', q: 'retry', limit: 50 })
   )
-  expect(screen.getByRole('link', { name: 'Retry review' })).toHaveAttribute(
-    'href',
-    '/reports/runs/report'
+  const table = screen.getByRole('table')
+  expect(
+    within(table).getByRole('link', { name: 'Retry review' })
+  ).toHaveAttribute('href', '/reports/runs/report')
+  expect(within(table).getByText(/Historical model/)).toBeInTheDocument()
+
+  const phoneRow = container.querySelector(
+    '[data-slot="data-table-rows"] li.ds-mrow'
+  )!
+  const phoneLead = phoneRow.querySelector('.ds-mrow-lead') as HTMLElement
+  const primaryLink = within(phoneLead).getByRole('link', {
+    name: 'Retry review',
+  })
+  expect(primaryLink).toHaveAttribute('href', '/reports/runs/report')
+  expect(primaryLink.closest('p')).toBeNull()
+
+  const issueLink = within(phoneLead).getByRole('link', { name: 'PROJ-1' })
+  expect(issueLink).toHaveAttribute('href', '/issues/PROJ-1')
+  expect(issueLink.closest('p')).not.toBeNull()
+
+  const runLink = within(phoneLead).getByRole('link', { name: 'Attempt 2' })
+  expect(runLink).toHaveAttribute('href', '/runs/run')
+  expect(runLink.closest('p')).not.toBeNull()
+  expect(phoneRow.querySelector('.ds-mrow-trailing')).toHaveTextContent(
+    'failed'
   )
-  expect(screen.getByText(/Historical model/)).toBeInTheDocument()
-  expect(screen.getByRole('link', { name: 'Older reports' })).toHaveAttribute(
+  expect(phoneRow.querySelector('.ds-mrow-meta')).toHaveTextContent(
+    /Historical model/
+  )
+
+  expect(screen.getByRole('button', { name: 'Older reports' })).toHaveAttribute(
     'href',
     '/reports/runs?result=failed&q=retry&startingAfter=report'
   )
@@ -78,7 +105,18 @@ it('distinguishes empty results from API failure', async () => {
       searchParams: Promise.resolve({}),
     })
   )
-  expect(screen.getByText('No reports match these filters')).toBeInTheDocument()
+  expect(
+    within(screen.getByRole('table')).getByText(
+      'No reports match these filters'
+    )
+  ).toBeInTheDocument()
+  expect(
+    within(
+      view.container.querySelector(
+        '[data-slot="data-table-rows"]'
+      ) as HTMLElement
+    ).getByText('No reports match these filters')
+  ).toBeInTheDocument()
   view.unmount()
   mocks.list.mockResolvedValue({
     data: null,

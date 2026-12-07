@@ -1,5 +1,5 @@
 import type { TimeEntry } from '@876/projects/shared/time/index'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
@@ -102,15 +102,15 @@ describe('ProjectTimeData', () => {
       contextService: 'projects',
       parentContextId: 'prj_1',
     })
-    expect(screen.getByText('Website rebuild')).toBeInTheDocument()
+    expect(
+      within(screen.getByRole('table')).getByText('Website rebuild')
+    ).toBeInTheDocument()
   })
 
   it('names the work item each entry points at', async () => {
     mocks.listEntries.mockResolvedValue({
       data: {
-        data: [
-          entry({ contextResource: 'work-item', contextId: 'iss_1' }),
-        ],
+        data: [entry({ contextResource: 'work-item', contextId: 'iss_1' })],
         has_more: false,
       },
       error: null,
@@ -129,7 +129,9 @@ describe('ProjectTimeData', () => {
       })
     )
 
-    expect(screen.getByText(/Ship the header/)).toBeInTheDocument()
+    expect(
+      within(screen.getByRole('table')).getByText(/Ship the header/)
+    ).toBeInTheDocument()
   })
 
   it('keeps the panel mounted when the entries could not be read', async () => {

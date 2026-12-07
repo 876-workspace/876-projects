@@ -3,6 +3,7 @@
 import {
   useEffect,
   useState,
+  type ComponentProps,
   type ReactNode,
   type MouseEvent,
   type KeyboardEvent,
@@ -29,6 +30,11 @@ export function RecordTableRow({
   onContextMenu,
   onFocus,
   className,
+  onClick: propOnClick,
+  onAuxClick: propOnAuxClick,
+  onKeyDown: propOnKeyDown,
+  onClickCapture: propOnClickCapture,
+  ...restProps
 }: {
   /** Without an href the row is keyboard-navigable but does not open a page. */
   href?: string
@@ -38,7 +44,11 @@ export function RecordTableRow({
   onContextMenu?: (event: MouseEvent<HTMLTableRowElement>) => void
   onFocus?: () => void
   className?: string
-}) {
+} & Omit<
+  ComponentProps<'tr'>,
+  'children' | 'onContextMenu' | 'onFocus' | 'className'
+> &
+  Record<`data-${string}`, string | undefined>) {
   const router = useRouter()
   const [returned, setReturned] = useState(() => {
     if (typeof window === 'undefined') return false
@@ -127,8 +137,9 @@ export function RecordTableRow({
   return (
     <TableRow
       tabIndex={0}
-      data-record-row=""
       data-issue-id={issueId}
+      {...restProps}
+      data-record-row=""
       data-last-viewed={returned || undefined}
       aria-selected={selected}
       data-state={selected ? 'selected' : undefined}
@@ -137,12 +148,22 @@ export function RecordTableRow({
         'outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus) focus-visible:ring-inset',
         className
       )}
-      onClick={click}
-      onAuxClick={click}
-      onKeyDown={keyDown}
+      onClick={(event) => {
+        propOnClick?.(event)
+        click(event)
+      }}
+      onAuxClick={(event) => {
+        propOnAuxClick?.(event)
+        click(event)
+      }}
+      onKeyDown={(event) => {
+        propOnKeyDown?.(event)
+        if (!event.defaultPrevented) keyDown(event)
+      }}
       onContextMenu={onContextMenu}
       onFocus={onFocus}
       onClickCapture={(event) => {
+        propOnClickCapture?.(event)
         if (
           event.target instanceof Element &&
           event.target.closest('a')?.getAttribute('href') === href

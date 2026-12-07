@@ -114,28 +114,14 @@ export async function InitiativesData({
   const items = loaded.filter((item) => matchesFilters(item, resolved.filters))
   const ids = items.map((item) => item.id)
 
-  // One batch call for every rollup on the page; Updates are one cheap read each.
-  const [rollupResult, latest] = await Promise.all([
-    ids.length ? projects.initiatives.rollups(orgId, ids) : null,
-    Promise.all(
-      ids.map(async (id) => {
-        const result = await projects.initiatives.updates.list(orgId, id, {
-          limit: 1,
-        })
-        return [id, result.data?.data[0]?.publishedAt ?? null] as const
-      })
-    ),
-  ])
+  const rollupResult = ids.length
+    ? await projects.initiatives.rollups(orgId, ids)
+    : null
   const rollups = new Map<string, InitiativeRollup>(
     (rollupResult?.data?.data ?? []).map((rollup) => [
       rollup.initiativeId,
       rollup,
     ])
-  )
-  const latestUpdate = new Map(
-    latest.filter(
-      (entry): entry is readonly [string, number] => entry[1] !== null
-    )
   )
 
   const teamRows = (teamsResult?.data?.data ?? []).filter(
@@ -307,10 +293,8 @@ export async function InitiativesData({
         <InitiativeList
           groups={groups}
           rollups={rollups}
-          latestUpdate={latestUpdate}
           owners={members.labels}
           teams={teams}
-          now={now}
           emptyAction={
             canEdit ? (
               <Link
