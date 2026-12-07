@@ -62,7 +62,9 @@ export default async function InboxPage({ searchParams }: Props) {
         }
         description="Capture now, triage into plans when ready."
       />
-      <Suspense fallback={<DataTableSkeleton columns={INBOX_SKELETON_COLUMNS} />}>
+      <Suspense
+        fallback={<DataTableSkeleton columns={INBOX_SKELETON_COLUMNS} />}
+      >
         <CapturesData
           status={queryStatus}
           canEdit={canAccess(access, 'projects.edit')}

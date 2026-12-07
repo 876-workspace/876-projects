@@ -61,7 +61,9 @@ export default async function CyclesPage({ searchParams }: Props) {
         primaryLabel="New cycle"
         primaryHref="/cycles/new"
       />
-      <Suspense fallback={<DataTableSkeleton columns={CYCLE_SKELETON_COLUMNS} />}>
+      <Suspense
+        fallback={<DataTableSkeleton columns={CYCLE_SKELETON_COLUMNS} />}
+      >
         <CycleListData project={filters.project} status={filters.status} />
       </Suspense>
     </Page>

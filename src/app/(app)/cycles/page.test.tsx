@@ -1,10 +1,22 @@
 /** @vitest-environment jsdom */
-
-import { render } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import '@testing-library/jest-dom/vitest'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
+  defaultViewRef: undefined as string | undefined,
   dataProps: [] as Array<{ project?: string; status?: string }>,
+}))
+
+vi.mock('next/headers', () => ({
+  cookies: async () => ({
+    get: () => ({
+      value: JSON.stringify({
+        defaultViewRef: mocks.defaultViewRef ?? null,
+        favoriteViewRefs: [],
+      }),
+    }),
+  }),
 }))
 
 vi.mock('next/navigation', () => ({
@@ -32,14 +44,22 @@ function renderPage(searchParams: { project?: string; status?: string } = {}) {
 
 beforeEach(() => {
   mocks.dataProps.length = 0
+  mocks.defaultViewRef = undefined
 })
 
+afterEach(cleanup)
+
 describe('CyclesPage status filter', () => {
-  it('defaults to Active when the status param is absent', async () => {
+  it('defaults to Active when the status param is absent and renders the status dropdown header', async () => {
     render(await renderPage())
 
     expect(mocks.dataProps).toHaveLength(1)
     expect(mocks.dataProps[0].status).toBe('active')
+    expect(screen.getByRole('heading', { name: 'Active cycles' })).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Change cycles view' }))
+    expect(
+      screen.getByRole('menuitem', { name: 'All cycles' })
+    ).toHaveAttribute('href', '/cycles?status=all')
   })
 
   it('sends no status to the list for status=all', async () => {
@@ -47,6 +67,22 @@ describe('CyclesPage status filter', () => {
 
     expect(mocks.dataProps).toHaveLength(1)
     expect(mocks.dataProps[0].status).toBeUndefined()
+    expect(screen.getByRole('heading', { name: 'All cycles' })).toBeVisible()
+  })
+
+  it('uses the personal default only when status is absent and lets explicit status win', async () => {
+    mocks.defaultViewRef = 'system:completed'
+    const view = render(await renderPage())
+    expect(mocks.dataProps.at(-1)?.status).toBe('completed')
+    expect(
+      screen.getByRole('heading', { name: 'Completed cycles' })
+    ).toBeVisible()
+
+    view.rerender(await renderPage({ status: 'upcoming' }))
+    expect(mocks.dataProps.at(-1)?.status).toBe('upcoming')
+    expect(
+      screen.getByRole('heading', { name: 'Upcoming cycles' })
+    ).toBeVisible()
   })
 
   it('keeps a chosen cycle status', async () => {

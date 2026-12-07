@@ -5,6 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { CustomerSummaryDto } from '@876/projects/customers'
 
 vi.mock('next/navigation', () => ({
+  usePathname: () => '/x/customers',
+  useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
 }))
 

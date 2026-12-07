@@ -139,6 +139,23 @@ export function formatEngagementStatus(status: string): string {
   return STATUS_LABELS[status as EngagementStatus] ?? status
 }
 
+export const CUSTOMER_STATUS_VIEWS = [
+  { value: 'active', label: 'Active customers' },
+  { value: 'archived', label: 'Archived customers' },
+  { value: 'all', label: 'All customers' },
+] as const
+
+export const ENGAGEMENT_STATUS_VIEWS = [
+  { value: 'active', label: 'Active engagements' },
+  ...ENGAGEMENT_STATUSES.filter((status) => status !== 'active').map(
+    (status) => ({
+      value: status,
+      label: STATUS_LABELS[status],
+    })
+  ),
+  { value: 'all', label: 'All engagements' },
+] as const
+
 export function formatEngagementType(type: string): string {
   return TYPE_LABELS[type as EngagementType] ?? type
 }

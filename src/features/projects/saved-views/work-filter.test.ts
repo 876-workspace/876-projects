@@ -1,6 +1,26 @@
 import { describe, expect, it } from 'vitest'
 import { issueFilterSchema } from '@876/projects/contracts'
-import { buildSaveableIssueFilter } from './work-filter.js'
+import {
+  buildProjectIssuesHref,
+  buildSaveableIssueFilter,
+} from './work-filter.js'
+
+describe('buildProjectIssuesHref', () => {
+  it('carries explicit status along with view, team, and priority', () => {
+    expect(
+      buildProjectIssuesHref('prj_1', 'mine', {
+        status: 'completed',
+        teamId: 'team_1',
+        priority: 'high',
+      })
+    ).toBe(
+      '/projects/prj_1/issues?view=mine&status=completed&team=team_1&priority=high'
+    )
+    expect(buildProjectIssuesHref('prj_1', 'all', { status: 'all' })).toBe(
+      '/projects/prj_1/issues?status=all'
+    )
+  })
+})
 
 describe('buildSaveableIssueFilter', () => {
   it('builds a valid empty filter when nothing is applied', () => {

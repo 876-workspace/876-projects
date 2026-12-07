@@ -45,7 +45,7 @@ describe('ProjectWorkTabs', () => {
     pushMock.mockReset()
   })
 
-  it('renders default system views, saved views, and team filter in the Filter menu', () => {
+  it('renders status views, default system views, saved views, and team filter in the Filter menu', () => {
     render(
       <ProjectWorkTabs
         projectId="prj_1"
@@ -58,12 +58,29 @@ describe('ProjectWorkTabs', () => {
       />
     )
 
-    expect(screen.getAllByText('All').length).toBeGreaterThan(0)
-    expect(screen.getByText('My work')).toBeInTheDocument()
-    expect(screen.getByText('Blocked')).toBeInTheDocument()
-    expect(screen.getByText('Agent active')).toBeInTheDocument()
-    expect(screen.getByText('Needs verification')).toBeInTheDocument()
-    expect(screen.getByText('Backend Bugs')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Active issues' })).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Change issues view' }))
+    expect(
+      screen.getByRole('menuitem', { name: 'Active issues' })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('menuitem', { name: 'All issues' })
+    ).toHaveAttribute('href', '/projects/prj_1/issues?status=all')
+    expect(
+      screen.getByRole('menuitem', { name: 'My work' })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('menuitem', { name: 'Blocked' })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('menuitem', { name: 'Agent active' })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('menuitem', { name: 'Needs verification' })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('menuitem', { name: 'Backend Bugs' })
+    ).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Filter' }))
     fireEvent.change(screen.getByLabelText('Team'), {
@@ -72,11 +89,13 @@ describe('ProjectWorkTabs', () => {
     expect(pushMock).toHaveBeenCalledWith('/projects/prj_1/issues?team=tm_1')
   })
 
-  it('indicates active system view and shows an active filter chip for selected team', () => {
+  it('indicates active system view, preserves explicit status, and shows an active filter chip for selected team', () => {
     render(
       <ProjectWorkTabs
         projectId="prj_1"
         currentView="blocked"
+        statusValue="completed"
+        explicitStatus="completed"
         savedViews={[]}
         participatingTeams={[
           { teamId: 'tm_1', key: 'ENG', name: 'Engineering' },
@@ -86,12 +105,17 @@ describe('ProjectWorkTabs', () => {
       />
     )
 
-    const blockedLink = screen.getByRole('link', { name: 'Blocked' })
-    expect(blockedLink).toHaveAttribute('aria-current', 'true')
+    expect(
+      screen.getByRole('heading', { name: 'Completed issues' })
+    ).toBeVisible()
     expect(screen.getByText('Engineering (ENG)')).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: 'Remove team filter' })
     ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove team filter' }))
+    expect(pushMock).toHaveBeenCalledWith(
+      '/projects/prj_1/issues?view=blocked&status=completed'
+    )
   })
 
   it('switches to grid view and exposes Hide fields, Filter, Group, and Sort in the single toolbar', async () => {

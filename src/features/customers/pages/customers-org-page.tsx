@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { HostedPageProps } from '@/app-host/extension-types'
+import { resolveListView } from '@/lib/personalization/list-view'
 import { ApprovalsCentreView } from '../customers/approvals-centre-view.js'
 import { AgreementsRegisterView } from '../customers/agreements-register-view.js'
 import { ClientChangelogView } from '../customers/client-changelog-view.js'
@@ -22,6 +23,8 @@ import {
   APPROVAL_SUBJECT_TYPES,
   CLIENT_REQUEST_CLASSIFICATIONS,
   CLIENT_REQUEST_DISPOSITIONS,
+  CUSTOMER_STATUS_VIEWS,
+  ENGAGEMENT_STATUS_VIEWS,
   ENGAGEMENT_STATUSES,
   ENGAGEMENT_TYPES,
   RENEWAL_KINDS,
@@ -405,13 +408,25 @@ export default async function CustomersOrgPage(
 
 async function customersListPage(props: HostedPageProps): Promise<ReactNode> {
   const q = firstParam(props.searchParams, 'q')?.trim() || undefined
-  const rawStatus = firstParam(props.searchParams, 'status')?.toUpperCase()
-  const status =
-    rawStatus === 'ACTIVE' || rawStatus === 'ARCHIVED' ? rawStatus : undefined
+  const rawStatus = firstParam(props.searchParams, 'status')
+    ?.trim()
+    .toLowerCase()
+  const statusView = await resolveListView(
+    'customers.status',
+    rawStatus,
+    CUSTOMER_STATUS_VIEWS,
+    'active'
+  )
+  const apiStatus =
+    statusView.value === 'active'
+      ? 'ACTIVE'
+      : statusView.value === 'archived'
+        ? 'ARCHIVED'
+        : undefined
 
   const loaded = await loadCustomers(props, {
     ...(q ? { q } : {}),
-    ...(status ? { status } : {}),
+    ...(apiStatus ? { status: apiStatus } : {}),
   })
 
   if (loaded.status === 'error') {
@@ -423,7 +438,9 @@ async function customersListPage(props: HostedPageProps): Promise<ReactNode> {
     <CustomersListView
       customers={loaded.data}
       query={q}
-      statusFilter={status}
+      statusValue={statusView.value}
+      explicitStatus={rawStatus}
+      statusPreference={statusView.preference}
     />
   )
 }
@@ -578,10 +595,17 @@ async function customerDetailPage(
 
 async function engagementsListPage(props: HostedPageProps): Promise<ReactNode> {
   const q = firstParam(props.searchParams, 'q')?.trim() || undefined
-  const status = parseEnum(
-    ENGAGEMENT_STATUSES,
-    firstParam(props.searchParams, 'status')?.trim()
+  const rawStatus = firstParam(props.searchParams, 'status')?.trim()
+  const statusView = await resolveListView(
+    'engagements.status',
+    rawStatus,
+    ENGAGEMENT_STATUS_VIEWS,
+    'active'
   )
+  const status =
+    statusView.value === 'all'
+      ? undefined
+      : parseEnum(ENGAGEMENT_STATUSES, statusView.value)
   const type = parseEnum(
     ENGAGEMENT_TYPES,
     firstParam(props.searchParams, 'type')?.trim()
@@ -633,7 +657,10 @@ async function engagementsListPage(props: HostedPageProps): Promise<ReactNode> {
       customers={customersRes.status === 'ok' ? customersRes.data : []}
       projects={projectOptions}
       defaultOwnerUserId={props.userId}
-      filters={{ q, status, type, billingCustomerId }}
+      statusValue={statusView.value}
+      explicitStatus={rawStatus}
+      statusPreference={statusView.preference}
+      filters={{ q, type, billingCustomerId }}
       onCreateEngagement={create}
     />
   )

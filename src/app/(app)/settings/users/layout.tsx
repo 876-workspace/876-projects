@@ -10,6 +10,8 @@ import {
 import { UsersListData } from './_components/users-list-data.js'
 import { UsersListSkeleton } from './_components/users-list-skeleton.js'
 import { UsersShell } from './_components/users-shell.js'
+import { USER_STATUS_OPTIONS } from './_lib/user-status.js'
+import { resolveListView } from '@/lib/personalization/list-view'
 import { Callout } from '@/design-system/data/callout'
 
 export default async function UsersLayout({
@@ -19,13 +21,20 @@ export default async function UsersLayout({
 }) {
   await requireAppPermission('members.view')
   const context = await requireProjectsContext()
-  const result = await resolveCrmAccessViewer(context.orgId)
+  const [result, statusView] = await Promise.all([
+    resolveCrmAccessViewer(context.orgId),
+    resolveListView('users.status', undefined, USER_STATUS_OPTIONS, 'active'),
+  ])
 
   // An outage is not a denial. Saying "not found" for either would tell the
   // operator something untrue and give them nothing to act on.
   if (result.status === 'unavailable')
     return (
-      <UsersShell list={null}>
+      <UsersShell
+        list={null}
+        preferredStatus={statusView.value}
+        statusPreference={statusView.preference}
+      >
         <Callout
           tone="negative"
           role="alert"
@@ -38,6 +47,8 @@ export default async function UsersLayout({
 
   return (
     <UsersShell
+      preferredStatus={statusView.value}
+      statusPreference={statusView.preference}
       list={
         <Suspense fallback={<UsersListSkeleton />}>
           <UsersListData

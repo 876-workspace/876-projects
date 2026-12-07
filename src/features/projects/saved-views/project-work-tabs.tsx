@@ -346,8 +346,7 @@ export function ProjectWorkTabs({
     })
   }
 
-  const urlFilterCount =
-    (selectedTeam ? 1 : 0) + (selectedPriority ? 1 : 0)
+  const urlFilterCount = (selectedTeam ? 1 : 0) + (selectedPriority ? 1 : 0)
 
   const clearAllFilters = () => {
     if (isGridView && gridControls.groupBy !== 'none') {
@@ -358,7 +357,8 @@ export function ProjectWorkTabs({
     }
   }
 
-  const showFilterMenu = participatingTeams.length > 0 || isGridView || Boolean(selectedPriority)
+  const showFilterMenu =
+    participatingTeams.length > 0 || isGridView || Boolean(selectedPriority)
   const hiddenPropertyCount = gridControls
     ? ISSUE_DISPLAY_PROPERTIES.length - gridControls.properties.length
     : 0
@@ -449,7 +449,9 @@ export function ProjectWorkTabs({
                   aria-label="Team"
                   value={selectedTeamId ?? ''}
                   onChange={(e) =>
-                    router.push(buildHref(currentView, { teamId: e.target.value }))
+                    router.push(
+                      buildHref(currentView, { teamId: e.target.value })
+                    )
                   }
                   className="w-full"
                 >

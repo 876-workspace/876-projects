@@ -1,7 +1,10 @@
 import type { ReactNode } from 'react'
-import { PageTitle } from '@/design-system/layout/page'
+import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { ViewHeading } from '@/design-system/data/view-heading'
+import type { ViewPreference } from '@/lib/personalization/views'
 import type { CustomerSummaryDto } from '@876/projects/customers'
 import { customersOrgHref } from '../data/hrefs.js'
+import { CUSTOMER_STATUS_VIEWS } from './constants.js'
 import { CustomersListTable } from './customers-list-table.js'
 import {
   CustomersSubnav,
@@ -13,24 +16,40 @@ import {
 export type CustomersListViewProps = {
   customers: readonly CustomerSummaryDto[]
   query?: string
-  statusFilter?: 'ACTIVE' | 'ARCHIVED'
+  statusValue?: string
+  explicitStatus?: string
+  statusPreference?: ViewPreference
 }
 
 export function CustomersListView({
   customers,
   query = '',
-  statusFilter,
+  statusValue = 'active',
+  explicitStatus,
+  statusPreference,
 }: CustomersListViewProps): ReactNode {
+  const clearHref = explicitStatus
+    ? `${customersOrgHref()}?status=${encodeURIComponent(explicitStatus)}`
+    : customersOrgHref()
+
   return (
     <div className="space-y-6" data-testid="customers-list-view">
       <CustomersSubnav active="customers" />
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <PageTitle>Customers</PageTitle>
-        <span className="text-muted-foreground text-xs">
-          {customers.length} {customers.length === 1 ? 'customer' : 'customers'}
-        </span>
-      </div>
+      <ResourceToolbar
+        titleView={
+          <ViewHeading
+            titleDropdown
+            label="Customers"
+            basePath={customersOrgHref()}
+            resource="customers.status"
+            initialPreference={statusPreference}
+            value={statusValue}
+            views={CUSTOMER_STATUS_VIEWS}
+          />
+        }
+        description={`${customers.length} ${customers.length === 1 ? 'customer' : 'customers'}`}
+      />
 
       <form
         method="get"
@@ -38,6 +57,10 @@ export function CustomersListView({
         data-testid="customers-filter-form"
         className="flex flex-wrap items-end gap-2"
       >
+        {explicitStatus ? (
+          <input type="hidden" name="status" value={explicitStatus} />
+        ) : null}
+
         <label className="text-muted-foreground flex flex-col gap-1 text-xs">
           Search
           <input
@@ -49,25 +72,12 @@ export function CustomersListView({
           />
         </label>
 
-        <label className="text-muted-foreground flex flex-col gap-1 text-xs">
-          Status
-          <select
-            name="status"
-            defaultValue={statusFilter ?? ''}
-            className={INPUT_CLASS}
-          >
-            <option value="">All statuses</option>
-            <option value="ACTIVE">Active</option>
-            <option value="ARCHIVED">Archived</option>
-          </select>
-        </label>
-
         <button type="submit" className={PRIMARY_BUTTON_CLASS}>
           Filter
         </button>
 
-        {query || statusFilter ? (
-          <a href={customersOrgHref()} className={SECONDARY_BUTTON_CLASS}>
+        {query ? (
+          <a href={clearHref} className={SECONDARY_BUTTON_CLASS}>
             Clear
           </a>
         ) : null}

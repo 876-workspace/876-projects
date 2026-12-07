@@ -200,7 +200,11 @@ export default async function ProjectIssuesPage({
   const viewSections = buildProjectIssueViewSections(
     projectResult.data.id,
     savedViews,
-    { status: search.status, teamId: selectedTeamId, priority: selectedPriority }
+    {
+      status: search.status,
+      teamId: selectedTeamId,
+      priority: selectedPriority,
+    }
   )
 
   return (
@@ -215,7 +219,7 @@ export default async function ProjectIssuesPage({
         >
           <IssuesGridControlsProvider>
             <ProjectWorkTabs
-              title={`${projectResult.data.name} issues`}
+              title={projectResult.data.name}
               projectId={projectResult.data.id}
               currentView={currentView}
               statusValue={statusView.value}
