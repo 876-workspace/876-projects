@@ -105,20 +105,6 @@ describe('Sidebar', () => {
     )
   })
 
-  it('renders saved views when provided', () => {
-    renderSidebar({
-      savedViews: [
-        { id: 'v1', name: 'Urgent bugs', href: '/issues?view=v1', icon: 'issues' },
-      ],
-    })
-
-    const nav = screen.getByRole('navigation', { name: 'Projects navigation' })
-    expect(within(nav).getByText('Saved views')).toBeInTheDocument()
-    expect(
-      within(nav).getByRole('link', { name: 'Urgent bugs' })
-    ).toHaveAttribute('href', '/issues?view=v1')
-  })
-
   it('marks the current path as the current page', () => {
     renderSidebar()
 
@@ -128,11 +114,11 @@ describe('Sidebar', () => {
     )
   })
 
-  it('labels every group including the first', () => {
+  it('titles the Workspace section and leaves the top and Settings rows untitled', () => {
     renderSidebar()
 
-    expect(screen.getAllByText('Settings')).toHaveLength(2)
     expect(screen.getByText('Workspace')).toBeInTheDocument()
+    expect(screen.getAllByText('Settings')).toHaveLength(1)
   })
 
   it('hides labels and keeps icon links when collapsed', () => {
@@ -193,7 +179,9 @@ describe('Sidebar', () => {
 
   it('shows the Triage link with a count only when a Team has triage', () => {
     const { rerender } = renderSidebar()
-    expect(screen.queryByRole('link', { name: /^Triage/ })).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('link', { name: /^Triage/ })
+    ).not.toBeInTheDocument()
     rerender(
       <AppShell defaultOpen>
         <Sidebar {...baseProps} triageCount={0} />
@@ -214,26 +202,9 @@ describe('Sidebar', () => {
     expect(
       screen.getByRole('link', { name: 'Triage, 4 waiting' })
     ).toBeInTheDocument()
-    expect(document.querySelector('[data-slot="triage-badge"]')).toHaveTextContent(
-      '4'
-    )
-  })
-
-  it('announces the unread count and caps the badge at 99+', () => {
-    const { rerender } = renderSidebar({ notificationCount: 3 })
-
     expect(
-      screen.getByRole('link', { name: 'Notifications, 3 unread' })
-    ).toBeInTheDocument()
-    expect(screen.getByText('3')).toBeInTheDocument()
-
-    rerender(
-      <AppShell defaultOpen>
-        <Sidebar {...baseProps} notificationCount={120} />
-      </AppShell>
-    )
-
-    expect(screen.getByText('99+')).toBeInTheDocument()
+      document.querySelector('[data-slot="triage-badge"]')
+    ).toHaveTextContent('4')
   })
 
   it('shows the user and organization in the footer and opens the account menu', () => {

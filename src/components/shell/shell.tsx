@@ -25,7 +25,7 @@ import { HostedExtensions } from '@/app-host/extensions'
 import { FloatingGlobalAdd } from './global-add.js'
 import { MobileDock } from './mobile-dock.js'
 import { ShellChromeProvider } from './shell-chrome.js'
-import { Sidebar, type SidebarSavedView } from './sidebar.js'
+import { Sidebar } from './sidebar.js'
 
 export type ShellSettingsEntry = {
   label: string
@@ -43,7 +43,6 @@ export async function Shell({
   apps,
   uiFeatures,
   navigation,
-  savedViews = [],
   settingsEntries = [],
   notificationCount = 0,
   triageCount = null,
@@ -61,8 +60,6 @@ export async function Shell({
   apps: AppSwitcherApp[]
   uiFeatures: ProjectsUiFeatures
   navigation: NavGroupDefinition[]
-  /** Tenant-level saved views shown in the desktop sidebar and command search. */
-  savedViews?: readonly SidebarSavedView[]
   /** Reachable settings sub-pages offered in phone search. */
   settingsEntries?: readonly ShellSettingsEntry[]
   notificationCount?: number
@@ -117,12 +114,10 @@ export async function Shell({
         <AppShellSidebarArea>
           <Sidebar
             navigation={navigation}
-            savedViews={savedViews}
             user={user}
             currentOrg={currentOrg}
             orgs={orgs}
             uiFeatures={uiFeatures}
-            notificationCount={notificationCount}
             triageCount={triageCount}
             searchNavigation={searchNavigation}
             createActions={createActions}

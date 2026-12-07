@@ -8,7 +8,7 @@ import type { NavGroupDefinition } from '@876/projects/shared/core/access/index'
 import { cn } from '@/lib/utils'
 import {
   ArrowDownFromLine,
-  Bell,
+  ChevronDown,
   LogOut,
   Moon,
   MoreHorizontalIcon,
@@ -41,12 +41,8 @@ import {
 import { isActiveProjectsPath } from './nav-active.js'
 import { NavIcon } from './nav-icons.js'
 
-export type SidebarSavedView = {
-  id: string
-  name: string
-  href: string
-  icon?: string
-}
+/** Groups rendered without a heading, as in Linear's top and bottom rows. */
+const UNTITLED_GROUPS: ReadonlySet<string> = new Set(['primary', 'settings'])
 
 function prettyGroupLabel(key: string): string {
   return key
@@ -65,10 +61,6 @@ function initialsFor(name: string, email: string): string {
       .toUpperCase()
   }
   return email[0]?.toUpperCase() ?? 'U'
-}
-
-function unreadLabel(count: number): string {
-  return count > 0 ? `Notifications, ${count} unread` : 'Notifications'
 }
 
 async function searchIssueItems(
@@ -95,12 +87,10 @@ function displayCount(count: number): string {
  */
 export function Sidebar({
   navigation,
-  savedViews = [],
   user,
   currentOrg,
   orgs,
   uiFeatures,
-  notificationCount = 0,
   triageCount = null,
   searchNavigation,
   createActions,
@@ -108,12 +98,10 @@ export function Sidebar({
   headerActions,
 }: {
   navigation: NavGroupDefinition[]
-  savedViews?: readonly SidebarSavedView[]
   user: { name: string; email: string; avatar: string | null }
   currentOrg: OrgSwitcherOrg
   orgs: OrgSwitcherOrg[]
   uiFeatures: ProjectsUiFeatures
-  notificationCount?: number
   /** Items awaiting triage across the user's Teams; null hides the Triage link. */
   triageCount?: number | null
   searchNavigation: Array<{ title: string; href: string }>
@@ -155,12 +143,6 @@ export function Sidebar({
       shortcut: navigationShortcut(item.href),
       keywords: [item.title.toLowerCase()],
     })),
-    ...savedViews.map((view) => ({
-      group: 'Saved views',
-      title: view.name,
-      href: view.href,
-      keywords: ['view', 'saved', view.name.toLowerCase()],
-    })),
     ...createActions.map((action) => ({
       group: 'Actions',
       title: `New ${action.label.toLowerCase()}`,
@@ -182,6 +164,73 @@ export function Sidebar({
 
   const orgRole =
     currentOrg.role ?? orgs.find((org) => org.id === currentOrg.id)?.role
+
+  const visibleGroups = navigation.filter((group) => group.entries.length > 0)
+
+  const renderEntries = (group: (typeof navigation)[number]) =>
+    group.entries.map((item) => (
+      <Link
+        key={item.key}
+        href={item.href}
+        aria-label={item.title}
+        aria-current={
+          isActiveProjectsPath(pathname, item.href) ? 'page' : undefined
+        }
+        title={collapsed ? item.title : undefined}
+        className={cn(
+          'ds-nav-item min-w-0 whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus) aria-[current=page]:font-medium',
+          collapsed && 'justify-center px-0'
+        )}
+      >
+        <NavIcon icon={item.icon} />
+        {expanded ? (
+          <span className="min-w-0 flex-1 truncate">{item.title}</span>
+        ) : null}
+      </Link>
+    ))
+
+  const renderGroup = (group: (typeof navigation)[number], index: number) => {
+    const label = group.label ?? prettyGroupLabel(group.key)
+    const titled = !UNTITLED_GROUPS.has(group.key)
+    const separated = collapsed && index > 0
+    const groupClass = cn(
+      'flex w-full flex-col gap-[var(--console-nav-gap)]',
+      collapsed && 'items-center',
+      separated && 'border-divider mt-2 border-t pt-2'
+    )
+    if (expanded && titled) {
+      return (
+        <details
+          key={group.key}
+          open
+          role="group"
+          aria-label={label}
+          className={cn(groupClass, 'group/section mt-2')}
+        >
+          <summary className="ds-nav-group-label hover:text-fg flex cursor-pointer list-none items-center gap-1 outline-none [&::-webkit-details-marker]:hidden">
+            {label}
+            <ChevronDown
+              aria-hidden="true"
+              className="size-3 opacity-0 transition-transform group-not-open/section:-rotate-90 group-hover/section:opacity-100"
+            />
+          </summary>
+          <div className="flex flex-col gap-[var(--console-nav-gap)]">
+            {renderEntries(group)}
+          </div>
+        </details>
+      )
+    }
+    return (
+      <div
+        key={group.key}
+        role="group"
+        aria-label={label}
+        className={cn(groupClass, expanded && index > 0 && 'mt-2')}
+      >
+        {renderEntries(group)}
+      </div>
+    )
+  }
 
   return (
     <aside
@@ -248,79 +297,10 @@ export function Sidebar({
 
       <nav
         aria-label="Projects navigation"
-        className="876-scroll-none flex min-h-0 min-w-0 flex-1 [scrollbar-width:none] flex-col gap-1 overflow-x-hidden overflow-y-auto px-[var(--console-sidebar-pad)] pb-3 [&::-webkit-scrollbar]:hidden"
+        className="flex min-h-0 min-w-0 flex-1 [scrollbar-width:thin] [scrollbar-color:var(--console-line-strong,rgb(128_128_128/0.4))_transparent] flex-col gap-1 overflow-x-hidden overflow-y-auto px-[var(--console-sidebar-pad)] pb-3"
       >
         <div className={cn('flex flex-col', collapsed && 'items-center')}>
-          {navigation
-            .filter((group) => group.entries.length > 0)
-            .map((group, index) => (
-              <div
-                key={group.key}
-                role="group"
-                aria-label={group.label ?? prettyGroupLabel(group.key)}
-                className={cn(
-                  'flex w-full flex-col gap-[var(--console-nav-gap)]',
-                  collapsed && 'items-center',
-                  collapsed && index > 0 && 'border-divider mt-2 border-t pt-2'
-                )}
-              >
-                {expanded ? (
-                  <p
-                    className={cn(
-                      'ds-nav-group-label',
-                      index === 0 && 'pt-1!'
-                    )}
-                  >
-                    {group.label ?? prettyGroupLabel(group.key)}
-                  </p>
-                ) : null}
-                {group.entries.map((item) => (
-                  <Link
-                    key={item.key}
-                    href={item.href}
-                    aria-label={item.title}
-                    aria-current={
-                      isActiveProjectsPath(pathname, item.href)
-                        ? 'page'
-                        : undefined
-                    }
-                    title={collapsed ? item.title : undefined}
-                    className={cn(
-                      'ds-nav-item min-w-0 whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus) aria-[current=page]:font-medium',
-                      collapsed && 'justify-center px-0'
-                    )}
-                  >
-                    <NavIcon icon={item.icon} />
-                    {expanded ? (
-                      <span className="min-w-0 flex-1 truncate">
-                        {item.title}
-                      </span>
-                    ) : null}
-                  </Link>
-                ))}
-              </div>
-            ))}
-
-          {expanded && savedViews.length > 0 ? (
-            <div
-              role="group"
-              aria-label="Saved views"
-              className="flex w-full flex-col gap-[var(--console-nav-gap)]"
-            >
-              <p className="ds-nav-group-label">Saved views</p>
-              {savedViews.map((view) => (
-                <Link
-                  key={view.id}
-                  href={view.href}
-                  aria-label={view.name}
-                  className="ds-nav-item min-w-0 whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus)"
-                >
-                  <NavIcon icon={view.icon ?? 'issues'} />
-                  <span className="min-w-0 flex-1 truncate">{view.name}</span>
-                </Link>
-              ))}
-            </div>
-          ) : null}
+          {visibleGroups.map(renderGroup)}
         </div>
       </nav>
 
@@ -365,43 +345,6 @@ export function Sidebar({
               ) : null}
             </Link>
           ) : null}
-          <Link
-            href="/notifications"
-            aria-label={unreadLabel(notificationCount)}
-            title={collapsed ? 'Notifications' : undefined}
-            aria-current={
-              isActiveProjectsPath(pathname, '/notifications')
-                ? 'page'
-                : undefined
-            }
-            className={cn(
-              'ds-nav-item min-w-0 whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus) aria-[current=page]:font-medium',
-              collapsed && 'justify-center px-0'
-            )}
-          >
-            <span className="relative flex shrink-0">
-              <Bell aria-hidden="true" />
-              {collapsed && notificationCount > 0 ? (
-                <span
-                  aria-hidden="true"
-                  className="bg-pink absolute -top-0.5 -right-0.5 size-2 rounded-full"
-                />
-              ) : null}
-            </span>
-            {expanded ? (
-              <>
-                <span className="min-w-0 flex-1 truncate">Notifications</span>
-                {notificationCount > 0 ? (
-                  <span
-                    data-slot="notification-badge"
-                    className="bg-pink text-on-tone rounded-pill inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center px-1.5 text-[10.5px] leading-none font-semibold tabular-nums"
-                  >
-                    {displayCount(notificationCount)}
-                  </span>
-                ) : null}
-              </>
-            ) : null}
-          </Link>
         </div>
 
         <div className="border-divider border-t pt-2">
@@ -505,15 +448,9 @@ export function Sidebar({
                   }
                 >
                   {resolvedTheme === 'dark' ? (
-                    <Sun
-                      aria-hidden="true"
-                      className="text-fg-muted size-4"
-                    />
+                    <Sun aria-hidden="true" className="text-fg-muted size-4" />
                   ) : (
-                    <Moon
-                      aria-hidden="true"
-                      className="text-fg-muted size-4"
-                    />
+                    <Moon aria-hidden="true" className="text-fg-muted size-4" />
                   )}
                   {resolvedTheme === 'dark'
                     ? 'Switch to light theme'
@@ -521,10 +458,7 @@ export function Sidebar({
                 </DropdownMenuItem>
               ) : null}
               <DropdownMenuItem onClick={handleSignOut}>
-                <LogOut
-                  aria-hidden="true"
-                  className="text-fg-muted size-4"
-                />
+                <LogOut aria-hidden="true" className="text-fg-muted size-4" />
                 Sign out
               </DropdownMenuItem>
             </DropdownMenuContent>

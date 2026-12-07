@@ -136,34 +136,6 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         )
       : []
 
-  let savedViews: Array<{ id: string; name: string; href: string; icon: string }> =
-    []
-  try {
-    const { projects } = await import('@/lib/clients/projects')
-    const views = await projects.savedViews.list(orgId, {
-      scopeType: 'tenant',
-    })
-    if (views.data) {
-      savedViews = views.data.data.map((view) => {
-        const href =
-          view.subjectType === 'project'
-            ? `/projects?view=${encodeURIComponent(view.id)}`
-            : view.subjectType === 'initiative'
-              ? `/initiatives?view=${encodeURIComponent(view.id)}`
-              : `/issues?view=${encodeURIComponent(view.id)}`
-        const icon =
-          view.subjectType === 'project'
-            ? 'projects'
-            : view.subjectType === 'initiative'
-              ? 'initiatives'
-              : 'issues'
-        return { id: view.id, name: view.name, href, icon }
-      })
-    }
-  } catch {
-    savedViews = []
-  }
-
   return (
     <Shell
       user={{ name: displayName, email, avatar: user?.avatar ?? null }}
@@ -189,7 +161,6 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
             ]
           : []
       }
-      savedViews={savedViews}
       settingsEntries={settingsEntries}
       notificationCount={notificationCount}
       triageCount={triageCount}

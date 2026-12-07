@@ -111,23 +111,19 @@ describe('Projects navigation access binding', () => {
       ).flatMap((group) => group.entries.map(({ href }) => href))
     ).toEqual([
       '/',
+      '/inbox',
       '/my-work',
       '/review',
-      '/time',
       '/projects',
-      '/docs',
       '/initiatives',
       '/goals',
+      '/docs',
+      '/dashboards',
+      '/reports',
+      '/issues',
       '/cycles',
       '/calendar',
       '/runs',
-      '/issues',
-      '/board',
-      '/inbox',
-      '/dashboards',
-      '/reports',
-      '/labels',
-      '/settings/users',
       '/settings',
     ])
   })
@@ -186,13 +182,11 @@ describe('Projects navigation access binding', () => {
     expect(withoutSources).not.toContain('/my-work')
   })
 
-  it('groups entries into Work, Plan, Track and Insights', () => {
+  it('groups entries the way Linear does: primary, Workspace, Track, Settings', () => {
     expect(navConfig.map((group) => group.key)).toEqual([
-      'work',
-      'plan',
+      'primary',
+      'workspace',
       'track',
-      'insights',
-      'configuration',
       'settings',
     ])
 
@@ -201,28 +195,23 @@ describe('Projects navigation access binding', () => {
         .find((candidate) => candidate.key === key)!
         .entries.map(({ href }) => href)
 
-    expect(group('work')).toEqual([
-      '/',
-      '/my-work',
-      '/review',
-      '/time',
-      '/x/customers',
-    ])
-    expect(group('plan')).toEqual([
+    expect(group('primary')).toEqual(['/', '/inbox', '/my-work', '/review'])
+    expect(group('workspace')).toEqual([
       '/projects',
-      '/docs',
       '/initiatives',
       '/goals',
-      '/cycles',
-      '/calendar',
+      '/docs',
+      '/x/customers',
+      '/dashboards',
+      '/reports',
     ])
     expect(group('track')).toEqual([
+      '/issues',
+      '/cycles',
+      '/calendar',
+      '/runs',
       '/agents',
       '/fleet',
-      '/runs',
-      '/issues',
-      '/board',
-      '/inbox',
     ])
   })
 
@@ -234,7 +223,7 @@ describe('Projects navigation access binding', () => {
       ).flatMap((group) => group.entries.map(({ href }) => href))
 
     const withDocs = hrefs(['projects', 'documentation'])
-    expect(withDocs.indexOf('/docs')).toBe(withDocs.indexOf('/projects') + 1)
+    expect(withDocs).toContain('/docs')
     expect(hrefs(['projects'])).not.toContain('/docs')
     expect(hrefs(['documentation'])).toContain('/docs')
     const entry = navConfig
