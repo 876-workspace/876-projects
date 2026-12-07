@@ -58,7 +58,8 @@ describe('HarnessMark', () => {
     )
     expect(svg).toContain('viewBox="0 0 24 24"')
     expect(svg).toContain('fill="#D97757"')
-    expect(svg).not.toContain('fill-rule="evenodd"')
+    expect(svg).toContain('<title>Claude Code</title>')
+    expect(svg).toContain('fill-rule="evenodd"')
   })
 
   it('renders distinct logos for Claude Code, Codex, Antigravity, opencode, Pi, and Hermes', () => {
