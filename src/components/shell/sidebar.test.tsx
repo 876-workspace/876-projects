@@ -93,16 +93,25 @@ describe('Sidebar', () => {
     expect(screen.queryByText('Hosted tools')).not.toBeInTheDocument()
   })
 
-  it('renders every entry with its label and href', () => {
+  it('renders desktop sidebar entries with their labels and hrefs and omits desktop-hidden entries', () => {
     renderSidebar()
 
     const nav = screen.getByRole('navigation', { name: 'Projects navigation' })
 
-    expect(within(nav).getByText('Issues')).toBeInTheDocument()
-    expect(within(nav).getByRole('link', { name: 'Board' })).toHaveAttribute(
+    expect(within(nav).getByRole('link', { name: 'Projects' })).toHaveAttribute(
       'href',
-      '/board'
+      '/projects'
     )
+    expect(within(nav).getByRole('link', { name: 'Issues' })).toHaveAttribute(
+      'href',
+      '/issues'
+    )
+    expect(
+      within(nav).queryByRole('link', { name: 'Board' })
+    ).not.toBeInTheDocument()
+    expect(
+      within(nav).queryByRole('link', { name: 'Labels' })
+    ).not.toBeInTheDocument()
   })
 
   it('marks the current path as the current page', () => {
@@ -127,7 +136,7 @@ describe('Sidebar', () => {
     const nav = screen.getByRole('navigation', { name: 'Projects navigation' })
 
     expect(within(nav).queryByText('Issues')).toBeNull()
-    expect(within(nav).getAllByRole('link')).toHaveLength(5)
+    expect(within(nav).getAllByRole('link')).toHaveLength(3)
     expect(within(nav).getByRole('link', { name: 'Issues' })).toHaveAttribute(
       'title',
       'Issues'

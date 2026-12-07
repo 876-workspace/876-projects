@@ -38,44 +38,6 @@ function pruneSupersededEntries(
   return result
 }
 
-const HIDDEN_SIDEBAR_HREFS: ReadonlySet<string> = new Set([
-  '/x/time-tracking',
-  '/x/delivery-library',
-  '/board',
-  '/labels',
-  '/settings/users',
-])
-
-function dropHiddenEntries(
-  groups: readonly NavGroupDefinition[]
-): NavGroupDefinition[] {
-  return groups.map((group) => ({
-    ...group,
-    entries: group.entries.filter(
-      (entry) => !HIDDEN_SIDEBAR_HREFS.has(entry.href)
-    ),
-  }))
-}
-
-/** Hosted 'work' entries join the workspace group. */
-function intoWorkspace(
-  groups: readonly NavGroupDefinition[]
-): NavGroupDefinition[] {
-  return groups.map((group) =>
-    group.key === 'work' ? { ...group, key: 'workspace' } : group
-  )
-}
-
-/** Settings is always the final group, whatever hosted navigation adds. */
-function settingsLast(
-  groups: readonly NavGroupDefinition[]
-): NavGroupDefinition[] {
-  return [
-    ...groups.filter((group) => group.key !== 'settings'),
-    ...groups.filter((group) => group.key === 'settings'),
-  ]
-}
-
 /**
  * Merges base product navigation with hosted extension navigation.
  *
@@ -89,10 +51,7 @@ export function mergeShellNavigation(
   hostedNavigation: readonly NavGroupDefinition[],
   hostedPages: readonly HostedPage[]
 ): NavGroupDefinition[] {
-  if (!hostedNavigation.length)
-    return settingsLast(
-      dropHiddenEntries(mergeNavigation(base, intoWorkspace(hostedNavigation)))
-    )
+  if (!hostedNavigation.length) return mergeNavigation(base, hostedNavigation)
   const hostedHrefs = new Set(
     hostedNavigation.flatMap((group) => collectEntryHrefs(group.entries))
   )
@@ -100,9 +59,5 @@ export function mergeShellNavigation(
     ...group,
     entries: pruneSupersededEntries(group.entries, hostedPages, hostedHrefs),
   }))
-  return settingsLast(
-    dropHiddenEntries(
-      mergeNavigation(filteredBase, intoWorkspace(hostedNavigation))
-    )
-  )
+  return mergeNavigation(filteredBase, hostedNavigation)
 }

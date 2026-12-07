@@ -67,53 +67,68 @@ const cloudNavigation: NavGroupDefinition[] = [
 ]
 
 describe('mergeShellNavigation', () => {
-  it('lists the built-in work entries when no hosted navigation is registered', () => {
+  it('keeps built-in /time when no hosted navigation is registered (Community)', () => {
     const merged = mergeShellNavigation(PROJECTS_NAVIGATION, [], [])
-    const workEntries = merged.find((group) => group.key === 'workspace')!.entries
+    const workEntries = merged.find((group) => group.key === 'work')!.entries
 
     expect(workEntries.map((entry) => entry.href)).toEqual([
-      '/projects',
-      '/initiatives',
-      '/goals',
-      '/docs',
+      '/',
+      '/my-work',
+      '/review',
+      '/time',
       '/x/customers',
-      '/dashboards',
-      '/reports',
+      '/x/delivery-library',
     ])
   })
 
-  it('keeps Time and Delivery Library out of the sidebar when hosted navigation adds them', () => {
+  it('drops built-in /time when a hosted page redirects /time to a hosted nav entry (Cloud)', () => {
     const merged = mergeShellNavigation(PROJECTS_NAVIGATION, cloudNavigation, [
       cloudTimePage,
     ])
-    const hrefs = resolveNavigation(merged, allAccess).flatMap((group) =>
-      group.entries.map((entry) => entry.href)
-    )
+    const resolved = resolveNavigation(merged, allAccess)
+    const workHrefs = resolved
+      .find((group) => group.key === 'work')!
+      .entries.map((entry) => entry.href)
 
-    expect(hrefs).not.toContain('/time')
-    expect(hrefs).not.toContain('/x/time-tracking')
-    expect(hrefs).not.toContain('/x/delivery-library')
+    expect(workHrefs).toEqual([
+      '/',
+      '/my-work',
+      '/review',
+      '/x/customers',
+      '/x/delivery-library',
+      '/x/time-tracking',
+    ])
+    expect(workHrefs).not.toContain('/time')
+    expect(
+      resolved
+        .flatMap((group) => group.entries)
+        .filter((entry) => entry.icon === 'time')
+    ).toHaveLength(1)
   })
 
-  it('always places Settings last, after hosted groups', () => {
+  it('keeps built-in /time when a hosted page redirects /time without adding a hosted nav entry', () => {
     const merged = mergeShellNavigation(
       PROJECTS_NAVIGATION,
       [
         {
-          key: 'cloud-extras',
+          key: 'work',
           entries: [
             {
-              key: 'extra',
-              title: 'Extra',
-              href: '/x/extra',
+              key: 'cloud-customers',
+              title: 'Customers',
+              href: '/x/customers',
               icon: 'members',
             },
           ],
         },
       ],
-      []
+      [cloudTimePage]
     )
+    const workHrefs = merged
+      .find((group) => group.key === 'work')!
+      .entries.map((entry) => entry.href)
 
-    expect(merged.at(-1)?.key).toBe('settings')
+    expect(workHrefs).toContain('/time')
+    expect(workHrefs).toContain('/x/customers')
   })
 })
