@@ -33,6 +33,7 @@ Owner, 2026-12-07 (approved, merge and deploy pre-approved): the fleet should sh
 | Phase 6 | Fleet account and machine views | PROJ-699 | `briefs/06-fleet-account-and-machine-views.md` |
 | Phase 7 | Fleet plans documentation page | PROJ-699 | `briefs/07-fleet-plans-documentation.md` |
 | Phase 8 | Failing delivery tests | PROJ-722 | `briefs/08-failing-delivery-tests.md` |
+| Phase 9 | Daemon and accounts test failures | PROJ-702 | `briefs/09-fix-daemon-and-accounts-tests.md` |
 
 Workers: Gemini Neon high, one phase each, in the main checkout. Phases 1, 4 and 5 touch disjoint files and may run together; 2 follows 1; 3 follows 2; 6 follows 2 to 4; 7 last.
 
