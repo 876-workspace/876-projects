@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { describe, it, expect, vi } from 'vitest'
 import type { MetricResult } from '@876/projects/metrics'
-import type { MyWork, MyWorkIssue } from '@876/projects/contracts'
+import type { AgentSession, MyWork, MyWorkIssue } from '@876/projects/contracts'
 import type { MyWorkResult } from '@/types/issues'
 import type { HeadlineMetrics } from '@/features/projects/headline-metrics'
 import { HomeDashboard, type HomeHeadlineMetrics } from './home-dashboard.js'
@@ -335,34 +335,41 @@ describe('Home dashboard', () => {
       targetDate: null,
       updatedAt,
     })
-    const liveSession = (id: string, projectId: string, runId: string) => ({
-      object: 'projects.agent-session' as const,
+    const emptyIdentityField = { value: null, source: null } as const
+    const liveSession = (
+      id: string,
+      projectId: string,
+      runId: string
+    ): AgentSession => ({
       id,
+      rootId: id,
+      parentId: null,
+      depth: 0,
       projectId,
-      runId,
       issueId: 'iss_1',
-      issueIdentifier: 'PROJ-1',
+      issueKey: 'PROJ-1',
+      runId,
+      goalId: null,
       title: `Run ${runId}`,
-      role: 'implementer',
-      status: 'running' as const,
-      modelKey: 'gpt-6-sol',
-      rawModelIdentifier: null,
-      harnessKey: 'codex-cli',
-      routeKey: null,
-      parentExecutionId: null,
-      startedAt: 900,
-      lastActivityAt: 990,
-      endedAt: null,
-      presence: {
-        state: 'live' as const,
-        lastActivityAt: 990,
-        ageSeconds: 10,
-        expiresAt: 1050,
-      },
+      stage: 'implementing',
+      executionStatus: 'running',
+      state: 'active',
+      outcome: null,
       summary: null,
-      stage: null,
       note: null,
+      identity: {
+        harness: { value: 'codex-cli', source: 'observed' },
+        harnessVersion: emptyIdentityField,
+        model: { value: 'gpt-6-sol', source: 'reported' },
+        reasoningEffort: emptyIdentityField,
+        role: 'implementer',
+      },
+      taskCounts: { total: 0, done: 0 },
+      currentTask: null,
       tasks: [],
+      startedAt: new Date(900 * 1000).toISOString(),
+      lastActivityAt: new Date(990 * 1000).toISOString(),
+      endedAt: null,
     })
 
     render(

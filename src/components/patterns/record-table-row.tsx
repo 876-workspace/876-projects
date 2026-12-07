@@ -4,6 +4,7 @@ import {
   useEffect,
   useState,
   type ComponentProps,
+  type FocusEventHandler,
   type ReactNode,
   type MouseEvent,
   type KeyboardEvent,
@@ -42,7 +43,7 @@ export function RecordTableRow({
   issueId?: string
   selected?: boolean
   onContextMenu?: (event: MouseEvent<HTMLTableRowElement>) => void
-  onFocus?: () => void
+  onFocus?: FocusEventHandler<HTMLTableRowElement>
   className?: string
 } & Omit<
   ComponentProps<'tr'>,

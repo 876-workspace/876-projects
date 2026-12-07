@@ -68,7 +68,7 @@ export async function GoalListData({
     id: goal.id,
     key: goal.key,
     name: goal.name,
-    summary: goal.summary,
+    summary: goal.summary ?? null,
     href: `/goals/${encodeURIComponent(goal.id)}`,
     projectName: projectNames.get(goal.projectId) ?? goal.projectId,
     status: goal.status,
