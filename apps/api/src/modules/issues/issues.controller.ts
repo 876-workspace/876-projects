@@ -60,14 +60,43 @@ export async function list(req: Request, res: Response) {
   )
 }
 
+const SYNTHETIC_OPERATOR_USER_IDS = new Set(['local-operator'])
+
 export function mutationContext(
   req: Request,
   res: Response
 ): IssueMutationContext {
   const raw = req.header('x-actor-permissions')
   const userId = getSessionUserId(res)
-  const attestedType = req.header('x-issue-actor-type')
+  const attestedType = req.header('x-issue-actor-type')?.trim().toLowerCase()
   const attestedId = req.header('x-issue-actor-id')?.trim()
+  const delegated = res.locals.projectsDelegation as
+    | { executionId?: string; claims?: { runId?: string } }
+    | undefined
+  const auth = res.locals.projectsAuth as
+    | { userId?: string | null; role?: string }
+    | undefined
+  const headerSessionId =
+    req.header('x-876-agent-session')?.trim() || undefined
+  const sessionId = userId
+    ? undefined
+    : (delegated?.executionId ??
+      headerSessionId ??
+      (attestedType === 'agent' && attestedId ? attestedId : undefined))
+  const runId = userId ? undefined : delegated?.claims?.runId
+  const authOperatorUserId =
+    typeof auth?.userId === 'string' &&
+    auth.userId.trim() &&
+    !SYNTHETIC_OPERATOR_USER_IDS.has(auth.userId.trim())
+      ? auth.userId.trim()
+      : null
+  const attestedActorUserId =
+    !userId && !delegated && auth?.role === 'service'
+      ? req.header('x-actor-user-id')?.trim() || null
+      : null
+  const tokenOwnerUserId = userId
+    ? undefined
+    : (authOperatorUserId ?? attestedActorUserId)
   const actor: IssueMutationContext['actor'] = userId
     ? { type: 'user' as const, id: userId }
     : attestedType === 'agent' || attestedType === 'system'
@@ -79,8 +108,13 @@ export function mutationContext(
       : undefined
   const identity = (res.locals as Record<string, unknown>).issueTeamIdentity as
     IssueTeamIdentity | undefined
-  const createSource = !userId && attestedType === 'agent' ? 'mcp' as const :
-    userId ? undefined : 'api' as const
+  const createSource =
+    !userId &&
+    (attestedType === 'agent' || Boolean(delegated) || Boolean(headerSessionId))
+      ? ('mcp' as const)
+      : userId
+        ? undefined
+        : ('api' as const)
   const membershipId = identity?.principal?.membershipId
   const resolveMembershipId = userId && organizationId && !membershipId
     ? async () => {
@@ -90,12 +124,36 @@ export function mutationContext(
         return matches[0].membershipId
       }
     : undefined
-  if (!raw) return { actor, organizationId, createSource, membershipId, resolveMembershipId }
+  const autoContext: Pick<
+    IssueMutationContext,
+    'sessionId' | 'runId' | 'tokenOwnerUserId'
+  > = {
+    ...(sessionId ? { sessionId } : {}),
+    ...(runId ? { runId } : {}),
+    ...(tokenOwnerUserId !== undefined ? { tokenOwnerUserId } : {}),
+  }
+  if (!raw)
+    return {
+      actor,
+      organizationId,
+      createSource,
+      membershipId,
+      resolveMembershipId,
+      ...autoContext,
+    }
   const permissions = raw
     .split(',')
     .map((entry) => entry.trim())
     .filter(Boolean)
-  return { actor, organizationId, permissions, createSource, membershipId, resolveMembershipId }
+  return {
+    actor,
+    organizationId,
+    permissions,
+    createSource,
+    membershipId,
+    resolveMembershipId,
+    ...autoContext,
+  }
 }
 
 export async function create(req: Request, res: Response) {

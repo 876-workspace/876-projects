@@ -5,6 +5,14 @@ import {
   authorizeIssueMutation,
   type IssueActor,
 } from './issue-authorization.js'
+import {
+  automaticAssigneeReason,
+  buildAutomaticAssigneeMetadata,
+  resolveActingSessionId,
+  resolveAutomaticAssignee,
+  type AutomaticAssigneeStatusMove,
+  type IssueAutoAssignContext,
+} from './issues.auto-assignee.js'
 import { issueFilterToPrismaWhere } from './issue-filter-query.js'
 import { issueLifecycle } from './issue-lifecycle.js'
 import { getError, type ProjectsError } from '../../http/errors.js'
@@ -95,6 +103,12 @@ export type IssueMutationContext = {
     tx: repository.TransactionRepo,
     issue: { id: string }
   ) => Promise<void>
+  sessionId?: string | null
+  runId?: string | null
+  runCreatorUserId?: string | null
+  tokenOwnerUserId?: string | null
+  autoAssign?: IssueAutoAssignContext
+  autoAssignAgentWork?: boolean
 }
 
 function mutationActor(
@@ -1106,7 +1120,10 @@ async function updateWithoutOutbound(
   retry = 0,
   fallbackToOrgWorkflowState = false
 ): Promise<ServiceResult<SerializedIssue>> {
-  const parsed = updateIssueBodySchema.safeParse(body)
+  const parsed =
+    context?.autoAssign && Object.keys(body).length === 0
+      ? ({ success: true, data: {} as UpdateIssueBody } as const)
+      : updateIssueBodySchema.safeParse(body)
   if (!parsed.success)
     return { data: null, error: getError('projects/invalid-request') }
   body = parsed.data
@@ -1508,6 +1525,9 @@ async function updateWithoutOutbound(
       body = { ...body, cycleId: null }
   }
 
+  let existingState: Awaited<
+    ReturnType<typeof workStructure.resolveWorkflowStateByKey>
+  > = null
   if (body.status !== undefined && body.status !== existing.status) {
     eventsToWrite.push({
       type: 'status-changed',
@@ -1521,7 +1541,7 @@ async function updateWithoutOutbound(
         toValue: body.status,
       })
     }
-    const existingState = await workStructure.resolveWorkflowStateByKey(
+    existingState = await workStructure.resolveWorkflowStateByKey(
       tenant.id,
       existing.status,
       existing.teamId
@@ -1559,6 +1579,7 @@ async function updateWithoutOutbound(
     })
   }
 
+  let automaticAssigneeUserId: string | null = null
   if (
     body.assigneeUserId !== undefined &&
     body.assigneeUserId !== existing.assigneeUserId
@@ -1576,7 +1597,82 @@ async function updateWithoutOutbound(
             toValue: body.assigneeUserId,
           }
     )
+  } else if (
+    body.assigneeUserId === undefined &&
+    existing.assigneeUserId === null
+  ) {
+    const statusMove: AutomaticAssigneeStatusMove | null =
+      statusChanged && targetStatus
+        ? {
+            changed: true,
+            fromKey: existing.status,
+            fromCategory: existingState?.category ?? null,
+            toKey: targetStatus.key,
+            toCategory: targetStatus.category,
+          }
+        : null
+    const baseAutoContext = { ...context, organizationId }
+    const reason = automaticAssigneeReason(statusMove, baseAutoContext)
+    if (reason) {
+      const sessionId = resolveActingSessionId(body, baseAutoContext)
+      let runId = context?.autoAssign?.runId ?? context?.runId ?? null
+      let runCreatorUserId =
+        context?.autoAssign?.runCreatorUserId !== undefined
+          ? context.autoAssign.runCreatorUserId
+          : context?.runCreatorUserId
+      if (runCreatorUserId === undefined && sessionId) {
+        const runInfo = await repository.findExecutionRunContext(
+          organizationId,
+          sessionId,
+          transaction?.transactionClient
+        )
+        if (runInfo) {
+          runId = runId ?? runInfo.runId
+          runCreatorUserId = runInfo.createdByUserId
+        } else {
+          runCreatorUserId = null
+        }
+      }
+      automaticAssigneeUserId = await resolveAutomaticAssignee({
+        existing: { ...existing, projectId: targetProjectId },
+        body,
+        context: {
+          ...baseAutoContext,
+          ...(sessionId ? { sessionId } : {}),
+          ...(runId ? { runId } : {}),
+          ...(runCreatorUserId !== undefined ? { runCreatorUserId } : {}),
+        },
+        status: statusMove,
+        resolvers: {
+          findExecutionRun: (orgId, execId) =>
+            repository.findExecutionRunContext(
+              orgId,
+              execId,
+              transaction?.transactionClient
+            ),
+          isProjectSettingEnabled: (orgId, projectId) =>
+            repository.isAutoAssignAgentWorkEnabled(orgId, projectId),
+        },
+      })
+      if (automaticAssigneeUserId) {
+        eventsToWrite.push({
+          type: 'assigned',
+          fromValue: null,
+          toValue: automaticAssigneeUserId,
+          metadata: buildAutomaticAssigneeMetadata({
+            reason,
+            sessionId,
+            runId,
+          }),
+        })
+      }
+    }
   }
+
+  const effectiveAssigneeUserId =
+    body.assigneeUserId !== undefined
+      ? body.assigneeUserId
+      : (automaticAssigneeUserId ?? existing.assigneeUserId)
 
   if (newProjectId !== undefined && newProjectId !== existing.projectId) {
     eventsToWrite.push({
@@ -1606,10 +1702,7 @@ async function updateWithoutOutbound(
             : body.cycleId,
         removedLabels: [],
         assigneeBefore: existing.assigneeUserId,
-        assigneeAfter:
-          body.assigneeUserId === undefined
-            ? existing.assigneeUserId
-            : body.assigneeUserId,
+        assigneeAfter: effectiveAssigneeUserId,
         projectBefore: existing.projectId,
         projectAfter: targetProjectId,
       },
@@ -1752,6 +1845,8 @@ async function updateWithoutOutbound(
   if (body.priority !== undefined) updateParams.priority = body.priority
   if (body.assigneeUserId !== undefined)
     updateParams.assigneeUserId = body.assigneeUserId
+  else if (automaticAssigneeUserId !== null)
+    updateParams.assigneeUserId = automaticAssigneeUserId
   if (body.creatorUserId !== undefined)
     updateParams.creatorUserId = body.creatorUserId
   if (body.parentIssueId !== undefined)
@@ -1773,6 +1868,44 @@ async function updateWithoutOutbound(
   if (startedAt !== undefined) updateParams.startedAt = startedAt
   if (completedAt !== undefined) updateParams.completedAt = completedAt
   if (canceledAt !== undefined) updateParams.canceledAt = canceledAt
+
+  const isAutoAssignOnlyNoOp =
+    Boolean(context?.autoAssign) &&
+    automaticAssigneeUserId === null &&
+    eventsToWrite.length === 0 &&
+    resolvedLabelIds === undefined &&
+    body.customFields === undefined &&
+    Object.keys(body).every(
+      (key) =>
+        key === 'actor' ||
+        key === 'actorUserId' ||
+        key === 'expectedRevision' ||
+        (body as Record<string, unknown>)[key] === undefined
+    )
+  if (isAutoAssignOnlyNoOp) {
+    const enrichment = await repository.getBatchEnrichment([existing.id])
+    const details = enrichment.get(existing.id)
+    const structure = await workStructure.getIssueStructure(tenant.id, existing)
+    const linkSummary = (await summarizeLinks(tenant.id, [existing.id])).get(
+      existing.id
+    )
+    return {
+      data: {
+        ...serializeIssue(existing, {
+          projectKey: targetProjectKey,
+          labels: details?.labels,
+          commentCount: details?.commentCount ?? 0,
+          subIssueCount: details?.subIssueCount ?? 0,
+          blocked: linkSummary?.blocked ?? false,
+          relationCount: linkSummary?.relationCount ?? 0,
+          dependencyCount: linkSummary?.dependencyCount ?? 0,
+          ...structure,
+        }),
+        ...writing.fields,
+      },
+      error: null,
+    }
+  }
 
   let updatedRow: IssueRow
   const updatedMentionedUserIds =
@@ -1909,6 +2042,16 @@ async function updateWithoutOutbound(
         })
       }
 
+      const updatedFields = Object.keys(body).filter(
+        (field) => field !== 'expectedRevision'
+      )
+      if (
+        automaticAssigneeUserId !== null &&
+        !updatedFields.includes('assigneeUserId')
+      ) {
+        updatedFields.push('assigneeUserId')
+      }
+
       await automation.appendOutboxEvent(tx.transactionClient, {
         tenantId: tenant.id,
         type: 'work-item.updated',
@@ -1917,9 +2060,7 @@ async function updateWithoutOutbound(
         payload: {
           organizationId,
           projectId: targetProjectId,
-          updatedFields: Object.keys(body).filter(
-            (field) => field !== 'expectedRevision'
-          ),
+          updatedFields,
         },
         causationDepth: context?.causationDepth ?? 0,
       })
@@ -1959,13 +2100,18 @@ async function updateWithoutOutbound(
           tx.transactionClient
         )
 
+      const assignedFollowUserId =
+        body.assigneeUserId !== undefined
+          ? body.assigneeUserId
+          : automaticAssigneeUserId
+
       await collaboration.ensureFollows(tx.transactionClient, tenant.id, [
-        ...(body.assigneeUserId !== undefined && body.assigneeUserId !== null
+        ...(assignedFollowUserId !== null
           ? [
               {
                 subjectType: 'work-item',
                 subjectId: issue.id,
-                userId: body.assigneeUserId,
+                userId: assignedFollowUserId,
               },
             ]
           : []),
@@ -2247,7 +2393,8 @@ export async function transitionForDelivery(
   category: 'started' | 'completed',
   transaction: repository.TransactionRepo,
   actorUserId?: string | null,
-  actor?: IssueActor
+  actor?: IssueActor,
+  autoAssign?: IssueAutoAssignContext
 ): Promise<ServiceResult<SerializedIssue>> {
   const current = await transaction.transactionClient.issue.findFirst({
     where: { id: issueRef, tenant: { organizationId } },
@@ -2257,6 +2404,21 @@ export async function transitionForDelivery(
     return { data: null, error: getError('projects/issue-not-found') }
   if (current.creatorActorId === UNPLANNED_ACTOR_ID)
     return { data: serializeIssue(current as IssueRow), error: null }
+  const sessionId =
+    autoAssign?.sessionId ??
+    (actor?.type === 'agent' ? (actor.id ?? undefined) : undefined)
+  const mutationCtx: IssueMutationContext | undefined =
+    autoAssign || actor?.type === 'agent'
+      ? {
+          ...(actor ? { actor } : {}),
+          ...(sessionId ? { sessionId } : {}),
+          ...(autoAssign?.runId ? { runId: autoAssign.runId } : {}),
+          ...(autoAssign?.runCreatorUserId !== undefined
+            ? { runCreatorUserId: autoAssign.runCreatorUserId }
+            : {}),
+          ...(autoAssign ? { autoAssign } : {}),
+        }
+      : undefined
   const states = current.teamId
     ? await workStructure.listWorkflowStates(organizationId, current.teamId)
     : await workStructure.listWorkflowStates(organizationId)
@@ -2268,8 +2430,20 @@ export async function transitionForDelivery(
       (state) =>
         state.key === current.status && skipCategories.includes(state.category)
     )
-  )
+  ) {
+    if (autoAssign && category === 'started' && current.assigneeUserId === null) {
+      return updateWithoutOutbound(
+        organizationId,
+        issueRef,
+        { actorUserId, ...(actor ? { actor } : {}) },
+        mutationCtx,
+        transaction,
+        0,
+        false
+      )
+    }
     return { data: serializeIssue(current as IssueRow), error: null }
+  }
   let candidates = states.data.filter(
     (state) => state.category === category && !state.archivedAt
   )
@@ -2283,8 +2457,20 @@ export async function transitionForDelivery(
           state.key === current.status &&
           skipCategories.includes(state.category)
       )
-    )
+    ) {
+      if (autoAssign && category === 'started' && current.assigneeUserId === null) {
+        return updateWithoutOutbound(
+          organizationId,
+          issueRef,
+          { actorUserId, ...(actor ? { actor } : {}) },
+          mutationCtx,
+          transaction,
+          0,
+          true
+        )
+      }
       return { data: serializeIssue(current as IssueRow), error: null }
+    }
     candidates = orgStates.data.filter(
       (state) => state.category === category && !state.archivedAt
     )
@@ -2330,7 +2516,7 @@ export async function transitionForDelivery(
     organizationId,
     issueRef,
     { status: target.key, actorUserId, ...(actor ? { actor } : {}) },
-    undefined,
+    mutationCtx,
     transaction,
     0,
     fellBackToOrgStates
@@ -2353,7 +2539,8 @@ export async function advanceForDelivery(
   issueRef: string,
   target: DeliveryAdvanceTarget,
   transaction: repository.TransactionRepo,
-  actor: IssueActor
+  actor: IssueActor,
+  autoAssign?: IssueAutoAssignContext
 ): Promise<DeliveryAdvanceResult> {
   const current = await transaction.transactionClient.issue.findFirst({
     where: { id: issueRef, tenant: { organizationId }, deletedAt: null },
@@ -2389,11 +2576,19 @@ export async function advanceForDelivery(
     )
     const review = candidates[0]
     if (!review) return { moved: false, reason: 'no-state' }
+    const reviewCtx: IssueMutationContext | undefined =
+      autoAssign || actor.type === 'agent'
+        ? {
+            actor,
+            ...(actor.type === 'agent' && actor.id ? { sessionId: actor.id } : {}),
+            ...(autoAssign ? { autoAssign } : {}),
+          }
+        : undefined
     result = await updateWithoutOutbound(
       organizationId,
       current.id,
       { status: review.key, actor },
-      undefined,
+      reviewCtx,
       transaction
     )
   } else {
@@ -2403,7 +2598,8 @@ export async function advanceForDelivery(
       target === 'done' ? 'completed' : 'started',
       transaction,
       null,
-      actor
+      actor,
+      autoAssign
     )
   }
   if (result.error) return { moved: false, reason: 'error' }
@@ -2443,6 +2639,7 @@ export async function moveForClaim(
       workflowStateId: true,
       teamId: true,
       creatorActorId: true,
+      assigneeUserId: true,
     },
   })
   const none: ClaimMove = {
@@ -2496,14 +2693,34 @@ export async function moveForClaim(
       },
     })
   }
+  const sessionAutoAssign: IssueAutoAssignContext = {
+    reason: 'session-started',
+    sessionId: actor.type === 'agent' ? (actor.id ?? null) : null,
+  }
   const advanced = await advanceForDelivery(
     organizationId,
     issueRef,
     'in-progress',
     transaction,
-    actor
+    actor,
+    sessionAutoAssign
   )
-  if (!advanced.moved) return none
+  if (!advanced.moved) {
+    if (issue.assigneeUserId === null) {
+      await updateWithoutOutbound(
+        organizationId,
+        issueRef,
+        { actor },
+        {
+          actor,
+          sessionId: sessionAutoAssign.sessionId,
+          autoAssign: sessionAutoAssign,
+        },
+        transaction
+      )
+    }
+    return none
+  }
   return {
     moved: true,
     previousStatus: issue.status,

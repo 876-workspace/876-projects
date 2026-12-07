@@ -54,6 +54,7 @@ const {
   issuesMod: {
     retrieve: vi.fn(),
     resolveIssue: vi.fn(),
+    update: vi.fn(),
     transitionForDelivery: vi.fn(),
   },
   sessionsMod: { resolveTenantSession: vi.fn() },
@@ -82,6 +83,7 @@ const {
     listDependenciesByRun: vi.fn(),
     createDependency: vi.fn(),
     retrieveExecution: vi.fn(),
+    listExecutionsByRun: vi.fn(),
     retrieveExecutionBySourceRef: vi.fn(),
     hasLiveBriefAttemptInOtherRun: vi.fn(async () => false),
     hasBriefAttemptInRun: vi.fn(async () => false),
@@ -328,6 +330,7 @@ beforeEach(() => {
   tenantsMod.resolveTenant.mockResolvedValue(tenant)
   issuesMod.retrieve.mockResolvedValue({ data: issue, error: null })
   issuesMod.resolveIssue.mockResolvedValue(issue)
+  issuesMod.update.mockResolvedValue({ data: issue, error: null })
   issuesMod.transitionForDelivery.mockResolvedValue({
     data: { ...issue, status: 'done' },
     error: null,
@@ -499,6 +502,75 @@ describe('Runs', () => {
         eventType: 'run.created',
         subjectType: 'run',
       })
+    )
+    expect(issuesMod.update).not.toHaveBeenCalled()
+  })
+  it('auto-assigns the Issue through issues.update when a Run starts with a creator', async () => {
+    repository.createNumberedRun.mockResolvedValue(
+      runRow({ id: 'imprun_auto', createdByUserId: 'usr_launcher' })
+    )
+    const result = await service.createRun('org_1', 'PROJ-1', {
+      title: 'Implement automatic assignee',
+      createdByUserId: 'usr_launcher',
+    })
+    expect(result.error).toBeNull()
+    expect(issuesMod.update).toHaveBeenCalledTimes(1)
+    expect(issuesMod.update).toHaveBeenCalledWith(
+      'org_1',
+      issue.id,
+      {},
+      expect.objectContaining({
+        actor: { type: 'system' },
+        createSource: 'api',
+        autoAssign: {
+          reason: 'run-started',
+          runId: 'imprun_auto',
+          runCreatorUserId: 'usr_launcher',
+        },
+      })
+    )
+  })
+  it('passes Run creator and root execution context to transitionForDelivery when Run enters implementing', async () => {
+    const tx = { transactionClient: {} }
+    repository.retrieveRun.mockResolvedValue(
+      runRow({
+        id: 'imprun_impl',
+        status: 'ready',
+        createdByUserId: 'usr_launcher',
+      })
+    )
+    repository.listExecutionsByRun.mockResolvedValue([
+      {
+        id: 'agex_root',
+        runId: 'imprun_impl',
+        parentExecutionId: null,
+        status: 'running',
+        role: 'orchestrator',
+      },
+    ])
+    repository.updateRun.mockImplementation(
+      async (_tenantId, _runId, _from, _data, beforeCommit) => {
+        const ok = await beforeCommit?.(tx)
+        return ok ? runRow({ id: 'imprun_impl', status: 'implementing' }) : null
+      }
+    )
+    const result = await service.updateRun('org_1', 'imprun_impl', {
+      status: 'implementing',
+    })
+    expect(result.error).toBeNull()
+    expect(issuesMod.transitionForDelivery).toHaveBeenCalledWith(
+      'org_1',
+      issue.id,
+      'started',
+      tx,
+      null,
+      { type: 'agent', id: 'agex_root' },
+      {
+        reason: 'run-started',
+        runId: 'imprun_impl',
+        sessionId: 'agex_root',
+        runCreatorUserId: 'usr_launcher',
+      }
     )
   })
   it('preserves explicit Docs enforcement opt-ins in the run snapshot', async () => {
