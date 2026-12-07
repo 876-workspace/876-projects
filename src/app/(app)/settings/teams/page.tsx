@@ -5,6 +5,7 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { canAccess } from '@/lib/auth/access-context'
 import { projects } from '@/lib/clients/projects'
+import { resolveListView } from '@/lib/personalization/list-view'
 import { resolveTeamActorMembershipId } from '@/lib/teams/actor'
 import { Callout } from '@/design-system/data/callout'
 import {
@@ -14,28 +15,60 @@ import {
   CardTitle,
 } from '@/design-system/data/card'
 import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { ViewHeading } from '@/design-system/data/view-heading'
 import { Badge } from '@/design-system/primitives/badge'
 import { TeamCreateForm } from './_components/team-create-form.js'
 
 export const metadata = { title: 'Teams' }
 
-export default async function TeamsSettingsPage() {
+const TEAM_STATUS_VIEWS = [
+  { value: 'active', label: 'Active teams' },
+  { value: 'retired', label: 'Retired teams' },
+  { value: 'all', label: 'All teams' },
+]
+
+type Props = {
+  searchParams?: Promise<{ status?: string | string[] }>
+}
+
+export default async function TeamsSettingsPage({ searchParams }: Props = {}) {
   const access = await requireAppPermission('projects.view')
   const { orgId, userId } = await requireProjectsContext()
-  const membershipId = await resolveTeamActorMembershipId(orgId, userId)
+  const params = (await searchParams) ?? {}
+  const rawStatus = Array.isArray(params.status)
+    ? params.status[0]?.trim()
+    : params.status?.trim()
+  const [membershipId, selected] = await Promise.all([
+    resolveTeamActorMembershipId(orgId, userId),
+    resolveListView('teams.status', rawStatus, TEAM_STATUS_VIEWS, 'active'),
+  ])
   const result = membershipId
     ? await projects.teams.list(
         orgId,
-        { includeRetired: true },
+        selected.value === 'active' ? {} : { includeRetired: true },
         { actorMembershipId: membershipId }
       )
     : null
-  const teams = result?.data?.data ?? []
+  const allTeams = result?.data?.data ?? []
+  const teams =
+    selected.value === 'all'
+      ? allTeams
+      : allTeams.filter((team) => team.status === selected.value)
 
   return (
     <div className="flex min-w-0 flex-col">
       <ResourceToolbar
-        title="Teams"
+        titleView={
+          <ViewHeading
+            titleDropdown
+            label="Teams"
+            basePath="/settings/teams"
+            resource="teams.status"
+            initialPreference={selected.preference}
+            value={selected.value}
+            views={TEAM_STATUS_VIEWS}
+          />
+        }
         description="Create and manage the groups that own work across your organization."
       />
       <div className="flex min-w-0 flex-col gap-4">

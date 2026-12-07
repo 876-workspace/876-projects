@@ -7,6 +7,7 @@ import {
   parseCycleFilters,
 } from '@/features/projects/cycle-filters'
 import { requireAppAccess } from '@/lib/auth/require-projects-context'
+import { resolveListView } from '@/lib/personalization/list-view'
 import {
   DataTableSkeleton,
   type DataTableSkeletonColumn,
@@ -30,26 +31,30 @@ type Props = { searchParams: Promise<CycleSearchParams> }
 
 export default async function CyclesPage({ searchParams }: Props) {
   await requireAppAccess({ module: 'cycles', permission: 'projects.view' })
-  const filters = parseCycleFilters(await searchParams)
+  const params = await searchParams
+  const rawStatus = Array.isArray(params.status)
+    ? params.status[0]?.trim()
+    : params.status?.trim()
+  const selected = await resolveListView(
+    'cycles.status',
+    rawStatus,
+    CYCLE_STATUS_OPTIONS,
+    'active'
+  )
+  const filters = parseCycleFilters({ ...params, status: selected.value })
 
   return (
     <Page>
       <ResourceToolbar
         titleView={
           <ViewHeading
+            titleDropdown
             label="Cycles"
-            paramKey="status"
             basePath="/cycles"
-            defaultValue="active"
-            value={filters.values.status}
-            views={CYCLE_STATUS_OPTIONS.map((option) => ({
-              value: option.value,
-              label: option.label,
-              href:
-                option.value === 'active'
-                  ? '/cycles'
-                  : `/cycles?status=${option.value}`,
-            }))}
+            resource="cycles.status"
+            initialPreference={selected.preference}
+            value={selected.value}
+            views={CYCLE_STATUS_OPTIONS}
           />
         }
         description="Time-boxed iterations and their progress."

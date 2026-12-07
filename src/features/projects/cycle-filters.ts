@@ -29,8 +29,8 @@ export function parseCycleFilters(params: CycleSearchParams) {
 }
 
 export const CYCLE_STATUS_OPTIONS = [
-  { value: 'all', label: 'All' },
-  { value: 'active', label: 'Active' },
-  { value: 'upcoming', label: 'Upcoming' },
-  { value: 'completed', label: 'Completed' },
+  { value: 'active', label: 'Active cycles' },
+  { value: 'upcoming', label: 'Upcoming cycles' },
+  { value: 'completed', label: 'Completed cycles' },
+  { value: 'all', label: 'All cycles' },
 ]

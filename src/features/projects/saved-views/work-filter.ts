@@ -21,11 +21,12 @@ export const PROJECT_ISSUE_SYSTEM_VIEWS = [
 export function buildProjectIssuesHref(
   projectId: string,
   viewId: string,
-  options?: { teamId?: string; priority?: string }
+  options?: { status?: string; teamId?: string; priority?: string }
 ): string {
   const basePath = `/projects/${encodeURIComponent(projectId)}/issues`
   const params = new URLSearchParams()
   if (viewId && viewId !== 'all') params.set('view', viewId)
+  if (options?.status) params.set('status', options.status)
   if (options?.teamId) params.set('team', options.teamId)
   if (options?.priority) params.set('priority', options.priority)
   const qs = params.toString()
@@ -35,7 +36,7 @@ export function buildProjectIssuesHref(
 export function buildProjectIssueViewSections(
   projectId: string,
   savedViews: readonly SavedView[],
-  options?: { teamId?: string; priority?: string }
+  options?: { status?: string; teamId?: string; priority?: string }
 ): ViewHeadingSection[] {
   return [
     {
