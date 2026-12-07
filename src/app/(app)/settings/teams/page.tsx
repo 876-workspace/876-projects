@@ -28,13 +28,13 @@ const TEAM_STATUS_VIEWS = [
 ]
 
 type Props = {
-  searchParams?: Promise<{ status?: string | string[] }>
+  searchParams: Promise<{ status?: string | string[] }>
 }
 
-export default async function TeamsSettingsPage({ searchParams }: Props = {}) {
+export default async function TeamsSettingsPage({ searchParams }: Props) {
   const access = await requireAppPermission('projects.view')
   const { orgId, userId } = await requireProjectsContext()
-  const params = (await searchParams) ?? {}
+  const params = await searchParams
   const rawStatus = Array.isArray(params.status)
     ? params.status[0]?.trim()
     : params.status?.trim()
