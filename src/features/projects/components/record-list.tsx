@@ -1,4 +1,9 @@
+'use client'
+
+import { useMemo } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 
 import { formatDay } from '@/features/finance/format-money'
 import type {
@@ -7,14 +12,9 @@ import type {
 } from '@/features/custom-modules/types'
 
 import {
-  Table,
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/design-system/data/table'
+  DataTable,
+  type DataTableColumnMeta,
+} from '@/design-system/data/data-table'
 import { Empty, EmptyHeader, EmptyTitle } from '@/design-system/data/empty'
 import { Badge } from '@/design-system/primitives/badge'
 
@@ -60,68 +60,97 @@ export function ProjectsRecordList({
   columns?: readonly ProjectsRecordListColumn[]
   hrefBase: string
 }) {
-  const visibleColumns = columns.slice(0, 4)
+  const router = useRouter()
+
+  const tableColumns = useMemo<ColumnDef<CustomModuleRecord, unknown>[]>(() => {
+    const visibleColumns = columns.slice(0, 4)
+    return [
+      {
+        id: 'title',
+        accessorKey: 'title',
+        enableSorting: false,
+        meta: { mobile: 'primary' } satisfies DataTableColumnMeta,
+        header: 'Title',
+        cell: ({ row }) => {
+          const record = row.original
+          return (
+            <Link
+              className="text-fg focus-visible:outline-info text-small rounded-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+              href={recordHref(hrefBase, record.id)}
+              onClick={(event) => event.stopPropagation()}
+            >
+              {record.title}
+            </Link>
+          )
+        },
+      },
+      {
+        id: 'status',
+        accessorFn: (record) => {
+          const match = statuses?.find(
+            (status) => status.key === record.statusKey
+          )
+          return match?.label ?? record.statusKey
+        },
+        enableSorting: false,
+        meta: { mobile: 'trailing' } satisfies DataTableColumnMeta,
+        header: 'Status',
+        cell: ({ row }) => {
+          const record = row.original
+          const match = statuses?.find(
+            (status) => status.key === record.statusKey
+          )
+          return (
+            <Badge variant="dot" tone={statusTone(match?.category)}>
+              {match?.label ?? record.statusKey}
+            </Badge>
+          )
+        },
+      },
+      ...visibleColumns.map(
+        (column, index): ColumnDef<CustomModuleRecord, unknown> => ({
+          id: `field:${column.fieldKey}`,
+          accessorFn: (record) => {
+            const formatted = formatRecordValue(record.values[column.fieldKey])
+            return formatted === EMPTY_CELL ? '' : formatted
+          },
+          enableSorting: false,
+          meta: {
+            mobile: index === 0 ? 'meta' : 'hidden',
+            cellClassName: 'text-fg text-small',
+          } satisfies DataTableColumnMeta,
+          header: column.label,
+          cell: ({ row }) =>
+            formatRecordValue(row.original.values[column.fieldKey]),
+        })
+      ),
+      {
+        id: 'updated',
+        accessorFn: (record) => formatDay(record.updatedAt),
+        enableSorting: false,
+        meta: {
+          mobile: 'meta',
+          cellClassName: 'text-fg-muted text-caption whitespace-nowrap',
+        } satisfies DataTableColumnMeta,
+        header: 'Updated',
+      },
+    ]
+  }, [columns, hrefBase, statuses])
 
   return (
-    <Table>
-      <TableCaption className="sr-only">Module records</TableCaption>
-      <TableHeader>
-        <TableRow>
-          <TableHead>Title</TableHead>
-          <TableHead>Status</TableHead>
-          {visibleColumns.map((column) => (
-            <TableHead key={column.fieldKey}>{column.label}</TableHead>
-          ))}
-          <TableHead>Updated</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {records.length === 0 ? (
-          <TableRow>
-            <TableCell colSpan={3 + visibleColumns.length} className="py-8">
-              <Empty>
-                <EmptyHeader>
-                  <EmptyTitle>{EMPTY_TITLE}</EmptyTitle>
-                </EmptyHeader>
-              </Empty>
-            </TableCell>
-          </TableRow>
-        ) : (
-          records.map((record) => {
-            const match = statuses?.find(
-              (status) => status.key === record.statusKey
-            )
-            return (
-              <TableRow key={record.id}>
-                <TableCell>
-                  <Link
-                    className="text-fg focus-visible:outline-info text-small rounded-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
-                    href={recordHref(hrefBase, record.id)}
-                  >
-                    {record.title}
-                  </Link>
-                </TableCell>
-                <TableCell>
-                  <Badge variant="dot" tone={statusTone(match?.category)}>
-                    {match?.label ?? record.statusKey}
-                  </Badge>
-                </TableCell>
-                {visibleColumns.map((column) => (
-                  <TableCell
-                    key={column.fieldKey}
-                    className="text-fg text-small"
-                  >
-                    {formatRecordValue(record.values[column.fieldKey])}
-                  </TableCell>
-                ))}
-                <TableCell className="text-fg-muted text-caption whitespace-nowrap">
-                  {formatDay(record.updatedAt)}
-                </TableCell>
-              </TableRow>
-            )
-          })
-        )}
-      </TableBody>
-    </Table>
+    <DataTable
+      columns={tableColumns}
+      data={records as CustomModuleRecord[]}
+      caption="Module records"
+      getRowId={(record) => record.id}
+      onRowClick={(record) => router.push(recordHref(hrefBase, record.id))}
+      emptyState={
+        <Empty>
+          <EmptyHeader>
+            <EmptyTitle>{EMPTY_TITLE}</EmptyTitle>
+          </EmptyHeader>
+        </Empty>
+      }
+    />
   )
 }

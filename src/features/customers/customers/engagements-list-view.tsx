@@ -5,23 +5,18 @@ import type {
   CustomerSummaryDto,
   EngagementDto,
 } from '@876/projects/customers'
-import {
-  customerDetailHref,
-  engagementDetailHref,
-  engagementsListHref,
-} from '../data/hrefs.js'
+import { engagementsListHref } from '../data/hrefs.js'
 import {
   ENGAGEMENT_STATUSES,
   ENGAGEMENT_TYPES,
   formatEngagementStatus,
   formatEngagementType,
-  formatUnixDay,
 } from './constants.js'
+import { EngagementsListTable } from './engagements-list-table.js'
 import {
   CreateEngagementForm,
   CustomerSelectField,
   CustomersSubnav,
-  EngagementStatusBadge,
   type FormAction,
   INPUT_CLASS,
   PRIMARY_BUTTON_CLASS,
@@ -143,62 +138,7 @@ export function EngagementsListView({
           No engagements found.
         </p>
       ) : (
-        <div className="overflow-x-auto rounded border">
-          <table
-            className="w-full text-left text-sm"
-            data-testid="engagements-table"
-          >
-            <thead>
-              <tr className="text-muted-foreground border-b text-xs">
-                <th className="px-3 py-2 font-medium">Engagement</th>
-                <th className="px-3 py-2 font-medium">Customer</th>
-                <th className="px-3 py-2 font-medium">Type</th>
-                <th className="px-3 py-2 font-medium">Status</th>
-                <th className="px-3 py-2 font-medium">Target end</th>
-                <th className="px-3 py-2 font-medium">Warranty</th>
-                <th className="px-3 py-2 text-right font-medium">Projects</th>
-              </tr>
-            </thead>
-            <tbody>
-              {engagements.map((engagement) => (
-                <tr key={engagement.id} className="border-b last:border-b-0">
-                  <td className="px-3 py-2">
-                    <a
-                      href={engagementDetailHref(engagement.id)}
-                      className="text-primary font-medium hover:underline"
-                    >
-                      {engagement.key} — {engagement.name}
-                    </a>
-                  </td>
-                  <td className="px-3 py-2">
-                    <a
-                      href={customerDetailHref(engagement.billingCustomerId)}
-                      className="text-primary hover:underline"
-                    >
-                      {engagement.customer?.name ??
-                        engagement.billingCustomerId}
-                    </a>
-                  </td>
-                  <td className="text-muted-foreground px-3 py-2 text-xs">
-                    {formatEngagementType(engagement.type)}
-                  </td>
-                  <td className="px-3 py-2">
-                    <EngagementStatusBadge status={engagement.status} />
-                  </td>
-                  <td className="text-muted-foreground px-3 py-2 text-xs">
-                    {formatUnixDay(engagement.targetEndAt)}
-                  </td>
-                  <td className="text-muted-foreground px-3 py-2 text-xs">
-                    {formatUnixDay(engagement.warrantyEndsAt)}
-                  </td>
-                  <td className="px-3 py-2 text-right">
-                    {engagement.projects.length}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <EngagementsListTable engagements={engagements} />
       )}
 
       <CreateEngagementForm

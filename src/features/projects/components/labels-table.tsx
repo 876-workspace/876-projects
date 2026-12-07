@@ -1,6 +1,8 @@
-import { Fragment } from 'react'
+'use client'
 
+import { useMemo } from 'react'
 import type { Label } from '@876/projects/contracts'
+import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 
 import {
   Card,
@@ -10,18 +12,19 @@ import {
   CardHeader,
 } from '@/design-system/data/card'
 import {
-  Table,
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/design-system/data/table'
+  DataTable,
+  type DataTableColumnMeta,
+} from '@/design-system/data/data-table'
 import { Empty, EmptyHeader, EmptyTitle } from '@/design-system/data/empty'
 
 import { groupLabels } from '../label-groups.js'
 import { LabelGroupSelect } from './label-group-select.js'
+
+type LabelRow = {
+  label: Label
+  indent: boolean
+  childCount: number
+}
 
 /** Projects-owned label list: groups with their child labels. */
 export function ProjectsLabelsTable({
@@ -31,55 +34,100 @@ export function ProjectsLabelsTable({
   labels: readonly Label[]
   canEdit?: boolean
 }) {
-  const { ungrouped, groups } = groupLabels(labels)
-  const groupLabelRows = groups.map(({ group }) => group)
-  const columns = [
-    { key: 'label', header: 'Label' },
-    { key: 'color', header: 'Color' },
-    { key: 'description', header: 'Description' },
-    ...(canEdit ? [{ key: 'group', header: 'Group' }] : []),
-  ]
-  const row = (label: Label, indent: boolean) => (
-    <TableRow key={label.id}>
-      <TableCell>
-        <span
-          className={`text-fg text-small inline-flex items-center gap-1.5 font-medium whitespace-nowrap ${
-            indent ? 'pl-4' : ''
-          }`}
-        >
-          <span
-            className="size-2 shrink-0 rounded-full"
-            style={{ backgroundColor: label.color }}
-            aria-hidden="true"
-          />
-          {label.name}
-          {label.isGroup ? (
-            <span className="text-fg-muted text-caption font-normal">
-              (group,{' '}
-              {groups.find((g) => g.group.id === label.id)?.children.length ??
-                0}{' '}
-              labels)
+  const { rows, groupLabelRows } = useMemo(() => {
+    const { ungrouped, groups } = groupLabels(labels)
+    const flattened: LabelRow[] = [
+      ...ungrouped.map((label) => ({ label, indent: false, childCount: 0 })),
+      ...groups.flatMap(({ group, children }) => [
+        { label: group, indent: false, childCount: children.length },
+        ...children.map((child) => ({
+          label: child,
+          indent: true,
+          childCount: 0,
+        })),
+      ]),
+    ]
+    return {
+      rows: flattened,
+      groupLabelRows: groups.map(({ group }) => group),
+    }
+  }, [labels])
+
+  const columns = useMemo<ColumnDef<LabelRow, unknown>[]>(() => {
+    const cols: ColumnDef<LabelRow, unknown>[] = [
+      {
+        id: 'label',
+        accessorFn: (row) => row.label.name,
+        enableSorting: false,
+        meta: { mobile: 'primary' } satisfies DataTableColumnMeta,
+        header: 'Label',
+        cell: ({ row }) => {
+          const { label, indent, childCount } = row.original
+          return (
+            <span
+              className={`text-fg text-small inline-flex items-center gap-1.5 font-medium whitespace-nowrap ${
+                indent ? 'pl-4' : ''
+              }`}
+            >
+              <span
+                className="size-2 shrink-0 rounded-full"
+                style={{ backgroundColor: label.color }}
+                aria-hidden="true"
+              />
+              {label.name}
+              {label.isGroup ? (
+                <span className="text-fg-muted text-caption font-normal">
+                  (group, {childCount} labels)
+                </span>
+              ) : null}
             </span>
-          ) : null}
-        </span>
-      </TableCell>
-      <TableCell className="text-fg-muted text-caption font-mono">
-        {label.color}
-      </TableCell>
-      <TableCell className="text-fg-muted text-caption">
-        {label.description || '—'}
-      </TableCell>
-      {canEdit ? (
-        <TableCell>
-          {label.isGroup ? (
+          )
+        },
+      },
+      {
+        id: 'color',
+        accessorFn: (row) => row.label.color,
+        enableSorting: false,
+        meta: {
+          mobile: 'meta',
+          cellClassName: 'text-fg-muted text-caption font-mono',
+        } satisfies DataTableColumnMeta,
+        header: 'Color',
+      },
+      {
+        id: 'description',
+        accessorFn: (row) => row.label.description ?? '',
+        enableSorting: false,
+        meta: {
+          mobile: 'meta',
+          cellClassName: 'text-fg-muted text-caption',
+        } satisfies DataTableColumnMeta,
+        header: 'Description',
+        cell: ({ row }) => row.original.label.description || '—',
+      },
+    ]
+
+    if (canEdit) {
+      cols.push({
+        id: 'group',
+        enableSorting: false,
+        meta: { mobile: 'hidden' } satisfies DataTableColumnMeta,
+        header: 'Group',
+        cell: ({ row }) =>
+          row.original.label.isGroup ? (
             '—'
           ) : (
-            <LabelGroupSelect label={label} groups={groupLabelRows} />
-          )}
-        </TableCell>
-      ) : null}
-    </TableRow>
-  )
+            <LabelGroupSelect
+              label={row.original.label}
+              groups={groupLabelRows}
+            />
+          ),
+      })
+    }
+
+    return cols
+  }, [canEdit, groupLabelRows])
+
   return (
     <Card aria-label="Labels">
       <CardHeader>
@@ -89,39 +137,19 @@ export function ProjectsLabelsTable({
         </CardDescription>
       </CardHeader>
       <CardContent className="px-0">
-        <Table>
-          <TableCaption className="sr-only">Labels</TableCaption>
-          <TableHeader>
-            <TableRow>
-              {columns.map((column) => (
-                <TableHead key={column.key}>{column.header}</TableHead>
-              ))}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {labels.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={columns.length} className="py-8">
-                  <Empty>
-                    <EmptyHeader>
-                      <EmptyTitle>No labels yet</EmptyTitle>
-                    </EmptyHeader>
-                  </Empty>
-                </TableCell>
-              </TableRow>
-            ) : (
-              <>
-                {ungrouped.map((label) => row(label, false))}
-                {groups.map(({ group, children }) => (
-                  <Fragment key={group.id}>
-                    {row(group, false)}
-                    {children.map((child) => row(child, true))}
-                  </Fragment>
-                ))}
-              </>
-            )}
-          </TableBody>
-        </Table>
+        <DataTable
+          columns={columns}
+          data={rows}
+          caption="Labels"
+          getRowId={(row) => row.label.id}
+          emptyState={
+            <Empty>
+              <EmptyHeader>
+                <EmptyTitle>No labels yet</EmptyTitle>
+              </EmptyHeader>
+            </Empty>
+          }
+        />
       </CardContent>
       <CardFooter className="text-fg-muted text-caption">
         {`${labels.length} labels`}

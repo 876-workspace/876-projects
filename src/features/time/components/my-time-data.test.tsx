@@ -1,5 +1,5 @@
 import type { TimeEntry, Timesheet } from '@876/projects/shared/time/index'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
@@ -184,7 +184,9 @@ describe('MyTimeData', () => {
       })
     )
 
-    expect(screen.getByText('Website rebuild')).toBeInTheDocument()
+    expect(
+      within(screen.getByRole('table')).getByText('Website rebuild')
+    ).toBeInTheDocument()
   })
 
   it('leaves out entries the period does not cover', async () => {
@@ -212,7 +214,9 @@ describe('MyTimeData', () => {
       })
     )
 
-    expect(screen.getByText('Website rebuild')).toBeInTheDocument()
+    expect(
+      within(screen.getByRole('table')).getByText('Website rebuild')
+    ).toBeInTheDocument()
   })
 
   it('lists submitted sheets awaiting decision without a create button when covered', async () => {

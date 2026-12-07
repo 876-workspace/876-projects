@@ -1,5 +1,5 @@
 import type { TimeEntry } from '@876/projects/shared/time/index'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -88,40 +88,59 @@ describe('TimeEntriesPanel', () => {
     ).toBeInTheDocument()
   })
 
-  it('lists rows with their project and worker context visible', () => {
-    render(<TimeEntriesPanel rows={[row()]} {...PANEL} />)
+  it('lists rows with their project and worker context visible in desktop and phone views', () => {
+    const { container } = render(<TimeEntriesPanel rows={[row()]} {...PANEL} />)
 
-    expect(screen.getByText('Website rebuild')).toBeInTheDocument()
+    const table = screen.getByRole('table')
+    expect(
+      within(table).getByRole('link', { name: 'Website rebuild' })
+    ).toHaveAttribute('href', '/time?from=1&to=2/tte_1')
+
+    const phoneRow = container.querySelector(
+      '[data-slot="data-table-rows"] li.ds-mrow'
+    )!
+    expect(
+      within(phoneRow.querySelector('.ds-mrow-lead') as HTMLElement).getByRole(
+        'link',
+        { name: 'Website rebuild' }
+      )
+    ).toHaveAttribute('href', '/time?from=1&to=2/tte_1')
+    expect(phoneRow.querySelector('.ds-mrow-trailing')).toHaveTextContent(
+      'draft'
+    )
+    expect(phoneRow.querySelector('.ds-mrow-meta')).toHaveTextContent(
+      '2024-01-15'
+    )
   })
 
   it('hides row actions entirely when the viewer cannot edit', () => {
     render(<TimeEntriesPanel rows={[row()]} {...PANEL} canEdit={false} />)
 
-    expect(
-      screen.queryByRole('button', { name: /Actions for/ })
-    ).toBeNull()
+    expect(screen.queryByRole('button', { name: /Actions for/ })).toBeNull()
   })
 
   it('keeps Edit and Delete out of the ··· menu for locked rows', async () => {
     const user = userEvent.setup()
     render(<TimeEntriesPanel rows={[row({ locked: true })]} {...PANEL} />)
 
+    const table = screen.getByRole('table')
     await user.click(
-      screen.getByRole('button', { name: 'Actions for Website rebuild' })
+      within(table).getByRole('button', { name: 'Actions for Website rebuild' })
     )
     await screen.findByRole('menu')
 
     expect(screen.queryByRole('menuitem', { name: 'Edit' })).toBeNull()
     expect(screen.queryByRole('menuitem', { name: 'Delete' })).toBeNull()
-    expect(screen.getByText('Locked')).toBeInTheDocument()
+    expect(within(table).getByText('Locked')).toBeInTheDocument()
   })
 
   it('routes edits through the entry query param', async () => {
     const user = userEvent.setup()
     render(<TimeEntriesPanel rows={[row()]} {...PANEL} />)
 
+    const table = screen.getByRole('table')
     await user.click(
-      screen.getByRole('button', { name: 'Actions for Website rebuild' })
+      within(table).getByRole('button', { name: 'Actions for Website rebuild' })
     )
     await user.click(await screen.findByRole('menuitem', { name: 'Edit' }))
 
@@ -134,8 +153,9 @@ describe('TimeEntriesPanel', () => {
     const user = userEvent.setup()
     render(<TimeEntriesPanel rows={[row()]} {...PANEL} />)
 
+    const table = screen.getByRole('table')
     await user.click(
-      screen.getByRole('button', { name: 'Actions for Website rebuild' })
+      within(table).getByRole('button', { name: 'Actions for Website rebuild' })
     )
     await user.click(await screen.findByRole('menuitem', { name: 'Delete' }))
     await user.click(screen.getByRole('button', { name: 'Delete' }))
@@ -153,8 +173,9 @@ describe('TimeEntriesPanel', () => {
 
     render(<TimeEntriesPanel rows={[row()]} {...PANEL} />)
 
+    const table = screen.getByRole('table')
     await user.click(
-      screen.getByRole('button', { name: 'Actions for Website rebuild' })
+      within(table).getByRole('button', { name: 'Actions for Website rebuild' })
     )
     await user.click(await screen.findByRole('menuitem', { name: 'Delete' }))
     await user.click(screen.getByRole('button', { name: 'Delete' }))

@@ -1,20 +1,18 @@
 'use client'
 
-import { useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import type { ColumnVisibilityState } from '@tanstack/react-table'
+import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { formatMinutesToHMM } from '@/features/time/ui/duration'
 
 import { Badge } from '@/design-system/primitives/badge'
 import type { StatusTone } from '@/features/projects/status-tones'
 import {
-  Table,
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/design-system/data/table'
+  DataTable,
+  type DataTableColumnMeta,
+} from '@/design-system/data/data-table'
 import { Empty, EmptyHeader, EmptyTitle } from '@/design-system/data/empty'
 import {
   DensityControl,
@@ -84,12 +82,9 @@ export function ProjectsTimeEntryTable({
   onClone,
   onDelete,
 }: ProjectsTimeEntryTableProps) {
+  const router = useRouter()
   const [hidden, setHidden] = useState<ReadonlySet<ColumnKey>>(new Set())
   const [density, setDensity] = useListDensity('time-entries')
-  const visible = useMemo(
-    () => ALL_COLUMNS.filter((column) => !hidden.has(column.key)),
-    [hidden]
-  )
 
   function toggleColumn(key: ColumnKey, next: boolean) {
     setHidden((prev) => {
@@ -100,107 +95,174 @@ export function ProjectsTimeEntryTable({
     })
   }
 
-  function rowMenu(entry: ProjectsTimeRow) {
-    const canEdit = actions.edit !== false && !entry.locked
-    const canRemove = actions.remove !== false && !entry.locked
-    const canClone = actions.clone !== false
-    if (
-      (!canEdit || !onEdit) &&
-      (!canClone || !onClone) &&
-      (!canRemove || !onDelete)
-    )
-      return null
-    return (
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          render={
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label={`Actions for ${entry.contextLabel}`}
-            >
-              <span aria-hidden="true">···</span>
-            </Button>
-          }
-        />
-        <DropdownMenuContent align="end">
-          {canEdit && onEdit ? (
-            <DropdownMenuItem onClick={() => onEdit(entry.id)}>
-              Edit
-            </DropdownMenuItem>
-          ) : null}
-          {canClone && onClone ? (
-            <DropdownMenuItem onClick={() => onClone(entry.id)}>
-              Clone
-            </DropdownMenuItem>
-          ) : null}
-          {canRemove && onDelete ? (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                onClick={() => onDelete(entry.id)}
-                className="text-bad focus:text-bad"
-              >
-                Delete
-              </DropdownMenuItem>
-            </>
-          ) : null}
-        </DropdownMenuContent>
-      </DropdownMenu>
-    )
-  }
+  const columnVisibility = useMemo<ColumnVisibilityState>(() => {
+    const state: ColumnVisibilityState = {}
+    for (const key of hidden) state[key] = false
+    return state
+  }, [hidden])
 
-  function cells(entry: ProjectsTimeRow) {
-    const time =
-      entry.startedAt !== null && entry.endedAt !== null
-        ? `${formatClock(entry.startedAt)}–${formatClock(entry.endedAt)}`
-        : entry.startedAt !== null
-          ? 'Running'
-          : '—'
-    const duration =
-      entry.durationMinutes !== null
-        ? formatMinutesToHMM(entry.durationMinutes)
-        : '—'
-    const byKey: Record<ColumnKey, ReactNode> = {
-      date: entry.workDate,
-      context: (
-        <Link
-          href={`${detailBaseHref}/${entry.id}`}
-          className="focus-visible:outline-info text-fg rounded-sm font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
-        >
-          {entry.contextLabel}
-        </Link>
-      ),
-      time,
-      duration: <span className="tabular-nums">{duration}</span>,
-      worker: entry.workerLabel,
-      status: (
-        <span className="flex items-center gap-2">
-          {entry.approvalStatus === 'approved' ? (
-            <span className="text-fg-muted text-small capitalize">
-              {entry.approvalStatus}
+  const rowMenu = useCallback(
+    (entry: ProjectsTimeRow) => {
+      const canEdit = actions.edit !== false && !entry.locked
+      const canRemove = actions.remove !== false && !entry.locked
+      const canClone = actions.clone !== false
+      if (
+        (!canEdit || !onEdit) &&
+        (!canClone || !onClone) &&
+        (!canRemove || !onDelete)
+      )
+        return null
+      return (
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={`Actions for ${entry.contextLabel}`}
+                onClick={(event) => event.stopPropagation()}
+              >
+                <span aria-hidden="true">···</span>
+              </Button>
+            }
+          />
+          <DropdownMenuContent align="end">
+            {canEdit && onEdit ? (
+              <DropdownMenuItem onClick={() => onEdit(entry.id)}>
+                Edit
+              </DropdownMenuItem>
+            ) : null}
+            {canClone && onClone ? (
+              <DropdownMenuItem onClick={() => onClone(entry.id)}>
+                Clone
+              </DropdownMenuItem>
+            ) : null}
+            {canRemove && onDelete ? (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onClick={() => onDelete(entry.id)}
+                  className="text-bad focus:text-bad"
+                >
+                  Delete
+                </DropdownMenuItem>
+              </>
+            ) : null}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )
+    },
+    [actions.clone, actions.edit, actions.remove, onClone, onDelete, onEdit]
+  )
+
+  const columns = useMemo<ColumnDef<ProjectsTimeRow, unknown>[]>(
+    () => [
+      {
+        id: 'date',
+        accessorKey: 'workDate',
+        enableSorting: false,
+        meta: { mobile: 'meta' } satisfies DataTableColumnMeta,
+        header: 'Date',
+      },
+      {
+        id: 'context',
+        accessorKey: 'contextLabel',
+        enableSorting: false,
+        meta: { mobile: 'primary' } satisfies DataTableColumnMeta,
+        header: 'Context',
+        cell: ({ row }) => {
+          const entry = row.original
+          return (
+            <Link
+              href={`${detailBaseHref}/${entry.id}`}
+              onClick={(event) => event.stopPropagation()}
+              className="focus-visible:outline-info text-fg rounded-sm font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+            >
+              {entry.contextLabel}
+            </Link>
+          )
+        },
+      },
+      {
+        id: 'time',
+        enableSorting: false,
+        meta: { mobile: 'hidden' } satisfies DataTableColumnMeta,
+        header: 'Time',
+        cell: ({ row }) => {
+          const entry = row.original
+          if (entry.startedAt !== null && entry.endedAt !== null) {
+            return `${formatClock(entry.startedAt)}–${formatClock(entry.endedAt)}`
+          }
+          return entry.startedAt !== null ? 'Running' : '—'
+        },
+      },
+      {
+        id: 'duration',
+        accessorFn: (entry) =>
+          entry.durationMinutes !== null
+            ? formatMinutesToHMM(entry.durationMinutes)
+            : '',
+        enableSorting: false,
+        meta: { mobile: 'meta' } satisfies DataTableColumnMeta,
+        header: 'Duration',
+        cell: ({ row }) => {
+          const entry = row.original
+          const duration =
+            entry.durationMinutes !== null
+              ? formatMinutesToHMM(entry.durationMinutes)
+              : '—'
+          return <span className="tabular-nums">{duration}</span>
+        },
+      },
+      {
+        id: 'worker',
+        accessorKey: 'workerLabel',
+        enableSorting: false,
+        meta: { mobile: 'hidden' } satisfies DataTableColumnMeta,
+        header: 'Worker',
+      },
+      {
+        id: 'status',
+        accessorKey: 'approvalStatus',
+        enableSorting: false,
+        meta: { mobile: 'trailing' } satisfies DataTableColumnMeta,
+        header: 'Status',
+        cell: ({ row }) => {
+          const entry = row.original
+          return (
+            <span className="flex items-center gap-2">
+              {entry.approvalStatus === 'approved' ? (
+                <span className="text-fg-muted text-small capitalize">
+                  {entry.approvalStatus}
+                </span>
+              ) : (
+                <Badge tone={statusTone(entry.approvalStatus)}>
+                  <span className="capitalize">{entry.approvalStatus}</span>
+                </Badge>
+              )}
+              {entry.locked ? (
+                <span className="text-fg-muted text-caption">Locked</span>
+              ) : null}
             </span>
-          ) : (
-            <Badge tone={statusTone(entry.approvalStatus)}>
-              <span className="capitalize">{entry.approvalStatus}</span>
-            </Badge>
-          )}
-          {entry.locked ? (
-            <span className="text-fg-muted text-caption">Locked</span>
-          ) : null}
-        </span>
-      ),
-    }
-    return (
-      <>
-        {visible.map((column) => (
-          <TableCell key={column.key}>{byKey[column.key]}</TableCell>
-        ))}
-        <TableCell className="w-12 text-right">{rowMenu(entry)}</TableCell>
-      </>
-    )
-  }
+          )
+        },
+      },
+      {
+        id: 'actions',
+        enableSorting: false,
+        enableHiding: false,
+        meta: {
+          mobile: 'trailing',
+          headerClassName: 'w-12',
+          cellClassName: 'w-12 text-right',
+        } satisfies DataTableColumnMeta,
+        header: () => <span className="sr-only">Actions</span>,
+        cell: ({ row }) => rowMenu(row.original),
+      },
+    ],
+    [detailBaseHref, rowMenu]
+  )
 
   return (
     <div className="flex flex-col gap-2">
@@ -228,34 +290,22 @@ export function ProjectsTimeEntryTable({
         </DropdownMenu>
       </div>
 
-      <Table density={density}>
-        <TableCaption className="sr-only">Time entries</TableCaption>
-        <TableHeader>
-          <TableRow>
-            {visible.map((column) => (
-              <TableHead key={column.key}>{column.label}</TableHead>
-            ))}
-            <TableHead aria-label="Actions" />
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {entries.length === 0 ? (
-            <TableRow>
-              <TableCell colSpan={visible.length + 1} className="py-8">
-                <Empty>
-                  <EmptyHeader>
-                    <EmptyTitle>No time entries</EmptyTitle>
-                  </EmptyHeader>
-                </Empty>
-              </TableCell>
-            </TableRow>
-          ) : (
-            entries.map((entry) => (
-              <TableRow key={entry.id}>{cells(entry)}</TableRow>
-            ))
-          )}
-        </TableBody>
-      </Table>
+      <DataTable
+        columns={columns}
+        data={entries as ProjectsTimeRow[]}
+        density={density}
+        caption="Time entries"
+        columnVisibility={columnVisibility}
+        getRowId={(entry) => entry.id}
+        onRowClick={(entry) => router.push(`${detailBaseHref}/${entry.id}`)}
+        emptyState={
+          <Empty>
+            <EmptyHeader>
+              <EmptyTitle>No time entries</EmptyTitle>
+            </EmptyHeader>
+          </Empty>
+        }
+      />
     </div>
   )
 }

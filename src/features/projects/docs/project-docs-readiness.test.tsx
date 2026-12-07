@@ -70,7 +70,8 @@ describe('ProjectDocsReadiness coverage tabs', () => {
     const fixture = data(false)
     fixture.rows[0].needsRewriting = true
     render(<ProjectDocsReadiness projectId="prj_1" data={fixture} />)
-    const cell = screen.getByText('Needs rewriting').closest('td')!
+    const table = screen.getByRole('table')
+    const cell = within(table).getByText('Needs rewriting').closest('td')!
     expect(within(cell).getByText('Up to date')).toBeInTheDocument()
   })
 
@@ -95,24 +96,42 @@ describe('ProjectDocsReadiness coverage tabs', () => {
   })
 
   it('links awaiting-approval rows to the Maintain page view', () => {
-    render(
+    const { container } = render(
       <ProjectDocsReadiness
         projectId="prj_1"
         data={data(true, 'awaiting-approval', 'billing/new page')}
       />
     )
-    expect(screen.getByRole('link', { name: 'Billing API' })).toHaveAttribute(
+    const table = screen.getByRole('table')
+    expect(
+      within(table).getByRole('link', { name: 'Billing API' })
+    ).toHaveAttribute(
       'href',
       '/projects/prj_1/docs/maintain/pages/billing/new%20page'
+    )
+    const phoneRow = container.querySelector(
+      '[data-slot="data-table-rows"] li.ds-mrow'
+    )!
+    expect(
+      within(phoneRow.querySelector('.ds-mrow-lead') as HTMLElement).getByRole(
+        'link',
+        { name: 'Billing API' }
+      )
+    ).toHaveAttribute(
+      'href',
+      '/projects/prj_1/docs/maintain/pages/billing/new%20page'
+    )
+    expect(phoneRow.querySelector('.ds-mrow-trailing')).toHaveTextContent(
+      'Awaiting approval'
     )
   })
 
   it('links other rows to the reader page', () => {
     render(<ProjectDocsReadiness projectId="prj_1" data={data(true)} />)
-    expect(screen.getByRole('link', { name: 'Billing API' })).toHaveAttribute(
-      'href',
-      '/projects/prj_1/docs/billing/api'
-    )
+    const table = screen.getByRole('table')
+    expect(
+      within(table).getByRole('link', { name: 'Billing API' })
+    ).toHaveAttribute('href', '/projects/prj_1/docs/billing/api')
   })
 
   it('shows plain columns, the product and doc set, and no internal keys', () => {
@@ -125,14 +144,25 @@ describe('ProjectDocsReadiness coverage tabs', () => {
         }}
       />
     )
+    const table = screen.getByRole('table')
     expect(
-      screen.getAllByRole('columnheader').map((header) => header.textContent)
+      within(table)
+        .getAllByRole('columnheader')
+        .map((header) => header.textContent)
     ).toEqual(['Page', 'Product', 'Doc set', 'State', 'Changed by', 'Updated'])
-    expect(screen.getByText('Projects API')).toBeInTheDocument()
-    expect(screen.getByText('API reference')).toBeInTheDocument()
+    expect(within(table).getByText('Projects API')).toBeInTheDocument()
+    expect(within(table).getByText('API reference')).toBeInTheDocument()
     expect(screen.queryByText('Kind')).toBeNull()
     expect(container.textContent).not.toMatch(/unit-|billing\/api|draft/)
     expect(container.querySelector('caption')).toBeNull()
+
+    const phoneRow = container.querySelector(
+      '[data-slot="data-table-rows"] li.ds-mrow'
+    )!
+    const meta = [
+      ...phoneRow.querySelectorAll('.ds-mrow-meta > span:not([hidden])'),
+    ].map((node) => node.textContent)
+    expect(meta).toEqual(['Projects API', 'API reference'])
   })
 
   it("shows the Project's name as the product of a Project page", () => {
@@ -143,14 +173,20 @@ describe('ProjectDocsReadiness coverage tabs', () => {
         placements={{ 'billing/api': { product: 'PROJ', set: 'Guides' } }}
       />
     )
-    const row = screen.getByRole('link', { name: 'Billing API' }).closest('tr')!
+    const table = screen.getByRole('table')
+    const row = within(table)
+      .getByRole('link', { name: 'Billing API' })
+      .closest('tr')!
     expect(row).toHaveTextContent('PROJ')
     expect(row).toHaveTextContent('Guides')
   })
 
   it('shows dashes when a page has no placement', () => {
     render(<ProjectDocsReadiness projectId="prj_1" data={data(false)} />)
-    const row = screen.getByRole('link', { name: 'Billing API' }).closest('tr')!
+    const table = screen.getByRole('table')
+    const row = within(table)
+      .getByRole('link', { name: 'Billing API' })
+      .closest('tr')!
     expect(within(row).getAllByText('—').length).toBeGreaterThanOrEqual(2)
   })
 
@@ -185,8 +221,17 @@ describe('ProjectDocsReadiness coverage tabs', () => {
 
   it('says so when a tab is empty', async () => {
     const user = userEvent.setup()
-    render(<ProjectDocsReadiness projectId="prj_1" data={data(false)} />)
+    const { container } = render(
+      <ProjectDocsReadiness projectId="prj_1" data={data(false)} />
+    )
     await user.click(screen.getByRole('button', { name: /Not written/ }))
-    expect(screen.getByText('Nothing is in this state.')).toBeInTheDocument()
+    expect(
+      within(screen.getByRole('table')).getByText('Nothing is in this state.')
+    ).toBeInTheDocument()
+    expect(
+      within(
+        container.querySelector('[data-slot="data-table-rows"]') as HTMLElement
+      ).getByText('Nothing is in this state.')
+    ).toBeInTheDocument()
   })
 })

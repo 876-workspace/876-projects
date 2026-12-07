@@ -1,5 +1,8 @@
+/** @vitest-environment jsdom */
+import '@testing-library/jest-dom/vitest'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   context: vi.fn(),
@@ -23,6 +26,8 @@ vi.mock('@/lib/clients/projects', () => ({
 }))
 
 import { CycleListData } from './cycle-list-data.js'
+
+afterEach(cleanup)
 
 const CYCLE = {
   id: 'cyc_1',
@@ -50,7 +55,7 @@ describe('CycleListData', () => {
   it('uses the defined DataTable phone-row classes', async () => {
     const markup = renderToStaticMarkup(await CycleListData({}))
 
-    expect(markup).toContain('class="ds-mrow"')
+    expect(markup).toContain('ds-mrow')
     expect(markup).toContain('class="ds-mrow-lead"')
     expect(markup).toContain('ds-mrow-meta')
     expect(markup).toContain('class="ds-mrow-trailing"')
@@ -68,5 +73,46 @@ describe('CycleListData', () => {
     ]) {
       expect(markup).not.toContain(undefinedClass)
     }
+  })
+
+  it('renders desktop columns and phone roles with links', async () => {
+    const { container } = render(await CycleListData({}))
+
+    const table = screen.getByRole('table')
+    expect(
+      within(table).getByRole('link', { name: 'Sprint 14' })
+    ).toHaveAttribute('href', '/cycles/cyc_1')
+    expect(within(table).getByText('8/10')).toBeInTheDocument()
+
+    const phoneRow = container.querySelector(
+      '[data-slot="data-table-rows"] li.ds-mrow'
+    )!
+    expect(
+      within(phoneRow.querySelector('.ds-mrow-lead') as HTMLElement).getByRole(
+        'link',
+        { name: 'Sprint 14' }
+      )
+    ).toHaveAttribute('href', '/cycles/cyc_1')
+    expect(phoneRow.querySelector('.ds-mrow-trailing')).toHaveTextContent(
+      'Completed'
+    )
+    const metaValues = [
+      ...phoneRow.querySelectorAll('.ds-mrow-meta > span:not([hidden])'),
+    ].map((node) => node.textContent)
+    expect(metaValues.length).toBeGreaterThan(0)
+  })
+
+  it('renders the empty state in both desktop and phone views', async () => {
+    mocks.listCycles.mockResolvedValue({ data: { data: [] }, error: null })
+    const { container } = render(await CycleListData({}))
+
+    expect(
+      within(screen.getByRole('table')).getByText('No cycles found.')
+    ).toBeInTheDocument()
+    expect(
+      within(
+        container.querySelector('[data-slot="data-table-rows"]') as HTMLElement
+      ).getByText('No cycles found.')
+    ).toBeInTheDocument()
   })
 })

@@ -24,10 +24,10 @@ afterEach(cleanup)
 
 const NOW = 1_700_000_000 + 3 * 86_400
 
-describe('InitiativeList mobile cards', () => {
-  it('shows health, status, progress, owner, target, active Projects and update age as text', () => {
+describe('InitiativeList DataTable desktop and phone rows', () => {
+  it('renders desktop columns and phone roles with link, meta and trailing badge', () => {
     const item = makeInitiative({ health: 'at-risk', status: 'active' })
-    render(
+    const { container } = render(
       <InitiativeList
         groups={[{ key: 'all', label: 'Initiatives', items: [item] }]}
         rollups={
@@ -52,21 +52,38 @@ describe('InitiativeList mobile cards', () => {
         now={NOW}
       />
     )
-    const card = screen.getByTestId('initiative-card')
-    expect(card).toHaveAttribute('href', '/initiatives/ini_1')
-    expect(within(card).getByText('At risk')).toBeInTheDocument()
-    expect(within(card).getByText('Active')).toBeInTheDocument()
-    expect(within(card).getByText('42%')).toBeInTheDocument()
-    expect(within(card).getByText('Ada Lovelace')).toBeInTheDocument()
-    expect(within(card).getByText(/Target Q2 2026/)).toBeInTheDocument()
-    expect(within(card).getByText('2 active Projects')).toBeInTheDocument()
-    expect(within(card).getByText('Updated 3d ago')).toBeInTheDocument()
-    expect(card.className).toContain('min-h-11')
+
+    const table = screen.getByRole('table')
+    expect(
+      within(table).getByRole('link', { name: item.name })
+    ).toHaveAttribute('href', '/initiatives/ini_1')
+    expect(within(table).getByText('At risk')).toBeInTheDocument()
+    expect(within(table).getByText('Active')).toBeInTheDocument()
+    expect(within(table).getByText('42%')).toBeInTheDocument()
+    expect(within(table).getByText('Ada Lovelace')).toBeInTheDocument()
+    expect(within(table).getByText('Q2 2026')).toBeInTheDocument()
+
+    const phoneRow = container.querySelector(
+      '[data-slot="data-table-rows"] li.ds-mrow'
+    )!
+    expect(
+      within(phoneRow.querySelector('.ds-mrow-lead') as HTMLElement).getByRole(
+        'link',
+        { name: item.name }
+      )
+    ).toHaveAttribute('href', '/initiatives/ini_1')
+    expect(phoneRow.querySelector('.ds-mrow-trailing')).toHaveTextContent(
+      'At risk'
+    )
+    const meta = [
+      ...phoneRow.querySelectorAll('.ds-mrow-meta > span:not([hidden])'),
+    ].map((node) => node.textContent)
+    expect(meta).toEqual(['Active', '42%'])
   })
 
-  it('shows No progress data on a card rather than 0%', () => {
+  it('shows No progress data rather than 0%', () => {
     const item = makeInitiative()
-    render(
+    const { container } = render(
       <InitiativeList
         groups={[{ key: 'all', label: 'Initiatives', items: [item] }]}
         rollups={new Map([[item.id, makeRollup({ percentage: null })]])}
@@ -76,10 +93,16 @@ describe('InitiativeList mobile cards', () => {
         now={NOW}
       />
     )
-    const card = screen.getByTestId('initiative-card')
-    expect(within(card).getByText('No progress data')).toBeInTheDocument()
-    expect(within(card).getByText('No updates')).toBeInTheDocument()
-    expect(within(card).queryByText('0%')).toBeNull()
+    const table = screen.getByRole('table')
+    expect(within(table).getByText('No progress data')).toBeInTheDocument()
+    expect(within(table).queryByText('0%')).toBeNull()
+
+    const phoneRow = container.querySelector(
+      '[data-slot="data-table-rows"] li.ds-mrow'
+    )!
+    expect(phoneRow.querySelector('.ds-mrow-meta')).toHaveTextContent(
+      'No progress data'
+    )
   })
 
   it('renders an empty state with the create action', () => {
