@@ -7,6 +7,7 @@ import {
   type ExecutionBoard,
   type ExecutionBoardOrchestrator,
   type FleetStatus,
+  type Machine,
 } from '@876/projects'
 import {
   createDaemonClient,
@@ -47,11 +48,28 @@ async function readServerFleet(homeDir: string): Promise<FleetStatus | null> {
   return result?.data ?? null
 }
 
+/** One line of installed coding tools for a machine, or null when none are reported. */
+export function formatMachineToolsLine(machine: Machine): string | null {
+  const tools = machine.facts?.installedTools
+  if (!tools || tools.length === 0) return null
+  const formatted = tools
+    .map((tool) =>
+      tool.version ? `${tool.binary} ${tool.version}` : tool.binary
+    )
+    .join(', ')
+  return `  ${machine.label} tools: ${formatted}`
+}
+
 /** Every machine and account the server shows the caller: machines, then each account's quota. */
 export function formatServerFleet(fleet: FleetStatus): string {
-  return [machinesSummary(fleet), quotaCheckIn(fleet.accounts ?? []).text].join(
-    '\n'
-  )
+  const toolLines = fleet.machines
+    .map(formatMachineToolsLine)
+    .filter((line): line is string => line !== null)
+  return [
+    machinesSummary(fleet),
+    ...toolLines,
+    quotaCheckIn(fleet.accounts ?? []).text,
+  ].join('\n')
 }
 
 async function askTerminal(question: string) {
@@ -227,7 +245,7 @@ function option(flags: string[], name: string) {
 
 export async function commandFleet(
   homeDir: string,
-  out: { log(message: string): void },
+  out: { log(message: string): void; error?(message: string): void },
   args: string[],
   dependencies: FleetDependencies = {}
 ): Promise<number> {
@@ -248,12 +266,15 @@ export async function commandFleet(
   const [action, ...rest] = args
 
   // Ask the local daemon to check its processes first, so a dead worker is not
-  // shown as running. A daemon that is down or slow only costs a note.
-  const refreshFromDaemon = async () => {
+  // shown as running. A daemon that is down or slow only costs a note (sent to
+  // stderr in --json mode so stdout remains pure JSON).
+  const refreshFromDaemon = async (json = false) => {
     try {
       await client().call('sweep', {}, 2000)
     } catch {
-      out.log('Local daemon not running; board may be stale.')
+      const note = 'Local daemon not running; board may be stale.'
+      if (json) out.error?.(note)
+      else out.log(note)
     }
   }
 
@@ -263,7 +284,7 @@ export async function commandFleet(
       return 1
     }
     if (!rest.includes('--local')) {
-      await refreshFromDaemon()
+      await refreshFromDaemon(rest.includes('--json'))
       const fleet = await (dependencies.readFleet ?? readServerFleet)(homeDir)
       if (fleet) {
         out.log(
@@ -376,7 +397,7 @@ export async function commandFleet(
   }
 
   if (action === 'board') {
-    await refreshFromDaemon()
+    await refreshFromDaemon(rest.includes('--json'))
     const api = await resolveApi(homeDir)
     const board = (await api?.executionBoard?.()) ?? null
     if (!board) {

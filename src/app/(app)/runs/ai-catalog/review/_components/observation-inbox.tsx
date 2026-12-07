@@ -212,8 +212,15 @@ export function ObservationInboxRow({
               const suggestionLogoKey =
                 resolveModelLogoKey({
                   model: suggestion.model.key,
+                  iconKey: suggestion.model.iconKey?.trim().startsWith('models/')
+                    ? suggestion.model.iconKey
+                    : null,
+                }) ??
+                resolveModelLogoKey({
+                  model: suggestion.model.name,
+                  developerLogoKey: suggestion.model.developerLogoKey,
                   iconKey: suggestion.model.iconKey,
-                }) ?? resolveModelLogoKey({ model: suggestion.model.name })
+                })
               return (
                 <button
                   key={suggestion.model.key}

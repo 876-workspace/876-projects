@@ -94,7 +94,7 @@ describe('ModelName', () => {
     }
   })
 
-  it('renders no icon element and no initials when a model has no own logo in linked and unknown branches', () => {
+  it('falls back to the family developer logo, developerLogoKey, and iconKey, and renders no icon when nothing resolves', () => {
     const { container, rerender } = render(
       <ModelName
         modelKey="gpt-6.2-sol"
@@ -102,17 +102,43 @@ describe('ModelName', () => {
         iconKey="providers/openai"
       />
     )
-    expect(container.querySelector('img')).toBeNull()
-    expect(container.querySelector('[aria-hidden="true"]')).toBeNull()
+    expect(container.querySelector('img')).toHaveAttribute(
+      'src',
+      '/providers/openai.svg'
+    )
     expect(
       screen.getByRole('link', { name: /^GPT 6\.2 Sol$/ })
     ).toBeInTheDocument()
 
     rerender(
       <ModelName
+        modelKey="custom-model"
+        name="Custom Model"
+        developerLogoKey="organizations/openai"
+      />
+    )
+    expect(container.querySelector('img')).toHaveAttribute(
+      'src',
+      '/organizations/openai.svg'
+    )
+
+    rerender(
+      <ModelName
         modelKey={null}
         rawModelIdentifier="custom/experimental-v1"
         iconKey="providers/google"
+      />
+    )
+    expect(container.querySelector('img')).toHaveAttribute(
+      'src',
+      '/providers/google.svg'
+    )
+    expect(screen.getByText('custom/experimental-v1')).toBeInTheDocument()
+
+    rerender(
+      <ModelName
+        modelKey={null}
+        rawModelIdentifier="custom/experimental-v1"
       />
     )
     expect(container.querySelector('img')).toBeNull()

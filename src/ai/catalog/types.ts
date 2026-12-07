@@ -5,6 +5,7 @@ export type ModelHoverSummary = {
     providerKey: string
     developerOrgKey: string | null
     developerName: string | null
+    developerLogoKey?: string | null
     iconKey: string | null
     lifecycle: string | null
     openWeights: boolean | null

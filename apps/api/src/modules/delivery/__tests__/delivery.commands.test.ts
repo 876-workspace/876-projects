@@ -26,6 +26,7 @@ const {
     listPendingMachineCommands: vi.fn(),
     acknowledgeDaemonCommand: vi.fn(),
     recordDaemonCommandResult: vi.fn(),
+    cancelExecutionWithCommands: vi.fn(),
   },
   machineRepo: {
     listMachines: vi.fn(),
@@ -607,5 +608,91 @@ describe('delivery daemon command channel HTTP contract', () => {
       })
     expect(missingExec.status).toBe(404)
     expect(missingExec.body.error.code).toBe('projects/not-found')
+  })
+
+  it('cancels a pending remote execution and its pending command, and signals running remote workers (PROJ-706)', async () => {
+    const now = BigInt(nowSec())
+    commandsRepo.cancelExecutionWithCommands.mockResolvedValueOnce({
+      status: 'ok',
+      executionId: 'agex_pending_1',
+      cancelledCommands: 1,
+      cancelCommand: null,
+      ownerMachineId: 'mach_1',
+      action: 'cancelled_pending',
+    })
+
+    const pendingRes = await request(app())
+      .post('/v1/organizations/org_1/delivery/executions/agex_pending_1/cancel')
+      .set(asPlatform())
+      .send({ reason: 'stopped by operator' })
+    expect(pendingRes.status).toBe(200)
+    expect(pendingRes.body.data).toMatchObject({
+      executionId: 'agex_pending_1',
+      status: 'canceled',
+      alreadyEnded: false,
+      cancelledCommands: 1,
+      cancelCommand: null,
+      ownerMachineId: 'mach_1',
+      action: 'cancelled_pending',
+    })
+
+    commandsRepo.cancelExecutionWithCommands.mockResolvedValueOnce({
+      status: 'ok',
+      executionId: 'agex_running_1',
+      cancelledCommands: 0,
+      cancelCommand: {
+        id: 'dcmd_cancel_1',
+        tenantId: 'ten_1',
+        machineId: 'mach_1',
+        machineLabel: 'hz-build',
+        kind: 'cancel',
+        status: 'pending',
+        executionId: 'agex_running_1',
+        runId: 'imprun_1',
+        requestedByExecutionId: null,
+        payload: { executionId: 'agex_running_1', reason: 'stop now' },
+        result: null,
+        createdAt: now,
+        acknowledgedAt: null,
+        startedAt: null,
+        finishedAt: null,
+        expiresAt: now + 300n,
+        updatedAt: now,
+      },
+      ownerMachineId: 'mach_1',
+      action: 'cancelled_and_signaled',
+    })
+
+    const runningRes = await request(app())
+      .post('/v1/organizations/org_1/delivery/executions/agex_running_1/cancel')
+      .set(asPlatform())
+      .send({ reason: 'stop now' })
+    expect(runningRes.status).toBe(200)
+    expect(runningRes.body.data).toMatchObject({
+      executionId: 'agex_running_1',
+      status: 'canceled',
+      alreadyEnded: false,
+      cancelledCommands: 0,
+      ownerMachineId: 'mach_1',
+      action: 'cancelled_and_signaled',
+      cancelCommand: {
+        id: 'dcmd_cancel_1',
+        kind: 'cancel',
+        machineId: 'mach_1',
+        machineLabel: 'hz-build',
+        executionId: 'agex_running_1',
+        payload: { executionId: 'agex_running_1', reason: 'stop now' },
+      },
+    })
+
+    commandsRepo.cancelExecutionWithCommands.mockResolvedValueOnce({
+      status: 'not-found',
+    })
+    const missingRes = await request(app())
+      .post('/v1/organizations/org_1/delivery/executions/agex_none/cancel')
+      .set(asPlatform())
+      .send({})
+    expect(missingRes.status).toBe(404)
+    expect(missingRes.body.error.code).toBe('projects/not-found')
   })
 })

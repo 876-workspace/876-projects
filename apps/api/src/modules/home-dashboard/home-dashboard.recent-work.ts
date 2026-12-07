@@ -31,10 +31,18 @@ export type FinishedWork = {
   finishedAt: DbTime | null
   updatedAt: DbTime
   brief: { title: string } | null
-  assignedIssue: { identifier: string; assigneeUserId?: string | null } | null
+  assignedIssue: {
+    identifier: string
+    summary?: string | null
+    assigneeUserId?: string | null
+  } | null
   run: {
     createdByUserId?: string | null
-    issue: { identifier: string; assigneeUserId?: string | null }
+    issue: {
+      identifier: string
+      summary?: string | null
+      assigneeUserId?: string | null
+    }
     project: { key: string }
   }
   reports: Array<{
@@ -256,18 +264,20 @@ export function buildRecentWork(
           }
         : null
 
+    const issue = work.assignedIssue ?? work.run.issue
+    const issueSummary = issue.summary?.trim() || null
+
     return {
       executionId: work.id,
       reportId: report?.id ?? null,
-      issueIdentifier:
-        work.assignedIssue?.identifier ?? work.run.issue.identifier,
+      issueIdentifier: issue.identifier,
+      issueSummary,
       projectKey: work.run.project.key,
       title,
       harness: resolveHarness(work.harnessKey, context.catalog?.harnesses),
       model: resolveModel(work, context.catalog?.models),
       person,
       ownReport: own !== undefined,
-      summary: own?.summary ?? '',
       changedPaths: work.changedPaths.slice(0, CHANGED_PATHS_SHOWN),
       changedPathCount: work.changedPaths.length,
       finishedAt: fromDbUnixSeconds(work.finishedAt ?? work.updatedAt),

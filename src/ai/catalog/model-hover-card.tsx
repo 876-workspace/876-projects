@@ -111,8 +111,16 @@ function ModelSummaryBody({
 
   if (loading && !summary) {
     const loadingIconKey =
-      resolveModelLogoKey({ model: modelKey, iconKey: fallbackIconKey }) ??
-      resolveModelLogoKey({ model: fallbackName })
+      resolveModelLogoKey({
+        model: modelKey,
+        iconKey: fallbackIconKey?.trim().startsWith('models/')
+          ? fallbackIconKey
+          : null,
+      }) ??
+      resolveModelLogoKey({
+        model: fallbackName,
+        iconKey: fallbackIconKey,
+      })
     return (
       <div className="flex flex-col gap-3" data-testid="model-hover-loading">
         <div className="flex items-center gap-2">
@@ -167,14 +175,16 @@ function ModelSummaryBody({
 
   const data = summary
   const name = data?.model.name ?? fallbackName ?? modelKey
+  const dataIconKey = data?.model.iconKey
   const iconKey =
     resolveModelLogoKey({
       model: data?.model.key ?? modelKey,
-      iconKey: data?.model.iconKey,
+      iconKey: dataIconKey?.trim().startsWith('models/') ? dataIconKey : null,
     }) ??
     resolveModelLogoKey({
       model: data?.model.name ?? fallbackName,
-      iconKey: fallbackIconKey,
+      developerLogoKey: data?.model.developerLogoKey,
+      iconKey: dataIconKey ?? fallbackIconKey,
     })
   const developerLabel =
     data?.model.developerName ?? data?.model.developerOrgKey ?? null

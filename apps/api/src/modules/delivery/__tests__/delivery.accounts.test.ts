@@ -5,6 +5,7 @@ import {
   computeAccountRef,
   computeInstallAccountRef,
 } from '@876/projects/agent-daemon'
+import { SEED_PLANS } from '@876/projects/ai-catalog/seed'
 import { errorHandler, notFoundHandler } from '../../../http/error-handler.js'
 import { setServiceAuthenticatorForTests } from '../../../http/scoped-auth.js'
 import {
@@ -116,6 +117,16 @@ const store = vi.hoisted(() => ({
       updatedAt: bigint
     }
   >(),
+  aiPlans: [] as Array<{
+    id: string
+    tenantId: string | null
+    providerKey: string
+    key: string
+    name: string
+    prices: unknown
+    buckets: unknown
+    aliasKeys: string[]
+  }>,
 }))
 
 const snapKey = (k: {
@@ -286,7 +297,11 @@ vi.mock('../../../db/index.js', () => ({
     },
     agentLimitReading: {
       findFirst: vi.fn(async () => null),
+      findMany: vi.fn(async () => []),
       createMany: vi.fn(async ({ data }) => ({ count: data.length })),
+    },
+    accountCollectionLease: {
+      findMany: vi.fn(async () => []),
     },
     agentRouteHealth: {
       findUnique: vi.fn(async ({ where }) =>
@@ -345,6 +360,43 @@ vi.mock('../../../db/index.js', () => ({
     },
     executionNotice: {
       create: vi.fn(async () => null),
+    },
+    aiPlan: {
+      findFirst: vi.fn(async ({ where }) => {
+        return (
+          store.aiPlans.find((row) => {
+            if ('tenantId' in where && row.tenantId !== where.tenantId)
+              return false
+            if (where.providerKey && row.providerKey !== where.providerKey)
+              return false
+            if (where.key && row.key !== where.key) return false
+            const aliasFilter = where.aliases?.some?.aliasKey
+            if (typeof aliasFilter === 'string') {
+              if (!row.aliasKeys.includes(aliasFilter)) return false
+            } else if (aliasFilter?.in) {
+              if (
+                !aliasFilter.in.some((candidate: string) =>
+                  row.aliasKeys.includes(candidate)
+                )
+              ) {
+                return false
+              }
+            }
+            return true
+          }) ?? null
+        )
+      }),
+      findMany: vi.fn(async ({ where }) => {
+        const ids: string[] = where?.id?.in ?? []
+        const allowedTenants: Array<string | null> | undefined =
+          where?.OR?.map((clause: { tenantId: string | null }) => clause.tenantId)
+        return store.aiPlans.filter((row) => {
+          if (!ids.includes(row.id)) return false
+          if (allowedTenants && !allowedTenants.includes(row.tenantId))
+            return false
+          return true
+        })
+      }),
     },
   },
 }))
@@ -423,6 +475,18 @@ describe('Accounts, AccountInstances, and cross-machine convergence', () => {
   beforeEach(() => {
     store.salt = null
     store.machines.clear()
+    store.aiPlans = SEED_PLANS.map((plan, index) => ({
+      id: `aipl_seed_${index}_${plan.key}`,
+      tenantId: null,
+      providerKey: plan.providerKey,
+      key: plan.key,
+      name: plan.name,
+      prices: plan.prices,
+      buckets: plan.buckets,
+      aliasKeys: plan.aliases.map((alias) =>
+        alias.trim().replace(/\s+/g, ' ').toLowerCase()
+      ),
+    }))
     store.accounts.clear()
     store.instances.clear()
     store.snapshots.clear()
@@ -470,7 +534,7 @@ describe('Accounts, AccountInstances, and cross-machine convergence', () => {
     expect(a2.error).toBeNull()
     expect(a2.data!.id).toBe(a1.data!.id)
     expect(a2.data!.planLabel).toBe('Pro')
-    expect(a2.data!.visibility).toBe('private')
+    expect(a2.data!.visibility).toBe('organization')
 
     const inst1 = await upsertAccountInstance('org_1', {
       accountRef: sharedRef,
@@ -877,6 +941,90 @@ describe('Accounts, AccountInstances, and cross-machine convergence', () => {
       await updateAccount('org_1', 'ref_treated', { zeroRetention: true })
       const upserted = await upsertAccount('org_1', account)
       expect(upserted.data?.zeroRetention).toBe(true)
+    })
+  })
+
+  describe('catalogue plan resolution on upsert', () => {
+    it('sets planId to the seeded Claude Pro plan when upserting anthropic with planLabel "pro" and exposes plan in fleetStatus', async () => {
+      const claudePro = store.aiPlans.find(
+        (plan) => plan.providerKey === 'anthropic' && plan.key === 'claude-pro'
+      )!
+      const result = await upsertAccount('org_1', {
+        accountRef: 'ref_claude_pro',
+        providerKey: 'anthropic',
+        label: 'claude',
+        kind: 'subscription',
+        planLabel: 'pro',
+      })
+      expect(result.error).toBeNull()
+      expect(result.data?.planLabel).toBe('pro')
+      expect(result.data?.planId).toBe(claudePro.id)
+
+      const fleet = await fleetStatus('org_1', undefined, 5000)
+      expect(fleet.error).toBeNull()
+      const fleetAccount = fleet.data?.accounts.find(
+        (account) => account.accountRef === 'ref_claude_pro'
+      )
+      expect(fleetAccount?.plan).toEqual({
+        id: claudePro.id,
+        key: 'claude-pro',
+        name: 'Claude Pro',
+        prices: claudePro.prices.map(
+          ({ amount, currency, period }: { amount: string; currency: string; period: string }) => ({
+            amount,
+            currency,
+            period,
+          })
+        ),
+        buckets: claudePro.buckets.map(
+          ({
+            key,
+            windowMinutes,
+            notes,
+          }: {
+            key: string
+            windowMinutes: number | null
+            notes: string | null
+          }) => ({
+            key,
+            windowMinutes,
+            notes,
+          })
+        ),
+      })
+    })
+
+    it('skips resolution when an explicit owner-set planId is provided', async () => {
+      const result = await upsertAccount('org_1', {
+        accountRef: 'ref_owner_override',
+        providerKey: 'anthropic',
+        label: 'claude-owner',
+        kind: 'subscription',
+        planId: 'aipl_owner_override',
+        planLabel: 'pro',
+      })
+      expect(result.error).toBeNull()
+      expect(result.data?.planId).toBe('aipl_owner_override')
+      expect(result.data?.planLabel).toBe('pro')
+    })
+
+    it('keeps planLabel "free" with null planId for google accounts', async () => {
+      const result = await upsertAccount('org_1', {
+        accountRef: 'ref_google_free',
+        providerKey: 'google',
+        label: 'agy-free',
+        kind: 'subscription',
+        planLabel: 'free',
+      })
+      expect(result.error).toBeNull()
+      expect(result.data?.planLabel).toBe('free')
+      expect(result.data?.planId).toBeNull()
+
+      const fleet = await fleetStatus('org_1', undefined, 5000)
+      const fleetAccount = fleet.data?.accounts.find(
+        (account) => account.accountRef === 'ref_google_free'
+      )
+      expect(fleetAccount?.plan).toBeNull()
     })
   })
 })

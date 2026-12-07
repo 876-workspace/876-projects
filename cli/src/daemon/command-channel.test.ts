@@ -259,4 +259,207 @@ describe('daemon command-channel', () => {
       channel.stop()
     }
   })
+
+  it('skips and acknowledges delegate_start and resume commands whose execution is already ended or cancelled (PROJ-706)', async () => {
+    const delegateCmd = {
+      object: 'daemon-command' as const,
+      id: 'dcmd_del_ended',
+      kind: 'delegate_start' as const,
+      machineId: 'machine-uuid',
+      machineLabel: 'foxy-boxy',
+      status: 'pending' as const,
+      executionId: 'agex_ended_1',
+      runId: 'imprun_1',
+      requestedByExecutionId: 'agex_parent',
+      payload: {
+        executionId: 'agex_ended_1',
+        cwd: '/root/projects/remote',
+      },
+      result: null,
+      createdAt: 100,
+      acknowledgedAt: null,
+      startedAt: null,
+      finishedAt: null,
+      expiresAt: 400,
+    }
+    const resumeCmd = {
+      id: 'dcmd_resume_cancelled',
+      kind: 'resume' as const,
+      executionId: 'agex_cancelled_1',
+    }
+    const ackCommand = vi.fn().mockResolvedValue(true)
+    const reportCommandResult = vi.fn().mockResolvedValue(true)
+    const startDelegation = vi.fn()
+    const launchResume = vi.fn()
+    const sessionLookup = vi.fn(async (executionId: string) => ({
+      status: 'found' as const,
+      session:
+        executionId === 'agex_ended_1'
+          ? {
+              id: executionId,
+              state: 'ended',
+              endedAt: '2026-12-07T12:00:00.000Z',
+              outcome: 'cancelled',
+            }
+          : {
+              id: executionId,
+              state: 'active',
+              endedAt: null,
+              outcome: null,
+              processStatus: 'cancelled',
+            },
+    }))
+    const log = vi.fn()
+    const channel = startCommandChannel({
+      machineId: 'machine-uuid',
+      api: () =>
+        ({
+          commands: vi.fn().mockResolvedValue([delegateCmd, resumeCmd]),
+          ackCommand,
+          reportCommandResult,
+          sessionLookup,
+          capabilities: async () => ({ remoteContinue: true }),
+        }) as unknown as DaemonApi,
+      launchResume,
+      startDelegation,
+      log,
+    })
+    try {
+      await channel.tick()
+      expect(sessionLookup).toHaveBeenCalledWith('agex_ended_1')
+      expect(sessionLookup).toHaveBeenCalledWith('agex_cancelled_1')
+      expect(startDelegation).not.toHaveBeenCalled()
+      expect(launchResume).not.toHaveBeenCalled()
+      expect(ackCommand).toHaveBeenCalledWith('dcmd_del_ended')
+      expect(ackCommand).toHaveBeenCalledWith('dcmd_resume_cancelled')
+      expect(reportCommandResult).toHaveBeenCalledWith('dcmd_del_ended', {
+        machineId: 'machine-uuid',
+        status: 'cancelled',
+        error: 'Execution is already ended or cancelled.',
+      })
+    } finally {
+      channel.stop()
+    }
+  })
+
+  it('drops commands for ended executions on daemon start without touching live ones (PROJ-706)', async () => {
+    const endedCmd = {
+      object: 'daemon-command' as const,
+      id: 'dcmd_drop_1',
+      kind: 'delegate_start' as const,
+      machineId: 'machine-uuid',
+      machineLabel: 'foxy-boxy',
+      status: 'pending' as const,
+      executionId: 'agex_old',
+      runId: 'imprun_1',
+      requestedByExecutionId: null,
+      payload: { executionId: 'agex_old', cwd: '/repo' },
+      result: null,
+      createdAt: 100,
+      acknowledgedAt: null,
+      startedAt: null,
+      finishedAt: null,
+      expiresAt: 400,
+    }
+    const liveCmd = {
+      ...endedCmd,
+      id: 'dcmd_keep_1',
+      executionId: 'agex_live',
+      payload: { executionId: 'agex_live', cwd: '/repo' },
+    }
+    const ackCommand = vi.fn().mockResolvedValue(true)
+    const reportCommandResult = vi.fn().mockResolvedValue(true)
+    const startDelegation = vi.fn()
+    const channel = startCommandChannel({
+      machineId: 'machine-uuid',
+      api: () =>
+        ({
+          commands: vi.fn().mockResolvedValue([endedCmd, liveCmd]),
+          ackCommand,
+          reportCommandResult,
+          session: vi.fn(async (id: string) =>
+            id === 'agex_old'
+              ? {
+                  id,
+                  state: 'ended',
+                  endedAt: '2026-12-07T12:00:00.000Z',
+                  outcome: 'cancelled',
+                }
+              : { id, state: 'active', endedAt: null, outcome: null }
+          ),
+        }) as unknown as DaemonApi,
+      launchResume: vi.fn(),
+      startDelegation,
+      log: vi.fn(),
+    })
+    try {
+      const dropped = await channel.dropEndedCommands()
+      expect(dropped).toBe(1)
+      expect(startDelegation).not.toHaveBeenCalled()
+      expect(ackCommand).toHaveBeenCalledExactlyOnceWith('dcmd_drop_1')
+      expect(reportCommandResult).toHaveBeenCalledWith('dcmd_drop_1', {
+        machineId: 'machine-uuid',
+        status: 'cancelled',
+        error: 'Execution is already ended or cancelled.',
+      })
+    } finally {
+      channel.stop()
+    }
+  })
+
+  it('executes cancel commands even when the server already marked the execution cancelled (PROJ-706)', async () => {
+    const cancelCmd = {
+      object: 'daemon-command' as const,
+      id: 'dcmd_cancel_1',
+      kind: 'cancel' as const,
+      machineId: 'machine-uuid',
+      machineLabel: 'foxy-boxy',
+      status: 'pending' as const,
+      executionId: 'agex_running_1',
+      runId: 'imprun_1',
+      requestedByExecutionId: 'agex_parent',
+      payload: { executionId: 'agex_running_1', reason: 'remote stop' },
+      result: null,
+      createdAt: 100,
+      acknowledgedAt: null,
+      startedAt: null,
+      finishedAt: null,
+      expiresAt: 400,
+    }
+    const ackCommand = vi.fn().mockResolvedValue(true)
+    const reportCommandResult = vi.fn().mockResolvedValue(true)
+    const cancelExecution = vi.fn().mockResolvedValue(true)
+    const channel = startCommandChannel({
+      machineId: 'machine-uuid',
+      api: () =>
+        ({
+          commands: vi.fn().mockResolvedValue([cancelCmd]),
+          ackCommand,
+          reportCommandResult,
+          session: vi.fn(async () => ({
+            id: 'agex_running_1',
+            state: 'ended',
+            endedAt: '2026-12-07T12:00:00.000Z',
+            outcome: 'cancelled',
+          })),
+        }) as unknown as DaemonApi,
+      launchResume: vi.fn(),
+      cancelExecution,
+      log: vi.fn(),
+    })
+    try {
+      await channel.tick()
+      expect(ackCommand).toHaveBeenCalledWith('dcmd_cancel_1')
+      expect(cancelExecution).toHaveBeenCalledWith(cancelCmd)
+      expect(reportCommandResult).toHaveBeenCalledWith('dcmd_cancel_1', {
+        machineId: 'machine-uuid',
+        status: 'succeeded',
+        exitCode: 0,
+        busy: false,
+        delegation: { cancelled: true, executionId: 'agex_running_1' },
+      })
+    } finally {
+      channel.stop()
+    }
+  })
 })

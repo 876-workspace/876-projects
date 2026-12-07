@@ -57,9 +57,13 @@ const accountsFor = () => ({
 let env: HostEnvironment
 let homeDir: string
 beforeEach(async () => {
+  vi.stubEnv('PROJECTS_DELEGATION_TOKEN', undefined)
   homeDir = await mkdtemp(join(tmpdir(), '876-run-command-'))
   await writeAccountsConfig(homeDir, accountsFor())
   env = { homeDir } as unknown as HostEnvironment
+})
+afterEach(() => {
+  vi.unstubAllEnvs()
 })
 
 function setup(

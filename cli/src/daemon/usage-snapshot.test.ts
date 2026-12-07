@@ -251,4 +251,28 @@ describe('usage snapshots', () => {
     expect(usageRefreshDelay(() => 0.5)).toBe(300_000)
     expect(usageRefreshDelay(() => 1)).toBe(330_000)
   })
+
+  it('collects and persists detectedPlans when recording a snapshot and reports changes once', async () => {
+    reader.mockResolvedValue({
+      status: 'read',
+      rows: [{ ...row, state: 'available', observedAt: 1500 }],
+      detectedPlan: { label: 'pro', source: 'agy-quota' },
+    })
+    const first = await collectUsageSnapshot(deps, {
+      routes,
+      now: () => 1500,
+      record: true,
+    })
+    expect(first.detectedPlans).toEqual({
+      agy1: { label: 'pro', source: 'agy-quota' },
+    })
+    expect(first.detectedPlansChanged).toBe(true)
+
+    const second = await collectUsageSnapshot(deps, {
+      routes,
+      now: () => 2000,
+      record: true,
+    })
+    expect(second.detectedPlansChanged).toBe(false)
+  })
 })

@@ -4832,6 +4832,7 @@ export const aiModelSchema = z.object({
   upstreamModelId: z.string().nullable().optional(),
   developerOrgKey: z.string().nullable().optional(),
   developerName: z.string().nullable().optional(),
+  developerLogoKey: z.string().nullable().optional(),
   firstSeenAt: z.number().nullable().optional(),
   lastSeenAt: z.number().nullable().optional(),
   lastVerifiedAt: z.number().nullable().optional(),

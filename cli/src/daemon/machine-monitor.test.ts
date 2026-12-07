@@ -57,13 +57,14 @@ import { MachineMonitor } from './machine-monitor.js'
 import type { T3ProbeResult } from './runtimes/t3-probe.js'
 
 const dirs: string[] = []
-// Keep the tests hermetic: never probe a T3 server that happens to run on the host.
+// Keep the tests hermetic: never probe a T3 server or coding tools on the host.
 const noT3Options = {
   probeT3: async (): Promise<T3ProbeResult> => ({
     t3EnvironmentId: null,
     t3Version: null,
     t3LinkedEnvironments: [],
   }),
+  probeInstalledTools: async () => [],
 }
 beforeEach(() => {
   vi.useRealTimers()
@@ -351,6 +352,7 @@ describe('machine monitor heartbeat integration', () => {
     const monitor = new MachineMonitor(dir, 'machine', () => api, undefined, {
       log,
       probeT3: async () => currentProbe,
+      probeInstalledTools: async () => [],
       onAcceptedT3Executions: onAccepted,
     })
 
@@ -428,5 +430,91 @@ describe('machine monitor heartbeat integration', () => {
       await readFile(join(dir, '.876/machine-credential.json'), 'utf8')
     )
     expect(saved.accountRefSalt).toBe('tenant_salt_synthetic_123')
+  })
+
+  it('caches installed tool probes for 1 hour and publishes facts.installedTools only when the sorted list changes', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      const dir = await home()
+      const claude = {
+        harnessKey: 'claude-code',
+        binary: 'claude',
+        path: '/usr/local/bin/claude',
+        version: '2.1.10',
+      }
+      const codex = {
+        harnessKey: 'codex-cli',
+        binary: 'codex',
+        path: '/usr/local/bin/codex',
+        version: '0.169.0',
+      }
+      const claudeUpgraded = { ...claude, version: '2.1.11' }
+      const probeTools = vi
+        .fn()
+        // Returned unsorted on first probe; monitor must sort before publishing.
+        .mockResolvedValueOnce([codex, claude])
+        // After 1 hour, identical tools in a different order: must NOT re-publish facts.
+        .mockResolvedValueOnce([claude, codex])
+        // After another hour, version changed: must publish facts.
+        .mockResolvedValueOnce([claudeUpgraded, codex])
+        // After another hour, all tools removed: must publish empty installedTools.
+        .mockResolvedValueOnce([])
+      const enrollMachine = vi.fn(async (_input, credential) => ({
+        machineId: 'machine',
+        credential,
+      }))
+      const machineHeartbeat = vi
+        .fn()
+        .mockResolvedValue({ draining: false, repositories: [] })
+      const api = { enrollMachine, machineHeartbeat } as unknown as DaemonApi
+      const monitor = new MachineMonitor(dir, 'machine', () => api, undefined, {
+        ...noT3Options,
+        probeInstalledTools: probeTools,
+      })
+
+      await monitor.tick([], 0, true)
+      expect(probeTools).toHaveBeenCalledTimes(1)
+      expect(enrollMachine).toHaveBeenCalledWith(
+        expect.objectContaining({
+          facts: expect.objectContaining({ installedTools: [claude, codex] }),
+        }),
+        expect.any(String)
+      )
+      expect(machineHeartbeat.mock.calls[0]![2]).toMatchObject({
+        facts: expect.objectContaining({ installedTools: [claude, codex] }),
+      })
+
+      // Within 1 hour: cache hit, probe is not re-run and facts are not re-sent.
+      vi.setSystemTime(Date.now() + 30 * 60_000)
+      await monitor.tick([], 0, true)
+      expect(probeTools).toHaveBeenCalledTimes(1)
+      expect(machineHeartbeat.mock.calls[1]![2]).not.toHaveProperty('facts')
+
+      // After 1 hour: probe re-runs, but unchanged sorted list does not re-publish facts.
+      vi.setSystemTime(Date.now() + 31 * 60_000)
+      await monitor.tick([], 0, true)
+      expect(probeTools).toHaveBeenCalledTimes(2)
+      expect(machineHeartbeat.mock.calls[2]![2]).not.toHaveProperty('facts')
+
+      // After another hour: changed tool version triggers facts publish.
+      vi.setSystemTime(Date.now() + 61 * 60_000)
+      await monitor.tick([], 0, true)
+      expect(probeTools).toHaveBeenCalledTimes(3)
+      expect(machineHeartbeat.mock.calls[3]![2]).toMatchObject({
+        facts: expect.objectContaining({
+          installedTools: [claudeUpgraded, codex],
+        }),
+      })
+
+      // After another hour: removing all tools publishes empty installedTools to clear server state.
+      vi.setSystemTime(Date.now() + 61 * 60_000)
+      await monitor.tick([], 0, true)
+      expect(probeTools).toHaveBeenCalledTimes(4)
+      expect(machineHeartbeat.mock.calls[4]![2]).toMatchObject({
+        facts: expect.objectContaining({ installedTools: [] }),
+      })
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

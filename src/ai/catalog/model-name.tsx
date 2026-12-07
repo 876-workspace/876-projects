@@ -19,6 +19,7 @@ export type ModelNameProps = {
   effort?: string | null
   name?: string | null
   iconKey?: string | null
+  developerLogoKey?: string | null
   size?: 14 | 16 | 20
   showEffort?: boolean
   className?: string
@@ -31,6 +32,7 @@ export function ModelName({
   effort = null,
   name = null,
   iconKey = null,
+  developerLogoKey = null,
   size = 16,
   showEffort = true,
   className,
@@ -44,13 +46,17 @@ export function ModelName({
     ? name?.trim() || trimmedKey || trimmedRaw || 'Unknown model'
     : name?.trim() || trimmedRaw || trimmedKey || 'Unknown model'
 
+  const explicitModelIconKey = iconKey?.trim().startsWith('models/')
+    ? iconKey
+    : null
   const resolvedIconKey =
     resolveModelLogoKey({
       model: trimmedKey ?? trimmedRaw ?? name,
-      iconKey,
+      iconKey: explicitModelIconKey,
     }) ??
     resolveModelLogoKey({ model: trimmedRaw }) ??
-    resolveModelLogoKey({ model: name })
+    resolveModelLogoKey({ model: name }) ??
+    resolveModelLogoKey({ developerLogoKey, iconKey })
 
   const effortSuffix =
     showEffort && trimmedEffort ? (

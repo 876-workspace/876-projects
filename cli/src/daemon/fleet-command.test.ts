@@ -8,6 +8,7 @@ import {
   commandFleet,
   formatCleanupReport,
   formatExecutionBoard,
+  formatServerFleet,
 } from './fleet-command.js'
 
 const report = (overrides: Partial<CleanupReport> = {}): CleanupReport => ({
@@ -237,6 +238,169 @@ describe('eight76 fleet status', () => {
     expect(logs[0]).toContain('server is unreachable')
     expect(logs[1]).toContain('worker-2: workers 1 of 2')
   })
+
+  it('prints installed tools per machine in text and includes them in --json', async () => {
+    const installedTools = [
+      {
+        harnessKey: 'claude-code',
+        binary: 'claude',
+        path: '/usr/local/bin/claude',
+        version: '2.1.337',
+      },
+      {
+        harnessKey: 'codex-cli',
+        binary: 'codex',
+        path: '/usr/local/bin/codex',
+        version: '0.169.0',
+      },
+      {
+        harnessKey: 'antigravity',
+        binary: 'agy',
+        path: '/usr/local/bin/agy',
+        version: null,
+      },
+    ]
+    const fleet = {
+      object: 'fleet' as const,
+      machines: [
+        {
+          object: 'machine' as const,
+          id: 'mach_1',
+          label: 'hz-main',
+          role: 'agents',
+          online: true,
+          draining: false,
+          sampledAt: 1000,
+          lastHeartbeatAt: 1000,
+          snapshot: null,
+          facts: {
+            os: 'linux',
+            arch: 'x64',
+            kernel: '6.8.0',
+            cpuModel: 'AMD',
+            cpuCount: 4,
+            totalMemoryBytes: 8_000_000_000,
+            diskTotalBytes: 100_000_000_000,
+            diskFreeBytes: 50_000_000_000,
+            osFingerprint: 'a'.repeat(64),
+            installedTools,
+          },
+          learnedLimits: [],
+          agents: [],
+          stopCandidates: [],
+          cleanup: null,
+        },
+        {
+          object: 'machine' as const,
+          id: 'mach_2',
+          label: 'foxy-boxy',
+          role: 'agents',
+          online: true,
+          draining: false,
+          sampledAt: 1000,
+          lastHeartbeatAt: 1000,
+          snapshot: null,
+          facts: null,
+          learnedLimits: [],
+          agents: [],
+          stopCandidates: [],
+          cleanup: null,
+        },
+      ],
+      protectedRules: [],
+      suspendedRoutes: [],
+      accounts: [],
+    }
+
+    const textLogs: string[] = []
+    const textCode = await commandFleet(
+      '/home/u',
+      { log: (message) => textLogs.push(message) },
+      ['status'],
+      {
+        client: { call: vi.fn() } as unknown as DaemonClient,
+        local: async () => ({ id: 'mach_1', label: 'hz-main' }),
+        readFleet: async () => fleet,
+      }
+    )
+    expect(textCode).toBe(0)
+    expect(textLogs.join('\n')).toContain(
+      '  hz-main tools: claude 2.1.337, codex 0.169.0, agy'
+    )
+    expect(textLogs.join('\n')).not.toContain('foxy-boxy tools:')
+
+    const jsonLogs: string[] = []
+    const jsonCode = await commandFleet(
+      '/home/u',
+      { log: (message) => jsonLogs.push(message) },
+      ['status', '--json'],
+      {
+        client: { call: vi.fn() } as unknown as DaemonClient,
+        local: async () => ({ id: 'mach_1', label: 'hz-main' }),
+        readFleet: async () => fleet,
+      }
+    )
+    expect(jsonCode).toBe(0)
+    const parsed = JSON.parse(jsonLogs[0]!)
+    expect(parsed.fleet.machines[0].facts.installedTools).toEqual(
+      installedTools
+    )
+  })
+
+  it('shows the catalogue plan name on fleet status account lines', () => {
+    const text = formatServerFleet({
+      object: 'fleet',
+      machines: [],
+      protectedRules: [],
+      suspendedRoutes: [],
+      accounts: [
+        {
+          accountRef: 'ref_claude',
+          label: 'claude',
+          providerKey: 'anthropic',
+          kind: 'subscription',
+          planLabel: 'pro',
+          plan: {
+            id: 'aipl_claude_pro',
+            key: 'claude-pro',
+            name: 'Claude Pro',
+            prices: [{ amount: '20', currency: 'USD', period: 'month' }],
+            buckets: [{ key: 'five_hour', windowMinutes: 300, notes: '5-hour window' }],
+          },
+          status: 'active',
+          machines: ['mach_1'],
+          installs: [
+            { machineId: 'mach_1', harnessKey: 'claude', configLocation: '~/.claude' },
+          ],
+          tightestWindow: null,
+          suspendedModels: [],
+          stale: false,
+          nextAvailableAt: null,
+          windows: [],
+        },
+        {
+          accountRef: 'ref_agy_free',
+          label: 'agy',
+          providerKey: 'google',
+          kind: 'subscription',
+          planLabel: 'free',
+          plan: null,
+          status: 'active',
+          machines: ['mach_1'],
+          installs: [
+            { machineId: 'mach_1', harnessKey: 'agy', configLocation: '~/.gemini' },
+          ],
+          tightestWindow: null,
+          suspendedModels: [],
+          stale: false,
+          nextAvailableAt: null,
+          windows: [],
+        },
+      ],
+    })
+    expect(text).toContain('Claude (claude) · Claude Pro · no reading')
+    expect(text).toContain('Antigravity free (agy) · no reading')
+  })
 })
 
 describe('fleet board rows', () => {
@@ -334,12 +498,20 @@ describe('fleet board rows', () => {
 })
 
 describe('board refresh', () => {
-  const run = async (call: () => Promise<unknown>, order: string[]) => {
+  const run = async (
+    call: () => Promise<unknown>,
+    order: string[],
+    args: string[] = ['board']
+  ) => {
     const logs: string[] = []
+    const errors: string[] = []
     const code = await commandFleet(
       '/home/u',
-      { log: (message) => logs.push(message) },
-      ['board', '--json'],
+      {
+        log: (message) => logs.push(message),
+        error: (message) => errors.push(message),
+      },
+      args,
       {
         client: {
           call: async (method: string) => {
@@ -357,15 +529,20 @@ describe('board refresh', () => {
         local: async () => ({ id: 'machine-self', label: 'worker-2' }),
       }
     )
-    return { code, logs }
+    return { code, logs, errors }
   }
 
   it('asks the daemon to sweep before reading the board', async () => {
     const order: string[] = []
-    const { code, logs } = await run(async () => ({ swept: true }), order)
+    const { code, logs, errors } = await run(
+      async () => ({ swept: true }),
+      order,
+      ['board', '--json']
+    )
     expect(code).toBe(0)
     expect(order).toEqual(['sweep', 'board'])
     expect(logs).not.toContain('Local daemon not running; board may be stale.')
+    expect(errors).toEqual([])
   })
 
   it('notes a stopped daemon and still prints the board', async () => {
@@ -376,5 +553,24 @@ describe('board refresh', () => {
     expect(code).toBe(0)
     expect(logs[0]).toBe('Local daemon not running; board may be stale.')
     expect(order).toEqual(['sweep', 'board'])
+
+    // In --json mode, the note goes to stderr so stdout remains valid JSON.
+    const jsonOrder: string[] = []
+    const json = await run(
+      async () => {
+        throw new Error('ECONNREFUSED')
+      },
+      jsonOrder,
+      ['board', '--json']
+    )
+    expect(json.code).toBe(0)
+    expect(JSON.parse(json.logs.join('\n'))).toEqual({
+      machines: [],
+      claims: [],
+    })
+    expect(json.errors).toEqual([
+      'Local daemon not running; board may be stale.',
+    ])
+    expect(jsonOrder).toEqual(['sweep', 'board'])
   })
 })

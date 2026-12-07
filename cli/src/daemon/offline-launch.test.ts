@@ -82,6 +82,11 @@ describe('offline eight76 launches', () => {
       'PROJECTS_PARENT_SESSION',
       'PROJECTS_OFFLINE_EXECUTION_ID',
       'PROJECTS_RUN_ID',
+      'PROJECTS_DELEGATION_TOKEN',
+      'PROJECTS_API_URL',
+      'PROJECTS_ORGANIZATION_ID',
+      'PROJECTS_BRIEF_ID',
+      'PROJECTS_ISSUE_ID',
     ])
       vi.stubEnv(name, undefined)
     await writeCredentials(home, {

@@ -59,6 +59,8 @@ vi.mock('../delivery.access.js', () => {
     guardCriterion: pass,
     guardCleanupReceipt: pass,
     guardIssue: pass,
+    guardAccessRequest: pass,
+    guardDelegationToken: pass,
     guardDelegationBody: pass,
     guardDecision: pass,
   }

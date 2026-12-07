@@ -1,5 +1,6 @@
 import type {
   AccountKind,
+  AccountPlanSummary,
   AccountStatus,
   AgentRouteHealth,
   FleetAccount,
@@ -174,9 +175,11 @@ type AccountSummaryGroup = {
   providerKey: string
   kind: AccountKind
   planLabel: string | null
+  plan: AccountPlanSummary | null
   status: AccountStatus
   machines: string[]
   installs: { machineId: string; harnessKey: string; configLocation: string }[]
+  duplicateLabels?: string[]
   tightestWindow: UsageLimitReading | null
   suspendedModels: string[]
   stale: boolean
@@ -237,15 +240,18 @@ function buildGroupedAccounts(params: {
   accounts: AccountWithInstancesRow[]
   snapshots: QuotaSnapshotRow[]
   suspendedRoutes?: AgentRouteHealth[]
+  plansById?: ReadonlyMap<string, AccountPlanSummary>
   includeEmptyAccounts: boolean
   includeDisabled?: boolean
   /** Leaves out references that have readings but no account row and nothing recent. */
   dropOrphanReadings?: boolean
   now: number
 }): AccountSummaryGroup[] {
-  const accountByRef = new Map<string, AccountWithInstancesRow>()
+  const accountsByRef = new Map<string, AccountWithInstancesRow[]>()
   for (const account of params.accounts) {
-    accountByRef.set(account.accountRef, account)
+    const list = accountsByRef.get(account.accountRef)
+    if (list) list.push(account)
+    else accountsByRef.set(account.accountRef, [account])
   }
 
   const windowsByRef = new Map<string, UsageLimitReading[]>()
@@ -276,8 +282,14 @@ function buildGroupedAccounts(params: {
 
   const groups: AccountSummaryGroup[] = []
   for (const accountRef of refs) {
-    const account = accountByRef.get(accountRef)
-    if (account?.status === 'disabled' && !params.includeDisabled) continue
+    const matchingAccounts = accountsByRef.get(accountRef) ?? []
+    const account = matchingAccounts[0]
+    if (
+      matchingAccounts.length > 0 &&
+      matchingAccounts.every((row) => row.status === 'disabled') &&
+      !params.includeDisabled
+    )
+      continue
     const windows = [...(windowsByRef.get(accountRef) ?? [])].sort((a, b) =>
       compareReadingsByTightness(a, b, params.now)
     )
@@ -311,16 +323,59 @@ function buildGroupedAccounts(params: {
       'unknown'
     const kind = (account?.kind ?? 'subscription') as AccountKind
 
-    const machines =
-      account && account.instances.length > 0
-        ? [...new Set(account.instances.map((inst) => inst.machineId))].sort()
-        : [
-            ...new Set(
-              windows
-                .map((w) => w.observedOnMachineId)
-                .filter((id): id is string => Boolean(id))
-            ),
-          ].sort()
+    const installsByKey = new Map<
+      string,
+      { machineId: string; harnessKey: string; configLocation: string }
+    >()
+    for (const row of matchingAccounts) {
+      for (const inst of row.instances ?? []) {
+        const key = `${inst.machineId}\0${inst.harnessKey}\0${inst.configLocation}`
+        if (!installsByKey.has(key)) {
+          installsByKey.set(key, {
+            machineId: inst.machineId,
+            harnessKey: inst.harnessKey,
+            configLocation: inst.configLocation,
+          })
+        }
+      }
+    }
+    const installs = [...installsByKey.values()].sort(
+      (a, b) =>
+        a.machineId.localeCompare(b.machineId) ||
+        a.harnessKey.localeCompare(b.harnessKey) ||
+        a.configLocation.localeCompare(b.configLocation)
+    )
+
+    // D02: An account's machines are only the machines with an install for it;
+    // quota windows observed on another machine (e.g. a collector) never add it.
+    const machines = [...new Set(installs.map((inst) => inst.machineId))].sort()
+
+    const distinctAccountLabels = [
+      ...new Set(
+        matchingAccounts
+          .map((row) => row.label.trim())
+          .filter((value) => value.length > 0)
+      ),
+    ].sort()
+    const duplicateLocations = new Set<string>()
+    const locationsByMachineHarness = new Map<string, string[]>()
+    for (const inst of installs) {
+      const mhKey = `${inst.machineId}\0${inst.harnessKey}`
+      const list = locationsByMachineHarness.get(mhKey)
+      if (list) list.push(inst.configLocation)
+      else locationsByMachineHarness.set(mhKey, [inst.configLocation])
+    }
+    for (const locations of locationsByMachineHarness.values()) {
+      if (locations.length > 1) {
+        for (const loc of locations) duplicateLocations.add(loc)
+      }
+    }
+    const duplicateLabels =
+      distinctAccountLabels.length > 1
+        ? distinctAccountLabels
+        : duplicateLocations.size > 1
+          ? [...duplicateLocations].sort()
+          : []
 
     const suspendedModels = [
       ...new Set(
@@ -367,15 +422,11 @@ function buildGroupedAccounts(params: {
       providerKey,
       kind,
       planLabel: account?.planLabel ?? null,
+      plan: (account?.planId ? params.plansById?.get(account.planId) : null) ?? null,
       status,
       machines,
-      installs: (account?.instances ?? []).map(
-        ({ machineId, harnessKey, configLocation }) => ({
-          machineId,
-          harnessKey,
-          configLocation,
-        })
-      ),
+      installs,
+      ...(duplicateLabels.length > 0 ? { duplicateLabels } : {}),
       tightestWindow: windows[0] ?? null,
       suspendedModels,
       stale,
@@ -395,6 +446,7 @@ export function buildFleetAccounts(params: {
   accounts: AccountWithInstancesRow[]
   snapshots: QuotaSnapshotRow[]
   suspendedRoutes: AgentRouteHealth[]
+  plansById?: ReadonlyMap<string, AccountPlanSummary>
   includeDisabled?: boolean
   now: number
 }): FleetAccount[] {

@@ -21,7 +21,10 @@ import {
 export type DeliveryCatalogProps = {
   providers: readonly Pick<AiProvider, 'key' | 'name' | 'iconKey'>[]
   harnesses: readonly Pick<AiHarness, 'key' | 'name' | 'iconKey'>[]
-  models: readonly Pick<AiModel, 'key' | 'name' | 'providerKey' | 'iconKey'>[]
+  models: readonly Pick<
+    AiModel,
+    'key' | 'name' | 'providerKey' | 'iconKey' | 'developerLogoKey'
+  >[]
   routes: readonly Pick<AiRoute, 'key' | 'name'>[]
   harnessRoutes: readonly Pick<AiHarnessRoute, 'harnessKey' | 'routeKey'>[]
 }
@@ -131,8 +134,15 @@ export function DeliveryCatalog({
             iconKey={
               resolveModelLogoKey({
                 model: model.key,
+                iconKey: model.iconKey?.trim().startsWith('models/')
+                  ? model.iconKey
+                  : null,
+              }) ??
+              resolveModelLogoKey({
+                model: model.name,
+                developerLogoKey: model.developerLogoKey,
                 iconKey: model.iconKey,
-              }) ?? resolveModelLogoKey({ model: model.name })
+              })
             }
             name={model.name}
             detail={providerByKey.get(model.providerKey)?.name ?? null}

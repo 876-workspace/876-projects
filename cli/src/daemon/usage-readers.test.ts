@@ -14,6 +14,7 @@ import type { Outbox, QueuedOp } from './outbox.js'
 import { emptyState, type Entry } from './state.js'
 import {
   buildFingerprint,
+  readAgyTier,
   readAgyUsage,
   readClaudeSession,
   readClaudeUsage,
@@ -273,6 +274,57 @@ describe('usage-readers', () => {
       resetsAt: 1763290800,
       observedAt: Math.floor(Date.parse('2026-11-09T10:10:00.000Z') / 1000),
     })
+    expect(result.planType).toBe('pro')
+  })
+
+  it('returns normalized planType from the last Codex rate_limits and null for unknown values', () => {
+    const ctx = {
+      sessionId: 'sess_plus',
+      machineId: 'host_codex_test',
+      accountRef: 'codex-account-plus',
+      fingerprint: 'host_codex_test:codex:hash_dir_1',
+    }
+    const plusText = [
+      JSON.stringify({
+        type: 'event_msg',
+        timestamp: '2026-12-07T10:00:00.000Z',
+        payload: {
+          type: 'token_count',
+          rate_limits: { plan_type: 'free' },
+        },
+      }),
+      JSON.stringify({
+        type: 'event_msg',
+        timestamp: '2026-12-07T10:05:00.000Z',
+        payload: {
+          type: 'token_count',
+          rate_limits: { plan_type: 'plus' },
+        },
+      }),
+    ].join('\n')
+    expect(readCodexRollout(plusText, ctx).planType).toBe('plus')
+
+    const unknownText = JSON.stringify({
+      type: 'event_msg',
+      timestamp: '2026-12-07T10:05:00.000Z',
+      payload: {
+        type: 'token_count',
+        rate_limits: { plan_type: 'mystery_tier' },
+      },
+    })
+    expect(readCodexRollout(unknownText, ctx).planType).toBeNull()
+  })
+
+  it('extracts normalized Antigravity tier from /usage JSON and rejects unknown tiers', () => {
+    const withTier = (tier: unknown) =>
+      JSON.stringify({ command: { name: 'usage', data: { tier, groups: [] } } })
+    expect(readAgyTier(`loading\n${withTier('Pro')}\ndone`)).toBe('pro')
+    expect(readAgyTier(withTier('FREE'))).toBe('free')
+    expect(readAgyTier(withTier('ultra'))).toBe('ultra')
+    expect(readAgyTier(withTier('secret-tier'))).toBeNull()
+    expect(
+      readAgyTier(JSON.stringify({ command: { name: 'usage', data: { groups: [] } } }))
+    ).toBeNull()
   })
 
   it('2. Claude fixture (5 usage lines, one duplicated, one <synthetic>) -> 3 observations with exact numbers, including the input sum rule', async () => {

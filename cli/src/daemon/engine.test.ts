@@ -232,7 +232,6 @@ describe('supervised launches', () => {
     const reports = vi.spyOn(daemonApi, 'reports')
     const { engine } = await createEngine({
       api: () => daemonApi,
-      readPressure: async () => 'some avg10=42.00',
     })
     const launch = await engine.launch({
       executionId: 'exe_queued',
@@ -240,31 +239,34 @@ describe('supervised launches', () => {
       command: sh('exit 0'),
       env: {},
       cwd,
+      after: ['exe_dep'],
     })
     expect(launch.state).toBe('queued')
 
     expect(await engine.cancel('exe_queued', 'retargeting')).toBe(true)
 
-    expect(ended()).toMatchObject({
+    expect(delivered.map((op) => op.kind)).toEqual(['end-session'])
+    expect(delivered[0]).toMatchObject({
+      executionId: 'exe_queued',
+      kind: 'end-session',
+      body: {
+        outcome: 'cancelled',
+        endReason: 'canceled',
+        endDetail: 'cancelled by orchestrator: retargeting',
+      },
+    })
+    expect(engine.state.entries['exec:exe_queued']).toMatchObject({
+      phase: 'finalized',
       runtimeStatus: 'cancelled',
       endReason: 'canceled',
+      reportId: null,
     })
-    expect(delivered.find((op) => op.kind === 'end-session')).toMatchObject({
-      executionId: 'exe_queued',
-      body: { outcome: 'cancelled', endReason: 'canceled' },
-    })
-    expect(delivered.map((op) => op.kind)).toEqual([
-      'runtime-update',
-      'end-session',
-      'report',
-    ])
     expect(reports).not.toHaveBeenCalled()
   })
 
   it('admits a launch past the worker limit with a capacity warning', async () => {
     const { engine } = await createEngine({
       maxWorkers: 1,
-      timing: { ...TIMING, admissionMs: 30 },
     })
     await engine.start()
     await engine.launch({

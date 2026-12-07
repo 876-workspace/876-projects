@@ -53,7 +53,11 @@ function work(overrides: Partial<FinishedWork> & { id: string }): FinishedWork {
     assignedIssue: null,
     run: {
       createdByUserId: 'user_creator',
-      issue: { identifier: 'CORE-11', assigneeUserId: 'user_assignee' },
+      issue: {
+        identifier: 'CORE-11',
+        summary: 'Documents Core contracts so callers have typed clients.',
+        assigneeUserId: 'user_assignee',
+      },
       project: { key: 'CORE' },
     },
     reports: [
@@ -111,6 +115,8 @@ describe('buildRecentWork', () => {
           executionId: 'agex_4',
           reportId: 'rpt_4',
           issueIdentifier: 'CORE-11',
+          issueSummary:
+            'Documents Core contracts so callers have typed clients.',
           projectKey: 'CORE',
           title: 'Document Core contracts',
           harness: { key: 'codex-cli', name: 'Codex' },
@@ -121,7 +127,6 @@ describe('buildRecentWork', () => {
             avatar: 'https://cdn.example/ada.png',
           },
           ownReport: true,
-          summary: 'Built the audit.',
           changedPaths: ['sdk/src/audit.ts'],
           changedPathCount: 1,
           finishedAt: 500,
@@ -318,6 +323,109 @@ describe('buildRecentWork', () => {
       harness: null,
       model: null,
       person: null,
+    })
+  })
+
+  it('uses the Issue summary for the matched Issue instead of the report summary, with no fallback to report text', () => {
+    const result = buildRecentWork(
+      [
+        work({
+          id: 'agex_assigned_summary',
+          assignedIssue: {
+            identifier: 'CORE-21',
+            summary: '  Assigned Issue summary text.  ',
+            assigneeUserId: null,
+          },
+          run: {
+            createdByUserId: 'user_creator',
+            issue: {
+              identifier: 'CORE-11',
+              summary: 'Run Issue summary should not win.',
+              assigneeUserId: null,
+            },
+            project: { key: 'CORE' },
+          },
+          reports: [
+            {
+              id: 'rpt_21',
+              kind: 'implementation',
+              status: 'final',
+              result: 'completed',
+              title: 'Report title',
+              summary: 'Report summary must not appear.',
+              submittedAt: 490,
+            },
+          ],
+        }),
+        work({
+          id: 'agex_assigned_null_summary',
+          assignedIssue: {
+            identifier: 'CORE-22',
+            summary: null,
+            assigneeUserId: null,
+          },
+          run: {
+            createdByUserId: 'user_creator',
+            issue: {
+              identifier: 'CORE-11',
+              summary: 'Run Issue summary must not leak to assigned Issue.',
+              assigneeUserId: null,
+            },
+            project: { key: 'CORE' },
+          },
+          reports: [
+            {
+              id: 'rpt_22',
+              kind: 'implementation',
+              status: 'final',
+              result: 'completed',
+              title: 'Report title',
+              summary: 'Report summary must not be a fallback.',
+              submittedAt: 490,
+            },
+          ],
+        }),
+        work({
+          id: 'agex_run_null_summary',
+          assignedIssue: null,
+          run: {
+            createdByUserId: 'user_creator',
+            issue: {
+              identifier: 'CORE-23',
+              summary: '   ',
+              assigneeUserId: null,
+            },
+            project: { key: 'CORE' },
+          },
+          reports: [
+            {
+              id: 'rpt_23',
+              kind: 'implementation',
+              status: 'final',
+              result: 'completed',
+              title: 'Report title',
+              summary: 'Report summary still must not be used.',
+              submittedAt: 490,
+            },
+          ],
+        }),
+      ],
+      5,
+      { catalog, people }
+    )
+
+    expect(result.items[0]).toMatchObject({
+      issueIdentifier: 'CORE-21',
+      issueSummary: 'Assigned Issue summary text.',
+    })
+    expect('summary' in result.items[0]!).toBe(false)
+    expect(result.items[1]).toMatchObject({
+      issueIdentifier: 'CORE-22',
+      issueSummary: null,
+    })
+    expect(result.items[2]).toMatchObject({
+      issueIdentifier: 'CORE-23',
+      issueSummary: null,
     })
   })
 })

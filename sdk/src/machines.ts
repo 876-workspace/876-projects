@@ -3,7 +3,11 @@ import {
   operationLockSchema,
   type OperationLock,
 } from './types/operation-locks.js'
-import { accountKindSchema, accountStatusSchema } from './accounts.js'
+import {
+  accountKindSchema,
+  accountPlanSummarySchema,
+  accountStatusSchema,
+} from './accounts.js'
 import { agentRouteHealthSchema } from './route-health.js'
 import {
   formatResetDuration,
@@ -123,6 +127,15 @@ export const t3LinkedEnvironmentSchema = z
   })
   .strict()
 
+export const installedToolSchema = z
+  .object({
+    harnessKey: z.string().min(1).max(100),
+    binary: z.string().min(1).max(100),
+    path: z.string().min(1).max(2000),
+    version: z.string().min(1).max(100).nullable(),
+  })
+  .strict()
+
 export const machineFactsSchema = z
   .object({
     os: z.string().min(1).max(100),
@@ -141,6 +154,7 @@ export const machineFactsSchema = z
       .max(50)
       .nullable()
       .optional(),
+    installedTools: z.array(installedToolSchema).max(50).optional(),
   })
   .strict()
 
@@ -528,6 +542,7 @@ export const fleetAccountSchema = z.object({
   providerKey: z.string(),
   kind: accountKindSchema,
   planLabel: z.string().nullable().optional(),
+  plan: accountPlanSummarySchema.nullable().optional(),
   status: accountStatusSchema,
   machines: z.array(z.string()),
   /** The installs that read this account. */
@@ -540,6 +555,8 @@ export const fleetAccountSchema = z.object({
       })
     )
     .optional(),
+  /** Duplicate labels or local config folders that resolved to this same account. */
+  duplicateLabels: z.array(z.string()).optional(),
   tightestWindow: usageLimitReadingSchema.nullable(),
   suspendedModels: z.array(z.string()),
   stale: z.boolean(),
@@ -568,6 +585,7 @@ export const machineEnrollmentSchema = z.object({
   accountRefSalt: z.string(),
 })
 export type T3LinkedEnvironment = z.infer<typeof t3LinkedEnvironmentSchema>
+export type InstalledTool = z.infer<typeof installedToolSchema>
 export type AcceptedT3Execution = z.infer<typeof acceptedT3ExecutionSchema>
 export type MachineHeartbeatResponse = z.infer<
   typeof machineHeartbeatResponseSchema
@@ -585,17 +603,21 @@ export type MachineSnapshot = z.infer<typeof machineSnapshotSchema>
 export type ObservedProcess = z.infer<typeof observedProcessSchema>
 export type FleetAccount = z.infer<typeof fleetAccountSchema>
 
-export function fleetAccountName(account: FleetAccount): string {
+function fleetAccountHarnessName(account: FleetAccount): string {
   const harness = account.installs?.[0]?.harnessKey ?? account.providerKey
-  const name =
+  return (
     (
       { claude: 'Claude', codex: 'Codex', agy: 'Antigravity' } as Record<
         string,
         string
       >
     )[harness] ?? harness
+  )
+}
+
+export function fleetAccountName(account: FleetAccount): string {
   return [
-    name,
+    fleetAccountHarnessName(account),
     account.planLabel,
     account.displayName && `· ${account.displayName}`,
   ]
@@ -699,9 +721,18 @@ export function quotaCheckIn(
         (a, b) =>
           a.remainingPercent - b.remainingPercent || b.observedAt - a.observedAt
       )
+    const planName = account.plan?.name ?? null
+    const accountHeading = planName
+      ? [
+          fleetAccountHarnessName(account),
+          account.displayName && `· ${account.displayName}`,
+        ]
+          .filter(Boolean)
+          .join(' ')
+      : fleetAccountName(account)
     return {
       accountRef: account.accountRef,
-      label: `${fleetAccountName(account)} (${account.label})`,
+      label: `${accountHeading} (${account.label})${planName ? ` · ${planName}` : ''}`,
       paused: account.status === 'disabled',
       observedAt,
       windows,

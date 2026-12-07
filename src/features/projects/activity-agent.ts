@@ -39,8 +39,14 @@ export function executionToActivityAgent(
   const modelLogoKey =
     resolveModelLogoKey({
       model: attribution.model.key || attribution.model.name,
+      iconKey: attribution.model.iconKey?.trim().startsWith('models/')
+        ? attribution.model.iconKey
+        : null,
+    }) ??
+    resolveModelLogoKey({
+      model: attribution.model.name,
       iconKey: attribution.model.iconKey,
-    }) ?? resolveModelLogoKey({ model: attribution.model.name })
+    })
   return {
     label: `${attribution.model.name} · ${attribution.harness.name}`,
     iconKey: attribution.harness.iconKey ?? modelLogoKey,

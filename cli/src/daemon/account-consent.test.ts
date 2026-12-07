@@ -7,7 +7,7 @@ import {
   syncAccountsToApi,
   writeAccountsConfig,
 } from './accounts.js'
-import { readAccountState } from './account-state.js'
+import { mergeDetectedPlans, readAccountState } from './account-state.js'
 
 describe('account names consent and Codex reference', () => {
   let home: string
@@ -19,7 +19,8 @@ describe('account names consent and Codex reference', () => {
       JSON.stringify({
         oauthAccount: {
           emailAddress: 'reader@example.com',
-          subscriptionType: 'Max',
+          organizationType: 'claude_max',
+          organizationRateLimitTier: 'default_claude_max_5x',
         },
       })
     )
@@ -51,6 +52,7 @@ describe('account names consent and Codex reference', () => {
   const sync = async (flags: {
     readSignInFiles?: boolean
     showAccountNames?: boolean
+    detectedPlans?: Record<string, { label: string; source: 'claude-profile' | 'codex-rollout' | 'agy-quota' }>
   }) => {
     const upsertAccount = vi.fn(async (input) => ({ ...input }) as never)
     await syncAccountsToApi({
@@ -64,16 +66,71 @@ describe('account names consent and Codex reference', () => {
     return upsertAccount.mock.calls[0]![0] as Record<string, unknown>
   }
 
-  it('sends no name while the name setting is off', async () => {
+  it('sends no name while the name setting is off, while still sending detected plan', async () => {
     const sent = await sync({ readSignInFiles: true, showAccountNames: false })
     expect(sent).not.toHaveProperty('displayName')
-    expect(sent.planLabel).toBe('Max')
+    expect(sent.planLabel).toBe('max')
   })
 
-  it('sends no name or plan when sign-in files may not be read', async () => {
+  it('still sends normalized planLabel without sending displayName when readSignInFiles is off', async () => {
     const sent = await sync({ readSignInFiles: false, showAccountNames: true })
     expect(sent).not.toHaveProperty('displayName')
-    expect(sent).not.toHaveProperty('planLabel')
+    expect(sent.planLabel).toBe('max')
+  })
+
+  it('lets an owner-set planLabel in accounts.json win over detected plan', async () => {
+    await writeAccountsConfig(home, {
+      accounts: {
+        claude: {
+          accountKey: 'claude',
+          label: 'Claude',
+          providerKey: 'anthropic',
+          kind: 'subscription',
+          providerAccountId: 'synth-claude',
+          planLabel: 'ultra',
+        },
+      },
+      instances: {
+        c1: {
+          id: 'c1',
+          harness: 'claude',
+          accountKey: 'claude',
+          configDir: '~/.claude',
+          confidence: 'high',
+        },
+      },
+    })
+    const sent = await sync({ readSignInFiles: false, showAccountNames: false })
+    expect(sent.planLabel).toBe('ultra')
+  })
+
+  it('forwards persisted detected plans from usage collection for agy and codex accounts', async () => {
+    await writeAccountsConfig(home, {
+      accounts: {
+        agy1: {
+          accountKey: 'agy1',
+          label: 'Antigravity 1',
+          providerKey: 'google',
+          kind: 'subscription',
+          accountRef: 'ref_agy_1',
+        },
+      },
+      instances: {
+        a1: {
+          id: 'a1',
+          harness: 'agy',
+          accountKey: 'agy1',
+          configDir: '~/agy1-home/.gemini',
+          confidence: 'high',
+        },
+      },
+    })
+    await mergeDetectedPlans(home, {
+      ref_agy_1: { label: 'pro', source: 'agy-quota' },
+    })
+    const sent = await sync({ readSignInFiles: false, showAccountNames: false })
+    expect(sent.planLabel).toBe('pro')
+    expect(sent).not.toHaveProperty('displayName')
   })
 
   it('sends a masked name when both settings are on', async () => {

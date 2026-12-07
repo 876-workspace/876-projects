@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "importedAt": 1796643416,
+  "project": "PROJ",
+  "planId": "wpg_01a2504ae73a76a68e0c534e4287aded",
+  "runId": "imprun_01a2504ae81a708d95a8293415d00c88",
+  "issueId": "iss_01a2504a66aa71e49381949d81b0e711",
+  "goalId": "ms_01a248fa19e1747bad5785e34e23c9d1",
+  "files": {
+    "plan.md": {
+      "kind": "plan",
+      "id": "wpg_01a2504ae73a76a68e0c534e4287aded",
+      "action": "created",
+      "base": {
+        "title": "AI usage insights research",
+        "body": "# AI usage insights research\n\nProject: PROJ\nIssue: PROJ-705\nGoal: Native AI catalog\n\nOwner, 2026-12-07: now that 876 Projects has an AI catalogue (models, families, developers, providers, harnesses, plans) and fleet accounts with quota readings, find which insights and reports about this data are worth adding. Look at what other coding tools and AI dashboards offer, and file Issues for what 876 Projects should add.\n\n## Summary\n\nResearch only. No code changes. One Gemini Neon medium worker reads the existing data model and reports, surveys other tools, and writes `research/ai-usage-insights.md` with one proposed Issue per insight. The orchestrator reviews the proposals and files the Issues in 876 Projects, one per insight.\n\n## Phases\n\n| Phase | Name | Issue | Brief |\n| --- | --- | --- | --- |\n| Phase 1 | AI usage insights survey | PROJ-705 | `briefs/01-ai-usage-insights-survey.md` |\n\n## Related\n\n- Fleet account identity and plans: PROJ-699, PROJ-701, PROJ-702, PROJ-703, PROJ-704.\n- Catalogue data refresh: `plans/ai-catalogue-current-data/`.\n\n## Documentation\n\nNo documentation phase: this plan changes no code. Pages follow with the Issues it proposes.\n"
+      }
+    },
+    "plan.md#goal": {
+      "kind": "goal",
+      "id": "ms_01a248fa19e1747bad5785e34e23c9d1",
+      "action": "unchanged"
+    },
+    "plan.md#issue": {
+      "kind": "issue",
+      "id": "iss_01a2504a66aa71e49381949d81b0e711",
+      "action": "updated"
+    },
+    "briefs/01-ai-usage-insights-survey.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2504ae95877c2b27a72472e69ba5a",
+      "action": "created",
+      "base": {
+        "title": "Survey AI usage insights and propose what 876 Projects should add",
+        "body": "# Survey AI usage insights and propose what 876 Projects should add\n\nIssue: PROJ-705 · Plan: AI usage insights research, Phase 1 · Worker: Gemini Neon medium\n\n## Objective\n\nWrite `plans/ai-usage-insights-research/research/ai-usage-insights.md`: what insights and reports about AI models, plans, providers, coding tools and accounts other products offer, which of them 876 Projects can offer from its data, and one proposed Issue per insight. Research only; change no code and create no records.\n\n## Where you work\n\nRead-only in `/root/projects/876-projects` (branch `fix/ai-catalogue-current-data` is checked out and other workers are editing `sdk/src/ai-catalog` and `sdk/src/shared/ai-branding`; do not touch them). Write only the research file. Never run git commands that change the tree.\n\n## What 876 Projects already holds (read these first)\n\n- Catalogue schema: `apps/api/prisma/schema/ai-catalog.prisma` (AiOrganization, AiProvider, AiModelFamily, AiModel, AiHarness, AiRoute, AiHarnessModel, AiModelObservation, AiModelRoutePricing).\n- Execution and plan data: `apps/api/prisma/schema/delivery.prisma` (`Execution` line 520, `ExecutionUsage` 829, `AiPlan` 952, `ExecutionReport` 1208, plus `ExecutionReview` in `review.prisma`).\n- Existing reports: `apps/api/src/modules/reports/` (`reports.ai-repository.ts`), pages under `src/app/(app)/reports/` (`ai-delivery`, `runs`) and `src/app/(app)/runs/ai-catalog/`.\n- Fleet and quota: `src/app/(app)/fleet/` (`usage`, `queue`) and `eight76 fleet status --json` output shape (accounts with windows, history, plan label, machines, installs).\n\n## Survey\n\nRead the public docs or product pages of at least eight of these, and cite each URL you read: T3 Code (usage panel), Cursor (usage and team analytics), GitHub Copilot (metrics API and usage dashboard), Claude Code (`/usage`, analytics, Console usage), Codex (usage), OpenRouter (activity and model rankings), Vercel AI Gateway (observability and spend), Helicone, Langfuse, LiteLLM (spend tracking), ccusage, Amp, Factory, Sourcegraph Cody analytics, Windsurf analytics. Prefer the vendor's own pages; list pages you could not open.\n\n## Output shape\n\n```markdown\n# AI usage insights for 876 Projects\n\n## What other tools report\n| Tool | Insight | Audience | Source URL |\n\n## What 876 Projects can report today\n(insight → tables and fields it reads)\n\n## Data 876 Projects lacks\n(missing field → which insights need it → where it could come from)\n\n## Proposed Issues\n### <Title in sentence case naming the capability>\n- Type: Feature or Enhancement\n- Problem or use case: ...\n- Proposed capability: ...\n- Data: existing tables, or the new data needed\n- Seen in: tools, with URLs\n- Priority suggestion: high, medium or low, with one line why\n```\n\nCover at least: cost per Issue, Goal and Project at API prices against plan price (plan value used); usage by model, family, developer, provider, harness, account and machine over time; quota burn rate and forecast to exhaustion per account; plan fit (is an account on too big or too small a plan); model success rate by review outcome, rework and failed runs; effort level against outcome; tokens and cache hit rates; idle subscriptions; leaderboards of models used across the platform; alerts. One Issue per insight, never grouped. Titles follow `/root/projects/876/.agents/rules/projects/titles.md`: name the capability, no prefixes, no model or tool names unless the insight is about that tool.\n\n## Do not\n\n- Do not create Issues or other records in 876 Projects; the orchestrator files them.\n- Do not change code or any file outside `plans/ai-usage-insights-research/research/`.\n- Do not quote prices or features you did not read.\n\n## Done when\n\nThe research file exists in the shape above with at least 12 proposed Issues, and your report lists the pages read and any you could not open.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    }
+  }
+}

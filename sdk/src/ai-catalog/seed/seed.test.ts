@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest'
 
 import { isCanonicalReasoningEffort } from '../../delivery-enums.js'
 import { normalizeSelectOptions } from '../../ai-runtime.js'
+import {
+  AI_BRAND_MANIFEST,
+  AI_MODEL_FAMILIES,
+} from '../../shared/ai-branding/index.js'
 import { seedPlanSchema, seedRuntimeOptionSchema } from './types.js'
 import {
   SEED_HARNESSES,
@@ -178,6 +182,52 @@ describe('ai catalog seed validity', () => {
     expect(orgKeys).toEqual(referencedOrgs)
   })
 
+  it('gives every developer organization with models a logoKey present in AI_BRAND_MANIFEST', () => {
+    const modelDeveloperKeys = new Set<string>([
+      'openai',
+      'anthropic',
+      'google',
+      'xai',
+      'deepseek',
+      'alibaba',
+      'zai',
+      'moonshot',
+      'xiaomi',
+      'meta',
+      'microsoft',
+      'amazon',
+      'nous-research',
+    ])
+    for (const plan of SEED_PLANS) {
+      if (plan.modelDeveloperKey) modelDeveloperKeys.add(plan.modelDeveloperKey)
+    }
+    const seededOrgKeys = new Set(SEED_ORGANIZATIONS.map((org) => org.key))
+    for (const family of AI_MODEL_FAMILIES) {
+      if (seededOrgKeys.has(family.providerKey)) {
+        modelDeveloperKeys.add(family.providerKey)
+      }
+    }
+
+    const orgByKey = new Map(SEED_ORGANIZATIONS.map((org) => [org.key, org]))
+    for (const key of modelDeveloperKeys) {
+      const org = orgByKey.get(key)
+      expect(org, `missing organization ${key}`).toBeDefined()
+      expect(org?.logoKey, `missing logoKey on ${key}`).toBeTruthy()
+      expect(
+        Object.hasOwn(AI_BRAND_MANIFEST, org!.logoKey!),
+        `logoKey ${org?.logoKey} on ${key} not in AI_BRAND_MANIFEST`
+      ).toBe(true)
+    }
+
+    for (const org of SEED_ORGANIZATIONS) {
+      if (!org.logoKey) continue
+      expect(
+        Object.hasOwn(AI_BRAND_MANIFEST, org.logoKey),
+        `logoKey ${org.logoKey} on ${org.key} not in AI_BRAND_MANIFEST`
+      ).toBe(true)
+    }
+  })
+
   it('gives every provider a known organization or an explicit null', () => {
     const orgKeys = new Set(SEED_ORGANIZATIONS.map((org) => org.key))
     for (const provider of SEED_PROVIDERS) {
@@ -207,11 +257,98 @@ describe('ai catalog seed validity', () => {
     }
   })
 
-  it('resolves every harness-model binding to a known harness', () => {
+  it('resolves every harness-model binding to a known harness with unique identities and valid defaults', () => {
     const harnessKeys = new Set(SEED_HARNESSES.map((harness) => harness.key))
+    const seen = new Set<string>()
     for (const binding of SEED_HARNESS_MODELS) {
       expect(harnessKeys.has(binding.harnessKey)).toBe(true)
+      const identity = `${binding.harnessKey}\0${binding.routeKey ?? ''}\0${binding.rawModelIdentifier}`
+      expect(seen.has(identity), `duplicate binding ${identity}`).toBe(false)
+      seen.add(identity)
+      for (const option of binding.optionDescriptors ?? []) {
+        if (option.type !== 'select' || option.defaultValue == null)
+          continue
+        const values = normalizeSelectOptions(option.options).map(
+          (entry) => entry.value
+        )
+        expect(
+          values.includes(option.defaultValue),
+          `${binding.harnessKey}/${binding.rawModelIdentifier} ${option.rawKey} default ${option.defaultValue}`
+        ).toBe(true)
+      }
     }
+  })
+
+  it('tracks verified bindings and effort levels for checked harnesses', () => {
+    const { harnessModels } = validateSeedCatalog()
+    const byHarness = (harnessKey: string) =>
+      harnessModels.filter((b) => b.harnessKey === harnessKey)
+
+    // Codex CLI: active GPT-6 lineup, service tiers instead of legacy reasoning_mode
+    const codex = byHarness('codex-cli')
+    expect(codex.map((b) => b.modelKey)).toEqual([
+      'gpt-6.2-astra',
+      'gpt-6.2-sol',
+      'gpt-6-astra',
+      'gpt-6.1-sol',
+      'gpt-6.1-terra',
+      'gpt-6-sol',
+      'gpt-6-luna',
+    ])
+    const codexAstra = codex.find((b) => b.modelKey === 'gpt-6.2-astra')
+    expect(
+      codexAstra?.optionDescriptors.some((d) => d.rawKey === 'reasoning_mode')
+    ).toBe(false)
+    expect(
+      codexAstra?.optionDescriptors.find((d) => d.rawKey === 'service_tier')
+    ).toMatchObject({ options: ['standard', 'priority', 'ultrafast'] })
+
+    // Claude Code: verified defaults (Sonnet 5.5 -> medium, Opus 4.7 -> xhigh, 4.6 lacks xhigh, Haiku 4.5 has no effort)
+    const claude = byHarness('claude-code')
+    expect(
+      claude
+        .find((b) => b.modelKey === 'claude-sonnet-5-5')
+        ?.optionDescriptors.find((d) => d.rawKey === 'effort')?.defaultValue
+    ).toBe('medium')
+    expect(
+      claude
+        .find((b) => b.modelKey === 'claude-opus-4-7')
+        ?.optionDescriptors.find((d) => d.rawKey === 'effort')?.defaultValue
+    ).toBe('xhigh')
+    expect(
+      claude
+        .find((b) => b.modelKey === 'claude-opus-4-6')
+        ?.optionDescriptors.find((d) => d.rawKey === 'effort')
+    ).toMatchObject({ options: ['low', 'medium', 'high', 'max'] })
+    expect(
+      claude.find((b) => b.modelKey === 'claude-haiku-4-5')?.optionDescriptors
+    ).toEqual([])
+
+    // Cursor, GitHub Copilot, Cline, and Amp have verified active bindings
+    expect(byHarness('cursor').length).toBe(21)
+    expect(byHarness('github-copilot').length).toBe(33)
+    expect(byHarness('cline').length).toBe(15)
+    expect(byHarness('amp').map((b) => b.rawModelIdentifier)).toEqual([
+      'anthropic/claude-opus-5-5',
+      'anthropic/claude-sonnet-5-5',
+      'openai/gpt-6-astra',
+      'openai/gpt-6.1-sol',
+      'zhipuai/glm-5.3-flash',
+    ])
+
+    // OpenCode free route reflects current Console free models (retired entries removed)
+    const opencodeFree = byHarness('opencode')
+      .filter((b) => b.routeKey === 'opencode-free')
+      .map((b) => b.rawModelIdentifier)
+    expect(opencodeFree).toEqual([
+      'opencode/deepseek-v4.1-flash-free',
+      'opencode/flint-40b-free',
+      'opencode/hy4-flash-free',
+      'opencode/mimo-v2.6-flash-free',
+      'opencode/nemotron-3.5-lightning-free',
+      'opencode/nemotron-3.5-super-vl-free',
+      'opencode/subq-savant-1.4-free',
+    ])
   })
 
   it('gives every harness a kind, status, and steward-or-null', () => {
@@ -225,15 +362,20 @@ describe('ai catalog seed validity', () => {
     }
   })
 
-  it('derives harness-scoped aliases including the Junie gpt mapping', () => {
+  it('derives harness-scoped aliases including the Junie mappings', () => {
     const aliases = deriveHarnessAliases()
-    const junieGpt = aliases.find(
-      (alias) =>
-        alias.scope === 'harness' &&
-        alias.harnessKey === 'junie' &&
-        alias.alias === 'gpt'
+    const junieMap = new Map(
+      aliases
+        .filter(
+          (alias) => alias.scope === 'harness' && alias.harnessKey === 'junie'
+        )
+        .map((alias) => [alias.alias, alias.modelKey])
     )
-    expect(junieGpt?.modelKey).toBe('gpt-6.1-sol')
+    expect(junieMap.get('gpt')).toBe('gpt-6.1-sol')
+    expect(junieMap.get('gpt-sol')).toBe('gpt-6.1-sol')
+    expect(junieMap.get('fable')).toBe('claude-fable-5-1')
+    expect(junieMap.get('gemini-pro')).toBe('gemini-3.1-pro-preview')
+    expect(junieMap.get('gemini-flash')).toBe('gemini-3.8-flash')
     expect(aliases.some((alias) => alias.harnessKey === 'antigravity')).toBe(
       false
     )
@@ -247,7 +389,18 @@ describe('ai catalog seed validity', () => {
     const agyBindings = harnessModels.filter(
       (b) => b.harnessKey === 'antigravity'
     )
-    expect(agyBindings.length).toBeGreaterThanOrEqual(17)
+    expect(agyBindings).toHaveLength(31)
+    expect(
+      agyBindings.some((b) => b.rawModelIdentifier === 'gemini-4-argon-xhigh')
+    ).toBe(false)
+    expect(
+      agyBindings.some((b) => b.rawModelIdentifier === 'gemini-4-neon-xhigh')
+    ).toBe(true)
+    expect(
+      agyBindings.some(
+        (b) => b.rawModelIdentifier === 'gemini-3.1-pro-preview-high'
+      )
+    ).toBe(true)
     for (const binding of agyBindings) {
       expect(binding.optionDescriptors).toEqual([])
       expect(binding.impliedOptions.effort).toBeTruthy()
@@ -292,23 +445,44 @@ describe('ai catalog seed validity', () => {
 
   it('validates all seeded shared AI plans and rejects malformed prices or duplicate families', () => {
     const catalog = validateSeedCatalog()
-    expect(catalog.plans).toHaveLength(15)
+    expect(catalog.plans).toHaveLength(36)
     expect(SEED_PLANS.map((plan) => plan.key)).toEqual([
       'claude-pro',
-      'claude-max-5x',
-      'claude-max-20x',
+      'claude-max',
+      'claude-ultra',
+      'claude-team-standard',
+      'claude-team-premium',
+      'chatgpt-go',
       'chatgpt-plus',
-      'chatgpt-pro',
+      'chatgpt-pro-100',
+      'chatgpt-pro-200',
+      'chatgpt-pro-500',
+      'chatgpt-business-standard',
+      'chatgpt-business-premium',
       'google-ai-pro',
-      'google-ai-ultra',
+      'google-ai-ultra-5x',
+      'google-ai-ultra-20x',
+      'google-ai-plus',
       'github-copilot-pro',
       'github-copilot-pro-plus',
-      'cursor-pro',
+      'github-copilot-free',
+      'github-copilot-max',
+      'github-copilot-business',
+      'cursor-premium',
       'cursor-ultra',
+      'cursor-free',
+      'cursor-plus',
+      'cursor-super',
+      'cursor-teams-premium',
+      'cursor-teams-super',
+      'cursor-teams-ultra',
       'openrouter-credits',
+      'openrouter-free',
+      'openrouter-business',
       'opencode-go',
       'opencode-go-plus',
       'opencode-go-teams',
+      'opencode-console-credits',
     ])
     expect(new Set(SEED_PLANS.map((plan) => plan.providerKey))).toEqual(
       new Set([

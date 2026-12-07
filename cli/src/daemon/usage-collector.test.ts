@@ -173,4 +173,71 @@ describe('turn-free usage readers', () => {
     ] })
     expect(deps.run).not.toHaveBeenCalled()
   })
+
+  it('returns detectedPlan for Codex rateLimits planType and Antigravity tier, omitting unknown values', async () => {
+    vi.mocked(deps.run).mockResolvedValueOnce(
+      output(
+        JSON.stringify({
+          id: 2,
+          result: {
+            rateLimits: {
+              limitId: 'codex_main',
+              planType: 'plus',
+              primary: { usedPercent: 10, windowDurationMins: 300, resetsAt: 3000 },
+            },
+          },
+        })
+      )
+    )
+    const codexResult = await readHarnessUsage({ ...subject, harness: 'codex' }, deps)
+    expect(codexResult).toMatchObject({
+      status: 'read',
+      detectedPlan: { label: 'plus', source: 'codex-rollout' },
+    })
+
+    vi.mocked(deps.run).mockResolvedValueOnce(
+      output(
+        JSON.stringify({
+          command: {
+            name: 'usage',
+            data: {
+              tier: 'Pro',
+              groups: [
+                {
+                  name: 'Gemini models',
+                  buckets: [{ window: 'weekly', remaining_fraction: 0.8 }],
+                },
+              ],
+            },
+          },
+        })
+      )
+    )
+    const agyResult = await readHarnessUsage(subject, deps)
+    expect(agyResult).toMatchObject({
+      status: 'read',
+      detectedPlan: { label: 'pro', source: 'agy-quota' },
+    })
+
+    vi.mocked(deps.run).mockResolvedValueOnce(
+      output(
+        JSON.stringify({
+          command: {
+            name: 'usage',
+            data: {
+              tier: 'unknown_internal',
+              groups: [
+                {
+                  name: 'Gemini models',
+                  buckets: [{ window: 'weekly', remaining_fraction: 0.8 }],
+                },
+              ],
+            },
+          },
+        })
+      )
+    )
+    const unknownAgy = await readHarnessUsage(subject, deps)
+    expect(unknownAgy).not.toHaveProperty('detectedPlan')
+  })
 })

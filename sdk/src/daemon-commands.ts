@@ -216,6 +216,15 @@ export const delegateStartPayloadSchema = z
 
 export type DelegateStartPayload = z.infer<typeof delegateStartPayloadSchema>
 
+export const cancelCommandPayloadSchema = z
+  .object({
+    executionId: z.string().min(1).max(200),
+    reason: z.string().max(1_000).optional(),
+  })
+  .strict()
+
+export type CancelCommandPayload = z.infer<typeof cancelCommandPayloadSchema>
+
 export const heavyJobPayloadSchema = z
   .object({
     repositoryId: z.string().nullable(),
@@ -287,13 +296,51 @@ export type DelegateStartDaemonCommand = z.infer<
   typeof delegateStartDaemonCommandSchema
 >
 
+export const cancelDaemonCommandSchema = daemonCommandBaseSchema.extend({
+  kind: z.literal('cancel'),
+  executionId: z.string(),
+  runId: z.string().nullable(),
+  payload: cancelCommandPayloadSchema,
+  result: daemonCommandResultSchema.nullable(),
+})
+
+export type CancelDaemonCommand = z.infer<typeof cancelDaemonCommandSchema>
+
 export const daemonCommandSchema = z.discriminatedUnion('kind', [
   resumeDaemonCommandSchema,
   heavyJobDaemonCommandSchema,
   delegateStartDaemonCommandSchema,
+  cancelDaemonCommandSchema,
 ])
 
 export type DaemonCommand = z.infer<typeof daemonCommandSchema>
+
+export const cancelExecutionInputSchema = z
+  .object({
+    reason: z.string().max(1_000).optional(),
+  })
+  .strict()
+
+export type CancelExecutionInput = z.input<typeof cancelExecutionInputSchema>
+
+export const cancelExecutionResultSchema = z
+  .object({
+    executionId: z.string(),
+    status: z.string(),
+    alreadyEnded: z.boolean(),
+    cancelledCommands: z.number().int().nonnegative(),
+    cancelCommand: cancelDaemonCommandSchema.nullable(),
+    ownerMachineId: z.string().nullable(),
+    action: z.enum([
+      'cancelled_pending',
+      'cancelled_and_signaled',
+      'cancelled_unowned',
+      'already_ended',
+    ]),
+  })
+  .strict()
+
+export type CancelExecutionResult = z.infer<typeof cancelExecutionResultSchema>
 
 export const daemonCommandListSchema = z.object({
   object: z.literal('list'),

@@ -14,9 +14,11 @@ import {
 } from '@876/projects/usage-ledger'
 
 import { expandConfigLocation, missingAccountConfig, readInstallRoutes, resolveRouteAccount } from './accounts.js'
+import { mergeDetectedPlans } from './account-state.js'
 import { acquireLock } from './lock.js'
 import { accountInstance } from './observer.js'
 import type { InstallRoute } from './launch-target.js'
+import type { DetectedPlan } from './plan-label.js'
 import { isLiveReading, mergeRows, rowKey, type LedgerRow } from './usage-ledger.js'
 import { readHarnessUsage, type UsageRead } from './usage-collector.js'
 import { discoveredInstalls, signInFiles, signInStamp } from './usage-installs.js'
@@ -220,6 +222,8 @@ export async function collectUsageSnapshot(deps: UsageReaderDeps, options: {
   const readings: LedgerRow[] = []
   const marks: LedgerRow[] = []
   const wakeTimes: number[] = []
+  const detectedPlans: Record<string, DetectedPlan> = {}
+  let detectedPlansChanged = false
   const accounts = []
   const dir = options.runtimeDir ?? daemonPaths(deps.host.homeDir, process.env).dir
   const lock = join(dir, 'usage-reader.lock')
@@ -268,6 +272,9 @@ export async function collectUsageSnapshot(deps: UsageReaderDeps, options: {
             state.signIn = { files, stamp: await signInStamp(files) }
           }
           options.readerState?.set(key, state)
+          if (result.status === 'read' && result.detectedPlan) {
+            detectedPlans[resolved.accountRef] = result.detectedPlan
+          }
           if (result.status === 'read' && result.complete !== false && result.rows.length === 0)
             verifiedEmptyAt = startedAt
           next = reconcileUsage(previous, result, startedAt)
@@ -305,12 +312,22 @@ export async function collectUsageSnapshot(deps: UsageReaderDeps, options: {
         windows,
       })
     }
-    if (locked && options.record && !options.signal?.aborted) await deps.ledger.record([...readings, ...marks])
+    if (locked && options.record && !options.signal?.aborted) {
+      await deps.ledger.record([...readings, ...marks])
+      if (Object.keys(detectedPlans).length > 0) {
+        detectedPlansChanged = await mergeDetectedPlans(
+          deps.host.homeDir,
+          detectedPlans
+        )
+      }
+    }
   } finally {
     if (locked) await rm(lock, { force: true })
   }
   return {
     readings,
+    detectedPlans,
+    detectedPlansChanged,
     /** The earliest retry or reset worth waking for, or null. */
     nextReadAt: wakeTimes.length ? Math.min(...wakeTimes) : null,
     snapshot: { generatedAt: new Date(now() * 1000).toISOString(), accounts },

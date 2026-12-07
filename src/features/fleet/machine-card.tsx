@@ -1,8 +1,11 @@
 import type { Machine } from '@876/projects/contracts'
+import { HarnessMark } from '@/features/agents/presence/harness-mark'
+import { resolvePresenceIdentity } from '@/features/agents/presence/identity'
 import { cn } from '@/lib/utils'
 import { FleetBadge, type FleetTone } from './fleet-badge'
 import { capacityView, diskView, formatGiB, formatMb } from './fleet-model'
 import {
+  installedToolTooltip,
   MACHINE_STATE_LABEL,
   type MachineLoad,
   type MachineState,
@@ -75,6 +78,7 @@ export function MachineCard({
   const capacity = capacityView(machine)
   const disk = diskView(machine)
   const facts = machine.facts
+  const installedTools = facts?.installedTools ?? []
   const specs = [
     machine.role === 'interactive' ? 'Interactive' : 'Agents',
     facts ? `${facts.os} ${facts.arch}` : null,
@@ -165,6 +169,39 @@ export function MachineCard({
               ? ` · ${machine.snapshot.queuedCount} waiting for capacity`
               : ''}
           </p>
+          {installedTools.length > 0 ? (
+            <section
+              aria-label={`Tools on ${machine.label}`}
+              data-testid="machine-tools"
+              className="flex flex-wrap items-center gap-2"
+            >
+              <h3 className="text-fg-muted text-caption font-medium">Tools</h3>
+              <ul className="flex flex-wrap items-center gap-2">
+                {installedTools.map((tool) => {
+                  const identity = resolvePresenceIdentity({
+                    harness: tool.harnessKey,
+                  })
+                  const tooltip = installedToolTooltip(
+                    tool,
+                    identity.harnessName
+                  )
+                  return (
+                    <li
+                      key={`${tool.harnessKey}:${tool.binary}:${tool.path}`}
+                      data-testid="machine-tool"
+                      className="inline-flex items-center"
+                    >
+                      <HarnessMark
+                        iconKey={identity.harnessIconKey}
+                        name={tooltip}
+                        size={16}
+                      />
+                    </li>
+                  )
+                })}
+              </ul>
+            </section>
+          ) : null}
           {machine.learnedLimits.length ? (
             <section aria-label="Learned limits" className="space-y-1">
               <h3 className="text-fg-muted text-caption font-medium">

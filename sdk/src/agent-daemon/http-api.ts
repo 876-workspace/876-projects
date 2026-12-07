@@ -66,6 +66,8 @@ export const DAEMON_ENDPOINTS = {
     `/delivery/executions/${encodeURIComponent(executionId)}/reports`,
   endSession: (executionId: string) =>
     `/delivery/agent-sessions/${encodeURIComponent(executionId)}/end`,
+  cancelExecution: (executionId: string) =>
+    `/delivery/executions/${encodeURIComponent(executionId)}/cancel`,
   changes: (executionId: string) =>
     `/delivery/executions/${encodeURIComponent(executionId)}/changes`,
   usage: (executionId: string) =>

@@ -76,6 +76,13 @@ export const AI_PROVIDERS: readonly ProviderEntry[] = [
   { key: 'moonshot', name: 'Moonshot', iconKey: 'providers/moonshot' },
   { key: 'xai', name: 'xAI', iconKey: 'providers/xai' },
   { key: 'mistral', name: 'Mistral', iconKey: 'providers/mistral' },
+  { key: 'tencent', name: 'Tencent', iconKey: 'providers/tencent' },
+  { key: 'alibaba', name: 'Alibaba', iconKey: 'providers/alibaba' },
+  { key: 'zai', name: 'Z.ai', iconKey: 'providers/zai' },
+  { key: 'minimax', name: 'MiniMax', iconKey: 'providers/minimax' },
+  { key: 'xiaomi', name: 'Xiaomi', iconKey: 'providers/xiaomi' },
+  { key: 'stepfun', name: 'StepFun', iconKey: 'providers/stepfun' },
+  { key: 'meituan', name: 'Meituan', iconKey: 'providers/meituan' },
 ]
 
 export const AI_MODEL_FAMILIES: readonly ModelFamily[] = [
@@ -113,6 +120,48 @@ export const AI_MODEL_FAMILIES: readonly ModelFamily[] = [
     pattern: /^(kimi)(.*)$/i,
   },
   { key: 'grok', name: 'Grok', providerKey: 'xai', pattern: /^(grok)(.*)$/i },
+  {
+    key: 'hy',
+    name: 'Hy',
+    providerKey: 'tencent',
+    pattern: /^(?:tencent\/)?(hy)(?:$|[\s-\d].*)$/i,
+  },
+  {
+    key: 'qwen',
+    name: 'Qwen',
+    providerKey: 'alibaba',
+    pattern: /^(?:alibaba\/|qwen\/)?(qwen)(.*)$/i,
+  },
+  {
+    key: 'glm',
+    name: 'GLM',
+    providerKey: 'zai',
+    pattern: /^(?:zai\/|z-ai\/|zhipu(?:ai)?\/)?(glm)(?:$|[\s-\d].*)$/i,
+  },
+  {
+    key: 'minimax',
+    name: 'MiniMax',
+    providerKey: 'minimax',
+    pattern: /^(?:minimax(?:ai)?\/)?(minimax)(.*)$/i,
+  },
+  {
+    key: 'mimo',
+    name: 'MiMo',
+    providerKey: 'xiaomi',
+    pattern: /^(?:xiaomi\/)?(mimo)(?:$|[\s-\d].*)$/i,
+  },
+  {
+    key: 'step',
+    name: 'Step',
+    providerKey: 'stepfun',
+    pattern: /^(?:stepfun\/)?(step)(?:$|[\s-\d].*|audio.*)$/i,
+  },
+  {
+    key: 'longcat',
+    name: 'LongCat',
+    providerKey: 'meituan',
+    pattern: /^(?:meituan\/|longcat\/)?(longcat)(.*)$/i,
+  },
 ]
 
 // Raw runtime identifiers often carry routing qualifiers ("Muse Spark
@@ -139,27 +188,53 @@ export function resolveModelLogoKey(
   {
     model,
     iconKey,
+    developerLogoKey,
   }: {
     model?: string | null
     iconKey?: string | null
+    developerLogoKey?: string | null
   },
   manifest: AiBrandManifest = AI_BRAND_MANIFEST
 ): string | null {
+  const hasManifestEntry = (key: string) =>
+    key.length > 0 && Object.hasOwn(manifest, key) && Boolean(manifest[key])
+
   const trimmedIcon = iconKey?.trim() ?? ''
-  if (trimmedIcon.startsWith('models/') && manifest[trimmedIcon]) {
+  if (trimmedIcon.startsWith('models/') && hasManifestEntry(trimmedIcon)) {
     return trimmedIcon
   }
+
   const rawModel = model?.trim() ?? ''
-  if (!rawModel) return null
-  const candidate = rawModel.includes('/')
-    ? rawModel.slice(rawModel.lastIndexOf('/') + 1).trim()
-    : rawModel
-  const family =
-    AI_MODEL_FAMILIES.find((entry) => entry.pattern.test(rawModel)) ??
-    (candidate !== rawModel
-      ? AI_MODEL_FAMILIES.find((entry) => entry.pattern.test(candidate))
-      : undefined)
-  return family?.logo && manifest[family.logo] ? family.logo : null
+  if (rawModel) {
+    const candidate = rawModel.includes('/')
+      ? rawModel.slice(rawModel.lastIndexOf('/') + 1).trim()
+      : rawModel
+    const family =
+      AI_MODEL_FAMILIES.find((entry) => entry.pattern.test(rawModel)) ??
+      (candidate !== rawModel
+        ? AI_MODEL_FAMILIES.find((entry) => entry.pattern.test(candidate))
+        : undefined)
+    if (family?.logo && hasManifestEntry(family.logo)) {
+      return family.logo
+    }
+    if (family?.providerKey) {
+      const providerLogoKey = `providers/${family.providerKey}`
+      if (hasManifestEntry(providerLogoKey)) {
+        return providerLogoKey
+      }
+    }
+  }
+
+  const trimmedDeveloperLogo = developerLogoKey?.trim() ?? ''
+  if (hasManifestEntry(trimmedDeveloperLogo)) {
+    return trimmedDeveloperLogo
+  }
+
+  if (hasManifestEntry(trimmedIcon)) {
+    return trimmedIcon
+  }
+
+  return null
 }
 
 export function resolveAiIdentity({

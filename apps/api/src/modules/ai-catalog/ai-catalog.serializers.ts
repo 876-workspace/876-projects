@@ -68,7 +68,8 @@ export type AiModelRow = {
   upstreamModelId?: string | null
   developerOrgKey?: string | null
   developerName?: string | null
-  developerOrg?: { name: string } | null
+  developerLogoKey?: string | null
+  developerOrg?: { name: string; logoKey?: string | null } | null
   lifecycle?: string | null
   recordClass?: string | null
   verificationStatus?: string | null
@@ -241,6 +242,7 @@ export function serializeAiModel(row: AiModelRow): AiModel {
     upstreamModelId: row.upstreamModelId,
     developerOrgKey: row.developerOrgKey,
     developerName: row.developerName ?? row.developerOrg?.name ?? null,
+    developerLogoKey: row.developerLogoKey ?? row.developerOrg?.logoKey ?? null,
     firstSeenAt:
       row.firstSeenAt == null ? null : fromDbUnixSeconds(row.firstSeenAt),
     lastSeenAt:

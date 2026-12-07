@@ -24,6 +24,11 @@ export function createDaemonCommandsRouter() {
     guard,
     controller.reportDaemonCommandResult
   )
+  router.post(
+    '/delivery/executions/:executionId/cancel',
+    guard,
+    controller.cancelExecution
+  )
 
   return router
 }

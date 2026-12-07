@@ -139,7 +139,7 @@ describe('Home dashboard', () => {
     ).toContain('/agents')
   })
 
-  it('lists completed work with harness, model and person, without outcome badge or effort', () => {
+  it('renders compact completed rows with two-line title, icon meta labels, and no changed paths', () => {
     const { container } = render(
       <HomeDashboard
         {...base}
@@ -149,6 +149,7 @@ describe('Home dashboard', () => {
               executionId: 'agex_1',
               reportId: 'rpt_1',
               issueIdentifier: 'CORE-11',
+              issueSummary: 'Documents Core package contracts for callers.',
               projectKey: 'CORE',
               title: 'Document Core contracts',
               harness: { key: 'codex-cli', name: 'Codex' },
@@ -159,7 +160,6 @@ describe('Home dashboard', () => {
                 avatar: null,
               },
               ownReport: true,
-              summary: 'Documented Core package.',
               changedPaths: ['packages/account/a.ts'],
               changedPathCount: 1,
               finishedAt: 900,
@@ -168,61 +168,210 @@ describe('Home dashboard', () => {
               executionId: 'agex_gemini',
               reportId: 'rpt_2',
               issueIdentifier: 'CORE-13',
+              issueSummary: 'Verifies model logos across Gemini entries.',
               projectKey: 'CORE',
               title: 'Verify Gemini branding',
               harness: { key: 'antigravity', name: 'Antigravity' },
               model: { key: 'gemini-4-neon', name: 'Gemini 4 Neon' },
               person: null,
               ownReport: true,
-              summary: 'Verified model logos.',
               changedPaths: [],
               changedPathCount: 0,
               finishedAt: 875,
             },
             {
+              executionId: 'agex_harness_only',
+              reportId: 'rpt_3',
+              issueIdentifier: 'CORE-14',
+              issueSummary: null,
+              projectKey: 'CORE',
+              title: 'Fall back to harness icon when model is missing',
+              harness: { key: 'antigravity', name: 'Antigravity' },
+              model: null,
+              person: null,
+              ownReport: true,
+              changedPaths: [],
+              changedPathCount: 0,
+              finishedAt: 860,
+            },
+            {
               executionId: 'agex_2',
               reportId: null,
               issueIdentifier: 'CORE-12',
+              issueSummary: null,
               projectKey: 'CORE',
               title: 'Omit missing metadata',
               harness: null,
               model: null,
               person: null,
               ownReport: false,
-              summary: '',
               changedPaths: [],
               changedPathCount: 0,
               finishedAt: 850,
+            },
+            {
+              executionId: 'agex_5',
+              reportId: 'rpt_5',
+              issueIdentifier: 'CORE-15',
+              issueSummary: null,
+              projectKey: 'CORE',
+              title: 'Fifth completed item',
+              harness: null,
+              model: null,
+              person: null,
+              ownReport: true,
+              changedPaths: [],
+              changedPathCount: 0,
+              finishedAt: 840,
+            },
+            {
+              executionId: 'agex_6',
+              reportId: 'rpt_6',
+              issueIdentifier: 'CORE-16',
+              issueSummary: null,
+              projectKey: 'CORE',
+              title: 'Sixth item exceeds the five-row cap',
+              harness: null,
+              model: null,
+              person: null,
+              ownReport: true,
+              changedPaths: [],
+              changedPathCount: 0,
+              finishedAt: 830,
             },
           ],
         }}
       />
     )
-    expect(screen.getByText('CORE-11 · Document Core contracts')).toBeTruthy()
-    expect(screen.getByText('Documented Core package.')).toBeTruthy()
-    expect(screen.getByText('Codex')).toBeTruthy()
-    expect(screen.getByText('GPT-6 Sol')).toBeTruthy()
+    const section = screen
+      .getByRole('heading', { name: 'Recently completed' })
+      .closest('section')!
+    expect(section.querySelectorAll('li')).toHaveLength(5)
+    expect(screen.queryByText('Sixth item exceeds the five-row cap')).toBeNull()
+
+    const titleEl = screen.getByText('Document Core contracts')
+    expect(titleEl).toBeTruthy()
+    expect(titleEl.className).toContain('line-clamp-2')
+    expect(titleEl.className).not.toContain('truncate')
+    expect(screen.queryByText('CORE-11 · Document Core contracts')).toBeNull()
+    expect(screen.getByText('CORE-11')).toBeTruthy()
+    expect(titleEl.closest('a')).toHaveAttribute('href', '/reports/runs/rpt_1')
+
+    const summaryEl = screen.getByText(
+      'Documents Core package contracts for callers.'
+    )
+    expect(summaryEl).toBeTruthy()
+    expect(summaryEl.className).toContain('line-clamp-1')
+    expect(summaryEl.className).not.toContain('line-clamp-2')
     expect(
-      screen.getByText('GPT-6 Sol').parentElement?.querySelector('img')
-    ).toBeNull()
-    expect(
-      screen
-        .getByText('GPT-6 Sol')
-        .parentElement?.querySelector('[aria-hidden="true"]')
-    ).toBeNull()
-    expect(screen.getByText('Gemini 4 Neon')).toBeTruthy()
-    expect(
-      screen.getByText('Gemini 4 Neon').parentElement?.querySelector('img')
-    ).toHaveAttribute('src', '/models/gemini.svg')
-    expect(screen.getByText('Ada Lovelace')).toBeTruthy()
+      screen.getByText('Verifies model logos across Gemini entries.')
+    ).toBeTruthy()
+
+    const nullSummaryRow = screen
+      .getByText('Omit missing metadata')
+      .closest('li')!
+    expect(nullSummaryRow.querySelector('.line-clamp-1')).toBeNull()
+    expect(nullSummaryRow.querySelector('a')).toHaveAttribute(
+      'href',
+      '/agents?session=agex_2'
+    )
+
+    const gptIcon = screen.getByRole('img', { name: 'GPT-6 Sol' })
+    expect(gptIcon).toHaveAttribute('title', 'GPT-6 Sol')
+    expect(gptIcon.querySelector('img')).toHaveAttribute(
+      'src',
+      '/providers/openai.svg'
+    )
+    expect(screen.queryByText('GPT-6 Sol')).toBeNull()
+    expect(screen.queryByText('Codex')).toBeNull()
+    expect(screen.queryByRole('img', { name: 'Codex' })).toBeNull()
+
+    const geminiIcon = screen.getByRole('img', { name: 'Gemini 4 Neon' })
+    expect(geminiIcon).toHaveAttribute('title', 'Gemini 4 Neon')
+    expect(geminiIcon.querySelector('img')).toHaveAttribute(
+      'src',
+      '/models/gemini.svg'
+    )
+    expect(screen.queryByText('Gemini 4 Neon')).toBeNull()
+    const geminiRow = screen.getByText('Verify Gemini branding').closest('li')!
+    expect(geminiRow.querySelector('[aria-label="Antigravity"]')).toBeNull()
+
+    const harnessOnlyRow = screen
+      .getByText('Fall back to harness icon when model is missing')
+      .closest('li')!
+    const harnessIcon = screen.getByRole('img', { name: 'Antigravity' })
+    expect(harnessOnlyRow.contains(harnessIcon)).toBe(true)
+    expect(harnessIcon).toHaveAttribute('title', 'Antigravity')
+    expect(harnessIcon.querySelector('img')).toHaveAttribute(
+      'src',
+      '/harnesses/antigravity.svg'
+    )
+    expect(screen.queryByText('Antigravity')).toBeNull()
+
+    const personAvatar = screen.getByRole('img', { name: 'Ada Lovelace' })
+    expect(personAvatar).toHaveAttribute('title', 'Ada Lovelace')
     expect(screen.getByText('AL')).toBeTruthy()
-    expect(screen.getByText('1 changed path')).toBeTruthy()
-    expect(screen.getByText('packages/account/a.ts')).toBeTruthy()
-    expect(screen.getByText('CORE-12 · Omit missing metadata')).toBeTruthy()
+    expect(screen.queryByText('Ada Lovelace')).toBeNull()
+
+    expect(screen.queryByText('1 changed path')).toBeNull()
+    expect(screen.queryByText('packages/account/a.ts')).toBeNull()
+    expect(screen.getByText('Omit missing metadata')).toBeTruthy()
     expect(screen.queryByText('Unknown worker')).toBeNull()
     expect(screen.queryByText('completed')).toBeNull()
     expect(screen.queryByText(/cancelled before start/i)).toBeNull()
     expect(container.querySelector('[data-slot="badge"]')).toBeNull()
+  })
+
+  it('shows the Issue summary clamped to one line and hides the line when null', () => {
+    render(
+      <HomeDashboard
+        {...base}
+        recentWork={{
+          items: [
+            {
+              executionId: 'agex_with_summary',
+              reportId: 'rpt_with_summary',
+              issueIdentifier: 'PROJ-700',
+              issueSummary:
+                'Recently completed shows the Issue summary instead of the run report summary.',
+              projectKey: 'PROJ',
+              title: 'Show Issue summary in Recently completed',
+              harness: null,
+              model: null,
+              person: null,
+              ownReport: true,
+              changedPaths: [],
+              changedPathCount: 0,
+              finishedAt: 950,
+            },
+            {
+              executionId: 'agex_without_summary',
+              reportId: 'rpt_without_summary',
+              issueIdentifier: 'PROJ-701',
+              issueSummary: null,
+              projectKey: 'PROJ',
+              title: 'Detect fleet AI plans',
+              harness: null,
+              model: null,
+              person: null,
+              ownReport: true,
+              changedPaths: [],
+              changedPathCount: 0,
+              finishedAt: 900,
+            },
+          ],
+        }}
+      />
+    )
+    const summaryLine = screen.getByText(
+      'Recently completed shows the Issue summary instead of the run report summary.'
+    )
+    expect(summaryLine).toBeTruthy()
+    expect(summaryLine.className).toContain('line-clamp-1')
+    expect(summaryLine.className).not.toContain('line-clamp-2')
+
+    const emptyRow = screen.getByText('Detect fleet AI plans').closest('li')!
+    expect(emptyRow.querySelector('.line-clamp-1')).toBeNull()
   })
 
   it('shows headline values from the metrics', () => {

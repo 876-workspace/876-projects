@@ -425,11 +425,15 @@ export function listRecentFinishedExecutions(
       finishedAt: true,
       updatedAt: true,
       brief: { select: { title: true } },
-      assignedIssue: { select: { identifier: true, assigneeUserId: true } },
+      assignedIssue: {
+        select: { identifier: true, summary: true, assigneeUserId: true },
+      },
       run: {
         select: {
           createdByUserId: true,
-          issue: { select: { identifier: true, assigneeUserId: true } },
+          issue: {
+            select: { identifier: true, summary: true, assigneeUserId: true },
+          },
           project: { select: { key: true } },
         },
       },

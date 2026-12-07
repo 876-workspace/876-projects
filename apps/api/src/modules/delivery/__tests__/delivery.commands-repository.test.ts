@@ -1,17 +1,36 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { daemonCommand, transaction } = vi.hoisted(() => {
+const { daemonCommand, transaction, tx } = vi.hoisted(() => {
   const tx = {
     daemonCommand: {
       findFirst: vi.fn(),
+      findMany: vi.fn(),
+      updateMany: vi.fn(),
+      create: vi.fn(),
+    },
+    execution: {
+      findFirst: vi.fn(),
+      update: vi.fn(),
+    },
+    executionRuntimeBinding: {
+      findFirst: vi.fn(),
+    },
+    machine: {
+      findFirst: vi.fn(),
+    },
+    runTask: {
+      updateMany: vi.fn(),
+    },
+    runTaskAttempt: {
+      updateMany: vi.fn(),
+    },
+    issueClaim: {
       updateMany: vi.fn(),
     },
   }
   return {
     daemonCommand: {
       ...tx.daemonCommand,
-      create: vi.fn(),
-      findMany: vi.fn(),
     },
     transaction: vi.fn((fn: (client: typeof tx) => unknown) => fn(tx)),
     tx,
@@ -200,5 +219,128 @@ describe('delivery.commands-repository', () => {
         now: 160n,
       })
     ).toEqual({ status: 'terminal' })
+  })
+
+  it('cancels a pending remote execution and marks its pending command cancelled (PROJ-706)', async () => {
+    tx.execution.findFirst.mockResolvedValueOnce({
+      id: 'agex_pending',
+      runId: 'imprun_1',
+      status: 'queued',
+      finishedAt: null,
+      sessionOutcome: null,
+    })
+    tx.daemonCommand.findMany.mockResolvedValueOnce([
+      { id: 'dcmd_del_1', machineId: 'mach_remote' },
+    ])
+    tx.daemonCommand.updateMany.mockResolvedValueOnce({ count: 1 })
+    tx.executionRuntimeBinding.findFirst.mockResolvedValueOnce(null)
+    tx.daemonCommand.findFirst.mockResolvedValueOnce(null)
+    tx.execution.update.mockResolvedValueOnce({ id: 'agex_pending' })
+
+    const res = await repository.cancelExecutionWithCommands({
+      tenantId: 'ten_1',
+      executionId: 'agex_pending',
+      reason: 'operator cancel',
+      requestedByExecutionId: 'agex_orch',
+      cancelCommandId: 'dcmd_cancel_unused',
+      now: 200n,
+      expiresAt: 500n,
+    })
+
+    expect(res).toEqual({
+      status: 'ok',
+      executionId: 'agex_pending',
+      cancelledCommands: 1,
+      cancelCommand: null,
+      ownerMachineId: 'mach_remote',
+      action: 'cancelled_pending',
+    })
+    expect(tx.daemonCommand.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          id: { in: ['dcmd_del_1'] },
+        }),
+        data: expect.objectContaining({
+          status: 'cancelled',
+          finishedAt: 200n,
+        }),
+      })
+    )
+    expect(tx.execution.update).toHaveBeenCalledWith({
+      where: { id: 'agex_pending' },
+      data: expect.objectContaining({
+        status: 'canceled',
+        sessionOutcome: 'cancelled',
+        finishedAt: 200n,
+      }),
+    })
+    expect(tx.daemonCommand.create).not.toHaveBeenCalled()
+  })
+
+  it('cancels a running remote execution and creates a cancel command for its owning daemon (PROJ-706)', async () => {
+    tx.execution.findFirst.mockResolvedValueOnce({
+      id: 'agex_running',
+      runId: 'imprun_1',
+      status: 'running',
+      finishedAt: null,
+      sessionOutcome: null,
+    })
+    tx.daemonCommand.findMany.mockResolvedValueOnce([])
+    tx.executionRuntimeBinding.findFirst.mockResolvedValueOnce({
+      machineId: 'mach_remote',
+      runtimeStatus: 'running',
+      pid: 4321,
+    })
+    tx.daemonCommand.findFirst.mockResolvedValueOnce(null)
+    tx.machine.findFirst.mockResolvedValueOnce({ label: 'foxy-boxy' })
+    tx.execution.update.mockResolvedValueOnce({ id: 'agex_running' })
+    const createdCancel = {
+      id: 'dcmd_cancel_2',
+      tenantId: 'ten_1',
+      machineId: 'mach_remote',
+      machineLabel: 'foxy-boxy',
+      kind: 'cancel',
+      status: 'pending',
+      executionId: 'agex_running',
+      runId: 'imprun_1',
+      requestedByExecutionId: 'agex_orch',
+      payload: { executionId: 'agex_running', reason: 'stop remote' },
+      result: null,
+      createdAt: 300n,
+      acknowledgedAt: null,
+      startedAt: null,
+      finishedAt: null,
+      expiresAt: 600n,
+      updatedAt: 300n,
+    }
+    tx.daemonCommand.create.mockResolvedValueOnce(createdCancel)
+
+    const res = await repository.cancelExecutionWithCommands({
+      tenantId: 'ten_1',
+      executionId: 'agex_running',
+      reason: 'stop remote',
+      requestedByExecutionId: 'agex_orch',
+      cancelCommandId: 'dcmd_cancel_2',
+      now: 300n,
+      expiresAt: 600n,
+    })
+
+    expect(res).toEqual({
+      status: 'ok',
+      executionId: 'agex_running',
+      cancelledCommands: 0,
+      cancelCommand: createdCancel,
+      ownerMachineId: 'mach_remote',
+      action: 'cancelled_and_signaled',
+    })
+    expect(tx.daemonCommand.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        id: 'dcmd_cancel_2',
+        kind: 'cancel',
+        machineId: 'mach_remote',
+        machineLabel: 'foxy-boxy',
+        executionId: 'agex_running',
+      }),
+    })
   })
 })

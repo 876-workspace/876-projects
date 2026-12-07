@@ -20,6 +20,37 @@ const GB = 1024 ** 3
 
 function busyMachine(): Machine {
   const base = machine({
+    facts: {
+      os: 'linux',
+      arch: 'x64',
+      kernel: '6.8.0',
+      cpuModel: 'EPYC',
+      cpuCount: 4,
+      totalMemoryBytes: 8 * GB,
+      diskTotalBytes: 100 * GB,
+      diskFreeBytes: 40 * GB,
+      osFingerprint: 'a'.repeat(64),
+      installedTools: [
+        {
+          harnessKey: 'antigravity',
+          binary: 'agy',
+          path: '/usr/local/bin/agy',
+          version: null,
+        },
+        {
+          harnessKey: 'claude-code',
+          binary: 'claude',
+          path: '/usr/local/bin/claude',
+          version: '2.1.10',
+        },
+        {
+          harnessKey: 'codex-cli',
+          binary: 'codex',
+          path: '/usr/local/bin/codex',
+          version: '0.118.0',
+        },
+      ],
+    },
     learnedLimits: ['next-build needs 3.0 GB'],
     locks: [
       {
@@ -184,6 +215,17 @@ describe('FleetPage', () => {
     expect(
       within(cards[0]!).getByText('next-build needs 3.0 GB')
     ).toBeInTheDocument()
+    const tools = within(cards[0]!).getByTestId('machine-tools')
+    expect(within(tools).getByText('Tools')).toBeInTheDocument()
+    expect(
+      within(tools).getByRole('img', { name: 'Claude Code 2.1.10' })
+    ).toHaveAttribute('title', 'Claude Code 2.1.10')
+    expect(
+      within(tools).getByRole('img', { name: 'Codex 0.118.0' })
+    ).toHaveAttribute('title', 'Codex 0.118.0')
+    expect(
+      within(tools).getByRole('img', { name: 'Antigravity' })
+    ).toHaveAttribute('title', 'Antigravity')
   })
 
   it('lists agents with provenance, a stop flag with its reason, and the T3 link', () => {
@@ -284,9 +326,7 @@ describe('FleetPage', () => {
   it('shows the heavy-work stats: p90 cost, cannot-fit keys and daily waits', () => {
     renderFleet()
     const stats = screen.getByTestId('machine-stats')
-    expect(stats).toHaveTextContent(
-      'Last 7 days · 4.5 min waiting'
-    )
+    expect(stats).toHaveTextContent('Last 7 days · 4.5 min waiting')
     expect(within(stats).getByText('vitest:cli')).toBeInTheDocument()
     expect(within(stats).getByText('1.5 GB')).toBeInTheDocument()
     expect(within(stats).getByText('2m')).toBeInTheDocument()
@@ -303,7 +343,7 @@ describe('FleetPage', () => {
     expect(screen.getByText('No statistics reported yet.')).toBeInTheDocument()
   })
 
-  it('shows accounts with buckets, plan label, reading age, a tilde on inferred windows, resets and stale flags, and the next-available list', () => {
+  it('shows accounts with catalogue plan, price, machine chips, buckets, reading age, a tilde on inferred windows, resets and stale flags, and the next-available list', () => {
     renderFleet(
       fleet({
         machines: [machine()],
@@ -311,7 +351,21 @@ describe('FleetPage', () => {
           account({
             label: 'account-2',
             accountRef: 'a',
-            planLabel: 'Max 20x',
+            machines: ['machine_1'],
+            plan: {
+              id: 'plan_claude_ultra',
+              key: 'claude-ultra',
+              name: 'Claude Ultra',
+              prices: [{ amount: '200', currency: 'USD', period: 'month' }],
+              buckets: [
+                {
+                  key: 'weekly',
+                  windowMinutes: 10080,
+                  notes:
+                    '10x Pro usage every week*; No 5-hour limit for verified accounts (unverified accounts have a temporary 5-hour limit removed automatically once verified).',
+                },
+              ],
+            },
             windows: [
               reading({
                 accountRef: 'a',
@@ -321,11 +375,20 @@ describe('FleetPage', () => {
                 observedAt: NOW - 120,
                 windowMinutes: null,
               }),
+              reading({
+                accountRef: 'a',
+                windowKind: 'weekly',
+                windowMinutes: 10080,
+                usedPercent: 30,
+                observedAt: NOW - 120,
+              }),
             ],
           }),
           account({
             label: 'agy',
             accountRef: 'b',
+            providerKey: 'google',
+            machines: [],
             windows: [
               reading({
                 harnessKey: 'agy',
@@ -343,9 +406,24 @@ describe('FleetPage', () => {
     expect(buckets[0]).toHaveTextContent('~5-hour')
     expect(buckets[0]).toHaveTextContent('resets in 1h')
     expect(buckets[0]).toHaveTextContent('read 2m ago')
-    expect(buckets[1]).toHaveTextContent('Unknown')
-    expect(buckets[1]).toHaveTextContent('stale')
-    expect(screen.getByText('Max 20x')).toBeInTheDocument()
+    expect(buckets[1]).toHaveTextContent(
+      '10x Pro usage every week*; No 5-hour limit for verified accounts'
+    )
+    expect(buckets[2]).toHaveTextContent('Unknown')
+    expect(buckets[2]).toHaveTextContent('stale')
+    const ultraLink = screen.getByRole('link', { name: 'Claude Ultra' })
+    expect(ultraLink).toHaveAttribute(
+      'href',
+      '/runs/ai-catalog/plans#claude-ultra'
+    )
+    expect(screen.getByTestId('account-plan-price')).toHaveTextContent(
+      '$200/mo'
+    )
+    expect(screen.getByTestId('account-machine-chip')).toHaveTextContent(
+      'worker-1'
+    )
+    expect(screen.getByText('Plan unknown')).toBeInTheDocument()
+    expect(screen.getByText('Not signed in on any machine')).toBeInTheDocument()
     expect(screen.getAllByTestId('account-reading-age')[0]).toHaveTextContent(
       'read 2m ago'
     )

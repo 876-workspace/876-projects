@@ -195,7 +195,7 @@ export async function findHarness(key: string) {
 
 const MODEL_DETAIL_INCLUDE = {
   familyRecord: { select: { name: true } },
-  developerOrg: { select: { name: true } },
+  developerOrg: { select: { name: true, logoKey: true } },
 } as const
 
 async function findModelByExactKey(key: string): Promise<AiModelRow | null> {
@@ -350,7 +350,7 @@ export async function listProvidersFiltered(filters: CatalogListFilters = {}) {
 
 export async function listModelsFiltered(filters: CatalogListFilters = {}) {
   return db().aiModel.findMany({
-    include: { familyRecord: { select: { name: true } } },
+    include: MODEL_DETAIL_INCLUDE,
     where: {
       ...(filters.q ? { OR: containsQuery(filters.q) } : {}),
       ...(filters.providerKey ? { providerKey: filters.providerKey } : {}),
@@ -1654,10 +1654,7 @@ export async function updateModelManualFields(
   return db().aiModel.update({
     where: { key },
     data,
-    include: {
-      familyRecord: { select: { name: true } },
-      developerOrg: { select: { name: true } },
-    },
+    include: MODEL_DETAIL_INCLUDE,
   })
 }
 

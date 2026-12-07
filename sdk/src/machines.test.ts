@@ -3,6 +3,7 @@ import {
   agentLine,
   collectionLeaseRequestSchema,
   enrollMachineSchema,
+  fleetAccountSchema,
   heavyEntryLine,
   heavyWaiterLine,
   machineFactsSchema,
@@ -524,5 +525,82 @@ describe('fleet ownership contracts', () => {
     expect(collectionLeaseRequestSchema.safeParse({ accountRefs: [] }).success).toBe(false)
     expect(collectionLeaseRequestSchema.safeParse({ accountRefs: ['a'] }).success).toBe(true)
     expect(collectionLeaseRequestSchema.safeParse({ accountRefs: ['a'], x: 1 }).success).toBe(false)
+  })
+})
+
+describe('machine installedTools schema', () => {
+  it('accepts installedTools on machine facts and machine schema and rejects malformed entries', () => {
+    const installedTools = [
+      {
+        harnessKey: 'claude-code',
+        binary: 'claude',
+        path: '/usr/local/bin/claude',
+        version: '2.1.337',
+      },
+      {
+        harnessKey: 'antigravity',
+        binary: 'agy',
+        path: '/usr/local/bin/agy',
+        version: null,
+      },
+    ]
+    const parsedFacts = machineFactsSchema.parse({
+      ...baseFacts,
+      installedTools,
+    })
+    expect(parsedFacts.installedTools).toEqual(installedTools)
+
+    const parsedMachine = machineSchema.parse(
+      buildMachine({ facts: parsedFacts })
+    )
+    expect(parsedMachine.facts?.installedTools).toEqual(installedTools)
+
+    expect(
+      machineFactsSchema.safeParse({
+        ...baseFacts,
+        installedTools: [{ ...installedTools[0], extra: true }],
+      }).success
+    ).toBe(false)
+    expect(
+      machineFactsSchema.safeParse({
+        ...baseFacts,
+        installedTools: [{ ...installedTools[0], binary: '' }],
+      }).success
+    ).toBe(false)
+  })
+})
+
+describe('fleet account plan schema and CLI formatting', () => {
+  it('validates account plan summary and shows plan name in quotaCheckIn', () => {
+    const account: FleetAccount = fleetAccountSchema.parse({
+      accountRef: 'ref_claude',
+      label: 'claude',
+      providerKey: 'anthropic',
+      kind: 'subscription',
+      planLabel: 'pro',
+      plan: {
+        id: 'aipl_claude_pro',
+        key: 'claude-pro',
+        name: 'Claude Pro',
+        prices: [{ amount: '20', currency: 'USD', period: 'month' }],
+        buckets: [
+          { key: 'five_hour', windowMinutes: 300, notes: 'Rolling 5-hour cap' },
+        ],
+      },
+      status: 'active',
+      machines: ['mach_1'],
+      installs: [
+        { machineId: 'mach_1', harnessKey: 'claude', configLocation: '~/.claude' },
+      ],
+      tightestWindow: null,
+      suspendedModels: [],
+      stale: false,
+      nextAvailableAt: null,
+      windows: [],
+    })
+    expect(account.plan?.name).toBe('Claude Pro')
+    expect(quotaCheckIn([account], 1000).text).toContain(
+      'Claude (claude) · Claude Pro · no reading'
+    )
   })
 })

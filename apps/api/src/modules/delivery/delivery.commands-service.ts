@@ -3,6 +3,8 @@ import {
   DEFAULT_REMOTE_HEAVY_MAX_WAIT_MS,
   DEFAULT_SCRIPT_JOB_CLASS,
   MAX_DAEMON_OUTPUT_TAIL_CHARS,
+  cancelCommandPayloadSchema,
+  cancelExecutionInputSchema,
   daemonCommandResultSchema,
   daemonCommandStatusSchema,
   delegateStartPayloadSchema,
@@ -10,6 +12,9 @@ import {
   remoteRepositoryUrlSchema,
   type AckDaemonCommandInput,
   type AckDaemonCommandResponse,
+  type CancelDaemonCommand,
+  type CancelExecutionInput,
+  type CancelExecutionResult,
   type DaemonCommand,
   type DaemonCommandResult,
   type ReportDaemonCommandResultInput,
@@ -74,6 +79,16 @@ export function serializeDaemonCommand(
       executionId: row.executionId ?? '',
       runId: row.runId ?? null,
       payload: delegateStartPayloadSchema.parse(row.payload),
+      result: row.result ? daemonCommandResultSchema.parse(row.result) : null,
+    }
+  }
+  if (row.kind === 'cancel') {
+    return {
+      ...base,
+      kind: 'cancel',
+      executionId: row.executionId ?? '',
+      runId: row.runId ?? null,
+      payload: cancelCommandPayloadSchema.parse(row.payload),
       result: row.result ? daemonCommandResultSchema.parse(row.result) : null,
     }
   }
@@ -420,4 +435,63 @@ export async function reportDaemonCommandResult(
   if (outcome.status !== 'ok')
     return { data: null, error: mapTransitionError(outcome.status) }
   return { data: serializeDaemonCommand(outcome.row, now), error: null }
+}
+
+const CANCEL_COMMAND_TTL_SECONDS = 300
+
+export async function cancelExecution(
+  organizationId: string,
+  executionId: string,
+  rawInput: CancelExecutionInput = {},
+  callerExecutionId?: string,
+  now = nowUnixSeconds()
+): Promise<ServiceResult<CancelExecutionResult>> {
+  const input = cancelExecutionInputSchema.parse(rawInput ?? {})
+  const tenant = await resolveEnabledTenant(organizationId)
+  if (tenant.error) return tenant
+
+  const reason = input.reason?.trim() || 'Cancelled remotely.'
+  const outcome = await repository.cancelExecutionWithCommands({
+    tenantId: tenant.data.id,
+    executionId,
+    reason,
+    requestedByExecutionId: callerExecutionId ?? null,
+    cancelCommandId: generateId('daemonCommand'),
+    now: BigInt(now),
+    expiresAt: BigInt(now + CANCEL_COMMAND_TTL_SECONDS),
+  })
+  if (outcome.status === 'not-found')
+    return { data: null, error: getError('projects/not-found') }
+  if (outcome.status === 'already-ended') {
+    return {
+      data: {
+        executionId: outcome.executionId,
+        status:
+          outcome.executionStatus === 'cancelled'
+            ? 'canceled'
+            : outcome.executionStatus,
+        alreadyEnded: true,
+        cancelledCommands: outcome.cancelledCommands,
+        cancelCommand: null,
+        ownerMachineId: null,
+        action: 'already_ended',
+      },
+      error: null,
+    }
+  }
+  const serializedCancel = outcome.cancelCommand
+    ? (serializeDaemonCommand(outcome.cancelCommand, now) as CancelDaemonCommand)
+    : null
+  return {
+    data: {
+      executionId: outcome.executionId,
+      status: 'canceled',
+      alreadyEnded: false,
+      cancelledCommands: outcome.cancelledCommands,
+      cancelCommand: serializedCancel,
+      ownerMachineId: outcome.ownerMachineId,
+      action: outcome.action,
+    },
+    error: null,
+  }
 }

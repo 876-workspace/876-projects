@@ -31,12 +31,17 @@ import {
   type LimitConfidence,
 } from '@876/projects/usage-ledger'
 import type { HostEnvironment } from '../env.js'
-import { maskEmail, readAccountProfile } from './account-profile.js'
+import {
+  maskEmail,
+  readAccountProfile,
+  readLatestCodexRolloutPlan,
+} from './account-profile.js'
 import {
   codexAccountReference,
   readAccountState,
   setNamesSent,
 } from './account-state.js'
+import type { DetectedPlan } from './plan-label.js'
 import { readMachineCredential } from './machine-monitor.js'
 import { accountInstance } from './observer.js'
 import type { InstallRoute } from './launch-target.js'
@@ -587,6 +592,72 @@ async function isDirectory(path: string): Promise<boolean> {
   }
 }
 
+async function isFile(path: string): Promise<boolean> {
+  try {
+    return (await stat(path)).isFile()
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Checks whether a harness config folder is signed in without ever opening
+ * token files (`.credentials.json`, `auth.json`, `antigravity-oauth-token`).
+ *
+ * - Claude: `.claude.json` has `oauthAccount.accountUuid`.
+ * - Antigravity: `antigravity-cli/antigravity-oauth-token` exists (stat only),
+ *   or non-secret `google_accounts.json` names an active account.
+ * - Codex: `auth.json` exists (stat only).
+ * - OpenCode: install-scoped, so directory existence is sufficient.
+ */
+async function isConfigDirSignedIn(
+  harness: string,
+  resolvedDir: string
+): Promise<boolean> {
+  if (harness === 'opencode') return true
+
+  if (harness === 'claude' || harness === 'claude-code') {
+    const candidates = [join(resolvedDir, '.claude.json')]
+    if (basename(resolvedDir) === '.claude') {
+      candidates.push(join(dirname(resolvedDir), '.claude.json'))
+    }
+    for (const file of candidates) {
+      const record = await readJsonRecord(file)
+      if (!record) continue
+      const oauth =
+        record.oauthAccount && typeof record.oauthAccount === 'object'
+          ? (record.oauthAccount as Record<string, unknown>)
+          : null
+      if (nonEmptyString(oauth?.accountUuid)) return true
+    }
+    return false
+  }
+
+  if (harness === 'codex' || harness === 'codex-cli' || harness === 'codex-app') {
+    return isFile(join(resolvedDir, 'auth.json'))
+  }
+
+  if (harness === 'agy' || harness === 'antigravity' || harness === 'gemini') {
+    if (
+      await isFile(
+        join(resolvedDir, 'antigravity-cli', 'antigravity-oauth-token')
+      )
+    ) {
+      return true
+    }
+    const record = await readJsonRecord(join(resolvedDir, 'google_accounts.json'))
+    if (!record) return false
+    return Boolean(
+      nonEmptyString(record.googleAccountId) ??
+        nonEmptyString(record.accountId) ??
+        nonEmptyString(record.sub) ??
+        nonEmptyString(record.active)
+    )
+  }
+
+  return false
+}
+
 function claudeVariantId(dirName: string): string {
   if (dirName === '.claude') return 'claude'
   const raw = dirName.replace(/^\.claude-/, '')
@@ -731,7 +802,7 @@ export async function detectAccounts(
     })
   }
 
-  // Antigravity: ~/.gemini, ~/agy-home/.gemini, ~/agy2-home/.gemini, ~/agy3-home/.gemini
+  // Antigravity: ~/.gemini and ~/*-home/.gemini (e.g. ~/agy2-home/.gemini)
   if (await isDirectory(join(host.homeDir, '.gemini'))) {
     pushCandidate({
       id: 'agy',
@@ -741,20 +812,24 @@ export async function detectAccounts(
     })
   }
   const agyHomes = homeEntries
-    .filter((name) => /^agy\d*-home$/.test(name))
+    .filter((name) => name.endsWith('-home') && name.length > '-home'.length)
     .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
   for (const dirName of agyHomes) {
     const fullHome = join(host.homeDir, dirName)
     if (!(await isDirectory(fullHome))) continue
     const geminiDir = join(fullHome, '.gemini')
-    const configDir = (await isDirectory(geminiDir)) ? geminiDir : fullHome
-    const num = /^agy(\d*)-home$/.exec(dirName)?.[1] ?? ''
-    const id = num ? `agy${num}` : 'agy'
+    if (!(await isDirectory(geminiDir))) continue
+    const agyMatch = /^agy(\d*)-home$/.exec(dirName)
+    const id = agyMatch
+      ? agyMatch[1]
+        ? `agy${agyMatch[1]}`
+        : 'agy'
+      : `agy-${dirName.slice(0, -'-home'.length)}`
     pushCandidate({
       id,
       label: agyVariantLabel(id),
       harness: 'agy',
-      configDir,
+      configDir: geminiDir,
     })
   }
 
@@ -779,6 +854,10 @@ export async function detectAccounts(
 
   const results: DetectedAccountProposal[] = []
   for (const candidate of candidates) {
+    const resolvedDir = expandConfigLocation(candidate.configDir, host.homeDir)
+    if (!(await isConfigDirSignedIn(candidate.harness, resolvedDir))) {
+      continue
+    }
     const metadata = await readProviderAccountMetadata({
       harness: candidate.harness,
       configDir: candidate.configDir,
@@ -838,6 +917,276 @@ export async function mapLocalInstance(
   config.instances[input.id] = localInstanceEntrySchema.parse(input)
   await writeAccountsConfig(host.homeDir, config)
   return config
+}
+
+function formatDuplicatePair(
+  primary: { accountKey: string; label: string },
+  duplicate: { accountKey: string; label: string }
+): [string, string] {
+  if (primary.label !== duplicate.label) {
+    return [primary.label, duplicate.label]
+  }
+  return [primary.accountKey, duplicate.accountKey]
+}
+
+function nextFreeInstanceId(
+  instances: Record<string, LocalInstanceEntry>,
+  preferredId: string
+): string {
+  if (!Object.hasOwn(instances, preferredId)) return preferredId
+  let suffix = 2
+  while (Object.hasOwn(instances, `${preferredId}-${suffix}`)) {
+    suffix += 1
+  }
+  return `${preferredId}-${suffix}`
+}
+
+/**
+ * Collapses local accounts that resolve to the same `accountRef` into one
+ * account keeping all instances, logging one line per duplicate pair.
+ */
+export async function dedupeLocalAccounts(options: {
+  homeDir: string
+  config: AccountsConfig
+  salt?: string | null
+  machineId?: string | null
+  log?: (message: string) => void
+}): Promise<{
+  changed: boolean
+  duplicateLabelsByRef: Record<string, string[]>
+}> {
+  const { homeDir, config, salt, machineId, log } = options
+  const accountKeys = Object.keys(config.accounts).sort()
+  const primaryByRef = new Map<string, LocalAccountEntry>()
+  const duplicateLabels = new Map<string, Set<string>>()
+  let changed = false
+
+  for (const key of accountKeys) {
+    const account = config.accounts[key]
+    if (!account) continue
+    const firstInstance = Object.values(config.instances).find(
+      (inst) => inst.accountKey === account.accountKey
+    )
+    const resolved = await resolveAccountEntryRef({
+      homeDir,
+      account,
+      instance: firstInstance,
+      salt,
+      machineId,
+      readMetadata: true,
+    })
+    const ref = resolved.accountRef
+    if (!ref) continue
+    const primary = primaryByRef.get(ref)
+    if (!primary) {
+      primaryByRef.set(ref, account)
+      continue
+    }
+    const [a, b] = formatDuplicatePair(primary, account)
+    log?.(`accounts: ${a} and ${b} are the same account`)
+    let labels = duplicateLabels.get(ref)
+    if (!labels) {
+      labels = new Set<string>([a])
+      duplicateLabels.set(ref, labels)
+    }
+    labels.add(b)
+    for (const instance of Object.values(config.instances)) {
+      if (instance.accountKey === account.accountKey) {
+        instance.accountKey = primary.accountKey
+      }
+    }
+    delete config.accounts[key]
+    changed = true
+  }
+
+  const duplicateLabelsByRef: Record<string, string[]> = {}
+  for (const [ref, labels] of duplicateLabels) {
+    duplicateLabelsByRef[ref] = [...labels].sort()
+  }
+  return { changed, duplicateLabelsByRef }
+}
+
+/**
+ * Merges detected signed-in config folders into `~/.876/accounts.json`, keying
+ * each missing instance to an existing account with the same `accountRef` when
+ * present and collapsing duplicate local labels that resolve to one account.
+ */
+export async function applyDetectedAccounts(
+  host: HostEnvironment,
+  options: {
+    proposals?: DetectedAccountProposal[]
+    salt?: string | null
+    machineId?: string | null
+    log?: (message: string) => void
+  } = {}
+): Promise<{
+  config: AccountsConfig
+  changed: boolean
+  addedInstances: number
+  duplicateLabelsByRef: Record<string, string[]>
+}> {
+  const config = await readAccountsConfig(host.homeDir)
+  const cred =
+    options.salt && options.machineId
+      ? null
+      : await readMachineCredential(host.homeDir)
+  const salt = options.salt ?? cred?.accountRefSalt ?? null
+  const machineIdValue = options.machineId ?? cred?.machineId ?? null
+
+  const proposals =
+    options.proposals ??
+    (await detectAccounts(host, {
+      salt,
+      machineId: machineIdValue,
+    }))
+
+  const dedupeBefore = await dedupeLocalAccounts({
+    homeDir: host.homeDir,
+    config,
+    salt,
+    machineId: machineIdValue,
+    log: options.log,
+  })
+  let changed = dedupeBefore.changed
+  const duplicateLabels = new Map<string, Set<string>>(
+    Object.entries(dedupeBefore.duplicateLabelsByRef).map(([ref, labels]) => [
+      ref,
+      new Set(labels),
+    ])
+  )
+
+  const accountKeyByRef = new Map<string, string>()
+  for (const key of Object.keys(config.accounts).sort()) {
+    const account = config.accounts[key]!
+    const firstInstance = Object.values(config.instances).find(
+      (inst) => inst.accountKey === account.accountKey
+    )
+    const resolved = await resolveAccountEntryRef({
+      homeDir: host.homeDir,
+      account,
+      instance: firstInstance,
+      salt,
+      machineId: machineIdValue,
+      readMetadata: true,
+    })
+    if (resolved.accountRef && !accountKeyByRef.has(resolved.accountRef)) {
+      accountKeyByRef.set(resolved.accountRef, account.accountKey)
+    }
+  }
+
+  const existingInstanceByDir = new Map<string, LocalInstanceEntry>()
+  for (const instance of Object.values(config.instances)) {
+    if (!instance.configDir) continue
+    existingInstanceByDir.set(
+      `${instance.harness}:${normalizeConfigLocation(instance.configDir, host.homeDir)}`,
+      instance
+    )
+  }
+
+  let addedInstances = 0
+  for (const item of proposals) {
+    const loc = normalizeConfigLocation(item.configLocation, host.homeDir)
+    const dirKey = `${item.harness}:${loc}`
+    const existingInstance = existingInstanceByDir.get(dirKey)
+    if (existingInstance) {
+      const existingAccount = lookupRecord(
+        config.accounts,
+        existingInstance.accountKey
+      )
+      if (
+        existingAccount &&
+        !existingAccount.providerAccountId &&
+        item.providerAccountId
+      ) {
+        existingAccount.providerAccountId = item.providerAccountId
+        changed = true
+      }
+      continue
+    }
+
+    const matchedAccountKey = item.accountRef
+      ? accountKeyByRef.get(item.accountRef)
+      : undefined
+    let targetAccountKey: string
+    if (matchedAccountKey && config.accounts[matchedAccountKey]) {
+      targetAccountKey = matchedAccountKey
+      const primary = config.accounts[matchedAccountKey]!
+      if (matchedAccountKey !== item.accountKey) {
+        const [a, b] = formatDuplicatePair(primary, item)
+        options.log?.(`accounts: ${a} and ${b} are the same account`)
+        if (item.accountRef) {
+          let labels = duplicateLabels.get(item.accountRef)
+          if (!labels) {
+            labels = new Set<string>([a])
+            duplicateLabels.set(item.accountRef, labels)
+          }
+          labels.add(b)
+        }
+      }
+    } else if (config.accounts[item.accountKey]) {
+      targetAccountKey = item.accountKey
+      if (item.accountRef && !accountKeyByRef.has(item.accountRef)) {
+        accountKeyByRef.set(item.accountRef, targetAccountKey)
+      }
+    } else {
+      targetAccountKey = item.accountKey
+      config.accounts[targetAccountKey] = localAccountEntrySchema.parse({
+        accountKey: item.accountKey,
+        label: item.label,
+        providerKey: item.providerKey,
+        kind: item.kind,
+        ...(item.providerAccountId
+          ? { providerAccountId: item.providerAccountId }
+          : {}),
+      })
+      if (item.accountRef) {
+        accountKeyByRef.set(item.accountRef, targetAccountKey)
+      }
+      changed = true
+    }
+
+    const instanceId = nextFreeInstanceId(config.instances, item.id)
+    const newInstance = localInstanceEntrySchema.parse({
+      id: instanceId,
+      harness: item.harness,
+      accountKey: targetAccountKey,
+      configDir: loc,
+      confidence: item.confidence,
+    })
+    config.instances[instanceId] = newInstance
+    existingInstanceByDir.set(dirKey, newInstance)
+    addedInstances += 1
+    changed = true
+  }
+
+  const dedupeAfter = await dedupeLocalAccounts({
+    homeDir: host.homeDir,
+    config,
+    salt,
+    machineId: machineIdValue,
+    log: options.log,
+  })
+  if (dedupeAfter.changed) changed = true
+  for (const [ref, labels] of Object.entries(
+    dedupeAfter.duplicateLabelsByRef
+  )) {
+    let set = duplicateLabels.get(ref)
+    if (!set) {
+      set = new Set<string>()
+      duplicateLabels.set(ref, set)
+    }
+    for (const label of labels) set.add(label)
+  }
+
+  if (changed) {
+    await writeAccountsConfig(host.homeDir, config)
+  }
+
+  const duplicateLabelsByRef: Record<string, string[]> = {}
+  for (const [ref, labels] of duplicateLabels) {
+    duplicateLabelsByRef[ref] = [...labels].sort()
+  }
+  return { config, changed, addedInstances, duplicateLabelsByRef }
 }
 
 /**
@@ -1222,14 +1571,27 @@ export async function syncAccountsToApi(options: {
   now?: number
   readSignInFiles?: boolean
   showAccountNames?: boolean
+  detectedPlans?: Record<string, DetectedPlan>
+  host?: HostEnvironment
+  log?: (message: string) => void
 }): Promise<{ accounts: number; instances: number; skipped: number }> {
-  const config = await readAccountsConfig(options.homeDir)
+  const host: HostEnvironment = options.host ?? {
+    homeDir: options.homeDir,
+    platform: process.platform,
+    pathDirs: [],
+    pathSeparator: process.platform === 'win32' ? ';' : ':',
+  }
+  const { config } = await applyDetectedAccounts(host, {
+    salt: options.salt,
+    machineId: options.machineId,
+    log: options.log,
+  })
   const resolvedRefs = new Map<string, string>()
+  const accountState = await readAccountState(options.homeDir)
   // Names need the setting that allows reading sign-in files as well.
   const sendNames =
     options.showAccountNames === true && options.readSignInFiles === true
-  const clearNames =
-    !sendNames && (await readAccountState(options.homeDir)).namesSent
+  const clearNames = !sendNames && accountState.namesSent
   let namesSent = false
   let clearFailed = false
   let accountsCount = 0
@@ -1253,13 +1615,26 @@ export async function syncAccountsToApi(options: {
       skipped += 1
       continue
     }
+    // Plan detection reads only non-secret metadata and runs on every sync
+    // whether or not `readSignInFiles` is set; email still follows `readSignInFiles`.
+    const expandedConfigDir = firstInstance?.configDir
+      ? expandConfigLocation(firstInstance.configDir, options.homeDir)
+      : null
     const route =
-      options.readSignInFiles && firstInstance?.configDir
-        ? await readAccountProfile(
-            firstInstance.harness,
-            expandConfigLocation(firstInstance.configDir, options.homeDir)
-          )
+      firstInstance && expandedConfigDir
+        ? await readAccountProfile(firstInstance.harness, expandedConfigDir, {
+            includeEmail: options.readSignInFiles === true,
+          })
         : {}
+    const detectedPlanLabel =
+      route.planLabel ??
+      options.detectedPlans?.[accountRef]?.label ??
+      options.detectedPlans?.[account.accountKey]?.label ??
+      accountState.detectedPlans?.[accountRef]?.label ??
+      accountState.detectedPlans?.[account.accountKey]?.label ??
+      (firstInstance?.harness === 'codex' && expandedConfigDir
+        ? (await readLatestCodexRolloutPlan(expandedConfigDir)) ?? undefined
+        : undefined)
     const result = await options.upsertAccount({
       accountRef,
       providerKey: account.providerKey,
@@ -1273,8 +1648,8 @@ export async function syncAccountsToApi(options: {
       ...(account.visibility ? { visibility: account.visibility } : {}),
       ...(account.status ? { status: account.status } : {}),
       ...(account.planId !== undefined ? { planId: account.planId } : {}),
-      ...(account.planLabel !== undefined || route.planLabel
-        ? { planLabel: account.planLabel ?? route.planLabel }
+      ...(account.planLabel !== undefined || detectedPlanLabel
+        ? { planLabel: account.planLabel ?? detectedPlanLabel }
         : {}),
       ...(account.renew !== undefined ? { renew: account.renew } : {}),
       ...(account.renewsAt !== undefined ? { renewsAt: account.renewsAt } : {}),

@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import type {
+  CancelDaemonCommand,
   DelegateStartDaemonCommand,
   DelegationStartResult,
   HeavyJobDaemonCommand,
@@ -24,11 +25,78 @@ export type HeavyJobRunner = (
 export type DelegateStartRunner = (
   command: DelegateStartDaemonCommand
 ) => Promise<DelegationStartResult>
+export type CancelExecutionRunner = (
+  command: CancelDaemonCommand
+) => Promise<boolean>
+
+const ENDED_EXECUTION_STATUSES = new Set([
+  'canceled',
+  'cancelled',
+  'completed',
+  'failed',
+])
+
+function isSessionEndedOrCancelled(session: {
+  state?: string | null
+  endedAt?: string | null
+  outcome?: string | null
+  processStatus?: string | null
+  status?: string | null
+}): boolean {
+  if (session.state === 'ended') return true
+  if (session.endedAt != null) return true
+  if (session.outcome != null) return true
+  if (session.processStatus === 'cancelled') return true
+  if (session.status && ENDED_EXECUTION_STATUSES.has(session.status))
+    return true
+  return false
+}
+
+async function isExecutionEndedOrCancelled(
+  api: DaemonApi,
+  executionId: string
+): Promise<boolean> {
+  if (typeof api.sessionLookup === 'function') {
+    const lookup = await api.sessionLookup(executionId).catch(() => null)
+    if (lookup?.status === 'not_found') return true
+    if (lookup?.status === 'found')
+      return isSessionEndedOrCancelled(lookup.session)
+    return false
+  }
+  if (typeof api.session === 'function') {
+    const session = await api.session(executionId).catch(() => undefined)
+    if (session) return isSessionEndedOrCancelled(session)
+    return false
+  }
+  return false
+}
+
+async function skipEndedCommand(
+  api: DaemonApi,
+  machineId: string,
+  command: DaemonCommand,
+  executionId: string,
+  log: (message: string) => void
+): Promise<void> {
+  log(
+    `skipping command ${command.id}: execution ${executionId} is already ended or cancelled`
+  )
+  await api.ackCommand?.(command.id).catch(() => false)
+  if (command.kind === 'delegate_start') {
+    await api
+      .reportCommandResult?.(command.id, {
+        machineId,
+        status: 'cancelled',
+        error: 'Execution is already ended or cancelled.',
+      })
+      .catch(() => false)
+  }
+}
 
 /**
  * Command channel polling `GET /delivery/daemon/commands?machineId=…`.
- * `resume` commands execute only when `remoteContinue` is enabled; `heavy_job`
- * and `delegate_start` commands execute whenever their runner is configured.
+ * `resume` commands execute only when `remoteContinue` is enabled; `heavy_job`,
+ * `delegate_start` and `cancel` commands execute whenever their runner is configured.
  */
 export function startCommandChannel(options: {
   api: () => DaemonApi | null
@@ -38,12 +106,43 @@ export function startCommandChannel(options: {
   launchResume: ResumeLauncher
   runHeavyJob?: HeavyJobRunner
   startDelegation?: DelegateStartRunner
+  cancelExecution?: CancelExecutionRunner
   log: (message: string) => void
   intervalMs?: number
 }) {
   const controller = new AbortController()
   let running = false
   let inFlight: Promise<void> | null = null
+  async function dropEndedCommands(): Promise<number> {
+    if (controller.signal.aborted) return 0
+    const api = options.api()
+    if (!api?.commands || !api.ackCommand) return 0
+    const commands = await api
+      .commands(options.machineId, controller.signal)
+      .catch(() => null)
+    let dropped = 0
+    for (const command of commands ?? []) {
+      if (controller.signal.aborted) break
+      if (command.kind !== 'resume' && command.kind !== 'delegate_start')
+        continue
+      const executionId =
+        command.kind === 'delegate_start'
+          ? command.payload.executionId || command.executionId
+          : command.executionId
+      if (!executionId) continue
+      if (await isExecutionEndedOrCancelled(api, executionId)) {
+        await skipEndedCommand(
+          api,
+          options.machineId,
+          command,
+          executionId,
+          options.log
+        )
+        dropped++
+      }
+    }
+    return dropped
+  }
   async function tick() {
     if (running) return
     running = true
@@ -56,7 +155,12 @@ export function startCommandChannel(options: {
         if (!api?.commands || !api.ackCommand) return
         const caps = await api.capabilities?.().catch(() => null)
         const remoteContinue = Boolean(caps?.remoteContinue)
-        if (!remoteContinue && !options.runHeavyJob && !options.startDelegation)
+        if (
+          !remoteContinue &&
+          !options.runHeavyJob &&
+          !options.startDelegation &&
+          !options.cancelExecution
+        )
           return
         const commands = await api.commands(
           options.machineId,
@@ -64,8 +168,51 @@ export function startCommandChannel(options: {
         )
         for (const command of commands ?? []) {
           if (controller.signal.aborted) break
+          if (command.kind === 'cancel') {
+            if (!options.cancelExecution) continue
+            const acked = await api.ackCommand(command.id)
+            if (!acked) {
+              options.log(`command ${command.id} could not be acknowledged`)
+              continue
+            }
+            let cancelled = false
+            let cancelError: string | undefined
+            try {
+              cancelled = await options.cancelExecution(command)
+            } catch (error) {
+              cancelError =
+                error instanceof Error ? error.message : String(error)
+            }
+            const reported = await api
+              .reportCommandResult?.(command.id, {
+                machineId: options.machineId,
+                status: cancelError ? 'failed' : 'succeeded',
+                exitCode: cancelError ? 1 : 0,
+                busy: false,
+                ...(cancelError ? { error: cancelError.slice(0, 1_000) } : {}),
+                delegation: {
+                  cancelled,
+                  executionId: command.payload.executionId,
+                },
+              })
+              .catch(() => false)
+            if (reported === false) {
+              options.log(`command ${command.id} result could not be reported`)
+            }
+            continue
+          }
           if (command.kind === 'resume') {
             if (!remoteContinue) continue
+            if (await isExecutionEndedOrCancelled(api, command.executionId)) {
+              await skipEndedCommand(
+                api,
+                options.machineId,
+                command,
+                command.executionId,
+                options.log
+              )
+              continue
+            }
             if (await options.launchResume(command))
               await api.ackCommand(command.id)
             else options.log(`command ${command.id} could not be started`)
@@ -73,6 +220,21 @@ export function startCommandChannel(options: {
           }
           if (command.kind === 'delegate_start') {
             if (!options.startDelegation) continue
+            const executionId =
+              command.payload.executionId || command.executionId
+            if (
+              executionId &&
+              (await isExecutionEndedOrCancelled(api, executionId))
+            ) {
+              await skipEndedCommand(
+                api,
+                options.machineId,
+                command,
+                executionId,
+                options.log
+              )
+              continue
+            }
             const acked = await api.ackCommand(command.id)
             if (!acked) {
               options.log(`command ${command.id} could not be acknowledged`)
@@ -171,6 +333,7 @@ export function startCommandChannel(options: {
   timer.unref?.()
   return {
     tick,
+    dropEndedCommands,
     stop() {
       clearInterval(timer)
       controller.abort()

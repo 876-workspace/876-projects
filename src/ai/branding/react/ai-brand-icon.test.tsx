@@ -54,7 +54,7 @@ describe('AiBrandIcon', () => {
 })
 
 describe('ModelMark', () => {
-  it('renders model-specific logos for Gemini and Claude and nothing for GPT', () => {
+  it('renders model-specific logos for Gemini and Claude, developer logo for GPT, and nothing for unknown models', () => {
     const { container, rerender } = render(<ModelMark model="gemini-4-neon" />)
     expect(container.querySelector('img')?.getAttribute('src')).toBe(
       '/models/gemini.svg'
@@ -66,6 +66,11 @@ describe('ModelMark', () => {
     )
 
     rerender(<ModelMark model="gpt-6.2-sol" />)
+    expect(container.querySelector('img')?.getAttribute('src')).toBe(
+      '/providers/openai.svg'
+    )
+
+    rerender(<ModelMark model="unknown-custom-model" />)
     expect(container.innerHTML).toBe('')
   })
 })

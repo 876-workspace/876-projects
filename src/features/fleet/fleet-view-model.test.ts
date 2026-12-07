@@ -3,11 +3,15 @@ import type { ExecutionRequest } from '@876/projects/contracts'
 import { account, machine, NOW, reading } from './fleet-fixtures'
 import {
   collectorOf,
+  formatPlanMonthlyPrice,
   freshnessOf,
   groupByProvider,
+  installedToolTooltip,
   machineLoad,
   machineState,
+  planBucketNote,
   queueRows,
+  shortenBucketNote,
   sparklinePath,
   waitText,
   windowUsages,
@@ -40,9 +44,9 @@ describe('machineState', () => {
       reasonCode: 'MACHINE_AT_CAPACITY',
     })
     expect(machineState(machine({ online: false }), [], NOW)).toBe('offline')
-    expect(
-      machineState(machine({ lastHeartbeatAt: NOW - 400 }), [], NOW)
-    ).toBe('stale')
+    expect(machineState(machine({ lastHeartbeatAt: NOW - 400 }), [], NOW)).toBe(
+      'stale'
+    )
     expect(machineState(machine({ draining: true }), [waiting], NOW)).toBe(
       'draining'
     )
@@ -85,8 +89,19 @@ describe('queue', () => {
           label: 'worker-1',
           online: true,
           requests: [
-            request({ id: 'a', state: 'queued', ageSeconds: 10, reasonCode: 'FAIR_SHARE' }),
-            request({ id: 'b', state: 'queued', ageSeconds: 90, reasonCode: 'MACHINE_AT_CAPACITY', reasonDetail: '2 workers running (limit 2)' }),
+            request({
+              id: 'a',
+              state: 'queued',
+              ageSeconds: 10,
+              reasonCode: 'FAIR_SHARE',
+            }),
+            request({
+              id: 'b',
+              state: 'queued',
+              ageSeconds: 90,
+              reasonCode: 'MACHINE_AT_CAPACITY',
+              reasonDetail: '2 workers running (limit 2)',
+            }),
             request({ id: 'c', state: 'running' }),
           ],
         },
@@ -181,5 +196,106 @@ describe('usage', () => {
   it('draws a line only from two or more points', () => {
     expect(sparklinePath([50])).toBeNull()
     expect(sparklinePath([0, 100])).toBe('M0.0,24.0 L100.0,0.0')
+  })
+
+  it('formats plan monthly prices and falls back to other periods', () => {
+    expect(
+      formatPlanMonthlyPrice({
+        prices: [
+          { amount: '200', currency: 'USD', period: 'year' },
+          { amount: '20', currency: 'USD', period: 'month' },
+        ],
+      })
+    ).toBe('$20/mo')
+    expect(
+      formatPlanMonthlyPrice({
+        prices: [{ amount: '19.99', currency: 'USD', period: 'month' }],
+      })
+    ).toBe('$19.99/mo')
+    expect(
+      formatPlanMonthlyPrice({
+        prices: [{ amount: '200', currency: 'USD', period: 'year' }],
+      })
+    ).toBe('$200/yr')
+    expect(formatPlanMonthlyPrice({ prices: [] })).toBeNull()
+  })
+
+  it('matches plan buckets to quota windows and shortens long bucket notes to one line', () => {
+    const claudeUltra = {
+      id: 'plan_claude_ultra',
+      key: 'claude-ultra',
+      name: 'Claude Ultra',
+      prices: [{ amount: '200', currency: 'USD', period: 'month' }],
+      buckets: [
+        {
+          key: 'weekly',
+          windowMinutes: 10080,
+          notes:
+            '10x Pro usage every week*; No 5-hour limit for verified accounts (unverified accounts have a temporary 5-hour limit removed automatically once verified).',
+        },
+        {
+          key: 'weekly_fable',
+          windowMinutes: 10080,
+          notes:
+            'Fable included, up to half your weekly limit (50% of weekly limits*)',
+        },
+      ],
+    }
+
+    const weekly = planBucketNote(
+      claudeUltra,
+      reading({ windowKind: 'weekly', windowMinutes: 10080 })
+    )
+    expect(weekly).toEqual({
+      summary:
+        '10x Pro usage every week*; No 5-hour limit for verified accounts',
+      full: '10x Pro usage every week*; No 5-hour limit for verified accounts (unverified accounts have a temporary 5-hour limit removed automatically once verified).',
+    })
+    expect(
+      planBucketNote(
+        claudeUltra,
+        reading({ windowKind: 'five_hour', windowMinutes: 300 })
+      )
+    ).toBeNull()
+    expect(
+      planBucketNote(
+        claudeUltra,
+        reading({
+          windowKind: 'weekly',
+          windowMinutes: 10080,
+          scopeModel: 'claude-fable-5-2',
+        })
+      )?.summary
+    ).toBe(
+      'Fable included, up to half your weekly limit (50% of weekly limits*)'
+    )
+
+    expect(
+      shortenBucketNote(
+        'A very long single clause without punctuation that keeps going past ninety six characters so it has to trim cleanly at a word boundary',
+        60
+      )
+    ).toMatch(/^.{20,60}…$/)
+  })
+
+  it('formats installed tool tooltips with version when reported', () => {
+    expect(
+      installedToolTooltip(
+        { harnessKey: 'claude-code', version: '2.1.10' },
+        'Claude Code'
+      )
+    ).toBe('Claude Code 2.1.10')
+    expect(
+      installedToolTooltip(
+        { harnessKey: 'antigravity', version: null },
+        'Antigravity'
+      )
+    ).toBe('Antigravity')
+    expect(
+      installedToolTooltip(
+        { harnessKey: 't3-code', version: '0.4.2' },
+        't3-code'
+      )
+    ).toBe('T3 Code 0.4.2')
   })
 })

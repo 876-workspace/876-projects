@@ -190,8 +190,15 @@ export function ModelPicker({
     const logoKey =
       resolveModelLogoKey({
         model: item.model.key,
+        iconKey: item.model.iconKey?.trim().startsWith('models/')
+          ? item.model.iconKey
+          : null,
+      }) ??
+      resolveModelLogoKey({
+        model: item.model.name,
+        developerLogoKey: item.model.developerLogoKey,
         iconKey: item.model.iconKey,
-      }) ?? resolveModelLogoKey({ model: item.model.name })
+      })
 
     return (
       <CommandItem
@@ -236,8 +243,15 @@ export function ModelPicker({
   const activeModelLogoKey = activeModelResult
     ? (resolveModelLogoKey({
         model: activeModelResult.model.key,
+        iconKey: activeModelResult.model.iconKey?.trim().startsWith('models/')
+          ? activeModelResult.model.iconKey
+          : null,
+      }) ??
+      resolveModelLogoKey({
+        model: activeModelResult.model.name,
+        developerLogoKey: activeModelResult.model.developerLogoKey,
         iconKey: activeModelResult.model.iconKey,
-      }) ?? resolveModelLogoKey({ model: activeModelResult.model.name }))
+      }))
     : null
 
   return (

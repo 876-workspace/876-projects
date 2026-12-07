@@ -224,9 +224,13 @@ describe('fleet acceptance: live capture', () => {
     await writeState(home, session, { harness: 'claude-code', sessionId: 'agex_worker' })
     for (const event of result.hooks) await handleHookEvent('claude-code', event, { homeDir: home, env: {}, api })
 
-    // Two titled children, each with the model the worker asked for.
+    // Two titled children (Claude sub-agents use their type, never free-text
+    // descriptions), each with the model the worker asked for.
     expect(created).toHaveLength(2)
-    expect(created.map((child) => child.title).join('\n')).toMatch(/Review the billing module[\s\S]*Check the migration plan/)
+    expect(created.map((child) => child.title)).toEqual([
+      'Explore sub-agent',
+      'Plan sub-agent',
+    ])
     const models = [...created.map((child) => child.identity?.model), ...updates.map((update) => update.identity?.model)].filter(Boolean)
     expect(models).toEqual(expect.arrayContaining(['fable', 'sonnet']))
     // Exactly the sub-agent that finished is ended; the other is left open.

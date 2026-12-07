@@ -1,4 +1,5 @@
 import type {
+  CancelCommandPayload,
   DaemonCommandResult,
   DelegateStartPayload,
   HeavyJobPayload,
@@ -40,11 +41,15 @@ export function createDaemonCommand(input: {
   tenantId: string
   machineId: string
   machineLabel: string | null
-  kind: 'heavy_job' | 'resume' | 'delegate_start'
+  kind: 'heavy_job' | 'resume' | 'delegate_start' | 'cancel'
   requestedByExecutionId: string | null
   executionId: string | null
   runId: string | null
-  payload: HeavyJobPayload | DelegateStartPayload | Record<string, unknown>
+  payload:
+    | HeavyJobPayload
+    | DelegateStartPayload
+    | CancelCommandPayload
+    | Record<string, unknown>
   now: bigint
   expiresAt: bigint
 }) {
@@ -213,5 +218,230 @@ export async function recordDaemonCommandResult(input: {
       where: { tenantId: input.tenantId, id: input.commandId },
     })
     return row ? ({ status: 'ok', row } as const) : ({ status: 'not-found' } as const)
+  })
+}
+
+const ENDED_EXECUTION_STATUSES = new Set([
+  'completed',
+  'failed',
+  'canceled',
+  'cancelled',
+])
+const TERMINAL_BINDING_STATUSES = new Set([
+  'exited',
+  'lost',
+  'startup_failed',
+  'cancelled',
+  'canceled',
+  'completed',
+  'failed',
+])
+const LIVE_BINDING_STATUSES = new Set([
+  'starting',
+  'running',
+  'connected',
+  'recovering',
+])
+
+export async function cancelExecutionWithCommands(input: {
+  tenantId: string
+  executionId: string
+  reason: string
+  requestedByExecutionId: string | null
+  cancelCommandId: string
+  now: bigint
+  expiresAt: bigint
+}) {
+  return prisma.$transaction(async (tx) => {
+    const execution = await tx.execution.findFirst({
+      where: { tenantId: input.tenantId, id: input.executionId },
+      select: {
+        id: true,
+        runId: true,
+        status: true,
+        finishedAt: true,
+        sessionOutcome: true,
+      },
+    })
+    if (!execution) return { status: 'not-found' as const }
+
+    const pendingCommands = await tx.daemonCommand.findMany({
+      where: {
+        tenantId: input.tenantId,
+        executionId: input.executionId,
+        kind: { in: ['delegate_start', 'resume'] },
+        status: { in: ['pending', 'acknowledged'] },
+      },
+      select: { id: true, machineId: true },
+    })
+    let cancelledCommands = 0
+    if (pendingCommands.length > 0) {
+      const updated = await tx.daemonCommand.updateMany({
+        where: {
+          tenantId: input.tenantId,
+          id: { in: pendingCommands.map((cmd) => cmd.id) },
+          status: { in: ['pending', 'acknowledged'] },
+        },
+        data: {
+          status: 'cancelled',
+          finishedAt: input.now,
+          updatedAt: input.now,
+        },
+      })
+      cancelledCommands = updated.count
+    }
+
+    if (
+      execution.finishedAt !== null ||
+      execution.sessionOutcome !== null ||
+      ENDED_EXECUTION_STATUSES.has(execution.status)
+    ) {
+      return {
+        status: 'already-ended' as const,
+        executionId: execution.id,
+        executionStatus: execution.status,
+        cancelledCommands,
+      }
+    }
+
+    const binding = await tx.executionRuntimeBinding.findFirst({
+      where: { tenantId: input.tenantId, executionId: input.executionId },
+      select: {
+        machineId: true,
+        runtimeStatus: true,
+        pid: true,
+      },
+    })
+    const activeCommand = await tx.daemonCommand.findFirst({
+      where: {
+        tenantId: input.tenantId,
+        executionId: input.executionId,
+        kind: 'delegate_start',
+        status: { in: ['running', 'succeeded'] },
+      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      select: { machineId: true, machineLabel: true },
+    })
+
+    await tx.execution.update({
+      where: { id: execution.id },
+      data: {
+        status: 'canceled',
+        finishedAt: input.now,
+        sessionOutcome: 'cancelled',
+        terminationReason: 'canceled',
+        reportSummary: input.reason,
+        updatedAt: input.now,
+      },
+    })
+
+    if (typeof tx.runTask?.updateMany === 'function') {
+      await tx.runTask.updateMany({
+        where: {
+          tenantId: input.tenantId,
+          assignedExecutionId: execution.id,
+          status: { in: ['pending', 'in-progress', 'in_progress'] },
+        },
+        data: {
+          status: 'skipped',
+          updatedAt: input.now,
+          revision: { increment: 1 },
+        },
+      })
+    }
+    if (typeof tx.runTaskAttempt?.updateMany === 'function') {
+      await tx.runTaskAttempt.updateMany({
+        where: {
+          tenantId: input.tenantId,
+          runId: execution.runId,
+          executionId: execution.id,
+          status: { in: ['pending', 'in-progress', 'in_progress'] },
+        },
+        data: {
+          status: 'skipped',
+          updatedAt: input.now,
+        },
+      })
+    }
+    if (typeof tx.issueClaim?.updateMany === 'function') {
+      await tx.issueClaim.updateMany({
+        where: {
+          tenantId: input.tenantId,
+          executionId: execution.id,
+          releasedAt: null,
+        },
+        data: {
+          releasedAt: input.now,
+          releaseReason: 'ended',
+          updatedAt: input.now,
+        },
+      })
+    }
+
+    const bindingRunning = Boolean(
+      binding?.machineId &&
+        !TERMINAL_BINDING_STATUSES.has(binding.runtimeStatus) &&
+        (execution.status === 'running' ||
+          LIVE_BINDING_STATUSES.has(binding.runtimeStatus) ||
+          binding.pid !== null)
+    )
+    const signalMachineId = bindingRunning
+      ? binding!.machineId!
+      : (activeCommand?.machineId ?? null)
+
+    if (signalMachineId) {
+      let machineLabel =
+        activeCommand?.machineId === signalMachineId
+          ? activeCommand.machineLabel
+          : null
+      if (!machineLabel && typeof tx.machine?.findFirst === 'function') {
+        const machine = await tx.machine.findFirst({
+          where: { tenantId: input.tenantId, id: signalMachineId },
+          select: { label: true },
+        })
+        machineLabel = machine?.label ?? null
+      }
+      const cancelCommand = await tx.daemonCommand.create({
+        data: {
+          id: input.cancelCommandId,
+          tenantId: input.tenantId,
+          machineId: signalMachineId,
+          machineLabel,
+          kind: 'cancel',
+          status: 'pending',
+          executionId: execution.id,
+          runId: execution.runId,
+          requestedByExecutionId: input.requestedByExecutionId,
+          payload: {
+            executionId: execution.id,
+            reason: input.reason,
+          } as Prisma.InputJsonValue,
+          createdAt: input.now,
+          expiresAt: input.expiresAt,
+          updatedAt: input.now,
+        },
+      })
+      return {
+        status: 'ok' as const,
+        executionId: execution.id,
+        cancelledCommands,
+        cancelCommand,
+        ownerMachineId: signalMachineId,
+        action: 'cancelled_and_signaled' as const,
+      }
+    }
+
+    const pendingMachineId = pendingCommands[0]?.machineId ?? null
+    return {
+      status: 'ok' as const,
+      executionId: execution.id,
+      cancelledCommands,
+      cancelCommand: null,
+      ownerMachineId: pendingMachineId,
+      action:
+        cancelledCommands > 0
+          ? ('cancelled_pending' as const)
+          : ('cancelled_unowned' as const),
+    }
   })
 }
