@@ -96,9 +96,7 @@ export async function HomeData({
         }}
         myWork={myWork}
         projects={snapshot?.projects ?? []}
-        recentWork={
-          snapshot?.recentWork ?? { items: [], cancelledBeforeStart: 0 }
-        }
+        recentWork={snapshot?.recentWork ?? { items: [] }}
       />
     </div>
   )

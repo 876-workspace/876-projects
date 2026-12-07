@@ -5,10 +5,19 @@ import {
 } from '@876/projects/contracts'
 import { getError } from '../../http/errors.js'
 import type { ServiceResult } from '../../http/result.js'
+import { getLogger } from '../../platform/logger.js'
+import { providers } from '../../providers/index.js'
+import { listHarnesses, listModels } from '../ai-catalog/index.js'
 import { list as listIssues } from '../issues/index.js'
 import { list as listProjects } from '../projects/index.js'
 import { listRecentFinishedWork } from '../delivery/index.js'
-import { buildRecentWork } from './home-dashboard.recent-work.js'
+import {
+  buildRecentWork,
+  personUserIdOf,
+  selectCompletedRecentWork,
+  type RecentWorkCatalog,
+  type RecentWorkPerson,
+} from './home-dashboard.recent-work.js'
 import {
   type AccessibleProjectScope,
   canReadSharedScope,
@@ -23,6 +32,65 @@ const HOME_PROJECT_LIMIT = 5
 const RECENT_WORK_LIMIT = 6
 const FINISHED_WINDOW = 40
 const WEEK_SECONDS = 7 * 24 * 60 * 60
+
+const log = getLogger('home-dashboard-service')
+
+async function loadRecentWorkCatalog(
+  organizationId: string
+): Promise<RecentWorkCatalog> {
+  try {
+    const [modelsResult, harnessesResult] = await Promise.all([
+      listModels(organizationId),
+      listHarnesses(organizationId),
+    ])
+    return {
+      models: modelsResult.data ?? [],
+      harnesses: harnessesResult.data ?? [],
+    }
+  } catch (error) {
+    log.warn({ err: error }, 'home_dashboard_catalog_lookup_failed')
+    return { models: [], harnesses: [] }
+  }
+}
+
+async function loadRecentWorkPeople(
+  userIds: readonly string[]
+): Promise<Map<string, RecentWorkPerson>> {
+  const uniqueIds = [...new Set(userIds)]
+  const people = new Map<string, RecentWorkPerson>()
+  if (uniqueIds.length === 0) return people
+  let client: ReturnType<typeof providers.identity.createHostPlatformClient>
+  try {
+    client = providers.identity.createHostPlatformClient()
+  } catch (error) {
+    log.warn({ err: error }, 'home_dashboard_people_client_unavailable')
+    return people
+  }
+  await Promise.all(
+    uniqueIds.map(async (userId) => {
+      try {
+        const result = await client.users.retrieve({ id: userId })
+        if (result.error || !result.data) return
+        const name =
+          [result.data.first_name, result.data.last_name]
+            .map((part) => part?.trim())
+            .filter(Boolean)
+            .join(' ') ||
+          result.data.email?.trim() ||
+          ''
+        if (!name) return
+        people.set(userId, {
+          userId,
+          name,
+          avatar: result.data.avatar?.trim() || null,
+        })
+      } catch (error) {
+        log.warn({ err: error, userId }, 'home_dashboard_person_lookup_failed')
+      }
+    })
+  )
+  return people
+}
 
 export async function retrieveHomeDashboard(
   organizationId: string,
@@ -115,8 +183,6 @@ export async function retrieveHomeDashboard(
       query.includeDelivery
         ? listRecentFinishedWork(organizationId, {
             limit: FINISHED_WINDOW,
-            readableProjectIds:
-              scope && !scope.unrestricted ? [...scope.readableIds] : undefined,
           })
         : Promise.resolve({ data: [], error: null } as const),
     ])
@@ -145,6 +211,21 @@ export async function retrieveHomeDashboard(
     .sort((a, b) => b.updatedAt - a.updatedAt)
     .slice(0, HOME_PROJECT_LIMIT)
 
+  const selectedRecentWork = selectCompletedRecentWork(
+    reportsResult.data,
+    RECENT_WORK_LIMIT
+  )
+  const [recentWorkCatalog, recentWorkPeople] = selectedRecentWork.length
+    ? await Promise.all([
+        loadRecentWorkCatalog(organizationId),
+        loadRecentWorkPeople(
+          selectedRecentWork
+            .map(({ work }) => personUserIdOf(work))
+            .filter((userId): userId is string => userId !== null)
+        ),
+      ])
+    : [{ models: [], harnesses: [] }, new Map<string, RecentWorkPerson>()]
+
   return {
     data: homeDashboardSchema.parse({
       object: 'projects.home-dashboard',
@@ -166,7 +247,10 @@ export async function retrieveHomeDashboard(
         blocked: issue.blocked,
       })),
       projects,
-      recentWork: buildRecentWork(reportsResult.data, RECENT_WORK_LIMIT),
+      recentWork: buildRecentWork(reportsResult.data, RECENT_WORK_LIMIT, {
+        catalog: recentWorkCatalog,
+        people: recentWorkPeople,
+      }),
     }),
     error: null,
   }

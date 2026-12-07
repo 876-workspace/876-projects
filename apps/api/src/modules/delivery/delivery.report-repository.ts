@@ -379,32 +379,37 @@ export function listExecutionReportSummaries(
   })
 }
 
-const FINISHED_EXECUTION_STATUSES = [
-  'completed',
+const COMPLETED_REPORT_FALLBACK_STATUSES = [
   'failed',
-  'canceled',
-  'killed',
   'interrupted',
   'quota-exhausted',
 ]
 
 /**
- * Executions that have ended, newest first, with the reports they filed and
- * the paths their recorded diff touched. Home reads this to show finished work
- * by execution, not by report, so a worker's own report can win over the
- * recovery report 876 wrote for it.
+ * Executions that may have a derived outcome of `completed`, newest first,
+ * across the whole tenant with their reports, person candidates and recorded
+ * diff paths. Home narrows the candidates to completed outcomes and lets a
+ * worker's own report win over any synthetic recovery report.
  */
 export function listRecentFinishedExecutions(
   tenantId: string,
-  options: { limit: number; readableProjectIds?: string[] }
+  options: { limit: number }
 ) {
   return prisma.execution.findMany({
     where: {
       tenantId,
-      status: { in: FINISHED_EXECUTION_STATUSES },
-      ...(options.readableProjectIds !== undefined
-        ? { run: { projectId: { in: options.readableProjectIds } } }
-        : {}),
+      OR: [
+        { status: 'completed' },
+        {
+          status: { in: COMPLETED_REPORT_FALLBACK_STATUSES },
+          reports: {
+            some: {
+              status: 'final',
+              result: 'completed',
+            },
+          },
+        },
+      ],
     },
     select: {
       id: true,
@@ -414,14 +419,17 @@ export function listRecentFinishedExecutions(
       sessionTitle: true,
       harnessKey: true,
       modelKey: true,
+      canonicalModelKey: true,
+      rawModelIdentifier: true,
       startedAt: true,
       finishedAt: true,
       updatedAt: true,
       brief: { select: { title: true } },
-      assignedIssue: { select: { identifier: true } },
+      assignedIssue: { select: { identifier: true, assigneeUserId: true } },
       run: {
         select: {
-          issue: { select: { identifier: true } },
+          createdByUserId: true,
+          issue: { select: { identifier: true, assigneeUserId: true } },
           project: { select: { key: true } },
         },
       },

@@ -14,6 +14,13 @@ import type {
   HomeDashboardProjectSummary,
 } from '@876/projects/contracts'
 import { ChartBarIcon, FolderIcon, SignalIcon } from '@/components/ui/icons'
+import { resolveAiIdentity } from '@876/projects/shared/ai-branding/identity'
+import { AiBrandIcon } from '@/ai/branding/react/ai-brand-icon'
+import {
+  Avatar,
+  AvatarFallback,
+  AvatarImage,
+} from '@/design-system/primitives/avatar'
 import { Badge } from '@/design-system/primitives/badge'
 import { formatDate } from '@876/projects/shared/core/lib/timestamps'
 import { InsightGrid } from '@/design-system/insights'
@@ -340,18 +347,70 @@ function ActiveProjects({
   )
 }
 
-const OUTCOME_TONES = {
-  completed: 'positive',
-  partial: 'warning',
-  failed: 'negative',
-  cancelled: 'neutral',
-  killed: 'negative',
-} as const
+function personInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean)
+  if (parts.length === 0) return '?'
+  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase()
+  return `${parts[0]![0] ?? ''}${parts[parts.length - 1]![0] ?? ''}`.toUpperCase()
+}
 
-function outcomeLabel(work: HomeRecentWork): string {
-  if (work.outcome === 'killed')
-    return work.outcomeDetail === 'memory' ? 'killed for memory' : 'killed'
-  return work.outcome
+function RecentWorkMeta({ work }: { work: HomeRecentWork }) {
+  const hasAny =
+    work.harness !== null ||
+    work.model !== null ||
+    work.person !== null ||
+    work.changedPathCount > 0
+  if (!hasAny) return null
+  const harnessIconKey = work.harness
+    ? resolveAiIdentity({ harness: work.harness.key }).harness.iconKey
+    : null
+  const modelIconKey = work.model
+    ? (resolveAiIdentity({ model: work.model.key }).model.iconKey ??
+      resolveAiIdentity({ model: work.model.name }).model.iconKey)
+    : null
+  return (
+    <span className="text-fg-muted text-caption mt-1 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+      {work.harness ? (
+        <span className="inline-flex min-w-0 items-center gap-1">
+          <AiBrandIcon
+            iconKey={harnessIconKey}
+            name={work.harness.name}
+            size={14}
+          />
+          <span className="truncate">{work.harness.name}</span>
+        </span>
+      ) : null}
+      {work.model ? (
+        <span className="inline-flex min-w-0 items-center gap-1">
+          <AiBrandIcon
+            iconKey={modelIconKey}
+            name={work.model.name}
+            size={14}
+          />
+          <span className="truncate">{work.model.name}</span>
+        </span>
+      ) : null}
+      {work.person ? (
+        <span className="inline-flex min-w-0 items-center gap-1">
+          <Avatar className="size-4">
+            {work.person.avatar ? (
+              <AvatarImage src={work.person.avatar} alt="" />
+            ) : null}
+            <AvatarFallback className="text-[0.5rem]">
+              {personInitials(work.person.name)}
+            </AvatarFallback>
+          </Avatar>
+          <span className="truncate">{work.person.name}</span>
+        </span>
+      ) : null}
+      {work.changedPathCount > 0 ? (
+        <span className="shrink-0">
+          {work.changedPathCount} changed{' '}
+          {work.changedPathCount === 1 ? 'path' : 'paths'}
+        </span>
+      ) : null}
+    </span>
+  )
 }
 
 export function RecentWork({
@@ -361,7 +420,7 @@ export function RecentWork({
   recentWork: HomeDashboardRecentWork
   now: number
 }) {
-  const { items, cancelledBeforeStart } = recentWork
+  const { items } = recentWork
   return (
     <Section className="lg:col-span-5">
       <SectionHeader title="Recently completed" href="/reports/runs" />
@@ -391,33 +450,21 @@ export function RecentWork({
                           {work.summary}
                         </span>
                       ) : null}
-                      <span className="text-fg-muted text-caption mt-0.5 block truncate">
-                        {work.worker ?? 'Unknown worker'}
-                        {work.changedPathCount > 0
-                          ? ` · ${work.changedPathCount} changed ${work.changedPathCount === 1 ? 'path' : 'paths'}`
-                          : ''}
-                      </span>
+                      <RecentWorkMeta work={work} />
                       {work.changedPaths.length ? (
                         <span className="text-fg-muted text-tiny mt-0.5 block truncate">
                           {work.changedPaths.join(', ')}
                         </span>
                       ) : null}
                     </span>
-                    <span className="flex shrink-0 flex-col items-end gap-1">
-                      <Badge variant="dot" tone={OUTCOME_TONES[work.outcome]}>
-                        {outcomeLabel(work)}
-                      </Badge>
-                      <time
-                        suppressHydrationWarning
-                        dateTime={new Date(
-                          work.finishedAt * 1000
-                        ).toISOString()}
-                        title={new Date(work.finishedAt * 1000).toISOString()}
-                        className="text-fg-muted text-caption tabular-nums"
-                      >
-                        {relativeActivity(work.finishedAt, now)}
-                      </time>
-                    </span>
+                    <time
+                      suppressHydrationWarning
+                      dateTime={new Date(work.finishedAt * 1000).toISOString()}
+                      title={new Date(work.finishedAt * 1000).toISOString()}
+                      className="text-fg-muted text-caption shrink-0 tabular-nums"
+                    >
+                      {relativeActivity(work.finishedAt, now)}
+                    </time>
                   </Link>
                 </li>
               ))}
@@ -443,11 +490,6 @@ export function RecentWork({
               </EmptyContent>
             </Empty>
           )}
-          {cancelledBeforeStart > 0 ? (
-            <p className="text-fg-muted text-caption mt-2">
-              {cancelledBeforeStart} cancelled before start
-            </p>
-          ) : null}
         </CardContent>
       </Card>
     </Section>

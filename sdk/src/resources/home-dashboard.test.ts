@@ -31,7 +31,7 @@ describe('Home dashboard resource', () => {
       },
       myIssues: [],
       projects: [],
-      recentWork: { items: [], cancelledBeforeStart: 0 },
+      recentWork: { items: [] },
     }
     const { client, fetch } = setup(dashboard)
     const signal = new AbortController().signal
@@ -64,7 +64,7 @@ describe('Home dashboard resource', () => {
       },
       myIssues: [{ id: 'invalid' }],
       projects: [],
-      recentWork: { items: [], cancelledBeforeStart: 0 },
+      recentWork: { items: [] },
     })
 
     expect(

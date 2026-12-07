@@ -2,7 +2,39 @@ import { describe, expect, it } from 'vitest'
 import {
   buildRecentWork,
   type FinishedWork,
+  type RecentWorkCatalog,
+  type RecentWorkPerson,
 } from './home-dashboard.recent-work.js'
+
+const catalog: RecentWorkCatalog = {
+  harnesses: [
+    { key: 'codex-cli', name: 'Codex' },
+    { key: 'antigravity', name: 'Antigravity' },
+  ],
+  models: [
+    { key: 'gpt-6-sol', name: 'GPT-6 Sol', aliases: [] },
+    { key: 'gemini-4-neon', name: 'Gemini 4 Neon', aliases: ['agy-neon'] },
+  ],
+}
+
+const people = new Map<string, RecentWorkPerson>([
+  [
+    'user_creator',
+    {
+      userId: 'user_creator',
+      name: 'Ada Lovelace',
+      avatar: 'https://cdn.example/ada.png',
+    },
+  ],
+  [
+    'user_assignee',
+    {
+      userId: 'user_assignee',
+      name: 'Grace Hopper',
+      avatar: null,
+    },
+  ],
+])
 
 function work(overrides: Partial<FinishedWork> & { id: string }): FinishedWork {
   return {
@@ -12,13 +44,29 @@ function work(overrides: Partial<FinishedWork> & { id: string }): FinishedWork {
     sessionTitle: null,
     harnessKey: 'codex-cli',
     modelKey: 'gpt-6-sol',
+    canonicalModelKey: null,
+    rawModelIdentifier: null,
     startedAt: 100,
     finishedAt: 500,
     updatedAt: 500,
     brief: { title: 'Document Core contracts' },
     assignedIssue: null,
-    run: { issue: { identifier: 'CORE-11' }, project: { key: 'CORE' } },
-    reports: [],
+    run: {
+      createdByUserId: 'user_creator',
+      issue: { identifier: 'CORE-11', assigneeUserId: 'user_assignee' },
+      project: { key: 'CORE' },
+    },
+    reports: [
+      {
+        id: 'rpt_default',
+        kind: 'implementation',
+        status: 'final',
+        result: 'completed',
+        title: 'Default report',
+        summary: 'Completed the brief.',
+        submittedAt: 490,
+      },
+    ],
     changedPaths: [],
     ...overrides,
   }
@@ -35,90 +83,7 @@ const recovery = (id: string, result: string | null = 'failed') => ({
 })
 
 describe('buildRecentWork', () => {
-  it('counts workers cancelled before they started instead of listing them', () => {
-    const result = buildRecentWork(
-      [
-        work({
-          id: 'agex_1',
-          status: 'canceled',
-          startedAt: null,
-          reports: [recovery('rpt_1')],
-        }),
-        work({
-          id: 'agex_2',
-          status: 'canceled',
-          startedAt: null,
-          reports: [recovery('rpt_2')],
-        }),
-      ],
-      6
-    )
-    expect(result).toEqual({ items: [], cancelledBeforeStart: 2 })
-  })
-
-  it('never labels a cancel after start as failed', () => {
-    const result = buildRecentWork(
-      [
-        work({
-          id: 'agex_1',
-          status: 'canceled',
-          reports: [recovery('rpt_1', 'failed')],
-        }),
-      ],
-      6
-    )
-    expect(result.items[0]).toMatchObject({ outcome: 'cancelled' })
-    expect(result.cancelledBeforeStart).toBe(0)
-  })
-
-  it('shows the worker own report and real changed paths for a memory kill', () => {
-    const result = buildRecentWork(
-      [
-        work({
-          id: 'agex_3',
-          briefId: 'impbrf_2',
-          status: 'failed',
-          terminationReason: 'oom',
-          brief: { title: 'Document Core, Account and Platform SDK contracts' },
-          reports: [
-            recovery('rpt_synth', null),
-            {
-              id: 'rpt_own',
-              kind: 'implementation',
-              status: 'final',
-              result: 'completed',
-              title: 'Core and Account contracts documented',
-              summary: 'Documented two packages.',
-              submittedAt: 400,
-            },
-          ],
-          changedPaths: [
-            'packages/account/src/a.ts',
-            'packages/account/src/b.ts',
-          ],
-        }),
-      ],
-      6
-    )
-    expect(result.items).toEqual([
-      expect.objectContaining({
-        reportId: 'rpt_own',
-        ownReport: true,
-        outcome: 'killed',
-        outcomeDetail: 'memory',
-        title: 'Document Core, Account and Platform SDK contracts',
-        issueIdentifier: 'CORE-11',
-        worker: 'codex-cli · gpt-6-sol',
-        changedPathCount: 2,
-        changedPaths: [
-          'packages/account/src/a.ts',
-          'packages/account/src/b.ts',
-        ],
-      }),
-    ])
-  })
-
-  it('reports a normal completion with its own report', () => {
+  it('shows completed executions with a final report, harness, model and person', () => {
     const result = buildRecentWork(
       [
         work({
@@ -137,46 +102,222 @@ describe('buildRecentWork', () => {
           changedPaths: ['sdk/src/audit.ts'],
         }),
       ],
-      6
+      5,
+      { catalog, people }
     )
-    expect(result.items[0]).toMatchObject({
-      outcome: 'completed',
-      ownReport: true,
-      summary: 'Built the audit.',
-      finishedAt: 500,
+    expect(result).toEqual({
+      items: [
+        {
+          executionId: 'agex_4',
+          reportId: 'rpt_4',
+          issueIdentifier: 'CORE-11',
+          projectKey: 'CORE',
+          title: 'Document Core contracts',
+          harness: { key: 'codex-cli', name: 'Codex' },
+          model: { key: 'gpt-6-sol', name: 'GPT-6 Sol' },
+          person: {
+            userId: 'user_creator',
+            name: 'Ada Lovelace',
+            avatar: 'https://cdn.example/ada.png',
+          },
+          ownReport: true,
+          summary: 'Built the audit.',
+          changedPaths: ['sdk/src/audit.ts'],
+          changedPathCount: 1,
+          finishedAt: 500,
+        },
+      ],
     })
   })
 
-  it('keeps only the latest attempt per Brief and caps the list', () => {
-    const rows = [
-      work({ id: 'agex_new', briefId: 'b1', status: 'completed' }),
-      work({ id: 'agex_old', briefId: 'b1', status: 'failed' }),
-      work({ id: 'agex_a', briefId: 'b2' }),
-      work({ id: 'agex_b', briefId: 'b3' }),
-    ]
-    const result = buildRecentWork(rows, 2)
-    expect(result.items.map((item) => item.executionId)).toEqual([
-      'agex_new',
-      'agex_a',
-    ])
-  })
-
-  it('falls back to a recovery report as partial when the worker changed files', () => {
+  it('omits partial, failed, cancelled, killed and OOM executions', () => {
     const result = buildRecentWork(
       [
         work({
-          id: 'agex_5',
+          id: 'agex_partial_status',
+          status: 'completed',
+          reports: [
+            {
+              id: 'rpt_p1',
+              kind: 'implementation',
+              status: 'partial',
+              result: null,
+              title: 'Partial',
+              summary: 'Stopped midway.',
+              submittedAt: 480,
+            },
+          ],
+        }),
+        work({
+          id: 'agex_partial_result',
+          status: 'completed',
+          reports: [
+            {
+              id: 'rpt_p2',
+              kind: 'implementation',
+              status: 'final',
+              result: 'partial',
+              title: 'Partial',
+              summary: 'Partial work.',
+              submittedAt: 480,
+            },
+          ],
+        }),
+        work({
+          id: 'agex_failed',
           status: 'failed',
-          reports: [recovery('rpt_5', null)],
-          changedPaths: ['a.ts'],
+          reports: [recovery('rpt_f1', 'failed')],
+        }),
+        work({
+          id: 'agex_cancelled_after',
+          status: 'canceled',
+          startedAt: 100,
+          reports: [recovery('rpt_c1', 'failed')],
+        }),
+        work({
+          id: 'agex_killed',
+          status: 'killed',
+          reports: [],
+        }),
+        work({
+          id: 'agex_oom',
+          status: 'failed',
+          terminationReason: 'oom',
+          reports: [
+            {
+              id: 'rpt_oom_own',
+              kind: 'implementation',
+              status: 'final',
+              result: 'completed',
+              title: 'Done before OOM',
+              summary: 'Done.',
+              submittedAt: 480,
+            },
+          ],
         }),
       ],
-      6
+      5,
+      { catalog, people }
+    )
+    expect(result).toEqual({ items: [] })
+  })
+
+  it('omits executions cancelled before start with no count', () => {
+    const result = buildRecentWork(
+      [
+        work({
+          id: 'agex_1',
+          status: 'canceled',
+          startedAt: null,
+          reports: [recovery('rpt_1')],
+        }),
+        work({
+          id: 'agex_2',
+          status: 'canceled',
+          startedAt: null,
+          reports: [recovery('rpt_2')],
+        }),
+      ],
+      5,
+      { catalog, people }
+    )
+    expect(result).toEqual({ items: [] })
+    expect('cancelledBeforeStart' in result).toBe(false)
+  })
+
+  it('keeps only the newest 5 completed items and deduplicates by Brief', () => {
+    const rows = [
+      work({
+        id: 'agex_failed_newer',
+        briefId: 'b1',
+        status: 'failed',
+        reports: [],
+      }),
+      work({ id: 'agex_1', briefId: 'b1', finishedAt: 600 }),
+      work({ id: 'agex_1_older', briefId: 'b1', finishedAt: 550 }),
+      work({ id: 'agex_2', briefId: 'b2', finishedAt: 500 }),
+      work({ id: 'agex_3', briefId: 'b3', finishedAt: 400 }),
+      work({ id: 'agex_4', briefId: 'b4', finishedAt: 300 }),
+      work({ id: 'agex_5', briefId: 'b5', finishedAt: 200 }),
+      work({ id: 'agex_6', briefId: 'b6', finishedAt: 100 }),
+    ]
+    const result = buildRecentWork(rows, 5, { catalog, people })
+    expect(result.items.map((item) => item.executionId)).toEqual([
+      'agex_1',
+      'agex_2',
+      'agex_3',
+      'agex_4',
+      'agex_5',
+    ])
+  })
+
+  it('falls back to the Issue assignee when the Run has no creator, or null when none', () => {
+    const result = buildRecentWork(
+      [
+        work({
+          id: 'agex_issue_assignee',
+          run: {
+            createdByUserId: null,
+            issue: { identifier: 'CORE-12', assigneeUserId: 'user_assignee' },
+            project: { key: 'CORE' },
+          },
+        }),
+        work({
+          id: 'agex_no_person',
+          run: {
+            createdByUserId: null,
+            issue: { identifier: 'CORE-13', assigneeUserId: null },
+            project: { key: 'CORE' },
+          },
+        }),
+      ],
+      5,
+      { catalog, people }
+    )
+    expect(result.items[0]?.person).toEqual({
+      userId: 'user_assignee',
+      name: 'Grace Hopper',
+      avatar: null,
+    })
+    expect(result.items[1]?.person).toBeNull()
+  })
+
+  it('strips effort suffixes and omits unresolved harness, model or person instead of showing ids', () => {
+    const result = buildRecentWork(
+      [
+        work({
+          id: 'agex_effort',
+          harnessKey: 'antigravity',
+          modelKey: 'gemini-4-neon-xhigh',
+          run: {
+            createdByUserId: 'user_missing',
+            issue: { identifier: 'CORE-14', assigneeUserId: null },
+            project: { key: 'CORE' },
+          },
+        }),
+        work({
+          id: 'agex_unknown',
+          harnessKey: 'custom-unlisted-harness-id',
+          modelKey: 'mdl_unknown_99',
+          run: {
+            createdByUserId: 'user_missing',
+            issue: { identifier: 'CORE-15', assigneeUserId: null },
+            project: { key: 'CORE' },
+          },
+        }),
+      ],
+      5,
+      { catalog, people }
     )
     expect(result.items[0]).toMatchObject({
-      outcome: 'partial',
-      ownReport: false,
-      reportId: 'rpt_5',
+      harness: { key: 'antigravity', name: 'Antigravity' },
+      model: { key: 'gemini-4-neon', name: 'Gemini 4 Neon' },
+      person: null,
+    })
+    expect(result.items[1]).toMatchObject({
+      harness: null,
+      model: null,
+      person: null,
     })
   })
 })

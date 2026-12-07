@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   query: vi.fn(),
-  execution: { findFirst: vi.fn(), update: vi.fn() },
+  execution: { findFirst: vi.fn(), findMany: vi.fn(), update: vi.fn() },
   reports: {
     findFirst: vi.fn(),
     aggregate: vi.fn(),
@@ -19,6 +19,7 @@ vi.mock('../../../db/index.js', () => ({
         execution: mocks.execution,
         executionReport: mocks.reports,
       }),
+    execution: mocks.execution,
     executionReport: mocks.reports,
   },
 }))
@@ -33,6 +34,7 @@ beforeEach(() => {
     id: 'agex_1',
     run: { id: 'run_1' },
   })
+  mocks.execution.findMany.mockResolvedValue([])
   mocks.reports.findFirst.mockResolvedValue(null)
   mocks.reports.findMany.mockResolvedValue([])
   mocks.reports.aggregate.mockResolvedValue({ _max: { sequence: 3 } })
@@ -197,5 +199,40 @@ describe('report library query', () => {
     expect(
       listExecutionReportsQuerySchema.safeParse({ limit: 101 }).success
     ).toBe(false)
+  })
+
+  it('queries tenant-wide completed execution candidates with person and model attribution fields', async () => {
+    await repository.listRecentFinishedExecutions('tenant_1', { limit: 40 })
+    const args = mocks.execution.findMany.mock.calls[0]?.[0]
+    expect(args.take).toBe(40)
+    expect(args.where).toEqual({
+      tenantId: 'tenant_1',
+      OR: [
+        { status: 'completed' },
+        {
+          status: { in: ['failed', 'interrupted', 'quota-exhausted'] },
+          reports: {
+            some: {
+              status: 'final',
+              result: 'completed',
+            },
+          },
+        },
+      ],
+    })
+    expect(args.select).toMatchObject({
+      harnessKey: true,
+      modelKey: true,
+      canonicalModelKey: true,
+      rawModelIdentifier: true,
+      assignedIssue: { select: { identifier: true, assigneeUserId: true } },
+      run: {
+        select: {
+          createdByUserId: true,
+          issue: { select: { identifier: true, assigneeUserId: true } },
+          project: { select: { key: true } },
+        },
+      },
+    })
   })
 })

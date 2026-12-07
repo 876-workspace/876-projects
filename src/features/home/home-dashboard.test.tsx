@@ -86,7 +86,7 @@ const base = {
   metrics,
   myWork: work(),
   projects: [],
-  recentWork: { items: [], cancelledBeforeStart: 0 },
+  recentWork: { items: [] },
 }
 const live = vi.hoisted(() => ({
   refresh: vi.fn(),
@@ -139,12 +139,11 @@ describe('Home dashboard', () => {
     ).toContain('/agents')
   })
 
-  it('lists finished work by outcome and collapses cancelled-before-start workers', () => {
-    render(
+  it('lists completed work with harness, model and person, without outcome badge or effort', () => {
+    const { container } = render(
       <HomeDashboard
         {...base}
         recentWork={{
-          cancelledBeforeStart: 5,
           items: [
             {
               executionId: 'agex_1',
@@ -152,24 +151,51 @@ describe('Home dashboard', () => {
               issueIdentifier: 'CORE-11',
               projectKey: 'CORE',
               title: 'Document Core contracts',
-              outcome: 'killed',
-              outcomeDetail: 'memory',
-              worker: 'codex-cli · gpt-6-sol',
+              harness: { key: 'codex-cli', name: 'Codex' },
+              model: { key: 'gpt-6-sol', name: 'GPT-6 Sol' },
+              person: {
+                userId: 'user_1',
+                name: 'Ada Lovelace',
+                avatar: null,
+              },
               ownReport: true,
-              summary: '',
+              summary: 'Documented Core package.',
               changedPaths: ['packages/account/a.ts'],
               changedPathCount: 1,
               finishedAt: 900,
+            },
+            {
+              executionId: 'agex_2',
+              reportId: null,
+              issueIdentifier: 'CORE-12',
+              projectKey: 'CORE',
+              title: 'Omit missing metadata',
+              harness: null,
+              model: null,
+              person: null,
+              ownReport: false,
+              summary: '',
+              changedPaths: [],
+              changedPathCount: 0,
+              finishedAt: 850,
             },
           ],
         }}
       />
     )
     expect(screen.getByText('CORE-11 · Document Core contracts')).toBeTruthy()
-    expect(screen.getByText('killed for memory')).toBeTruthy()
-    expect(screen.getByText(/1 changed path$/)).toBeTruthy()
-    expect(screen.getByText('5 cancelled before start')).toBeTruthy()
-    expect(screen.queryByText('failed')).toBeNull()
+    expect(screen.getByText('Documented Core package.')).toBeTruthy()
+    expect(screen.getByText('Codex')).toBeTruthy()
+    expect(screen.getByText('GPT-6 Sol')).toBeTruthy()
+    expect(screen.getByText('Ada Lovelace')).toBeTruthy()
+    expect(screen.getByText('AL')).toBeTruthy()
+    expect(screen.getByText('1 changed path')).toBeTruthy()
+    expect(screen.getByText('packages/account/a.ts')).toBeTruthy()
+    expect(screen.getByText('CORE-12 · Omit missing metadata')).toBeTruthy()
+    expect(screen.queryByText('Unknown worker')).toBeNull()
+    expect(screen.queryByText('completed')).toBeNull()
+    expect(screen.queryByText(/cancelled before start/i)).toBeNull()
+    expect(container.querySelector('[data-slot="badge"]')).toBeNull()
   })
 
   it('shows headline values from the metrics', () => {

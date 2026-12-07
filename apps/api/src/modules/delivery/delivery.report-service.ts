@@ -127,10 +127,10 @@ export async function listExecutionReports(
   }
 }
 
-/** Finished Executions with their reports and recorded diff paths, for Home. */
+/** Completed-candidate Executions across the organization with their reports and recorded diff paths, for Home. */
 export async function listRecentFinishedWork(
   organizationId: string,
-  options: { limit: number; readableProjectIds?: string[] }
+  options: { limit: number }
 ): Promise<
   ServiceResult<
     Array<
