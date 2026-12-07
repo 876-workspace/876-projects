@@ -28,3 +28,7 @@ quota-windows test: account with instances on one machine and a window observed 
 ## Done when
 
 `pnpm vitest run apps/api/src/modules/delivery` and `cd cli && pnpm vitest run src/daemon` pass.
+
+## Also fix (found in review of Phase 2)
+
+`apps/api/src/modules/delivery/delivery.account-plan.ts` `PLAN_KEY_BY_PROVIDER_LABEL.google`: `ultra` maps to `google-ai-ultra`, which no longer exists. The seed now has `google-ai-pro`, `google-ai-plus`, `google-ai-ultra-5x`, `google-ai-ultra-20x`. Map `ultra` → `google-ai-ultra-5x` and `plus` → `google-ai-plus`, and add a test that every key in the table exists in `SEED_PLANS` (import from `@876/projects` seed).
