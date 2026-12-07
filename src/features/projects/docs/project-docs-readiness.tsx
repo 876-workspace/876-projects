@@ -174,7 +174,6 @@ export function ProjectDocsReadiness({
           return pageHref ? (
             <Link
               href={pageHref}
-              onClick={(event) => event.stopPropagation()}
               className="focus-visible:outline-info text-fg hover:text-info text-body font-medium hover:underline focus-visible:outline-2"
             >
               {item.title}
@@ -269,7 +268,6 @@ export function ProjectDocsReadiness({
                   {item.href ? (
                     <Link
                       href={item.href}
-                      onClick={(event) => event.stopPropagation()}
                       className="focus-visible:outline-info text-info hover:underline focus-visible:outline-2"
                     >
                       {item.label}
@@ -336,7 +334,10 @@ export function ProjectDocsReadiness({
             columns={columns}
             data={displayedRows}
             getRowId={(row) => `${row.kind}:${row.id}`}
-            onRowClick={(row) => router.push(pageHrefFor(base, row) ?? base)}
+            getRowHref={(row) => pageHrefFor(base, row) ?? base}
+            onRowClick={(row) => {
+              if (!row.pageKey) router.push(base)
+            }}
             emptyState={
               <Empty>
                 <EmptyHeader>

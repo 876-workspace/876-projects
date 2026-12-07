@@ -5,6 +5,8 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ProjectDocsReadinessData } from '@876/projects/project-reads'
 
+const mocks = vi.hoisted(() => ({ push: vi.fn() }))
+
 vi.mock('next/link', () => ({
   default: ({ children, href }: { children: unknown; href: string }) => (
     <a href={href}>{children as never}</a>
@@ -12,7 +14,7 @@ vi.mock('next/link', () => ({
 }))
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ prefetch: vi.fn(), push: vi.fn(), refresh: vi.fn() }),
+  useRouter: () => ({ prefetch: vi.fn(), push: mocks.push, refresh: vi.fn() }),
 }))
 
 import { ProjectDocsReadiness } from './project-docs-readiness'
@@ -22,7 +24,7 @@ afterEach(cleanup)
 function data(
   approvalEnabled: boolean,
   readiness: 'current' | 'awaiting-approval' = 'current',
-  pageKey = 'billing/api'
+  pageKey: string | null = 'billing/api'
 ): ProjectDocsReadinessData {
   const row = {
     id: 'unit_1',
@@ -233,5 +235,24 @@ describe('ProjectDocsReadiness coverage tabs', () => {
         container.querySelector('[data-slot="data-table-rows"]') as HTMLElement
       ).getByText('Nothing is in this state.')
     ).toBeInTheDocument()
+  })
+
+  it('keeps phone row click navigation for rows without a page key', async () => {
+    mocks.push.mockReset()
+    const user = userEvent.setup()
+    const { container } = render(
+      <ProjectDocsReadiness
+        projectId="prj_1"
+        data={data(false, 'current', null)}
+      />
+    )
+
+    const phoneRow = container.querySelector(
+      '[data-slot="data-table-rows"] li.ds-mrow'
+    ) as HTMLElement
+    expect(within(phoneRow).queryByRole('link')).toBeNull()
+
+    await user.click(phoneRow)
+    expect(mocks.push).toHaveBeenCalledWith('/projects/prj_1/docs')
   })
 })

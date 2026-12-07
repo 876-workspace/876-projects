@@ -2,7 +2,6 @@
 
 import { useCallback, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import type { ColumnVisibilityState } from '@tanstack/react-table'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { formatMinutesToHMM } from '@/features/time/ui/duration'
@@ -82,7 +81,6 @@ export function ProjectsTimeEntryTable({
   onClone,
   onDelete,
 }: ProjectsTimeEntryTableProps) {
-  const router = useRouter()
   const [hidden, setHidden] = useState<ReadonlySet<ColumnKey>>(new Set())
   const [density, setDensity] = useListDensity('time-entries')
 
@@ -121,7 +119,6 @@ export function ProjectsTimeEntryTable({
                 variant="ghost"
                 size="icon"
                 aria-label={`Actions for ${entry.contextLabel}`}
-                onClick={(event) => event.stopPropagation()}
               >
                 <span aria-hidden="true">···</span>
               </Button>
@@ -176,7 +173,6 @@ export function ProjectsTimeEntryTable({
           return (
             <Link
               href={`${detailBaseHref}/${entry.id}`}
-              onClick={(event) => event.stopPropagation()}
               className="focus-visible:outline-info text-fg rounded-sm font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
             >
               {entry.contextLabel}
@@ -297,7 +293,6 @@ export function ProjectsTimeEntryTable({
         caption="Time entries"
         columnVisibility={columnVisibility}
         getRowId={(entry) => entry.id}
-        onRowClick={(entry) => router.push(`${detailBaseHref}/${entry.id}`)}
         emptyState={
           <Empty>
             <EmptyHeader>

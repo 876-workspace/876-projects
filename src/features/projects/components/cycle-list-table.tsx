@@ -2,7 +2,6 @@
 
 import { useMemo } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 
 import {
@@ -45,8 +44,6 @@ export function CycleListTable({
   foldProject: boolean
   foldStatus: boolean
 }) {
-  const router = useRouter()
-
   const columns = useMemo<ColumnDef<CycleListRow, unknown>[]>(() => {
     const cols: ColumnDef<CycleListRow, unknown>[] = [
       {
@@ -58,7 +55,6 @@ export function CycleListTable({
         cell: ({ row }) => (
           <Link
             href={row.original.href}
-            onClick={(event) => event.stopPropagation()}
             className="text-fg text-body focus-visible:outline-info block min-w-0 truncate rounded-sm font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
           >
             {row.original.name}
@@ -138,7 +134,7 @@ export function CycleListTable({
       data={rows}
       caption="Cycles"
       getRowId={(row) => row.id}
-      onRowClick={(row) => router.push(row.href)}
+      getRowHref={(row) => row.href}
       emptyState={
         <Empty>
           <EmptyHeader>

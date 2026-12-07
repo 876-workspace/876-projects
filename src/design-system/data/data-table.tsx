@@ -20,6 +20,7 @@ import {
 import type { ViewPreference } from '@/lib/personalization/views'
 import { cn } from '@/lib/utils'
 import { ChevronRight } from '@/components/ui/icons'
+import { RecordTableRow } from '@/components/patterns/record-table-row'
 import { Checkbox } from '@/design-system/forms/checkbox'
 import {
   COMPACT_VIEW_REF,
@@ -60,6 +61,8 @@ interface DataTableProps<TData extends RowData> {
   columns: LegacyColumnDef<TData, unknown>[]
   data: TData[]
   onRowClick?: (row: TData) => void
+  /** When this returns a URL, the desktop row renders as `<RecordTableRow>` without `onRowClick`. */
+  getRowHref?: (row: TData) => string | undefined
   emptyState?: React.ReactNode
   className?: string
   rowClassName?: string | ((row: TData) => string)
@@ -269,6 +272,7 @@ function DataTable<TData extends RowData>({
   columns,
   data,
   onRowClick,
+  getRowHref,
   emptyState,
   className,
   rowClassName,
@@ -478,8 +482,7 @@ function DataTable<TData extends RowData>({
     onColumnVisibilityChange: handleColumnVisibilityChange,
     onRowSelectionChange: (
       updater:
-        | RowSelectionState
-        | ((old: RowSelectionState) => RowSelectionState)
+        RowSelectionState | ((old: RowSelectionState) => RowSelectionState)
     ) => {
       const next =
         typeof updater === 'function' ? updater(rowSelection) : updater
@@ -539,62 +542,82 @@ function DataTable<TData extends RowData>({
     : sortedRows.length > 0
 
   function renderDesktopRow(row: (typeof sortedRows)[number]) {
-    const extraProps = getRowProps ? getRowProps(row.original as TData) : undefined
+    const original = row.original as TData
+    const rowHref = getRowHref ? getRowHref(original) : undefined
+    const extraProps = getRowProps ? getRowProps(original) : undefined
     const { className: extraRowClass, ...restRowProps } = extraProps ?? {}
+    const resolvedClassName = cn(
+      isGridVariant &&
+        'bg-panel hover:bg-hover data-[state=selected]:bg-accent-soft transition-colors',
+      !rowHref && onRowClick && 'cursor-pointer',
+      typeof rowClassName === 'function'
+        ? rowClassName(original)
+        : rowClassName,
+      extraRowClass
+    )
+    const cells = row.getVisibleCells().map((cell) => {
+      const meta = columnMetaOf(cell.column)
+      return (
+        <TableCell
+          key={cell.id}
+          className={cn(
+            isGridVariant &&
+              'border-divider text-small text-fg h-10 border-r border-b px-2.5 align-middle whitespace-nowrap last:border-r-0',
+            meta?.align === 'right' && 'text-right tabular-nums',
+            meta?.cellClassName
+          )}
+          style={
+            cell.column.columnDef.size !== undefined
+              ? { width: cell.column.getSize() }
+              : undefined
+          }
+        >
+          {cell.column.id === 'rowNumber' ? (
+            <span className="text-caption text-fg-faint font-mono tabular-nums">
+              {visualRowNumbers.get(row.id) ?? rowNumberOffset + row.index + 1}
+            </span>
+          ) : (
+            flexRender(cell.column.columnDef.cell, cell.getContext())
+          )}
+        </TableCell>
+      )
+    })
+
+    if (rowHref) {
+      return (
+        <RecordTableRow
+          key={row.id}
+          href={rowHref}
+          selected={row.getIsSelected() || undefined}
+          className={resolvedClassName}
+          onContextMenu={
+            onRowContextMenu
+              ? (event) => onRowContextMenu(original, event)
+              : undefined
+          }
+          onFocus={onRowFocus ? () => onRowFocus(original) : undefined}
+          {...restRowProps}
+        >
+          {cells}
+        </RecordTableRow>
+      )
+    }
+
     return (
       <TableRow
         key={row.id}
         data-state={row.getIsSelected() ? 'selected' : undefined}
-        className={cn(
-          isGridVariant &&
-            'bg-panel hover:bg-hover data-[state=selected]:bg-accent-soft transition-colors',
-          onRowClick && 'cursor-pointer',
-          typeof rowClassName === 'function'
-            ? rowClassName(row.original as TData)
-            : rowClassName,
-          extraRowClass
-        )}
-        onClick={
-          onRowClick ? () => onRowClick(row.original as TData) : undefined
-        }
+        className={resolvedClassName}
+        onClick={onRowClick ? () => onRowClick(original) : undefined}
         onContextMenu={
           onRowContextMenu
-            ? (event) => onRowContextMenu(row.original as TData, event)
+            ? (event) => onRowContextMenu(original, event)
             : undefined
         }
-        onFocus={
-          onRowFocus ? () => onRowFocus(row.original as TData) : undefined
-        }
+        onFocus={onRowFocus ? () => onRowFocus(original) : undefined}
         {...restRowProps}
       >
-        {row.getVisibleCells().map((cell) => {
-          const meta = columnMetaOf(cell.column)
-          return (
-            <TableCell
-              key={cell.id}
-              className={cn(
-                isGridVariant &&
-                  'border-divider text-small text-fg h-10 border-r border-b px-2.5 align-middle whitespace-nowrap last:border-r-0',
-                meta?.align === 'right' && 'text-right tabular-nums',
-                meta?.cellClassName
-              )}
-              style={
-                cell.column.columnDef.size !== undefined
-                  ? { width: cell.column.getSize() }
-                  : undefined
-              }
-            >
-              {cell.column.id === 'rowNumber' ? (
-                <span className="text-caption text-fg-faint font-mono tabular-nums">
-                  {visualRowNumbers.get(row.id) ??
-                    rowNumberOffset + row.index + 1}
-                </span>
-              ) : (
-                flexRender(cell.column.columnDef.cell, cell.getContext())
-              )}
-            </TableCell>
-          )
-        })}
+        {cells}
       </TableRow>
     )
   }
@@ -682,10 +705,7 @@ function DataTable<TData extends RowData>({
           !header.isPlaceholder && Boolean(header.column.columnDef.footer)
         if (hasCustomFooter) break
         summarySpan += 1
-        if (
-          header.column.id !== 'select' &&
-          header.column.id !== 'rowNumber'
-        ) {
+        if (header.column.id !== 'select' && header.column.id !== 'rowNumber') {
           break
         }
       }
@@ -743,7 +763,9 @@ function DataTable<TData extends RowData>({
 
   const desktopTableContent = (
     <>
-      {caption ? <TableCaption className="sr-only">{caption}</TableCaption> : null}
+      {caption ? (
+        <TableCaption className="sr-only">{caption}</TableCaption>
+      ) : null}
       <TableHeader
         className={cn(
           isStickyHeader &&
@@ -908,7 +930,7 @@ function DataTable<TData extends RowData>({
           data-phone-layout={phoneLayout}
           className={
             phoneLayout === 'scroll'
-              ? 'max-md:overflow-x-auto max-md:[&_td:first-child]:bg-panel max-md:[&_td:first-child]:sticky max-md:[&_td:first-child]:left-0 max-md:[&_th:first-child]:bg-panel max-md:[&_th:first-child]:sticky max-md:[&_th:first-child]:left-0 max-md:[&_th:first-child]:z-[1]'
+              ? 'max-md:[&_td:first-child]:bg-panel max-md:[&_th:first-child]:bg-panel max-md:overflow-x-auto max-md:[&_td:first-child]:sticky max-md:[&_td:first-child]:left-0 max-md:[&_th:first-child]:sticky max-md:[&_th:first-child]:left-0 max-md:[&_th:first-child]:z-[1]'
               : 'max-md:hidden'
           }
         >
@@ -925,7 +947,7 @@ function DataTable<TData extends RowData>({
                 data-slot="data-grid-table"
                 data-density={density}
                 className={cn(
-                  'w-full border-separate border-spacing-0 caption-bottom tabular-nums',
+                  'w-full caption-bottom border-separate border-spacing-0 tabular-nums',
                   className
                 )}
               >

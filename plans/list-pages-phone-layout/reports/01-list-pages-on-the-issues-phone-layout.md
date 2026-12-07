@@ -132,3 +132,45 @@ Added:
 
 - No git commit or push (per Brief instructions).
 - Full test suite and repository-wide typecheck were intentionally not run per Brief instructions.
+
+## Review fixes
+
+Brief: `mobile-layout-of-the-projects-cycles-goals-and-i-248c6741cb` (`impbrf_01a24de952f47731bed694248c6741cb`)
+Execution: `agex_01a24de952f47731bed694248c6741cd`
+
+### What changed
+
+1. **Desktop `RecordTableRow` behaviour via `DataTable` `getRowHref`**:
+   - Extended `RecordTableRow` (`src/components/patterns/record-table-row.tsx`) to pass through extra `<tr>` attributes and compose row event handlers while preserving `data-record-row`, focus/keyboard navigation (`Tab`, `Enter`, `ArrowUp`/`ArrowDown`/`j`/`k`), modifier/middle-click new-tab open, interactive-child and text-selection guards, and last-viewed highlight.
+   - Added optional `getRowHref?: (row: TData) => string | undefined` to `DataTable` (`src/design-system/data/data-table.tsx`). When it returns a URL, desktop rows render `<RecordTableRow href={...}>` (forwarding `className`, selected state, `onRowContextMenu`, `onRowFocus`, and `getRowProps`) without attaching `onRowClick`.
+   - Switched the six list pages that previously used `RecordTableRow` to `getRowHref` and removed dead `useRouter` / `stopPropagation` code where applicable:
+     - `src/features/projects/portfolio/projects-portfolio-view.tsx`
+     - `src/features/projects/components/cycle-list-table.tsx`
+     - `src/features/projects/components/goal-list-table.tsx`
+     - `src/features/initiatives/initiative-list-table.tsx`
+     - `src/features/projects/docs/project-docs-readiness.tsx` (kept `onRowClick` guarded to `!row.pageKey` so phone rows without a lead link still navigate to `base`)
+     - `src/features/delivery/components/report-library-table.tsx`
+   - Left Issues and Runs untouched.
+2. **Time entries (`src/features/time/components/projects-time-entry-table.tsx`)**:
+   - Removed `onRowClick`, unused `useRouter`, and dead `stopPropagation` handlers while keeping the Context link so portal-rendered row menu actions (`Edit`, `Clone`, `Delete`) no longer trigger row navigation.
+3. **Labels (`src/features/projects/components/labels-table.tsx`, `src/design-system/theme/phone.css`)**:
+   - Changed the `group` column from `mobile: 'hidden'` to `mobile: 'trailing'`, wrapped group-row dashes in `<span className="max-md:hidden">—</span>` so group rows render no dash on phones, and added `select` to `.ds-mrow-trailing :is(...)` in `src/design-system/theme/phone.css` so `NativeSelect` remains tappable (`pointer-events: auto`) on phones.
+4. **`InitiativeList` cleanup (`src/features/initiatives/initiative-list.tsx`, `src/features/initiatives/initiatives-data.tsx`, `src/features/initiatives/initiative-list.test.tsx`)**:
+   - Removed unused `latestUpdate` and `now` props from `InitiativeListProps`, removed them from the `InitiativesData` call site and tests, and deleted the `projects.initiatives.updates.list` N+1 fetch that only fed `latestUpdate`.
+5. **Tests added/updated**:
+   - `src/design-system/data/data-table.test.tsx`: added `getRowHref` tests covering `Enter` navigation (without firing `onRowClick`), `Ctrl`-click opening a new tab, clicking an inner button without navigating, and `getRowProps` / `onRowFocus` / `onRowContextMenu` pass-through.
+   - `src/features/time/components/time-entries-panel.test.tsx`: added a test verifying choosing a row menu item (`Delete`) does not navigate and tightened `Edit` to assert a single `router.push` call.
+   - `src/features/projects/components/labels-table.test.tsx`: added a `canEdit` test verifying the group selector renders in `.ds-mrow-trailing` on non-group phone rows and group-row dashes are hidden on phone (`max-md:hidden`).
+   - `src/features/projects/docs/project-docs-readiness.test.tsx`: added a test verifying phone rows without a `pageKey` still navigate to `base` on click.
+   - `src/features/initiatives/initiative-list.test.tsx`: removed unused `NOW`, `latestUpdate`, and `now`.
+
+### Check results
+
+| Check | Command | Result | Status |
+| --- | --- | --- | --- |
+| Targeted Vitest suite (10 files, 66 tests) | `npx vitest run --config vitest.config.ts --maxWorkers=1 src/design-system/data/data-table.test.tsx src/features/projects/portfolio/projects-portfolio-view.test.tsx src/features/projects/components/cycle-list-data.test.tsx src/features/projects/components/goal-list-data.test.tsx src/features/initiatives/initiative-list.test.tsx src/features/initiatives/initiatives-data.test.tsx src/features/projects/docs/project-docs-readiness.test.tsx src/features/delivery/components/report-library-data.test.tsx src/features/time/components/time-entries-panel.test.tsx src/features/projects/components/labels-table.test.tsx` | 10 passed (10), 66 passed (66) | Observed |
+| Post-format DataTable Vitest check (1 file, 12 tests) | `npx vitest run --config vitest.config.ts --maxWorkers=1 src/design-system/data/data-table.test.tsx` | 1 passed (1), 12 passed (12) | Observed |
+| Scoped Prettier (18 changed files) | `pnpm exec prettier --write <18 changed files>` | Exited 0 (`src/design-system/data/data-table.tsx` formatted, 17 unchanged) | Observed |
+| Scoped ESLint (17 changed TS/TSX files, run in 3 batches due to ~476 MiB available RAM) | `npx eslint <changed TS/TSX files>` (3 batches of 5–6 files) | 0 errors, 0 warnings across all 17 files | Observed |
+| Full test suite / repo-wide typecheck | — | — | Not run (prohibited by Brief) |
+| Docs check (`docs.check` MCP workflow) | `projects_workflow(name: "docs.check", input: { project: "PROJ", paths: [...] })` | Refused: `You may not check docs: project is outside the authorized scope.` (`projects_context` predicted no docs requirements.) | Could not run here (876 credential scope) |

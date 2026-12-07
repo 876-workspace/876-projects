@@ -2,7 +2,6 @@
 
 import { useMemo } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import type { Initiative } from '@876/projects/contracts'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 
@@ -110,8 +109,6 @@ export function InitiativeListTable({
   foldStatus: boolean
   foldHealth: boolean
 }) {
-  const router = useRouter()
-
   const columns = useMemo<ColumnDef<InitiativeListRow, unknown>[]>(() => {
     const cols: ColumnDef<InitiativeListRow, unknown>[] = [
       {
@@ -129,7 +126,6 @@ export function InitiativeListTable({
             <>
               <Link
                 href={item.href}
-                onClick={(event) => event.stopPropagation()}
                 className="text-fg text-body focus-visible:outline-info block min-w-0 truncate rounded-sm font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
               >
                 {item.name}
@@ -259,7 +255,7 @@ export function InitiativeListTable({
       data={rows}
       caption={caption}
       getRowId={(row) => row.id}
-      onRowClick={(row) => router.push(row.href)}
+      getRowHref={(row) => row.href}
     />
   )
 }

@@ -29,11 +29,8 @@ import {
 export type InitiativeListProps = {
   groups: readonly InitiativeGroupBucket[]
   rollups: ReadonlyMap<string, InitiativeRollup>
-  /** Latest published Update time per Initiative; absent means none. */
-  latestUpdate: ReadonlyMap<string, number>
   owners: Readonly<Record<string, string>>
   teams: Readonly<Record<string, string>>
-  now: number
   emptyAction?: React.ReactNode
 }
 

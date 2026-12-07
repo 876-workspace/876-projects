@@ -372,7 +372,8 @@
        the row. Menus and buttons in this cell stay tappable. */
     pointer-events: none;
   }
-  .ds-mrow-trailing :is(button, a, input, [role='button'], [role='checkbox']) {
+  .ds-mrow-trailing
+    :is(button, a, input, select, [role='button'], [role='checkbox']) {
     pointer-events: auto;
   }
   .ds-mrow-chevron {

@@ -1,12 +1,14 @@
 import '@testing-library/jest-dom/vitest'
 
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const mocks = vi.hoisted(() => ({ save: vi.fn() }))
-vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }))
+const mocks = vi.hoisted(() => ({ save: vi.fn(), push: vi.fn() }))
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: mocks.push, refresh: vi.fn() }),
+}))
 vi.mock('@/lib/client/view-preferences', () => ({
   updateViewPreference: mocks.save,
 }))
@@ -147,6 +149,110 @@ describe('DataTable', () => {
       ].map((node) => node.textContent)
 
       expect(meta).toEqual(['Oct 3'])
+    })
+  })
+
+  describe('getRowHref', () => {
+    beforeEach(() => {
+      mocks.push.mockReset()
+    })
+
+    it('opens the row on Enter without triggering onRowClick on desktop', async () => {
+      const user = userEvent.setup()
+      const onRowClick = vi.fn()
+      const onRowFocus = vi.fn()
+      const onRowContextMenu = vi.fn()
+
+      render(
+        <DataTable
+          columns={columns}
+          data={rows}
+          getRowHref={() => '/people/ada'}
+          onRowClick={onRowClick}
+          onRowFocus={onRowFocus}
+          onRowContextMenu={onRowContextMenu}
+          getRowProps={() => ({ 'data-custom': 'yes' })}
+        />
+      )
+
+      const table = screen.getByRole('table')
+      const desktopRow = within(table)
+        .getByText('Ada Lovelace')
+        .closest('tr') as HTMLTableRowElement
+      expect(desktopRow).toHaveAttribute('data-record-row', '')
+      expect(desktopRow).toHaveAttribute('data-custom', 'yes')
+
+      desktopRow.focus()
+      expect(onRowFocus).toHaveBeenCalledWith(rows[0])
+
+      fireEvent.contextMenu(desktopRow)
+      expect(onRowContextMenu).toHaveBeenCalledTimes(1)
+
+      await user.keyboard('{Enter}')
+      expect(mocks.push).toHaveBeenCalledWith('/people/ada')
+      expect(onRowClick).not.toHaveBeenCalled()
+    })
+
+    it('opens a new tab on ctrl-click', () => {
+      const openSpy = vi.spyOn(window, 'open').mockReturnValue(null)
+      try {
+        render(
+          <DataTable
+            columns={columns}
+            data={rows}
+            getRowHref={() => '/people/ada'}
+          />
+        )
+
+        const table = screen.getByRole('table')
+        fireEvent.click(within(table).getByText('Ada Lovelace'), {
+          ctrlKey: true,
+        })
+
+        expect(openSpy).toHaveBeenCalledWith(
+          '/people/ada',
+          '_blank',
+          'noopener,noreferrer'
+        )
+        expect(mocks.push).not.toHaveBeenCalled()
+      } finally {
+        openSpy.mockRestore()
+      }
+    })
+
+    it('does not navigate when clicking a button inside a row', async () => {
+      const user = userEvent.setup()
+      const onAction = vi.fn()
+      const openSpy = vi.spyOn(window, 'open').mockReturnValue(null)
+      try {
+        render(
+          <DataTable
+            columns={[
+              ...columns,
+              {
+                id: 'actions',
+                header: 'Actions',
+                cell: () => (
+                  <button type="button" onClick={onAction}>
+                    Inspect
+                  </button>
+                ),
+              },
+            ]}
+            data={rows}
+            getRowHref={() => '/people/ada'}
+          />
+        )
+
+        const table = screen.getByRole('table')
+        await user.click(within(table).getByRole('button', { name: 'Inspect' }))
+
+        expect(onAction).toHaveBeenCalledTimes(1)
+        expect(mocks.push).not.toHaveBeenCalled()
+        expect(openSpy).not.toHaveBeenCalled()
+      } finally {
+        openSpy.mockRestore()
+      }
     })
   })
 })

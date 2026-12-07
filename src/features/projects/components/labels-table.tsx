@@ -111,11 +111,11 @@ export function ProjectsLabelsTable({
       cols.push({
         id: 'group',
         enableSorting: false,
-        meta: { mobile: 'hidden' } satisfies DataTableColumnMeta,
+        meta: { mobile: 'trailing' } satisfies DataTableColumnMeta,
         header: 'Group',
         cell: ({ row }) =>
           row.original.label.isGroup ? (
-            '—'
+            <span className="max-md:hidden">—</span>
           ) : (
             <LabelGroupSelect
               label={row.original.label}

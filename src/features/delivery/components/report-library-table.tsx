@@ -2,7 +2,6 @@
 
 import { useMemo } from 'react'
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 
 import {
@@ -39,8 +38,6 @@ export function ReportLibraryTable({
   rows: ReportLibraryRow[]
   foldKind: boolean
 }) {
-  const router = useRouter()
-
   const columns = useMemo<ColumnDef<ReportLibraryRow, unknown>[]>(() => {
     const cols: ColumnDef<ReportLibraryRow, unknown>[] = [
       {
@@ -59,7 +56,6 @@ export function ReportLibraryTable({
               <Link
                 className={`${linkClass} text-fg text-body font-medium no-underline hover:underline`}
                 href={report.href}
-                onClick={(event) => event.stopPropagation()}
               >
                 {report.title}
               </Link>
@@ -67,16 +63,11 @@ export function ReportLibraryTable({
                 <Link
                   className={linkClass}
                   href={`/issues/${report.issueIdentifier}`}
-                  onClick={(event) => event.stopPropagation()}
                 >
                   {report.issueIdentifier}
                 </Link>{' '}
                 ·{' '}
-                <Link
-                  className={linkClass}
-                  href={`/runs/${report.runId}`}
-                  onClick={(event) => event.stopPropagation()}
-                >
+                <Link className={linkClass} href={`/runs/${report.runId}`}>
                   {report.runNumber > 1 ? `Attempt ${report.runNumber}` : 'Run'}
                 </Link>{' '}
                 · {report.projectKey}
@@ -181,7 +172,7 @@ export function ReportLibraryTable({
       data={rows}
       caption="Run reports"
       getRowId={(row) => row.id}
-      onRowClick={(row) => router.push(row.href)}
+      getRowHref={(row) => row.href}
       emptyState={
         <Empty>
           <EmptyHeader>

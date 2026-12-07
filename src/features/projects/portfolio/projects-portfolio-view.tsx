@@ -473,7 +473,6 @@ export function ProjectsPortfolioView({
               />
               <Link
                 href={href}
-                onClick={(event) => event.stopPropagation()}
                 className="text-fg text-body focus-visible:outline-info block min-w-0 truncate rounded-sm font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
               >
                 {project.name}
@@ -739,9 +738,7 @@ export function ProjectsPortfolioView({
                     density={density}
                     caption={group.label}
                     getRowId={(item) => item.project.id}
-                    onRowClick={(item) =>
-                      router.push(`/projects/${item.project.id}`)
-                    }
+                    getRowHref={(item) => `/projects/${item.project.id}`}
                     emptyState={
                       <Empty>
                         <EmptyHeader>

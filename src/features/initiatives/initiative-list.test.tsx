@@ -22,8 +22,6 @@ import { INITIATIVE_STATUS_VIEWS } from './initiative-filters'
 
 afterEach(cleanup)
 
-const NOW = 1_700_000_000 + 3 * 86_400
-
 describe('InitiativeList DataTable desktop and phone rows', () => {
   it('renders desktop columns and phone roles with link, meta and trailing badge', () => {
     const item = makeInitiative({ health: 'at-risk', status: 'active' })
@@ -46,10 +44,8 @@ describe('InitiativeList DataTable desktop and phone rows', () => {
             ],
           ])
         }
-        latestUpdate={new Map([[item.id, 1_700_000_000]])}
         owners={{ user_1: 'Ada Lovelace' }}
         teams={{}}
-        now={NOW}
       />
     )
 
@@ -87,10 +83,8 @@ describe('InitiativeList DataTable desktop and phone rows', () => {
       <InitiativeList
         groups={[{ key: 'all', label: 'Initiatives', items: [item] }]}
         rollups={new Map([[item.id, makeRollup({ percentage: null })]])}
-        latestUpdate={new Map()}
         owners={{}}
         teams={{}}
-        now={NOW}
       />
     )
     const table = screen.getByRole('table')
@@ -110,10 +104,8 @@ describe('InitiativeList DataTable desktop and phone rows', () => {
       <InitiativeList
         groups={[]}
         rollups={new Map()}
-        latestUpdate={new Map()}
         owners={{}}
         teams={{}}
-        now={NOW}
         emptyAction={<button type="button">New Initiative</button>}
       />
     )

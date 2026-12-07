@@ -144,9 +144,24 @@ describe('TimeEntriesPanel', () => {
     )
     await user.click(await screen.findByRole('menuitem', { name: 'Edit' }))
 
+    expect(mocks.push).toHaveBeenCalledTimes(1)
     expect(mocks.push).toHaveBeenCalledWith(
       expect.stringContaining('entry=tte_1')
     )
+  })
+
+  it('does not navigate when choosing a row menu item', async () => {
+    const user = userEvent.setup()
+    render(<TimeEntriesPanel rows={[row()]} {...PANEL} />)
+
+    const table = screen.getByRole('table')
+    await user.click(
+      within(table).getByRole('button', { name: 'Actions for Website rebuild' })
+    )
+    await user.click(await screen.findByRole('menuitem', { name: 'Delete' }))
+
+    expect(screen.getByText('Delete entry')).toBeInTheDocument()
+    expect(mocks.push).not.toHaveBeenCalled()
   })
 
   it('deletes through the browser Time client and refreshes', async () => {
