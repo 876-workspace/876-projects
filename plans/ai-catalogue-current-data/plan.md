@@ -26,6 +26,7 @@ The seed upserts shared plans by `(providerKey, key)` and retires shared plans m
 | Phase 5 | AI catalogue data sources page | PROJ-700 | `briefs/05-catalogue-data-sources-page.md` |
 | Phase 6 | Issue summary in Recently completed | PROJ-700 | `briefs/06-home-recent-work-issue-summary.md` |
 | Phase 7 | Recently completed card design | PROJ-700 | `briefs/07-recently-completed-card-design.md` |
+| Phase 8 | Agent identity with the model logo | PROJ-700 | `briefs/08-agent-identity-model-first.md` |
 
 One Gemini Neon high worker runs the phases in order, in the main checkout on branch `fix/ai-catalogue-current-data`. The orchestrator reviews each diff, runs the checks, commits and opens one PR.
 
