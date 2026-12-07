@@ -116,16 +116,45 @@ function slugKey(raw: string, fallback = 'entity'): string {
   return prefixed.slice(0, 100).replace(/-+$/g, '') || fallback
 }
 
+const UPPERCASE_ACRONYMS = new Set([
+  'ai',
+  'api',
+  'sdk',
+  'cli',
+  'ui',
+  'mcp',
+  'sso',
+  'oidc',
+  'mfa',
+  'pdf',
+  'csv',
+  'sql',
+  'http',
+  'url',
+  'id',
+  'crm',
+  'hr',
+  'rbac',
+  'sla',
+])
+
 function humanizeSegment(segment: string): string {
   const cleaned = segment
     .replace(/^@[^/]+\//, '')
-    .replace(/\.(?:routes?|worker|job|cron|queue|scheduler|refresh|controller|service)$/i, '')
+    .replace(
+      /(?:\.|[-_])(?:routes?|worker|job|cron|queue|scheduler|refresh|controller|service)$/i,
+      ''
+    )
     .replace(/[^a-zA-Z0-9]+/g, ' ')
     .trim()
   if (!cleaned) return 'Root'
   return cleaned
     .split(/\s+/)
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .map((word) => {
+      const lower = word.toLowerCase()
+      if (UPPERCASE_ACRONYMS.has(lower)) return lower.toUpperCase()
+      return word.charAt(0).toUpperCase() + word.slice(1)
+    })
     .join(' ')
 }
 
@@ -793,13 +822,17 @@ export function collectSoftwareCatalog(
         const key = slugKey(
           `api-${ownerKey === appKey ? '' : `${ownerKey}-`}${baseName.replace(/\.(?:ts|js)$/, '')}`
         )
+        const baseLabel = humanizeSegment(baseName.replace(/\.(?:ts|js)$/, ''))
+        const entityName = /\bAPI$/i.test(baseLabel)
+          ? baseLabel
+          : `${baseLabel} API`
         addEntity({
           key,
-          name: `${humanizeSegment(baseName.replace(/\.(?:ts|js)$/, ''))} Routes`,
+          name: entityName,
           kind: 'api-resource',
           profile: 'http-api',
           parentKey: ownerKey,
-          summary: `${extracted.routes.length} Express ${extracted.routes.length === 1 ? 'route' : 'routes'}.`,
+          summary: `HTTP API for ${baseLabel} (${extracted.routes.length} ${extracted.routes.length === 1 ? 'endpoint' : 'endpoints'}).`,
           path,
           sourceKind: 'express-route',
           bindingKind: 'path',
@@ -870,7 +903,10 @@ export function collectSoftwareCatalog(
       kind: group.kind,
       profile: group.kind === 'api-resource' ? 'http-api' : 'ui-surface',
       parentKey: group.ownerKey,
-      summary: `${routes.length} Next.js ${routes.length === 1 ? 'route' : 'routes'}.`,
+      summary:
+        group.kind === 'api-resource'
+          ? `Web API for ${group.groupName.replace(/\s+API$/i, '')}.`
+          : `Web screens for ${group.groupName}.`,
       path: group.firstPath,
       sourceKind: 'nextjs-route',
       bindingKind: 'path',

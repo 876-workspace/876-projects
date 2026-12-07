@@ -520,7 +520,10 @@ describe('delivery.plan-import', () => {
           },
           {
             document: 'briefs/02-work.md',
-            missingSections: expect.arrayContaining(['Goal']),
+            missingSections: expect.arrayContaining([
+              'Objective',
+              'Target design',
+            ]),
           },
         ],
       },

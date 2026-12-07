@@ -214,16 +214,13 @@ none.
     expect(evaluateReport(markdown, 'implementation')).toEqual([])
   })
 
-  it('a missing Not done gives exactly one missing-required finding with text "Missing: Not done."', () => {
+  it('a missing Follow-up actions gives exactly one missing-required finding with text "Missing: Follow-up actions."', () => {
     const markdown = `# Implementation report
 
-## Outcome
+## Summary
 Complete.
 
-## Work performed
-Done.
-
-## Changes
+## Changed files
 - file.ts: added.
 
 ## How it works now
@@ -239,9 +236,29 @@ The evaluator checks the report sections.
       {
         code: 'missing-required',
         sectionKey: 'not-done',
-        text: 'Missing: Not done.',
+        text: 'Missing: Follow-up actions.',
       },
     ])
+  })
+
+  it('uses code-level guidance sections on Brief and eliminates redundant Work performed on Implementation report', () => {
+    const brief = findTemplate('brief')!
+    const briefHeadings = brief.sections.map((s) => s.heading)
+    expect(briefHeadings).toContain('Objective')
+    expect(briefHeadings).toContain('Current code')
+    expect(briefHeadings).toContain('Target design')
+    expect(briefHeadings).toContain('Patterns to copy')
+    expect(briefHeadings).toContain('Tests to write')
+    expect(briefHeadings).toContain('Acceptance criteria')
+    expect(briefHeadings).not.toContain('Done when')
+
+    const report = findTemplate('report-implementation')!
+    const reportHeadings = report.sections.map((s) => s.heading)
+    expect(reportHeadings).toContain('Summary')
+    expect(reportHeadings).toContain('Changed files')
+    expect(reportHeadings).toContain('How it works now')
+    expect(reportHeadings).toContain('Follow-up actions')
+    expect(reportHeadings).not.toContain('Work performed')
   })
 
   it('an unknown extra heading gives no finding', () => {

@@ -662,16 +662,13 @@ describe('report request validation', () => {
 })
 
 describe('report contract findings on submit', () => {
-  it('returns a missing-required finding when an implementation report lacks Not done, while still creating the report', async () => {
+  it('returns a missing-required finding when an implementation report lacks Follow-up actions, while still creating the report', async () => {
     const markdown = `# Implementation report
 
-## Outcome
+## Summary
 Complete.
 
-## Work performed
-Implemented features.
-
-## Changes
+## Changed files
 - file.ts: added.
 
 ## How it works now
@@ -692,7 +689,7 @@ The report is created.
       {
         code: 'missing-required',
         sectionKey: 'not-done',
-        text: 'Missing: Not done.',
+        text: 'Missing: Follow-up actions.',
       },
     ])
     expect(rows).toHaveLength(1)

@@ -1208,6 +1208,7 @@ export async function handleIssueCreate(
   const lints = lintIssue({
     title: result.data.title,
     description: result.data.description ?? null,
+    summary: result.data.summary ?? null,
     userSuppliedTitle: parsed.data.titleSource === 'user',
   })
   if (!parsed.data.goalId && !parsed.data.parentIssue) {
@@ -1338,10 +1339,13 @@ export async function handleIssueUpdate(
   }
 
   const lints =
-    parsed.data.title !== undefined || parsed.data.description !== undefined
+    parsed.data.title !== undefined ||
+    parsed.data.description !== undefined ||
+    parsed.data.summary !== undefined
       ? lintIssue({
           title: result.data.title,
           description: result.data.description ?? null,
+          summary: result.data.summary ?? null,
         })
       : []
   return toolSuccess(withLintWarnings(formatIssue(result.data), lints), {

@@ -59,6 +59,32 @@ describe('collectSoftwareCatalog', () => {
     )
     expect(dependsOn.length).toBeGreaterThan(0)
   })
+
+  it('names API resources without doubled Routes and preserves acronyms', () => {
+    const richFiles = new Map<string, string>([
+      ...files,
+      [
+        'apps/api/src/modules/ai-catalog/ai-catalog.routes.ts',
+        "router.get('/plans', list)\n",
+      ],
+      [
+        'apps/api/src/modules/capture/agent-capture-internal-routes.ts',
+        "const router = Router()\nrouter.post('/ingest', ingest)\nrouter.get('/status', status)\n",
+      ],
+      [
+        'apps/web/src/app/(app)/agents/page.tsx',
+        'export default function Page() { return null }',
+      ],
+      ['apps/web/package.json', JSON.stringify({ name: '@acme/web' })],
+    ])
+    const { payload } = collectSoftwareCatalog({ files: richFiles })
+    const names = (payload.entities ?? []).map((e) => e.name)
+    expect(names).toContain('AI Catalog API')
+    expect(names).toContain('Agent Capture Internal API')
+    expect(names.some((n) => /Routes\b/i.test(n))).toBe(false)
+    const agentsUi = (payload.entities ?? []).find((e) => e.name === 'Agents')
+    expect(agentsUi?.summary).toBe('Web screens for Agents.')
+  })
 })
 
 describe('isSoftwareCatalogTriggerPath', () => {

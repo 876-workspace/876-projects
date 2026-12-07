@@ -288,6 +288,78 @@ const modelMentionPattern = new RegExp(
 const outcomeClaim =
   /\b(?:deployed and verified|works|match(?:es)? the code|audited|is complete|are complete|tests pass)\s*[.!]?$/i
 
+export const ISSUE_SUMMARY_MAX_RECOMMENDED = 140
+
+const SUMMARY_CODE_PATTERN =
+  /`[^`\r\n]+`|(?:^|\s)\/(?:api|v\d+|src|apps|packages|sdk|cli)\/[^\s]+|\b(?:apps|packages|src|sdk|cli)\/[^\s]+\.[a-z0-9]{1,6}\b|<[A-Z][A-Za-z0-9]*\b|\{\s*[a-zA-Z_][\w]*\s*:/
+const SUMMARY_META_POINTER_PATTERN =
+  /^(?:phase|step|wave)\s+\d+[a-z]?\s+(?:of|in)\b/i
+
+function contentWords(text: string): string[] {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]+/g, ' ')
+    .split(/\s+/)
+    .filter((word) => word.length > 2)
+}
+
+function summaryRestatesTitle(title: string, summary: string): boolean {
+  const titleWords = new Set(contentWords(title))
+  if (titleWords.size < 3) return false
+  const stripped = summary.replace(
+    /^(?:adds?|fixes?|updates?|implements?|supports?|provides?|creates?|builds?|enables?)\s+/i,
+    ''
+  )
+  const summaryWords = contentWords(stripped)
+  if (summaryWords.length === 0) return false
+  const overlap = summaryWords.filter((word) => titleWords.has(word)).length
+  return (
+    overlap / summaryWords.length >= 0.8 &&
+    summaryWords.length <= titleWords.size + 2
+  )
+}
+
+export function lintIssueSummary(
+  title: string | undefined,
+  summary: string | null | undefined
+): WorkLint[] {
+  const text = summary?.trim()
+  if (!text) return []
+  const lints: WorkLint[] = []
+  if (text.length > ISSUE_SUMMARY_MAX_RECOMMENDED) {
+    lints.push({
+      code: 'SUMMARY_TOO_LONG',
+      severity: 'warning',
+      message: `Issue summary is ${text.length} characters; keep it to one sentence (at most ~${ISSUE_SUMMARY_MAX_RECOMMENDED} characters) so it fits on one-line cards — see projects/writing.`,
+    })
+  }
+  if (SUMMARY_CODE_PATTERN.test(text)) {
+    lints.push({
+      code: 'SUMMARY_CONTAINS_CODE',
+      severity: 'warning',
+      message:
+        'Issue summary contains inline code, file/route paths or snippets; write plain words and move technical detail to the description — see projects/writing.',
+    })
+  }
+  if (SUMMARY_META_POINTER_PATTERN.test(text)) {
+    lints.push({
+      code: 'SUMMARY_META_POINTER',
+      severity: 'warning',
+      message:
+        'Issue summary points to a plan phase instead of describing the work; state what is broken or what is added — see projects/writing.',
+    })
+  }
+  if (title && summaryRestatesTitle(title, text)) {
+    lints.push({
+      code: 'SUMMARY_RESTATES_TITLE',
+      severity: 'warning',
+      message:
+        'Issue summary repeats the title; add what is wrong or why it matters — see projects/writing.',
+    })
+  }
+  return lints
+}
+
 function isFilePointer(text: string): boolean {
   const pointer = text
     .replace(/^(?:see|refer to|brief|file(?: path)?|path)[ \t]*:?[ \t]+/i, '')
@@ -382,8 +454,61 @@ export function checkRecordWriting(
           'TITLE_OUTCOME_CLAIM: name the work and move the outcome to acceptance criteria — see projects/titles',
       })
     }
+    if (kind === 'issue' && field === 'summary') {
+      for (const lint of lintIssueSummary(input.title, text)) {
+        findings.push({
+          severity: 'warning',
+          field: 'summary',
+          message: `${lint.code}: ${lint.message}`,
+        })
+      }
+    }
   }
   return findings
+}
+
+const BRIEF_TARGET_HEADING_RE =
+  /^#{2,3}\s+(?:target\s+design|target\s+shape|target|contracts|interfaces|api\s+contracts|requirements)\b/im
+const BRIEF_TESTS_HEADING_RE =
+  /^#{2,3}\s+(?:tests\s+to\s+write|tests|test\s+cases)\b/im
+const NON_CANONICAL_HEADINGS: readonly { pattern: RegExp; replace: string }[] =
+  [
+    { pattern: /^#{2,3}\s+done\s+when\s*$/im, replace: 'Acceptance criteria' },
+    { pattern: /^#{2,3}\s+files\s+touched\s*$/im, replace: 'Changed files' },
+    { pattern: /^#{2,3}\s+proof\s*$/im, replace: 'Verification' },
+    { pattern: /^#{2,3}\s+work\s+performed\s*$/im, replace: 'Changed files' },
+  ]
+
+/** Advisory code-level checks for implementation Briefs (PROJ-279) and canonical headings. */
+export function lintBriefStructure(bodyMarkdown: string): WorkLint[] {
+  const lints: WorkLint[] = []
+  if (!BRIEF_TARGET_HEADING_RE.test(bodyMarkdown)) {
+    lints.push({
+      code: 'BRIEF_MISSING_TARGET_DESIGN',
+      severity: 'warning',
+      message:
+        'Implementation Brief has no Target design section (exact fields, types, signatures, routes or behaviour tables) — see projects/templates.',
+    })
+  }
+  if (!BRIEF_TESTS_HEADING_RE.test(bodyMarkdown)) {
+    lints.push({
+      code: 'BRIEF_MISSING_TESTS',
+      severity: 'warning',
+      message:
+        'Implementation Brief has no Tests to write section naming test files, cases and expected values — see projects/templates.',
+    })
+  }
+  for (const rule of NON_CANONICAL_HEADINGS) {
+    const match = bodyMarkdown.match(rule.pattern)
+    if (match) {
+      lints.push({
+        code: 'NON_CANONICAL_HEADING',
+        severity: 'warning',
+        message: `Use canonical heading "## ${rule.replace}" instead of "${match[0].trim()}" — see projects/writing.`,
+      })
+    }
+  }
+  return lints
 }
 
 // ---------------------------------------------------------------------------
@@ -393,6 +518,7 @@ export function checkRecordWriting(
 export type IssueLintInput = {
   title: string
   description?: string | null
+  summary?: string | null
   userSuppliedTitle?: boolean
 }
 
@@ -508,6 +634,10 @@ export function lintIssue(input: IssueLintInput): WorkLint[] {
         message:
           'Description contains solution procedure. Move the procedure to the Issue Plan.',
       })
+  }
+
+  if (input.summary) {
+    lints.push(...lintIssueSummary(input.title, input.summary))
   }
 
   return lints
@@ -647,6 +777,7 @@ export function lintComment(input: { body: string }): WorkLint[] {
       message:
         'Comment reads like a final report. Attach it with the execution.report workflow instead of an Issue comment.',
     })
+
   return lints
 }
 

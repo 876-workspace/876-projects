@@ -6,6 +6,7 @@ import {
   parsePlanningFolder,
   formatPlanImportSummary,
   planDocumentKindForPath,
+  stripFileHeaderMetadata,
 } from './planning-folder'
 
 function readFolderRecursively(
@@ -588,5 +589,59 @@ attempt: 2
       body: '# Heading Title\n\nBody immediately after front matter.',
       scopePaths: ['apps/api/src/b.ts'],
     })
+  })
+
+  it('extracts plan phase names, brief objective and scopePaths, and strips file-only header metadata', () => {
+    const planMd = `# Fleet account plans
+
+Project: PROJ
+Issue: PROJ-699
+Goal: Providers and plans
+
+## Summary
+
+Show each account's catalogue plan.
+
+## Phases
+
+| Phase | Name | Issue | Brief |
+| --- | --- | --- | --- |
+| Phase 1 | Plan detection in the daemon | PROJ-701 | \`briefs/01-plan-detection.md\` |
+| Phase 2 | Catalogue plan on the account | PROJ-699 | \`briefs/02-catalogue-plan.md\` |
+`
+    const briefMd = `# Detect each account's plan in the daemon
+
+Issue: PROJ-701 · Plan: Fleet account plans, Phase 1 · Worker: Gemini Neon high
+
+## Objective
+
+The daemon sends a normalized plan label read only from non-secret metadata.
+
+## Scope
+
+- \`cli/src/daemon/account-profile.ts\`
+- \`cli/src/daemon/plan-label.ts\` (new)
+
+## Target design
+
+Normalize provider labels into shared catalogue keys.
+`
+    const parsed = parsePlanningFolder([
+      { path: 'plan.md', content: planMd },
+      { path: 'briefs/01-plan-detection.md', content: briefMd },
+    ])
+    expect(parsed.plan?.phaseNames).toEqual({
+      1: 'Plan detection in the daemon',
+      2: 'Catalogue plan on the account',
+    })
+    expect(parsed.briefs[0]?.objective).toBe(
+      'The daemon sends a normalized plan label read only from non-secret metadata.'
+    )
+    expect(parsed.briefs[0]?.scopePaths).toEqual([
+      'cli/src/daemon/account-profile.ts',
+      'cli/src/daemon/plan-label.ts',
+    ])
+    expect(stripFileHeaderMetadata(planMd)).toMatch(/^## Summary\n/)
+    expect(stripFileHeaderMetadata(briefMd)).toMatch(/^## Objective\n/)
   })
 })

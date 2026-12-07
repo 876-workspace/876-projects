@@ -342,6 +342,16 @@ describe('contextual guidance seed', () => {
     expect(body).toContain(
       'Adds a balance filter to the customer list so finance can find overdue accounts.'
     )
+    expect(body).toContain('## Two layers: surface fields vs engineering specs')
+    expect(body).toContain('## Common gaps: wrong and right')
+    expect(body).toContain('## Plan vs Runbook boundary')
+    const templatesBody = systemGuidanceSeed.find(
+      (item) => item.artifact.slug === 'projects/templates'
+    )!.revision.bodyMarkdown
+    expect(templatesBody).toContain('## Brief (code-level guidance standard)')
+    expect(templatesBody).toContain('Target design')
+    expect(templatesBody).toContain('Patterns to copy')
+    expect(templatesBody).toContain('How it works now')
   })
   it('no seeded text contains a trigger word', () => {
     const trigger = new RegExp(

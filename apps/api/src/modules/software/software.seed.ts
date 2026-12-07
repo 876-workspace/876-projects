@@ -476,7 +476,16 @@ export async function seedStructuralMap(
           aliases: [],
           kind: root.kind ?? shape.kind,
           profile: root.profile ?? shape.profile,
-          summary: `Structural seed of the ${root.rootKind} root ${locator}.`,
+          summary:
+            root.rootKind === 'app'
+              ? `${root.name} web application.`
+              : root.rootKind === 'service'
+                ? `${root.name} backend service.`
+                : root.rootKind === 'sdk'
+                  ? `${root.name} SDK package.`
+                  : root.rootKind === 'package'
+                    ? `${root.name} shared package.`
+                    : `${root.name} workspace component.`,
           lifecycle: 'active',
           docDepth: 'stub',
           reviewState: catalogMode ? 'accepted' : 'proposed',

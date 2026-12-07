@@ -91,6 +91,13 @@ describe('PREFERENCE_CATALOG', () => {
     )!
     expect(definition.default).toBe('during-work')
   })
+  it('defaults writing.style to concise, plans and briefs to detailed, and reports to structured', () => {
+    const byKey = new Map(PREFERENCE_CATALOG.map((d) => [d.key, d]))
+    expect(byKey.get('writing.style')?.default).toBe('concise')
+    expect(byKey.get('plans.detailLevel')?.default).toBe('detailed')
+    expect(byKey.get('briefs.detailLevel')?.default).toBe('detailed')
+    expect(byKey.get('reports.style')?.default).toBe('structured')
+  })
   it('keys are unique', () => {
     const keys = PREFERENCE_CATALOG.map((d) => d.key)
     const unique = new Set(keys)

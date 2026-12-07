@@ -214,6 +214,7 @@ const DOCS_SECTION_HEADINGS = new Set([
   'docs',
   'docs published',
   'docs impact',
+  'docs & 876 notes',
 ])
 
 export function hasDocumentationSection(bodyMarkdown: string): boolean {
