@@ -8,23 +8,36 @@ vi.mock('next/navigation', () => ({
 }))
 
 import { ProjectsRecordList } from './record-list.js'
+import type {
+  CustomModuleRecord,
+  CustomModuleStatus,
+} from '@/features/custom-modules/types'
 
 afterEach(cleanup)
 
 describe('ProjectsRecordList', () => {
-  const statuses = [
-    { key: 'in-review', label: 'In review', category: 'in-progress' as const },
+  const statuses: CustomModuleStatus[] = [
+    {
+      key: 'in-review',
+      label: 'In review',
+      category: 'in-progress',
+      position: 0,
+    },
   ]
   const columns = [
     { fieldKey: 'owner', label: 'Owner' },
     { fieldKey: 'notes', label: 'Notes' },
   ]
-  const records = [
+  const records: CustomModuleRecord[] = [
     {
+      object: 'projects.custom-module-record',
       id: 'rec_1',
+      moduleId: 'mod_1',
+      projectId: null,
       title: 'Vendor contract',
       statusKey: 'in-review',
       values: { owner: 'Ada Lovelace', notes: 'Pending legal' },
+      createdAt: 1_700_000_000,
       updatedAt: 1_700_000_000,
     },
   ]
