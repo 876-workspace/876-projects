@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
-import { AiBrandIcon } from './ai-brand-icon.js'
+import { AiBrandIcon, ModelMark } from './ai-brand-icon.js'
 
 describe('AiBrandIcon', () => {
   it('renders the bundled asset for a manifest icon key', () => {
@@ -50,5 +50,22 @@ describe('AiBrandIcon', () => {
         ?.className.split(/\s+/)
         .filter((part) => part.startsWith('size-'))
     ).toEqual(['size-4'])
+  })
+})
+
+describe('ModelMark', () => {
+  it('renders model-specific logos for Gemini and Claude and nothing for GPT', () => {
+    const { container, rerender } = render(<ModelMark model="gemini-4-neon" />)
+    expect(container.querySelector('img')?.getAttribute('src')).toBe(
+      '/models/gemini.svg'
+    )
+
+    rerender(<ModelMark model="claude-sonnet-5-5" />)
+    expect(container.querySelector('img')?.getAttribute('src')).toBe(
+      '/models/claude.svg'
+    )
+
+    rerender(<ModelMark model="gpt-6.2-sol" />)
+    expect(container.innerHTML).toBe('')
   })
 })

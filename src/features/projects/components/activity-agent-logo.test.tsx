@@ -255,7 +255,7 @@ describe('agent logo in activity history views', () => {
     })
     expect(resolveActivityAgentIcon({ label: 'Agent · Gemini 3 Pro' })).toEqual(
       {
-        iconKey: 'providers/google',
+        iconKey: 'models/gemini',
         iconName: 'Gemini 3 Pro',
       }
     )

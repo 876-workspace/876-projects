@@ -1,5 +1,8 @@
 import { fallbackInitials, resolveBrandIcon } from '@876/projects/shared/ai-branding/resolver'
-import { resolveAiIdentity } from '@876/projects/shared/ai-branding/identity'
+import {
+  resolveAiIdentity,
+  resolveModelLogoKey,
+} from '@876/projects/shared/ai-branding/identity'
 
 const sizeClasses = {
   14: 'size-3.5',
@@ -80,10 +83,12 @@ export function ModelMark({
   model?: string | null
   className?: string
 }) {
+  const iconKey = resolveModelLogoKey({ model })
+  if (!iconKey) return null
   const { model: identity } = resolveAiIdentity({ model })
   return (
     <AiBrandIcon
-      iconKey={identity.iconKey}
+      iconKey={iconKey}
       name={identity.name}
       className={className}
     />

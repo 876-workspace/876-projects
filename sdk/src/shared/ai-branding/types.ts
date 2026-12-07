@@ -44,6 +44,7 @@ export interface ModelFamily {
   name: string
   providerKey: string
   pattern: RegExp
+  logo?: string
 }
 export interface AiIdentity {
   harness: HarnessEntry

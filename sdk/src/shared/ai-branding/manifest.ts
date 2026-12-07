@@ -334,6 +334,18 @@ export const AI_BRAND_MANIFEST: AiBrandManifest = {
     license: 'CC0-1.0',
     verifiedAt: '2026-10-12',
   },
+  'models/claude': {
+    iconKey: 'models/claude',
+    category: 'models',
+    file: 'models/claude.svg',
+    url: '/models/claude.svg',
+    monochrome: false,
+    source: 'lobe-icons',
+    sourceUrl:
+      'https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/claude-color.svg',
+    license: 'MIT',
+    verifiedAt: '2026-12-07',
+  },
   'models/gemini': {
     iconKey: 'models/gemini',
     category: 'models',

@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import { nowUnixSeconds } from '@876/projects/shared/core/lib/timestamps'
-import { resolveAiIdentity } from '@876/projects/shared/ai-branding/identity'
+import { resolveModelLogoKey } from '@876/projects/shared/ai-branding/identity'
 import type {
   AiHarnessModel,
   AiModelPrice,
@@ -414,13 +414,15 @@ export async function ModelDetailData({
 
   if (modelResult.error) {
     if (modelResult.error.code === 'projects/ai-catalog-entry-not-found') {
-      const iconKey = resolveAiIdentity({ model: modelKey }).model.iconKey
+      const iconKey = resolveModelLogoKey({ model: modelKey })
       const usage = usageResult.error ? null : usageResult.data
       return (
         <div className="flex flex-col gap-6">
           <PageHeader className="mb-0 flex flex-col gap-2">
             <div className="flex flex-wrap items-center gap-2.5">
-              <AiBrandIcon iconKey={iconKey} name={modelKey} size={24} />
+              {iconKey ? (
+                <AiBrandIcon iconKey={iconKey} name={modelKey} size={24} />
+              ) : null}
               <h1 className="876-page-title text-fg font-mono break-all">
                 {modelKey}
               </h1>
@@ -604,16 +606,22 @@ export async function ModelDetailData({
     },
   ]
 
+  const modelLogoKey =
+    resolveModelLogoKey({ model: model.key, iconKey: model.iconKey }) ??
+    resolveModelLogoKey({ model: model.name })
+
   return (
     <div className="flex flex-col gap-6">
       {/* Header */}
       <PageHeader className="mb-0 flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2.5">
-          <AiBrandIcon
-            iconKey={model.iconKey}
-            name={model.name}
-            size={24}
-          />
+          {modelLogoKey ? (
+            <AiBrandIcon
+              iconKey={modelLogoKey}
+              name={model.name}
+              size={24}
+            />
+          ) : null}
           <h1 className="876-page-title text-fg break-words">{model.name}</h1>
           {model.lifecycle ? (
             <Badge

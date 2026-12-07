@@ -1,6 +1,7 @@
 'use client'
 
 import { SrTable } from '@/components/ui/dashboard/charts/sr-table'
+import { resolveModelLogoKey } from '@876/projects/shared/ai-branding/identity'
 import { AiBrandIcon } from '@/ai/branding/react/ai-brand-icon'
 import { ModelName } from '@/ai/catalog/model-name'
 import { HarnessMark } from '@/features/agents/presence/harness-mark'
@@ -123,6 +124,10 @@ export function TimelineUsageCard({
     (usage.harnessName
       ? resolvePresenceIdentity({ harness: usage.harnessName }).harnessIconKey
       : null)
+  const modelLogoKey = resolveModelLogoKey({
+    model: usage.modelName,
+    iconKey: usage.modelIconKey,
+  })
   const detailText = [
     usage.reasoningEffort ? `${usage.reasoningEffort} reasoning` : null,
     usage.routeName && usage.routeName !== 'native'
@@ -137,9 +142,9 @@ export function TimelineUsageCard({
       <CardHeader className="gap-2">
         <div className="flex items-start justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
-            {!usage.modelKey && !usage.rawModelIdentifier ? (
+            {!usage.modelKey && !usage.rawModelIdentifier && modelLogoKey ? (
               <AiBrandIcon
-                iconKey={usage.modelIconKey}
+                iconKey={modelLogoKey}
                 name={usage.modelName}
                 size={16}
               />

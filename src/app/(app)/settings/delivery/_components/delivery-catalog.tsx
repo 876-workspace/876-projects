@@ -8,7 +8,7 @@ import type {
   AiProvider,
   AiRoute,
 } from '@876/projects/contracts'
-import { resolveBrandIcon } from '@876/projects/shared/ai-branding/index'
+import { resolveModelLogoKey } from '@876/projects/shared/ai-branding/index'
 
 import { AiBrandIcon as AiMark } from '../../../../../ai/branding/react/ai-brand-icon.js'
 import {
@@ -51,14 +51,18 @@ function CatalogItem({
   iconKey,
   name,
   detail,
+  showFallbackIcon = true,
 }: {
-  iconKey: string | undefined
+  iconKey: string | null | undefined
   name: string
   detail: string | null
+  showFallbackIcon?: boolean
 }) {
   return (
     <li className="border-line bg-raised flex items-center gap-3 rounded-[14px] border px-3 py-2">
-      <AiMark iconKey={iconKey} name={name} className="size-5" />
+      {iconKey || showFallbackIcon ? (
+        <AiMark iconKey={iconKey} name={name} className="size-5" />
+      ) : null}
       <div className="min-w-0">
         <p className="text-fg text-small truncate font-medium">{name}</p>
         {detail ? (
@@ -67,18 +71,6 @@ function CatalogItem({
       </div>
     </li>
   )
-}
-
-function resolveModelIconKey(
-  model: Pick<AiModel, 'providerKey' | 'iconKey'>,
-  providerByKey: ReadonlyMap<string, Pick<AiProvider, 'key' | 'name' | 'iconKey'>>
-): string | undefined {
-  if (model.iconKey && resolveBrandIcon(model.iconKey)) return model.iconKey
-  const providerIcon = providerByKey.get(model.providerKey)?.iconKey
-  if (providerIcon) return providerIcon
-  if (resolveBrandIcon(`providers/${model.providerKey}`))
-    return `providers/${model.providerKey}`
-  return model.iconKey ?? undefined
 }
 
 /** Database-backed provider, harness, and model catalog agents report against. */
@@ -136,9 +128,15 @@ export function DeliveryCatalog({
         {models.map((model) => (
           <CatalogItem
             key={model.key}
-            iconKey={resolveModelIconKey(model, providerByKey)}
+            iconKey={
+              resolveModelLogoKey({
+                model: model.key,
+                iconKey: model.iconKey,
+              }) ?? resolveModelLogoKey({ model: model.name })
+            }
             name={model.name}
             detail={providerByKey.get(model.providerKey)?.name ?? null}
+            showFallbackIcon={false}
           />
         ))}
       </CatalogSection>
