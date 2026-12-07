@@ -44,7 +44,7 @@ export const AI_BRAND_MANIFEST: AiBrandManifest = {
     sourceUrl:
       'https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/claudecode-color.svg',
     license: 'MIT',
-    verifiedAt: '2026-12-06',
+    verifiedAt: '2026-12-07',
   },
   'harnesses/cline': {
     iconKey: 'harnesses/cline',
