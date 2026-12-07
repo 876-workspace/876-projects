@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "importedAt": 1796612588,
+  "importedAt": 1796613918,
   "project": "PROJ",
   "planId": "wpg_01a24e72655774e5bced5d79d9b064cf",
   "runId": "imprun_01a24e72662e72daa025af4d31a98115",
@@ -10,7 +10,7 @@
     "plan.md": {
       "kind": "plan",
       "id": "wpg_01a24e72655774e5bced5d79d9b064cf",
-      "action": "updated",
+      "action": "unchanged",
       "base": {
         "title": "AI catalog plans and logos",
         "body": "# AI catalog plans and logos\n\nProject: PROJ\nIssue: PROJ-694\nGoal: AI catalog plans and logos\n\n## Summary\n\nThe live Plans tab is empty and some catalog records have no logo. This delivery adds OpenCode to the shared plans, bundles every published logo, gives OpenRouter-created records their bundled logos, and applies the catalog seed on release.\n\n## Decisions\n\n- D01 Which providers supply the shared plans\n\n## Phases\n\n| Phase | Issue | Brief | Starts after |\n| --- | --- | --- | --- |\n| 1 Shared plans for the five providers | PROJ-694 | 01 | none |\n| 2 Logos on OpenRouter catalog records | PROJ-692 | 02 | none |\n| 3 All logos and hourly refresh of plans and logos | PROJ-695 | 03 | 1, 2 |\n| 4 Catalog seed on release (orchestrator) | PROJ-693 | none | 3 |\n\n## Risks\n\n- OpenCode prices must come from opencode.ai; third-party pages disagree.\n- Applying the seed writes to the live database. A backup is taken first.\n\n## Verification\n\nScoped tests for the changed files, SDK typecheck, then the live Plans tab after release."
@@ -57,7 +57,7 @@
     "decisions/D01-five-plan-providers.md": {
       "kind": "decision",
       "id": "impdec_01a24e7268b371528ffeb3d587fb2904",
-      "action": "updated",
+      "action": "unchanged",
       "base": {
         "title": "Which providers supply the shared plans",
         "body": "The shared plan seed listed six sellers and not OpenCode.\n\nShared plans cover Anthropic, OpenAI, Google, OpenCode, GitHub Copilot, Cursor and OpenRouter. On 2026-12-07 the owner first approved five providers, then asked to add all.",
@@ -67,7 +67,7 @@
     "briefs/03-all-logos-and-hourly-refresh.md": {
       "kind": "brief",
       "id": "impbrf_01a24e7482e7769c93b140c406c9770f",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Bundle all catalog logos and refresh plans hourly",
         "body": "# Bundle all catalog logos and refresh plans hourly\n\nIssue: PROJ-695\n\n## Objective\n\nEvery provider and developer with a published logo has it bundled, the hourly sync fills logos and applies shared plans, and the Cursor and OpenRouter plans stay seeded next to the OpenCode ones.\n\n## Scope\n\nWork only in `/root/wt/ai-catalog-plans`, after phases 1 and 2 have written their reports. Read both reports first.\n\n## Requirements\n\n1. In `sdk/src/ai-catalog/seed/plans.ts`, restore the `cursor-pro`, `cursor-ultra` and `openrouter-credits` entries exactly as `git show origin/main:sdk/src/ai-catalog/seed/plans.ts` has them. Keep the new OpenCode entries. Update `seed.test.ts`.\n2. Read `src/ai/branding/README.md` and `scripts/`. Bundle a logo for every provider and every lab in `apps/api/src/modules/ai-catalog/sources/models-dev.snapshot.json.gz`, using `pnpm ai-icons:sync --catalogue-json <file> --apply`. Never replace an existing asset. The `https://models.dev/logos/default.svg` placeholder counts as no logo. Never bundle an SVG that fails sanitizing. Report the count and bytes added. Stop and report if the additions exceed 3 MB.\n3. In `ai-catalog.internal-routes.ts`, after the two source syncs, apply the shared plans (`applySeedPlans` in `ai-catalog.seed.ts`) and run the logo backfill from phase 2, inside the same advisory lock. A failure in either is reported in the response and doesn't discard the sync results. Add route tests.\n4. Make the backfill also set a key that became available after a record was saved, including records from models.dev.\n\n## Constraints\n\n- Don't commit, push, switch branches, stash or reset. Don't connect to a real database.\n- Keep the existing model and harness logos.\n- Network access only to `models.dev` and the upstreams the icon script already uses.\n\n## Out of scope\n\nScraping vendor pricing pages.\n\n## Verification\n\n- `pnpm ai-icons:audit`\n- `npx vitest run sdk/src/ai-catalog/seed sdk/src/shared/ai-branding apps/api/src/modules/ai-catalog/__tests__/ai-catalog.internal-routes.test.ts --maxWorkers=1` (by package)\n- `pnpm --filter @876/projects typecheck`\n\n## Deliverables\n\n`plans/ai-catalog-plans-and-logos/reports/03-all-logos-and-hourly-refresh.md` with Summary, Changed files, logo count and bytes, Verification results and Known limitations.\n",
