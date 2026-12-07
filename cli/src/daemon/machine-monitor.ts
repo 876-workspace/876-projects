@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import type {
   CheckoutReport,
   CleanupReport,
+  InstalledTool,
   MachineCommand,
   MachineEnrollment,
   MachineFacts,
@@ -61,8 +62,14 @@ import {
   probeT3,
   type T3ProbeResult,
 } from './runtimes/t3-probe.js'
+import {
+  installedToolsSignature,
+  probeInstalledTools,
+  sortInstalledTools,
+} from './installed-tools.js'
 
 const HEAVY_STATS_INTERVAL_MS = 10 * 60_000
+const INSTALLED_TOOLS_CACHE_MS = 60 * 60_000
 
 /** What the cleanup service gives the monitor: stop candidates to publish and commands to run. */
 export type MachineFleetHooks = {
@@ -89,6 +96,7 @@ export type MachineMonitorOptions = {
   /** The heartbeat's claims change marker; the path index refreshes when it moves. */
   onClaimsVersion?: (version: string) => void
   probeT3?: () => Promise<T3ProbeResult>
+  probeInstalledTools?: () => Promise<InstalledTool[]>
   readAccountModels?: () => Promise<MachineInventoryReport['accountModels']>
   onAcceptedT3Executions?: (
     accepted: AcceptedT3Execution[]
@@ -121,8 +129,12 @@ export class MachineMonitor {
   private sentCheckouts: string | null = null
   private sentHeavyStats: { key: string; at: number } | null = null
   private publishedT3Signature: string | null = null
+  private cachedInstalledTools: { tools: InstalledTool[]; at: number } | null =
+    null
+  private publishedToolsSignature: string | null = null
   private readonly log: (message: string) => void
   private readonly probeT3Fn: () => Promise<T3ProbeResult>
+  private readonly probeInstalledToolsFn: () => Promise<InstalledTool[]>
   private readonly onAcceptedT3Executions?: (
     accepted: AcceptedT3Execution[]
   ) => Promise<void> | void
@@ -146,6 +158,8 @@ export class MachineMonitor {
     this.sampler = new MachineSampler(homeDir)
     this.log = options?.log ?? (() => undefined)
     this.probeT3Fn = options?.probeT3 ?? (() => probeT3())
+    this.probeInstalledToolsFn =
+      options?.probeInstalledTools ?? (() => probeInstalledTools(process.env))
     this.onAcceptedT3Executions = options?.onAcceptedT3Executions
     this.onEnrolled = options?.onEnrolled
     this.heavyState = options?.heavy
@@ -212,13 +226,41 @@ export class MachineMonitor {
       this.publishedT3Signature === null
         ? hasT3
         : t3Signature !== this.publishedT3Signature
-    const facts: MachineFacts = includeT3
-      ? { ...baseFacts, ...t3Fields }
-      : baseFacts
+    const now = Date.now()
+    let installedTools: InstalledTool[]
+    if (
+      this.cachedInstalledTools &&
+      now - this.cachedInstalledTools.at < INSTALLED_TOOLS_CACHE_MS
+    ) {
+      installedTools = this.cachedInstalledTools.tools
+    } else {
+      const probed = await this.probeInstalledToolsFn().catch(
+        (): InstalledTool[] | null => null
+      )
+      if (probed !== null) {
+        installedTools = sortInstalledTools(probed)
+        this.cachedInstalledTools = { tools: installedTools, at: now }
+      } else {
+        installedTools = this.cachedInstalledTools?.tools ?? []
+      }
+    }
+    const toolsSignature = installedToolsSignature(installedTools)
+    const hasTools = installedTools.length > 0
+    const includeTools = hasTools || this.publishedToolsSignature !== null
+    const toolsChanged =
+      this.publishedToolsSignature === null
+        ? hasTools
+        : toolsSignature !== this.publishedToolsSignature
+    const facts: MachineFacts = {
+      ...baseFacts,
+      ...(includeT3 ? t3Fields : {}),
+      ...(includeTools ? { installedTools } : {}),
+    }
     // Free disk is a live snapshot fact; it must not trigger fixed-fact updates.
     const fixed = (value: MachineFacts) =>
       JSON.stringify({ ...value, diskFreeBytes: null })
-    const changedFacts = !this.facts || fixed(facts) !== fixed(this.facts)
+    const changedFacts =
+      !this.facts || toolsChanged || fixed(facts) !== fixed(this.facts)
     if (!this.enrolled) {
       try {
         const saved = JSON.parse(await readFile(file, 'utf8')) as {
@@ -314,6 +356,7 @@ export class MachineMonitor {
       ...(inventoryChanged ? { inventories } : {}),
     })
     if (t3Changed) this.publishedT3Signature = t3Signature
+    if (toolsChanged) this.publishedToolsSignature = toolsSignature
     if (scan?.changed) this.observer?.sentSet(scan.processes)
     if (candidatesKey) this.sentCandidates = candidatesKey
     if (checkoutsKey) this.sentCheckouts = checkoutsKey

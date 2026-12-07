@@ -527,11 +527,11 @@ describe('incident replay', () => {
       })
       const bin = join(home, 'bin')
       mkdirSync(bin)
-      // The quota reader starts no worker and must not file a worker report.
-      // Quota on gpt-5.4, a clean final report on any other model.
+      // Quota/auth/version probes start no worker and must not file a worker report.
+      // Worker launches (`codex [-c ...] exec ...`) quota-exit on account a and report-exit on account b.
       writeFileSync(
         join(bin, 'codex'),
-        `#!/bin/sh\ncase "$1" in app-server) exit 0;; esac\ncase "$TEST_ACCOUNT" in a) FAKE_QUOTA_MODEL=gpt-5.4 exec "${node}" "${FAKE('quota-exit.mjs')}";; b) ;; *) exit 0;; esac\nFAKE_REPORT_FILE="${api.reportMarker}" exec "${node}" "${FAKE('report-then-exit.mjs')}"\n`
+        `#!/bin/sh\ncase "$1" in app-server|login|--version|--help|debug) exit 0;; esac\ncase "$TEST_ACCOUNT" in a) FAKE_QUOTA_MODEL=gpt-5.4 exec "${node}" "${FAKE('quota-exit.mjs')}";; b) ;; *) exit 0;; esac\nFAKE_REPORT_FILE="${api.reportMarker}" exec "${node}" "${FAKE('report-then-exit.mjs')}"\n`
       )
       chmodSync(join(bin, 'codex'), 0o755)
       const fake = delegationApi([initial, { ...initial, id: 'exec_next' }])
@@ -805,16 +805,28 @@ describe('incident replay', () => {
   })
 
   it('19. a native child attaches by env or by process ancestry', async () => {
-    const env = { PROJECTS_PARENT_SESSION: 'claude-code:parent' }
+    // Same-harness PROJECTS_PARENT_SESSION without worker markers stays a root
+    // (resumed/interactive sessions); an explicit Brief or cross-harness launch attaches by env.
     expect(
       await resolveLineage({
-        env,
+        env: { PROJECTS_PARENT_SESSION: 'claude-code:parent' },
+        homeDir: home,
+        selfNativeRef: 'claude-code:child',
+      })
+    ).toEqual({ kind: 'none' })
+    expect(
+      await resolveLineage({
+        env: {
+          PROJECTS_PARENT_SESSION: 'claude-code:parent',
+          PROJECTS_BRIEF_ID: 'impbrf_child',
+        },
         homeDir: home,
         selfNativeRef: 'claude-code:child',
       })
     ).toMatchObject({
       kind: 'parent',
       source: 'env',
+      briefId: 'impbrf_child',
     })
     const startTime = (await processStartTime(process.ppid))!
     await registerPid(home, {

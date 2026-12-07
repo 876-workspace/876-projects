@@ -7,10 +7,12 @@ import { HARNESS_LAUNCH_PROFILES } from '@876/projects/ai-catalog/seed'
 import type { LimitConfidence } from '@876/projects/usage-ledger'
 
 import type { HostEnvironment } from '../env.js'
+import { readLatestCodexRolloutPlan } from './account-profile.js'
 import {
   createBucketMap,
   type BucketMap,
 } from './buckets.js'
+import type { DetectedPlan } from './plan-label.js'
 import { parseQuotaReset } from './quota.js'
 import { parseHarnessEnd } from './quota-parsers.js'
 import {
@@ -18,6 +20,7 @@ import {
   type LedgerRow,
 } from './usage-ledger.js'
 import {
+  readAgyTier,
   readAgyUsage,
   readClaudeUsage,
   readCodexRollout,
@@ -202,7 +205,7 @@ export const binaryOf = (harness: string): string =>
     ?.binaries[0] ?? harness
 
 export type UsageRead =
-  | { status: 'read'; rows: LedgerRow[]; complete?: false }
+  | { status: 'read'; rows: LedgerRow[]; complete?: false; detectedPlan?: DetectedPlan }
   | { status: 'auth-required' | 'unsupported' }
   /** The provider limited the read itself; `retryAt` is the time it gave. */
   | { status: 'rate-limited'; retryAt: number | null }
@@ -223,7 +226,11 @@ function readRetryAt(text: string, now: number): number | null {
   return parseQuotaReset(text, now)
 }
 
-const read = (rows: LedgerRow[]): UsageRead => ({ status: 'read', rows })
+const read = (rows: LedgerRow[], detectedPlan?: DetectedPlan): UsageRead => ({
+  status: 'read',
+  rows,
+  ...(detectedPlan ? { detectedPlan } : {}),
+})
 const failed = { status: 'failed' } as const
 
 /** Reads the provider's quota view using a status command or RPC. */
@@ -335,12 +342,16 @@ export async function readHarnessUsage(
     if (result.timedOut) return failed
     if (result.exitCode !== 0) return failure(result)
     const rows = readAgyUsage(result.stdout, ctx)
-    if (rows.length) return read(rows)
+    const agyLabel = readAgyTier(result.stdout)
+    const detectedPlan: DetectedPlan | undefined = agyLabel
+      ? { label: agyLabel, source: 'agy-quota' }
+      : undefined
+    if (rows.length) return read(rows, detectedPlan)
     try {
       const groups = JSON.parse(result.stdout).command?.data?.groups
       if (Array.isArray(groups) && groups.every((group) =>
         Array.isArray(group.buckets) && group.buckets.every((bucket: { disabled?: boolean }) => bucket.disabled === true)
-      )) return read([])
+      )) return read([], detectedPlan)
     } catch {
       // An unrecognized response cannot clear existing readings.
     }
@@ -382,6 +393,7 @@ export async function readHarnessUsage(
           return { status: 'auth-required' }
         if (!event.result?.rateLimits) continue
         const limits = event.result.rateLimits
+        const rawPlanType = limits.planType ?? limits.plan_type
         const window = (value: Record<string, unknown> | null) => value && ({
           used_percent: value.usedPercent,
           window_minutes: value.windowDurationMins,
@@ -396,6 +408,9 @@ export async function readHarnessUsage(
               ...(typeof limits.limitId === 'string' && limits.limitId
                 ? { limit_id: limits.limitId }
                 : {}),
+              ...(typeof rawPlanType === 'string' && rawPlanType
+                ? { plan_type: rawPlanType }
+                : {}),
               primary: window(limits.primary),
               secondary: window(limits.secondary),
             },
@@ -404,9 +419,21 @@ export async function readHarnessUsage(
           sessionId: 'reader', machineId: deps.machineId ?? 'reader', accountRef: subject.accountRef,
           fingerprint: 'reader', buckets: deps.buckets, confidence,
         })
+        const codexLabel =
+          parsed.planType ??
+          (subject.env.CODEX_HOME
+            ? await readLatestCodexRolloutPlan(subject.env.CODEX_HOME)
+            : null)
+        const detectedPlan: DetectedPlan | undefined = codexLabel
+          ? { label: codexLabel, source: 'codex-rollout' }
+          : undefined
         if (parsed.limits.length)
-          return read(parsed.limits.map(({ observedOnMachineId: _machine, ...row }) => row))
-        if (limits.primary === null && limits.secondary === null) return read([])
+          return read(
+            parsed.limits.map(({ observedOnMachineId: _machine, ...row }) => row),
+            detectedPlan
+          )
+        if (limits.primary === null && limits.secondary === null)
+          return read([], detectedPlan)
       } catch {
         // A non-protocol line cannot supply a reading.
       }

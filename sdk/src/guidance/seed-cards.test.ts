@@ -322,6 +322,27 @@ describe('contextual guidance seed', () => {
       'otherwise the session creates one'
     )
   })
+  it('defines Issue summary writing rules and examples in projects/writing', () => {
+    const entry = systemGuidanceSeed.find(
+      (item) => item.artifact.slug === 'projects/writing'
+    )
+    expect(entry).toBeDefined()
+    const body = entry!.revision.bodyMarkdown
+    expect(body).toContain('## Issue summaries')
+    expect(body).toContain('~140 characters')
+    expect(body).toContain('"X does Y instead of Z"')
+    expect(body).toContain('"Adds X so Y"')
+    expect(body).toContain(
+      'No dates, keys, file paths, model names or evidence; those go in the description.'
+    )
+    expect(body).toContain('| Wrong | Right | Why |')
+    expect(body).toContain(
+      'Invoice totals drop the shipping line instead of adding it when tax is zero.'
+    )
+    expect(body).toContain(
+      'Adds a balance filter to the customer list so finance can find overdue accounts.'
+    )
+  })
   it('no seeded text contains a trigger word', () => {
     const trigger = new RegExp(
       ['ultra' + 'code', 'ultra' + 'think'].join('|'),

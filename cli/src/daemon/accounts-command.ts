@@ -11,6 +11,7 @@ import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import type { HostEnvironment } from '../env.js'
 import {
+  applyDetectedAccounts,
   assertNoSecretText,
   assertSafeEnvMap,
   assertSafeEnvVarName,
@@ -739,30 +740,12 @@ export async function commandAccounts(
         })
 
         if (apply) {
-          const config = await readAccountsConfig(env.homeDir)
-          for (const item of proposed) {
-            if (!config.accounts[item.accountKey]) {
-              config.accounts[item.accountKey] = {
-                accountKey: item.accountKey,
-                label: item.label,
-                providerKey: item.providerKey,
-                kind: item.kind,
-                ...(item.providerAccountId
-                  ? { providerAccountId: item.providerAccountId }
-                  : {}),
-              }
-            }
-            if (!config.instances[item.id]) {
-              config.instances[item.id] = {
-                id: item.id,
-                harness: item.harness,
-                accountKey: item.accountKey,
-                configDir: item.configLocation,
-                confidence: item.confidence,
-              }
-            }
-          }
-          await writeAccountsConfig(env.homeDir, config)
+          await applyDetectedAccounts(env, {
+            proposals: proposed,
+            salt,
+            machineId: machineIdOpt,
+            log: json ? undefined : (line) => out.log(line),
+          })
 
           if (salt && machineIdOpt) {
             const api = await getProjectApi(env.homeDir).catch(() => null)

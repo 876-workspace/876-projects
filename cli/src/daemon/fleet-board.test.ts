@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ExecutionBoard, ExecutionRequest } from '@876/projects'
+import type { DaemonClient } from '@876/projects/agent-daemon'
 
 import { parseWaitDuration } from '../cli.js'
 import { ServerAdmission } from './admission-board.js'
@@ -120,14 +121,23 @@ describe('eight76 fleet board', () => {
   it('prints the board through the command, and says so when the server is unreachable', async () => {
     const lines: string[] = []
     const out = { log: (message: string) => void lines.push(message) }
+    const offlineClient = {
+      call: async () => {
+        throw new Error('ENOENT')
+      },
+    } as unknown as DaemonClient
     const api = { executionBoard: async () => board } as unknown as DaemonApi
     expect(
-      await commandFleet('/h', out, ['board'], { resolveApi: async () => api })
+      await commandFleet('/h', out, ['board'], {
+        client: offlineClient,
+        resolveApi: async () => api,
+      })
     ).toBe(0)
     expect(lines.join('\n')).toContain('PROJ-216')
     lines.length = 0
     expect(
       await commandFleet('/h', out, ['board'], {
+        client: offlineClient,
         resolveApi: async () =>
           ({ executionBoard: async () => null }) as unknown as DaemonApi,
       })
@@ -190,11 +200,17 @@ describe('eight76 fleet board', () => {
 
     const lines: string[] = []
     const out = { log: (message: string) => void lines.push(message) }
+    const offlineClient = {
+      call: async () => {
+        throw new Error('ENOENT')
+      },
+    } as unknown as DaemonClient
     const api = {
       executionBoard: async () => withOrchestrators,
     } as unknown as DaemonApi
     expect(
       await commandFleet('/h', out, ['board', '--json'], {
+        client: offlineClient,
         resolveApi: async () => api,
       })
     ).toBe(0)

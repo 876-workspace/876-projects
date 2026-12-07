@@ -67,6 +67,7 @@ export async function GET(
       providerKey: model.providerKey,
       developerOrgKey: model.developerOrgKey ?? null,
       developerName: model.developerName ?? model.developerOrgKey ?? null,
+      developerLogoKey: model.developerLogoKey ?? null,
       iconKey: model.iconKey ?? null,
       lifecycle: model.lifecycle ?? null,
       openWeights: model.openWeights ?? null,

@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ProjectMark } from '@/features/projects/project-mark'
-import { useCallback } from 'react'
+import { Fragment, useCallback, type ReactNode } from 'react'
 import type {
   AgentSession,
   MyWork,
@@ -62,7 +62,7 @@ import { Callout } from '@/design-system/data/callout'
 
 const ISSUE_LIMIT = 5
 const PROJECT_LIMIT = 5
-const RECENT_WORK_LIMIT = 6
+const RECENT_WORK_LIMIT = 5
 const pollInterval = () => 60_000
 
 export type HomeDashboardProps = {
@@ -358,62 +358,82 @@ function personInitials(name: string): string {
 }
 
 function RecentWorkMeta({ work }: { work: HomeRecentWork }) {
-  const hasAny =
-    work.harness !== null ||
-    work.model !== null ||
-    work.person !== null ||
-    work.changedPathCount > 0
-  if (!hasAny) return null
-  const harnessIconKey = work.harness
-    ? resolveAiIdentity({ harness: work.harness.key }).harness.iconKey
-    : null
   const modelIconKey = work.model
     ? (resolveModelLogoKey({ model: work.model.key }) ??
       resolveModelLogoKey({ model: work.model.name }))
     : null
-  return (
-    <span className="text-fg-muted text-caption mt-1 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
-      {work.harness ? (
-        <span className="inline-flex min-w-0 items-center gap-1">
-          <AiBrandIcon
-            iconKey={harnessIconKey}
-            name={work.harness.name}
-            size={14}
-          />
-          <span className="truncate">{work.harness.name}</span>
-        </span>
-      ) : null}
-      {work.model ? (
-        <span className="inline-flex min-w-0 items-center gap-1">
-          {modelIconKey ? (
-            <AiBrandIcon
-              iconKey={modelIconKey}
-              name={work.model.name}
-              size={14}
-            />
+  const harnessIconKey =
+    !work.model && work.harness
+      ? resolveAiIdentity({ harness: work.harness.key }).harness.iconKey
+      : null
+
+  const items: ReactNode[] = []
+  if (work.issueIdentifier) {
+    items.push(
+      <span key="issue" className="shrink-0 font-mono">
+        {work.issueIdentifier}
+      </span>
+    )
+  }
+  if (work.person) {
+    items.push(
+      <span
+        key="person"
+        role="img"
+        aria-label={work.person.name}
+        title={work.person.name}
+        className="inline-flex shrink-0 items-center"
+      >
+        <Avatar className="size-4">
+          {work.person.avatar ? (
+            <AvatarImage src={work.person.avatar} alt="" />
           ) : null}
-          <span className="truncate">{work.model.name}</span>
-        </span>
-      ) : null}
-      {work.person ? (
-        <span className="inline-flex min-w-0 items-center gap-1">
-          <Avatar className="size-4">
-            {work.person.avatar ? (
-              <AvatarImage src={work.person.avatar} alt="" />
-            ) : null}
-            <AvatarFallback className="text-[0.5rem]">
-              {personInitials(work.person.name)}
-            </AvatarFallback>
-          </Avatar>
-          <span className="truncate">{work.person.name}</span>
-        </span>
-      ) : null}
-      {work.changedPathCount > 0 ? (
-        <span className="shrink-0">
-          {work.changedPathCount} changed{' '}
-          {work.changedPathCount === 1 ? 'path' : 'paths'}
-        </span>
-      ) : null}
+          <AvatarFallback aria-hidden="true" className="text-[0.5rem]">
+            {personInitials(work.person.name)}
+          </AvatarFallback>
+        </Avatar>
+      </span>
+    )
+  }
+  if (work.model) {
+    items.push(
+      <span
+        key="model"
+        role="img"
+        aria-label={work.model.name}
+        title={work.model.name}
+        className="inline-flex shrink-0 items-center"
+      >
+        <AiBrandIcon iconKey={modelIconKey} name={work.model.name} size={14} />
+      </span>
+    )
+  } else if (work.harness) {
+    items.push(
+      <span
+        key="harness"
+        role="img"
+        aria-label={work.harness.name}
+        title={work.harness.name}
+        className="inline-flex shrink-0 items-center"
+      >
+        <AiBrandIcon
+          iconKey={harnessIconKey}
+          name={work.harness.name}
+          size={14}
+        />
+      </span>
+    )
+  }
+
+  if (items.length === 0) return null
+  return (
+    <span className="text-fg-muted text-caption mt-1 flex min-w-0 items-center gap-1.5">
+      {items.map((item, index) => (
+        <Fragment key={index}>
+          {index > 0 ? <span aria-hidden="true">·</span> : null}
+          {item}
+        </Fragment>
+      ))}
     </span>
   )
 }
@@ -436,7 +456,7 @@ export function RecentWork({
               {items.slice(0, RECENT_WORK_LIMIT).map((work) => (
                 <li
                   key={work.executionId}
-                  className="min-w-0 py-2.5 first:pt-0"
+                  className="min-w-0 py-3 first:pt-0 last:pb-0"
                 >
                   <Link
                     href={
@@ -444,32 +464,29 @@ export function RecentWork({
                         ? `/reports/runs/${work.reportId}`
                         : `/agents?session=${encodeURIComponent(work.executionId)}`
                     }
-                    className="focus-visible:outline-info flex min-h-11 min-w-0 items-start gap-2 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2"
+                    className="focus-visible:outline-info block min-h-11 min-w-0 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2"
                   >
-                    <span className="min-w-0 flex-1">
-                      <span className="text-fg text-small block truncate font-medium">
-                        {work.issueIdentifier} · {work.title}
+                    <span className="flex min-w-0 items-start gap-2">
+                      <span className="text-fg text-small line-clamp-2 min-w-0 flex-1 font-medium break-words">
+                        {work.title}
                       </span>
-                      {work.summary ? (
-                        <span className="text-fg-muted text-caption mt-0.5 line-clamp-2 block break-words">
-                          {work.summary}
-                        </span>
-                      ) : null}
-                      <RecentWorkMeta work={work} />
-                      {work.changedPaths.length ? (
-                        <span className="text-fg-muted text-tiny mt-0.5 block truncate">
-                          {work.changedPaths.join(', ')}
-                        </span>
-                      ) : null}
+                      <time
+                        suppressHydrationWarning
+                        dateTime={new Date(
+                          work.finishedAt * 1000
+                        ).toISOString()}
+                        title={new Date(work.finishedAt * 1000).toISOString()}
+                        className="text-fg-muted text-caption shrink-0 pt-0.5 tabular-nums"
+                      >
+                        {relativeActivity(work.finishedAt, now)}
+                      </time>
                     </span>
-                    <time
-                      suppressHydrationWarning
-                      dateTime={new Date(work.finishedAt * 1000).toISOString()}
-                      title={new Date(work.finishedAt * 1000).toISOString()}
-                      className="text-fg-muted text-caption shrink-0 tabular-nums"
-                    >
-                      {relativeActivity(work.finishedAt, now)}
-                    </time>
+                    {work.issueSummary ? (
+                      <span className="text-fg-muted text-caption mt-0.5 line-clamp-1 block break-words">
+                        {work.issueSummary}
+                      </span>
+                    ) : null}
+                    <RecentWorkMeta work={work} />
                   </Link>
                 </li>
               ))}

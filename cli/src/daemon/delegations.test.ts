@@ -417,6 +417,7 @@ console.log('ran ' + args.join(' '))
       ...(process.env as Record<string, string>),
       PATH: `${bin}:${process.env.PATH}`,
       HOME: home,
+      PROJECTS_DAEMON_DIR: join(home, 'daemon'),
     }
     await writeInstalls(home, {
       profiles: {

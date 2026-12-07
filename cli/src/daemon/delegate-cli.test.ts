@@ -1893,6 +1893,157 @@ describe('eight76 delegate CLI', () => {
     ).toBe(1)
     expect(badStateOut.lines.join('\n')).toContain('unexpected state "exited"')
   })
+
+  it('prints held reason when a remote launch is held by a non-polling or stale-build daemon (PROJ-706)', async () => {
+    process.env.PROJECTS_EXECUTION_ID = 'agex_parent_root'
+    await mkdir(join(tempHome, '.876'), { recursive: true })
+    await writeFile(
+      join(tempHome, '.876', 'machine-id'),
+      '11111111-1111-4111-8111-111111111111\n'
+    )
+    await writeFile(
+      join(tempHome, '.876', 'machine.json'),
+      JSON.stringify({ label: 'hz-main', role: 'agents', roots: [] })
+    )
+    const stalePollAt = Math.floor(Date.now() / 1000) - 120
+    const buildApi = (remoteMachine: Record<string, unknown>) => ({
+      organizationId: 'org_test',
+      projects: {
+        agentSessions: { retrieve: vi.fn() },
+        delivery: {
+          fleet: {
+            retrieve: vi.fn().mockResolvedValue({
+              data: {
+                machines: [
+                  {
+                    id: '11111111-1111-4111-8111-111111111111',
+                    label: 'hz-main',
+                    role: 'agents',
+                    online: true,
+                    draining: false,
+                    agents: [],
+                  },
+                  {
+                    id: '22222222-2222-4222-8222-222222222222',
+                    label: 'foxy-boxy',
+                    role: 'agents',
+                    online: true,
+                    draining: false,
+                    agents: [],
+                    ...remoteMachine,
+                  },
+                ],
+                accounts: [],
+              },
+              error: null,
+            }),
+          },
+          machines: {
+            executionBoard: vi
+              .fn()
+              .mockResolvedValue({ data: { machines: [] }, error: null }),
+          },
+          daemonCommands: {
+            submitDelegateStart: vi.fn().mockResolvedValue({
+              data: {
+                object: 'daemon-command',
+                id: 'dcmd_held_1',
+                kind: 'delegate_start',
+                machineId: '22222222-2222-4222-8222-222222222222',
+                machineLabel: 'foxy-boxy',
+                status: 'pending',
+                executionId: 'agex_held_1',
+                runId: 'run_held',
+                requestedByExecutionId: 'agex_parent_root',
+                payload: {
+                  executionId: 'agex_held_1',
+                  cwd: '/foxy/repo',
+                },
+                result: null,
+                createdAt: 100,
+                acknowledgedAt: null,
+                startedAt: null,
+                finishedAt: null,
+                expiresAt: 400,
+              },
+              error: null,
+            }),
+          },
+          delegations: {
+            create: vi.fn().mockResolvedValue({
+              data: {
+                taskId: 'agex_held_1',
+                executionId: 'agex_held_1',
+                briefId: 'brief_held',
+                runId: 'run_held',
+                status: 'queued',
+                workState: 'none',
+                hasPendingQuestion: false,
+              },
+              error: null,
+            }),
+          },
+          briefs: {
+            retrieve: vi.fn().mockResolvedValue({
+              data: { id: 'brief_held', key: 'PRJ-HELD', title: 'Held' },
+              error: null,
+            }),
+          },
+        },
+      },
+    })
+
+    apiMock.resolveDelegationApi.mockResolvedValueOnce(
+      buildApi({ lastHeartbeatAt: stalePollAt, sampledAt: stalePollAt })
+    )
+    const notPollingOut = collector()
+    const code1 = await runCli(
+      [
+        'delegate',
+        '--confirm-timeout',
+        '0',
+        '--task',
+        'Remote work',
+        '--machine',
+        'foxy-boxy',
+        '--cwd',
+        '/foxy/repo',
+      ],
+      env,
+      notPollingOut
+    )
+    expect(code1).toBe(0)
+    expect(notPollingOut.lines.join('\n')).toContain(
+      `held: foxy-boxy daemon not polling since ${new Date(stalePollAt * 1000).toISOString()}`
+    )
+
+    apiMock.resolveDelegationApi.mockResolvedValueOnce(
+      buildApi({
+        lastHeartbeatAt: Math.floor(Date.now() / 1000) - 5,
+        daemonBuildStale: true,
+      })
+    )
+    const staleBuildOut = collector()
+    const code2 = await runCli(
+      [
+        'delegate',
+        '--confirm-timeout',
+        '0',
+        '--task',
+        'Remote work',
+        '--machine',
+        'foxy-boxy',
+        '--cwd',
+        '/foxy/repo',
+      ],
+      env,
+      staleBuildOut
+    )
+    expect(code2).toBe(0)
+    expect(staleBuildOut.lines.join('\n')).toContain(
+      'held: foxy-boxy daemon build is stale'
+    )
+  })
 })
 
 describe('eight76 delegate never fails silently (PROJ-220)', () => {

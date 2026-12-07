@@ -1,5 +1,6 @@
 import {
   ackDaemonCommandSchema,
+  cancelExecutionInputSchema,
   reportDaemonCommandResultSchema,
   submitDelegateStartSchema,
   submitHeavyJobSchema,
@@ -13,6 +14,10 @@ const organizationParamsSchema = z.object({ organizationId: z.string().min(1) })
 const commandParamsSchema = z.object({
   organizationId: z.string().min(1),
   commandId: z.string().min(1),
+})
+const executionParamsSchema = z.object({
+  organizationId: z.string().min(1),
+  executionId: z.string().min(1),
 })
 const machineCommandsQuerySchema = z.object({
   machineId: z.string().trim().min(1),
@@ -90,6 +95,22 @@ export async function reportDaemonCommandResult(req: Request, res: Response) {
       commandId,
       body,
       machineToken(req)
+    )
+  )
+}
+
+export async function cancelExecution(req: Request, res: Response) {
+  const { organizationId, executionId } = executionParamsSchema.parse(
+    req.params
+  )
+  const body = cancelExecutionInputSchema.parse(req.body ?? {})
+  return sendProjectsResult(
+    res,
+    await service.cancelExecution(
+      organizationId,
+      executionId,
+      body,
+      callerExecutionId(res)
     )
   )
 }

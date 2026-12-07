@@ -11,6 +11,7 @@ export const SEED_ORGANIZATIONS: SeedOrganization[] = [
     websiteUrl: 'https://openai.com',
     documentationUrl: 'https://platform.openai.com/docs',
     countryCode: 'US',
+    logoKey: 'organizations/openai',
   },
   {
     key: 'anthropic',
@@ -20,6 +21,7 @@ export const SEED_ORGANIZATIONS: SeedOrganization[] = [
     websiteUrl: 'https://www.anthropic.com',
     documentationUrl: 'https://docs.anthropic.com',
     countryCode: 'US',
+    logoKey: 'organizations/anthropic',
   },
   {
     key: 'google',
@@ -29,6 +31,7 @@ export const SEED_ORGANIZATIONS: SeedOrganization[] = [
     websiteUrl: 'https://deepmind.google',
     documentationUrl: 'https://ai.google.dev/gemini-api/docs',
     countryCode: 'US',
+    logoKey: 'organizations/google',
   },
   {
     key: 'xai',
@@ -38,6 +41,7 @@ export const SEED_ORGANIZATIONS: SeedOrganization[] = [
     websiteUrl: 'https://x.ai',
     documentationUrl: 'https://docs.x.ai',
     countryCode: 'US',
+    logoKey: 'organizations/xai',
   },
   {
     key: 'deepseek',
@@ -47,6 +51,7 @@ export const SEED_ORGANIZATIONS: SeedOrganization[] = [
     websiteUrl: 'https://www.deepseek.com',
     documentationUrl: 'https://api-docs.deepseek.com',
     countryCode: 'CN',
+    logoKey: 'organizations/deepseek',
   },
   {
     key: 'alibaba',
@@ -56,6 +61,7 @@ export const SEED_ORGANIZATIONS: SeedOrganization[] = [
     websiteUrl: 'https://www.alibabagroup.com',
     documentationUrl: 'https://www.alibabacloud.com/help/en/model-studio',
     countryCode: 'CN',
+    logoKey: 'organizations/alibaba',
   },
   {
     key: 'zai',
@@ -65,6 +71,7 @@ export const SEED_ORGANIZATIONS: SeedOrganization[] = [
     websiteUrl: 'https://z.ai',
     documentationUrl: 'https://docs.z.ai',
     countryCode: 'CN',
+    logoKey: 'providers/zai',
   },
   {
     key: 'moonshot',
@@ -74,6 +81,7 @@ export const SEED_ORGANIZATIONS: SeedOrganization[] = [
     websiteUrl: 'https://www.moonshot.ai',
     documentationUrl: 'https://platform.moonshot.ai/docs',
     countryCode: 'CN',
+    logoKey: 'organizations/moonshotai',
   },
   {
     key: 'xiaomi',
@@ -82,6 +90,7 @@ export const SEED_ORGANIZATIONS: SeedOrganization[] = [
     status: 'active',
     websiteUrl: 'https://www.mi.com',
     countryCode: 'CN',
+    logoKey: 'organizations/xiaomi',
   },
   {
     key: 'meta',
@@ -91,6 +100,7 @@ export const SEED_ORGANIZATIONS: SeedOrganization[] = [
     websiteUrl: 'https://www.meta.com',
     documentationUrl: 'https://developers.facebook.com/docs/llama',
     countryCode: 'US',
+    logoKey: 'organizations/meta',
   },
   {
     key: 'microsoft',
@@ -100,6 +110,7 @@ export const SEED_ORGANIZATIONS: SeedOrganization[] = [
     websiteUrl: 'https://www.microsoft.com',
     documentationUrl: 'https://learn.microsoft.com/azure/ai-services',
     countryCode: 'US',
+    logoKey: 'organizations/microsoft',
   },
   {
     key: 'github',
@@ -118,6 +129,7 @@ export const SEED_ORGANIZATIONS: SeedOrganization[] = [
     websiteUrl: 'https://aws.amazon.com',
     documentationUrl: 'https://docs.aws.amazon.com/bedrock',
     countryCode: 'US',
+    logoKey: 'providers/amazon-bedrock',
   },
   {
     key: 'jetbrains',
@@ -161,6 +173,7 @@ export const SEED_ORGANIZATIONS: SeedOrganization[] = [
     type: 'company',
     status: 'active',
     description: 'Developer of the Hermes agent.',
+    logoKey: 'organizations/nousresearch',
   },
   {
     key: 'aaif',

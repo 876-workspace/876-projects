@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 
 import { createBucketMap, windowKindFromMinutes, type BucketMap } from './buckets.js'
+import { normalizeAgyTier, normalizeCodexPlan } from './plan-label.js'
 import { parseQuotaReset } from './quota.js'
 import type { LimitConfidence } from '@876/projects/usage-ledger'
 import type { LedgerRow } from './usage-ledger.js'
@@ -84,7 +85,11 @@ export function readCodexRollout(
     buckets?: BucketMap
     confidence?: LimitConfidence
   }
-): { observations: HistoryUsageObservation[]; limits: LimitInput[] } {
+): {
+  observations: HistoryUsageObservation[]
+  limits: LimitInput[]
+  planType: string | null
+} {
   const observations: HistoryUsageObservation[] = []
   const limits: LimitInput[] = []
   const harnessKey = ctx.harnessKey ?? 'codex'
@@ -224,7 +229,11 @@ export function readCodexRollout(
     }
   }
 
-  return { observations, limits }
+  return {
+    observations,
+    limits,
+    planType: normalizeCodexPlan(lastRateLimits?.plan_type),
+  }
 }
 
 export function readClaudeSession(
@@ -318,6 +327,69 @@ function agyWindowMinutes(window: string): number | null {
   return hours ? Number(hours[1]) * 60 : null
 }
 
+function parseAgyUsageJson(output: string): Record<string, unknown> | null {
+  for (const text of [output, ...output.split(/\r?\n/).reverse()]) {
+    if (!text.trimStart().startsWith('{')) continue
+    try {
+      const parsed: unknown = JSON.parse(text)
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) continue
+      const record = parsed as Record<string, unknown>
+      const command =
+        record.command && typeof record.command === 'object' && !Array.isArray(record.command)
+          ? (record.command as Record<string, unknown>)
+          : null
+      const data =
+        command?.data && typeof command.data === 'object' && !Array.isArray(command.data)
+          ? (command.data as Record<string, unknown>)
+          : null
+      if (Array.isArray(data?.groups)) return record
+    } catch {
+      // The harness may print non-protocol logs around its JSON response.
+    }
+  }
+  return null
+}
+
+function extractAgyTierCandidate(value: unknown): string | null {
+  const direct = normalizeAgyTier(value)
+  if (direct) return direct
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    const record = value as Record<string, unknown>
+    for (const key of ['tier', 'plan', 'name', 'id']) {
+      const nested = normalizeAgyTier(record[key])
+      if (nested) return nested
+    }
+  }
+  return null
+}
+
+/** Normalized Antigravity plan tier (`free`, `pro`, `ultra`) from `/usage` JSON output, or null. */
+export function readAgyTier(output: string): string | null {
+  const parsed = parseAgyUsageJson(output)
+  if (!parsed) return null
+  const command = parsed.command as Record<string, unknown>
+  const data = command.data as Record<string, unknown>
+  const keys = [
+    'tier',
+    'user_tier',
+    'userTier',
+    'plan',
+    'plan_tier',
+    'planTier',
+    'plan_type',
+    'planType',
+    'subscription_tier',
+    'subscriptionTier',
+  ]
+  for (const container of [data, command, parsed]) {
+    for (const key of keys) {
+      const label = extractAgyTierCandidate(container[key])
+      if (label) return label
+    }
+  }
+  return null
+}
+
 /**
  * The quota table `agy -p "/usage" --output-format json` prints: groups of
  * models that share a weekly and a five-hour window, with the fraction left
@@ -334,20 +406,8 @@ export function readAgyUsage(
     confidence?: LimitConfidence
   }
 ): LedgerRow[] {
-  let groups: Array<Record<string, unknown>> | undefined
-  for (const text of [output, ...output.split(/\r?\n/).reverse()]) {
-    if (!text.trimStart().startsWith('{')) continue
-    try {
-      const parsed = JSON.parse(text) as { command?: { data?: { groups?: unknown } } }
-      const candidate = parsed.command?.data?.groups
-      if (Array.isArray(candidate)) {
-        groups = candidate
-        break
-      }
-    } catch {
-      // The harness may print non-protocol logs around its JSON response.
-    }
-  }
+  const parsed = parseAgyUsageJson(output)
+  const groups = (parsed?.command as { data?: { groups?: Array<Record<string, unknown>> } } | undefined)?.data?.groups
   if (!groups) return []
   const buckets = ctx.buckets ?? createBucketMap()
   const rows: LedgerRow[] = []

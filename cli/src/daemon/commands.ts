@@ -83,7 +83,41 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 const DEFAULT_WAIT_MS = 30 * 60_000
 const API_POLL_MS = 5000
 const CANCEL_TIMEOUT_MS = 30_000
+export const DAEMON_START_PING_TIMEOUT_MS = 10_000
+export const DAEMON_START_PING_INTERVAL_MS = 250
 const TERMINAL = new Set(['exited', 'lost', 'startup_failed', 'cancelled'])
+
+export type CommandDaemonDeps = {
+  ensureDaemon?: typeof ensureDaemon
+  clientFor?: (env: HostEnvironment) => Pick<DaemonClient, 'call'>
+  pingTimeoutMs?: number
+  pingIntervalMs?: number
+  sleep?: (ms: number) => Promise<void>
+  now?: () => number
+}
+
+export async function waitForDaemonPing<T extends { pid: number }>(
+  pingFn: () => Promise<T | null>,
+  options: {
+    timeoutMs?: number
+    intervalMs?: number
+    sleepFn?: (ms: number) => Promise<void>
+    now?: () => number
+  } = {}
+): Promise<T | null> {
+  const timeoutMs = options.timeoutMs ?? DAEMON_START_PING_TIMEOUT_MS
+  const intervalMs = options.intervalMs ?? DAEMON_START_PING_INTERVAL_MS
+  const sleepFn = options.sleepFn ?? sleep
+  const now = options.now ?? Date.now
+  const deadline = now() + timeoutMs
+  while (true) {
+    const result = await pingFn().catch(() => null)
+    if (result) return result
+    const remaining = deadline - now()
+    if (remaining <= 0) return null
+    await sleepFn(Math.min(intervalMs, remaining))
+  }
+}
 
 const clientFor = (env: HostEnvironment) =>
   createDaemonClient(daemonPaths(env.homeDir, process.env).socket)
@@ -124,11 +158,14 @@ function signalPid(
 export async function commandDaemon(
   env: HostEnvironment,
   out: DaemonOutput,
-  args: string[]
+  args: string[],
+  deps: CommandDaemonDeps = {}
 ): Promise<number> {
   const [action, ...rest] = args
   const json = rest.includes('--json')
   const daemonEntry = daemonEntryOf(process.argv[1] ?? '')
+  const makeClient = deps.clientFor ?? clientFor
+  const ensureDaemonFn = deps.ensureDaemon ?? ensureDaemon
   switch (action) {
     case 'run': {
       // A daemon started from inside a session must not hand that session's
@@ -207,12 +244,21 @@ export async function commandDaemon(
           }
         }
       }
-      const client = await ensureDaemon({
+      const client = await ensureDaemonFn({
         homeDir: env.homeDir,
         daemonEntry,
         env: process.env,
       })
-      const ping = await client?.call('ping', {}).catch(() => null)
+      const pingClient = client ?? makeClient(env)
+      const ping = await waitForDaemonPing(
+        () => pingClient.call('ping', {}, 500).catch(() => null),
+        {
+          timeoutMs: deps.pingTimeoutMs ?? DAEMON_START_PING_TIMEOUT_MS,
+          intervalMs: deps.pingIntervalMs ?? DAEMON_START_PING_INTERVAL_MS,
+          sleepFn: deps.sleep,
+          now: deps.now,
+        }
+      )
       if (!ping) {
         out.log('The daemon is not running and could not be started.')
         return 1
@@ -1200,11 +1246,46 @@ export async function commandCancel(
     out.log(`cancelling ${executionId}`)
     return 0
   }
-  // No daemon owns this execution, so nothing local can stop it. End it on the
-  // server so it stops counting as running in the live view.
+  // Not running on this machine: cancel it on the server (which cancels pending
+  // commands and signals any remote owning daemon).
   try {
     const api =
       deps.api !== undefined ? deps.api : await resolveDaemonApi(env.homeDir)
+    if (api?.cancelExecution) {
+      const remote = await api.cancelExecution(executionId, reason)
+      if (remote === null) {
+        out.log(`${executionId} is not running`)
+        return 1
+      }
+      if (remote !== false) {
+        if (remote.alreadyEnded) {
+          out.log(
+            remote.cancelledCommands > 0
+              ? `${executionId} is already ended (cancelled ${remote.cancelledCommands} pending command${remote.cancelledCommands === 1 ? '' : 's'})`
+              : `${executionId} is not running`
+          )
+          return remote.cancelledCommands > 0 ? 0 : 1
+        }
+        if (remote.action === 'cancelled_and_signaled' && remote.cancelCommand) {
+          const target =
+            remote.cancelCommand.machineLabel ??
+            remote.ownerMachineId ??
+            remote.cancelCommand.machineId
+          out.log(
+            `cancelled ${executionId} on the server and sent cancel command ${remote.cancelCommand.id} to ${target}`
+          )
+          return 0
+        }
+        if (remote.action === 'cancelled_pending') {
+          out.log(
+            `cancelled ${executionId} on the server (cancelled ${remote.cancelledCommands} pending command${remote.cancelledCommands === 1 ? '' : 's'})`
+          )
+          return 0
+        }
+        out.log(`ended ${executionId} on the server (no daemon owns it)`)
+        return 0
+      }
+    }
     const ended = await api?.endUnowned?.(
       executionId,
       reason ?? 'Cancelled with no owning daemon.'

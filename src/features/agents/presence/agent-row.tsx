@@ -91,10 +91,12 @@ export function agentChipLabel(
     : execution.live
       ? 'Live'
       : `Last active ${formatCompactRelativeTime(execution.lastActivityAt, now)}`
+  const role = meaningfulRole(execution.role)
   return [
     execution.title,
     execution.modelName,
     shownHarness(execution),
+    role ? capitalizeRole(role) : null,
     execution.reasoning,
     state,
   ]
@@ -195,9 +197,9 @@ export function AgentAvatar({
 
 /**
  * The lead agent on a card: who is doing the work. The model is the primary
- * line (the card's title already says what); the harness is rendered as a logo
- * mark with its name in the accessible label and tooltip, and a distinguishing
- * role shows as a short role chip.
+ * line (the card's title already says what); the meta line shows the live dot,
+ * the harness as a logo mark with its name in the accessible label and tooltip,
+ * and a distinguishing role as a short role chip.
  */
 export function AgentIdentity({
   execution,
@@ -208,7 +210,6 @@ export function AgentIdentity({
 }) {
   const harness = shownHarness(execution)
   const role = meaningfulRole(execution.role)
-  const showMeta = Boolean((execution.modelName && harness) || role)
   return (
     <div
       data-testid="agent-identity"
@@ -216,7 +217,6 @@ export function AgentIdentity({
       aria-label={agentChipLabel(execution, now)}
       className="flex min-w-0 items-center gap-3"
     >
-      <AgentAvatar execution={execution} />
       <div className="min-w-0 flex-1 space-y-0.5">
         {execution.modelName ? (
           <p
@@ -243,33 +243,37 @@ export function AgentIdentity({
             <span className="truncate">{harness}</span>
           </p>
         ) : null}
-        {showMeta ? (
-          <div
-            data-testid="agent-meta"
-            className="text-fg-muted flex min-w-0 items-center gap-1.5 text-xs"
+        <div
+          data-testid="agent-meta"
+          className="text-fg-muted flex min-w-0 items-center gap-1.5 text-xs"
+        >
+          <span
+            aria-hidden
+            data-testid="agent-live-dot"
+            data-live={execution.live ? 'true' : 'false'}
+            className="relative inline-flex size-2 shrink-0"
           >
-            {execution.modelName && harness ? (
-              <>
-                <HarnessMark
-                  iconKey={execution.harnessIconKey}
-                  name={harness}
-                />
-                <span data-testid="agent-harness" className="truncate">
-                  {harness}
-                </span>
-              </>
-            ) : null}
-            {role ? (
-              <span
-                data-testid="agent-role"
-                title={capitalizeRole(role)}
-                className="bg-filled text-fg-muted inline-flex h-5 shrink-0 items-center rounded-full px-2 text-[11px] font-medium"
-              >
-                {capitalizeRole(role)}
-              </span>
-            ) : null}
-          </div>
-        ) : null}
+            {execution.live ? <span className="live-delivery-ping" /> : null}
+            <span
+              className={cn(
+                'relative size-2 rounded-full',
+                execution.live ? 'bg-good' : 'bg-fg-muted'
+              )}
+            />
+          </span>
+          {execution.modelName && harness ? (
+            <HarnessMark iconKey={execution.harnessIconKey} name={harness} />
+          ) : null}
+          {role ? (
+            <span
+              data-testid="agent-role"
+              title={capitalizeRole(role)}
+              className="bg-filled text-fg-muted inline-flex h-5 shrink-0 items-center rounded-full px-2 text-[11px] font-medium"
+            >
+              {capitalizeRole(role)}
+            </span>
+          ) : null}
+        </div>
       </div>
       {execution.reasoning ? (
         <ReasoningChip effort={execution.reasoning} />

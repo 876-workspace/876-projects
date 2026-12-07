@@ -1992,6 +1992,7 @@ export class Engine {
         availableMemoryMb(this.options.readMeminfo),
         this.deadWorkerEntries(),
         memoryPressure(this.options.readPressure),
+        this.refreshMaxWorkers(),
       ])
       // The new worker is not one of the others the slot limit counts.
       const numbers = this.buildCapacityNumbers({

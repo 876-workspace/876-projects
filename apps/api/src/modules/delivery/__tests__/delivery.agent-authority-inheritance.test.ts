@@ -12,7 +12,7 @@ const {
 } = vi.hoisted(() => ({
   prisma: {
     project: { findFirst: vi.fn() },
-    projectMember: { findFirst: vi.fn() },
+    projectMember: { findMany: vi.fn(async () => []) },
     projectTeam: { findMany: vi.fn(async () => []) },
   },
   repository: {
@@ -116,7 +116,7 @@ describe('agent authority inheritance (Item 5)', () => {
       tenantId: 'ten_1',
       visibility: 'private',
     })
-    prisma.projectMember.findFirst.mockResolvedValue(null)
+    prisma.projectMember.findMany.mockResolvedValue([])
     loadCoreTeamPeople.mockResolvedValue([
       {
         membershipId: 'mem_member',
@@ -155,7 +155,7 @@ describe('agent authority inheritance (Item 5)', () => {
       tenantId: 'ten_1',
       visibility: 'private',
     })
-    prisma.projectMember.findFirst.mockResolvedValue({ role: 'viewer' })
+    prisma.projectMember.findMany.mockResolvedValue([{ role: 'viewer' }])
     loadCoreTeamPeople.mockResolvedValue([
       {
         membershipId: 'mem_viewer',
@@ -262,7 +262,7 @@ describe('agent authority inheritance (Item 5)', () => {
     ])
 
     // 1. Launcher is editor -> worker can read AND write assigned issue.
-    prisma.projectMember.findFirst.mockResolvedValue({ role: 'editor' })
+    prisma.projectMember.findMany.mockResolvedValue([{ role: 'editor' }])
     const readAsEditor = await workerAuth.authorizeWorkerRequest({
       organizationId: 'org_1',
       token: 'pjdt_raw',
@@ -283,7 +283,7 @@ describe('agent authority inheritance (Item 5)', () => {
     expect(writeAsEditor).toBe(true)
 
     // 2. Launcher is demoted to viewer -> live worker token keeps read, IMMEDIATELY loses write.
-    prisma.projectMember.findFirst.mockResolvedValue({ role: 'viewer' })
+    prisma.projectMember.findMany.mockResolvedValue([{ role: 'viewer' }])
     const readAsViewer = await workerAuth.authorizeWorkerRequest({
       organizationId: 'org_1',
       token: 'pjdt_raw',
@@ -304,7 +304,7 @@ describe('agent authority inheritance (Item 5)', () => {
     expect(writeAsViewer).toBe(false)
 
     // 3. Launcher is removed from private project -> live worker token IMMEDIATELY loses read too.
-    prisma.projectMember.findFirst.mockResolvedValue(null)
+    prisma.projectMember.findMany.mockResolvedValue([])
     const readAfterRemoval = await workerAuth.authorizeWorkerRequest({
       organizationId: 'org_1',
       token: 'pjdt_raw',

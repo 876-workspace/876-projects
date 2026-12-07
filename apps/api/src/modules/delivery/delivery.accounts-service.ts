@@ -20,6 +20,7 @@ import {
   nullableFromDbUnixSeconds,
   toDbUnixSeconds,
 } from '../../platform/timestamps.js'
+import { resolveAccountPlan } from './delivery.account-plan.js'
 import * as repository from './delivery.accounts-repository.js'
 import { canSee, type FleetViewer } from './delivery.fleet-access.js'
 import { resolveEnabledTenant, type ServiceResult } from './delivery.service.js'
@@ -115,6 +116,17 @@ export async function upsertAccount(
       return { data: null, error: getError('projects/forbidden') }
     }
   }
+  const planId =
+    input.planId !== undefined
+      ? input.planId
+      : typeof input.planLabel === 'string'
+        ? ((
+            await resolveAccountPlan({
+              providerKey: input.providerKey,
+              planLabel: input.planLabel,
+            })
+          )?.id ?? null)
+        : undefined
   const row = await repository.upsertAccount({
     id: generateId('account'),
     tenantId: tenant.data.id,
@@ -129,7 +141,7 @@ export async function upsertAccount(
       ? { displayName: input.displayName }
       : {}),
     kind: input.kind,
-    ...(input.planId !== undefined ? { planId: input.planId } : {}),
+    ...(planId !== undefined ? { planId } : {}),
     ...(input.planLabel !== undefined ? { planLabel: input.planLabel } : {}),
     ...(input.status !== undefined ? { status: input.status } : {}),
     ...(input.renewsAt !== undefined

@@ -18,11 +18,13 @@ export type DirectPriceSummary = {
 export function CatalogModelList({
   items,
   pricesByModelKey,
+  developerLogoKey = null,
   showDeveloper = true,
   emptyLabel = 'No models found.',
 }: {
   items: readonly AiCatalogSearchResult[]
   pricesByModelKey?: Readonly<Record<string, DirectPriceSummary | null>>
+  developerLogoKey?: string | null
   showDeveloper?: boolean
   emptyLabel?: string
 }) {
@@ -68,6 +70,9 @@ export function CatalogModelList({
                         modelKey={model.key}
                         name={model.name}
                         iconKey={model.iconKey}
+                        developerLogoKey={
+                          model.developerLogoKey ?? developerLogoKey
+                        }
                         showEffort={false}
                         className="text-fg font-medium"
                       />
@@ -163,6 +168,7 @@ export function CatalogModelList({
                   modelKey={model.key}
                   name={model.name}
                   iconKey={model.iconKey}
+                  developerLogoKey={model.developerLogoKey ?? developerLogoKey}
                   showEffort={false}
                   className="text-fg font-medium"
                 />

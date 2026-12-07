@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from 'react'
 import type { FleetStatus } from '@876/projects/contracts'
-import { AI_PROVIDERS } from '@876/projects/shared/ai-branding/identity'
 import { AiBrandIcon } from '@/ai/branding/react/ai-brand-icon'
 import { useLiveSnapshot } from '@/features/agents/polling/use-live-snapshot'
 import { defineTile, resolveDashboard } from '@/lib/dashboards/layout'
@@ -33,6 +32,7 @@ import { fetchFleet } from './fleet-page'
 import {
   freshnessOf,
   groupByProvider,
+  providerIdentity,
   type ProviderGroup,
   windowUsages,
 } from './fleet-view-model'
@@ -80,15 +80,6 @@ const USAGE_DASHBOARD = resolveDashboard(
   USAGE_TILES,
   { permissions: [], modules: [] }
 )
-
-function providerIdentity(key: string) {
-  return (
-    AI_PROVIDERS.find((entry) => entry.key === key) ?? {
-      name: key,
-      iconKey: null,
-    }
-  )
-}
 
 const refreshInterval = () => FLEET_REFRESH_MS
 

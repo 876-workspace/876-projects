@@ -405,7 +405,11 @@ describe('Home dashboard projection', () => {
           assignedIssue: null,
           run: {
             createdByUserId: 'user_2',
-            issue: { identifier: 'SEC-9', assigneeUserId: null },
+            issue: {
+              identifier: 'SEC-9',
+              summary: 'Shows organization-wide completed runs on Home.',
+              assigneeUserId: null,
+            },
             project: { key: 'SEC' },
           },
           reports: [
@@ -465,6 +469,7 @@ describe('Home dashboard projection', () => {
           executionId: 'agex_other_project',
           reportId: 'rpt_9',
           issueIdentifier: 'SEC-9',
+          issueSummary: 'Shows organization-wide completed runs on Home.',
           projectKey: 'SEC',
           title: 'Ship org-wide card',
           harness: { key: 'codex-cli', name: 'Codex' },
@@ -475,7 +480,6 @@ describe('Home dashboard projection', () => {
             avatar: 'https://cdn.example/ada.png',
           },
           ownReport: true,
-          summary: 'Updated Home card.',
           changedPaths: ['src/features/home/home-dashboard.tsx'],
           changedPathCount: 1,
           finishedAt: 500,

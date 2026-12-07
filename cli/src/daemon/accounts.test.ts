@@ -8,6 +8,7 @@ import {
 } from '@876/projects/agent-daemon'
 import type { HostEnvironment } from '../env.js'
 import {
+  applyDetectedAccounts,
   assertSafeEnvVarName,
   attachDetectedInstances,
   defaultProviderForHarness,
@@ -353,7 +354,16 @@ describe('accounts registry, salted refs, metadata readers, and API sync', () =>
         await mkdir(join(dir, '.local', 'share', 'opencode'), {
           recursive: true,
         })
+        // Empty .claude is not signed in and must not be proposed.
         await mkdir(join(dir, '.claude'), { recursive: true })
+        // Signed-in agy with only the oauth token (never read) and no profile falls back to low confidence.
+        await mkdir(join(dir, '.gemini', 'antigravity-cli'), {
+          recursive: true,
+        })
+        await writeFile(
+          join(dir, '.gemini', 'antigravity-cli', 'antigravity-oauth-token'),
+          'not-valid-json-must-never-be-read'
+        )
       }
 
       const detectedA = await detectAccounts({ ...host, homeDir: homeA })
@@ -387,19 +397,23 @@ describe('accounts registry, salted refs, metadata readers, and API sync', () =>
       )
       expect(opencodeA.accountRef).not.toBe(opencodeB.accountRef)
 
-      // Unreadable Claude dir falls back to low confidence + per-machine config path hash.
-      const claudeA = detectedA.find((d) => d.harness === 'claude')!
-      const claudeB = detectedB.find((d) => d.harness === 'claude')!
-      expect(claudeA.confidence).toBe('low')
-      expect(claudeA.accountRef).toBe(
+      // Unsigned-in .claude directory is skipped.
+      expect(detectedA.find((d) => d.harness === 'claude')).toBeUndefined()
+      expect(detectedB.find((d) => d.harness === 'claude')).toBeUndefined()
+
+      // Signed-in agy without a readable identity falls back to low confidence + per-machine config path hash.
+      const agyA = detectedA.find((d) => d.harness === 'agy')!
+      const agyB = detectedB.find((d) => d.harness === 'agy')!
+      expect(agyA.confidence).toBe('low')
+      expect(agyA.accountRef).toBe(
         computeInstallAccountRef({
           salt,
-          providerKey: 'anthropic',
+          providerKey: 'google',
           machineId: 'machine-a',
-          configLocation: '~/.claude',
+          configLocation: '~/.gemini',
         })
       )
-      expect(claudeA.accountRef).not.toBe(claudeB.accountRef)
+      expect(agyA.accountRef).not.toBe(agyB.accountRef)
     } finally {
       await rm(homeA, { recursive: true, force: true })
       await rm(homeB, { recursive: true, force: true })
@@ -766,5 +780,232 @@ describe('accounts registry, salted refs, metadata readers, and API sync', () =>
     expect(config.instances.claude2?.confidence).toBe('low')
     expect(config.instances.orphan).toBeUndefined()
     expect(await readFile(file, 'utf8')).toBe(before)
+  })
+
+  it('detects signed-in .claude-account3 and ~/*-home/.gemini not in accounts.json and registers them on apply/sync', async () => {
+    const salt = 'tenant-salt-foxy'
+    await mkdir(join(home, '.876'), { recursive: true })
+    await writeFile(
+      join(home, '.876', 'machine-credential.json'),
+      JSON.stringify({
+        machineId: 'foxy-boxy',
+        credential: 'cred-foxy',
+        accountRefSalt: salt,
+      })
+    )
+    // Signed-in .claude-account3 not in accounts.json
+    await mkdir(join(home, '.claude-account3'), { recursive: true })
+    await writeFile(
+      join(home, '.claude-account3', '.claude.json'),
+      JSON.stringify({ oauthAccount: { accountUuid: 'uuid-claude3' } })
+    )
+    // Unsigned-in .claude-account4 (no accountUuid) must be skipped
+    await mkdir(join(home, '.claude-account4'), { recursive: true })
+    await writeFile(
+      join(home, '.claude-account4', '.claude.json'),
+      JSON.stringify({ oauthAccount: {} })
+    )
+    // Signed-in ~/*-home/.gemini via antigravity-oauth-token (existence only, never read)
+    await mkdir(join(home, 'work-home', '.gemini', 'antigravity-cli'), {
+      recursive: true,
+    })
+    await writeFile(
+      join(home, 'work-home', '.gemini', 'antigravity-cli', 'antigravity-oauth-token'),
+      'opaque-token-never-opened'
+    )
+    // Unsigned-in ~/.codex (no auth.json) must be skipped
+    await mkdir(join(home, '.codex'), { recursive: true })
+
+    const proposals = await detectAccounts(host, {
+      salt,
+      machineId: 'foxy-boxy',
+    })
+    expect(proposals.map((p) => p.id)).toEqual(['claude3', 'agy-work'])
+    const claude3 = proposals.find((p) => p.id === 'claude3')!
+    expect(claude3.configLocation).toBe('~/.claude-account3')
+    expect(claude3.accountRef).toBe(
+      computeAccountRef({
+        salt,
+        providerKey: 'anthropic',
+        identity: 'uuid-claude3',
+      })
+    )
+
+    // Registry only knows claude1 initially; sync adds missing signed-in instances.
+    await writeAccountsConfig(home, {
+      accounts: {
+        claude: {
+          accountKey: 'claude',
+          label: 'Claude',
+          providerKey: 'anthropic',
+          kind: 'subscription',
+          providerAccountId: 'uuid-claude1',
+        },
+      },
+      instances: {},
+    })
+
+    const upsertAccount = vi.fn(async (input) => ({ ...input }) as never)
+    const upsertInstance = vi.fn(async (input) => ({ id: 'inst', ...input }) as never)
+    const summary = await syncAccountsToApi({
+      homeDir: home,
+      machineId: 'foxy-boxy',
+      salt,
+      host,
+      upsertAccount,
+      upsertInstance,
+    })
+    expect(summary).toEqual({ accounts: 3, instances: 2, skipped: 0 })
+
+    const saved = await readAccountsConfig(home)
+    expect(saved.accounts.claude3?.providerAccountId).toBe('uuid-claude3')
+    expect(saved.instances.claude3).toMatchObject({
+      harness: 'claude',
+      accountKey: 'claude3',
+      configDir: '~/.claude-account3',
+    })
+    expect(saved.instances['agy-work']).toMatchObject({
+      harness: 'agy',
+      accountKey: 'agy-work',
+      configDir: '~/work-home/.gemini',
+    })
+    expect(upsertInstance).toHaveBeenCalledWith(
+      expect.objectContaining({
+        accountRef: claude3.accountRef,
+        machineId: 'foxy-boxy',
+        harnessKey: 'claude',
+        configLocation: '~/.claude-account3',
+      })
+    )
+  })
+
+  it('merges two local accounts resolving to the same accountRef, keeps both instances, and logs one line', async () => {
+    const salt = 'tenant-salt-dup'
+    await mkdir(join(home, '.claude'), { recursive: true })
+    await writeFile(
+      join(home, '.claude', '.claude.json'),
+      JSON.stringify({ oauthAccount: { accountUuid: 'uuid-shared' } })
+    )
+    await mkdir(join(home, '.claude-account2'), { recursive: true })
+    await writeFile(
+      join(home, '.claude-account2', '.claude.json'),
+      JSON.stringify({ oauthAccount: { accountUuid: 'uuid-shared' } })
+    )
+    await writeAccountsConfig(home, {
+      accounts: {
+        claude: {
+          accountKey: 'claude',
+          label: 'claude',
+          providerKey: 'anthropic',
+          kind: 'subscription',
+        },
+        'claude-alt': {
+          accountKey: 'claude-alt',
+          label: 'claude-alt',
+          providerKey: 'anthropic',
+          kind: 'subscription',
+        },
+      },
+      instances: {
+        claude: {
+          id: 'claude',
+          harness: 'claude',
+          accountKey: 'claude',
+          configDir: '~/.claude',
+        },
+        'claude-alt': {
+          id: 'claude-alt',
+          harness: 'claude',
+          accountKey: 'claude-alt',
+          configDir: '~/.claude-account2',
+        },
+      },
+    })
+
+    const logs: string[] = []
+    const upsertAccount = vi.fn(async (input) => ({ ...input }) as never)
+    const upsertInstance = vi.fn(async (input) => ({ id: 'inst', ...input }) as never)
+    const summary = await syncAccountsToApi({
+      homeDir: home,
+      machineId: 'hz1',
+      salt,
+      host,
+      log: (line) => logs.push(line),
+      upsertAccount,
+      upsertInstance,
+    })
+
+    expect(logs).toEqual(['accounts: claude and claude-alt are the same account'])
+    expect(summary).toEqual({ accounts: 1, instances: 2, skipped: 0 })
+
+    const saved = await readAccountsConfig(home)
+    expect(Object.keys(saved.accounts)).toEqual(['claude'])
+    expect(saved.instances.claude?.accountKey).toBe('claude')
+    expect(saved.instances['claude-alt']?.accountKey).toBe('claude')
+
+    const expectedRef = computeAccountRef({
+      salt,
+      providerKey: 'anthropic',
+      identity: 'uuid-shared',
+    })
+    expect(upsertAccount).toHaveBeenCalledTimes(1)
+    expect(upsertInstance).toHaveBeenCalledTimes(2)
+    expect(upsertInstance).toHaveBeenCalledWith(
+      expect.objectContaining({ accountRef: expectedRef, configLocation: '~/.claude' })
+    )
+    expect(upsertInstance).toHaveBeenCalledWith(
+      expect.objectContaining({ accountRef: expectedRef, configLocation: '~/.claude-account2' })
+    )
+  })
+
+  it('keys a newly detected signed-in folder to an existing account with the same accountRef and logs the duplicate', async () => {
+    const salt = 'tenant-salt-dup-detect'
+    await mkdir(join(home, '.claude'), { recursive: true })
+    await writeFile(
+      join(home, '.claude', '.claude.json'),
+      JSON.stringify({ oauthAccount: { accountUuid: 'uuid-shared' } })
+    )
+    await mkdir(join(home, '.claude-account3'), { recursive: true })
+    await writeFile(
+      join(home, '.claude-account3', '.claude.json'),
+      JSON.stringify({ oauthAccount: { accountUuid: 'uuid-shared' } })
+    )
+    await writeAccountsConfig(home, {
+      accounts: {
+        personal: {
+          accountKey: 'personal',
+          label: 'Personal Claude',
+          providerKey: 'anthropic',
+          kind: 'subscription',
+          providerAccountId: 'uuid-shared',
+        },
+      },
+      instances: {
+        personal: {
+          id: 'personal',
+          harness: 'claude',
+          accountKey: 'personal',
+          configDir: '~/.claude',
+        },
+      },
+    })
+
+    const logs: string[] = []
+    const applied = await applyDetectedAccounts(host, {
+      salt,
+      machineId: 'hz1',
+      log: (line) => logs.push(line),
+    })
+
+    expect(applied.addedInstances).toBe(1)
+    expect(logs).toEqual([
+      'accounts: Personal Claude and Claude 3 are the same account',
+    ])
+    expect(Object.keys(applied.config.accounts)).toEqual(['personal'])
+    expect(applied.config.instances.claude3).toMatchObject({
+      harness: 'claude',
+      accountKey: 'personal',
+      configDir: '~/.claude-account3',
+    })
   })
 })

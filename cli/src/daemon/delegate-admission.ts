@@ -375,7 +375,109 @@ export async function resolveDelegateTargetMachine(input: {
 }
 
 const KNOWN_REASON_PREFIX =
-  /^(MACHINE_AT_CAPACITY|FAIR_SHARE|DEPENDENCY_PENDING|ISSUE_CLAIMED|SCOPE_CONFLICT|OPERATION_LOCK_HELD|ACCOUNT_AUTH_REQUIRED|MACHINE_OFFLINE|MACHINE_DRAINING):\s*(.+)$/
+  /^(MACHINE_AT_CAPACITY|FAIR_SHARE|DEPENDENCY_PENDING|ISSUE_CLAIMED|SCOPE_CONFLICT|OPERATION_LOCK_HELD|ACCOUNT_AUTH_REQUIRED|MACHINE_OFFLINE|MACHINE_DRAINING|DAEMON_NOT_POLLING|DAEMON_BUILD_STALE):\s*(.+)$/
+
+export const REMOTE_DAEMON_POLL_STALE_SECONDS = 60
+
+export type RemoteDaemonHold = {
+  reasonCode: 'DAEMON_NOT_POLLING' | 'DAEMON_BUILD_STALE'
+  line: string
+}
+
+type MachineWithDaemonHealth = Machine & {
+  lastCommandPollAt?: number | null
+  buildStale?: boolean
+  daemonBuildStale?: boolean
+  buildStatus?: string | null
+  facts?: (NonNullable<Machine['facts']> & {
+    lastCommandPollAt?: number | null
+    buildStale?: boolean
+    daemonBuildStale?: boolean
+    buildStatus?: string | null
+    daemonBuild?: { stale?: boolean; status?: string | null } | null
+  }) | null
+}
+
+/**
+ * Explains why a remote launch is held when the target daemon has not polled
+ * recently (> 60 s) or reports a stale build.
+ */
+export function detectRemoteDaemonHolds(
+  machine: Machine | null | undefined,
+  options: {
+    machineLabel?: string
+    nowSeconds?: number
+    queuedReason?: string | null
+    admissionReasonCode?: string | null
+  } = {}
+): RemoteDaemonHold[] {
+  const holds: RemoteDaemonHold[] = []
+  const label = options.machineLabel ?? machine?.label ?? 'remote'
+  const nowSeconds = options.nowSeconds ?? Math.floor(Date.now() / 1000)
+  const m = machine as MachineWithDaemonHealth | null | undefined
+
+  if (m) {
+    const explicitPoll =
+      m.lastCommandPollAt !== undefined
+        ? m.lastCommandPollAt
+        : m.facts?.lastCommandPollAt
+    const lastPollAt =
+      explicitPoll !== undefined
+        ? explicitPoll
+        : m.lastHeartbeatAt != null && m.sampledAt != null
+          ? Math.max(m.lastHeartbeatAt, m.sampledAt)
+          : (m.lastHeartbeatAt ?? m.sampledAt ?? null)
+
+    if (explicitPoll === null) {
+      holds.push({
+        reasonCode: 'DAEMON_NOT_POLLING',
+        line: `held: ${label} daemon not polling since never`,
+      })
+    } else if (
+      typeof lastPollAt === 'number' &&
+      Number.isFinite(lastPollAt) &&
+      nowSeconds - lastPollAt > REMOTE_DAEMON_POLL_STALE_SECONDS
+    ) {
+      holds.push({
+        reasonCode: 'DAEMON_NOT_POLLING',
+        line: `held: ${label} daemon not polling since ${new Date(lastPollAt * 1000).toISOString()}`,
+      })
+    }
+  }
+
+  const staleFromMachine = Boolean(
+    m &&
+      (m.daemonBuildStale === true ||
+        m.buildStale === true ||
+        m.buildStatus === 'stale' ||
+        m.facts?.daemonBuildStale === true ||
+        m.facts?.buildStale === true ||
+        m.facts?.buildStatus === 'stale' ||
+        m.facts?.daemonBuild?.stale === true ||
+        m.facts?.daemonBuild?.status === 'stale' ||
+        m.inventories?.tools?.some(
+          (tool) =>
+            (tool.name === 'eight76' ||
+              tool.name === 'eight76-daemon' ||
+              tool.name === 'daemon') &&
+            typeof tool.version === 'string' &&
+            /\bstale\b/i.test(tool.version)
+        ))
+  )
+  const staleFromReason = Boolean(
+    options.admissionReasonCode === 'DAEMON_BUILD_STALE' ||
+      (options.queuedReason &&
+        /\b(daemon build is stale|stale build)\b/i.test(options.queuedReason))
+  )
+  if (staleFromMachine || staleFromReason) {
+    holds.push({
+      reasonCode: 'DAEMON_BUILD_STALE',
+      line: `held: ${label} daemon build is stale`,
+    })
+  }
+
+  return holds
+}
 
 export function normalizeQueuedAdmission(input: {
   admission?: LaunchAdmission

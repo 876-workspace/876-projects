@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import { evaluateMachineAdmission } from './delegate-admission.js'
+import {
+  detectRemoteDaemonHolds,
+  evaluateMachineAdmission,
+} from './delegate-admission.js'
 
 const machine = (extra: Record<string, unknown> = {}) =>
   ({
@@ -63,5 +66,44 @@ describe('machine admission', () => {
       numbers: { workers: 2, maxWorkers: 2 },
       warnings: [expect.objectContaining({ code: 'MACHINE_AT_CAPACITY' })],
     })
+  })
+
+  it('names held remote launches when the daemon is not polling (>60s) or has a stale build (PROJ-706)', () => {
+    const now = 1_765_100_000
+    const stalePollAt = now - 95
+    expect(
+      detectRemoteDaemonHolds(
+        machine({ label: 'foxy-boxy', lastHeartbeatAt: stalePollAt, sampledAt: stalePollAt }),
+        { nowSeconds: now }
+      )
+    ).toEqual([
+      {
+        reasonCode: 'DAEMON_NOT_POLLING',
+        line: `held: foxy-boxy daemon not polling since ${new Date(stalePollAt * 1000).toISOString()}`,
+      },
+    ])
+
+    expect(
+      detectRemoteDaemonHolds(
+        machine({ label: 'foxy-boxy', lastHeartbeatAt: now - 30, sampledAt: now - 30 }),
+        { nowSeconds: now }
+      )
+    ).toEqual([])
+
+    expect(
+      detectRemoteDaemonHolds(
+        machine({
+          label: 'foxy-boxy',
+          lastHeartbeatAt: now - 10,
+          daemonBuildStale: true,
+        }),
+        { nowSeconds: now }
+      )
+    ).toEqual([
+      {
+        reasonCode: 'DAEMON_BUILD_STALE',
+        line: 'held: foxy-boxy daemon build is stale',
+      },
+    ])
   })
 })

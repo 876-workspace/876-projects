@@ -48,6 +48,10 @@ const leases = vi.hoisted(() => ({
   readAccountTrends: vi.fn(async () => new Map()),
 }))
 vi.mock('../delivery.usage-history.js', () => leases)
+const accountPlans = vi.hoisted(() => ({
+  loadAccountPlansByIds: vi.fn(async () => new Map()),
+}))
+vi.mock('../delivery.account-plan.js', () => accountPlans)
 const executionRequests = vi.hoisted(() => ({
   claimExecutionRequest: vi.fn(),
   postExecutionRequest: vi.fn(),
@@ -132,6 +136,8 @@ beforeEach(() => {
   delivery.listRepositories.mockResolvedValue([])
   routeHealth.listRouteHealth.mockResolvedValue({ data: [], error: null })
   locksRepo.list.mockResolvedValue([])
+  leases.readAccountTrends.mockResolvedValue(new Map())
+  accountPlans.loadAccountPlansByIds.mockResolvedValue(new Map())
   setServiceAuthenticatorForTests(
     createFakeServiceAuthenticator({
       platform: fakePrincipal({ scopes: ['projects.platform.manage'] }),
@@ -1279,6 +1285,19 @@ describe('delivery.machine enrollment and fleet routes', () => {
       },
     ])
 
+    const claudeUltraPlan = {
+      id: 'plan_max',
+      key: 'claude-ultra',
+      name: 'Claude Ultra',
+      prices: [{ amount: '200', currency: 'USD', period: 'month' }],
+      buckets: [
+        { key: 'weekly', windowMinutes: 10080, notes: '10x Pro usage every week*' },
+      ],
+    }
+    accountPlans.loadAccountPlansByIds.mockResolvedValueOnce(
+      new Map([['plan_max', claudeUltraPlan]])
+    )
+
     const fleet = await fleetStatus('org_1', undefined, now, {
       userId: 'usr_web_member',
     })
@@ -1292,8 +1311,163 @@ describe('delivery.machine enrollment and fleet routes', () => {
       accountRef: 'ref_org_claude',
       label: 'claude-team',
       planLabel: 'Max 20x',
+      plan: claudeUltraPlan,
     })
+    expect(fleet.data?.accounts[1]?.plan).toBeNull()
     expect(fleet.data?.accounts[0]?.windows).toHaveLength(1)
     expect(fleet.data?.accounts[1]?.windows).toHaveLength(1)
+  })
+
+  it('derives account machines from canonicalized installs with configLocation and no window fallback', async () => {
+    const now = 5000
+    repository.listMachines.mockResolvedValueOnce([
+      {
+        ...row,
+        id: 'mch_old',
+        label: 'hz-main',
+        osFingerprint: facts.osFingerprint,
+        sampledAt: 1000n,
+        lastHeartbeatAt: 1000n,
+        enrollments: [{ revokedAt: 2000n }],
+      },
+      {
+        ...row,
+        id: 'mch_live',
+        label: 'hz-main',
+        osFingerprint: facts.osFingerprint,
+        sampledAt: 4980n,
+        lastHeartbeatAt: 4980n,
+        enrollments: [{ revokedAt: null }],
+      },
+      {
+        ...row,
+        id: 'mch_collector',
+        label: 'foxy-boxy',
+        osFingerprint: 'b'.repeat(64),
+        sampledAt: 4980n,
+        lastHeartbeatAt: 4980n,
+        enrollments: [{ revokedAt: null }],
+      },
+    ])
+    accountsRepo.listAccounts.mockResolvedValueOnce([
+      {
+        id: 'acct_1',
+        tenantId: 'tenant',
+        accountRef: 'ref_claude_1',
+        ownerUserId: null,
+        visibility: 'organization',
+        providerKey: 'anthropic',
+        label: 'claude1',
+        kind: 'subscription',
+        planId: null,
+        planLabel: 'pro',
+        status: 'active',
+        renewsAt: null,
+        renew: null,
+        notes: null,
+        createdAt: 1000n,
+        updatedAt: 1000n,
+        instances: [
+          {
+            id: 'inst_old',
+            tenantId: 'tenant',
+            accountId: 'acct_1',
+            machineId: 'mch_old',
+            harnessKey: 'claude',
+            configLocation: '~/.claude',
+            createdAt: 1000n,
+            updatedAt: 1000n,
+          },
+          {
+            id: 'inst_live',
+            tenantId: 'tenant',
+            accountId: 'acct_1',
+            machineId: 'mch_live',
+            harnessKey: 'claude',
+            configLocation: '~/.claude',
+            createdAt: 2000n,
+            updatedAt: 2000n,
+          },
+        ],
+      },
+      {
+        id: 'acct_2',
+        tenantId: 'tenant',
+        accountRef: 'ref_claude_empty',
+        ownerUserId: null,
+        visibility: 'organization',
+        providerKey: 'anthropic',
+        label: 'claude-uninstalled',
+        kind: 'subscription',
+        planId: null,
+        planLabel: 'pro',
+        status: 'active',
+        renewsAt: null,
+        renew: null,
+        notes: null,
+        createdAt: 1000n,
+        updatedAt: 1000n,
+        instances: [],
+      },
+    ])
+    repository.listLimitSnapshots.mockResolvedValueOnce([
+      {
+        harnessKey: 'claude',
+        accountRef: 'ref_claude_1',
+        bucket: 'claude',
+        windowKind: 'five_hour',
+        windowMinutes: 300,
+        scope: 'account',
+        rawId: null,
+        scopeModel: null,
+        unit: 'percent',
+        used: null,
+        limit: null,
+        usedPercent: 20,
+        state: 'available',
+        cleared: false,
+        provenance: 'reported',
+        confidence: 'high',
+        resetsAt: 7000n,
+        observedAt: 4950n,
+        observedOnMachineId: 'mch_collector',
+      },
+      {
+        harnessKey: 'claude',
+        accountRef: 'ref_claude_empty',
+        bucket: 'claude',
+        windowKind: 'five_hour',
+        windowMinutes: 300,
+        scope: 'account',
+        rawId: null,
+        scopeModel: null,
+        unit: 'percent',
+        used: null,
+        limit: null,
+        usedPercent: 10,
+        state: 'available',
+        cleared: false,
+        provenance: 'reported',
+        confidence: 'high',
+        resetsAt: 7000n,
+        observedAt: 4950n,
+        observedOnMachineId: 'mch_collector',
+      },
+    ])
+
+    const fleet = await fleetStatus('org_1', undefined, now)
+    expect(fleet.error).toBeNull()
+    const claude1 = fleet.data?.accounts.find((a) => a.accountRef === 'ref_claude_1')
+    expect(claude1?.machines).toEqual(['mch_live'])
+    expect(claude1?.installs).toEqual([
+      { machineId: 'mch_live', harnessKey: 'claude', configLocation: '~/.claude' },
+    ])
+    expect(claude1?.duplicateLabels).toBeUndefined()
+
+    const claudeEmpty = fleet.data?.accounts.find(
+      (a) => a.accountRef === 'ref_claude_empty'
+    )
+    expect(claudeEmpty?.machines).toEqual([])
+    expect(claudeEmpty?.installs).toEqual([])
   })
 })

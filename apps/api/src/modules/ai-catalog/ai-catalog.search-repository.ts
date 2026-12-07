@@ -43,6 +43,7 @@ type RawCatalogSearchRow = {
   upstream_model_id: string | null
   developer_org_key: string | null
   developer_name: string | null
+  developer_logo_key: string | null
   lifecycle: string | null
   record_class: string | null
   verification_status: string | null
@@ -322,6 +323,7 @@ export async function searchCatalogModels(
         m.upstream_model_id,
         m.developer_org_key,
         o.name AS developer_name,
+        o.logo_key AS developer_logo_key,
         m.lifecycle,
         m.record_class,
         m.verification_status,
@@ -393,6 +395,7 @@ export async function searchCatalogModels(
       s.upstream_model_id,
       s.developer_org_key,
       s.developer_name,
+      s.developer_logo_key,
       s.lifecycle,
       s.record_class,
       s.verification_status,
@@ -445,6 +448,7 @@ export async function searchCatalogModels(
     upstreamModelId: row.upstream_model_id,
     developerOrgKey: row.developer_org_key,
     developerName: row.developer_name,
+    developerLogoKey: row.developer_logo_key,
     lifecycle: row.lifecycle,
     recordClass: row.record_class,
     verificationStatus: row.verification_status,

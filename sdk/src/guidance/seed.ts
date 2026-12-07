@@ -968,11 +968,11 @@ This mirrors the 876 Projects title guidance so it applies when 876 Projects is 
     slug: 'projects/writing',
     name: 'Writing in records',
     summary:
-      'Plain, exact writing for record bodies: canonical headings, style, Markdown rules and rules for agents (no invented evidence, disclose skipped checks).',
+      'Plain, exact writing for record bodies and Issue summaries: canonical headings, style, Markdown rules and rules for agents (no invented evidence, disclose skipped checks).',
     enforcement: 'optional',
     scopeType: 'organization',
     workIntents: [],
-    changeSummary: 'Publish the 876 engineering handbook as a shared rule',
+    changeSummary: 'Tighten Issue summary writing guidance',
     body: `# Writing in 876 records
 
 **Read when:** writing the body of an Issue, Goal, milestone, Plan, phase, Brief, Report, Decision, comment, handoff or pull request, in 876 Projects, GitHub or a \`plans/<slug>/\` folder.
@@ -980,6 +980,17 @@ This mirrors the 876 Projects title guidance so it applies when 876 Projects is 
 **Skip when:** writing code comments or product UI copy.
 
 Titles are in [titles.md](titles.md). Section layouts per record type are in [templates.md](templates.md).
+
+## Issue summaries
+
+- One sentence, at most ~140 characters, in plain words.
+- Say what is wrong or what is added: for a bug, "X does Y instead of Z"; for a feature, "Adds X so Y".
+- No dates, keys, file paths, model names or evidence; those go in the description.
+
+| Wrong | Right | Why |
+| ----- | ----- | --- |
+| 2026-12-07 PROJ-412: \`apps/api/src/invoices.ts\` fails on Claude Sonnet when tax is zero (3 vitest failures). | Invoice totals drop the shipping line instead of adding it when tax is zero. | Drops date, key, path, model name and evidence; states what is wrong |
+| Implement PROJ-518 in \`src/features/customers/filter.tsx\` with new balance query param. | Adds a balance filter to the customer list so finance can find overdue accounts. | Plain words stating what is added and why, without keys or file paths |
 
 ## Conventions
 

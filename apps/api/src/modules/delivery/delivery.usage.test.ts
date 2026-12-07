@@ -729,6 +729,104 @@ describe('buildFleetAccounts', () => {
       buildFleetAccounts({ ...params, includeDisabled: true }).map((row) => [row.accountRef, row.status])
     ).toContainEqual(['lapsed', 'disabled'])
   })
+
+  it('attaches the linked catalogue plan summary when present and null otherwise', () => {
+    const googlePro = {
+      id: 'aipl_google_pro',
+      key: 'google-ai-pro',
+      name: 'Google AI Pro',
+      prices: [{ amount: '19.99', currency: 'USD', period: 'month' }],
+      buckets: [{ key: 'gemini_five_hour', windowMinutes: 300, notes: 'Rolling 5-hour window' }],
+    }
+    const accounts = buildFleetAccounts({
+      ...params,
+      accounts: [{ ...account('live', 'active'), planId: 'aipl_google_pro' } as never],
+      plansById: new Map([['aipl_google_pro', googlePro]]),
+    })
+    expect(accounts.find((row) => row.accountRef === 'live')?.plan).toEqual(googlePro)
+    expect(accounts.find((row) => row.accountRef === 'orphan-new')?.plan).toBeNull()
+  })
+
+  it('derives machines strictly from installs with no window fallback and includes configLocation on every install', () => {
+    const oneMachine = {
+      ...account('signed-in', 'active'),
+      instances: [
+        { machineId: 'm1', harnessKey: 'claude', configLocation: '~/.claude' },
+      ],
+    } as never
+    const noInstalls = {
+      ...account('uninstalled', 'active'),
+      instances: [],
+    } as never
+    const accounts = buildFleetAccounts({
+      accounts: [oneMachine, noInstalls],
+      snapshots: [
+        { ...reading('signed-in', 199_000), observedOnMachineId: 'm2' },
+        { ...reading('uninstalled', 199_000), observedOnMachineId: 'm2' },
+        { ...reading('orphan-new', 199_000), observedOnMachineId: 'm3' },
+      ],
+      suspendedRoutes: [],
+      now: 200_000,
+    })
+
+    const signedIn = accounts.find((row) => row.accountRef === 'signed-in')
+    expect(signedIn?.machines).toEqual(['m1'])
+    expect(signedIn?.installs).toEqual([
+      { machineId: 'm1', harnessKey: 'claude', configLocation: '~/.claude' },
+    ])
+    expect(signedIn?.duplicateLabels).toBeUndefined()
+
+    const uninstalled = accounts.find((row) => row.accountRef === 'uninstalled')
+    expect(uninstalled?.machines).toEqual([])
+    expect(uninstalled?.installs).toEqual([])
+
+    const orphan = accounts.find((row) => row.accountRef === 'orphan-new')
+    expect(orphan?.machines).toEqual([])
+    expect(orphan?.installs).toEqual([])
+  })
+
+  it('merges duplicate account labels sharing an accountRef and flags duplicateLabels', () => {
+    const first = {
+      ...account('shared-ref', 'active'),
+      label: 'claude',
+      instances: [
+        { machineId: 'm1', harnessKey: 'claude', configLocation: '~/.claude' },
+      ],
+    } as never
+    const second = {
+      ...account('shared-ref', 'active'),
+      label: 'claude-alt',
+      instances: [
+        { machineId: 'm1', harnessKey: 'claude', configLocation: '~/.claude-account2' },
+      ],
+    } as never
+    const sameMachineDup = {
+      ...account('single-row-dup', 'active'),
+      label: 'claude-main',
+      instances: [
+        { machineId: 'm1', harnessKey: 'claude', configLocation: '~/.claude' },
+        { machineId: 'm1', harnessKey: 'claude', configLocation: '~/.claude-account3' },
+      ],
+    } as never
+
+    const accounts = buildFleetAccounts({
+      accounts: [first, second, sameMachineDup],
+      snapshots: [],
+      suspendedRoutes: [],
+      now: 200_000,
+    })
+
+    const merged = accounts.find((row) => row.accountRef === 'shared-ref')
+    expect(merged?.machines).toEqual(['m1'])
+    expect(merged?.installs).toEqual([
+      { machineId: 'm1', harnessKey: 'claude', configLocation: '~/.claude' },
+      { machineId: 'm1', harnessKey: 'claude', configLocation: '~/.claude-account2' },
+    ])
+    expect(merged?.duplicateLabels).toEqual(['claude', 'claude-alt'])
+
+    const singleRow = accounts.find((row) => row.accountRef === 'single-row-dup')
+    expect(singleRow?.duplicateLabels).toEqual(['~/.claude', '~/.claude-account3'])
+  })
 })
 
 describe('usageSummary', () => {

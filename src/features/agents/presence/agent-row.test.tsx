@@ -98,7 +98,7 @@ describe('HarnessMark', () => {
 })
 
 describe('AgentIdentity', () => {
-  it('shows HarnessMark beside the harness name, renders Orchestrator as a role chip, and keeps agentChipLabel complete', () => {
+  it('leads with the model logo without a harness tile, shows live dot and icon-only harness mark in meta, and keeps agentChipLabel complete', () => {
     const execution = makeExecution()
     render(<AgentIdentity execution={execution} now={NOW} />)
 
@@ -107,15 +107,13 @@ describe('AgentIdentity', () => {
       'aria-label',
       agentChipLabel(execution, NOW)
     )
-    expect(group.getAttribute('aria-label')).toContain('Claude Code')
+    const label = group.getAttribute('aria-label')
+    expect(label).toContain('Claude Sonnet 5.5')
+    expect(label).toContain('Claude Code')
+    expect(label).toContain('Orchestrator')
+    expect(label).toContain('Live')
 
-    const avatar = within(group).getByRole('img', {
-      name: 'Claude Sonnet 5.5 · Claude Code',
-    })
-    expect(avatar.querySelector('img')).toHaveAttribute(
-      'src',
-      '/harnesses/claude-code.svg'
-    )
+    expect(group.querySelector('.agent-tile')).toBeNull()
 
     const model = screen.getByTestId('agent-model')
     expect(model).toHaveTextContent('Claude Sonnet 5.5')
@@ -124,9 +122,12 @@ describe('AgentIdentity', () => {
       '/models/claude.svg'
     )
     const meta = screen.getByTestId('agent-meta')
-    expect(within(meta).getByTestId('agent-harness')).toHaveTextContent(
-      /^Claude Code$/
-    )
+    expect(meta).not.toHaveTextContent('Claude Code')
+    expect(within(meta).queryByTestId('agent-harness')).toBeNull()
+    const liveDot = within(meta).getByTestId('agent-live-dot')
+    expect(liveDot).toHaveAttribute('aria-hidden', 'true')
+    expect(liveDot.querySelector('.live-delivery-ping')).not.toBeNull()
+    expect(liveDot.querySelector('.bg-good')).not.toBeNull()
     expect(within(meta).getByTestId('agent-role')).toHaveTextContent(
       'Orchestrator'
     )
@@ -138,22 +139,48 @@ describe('AgentIdentity', () => {
     )
   })
 
-  it('omits generic roles while still rendering HarnessMark beside the harness name', () => {
+  it('omits generic roles while keeping live dot and icon-only HarnessMark, and shows a muted dot when not live', () => {
     render(
       <AgentIdentity
-        execution={makeExecution({ role: 'worker' })}
+        execution={makeExecution({ role: 'worker', live: false })}
         now={NOW}
       />
     )
     const meta = screen.getByTestId('agent-meta')
-    expect(meta).toHaveTextContent(/^Claude Code$/)
-    expect(within(meta).getByTestId('agent-harness')).toHaveTextContent(
-      /^Claude Code$/
-    )
+    expect(meta).toHaveTextContent('')
+    expect(meta).not.toHaveTextContent('Claude Code')
+    expect(within(meta).queryByTestId('agent-harness')).toBeNull()
     expect(within(meta).queryByTestId('agent-role')).toBeNull()
+    const liveDot = within(meta).getByTestId('agent-live-dot')
+    expect(liveDot).toHaveAttribute('aria-hidden', 'true')
+    expect(liveDot.querySelector('.live-delivery-ping')).toBeNull()
+    expect(liveDot.querySelector('.bg-fg-muted')).not.toBeNull()
     expect(
       within(meta).getByRole('img', { name: 'Claude Code' })
     ).toHaveAttribute('title', 'Claude Code')
+  })
+
+  it('falls back to harness icon and name as the title when there is no model', () => {
+    render(
+      <AgentIdentity
+        execution={makeExecution({
+          modelName: null,
+          modelIconKey: null,
+          role: 'worker',
+        })}
+        now={NOW}
+      />
+    )
+    const model = screen.getByTestId('agent-model')
+    expect(model).toHaveTextContent('Claude Code')
+    expect(
+      within(model).getByRole('img', { name: 'Claude Code' })
+    ).toHaveAttribute('title', 'Claude Code')
+    const meta = screen.getByTestId('agent-meta')
+    expect(
+      within(meta).getByTestId('agent-live-dot').querySelector('.bg-good')
+    ).not.toBeNull()
+    expect(within(meta).queryByRole('img', { name: 'Claude Code' })).toBeNull()
   })
 })
 
@@ -176,8 +203,10 @@ describe('AgentRow', () => {
     expect(meta).toHaveTextContent(/^GPT 6\.2 Sol · Medium$/)
     expect(meta).not.toHaveTextContent('Codex')
     const modelSlot = meta.querySelector('[data-slot="model-name"]')
-    expect(modelSlot?.querySelector('img')).toBeNull()
-    expect(modelSlot?.querySelector('[aria-hidden="true"]')).toBeNull()
+    expect(modelSlot?.querySelector('img')).toHaveAttribute(
+      'src',
+      '/providers/openai.svg'
+    )
     const mark = within(meta).getByRole('img', { name: 'Codex' })
     expect(mark).toHaveAttribute('title', 'Codex')
     expect(mark.querySelector('img')).toHaveAttribute(

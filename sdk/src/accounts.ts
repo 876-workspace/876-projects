@@ -56,6 +56,29 @@ const maskedAccountNameSchema = z
   .max(200)
   .regex(/^[^\s@…]{1,2}…@[^\s@…]+$/)
 
+export const accountPlanPriceSchema = z.object({
+  amount: z.string(),
+  currency: z.string(),
+  period: z.string(),
+})
+export type AccountPlanPrice = z.infer<typeof accountPlanPriceSchema>
+
+export const accountPlanBucketSchema = z.object({
+  key: z.string(),
+  windowMinutes: z.number().int().positive().nullable(),
+  notes: z.string().nullable(),
+})
+export type AccountPlanBucket = z.infer<typeof accountPlanBucketSchema>
+
+export const accountPlanSummarySchema = z.object({
+  id: z.string(),
+  key: z.string(),
+  name: z.string(),
+  prices: z.array(accountPlanPriceSchema),
+  buckets: z.array(accountPlanBucketSchema),
+})
+export type AccountPlanSummary = z.infer<typeof accountPlanSummarySchema>
+
 export const accountSchema = z.object({
   id: z.string(),
   accountRef: z.string(),

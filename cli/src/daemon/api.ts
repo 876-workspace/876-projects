@@ -1,6 +1,8 @@
 import {
   createDaemonHttpApi,
   DAEMON_ENDPOINTS,
+  type CancelDaemonCommand,
+  type CancelExecutionResult,
   type DaemonCommand as SdkDaemonCommand,
   type DaemonCommandList,
   type DaemonHttpApi,
@@ -82,6 +84,7 @@ export type DaemonCommand =
     }
   | HeavyJobDaemonCommand
   | DelegateStartDaemonCommand
+  | CancelDaemonCommand
 
 export type BriefScope = {
   scopePaths: readonly string[]
@@ -176,6 +179,11 @@ export type DaemonApi = {
   activity?(executionId: string, text: string, running: boolean): Promise<void>
   /** Ends an execution no daemon owns, on the server. Null when it is absent or already ended. */
   endUnowned?(executionId: string, summary: string): Promise<boolean | null>
+  /** Cancels an execution on the server (including pending or running remote executions). Null when absent; false on refusal/error. */
+  cancelExecution?(
+    executionId: string,
+    reason?: string
+  ): Promise<CancelExecutionResult | null | false>
   session(executionId: string): Promise<AgentSession | null>
   /** Distinguishes an absent Execution (not_found) from transient/auth/network errors (unreadable). */
   sessionLookup?(executionId: string): Promise<SessionLookupResult>
@@ -525,6 +533,19 @@ export function createDaemonApi(
       )
       if (!result.error) return true
       return ['agent-sessions/not-found', 'agent-sessions/ended'].includes(result.error.code ?? '')
+        ? null
+        : false
+    },
+    async cancelExecution(executionId, reason) {
+      const result = await http.post<CancelExecutionResult>(
+        DAEMON_ENDPOINTS.cancelExecution(executionId),
+        reason !== undefined ? { reason } : {},
+        AbortSignal.timeout(WRITE_TIMEOUT_MS)
+      )
+      if (!result.error && result.data) return result.data
+      return ['projects/not-found', 'agent-sessions/not-found'].includes(
+        result.error?.code ?? ''
+      )
         ? null
         : false
     },

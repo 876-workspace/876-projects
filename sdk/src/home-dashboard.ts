@@ -48,6 +48,7 @@ export const homeRecentWorkSchema = z.object({
   /** The report shown for this work: the worker's own when it filed one. */
   reportId: z.string().nullable(),
   issueIdentifier: z.string(),
+  issueSummary: z.string().nullable(),
   projectKey: z.string(),
   title: z.string(),
   harness: homeRecentWorkCatalogEntitySchema.nullable(),
@@ -55,7 +56,6 @@ export const homeRecentWorkSchema = z.object({
   person: homeRecentWorkPersonSchema.nullable(),
   /** False when 876 wrote the only report because the worker filed none. */
   ownReport: z.boolean(),
-  summary: z.string(),
   changedPaths: z.array(z.string()),
   changedPathCount: count,
   finishedAt: z.number().int().nonnegative(),

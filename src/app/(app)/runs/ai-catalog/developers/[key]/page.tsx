@@ -152,6 +152,7 @@ async function DeveloperDetailData({
             ) : (
               <CatalogModelList
                 items={models}
+                developerLogoKey={developer.logoKey}
                 showDeveloper={false}
                 emptyLabel="No models recorded for this developer."
               />

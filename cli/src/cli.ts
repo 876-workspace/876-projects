@@ -64,6 +64,7 @@ import {
   type Machine,
 } from '@876/projects'
 import {
+  detectRemoteDaemonHolds,
   evaluateMachineAdmission,
   formatAdmissionHold,
   formatDryRunPreview,
@@ -1763,6 +1764,10 @@ async function commandDelegateInner(
         )
       }
     } else {
+      const daemonHolds = detectRemoteDaemonHolds(targetMachine.machine, {
+        machineLabel: targetMachine.label,
+      })
+      const primaryDaemonHold = daemonHolds[0]
       const predicted = targetMachine.machine
         ? evaluateMachineAdmission(targetMachine.machine, await readBoard(), {
             requiredMb: DEFAULT_MIN_MEMORY_MB,
@@ -1784,10 +1789,24 @@ async function commandDelegateInner(
         effort: target?.effort,
         state: 'queued',
         queuedReason:
-          predicted?.decision === 'queued' && predicted.reason
+          primaryDaemonHold?.line ??
+          (predicted?.decision === 'queued' && predicted.reason
             ? predicted.reason
-            : `waiting for ${targetMachine.label} daemon to accept command ${cmd.id}`,
-        ...(predicted?.decision === 'queued' ? { admission: predicted } : {}),
+            : `waiting for ${targetMachine.label} daemon to accept command ${cmd.id}`),
+        ...(primaryDaemonHold
+          ? {
+              admission: {
+                ...(targetMachine.id ? { machineId: targetMachine.id } : {}),
+                machineLabel: targetMachine.label,
+                decision: 'queued',
+                reasonCode: primaryDaemonHold.reasonCode,
+                reason: primaryDaemonHold.line,
+                ...(predicted?.numbers ? { numbers: predicted.numbers } : {}),
+              },
+            }
+          : predicted?.decision === 'queued'
+            ? { admission: predicted }
+            : {}),
         warnings: [],
       }
     }
@@ -2076,6 +2095,15 @@ async function commandDelegateInner(
         }
   }
 
+  const remoteDaemonHolds =
+    !targetMachine.local && effectiveState === 'queued'
+      ? detectRemoteDaemonHolds(targetMachine.machine, {
+          machineLabel: targetMachine.label,
+          queuedReason: startResult.queuedReason,
+          admissionReasonCode: admission.reasonCode,
+        })
+      : []
+
   if (wait) {
     if (!json) {
       if (targetMachine.autoPlacedReason)
@@ -2089,6 +2117,7 @@ async function commandDelegateInner(
       ])
         out.log(warning)
       if (effectiveState === 'queued') {
+        for (const hold of remoteDaemonHolds) out.log(hold.line)
         out.log(
           `Queued task ${created.taskId} on Brief ${briefKey} (${targetMachine.label}): ${formatAdmissionHold(admission)}.`
         )
@@ -2161,7 +2190,11 @@ async function commandDelegateInner(
   let exitCode = 0
   let baseSummary: string
   if (effectiveState !== 'running') {
-    baseSummary = `Queued task ${created.taskId}${machineSuffix} on Brief ${briefKey}: ${holdText}. It starts automatically. ${waitHint}`
+    const queuedLine = `Queued task ${created.taskId}${machineSuffix} on Brief ${briefKey}: ${holdText}. It starts automatically. ${waitHint}`
+    baseSummary =
+      remoteDaemonHolds.length > 0
+        ? `${remoteDaemonHolds.map((hold) => hold.line).join('\n')}\n${queuedLine}`
+        : queuedLine
   } else if (confirmation.status === 'running') {
     status = 'running'
     baseSummary = `Running ${route} on ${confirmation.machine ?? targetMachine.label}, execution ${created.executionId}. ${waitHint}`

@@ -761,6 +761,120 @@ describe('commandCancel for an execution no daemon owns', () => {
     expect(code).toBe(1)
     expect(lines.join('\n')).toContain('the server did not end it')
   })
+
+  it('cancels a pending or running remote execution through cancelExecution (PROJ-706)', async () => {
+    const cancelExecution = vi.fn(async () => ({
+      executionId: 'agex_rem_pending',
+      status: 'canceled',
+      alreadyEnded: false,
+      cancelledCommands: 1,
+      cancelCommand: null,
+      ownerMachineId: 'mach_foxy',
+      action: 'cancelled_pending' as const,
+    }))
+    const pendingCode = await commandCancel(
+      host(),
+      out,
+      ['agex_rem_pending', '--reason', 'no longer needed'],
+      { api: { ...api, cancelExecution } }
+    )
+    expect(pendingCode).toBe(0)
+    expect(cancelExecution).toHaveBeenCalledWith(
+      'agex_rem_pending',
+      'no longer needed'
+    )
+    expect(lines.join('\n')).toContain(
+      'cancelled agex_rem_pending on the server (cancelled 1 pending command)'
+    )
+
+    lines = []
+    const cancelRunning = vi.fn(async () => ({
+      executionId: 'agex_rem_run',
+      status: 'canceled',
+      alreadyEnded: false,
+      cancelledCommands: 0,
+      ownerMachineId: 'mach_foxy',
+      action: 'cancelled_and_signaled' as const,
+      cancelCommand: {
+        object: 'daemon-command' as const,
+        id: 'dcmd_cancel_9',
+        kind: 'cancel' as const,
+        machineId: 'mach_foxy',
+        machineLabel: 'foxy-boxy',
+        status: 'pending' as const,
+        executionId: 'agex_rem_run',
+        runId: 'imprun_1',
+        requestedByExecutionId: null,
+        payload: { executionId: 'agex_rem_run', reason: 'stop' },
+        result: null,
+        createdAt: 100,
+        acknowledgedAt: null,
+        startedAt: null,
+        finishedAt: null,
+        expiresAt: 400,
+      },
+    }))
+    const runningCode = await commandCancel(
+      host(),
+      out,
+      ['agex_rem_run', '--reason', 'stop'],
+      { api: { ...api, cancelExecution: cancelRunning } }
+    )
+    expect(runningCode).toBe(0)
+    expect(lines.join('\n')).toContain(
+      'cancelled agex_rem_run on the server and sent cancel command dcmd_cancel_9 to foxy-boxy'
+    )
+  })
+})
+
+describe('commandDaemon start ping retry (PROJ-706)', () => {
+  it('succeeds when ping fails twice and responds on the third try', async () => {
+    vi.stubEnv('PROJECTS_DAEMON_DIR', join(home, 'fresh-daemon-1'))
+    let attempts = 0
+    const sleeps: number[] = []
+    let clock = 0
+    const call = vi.fn(async (method: string) => {
+      if (method !== 'ping') throw new Error(`unexpected ${method}`)
+      attempts++
+      if (attempts < 3) throw new Error('ENOENT')
+      return { pid: 4242, version: 'test', commit: 'abc' }
+    })
+    const code = await commandDaemon(host(), out, ['start'], {
+      ensureDaemon: vi.fn(async () => ({ call }) as never),
+      clientFor: () => ({ call }) as never,
+      sleep: async (ms: number) => {
+        sleeps.push(ms)
+        clock += ms
+      },
+      now: () => clock,
+    })
+    expect(code).toBe(0)
+    expect(attempts).toBe(3)
+    expect(sleeps).toEqual([250, 250])
+    expect(lines).toEqual(['daemon running, pid 4242'])
+  })
+
+  it('reports failure only after retrying ping up to the 10 s timeout', async () => {
+    vi.stubEnv('PROJECTS_DAEMON_DIR', join(home, 'fresh-daemon-2'))
+    let clock = 0
+    const sleeps: number[] = []
+    const call = vi.fn(async () => {
+      throw new Error('ENOENT')
+    })
+    const code = await commandDaemon(host(), out, ['start'], {
+      ensureDaemon: vi.fn(async () => null),
+      clientFor: () => ({ call }) as never,
+      sleep: async (ms: number) => {
+        sleeps.push(ms)
+        clock += ms
+      },
+      now: () => clock,
+    })
+    expect(code).toBe(1)
+    expect(clock).toBe(10_000)
+    expect(sleeps.length).toBe(40)
+    expect(lines).toEqual(['The daemon is not running and could not be started.'])
+  })
 })
 
 describe('PROJ-244: eight76 wait return conditions', () => {

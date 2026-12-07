@@ -1,5 +1,6 @@
 import type { FleetStatus } from '@876/projects/contracts'
-import { fleetAccountName } from '@876/projects/contracts'
+import { AiBrandIcon } from '@/ai/branding/react/ai-brand-icon'
+import { AccountMachineChips, AccountPlanRow } from './account-card'
 import { FleetBadge, type FleetTone } from './fleet-badge'
 import {
   accountIsStale,
@@ -8,7 +9,12 @@ import {
   type BucketState,
 } from './fleet-model'
 import { Card, CardContent } from '@/design-system/data/card'
-import { formatAge, freshnessOf } from './fleet-view-model'
+import {
+  formatAge,
+  freshnessOf,
+  planBucketNote,
+  providerIdentity,
+} from './fleet-view-model'
 
 const STATE_LABEL: Record<BucketState, string> = {
   available: 'Available',
@@ -53,11 +59,15 @@ export function AccountsStrip({
         data-testid="accounts"
       >
         {fleet.accounts.map((account) => {
+          const provider = providerIdentity(account.providerKey)
+          const name = account.displayName || account.label
+          const secondaryLabel = name === account.label ? null : account.label
           const stale = accountIsStale(account, now)
           const { observedAt } = freshnessOf(account, now)
-          const buckets = account.windows.map((reading) =>
-            bucketView(reading, now)
-          )
+          const buckets = account.windows.map((reading) => ({
+            view: bucketView(reading, now),
+            bucketNote: planBucketNote(account.plan, reading),
+          }))
           return (
             <li key={account.accountRef} className="min-w-0">
               <Card className="h-full">
@@ -67,12 +77,22 @@ export function AccountsStrip({
                     className="min-w-0 space-y-2"
                   >
                     <header className="flex min-w-0 flex-wrap items-center gap-2">
-                      <h3 className="text-fg text-heading min-w-0 truncate">
-                        {fleetAccountName(account)}
-                      </h3>
-                      <span className="text-fg-muted text-caption">
-                        {account.label}
+                      <span className="flex shrink-0" title={provider.name}>
+                        <AiBrandIcon
+                          iconKey={provider.iconKey}
+                          name={provider.name}
+                          size={20}
+                        />
+                        <span className="sr-only">{provider.name}</span>
                       </span>
+                      <h3 className="text-fg text-heading min-w-0 truncate">
+                        {name}
+                      </h3>
+                      {secondaryLabel ? (
+                        <span className="text-fg-muted text-caption">
+                          {secondaryLabel}
+                        </span>
+                      ) : null}
                       {observedAt !== null ? (
                         <span
                           className="text-fg-muted text-caption"
@@ -93,13 +113,18 @@ export function AccountsStrip({
                         </FleetBadge>
                       ) : null}
                     </header>
+                    <AccountPlanRow account={account} />
+                    <AccountMachineChips
+                      account={account}
+                      machines={fleet.machines}
+                    />
                     {buckets.length === 0 ? (
                       <p className="text-fg-muted text-caption">
                         No quota readings.
                       </p>
                     ) : (
                       <ul className="divide-divider divide-y">
-                        {buckets.map((bucket) => (
+                        {buckets.map(({ view: bucket, bucketNote }) => (
                           <li
                             key={bucket.key}
                             data-testid="bucket"
@@ -120,6 +145,15 @@ export function AccountsStrip({
                               {` · read ${formatAge(now - bucket.observedAt)} ago`}
                               {` · ${bucket.status}`}
                             </p>
+                            {bucketNote ? (
+                              <p
+                                data-testid="window-bucket-note"
+                                title={bucketNote.full}
+                                className="text-fg-muted text-caption w-full truncate"
+                              >
+                                {bucketNote.summary}
+                              </p>
+                            ) : null}
                           </li>
                         ))}
                       </ul>

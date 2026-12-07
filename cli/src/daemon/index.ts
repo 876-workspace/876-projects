@@ -45,6 +45,7 @@ import {
 } from './taps/observer-retry.js'
 import { ObserverTokens } from './taps/observer-tokens.js'
 import { readAccountsConfig, syncAccountsToApi } from './accounts.js'
+import type { DetectedPlan } from './plan-label.js'
 import { importProfiles, legacyProfilesPath } from './import-profiles.js'
 import { machineConfig, machineId } from './machine.js'
 import { MachineMonitor } from './machine-monitor.js'
@@ -246,6 +247,28 @@ export async function runDaemon(
       organizationId: connection?.organizationId,
     })
   }
+  const syncEnrolledAccounts = async (
+    machineId: string,
+    salt: string | null,
+    detectedPlans?: Record<string, DetectedPlan>
+  ) => {
+    const client = api()
+    if (!client?.upsertAccount || !client?.upsertAccountInstance) return
+    const fleet = (await machineConfig(options.homeDir)).fleet
+    await syncAccountsToApi({
+      homeDir: options.homeDir,
+      machineId,
+      salt,
+      readSignInFiles: fleet?.readSignInFiles,
+      showAccountNames: fleet?.showAccountNames,
+      detectedPlans,
+      host: quotaHost,
+      log: (message) => void log(message),
+      now: Math.floor(Date.now() / 1000),
+      upsertAccount: (input) => client.upsertAccount!(input),
+      upsertInstance: (input) => client.upsertAccountInstance!(input),
+    })
+  }
   const quotaStop = new AbortController()
   const quotaReaders: UsageReaderState = new Map()
   let quotaRefresh: Promise<unknown> | undefined
@@ -254,13 +277,29 @@ export async function runDaemon(
     quotaRefresh ??= (async () => {
       const usage = await quotaDeps()
       await usage.ledger.read()
-      const { nextReadAt } = await collectUsageSnapshot(usage, {
-        signal: quotaStop.signal,
-        readerState: quotaReaders,
-        runtimeDir: paths.dir,
-        record: true,
-      })
+      const { nextReadAt, detectedPlans, detectedPlansChanged } =
+        await collectUsageSnapshot(usage, {
+          signal: quotaStop.signal,
+          readerState: quotaReaders,
+          runtimeDir: paths.dir,
+          record: true,
+        })
       quotaNextReadAt = nextReadAt
+      if (
+        !quotaStop.signal.aborted &&
+        detectedPlansChanged &&
+        machine.accountRefSalt
+      ) {
+        await syncEnrolledAccounts(
+          id,
+          machine.accountRefSalt,
+          detectedPlans
+        ).catch((err) => {
+          void log(
+            `Account plan sync after quota refresh failed: ${err instanceof Error ? err.message : String(err)}`
+          )
+        })
+      }
       if (!quotaStop.signal.aborted) {
         await running?.checkRunningWorkersQuota()
       }
@@ -447,19 +486,10 @@ export async function runDaemon(
         if (queued) void outbox.flush()
       },
       onEnrolled: async (enrolled) => {
-        const client = api()
-        if (!client?.upsertAccount || !client?.upsertAccountInstance) return
-        const fleet = (await machineConfig(options.homeDir)).fleet
-        await syncAccountsToApi({
-          homeDir: options.homeDir,
-          machineId: enrolled.machineId,
-          salt: enrolled.accountRefSalt,
-          readSignInFiles: fleet?.readSignInFiles,
-          showAccountNames: fleet?.showAccountNames,
-          now: Math.floor(Date.now() / 1000),
-          upsertAccount: (input) => client.upsertAccount!(input),
-          upsertInstance: (input) => client.upsertAccountInstance!(input),
-        }).catch((err) => {
+        await syncEnrolledAccounts(
+          enrolled.machineId,
+          enrolled.accountRefSalt
+        ).catch((err) => {
           void log(
             `Account sync after enrollment failed: ${err instanceof Error ? err.message : String(err)}`
           )
@@ -742,6 +772,15 @@ export async function runDaemon(
         capabilities: command.payload.capabilities,
       })
     },
+    cancelExecution: async (command) =>
+      (await running.cancel(
+        command.payload.executionId,
+        command.payload.reason
+      )) ||
+      (await cancelT3Delegation(command.payload.executionId, {
+        homeDir: options.homeDir,
+        log: (message) => void log(message),
+      })),
   })
   const stopped = new Promise<void>((resolve) => (finish = resolve))
   let stopping: Promise<void> | null = null
@@ -1062,6 +1101,13 @@ export async function runDaemon(
       log(error instanceof Error ? error.message : 'Machine enrollment failed.')
     )
   await running.start()
+  void commandChannel
+    .dropEndedCommands()
+    .catch((error) =>
+      log(
+        `command channel startup drop failed: ${error instanceof Error ? error.message : String(error)}`
+      )
+    )
   const scheduleQuota = () => {
     if (quotaStop.signal.aborted) return
     refreshQuota()

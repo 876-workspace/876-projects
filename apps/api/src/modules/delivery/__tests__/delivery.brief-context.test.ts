@@ -22,6 +22,8 @@ const mocks = vi.hoisted(() => ({
   known: vi.fn(),
   attempts: vi.fn(async (): Promise<unknown[]> => []),
   modelGuidance: vi.fn(),
+  readModelGuidanceBody: vi.fn(),
+  recordBriefGuidanceExposure: vi.fn(),
   retrieveBrief: vi.fn(),
   listBriefsByRun: vi.fn(),
   listDecisionsByRun: vi.fn(),
@@ -177,13 +179,10 @@ vi.mock('../delivery.serializers.js', () => ({
   serializeVerification: (row: unknown) => row,
   serializeExecution: (row: unknown) => row,
 }))
-const guidanceRepository = vi.hoisted(() => ({
-  retrieveRevision: vi.fn(),
-  recordExposure: vi.fn(),
-}))
-vi.mock('../../guidance/guidance.repository.js', () => guidanceRepository)
 vi.mock('../../guidance/guidance.service.js', () => ({
   modelGuidanceForExecution: mocks.modelGuidance,
+  readModelGuidanceBody: mocks.readModelGuidanceBody,
+  recordBriefGuidanceExposure: mocks.recordBriefGuidanceExposure,
 }))
 vi.mock('../../releases/release-intelligence.repository.js', () => ({
   findAdoptionUpgradeNotes: (...args: unknown[]) =>
@@ -396,8 +395,8 @@ describe('brief context model guidance', () => {
     mocks.comments.mockResolvedValue({ data: { items: [] }, error: null })
     mocks.predecessor.mockResolvedValue(null)
     mocks.modelGuidance.mockReset()
-    guidanceRepository.retrieveRevision.mockReset()
-    guidanceRepository.recordExposure.mockReset()
+    mocks.readModelGuidanceBody.mockReset()
+    mocks.recordBriefGuidanceExposure.mockReset()
   })
   it('appends the model guidance block when an execution is named and records exposure', async () => {
     mocks.modelGuidance.mockResolvedValue({
@@ -426,19 +425,16 @@ describe('brief context model guidance', () => {
     expect(result.data?.markdown).toContain(
       'projects_read resource guidance {"slug":"models/gemini","revision":2,"projectId":"project"}'
     )
-    expect(guidanceRepository.recordExposure).toHaveBeenCalledWith(
+    expect(mocks.recordBriefGuidanceExposure).toHaveBeenCalledWith(
       'exe_1',
       ['rev_google', 'rev_gemini'],
-      'brief_context',
       undefined
     )
   })
   it('inlines mandatory guide body under ## Required instructions and leaves recommended compact', async () => {
-    guidanceRepository.retrieveRevision.mockResolvedValue({
-      id: 'rev_req',
-      bodyMarkdown: '# Mandatory Gemini Instructions\nFollow strictly.',
-      checksum: 'chk_1',
-    })
+    mocks.readModelGuidanceBody.mockResolvedValue(
+      '# Mandatory Gemini Instructions\nFollow strictly.'
+    )
     mocks.modelGuidance.mockResolvedValue({
       model: 'gemini-3.8-flash-high',
       guidance: [
@@ -450,6 +446,10 @@ describe('brief context model guidance', () => {
     const result = await getBriefContext('org', 'brief', {
       executionId: 'exe_1',
     })
+    expect(mocks.readModelGuidanceBody).toHaveBeenCalledWith(
+      'g_models_gemini-required',
+      'rev_req'
+    )
     expect(result.data?.markdown).toContain(
       '## Required instructions for your model (gemini-3.8-flash-high)'
     )
@@ -463,20 +463,15 @@ describe('brief context model guidance', () => {
     expect(result.data?.markdown).toContain(
       'Read the full text with projects_read resource guidance {"slug":"models/gemini-tips","revision":2,"projectId":"project"} if you need it.'
     )
-    expect(guidanceRepository.recordExposure).toHaveBeenCalledWith(
+    expect(mocks.recordBriefGuidanceExposure).toHaveBeenCalledWith(
       'exe_1',
       ['rev_req', 'rev_tips'],
-      'brief_context',
       undefined
     )
   })
   it('handles overflow: oversized mandatory guide yields retrieval line + MODEL_GUIDANCE_OVERFLOW without truncated body', async () => {
     const hugeBody = '# Critical rules\n' + 'x'.repeat(7000)
-    guidanceRepository.retrieveRevision.mockResolvedValue({
-      id: 'rev_huge',
-      bodyMarkdown: hugeBody,
-      checksum: 'chk_huge',
-    })
+    mocks.readModelGuidanceBody.mockResolvedValue(hugeBody)
     mocks.modelGuidance.mockResolvedValue({
       model: 'gemini-3.8-flash-high',
       guidance: [card('models/huge-mandatory', 'rev_huge', 1, 'mandatory')],
@@ -491,7 +486,7 @@ describe('brief context model guidance', () => {
     )
     expect(result.data?.markdown).not.toContain('x'.repeat(100))
     // No exposure recorded for guides that overflowed and were not emitted
-    expect(guidanceRepository.recordExposure).not.toHaveBeenCalled()
+    expect(mocks.recordBriefGuidanceExposure).not.toHaveBeenCalled()
   })
   it('emits notice on failed status and still succeeds without leaking guides', async () => {
     mocks.modelGuidance.mockResolvedValue({
@@ -507,7 +502,7 @@ describe('brief context model guidance', () => {
       'Model guidance unavailable (failed); call projects_context with your model if guidance is required.'
     )
     expect(result.data).not.toHaveProperty('modelGuidance')
-    expect(guidanceRepository.recordExposure).not.toHaveBeenCalled()
+    expect(mocks.recordBriefGuidanceExposure).not.toHaveBeenCalled()
   })
   it('emits notice on unresolved model without inventing attribution', async () => {
     mocks.modelGuidance.mockResolvedValue({
@@ -523,7 +518,7 @@ describe('brief context model guidance', () => {
       'Model guidance unavailable (unresolved); call projects_context with your model if guidance is required.'
     )
     expect(result.data).not.toHaveProperty('modelGuidance')
-    expect(guidanceRepository.recordExposure).not.toHaveBeenCalled()
+    expect(mocks.recordBriefGuidanceExposure).not.toHaveBeenCalled()
   })
   it('stays silent in Community when modelGuidance=false (status disabled) (#24)', async () => {
     mocks.modelGuidance.mockResolvedValue({
@@ -537,7 +532,7 @@ describe('brief context model guidance', () => {
     expect(result.error).toBeNull()
     expect(result.data?.markdown).not.toContain('Model guidance unavailable')
     expect(result.data).not.toHaveProperty('modelGuidance')
-    expect(guidanceRepository.recordExposure).not.toHaveBeenCalled()
+    expect(mocks.recordBriefGuidanceExposure).not.toHaveBeenCalled()
   })
   it('changes nothing without an execution or without guides', async () => {
     const plain = await getBriefContext('org', 'brief')

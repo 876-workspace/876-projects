@@ -126,18 +126,34 @@ describe('Fleet overview', () => {
 })
 
 describe('Usage page', () => {
-  it('shows each account once under its provider with its windows, history and footer', () => {
+  it('shows each account once under its provider with plan, price, machine chips, bucket notes, history and footer', () => {
     const { container } = render(
       <UsagePage
         generatedAt={NOW}
         initialFleet={fleet({
-          machines: [machine()],
+          machines: [
+            machine({ id: 'machine_1', label: 'worker-1' }),
+            machine({ id: 'machine_2', label: 'foxy-boxy' }),
+          ],
           accounts: [
             account({
               accountRef: 'a',
               label: 'account-2',
-              planLabel: 'Pro',
-              machines: ['machine_1'],
+              plan: {
+                id: 'plan_claude_ultra',
+                key: 'claude-ultra',
+                name: 'Claude Ultra',
+                prices: [{ amount: '200', currency: 'USD', period: 'month' }],
+                buckets: [
+                  {
+                    key: 'weekly',
+                    windowMinutes: 10080,
+                    notes:
+                      '10x Pro usage every week*; No 5-hour limit for verified accounts (unverified accounts have a temporary 5-hour limit removed automatically once verified).',
+                  },
+                ],
+              },
+              machines: ['machine_1', 'machine_2'],
               collector: { machineId: 'machine_1', expiresAt: NOW + 300 },
               windows: [
                 reading({
@@ -148,6 +164,7 @@ describe('Usage page', () => {
                 reading({
                   accountRef: 'a',
                   windowKind: 'weekly',
+                  windowMinutes: 10080,
                   usedPercent: null,
                 }),
               ],
@@ -164,7 +181,13 @@ describe('Usage page', () => {
                 },
               ],
             }),
-            account({ accountRef: 'b', label: 'agy-3', providerKey: 'google' }),
+            account({
+              accountRef: 'b',
+              label: 'agy-3',
+              providerKey: 'google',
+              planLabel: 'Free tier',
+              machines: [],
+            }),
           ],
         })}
       />
@@ -177,10 +200,23 @@ describe('Usage page', () => {
     ).toBeInTheDocument()
     const [first, second] = screen.getAllByRole('article')
     expect(first).toHaveTextContent('account-2')
-    expect(within(first!).getByText('Pro')).toBeInTheDocument()
+    const planLink = within(first!).getByRole('link', { name: 'Claude Ultra' })
+    expect(planLink).toHaveAttribute(
+      'href',
+      '/runs/ai-catalog/plans#claude-ultra'
+    )
+    expect(planLink.className).not.toContain('truncate')
+    expect(within(first!).getByTestId('account-plan-price')).toHaveTextContent(
+      '$200/mo'
+    )
+    const chips = within(first!).getAllByTestId('account-machine-chip')
+    expect(chips.map((chip) => chip.textContent)).toEqual([
+      'worker-1',
+      'foxy-boxy',
+    ])
     expect(within(first!).queryByTestId('status-chip')).toBeNull()
     expect(within(first!).getByTestId('account-footer')).toHaveTextContent(
-      'worker-1 · read by worker-1 1m ago'
+      'read by worker-1 1m ago'
     )
     const windows = within(first!).getAllByTestId('usage-window')
     expect(windows[0]).toHaveTextContent('75% left')
@@ -188,10 +224,22 @@ describe('Usage page', () => {
     expect(
       within(windows[0]!).getByRole('img', { name: '5-hour change history' })
     ).toBeInTheDocument()
-    // No percent reported: nothing is invented, and no line is drawn.
+    expect(within(windows[0]!).queryByTestId('window-bucket-note')).toBeNull()
+    // No percent reported: nothing is invented, and no line is drawn; weekly bucket note still explains the bar.
     expect(windows[1]).toHaveTextContent('Weekly · no reading yet')
+    expect(
+      within(windows[1]!).getByTestId('window-bucket-note')
+    ).toHaveTextContent(
+      '10x Pro usage every week*; No 5-hour limit for verified accounts'
+    )
     expect(within(windows[1]!).queryByRole('img')).toBeNull()
     expect(second).toHaveTextContent('agy-3')
+    expect(within(second!).getByTestId('account-plan')).toHaveTextContent(
+      'Free tier'
+    )
+    expect(within(second!).getByTestId('account-machines')).toHaveTextContent(
+      'Not signed in on any machine'
+    )
     expect(second).toHaveTextContent('No reading yet')
     expect(within(second!).getByTestId('account-footer')).toHaveTextContent(
       'no machine is reading it'
@@ -210,6 +258,67 @@ describe('Usage page', () => {
     })
     expect(screen.getAllByRole('region', { name: /Provider/ })).toHaveLength(1)
     expect(screen.getByLabelText('Remove provider filter')).toBeInTheDocument()
+  })
+
+  it('shows Plan unknown when an account has neither a catalogue plan nor a plan label, and renders the weekly bucket note under a populated weekly bar', () => {
+    render(
+      <UsagePage
+        generatedAt={NOW}
+        initialFleet={fleet({
+          machines: [machine()],
+          accounts: [
+            account({
+              accountRef: 'a',
+              label: 'claude-1',
+              plan: {
+                id: 'plan_claude_pro',
+                key: 'claude-pro',
+                name: 'Claude Pro',
+                prices: [{ amount: '20', currency: 'USD', period: 'month' }],
+                buckets: [
+                  {
+                    key: 'weekly',
+                    windowMinutes: 10080,
+                    notes:
+                      'Weekly usage limit resets at a fixed time each week.',
+                  },
+                ],
+              },
+              windows: [
+                reading({
+                  accountRef: 'a',
+                  windowKind: 'weekly',
+                  windowMinutes: 10080,
+                  usedPercent: 40,
+                  resetsAt: NOW + 86_400,
+                }),
+              ],
+            }),
+            account({
+              accountRef: 'b',
+              label: 'mystery-acct',
+              plan: null,
+              planLabel: null,
+            }),
+          ],
+        })}
+      />
+    )
+    const [first, second] = screen.getAllByRole('article')
+    expect(
+      within(first!).getByRole('link', { name: 'Claude Pro' })
+    ).toHaveAttribute('href', '/runs/ai-catalog/plans#claude-pro')
+    expect(within(first!).getByTestId('account-plan-price')).toHaveTextContent(
+      '$20/mo'
+    )
+    const weeklyRow = within(first!).getByTestId('usage-window')
+    expect(weeklyRow).toHaveTextContent('60% left')
+    expect(
+      within(weeklyRow).getByTestId('window-bucket-note')
+    ).toHaveTextContent('Weekly usage limit resets at a fixed time each week.')
+    expect(within(second!).getByTestId('account-plan')).toHaveTextContent(
+      'Plan unknown'
+    )
   })
 
   it('chooses one status chip: out of quota before stale, none when fresh', () => {

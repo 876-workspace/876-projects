@@ -1,13 +1,18 @@
 import {
   formatResetDuration,
+  type AccountPlanBucket,
+  type AccountPlanSummary,
   type ExecutionBoard,
   type ExecutionBoardRequest as ExecutionRequest,
   type ExecutionRequestReason,
   type ExecutionRequestState,
   type FleetAccount,
+  type InstalledTool,
   type Machine,
   type UsageLimitReading,
 } from '@876/projects/contracts'
+import { AI_PROVIDERS } from '@876/projects/shared/ai-branding/identity'
+import { formatDecimalPrice } from '@/ai/catalog/format'
 import {
   capacityView,
   diskView,
@@ -239,6 +244,172 @@ export type WindowUsage = {
   observedAt: number
   status: string
   history: number[]
+  /** One-line summary and full text of the matching catalogue plan bucket note, if any. */
+  bucketNote: PlanBucketNote | null
+}
+
+export type PlanBucketNote = {
+  summary: string
+  full: string
+}
+
+export function providerIdentity(key: string): {
+  key: string
+  name: string
+  iconKey: string
+} {
+  const known = AI_PROVIDERS.find((entry) => entry.key === key)
+  if (known) return known
+  return {
+    key,
+    name: key,
+    iconKey: `providers/${key}`,
+  }
+}
+
+export function planCatalogHref(planKey: string): string {
+  return `/runs/ai-catalog/plans#${encodeURIComponent(planKey)}`
+}
+
+/** Compact recurring price for a plan, preferring the monthly rate (e.g. `$20/mo`). */
+export function formatPlanMonthlyPrice(
+  plan: Pick<AccountPlanSummary, 'prices'>
+): string | null {
+  if (plan.prices.length === 0) return null
+  const monthly = plan.prices.find((price) => {
+    const period = price.period.trim().toLowerCase()
+    return period === 'month' || period === 'monthly'
+  })
+  const chosen = monthly ?? plan.prices[0]!
+  const formatted = formatDecimalPrice(chosen.amount, chosen.currency)
+  if (formatted === '—') return null
+  const period = chosen.period.trim().toLowerCase()
+  const suffix =
+    period === 'month' || period === 'monthly'
+      ? 'mo'
+      : period === 'year' || period === 'annual' || period === 'yearly'
+        ? 'yr'
+        : period
+  return suffix ? `${formatted}/${suffix}` : formatted
+}
+
+/** Shortens a plan bucket note to one concise line while preserving readable clauses. */
+export function shortenBucketNote(note: string, maxLength = 96): string {
+  const clean = note.replace(/\s+/g, ' ').trim()
+  if (clean.length <= maxLength) return clean
+
+  // Drop a trailing parenthetical caveat when the main clause before it fits cleanly.
+  const openParen = clean.indexOf(' (')
+  if (openParen >= 20 && openParen <= maxLength) {
+    const beforeParen = clean.slice(0, openParen).replace(/[\s,;:-]+$/, '')
+    if (beforeParen.length >= 20) return beforeParen
+  }
+
+  // Prefer the first sentence or semicolon clause if it fits cleanly.
+  for (const sep of ['. ', '; ']) {
+    const idx = clean.indexOf(sep)
+    if (idx >= 20 && idx <= maxLength) {
+      const candidate = clean.slice(0, idx)
+      const openCount = (candidate.match(/\(/g) ?? []).length
+      const closeCount = (candidate.match(/\)/g) ?? []).length
+      if (openCount === closeCount) return candidate
+    }
+  }
+
+  const slice = clean.slice(0, maxLength - 1)
+  const lastSpace = slice.lastIndexOf(' ')
+  const cut = lastSpace >= 20 ? slice.slice(0, lastSpace) : slice
+  return `${cut.replace(/[\s,;:(-]+$/, '')}…`
+}
+
+const EXPECTED_WINDOW_MINUTES: Record<string, number> = {
+  five_hour: 300,
+  daily: 1440,
+  weekly: 10080,
+  monthly: 43200,
+}
+
+function isModelSpecificBucket(bucket: AccountPlanBucket): boolean {
+  return (
+    bucket.key.includes('fable') ||
+    bucket.key.includes('credits') ||
+    bucket.key.includes('colab')
+  )
+}
+
+/** Finds the catalogue plan bucket note that explains a quota window, if any. */
+export function planBucketNote(
+  plan: AccountPlanSummary | null | undefined,
+  reading: Pick<
+    UsageLimitReading,
+    'bucket' | 'windowKind' | 'windowMinutes' | 'scopeModel'
+  >
+): PlanBucketNote | null {
+  if (!plan || plan.buckets.length === 0) return null
+  const withNotes = plan.buckets.filter(
+    (entry): entry is AccountPlanBucket & { notes: string } =>
+      Boolean(entry.notes && entry.notes.trim().length > 0)
+  )
+  if (withNotes.length === 0) return null
+
+  const kind = reading.windowKind.trim().toLowerCase()
+  const bucketKey = reading.bucket.trim().toLowerCase()
+  const scopeModel = reading.scopeModel?.trim().toLowerCase() ?? null
+
+  let match: (AccountPlanBucket & { notes: string }) | undefined
+
+  if (scopeModel) {
+    match = withNotes.find((entry) => {
+      const key = entry.key.toLowerCase()
+      return (
+        key.includes(kind) &&
+        scopeModel
+          .split(/[-_\s/]+/)
+          .some((token) => token.length >= 4 && key.includes(token))
+      )
+    })
+  }
+
+  match ??= withNotes.find((entry) => entry.key.toLowerCase() === kind)
+  match ??= withNotes.find((entry) => entry.key.toLowerCase() === bucketKey)
+  match ??= withNotes.find((entry) => {
+    const key = entry.key.toLowerCase()
+    return (
+      !isModelSpecificBucket(entry) &&
+      (key.endsWith(`_${kind}`) || key.startsWith(`${kind}_`))
+    )
+  })
+
+  const targetMinutes =
+    reading.windowMinutes ?? EXPECTED_WINDOW_MINUTES[kind] ?? null
+  if (!match && targetMinutes !== null) {
+    match = withNotes.find(
+      (entry) =>
+        !isModelSpecificBucket(entry) && entry.windowMinutes === targetMinutes
+    )
+  }
+
+  if (!match) return null
+  const full = match.notes.replace(/\s+/g, ' ').trim()
+  return {
+    summary: shortenBucketNote(full),
+    full,
+  }
+}
+
+const TOOL_DISPLAY_NAMES: Record<string, string> = {
+  't3-code': 'T3 Code',
+  aider: 'Aider',
+}
+
+/** Tooltip and accessible label for an installed tool icon, including its version when known. */
+export function installedToolTooltip(
+  tool: Pick<InstalledTool, 'harnessKey' | 'version'>,
+  resolvedHarnessName: string
+): string {
+  const displayName = TOOL_DISPLAY_NAMES[tool.harnessKey] ?? resolvedHarnessName
+  const version = tool.version?.trim()
+  return version ? `${displayName} ${version}` : displayName
 }
 
 function windowName(reading: UsageLimitReading): string {
@@ -286,6 +457,7 @@ export function windowUsages(
         history: (series?.points ?? [])
           .map(([, percent]) => percent)
           .filter((percent): percent is number => percent !== null),
+        bucketNote: planBucketNote(account.plan, reading),
       }
     })
 }

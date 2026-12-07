@@ -607,8 +607,17 @@ export async function ModelDetailData({
   ]
 
   const modelLogoKey =
-    resolveModelLogoKey({ model: model.key, iconKey: model.iconKey }) ??
-    resolveModelLogoKey({ model: model.name })
+    resolveModelLogoKey({
+      model: model.key,
+      iconKey: model.iconKey?.trim().startsWith('models/')
+        ? model.iconKey
+        : null,
+    }) ??
+    resolveModelLogoKey({
+      model: model.name,
+      developerLogoKey: model.developerLogoKey,
+      iconKey: model.iconKey,
+    })
 
   return (
     <div className="flex flex-col gap-6">

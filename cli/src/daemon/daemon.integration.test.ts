@@ -1,6 +1,6 @@
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { hostname, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
@@ -340,31 +340,59 @@ describe('daemon', () => {
     const config = join(home, '.876', 'machine.json')
     await writeFile(config, JSON.stringify({ maxWorkers: 1 }))
     const { client } = await start({ maxWorkers: 2 })
-    await client.call('launch', {
-      executionId: 'agex_cap1',
-      command: ['sleep', '30'],
-      env: {},
-      cwd: repo,
-    })
-    const second = await client.call('launch', {
-      executionId: 'agex_cap2',
-      command: [process.execPath, '-e', ''],
-      env: {},
-      cwd: repo,
-    })
-    expect(second.state).toBe('queued')
-    expect((await client.call('status', {})).headroom?.maxWorkers).toBe(1)
-    if (operation === 'remove') await rm(config)
-    else await writeFile(config, JSON.stringify({ maxWorkers: 2 }))
-    await until(() =>
-      api.delivered.some(
-        (op) =>
-          op.executionId === 'agex_cap2' &&
-          (op.body as { runtimeStatus?: string }).runtimeStatus === 'starting'
+    try {
+      await client.call('launch', {
+        executionId: 'agex_cap1',
+        command: ['sleep', '30'],
+        env: {},
+        cwd: repo,
+      })
+      const second = await client.call('launch', {
+        executionId: 'agex_cap2',
+        command: ['sleep', '30'],
+        env: {},
+        cwd: repo,
+      })
+      expect(second).toMatchObject({
+        state: 'running',
+        admission: {
+          decision: 'admitted',
+          numbers: { maxWorkers: 1 },
+          warnings: expect.arrayContaining([
+            expect.objectContaining({
+              code: 'MACHINE_AT_CAPACITY',
+              message: `1 workers running, ${hostname()} allows 1; launching anyway.`,
+            }),
+          ]),
+        },
+      })
+      expect((await client.call('status', {})).headroom?.maxWorkers).toBe(1)
+      await client.call('cancel', { executionId: 'agex_cap2' })
+      await until(
+        async () => (await client.call('status', {})).headroom?.workers === 1
       )
-    )
-    expect((await client.call('status', {})).headroom?.maxWorkers).toBe(2)
-    await client.call('cancel', { executionId: 'agex_cap1' })
+      if (operation === 'remove') await rm(config)
+      else await writeFile(config, JSON.stringify({ maxWorkers: 2 }))
+      expect((await client.call('status', {})).headroom?.maxWorkers).toBe(2)
+      const third = await client.call('launch', {
+        executionId: 'agex_cap3',
+        command: ['sleep', '30'],
+        env: {},
+        cwd: repo,
+      })
+      expect(third).toMatchObject({
+        state: 'running',
+        admission: {
+          decision: 'admitted',
+          numbers: { maxWorkers: 2 },
+        },
+      })
+      expect(third.admission?.warnings ?? []).toEqual([])
+    } finally {
+      await client.call('cancel', { executionId: 'agex_cap1' }).catch(() => {})
+      await client.call('cancel', { executionId: 'agex_cap2' }).catch(() => {})
+      await client.call('cancel', { executionId: 'agex_cap3' }).catch(() => {})
+    }
   })
 
   it('applies a lower worker limit before spawning a launch already in admission', async () => {
@@ -394,23 +422,28 @@ describe('daemon', () => {
       expect(
         await client.call('launch', {
           executionId: 'agex_waiting',
-          command: [process.execPath, '-e', ''],
+          command: ['sleep', '30'],
           env: {},
           cwd: repo,
         })
       ).toMatchObject({
-        state: 'queued',
-        queuedReason: '1 workers running, this machine allows 1',
+        state: 'running',
+        admission: {
+          decision: 'admitted',
+          numbers: { maxWorkers: 1 },
+          warnings: expect.arrayContaining([
+            expect.objectContaining({
+              code: 'MACHINE_AT_CAPACITY',
+              message: `1 workers running, ${hostname()} allows 1; launching anyway.`,
+            }),
+          ]),
+        },
       })
-      expect(updates('starting').map((op) => op.executionId)).not.toContain(
-        'agex_waiting'
-      )
+      expect((await client.call('status', {})).headroom?.maxWorkers).toBe(1)
     } finally {
-      await client.call('cancel', { executionId: 'agex_running' })
+      await client.call('cancel', { executionId: 'agex_waiting' }).catch(() => {})
+      await client.call('cancel', { executionId: 'agex_running' }).catch(() => {})
     }
-    await until(() =>
-      updates('starting').some((op) => op.executionId === 'agex_waiting')
-    )
   })
 
   it('keeps a queued launch across a daemon restart and starts it', async () => {

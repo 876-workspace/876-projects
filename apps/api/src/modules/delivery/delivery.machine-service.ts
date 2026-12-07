@@ -36,6 +36,7 @@ import {
   resolveEnabledTenant,
   type ServiceResult,
 } from './delivery.service.js'
+import { loadAccountPlansByIds } from './delivery.account-plan.js'
 import * as accountsRepository from './delivery.accounts-repository.js'
 import * as locksRepository from './delivery.locks-repository.js'
 import { serializeOperationLock } from './delivery.locks-service.js'
@@ -423,7 +424,15 @@ export async function fleetStatus(
   )
   const visibleMachineIds = new Set(visibleRows.map((row) => row.id))
   const canonicalIdOf = (id: string) => aliasToCanonical.get(id) ?? id
-  const accounts = allAccounts.filter((account) => canSee(viewer, account))
+  const accounts = allAccounts
+    .filter((account) => canSee(viewer, account))
+    .map((account) => ({
+      ...account,
+      instances: account.instances.map((instance) => ({
+        ...instance,
+        machineId: canonicalIdOf(instance.machineId),
+      })),
+    }))
   const hiddenRefs = hiddenAccountRefs(viewer, allAccounts)
   const limits =
     hiddenRefs.size > 0
@@ -495,11 +504,17 @@ export async function fleetStatus(
   )
   const clearedWindows = limits.filter((row) => row.cleared)
     .map((row) => toUsageLimitReading(row, now))
-  const trends = await readAccountTrends(
-    tenant.data.id,
-    accounts.map((account) => account.accountRef),
-    now
-  )
+  const planIds = accounts
+    .map((account) => account.planId)
+    .filter((id): id is string => Boolean(id))
+  const [trends, plansById] = await Promise.all([
+    readAccountTrends(
+      tenant.data.id,
+      accounts.map((account) => account.accountRef),
+      now
+    ),
+    loadAccountPlansByIds(tenant.data.id, planIds),
+  ])
   return {
     data: {
       object: 'fleet',
@@ -519,6 +534,7 @@ export async function fleetStatus(
         accounts,
         snapshots: limits,
         suspendedRoutes,
+        plansById,
         includeDisabled: options.includeDisabled,
         now,
       }).map((account) => {
