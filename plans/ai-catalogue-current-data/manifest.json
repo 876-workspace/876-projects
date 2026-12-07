@@ -1,0 +1,120 @@
+{
+  "schemaVersion": 1,
+  "importedAt": 1796643101,
+  "project": "PROJ",
+  "planId": "wpg_01a2504616a570f680153f7d6c19b181",
+  "runId": "imprun_01a25043ed037568b0bbcc1ec1a244cc",
+  "issueId": "iss_01a25043a174768bbdffc555ed080a19",
+  "goalId": "ms_01a248fa19e1747bad5785e34e23c9d1",
+  "files": {
+    "plan.md": {
+      "kind": "plan",
+      "id": "wpg_01a2504616a570f680153f7d6c19b181",
+      "action": "created",
+      "base": {
+        "title": "Current AI catalogue data",
+        "body": "# Current AI catalogue data\n\nProject: PROJ\nIssue: PROJ-700\nGoal: Native AI catalog\nIssues delivered: PROJ-700, PROJ-697, PROJ-698\n\nOwner, 2026-12-07: the AI catalogue seeded on 2026-12-06 shows plans under names retired in October 2026 (Anthropic's Max 5x and Max 20x, now Max and Ultra), misses plans launched since (OpenAI's Pro 500, launched 2026-09-29), and shows no logo for most models. Every plan was stamped `checkedAt: '2026-12-06'` although its contents predate October. The worker that wrote it most likely wrote from memory because it could not read the vendor pages.\n\n## Summary\n\n- `sdk/src/ai-catalog/seed/plans.ts` holds 15 shared plans for 7 providers. Their names, prices and limits are not checked against the live pages.\n- `sdk/src/shared/ai-branding/identity.ts:82` `AI_MODEL_FAMILIES` gives a model logo only to Claude and Gemini. `resolveModelLogoKey` (line 138) returns null for every other family, so GPT, DeepSeek, Hy and others render with no icon.\n- `sdk/src/ai-catalog/seed/harness-models.ts` and `seed/harnesses/` were written the same day from the same knowledge.\n\nThe seed upserts shared plans by `(providerKey, key)` and retires shared plans missing from the seed (`apps/api/src/modules/ai-catalog/ai-catalog.seed.ts:169`), so renamed keys need no migration.\n\n## Phases\n\n| Phase | Name | Issue | Brief |\n| --- | --- | --- | --- |\n| Phase 1 | Anthropic and OpenAI plans | PROJ-700 | `briefs/01-anthropic-and-openai-plans.md` |\n| Phase 2 | Other providers' plans | PROJ-700 | `briefs/02-other-provider-plans.md` |\n| Phase 3 | Model logos from the developer | PROJ-697 | `briefs/03-model-logos-from-the-developer.md` |\n| Phase 4 | Harness model bindings | PROJ-698 | `briefs/04-harness-model-bindings.md` |\n| Phase 5 | AI catalogue data sources page | PROJ-700 | `briefs/05-catalogue-data-sources-page.md` |\n\nOne Gemini Neon high worker runs the phases in order, in the main checkout on branch `fix/ai-catalogue-current-data`. The orchestrator reviews each diff, runs the checks, commits and opens one PR.\n\n## Decisions\n\n- D01 Plans are written only from pages the worker read\n- D02 Renamed plans take the vendor's new key and keep old names as aliases\n\n## Verification\n\n- `pnpm --filter @876/projects-sdk test -- ai-catalog` (or the SDK package's vitest run for `sdk/src/ai-catalog` and `sdk/src/shared/ai-branding`).\n- `pnpm typecheck` once at the end.\n- The orchestrator spot-checks three plans against their pages.\n\n## Out of scope\n\nFleet plan detection and the link from fleet accounts to plans: PROJ-701 and PROJ-699, planned separately.\n"
+      }
+    },
+    "plan.md#goal": {
+      "kind": "goal",
+      "id": "ms_01a248fa19e1747bad5785e34e23c9d1",
+      "action": "unchanged"
+    },
+    "plan.md#issue": {
+      "kind": "issue",
+      "id": "iss_01a25043a174768bbdffc555ed080a19",
+      "action": "updated"
+    },
+    "briefs/01-anthropic-and-openai-plans.md": {
+      "kind": "brief",
+      "id": "impbrf_01a25046192c7514894b72b97a6fd4f3",
+      "action": "created",
+      "base": {
+        "title": "Update the Anthropic and OpenAI plans from their live pricing pages",
+        "body": "# Update the Anthropic and OpenAI plans from their live pricing pages\n\nIssue: PROJ-700 · Plan: Current AI catalogue data, Phase 1 · Worker: Gemini Neon high\n\n## Objective\n\nMake the Anthropic and OpenAI plans in `sdk/src/ai-catalog/seed/plans.ts` match the vendors' live pricing pages today. Only this file, its test and the research file change.\n\n## Where you work\n\nThe main checkout `/root/projects/876-projects`, branch `fix/ai-catalogue-current-data` (already checked out). The tree is shared: never run `git checkout`, `git switch`, `git stash`, `git reset`, `git clean` or `git commit`. Read `plans/ai-catalogue-current-data/decisions/D01-plans-written-only-from-pages-read.md` and `D02-renamed-plans-take-new-keys.md` first.\n\n## Facts you need (checked 2026-12-07)\n\n- Plan schema: `sdk/src/ai-catalog/seed/types.ts:169` `seedPlanSchema`. Copy the shape of the existing `claude-pro` entry (`plans.ts:76-156`): `prices[]` with `amount` as a string, `buckets[]` with `windowMinutes` (300 = five hours, 10080 = one week), `families[]` with `familyKey` and a `notes` quote.\n- News reports (not yet confirmed on the vendor page; you must confirm):\n  - Anthropic, 2026-10-30: Max 5x renamed **Max** ($100/month), Max 20x renamed **Ultra** ($200/month). Ultra gives 10x Pro weekly usage; verified Ultra accounts have no five-hour limit; new Ultra accounts keep a temporary limit until verified. Max keeps the five-hour limit. Some reports mention $200 of API credits on Ultra.\n  - OpenAI, 2026-09-29: **ChatGPT Pro 500** ($500/month, highest usage, includes the Ultrafast speed mode). The $200 plan became **Pro 200** with 10x Plus usage. Pro plans may include monthly API credits equal to the price. Help page: https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers\n- Pages to read: https://claude.com/pricing, https://support.claude.com (search \"Ultra\"), https://chatgpt.com/pricing/, the OpenAI help page above. Also check for Anthropic and OpenAI plans not in the seed at all (for example a Team or Business seat tier, ChatGPT Go). Add individual and small-team plans only; skip Enterprise \"contact sales\" tiers.\n\n## Steps\n\n1. Open each page. In `plans/ai-catalogue-current-data/research/plan-sources.md` add one section per plan: URL, date read, and the exact price, limit and included-model text you read, quoted.\n2. In `plans.ts`, replace `claude-max-5x` with key `claude-max`, name `Claude Max`, aliases `['Max', 'Max 5x', 'Claude Max 5x']`. Replace `claude-max-20x` with key `claude-ultra`, name `Claude Ultra`, aliases `['Ultra', 'Max 20x', 'Claude Max 20x']`. Fix their buckets: Ultra's five-hour bucket goes away or its `notes` say it applies only until the account is verified, as the page states.\n3. Replace `chatgpt-pro` with `chatgpt-pro-200` (name `ChatGPT Pro 200`, aliases `['Pro', 'ChatGPT Pro', 'Pro 200']`) and add `chatgpt-pro-500` (name `ChatGPT Pro 500`, aliases `['Pro 500']`). Update `chatgpt-plus` to what the page says today.\n4. Add any other current Anthropic or OpenAI plans you found in step 1.\n5. Set `checkedAt` to the day you read each page, and `sourceUrl` to the page you quoted.\n6. Update `sdk/src/ai-catalog/seed/seed.test.ts:293-323`: the plan count and the ordered key list.\n\n## Do not\n\n- Do not write a value you did not read on a page. Unknown stays `null` with a `notes` line.\n- Do not touch other providers' plans; Phase 2 does that.\n- Do not keep the old keys or add any compatibility mapping.\n\n## Done when\n\n- `cd /root/projects/876-projects/sdk && pnpm vitest run src/ai-catalog` passes.\n- `research/plan-sources.md` has a quoted section for every Anthropic and OpenAI plan.\n- Your report lists every plan changed or added, and any page you could not open.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/02-other-provider-plans.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2504619dd76f4abcb04608087a332",
+      "action": "created",
+      "base": {
+        "title": "Update the other providers' plans from their live pricing pages",
+        "body": "# Update the other providers' plans from their live pricing pages\n\nIssue: PROJ-700 · Plan: Current AI catalogue data, Phase 2 · Worker: Gemini Neon high\n\n## Objective\n\nDo for Google, GitHub Copilot, Cursor, OpenRouter and OpenCode what Phase 1 did for Anthropic and OpenAI, and add current plans those providers sell that the seed is missing.\n\n## Where you work\n\nSame checkout, branch and rules as Phase 1 (`briefs/01-anthropic-and-openai-plans.md`). Same Decisions D01 and D02.\n\n## Facts you need\n\n- Current plans in the seed (`sdk/src/ai-catalog/seed/plans.ts`): `google-ai-pro` (line ~496), `google-ai-ultra`, `github-copilot-pro`, `github-copilot-pro-plus`, `cursor-pro`, `cursor-ultra`, `openrouter-credits`, `opencode-go`, `opencode-go-plus`, `opencode-go-teams`.\n- Pages: https://one.google.com/about/google-ai-plans/ (and Google's AI Pro / Ultra help pages), https://github.com/features/copilot/plans, https://cursor.com/pricing, https://openrouter.ai/pricing, https://opencode.ai/go and https://opencode.ai/docs/go/.\n- Likely missing plans to check for: Cursor's middle tier, Copilot's free and business seats, Google's lower AI plan tiers, any plan renamed since mid-2026. Add individual and small-team plans; skip \"contact sales\" tiers.\n- Plan `families[].familyKey` must exist in the family seed; grep `familyKey` in `sdk/src/ai-catalog/seed/` for valid keys.\n\n## Steps\n\n1. Read each page; add a quoted section per plan to `research/plan-sources.md`.\n2. Update each existing plan to the page. Apply D02 to any renamed plan.\n3. Add missing current plans after the provider's existing ones.\n4. Update the key list and the provider set in `seed.test.ts:293-323`.\n\n## Do not\n\nSame as Phase 1. Do not add a new provider record; list plans from providers not in the catalogue under \"Not added\" in your report.\n\n## Done when\n\n- `cd /root/projects/876-projects/sdk && pnpm vitest run src/ai-catalog` passes.\n- Every plan in the seed has a quoted section in `research/plan-sources.md`, or is listed as not checked with the reason.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/03-model-logos-from-the-developer.md": {
+      "kind": "brief",
+      "id": "impbrf_01a250461a5171cf9382ac471b76380f",
+      "action": "created",
+      "base": {
+        "title": "Show the developer's logo for models without a model logo",
+        "body": "# Show the developer's logo for models without a model logo\n\nIssue: PROJ-697 · Plan: Current AI catalogue data, Phase 3 · Worker: Gemini Neon high\n\n## Objective\n\nEvery model in the catalogue shows a logo. A model whose family has no model logo shows its developer's logo.\n\n## Where you work\n\nSame checkout, branch and rules as Phase 1.\n\n## Current code (checked 2026-12-07)\n\n- `sdk/src/shared/ai-branding/identity.ts:82` `AI_MODEL_FAMILIES`: only `claude` (`logo: 'models/claude'`) and `gemini` (`logo: 'models/gemini'`) have a logo. `gpt`, `muse`, `deepseek`, `kimi`, `grok` have only `providerKey`. Families such as Hy (Tencent), Qwen, GLM, MiniMax, MiMo, Step, LongCat are not listed at all.\n- `resolveModelLogoKey` (line 138) returns `family.logo` only when it exists in the manifest, else `null`.\n- `src/ai/catalog/model-name.tsx:48` calls `resolveModelLogoKey` three times and renders `AiBrandIcon` with the result.\n- The manifest `sdk/src/shared/ai-branding/manifest.ts` is generated by `src/ai/branding/scripts/generate-manifest.mjs` and already has `providers/openai`, `providers/deepseek`, `providers/tencent`, `providers/anthropic` and hundreds more. Do not edit it by hand.\n- Developer records carry a `logoKey` (`sdk/src/ai-catalog/seed/organizations.ts`); the developers strip on `src/app/(app)/runs/ai-catalog/page.tsx:86` uses it.\n\n## Target shape\n\n```ts\n// identity.ts\nexport function resolveModelLogoKey(\n  { model, iconKey, developerLogoKey }: {\n    model?: string | null\n    iconKey?: string | null\n    developerLogoKey?: string | null\n  },\n  manifest: AiBrandManifest = AI_BRAND_MANIFEST\n): string | null\n// order: models/* iconKey → family.logo → `providers/${family.providerKey}`\n//        → developerLogoKey → iconKey (any category) → null; each only if in manifest\n```\n\n- Add families for Hy (`tencent`), Qwen (`alibaba`), GLM (`zai`), MiniMax, MiMo (`xiaomi`), Step, LongCat with a `providerKey` that has a `providers/*` manifest entry. Check each key exists in the manifest; if none does, leave it out and list it in your report.\n- `ModelName` and the catalogue model list pass the model's developer `logoKey` when they have it. Find every caller with `grep -rn \"resolveModelLogoKey\\|<ModelName\" src sdk/src`.\n\n## Tests\n\nIn the existing identity test file (find it next to `identity.ts`, or add `identity.test.ts`):\n- `gpt-6-luna` → `providers/openai`; `deepseek-v4.1-flash` → `providers/deepseek`; `hy-flash` → `providers/tencent`; `claude-opus-5-5` → `models/claude`; unknown model with `developerLogoKey: 'providers/openai'` → `providers/openai`; unknown with nothing → `null`.\n- A seed test: every developer in `organizations.ts` with models has a `logoKey` that exists in `AI_BRAND_MANIFEST`. Fix any developer that fails by setting its `logoKey` to an existing manifest key.\n\n## Do not\n\nDo not add SVG files or edit the generated manifest. Do not change `AiBrandIcon`.\n\n## Done when\n\n`cd /root/projects/876-projects/sdk && pnpm vitest run src/shared/ai-branding src/ai-catalog` passes, and your report lists each family added.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/04-harness-model-bindings.md": {
+      "kind": "brief",
+      "id": "impbrf_01a250461abe725a876ab65cbc323927",
+      "action": "created",
+      "base": {
+        "title": "Check the harness model bindings against each harness's current models",
+        "body": "# Check the harness model bindings against each harness's current models\n\nIssue: PROJ-698 · Plan: Current AI catalogue data, Phase 4 · Worker: Gemini Neon high\n\n## Objective\n\nEach harness in the seed lists the models it offers today, with the effort levels it accepts, checked against the harness's own docs.\n\n## Where you work\n\nSame checkout, branch and rules as Phase 1. D01 applies: change a binding only from a page you read, and record it in `research/harness-sources.md` (URL, date, quoted model list).\n\n## Current code\n\n- `sdk/src/ai-catalog/seed/harness-models.ts` (540 lines): model bindings per harness, with efforts.\n- `sdk/src/ai-catalog/seed/harnesses/first-party.ts`, `coding-agents.ts`, `controllers.ts`: harness records.\n- Model keys follow models.dev IDs without the developer prefix (for example `claude-opus-5-5`, `gpt-6.2-sol`, `gemini-4-neon`).\n\n## Steps\n\n1. For Claude Code, Codex, Antigravity, Gemini CLI, Cursor, GitHub Copilot, opencode and Cline, open the harness's model list page and quote it in `research/harness-sources.md`.\n2. Add bindings for current models that are missing; remove bindings for models the harness no longer offers; fix efforts.\n3. Make sure every plan family in `plans.ts` points at a family that has current models.\n4. Update `seed.test.ts` expectations that list bindings.\n\n## Do not\n\nDo not add harnesses or models that are not in the model seed; list them under \"Not added\" in your report.\n\n## Done when\n\n`cd /root/projects/876-projects/sdk && pnpm vitest run src/ai-catalog` passes, and every harness has a quoted section or a reason it was not checked.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/05-catalogue-data-sources-page.md": {
+      "kind": "brief",
+      "id": "impbrf_01a250461b337121be281226630cbbd5",
+      "action": "created",
+      "base": {
+        "title": "Write the AI catalogue data sources page",
+        "body": "# Write the AI catalogue data sources page\n\nIssue: PROJ-700 · Plan: Current AI catalogue data, Phase 5 · Worker: Gemini Neon high\n\n## Objective\n\nOne 876 Projects documentation page that explains where the AI catalogue's plans, models, harness bindings and logos come from, how often they are checked, and how to correct one.\n\n## Where you work\n\nRead the merged code from Phases 1 to 4 and `research/plan-sources.md`. Publish with the `docs.write` workflow to project PROJ. Write no files in the repository.\n\n## Content\n\n- Sources: models.dev hourly sync for models and prices; the code seed for plans and harness bindings; the bundled brand manifest for logos and the developer fallback.\n- The evidence rule (D01) and the rename rule (D02).\n- How to correct a plan: edit `sdk/src/ai-catalog/seed/plans.ts` with a quoted source, run the seed tests.\n\n## Done when\n\nThe page is published and linked in your report.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "decisions/D01-plans-written-only-from-pages-read.md": {
+      "kind": "decision",
+      "id": "impdec_01a250461b9f733c98f2e48852dfb99a",
+      "action": "created",
+      "base": {
+        "title": "Plans are written only from pages the worker read",
+        "body": "The 2026-12-06 seed stamped every plan `checkedAt: '2026-12-06'` but carried names and plans from before October 2026.\n\nA plan is added or changed only from a vendor page the worker opened in this run. For every plan, `research/plan-sources.md` records the URL, the date read and the exact price and limit text quoted from the page. `checkedAt` is the date the page was read. A value the page does not state stays null and is explained in `notes`. When a page cannot be opened, the plan is left unchanged and listed under \"Not checked\" in the report.",
+        "consequences": "The research file is the evidence the orchestrator reviews. Plans from pages that block automated reading stay as they were until a person checks them."
+      }
+    },
+    "decisions/D02-renamed-plans-take-new-keys.md": {
+      "kind": "decision",
+      "id": "impdec_01a250461bcf74d0ba773c69d9ba1741",
+      "action": "created",
+      "base": {
+        "title": "Renamed plans take the vendor's new key and keep old names as aliases",
+        "body": "Plan keys follow the vendor's name (`claude-max-20x`). Anthropic renamed Max 5x to Max and Max 20x to Ultra on 2026-10-30. The seed retires shared plans that leave it, and the project allows no compatibility paths before launch.\n\nA renamed plan gets a key from its new name (`claude-max`, `claude-ultra`) and its old display names go in `aliases` (`Max 5x`, `Claude Max 5x`). Old keys are deleted, not kept. Aliases stay because fleet plan detection (PROJ-701) and old reports use the old names.",
+        "consequences": "The next seed run retires the old shared plan records and creates the new ones. Tests that list plan keys change with the seed."
+      }
+    }
+  }
+}
