@@ -156,8 +156,10 @@ it('renders the Live card with identity, progress and issue link', () => {
   expect(screen.queryByText(/unknown/i)).toBeNull()
   expect(screen.getByTestId('agent-model')).toHaveTextContent('GPT 6')
   const meta = screen.getByTestId('agent-meta')
-  expect(meta).toHaveTextContent(/^Orchestrator$/)
-  expect(meta).not.toHaveTextContent('Codex')
+  expect(within(meta).getByTestId('agent-harness')).toHaveTextContent(/^Codex$/)
+  expect(within(meta).getByTestId('agent-role')).toHaveTextContent(
+    /^Orchestrator$/
+  )
   expect(within(meta).getByRole('img', { name: 'Codex' })).toHaveAttribute(
     'title',
     'Codex'
@@ -547,7 +549,11 @@ it('never names a worker by a raw model id or general-purpose', () => {
     'Claude Sonnet 5.5'
   )
   const meta = screen.getByTestId('agent-meta')
-  expect(meta).toHaveTextContent(/^$/)
+  expect(meta).toHaveTextContent(/^Claude Code$/)
+  expect(within(meta).getByTestId('agent-harness')).toHaveTextContent(
+    /^Claude Code$/
+  )
+  expect(within(meta).queryByTestId('agent-role')).toBeNull()
   expect(within(meta).getByRole('img', { name: 'Claude Code' })).toHaveAttribute(
     'title',
     'Claude Code'

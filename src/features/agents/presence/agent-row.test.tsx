@@ -97,7 +97,7 @@ describe('HarnessMark', () => {
 })
 
 describe('AgentIdentity', () => {
-  it('replaces harness text with HarnessMark, renders Orchestrator as a role chip, and keeps agentChipLabel complete', () => {
+  it('shows HarnessMark beside the harness name, renders Orchestrator as a role chip, and keeps agentChipLabel complete', () => {
     const execution = makeExecution()
     render(<AgentIdentity execution={execution} now={NOW} />)
 
@@ -120,7 +120,9 @@ describe('AgentIdentity', () => {
     expect(model).toHaveTextContent('Claude Sonnet 5.5')
     expect(model.querySelector('img')).toBeNull()
     const meta = screen.getByTestId('agent-meta')
-    expect(meta).not.toHaveTextContent('Claude Code')
+    expect(within(meta).getByTestId('agent-harness')).toHaveTextContent(
+      /^Claude Code$/
+    )
     expect(within(meta).getByTestId('agent-role')).toHaveTextContent(
       'Orchestrator'
     )
@@ -132,7 +134,7 @@ describe('AgentIdentity', () => {
     )
   })
 
-  it('omits generic roles while still rendering HarnessMark with no harness text', () => {
+  it('omits generic roles while still rendering HarnessMark beside the harness name', () => {
     render(
       <AgentIdentity
         execution={makeExecution({ role: 'worker' })}
@@ -140,7 +142,10 @@ describe('AgentIdentity', () => {
       />
     )
     const meta = screen.getByTestId('agent-meta')
-    expect(meta).toHaveTextContent('')
+    expect(meta).toHaveTextContent(/^Claude Code$/)
+    expect(within(meta).getByTestId('agent-harness')).toHaveTextContent(
+      /^Claude Code$/
+    )
     expect(within(meta).queryByTestId('agent-role')).toBeNull()
     expect(
       within(meta).getByRole('img', { name: 'Claude Code' })

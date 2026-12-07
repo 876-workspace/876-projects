@@ -235,6 +235,7 @@ export function AgentIdentity({
             className="text-fg flex min-w-0 items-center gap-1.5 text-sm font-medium"
           >
             <HarnessMark iconKey={execution.harnessIconKey} name={harness} />
+            <span className="truncate">{harness}</span>
           </p>
         ) : null}
         {showMeta ? (
@@ -243,10 +244,15 @@ export function AgentIdentity({
             className="text-fg-muted flex min-w-0 items-center gap-1.5 text-xs"
           >
             {execution.modelName && harness ? (
-              <HarnessMark
-                iconKey={execution.harnessIconKey}
-                name={harness}
-              />
+              <>
+                <HarnessMark
+                  iconKey={execution.harnessIconKey}
+                  name={harness}
+                />
+                <span data-testid="agent-harness" className="truncate">
+                  {harness}
+                </span>
+              </>
             ) : null}
             {role ? (
               <span
