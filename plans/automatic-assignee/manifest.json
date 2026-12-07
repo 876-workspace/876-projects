@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "importedAt": 1796598811,
+  "project": "PROJ",
+  "planId": "wpg_01a24da245397504b88825e162426732",
+  "runId": "imprun_01a24da2469573f29ab0a400f8ded5a1",
+  "issueId": "iss_01a24da169cf73238aac023e6215dc2a",
+  "goalId": "ms_01a24c44d7ea718585ef823e8908ee68",
+  "files": {
+    "plan.md": {
+      "kind": "plan",
+      "id": "wpg_01a24da245397504b88825e162426732",
+      "action": "created",
+      "base": {
+        "title": "Automatic assignee for Issues worked by agents",
+        "body": "# Automatic assignee for Issues worked by agents\n\nProject: PROJ\nIssue: PROJ-659\nGoal: Workflow automation in Projects\n\nOwner, 2026-12-06: the server assigns an unassigned Issue to the person an agent works for, so agents never set the assignee themselves. No deploy yet; this merges in its own pull request and ships in the single deploy the owner is still collecting changes for.\n\n## Summary\n\nAgents move Issues to In progress and finish them, and the Issues stay unassigned. The server sets the assignee in the same write as the status change, using the person who started the Run or session, and records one history event that names the reason.\n\n## Decisions\n\n- D01: the person who gets assigned (the Run initiator, then the token owner).\n- D02: when the rule fires and when it never fires.\n\n## Phases\n\n| Phase | Brief |\n| --- | --- |\n| 1 Automatic assignee on status change and Run start | 01 |\n\n## Out of scope\n\nThe per-user git auto-assign preference, assigning Issues when a person edits in the web app, and backfilling existing Done Issues (a follow-up Issue after review).\n\n## Checks\n\nScoped API tests for the issues module and the delivery module. One typecheck of the API at the end. No deploy.\n"
+      }
+    },
+    "plan.md#goal": {
+      "kind": "goal",
+      "id": "ms_01a24c44d7ea718585ef823e8908ee68",
+      "action": "unchanged"
+    },
+    "plan.md#issue": {
+      "kind": "issue",
+      "id": "iss_01a24da169cf73238aac023e6215dc2a",
+      "action": "updated"
+    },
+    "briefs/01-automatic-assignee-on-status-change-and-run-start.md": {
+      "kind": "brief",
+      "id": "impbrf_01a24da2491c70979d65f3002843f054",
+      "action": "created",
+      "base": {
+        "title": "Automatic assignee on status change and Run start",
+        "body": "# Automatic assignee on status change and Run start\n\nIssue: PROJ-659 · Plan: Automatic assignee for Issues worked by agents, Phase 1 · Worker: Neon high\nDecisions: D01, D02\n\n## Objective\n\nWhen an agent, API or MCP caller moves an unassigned Issue into a started, review or done state, or a Run or agent session starts on it, the server sets `assigneeUserId` to the person the work is for, in the same transaction, with one history event naming the reason.\n\n## Where you work\n\n`/root/wt/automatic-assignee`, branch `feat/automatic-assignee`. Edit `apps/api/src/modules/issues/`, `apps/api/src/modules/delivery/` (only the Run start path) and their tests, plus the report file. Do not commit. Do not touch `src/`, `sdk/` or `cli/` unless a type must be exported, and say so in the report.\n\n## Current code\n\n- `apps/api/src/modules/issues/issues.service.ts` `update()` builds `eventsToWrite` and `updateParams` (around lines 1400 to 1760). It already emits `assigned` and `unassigned` events from `body.assigneeUserId` (about line 1563). `IssueMutationContext` (line 71) carries `actor`, `membershipId`, `transaction`.\n- `assigneeUserId: null` in the body means explicit unassign. `undefined` means not mentioned.\n- The Run creator is `createdByUserId`, resolved in `apps/api/src/modules/delivery/delivery.controller.ts` (`resolveRunCreatorUserId`, used at lines 337 and 1144).\n- `IssueActor` and `mutationActor` in `issues.service.ts` say whether the caller is an agent, a person or an integration. Read them first.\n\n## Target shape\n\n1. One function `resolveAutomaticAssignee({ existing, body, context, status })` in a new file `issues/issues.auto-assignee.ts`. It returns a user id or null. It returns null when `existing.assigneeUserId` is set, when `body.assigneeUserId !== undefined`, when the actor is a person using the web app, when the project setting is off, or when no human can be resolved (D01).\n2. In `update()`, call it when the status category moves from unstarted or backlog to started, or the target status is a review or done state and the Issue is unassigned. If it returns an id, set `updateParams.assigneeUserId` and push the existing `assigned` event with metadata `{ automatic: true, reason, sessionId?, runId? }`. Same transaction, one event.\n3. On Run start and agent session start for an Issue, call the same assignment through `update()` so history and notifications stay single. Find the Run start path in `delivery/` and keep the change to one call.\n4. Setting: a boolean project setting `autoAssignAgentWork`, default true. Reuse the existing project settings storage; add no new table. If a migration is unavoidable, stop and report instead.\n5. The tool result of the update returns the final assignee already; confirm it does.\n\n## Behaviour table\n\n| Existing assignee | Body assignee | Actor | Status move | Result |\n| --- | --- | --- | --- | --- |\n| none | not mentioned | agent or API with Run creator | To do to In progress | assigned to Run creator, one event |\n| none | not mentioned | personal token, no Run | To do to In progress | assigned to token owner |\n| none | not mentioned | service token, no Run | any | unchanged |\n| none | null | any | any | unchanged, stays unassigned |\n| someone | not mentioned | any | any | unchanged |\n| none | not mentioned | person in the web app | any | unchanged |\n| none | not mentioned | agent | In progress to Done, still unassigned | assigned |\n\n## Tests\n\nAdd tests in the issues module for every row of the table, one for the setting off, one that asserts a single history event and a single notification, and one for two agents on one Issue where the first assignment sticks. Run only the issues and delivery tests that cover the files you changed. Do not run the whole API suite and do not run `tsc` on the repository.\n\n## Out of scope\n\nBackfilling Done Issues, the web app, SDK and CLI changes, deploying.\n\n## Report\n\nWrite `plans/automatic-assignee/reports/01-automatic-assignee-on-status-change-and-run-start.md` with Summary, Changes, Changed files, Verification (commands and results), Deviations and Known limitations.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "decisions/D01-assignee-is-the-person-the-agent-works-for.md": {
+      "kind": "decision",
+      "id": "impdec_01a24da249ba7175b13be08d2e735a18",
+      "action": "created",
+      "base": {
+        "title": "Assignee is the person the agent works for",
+        "body": "An agent session has no assignee of its own. Agents act through API and MCP calls made with a session token, and Runs record who created them (`createdByUserId` on the Run, resolved by `resolveRunCreatorUserId` in `apps/api/src/modules/delivery/delivery.controller.ts`).\n\nThe automatic assignee is, in order: the creator of the Run the acting session belongs to, then the human owner of the token making the call. If neither exists, nothing is assigned. An agent or service identity is never assigned.\n\nThe Run creator is the person who asked for the work, and workers launched under a Run inherit it, so every worker on one Run resolves to the same person.",
+        "consequences": "Direct API calls from a personal token assign the token owner. Calls from a service token with no Run assign nobody."
+      }
+    },
+    "decisions/D02-when-automatic-assignee-applies.md": {
+      "kind": "decision",
+      "id": "impdec_01a24da249e0731b8ae7f7d12dae0af5",
+      "action": "created",
+      "base": {
+        "title": "When automatic assignee applies",
+        "body": "The rule must never override a person's choice or surprise people editing in the web app.\n\nIt applies only when the Issue has no assignee, the request did not mention the assignee (an explicit null keeps the Issue unassigned), and the actor is an agent or an API or MCP caller. It fires when the status moves out of To do or Backlog into a started state, and when a Run or agent session starts on the Issue. Moves to In review and Done also assign an Issue that is still unassigned. People editing in the web app are not affected. A project setting turns it off; the default is on.\n\nAgent work is where the gap is. The web app already has an assignee picker, and silently assigning on a drag would be a surprise.",
+        "consequences": "The first automatic assignment sticks; later agents on the same Issue change nothing."
+      }
+    },
+    "runbook.md": {
+      "kind": "runbook",
+      "id": "pdoc_01a24da2458974e2a56da9ebdd4fce75",
+      "action": "unchanged",
+      "base": {
+        "body": "# Runbook: Automatic assignee for Issues worked by agents\n\nWorktree `/root/wt/automatic-assignee`, branch `feat/automatic-assignee`. No deploy; merge in its own pull request.\n\n| Phase | Issue | Brief | Worker | Status |\n| --- | --- | --- | --- | --- |\n| 1 | PROJ-659 | 01 | Neon high (agy2 or agy3) | Not started |\n"
+      }
+    }
+  }
+}

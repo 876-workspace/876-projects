@@ -69,6 +69,8 @@ const {
       getBatchEnrichment: vi.fn(),
       listIssuesDueBetween: vi.fn(),
       transaction: vi.fn(),
+      findExecutionRunContext: vi.fn(async () => null),
+      isAutoAssignAgentWorkEnabled: vi.fn(async () => true),
     },
     issueLinks: { summarizeLinks: vi.fn() },
     txMock: tx,

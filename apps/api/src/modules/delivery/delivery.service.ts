@@ -641,6 +641,22 @@ export async function createRun(
     actorExecutionId: null,
     metadata: { strategy: row.strategy },
   })
+  if (row.createdByUserId) {
+    await issues.update(
+      organizationId,
+      issue.id,
+      {},
+      {
+        actor: { type: 'system' },
+        createSource: 'api',
+        autoAssign: {
+          reason: 'run-started',
+          runId: row.id,
+          runCreatorUserId: row.createdByUserId,
+        },
+      }
+    )
+  }
   return {
     data: { run: serializeRun(row), created: true },
     error: null,
@@ -860,7 +876,15 @@ export async function updateRun(
             organizationId,
             run.data.issueId,
             'started',
-            transaction
+            transaction,
+            null,
+            { type: 'agent', id: root.id },
+            {
+              reason: 'run-started',
+              runId: run.data.id,
+              sessionId: root.id,
+              runCreatorUserId: run.data.createdByUserId ?? null,
+            }
           )
           issueTransitionError = transition.error
           return transition.error === null

@@ -30,3 +30,12 @@ export { issueLifecycle } from './issue-lifecycle.js'
 export { mutationContext } from './issues.controller.js'
 export { resolveIssueTeamIdentity, type IssueTeamIdentity } from './issue-team-authorization.js'
 export { markDuplicate } from './issue-links.service.js'
+export {
+  AUTO_ASSIGN_AGENT_WORK_PREFERENCE,
+  AUTO_ASSIGN_AGENT_WORK_SETTING_KEY,
+  resolveAutomaticAssignee,
+  type AutomaticAssigneeMetadata,
+  type AutomaticAssigneeReason,
+  type AutomaticAssigneeStatusMove,
+  type IssueAutoAssignContext,
+} from './issues.auto-assignee.js'

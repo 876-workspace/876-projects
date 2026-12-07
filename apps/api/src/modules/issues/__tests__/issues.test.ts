@@ -171,6 +171,8 @@ const {
       listIssueOrderScope: vi.fn(),
       createIssueTransaction: vi.fn(() => tx),
       transaction: vi.fn(),
+      findExecutionRunContext: vi.fn(async () => null),
+      isAutoAssignAgentWorkEnabled: vi.fn(async () => true),
     },
     issueLinksRepo: {
       listRelations: vi.fn(),

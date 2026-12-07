@@ -5,6 +5,11 @@ import { generateId } from '../../platform/ids.js'
 import { prisma } from '../../db/index.js'
 import { liveClaimWhere } from '../issue-claims/issue-claim.reads.js'
 import type { LabelRow } from '../labels/labels.serializers.js'
+import { resolveForProject } from '../preferences/index.js'
+import {
+  AUTO_ASSIGN_AGENT_WORK_PREFERENCE,
+  AUTO_ASSIGN_AGENT_WORK_SETTING_KEY,
+} from './issues.auto-assignee.js'
 import { issueFilterToPrismaWhere } from './issue-filter-query.js'
 import type { IssueEventRow, IssueRow } from './issues.serializers.js'
 import { lockLiveGoal } from '../work-structure/goal-lock.js'
@@ -1690,4 +1695,37 @@ export async function rekeyMovedProjectIssueInTx(
       createdAt: input.now,
     },
   })
+}
+
+export async function findExecutionRunContext(
+  organizationId: string,
+  executionId: string,
+  tx?: IssueTransactionClient
+): Promise<{ runId: string; createdByUserId: string | null } | null> {
+  const client = tx ?? prisma
+  const execution = await client.execution.findFirst({
+    where: { id: executionId, tenant: { organizationId } },
+    select: {
+      runId: true,
+      run: { select: { createdByUserId: true } },
+    },
+  })
+  if (!execution) return null
+  return {
+    runId: execution.runId,
+    createdByUserId: execution.run.createdByUserId ?? null,
+  }
+}
+
+export async function isAutoAssignAgentWorkEnabled(
+  organizationId: string,
+  projectId: string | null
+): Promise<boolean> {
+  const resolved = await resolveForProject(
+    organizationId,
+    projectId ?? undefined,
+    [AUTO_ASSIGN_AGENT_WORK_SETTING_KEY],
+    [AUTO_ASSIGN_AGENT_WORK_PREFERENCE]
+  )
+  return resolved[0]?.value !== false
 }
