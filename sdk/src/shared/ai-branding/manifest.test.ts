@@ -35,7 +35,7 @@ describe('AI brand manifest', () => {
       expect(key.startsWith(`${meta.category}/`)).toBe(true)
       expect(typeof meta.monochrome).toBe('boolean')
       expect(
-        ['official', 'lobe-icons', 'simple-icons', 'manual'],
+        ['official', 'models-dev', 'lobe-icons', 'simple-icons', 'manual'],
         key
       ).toContain(meta.source)
       expect(existsSync(join(assetsDir, meta.file)), key).toBe(true)
