@@ -1,5 +1,8 @@
 import type { Execution, IssueEvent } from '@876/projects/contracts'
-import { resolveAiIdentity } from '@876/projects/shared/ai-branding/identity'
+import {
+  resolveAiIdentity,
+  resolveModelLogoKey,
+} from '@876/projects/shared/ai-branding/identity'
 import { resolveExecutionAttribution } from '@/features/delivery/lib/execution-attribution'
 
 export type ActivityAgentIdentity = {
@@ -33,9 +36,14 @@ export function executionToActivityAgent(
     >
 ): ActivityAgentIdentity {
   const attribution = resolveExecutionAttribution(execution)
+  const modelLogoKey =
+    resolveModelLogoKey({
+      model: attribution.model.key || attribution.model.name,
+      iconKey: attribution.model.iconKey,
+    }) ?? resolveModelLogoKey({ model: attribution.model.name })
   return {
     label: `${attribution.model.name} · ${attribution.harness.name}`,
-    iconKey: attribution.harness.iconKey ?? attribution.model.iconKey ?? null,
+    iconKey: attribution.harness.iconKey ?? modelLogoKey,
     iconName: attribution.harness.name || attribution.model.name || 'Agent',
   }
 }
@@ -92,11 +100,9 @@ export function resolveActivityAgentIcon({
     }
   }
 
-  const explicitIcon = metadataString(metadata, [
-    'harnessIconKey',
-    'modelIconKey',
-    'iconKey',
-  ])
+  const explicitHarnessIcon = metadataString(metadata, ['harnessIconKey'])
+  const explicitModelIcon = metadataString(metadata, ['modelIconKey'])
+  const explicitGenericIcon = metadataString(metadata, ['iconKey'])
   const harnessInput = metadataString(metadata, [
     'harnessKey',
     'harnessName',
@@ -108,10 +114,29 @@ export function resolveActivityAgentIcon({
     'model',
     'agentName',
   ])
-  if (explicitIcon) {
+  if (explicitHarnessIcon) {
     return {
-      iconKey: explicitIcon,
+      iconKey: explicitHarnessIcon,
       iconName: harnessInput ?? modelInput ?? label ?? 'Agent',
+    }
+  }
+  if (
+    explicitGenericIcon &&
+    !explicitGenericIcon.startsWith('providers/') &&
+    !explicitGenericIcon.startsWith('organizations/')
+  ) {
+    return {
+      iconKey: explicitGenericIcon,
+      iconName: harnessInput ?? modelInput ?? label ?? 'Agent',
+    }
+  }
+  const resolvedExplicitModelLogo = explicitModelIcon
+    ? resolveModelLogoKey({ model: modelInput, iconKey: explicitModelIcon })
+    : null
+  if (resolvedExplicitModelLogo) {
+    return {
+      iconKey: resolvedExplicitModelLogo,
+      iconName: modelInput ?? harnessInput ?? label ?? 'Agent',
     }
   }
 
@@ -120,7 +145,9 @@ export function resolveActivityAgentIcon({
       harness: harnessInput,
       model: modelInput,
     })
-    const iconKey = resolved.harness.iconKey ?? resolved.model.iconKey
+    const iconKey =
+      resolved.harness.iconKey ??
+      resolveModelLogoKey({ model: modelInput ?? resolved.model.name })
     if (iconKey) {
       return {
         iconKey,
@@ -147,10 +174,11 @@ export function resolveActivityAgentIcon({
       }
     }
     for (const part of parts) {
-      const asModel = resolveAiIdentity({ model: part })
-      if (asModel.model.iconKey) {
+      const logoKey = resolveModelLogoKey({ model: part })
+      if (logoKey) {
+        const asModel = resolveAiIdentity({ model: part })
         return {
-          iconKey: asModel.model.iconKey,
+          iconKey: logoKey,
           iconName: asModel.model.name,
         }
       }

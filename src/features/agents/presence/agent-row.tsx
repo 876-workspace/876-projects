@@ -3,6 +3,7 @@ import { ModelName } from '@/ai/catalog/model-name'
 import { Terminal } from '@/components/ui/icons'
 import type { CSSProperties, ReactNode } from 'react'
 import { resolveBrandAccent } from '@876/projects/shared/ai-branding/accent'
+import { resolveModelLogoKey } from '@876/projects/shared/ai-branding/identity'
 import { cn } from '@/lib/utils'
 import { formatCompactRelativeTime } from '@/features/agents/polling/relative-time'
 import { UNKNOWN_HARNESS } from './identity'
@@ -148,7 +149,12 @@ export function AgentAvatar({
   size?: 'md' | 'sm'
   label?: string
 }) {
-  const main = execution.harnessIconKey ?? execution.modelIconKey
+  const main =
+    execution.harnessIconKey ??
+    resolveModelLogoKey({
+      model: execution.modelKey ?? execution.modelName,
+      iconKey: execution.modelIconKey,
+    })
   const text =
     label ??
     ([execution.modelName, shownHarness(execution)]
@@ -224,7 +230,6 @@ export function AgentIdentity({
               }
               name={execution.modelName}
               iconKey={execution.modelIconKey}
-              showIcon={false}
               showEffort={false}
               size={14}
             />
@@ -338,7 +343,6 @@ export function AgentRow({
                   }
                   name={execution.modelName}
                   iconKey={execution.modelIconKey}
-                  showIcon={false}
                   showEffort={false}
                   size={14}
                   className="text-fg-muted"

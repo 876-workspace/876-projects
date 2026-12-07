@@ -1,5 +1,6 @@
 import { AI_BRAND_MANIFEST } from './manifest.js'
 import type {
+  AiBrandManifest,
   AiIdentity,
   HarnessEntry,
   ModelFamily,
@@ -89,12 +90,14 @@ export const AI_MODEL_FAMILIES: readonly ModelFamily[] = [
     name: 'Claude',
     providerKey: 'anthropic',
     pattern: /^(?:anthropic\/)?(claude)(.*)$/i,
+    logo: 'models/claude',
   },
   {
     key: 'gemini',
     name: 'Gemini',
     providerKey: 'google',
     pattern: /^(?:google\/)?(gemini)(.*)$/i,
+    logo: 'models/gemini',
   },
   { key: 'muse', name: 'Muse', providerKey: 'meta', pattern: /^(muse)(.*)$/i },
   {
@@ -130,6 +133,33 @@ export function cleanRawModelIdentifier(identifier: string): string {
       return isHarness || key === stem ? '' : match
     })
     .trim()
+}
+
+export function resolveModelLogoKey(
+  {
+    model,
+    iconKey,
+  }: {
+    model?: string | null
+    iconKey?: string | null
+  },
+  manifest: AiBrandManifest = AI_BRAND_MANIFEST
+): string | null {
+  const trimmedIcon = iconKey?.trim() ?? ''
+  if (trimmedIcon.startsWith('models/') && manifest[trimmedIcon]) {
+    return trimmedIcon
+  }
+  const rawModel = model?.trim() ?? ''
+  if (!rawModel) return null
+  const candidate = rawModel.includes('/')
+    ? rawModel.slice(rawModel.lastIndexOf('/') + 1).trim()
+    : rawModel
+  const family =
+    AI_MODEL_FAMILIES.find((entry) => entry.pattern.test(rawModel)) ??
+    (candidate !== rawModel
+      ? AI_MODEL_FAMILIES.find((entry) => entry.pattern.test(candidate))
+      : undefined)
+  return family?.logo && manifest[family.logo] ? family.logo : null
 }
 
 export function resolveAiIdentity({

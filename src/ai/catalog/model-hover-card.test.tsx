@@ -84,6 +84,9 @@ describe('ModelHoverCard', () => {
     expect(
       await screen.findByText('Anthropic · Claude › Claude Sonnet')
     ).toBeInTheDocument()
+    expect(
+      document.querySelector('[data-slot="model-hover-card-body"] img')
+    ).toHaveAttribute('src', '/models/claude.svg')
     expect(screen.getByText('New')).toBeInTheDocument()
     expect(screen.getByText('200K')).toBeInTheDocument()
     expect(screen.getByText('64K')).toBeInTheDocument()
@@ -140,6 +143,9 @@ describe('ModelHoverCard', () => {
     fireEvent.focus(screen.getByRole('link', { name: 'Legacy Model' }))
 
     expect(await screen.findByText('Deprecated')).toBeInTheDocument()
+    const body = document.querySelector('[data-slot="model-hover-card-body"]')
+    expect(body?.querySelector('img')).toBeNull()
+    expect(body?.querySelector('[aria-hidden="true"]')).toBeNull()
     expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(6)
     expect(screen.getByText('Used 30 days: 0 runs')).toBeInTheDocument()
   })

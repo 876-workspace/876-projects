@@ -16,6 +16,7 @@ import {
 } from '@/design-system/overlays/sheet'
 import { Badge } from '@/design-system/primitives/badge'
 import { Skeleton } from '@/design-system/data/skeleton'
+import { resolveModelLogoKey } from '@876/projects/shared/ai-branding/identity'
 import { AiBrandIcon } from '@/ai/branding/react/ai-brand-icon'
 import {
   formatInputOutputPrice,
@@ -109,14 +110,19 @@ function ModelSummaryBody({
   const modelHref = `/runs/ai-catalog/models/${encodeURIComponent(canonicalKey)}`
 
   if (loading && !summary) {
+    const loadingIconKey =
+      resolveModelLogoKey({ model: modelKey, iconKey: fallbackIconKey }) ??
+      resolveModelLogoKey({ model: fallbackName })
     return (
       <div className="flex flex-col gap-3" data-testid="model-hover-loading">
         <div className="flex items-center gap-2">
-          <AiBrandIcon
-            iconKey={fallbackIconKey}
-            name={fallbackName ?? modelKey}
-            size={20}
-          />
+          {loadingIconKey ? (
+            <AiBrandIcon
+              iconKey={loadingIconKey}
+              name={fallbackName ?? modelKey}
+              size={20}
+            />
+          ) : null}
           <span className="text-fg text-small font-medium">
             {fallbackName ?? modelKey}
           </span>
@@ -161,7 +167,15 @@ function ModelSummaryBody({
 
   const data = summary
   const name = data?.model.name ?? fallbackName ?? modelKey
-  const iconKey = data?.model.iconKey ?? fallbackIconKey
+  const iconKey =
+    resolveModelLogoKey({
+      model: data?.model.key ?? modelKey,
+      iconKey: data?.model.iconKey,
+    }) ??
+    resolveModelLogoKey({
+      model: data?.model.name ?? fallbackName,
+      iconKey: fallbackIconKey,
+    })
   const developerLabel =
     data?.model.developerName ?? data?.model.developerOrgKey ?? null
   const familyTrail =
@@ -187,7 +201,14 @@ function ModelSummaryBody({
   return (
     <div className="flex flex-col gap-3" data-slot="model-hover-card-body">
       <div className="flex items-start gap-2.5">
-        <AiBrandIcon iconKey={iconKey} name={name} size={20} className="mt-0.5" />
+        {iconKey ? (
+          <AiBrandIcon
+            iconKey={iconKey}
+            name={name}
+            size={20}
+            className="mt-0.5"
+          />
+        ) : null}
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-fg text-small font-medium break-words">

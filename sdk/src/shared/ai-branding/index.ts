@@ -20,6 +20,7 @@ export { AI_BRAND_CATEGORIES } from './types.js'
 export {
   cleanRawModelIdentifier,
   resolveHarnessKey,
+  resolveModelLogoKey,
   resolveAiIdentity,
   AI_HARNESSES,
   AI_PROVIDERS,

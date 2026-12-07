@@ -1,6 +1,6 @@
 'use client'
 
-import { resolveAiIdentity } from '@876/projects/shared/ai-branding/identity'
+import { resolveModelLogoKey } from '@876/projects/shared/ai-branding/identity'
 import { AiBrandIcon } from '@/ai/branding/react/ai-brand-icon'
 import {
   Tooltip,
@@ -20,7 +20,6 @@ export type ModelNameProps = {
   name?: string | null
   iconKey?: string | null
   size?: 14 | 16 | 20
-  showIcon?: boolean
   showEffort?: boolean
   className?: string
 }
@@ -33,7 +32,6 @@ export function ModelName({
   name = null,
   iconKey = null,
   size = 16,
-  showIcon = true,
   showEffort = true,
   className,
 }: ModelNameProps) {
@@ -47,9 +45,12 @@ export function ModelName({
     : name?.trim() || trimmedRaw || trimmedKey || 'Unknown model'
 
   const resolvedIconKey =
-    iconKey ??
-    resolveAiIdentity({ model: trimmedKey ?? trimmedRaw ?? name ?? undefined })
-      .model.iconKey
+    resolveModelLogoKey({
+      model: trimmedKey ?? trimmedRaw ?? name,
+      iconKey,
+    }) ??
+    resolveModelLogoKey({ model: trimmedRaw }) ??
+    resolveModelLogoKey({ model: name })
 
   const effortSuffix =
     showEffort && trimmedEffort ? (
@@ -78,7 +79,7 @@ export function ModelName({
               />
             }
           >
-            {showIcon ? (
+            {resolvedIconKey ? (
               <AiBrandIcon
                 iconKey={resolvedIconKey}
                 name={displayName}
@@ -121,7 +122,7 @@ export function ModelName({
         href={href}
         className="focus-visible:outline-info inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
       >
-        {showIcon ? (
+        {resolvedIconKey ? (
           <AiBrandIcon
             iconKey={resolvedIconKey}
             name={displayName}

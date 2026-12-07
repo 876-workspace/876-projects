@@ -8,6 +8,7 @@ import type {
 } from '@876/projects/contracts'
 import { parseCatalogQuery } from '@876/projects/ai-catalog/search-query'
 import { ChevronDown, XIcon } from '@/components/ui/icons'
+import { resolveModelLogoKey } from '@876/projects/shared/ai-branding/identity'
 import { AiBrandIcon } from '@/ai/branding/react/ai-brand-icon'
 import {
   Command,
@@ -186,6 +187,11 @@ export function ModelPicker({
       item.model.developerName ?? item.model.developerOrgKey ?? null
     const meta = [developerLabel, familyLabel].filter(Boolean).join(' · ')
     const isSelected = value?.modelKey === item.model.key
+    const logoKey =
+      resolveModelLogoKey({
+        model: item.model.key,
+        iconKey: item.model.iconKey,
+      }) ?? resolveModelLogoKey({ model: item.model.name })
 
     return (
       <CommandItem
@@ -195,11 +201,9 @@ export function ModelPicker({
         onSelect={() => selectResult(item)}
         className="h-auto min-h-10 py-2"
       >
-        <AiBrandIcon
-          iconKey={item.model.iconKey}
-          name={item.model.name}
-          size={16}
-        />
+        {logoKey ? (
+          <AiBrandIcon iconKey={logoKey} name={item.model.name} size={16} />
+        ) : null}
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-fg text-small truncate font-medium">
@@ -229,6 +233,13 @@ export function ModelPicker({
     )
   }
 
+  const activeModelLogoKey = activeModelResult
+    ? (resolveModelLogoKey({
+        model: activeModelResult.model.key,
+        iconKey: activeModelResult.model.iconKey,
+      }) ?? resolveModelLogoKey({ model: activeModelResult.model.name }))
+    : null
+
   return (
     <div className={cn('flex flex-col gap-2', className)}>
       {name ? (
@@ -249,9 +260,9 @@ export function ModelPicker({
             }
           >
             <span className="flex min-w-0 flex-1 items-center gap-2">
-              {activeModelResult ? (
+              {activeModelResult && activeModelLogoKey ? (
                 <AiBrandIcon
-                  iconKey={activeModelResult.model.iconKey}
+                  iconKey={activeModelLogoKey}
                   name={activeModelResult.model.name}
                   size={16}
                 />

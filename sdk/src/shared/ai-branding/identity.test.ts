@@ -3,6 +3,7 @@ import {
   AI_HARNESSES,
   cleanRawModelIdentifier,
   resolveAiIdentity,
+  resolveModelLogoKey,
 } from './identity.js'
 
 describe('canonical AI identity', () => {
@@ -100,5 +101,84 @@ describe('cleanRawModelIdentifier', () => {
     expect(
       resolveAiIdentity({ model: 'muse-spark-1.3-contributor' }).model.name
     ).toBe('Muse Spark 1.3 Contributor')
+  })
+})
+
+describe('resolveModelLogoKey', () => {
+  it('returns the model family logo for Gemini and Claude', () => {
+    expect(resolveModelLogoKey({ model: 'gemini-4-neon' })).toBe(
+      'models/gemini'
+    )
+    expect(resolveModelLogoKey({ model: 'Gemini 4 Neon' })).toBe(
+      'models/gemini'
+    )
+    expect(resolveModelLogoKey({ model: 'google/gemini-2.5-pro' })).toBe(
+      'models/gemini'
+    )
+    expect(resolveModelLogoKey({ model: 'claude-sonnet-5-5' })).toBe(
+      'models/claude'
+    )
+    expect(resolveModelLogoKey({ model: 'Claude Opus 4.6' })).toBe(
+      'models/claude'
+    )
+    expect(resolveModelLogoKey({ model: 'anthropic/claude-sonnet-5-5' })).toBe(
+      'models/claude'
+    )
+  })
+
+  it('returns null for models without their own model logo', () => {
+    expect(resolveModelLogoKey({ model: 'gpt-6.2-sol' })).toBeNull()
+    expect(resolveModelLogoKey({ model: 'GPT 6.2 Sol' })).toBeNull()
+    expect(resolveModelLogoKey({ model: 'deepseek-r1' })).toBeNull()
+    expect(resolveModelLogoKey({ model: 'Private Model' })).toBeNull()
+    expect(resolveModelLogoKey({})).toBeNull()
+  })
+
+  it('ignores provider and organization iconKeys and honors manifest models/ keys', () => {
+    expect(
+      resolveModelLogoKey({
+        model: 'gemini-4-neon',
+        iconKey: 'providers/google',
+      })
+    ).toBe('models/gemini')
+    expect(
+      resolveModelLogoKey({
+        model: 'claude-sonnet-5-5',
+        iconKey: 'organizations/anthropic',
+      })
+    ).toBe('models/claude')
+    expect(
+      resolveModelLogoKey({
+        model: 'gpt-6.2-sol',
+        iconKey: 'providers/openai',
+      })
+    ).toBeNull()
+    expect(
+      resolveModelLogoKey({
+        model: null,
+        iconKey: 'providers/google',
+      })
+    ).toBeNull()
+    expect(
+      resolveModelLogoKey({
+        model: null,
+        iconKey: 'models/gemini',
+      })
+    ).toBe('models/gemini')
+    expect(
+      resolveModelLogoKey({
+        model: null,
+        iconKey: 'models/claude',
+      })
+    ).toBe('models/claude')
+  })
+
+  it('returns null when the model logo is absent from the manifest', () => {
+    expect(
+      resolveModelLogoKey({ model: 'gemini-4-neon' }, {})
+    ).toBeNull()
+    expect(
+      resolveModelLogoKey({ iconKey: 'models/nonexistent' })
+    ).toBeNull()
   })
 })

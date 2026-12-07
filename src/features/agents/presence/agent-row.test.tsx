@@ -118,7 +118,10 @@ describe('AgentIdentity', () => {
 
     const model = screen.getByTestId('agent-model')
     expect(model).toHaveTextContent('Claude Sonnet 5.5')
-    expect(model.querySelector('img')).toBeNull()
+    expect(model.querySelector('img')).toHaveAttribute(
+      'src',
+      '/models/claude.svg'
+    )
     const meta = screen.getByTestId('agent-meta')
     expect(within(meta).getByTestId('agent-harness')).toHaveTextContent(
       /^Claude Code$/
@@ -171,12 +174,32 @@ describe('AgentRow', () => {
     const meta = screen.getByTestId('worker-meta')
     expect(meta).toHaveTextContent(/^GPT 6\.2 Sol · Medium$/)
     expect(meta).not.toHaveTextContent('Codex')
-    expect(meta.querySelector('[data-slot="model-name"] img')).toBeNull()
+    const modelSlot = meta.querySelector('[data-slot="model-name"]')
+    expect(modelSlot?.querySelector('img')).toBeNull()
+    expect(modelSlot?.querySelector('[aria-hidden="true"]')).toBeNull()
     const mark = within(meta).getByRole('img', { name: 'Codex' })
     expect(mark).toHaveAttribute('title', 'Codex')
     expect(mark.querySelector('img')).toHaveAttribute(
       'src',
       '/harnesses/codex-cli.svg'
     )
+  })
+
+  it('shows the Gemini model logo beside Gemini 4 Neon in worker-meta instead of Google logo', () => {
+    const execution = makeExecution({
+      harnessName: 'Antigravity',
+      harnessIconKey: 'harnesses/antigravity',
+      modelKey: 'gemini-4-neon',
+      modelName: 'Gemini 4 Neon',
+      modelIconKey: 'providers/google',
+      reasoning: 'High',
+    })
+    render(<AgentRow execution={execution} now={NOW} />)
+
+    const meta = screen.getByTestId('worker-meta')
+    expect(meta).toHaveTextContent(/^Gemini 4 Neon · High$/)
+    expect(
+      meta.querySelector('[data-slot="model-name"] img')
+    ).toHaveAttribute('src', '/models/gemini.svg')
   })
 })

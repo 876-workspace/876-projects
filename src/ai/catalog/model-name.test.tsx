@@ -5,8 +5,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { ModelName } from './model-name'
 
 describe('ModelName', () => {
-  it('links known models to the model catalogue page with brand icon and effort', () => {
-    render(
+  it('links known models to the model catalogue page with the model own logo and effort', () => {
+    const { container } = render(
       <ModelName
         modelKey="claude-sonnet-5-5"
         name="Claude Sonnet 5.5"
@@ -19,7 +19,25 @@ describe('ModelName', () => {
       'href',
       '/runs/ai-catalog/models/claude-sonnet-5-5'
     )
+    expect(container.querySelector('img')).toHaveAttribute(
+      'src',
+      '/models/claude.svg'
+    )
     expect(screen.getByText('· high')).toBeInTheDocument()
+  })
+
+  it('shows the Gemini model logo rather than Google provider logo', () => {
+    const { container } = render(
+      <ModelName
+        modelKey="gemini-4-neon"
+        name="Gemini 4 Neon"
+        iconKey="providers/google"
+      />
+    )
+    expect(container.querySelector('img')).toHaveAttribute(
+      'src',
+      '/models/gemini.svg'
+    )
   })
 
   it('hides effort when showEffort is false', () => {
@@ -76,29 +94,29 @@ describe('ModelName', () => {
     }
   })
 
-  it('hides the brand icon in both linked and unknown-model branches when showIcon is false', () => {
+  it('renders no icon element and no initials when a model has no own logo in linked and unknown branches', () => {
     const { container, rerender } = render(
       <ModelName
-        modelKey="claude-sonnet-5-5"
-        name="Claude Sonnet 5.5"
-        iconKey="organizations/anthropic"
-        showIcon={false}
+        modelKey="gpt-6.2-sol"
+        name="GPT 6.2 Sol"
+        iconKey="providers/openai"
       />
     )
     expect(container.querySelector('img')).toBeNull()
+    expect(container.querySelector('[aria-hidden="true"]')).toBeNull()
     expect(
-      screen.getByRole('link', { name: /Claude Sonnet 5\.5/i })
+      screen.getByRole('link', { name: /^GPT 6\.2 Sol$/ })
     ).toBeInTheDocument()
 
     rerender(
       <ModelName
         modelKey={null}
-        rawModelIdentifier="claude-sonnet-5-5"
-        iconKey="providers/anthropic"
-        showIcon={false}
+        rawModelIdentifier="custom/experimental-v1"
+        iconKey="providers/google"
       />
     )
     expect(container.querySelector('img')).toBeNull()
-    expect(screen.getByText('claude-sonnet-5-5')).toBeInTheDocument()
+    expect(container.querySelector('[aria-hidden="true"]')).toBeNull()
+    expect(screen.getByText('custom/experimental-v1')).toBeInTheDocument()
   })
 })

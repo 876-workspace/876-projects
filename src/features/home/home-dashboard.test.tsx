@@ -165,6 +165,21 @@ describe('Home dashboard', () => {
               finishedAt: 900,
             },
             {
+              executionId: 'agex_gemini',
+              reportId: 'rpt_2',
+              issueIdentifier: 'CORE-13',
+              projectKey: 'CORE',
+              title: 'Verify Gemini branding',
+              harness: { key: 'antigravity', name: 'Antigravity' },
+              model: { key: 'gemini-4-neon', name: 'Gemini 4 Neon' },
+              person: null,
+              ownReport: true,
+              summary: 'Verified model logos.',
+              changedPaths: [],
+              changedPathCount: 0,
+              finishedAt: 875,
+            },
+            {
               executionId: 'agex_2',
               reportId: null,
               issueIdentifier: 'CORE-12',
@@ -187,6 +202,18 @@ describe('Home dashboard', () => {
     expect(screen.getByText('Documented Core package.')).toBeTruthy()
     expect(screen.getByText('Codex')).toBeTruthy()
     expect(screen.getByText('GPT-6 Sol')).toBeTruthy()
+    expect(
+      screen.getByText('GPT-6 Sol').parentElement?.querySelector('img')
+    ).toBeNull()
+    expect(
+      screen
+        .getByText('GPT-6 Sol')
+        .parentElement?.querySelector('[aria-hidden="true"]')
+    ).toBeNull()
+    expect(screen.getByText('Gemini 4 Neon')).toBeTruthy()
+    expect(
+      screen.getByText('Gemini 4 Neon').parentElement?.querySelector('img')
+    ).toHaveAttribute('src', '/models/gemini.svg')
     expect(screen.getByText('Ada Lovelace')).toBeTruthy()
     expect(screen.getByText('AL')).toBeTruthy()
     expect(screen.getByText('1 changed path')).toBeTruthy()

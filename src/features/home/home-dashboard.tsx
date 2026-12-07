@@ -14,7 +14,10 @@ import type {
   HomeDashboardProjectSummary,
 } from '@876/projects/contracts'
 import { ChartBarIcon, FolderIcon, SignalIcon } from '@/components/ui/icons'
-import { resolveAiIdentity } from '@876/projects/shared/ai-branding/identity'
+import {
+  resolveAiIdentity,
+  resolveModelLogoKey,
+} from '@876/projects/shared/ai-branding/identity'
 import { AiBrandIcon } from '@/ai/branding/react/ai-brand-icon'
 import {
   Avatar,
@@ -365,8 +368,8 @@ function RecentWorkMeta({ work }: { work: HomeRecentWork }) {
     ? resolveAiIdentity({ harness: work.harness.key }).harness.iconKey
     : null
   const modelIconKey = work.model
-    ? (resolveAiIdentity({ model: work.model.key }).model.iconKey ??
-      resolveAiIdentity({ model: work.model.name }).model.iconKey)
+    ? (resolveModelLogoKey({ model: work.model.key }) ??
+      resolveModelLogoKey({ model: work.model.name }))
     : null
   return (
     <span className="text-fg-muted text-caption mt-1 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
@@ -382,11 +385,13 @@ function RecentWorkMeta({ work }: { work: HomeRecentWork }) {
       ) : null}
       {work.model ? (
         <span className="inline-flex min-w-0 items-center gap-1">
-          <AiBrandIcon
-            iconKey={modelIconKey}
-            name={work.model.name}
-            size={14}
-          />
+          {modelIconKey ? (
+            <AiBrandIcon
+              iconKey={modelIconKey}
+              name={work.model.name}
+              size={14}
+            />
+          ) : null}
           <span className="truncate">{work.model.name}</span>
         </span>
       ) : null}

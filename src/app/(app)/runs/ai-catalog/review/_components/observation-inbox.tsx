@@ -8,6 +8,7 @@ import type {
   AiModelObservation,
   AiObservationLookupResult,
 } from '@876/projects/contracts'
+import { resolveModelLogoKey } from '@876/projects/shared/ai-branding/identity'
 import { AiBrandIcon } from '@/ai/branding/react/ai-brand-icon'
 import { formatUtcDate } from '@/ai/catalog/format'
 import { ModelName } from '@/ai/catalog/model-name'
@@ -208,6 +209,11 @@ export function ObservationInboxRow({
             <span className="text-fg-muted text-xs font-medium">Suggested</span>
             {suggestions.slice(0, 3).map((suggestion) => {
               const selected = modelKey === suggestion.model.key
+              const suggestionLogoKey =
+                resolveModelLogoKey({
+                  model: suggestion.model.key,
+                  iconKey: suggestion.model.iconKey,
+                }) ?? resolveModelLogoKey({ model: suggestion.model.name })
               return (
                 <button
                   key={suggestion.model.key}
@@ -223,13 +229,13 @@ export function ObservationInboxRow({
                       : 'border-line bg-raised text-fg hover:bg-hover rounded-control inline-flex items-center gap-1.5 border px-2.5 py-1 text-xs transition-colors'
                   }
                 >
-                  <AiBrandIcon
-                    iconKey={
-                      suggestion.model.iconKey ?? suggestion.model.providerKey
-                    }
-                    name={suggestion.model.name}
-                    size={14}
-                  />
+                  {suggestionLogoKey ? (
+                    <AiBrandIcon
+                      iconKey={suggestionLogoKey}
+                      name={suggestion.model.name}
+                      size={14}
+                    />
+                  ) : null}
                   <span>{suggestion.model.name}</span>
                   <span className="text-fg-muted font-mono">
                     {suggestion.model.key}
