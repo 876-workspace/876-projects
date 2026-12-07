@@ -1,4 +1,70 @@
-import type { SeedPlan } from './types.js'
+import type { SeedPlan, SeedPlanFamily } from './types.js'
+
+const OPENCODE_GO_FAMILIES: SeedPlanFamily[] = [
+  {
+    familyKey: 'kimi',
+    notes: 'Kimi K3, Kimi K3.1 Pro listed on opencode.ai/go.',
+  },
+  {
+    familyKey: 'gemini',
+    notes:
+      'Gemini 4 Argon, Gemini Decision 1, and Gemini Embedding 2 listed on opencode.ai/go and opencode.ai/docs/go/.',
+  },
+  {
+    familyKey: 'qwen',
+    notes:
+      'Qwen3.8 Max, Qwen4 Max, Qwen3.7 Plus, Qwen3.8 Flash, and Qwen3 Embedding 8B listed on opencode.ai/go and opencode.ai/docs/go/.',
+  },
+  {
+    familyKey: 'grok',
+    notes: 'Grok 4.7 listed on opencode.ai/go.',
+  },
+  {
+    familyKey: 'glm',
+    notes: 'GLM-5.4, GLM-5.3, and GLM-5.3-Flash listed on opencode.ai/go.',
+  },
+  {
+    familyKey: 'step',
+    notes: 'Step 5 listed on opencode.ai/go.',
+  },
+  {
+    familyKey: 'minimax',
+    notes:
+      'MiniMax M4, MiniMax-M3, and MiniMax M3.1 Flash listed on opencode.ai/go.',
+  },
+  {
+    familyKey: 'deepseek',
+    notes:
+      'DeepSeek V4 Pro and DeepSeek V4.1 Flash listed on opencode.ai/go (requires Global regions in Settings > Privacy).',
+  },
+  {
+    familyKey: 'hy',
+    notes: 'Hy4, Hy4 preview, Hy4 flash, and Hy3 listed on opencode.ai/go.',
+  },
+  {
+    familyKey: 'gpt-luna',
+    notes:
+      'GPT-5.6 Luna, GPT-6 Luna, and GPT 6 Luna Decision listed on opencode.ai/go and opencode.ai/docs/go/.',
+  },
+  {
+    familyKey: 'mimo',
+    notes: 'MiMo-V2.6-Pro and MiMo-V2.6-Flash listed on opencode.ai/go.',
+  },
+  {
+    familyKey: 'claude-haiku',
+    notes: 'Claude Haiku 5.5 listed on opencode.ai/go.',
+  },
+  {
+    familyKey: 'longcat',
+    notes:
+      'LongCat-2.5 listed on opencode.ai/go (requires Global regions in Settings > Privacy).',
+  },
+  {
+    familyKey: 'muse',
+    notes:
+      'Muse Spark 1.2 Contributor and Muse Spark 1.3 Contributor listed on opencode.ai/go (opt-in paid training endpoints).',
+  },
+]
 
 /**
  * Shared AI subscription and credit plans seeded as reference data (D12).
@@ -58,7 +124,8 @@ export const SEED_PLANS: SeedPlan[] = [
     families: [
       {
         familyKey: 'claude-opus',
-        notes: 'Opus listed as Yes on Pro in claude.com/pricing comparison table.',
+        notes:
+          'Opus listed as Yes on Pro in claude.com/pricing comparison table.',
       },
       {
         familyKey: 'claude-sonnet',
@@ -130,7 +197,8 @@ export const SEED_PLANS: SeedPlan[] = [
         windowMinutes: 10080,
         scope: 'model_family',
         poolKey: 'weekly',
-        notes: 'Fable included, up to half your weekly limit (50% of weekly limits*)',
+        notes:
+          'Fable included, up to half your weekly limit (50% of weekly limits*)',
       },
       {
         key: 'api_credits',
@@ -145,7 +213,8 @@ export const SEED_PLANS: SeedPlan[] = [
     families: [
       {
         familyKey: 'claude-opus',
-        notes: 'Opus listed as Yes on Max in claude.com/pricing comparison table.',
+        notes:
+          'Opus listed as Yes on Max in claude.com/pricing comparison table.',
       },
       {
         familyKey: 'claude-sonnet',
@@ -159,7 +228,8 @@ export const SEED_PLANS: SeedPlan[] = [
       },
       {
         familyKey: 'claude-fable',
-        notes: 'Fable included, up to half your weekly limit (50% of weekly limits*).',
+        notes:
+          'Fable included, up to half your weekly limit (50% of weekly limits*).',
       },
     ],
     trainsOnInputsByDefault: null,
@@ -209,7 +279,8 @@ export const SEED_PLANS: SeedPlan[] = [
         windowMinutes: 10080,
         scope: 'model_family',
         poolKey: 'weekly',
-        notes: 'Fable included, up to half your weekly limit (50% of weekly limits*)',
+        notes:
+          'Fable included, up to half your weekly limit (50% of weekly limits*)',
       },
       {
         key: 'api_credits',
@@ -239,7 +310,8 @@ export const SEED_PLANS: SeedPlan[] = [
       },
       {
         familyKey: 'claude-fable',
-        notes: 'Fable included, up to half your weekly limit (50% of weekly limits*).',
+        notes:
+          'Fable included, up to half your weekly limit (50% of weekly limits*).',
       },
     ],
     trainsOnInputsByDefault: null,
@@ -312,7 +384,8 @@ export const SEED_PLANS: SeedPlan[] = [
       },
       {
         familyKey: 'gpt',
-        notes: 'GPT-6, GPT-6.2 reasoning, GPT-5 Thinking Mini, and legacy models.',
+        notes:
+          'GPT-6, GPT-6.2 reasoning, GPT-5 Thinking Mini, and legacy models.',
       },
     ],
     trainsOnInputsByDefault: null,
@@ -616,11 +689,13 @@ export const SEED_PLANS: SeedPlan[] = [
       },
       {
         familyKey: 'claude-fable',
-        notes: 'Anthropic Claude Fable 5, 5.1, 5.2 listed in Models in Copilot.',
+        notes:
+          'Anthropic Claude Fable 5, 5.1, 5.2 listed in Models in Copilot.',
       },
       {
         familyKey: 'gpt',
-        notes: 'OpenAI GPT-5 mini, GPT-5.2, GPT-5.4, GPT-5.5 listed in Models in Copilot.',
+        notes:
+          'OpenAI GPT-5 mini, GPT-5.2, GPT-5.4, GPT-5.5 listed in Models in Copilot.',
       },
       {
         familyKey: 'gpt-sol',
@@ -710,11 +785,13 @@ export const SEED_PLANS: SeedPlan[] = [
       },
       {
         familyKey: 'claude-fable',
-        notes: 'Anthropic Claude Fable 5, 5.1, 5.2 listed in Models in Copilot.',
+        notes:
+          'Anthropic Claude Fable 5, 5.1, 5.2 listed in Models in Copilot.',
       },
       {
         familyKey: 'gpt',
-        notes: 'OpenAI GPT-5 mini, GPT-5.2, GPT-5.4, GPT-5.5 listed in Models in Copilot.',
+        notes:
+          'OpenAI GPT-5 mini, GPT-5.2, GPT-5.4, GPT-5.5 listed in Models in Copilot.',
       },
       {
         familyKey: 'gpt-sol',
@@ -750,12 +827,136 @@ export const SEED_PLANS: SeedPlan[] = [
       'Annual billing price is not listed on github.com/features/copilot/plans. Zero-retention availability for individual Pro+ is not stated on the plans page. FAQ states individual subscribers can opt out of AI model training.',
   },
   {
-    providerKey: 'cursor',
+    providerKey: 'opencode',
     modelDeveloperKey: null,
-    key: 'cursor-pro',
-    name: 'Cursor Pro',
-    aliases: ['Pro'],
+    key: 'opencode-go',
+    name: 'OpenCode Go',
+    aliases: ['Go'],
     kind: 'coding',
+    status: 'active',
+    prices: [
+      {
+        amount: '10',
+        currency: 'USD',
+        period: 'month',
+        billing: 'monthly',
+        basis: 'plan',
+        label: 'Monthly',
+      },
+    ],
+    buckets: [
+      {
+        key: 'five_hour',
+        kind: 'rolling',
+        unit: 'percent',
+        windowMinutes: 300,
+        scope: 'account',
+        poolKey: 'monthly',
+        notes:
+          'The 5-hour limit is 20% of your monthly allowance. The window starts when you first use your allowance and lasts five hours.',
+      },
+      {
+        key: 'weekly',
+        kind: 'fixed',
+        unit: 'percent',
+        windowMinutes: 10080,
+        scope: 'account',
+        poolKey: 'monthly',
+        notes:
+          'The weekly limit is 50% of your monthly allowance. It resets on Monday at 00:00 UTC.',
+      },
+      {
+        key: 'monthly',
+        kind: 'allowance',
+        unit: 'usd',
+        windowMinutes: 43200,
+        scope: 'account',
+        poolKey: null,
+        notes:
+          'The paid models you use on Go share one allowance. Your monthly allowance resets when a new paid period starts. Published per-model monthly limits on Go range from $15 to $200 ($10 on decision and embedding models).',
+      },
+    ],
+    families: OPENCODE_GO_FAMILIES,
+    trainsOnInputsByDefault: false,
+    optOutAvailable: true,
+    zeroRetentionAvailable: true,
+    supersedesPlanId: null,
+    effectiveFrom: null,
+    effectiveTo: null,
+    sourceUrl: 'https://opencode.ai/docs/go/',
+    checkedAt: '2026-12-07',
+    notes:
+      'Monthly billing only ($10/month); no annual plan listed. Covers the subscribing member and the workspace API keys. By default, paid endpoints that train on request data are blocked and many models have 0-day retention (some retain 30-55 days; contributor models require opt-in).',
+  },
+  {
+    providerKey: 'opencode',
+    modelDeveloperKey: null,
+    key: 'opencode-go-plus',
+    name: 'OpenCode Go Plus',
+    aliases: ['Go Plus'],
+    kind: 'coding',
+    status: 'active',
+    prices: [
+      {
+        amount: '40',
+        currency: 'USD',
+        period: 'month',
+        billing: 'monthly',
+        basis: 'plan',
+        label: 'Monthly',
+      },
+    ],
+    buckets: [
+      {
+        key: 'five_hour',
+        kind: 'rolling',
+        unit: 'percent',
+        windowMinutes: 300,
+        scope: 'account',
+        poolKey: 'monthly',
+        notes:
+          'The 5-hour limit is 20% of your monthly allowance. The window starts when you first use your allowance and lasts five hours.',
+      },
+      {
+        key: 'weekly',
+        kind: 'fixed',
+        unit: 'percent',
+        windowMinutes: 10080,
+        scope: 'account',
+        poolKey: 'monthly',
+        notes:
+          'The weekly limit is 50% of your monthly allowance. It resets on Monday at 00:00 UTC.',
+      },
+      {
+        key: 'monthly',
+        kind: 'allowance',
+        unit: 'usd',
+        windowMinutes: 43200,
+        scope: 'account',
+        poolKey: null,
+        notes:
+          'The paid models you use on Go share one allowance. Your monthly allowance resets when a new paid period starts. Published per-model monthly limits on Go Plus range from $60 to $400 ($40 on decision and embedding models).',
+      },
+    ],
+    families: OPENCODE_GO_FAMILIES,
+    trainsOnInputsByDefault: false,
+    optOutAvailable: true,
+    zeroRetentionAvailable: true,
+    supersedesPlanId: null,
+    effectiveFrom: null,
+    effectiveTo: null,
+    sourceUrl: 'https://opencode.ai/docs/go/',
+    checkedAt: '2026-12-07',
+    notes:
+      'Monthly billing only ($40/month); no annual plan listed. Covers the subscribing member and the workspace API keys. By default, paid endpoints that train on request data are blocked and many models have 0-day retention (some retain 30-55 days; contributor models require opt-in).',
+  },
+  {
+    providerKey: 'opencode',
+    modelDeveloperKey: null,
+    key: 'opencode-go-teams',
+    name: 'OpenCode Go Teams',
+    aliases: ['Go Teams'],
+    kind: 'organization',
     status: 'active',
     prices: [
       {
@@ -764,152 +965,51 @@ export const SEED_PLANS: SeedPlan[] = [
         period: 'month',
         billing: 'monthly',
         basis: 'seat',
-        label: 'Monthly',
+        label: 'Monthly per member (2-member minimum, $40/month)',
       },
     ],
     buckets: [
       {
-        key: 'model_usage_pool',
-        kind: 'credits',
-        unit: 'usd',
-        windowMinutes: 43200,
-        scope: 'account',
-        poolKey: null,
+        key: 'five_hour',
+        kind: 'rolling',
+        unit: 'percent',
+        windowMinutes: 300,
+        scope: 'seat',
+        poolKey: 'monthly',
         notes:
-          'Monthly model usage pool ($20 baseline frontier model allowance evaluated at API pricing plus unlimited Tab completions and Auto-model access).',
-      },
-    ],
-    families: [
-      {
-        familyKey: 'claude',
-        notes: 'Third-party frontier models accessed through the usage pool.',
+          'The 5-hour limit is 20% of your monthly allowance. The window starts when you first use your allowance and lasts five hours.',
       },
       {
-        familyKey: 'gpt',
-        notes: 'Third-party frontier models accessed through the usage pool.',
-      },
-      {
-        familyKey: 'gemini',
-        notes: 'Third-party frontier models accessed through the usage pool.',
-      },
-    ],
-    trainsOnInputsByDefault: null,
-    optOutAvailable: null,
-    zeroRetentionAvailable: null,
-    supersedesPlanId: null,
-    effectiveFrom: null,
-    effectiveTo: null,
-    sourceUrl: 'https://cursor.com/pricing',
-    checkedAt: '2026-12-06',
-    notes:
-      'Direct HTTP fetch to cursor.com/pricing returned HTTP 403; $20/mo price and usage pool verified via cursor.com search results. Annual discount price, exact per-model limits, and data-training defaults were not directly readable and are left null or omitted.',
-  },
-  {
-    providerKey: 'cursor',
-    modelDeveloperKey: null,
-    key: 'cursor-ultra',
-    name: 'Cursor Ultra',
-    aliases: ['Ultra'],
-    kind: 'coding',
-    status: 'active',
-    prices: [
-      {
-        amount: '200',
-        currency: 'USD',
-        period: 'month',
-        billing: 'monthly',
-        basis: 'seat',
-        label: 'Monthly',
-      },
-    ],
-    buckets: [
-      {
-        key: 'model_usage_pool',
-        kind: 'credits',
-        unit: 'usd',
-        windowMinutes: 43200,
-        scope: 'account',
-        poolKey: null,
-        notes:
-          '20x usage limits of Pro with expanded frontier model credit pool and priority access.',
-      },
-    ],
-    families: [
-      {
-        familyKey: 'claude',
-        notes: 'Third-party frontier models accessed through the usage pool.',
-      },
-      {
-        familyKey: 'gpt',
-        notes: 'Third-party frontier models accessed through the usage pool.',
-      },
-      {
-        familyKey: 'gemini',
-        notes: 'Third-party frontier models accessed through the usage pool.',
-      },
-    ],
-    trainsOnInputsByDefault: null,
-    optOutAvailable: null,
-    zeroRetentionAvailable: null,
-    supersedesPlanId: null,
-    effectiveFrom: null,
-    effectiveTo: null,
-    sourceUrl: 'https://cursor.com/pricing',
-    checkedAt: '2026-12-06',
-    notes:
-      'Direct HTTP fetch to cursor.com/pricing returned HTTP 403; $200/mo price and 20x usage pool verified via cursor.com search results. Annual discount price, exact per-model limits, and data-training defaults were not directly readable and are left null or omitted.',
-  },
-  {
-    providerKey: 'openrouter',
-    modelDeveloperKey: null,
-    key: 'openrouter-credits',
-    name: 'OpenRouter Credits',
-    aliases: ['OpenRouter Standard', 'OpenRouter Pay-as-you-go'],
-    kind: 'credits',
-    status: 'active',
-    prices: [],
-    buckets: [
-      {
-        key: 'paid_models',
-        kind: 'unlimited',
-        unit: 'requests',
-        windowMinutes: null,
-        scope: 'account',
-        poolKey: null,
-        notes:
-          'OpenRouter sets no plan-based rate limit on paid models. Limits on paid models come from the provider.',
-      },
-      {
-        key: 'free_models_daily',
+        key: 'weekly',
         kind: 'fixed',
-        unit: 'requests',
-        windowMinutes: 1440,
-        scope: 'account',
-        poolKey: null,
+        unit: 'percent',
+        windowMinutes: 10080,
+        scope: 'seat',
+        poolKey: 'monthly',
         notes:
-          'Free models are capped at 20 requests per minute and 50 per day, rising to 1,000 per day once your account has bought at least $10 of credits.',
+          'The weekly limit is 50% of your monthly allowance. It resets on Monday at 00:00 UTC.',
       },
       {
-        key: 'byok_allowance',
+        key: 'monthly',
         kind: 'allowance',
         unit: 'usd',
         windowMinutes: 43200,
-        scope: 'account',
+        scope: 'seat',
         poolKey: null,
         notes:
-          'Standard and Business include $25,000 of list-price inference per month through BYOK with no OpenRouter fee; above the allowance, 5% deducted from credits.',
+          'On Go Teams, each member has their own allowance across models. Every member gets their own limits, $5/month higher than Go on every model ($15 on decision and embedding models).',
       },
     ],
-    families: [],
+    families: OPENCODE_GO_FAMILIES,
     trainsOnInputsByDefault: false,
     optOutAvailable: true,
     zeroRetentionAvailable: true,
     supersedesPlanId: null,
     effectiveFrom: null,
     effectiveTo: null,
-    sourceUrl: 'https://openrouter.ai/pricing',
-    checkedAt: '2026-12-06',
+    sourceUrl: 'https://opencode.ai/docs/go/',
+    checkedAt: '2026-12-07',
     notes:
-      'Pay-as-you-go prepaid credits with no fixed subscription price, no minimums, and no annual plan; Standard charges a 5.5% platform fee on credit purchases (8% on Business). Pricing page states "700+ models" across "100+ providers" without enumerating individual model families, so families is left empty.',
+      'Monthly billing only ($20/member/month, 2-member minimum, $40/month); no annual plan listed. Covers every member of the workspace (service accounts are not covered) and starts with Extra Usage on. By default, paid endpoints that train on request data are blocked and many models have 0-day retention (some retain 30-55 days; contributor models require opt-in).',
   },
 ]

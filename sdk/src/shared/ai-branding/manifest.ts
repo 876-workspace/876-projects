@@ -923,6 +923,14 @@ export const AI_BRAND_MANIFEST: AiBrandManifest = {
     license: 'MIT',
     verifiedAt: '2026-12-06',
   },
+  'providers/github-copilot': {
+    iconKey: 'providers/github-copilot',
+    category: 'providers',
+    file: 'providers/github-copilot.svg',
+    url: '/providers/github-copilot.svg',
+    monochrome: true,
+    source: 'manual',
+  },
   'providers/google': {
     iconKey: 'providers/google',
     category: 'providers',
@@ -1076,6 +1084,16 @@ export const AI_BRAND_MANIFEST: AiBrandManifest = {
     monochrome: true,
     source: 'manual',
     sourceUrl: 'https://openai.com/favicon.svg',
+    verifiedAt: '2026-12-04',
+  },
+  'providers/opencode': {
+    iconKey: 'providers/opencode',
+    category: 'providers',
+    file: 'providers/opencode.svg',
+    url: '/providers/opencode.svg',
+    monochrome: false,
+    source: 'manual',
+    sourceUrl: 'https://opencode.ai/favicon.svg',
     verifiedAt: '2026-12-04',
   },
   'providers/openrouter': {

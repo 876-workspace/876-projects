@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { resolveModelLogoKey } from '@876/projects/shared/ai-branding/index'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { repository, reconcileAllExactObservations } = vi.hoisted(() => ({
@@ -207,6 +208,65 @@ describe('syncOpenRouterCatalog', () => {
     // Higher-priority models-dev provider model is NOT overwritten.
     expect(repository.updateProviderModelById).not.toHaveBeenCalled()
     expect(reconcileAllExactObservations).toHaveBeenCalledOnce()
+  })
+
+  it('sets bundled logos on new OpenRouter records and leaves unbundled ones null', async () => {
+    const summary = await syncOpenRouterCatalog({
+      apply: true,
+      body: fixturePayload,
+    })
+
+    expect(summary.status).toBe('succeeded')
+    expect(repository.createOrganizationsMany).toHaveBeenCalledWith(
+      expect.arrayContaining([
+        expect.objectContaining({
+          key: 'anthropic',
+          logoKey: 'organizations/anthropic',
+        }),
+        expect.objectContaining({
+          key: 'brandnew',
+          logoKey: null,
+        }),
+      ])
+    )
+    expect(repository.createProvidersMany).toHaveBeenCalledWith(
+      expect.arrayContaining([
+        expect.objectContaining({
+          key: 'anthropic',
+          iconKey: 'providers/anthropic',
+        }),
+        expect.objectContaining({
+          key: 'openrouter',
+          iconKey: 'providers/openrouter',
+        }),
+        expect.objectContaining({
+          key: 'brandnew',
+          iconKey: null,
+        }),
+      ])
+    )
+    expect(repository.createModelsMany).toHaveBeenCalledWith(
+      expect.arrayContaining([
+        expect.objectContaining({
+          key: 'claude-opus-4.6',
+          developerOrgKey: 'anthropic',
+          iconKey: 'organizations/anthropic',
+        }),
+        expect.objectContaining({
+          key: 'flash-1',
+          developerOrgKey: 'brandnew',
+          iconKey: null,
+        }),
+      ])
+    )
+
+    const createdModels = repository.createModelsMany.mock.calls[0]?.[0] as
+      | Array<{ key: string; iconKey: string | null }>
+      | undefined
+    const claude = createdModels?.find((m) => m.key === 'claude-opus-4.6')
+    expect(
+      resolveModelLogoKey({ model: claude?.key, iconKey: claude?.iconKey })
+    ).toBe('models/claude')
   })
 
   it('supports offline dry-run with skipDatabaseReads', async () => {

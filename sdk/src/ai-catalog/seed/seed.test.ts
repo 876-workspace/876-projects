@@ -66,7 +66,12 @@ describe('ai catalog seed validity', () => {
       flags: [],
     })
     for (const [id, profile] of Object.entries(HARNESS_LAUNCH_PROFILES)) {
-      if (id === 'claude' || id === 'codex' || id === 'agy' || id === 'opencode') {
+      if (
+        id === 'claude' ||
+        id === 'codex' ||
+        id === 'agy' ||
+        id === 'opencode'
+      ) {
         continue
       }
       expect(profile.tap, id).toEqual({ mode: 'process', flags: [] })
@@ -229,9 +234,9 @@ describe('ai catalog seed validity', () => {
         alias.alias === 'gpt'
     )
     expect(junieGpt?.modelKey).toBe('gpt-6.1-sol')
-    expect(
-      aliases.some((alias) => alias.harnessKey === 'antigravity')
-    ).toBe(false)
+    expect(aliases.some((alias) => alias.harnessKey === 'antigravity')).toBe(
+      false
+    )
   })
 
   it('marks antigravity as effortInModelId and binds suffixed model ids with impliedOptions', () => {
@@ -298,10 +303,13 @@ describe('ai catalog seed validity', () => {
       'google-ai-ultra',
       'github-copilot-pro',
       'github-copilot-pro-plus',
-      'cursor-pro',
-      'cursor-ultra',
-      'openrouter-credits',
+      'opencode-go',
+      'opencode-go-plus',
+      'opencode-go-teams',
     ])
+    expect(new Set(SEED_PLANS.map((plan) => plan.providerKey))).toEqual(
+      new Set(['anthropic', 'openai', 'google', 'github-copilot', 'opencode'])
+    )
 
     const validPlan = SEED_PLANS[0]!
     expect(
@@ -339,10 +347,7 @@ describe('ai catalog seed validity', () => {
     expect(
       seedPlanSchema.safeParse({
         ...validPlan,
-        families: [
-          { familyKey: 'claude-opus' },
-          { familyKey: 'claude-opus' },
-        ],
+        families: [{ familyKey: 'claude-opus' }, { familyKey: 'claude-opus' }],
       }).success
     ).toBe(false)
   })

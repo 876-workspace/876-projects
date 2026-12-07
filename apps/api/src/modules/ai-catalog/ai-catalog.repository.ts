@@ -1212,6 +1212,110 @@ export async function createOrganizationsMany(
   )
 }
 
+const nonManualSourceFilter = () => ({
+  OR: [{ sourceKey: null }, { sourceKey: { not: 'manual' } }],
+})
+
+export async function findOrganizationsWithoutLogo() {
+  return db().aiOrganization.findMany({
+    where: {
+      logoKey: null,
+      ...nonManualSourceFilter(),
+    },
+    select: {
+      key: true,
+      logoKey: true,
+      sourceKey: true,
+    },
+  })
+}
+
+export async function updateOrganizationLogoIfNull(
+  key: string,
+  logoKey: string,
+  updatedAt: bigint
+): Promise<number> {
+  const result = await db().aiOrganization.updateMany({
+    where: {
+      key,
+      logoKey: null,
+      ...nonManualSourceFilter(),
+    },
+    data: {
+      logoKey,
+      updatedAt,
+    },
+  })
+  return result.count
+}
+
+export async function findProvidersWithoutIcon() {
+  return db().aiProvider.findMany({
+    where: {
+      iconKey: null,
+      ...nonManualSourceFilter(),
+    },
+    select: {
+      key: true,
+      iconKey: true,
+      sourceKey: true,
+    },
+  })
+}
+
+export async function updateProviderIconIfNull(
+  key: string,
+  iconKey: string,
+  updatedAt: bigint
+): Promise<number> {
+  const result = await db().aiProvider.updateMany({
+    where: {
+      key,
+      iconKey: null,
+      ...nonManualSourceFilter(),
+    },
+    data: {
+      iconKey,
+      updatedAt,
+    },
+  })
+  return result.count
+}
+
+export async function findModelsWithoutIcon() {
+  return db().aiModel.findMany({
+    where: {
+      iconKey: null,
+      ...nonManualSourceFilter(),
+    },
+    select: {
+      key: true,
+      iconKey: true,
+      developerOrgKey: true,
+      sourceKey: true,
+    },
+  })
+}
+
+export async function updateModelIconIfNull(
+  key: string,
+  iconKey: string,
+  updatedAt: bigint
+): Promise<number> {
+  const result = await db().aiModel.updateMany({
+    where: {
+      key,
+      iconKey: null,
+      ...nonManualSourceFilter(),
+    },
+    data: {
+      iconKey,
+      updatedAt,
+    },
+  })
+  return result.count
+}
+
 export async function findAllProviders() {
   return db().aiProvider.findMany()
 }
