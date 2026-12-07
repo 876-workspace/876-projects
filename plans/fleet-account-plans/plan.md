@@ -3,7 +3,7 @@
 Project: PROJ
 Issue: PROJ-699
 Goal: Providers, accounts, plans and installs as separate records
-Issues delivered: PROJ-699, PROJ-701, PROJ-702, PROJ-703, PROJ-704, PROJ-706
+Issues delivered: PROJ-722, PROJ-699, PROJ-701, PROJ-702, PROJ-703, PROJ-704, PROJ-706
 
 Owner, 2026-12-07 (approved, merge and deploy pre-approved): the fleet should show each account's real plan from the catalogue, the machines it is signed in on, every installed coding tool, and count each account once however many machines hold it. Remote launches must never be lost or start after cancel.
 
@@ -32,6 +32,7 @@ Owner, 2026-12-07 (approved, merge and deploy pre-approved): the fleet should sh
 | Phase 5 | Remote cancel and held launches | PROJ-706 | `briefs/05-remote-cancel-and-held-launches.md` |
 | Phase 6 | Fleet account and machine views | PROJ-699 | `briefs/06-fleet-account-and-machine-views.md` |
 | Phase 7 | Fleet plans documentation page | PROJ-699 | `briefs/07-fleet-plans-documentation.md` |
+| Phase 8 | Failing delivery tests | PROJ-722 | `briefs/08-failing-delivery-tests.md` |
 
 Workers: Gemini Neon high, one phase each, in the main checkout. Phases 1, 4 and 5 touch disjoint files and may run together; 2 follows 1; 3 follows 2; 6 follows 2 to 4; 7 last.
 
