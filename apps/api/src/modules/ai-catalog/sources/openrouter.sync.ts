@@ -17,7 +17,7 @@ import {
   type ExactReconciliationTotals,
 } from '../ai-catalog.reconciliation.js'
 import * as repository from '../ai-catalog.repository.js'
-import type { ExistingModelIdentity } from './models-dev.mapping.js'
+import { brandKey, type ExistingModelIdentity } from './models-dev.mapping.js'
 import type { EntitySyncCounts } from './models-dev.sync.js'
 import {
   fetchOpenRouterCatalog,
@@ -384,7 +384,7 @@ export async function syncOpenRouterCatalog(
           countryCode: null,
           sourceKey: org.sourceKey,
           verificationStatus: org.verificationStatus,
-          logoKey: null,
+          logoKey: brandKey('organizations', org.key),
           lastVerifiedAt: null,
           createdAt: now,
           updatedAt: now,
@@ -403,7 +403,7 @@ export async function syncOpenRouterCatalog(
           id: generateId('aiProvider'),
           key: provider.key,
           name: provider.name,
-          iconKey: null,
+          iconKey: brandKey('providers', provider.key),
           organizationKey: provider.organizationKey,
           websiteUrl: null,
           documentationUrl: provider.documentationUrl,
@@ -428,7 +428,7 @@ export async function syncOpenRouterCatalog(
             key: model.key,
             name: model.name,
             providerKey: model.providerKey,
-            iconKey: null,
+            iconKey: brandKey('organizations', model.developerOrgKey),
             aliases: [],
             familyKey: null,
             description: model.description,

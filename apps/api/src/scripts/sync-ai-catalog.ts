@@ -14,6 +14,7 @@
  */
 import { readFile } from 'node:fs/promises'
 import { disconnectDb } from '../db/index.js'
+import { backfillCatalogLogos } from '../modules/ai-catalog/ai-catalog.logo-backfill.js'
 import { syncBootstrapAiCatalog } from '../modules/ai-catalog/ai-catalog.seed.js'
 import { syncModelsDevCatalog } from '../modules/ai-catalog/sources/models-dev.sync.js'
 import { syncOpenRouterCatalog } from '../modules/ai-catalog/sources/openrouter.sync.js'
@@ -140,6 +141,17 @@ async function runOpenRouter(
   return true
 }
 
+async function runLogoBackfill(apply: boolean): Promise<boolean> {
+  const summary = await backfillCatalogLogos({ apply })
+  console.log(
+    `${apply ? 'Applied' : 'Dry run'} AI catalogue logo backfill: ` +
+      `${summary.organizationsUpdated} organizations updated, ` +
+      `${summary.providersUpdated} providers updated, ` +
+      `${summary.modelsUpdated} models updated.`
+  )
+  return true
+}
+
 async function main(): Promise<void> {
   const { apply, source, filePath } = parseArgs(process.argv.slice(2))
 
@@ -154,17 +166,18 @@ async function main(): Promise<void> {
   // Upstream model sources run before the harness seed so harness-model
   // bindings and derived harness aliases find their canonical AiModel rows.
   const orderedSources: ReadonlyArray<() => Promise<boolean>> =
-    source === all
+    source === 'all'
       ? [
           () => runModelsDev(apply, null),
           () => runOpenRouter(apply, null),
           () => runSeed(apply),
+          () => runLogoBackfill(apply),
         ]
-      : source === models-dev
+      : source === 'models-dev'
         ? [() => runModelsDev(apply, filePath)]
-        : source === openrouter
+        : source === 'openrouter'
           ? [() => runOpenRouter(apply, filePath)]
-          : [() => runSeed(apply)]
+          : [() => runSeed(apply), () => runLogoBackfill(apply)]
 
   try {
     for (const runStep of orderedSources) {

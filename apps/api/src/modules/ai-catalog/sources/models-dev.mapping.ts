@@ -15,7 +15,7 @@ import type {
 
 export const MODELS_DEV_SOURCE_KEY = 'models-dev'
 
-function brandKey(
+export function brandKey(
   category: 'organizations' | 'providers',
   key: string
 ): string | null {

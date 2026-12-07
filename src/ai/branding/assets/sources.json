@@ -488,12 +488,187 @@
     "monochrome": true,
     "verifiedAt": "2026-12-06"
   },
+  "providers/302ai": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/302ai.svg",
+    "license": "MIT",
+    "monochrome": false,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/abacus": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/abacus.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/abliteratedllm": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/abliteratedllm.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/abliteration-ai": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/abliteration-ai.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/above": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/above.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/adaption": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/adaption.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/adzuki": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/adzuki.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/agentrouter": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/agentrouter.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/agnes": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/agnes.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/ai-router": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/ai-router.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/ai21": {
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/ai21.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/aiand": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/aiand.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/aigrow": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/aigrow.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/aihubmix": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/aihubmix.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/aimlapi": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/aimlapi.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/ainetcafe": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/ainetcafe.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/aipg": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/aipg.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/aistupidlevel": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/aistupidlevel.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/aixy": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/aixy.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/aki-io": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/aki-io.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
   "providers/alibaba": {
     "source": "models-dev",
     "sourceUrl": "https://models.dev/logos/alibaba.svg",
     "license": "MIT",
     "monochrome": true,
     "verifiedAt": "2026-12-06"
+  },
+  "providers/alibaba-cn": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/alibaba-cn.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/alibaba-coding-plan": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/alibaba-coding-plan.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/alibaba-coding-plan-cn": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/alibaba-coding-plan-cn.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/alibaba-token-plan": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/alibaba-token-plan.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/alibaba-token-plan-cn": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/alibaba-token-plan-cn.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
   },
   "providers/amazon-bedrock": {
     "source": "models-dev",
@@ -502,12 +677,75 @@
     "monochrome": true,
     "verifiedAt": "2026-12-06"
   },
+  "providers/ambient": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/ambient.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/amd": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/amd.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/anonrouter": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/anonrouter.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
   "providers/anthropic": {
     "source": "manual",
     "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/anthropic.svg",
     "license": "MIT",
     "monochrome": false,
     "verifiedAt": "2026-12-04"
+  },
+  "providers/anyapi": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/anyapi.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/apiko": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/apiko.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/arcee": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/arcee.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/augure": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/augure.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/auriko": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/auriko.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/autarcho": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/autarcho.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
   },
   "providers/azure": {
     "source": "models-dev",
@@ -516,6 +754,104 @@
     "monochrome": true,
     "verifiedAt": "2026-12-06"
   },
+  "providers/azure-cognitive-services": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/azure-cognitive-services.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/baai": {
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/baai.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/baichuan": {
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/baichuan.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/baidu": {
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/baidu.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/bailing": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/bailing.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/baseten": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/baseten.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/bee": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/bee.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/berget": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/berget.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/blueclaw": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/blueclaw.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/bothub": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/bothub.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/boundless": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/boundless.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/bumo": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/bumo.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/byteplus": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/byteplus.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/cedarllm": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/cedarllm.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
   "providers/cerebras": {
     "source": "models-dev",
     "sourceUrl": "https://models.dev/logos/cerebras.svg",
@@ -523,12 +859,131 @@
     "monochrome": true,
     "verifiedAt": "2026-12-06"
   },
+  "providers/cheapaimodel": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/cheapaimodel.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/cheapest-token": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/cheapest-token.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/cheapllm": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/cheapllm.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/chutes": {
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/chutes.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/claudinio": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/claudinio.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/cloudcode": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/cloudcode.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/cloudferro-sherlock": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/cloudferro-sherlock.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/cloudflare-ai-gateway": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/cloudflare-ai-gateway.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/cloudflare-workers-ai": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/cloudflare-workers-ai.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
   "providers/cohere": {
     "source": "lobe-icons",
     "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/cohere.svg",
     "license": "MIT",
     "monochrome": true,
     "verifiedAt": "2026-10-12"
+  },
+  "providers/commandcode": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/commandcode.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/concentrate": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/concentrate.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/confidential-ai": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/confidential-ai.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/coralbricks": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/coralbricks.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/crossmodel": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/crossmodel.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/crusoe": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/crusoe.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/daoxe": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/daoxe.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/databricks": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/databricks.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
   },
   "providers/deepinfra": {
     "source": "models-dev",
@@ -541,12 +996,191 @@
     "source": "manual",
     "monochrome": false
   },
+  "providers/digitalocean": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/digitalocean.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/dinference": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/dinference.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/dothoosh": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/dothoosh.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/doubleword": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/doubleword.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/drun": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/drun.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/ebcloud": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/ebcloud.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/echo": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/echo.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/edenai": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/edenai.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/empiriolabs": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/empiriolabs.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/engy": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/engy.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/entrim": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/entrim.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/essentialai": {
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/essentialai.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/evroc": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/evroc.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/ezkielyna": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/ezkielyna.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/fastrouter": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/fastrouter.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/fiftyx": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/fiftyx.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/fireworks": {
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/fireworks.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
   "providers/fireworks-ai": {
     "source": "models-dev",
     "sourceUrl": "https://models.dev/logos/fireworks-ai.svg",
     "license": "MIT",
     "monochrome": true,
     "verifiedAt": "2026-12-06"
+  },
+  "providers/fortytwo": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/fortytwo.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/freemodel": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/freemodel.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/frequency": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/frequency.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/friendli": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/friendli.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/frogbot": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/frogbot.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/gisoo": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/gisoo.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/github-copilot": {
+    "source": "manual",
+    "monochrome": true
+  },
+  "providers/gitlab": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/gitlab.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/gmicloud": {
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/gmicloud.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
   },
   "providers/google": {
     "source": "lobe-icons",
@@ -562,12 +1196,117 @@
     "monochrome": true,
     "verifiedAt": "2026-12-06"
   },
+  "providers/google-vertex-anthropic": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/google-vertex-anthropic.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/graphn": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/graphn.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/greenpt": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/greenpt.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
   "providers/groq": {
     "source": "models-dev",
     "sourceUrl": "https://models.dev/logos/groq.svg",
     "license": "MIT",
     "monochrome": true,
     "verifiedAt": "2026-12-06"
+  },
+  "providers/helicone": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/helicone.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/hetzner": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/hetzner.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/hopper": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/hopper.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/hostinger-router": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/hostinger-router.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/huawei": {
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/huawei.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/huawei-maas": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/huawei-maas.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/hubris": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/hubris.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/huggingface": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/huggingface.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/humain": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/humain.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/hyper": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/hyper.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/ibm": {
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/ibm.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/impossibl": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/impossibl.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
   },
   "providers/inception": {
     "source": "models-dev",
@@ -576,6 +1315,223 @@
     "monochrome": true,
     "verifiedAt": "2026-12-06"
   },
+  "providers/inceptron": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/inceptron.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/inco": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/inco.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/infer": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/infer.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/inferall": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/inferall.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/inference": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/inference.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/inference-coop": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/inference-coop.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/inferenceapis": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/inferenceapis.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/inferris": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/inferris.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/infersia": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/infersia.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/inferx": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/inferx.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/infomaniak": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/infomaniak.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/io-net": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/io-net.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/isoquant": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/isoquant.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/iteracompute": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/iteracompute.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/jalapeno": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/jalapeno.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/jiekou": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/jiekou.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/joingonka": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/joingonka.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/jzstoken": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/jzstoken.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/keln": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/keln.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/kenari": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/kenari.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/kilo": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/kilo.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/kimchi": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/kimchi.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/kimi-code-plan-cn": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/kimi-code-plan-cn.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/kimi-code-plan-global": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/kimi-code-plan-global.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/kitani": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/kitani.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/klavo": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/klavo.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/klokintegration": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/klokintegration.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/korouter": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/korouter.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/kosmik": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/kosmik.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/kuae-cloud-coding-plan": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/kuae-cloud-coding-plan.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/kunavo": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/kunavo.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
   "providers/liquid": {
     "source": "models-dev",
     "sourceUrl": "https://models.dev/logos/liquid.svg",
@@ -583,12 +1539,124 @@
     "monochrome": true,
     "verifiedAt": "2026-12-06"
   },
+  "providers/lithosai": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/lithosai.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/llmgateway": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/llmgateway.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/llmgateway-providers": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/llmgateway-providers.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/llmtr": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/llmtr.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/lmstudio": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/lmstudio.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/logits": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/logits.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/longcat": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/longcat.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/lowrouter": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/lowrouter.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/lucidquery": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/lucidquery.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/lyceum": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/lyceum.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/lynkr": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/lynkr.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/mallard": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/mallard.svg",
+    "license": "MIT",
+    "monochrome": false,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/meganova": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/meganova.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/meituan": {
+    "source": "simple-icons",
+    "sourceUrl": "https://cdn.jsdelivr.net/npm/simple-icons@16.35.0/icons/meituan.svg",
+    "license": "CC0-1.0",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/melious": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/melious.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
   "providers/meragpt": {
     "source": "models-dev",
     "sourceUrl": "https://models.dev/logos/meragpt.svg",
     "license": "MIT",
     "monochrome": true,
     "verifiedAt": "2026-12-06"
+  },
+  "providers/merge-gateway": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/merge-gateway.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
   },
   "providers/meta": {
     "source": "manual",
@@ -605,9 +1673,86 @@
     "monochrome": true,
     "verifiedAt": "2026-10-12"
   },
+  "providers/minimax-cn": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/minimax-cn.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/minimax-cn-coding-plan": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/minimax-cn-coding-plan.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/minimax-coding-plan": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/minimax-coding-plan.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
   "providers/mistral": {
     "source": "manual",
     "monochrome": false
+  },
+  "providers/mixlayer": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/mixlayer.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/moark": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/moark.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/modal": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/modal.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/model-oracle-ai": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/model-oracle-ai.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/modelis": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/modelis.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/modelscope": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/modelscope.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/modular": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/modular.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/moneo": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/moneo.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
   },
   "providers/moonshot": {
     "source": "manual",
@@ -620,12 +1765,117 @@
     "monochrome": true,
     "verifiedAt": "2026-12-06"
   },
+  "providers/moonshotai-cn": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/moonshotai-cn.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
   "providers/morph": {
     "source": "lobe-icons",
     "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/morph.svg",
     "license": "MIT",
     "monochrome": true,
     "verifiedAt": "2026-12-06"
+  },
+  "providers/munito": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/munito.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/munito-eu": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/munito-eu.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/nan": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/nan.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/nano-gpt": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/nano-gpt.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/nearai": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/nearai.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/nebius": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/nebius.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/neon": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/neon.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/neosmith": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/neosmith.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/neuralwatt": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/neuralwatt.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/nodecode": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/nodecode.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/nokeep": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/nokeep.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/nousresearch": {
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/nousresearch.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/nova": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/nova.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/novita-ai": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/novita-ai.svg",
+    "license": "MIT",
+    "monochrome": false,
+    "verifiedAt": "2026-12-07"
   },
   "providers/nvidia": {
     "source": "models-dev",
@@ -634,11 +1884,66 @@
     "monochrome": true,
     "verifiedAt": "2026-12-06"
   },
+  "providers/oathbreaker": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/oathbreaker.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/obscurify": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/obscurify.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/oci": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/oci.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/ofox": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/ofox.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/ollama-cloud": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/ollama-cloud.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
   "providers/openai": {
     "source": "manual",
     "monochrome": true,
     "verifiedAt": "2026-12-04",
     "sourceUrl": "https://openai.com/favicon.svg"
+  },
+  "providers/opencode": {
+    "source": "manual",
+    "monochrome": false,
+    "verifiedAt": "2026-12-04",
+    "sourceUrl": "https://opencode.ai/favicon.svg"
+  },
+  "providers/opencode-go": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/opencode-go.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/openreason": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/openreason.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
   },
   "providers/openrouter": {
     "source": "lobe-icons",
@@ -647,12 +1952,110 @@
     "monochrome": true,
     "verifiedAt": "2026-12-04"
   },
+  "providers/opper": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/opper.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/outerlabs": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/outerlabs.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/ovh": {
+    "source": "simple-icons",
+    "sourceUrl": "https://cdn.jsdelivr.net/npm/simple-icons@16.35.0/icons/ovh.svg",
+    "license": "CC0-1.0",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/ovhcloud": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/ovhcloud.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/paddlepaddle": {
+    "source": "simple-icons",
+    "sourceUrl": "https://cdn.jsdelivr.net/npm/simple-icons@16.35.0/icons/paddlepaddle.svg",
+    "license": "CC0-1.0",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/paraloncloud": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/paraloncloud.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/pareto": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/pareto.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/pendra": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/pendra.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/perceptron": {
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/perceptron.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
   "providers/perplexity": {
     "source": "models-dev",
     "sourceUrl": "https://models.dev/logos/perplexity.svg",
     "license": "MIT",
     "monochrome": true,
     "verifiedAt": "2026-12-06"
+  },
+  "providers/perplexity-agent": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/perplexity-agent.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/phala": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/phala.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/phase": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/phase.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/pioneer": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/pioneer.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/poe": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/poe.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
   },
   "providers/poolside": {
     "source": "models-dev",
@@ -661,9 +2064,72 @@
     "monochrome": true,
     "verifiedAt": "2026-12-06"
   },
+  "providers/powerspring": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/powerspring.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/primalabs": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/primalabs.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/prime": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/prime.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/privatemode-ai": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/privatemode-ai.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/proxystacks": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/proxystacks.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/qihang-ai": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/qihang-ai.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/qiniu-ai": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/qiniu-ai.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/qvac": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/qvac.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
   "providers/qwen": {
     "source": "manual",
     "monochrome": true
+  },
+  "providers/rayline": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/rayline.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
   },
   "providers/reflection": {
     "source": "models-dev",
@@ -672,12 +2138,89 @@
     "monochrome": true,
     "verifiedAt": "2026-12-06"
   },
+  "providers/refuseless": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/refuseless.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/regolo-ai": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/regolo-ai.svg",
+    "license": "MIT",
+    "monochrome": false,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/relace": {
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/relace.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/routing-run": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/routing-run.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/ruapi": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/ruapi.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/runcrate": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/runcrate.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/runinfra": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/runinfra.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/sagg": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/sagg.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
   "providers/sakana": {
     "source": "lobe-icons",
     "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/sakana.svg",
     "license": "MIT",
     "monochrome": true,
     "verifiedAt": "2026-12-06"
+  },
+  "providers/salad-cloud": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/salad-cloud.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/sambanova": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/sambanova.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/sandbase": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/sandbase.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
   },
   "providers/sarvam": {
     "source": "models-dev",
@@ -686,12 +2229,236 @@
     "monochrome": true,
     "verifiedAt": "2026-12-06"
   },
+  "providers/scaleway": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/scaleway.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/scnet-token-plan": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/scnet-token-plan.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/scx-ai": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/scx-ai.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/sensenova": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/sensenova.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/siliconflow": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/siliconflow.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/siliconflow-cn": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/siliconflow-cn.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/snowflake-cortex": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/snowflake-cortex.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/sokkan": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/sokkan.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/sparrowcodes": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/sparrowcodes.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/stackit": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/stackit.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/standardcompute": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/standardcompute.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/steadyrouter": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/steadyrouter.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
   "providers/stepfun": {
     "source": "models-dev",
     "sourceUrl": "https://models.dev/logos/stepfun.svg",
     "license": "MIT",
     "monochrome": true,
     "verifiedAt": "2026-12-06"
+  },
+  "providers/stepfun-ai": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/stepfun-ai.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/stepfun-ai-step-plan": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/stepfun-ai-step-plan.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/stepfun-step-plan": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/stepfun-step-plan.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/stepping-stone": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/stepping-stone.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/subconscious": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/subconscious.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/submodel": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/submodel.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/subq": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/subq.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/superbot-gg": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/superbot-gg.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/synthorai": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/synthorai.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/teamorouter": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/teamorouter.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/teapot-router": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/teapot-router.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/tencent": {
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/tencent.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/tencent-coding-plan": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/tencent-coding-plan.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/tencent-token-plan": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/tencent-token-plan.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/tencent-token-plan-intl": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/tencent-token-plan-intl.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/tencent-tokenhub": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/tencent-tokenhub.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/tensorx": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/tensorx.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/tenstorrent": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/tenstorrent.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/the-grid-ai": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/the-grid-ai.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/therouter": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/therouter.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
   },
   "providers/thinkingmachines": {
     "source": "models-dev",
@@ -700,12 +2467,131 @@
     "monochrome": true,
     "verifiedAt": "2026-12-06"
   },
+  "providers/tinfoil": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/tinfoil.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/toapis": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/toapis.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/togetherai": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/togetherai.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/tokengo": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/tokengo.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/tokenharbor": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/tokenharbor.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/tokenify": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/tokenify.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/tokenlab": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/tokenlab.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/tokenrouter": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/tokenrouter.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/tokenwatt": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/tokenwatt.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/trustedrouter": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/trustedrouter.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/trustedtokens": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/trustedtokens.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/umans-ai": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/umans-ai.svg",
+    "license": "MIT",
+    "monochrome": false,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/umans-ai-coding-plan": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/umans-ai-coding-plan.svg",
+    "license": "MIT",
+    "monochrome": false,
+    "verifiedAt": "2026-12-07"
+  },
   "providers/unbiased": {
     "source": "models-dev",
     "sourceUrl": "https://models.dev/logos/unbiased.svg",
     "license": "MIT",
     "monochrome": true,
     "verifiedAt": "2026-12-06"
+  },
+  "providers/uncensuredai": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/uncensuredai.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/unorouter": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/unorouter.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/unrestricted": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/unrestricted.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/uplinkswitch": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/uplinkswitch.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
   },
   "providers/upstage": {
     "source": "lobe-icons",
@@ -714,12 +2600,33 @@
     "monochrome": true,
     "verifiedAt": "2026-12-06"
   },
+  "providers/vancine": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/vancine.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/venice": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/venice.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
   "providers/vercel": {
     "source": "models-dev",
     "sourceUrl": "https://models.dev/logos/vercel.svg",
     "license": "MIT",
     "monochrome": true,
     "verifiedAt": "2026-12-06"
+  },
+  "providers/verda": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/verda.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
   },
   "providers/vispark": {
     "source": "models-dev",
@@ -735,6 +2642,62 @@
     "monochrome": true,
     "verifiedAt": "2026-12-06"
   },
+  "providers/volcengine": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/volcengine.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/volcengine-coding-plan": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/volcengine-coding-plan.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/vultr": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/vultr.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/wallaby": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/wallaby.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/wally": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/wally.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/wandb": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/wandb.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/watsonx": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/watsonx.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/watt": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/watt.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
   "providers/xai": {
     "source": "manual",
     "monochrome": true
@@ -745,6 +2708,83 @@
     "license": "CC0-1.0",
     "monochrome": true,
     "verifiedAt": "2026-10-12"
+  },
+  "providers/xiaomi-token-plan-ams": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/xiaomi-token-plan-ams.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/xiaomi-token-plan-cn": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/xiaomi-token-plan-cn.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/xiaomi-token-plan-sgp": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/xiaomi-token-plan-sgp.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/xpersona": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/xpersona.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/xxapi": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/xxapi.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/zai": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/zai.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/zai-coding-plan": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/zai-coding-plan.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/zeldoc": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/zeldoc.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/zenifra": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/zenifra.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/zenmux": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/zenmux.svg",
+    "license": "MIT",
+    "monochrome": false,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/zerogpu": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/zerogpu.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
   },
   "providers/zhipu": {
     "source": "lobe-icons",
@@ -759,5 +2799,19 @@
     "license": "MIT",
     "monochrome": true,
     "verifiedAt": "2026-12-06"
+  },
+  "providers/zhipuai-coding-plan": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/zhipuai-coding-plan.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
+  },
+  "providers/zro": {
+    "source": "models-dev",
+    "sourceUrl": "https://models.dev/logos/zro.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-07"
   }
 }
