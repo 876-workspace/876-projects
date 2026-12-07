@@ -19,16 +19,18 @@ vi.mock('next/navigation', () => ({
 
 import { UsersShell } from './users-shell.js'
 
-function renderShell() {
+function renderShell(preferredStatus?: string) {
   return render(
-    <UsersShell list={<div>list</div>}>
+    <UsersShell list={<div>list</div>} preferredStatus={preferredStatus}>
       <div>detail</div>
     </UsersShell>
   )
 }
 
 function activeViewLabel(): string {
-  return screen.getByRole('button', { name: 'Change users view' }).textContent ?? ''
+  return (
+    screen.getByRole('button', { name: 'Change users view' }).textContent ?? ''
+  )
 }
 
 beforeEach(() => {
@@ -42,7 +44,20 @@ describe('UsersShell status view heading', () => {
   it('defaults to Active when the status param is absent', () => {
     renderShell()
 
-    expect(activeViewLabel()).toBe('Active')
+    expect(activeViewLabel()).toBe('Active users')
+  })
+
+  it('uses preferredStatus when status param is absent and lets explicit status win', () => {
+    const view = renderShell('suspended')
+    expect(activeViewLabel()).toBe('Suspended users')
+
+    mocks.status = 'all'
+    view.rerender(
+      <UsersShell list={<div>list</div>} preferredStatus="suspended">
+        <div>detail</div>
+      </UsersShell>
+    )
+    expect(activeViewLabel()).toBe('All users')
   })
 
   it('keeps the explicit all opt-out', () => {
@@ -50,7 +65,7 @@ describe('UsersShell status view heading', () => {
 
     renderShell()
 
-    expect(activeViewLabel()).toBe('All')
+    expect(activeViewLabel()).toBe('All users')
   })
 
   it('keeps a known status', () => {
@@ -58,7 +73,7 @@ describe('UsersShell status view heading', () => {
 
     renderShell()
 
-    expect(activeViewLabel()).toBe('Suspended')
+    expect(activeViewLabel()).toBe('Suspended users')
   })
 
   it('falls back to Active for an unknown status', () => {
@@ -66,7 +81,7 @@ describe('UsersShell status view heading', () => {
 
     renderShell()
 
-    expect(activeViewLabel()).toBe('Active')
+    expect(activeViewLabel()).toBe('Active users')
   })
 })
 

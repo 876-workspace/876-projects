@@ -13,10 +13,16 @@ import {
   IssuesViewLayout,
 } from '@/features/projects/components/issues-grid-controls'
 import {
+  ISSUE_STATUS_VIEWS,
+  resolveIssueStatusIds,
+} from '@/features/projects/issue-status-views'
+import { loadWorkflowStateOptions } from '@/features/projects/workflow-state-options'
+import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
+import { resolveListView } from '@/lib/personalization/list-view'
 import { Callout } from '@/design-system/data/callout'
 import {
   DataTableSkeleton,
@@ -62,16 +68,25 @@ export default async function ProjectIssuesPage({
   const { orgId, userId } = await requireProjectsContext()
   const { projectId } = await params
   const search = await searchParams
+  const explicitStatus = search.status || undefined
 
-  const [projectResult, teamsResult, viewsResult] = await Promise.all([
-    projects.projects.retrieve(orgId, projectId),
-    projects.projectTeams.list(orgId, projectId),
-    projects.savedViews.list(orgId, {
-      subjectType: 'issue',
-      scopeType: 'project',
-      scopeId: projectId,
-    }),
-  ])
+  const [projectResult, teamsResult, viewsResult, stateOptions, statusView] =
+    await Promise.all([
+      projects.projects.retrieve(orgId, projectId),
+      projects.projectTeams.list(orgId, projectId),
+      projects.savedViews.list(orgId, {
+        subjectType: 'issue',
+        scopeType: 'project',
+        scopeId: projectId,
+      }),
+      loadWorkflowStateOptions(orgId),
+      resolveListView(
+        'project-issues.status',
+        explicitStatus,
+        ISSUE_STATUS_VIEWS,
+        'active'
+      ),
+    ])
 
   if (projectResult.error?.code === 'projects/project-not-found') notFound()
   if (projectResult.error || !projectResult.data) {
@@ -95,7 +110,8 @@ export default async function ProjectIssuesPage({
   }))
 
   const savedViews = viewsResult.data?.data ?? []
-  const currentView = search.view ?? 'all'
+  const currentView = search.view || 'all'
+  const hasView = currentView !== 'all'
   const selectedTeamId = search.team || undefined
   const selectedPriority: IssuePriority | undefined =
     search.priority &&
@@ -105,10 +121,16 @@ export default async function ProjectIssuesPage({
       ? (search.priority as IssuePriority)
       : undefined
 
+  const statusIds =
+    hasView && !explicitStatus
+      ? undefined
+      : resolveIssueStatusIds(statusView.value, stateOptions.scopedStates)
+
   const baseQuery: ListIssuesQuery = {
     project: projectResult.data.id,
     limit: 25,
     startingAfter: search.cursor,
+    statusIds,
     ...(selectedTeamId ? { teamId: selectedTeamId } : {}),
     ...(selectedPriority ? { priority: selectedPriority } : {}),
   }
@@ -168,8 +190,8 @@ export default async function ProjectIssuesPage({
   }
 
   const pagingParams = new URLSearchParams()
-  if (currentView && currentView !== 'all')
-    pagingParams.set('view', currentView)
+  if (hasView) pagingParams.set('view', currentView)
+  if (explicitStatus) pagingParams.set('status', explicitStatus)
   if (selectedTeamId) pagingParams.set('team', selectedTeamId)
   if (selectedPriority) pagingParams.set('priority', selectedPriority)
   const paginationHref = `/projects/${encodeURIComponent(
@@ -179,7 +201,10 @@ export default async function ProjectIssuesPage({
   const viewSections = buildProjectIssueViewSections(
     projectResult.data.id,
     savedViews,
-    { teamId: selectedTeamId, priority: selectedPriority }
+    {
+      teamId: selectedTeamId,
+      priority: selectedPriority,
+    }
   )
 
   return (
@@ -194,9 +219,12 @@ export default async function ProjectIssuesPage({
         >
           <IssuesGridControlsProvider>
             <ProjectWorkTabs
-              title={`${projectResult.data.name} issues`}
+              title={projectResult.data.name}
               projectId={projectResult.data.id}
               currentView={currentView}
+              statusValue={statusView.value}
+              explicitStatus={explicitStatus}
+              statusPreference={statusView.preference}
               savedViews={savedViews}
               participatingTeams={participatingTeams}
               selectedTeamId={selectedTeamId}
@@ -214,6 +242,18 @@ export default async function ProjectIssuesPage({
                   : undefined
               }
             />
+
+            {stateOptions.error ? (
+              <div className="mb-4">
+                <Callout
+                  tone="negative"
+                  role="alert"
+                  label="Some issue data could not be loaded"
+                >
+                  {stateOptions.error.message}
+                </Callout>
+              </div>
+            ) : null}
 
             <IssuesViewLayout
               savedViewsRail={

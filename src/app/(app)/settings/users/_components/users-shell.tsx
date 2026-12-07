@@ -25,6 +25,7 @@ import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
 import type { TableDensity } from '@/design-system/data/table-density'
 import { ViewHeading } from '@/design-system/data/view-heading'
 import { NativeSelect } from '@/design-system/forms/native-select'
+import type { ViewPreference } from '@/lib/personalization/views'
 
 import { USER_STATUS_OPTIONS, resolveUserStatus } from '../_lib/user-status.js'
 
@@ -46,6 +47,7 @@ const TYPE_LABELS: Record<string, string> = {
 }
 
 type UsersToolbarContextValue = {
+  status: string
   density: TableDensity
   setDensity: (next: TableDensity) => void
   registerFilterOptions: (
@@ -63,9 +65,13 @@ export function useUsersToolbar() {
 export function UsersShell({
   list,
   children,
+  preferredStatus = 'active',
+  statusPreference,
 }: {
   list: ReactNode
   children: ReactNode
+  preferredStatus?: string
+  statusPreference?: ViewPreference
 }) {
   const router = useRouter()
   const params = useParams()
@@ -93,7 +99,10 @@ export function UsersShell({
     []
   )
 
-  const status = resolveUserStatus(searchParams.get('status'))
+  const explicitStatus = searchParams.get('status')
+  const status = resolveUserStatus(
+    explicitStatus !== null ? explicitStatus : preferredStatus
+  )
   const accessFilter = searchParams.get('projects_access') ?? 'all'
   const typeFilter = searchParams.get('member_type') ?? 'all'
   const roleFilter = searchParams.get('role') ?? 'all'
@@ -168,8 +177,8 @@ export function UsersShell({
       : roleOptions
 
   const contextValue = useMemo<UsersToolbarContextValue>(
-    () => ({ density, setDensity, registerFilterOptions }),
-    [density, setDensity, registerFilterOptions]
+    () => ({ status, density, setDensity, registerFilterOptions }),
+    [status, density, setDensity, registerFilterOptions]
   )
 
   return (
@@ -179,18 +188,13 @@ export function UsersShell({
           <ResourceToolbar
             titleView={
               <ViewHeading
+                titleDropdown
                 label="Users"
-                paramKey="status"
                 basePath={BASE_PATH}
-                defaultValue="active"
+                resource="users.status"
+                initialPreference={statusPreference}
                 value={status}
-                views={USER_STATUS_OPTIONS.map((option) => ({
-                  value: option.value,
-                  label: option.label,
-                  href: hrefWith({
-                    status: option.value === 'active' ? null : option.value,
-                  }),
-                }))}
+                views={USER_STATUS_OPTIONS}
               />
             }
             controls={

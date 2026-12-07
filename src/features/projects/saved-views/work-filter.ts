@@ -21,11 +21,12 @@ export const PROJECT_ISSUE_SYSTEM_VIEWS = [
 export function buildProjectIssuesHref(
   projectId: string,
   viewId: string,
-  options?: { teamId?: string; priority?: string }
+  options?: { status?: string; teamId?: string; priority?: string }
 ): string {
   const basePath = `/projects/${encodeURIComponent(projectId)}/issues`
   const params = new URLSearchParams()
   if (viewId && viewId !== 'all') params.set('view', viewId)
+  if (options?.status) params.set('status', options.status)
   if (options?.teamId) params.set('team', options.teamId)
   if (options?.priority) params.set('priority', options.priority)
   const qs = params.toString()
@@ -37,13 +38,17 @@ export function buildProjectIssueViewSections(
   savedViews: readonly SavedView[],
   options?: { teamId?: string; priority?: string }
 ): ViewHeadingSection[] {
+  const linkOptions = {
+    teamId: options?.teamId,
+    priority: options?.priority,
+  }
   return [
     {
       label: 'DEFAULT VIEWS',
       views: PROJECT_ISSUE_SYSTEM_VIEWS.map((tab) => ({
         value: tab.id,
         label: tab.label,
-        href: buildProjectIssuesHref(projectId, tab.id, options),
+        href: buildProjectIssuesHref(projectId, tab.id, linkOptions),
       })),
     },
     ...(savedViews.length > 0
@@ -53,7 +58,7 @@ export function buildProjectIssueViewSections(
             views: savedViews.map((view) => ({
               value: view.id,
               label: view.name,
-              href: buildProjectIssuesHref(projectId, view.id, options),
+              href: buildProjectIssuesHref(projectId, view.id, linkOptions),
             })),
           },
         ]

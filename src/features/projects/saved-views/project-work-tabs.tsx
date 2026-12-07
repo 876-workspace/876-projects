@@ -44,6 +44,8 @@ import {
 } from '@/features/projects/components/issue-filter-bar'
 import { useIssuesGridControls } from '@/features/projects/components/issues-grid-controls'
 import { ISSUES_GRID_SORT_OPTIONS } from '@/features/projects/components/issues-grid-model'
+import { ISSUE_STATUS_VIEWS } from '@/features/projects/issue-status-views'
+import type { ViewPreference } from '@/lib/personalization/views'
 
 import {
   buildProjectIssuesHref,
@@ -60,6 +62,9 @@ export type ProjectWorkTabsProps = {
   title?: string
   projectId: string
   currentView: string
+  statusValue?: string
+  explicitStatus?: string
+  statusPreference?: ViewPreference
   savedViews: SavedView[]
   participatingTeams: ParticipatingTeam[]
   selectedTeamId?: string
@@ -77,6 +82,9 @@ export function ProjectWorkTabs({
   title = 'Issues',
   projectId,
   currentView,
+  statusValue = 'active',
+  explicitStatus,
+  statusPreference,
   savedViews,
   participatingTeams,
   selectedTeamId,
@@ -113,6 +121,7 @@ export function ProjectWorkTabs({
         ? overrides.priority
         : selectedPriority
     return buildProjectIssuesHref(projectId, viewId, {
+      status: explicitStatus,
       teamId: teamId || undefined,
       priority: priority || undefined,
     })
@@ -241,6 +250,22 @@ export function ProjectWorkTabs({
     teamId: selectedTeamId,
     priority: selectedPriority,
   })
+  const selectedView = currentView !== 'all' ? currentView : undefined
+  const statusOptions = ISSUE_STATUS_VIEWS.map((view) => ({
+    ...view,
+    href: buildProjectIssuesHref(projectId, 'all', {
+      status: view.value,
+      teamId: selectedTeamId,
+      priority: selectedPriority,
+    }),
+  }))
+  const headingSections = [
+    { label: 'Status', views: statusOptions },
+    ...sections.map((section) => ({
+      ...section,
+      views: section.views.filter((view) => view.value !== 'all'),
+    })),
+  ]
 
   const activeSavedIndex = savedViews.findIndex((v) => v.id === currentView)
   const activeSavedView =
@@ -328,8 +353,7 @@ export function ProjectWorkTabs({
     })
   }
 
-  const urlFilterCount =
-    (selectedTeam ? 1 : 0) + (selectedPriority ? 1 : 0)
+  const urlFilterCount = (selectedTeam ? 1 : 0) + (selectedPriority ? 1 : 0)
 
   const clearAllFilters = () => {
     if (isGridView && gridControls.groupBy !== 'none') {
@@ -340,7 +364,8 @@ export function ProjectWorkTabs({
     }
   }
 
-  const showFilterMenu = participatingTeams.length > 0 || isGridView || Boolean(selectedPriority)
+  const showFilterMenu =
+    participatingTeams.length > 0 || isGridView || Boolean(selectedPriority)
   const hiddenPropertyCount = gridControls
     ? ISSUE_DISPLAY_PROPERTIES.length - gridControls.properties.length
     : 0
@@ -431,7 +456,9 @@ export function ProjectWorkTabs({
                   aria-label="Team"
                   value={selectedTeamId ?? ''}
                   onChange={(e) =>
-                    router.push(buildHref(currentView, { teamId: e.target.value }))
+                    router.push(
+                      buildHref(currentView, { teamId: e.target.value })
+                    )
                   }
                   className="w-full"
                 >
@@ -579,12 +606,15 @@ export function ProjectWorkTabs({
       <ResourceToolbar
         titleView={
           <ViewHeading
+            titleDropdown
             label={title}
-            paramKey="view"
             basePath={basePath}
-            defaultValue="all"
-            value={currentView}
-            sections={sections}
+            resource="project-issues.status"
+            initialPreference={statusPreference}
+            value={
+              !explicitStatus ? (selectedView ?? statusValue) : statusValue
+            }
+            sections={headingSections}
           />
         }
         controls={controls}

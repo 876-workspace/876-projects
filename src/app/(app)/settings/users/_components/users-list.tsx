@@ -73,7 +73,8 @@ export function UsersList({
   )
   const selectedId =
     typeof params?.membershipId === 'string' ? params.membershipId : null
-  const status = resolveUserStatus(searchParams.get('status'))
+  const status =
+    toolbar?.status ?? resolveUserStatus(searchParams.get('status'))
   const accessFilter = searchParams.get('projects_access') ?? 'all'
   const typeFilter = searchParams.get('member_type') ?? 'all'
   const roleFilter = searchParams.get('role') ?? 'all'
@@ -231,8 +232,7 @@ export function UsersList({
                         {projectsPerson?.projects.length
                           ? projectsPerson.projects
                               .map(
-                                (project) =>
-                                  `${project.name} (${project.role})`
+                                (project) => `${project.name} (${project.role})`
                               )
                               .join(', ')
                           : '—'}

@@ -4,6 +4,7 @@ import { Suspense } from 'react'
 import { CapturesData } from '@/features/projects/components/captures-data'
 import { requireAppAccess } from '@/lib/auth/require-projects-context'
 import { canAccess } from '@/lib/auth/access-context'
+import { resolveListView } from '@/lib/personalization/list-view'
 import {
   DataTableSkeleton,
   type DataTableSkeletonColumn,
@@ -19,6 +20,15 @@ const INBOX_SKELETON_COLUMNS: DataTableSkeletonColumn[] = [
   { label: 'Status', cell: 'badge' },
   { label: 'Project hint' },
 ]
+
+const INBOX_STATUS_VIEWS = [
+  { value: 'inbox', label: 'Inbox' },
+  { value: 'promoted', label: 'Promoted' },
+  { value: 'discarded', label: 'Discarded' },
+  { value: 'all', label: 'All' },
+] as const
+
+type InboxStatus = 'inbox' | 'promoted' | 'discarded'
 type Props = { searchParams: Promise<{ status?: string }> }
 
 export default async function InboxPage({ searchParams }: Props) {
@@ -27,41 +37,36 @@ export default async function InboxPage({ searchParams }: Props) {
     permission: 'issues.view',
   })
   const selected = (await searchParams).status
-  const status =
-    selected === 'promoted' || selected === 'discarded' || selected === 'all'
-      ? selected
-      : 'inbox'
+  const resolved = await resolveListView(
+    'inbox.status',
+    selected,
+    INBOX_STATUS_VIEWS,
+    'inbox'
+  )
+  const queryStatus: InboxStatus | undefined =
+    resolved.value === 'all' ? undefined : (resolved.value as InboxStatus)
   return (
     <Page>
       <ResourceToolbar
         titleView={
           <ViewHeading
+            titleDropdown
             label="Inbox"
-            paramKey="status"
             basePath="/inbox"
             defaultValue="inbox"
-            value={status}
-            views={[
-              { value: 'inbox', label: 'Inbox', href: '/inbox' },
-              {
-                value: 'promoted',
-                label: 'Promoted',
-                href: '/inbox?status=promoted',
-              },
-              {
-                value: 'discarded',
-                label: 'Discarded',
-                href: '/inbox?status=discarded',
-              },
-              { value: 'all', label: 'All', href: '/inbox?status=all' },
-            ]}
+            resource="inbox.status"
+            initialPreference={resolved.preference}
+            value={resolved.value}
+            views={INBOX_STATUS_VIEWS}
           />
         }
         description="Capture now, triage into plans when ready."
       />
-      <Suspense fallback={<DataTableSkeleton columns={INBOX_SKELETON_COLUMNS} />}>
+      <Suspense
+        fallback={<DataTableSkeleton columns={INBOX_SKELETON_COLUMNS} />}
+      >
         <CapturesData
-          status={status === 'all' ? undefined : status}
+          status={queryStatus}
           canEdit={canAccess(access, 'projects.edit')}
         />
       </Suspense>

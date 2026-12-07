@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
-import { PageTitle } from '@/design-system/layout/page'
+import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { ViewHeading } from '@/design-system/data/view-heading'
+import type { ViewPreference } from '@/lib/personalization/views'
 import type {
   CustomerProjectSummary,
   CustomerSummaryDto,
@@ -7,9 +9,8 @@ import type {
 } from '@876/projects/customers'
 import { engagementsListHref } from '../data/hrefs.js'
 import {
-  ENGAGEMENT_STATUSES,
+  ENGAGEMENT_STATUS_VIEWS,
   ENGAGEMENT_TYPES,
-  formatEngagementStatus,
   formatEngagementType,
 } from './constants.js'
 import { EngagementsListTable } from './engagements-list-table.js'
@@ -28,9 +29,11 @@ export type EngagementsListViewProps = {
   customers: readonly CustomerSummaryDto[]
   projects: readonly CustomerProjectSummary[]
   defaultOwnerUserId: string
+  statusValue?: string
+  explicitStatus?: string
+  statusPreference?: ViewPreference
   filters?: {
     q?: string
-    status?: string
     type?: string
     billingCustomerId?: string
   }
@@ -42,24 +45,37 @@ export function EngagementsListView({
   customers,
   projects,
   defaultOwnerUserId,
+  statusValue = 'active',
+  explicitStatus,
+  statusPreference,
   filters = {},
   onCreateEngagement,
 }: EngagementsListViewProps): ReactNode {
   const hasFilters = Boolean(
-    filters.q || filters.status || filters.type || filters.billingCustomerId
+    filters.q || filters.type || filters.billingCustomerId
   )
+  const clearHref = explicitStatus
+    ? `${engagementsListHref()}?status=${encodeURIComponent(explicitStatus)}`
+    : engagementsListHref()
 
   return (
     <div className="space-y-6" data-testid="engagements-list-view">
       <CustomersSubnav active="engagements" />
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <PageTitle>Engagements</PageTitle>
-        <span className="text-muted-foreground text-xs">
-          {engagements.length}{' '}
-          {engagements.length === 1 ? 'engagement' : 'engagements'}
-        </span>
-      </div>
+      <ResourceToolbar
+        titleView={
+          <ViewHeading
+            titleDropdown
+            label="Engagements"
+            basePath={engagementsListHref()}
+            resource="engagements.status"
+            initialPreference={statusPreference}
+            value={statusValue}
+            views={ENGAGEMENT_STATUS_VIEWS}
+          />
+        }
+        description={`${engagements.length} ${engagements.length === 1 ? 'engagement' : 'engagements'}`}
+      />
 
       <form
         method="get"
@@ -67,6 +83,10 @@ export function EngagementsListView({
         data-testid="engagements-filter-form"
         className="flex flex-wrap items-end gap-2"
       >
+        {explicitStatus ? (
+          <input type="hidden" name="status" value={explicitStatus} />
+        ) : null}
+
         <label className="text-muted-foreground flex flex-col gap-1 text-xs">
           Search
           <input
@@ -76,22 +96,6 @@ export function EngagementsListView({
             placeholder="Name or ENG number"
             className={INPUT_CLASS}
           />
-        </label>
-
-        <label className="text-muted-foreground flex flex-col gap-1 text-xs">
-          Status
-          <select
-            name="status"
-            defaultValue={filters.status ?? ''}
-            className={INPUT_CLASS}
-          >
-            <option value="">All statuses</option>
-            {ENGAGEMENT_STATUSES.map((status) => (
-              <option key={status} value={status}>
-                {formatEngagementStatus(status)}
-              </option>
-            ))}
-          </select>
         </label>
 
         <label className="text-muted-foreground flex flex-col gap-1 text-xs">
@@ -124,7 +128,7 @@ export function EngagementsListView({
         </button>
 
         {hasFilters ? (
-          <a href={engagementsListHref()} className={SECONDARY_BUTTON_CLASS}>
+          <a href={clearHref} className={SECONDARY_BUTTON_CLASS}>
             Clear
           </a>
         ) : null}

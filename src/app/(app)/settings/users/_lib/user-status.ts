@@ -7,9 +7,9 @@ export type UserStatusOption = {
 const MEMBER_STATUSES = new Set(['active', 'suspended'])
 
 export const USER_STATUS_OPTIONS: UserStatusOption[] = [
-  { value: 'all', label: 'All Users' },
-  { value: 'active', label: 'Active' },
-  { value: 'suspended', label: 'Suspended' },
+  { value: 'active', label: 'Active users' },
+  { value: 'suspended', label: 'Suspended users' },
+  { value: 'all', label: 'All users' },
 ]
 
 /**

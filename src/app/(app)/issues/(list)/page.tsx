@@ -7,6 +7,10 @@ import { IssuesData } from '@/features/projects/components/issues-data'
 import { IssuesViewLayout } from '@/features/projects/components/issues-grid-controls'
 import { SavedViewsRail } from '@/features/projects/saved-views/saved-views-rail'
 import { parseIssueFilters } from '@/features/projects/issue-filters'
+import {
+  ISSUE_STATUS_VIEWS,
+  resolveIssueStatusIds,
+} from '@/features/projects/issue-status-views'
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { loadWorkflowStateOptions } from '@/features/projects/workflow-state-options'
 import { canAccess } from '@/lib/auth/access-context'
@@ -38,14 +42,6 @@ const ISSUE_SKELETON_COLUMNS: DataTableSkeletonColumn[] = [
   { label: 'Priority' },
   { label: 'Assignee' },
   { label: 'Updated' },
-]
-
-const ISSUE_STATUS_VIEWS = [
-  { value: 'active', label: 'Active issues' },
-  { value: 'started', label: 'In progress issues' },
-  { value: 'completed', label: 'Completed issues' },
-  { value: 'canceled', label: 'Canceled issues' },
-  { value: 'all', label: 'All issues' },
 ]
 
 type Props = { searchParams: Promise<IssueSearchParams> }
@@ -92,16 +88,10 @@ export default async function IssuesPage({ searchParams }: Props) {
   const parsedSavedFilter = activeSavedView?.filters
     ? issueFilterSchema.safeParse(activeSavedView.filters)
     : null
-  const statusIds =
-    statusView.value === 'all'
-      ? undefined
-      : stateOptions.scopedStates
-          .filter((state) =>
-            statusView.value === 'active'
-              ? ['backlog', 'unstarted', 'started'].includes(state.category)
-              : state.category === statusView.value
-          )
-          .map((state) => state.id)
+  const statusIds = resolveIssueStatusIds(
+    statusView.value,
+    stateOptions.scopedStates
+  )
   const query = {
     ...filters.query,
     status: undefined,
