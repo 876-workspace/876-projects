@@ -24,6 +24,7 @@ The seed upserts shared plans by `(providerKey, key)` and retires shared plans m
 | Phase 3 | Model logos from the developer | PROJ-697 | `briefs/03-model-logos-from-the-developer.md` |
 | Phase 4 | Harness model bindings | PROJ-698 | `briefs/04-harness-model-bindings.md` |
 | Phase 5 | AI catalogue data sources page | PROJ-700 | `briefs/05-catalogue-data-sources-page.md` |
+| Phase 6 | Issue summary in Recently completed | PROJ-700 | `briefs/06-home-recent-work-issue-summary.md` |
 
 One Gemini Neon high worker runs the phases in order, in the main checkout on branch `fix/ai-catalogue-current-data`. The orchestrator reviews each diff, runs the checks, commits and opens one PR.
 
