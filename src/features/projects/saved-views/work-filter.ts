@@ -36,15 +36,19 @@ export function buildProjectIssuesHref(
 export function buildProjectIssueViewSections(
   projectId: string,
   savedViews: readonly SavedView[],
-  options?: { status?: string; teamId?: string; priority?: string }
+  options?: { teamId?: string; priority?: string }
 ): ViewHeadingSection[] {
+  const linkOptions = {
+    teamId: options?.teamId,
+    priority: options?.priority,
+  }
   return [
     {
       label: 'DEFAULT VIEWS',
       views: PROJECT_ISSUE_SYSTEM_VIEWS.map((tab) => ({
         value: tab.id,
         label: tab.label,
-        href: buildProjectIssuesHref(projectId, tab.id, options),
+        href: buildProjectIssuesHref(projectId, tab.id, linkOptions),
       })),
     },
     ...(savedViews.length > 0
@@ -54,7 +58,7 @@ export function buildProjectIssueViewSections(
             views: savedViews.map((view) => ({
               value: view.id,
               label: view.name,
-              href: buildProjectIssuesHref(projectId, view.id, options),
+              href: buildProjectIssuesHref(projectId, view.id, linkOptions),
             })),
           },
         ]

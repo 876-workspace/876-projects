@@ -14,11 +14,12 @@ import { ListViewPreferenceProvider } from '@/design-system/data/list-view-switc
 import { IssuesGridControlsProvider } from '@/features/projects/components/issues-grid-controls'
 
 const pushMock = vi.fn()
+const navMock = vi.hoisted(() => ({ search: '' }))
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: vi.fn(), push: pushMock }),
   usePathname: () => '/projects/prj_1/issues',
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(navMock.search),
 }))
 
 const MOCK_VIEW: SavedView = {
@@ -43,6 +44,7 @@ describe('ProjectWorkTabs', () => {
   afterEach(() => {
     cleanup()
     pushMock.mockReset()
+    navMock.search = ''
   })
 
   it('renders status views, default system views, saved views, and team filter in the Filter menu', () => {
@@ -89,18 +91,61 @@ describe('ProjectWorkTabs', () => {
     expect(pushMock).toHaveBeenCalledWith('/projects/prj_1/issues?team=tm_1')
   })
 
-  it('indicates active system view, preserves explicit status, and shows an active filter chip for selected team', () => {
+  it('shows the selected view in the heading when ?view=V has no status, and drops view and cursor when choosing a status', () => {
+    navMock.search = 'view=view_1&cursor=cur_9&team=tm_1&priority=high'
+    render(
+      <ProjectWorkTabs
+        projectId="prj_1"
+        currentView="view_1"
+        statusValue="started"
+        savedViews={[MOCK_VIEW]}
+        participatingTeams={[
+          { teamId: 'tm_1', key: 'ENG', name: 'Engineering' },
+        ]}
+        selectedTeamId="tm_1"
+        selectedPriority="high"
+        canEdit={false}
+      />
+    )
+
+    expect(
+      screen.getByRole('heading', { name: 'Issues: Backend Bugs' })
+    ).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Change issues view' }))
+    expect(
+      screen.getByRole('menuitem', { name: 'Active issues' })
+    ).toHaveAttribute(
+      'href',
+      '/projects/prj_1/issues?status=active&team=tm_1&priority=high'
+    )
+    expect(
+      screen.getByRole('menuitem', { name: 'Completed issues' })
+    ).toHaveAttribute(
+      'href',
+      '/projects/prj_1/issues?status=completed&team=tm_1&priority=high'
+    )
+    expect(
+      screen.getByRole('menuitem', { name: 'All issues' })
+    ).toHaveAttribute(
+      'href',
+      '/projects/prj_1/issues?status=all&team=tm_1&priority=high'
+    )
+  })
+
+  it('drops status from view links in the heading while keeping team and priority, and preserves view and status on filter changes', () => {
+    navMock.search = 'view=blocked&status=completed&team=tm_1&priority=high'
     render(
       <ProjectWorkTabs
         projectId="prj_1"
         currentView="blocked"
         statusValue="completed"
         explicitStatus="completed"
-        savedViews={[]}
+        savedViews={[MOCK_VIEW]}
         participatingTeams={[
           { teamId: 'tm_1', key: 'ENG', name: 'Engineering' },
         ]}
         selectedTeamId="tm_1"
+        selectedPriority="high"
         canEdit={false}
       />
     )
@@ -108,13 +153,31 @@ describe('ProjectWorkTabs', () => {
     expect(
       screen.getByRole('heading', { name: 'Completed issues' })
     ).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Change issues view' }))
+    expect(screen.getByRole('menuitem', { name: 'My work' })).toHaveAttribute(
+      'href',
+      '/projects/prj_1/issues?view=mine&team=tm_1&priority=high'
+    )
+    expect(
+      screen.getByRole('menuitem', { name: 'Backend Bugs' })
+    ).toHaveAttribute(
+      'href',
+      '/projects/prj_1/issues?view=view_1&team=tm_1&priority=high'
+    )
+
     expect(screen.getByText('Engineering (ENG)')).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: 'Remove team filter' })
     ).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Remove team filter' }))
     expect(pushMock).toHaveBeenCalledWith(
-      '/projects/prj_1/issues?view=blocked&status=completed'
+      '/projects/prj_1/issues?view=blocked&status=completed&priority=high'
+    )
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Remove priority filter' })
+    )
+    expect(pushMock).toHaveBeenCalledWith(
+      '/projects/prj_1/issues?view=blocked&status=completed&team=tm_1'
     )
   })
 

@@ -68,6 +68,7 @@ export default async function ProjectIssuesPage({
   const { orgId, userId } = await requireProjectsContext()
   const { projectId } = await params
   const search = await searchParams
+  const explicitStatus = search.status || undefined
 
   const [projectResult, teamsResult, viewsResult, stateOptions, statusView] =
     await Promise.all([
@@ -81,7 +82,7 @@ export default async function ProjectIssuesPage({
       loadWorkflowStateOptions(orgId),
       resolveListView(
         'project-issues.status',
-        search.status,
+        explicitStatus,
         ISSUE_STATUS_VIEWS,
         'active'
       ),
@@ -109,7 +110,8 @@ export default async function ProjectIssuesPage({
   }))
 
   const savedViews = viewsResult.data?.data ?? []
-  const currentView = search.view ?? 'all'
+  const currentView = search.view || 'all'
+  const hasView = currentView !== 'all'
   const selectedTeamId = search.team || undefined
   const selectedPriority: IssuePriority | undefined =
     search.priority &&
@@ -119,10 +121,10 @@ export default async function ProjectIssuesPage({
       ? (search.priority as IssuePriority)
       : undefined
 
-  const statusIds = resolveIssueStatusIds(
-    statusView.value,
-    stateOptions.scopedStates
-  )
+  const statusIds =
+    hasView && !explicitStatus
+      ? undefined
+      : resolveIssueStatusIds(statusView.value, stateOptions.scopedStates)
 
   const baseQuery: ListIssuesQuery = {
     project: projectResult.data.id,
@@ -188,9 +190,8 @@ export default async function ProjectIssuesPage({
   }
 
   const pagingParams = new URLSearchParams()
-  if (currentView && currentView !== 'all')
-    pagingParams.set('view', currentView)
-  if (search.status) pagingParams.set('status', search.status)
+  if (hasView) pagingParams.set('view', currentView)
+  if (explicitStatus) pagingParams.set('status', explicitStatus)
   if (selectedTeamId) pagingParams.set('team', selectedTeamId)
   if (selectedPriority) pagingParams.set('priority', selectedPriority)
   const paginationHref = `/projects/${encodeURIComponent(
@@ -201,7 +202,6 @@ export default async function ProjectIssuesPage({
     projectResult.data.id,
     savedViews,
     {
-      status: search.status,
       teamId: selectedTeamId,
       priority: selectedPriority,
     }
@@ -223,7 +223,7 @@ export default async function ProjectIssuesPage({
               projectId={projectResult.data.id}
               currentView={currentView}
               statusValue={statusView.value}
-              explicitStatus={search.status}
+              explicitStatus={explicitStatus}
               statusPreference={statusView.preference}
               savedViews={savedViews}
               participatingTeams={participatingTeams}

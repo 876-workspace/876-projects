@@ -247,13 +247,20 @@ export function ProjectWorkTabs({
   }
 
   const sections = buildProjectIssueViewSections(projectId, savedViews, {
-    status: explicitStatus,
     teamId: selectedTeamId,
     priority: selectedPriority,
   })
   const selectedView = currentView !== 'all' ? currentView : undefined
+  const statusOptions = ISSUE_STATUS_VIEWS.map((view) => ({
+    ...view,
+    href: buildProjectIssuesHref(projectId, 'all', {
+      status: view.value,
+      teamId: selectedTeamId,
+      priority: selectedPriority,
+    }),
+  }))
   const headingSections = [
-    { label: 'Status', views: ISSUE_STATUS_VIEWS },
+    { label: 'Status', views: statusOptions },
     ...sections.map((section) => ({
       ...section,
       views: section.views.filter((view) => view.value !== 'all'),
@@ -605,9 +612,7 @@ export function ProjectWorkTabs({
             resource="project-issues.status"
             initialPreference={statusPreference}
             value={
-              explicitStatus === undefined
-                ? (selectedView ?? statusValue)
-                : statusValue
+              !explicitStatus ? (selectedView ?? statusValue) : statusValue
             }
             sections={headingSections}
           />
