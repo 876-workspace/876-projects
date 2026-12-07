@@ -10,7 +10,7 @@
   },
   "overrides": {
     "harnesses/antigravity": { "lobe": "antigravity-color" },
-    "harnesses/claude-code": { "lobe": "claudecode-color" },
+    "harnesses/claude-code": { "lobe": "claude-color" },
     "harnesses/codex-cli": { "lobe": "codex-color" },
     "harnesses/command-code": { "lobe": "commandcode" },
     "harnesses/cody": { "lobe": null, "simpleIcons": "sourcegraph" },
