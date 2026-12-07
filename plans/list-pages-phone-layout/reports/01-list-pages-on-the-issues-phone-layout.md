@@ -174,3 +174,29 @@ Execution: `agex_01a24de952f47731bed694248c6741cd`
 | Scoped ESLint (17 changed TS/TSX files, run in 3 batches due to ~476 MiB available RAM) | `npx eslint <changed TS/TSX files>` (3 batches of 5–6 files) | 0 errors, 0 warnings across all 17 files | Observed |
 | Full test suite / repo-wide typecheck | — | — | Not run (prohibited by Brief) |
 | Docs check (`docs.check` MCP workflow) | `projects_workflow(name: "docs.check", input: { project: "PROJ", paths: [...] })` | Refused: `You may not check docs: project is outside the authorized scope.` (`projects_context` predicted no docs requirements.) | Could not run here (876 credential scope) |
+
+---
+
+Brief: `mobile-layout-of-the-projects-cycles-goals-and-i-6a3d476112` (`impbrf_01a24df29b1d730e9422eb6a3d476112`)
+Execution: `agex_01a24df29b1e71148a0032e67fb624b8`
+
+### Phone row lead-link audit & fix
+
+1. **Audit of all `DataTable` lead cells (`mobile: 'primary'` or first column)**:
+   - Checked all 15 `DataTable` call sites across `src/` (`projects-portfolio-view.tsx`, `cycle-list-table.tsx`, `goal-list-table.tsx`, `initiative-list-table.tsx`, `record-list.tsx`, `captures-table.tsx`, `labels-table.tsx`, `project-docs-readiness.tsx`, `customers-list-table.tsx`, `engagements-list-table.tsx`, `report-library-table.tsx`, `projects-time-entry-table.tsx`, `issues-grid.tsx`, `runs-grid.tsx`, and `report-table.tsx`).
+   - Confirmed no row relies on a link inside `<p>` as its primary tap target, and `report-library-table.tsx` is the only converted (or existing) `DataTable` list page with more than one link in its lead cell (report title directly in `.ds-mrow-lead`, plus Issue key and Run links inside `<p>`).
+2. **CSS fix (`src/design-system/theme/phone.css`)**:
+   - Added `.ds-mrow-lead p a { position: relative; z-index: 1; }` and `.ds-mrow-lead p a::after { content: none; }` right after `.ds-mrow-lead a::after`. Tapping the phone row now opens the report via the primary title link's `::after` overlay, while the Issue and Run links inside `<p>` remain visible and independently tappable above it.
+3. **Tests added/updated**:
+   - Added `src/design-system/theme/phone-css.test.ts` pinning the `.ds-mrow-lead a::after`, `.ds-mrow-lead p a`, and `.ds-mrow-lead p a::after` rules and rule order.
+   - Extended `src/features/delivery/components/report-library-data.test.tsx` to assert the primary report title link in `.ds-mrow-lead` is outside `<p>`, while the Issue (`PROJ-1`) and Run (`Attempt 2`) links render inside `<p>`.
+
+### Check results (phone lead-link fix)
+
+| Check | Command | Result | Status |
+| --- | --- | --- | --- |
+| Scoped Vitest tests (2 files, 4 tests) | `npx vitest run --config vitest.config.ts --maxWorkers=1 src/design-system/theme/phone-css.test.ts src/features/delivery/components/report-library-data.test.tsx` | 2 passed (2), 4 passed (4) | Observed |
+| Scoped Prettier (3 changed code/test files) | `pnpm exec prettier --write src/design-system/theme/phone.css src/design-system/theme/phone-css.test.ts src/features/delivery/components/report-library-data.test.tsx` | Exited 0 (`phone-css.test.ts` formatted; `phone.css` and `report-library-data.test.tsx` unchanged) | Observed |
+| Scoped ESLint (2 changed TS/TSX files) | `pnpm exec eslint src/design-system/theme/phone-css.test.ts src/features/delivery/components/report-library-data.test.tsx` | 0 errors, 0 warnings | Observed |
+| Post-format Scoped Vitest re-run (2 files, 4 tests) | `npx vitest run --config vitest.config.ts --maxWorkers=1 src/design-system/theme/phone-css.test.ts src/features/delivery/components/report-library-data.test.tsx` | 2 passed (2), 4 passed (4) | Observed |
+| Docs check (`docs.check` MCP workflow) | `projects_workflow(name: "docs.check", input: { project: "PROJ", paths: ["src/design-system/theme/phone.css", "src/design-system/theme/phone-css.test.ts", "src/features/delivery/components/report-library-data.test.tsx"] })` | Refused: `You may not check docs: project is outside the authorized scope.` (`projects_context` predicted no docs requirements.) | Could not run here (876 credential scope) |

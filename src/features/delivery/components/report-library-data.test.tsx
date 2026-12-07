@@ -58,12 +58,20 @@ it('passes tenant filters and renders historical summary navigation without bodi
   const phoneRow = container.querySelector(
     '[data-slot="data-table-rows"] li.ds-mrow'
   )!
-  expect(
-    within(phoneRow.querySelector('.ds-mrow-lead') as HTMLElement).getByRole(
-      'link',
-      { name: 'Retry review' }
-    )
-  ).toHaveAttribute('href', '/reports/runs/report')
+  const phoneLead = phoneRow.querySelector('.ds-mrow-lead') as HTMLElement
+  const primaryLink = within(phoneLead).getByRole('link', {
+    name: 'Retry review',
+  })
+  expect(primaryLink).toHaveAttribute('href', '/reports/runs/report')
+  expect(primaryLink.closest('p')).toBeNull()
+
+  const issueLink = within(phoneLead).getByRole('link', { name: 'PROJ-1' })
+  expect(issueLink).toHaveAttribute('href', '/issues/PROJ-1')
+  expect(issueLink.closest('p')).not.toBeNull()
+
+  const runLink = within(phoneLead).getByRole('link', { name: 'Attempt 2' })
+  expect(runLink).toHaveAttribute('href', '/runs/run')
+  expect(runLink.closest('p')).not.toBeNull()
   expect(phoneRow.querySelector('.ds-mrow-trailing')).toHaveTextContent(
     'failed'
   )
