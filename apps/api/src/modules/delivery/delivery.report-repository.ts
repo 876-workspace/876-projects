@@ -424,7 +424,18 @@ export function listRecentFinishedExecutions(
       startedAt: true,
       finishedAt: true,
       updatedAt: true,
+      acceptedByUserId: true,
       brief: { select: { title: true } },
+      parent: {
+        select: {
+          run: { select: { createdByUserId: true } },
+        },
+      },
+      issueClaims: {
+        select: { ownerUserId: true },
+        orderBy: { startedAt: 'desc' },
+        take: 1,
+      },
       assignedIssue: {
         select: { identifier: true, summary: true, assigneeUserId: true },
       },
