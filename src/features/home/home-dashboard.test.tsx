@@ -276,44 +276,50 @@ describe('Home dashboard', () => {
       '/agents?session=agex_2'
     )
 
-    const gptIcon = screen.getByRole('img', { name: 'GPT-6 Sol' })
-    expect(gptIcon).toHaveAttribute('title', 'GPT-6 Sol')
-    expect(gptIcon.querySelector('img')).toHaveAttribute(
+    const firstRow = screen.getByText('Document Core contracts').closest('li')!
+    const gptLink = screen.getByRole('link', { name: 'GPT-6 Sol' })
+    expect(gptLink).toHaveAttribute('href', '/runs/ai-catalog/models/gpt-6-sol')
+    const gptSlot = firstRow.querySelector('[data-slot="model-name"]')!
+    expect(gptSlot.querySelector('img')).toHaveAttribute(
       'src',
       '/providers/openai.svg'
     )
-    expect(screen.queryByText('GPT-6 Sol')).toBeNull()
-    expect(screen.queryByText('Codex')).toBeNull()
-    expect(screen.queryByRole('img', { name: 'Codex' })).toBeNull()
+    const codexIcon = screen.getByRole('img', { name: 'Codex' })
+    expect(codexIcon).toHaveAttribute('title', 'Codex')
+    expect(codexIcon.querySelector('img')).toHaveAttribute(
+      'src',
+      '/harnesses/codex-cli.svg'
+    )
+    expect(screen.getByText('1 file')).toBeTruthy()
 
-    const geminiIcon = screen.getByRole('img', { name: 'Gemini 4 Neon' })
-    expect(geminiIcon).toHaveAttribute('title', 'Gemini 4 Neon')
-    expect(geminiIcon.querySelector('img')).toHaveAttribute(
+    const geminiRow = screen.getByText('Verify Gemini branding').closest('li')!
+    const geminiLink = screen.getByRole('link', { name: 'Gemini 4 Neon' })
+    expect(geminiLink).toHaveAttribute(
+      'href',
+      '/runs/ai-catalog/models/gemini-4-neon'
+    )
+    const geminiSlot = geminiRow.querySelector('[data-slot="model-name"]')!
+    expect(geminiSlot.querySelector('img')).toHaveAttribute(
       'src',
       '/models/gemini.svg'
     )
-    expect(screen.queryByText('Gemini 4 Neon')).toBeNull()
-    const geminiRow = screen.getByText('Verify Gemini branding').closest('li')!
-    expect(geminiRow.querySelector('[aria-label="Antigravity"]')).toBeNull()
+    expect(geminiRow.querySelector('[aria-label="Antigravity"]')).not.toBeNull()
 
     const harnessOnlyRow = screen
       .getByText('Fall back to harness icon when model is missing')
       .closest('li')!
-    const harnessIcon = screen.getByRole('img', { name: 'Antigravity' })
-    expect(harnessOnlyRow.contains(harnessIcon)).toBe(true)
-    expect(harnessIcon).toHaveAttribute('title', 'Antigravity')
-    expect(harnessIcon.querySelector('img')).toHaveAttribute(
-      'src',
-      '/harnesses/antigravity.svg'
-    )
-    expect(screen.queryByText('Antigravity')).toBeNull()
+    expect(harnessOnlyRow.querySelector('[aria-label="Antigravity"]')).toBeNull()
+    expect(harnessOnlyRow).not.toHaveTextContent('Antigravity')
 
     const personAvatar = screen.getByRole('img', { name: 'Ada Lovelace' })
     expect(personAvatar).toHaveAttribute('title', 'Ada Lovelace')
     expect(screen.getByText('AL')).toBeTruthy()
     expect(screen.queryByText('Ada Lovelace')).toBeNull()
+    const dots = [...firstRow.querySelectorAll('span[aria-hidden="true"]')].filter(
+      (el) => el.textContent === '·'
+    )
+    expect(dots).toHaveLength(1)
 
-    expect(screen.queryByText('1 changed path')).toBeNull()
     expect(screen.queryByText('packages/account/a.ts')).toBeNull()
     expect(screen.getByText('Omit missing metadata')).toBeTruthy()
     expect(screen.queryByText('Unknown worker')).toBeNull()
