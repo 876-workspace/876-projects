@@ -596,14 +596,13 @@ const cards = [
   {
     slug: 'projects/cards/finish',
     name: 'Finish',
-    summary: 'Submit an Execution Report before ending the session.',
+    summary: 'Submit an Execution Report and close out every record before ending.',
     rules: [
-      'Statuses of Briefs, phases, Runs, Issues, Plans and Goals follow from final reports and Run completion on their own.',
-      'Issues move forward live: In progress when work starts, In review when the PR opens, Done when it merges.',
-      'List each check as command, result, and observed, not-run or could-not-run-here.',
-      'Run the docs.check workflow on your changed paths first.',
-      'After a delivery, run plan.reconcile (dryRun) and see nothing left before removing a plan folder.',
-      'An orchestrator ends only after every child has finished, or after acknowledging each unfinished child with a reason.',
+      'Server transitions only advance forward when triggered by finalize or webhooks; they never revert failed work, and merges without the GitHub App do not close Issues automatically. Close merged and non-PR work yourself, and move stopped or undelivered Issues back to To do before ending.',
+      'Statuses: In progress on start, In review while a PR is open, Done on merge or accepted non-PR report, To do if stopped undelivered.',
+      'List every check as command, result, and observed, not-run or could-not-run-here.',
+      'Run docs.check on changed paths and plan.reconcile (dryRun) before removing a plan folder.',
+      'End only after children finish or are acknowledged, with zero stale In progress Issues.',
     ],
   },
   {
@@ -864,7 +863,7 @@ translate meaning, not word order.`,
     enforcement: 'mandatory',
     scopeType: 'organization',
     workIntents: [],
-    changeSummary: 'Publish shared delivery lifecycle rule',
+    changeSummary: 'Revise Issue lifecycle and orchestrator close-out rules (PROJ-677)',
     body: `# Delivery lifecycle
 
 **Read when:** planning, importing, implementing, delegating, reconciling, or closing work tracked in 876 Projects.
@@ -874,8 +873,10 @@ translate meaning, not word order.`,
 - **Describe the work in plain words.** Put Brief paths, phase numbers, model choices and unit names in the Run and Brief.
 - **Write the whole plan before the first worker.** Create the Goal and Issue in 876 Projects first. Then write \`plan.md\`, every phase's full Brief and every Decision, and import them before any worker starts. Never hold later Briefs back until an inventory, research or review is done. When reports change the plan, update the files and re-import so 876 Projects always holds the current plan.
 - **Import plans with the existing Issue and Goal.** Pass \`--issue\` and \`--goal\` (or set \`Goal:\` in \`plan.md\` / \`goal\` in \`manifest.json\`) when running \`plan.import\` or \`eight76 plans import\`, so the Plan, existing Issue, and Goal link together instead of creating duplicates.
-- **Merging is acceptance.** The orchestrator verifies the work before merge. Right after merging, the orchestrator runs \`eight76 run finalize --run <id> --pr <url>\`, which closes the Run Issue, phase Issues and every Issue the pull request delivers (an Issue it names as remaining, deferred, follow-up, related or out of scope stays open), completes the Goal when its Issues are closed, removes worktrees and ends sessions.
-- **In review means a pull request is open.** Never leave an Issue In review as "waiting for the owner". If finalize cannot close an Issue, the orchestrator closes it and its Goal by hand before ending its session.
+- **Issue status is live.** Move an Issue to In progress when work starts; In review only while a pull request is open (never as "waiting for the owner"); Done when the pull request merges, or—for work with no code such as research, audits or docs—when the orchestrator verifies and accepts the final report; back to To do (or Canceled with a reason) when work stops without delivering (a failed, cancelled or out-of-quota worker, planning-only work, or an abandoned branch).
+- **Merging is acceptance; close merged work yourself.** The orchestrator verifies the work before merge. Right after merging, run \`eight76 run finalize --run <id> --pr <url>\` and read the Issues, Run, Plan and Goal back. Automatic moves from a merge need the GitHub App and only go forward, and \`finalize\` closes only Issues the pull request declares it delivers (never Issues mentioned as related, remaining, deferred or pre-existing failures). Close by hand anything still open that shipped, plus any Goal whose Issues are all closed.
+- **Split partial delivery.** Close only what merged and leave open or file a new Issue for what remains.
+- **Check statuses before ending a session.** Before \`projects_session end\`, confirm every Issue the session started is Done, In review with an open pull request, or back in To do with a comment saying what remains, and confirm zero finished Runs remain in \`implementing\` and zero worktrees, branches or workers are left behind.
 - **Starting implementation accepts agreed Decisions.** When implementation of a Run starts, its Plan becomes active and every Decision agreed in discussion (or recorded as the default under delegated authority) becomes accepted.
 - **An open Decision blocks only its own part.** Mark unresolved Decisions open (\`kind: "open-question"\` or a title starting with \`OPEN:\`) and propose a recommended default in the decision text. Only the Briefs or phases referencing that open Decision wait; keep going on every unblocked part. Launching a worker on a blocked Brief is refused with \`projects/brief-blocked-by-decision\` unless \`--allow-open-decisions\` (or \`allowOpenDecisions: true\`) is passed on purpose.
 - **Run \`plan.reconcile\` before removing a plan folder.** After merging, run \`eight76 run finalize\` and run the \`plan.reconcile\` workflow (\`dryRun\`) or \`eight76 plans reconcile\` until nothing remains, then delete \`plans/<slug>/\` in the same pull request.
