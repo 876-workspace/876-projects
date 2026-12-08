@@ -30,7 +30,12 @@ export type FinishedWork = {
   startedAt: DbTime | null
   finishedAt: DbTime | null
   updatedAt: DbTime
+  acceptedByUserId?: string | null
   brief: { title: string } | null
+  parent?: {
+    run: { createdByUserId?: string | null }
+  } | null
+  issueClaims?: Array<{ ownerUserId: string | null }>
   assignedIssue: {
     identifier: string
     summary?: string | null
@@ -197,10 +202,17 @@ function resolveModel(
   return null
 }
 
-/** Run creator when present, falling back to the Issue assignee. */
+/**
+ * Accountable person for a finished execution: Run creator first, falling back
+ * to the parent orchestrator's Run creator, the execution's Issue claim owner,
+ * the accepting user, or the Issue assignee.
+ */
 export function personUserIdOf(work: FinishedWork): string | null {
   const candidate =
     work.run.createdByUserId ??
+    work.parent?.run?.createdByUserId ??
+    work.issueClaims?.[0]?.ownerUserId ??
+    work.acceptedByUserId ??
     work.assignedIssue?.assigneeUserId ??
     work.run.issue.assigneeUserId ??
     null

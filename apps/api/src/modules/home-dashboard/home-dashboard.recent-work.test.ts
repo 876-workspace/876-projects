@@ -428,4 +428,61 @@ describe('buildRecentWork', () => {
       issueSummary: null,
     })
   })
+
+  it('inherits person attribution from parent run creator, claim owner, or approver when the run creator is null', () => {
+    const result = buildRecentWork(
+      [
+        work({
+          id: 'agex_parent_creator',
+          parent: { run: { createdByUserId: 'user_creator' } },
+          run: {
+            createdByUserId: null,
+            issue: {
+              identifier: 'PROJ-699',
+              summary: null,
+              assigneeUserId: null,
+            },
+            project: { key: 'PROJ' },
+          },
+        }),
+        work({
+          id: 'agex_claim_owner',
+          parent: null,
+          issueClaims: [{ ownerUserId: 'user_creator' }],
+          run: {
+            createdByUserId: null,
+            issue: {
+              identifier: 'PROJ-702',
+              summary: null,
+              assigneeUserId: null,
+            },
+            project: { key: 'PROJ' },
+          },
+        }),
+        work({
+          id: 'agex_accepted_by',
+          parent: null,
+          issueClaims: [],
+          acceptedByUserId: 'user_assignee',
+          run: {
+            createdByUserId: null,
+            issue: {
+              identifier: 'PROJ-703',
+              summary: null,
+              assigneeUserId: null,
+            },
+            project: { key: 'PROJ' },
+          },
+        }),
+      ],
+      5,
+      { catalog, people }
+    )
+
+    expect(result.items.map((item) => item.person?.userId)).toEqual([
+      'user_creator',
+      'user_creator',
+      'user_assignee',
+    ])
+  })
 })
