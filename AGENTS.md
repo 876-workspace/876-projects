@@ -60,6 +60,10 @@ server are its agent interface.
 - Complete authorized work and inspect actual verification results before reporting completion.
 - Follow package-local `AGENTS.md` and README guidance.
 - Editing does not authorize commits, pushes, deployment, or destructive production actions.
+- Protected Git operations follow [.agents/skills/git-workflow/SKILL.md](.agents/skills/git-workflow/SKILL.md):
+  never add AI attribution to commits or PRs, keep internal Projects keys out of PR titles,
+  bodies, and branch names, use Conventional Commits, and include `Summary` and `Verification`
+  headings in PR descriptions.
 
 ## Product and service boundaries
 
