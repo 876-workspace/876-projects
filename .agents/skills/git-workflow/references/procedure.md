@@ -102,32 +102,22 @@ Follow same convention as commits: `<type>(<scope>): <description>`
 ### PR Description Template
 
 ```markdown
-What does this PR do?
-[Brief description of changes]
+## Summary
 
-Type of change
+What changed and why, in a few sentences.
 
-- [ ] Bug fix
-- [ ] New feature
-- [ ] Breaking change
-- [ ] Documentation update
+## Verification
 
-Changes made
+| Check | Result |
+| ----- | ------ |
+|       |        |
 
-- [List key changes]
-- [Be specific]
+## Notes
 
-Testing
-
-- [ ] Tests added/updated
-- [ ] All tests passing
-- [ ] Manual testing completed
-
-Related GitHub Issue
-<!-- Include only when a real GitHub Issue exists in this repository. -->
-
-Closes #123
+Known limitations, follow-up actions or screenshots for UI changes. Delete this section if empty.
 ```
+
+If a real GitHub Issue exists in this repository, add `Closes #123` (or `Refs #123` for partial work) under `Notes`.
 
 ### PR Best Practices
 
