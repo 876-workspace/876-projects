@@ -3,6 +3,7 @@ import {
   isGenericAgentName,
   prettifyModelName,
   resolvePresenceIdentity,
+  stripReasoningEffortSuffix,
 } from './identity'
 
 describe('resolvePresenceIdentity', () => {
@@ -135,6 +136,23 @@ describe('prettifyModelName', () => {
     expect(prettifyModelName('claude-haiku-4-5-20251001')).toBe(
       'Claude Haiku 4.5'
     )
+  })
+
+  it('strips trailing reasoning effort levels without dropping model tiers like qwen4-max', () => {
+    expect(prettifyModelName('gemini-4-neon-high', 'high')).toBe(
+      'Gemini 4 Neon'
+    )
+    expect(prettifyModelName('gemini-4-neon-xhigh')).toBe('Gemini 4 Neon')
+    expect(prettifyModelName('Gemini 4 Neon (Medium)')).toBe('Gemini 4 Neon')
+    expect(prettifyModelName('claude-opus-5-5-max', 'max')).toBe(
+      'Claude Opus 5.5'
+    )
+    expect(prettifyModelName('qwen4-max', 'high')).toBe('Qwen4 Max')
+    expect(prettifyModelName('qwen4-max', 'max')).toBe('Qwen4 Max')
+    expect(stripReasoningEffortSuffix('gemini-4-neon-high', 'high')).toEqual({
+      model: 'gemini-4-neon',
+      inferredEffort: 'high',
+    })
   })
 })
 
