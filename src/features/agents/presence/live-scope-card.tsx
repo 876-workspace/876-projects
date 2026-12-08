@@ -278,7 +278,7 @@ export function LiveScopeCard({
         {lead ? (
           <div className="flex min-w-0 items-center gap-1">
             <div className="min-w-0 flex-1">
-              <AgentIdentity execution={lead} now={now} />
+              <AgentIdentity execution={lead} now={now} solo={!orchestrated} />
             </div>
             <DetailsLink execution={lead} onSelect={onSelect} />
           </div>

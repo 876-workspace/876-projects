@@ -196,20 +196,25 @@ export function AgentAvatar({
 }
 
 /**
- * The lead agent on a card: who is doing the work. The model is the primary
- * line (the card's title already says what); the meta line shows the live dot,
- * the harness as a logo mark with its name in the accessible label and tooltip,
- * and a distinguishing role as a short role chip.
+ * The lead agent on a card: who is doing the work.
+ * The model icon and harness icon always sit inline right before the model name
+ * on the primary row. The `orchestrator` role badge is never shown on the live
+ * card face; non-orchestrator distinguishing roles (e.g. Planner, Reviewer)
+ * appear in `agent-meta` on multi-agent cards.
  */
 export function AgentIdentity({
   execution,
   now,
+  solo = false,
 }: {
   execution: PresenceExecution
   now: number
+  solo?: boolean
 }) {
   const harness = shownHarness(execution)
   const role = meaningfulRole(execution.role)
+  const badgeRole =
+    role && role.trim().toLowerCase() !== 'orchestrator' ? role : null
   return (
     <div
       data-testid="agent-identity"
@@ -232,6 +237,14 @@ export function AgentIdentity({
               iconKey={execution.modelIconKey}
               showEffort={false}
               size={14}
+              afterIcon={
+                harness ? (
+                  <HarnessMark
+                    iconKey={execution.harnessIconKey}
+                    name={harness}
+                  />
+                ) : null
+              }
             />
           </p>
         ) : harness ? (
@@ -243,37 +256,34 @@ export function AgentIdentity({
             <span className="truncate">{harness}</span>
           </p>
         ) : null}
-        <div
-          data-testid="agent-meta"
-          className="text-fg-muted flex min-w-0 items-center gap-1.5 text-xs"
-        >
-          <span
-            aria-hidden
-            data-testid="agent-live-dot"
-            data-live={execution.live ? 'true' : 'false'}
-            className="relative inline-flex size-2 shrink-0"
+        {solo || !badgeRole ? null : (
+          <div
+            data-testid="agent-meta"
+            className="text-fg-muted flex min-w-0 items-center gap-1.5 text-xs"
           >
-            {execution.live ? <span className="live-delivery-ping" /> : null}
             <span
-              className={cn(
-                'relative size-2 rounded-full',
-                execution.live ? 'bg-good' : 'bg-fg-muted'
-              )}
-            />
-          </span>
-          {execution.modelName && harness ? (
-            <HarnessMark iconKey={execution.harnessIconKey} name={harness} />
-          ) : null}
-          {role ? (
+              aria-hidden
+              data-testid="agent-live-dot"
+              data-live={execution.live ? 'true' : 'false'}
+              className="relative inline-flex size-2 shrink-0"
+            >
+              {execution.live ? <span className="live-delivery-ping" /> : null}
+              <span
+                className={cn(
+                  'relative size-2 rounded-full',
+                  execution.live ? 'bg-good' : 'bg-fg-muted'
+                )}
+              />
+            </span>
             <span
               data-testid="agent-role"
-              title={capitalizeRole(role)}
+              title={capitalizeRole(badgeRole)}
               className="bg-filled text-fg-muted inline-flex h-5 shrink-0 items-center rounded-full px-2 text-[11px] font-medium"
             >
-              {capitalizeRole(role)}
+              {capitalizeRole(badgeRole)}
             </span>
-          ) : null}
-        </div>
+          </div>
+        )}
       </div>
       {execution.reasoning ? (
         <ReasoningChip effort={execution.reasoning} />

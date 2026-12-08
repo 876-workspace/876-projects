@@ -98,7 +98,7 @@ describe('HarnessMark', () => {
 })
 
 describe('AgentIdentity', () => {
-  it('leads with the model logo without a harness tile, shows live dot and icon-only harness mark in meta, and keeps agentChipLabel complete', () => {
+  it('places the model logo and harness logo inline before the model name, hides the Orchestrator badge, and keeps agentChipLabel complete', () => {
     const execution = makeExecution()
     render(<AgentIdentity execution={execution} now={NOW} />)
 
@@ -117,47 +117,37 @@ describe('AgentIdentity', () => {
 
     const model = screen.getByTestId('agent-model')
     expect(model).toHaveTextContent('Claude Sonnet 5.5')
-    expect(model.querySelector('img')).toHaveAttribute(
-      'src',
-      '/models/claude.svg'
-    )
-    const meta = screen.getByTestId('agent-meta')
-    expect(meta).not.toHaveTextContent('Claude Code')
-    expect(within(meta).queryByTestId('agent-harness')).toBeNull()
-    const liveDot = within(meta).getByTestId('agent-live-dot')
-    expect(liveDot).toHaveAttribute('aria-hidden', 'true')
-    expect(liveDot.querySelector('.live-delivery-ping')).not.toBeNull()
-    expect(liveDot.querySelector('.bg-good')).not.toBeNull()
-    expect(within(meta).getByTestId('agent-role')).toHaveTextContent(
-      'Orchestrator'
-    )
-    const mark = within(meta).getByRole('img', { name: 'Claude Code' })
+    const imgs = model.querySelectorAll('img')
+    expect(imgs).toHaveLength(2)
+    expect(imgs[0]).toHaveAttribute('src', '/models/claude.svg')
+    expect(imgs[1]).toHaveAttribute('src', '/harnesses/claude-code.svg')
+    const mark = within(model).getByRole('img', { name: 'Claude Code' })
     expect(mark).toHaveAttribute('title', 'Claude Code')
-    expect(mark.querySelector('img')).toHaveAttribute(
-      'src',
-      '/harnesses/claude-code.svg'
-    )
+
+    expect(screen.queryByTestId('agent-role')).toBeNull()
+    expect(screen.queryByTestId('agent-meta')).toBeNull()
   })
 
-  it('omits generic roles while keeping live dot and icon-only HarnessMark, and shows a muted dot when not live', () => {
+  it('shows non-orchestrator distinguishing roles in meta on multi-agent cards and uses a muted dot when not live', () => {
     render(
       <AgentIdentity
-        execution={makeExecution({ role: 'worker', live: false })}
+        execution={makeExecution({ role: 'reviewer', live: false })}
         now={NOW}
       />
     )
+    const model = screen.getByTestId('agent-model')
+    expect(
+      within(model).getByRole('img', { name: 'Claude Code' })
+    ).toHaveAttribute('title', 'Claude Code')
     const meta = screen.getByTestId('agent-meta')
-    expect(meta).toHaveTextContent('')
     expect(meta).not.toHaveTextContent('Claude Code')
     expect(within(meta).queryByTestId('agent-harness')).toBeNull()
-    expect(within(meta).queryByTestId('agent-role')).toBeNull()
+    expect(within(meta).getByTestId('agent-role')).toHaveTextContent('Reviewer')
+    expect(within(meta).queryByRole('img', { name: 'Claude Code' })).toBeNull()
     const liveDot = within(meta).getByTestId('agent-live-dot')
     expect(liveDot).toHaveAttribute('aria-hidden', 'true')
     expect(liveDot.querySelector('.live-delivery-ping')).toBeNull()
     expect(liveDot.querySelector('.bg-fg-muted')).not.toBeNull()
-    expect(
-      within(meta).getByRole('img', { name: 'Claude Code' })
-    ).toHaveAttribute('title', 'Claude Code')
   })
 
   it('falls back to harness icon and name as the title when there is no model', () => {
@@ -176,11 +166,35 @@ describe('AgentIdentity', () => {
     expect(
       within(model).getByRole('img', { name: 'Claude Code' })
     ).toHaveAttribute('title', 'Claude Code')
-    const meta = screen.getByTestId('agent-meta')
+    expect(screen.queryByTestId('agent-meta')).toBeNull()
+  })
+
+  it('renders model icon and harness icon inline before the model name with no meta line when solo', () => {
+    const execution = makeExecution({
+      role: 'implementer',
+      harnessName: 'OpenCode',
+      harnessIconKey: 'harnesses/opencode',
+      modelKey: 'claude-opus-5-5',
+      modelName: 'Claude Opus 5.5',
+      modelIconKey: 'providers/anthropic',
+    })
+    render(<AgentIdentity execution={execution} now={NOW} solo />)
+
+    const model = screen.getByTestId('agent-model')
+    expect(model).toHaveTextContent('Claude Opus 5.5')
+    expect(screen.queryByTestId('agent-meta')).toBeNull()
+
+    const imgs = model.querySelectorAll('img')
+    expect(imgs).toHaveLength(2)
+    expect(imgs[0]).toHaveAttribute('src', '/models/claude.svg')
+    expect(imgs[1]).toHaveAttribute('src', '/harnesses/opencode.svg')
+
+    const mark = within(model).getByRole('img', { name: 'OpenCode' })
+    expect(mark).toHaveAttribute('title', 'OpenCode')
     expect(
-      within(meta).getByTestId('agent-live-dot').querySelector('.bg-good')
-    ).not.toBeNull()
-    expect(within(meta).queryByRole('img', { name: 'Claude Code' })).toBeNull()
+      mark.compareDocumentPosition(screen.getByText('Claude Opus 5.5')) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
   })
 })
 

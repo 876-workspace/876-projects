@@ -154,17 +154,14 @@ it('renders the Live card with identity, progress and issue link', () => {
   )
   expect(screen.getByTestId('agent-title')).toHaveTextContent('Build Agents')
   expect(screen.queryByText(/unknown/i)).toBeNull()
-  expect(screen.getByTestId('agent-model')).toHaveTextContent('GPT 6')
-  const meta = screen.getByTestId('agent-meta')
-  expect(meta).not.toHaveTextContent('Codex')
-  expect(within(meta).queryByTestId('agent-harness')).toBeNull()
-  expect(within(meta).getByTestId('agent-role')).toHaveTextContent(
-    /^Orchestrator$/
-  )
-  expect(within(meta).getByRole('img', { name: 'Codex' })).toHaveAttribute(
+  const model = screen.getByTestId('agent-model')
+  expect(model).toHaveTextContent('GPT 6')
+  expect(model).not.toHaveTextContent('Codex')
+  expect(within(model).getByRole('img', { name: 'Codex' })).toHaveAttribute(
     'title',
     'Codex'
   )
+  expect(screen.queryByTestId('agent-meta')).toBeNull()
   expect(screen.getByText('876 Projects')).toBeInTheDocument()
   expect(screen.getByText('Working')).toBeInTheDocument()
   expect(screen.getByText('2 of 4')).toBeInTheDocument()
@@ -546,17 +543,13 @@ it('never names a worker by a raw model id or general-purpose', () => {
   expect(screen.getByTestId('agent-title')).not.toHaveTextContent(
     'Untitled work'
   )
-  expect(screen.getByTestId('agent-model')).toHaveTextContent(
-    'Claude Sonnet 5.5'
-  )
-  const meta = screen.getByTestId('agent-meta')
-  expect(meta).toHaveTextContent('')
-  expect(within(meta).queryByTestId('agent-harness')).toBeNull()
-  expect(within(meta).queryByTestId('agent-role')).toBeNull()
-  expect(within(meta).getByRole('img', { name: 'Claude Code' })).toHaveAttribute(
-    'title',
-    'Claude Code'
-  )
+  const model = screen.getByTestId('agent-model')
+  expect(model).toHaveTextContent('Claude Sonnet 5.5')
+  expect(model).not.toHaveTextContent('Claude Code')
+  expect(
+    within(model).getByRole('img', { name: 'Claude Code' })
+  ).toHaveAttribute('title', 'Claude Code')
+  expect(screen.queryByTestId('agent-meta')).toBeNull()
 })
 it('names hook placeholder sessions after their current task', () => {
   render(

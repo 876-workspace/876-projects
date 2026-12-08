@@ -7,7 +7,10 @@ import {
   type AgentSession,
   type AgentSessionState,
 } from '@876/projects/contracts'
-import { resolvePresenceIdentity } from './identity'
+import {
+  resolvePresenceIdentity,
+  stripReasoningEffortSuffix,
+} from './identity'
 import { formatReasoningEffortLabel } from './reasoning-label'
 import { STATE_LABELS } from './execution-list'
 import { didRealWork } from './row-status'
@@ -198,11 +201,17 @@ export function toPresenceExecution(
         : session.progressStatus === 'no_progress' && aged === 'active'
           ? 'quiet'
           : STATE_MAP[aged]
+  const rawEffort = session.identity.reasoningEffort.value?.trim() || null
+  const rawModel = session.identity.model.value?.trim() || null
+  const { model: cleanModel, inferredEffort } = rawModel
+    ? stripReasoningEffortSuffix(rawModel, rawEffort)
+    : { model: null, inferredEffort: null }
+  const effort = rawEffort ?? inferredEffort
   const identity = resolvePresenceIdentity({
     harness: session.identity.harness.value,
-    model: session.identity.model.value,
+    model: cleanModel,
+    reasoningEffort: effort,
   })
-  const effort = session.identity.reasoningEffort.value?.trim()
   const todos = toTodos(session)
   const queued = session.processStatus === 'pending' && state !== 'ended'
   const live = isActiveAgentSession(session, now * 1000)
@@ -226,10 +235,8 @@ export function toPresenceExecution(
     queued,
     harnessName: identity.harnessName,
     harnessIconKey: identity.harnessIconKey,
-    modelKey: identity.modelName
-      ? (session.identity.model.value?.trim() || null)
-      : null,
-    rawModelIdentifier: session.identity.model.value?.trim() || null,
+    modelKey: identity.modelName ? (cleanModel || null) : null,
+    rawModelIdentifier: rawModel,
     modelName: identity.modelName,
     modelIconKey: identity.modelIconKey,
     title:
