@@ -436,15 +436,15 @@ Do not hand-write what a parser can extract. Endpoint pages come from OpenAPI, d
 This layout is the plan convention in every repository, unless the user says otherwise. Each run writes a new folder on its feature branch and uploads it to 876 as it goes. The folder is where you work; 876 is where the records live afterwards. Never extend an earlier run's plan: write a new one and link the earlier Plan. Repository docs/ folders and old plan folders are not a convention to copy.
 
     plans/<slug>/                 slug: the outcome in kebab-case, for example sign-in-sessions-and-location
-    ├── plan.md                   the design: summary, evidence, decisions index, phases, contracts, risks, resume guide
+    ├── plan.md                   timeless design: summary, verified evidence, architecture, contracts, decisions index, phases table, risks, verification
     ├── decisions/                Dnn-slug.md, one decision per file
     ├── reports/                  <brief file stem>-report.md; the reviewer appends the review
     ├── briefs/                   delegated work only
-    │   ├── 00-shared-rules.md    rules every worker reads first
-    │   ├── NN-slug.md            one Brief per phase: the full brief, or an index when split
-    │   ├── NN-slug.notes.md      notes for NN-slug.md (continuation, blockers, review); read NN-slug.md first
-    │   └── NNa-slug.md           child brief of phase NN, with all the implementation detail
-    ├── runbook.md                delegated work only: who runs which brief on which model, order, launch, review, status
+    │   ├── 00-shared-rules.md    rules every worker reads first (workspace, git rules, host limits, test and report rules)
+    │   ├── NN-slug.md            one detailed code-level Brief per phase, or an index when split
+    │   ├── NN-slug.notes.md      dated revision/continuation/blocker notes for NN-slug.md; read NN-slug.md first
+    │   └── NNa-slug.md           child brief of phase NN, with code skeletons and proving commands
+    ├── runbook.md                delegated work only: owner approvals, branch/worktree paths, workers, models, order, host limits, retries, status
     ├── guidance/                 when needed
     ├── research/                 when needed
     ├── verification/             when needed
@@ -453,9 +453,9 @@ This layout is the plan convention in every repository, unless the user says oth
 
 ## What to write
 
-Always, for work that has a Plan: plan.md, decisions/ and reports/. A solo agent writes one report, named after the plan.
+Always, for work that has a Plan: plan.md, decisions/ and reports/. A solo agent writes one report, named after the plan. Keep \`plan.md\` timeless engineering truth: put owner chat quotes, branches, worktrees, machine limits, model fallbacks and retries in \`runbook.md\`, never in \`plan.md\`.
 
-When you delegate: add briefs/ and runbook.md; the runbook's status table is the checklist. Size Briefs to the model: Claude and Codex get one full Brief per phase; Gemini gets a phase index with small child briefs, each step naming its file and function and ending with a proving command. Write the implementation detail once, in the child briefs.
+When you delegate: add briefs/ and runbook.md; the runbook's status table is the checklist. Every implementation Brief carries full code-level guidance (current code with \`path:line\`, target design, behaviour tables, patterns to copy, steps, named tests, constraints, verification). Size Briefs to the model: Claude and Codex get one full Brief per phase; Gemini, Hydrogen and free models get a phase index with small child briefs, each step carrying a code skeleton, file/function name and proving command. Write the implementation detail once, in the child briefs. Put shared-tree git warnings once in \`00-shared-rules.md\` instead of repeating them in every Brief.
 
 Add another folder only when its condition is true:
 
@@ -947,9 +947,11 @@ This mirrors the 876 Projects title guidance so it applies when 876 Projects is 
 | Documentation | The page or topic written                         | Webhook signing guide                             |
 | Testing       | The behaviour covered                             | Journeys for app sign-in policies                 |
 | Task          | A verb plus the deliverable                       | Rotate the Resend API key                         |
+| Run           | Deliverable noun phrase, never "Plan" or "Orchestrate" | Client projects and time tracking in 876 Invoice |
 | Brief         | The assignment, never prompt text                 | Write the engineering writing standards           |
 | Report        | The work done                                     | Engineering writing standards written             |
 | Decision      | The subject decided; \`OPEN:\` while unresolved     | Where record templates live                       |
+| Behaviour change | Plain user-visible change, no internal paths   | Unbilled time returns when an invoice is voided   |
 
 ## Wrong and right
 
@@ -962,35 +964,73 @@ This mirrors the 876 Projects title guidance so it applies when 876 Projects is 
 | Portal post pages tests pass                | Failing portal post page tests            | Names the failure, not the result      |
 | Document templates and personalization work | Document templates and personalization    | Drops the outcome word                 |
 | Fix the thing where workers stay stalled    | Completed workers keep stalled status     | Component plus wrong behaviour         |
+| Orchestrate client billing and time tracking | Client billing and time tracking         | Run names the deliverable, not the activity |
+| Add saved personal and shared list views    | Saved personal and shared list views      | Feature names the capability, not a task verb |
 `,
   },
   {
     slug: 'projects/writing',
     name: 'Writing in records',
     summary:
-      'Plain, exact writing for record bodies and Issue summaries: canonical headings, style, Markdown rules and rules for agents (no invented evidence, disclose skipped checks).',
+      'Plain, exact writing for surface fields (titles, summaries, release notes) and detailed, non-repetitive engineering specs (Plans, Briefs, Reports).',
     enforcement: 'optional',
     scopeType: 'organization',
     workIntents: [],
-    changeSummary: 'Tighten Issue summary writing guidance',
+    changeSummary:
+      'Unify two-layer writing style across surface fields, Issue summaries, Plans, Briefs, Reports and Runs',
     body: `# Writing in 876 records
 
-**Read when:** writing the body of an Issue, Goal, milestone, Plan, phase, Brief, Report, Decision, comment, handoff or pull request, in 876 Projects, GitHub or a \`plans/<slug>/\` folder.
+**Read when:** writing the body or summary of an Issue, Goal, milestone, Plan, phase, Brief, Report, Run, Decision, Behaviour change, comment, handoff or pull request, in 876 Projects, GitHub or a \`plans/<slug>/\` folder.
 
 **Skip when:** writing code comments or product UI copy.
 
 Titles are in [titles.md](titles.md). Section layouts per record type are in [templates.md](templates.md).
 
+## Two layers: surface fields vs engineering specs
+
+Keep the two writing layers strictly apart:
+
+- **Surface fields** (titles, Issue summaries, Goal summaries, Run completion summaries, Behaviour changes, Release notes, Software Entity summaries) are read by people scanning cards, lists and mobile views. Write short, plain English with zero file paths, code identifiers, backticks, host names or execution IDs.
+- **Engineering specs** (Plans, Phases, Briefs, Reports) capture the entire implementation in exact detail (\`file:line\`, schemas, types, behaviour tables, patterns to copy, verification commands), stating each fact once in its own section with no repetition.
+
 ## Issue summaries
 
-- One sentence, at most ~140 characters, in plain words.
+- One sentence, 60 to 120 characters (at most ~140 characters), in plain words so it fits cleanly on one-line cards.
 - Say what is wrong or what is added: for a bug, "X does Y instead of Z"; for a feature, "Adds X so Y".
+- Never repeat or lightly reword the Issue title, and never write a pointer like "Phase 12 of plans/...".
 - No dates, keys, file paths, model names or evidence; those go in the description.
+- No backticks, route paths, JSX tags or JSON snippets; keep summaries readable on a single line.
 
 | Wrong | Right | Why |
 | ----- | ----- | --- |
 | 2026-12-07 PROJ-412: \`apps/api/src/invoices.ts\` fails on Claude Sonnet when tax is zero (3 vitest failures). | Invoice totals drop the shipping line instead of adding it when tax is zero. | Drops date, key, path, model name and evidence; states what is wrong |
 | Implement PROJ-518 in \`src/features/customers/filter.tsx\` with new balance query param. | Adds a balance filter to the customer list so finance can find overdue accounts. | Plain words stating what is added and why, without keys or file paths |
+| 25+ routes under \`/api/products\` and \`/api/modules\` return \`{ error: string }\` instead of \`{ data: null, error }\`. | Over 25 API routes return a plain error string instead of the standard error object. | Plain words for a one-line card; raw routes and JSON stay in the description |
+| Adds AI cost totals per Issue, Goal and Project. (when the title is "AI cost totals per Issue, Goal and Project") | Rolls up agent token spend and API-equivalent cost onto each Issue, Goal and Project. | Adds meaning instead of repeating the title |
+| Phase 12 of plans/billing-docs. | Publishes reference guides and release evidence for every active billing module. | Replaces an internal pointer with the real deliverable |
+
+## Common gaps: wrong and right
+
+These examples show the recurring problems seen across Issues, Plans, Briefs, Reports, Runs and Software Entities, and how to write each cleanly.
+
+| Record | Wrong | Right | Why |
+| --- | --- | --- | --- |
+| Simple Issue body | Three H2 headings wrapping 20 words (\`## Problem / No search. ## Proposed capability / - Add search. ## Context / Survey.\`) | Two plain sentences with no headings explaining the user gap and desired search scope. | Headings are optional; simple Issues stay plain prose |
+| Detailed Plan (\`plan.md\`) | Pasting raw owner chat approvals, worktree paths, machine RAM shortages and model retry history (*"Model A stopped early, moved to Model B"*) into \`plan.md\` | Keep verified \`file:line\` evidence, target architecture, contracts, decisions, phases table and verification in \`plan.md\`; put approvals, branches, machine limits and model routing in \`runbook.md\` | Keeps the Plan timeless engineering truth and isolates runtime ops in the runbook |
+| Implementation Brief | Vague requirements (*"Fix time invoicing and add tests"*), copy-pasted shared-tree git warnings in every Brief, and \`## Done when\` | Exact \`Current code\` (\`path:line\`), \`Target design\` (types, error codes, behaviour tables), \`Patterns to copy\`, named \`Tests to write\`, \`Acceptance criteria\` and \`Verification\`; shared git rules once in \`00-shared-rules.md\` | Eliminates guesswork without pasting whole implementations or repeating boilerplate |
+| Execution Report | Repeating the same edit four times across a 250-char top summary, \`Outcome\`, \`Work performed\`, \`Changes\` and \`How it works now\`, plus raw HTML dumps | 1–2 sentence \`Summary\` (result + check status), one bullet per file under \`Changed files\`, plain-English \`How it works now\`, and a \`Verification\` table | States each fact once so reviewers and \`docs.draft\` can scan it fast |
+| Run completion summary | \`Completed on merged PR #61.\` | \`Shipped shared subscription plans, bundled logos and release-time catalog seeding in PR #61. Live tab check pending deploy.\` | Gives a human-readable outcome alongside the PR link |
+| Software Entity | Name \`Catalog Internal Routes Routes\`, summary \`1 Next.js route.\` or \`Structural seed of the sdk root cli.\` | Name \`Catalog Internal API\`, summary \`HTTP API for Catalog Internal (3 endpoints).\` or \`CLI command-line tool.\` | Plain-English catalog labels with proper acronym casing and no technical filler |
+
+## Run completion summaries and behaviour changes
+
+- **Run completion summary:** one plain sentence stating what shipped plus the pull request link and any deferred follow-up — never bare boilerplate like "Completed on merged PR #61" when a real outcome can be stated.
+- **Behaviour change:** one plain user-visible statement of what changed (added, changed, fixed or removed) without file paths or internal keys, so release notes can build from it directly.
+
+## Plan vs Runbook boundary
+
+- **\`plan.md\` is timeless engineering truth:** summary, verified current evidence, target architecture, contracts, decisions, phases table, risks, out of scope and verification.
+- **\`runbook.md\` holds ephemeral execution state:** owner chat approvals, branch and worktree paths, machine limits, worker/model routing, retries and wave status. Never paste raw chat transcripts or machine slot shortages into \`plan.md\`.
 
 ## Conventions
 
@@ -999,8 +1039,9 @@ Titles are in [titles.md](titles.md). Section layouts per record type are in [te
 - Write for a reader who never saw the conversation. Name the file, command, field or record instead of "the above" or "as discussed".
 - Do not repeat the title, status or other metadata in the body. Never add a "Description" heading inside a description field.
 - No empty sections. Omit a heading that has nothing under it. Simple Issues need no headings at all.
+- State each fact once. In Reports, do not restate the same edits across Summary, Work performed, Changes and How it works now.
 - Keep facts apart from assumptions. Label an assumption as one.
-- Machine, account and owner-feedback details go in evidence or run settings, not in requirements.
+- Machine, account and owner-feedback details go in evidence, runbook or run settings, not in requirements.
 - Never claim verification that was not run. Report a check as not run, with the reason.
 - Module documentation lives in 876 Projects docs: update the existing page; don't create a new one.
 
@@ -1008,14 +1049,14 @@ Titles are in [titles.md](titles.md). Section layouts per record type are in [te
 
 Use the left-hand heading. Replace the synonyms on the right.
 
-| Use                 | Instead of                    |
-| ------------------- | ----------------------------- |
-| Changed files       | Files touched                 |
-| Verification        | Proof                         |
-| Acceptance criteria | Done when                     |
-| Requirements        | What to build, Wanted         |
-| Known limitations   | Caveats                       |
-| Follow-up actions   | Next actions                  |
+| Use                              | Instead of                                   |
+| -------------------------------- | -------------------------------------------- |
+| Changed files                    | Files touched, Work performed, What changed  |
+| Verification                     | Proof, Checks                                |
+| Acceptance criteria              | Done when                                    |
+| Target design                    | What to build, Wanted, Target shape          |
+| Deviations and known limitations | Caveats, Out-of-scope edits                  |
+| Follow-up actions                | Next actions, Not done, Notes for orchestrator |
 
 ## Style
 
@@ -1047,14 +1088,15 @@ Use the left-hand heading. Replace the synonyms on the right.
     slug: 'projects/templates',
     name: 'Templates for records',
     summary:
-      'Section layouts for Issues, Goals, milestones, Plans, phases, Briefs, Reports, Decisions, pull requests, handoffs, updates, research, audits and UI specifications.',
+      'Unified section layouts for Issues, Goals, milestones, detailed Plans, code-level Briefs, non-repetitive Reports, Runs, Decisions, Behaviour changes, pull requests and handoffs.',
     enforcement: 'optional',
     scopeType: 'organization',
     workIntents: [],
-    changeSummary: 'Publish the 876 engineering handbook as a shared rule',
+    changeSummary:
+      'Align templates with detailed Plans, code-level implementation Briefs (PROJ-279) and non-repetitive Reports',
     body: `# Templates for 876 Projects records
 
-**Read when:** creating a record, planning-folder file or pull request description: Issue, Goal, milestone, Plan, phase, Brief, Report, Decision, handoff, update, research item, audit or UI specification.
+**Read when:** creating a record, planning-folder file or pull request description: Issue, Goal, milestone, Plan, phase, Brief, Report, Run, Decision, Behaviour change, handoff, update, research item, audit or UI specification.
 
 **Skip when:** the record already exists and you are only changing its status.
 
@@ -1087,37 +1129,68 @@ What is delivered, Acceptance criteria.
 
 ## Plan
 
-Summary, Decisions, Phases (one line each), Risks, Verification.
+Plans capture the entire implementation in timeless engineering terms. Put owner chat quotes, branch/worktree paths, machine limits, worker/model routing and retries in \`runbook.md\`, not in \`plan.md\`.
+
+Sections: Summary, Current evidence (verified \`file:line\` audit), Target architecture, Contracts and data model, Decisions (one-line index), Phases (Markdown table: \`Phase | Workstream | Issue | Brief | Depends on\`), Documentation (pages table), Failure handling, Editions, Out of scope, Risks and open questions, Verification (checks plus end-to-end scenario), Resume guide.
 
 ## Phase
 
-Workstream, Scope, Dependencies, Acceptance criteria.
+Workstream (short noun phrase, distinct from the Brief's verb-led title), Scope, Dependencies, Acceptance criteria.
 
-## Brief
+## Brief (code-level guidance standard)
 
-Objective, Scope, Requirements, Constraints, Out of scope, Verification, Deliverables.
+Every implementation Brief gives code-level guidance so the worker does not guess how to build it, without pasting whole implementations:
+
+- **Objective** (1–2 sentences: end state and how completion is proven).
+- **Scope** (files/paths owned and rules to read first; keep shared-tree git warnings in \`00-shared-rules.md\`).
+- **Current code** (verified \`path:line\` facts the worker builds on).
+- **Decisions that apply** (binding Decision IDs with the binding sentence quoted).
+- **Target design** (exact fields, types, signatures, routes, SDK names, error codes, permission keys and behaviour tables — debit/credit lines, state transitions, setting defaults).
+- **Data and migrations** (exact schema changes, migration order, backfill and safety rules, when persistence changes).
+- **Patterns to copy** (\`path:line\` pointers to existing helpers, modules or tests to match).
+- **Steps** (ordered implementation steps, including deletions).
+- **Tests to write** (named test files, case names, fixtures and expected values).
+- **Constraints** (what not to touch and what stays out of scope).
+- **Acceptance criteria** (checkable conditions proving the Brief complete).
+- **Pages you write** (owned rows from the Plan's Documentation table, when docs apply).
+- **Verification** (exact commands to run; separate worker checks from heavy orchestrator-only checks).
+- **Report** (report path and expected template).
+
+Detail scales with the worker: Gemini, Hydrogen and free models also receive a code skeleton per new function and one child Brief per step (\`NNa-slug.md\`); money posting, balances, migrations and backfills always include skeletons and worked examples whatever the worker. Orchestrators review each diff against Target design.
+
+When an assignment changes mid-flight, edit the existing Brief (creating a new revision) and add a short dated delta in \`NN-slug.notes.md\` instead of spawning replacement Briefs.
 
 ## Report
 
-Summary, Changes, Changed files, Verification, Deviations, Known limitations, Follow-up actions.
+Record each fact once — never repeat the same edits across Summary, Work performed, Changes and How it works now.
+
+Sections: Summary (1–2 sentences: outcome and verification status, no file list), Changed files (one bullet per path stating what changed), How it works now (plain-English walkthrough for readers and \`docs.draft\`), Contracts added or changed (when interfaces/schema change), Verification (table), Deviations and known limitations (including out-of-scope edits and pre-existing failures, omit when none), Follow-up actions (remaining work and orchestrator handoff, or "none"). Omit a manual Documentation section when 876 appends it automatically.
 
 Verification is a table:
 
-| Check                | Result                      |
-| -------------------- | --------------------------- |
-| \`pnpm check:instructions\` | Passed                 |
-| \`pnpm test\` (scoped) | Not run: needs a database   |
+| Check                     | Result                    | Observation |
+| ------------------------- | ------------------------- | ----------- |
+| \`pnpm check:instructions\` | Passed                    | Observed    |
+| \`pnpm test\` (scoped)      | Not run: needs a database | Not run     |
 
 Variants:
 
-- **Fix report:** Summary, Cause, Fix, Changed files, Verification, Known limitations.
-- **Review report:** Summary, Findings (severity, file, issue), Verification, Follow-up actions.
-- **Research report:** Question, Findings, Sources, Recommendation, Open questions.
-- **Interrupted report:** Summary of what finished, What remains, Changed files so far, Verification run, Follow-up actions.
+- **Fix report:** Summary, Cause, Changed files, Verification, Deviations and known limitations, Follow-up actions.
+- **Review report:** Summary, Findings (severity, file, issue, fix), Verification, Follow-up actions.
+- **Research report:** Summary, Findings, Sources, Uncertainty, Recommendation.
+- **Interrupted report:** Summary, Changed files so far, Verification, Follow-up actions.
+
+## Run
+
+Title names the deliverable (never "Plan..." or "Orchestrate..."). On completion, \`completionSummary\` gives one plain sentence of what shipped plus the pull request link and any deferred follow-up.
 
 ## Decision
 
-Context, Decision, Rationale, Alternatives considered, Consequences.
+Title and one short paragraph of one to three sentences (context, choice, why). Add Considered options or Consequences only when a close option or concrete cost would not be obvious.
+
+## Behaviour change
+
+Category (\`added\`, \`changed\`, \`fixed\`, \`removed\`) plus one plain user-visible sentence without file paths or internal keys.
 
 ## Pull request
 

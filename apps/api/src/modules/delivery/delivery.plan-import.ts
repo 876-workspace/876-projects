@@ -3,6 +3,7 @@ import {
   checkPlanningFolderWriting,
   parsePlanningFolder,
   planImportGoal,
+  stripFileHeaderMetadata,
   type ParsedFinding,
   type ParsedReport,
   type ParsedReview,
@@ -795,12 +796,17 @@ export async function importPlanningFolder(
   )
   if (completeness.error) return completeness
 
+  const cleanedPlan = {
+    title: parsed.plan.title,
+    body: stripFileHeaderMetadata(parsed.plan.body),
+  }
+
   let planId: string | null = null
   let planRevisionId: string | null = null
   let existingPlanAssociations: DocumentLink[] = []
 
   if (!existingPlan) {
-    sync['plan.md'] = { base: parsed.plan }
+    sync['plan.md'] = { base: cleanedPlan }
     if (input.dryRun) {
       items.push({
         path: 'plan.md',
@@ -818,8 +824,8 @@ export async function importPlanningFolder(
             organizationId,
             projectId,
             {
-              title: parsed.plan.title,
-              body: parsed.plan.body,
+              title: cleanedPlan.title,
+              body: cleanedPlan.body,
               kind: 'project',
               status: importedPlanStatus,
             },
@@ -868,7 +874,7 @@ export async function importPlanningFolder(
       body: retrieved.data.page.body,
     }
     const resolved = await reconcileContent(
-      'plan.md', parsed.plan, remotePlan, existingPlan.updatedAt,
+      'plan.md', cleanedPlan, remotePlan, existingPlan.updatedAt,
       async (at) => {
         const revision = await planImportRevisionAt(tenantId, existingPlan.id, at)
         return revision ? { title: revision.title, body: revision.bodyMarkdown } : undefined
@@ -1333,9 +1339,11 @@ export async function importPlanningFolder(
       continue
     }
     const phaseTitle =
+      parsed.plan.phaseNames?.[pb.number] ||
       pb.title
         .replace(/^(?:Phase\s+\d+[:\s—–-]*|\d+[\s—–-]+)\s*/i, '')
-        .trim() || pb.title
+        .trim() ||
+      pb.title
     const existingPhase = existingPhases.find((p) => p.number === pb.number)
     if (existingPhase) {
       phasesByNumber.set(pb.number, existingPhase.id)
@@ -1464,9 +1472,11 @@ export async function importPlanningFolder(
 
   for (const brief of [...pass1, ...pass2]) {
     const existingBrief = existingBriefsByKey.get(brief.key)
+    const cleanedBriefBody = stripFileHeaderMetadata(brief.body)
     const briefContent = {
       title: brief.title,
-      body: brief.body,
+      objective: brief.objective,
+      body: cleanedBriefBody,
       size: brief.size,
       parent: brief.parentKey,
       parentSections: brief.parentSections,
@@ -1526,7 +1536,8 @@ export async function importPlanningFolder(
                   {
                     key: brief.key,
                     title: brief.title,
-                    bodyMarkdown: brief.body,
+                    ...(brief.objective ? { objective: brief.objective } : {}),
+                    bodyMarkdown: cleanedBriefBody,
                     phaseId,
                     stepId,
                     size: brief.size,
@@ -1545,7 +1556,8 @@ export async function importPlanningFolder(
                   {
                     key: brief.key,
                     title: brief.title,
-                    bodyMarkdown: brief.body,
+                    ...(brief.objective ? { objective: brief.objective } : {}),
+                    bodyMarkdown: cleanedBriefBody,
                     size: brief.size,
                     parentBriefId,
                     parentSections: brief.parentSections,
@@ -1606,6 +1618,7 @@ export async function importPlanningFolder(
       const repo = parentKnown ? briefContent : { ...briefContent, parent: remoteParent }
       const resolved = await reconcileContent(brief.path, repo, {
         title: existingBrief.title,
+        objective: existingBrief.objective ?? null,
         body: existingBrief.bodyMarkdown,
         size: existingBrief.size ?? null,
         parent: remoteParent,
@@ -1640,6 +1653,10 @@ export async function importPlanningFolder(
                 {
                   ...(resolved.content.title !== existingBrief.title
                     ? { title: resolved.content.title }
+                    : {}),
+                  ...(resolved.content.objective !==
+                  (existingBrief.objective ?? null)
+                    ? { objective: resolved.content.objective }
                     : {}),
                   ...(resolved.content.body !== existingBrief.bodyMarkdown
                     ? { bodyMarkdown: resolved.content.body }

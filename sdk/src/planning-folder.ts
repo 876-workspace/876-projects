@@ -41,6 +41,7 @@ export type ParsedBrief = {
   letter: string | null
   slug: string
   title: string
+  objective: string | null
   size: 'small' | 'medium' | 'large' | null
   parentKey: string | null
   parentSections: string[]
@@ -108,7 +109,7 @@ export type ParsedBriefNote = {
 }
 
 export type ParsedFolder = {
-  plan: { title: string; body: string } | null
+  plan: { title: string; body: string; phaseNames?: Record<number, string> } | null
   goal: ParsedGoal | null
   issueKey: string | null
   briefs: ParsedBrief[]
@@ -527,6 +528,145 @@ function extractTitleIssueKey(title: string): string | null {
   return title.match(TITLE_ISSUE_KEY_RE)?.[0] ?? null
 }
 
+const FILE_HEADER_META_KEY_RE =
+  /^(?:[-*]\s+)?(?:\*\*)?(?:Project|Issue|Issues\s+delivered|Goal|Plan|Phase|Report|Worker|Related|Depends\s+on|Status)(?:\*\*)?\s*:/i
+
+/**
+ * Removes file-only header metadata (`# Title` and leading `Project:`/`Issue:`/
+ * `Goal:`/`Phase:`/`Report:`/`Worker:` lines) before the first `## ` heading so
+ * stored Plans and Briefs do not repeat record metadata inside `bodyMarkdown`.
+ * Leaves markdown unchanged when there are no `## ` sections or no leading H1.
+ */
+export function stripFileHeaderMetadata(markdown: string): string {
+  const lines = markdown.split(/\r?\n/)
+  let i = 0
+  while (i < lines.length && lines[i]!.trim() === '') i++
+  if (i >= lines.length || !/^#\s+/.test(lines[i]!)) return markdown
+
+  const firstH2 = lines.findIndex((line, idx) => idx > i && /^##\s+/.test(line))
+  if (firstH2 === -1) return markdown
+
+  const keptPreamble: string[] = []
+  for (let idx = i + 1; idx < firstH2; idx++) {
+    const raw = lines[idx]!
+    const trimmed = raw.trim()
+    if (!trimmed) continue
+    const segments = trimmed.includes('·')
+      ? trimmed.split(/\s+·\s+/)
+      : [trimmed]
+    const allMeta = segments.every((seg) =>
+      FILE_HEADER_META_KEY_RE.test(seg.trim())
+    )
+    if (allMeta) continue
+    keptPreamble.push(raw)
+  }
+
+  const rest = lines.slice(firstH2).join('\n').trimStart()
+  if (keptPreamble.length === 0) return rest
+  return `${keptPreamble.join('\n').trim()}\n\n${rest}`
+}
+
+function extractBriefObjective(
+  body: string,
+  frontMatter: Record<string, unknown>
+): string | null {
+  if (typeof frontMatter.objective === 'string' && frontMatter.objective.trim()) {
+    return frontMatter.objective.trim().slice(0, 500)
+  }
+  const lines = body.split(/\r?\n/)
+  const start = lines.findIndex((line) =>
+    /^##\s+(?:Objective|Goal)\s*$/i.test(line.trim())
+  )
+  if (start === -1) return null
+  const paragraph: string[] = []
+  for (let i = start + 1; i < lines.length; i++) {
+    const trimmed = lines[i]!.trim()
+    if (/^#{1,6}\s+/.test(trimmed)) break
+    if (!trimmed) {
+      if (paragraph.length > 0) break
+      continue
+    }
+    if (/^```/.test(trimmed)) break
+    paragraph.push(trimmed)
+  }
+  const joined = paragraph.join(' ').replace(/\s+/g, ' ').trim()
+  return joined ? joined.slice(0, 500) : null
+}
+
+const SCOPE_PATH_CANDIDATE_RE =
+  /`([A-Za-z0-9_@.-]+(?:\/[A-Za-z0-9_@.*[\]()-]+)+(?:\.[a-z0-9]+|\/\*\*|\/)?)`/g
+
+function extractBriefScopePaths(body: string): string[] {
+  const lines = body.split(/\r?\n/)
+  const start = lines.findIndex((line) =>
+    /^##\s+(?:Scope|Touches|Files\s+you\s+own|Your\s+paths)\b/i.test(line.trim())
+  )
+  if (start === -1) return []
+  const seen = new Set<string>()
+  const paths: string[] = []
+  for (let i = start + 1; i < lines.length; i++) {
+    const trimmed = lines[i]!.trim()
+    if (/^##\s+/.test(trimmed)) break
+    if (!/^[-*]\s+/.test(trimmed)) continue
+    for (const match of trimmed.matchAll(SCOPE_PATH_CANDIDATE_RE)) {
+      const candidate = match[1]!.replace(/:\d+(?:-\d+)?$/, '')
+      if (
+        candidate.startsWith('http') ||
+        candidate.startsWith('plans/') ||
+        candidate.startsWith('.agents/')
+      ) {
+        continue
+      }
+      if (!seen.has(candidate)) {
+        seen.add(candidate)
+        paths.push(candidate)
+        if (paths.length >= 100) return paths
+      }
+    }
+  }
+  return paths
+}
+
+function extractPlanPhaseNames(body: string): Record<number, string> {
+  const phaseNames: Record<number, string> = {}
+  const lines = stripFencedCodeBlocks(body).split(/\r?\n/)
+  const start = lines.findIndex((line) =>
+    /^##\s+(?:Phases|Implementation\s+phases)\b/i.test(line.trim())
+  )
+  if (start === -1) return phaseNames
+  for (let i = start + 1; i < lines.length; i++) {
+    const trimmed = lines[i]!.trim()
+    if (/^##\s+/.test(trimmed)) break
+    if (!trimmed.startsWith('|') || TABLE_SEPARATOR_RE.test(trimmed)) continue
+    const cells = trimmed
+      .replace(/^\|/, '')
+      .replace(/\|$/, '')
+      .split('|')
+      .map((cell) => cell.trim())
+    if (cells.length < 2) continue
+    const firstCell = cells[0]!
+    const phaseCellMatch = firstCell.match(
+      /^(?:Phase\s+)?(\d+)(?:\s+(.+))?$/i
+    )
+    if (!phaseCellMatch) continue
+    const num = Number.parseInt(phaseCellMatch[1]!, 10)
+    if (!Number.isInteger(num) || num < 1) continue
+    const inlineName = phaseCellMatch[2]?.trim()
+    const secondCell = cells[1]!
+    const candidate =
+      inlineName ||
+      (!new RegExp(`^${ISSUE_KEY_PATTERN}$`).test(secondCell) &&
+      !/^`?briefs\//i.test(secondCell)
+        ? secondCell
+        : '')
+    const cleaned = candidate.replace(/^[*_`]+|[*_`]+$/g, '').trim()
+    if (cleaned && !phaseNames[num]) {
+      phaseNames[num] = cleaned
+    }
+  }
+  return phaseNames
+}
+
 type RawBrief = Omit<ParsedBrief, 'parentKey'> & {
   explicitParent: string | null
 }
@@ -559,7 +699,12 @@ export function parsePlanningFolder(
       const headingMatch = body.match(/^#\s+(.+)$/m)
       const title = (typeof frontMatter.title === 'string' && frontMatter.title.trim())
         || (headingMatch ? headingMatch[1].trim() : 'Plan')
-      plan = { title, body }
+      const phaseNames = extractPlanPhaseNames(body)
+      plan = {
+        title,
+        body,
+        ...(Object.keys(phaseNames).length > 0 ? { phaseNames } : {}),
+      }
       planGoal = extractPlanGoal(body, frontMatter)
       continue
     }
@@ -607,10 +752,15 @@ export function parsePlanningFolder(
         frontMatterTitle || (headingMatch ? headingMatch[1].trim() : '')
 
       const size = parseBriefSize(frontMatter.size)
+      const objective = extractBriefObjective(body, frontMatter)
       const explicitParent =
         frontMatter.parent != null ? String(frontMatter.parent).trim() : null
       const parentSections = toStringArray(frontMatter.parentSections)
-      const scopePaths = toStringArray(frontMatter.scopePaths)
+      const frontMatterScopePaths = toStringArray(frontMatter.scopePaths)
+      const scopePaths =
+        frontMatterScopePaths.length > 0
+          ? frontMatterScopePaths
+          : extractBriefScopePaths(body)
       const forbiddenPaths = toStringArray(frontMatter.forbiddenPaths)
       const dependsOn = toStringArray(frontMatter.dependsOn)
 
@@ -621,6 +771,7 @@ export function parsePlanningFolder(
         letter,
         slug,
         title,
+        objective,
         size,
         explicitParent,
         parentSections,
@@ -868,6 +1019,7 @@ export function parsePlanningFolder(
       letter: b.letter,
       slug: b.slug,
       title: b.title,
+      objective: b.objective,
       size: b.size,
       parentSections: b.parentSections,
       scopePaths: b.scopePaths,

@@ -815,7 +815,10 @@ export async function finalizeRun(
         : effectivePrNumber !== null
           ? `PR #${effectivePrNumber}`
           : 'merged PR'
-      const completionSummary = `Completed on merged PR ${prLabel}.`
+      const runLabel = run.title?.trim()
+      const completionSummary = runLabel
+        ? `${runLabel} delivered in ${prLabel}.`
+        : `Completed on merged PR ${prLabel}.`
       const completeRes = await completeRun(
         organizationId,
         run.id,

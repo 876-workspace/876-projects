@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   lintIssue,
+  lintIssueSummary,
+  lintBriefStructure,
   lintGoal,
   lintComment,
   lintUngroupedIssues,
@@ -175,6 +177,56 @@ describe('issue lints', () => {
         description: 'Step 1: map the event classes. Then run the adapter.',
       }).map((lint) => lint.code)
     ).toContain('DESCRIPTION_CONTAINS_PROCEDURE')
+  })
+
+  it('flags overly long, code-heavy, meta-pointer and title-echo Issue summaries', () => {
+    expect(
+      lintIssue({
+        title: 'Non-canonical API error envelopes',
+        summary:
+          '25+ proxy API routes under `/api/products`, `/api/modules`, `/api/features`, `/api/apps/[appId]/provisioning`, `/api/sessions/[id]` return `{ error: string }` instead of `{ data: null, error }`.',
+      }).map((lint) => lint.code)
+    ).toEqual(expect.arrayContaining(['SUMMARY_TOO_LONG', 'SUMMARY_CONTAINS_CODE']))
+
+    expect(
+      lintIssueSummary('Every module has docs', 'Phase 12 of plans/billing-docs.').map(
+        (lint) => lint.code
+      )
+    ).toContain('SUMMARY_META_POINTER')
+
+    expect(
+      lintIssueSummary(
+        'AI cost totals per Issue, Goal and Project',
+        'Adds AI cost totals per Issue, Goal and Project.'
+      ).map((lint) => lint.code)
+    ).toContain('SUMMARY_RESTATES_TITLE')
+
+    expect(
+      lintIssue({
+        title: 'AI cost totals per Project',
+        summary:
+          'Rolls up agent token spend and API-equivalent cost onto each Issue, Goal and Project.',
+      })
+    ).toEqual([])
+  })
+
+  it('flags Briefs missing Target design or Tests to write and non-canonical headings', () => {
+    const findings = lintBriefStructure(
+      '## Objective\nFix billing.\n\n## Done when\nTests pass.\n'
+    ).map((lint) => lint.code)
+    expect(findings).toEqual(
+      expect.arrayContaining([
+        'BRIEF_MISSING_TARGET_DESIGN',
+        'BRIEF_MISSING_TESTS',
+        'NON_CANONICAL_HEADING',
+      ])
+    )
+
+    expect(
+      lintBriefStructure(
+        '## Objective\nFix billing.\n\n## Target design\nExact types.\n\n## Tests to write\n- billing.test.ts\n\n## Acceptance criteria\n- Checks pass.\n'
+      )
+    ).toEqual([])
   })
 })
 

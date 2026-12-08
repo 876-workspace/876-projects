@@ -75,7 +75,7 @@ export const DOCUMENT_TEMPLATES = [
         synonyms: ['Implementation phases', 'Steps', 'Milestones'],
         use: 'required',
         purpose:
-          'Each phase with its brief, what it does, size, worker, dependencies and what may run in parallel.',
+          'Markdown table of every phase with its distinct workstream name, Issue, Brief, dependencies and parallel waves. Keep worker routing, host limits, retries and verbatim chat approvals in runbook.md.',
       },
       {
         key: 'documentation',
@@ -119,11 +119,12 @@ export const DOCUMENT_TEMPLATES = [
       },
       {
         key: 'release-gate',
-        heading: 'Release gate',
-        synonyms: ['Definition of done', 'Acceptance'],
+        heading: 'Verification',
+        synonyms: ['Release gate', 'Definition of done', 'Acceptance', 'Checks'],
         use: 'conditional',
         when: 'the delivery ships to users',
-        purpose: 'The checks that must pass before release.',
+        purpose:
+          'The package checks and concrete end-to-end scenarios that prove the implementation before release.',
       },
       {
         key: 'resume',
@@ -251,24 +252,37 @@ export const DOCUMENT_TEMPLATES = [
     key: 'brief',
     name: 'Brief',
     summary:
-      'A Brief is one worker assignment. It states the objective, the files the worker owns, the binding decisions and contracts, the steps, how to prove each step done and where to report.',
+      'A Brief is one detailed, code-level worker assignment: objective, owned files, verified current code, exact target design and behaviour tables, patterns to copy, ordered steps, tests, constraints and verification.',
     sections: [
       {
         key: 'goal',
-        heading: 'Goal',
-        synonyms: ['Objective', 'Outcome'],
+        heading: 'Objective',
+        synonyms: ['Goal', 'Outcome'],
         use: 'required',
         purpose:
-          'One sentence: the end state this Brief produces and how its completion is proven.',
+          'One or two sentences: the end state this Brief produces and how its completion is proven.',
+      },
+      {
+        key: 'scope',
+        heading: 'Scope',
+        synonyms: ['Touches', 'Files you own', 'Your paths', 'Boundaries'],
+        use: 'required',
+        purpose:
+          'Files the worker owns and rules to read first; keep shared-tree git instructions in 00-shared-rules.md.',
       },
       {
         key: 'context',
-        heading: 'Context',
-        synonyms: ['Background', 'What exists', 'Relevant code and contracts'],
+        heading: 'Current code',
+        synonyms: [
+          'Context',
+          'Background',
+          'What exists',
+          'Relevant code and contracts',
+        ],
         use: 'conditional',
-        when: 'existing code must be reused or preserved',
+        when: 'existing code must be reused, modified or preserved',
         purpose:
-          'The existing code, with paths and function names, that the worker builds on.',
+          'Verified file:line facts about the existing code and contracts the worker builds on.',
       },
       {
         key: 'decisions',
@@ -280,20 +294,20 @@ export const DOCUMENT_TEMPLATES = [
           'Each binding Decision by id, with its binding sentence quoted.',
       },
       {
-        key: 'scope',
-        heading: 'Scope',
-        synonyms: ['Files you own', 'Your paths', 'Boundaries'],
+        key: 'contracts',
+        heading: 'Target design',
+        synonyms: [
+          'Target',
+          'Target shape',
+          'Contracts',
+          'Interfaces',
+          'API contracts',
+          'Types',
+          'Requirements',
+        ],
         use: 'required',
         purpose:
-          'Files the worker owns, and what is explicitly not in this Brief.',
-      },
-      {
-        key: 'contracts',
-        heading: 'Contracts',
-        synonyms: ['Interfaces', 'API contracts', 'Types'],
-        use: 'conditional',
-        when: 'interfaces, endpoints, tools or types change',
-        purpose: 'Exact names, inputs, outputs and error codes.',
+          'Code-level specification: exact fields, types, signatures, routes, SDK names, error codes, permission keys and behaviour tables (state transitions, debits/credits, defaults). Include code skeletons for small/free models and for posting, balances, migrations or backfills; never paste whole implementations.',
       },
       {
         key: 'data',
@@ -301,7 +315,15 @@ export const DOCUMENT_TEMPLATES = [
         synonyms: ['Data model', 'Migration', 'Schema'],
         use: 'conditional',
         when: 'schema or persistence changes',
-        purpose: 'Exact schema changes, the migration and its safety.',
+        purpose: 'Exact schema changes, migration order, backfill and safety rules.',
+      },
+      {
+        key: 'patterns',
+        heading: 'Patterns to copy',
+        synonyms: ['Patterns', 'Precedents', 'Conventions'],
+        use: 'recommended',
+        purpose:
+          'File:line pointers to existing modules, helpers or tests whose conventions this change should match.',
       },
       {
         key: 'security',
@@ -317,7 +339,7 @@ export const DOCUMENT_TEMPLATES = [
         synonyms: ['Design', 'UI'],
         use: 'conditional',
         when: 'visual design is part of the assignment',
-        purpose: 'Screens, components and states to build.',
+        purpose: 'Screens, components, responsive breakpoints and states to build.',
       },
       {
         key: 'agent-text',
@@ -339,14 +361,30 @@ export const DOCUMENT_TEMPLATES = [
       {
         key: 'steps',
         heading: 'Steps',
-        synonyms: ['Implementation', 'Parts', 'Plan'],
+        synonyms: ['Implementation steps', 'Implementation', 'Parts', 'Plan'],
         use: 'recommended',
-        purpose: 'The work in order; use sub-headings for parts.',
+        purpose: 'Ordered implementation steps, including deletions.',
+      },
+      {
+        key: 'tests',
+        heading: 'Tests to write',
+        synonyms: ['Tests', 'Test cases'],
+        use: 'recommended',
+        purpose:
+          'Named test files and test cases with fixtures and expected values.',
+      },
+      {
+        key: 'constraints',
+        heading: 'Constraints',
+        synonyms: ['Do not', 'Out of scope', 'Not in this Brief'],
+        use: 'recommended',
+        purpose:
+          'What the worker must not touch or change, so it stays inside scope.',
       },
       {
         key: 'done-when',
-        heading: 'Done when',
-        synonyms: ['Acceptance', 'Acceptance criteria', 'Completion'],
+        heading: 'Acceptance criteria',
+        synonyms: ['Done when', 'Acceptance', 'Completion'],
         use: 'required',
         purpose: 'Checkable conditions that prove the Brief complete.',
       },
@@ -363,12 +401,13 @@ export const DOCUMENT_TEMPLATES = [
         heading: 'Verification',
         synonyms: ['Tests to run', 'Checks', 'Verify'],
         use: 'required',
-        purpose: 'The commands to run and what each must show.',
+        purpose:
+          'Exact commands to run and what each must show; separate checks the worker runs from heavy checks reserved for the orchestrator.',
       },
       {
         key: 'report',
         heading: 'Report',
-        synonyms: ['Report path', 'Reporting'],
+        synonyms: ['Report path', 'Reporting', 'Deliverables'],
         use: 'required',
         purpose: 'Where and how the worker reports.',
       },
@@ -378,12 +417,12 @@ export const DOCUMENT_TEMPLATES = [
     key: 'brief-small',
     name: 'Small Brief',
     summary:
-      'A small Brief is for a less capable model. Every step names its file and function, gives exact code shapes and text, has no open choice, and ends with a command that proves it done.',
+      'A small Brief is for a less capable or small-context model. Every step names its file and function, includes a code skeleton and exact shapes, leaves no open choice, and ends with a proving command.',
     sections: [
       {
         key: 'goal',
-        heading: 'Goal',
-        synonyms: ['Objective', 'Outcome'],
+        heading: 'Objective',
+        synonyms: ['Goal', 'Outcome'],
         use: 'required',
         purpose:
           'One sentence: the end state this Brief produces and how its completion is proven.',
@@ -398,11 +437,11 @@ export const DOCUMENT_TEMPLATES = [
       },
       {
         key: 'context',
-        heading: 'Context',
-        synonyms: ['Background', 'What exists'],
+        heading: 'Current code',
+        synonyms: ['Context', 'Background', 'What exists'],
         use: 'required',
         purpose:
-          'Every existing function, type and file the worker touches or calls, with paths.',
+          'Every existing function, type and file the worker touches or calls, with file:line paths.',
       },
       {
         key: 'decisions',
@@ -416,7 +455,7 @@ export const DOCUMENT_TEMPLATES = [
       {
         key: 'scope',
         heading: 'Scope',
-        synonyms: ['Files you own', 'Your paths'],
+        synonyms: ['Touches', 'Files you own', 'Your paths'],
         use: 'required',
         purpose:
           'Every file the worker may change; everything else is out of scope.',
@@ -424,10 +463,10 @@ export const DOCUMENT_TEMPLATES = [
       {
         key: 'steps',
         heading: 'Steps',
-        synonyms: ['Implementation'],
+        synonyms: ['Implementation', 'Target design'],
         use: 'required',
         purpose:
-          'Numbered steps; each names the file, the function, the exact change and the check that proves it.',
+          'Numbered steps; each names the file, the function, a code skeleton or exact shape, and the check that proves it.',
       },
       {
         key: 'agent-text',
@@ -442,12 +481,12 @@ export const DOCUMENT_TEMPLATES = [
         heading: 'Tests to write',
         synonyms: ['Tests'],
         use: 'required',
-        purpose: 'Each test file and each case it must contain.',
+        purpose: 'Each test file, case name, fixture and expected value.',
       },
       {
         key: 'done-when',
-        heading: 'Done when',
-        synonyms: ['Acceptance'],
+        heading: 'Acceptance criteria',
+        synonyms: ['Done when', 'Acceptance'],
         use: 'required',
         purpose: 'Checkable conditions, each with its command.',
       },
@@ -461,8 +500,8 @@ export const DOCUMENT_TEMPLATES = [
       },
       {
         key: 'not-in-this-brief',
-        heading: 'Not in this Brief',
-        synonyms: ['Out of scope'],
+        heading: 'Constraints',
+        synonyms: ['Not in this Brief', 'Out of scope', 'Do not'],
         use: 'required',
         purpose:
           'Work that belongs to other Briefs, so the worker does not start it.',
@@ -470,7 +509,7 @@ export const DOCUMENT_TEMPLATES = [
       {
         key: 'report',
         heading: 'Report',
-        synonyms: ['Report path'],
+        synonyms: ['Report path', 'Deliverables'],
         use: 'required',
         purpose: 'Where and how the worker reports.',
       },
@@ -574,29 +613,33 @@ export const DOCUMENT_TEMPLATES = [
     key: 'report-implementation',
     name: 'Implementation report',
     summary:
-      'An implementation report says what was done, what changed, what was verified and how, and what is left. Use headings that fit the work; the information must be there.',
+      'An implementation report records each fact once: a brief summary, changed files, how the software works now, verification table, any deviations or limitations, and follow-up actions.',
     sections: [
       {
         key: 'outcome',
-        heading: 'Outcome',
-        synonyms: ['Summary', 'Status', 'Result'],
+        heading: 'Summary',
+        synonyms: ['Outcome', 'Status', 'Result'],
         use: 'required',
         purpose:
-          'Complete, partial or blocked, and what now works, in plain words.',
-      },
-      {
-        key: 'work',
-        heading: 'Work performed',
-        synonyms: ['What was done', 'Work'],
-        use: 'required',
-        purpose: 'What the worker actually did.',
+          'Complete, partial or blocked, and the headline result in 1 to 2 plain sentences (no file list).',
       },
       {
         key: 'changes',
-        heading: 'Changes',
-        synonyms: ['Changed paths', 'Files by group', 'Files', 'Deliverables'],
+        heading: 'Changed files',
+        synonyms: [
+          'Changes',
+          'Work performed',
+          'What was done',
+          'What changed',
+          'Work',
+          'Changed paths',
+          'Files by group',
+          'Files',
+          'Deliverables',
+        ],
         use: 'required',
-        purpose: 'Each changed path and what changed, or "none".',
+        purpose:
+          'One bullet per changed path stating what changed, or "none". Do not repeat this list in a separate Work performed section.',
       },
       {
         key: 'walkthrough',
@@ -604,15 +647,15 @@ export const DOCUMENT_TEMPLATES = [
         synonyms: ['Walkthrough', 'How it works', 'Explanation'],
         use: 'required',
         purpose:
-          'Explain the code you wrote to someone who will not read it: where it starts, each step in order with its path and function, the rules it applies and where each is enforced, and the first file to read.',
+          'Explain the resulting behaviour in plain words for someone who will not read the code: where it starts, each step in order, rules applied, and the entry file to read. Feeds docs.draft directly.',
       },
       {
         key: 'docs',
         heading: 'Documentation',
-        synonyms: ['Docs', 'Docs published', 'Docs impact'],
+        synonyms: ['Docs', 'Docs published', 'Docs impact', 'Docs & 876 notes'],
         use: 'recommended',
         purpose:
-          'Each page published or updated by unit key, each no-impact reason, and each question for a person.',
+          'Each page published or updated by unit key, each no-impact reason, and each question for a person. Omit when 876 appends the Documentation section automatically.',
       },
       {
         key: 'contracts',
@@ -624,11 +667,20 @@ export const DOCUMENT_TEMPLATES = [
       },
       {
         key: 'decisions',
-        heading: 'Decisions taken and deviations',
-        synonyms: ['Decisions', 'Deviations', 'Limits and scope decisions'],
+        heading: 'Deviations and known limitations',
+        synonyms: [
+          'Decisions taken and deviations',
+          'Deviations',
+          'Known limitations',
+          'Decisions',
+          'Out-of-scope edits',
+          'Out of scope',
+          'Limits and scope decisions',
+        ],
         use: 'conditional',
-        when: 'the worker chose something the Brief left open or deviated from it',
-        purpose: 'Each choice or deviation with its reason.',
+        when: 'the worker deviated from the Brief, edited outside scope, or left known limitations',
+        purpose:
+          'Each deviation, out-of-scope edit, pre-existing failure observed, or known limitation with its reason.',
       },
       {
         key: 'verification',
@@ -642,36 +694,24 @@ export const DOCUMENT_TEMPLATES = [
         ],
         use: 'required',
         purpose:
-          'Each check as command, result, and observed, not run or could not run here.',
-      },
-      {
-        key: 'out-of-scope',
-        heading: 'Out-of-scope edits',
-        synonyms: ['Out of scope'],
-        use: 'conditional',
-        when: 'files outside the Brief scope changed',
-        purpose: 'Each path outside scope and why.',
+          'Markdown table (`| Check | Result | Observation |`) with exact counts and observed, not run, or could not run here.',
       },
       {
         key: 'not-done',
-        heading: 'Not done',
-        synonyms: ['Remaining work', 'Undone', 'Blockers', 'Left'],
-        use: 'required',
-        purpose: 'Precise remaining work with files and functions, or "none".',
-      },
-      {
-        key: 'handoff',
-        heading: 'Notes for the orchestrator',
+        heading: 'Follow-up actions',
         synonyms: [
+          'Not done',
+          'Remaining work',
+          'Undone',
+          'Blockers',
+          'Left',
+          'Notes for the orchestrator',
           'Orchestrator handoff',
-          'Further orchestrator',
-          'Orchestrator test handoff',
-          'Notes for later phases',
+          'Next steps',
         ],
-        use: 'conditional',
-        when: 'the orchestrator or a later Brief must act',
+        use: 'required',
         purpose:
-          'What the orchestrator or the next worker needs to know or do.',
+          'Concrete remaining work and orchestrator actions (migrations, typechecks, docs checks) with paths, or "none".',
       },
     ],
   },
