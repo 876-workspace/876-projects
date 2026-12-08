@@ -1,5 +1,6 @@
 'use client'
 
+import type { ReactNode } from 'react'
 import { resolveModelLogoKey } from '@876/projects/shared/ai-branding/identity'
 import { AiBrandIcon } from '@/ai/branding/react/ai-brand-icon'
 import {
@@ -22,6 +23,8 @@ export type ModelNameProps = {
   developerLogoKey?: string | null
   size?: 14 | 16 | 20
   showEffort?: boolean
+  /** Optional mark rendered immediately after the model icon and before the model name. */
+  afterIcon?: ReactNode
   className?: string
 }
 
@@ -35,6 +38,7 @@ export function ModelName({
   developerLogoKey = null,
   size = 16,
   showEffort = true,
+  afterIcon = null,
   className,
 }: ModelNameProps) {
   const trimmedKey = modelKey?.trim() || null
@@ -70,43 +74,55 @@ export function ModelName({
 
   if (!canLink) {
     return (
-      <TooltipProvider>
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <span
-                data-slot="model-name"
-                data-unknown="true"
-                tabIndex={0}
-                className={cn(
-                  'inline-flex min-w-0 max-w-full items-center gap-1.5 align-middle',
-                  className
-                )}
-              />
-            }
-          >
-            {resolvedIconKey ? (
-              <AiBrandIcon
-                iconKey={resolvedIconKey}
-                name={displayName}
-                size={size}
-              />
-            ) : null}
-            <span className="min-w-0 truncate">{displayName}</span>
-            {effortSuffix}
-          </TooltipTrigger>
-          <TooltipContent>
-            {rawIdentifier && rawIdentifier !== displayName ? (
-              <span className="flex flex-col gap-0.5">
-                <span>Unknown model</span>
-                <code className="font-mono text-[11px]">{rawIdentifier}</code>
-              </span>
-            ) : (
-              'Unknown model'
-            )}
-          </TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
+      <span
+        data-slot="model-name"
+        data-unknown="true"
+        className={cn(
+          'inline-flex min-w-0 max-w-full items-center gap-1.5 align-middle',
+          className
+        )}
+      >
+        {resolvedIconKey && afterIcon ? (
+          <AiBrandIcon
+            iconKey={resolvedIconKey}
+            name={displayName}
+            size={size}
+          />
+        ) : null}
+        {afterIcon}
+        <TooltipProvider>
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <span
+                  tabIndex={0}
+                  className="inline-flex min-w-0 max-w-full items-center gap-1.5 align-middle"
+                />
+              }
+            >
+              {resolvedIconKey && !afterIcon ? (
+                <AiBrandIcon
+                  iconKey={resolvedIconKey}
+                  name={displayName}
+                  size={size}
+                />
+              ) : null}
+              <span className="min-w-0 truncate">{displayName}</span>
+              {effortSuffix}
+            </TooltipTrigger>
+            <TooltipContent>
+              {rawIdentifier && rawIdentifier !== displayName ? (
+                <span className="flex flex-col gap-0.5">
+                  <span>Unknown model</span>
+                  <code className="font-mono text-[11px]">{rawIdentifier}</code>
+                </span>
+              ) : (
+                'Unknown model'
+              )}
+            </TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
+      </span>
     )
   }
 
@@ -121,6 +137,10 @@ export function ModelName({
         className
       )}
     >
+      {resolvedIconKey && afterIcon ? (
+        <AiBrandIcon iconKey={resolvedIconKey} name={displayName} size={size} />
+      ) : null}
+      {afterIcon}
       <ModelHoverCard
         modelKey={catalogKey}
         fallbackName={displayName}
@@ -128,7 +148,7 @@ export function ModelName({
         href={href}
         className="focus-visible:outline-info inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
       >
-        {resolvedIconKey ? (
+        {resolvedIconKey && !afterIcon ? (
           <AiBrandIcon
             iconKey={resolvedIconKey}
             name={displayName}
