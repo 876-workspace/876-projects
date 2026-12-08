@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ProjectMark } from '@/features/projects/project-mark'
-import { Fragment, useCallback, type ReactNode } from 'react'
+import { useCallback } from 'react'
 import type {
   AgentSession,
   MyWork,
@@ -13,12 +13,19 @@ import type {
   HomeRecentWork,
   HomeDashboardProjectSummary,
 } from '@876/projects/contracts'
-import { ChartBarIcon, FolderIcon, SignalIcon } from '@/components/ui/icons'
+import {
+  ChartBarIcon,
+  CheckCircle2,
+  ChevronRight,
+  FolderIcon,
+  SignalIcon,
+} from '@/components/ui/icons'
 import {
   resolveAiIdentity,
   resolveModelLogoKey,
 } from '@876/projects/shared/ai-branding/identity'
-import { AiBrandIcon } from '@/ai/branding/react/ai-brand-icon'
+import { ModelName } from '@/ai/catalog/model-name'
+import { HarnessMark } from '@/features/agents/presence/harness-mark'
 import {
   Avatar,
   AvatarFallback,
@@ -43,6 +50,7 @@ import { useLiveSnapshot } from '@/features/agents/polling/use-live-snapshot'
 import { formatCompactRelativeTime as relativeActivity } from '@/features/agents/polling/relative-time'
 import { AgentSessionRow } from '@/features/agents/agents-page'
 import { isLiveSession } from '@/features/agents/presence/adapter'
+import { stripReasoningEffortSuffix } from '@/features/agents/presence/identity'
 import type {
   LiveSnapshotRequest,
   LiveSnapshotResult,
@@ -357,84 +365,80 @@ function personInitials(name: string): string {
   return `${parts[0]![0] ?? ''}${parts[parts.length - 1]![0] ?? ''}`.toUpperCase()
 }
 
-function RecentWorkMeta({ work }: { work: HomeRecentWork }) {
-  const modelIconKey = work.model
-    ? (resolveModelLogoKey({ model: work.model.key }) ??
-      resolveModelLogoKey({ model: work.model.name }))
+function RecentWorkFooter({ work }: { work: HomeRecentWork }) {
+  const eyebrow = work.issueIdentifier ?? work.projectKey
+  const modelLabel = work.model
+    ? stripReasoningEffortSuffix(work.model.name).model || work.model.name
     : null
-  const harnessIconKey =
-    !work.model && work.harness
-      ? resolveAiIdentity({ harness: work.harness.key }).harness.iconKey
-      : null
+  const modelKey = work.model
+    ? stripReasoningEffortSuffix(work.model.key).model || work.model.key
+    : null
+  const modelIconKey = work.model
+    ? (resolveModelLogoKey({ model: modelKey ?? work.model.key }) ??
+      resolveModelLogoKey({ model: modelLabel ?? work.model.name }))
+    : null
+  const harnessIconKey = work.harness
+    ? resolveAiIdentity({ harness: work.harness.key }).harness.iconKey
+    : null
 
-  const items: ReactNode[] = []
-  if (work.issueIdentifier) {
-    items.push(
-      <span key="issue" className="shrink-0 font-mono">
-        {work.issueIdentifier}
-      </span>
-    )
-  }
-  if (work.person) {
-    items.push(
-      <span
-        key="person"
-        role="img"
-        aria-label={work.person.name}
-        title={work.person.name}
-        className="inline-flex shrink-0 items-center"
-      >
-        <Avatar className="size-4">
-          {work.person.avatar ? (
-            <AvatarImage src={work.person.avatar} alt="" />
-          ) : null}
-          <AvatarFallback aria-hidden="true" className="text-[0.5rem]">
-            {personInitials(work.person.name)}
-          </AvatarFallback>
-        </Avatar>
-      </span>
-    )
-  }
-  if (work.model) {
-    items.push(
-      <span
-        key="model"
-        role="img"
-        aria-label={work.model.name}
-        title={work.model.name}
-        className="inline-flex shrink-0 items-center"
-      >
-        <AiBrandIcon iconKey={modelIconKey} name={work.model.name} size={14} />
-      </span>
-    )
-  } else if (work.harness) {
-    items.push(
-      <span
-        key="harness"
-        role="img"
-        aria-label={work.harness.name}
-        title={work.harness.name}
-        className="inline-flex shrink-0 items-center"
-      >
-        <AiBrandIcon
-          iconKey={harnessIconKey}
-          name={work.harness.name}
-          size={14}
-        />
-      </span>
-    )
-  }
+  const hasAttribution = Boolean(modelLabel)
+  const hasAfterIssue = Boolean(work.person || hasAttribution)
+  const hasLeading = Boolean(eyebrow || hasAfterIssue)
+  const hasTrailing = work.changedPathCount > 0
+  if (!hasLeading && !hasTrailing) return null
 
-  if (items.length === 0) return null
   return (
-    <span className="text-fg-muted text-caption mt-1 flex min-w-0 items-center gap-1.5">
-      {items.map((item, index) => (
-        <Fragment key={index}>
-          {index > 0 ? <span aria-hidden="true">·</span> : null}
-          {item}
-        </Fragment>
-      ))}
-    </span>
+    <div className="text-fg-muted mt-2 flex min-w-0 items-center justify-between gap-2 text-xs">
+      <div className="flex min-w-0 items-center gap-1.5">
+        {eyebrow ? (
+          <span className="shrink-0 font-mono font-medium">{eyebrow}</span>
+        ) : null}
+        {eyebrow && hasAfterIssue ? <span aria-hidden="true">·</span> : null}
+        {work.person ? (
+          <span
+            role="img"
+            aria-label={work.person.name}
+            title={work.person.name}
+            className="relative z-10 inline-flex shrink-0 items-center"
+          >
+            <Avatar className="ring-card size-[18px] ring-1">
+              {work.person.avatar ? (
+                <AvatarImage src={work.person.avatar} alt="" />
+              ) : null}
+              <AvatarFallback aria-hidden="true" className="text-[0.5rem]">
+                {personInitials(work.person.name)}
+              </AvatarFallback>
+            </Avatar>
+          </span>
+        ) : null}
+        {modelLabel ? (
+          <span className="relative z-10 min-w-0 font-medium">
+            <ModelName
+              modelKey={modelKey}
+              rawModelIdentifier={work.model?.key ?? modelLabel}
+              name={modelLabel}
+              iconKey={modelIconKey}
+              showEffort={false}
+              size={14}
+              afterIcon={
+                work.harness ? (
+                  <HarnessMark
+                    iconKey={harnessIconKey}
+                    name={work.harness.name}
+                  />
+                ) : null
+              }
+            />
+          </span>
+        ) : null}
+      </div>
+      {hasTrailing ? (
+        <span className="bg-filled text-fg-muted inline-flex h-5 shrink-0 items-center rounded-full px-2 text-[11px] font-medium tabular-nums">
+          {work.changedPathCount}{' '}
+          {work.changedPathCount === 1 ? 'file' : 'files'}
+        </span>
+      ) : null}
+    </div>
   )
 }
 
@@ -450,44 +454,54 @@ export function RecentWork({
     <Section className="lg:col-span-5">
       <SectionHeader title="Recently completed" href="/reports/runs" />
       <Card>
-        <CardContent>
+        <CardContent className={items.length ? 'p-2 sm:p-2.5' : undefined}>
           {items.length ? (
-            <ul className="divide-line min-w-0 divide-y">
+            <ul className="divide-line/60 min-w-0 divide-y">
               {items.slice(0, RECENT_WORK_LIMIT).map((work) => (
                 <li
                   key={work.executionId}
-                  className="min-w-0 py-3 first:pt-0 last:pb-0"
+                  className="min-w-0 py-1 first:pt-0 last:pb-0"
                 >
-                  <Link
-                    href={
-                      work.reportId
-                        ? `/reports/runs/${work.reportId}`
-                        : `/agents?session=${encodeURIComponent(work.executionId)}`
-                    }
-                    className="focus-visible:outline-info block min-h-11 min-w-0 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2"
-                  >
-                    <span className="flex min-w-0 items-start gap-2">
-                      <span className="text-fg text-small line-clamp-2 min-w-0 flex-1 font-medium break-words">
-                        {work.title}
-                      </span>
-                      <time
-                        suppressHydrationWarning
-                        dateTime={new Date(
-                          work.finishedAt * 1000
-                        ).toISOString()}
-                        title={new Date(work.finishedAt * 1000).toISOString()}
-                        className="text-fg-muted text-caption shrink-0 pt-0.5 tabular-nums"
+                  <div className="group hover:bg-filled/60 relative min-h-11 min-w-0 rounded-xl px-3 py-2.5 transition-colors">
+                    <div className="flex min-w-0 items-start gap-2">
+                      <CheckCircle2
+                        aria-hidden
+                        className="text-good mt-0.5 size-4 shrink-0"
+                      />
+                      <Link
+                        href={
+                          work.reportId
+                            ? `/reports/runs/${work.reportId}`
+                            : `/agents?session=${encodeURIComponent(work.executionId)}`
+                        }
+                        className="text-fg focus-visible:outline-info line-clamp-2 min-w-0 flex-1 rounded-sm text-sm leading-snug font-semibold break-words group-hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 after:absolute after:inset-0 after:content-['']"
                       >
-                        {relativeActivity(work.finishedAt, now)}
-                      </time>
-                    </span>
-                    {work.issueSummary ? (
-                      <span className="text-fg-muted text-caption mt-0.5 line-clamp-1 block break-words">
-                        {work.issueSummary}
+                        {work.title}
+                      </Link>
+                      <span className="flex shrink-0 items-center gap-1 pt-0.5 text-xs">
+                        <time
+                          suppressHydrationWarning
+                          dateTime={new Date(
+                            work.finishedAt * 1000
+                          ).toISOString()}
+                          title={new Date(work.finishedAt * 1000).toISOString()}
+                          className="text-fg-muted tabular-nums"
+                        >
+                          {relativeActivity(work.finishedAt, now)}
+                        </time>
+                        <ChevronRight
+                          aria-hidden
+                          className="text-fg-muted/50 group-hover:text-fg-muted size-3.5 shrink-0 transition-transform group-hover:translate-x-0.5"
+                        />
                       </span>
+                    </div>
+                    {work.issueSummary ? (
+                      <p className="text-fg-muted mt-1 line-clamp-1 text-xs leading-relaxed break-words">
+                        {work.issueSummary}
+                      </p>
                     ) : null}
-                    <RecentWorkMeta work={work} />
-                  </Link>
+                    <RecentWorkFooter work={work} />
+                  </div>
                 </li>
               ))}
             </ul>
@@ -496,19 +510,14 @@ export function RecentWork({
               <EmptyHeader>
                 <EmptyMedia variant="icon">{<ChartBarIcon />}</EmptyMedia>
                 <EmptyTitle>No completed runs yet</EmptyTitle>
-                <EmptyDescription>
-                  Finished runs and their reports will appear here.
-                </EmptyDescription>
               </EmptyHeader>
               <EmptyContent>
-                {
-                  <Link
-                    href={'/reports/runs'}
-                    className={buttonVariants({ variant: 'ghost', size: 'sm' })}
-                  >
-                    Browse execution reports
-                  </Link>
-                }
+                <Link
+                  href="/reports/runs"
+                  className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+                >
+                  Browse execution reports
+                </Link>
               </EmptyContent>
             </Empty>
           )}
@@ -581,22 +590,21 @@ export function HomeDashboard({
                 Showing the last available sessions.
               </Callout>
             ) : null}
-            <ul className="space-y-3">
+            <ul className="space-y-1">
               {liveAgents.map((session) => (
-                <li key={session.id} className="min-w-0">
-                  <AgentSessionRow
-                    session={session}
-                    now={agents.now}
-                    projectName={
-                      projects.find(
-                        (project) => project.id === session.projectId
-                      )?.name
-                    }
-                    onSelect={(id) => {
-                      window.location.href = `/agents?session=${encodeURIComponent(id)}`
-                    }}
-                  />
-                </li>
+                <AgentSessionRow
+                  key={session.id}
+                  session={session}
+                  now={agents.now}
+                  projectName={
+                    projects.find(
+                      (project) => project.id === session.projectId
+                    )?.name
+                  }
+                  onSelect={(id) => {
+                    window.location.href = `/agents?session=${encodeURIComponent(id)}`
+                  }}
+                />
               ))}
             </ul>
           </div>
