@@ -622,6 +622,27 @@ describe('agent sessions', () => {
     expect(result.data?.sessions[0]?.attempts).toEqual(attempts)
     expect(mocks.attempts).toHaveBeenCalledWith('tenant', ['run'], tx)
   })
+  it('scopes a delegated worker to its own Brief or ad hoc attempt', async () => {
+    rows.push(
+      row('root'),
+      row('brief-worker', { parentExecutionId: 'root', briefId: 'brief-a' }),
+      row('task-worker', { parentExecutionId: 'root' })
+    )
+    const attempts = [
+      { issueId: 'issue', number: 1, outcome: 'failed', executionId: 'previous', briefId: 'brief-a' },
+      { issueId: 'issue', number: 2, outcome: 'completed', executionId: 'brief-worker', briefId: 'brief-a' },
+      { issueId: 'issue', number: 1, outcome: 'failed', executionId: 'sibling', briefId: 'brief-b' },
+      { issueId: 'issue', number: 1, outcome: 'completed', executionId: 'task-worker', briefId: null },
+      { issueId: 'issue', number: 1, outcome: 'failed', executionId: 'other', briefId: null },
+    ]
+    mocks.attempts.mockResolvedValueOnce(new Map([['run', attempts]]))
+    const result = await service.list('org', { state: 'all' })
+    const root = result.data?.sessions[0]
+    expect(root?.attempts).toEqual(attempts)
+    expect(root?.children?.find((child) => child.id === 'brief-worker')?.attempts).toEqual(attempts.slice(0, 2))
+    expect(root?.children?.find((child) => child.id === 'task-worker')?.attempts).toEqual([attempts[3]])
+  })
+
   it('marks a silent telemetry observer as telemetry lost while server activity stays live', async () => {
     rows.push(row('root'))
     tx.runtimeSessionBinding.findMany.mockResolvedValue([
