@@ -961,6 +961,7 @@ export async function runDaemon(
       processes: running.processes(),
       outboxDepth: outbox.depth,
       lastApiError,
+      machineHeartbeat: machine.heartbeatStatus,
       memoryRssMb: Math.round(process.memoryUsage().rss / 1024 / 1024),
       headroom: await running.headroom(),
     }),

@@ -385,6 +385,7 @@ export type DaemonMethods = {
       processes: DaemonProcessSummary[]
       outboxDepth: number
       lastApiError: string | null
+      machineHeartbeat?: { lastAcknowledgedAt: number | null; error: string | null }
       memoryRssMb: number
       /** Workers running here against the machine's limit, and the memory left for the next one. */
       headroom?: {
