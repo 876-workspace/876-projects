@@ -202,15 +202,31 @@ describe('IssueAssigneeControl', () => {
         revision={3}
         assigneeUserId={assigneeUserId}
         userLabels={{
-          usr_me: 'Alex S',
           mem_me: 'Alex S',
+          usr_me: 'Alex S',
+          usr_peer: 'Alex S',
           usr_ada: 'Ada L',
         }}
+        assigneeOptions={[
+          { userId: 'usr_me', label: 'Alex S' },
+          { userId: 'usr_peer', label: 'Alex S' },
+          { userId: 'usr_ada', label: 'Ada L' },
+        ]}
         currentUserId={currentUserId}
         canEdit
       />
     )
   }
+
+  it('lists canonical user IDs only, without collapsing people who share a name', () => {
+    renderAssignee('usr_me')
+
+    const options = screen.getAllByRole<HTMLOptionElement>('option', {
+      name: 'Alex S',
+    })
+    expect(options.map((option) => option.value)).toEqual(['usr_me', 'usr_peer'])
+    expect(screen.getByLabelText('Assignee')).toHaveValue('usr_me')
+  })
 
   it('sends the chosen assignee with the current revision', async () => {
     renderAssignee('usr_ada')
@@ -270,6 +286,7 @@ describe('IssueAssigneeControl', () => {
         revision={3}
         assigneeUserId={null}
         userLabels={{}}
+        assigneeOptions={[]}
         currentUserId="usr_me"
         canEdit={false}
       />

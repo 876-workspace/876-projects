@@ -133,15 +133,16 @@ function utcSecondsToDueDate(value: number | null): string {
 }
 
 function memberOptions(
+  assigneeOptions: readonly { userId: string; label: string }[],
   userLabels: Readonly<Record<string, string>>,
   assigneeUserId: string | null
 ): { id: string; name: string }[] {
   const options: { id: string; name: string }[] = []
-  const names = new Set<string>()
-  for (const [id, name] of Object.entries(userLabels)) {
-    if (names.has(name)) continue
-    names.add(name)
-    options.push({ id, name })
+  const ids = new Set<string>()
+  for (const { userId, label } of assigneeOptions) {
+    if (ids.has(userId)) continue
+    ids.add(userId)
+    options.push({ id: userId, name: label })
   }
   if (assigneeUserId && !options.some((option) => option.id === assigneeUserId))
     options.push({
@@ -201,11 +202,13 @@ export function IssueAssigneeControl({
   revision,
   assigneeUserId,
   userLabels,
+  assigneeOptions,
   currentUserId,
   canEdit,
 }: ControlProps & {
   assigneeUserId: string | null
   userLabels: Readonly<Record<string, string>>
+  assigneeOptions: readonly { userId: string; label: string }[]
   currentUserId: string
 }) {
   const { mutate, pending } = useIssuePropertyMutation(issueRef, revision)
@@ -227,7 +230,7 @@ export function IssueAssigneeControl({
       </span>
     )
 
-  const options = memberOptions(userLabels, assigneeUserId)
+  const options = memberOptions(assigneeOptions, userLabels, assigneeUserId)
 
   return (
     <span className="flex min-w-0 flex-col items-end gap-1">

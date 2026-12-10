@@ -58,6 +58,7 @@ export function IssueMetaRail({
   parentIssue = null,
   customFields = [],
   userLabels = {},
+  assigneeOptions = [],
   projectHref,
   releaseOptions = [],
   externalTracking = <span className="text-fg-muted">Not linked</span>,
@@ -67,6 +68,7 @@ export function IssueMetaRail({
   parentIssue?: Issue | null
   customFields?: readonly CustomField[]
   userLabels?: Readonly<Record<string, string>>
+  assigneeOptions?: readonly { userId: string; label: string }[]
   projectHref?: string
   releaseOptions?: readonly IntroducedInReleaseOption[]
   externalTracking?: ReactNode
@@ -153,6 +155,7 @@ export function IssueMetaRail({
           canEdit={editable.canEdit}
           assigneeUserId={issue.assigneeUserId}
           userLabels={userLabels}
+          assigneeOptions={assigneeOptions}
           currentUserId={editable.currentUserId}
         />
       ) : (
