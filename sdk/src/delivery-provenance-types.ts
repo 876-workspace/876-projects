@@ -307,6 +307,7 @@ export const completionBlockerSchema = z.object({
   kind: z.enum([
     'checks',
     'criteria',
+    'briefs',
     'executions',
     'run-transition',
     'reports',

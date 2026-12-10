@@ -15,6 +15,7 @@ import {
   SYSTEM_ACTOR,
 } from '../projects/project-activity.js'
 import * as tenants from '../tenants/index.js'
+import { isOpenCompletionBriefStatus } from './delivery.completion.js'
 import { assertDecisionApprovalAllowed } from './delivery.decision-approval.js'
 import {
   isTerminalRunStatus,
@@ -1399,7 +1400,14 @@ export async function reconcileProjectPlans(
               exec.id !== runningRoot?.id
           )
 
-          if (blockingExecutions.length > 0) {
+          const blockingBriefs = runBriefs.filter((brief) =>
+            isOpenCompletionBriefStatus(simBriefStatus.get(brief.id) ?? brief.status)
+          )
+          if (blockingBriefs.length > 0) {
+            warnOnce(
+              `Run ${run.id} could not be completed: Briefs are still open. (briefs: ${blockingBriefs.map((brief) => brief.id).join(', ')})`
+            )
+          } else if (blockingExecutions.length > 0) {
             warnOnce(
               `Run ${run.id} could not be completed: This run cannot be completed yet. (executions: ${blockingExecutions.map(formatBlockingExecution).join(', ')})`
             )

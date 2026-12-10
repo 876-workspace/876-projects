@@ -68,6 +68,16 @@ const worker = {
 const final = { executionId: 'worker', kind: 'implementation', status: 'final' }
 
 describe('result-aware semantic completion', () => {
+  it('blocks success while an assigned Brief is ready, dispatched, or running', () => {
+    const briefs = ['draft', 'ready', 'dispatched', 'running', 'completed', 'failed'].map(
+      (status) => ({ id: status, status })
+    )
+    const snapshot = state({ briefs })
+    expect(resolveResultCompletionBlockers(snapshot, 'completed')).toContainEqual({
+      kind: 'briefs', ids: ['ready', 'dispatched', 'running'],
+    })
+    expect(resolveResultCompletionBlockers(snapshot, 'failed').some((blocker) => blocker.kind === 'briefs')).toBe(false)
+  })
   it.each(['off', 'recommended', 'required'] as const)(
     'applies the %s verification policy matrix',
     (verificationPolicy) => {
