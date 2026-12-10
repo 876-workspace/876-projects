@@ -596,6 +596,11 @@ export function mapSession(
   attempt: number | null = null,
   runtimeInputs: RuntimeInputs | null = null
 ): AgentSession {
+  const briefId = row.briefId ?? row.brief?.id ?? null
+  const runSteps =
+    row.parentExecutionId === null
+      ? row.run.steps
+      : row.run.steps.filter((step) => briefId !== null && step.id === row.stepId)
   const sources = (row.identitySources ?? {}) as Record<
     string,
     AgentIdentitySource
@@ -710,7 +715,7 @@ export function mapSession(
     issueKey: unplanned ? null : issue.identifier,
     ...(unplanned ? { unplanned: true } : {}),
     runId: row.runId,
-    runSteps: row.run.steps.map((step) =>
+    runSteps: runSteps.map((step) =>
       runStepSchema.parse(
         serializeRunStep({
           ...step,
@@ -805,7 +810,7 @@ export function mapSession(
     processStatus,
     processHeartbeatAt,
     processAuthority,
-    briefId: row.briefId ?? row.brief?.id ?? null,
+    briefId,
     briefKey:
       row.brief && 'key' in row.brief && typeof row.brief.key === 'string'
         ? row.brief.key
