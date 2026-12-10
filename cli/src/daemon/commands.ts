@@ -361,6 +361,8 @@ export async function commandDaemon(
           if (status.headroom) out.log(formatHeadroom(status.headroom))
           if (status.lastApiError)
             out.log(`last API error: ${status.lastApiError}`)
+          if (status.machineHeartbeat?.error)
+            out.log(`last machine publication error: ${status.machineHeartbeat.error}`)
           for (const line of formatToolsStatus(toolsStatus)) out.log(line)
           for (const proc of status.processes) {
             const state =
