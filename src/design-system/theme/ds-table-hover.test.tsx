@@ -12,6 +12,12 @@ import {
   TableRow,
 } from '@/components/ui/components/table'
 
+// DataTable mounts the view-preference hook, which reads the App Router
+// even when the test is not configuring persisted density.
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+}))
+
 afterEach(cleanup)
 
 type Item = { name: string }
