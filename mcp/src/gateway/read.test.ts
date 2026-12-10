@@ -1,7 +1,7 @@
 import type { Issue } from '@876/projects/contracts'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { mockIssue } from '../handlers.test-fixtures.js'
+import { mockIssue, mockProject } from '../handlers.test-fixtures.js'
 import { handleRead } from './read.js'
 import {
   allText,
@@ -35,6 +35,39 @@ async function gateway() {
   })
   return g
 }
+
+it.each([100, '100'])('rejects issue list limit %s without dispatching', async (limit) => {
+  const g = await gateway()
+  const list = vi.spyOn(g.operator.issues, 'list')
+  const result = await g.client.callTool({
+    name: 'projects_read',
+    arguments: { resource: 'issue', action: 'list', limit },
+  })
+  expect(result.isError).toBe(true)
+  expect(textOf(result)).toMatch(/limit.*50/i)
+  expect(textOf(result)).not.toContain('Unknown resource')
+  expect(list).not.toHaveBeenCalled()
+})
+
+it.each(['INV', 'INVOICE'])('distinguishes empty issues from an unknown project %s', async (project) => {
+  const g = await gateway()
+  vi.spyOn(g.operator.issues, 'list').mockResolvedValue({
+    data: { object: 'list', data: [], has_more: false, total_count: 0, url: '/issues' },
+    error: null,
+  })
+  const lookup = vi.spyOn(g.operator.projects, 'retrieve').mockResolvedValue(
+    project === 'INV'
+      ? { data: mockProject, error: null }
+      : { data: null, error: { code: 'projects/project-not-found', message: 'Project not found' } }
+  )
+  const result = await g.client.callTool({
+    name: 'projects_read',
+    arguments: { resource: 'issue', action: 'list', filter: { project }, limit: 2 },
+  })
+  expect(lookup).toHaveBeenCalledWith(expect.any(String), project)
+  if (project === 'INV') expect(result.isError).not.toBe(true)
+  else expect(textOf(result)).toContain('Project not found')
+})
 
 const issueAs = (identifier: string): Issue => {
   const num = Number(identifier.split('-')[1])
