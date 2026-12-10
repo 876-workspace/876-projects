@@ -1054,7 +1054,17 @@ describe('delivery.managed-delegation-service', () => {
       )
     })
 
-    it('opens a Run on an explicit --issue when that Issue has no open Run instead of falling back to parent.runId (PROJ-246)', async () => {
+    it.each([
+      ['Fix fleet board attribution.', 'Fleet board attribution'],
+      [
+        'Do the Brief at /workspace/briefs/observer-binding.md',
+        'Brief: Observer binding',
+      ],
+      [
+        'Do the Brief at "/workspace/worker briefs/child-check.md".',
+        'Brief: Child check',
+      ],
+    ])('opens a Run on an explicit --issue when that Issue has no open Run instead of falling back to parent.runId (PROJ-246)', async (task, title) => {
       issues.resolveIssue.mockResolvedValueOnce({
         id: 'iss_proj246',
         projectId: 'prj_proj',
@@ -1098,7 +1108,7 @@ describe('delivery.managed-delegation-service', () => {
       const result = await createDelegation('org_1', {
         parentExecutionId: 'exec_parent',
         issue: 'PROJ-246',
-        task: 'Fix fleet board attribution.',
+        task,
       })
 
       expect(result.error).toBeNull()
@@ -1107,8 +1117,10 @@ describe('delivery.managed-delegation-service', () => {
       expect(repository.createManagedDelegation).toHaveBeenCalledWith(
         expect.objectContaining({
           runId: 'run_proj246_2',
+          newBrief: expect.objectContaining({ title, bodyMarkdown: task }),
           execution: expect.objectContaining({
             assignedIssueId: 'iss_proj246',
+            sessionTitle: title,
           }),
         })
       )
