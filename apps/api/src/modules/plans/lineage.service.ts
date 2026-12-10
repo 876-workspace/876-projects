@@ -85,6 +85,12 @@ export async function supersede(
     data: planLineageSchema.parse({
       ...result.lineage,
       object: 'projects.plan-lineage',
+      tenantId: page.data.tenantId,
+      projectId: page.data.projectId,
+      targetType: input.targetType,
+      targetId: input.targetId,
+      reason: input.reason ?? null,
+      provenance,
       createdAt: Number(result.lineage.createdAt),
     }),
     error: null,
