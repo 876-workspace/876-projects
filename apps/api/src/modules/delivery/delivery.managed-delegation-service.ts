@@ -173,6 +173,28 @@ export function deriveTaskBriefTitle(
   return (space > 40 ? cut.slice(0, space) : cut).trim()
 }
 
+/**
+ * A task pointing at a local Brief file still creates its own server Brief.
+ * Use only the basename as a display label; this does not resolve the file
+ * or attach the worker to an Issue's phase Brief.
+ */
+function taskBriefFileTitle(task: string): string | null {
+  const match = task.trim().match(
+    /^Do the Brief at\s+(?:"(\/[^"\r\n]+\.md)"|'(\/[^'\r\n]+\.md)'|(\/[^\s]+\.md))\.?$/i
+  )
+  const path = match?.[1] ?? match?.[2] ?? match?.[3]
+  if (!path) return null
+  const label = path
+    .split('/')
+    .at(-1)!
+    .slice(0, -3)
+    .replace(/[-_]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (!label) return null
+  return `Brief: ${label[0]!.toUpperCase()}${label.slice(1, 73)}`
+}
+
 export function firstSentenceOfTask(task: string): string {
   const normalized = task.trim().replace(/\s+/g, ' ')
   const match = normalized.match(/^(.+?[.!?])(?:\s|$)/)
@@ -528,13 +550,13 @@ export async function createDelegation(
     if (immutable !== null) return { data: null, error: immutable }
 
     briefId = generateId('brief')
+    const taskTitle = body.title?.trim() || taskBriefFileTitle(taskText)
     let titleIssue = effectiveIssue
-    if (!body.title?.trim() && !titleIssue) {
+    if (!taskTitle && !titleIssue) {
       const ref = issueRefInTask(taskText)
       titleIssue = ref ? await resolveIssue(tenantId, ref) : null
     }
-    briefTitle =
-      body.title?.trim() || deriveTaskBriefTitle(taskText, titleIssue?.title)
+    briefTitle = taskTitle || deriveTaskBriefTitle(taskText, titleIssue?.title)
     role = body.role ?? 'implementer'
     briefScopePaths = body.scopePaths ?? []
     briefDataLevel = body.dataLevel ?? null
