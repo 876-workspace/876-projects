@@ -198,6 +198,20 @@ describe('IssueDetailData', () => {
       issueId: 'iss_2',
     })
   })
+  it('does not expose the creator ID when the member cannot be resolved', async () => {
+    await renderDetail(makeIssue({ creatorUserId: 'usr_missing_creator' }))
+
+    expect(screen.getByText('Former member')).toBeInTheDocument()
+    expect(screen.queryByText('usr_missing_creator')).not.toBeInTheDocument()
+  })
+
+  it('renders the directory label for a known creator', async () => {
+    mocks.memberLabels.mockResolvedValue({ labels: { usr_creator: 'Ada L' } })
+    await renderDetail(makeIssue({ creatorUserId: 'usr_creator' }))
+
+    expect(screen.getByText('Ada L')).toBeInTheDocument()
+  })
+
   it('does not render a redundant blocked status badge', async () => {
     await renderDetail(makeIssue({ blocked: true }))
     expect(screen.queryByText('Blocked')).not.toBeInTheDocument()
