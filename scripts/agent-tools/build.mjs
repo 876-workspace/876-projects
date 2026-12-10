@@ -37,7 +37,7 @@ function fail(message) {
   process.exit(1)
 }
 
-function buildBundle(pkg) {
+function buildBundle(pkg, source) {
   const pkgDir = join(repoDir, pkg)
   const tsup = join(pkgDir, 'node_modules', '.bin', 'tsup')
   if (!existsSync(tsup))
@@ -52,6 +52,15 @@ function buildBundle(pkg) {
     env: {
       ...process.env,
       AGENT_TOOLS_DTS: '0',
+      ...(pkg === 'mcp'
+        ? {
+            // Embed the same pre-build state as build-info.json rather than
+            // sampling the tree once tsup has created temporary files.
+            PROJECTS_MCP_BUILD_REVISION:
+              process.env.PROJECTS_MCP_BUILD_REVISION?.trim() ||
+              `${source.commit.slice(0, 12)}${source.dirty ? '-dirty' : ''}`,
+          }
+        : {}),
       NODE_OPTIONS:
         `${process.env.NODE_OPTIONS ?? ''} --max-old-space-size=${MAX_OLD_SPACE_MB}`.trim(),
     },
@@ -132,7 +141,7 @@ try {
   // while a build runs shows up as stale.
   for (const pkg of PACKAGES) {
     sources[pkg] = provenance.readSourceState(repoDir)
-    buildBundle(pkg)
+    buildBundle(pkg, sources[pkg])
     smokeBundle(pkg)
   }
 } catch (error) {
