@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import type { CustomField, Issue } from '@876/projects/contracts'
 import { formatDate } from '@/features/projects/format-date'
+import { personLabel } from '@/lib/people/display'
 import {
   IssueAssigneeControl,
   IssueDueDateControl,
@@ -165,9 +166,7 @@ export function IssueMetaRail({
         ? `${issue.creatorActorId ?? 'Agent'} (AI)`
         : issue.creatorActorType === 'system'
           ? (issue.creatorActorId ?? 'System')
-          : issue.creatorUserId
-            ? (userLabels[issue.creatorUserId] ?? issue.creatorUserId)
-            : 'System',
+          : personLabel(userLabels, issue.creatorUserId, 'System'),
     ],
     [
       'Due date',
