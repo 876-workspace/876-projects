@@ -10,6 +10,7 @@ import {
 } from '@876/projects'
 import { processStartTime } from '@876/projects/agent-lineage'
 
+import { readProjectManifest } from '../project-manifest.js'
 import { nonInteractiveGitEnv } from './git-env.js'
 import type { HeavyQueue } from './queue.js'
 
@@ -115,6 +116,7 @@ export const execCommandRunner: CommandRunner = async (file, args, cwd) =>
 
 export type RefreshDeps = {
   repo: string
+  projectRef?: string
   daemonDir: string
   run: CommandRunner
   /** Runs the refresh under the host's heavy lock. */
@@ -217,21 +219,30 @@ export function createLocalToolsRefresher(deps: RefreshDeps) {
         catalogChanged === null ||
         catalogChanged.some((file) => isSoftwareCatalogTriggerPath(file))
       if (hasCatalogChange) {
-        try {
-          await deps.run(
-            'eight76',
-            ['software', 'sync', '--repo', deps.repo, '--branch', 'origin/main'],
-            deps.repo
-          )
-          record = { ...record, catalogSyncedSha: head }
-          await writeRefreshRecord(deps.daemonDir, record)
-          deps.log(
-            `local tools refresh: synced software catalog at ${head.slice(0, 12)}`
-          )
-        } catch (error) {
-          deps.log(
-            `local tools refresh: software catalog sync failed for ${head.slice(0, 12)}: ${message(error)}`
-          )
+        const configuredProject = deps.projectRef?.trim() || undefined
+        const manifest = configuredProject ? null : readProjectManifest(deps.repo)
+        const projectRef =
+          configuredProject ??
+          (manifest?.status === 'ok' ? manifest.manifest.project : undefined)
+        if (!projectRef || projectRef.startsWith('-')) {
+          notice('software catalog sync needs EIGHT76_LOCAL_TOOLS_PROJECT or a valid .876/project.json')
+        } else {
+          try {
+            await deps.run(
+              'eight76',
+              ['software', 'sync', '--repo', deps.repo, '--branch', 'origin/main', '--project', projectRef],
+              deps.repo
+            )
+            record = { ...record, catalogSyncedSha: head }
+            await writeRefreshRecord(deps.daemonDir, record)
+            deps.log(
+              `local tools refresh: synced software catalog at ${head.slice(0, 12)}`
+            )
+          } catch (error) {
+            deps.log(
+              `local tools refresh: software catalog sync failed for ${head.slice(0, 12)}: ${message(error)}`
+            )
+          }
         }
       }
     }
