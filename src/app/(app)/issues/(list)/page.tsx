@@ -88,10 +88,13 @@ export default async function IssuesPage({ searchParams }: Props) {
   const parsedSavedFilter = activeSavedView?.filters
     ? issueFilterSchema.safeParse(activeSavedView.filters)
     : null
-  const statusIds = resolveIssueStatusIds(
-    statusView.value,
-    stateOptions.scopedStates
+  const hasExplicitStatus = ISSUE_STATUS_VIEWS.some(
+    ({ value }) => value === params.status
   )
+  const statusIds =
+    activeSavedView && !hasExplicitStatus
+      ? undefined
+      : resolveIssueStatusIds(statusView.value, stateOptions.scopedStates)
   const query = {
     ...filters.query,
     status: undefined,

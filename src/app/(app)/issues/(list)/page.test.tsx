@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   defaultViewRef: undefined as string | undefined,
   query: vi.fn(),
   search: '',
+  savedViews: [] as Array<{ id: string; name: string; filters: unknown }>,
 }))
 
 vi.mock('next/headers', () => ({
@@ -47,7 +48,11 @@ vi.mock('@/features/projects/workflow-state-options', () => ({
 vi.mock('@/lib/clients/projects', () => {
   const list = async () => ({ data: { data: [] } })
   return {
-    projects: { projects: { list }, labels: { list }, savedViews: { list } },
+    projects: {
+      projects: { list },
+      labels: { list },
+      savedViews: { list: async () => ({ data: { data: mocks.savedViews } }) },
+    },
   }
 })
 vi.mock('@/features/projects/components/issues-data', () => ({
@@ -63,10 +68,34 @@ afterEach(() => {
   cleanup()
   mocks.defaultViewRef = undefined
   mocks.search = ''
+  mocks.savedViews = []
   mocks.query.mockClear()
 })
 
 describe('Issues page status views', () => {
+  it('does not apply an implicit status to a workspace saved view', async () => {
+    const filter = {
+      v: 1,
+      root: {
+        kind: 'group',
+        op: 'and',
+        children: [{ kind: 'condition', field: 'status', operator: 'is', value: 'done' }],
+      },
+    }
+    mocks.defaultViewRef = 'system:active'
+    mocks.savedViews = [{ id: 'view_done', name: 'Finished work', filters: filter }]
+    const view = render(await IssuesPage({ searchParams: Promise.resolve({ view: 'view_done' }) }))
+    expect(mocks.query).toHaveBeenLastCalledWith(
+      expect.objectContaining({ statusIds: undefined, filter })
+    )
+    view.rerender(await IssuesPage({
+      searchParams: Promise.resolve({ view: 'view_done', status: 'started' }),
+    }))
+    expect(mocks.query).toHaveBeenLastCalledWith(
+      expect.objectContaining({ statusIds: ['started'], filter })
+    )
+  })
+
   it('defaults to all three active workflow categories', async () => {
     render(await IssuesPage({ searchParams: Promise.resolve({}) }))
     expect(mocks.query).toHaveBeenCalledWith(
