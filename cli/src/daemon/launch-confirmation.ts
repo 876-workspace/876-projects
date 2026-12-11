@@ -95,7 +95,8 @@ export async function confirmLaunch(options: {
       ) {
         return { status: 'failed', reason: failureReason(session) }
       }
-      if (status === 'running' && pid && (!options.local || alive(pid))) {
+      const hasStarted = status === 'running' || status === 'connected'
+      if (hasStarted && pid && (!options.local || alive(pid))) {
         return {
           status: 'running',
           pid,

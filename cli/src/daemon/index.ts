@@ -1139,6 +1139,7 @@ export async function runDaemon(
   stopLocalTools = startLocalToolsRefresh(
     createLocalToolsRefresher({
       repo: localToolsRepo(options.homeDir, options.env),
+      projectRef: (options.env ?? process.env).EIGHT76_LOCAL_TOOLS_PROJECT,
       daemonDir: paths.dir,
       run: execCommandRunner,
       withLock: heavyQueueLock(heavy),

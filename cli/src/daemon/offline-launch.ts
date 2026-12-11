@@ -314,6 +314,7 @@ export async function launchOffline(
           target: {
             harness: route.harness,
             model: route.model,
+            ...(route.account ? { account: route.account } : {}),
             ...(route.effort ? { effort: route.effort } : {}),
           },
         },

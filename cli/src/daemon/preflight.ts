@@ -1142,6 +1142,7 @@ export interface RunPreflightOptions {
 export async function validateHarnessModel(options: {
   harness: HarnessId
   model: string
+  effort?: string
   account?: string
   host: HostEnvironment
   installEnv?: Record<string, string>
@@ -1173,6 +1174,14 @@ export async function validateHarnessModel(options: {
     }
   }
   const resolvedModel = resolveHarnessModelAlias(options.harness, trimmed)
+  const effort = options.effort?.trim()
+  const effortModel =
+    effort &&
+    isValidModelToken(effort) &&
+    HARNESS_LAUNCH_PROFILES[options.harness]?.effortInModelId &&
+    !resolvedModel.toLowerCase().endsWith(`-${effort.toLowerCase()}`)
+      ? `${resolvedModel}-${effort}`
+      : undefined
   const availableModels = await resolveHarnessModels(
     options.harness,
     options.account,
@@ -1180,7 +1189,7 @@ export async function validateHarnessModel(options: {
     options.listModels,
     options.installEnv ?? {},
     {
-      expectedModel: resolvedModel,
+      expectedModel: effortModel ?? resolvedModel,
       ...(options.harnessVersion !== undefined
         ? { harnessVersion: options.harnessVersion }
         : {}),
@@ -1189,10 +1198,11 @@ export async function validateHarnessModel(options: {
   )
   const resolvedLower = resolvedModel.toLowerCase()
   const trimmedLower = trimmed.toLowerCase()
+  const effortLower = effortModel?.toLowerCase()
   const matches = Boolean(
     availableModels?.some((m) => {
       const lower = m.toLowerCase()
-      return lower === resolvedLower || lower === trimmedLower
+      return lower === resolvedLower || lower === trimmedLower || lower === effortLower
     })
   )
   if (!matches) {
@@ -1340,6 +1350,7 @@ export async function runPreflight(
       const modelCheck = await validateHarnessModel({
         harness: route.harness as HarnessId,
         model: route.model,
+        effort: route.effort,
         account: route.account,
         host,
         installEnv: route.env ?? {},
@@ -1526,6 +1537,7 @@ export async function runPreflight(
   const modelCheck = await validateHarnessModel({
     harness: route.harness as HarnessId,
     model: route.model,
+    effort: route.effort,
     account: route.account,
     host,
     installEnv: route.env ?? {},

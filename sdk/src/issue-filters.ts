@@ -197,11 +197,6 @@ const emptyOperators = new Set<IssueFilterOperator>([
   'none',
 ])
 const multiOperators = new Set<IssueFilterOperator>(['isAnyOf', 'isNoneOf'])
-const booleanFields = new Set<IssueFilterField>([
-  'blocked',
-  'archived',
-  'hasDevelopmentLink',
-])
 const numberFields = new Set<IssueFilterField>(['estimate'])
 const dateFields = new Set<IssueFilterField>([
   'dueDate',
@@ -239,7 +234,7 @@ function validateValue(
     })
     return
   }
-  if (booleanFields.has(field)) {
+  if (ISSUE_FILTER_OPERATORS_BY_FIELD[field] === BOOLEAN_OPERATORS) {
     if (typeof value !== 'boolean')
       context.addIssue({
         code: 'custom',

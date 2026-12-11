@@ -248,6 +248,8 @@ describe('eight76 delegate CLI', () => {
       const body = JSON.parse(out.lines.join('\n'))
       expect(code).toBe(exitCode)
       expect(body.status).toBe(status)
+      expect(Object.keys(body).slice(0, 3)).toEqual(['status', 'executionId', 'summary'])
+      expect(body.executionId).toBe('agex_child_cli')
       expect(body.waitCommand).toBe('eight76 wait agex_child_cli')
       expect(body.summary).toContain(line)
       if (status === 'running') {
@@ -328,7 +330,7 @@ describe('eight76 delegate CLI', () => {
     expect(code).toBe(0)
     const output = out.lines.join('\n')
     expect(output).toContain(
-      'Started claude (claude) on Brief PRJ-B100 as task agex_child_cli.'
+      'Start not checked for worker agex_child_cli. claude (claude) on Brief PRJ-B100.'
     )
     expect(output).toContain('Wait with: eight76 wait agex_child_cli')
     expect(fakeApi.projects.delivery.delegations.create).toHaveBeenCalledWith(
@@ -1068,7 +1070,7 @@ describe('eight76 delegate CLI', () => {
       },
     })
     expect(out.lines.join('\n')).toContain(
-      'Started claude2-sonnet (claude, claude-sonnet-5-5, high) on Brief PRJ-EFF'
+      'claude2-sonnet (claude, claude-sonnet-5-5, high) on Brief PRJ-EFF'
     )
   })
 

@@ -1000,6 +1000,45 @@ describe('delivery.plan-import', () => {
     })
   })
 
+  it('does not reuse an imported Decision with a colliding assigned number', async () => {
+    mockFresh()
+    mocks.repositoryFindPlanBySourceRef.mockResolvedValue({
+      id: 'plan_1',
+      status: 'draft',
+      updatedAt: 1000n,
+    })
+    mocks.plansRetrieve.mockResolvedValue(
+      ok({ page: { body: '# Delivery Plan\n\nPrevious body.', currentRevisionId: 'rev_1' } })
+    )
+    mocks.repositoryRetrieveDecisionByNumber.mockResolvedValue({
+      id: 'dec_original',
+      planId: 'plan_1',
+      projectId,
+      number: 3,
+      sourceRef: 'decision:prj_test:test-folder/D01',
+      title: 'Prior decision',
+      bodyMarkdown: 'Original body',
+      updatedAt: 1000n,
+    })
+    const result = await importPlanningFolder(orgId, projectId, {
+      folder: 'test-folder',
+      files: [
+        { path: 'plan.md', content: '# Delivery Plan\n\nPrevious body.' },
+        {
+          path: 'decisions/D03-visibility.md',
+          content: '# Visibility\n\n## Decision\nKeep individual views private.',
+        },
+      ],
+      dryRun: true,
+    })
+    expect(result.error).toBeNull()
+    expect(result.data?.items).toContainEqual(expect.objectContaining({
+      path: 'decisions/D03-visibility.md',
+      kind: 'decision',
+      action: 'created',
+    }))
+  })
+
   it('reports each created Brief with the id the Brief service returned', async () => {
     mockFresh()
     const result = await importPlanningFolder(orgId, projectId, {

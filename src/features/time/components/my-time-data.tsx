@@ -68,6 +68,8 @@ export async function MyTimeData({
     projectResult.error ??
     issuesResult.error ??
     members.error
+  const entriesUnavailable = Boolean(entriesResult.error)
+  const timesheetsUnavailable = Boolean(timesheetsResult.error)
   const entries = entriesResult.data?.data ?? []
   const timesheets = newestTimesheetFirst(timesheetsResult.data?.data ?? [])
   const projectOptions = (projectResult.data?.data ?? []).map((project) => ({
@@ -123,7 +125,9 @@ export async function MyTimeData({
             <div className="pr-4">
               <dt className="text-fg-muted text-small">Hours this period</dt>
               <dd className="text-fg text-stat mt-1 font-medium tabular-nums">
-                {hasDurationData
+                {entriesUnavailable
+                  ? 'Unavailable'
+                  : hasDurationData
                   ? `${Math.floor(totalMinutes / 60)}h ${totalMinutes % 60}m`
                   : '—'}
               </dd>
@@ -131,13 +135,13 @@ export async function MyTimeData({
             <div className="border-line border-l pl-4 sm:px-5">
               <dt className="text-fg-muted text-small">Entries</dt>
               <dd className="text-fg text-stat mt-1 font-medium tabular-nums">
-                {periodEntries.length}
+                {entriesUnavailable ? 'Unavailable' : periodEntries.length}
               </dd>
             </div>
             <div className="border-line col-span-2 border-t pt-3 sm:col-span-1 sm:border-t-0 sm:border-l sm:px-5 sm:pt-0">
               <dt className="text-fg-muted text-small">Timesheet</dt>
               <dd className="text-fg text-body mt-1 font-medium capitalize">
-                {periodSheet?.status ?? 'No timesheet'}
+                {timesheetsUnavailable ? 'Unavailable' : (periodSheet?.status ?? 'No timesheet')}
               </dd>
             </div>
           </dl>
@@ -148,12 +152,15 @@ export async function MyTimeData({
           <CardTitle>Entries in this period</CardTitle>
         </CardHeader>
         <CardContent className="px-0">
-          <TimeEntriesPanel
-            rows={toTimeEntryRows(
-              periodEntries,
-              { projectNames, issueTitles },
-              workerLabels
-            )}
+          {entriesUnavailable ? (
+            <p className="text-fg-muted px-4 py-3 text-small">Time entries are unavailable.</p>
+          ) : (
+            <TimeEntriesPanel
+              rows={toTimeEntryRows(
+                periodEntries,
+                { projectNames, issueTitles },
+                workerLabels
+              )}
             projects={projectOptions}
             baseHref={baseHref(period)}
             defaultDate={todayEntryDate()}
@@ -162,19 +169,22 @@ export async function MyTimeData({
             editingEntry={editingEntry}
             emptyTitle="No time logged in this period."
           />
+          )}
         </CardContent>
         <CardFooter className="text-fg-muted text-caption">
-          {`${periodEntries.length} entries in this view`}
+          {entriesUnavailable ? 'Entry count unavailable' : `${periodEntries.length} entries in this view`}
         </CardFooter>
       </Card>
       <section className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-fg text-small font-medium">Timesheets</h2>
-          {canEdit && !periodSheet ? (
+          {canEdit && !timesheetsUnavailable && !periodSheet ? (
             <TimesheetCreateButton period={period} />
           ) : null}
         </div>
-        {timesheets.length === 0 ? (
+        {timesheetsUnavailable ? (
+          <p className="text-fg-muted text-small">Timesheets are unavailable.</p>
+        ) : timesheets.length === 0 ? (
           <p className="text-fg-muted text-small">No timesheets yet.</p>
         ) : (
           timesheets.map((timesheet) => (

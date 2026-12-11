@@ -89,7 +89,8 @@ async function listReadableHubProjects(orgId: string) {
   const first = await projects.projects.list(orgId, {
     limit: DOCS_HUB_PROJECT_LIMIT,
   })
-  if (first.error || !first.data) return first
+  if (first.error || !first.data)
+    return { data: null, error: first.error, incomplete: false }
   const all = [...first.data.data]
   let hasMore = Boolean(first.data.has_more)
   let pages = 1
@@ -104,7 +105,7 @@ async function listReadableHubProjects(orgId: string) {
     hasMore = Boolean(next.data.has_more)
     pages++
   }
-  return { data: all, error: null as null }
+  return { data: all, error: null, incomplete: hasMore }
 }
 
 /**
@@ -156,9 +157,14 @@ export async function DocsHubData({
       maintainerDetails.set(projectId, detail)
     }
   }
-  const only = readable.length === 1 ? readable[0] : undefined
+  const only = !list.incomplete && readable.length === 1 ? readable[0] : undefined
   return (
     <>
+      {list.incomplete ? (
+        <Callout tone="negative" role="alert" label="Not all projects could be loaded">
+          The projects already loaded are shown below. Reload to try again.
+        </Callout>
+      ) : null}
       {only ? (
         <DocsSearchForm base={projectDocsBase(only.id)} query="" />
       ) : null}

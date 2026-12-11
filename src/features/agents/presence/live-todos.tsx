@@ -23,6 +23,7 @@ function TaskTitle({ title }: { title: string }) {
 /** Mounted only while the card is expanded. */
 export function LiveTodos({
   todos,
+  owner,
   workers = [],
 }: {
   todos: PresenceTodo[]
@@ -30,13 +31,18 @@ export function LiveTodos({
   workers?: PresenceExecution[]
 }) {
   if (!todos.length) return null
+  const stopped = owner.state === 'ended'
   return (
     <section aria-label="Todos">
+      {stopped && todos.some((task) => task.status === 'in-progress') ? (
+        <p className="text-fg-muted text-xs">Stopped before all steps were finished.</p>
+      ) : null}
       <ol className="min-w-0">
         {todos.map((task, index) => (
           <PlanStepItem
             key={task.id}
             status={task.status}
+            idle={stopped}
             last={index === todos.length - 1}
           >
             <p
@@ -45,7 +51,7 @@ export function LiveTodos({
                 task.status === 'completed' || task.status === 'skipped'
                   ? 'text-fg-muted'
                   : 'text-fg',
-                task.status === 'in-progress' && 'font-medium'
+                !stopped && task.status === 'in-progress' && 'font-medium'
               )}
             >
               <TaskTitle title={task.title} />

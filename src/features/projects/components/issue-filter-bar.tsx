@@ -80,6 +80,7 @@ type Props = {
   defaultStatus?: string
   filter?: IssueFilter
   display?: IssueDisplayState
+  hasSavedView?: boolean
   orgId?: string
   userId?: string
   allowUngrouped?: boolean
@@ -154,6 +155,7 @@ export function IssueFilterBar({
   defaultStatus = action === '/board' ? 'active' : 'all',
   filter,
   display = DEFAULT_ISSUE_DISPLAY,
+  hasSavedView = false,
   orgId,
   userId,
   allowUngrouped = true,
@@ -178,7 +180,7 @@ export function IssueFilterBar({
     : GROUP_OPTIONS.filter((option) => option.value !== 'none')
 
   useEffect(() => {
-    if (!isGridView || !orgId || !userId) return
+    if (hasSavedView || !isGridView || !orgId || !userId) return
     if (searchParams.get('d')) return
     if (
       searchParams.get('group') ||
@@ -196,7 +198,7 @@ export function IssueFilterBar({
     else params.set('order', stored.order)
     const query = params.toString()
     router.replace(query ? `${action}?${query}` : action)
-  }, [isGridView, action, display, orgId, router, searchParams, userId])
+  }, [hasSavedView, isGridView, action, display, orgId, router, searchParams, userId])
 
   function updateDisplay(next: IssueDisplayState) {
     saveIssueDisplayPreference(orgId, userId, next)
@@ -748,6 +750,7 @@ export function IssueFilterBar({
           orgId={orgId}
           userId={userId}
           allowUngrouped={allowUngrouped}
+          hasSavedView={hasSavedView}
         />
       )}
       {canCreate ? (

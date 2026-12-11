@@ -19,7 +19,7 @@ import {
   CardTitle,
 } from '@/design-system/data/card'
 import { Skeleton } from '@/design-system/data/skeleton'
-import { Page, PageBack } from '@/design-system/layout/page'
+import { Page, PageBack, PageTitle } from '@/design-system/layout/page'
 
 export const metadata: Metadata = { title: 'Catalogue route' }
 
@@ -52,7 +52,7 @@ async function RouteDetailData({
   return (
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-2">
-        <h1 className="876-page-title text-fg">{route.name}</h1>
+        <PageTitle>{route.name}</PageTitle>
         <div className="text-fg-muted flex flex-wrap items-center gap-3 text-xs">
           <code className="font-mono">{route.key}</code>
           {route.gatewayProviderKey ? (

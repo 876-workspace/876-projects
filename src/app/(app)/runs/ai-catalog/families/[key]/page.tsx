@@ -16,7 +16,7 @@ import {
   CardTitle,
 } from '@/design-system/data/card'
 import { Skeleton } from '@/design-system/data/skeleton'
-import { Page, PageBack } from '@/design-system/layout/page'
+import { Page, PageBack, PageTitle } from '@/design-system/layout/page'
 import { CatalogModelList } from '../../_components/catalog-model-list'
 
 export const metadata: Metadata = { title: 'Model family' }
@@ -69,7 +69,7 @@ async function FamilyDetailData({
             </span>
           ))}
         </nav>
-        <h1 className="876-page-title text-fg">{family.name}</h1>
+        <PageTitle>{family.name}</PageTitle>
       </header>
 
       {children.length > 0 ? (

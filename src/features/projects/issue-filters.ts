@@ -50,7 +50,8 @@ function isWorkflowStateKey(value?: string): value is string {
  */
 export function parseIssueFilters(
   params: IssueSearchParams,
-  defaultGroup: IssueGroupBy = 'none'
+  defaultGroup: IssueGroupBy = 'none',
+  baseDisplay?: Partial<IssueDisplayState>
 ): ParsedIssueFilters {
   const github = ['linked', 'not-linked', 'open', 'closed'].includes(
     params.github ?? ''
@@ -73,14 +74,15 @@ export function parseIssueFilters(
   const storedDisplay = dParam
     ? (decodeIssueDisplayParam(dParam) ?? null)
     : null
+  const effectiveDisplay = storedDisplay ?? baseDisplay
   const groupBy = isGroup(groupParam)
     ? groupParam
-    : (storedDisplay?.group ?? defaultGroup)
+    : (effectiveDisplay?.group ?? defaultGroup)
   const order = isOrder(orderParam)
     ? orderParam
-    : storedDisplay?.order
+    : effectiveDisplay?.order
   const display: IssueDisplayState = createIssueDisplayState({
-    ...(storedDisplay ?? {}),
+    ...(effectiveDisplay ?? {}),
     group: groupBy,
     order: order ?? DEFAULT_ISSUE_DISPLAY.order,
   })

@@ -57,6 +57,11 @@ mismatched entries).
 
 ## Agent daemon
 
+For automatic software catalog sync in a local tools checkout without
+`.876/project.json`, set `EIGHT76_LOCAL_TOOLS_PROJECT` in the daemon's environment
+to the destination Project ID or key. This overrides the project in the
+manifest. A missing project does not prevent local tool builds.
+
 `eight76 daemon` is an optional local service that notices within seconds when
 a registered agent process ends. It never blocks or denies anything: with
 `PROJECTS_DAEMON=off`, or when the daemon is not running, hooks and every CLI
