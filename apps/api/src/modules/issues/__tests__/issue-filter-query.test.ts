@@ -82,6 +82,21 @@ describe('issueFilterToPrismaWhere', () => {
     ).toEqual({ AND: [{ priority: { notIn: ['low', 'none'] } }] })
   })
 
+  it.each([
+    ['assignee', 'assigneeUserId'],
+    ['creator', 'creatorUserId'],
+    ['team', 'teamId'],
+    ['goal', 'goalId'],
+    ['cycle', 'cycleId'],
+    ['release', 'releaseId'],
+  ] as const)('excludes null from positive %s matches', (field, column) => {
+    expect(
+      whereFor(
+        condition({ field, operator: 'isAnyOf', value: ['x', 'y'] })
+      )
+    ).toEqual({ AND: [{ [column]: { in: ['x', 'y'] } }] })
+  })
+
   it('keeps nullable selects including empty rows in isNot/isNoneOf', () => {
     expect(
       whereFor(
