@@ -30,6 +30,7 @@ type Props = {
   orgId?: string
   userId?: string
   allowUngrouped?: boolean
+  hasSavedView?: boolean
 }
 
 export function IssueDisplayMenu({
@@ -38,12 +39,13 @@ export function IssueDisplayMenu({
   orgId,
   userId,
   allowUngrouped = true,
+  hasSavedView = false,
 }: Props) {
   const router = useRouter()
   const searchParams = useSearchParams()
 
   useEffect(() => {
-    if (!orgId || !userId) return
+    if (hasSavedView || !orgId || !userId) return
     if (searchParams.get('d')) return
     if (
       searchParams.get('group') ||
@@ -61,7 +63,7 @@ export function IssueDisplayMenu({
     else params.set('order', stored.order)
     const query = params.toString()
     router.replace(query ? `${action}?${query}` : action)
-  }, [action, display, orgId, router, searchParams, userId])
+  }, [action, display, hasSavedView, orgId, router, searchParams, userId])
 
   function update(next: IssueDisplayState) {
     saveIssueDisplayPreference(orgId, userId, next)

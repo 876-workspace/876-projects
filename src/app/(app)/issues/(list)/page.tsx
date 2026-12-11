@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
-import { issueFilterSchema } from '@876/projects/contracts'
+import { resolveWorkspaceSavedFilter, savedWorkspaceDisplay } from '@/features/projects/saved-views/workspace-saved-view'
 
 import { IssueFilterBar } from '@/features/projects/components/issue-filter-bar'
 import { IssuesData } from '@/features/projects/components/issues-data'
@@ -53,7 +53,6 @@ export default async function IssuesPage({ searchParams }: Props) {
   })
   const { orgId, userId } = await requireProjectsContext()
   const params = await searchParams
-  const filters = parseIssueFilters(params)
   const [
     stateOptions,
     projectList,
@@ -85,8 +84,17 @@ export default async function IssuesPage({ searchParams }: Props) {
     params.view !== 'created'
       ? savedViews.find((view) => view.id === params.view)
       : undefined
-  const parsedSavedFilter = activeSavedView?.filters
-    ? issueFilterSchema.safeParse(activeSavedView.filters)
+  const filters = parseIssueFilters(
+    params,
+    'none',
+    activeSavedView ? savedWorkspaceDisplay(activeSavedView.display) : undefined
+  )
+  const savedFilter = activeSavedView
+    ? resolveWorkspaceSavedFilter(
+        activeSavedView.filters,
+        filters.filter,
+        Boolean(params.f)
+      )
     : null
   const hasExplicitStatus = ISSUE_STATUS_VIEWS.some(
     ({ value }) => value === params.status
@@ -101,9 +109,7 @@ export default async function IssuesPage({ searchParams }: Props) {
     statusIds,
     ...(params.view === 'mine' ? { assignee: userId } : {}),
     ...(params.view === 'created' ? { creator: userId } : {}),
-    ...(!filters.filter && parsedSavedFilter?.success
-      ? { filter: parsedSavedFilter.data }
-      : {}),
+    ...(savedFilter?.ok ? { filter: savedFilter.filter } : {}),
   }
   const viewSections: ViewHeadingSection[] = [
     {
@@ -203,6 +209,7 @@ export default async function IssuesPage({ searchParams }: Props) {
           defaultStatus="active"
           filter={filters.filter}
           display={filters.display}
+          hasSavedView={Boolean(activeSavedView)}
           orgId={orgId}
           userId={userId}
           canCreate={canCreate}
@@ -229,6 +236,11 @@ export default async function IssuesPage({ searchParams }: Props) {
             />
           }
         >
+          {savedFilter && !savedFilter.ok ? (
+            <Callout tone="negative" role="alert" label="This saved view could not be applied">
+              Review the saved conditions or clear the temporary filter.
+            </Callout>
+          ) : (
           <Suspense
             fallback={
               <DataTableSkeleton
@@ -244,6 +256,7 @@ export default async function IssuesPage({ searchParams }: Props) {
               paginationHref={paginationHref}
             />
           </Suspense>
+          )}
         </IssuesViewLayout>
       </ListViewPreferenceProvider>
     </Page>
