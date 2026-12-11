@@ -39,7 +39,7 @@ import {
   CardTitle,
 } from '@/design-system/data/card'
 import { Skeleton } from '@/design-system/data/skeleton'
-import { Page, PageBack, PageHeader } from '@/design-system/layout/page'
+import { Page, PageBack, PageHeader, PageTitle } from '@/design-system/layout/page'
 import { Badge } from '@/design-system/primitives/badge'
 
 
@@ -423,9 +423,9 @@ export async function ModelDetailData({
               {iconKey ? (
                 <AiBrandIcon iconKey={iconKey} name={modelKey} size={24} />
               ) : null}
-              <h1 className="876-page-title text-fg font-mono break-all">
+              <PageTitle className="font-mono break-all">
                 {modelKey}
-              </h1>
+              </PageTitle>
               <Badge variant="pill" tone="neutral">
                 Not in catalogue
               </Badge>
@@ -631,7 +631,7 @@ export async function ModelDetailData({
               size={24}
             />
           ) : null}
-          <h1 className="876-page-title text-fg break-words">{model.name}</h1>
+          <PageTitle className="break-words">{model.name}</PageTitle>
           {model.lifecycle ? (
             <Badge
               variant="pill"
