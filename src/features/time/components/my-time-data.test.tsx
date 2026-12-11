@@ -255,5 +255,8 @@ describe('MyTimeData', () => {
     expect(
       screen.getByText('Some time data could not be loaded')
     ).toBeInTheDocument()
+    expect(screen.getByText('Time entries are unavailable.')).toBeVisible()
+    expect(screen.queryByText('No time logged in this period.')).toBeNull()
+    expect(screen.getByText('Timesheets')).toBeVisible()
   })
 })
