@@ -139,6 +139,18 @@ describe('issueFilterSchema', () => {
     ).toBe(false)
   })
 
+  it.each(['agentActive', 'needsVerification'] as const)(
+    'validates the boolean values for %s',
+    (field) => {
+      for (const value of [true, false]) {
+        const filter = createIssueFilter([condition({ field, value })])
+        expect(issueFilterSchema.safeParse(filter).success).toBe(true)
+      }
+      const filter = createIssueFilter([condition({ field, value: 'true' })])
+      expect(issueFilterSchema.safeParse(filter).success).toBe(false)
+    }
+  )
+
   it('validates the exclusive date range', () => {
     expect(
       issueFilterSchema.safeParse(
