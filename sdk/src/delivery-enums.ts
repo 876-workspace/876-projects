@@ -192,6 +192,7 @@ export const VERIFICATION_SUBJECT_TYPES = [
   'repository',
   'statement',
   'example',
+  'release',
 ] as const
 export const verificationSubjectTypeSchema = z.enum(
   VERIFICATION_SUBJECT_TYPES
