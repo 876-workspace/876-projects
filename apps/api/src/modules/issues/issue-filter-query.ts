@@ -71,17 +71,6 @@ function nullableNotEquals(
   }
 }
 
-function nullableIn(
-  column: string,
-  values: string[],
-  nullable: boolean
-): Where {
-  if (!nullable) return { [column]: { in: values } }
-  return {
-    OR: [{ [column]: null }, { [column]: { in: values } }],
-  }
-}
-
 function nullableNotIn(
   column: string,
   values: string[],
@@ -105,7 +94,7 @@ function selectWhere(
     case 'isNot':
       return nullableNotEquals(column, stringValue(value), nullable)
     case 'isAnyOf':
-      return nullableIn(column, stringValues(value), nullable)
+      return { [column]: { in: stringValues(value) } }
     case 'isNoneOf':
       return nullableNotIn(column, stringValues(value), nullable)
     case 'isEmpty':
