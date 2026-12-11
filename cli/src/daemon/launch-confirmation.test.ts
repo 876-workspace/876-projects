@@ -27,6 +27,32 @@ describe('confirmLaunch', () => {
     expect(result).toMatchObject({ status: 'running', pid: 42, machine: 'm' })
   })
 
+  it('confirms a connected worker with a live local pid', async () => {
+    const result = await confirmLaunch({
+      retrieve: async () => ({
+        data: { processStatus: 'connected', runtime: { pid: 42, machineId: 'm' } },
+      }),
+      timeoutMs: 2000,
+      local: true,
+      pidAlive: (pid) => pid === 42,
+      ...clock(),
+    })
+    expect(result).toMatchObject({ status: 'running', pid: 42, machine: 'm' })
+  })
+
+  it('does not confirm a dead connected worker', async () => {
+    const result = await confirmLaunch({
+      retrieve: async () => ({
+        data: { processStatus: 'connected', runtime: { pid: 42 } },
+      }),
+      timeoutMs: 2000,
+      local: true,
+      pidAlive: () => false,
+      ...clock(),
+    })
+    expect(result.status).toBe('unconfirmed')
+  })
+
   it('treats a missing local pid as not running', async () => {
     const result = await confirmLaunch({
       retrieve: async () => ({
