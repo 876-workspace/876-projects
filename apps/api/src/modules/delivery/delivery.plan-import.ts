@@ -1953,8 +1953,11 @@ export async function importPlanningFolder(
         : null
     const existingDecision =
       sourceMatchedDecision ??
+      // An assigned sequence number is not another import's file identity.
       (numberMatchedDecision?.planId === planId &&
-      numberMatchedDecision?.projectId === projectId
+      numberMatchedDecision?.projectId === projectId &&
+      (!numberMatchedDecision?.sourceRef ||
+        numberMatchedDecision.sourceRef === decisionSourceRef)
         ? numberMatchedDecision
         : null)
 
