@@ -26,7 +26,9 @@ export function formatEndNotice(input: {
   run: string
   machine: string
   cwd: string
-  changedFiles: number
+  executionId: string
+  changedFiles: number | null
+  sharedTree: boolean
   reportWritten: boolean
   outputTail: string
   attempts?: string[]
@@ -59,7 +61,12 @@ export function formatEndNotice(input: {
   const leftovers = input.leftoverProcesses?.length
     ? `\nleftover processes: ${safe(formatLeftoverProcessesNote(input.leftoverProcesses))}`
     : ''
-  return `${head}${attempts}\nevidence: ${evidence}\nwork: worktree ${safe(input.cwd)} (${input.changedFiles} files changed), report ${input.reportWritten ? 'written' : 'not written'}. ${resume}${leftovers}`.slice(0, 2000)
+  const changeCount = input.sharedTree
+    ? 'change count unavailable in shared worktree'
+    : input.changedFiles === null
+      ? 'change count unavailable'
+      : `${input.changedFiles} ${input.changedFiles === 1 ? 'file' : 'files'} changed`
+  return `${head}${attempts}\nexecution: ${safe(input.executionId)}\nevidence: ${evidence}\nwork: worktree ${safe(input.cwd)} (${changeCount}), report ${input.reportWritten ? 'written' : 'not written'}. ${resume}${leftovers}`.slice(0, 2000)
 }
 
 export const DAEMON_NOTICES_CACHE_TTL_MS = 10_000
