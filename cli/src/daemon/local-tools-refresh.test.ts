@@ -27,6 +27,7 @@ function setup(
     head?: string
     failOn?: string
     lockBusy?: boolean
+    projectRef?: string
   } = {}
 ) {
   const calls: string[] = []
@@ -49,6 +50,7 @@ function setup(
   })
   const check = createLocalToolsRefresher({
     repo: dir,
+    projectRef: opts.projectRef,
     daemonDir: dir,
     run,
     withLock: withLock as <T>(work: () => Promise<T>) => Promise<T>,
@@ -179,6 +181,25 @@ describe('local tools refresh', () => {
         line.includes('knowledge sync failed')
       )
     ).toBe(true)
+  })
+
+  it('passes the configured project to catalog sync', async () => {
+    await seedBuilt()
+    const t = setup({ changed: 'cli/package.json\n', projectRef: 'PROJ' })
+    expect(await t.check()).toBe('refreshed')
+    expect(t.calls).toContain(
+      `eight76 software sync --repo ${dir} --branch origin/main --project PROJ`
+    )
+    expect(await readRefreshRecord(dir)).toMatchObject({ catalogSyncedSha: HEAD })
+  })
+
+  it('keeps refreshing tools without claiming a catalog sync when no project is known', async () => {
+    await seedBuilt()
+    const t = setup({ changed: 'cli/package.json\n' })
+    expect(await t.check()).toBe('refreshed')
+    expect(t.calls.some((call) => call.startsWith('eight76 software sync'))).toBe(false)
+    expect(t.logs.some((line) => line.includes('EIGHT76_LOCAL_TOOLS_PROJECT'))).toBe(true)
+    expect(await readRefreshRecord(dir)).toMatchObject({ catalogSyncedSha: null })
   })
 
   it('records nothing as a failure when an agent-tools build holds the lock', async () => {
