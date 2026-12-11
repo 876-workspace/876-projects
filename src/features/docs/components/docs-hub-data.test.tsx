@@ -178,6 +178,21 @@ describe('DocsHubData', () => {
     )
   })
 
+  it('keeps the first project visible when the second page fails', async () => {
+    mocks.list
+      .mockResolvedValueOnce({ data: { data: [{ id: 'prj_1' }], has_more: true }, error: null })
+      .mockResolvedValueOnce({ data: null, error: { code: 'projects/unavailable', message: 'Try later' } })
+    mocks.catalog.mockResolvedValue({ data: catalogFixture(), error: null })
+    render(await DocsHubData({ orgId: 'org_1' }))
+    expect(mocks.list).toHaveBeenLastCalledWith('org_1', {
+      limit: 25,
+      startingAfter: 'prj_1',
+    })
+    expect(screen.getByRole('alert')).toHaveTextContent('Not all projects could be loaded')
+    expect(screen.getByRole('link', { name: 'PROJ' })).toBeInTheDocument()
+    expect(screen.queryByRole('search')).toBeNull()
+  })
+
   it('shows the empty state when there are no readable Projects', async () => {
     mocks.list.mockResolvedValue({
       data: { data: [], has_more: false },
