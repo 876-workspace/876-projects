@@ -245,6 +245,9 @@ describe('offline eight76 launches', () => {
     expect(await readOfflineExecution(home, id)).toMatchObject({
       harness: 'codex',
       model: 'unknown-new-model',
+      request: {
+        target: { harness: 'codex', model: 'unknown-new-model', account: 'local' },
+      },
     })
   })
 
