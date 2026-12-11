@@ -984,7 +984,6 @@ export async function resolveHarnessModels(
 export async function recordLaunchedHarnessModel(options: {
   harness: HarnessId
   model: string
-  effort?: string
   account?: string
   host: HostEnvironment
   installEnv?: Record<string, string>
@@ -1143,6 +1142,7 @@ export interface RunPreflightOptions {
 export async function validateHarnessModel(options: {
   harness: HarnessId
   model: string
+  effort?: string
   account?: string
   host: HostEnvironment
   installEnv?: Record<string, string>
