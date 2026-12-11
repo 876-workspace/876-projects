@@ -21,7 +21,7 @@ import {
   CardTitle,
 } from '@/design-system/data/card'
 import { Skeleton } from '@/design-system/data/skeleton'
-import { Page, PageBack } from '@/design-system/layout/page'
+import { Page, PageBack, PageTitle } from '@/design-system/layout/page'
 import { Badge } from '@/design-system/primitives/badge'
 
 export const metadata: Metadata = { title: 'Catalogue harness' }
@@ -170,7 +170,7 @@ async function HarnessDetailData({
             name={harness.name}
             size={24}
           />
-          <h1 className="876-page-title text-fg">{harness.name}</h1>
+          <PageTitle>{harness.name}</PageTitle>
           {harness.status ? (
             <Badge
               variant="pill"

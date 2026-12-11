@@ -24,7 +24,7 @@ import {
   CardTitle,
 } from '@/design-system/data/card'
 import { Skeleton } from '@/design-system/data/skeleton'
-import { Page, PageBack } from '@/design-system/layout/page'
+import { Page, PageBack, PageTitle } from '@/design-system/layout/page'
 import { Badge } from '@/design-system/primitives/badge'
 
 export const metadata: Metadata = { title: 'Catalogue provider' }
@@ -80,7 +80,7 @@ async function ProviderDetailData({
             name={provider.name}
             size={24}
           />
-          <h1 className="876-page-title text-fg">{provider.name}</h1>
+          <PageTitle>{provider.name}</PageTitle>
         </div>
         <div className="text-fg-muted flex flex-wrap items-center gap-3 text-xs">
           <code className="font-mono">{provider.key}</code>
