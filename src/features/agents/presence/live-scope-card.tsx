@@ -24,6 +24,7 @@ import {
   LiveWorkers,
   WorkerTimeline,
 } from './execution-list'
+import { isIdleUnplannedCard } from './idle-card'
 import { LiveTodos } from './live-todos'
 import { StageTrack } from './stage-track'
 import { MilestoneBadges } from './milestone-badges'
@@ -112,6 +113,7 @@ export function LiveScopeCard({
   const lead =
     executions.find((execution) => execution.parentId == null) ?? executions[0]
   const children = executions.filter((execution) => execution !== lead)
+  const idleUnplanned = isIdleUnplannedCard(model, lead, children)
   const grouped = groupRows(children, now)
   const rollup = countsSummary(grouped.counts)
   const isLive = executions.some((execution) => execution.live) && !terminal
@@ -230,9 +232,11 @@ export function LiveScopeCard({
           >
             {attention && !terminal
               ? attention.label
-              : cardStatusWord(model, lead)}
+              : idleUnplanned
+                ? 'Idle'
+                : cardStatusWord(model, lead)}
           </span>
-          {stuckTool ? null : (
+          {stuckTool || idleUnplanned ? null : (
             <span
               suppressHydrationWarning
               data-testid="run-duration"
