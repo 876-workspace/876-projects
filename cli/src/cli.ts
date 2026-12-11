@@ -2207,7 +2207,7 @@ async function commandDelegateInner(
     baseSummary =
       confirmation.status === 'unconfirmed'
         ? `Worker ${created.executionId} not confirmed running after ${Math.round(confirmTimeoutMs / 1000)}s; check eight76 children. ${waitHint}`
-        : `Started ${routeName} (${route})${machineSuffix} on Brief ${briefKey} as task ${created.taskId}. Start was not checked. ${waitHint}`
+        : `Start not checked for worker ${created.executionId}. ${routeName} (${route})${machineSuffix} on Brief ${briefKey}. ${waitHint}`
   }
   const summary = suggestionText
     ? `${baseSummary}\n${suggestionText}`
@@ -2222,11 +2222,14 @@ async function commandDelegateInner(
     ...(quotaNote ? [quotaNote] : []),
   ]
   if (json) {
+    const { executionId, status: _admittedStatus, ...launchDetails } = created
     out.log(
       JSON.stringify(
         {
-          ...created,
           status,
+          executionId,
+          summary,
+          ...launchDetails,
           ...(confirmation.status === 'running'
             ? { pid: confirmation.pid, confirmedAt: confirmation.confirmedAt }
             : {}),
@@ -2245,7 +2248,6 @@ async function commandDelegateInner(
           ...(holdText ? { queuedReason: holdText } : {}),
           ...(remoteCommandId ? { commandId: remoteCommandId } : {}),
           ...(allWarnings.length ? { warnings: allWarnings } : {}),
-          summary,
           quota,
         },
         null,
