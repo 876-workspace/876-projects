@@ -14,6 +14,7 @@ import { loadWorkflowStateOptions } from '@/features/projects/workflow-state-opt
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
+import { issueNextPageHref } from './issue-page-cursor'
 import { IssuesCollectionView } from './issues-grid-controls'
 import { DataTablePagination } from '@/design-system/data/data-table-pagination'
 import type { IssueGroupBy } from '@/types/issues'
@@ -41,7 +42,8 @@ export async function IssuesData({
       projects.labels.list(orgId),
       projects.projects.list(orgId, { limit: 100 }),
     ])
-  const rows = (result.data?.data ?? []).filter(
+  const pageRows = result.data?.data ?? []
+  const rows = pageRows.filter(
     (issue) => display.showSubIssues || !issue.parentIssueId
   )
   const loadError =
@@ -112,10 +114,11 @@ export async function IssuesData({
       : display.properties
 
   const previousHref = query.startingAfter ? paginationHref : null
-  const nextHref =
-    result.data?.has_more && rows.length
-      ? `${paginationHref}${paginationHref.includes('?') ? '&' : '?'}cursor=${encodeURIComponent(rows.at(-1)!.id)}`
-      : null
+  const nextHref = issueNextPageHref(
+    paginationHref,
+    result.data?.has_more ?? false,
+    pageRows
+  )
   const countLabel =
     groupBy === 'none'
       ? `${rows.length} ${rows.length === 1 ? 'issue' : 'issues'} in this view`
