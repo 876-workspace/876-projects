@@ -1,5 +1,6 @@
 'use client'
 
+import { runsProjectLabel } from './runs-project-label'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { type AgentSession, type FleetStatus } from '@876/projects/contracts'
 
@@ -323,7 +324,7 @@ export function RunsWorkspace({
   }
   if (filters.projectId.trim()) {
     const projectLabel =
-      projectNames[filters.projectId.trim()] ?? filters.projectId.trim()
+      runsProjectLabel(projectNames[filters.projectId.trim()])
     activeChips.push({
       id: 'projectId',
       field: 'Project',

@@ -1,3 +1,4 @@
+import { runsProjectLabel } from './runs-project-label'
 import {
   agentSessionState,
   cleanWorkName,
@@ -433,7 +434,7 @@ export function buildRunsGridRows({
         ? `/issues/${encodeURIComponent(session.issueKey)}`
         : null,
       projectId: session.projectId,
-      projectLabel: projectName ?? session.projectId,
+      projectLabel: runsProjectLabel(projectName),
       harnessKey: rawHarness || 'unknown',
       harnessLabel,
       harnessIconKey,
