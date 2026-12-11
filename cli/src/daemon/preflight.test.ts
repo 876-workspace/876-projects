@@ -547,6 +547,22 @@ describe('runPreflight', () => {
     })
   })
 
+  it('recognizes an advertised effort-qualified Antigravity model', async () => {
+    const options = {
+      harness: 'agy' as const,
+      model: 'claude-sonnet-5-5',
+      host,
+      harnessVersion: '1.5.9',
+      listModels: async () => ['claude-sonnet-5-5-medium'],
+    }
+    expect(await validateHarnessModel({ ...options, effort: 'medium' })).toEqual({
+      ok: true,
+      resolvedModel: 'claude-sonnet-5-5',
+    })
+    expect(await validateHarnessModel({ ...options, effort: 'not-advertised' }))
+      .toMatchObject({ ok: true, warning: expect.stringContaining('not in the known models') })
+  })
+
   it('resolves only documented exact aliases and never substitutes a similar model', async () => {
     expect(resolveHarnessModelAlias('claude', 'sonnet')).toBe(
       'claude-sonnet-5-5'
