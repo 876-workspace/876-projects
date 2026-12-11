@@ -68,7 +68,7 @@ export function formatServerFleet(fleet: FleetStatus): string {
   return [
     machinesSummary(fleet),
     ...toolLines,
-    quotaCheckIn(fleet.accounts ?? []).text,
+    quotaCheckIn(fleet.accounts ?? [], undefined, fleet.suspendedRoutes ?? []).text,
   ].join('\n')
 }
 
@@ -290,7 +290,7 @@ export async function commandFleet(
         out.log(
           rest.includes('--json')
             ? JSON.stringify(
-                { fleet, quota: quotaCheckIn(fleet.accounts ?? []) },
+                { fleet, quota: quotaCheckIn(fleet.accounts ?? [], undefined, fleet.suspendedRoutes ?? []) },
                 null,
                 2
               )

@@ -97,6 +97,23 @@ describe('status lines', () => {
     ).toContain('next: fix environment: auth')
   })
 
+  it('shows the one-line cause instead of unknown', () => {
+    const line = (endDetail: string | null) =>
+      formatChildLines(
+        child({ status: 'startup_failed', endReason: 'crashed', endDetail }),
+        0
+      )[1]
+    expect(line('Error: payment is past due')).toContain(
+      'next: fix account: Account subscription refused (billing)'
+    )
+    expect(line('boom: disk exploded')).toContain(
+      'next: fix environment: boom: disk exploded'
+    )
+    expect(line('cannot be used with root/sudo privileges')).toContain(
+      'fix environment: Root launch refused (set rootSandbox)'
+    )
+  })
+
   it('prints the wait line and the timeout line', () => {
     expect(
       formatWaitLine({

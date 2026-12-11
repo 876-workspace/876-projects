@@ -48,7 +48,7 @@ export async function commandUsage(
             return result?.data ?? null
           })()
       if (fleet) {
-        const quota = quotaCheckIn(fleet.accounts ?? [], deps.now)
+        const quota = quotaCheckIn(fleet.accounts ?? [], deps.now, fleet.suspendedRoutes ?? [])
         out.log(json ? JSON.stringify(quota, null, 2) : quota.text)
         return 0
       }

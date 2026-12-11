@@ -604,3 +604,31 @@ describe('fleet account plan schema and CLI formatting', () => {
     )
   })
 })
+
+it('shows "refused: <cause>" instead of "needs verification" for a refused account', () => {
+  const account: FleetAccount = {
+    accountRef: 'acct', label: 'Claude Two', providerKey: 'anthropic',
+    kind: 'subscription', status: 'active', machines: [], tightestWindow: null,
+    suspendedModels: [], nextAvailableAt: null, stale: false,
+    windows: [{
+      harnessKey: 'claude', accountRef: 'acct', bucket: 'claude', windowKind: 'weekly',
+      windowMinutes: 10080, scope: 'account', rawId: null, scopeModel: null, unit: 'percent',
+      used: null, limit: null, usedPercent: null, state: 'exhausted',
+      provenance: 'reported', confidence: 'high', resetsAt: 500, resetsIn: null,
+      observedAt: 400, observedOnMachineId: null,
+    }],
+  }
+  expect(quotaCheckIn([account], 1000).text).toContain('needs verification')
+  const route = {
+    id: 'r', scopeKey: 'claude|acct|*|*', harnessKey: 'claude', accountRef: 'acct',
+    model: null, bucket: null, status: 'suspended' as const, reason: 'auth' as const,
+    resetAt: null, detail: 'Account subscription refused (billing)',
+    observedByExecutionId: null, observedAt: 900, createdAt: 900, updatedAt: 900,
+  }
+  const text = quotaCheckIn([account], 1000, [route]).text
+  expect(text).toContain('refused: Account subscription refused (billing) in claude/weekly')
+  expect(text).not.toContain('needs verification')
+  expect(quotaCheckIn([{ ...account, windows: [] }], 1000, [route]).text).toContain(
+    '· refused: Account subscription refused (billing)'
+  )
+})

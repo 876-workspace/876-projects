@@ -1,4 +1,5 @@
 import { answerAccessRequestCommand } from '../delegations.js'
+import { describeFailureCause } from './failure-cause.js'
 import type { AgentSession } from '../types/agent-sessions.js'
 
 export const formatDuration = (ms: number): string => {
@@ -30,6 +31,8 @@ export type ChildStatus = {
   summary: string | null
   report: { id: string; status: string; synthetic: boolean } | null
   endReason: string | null
+  /** The end reason's detail text; the source of the one-line cause. */
+  endDetail?: string | null
   pendingQuestion: boolean
   pendingQuestions?: PendingQuestion[]
 }
@@ -73,6 +76,7 @@ export function childStatusOf(session: AgentSession): ChildStatus {
         }
       : null,
     endReason: session.endReason?.reason ?? null,
+    endDetail: session.endReason?.detail ?? null,
     pendingQuestion: pending.length > 0,
     ...(pending.length > 0
       ? {
@@ -91,8 +95,15 @@ function nextStep(child: ChildStatus): string {
   if (child.status === 'cancelled' && !child.report) return 'none'
   if (child.pendingQuestion) return 'answer question'
   if (RUNNING.has(child.status)) return 'wait'
-  if (child.status === 'startup_failed')
-    return `fix environment: ${child.endReason ?? 'unknown'}`
+  if (child.status === 'startup_failed') {
+    const cause = child.endDetail
+      ? describeFailureCause(child.endDetail)
+      : null
+    const text = cause && cause.text !== 'unknown' ? cause.text : null
+    if (cause && (cause.kind === 'billing' || cause.kind === 'auth'))
+      return `fix account: ${cause.text}`
+    return `fix environment: ${text ?? child.endReason ?? 'unknown'}`
+  }
   if (child.report?.synthetic) return 'review recovery report and diff'
   return child.report ? 'review report' : 'wait'
 }

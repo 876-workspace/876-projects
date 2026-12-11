@@ -150,7 +150,7 @@ function machineEntries(
 }
 
 function accountEntries(fleet: FleetStatus, now: number): FleetDigestEntry[] {
-  const quota = quotaCheckIn(fleet.accounts ?? [], now)
+  const quota = quotaCheckIn(fleet.accounts ?? [], now, fleet.suspendedRoutes ?? [])
   const accounts = fleet.accounts ?? []
   return quota.accounts.map((reading) => {
     const account = accounts.find(

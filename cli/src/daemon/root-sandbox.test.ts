@@ -133,7 +133,7 @@ describe('root sandbox setting', () => {
         'token=abcdef123456 do the work',
       ],
     })
-    expect(report.title).toContain('cannot be used with root')
+    expect(report.title).toContain('Root launch refused (set rootSandbox)')
     expect(report.bodyMarkdown).toContain('cannot be used with root/sudo')
     expect(report.bodyMarkdown).toContain('## Launch command')
     expect(report.bodyMarkdown).toContain('claude --dangerously-skip-permissions')

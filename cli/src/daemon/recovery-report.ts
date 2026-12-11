@@ -1,4 +1,9 @@
-import { formatDuration } from '@876/projects/agent-daemon'
+import {
+  describeFailureCause,
+  formatDuration,
+  lastErrorLines,
+  type FailureCause,
+} from '@876/projects/agent-daemon'
 import type { CreateExecutionReportInput } from '@876/projects'
 
 import type { Changes, ScopeCheck } from './baseline.js'
@@ -56,12 +61,25 @@ const refusedAsRoot = (input: RecoveryInput) =>
 /** The most of a worker's written report a recovery report carries. */
 export const WRITTEN_REPORT_CHARS = 12_000
 
+/** The cause named by the harness's last error lines, secrets redacted. */
+export function outputCause(input: RecoveryInput): FailureCause {
+  return describeFailureCause(
+    input.outputTail ? redactSecrets(input.outputTail) : null
+  )
+}
+
+const withLastError = (base: string, cause: FailureCause) =>
+  cause.kind === 'unknown' && cause.text === 'unknown'
+    ? base
+    : `${base}: ${cause.text}`
+
 /** The `{causeText}` of the guidance, from the classified end reason. */
 export function causeText(input: RecoveryInput): string {
   const { endReason, modelError, endDetail } = input.classification
   const { exit } = input
-  if (refusedAsRoot(input))
-    return 'refused to start: --dangerously-skip-permissions cannot be used with root'
+  const fromOutput = outputCause(input)
+  if (fromOutput.kind === 'billing' || fromOutput.kind === 'root')
+    return fromOutput.text
   if (modelError) {
     return endDetail
       ? `model error (${endDetail})`
@@ -83,16 +101,19 @@ export function causeText(input: RecoveryInput): string {
     case 'crashed':
       return exit.signal
         ? `crashed (${exit.signal})`
-        : `exited with code ${exit.code}`
+        : withLastError(`exited with code ${exit.code}`, fromOutput)
     default:
       return exit.known && exit.code
-        ? `exited with code ${exit.code}`
+        ? withLastError(`exited with code ${exit.code}`, fromOutput)
         : 'exited'
   }
 }
 
 function nextAction(input: RecoveryInput, hasChanges: boolean): string {
   const { classification } = input
+  const fromOutput = outputCause(input)
+  if (fromOutput.kind === 'billing')
+    return `${fromOutput.text}. Fix the ${input.harness} account (settle billing or change plan); do not re-delegate this Brief to it until then, because it will fail the same way.`
   if (refusedAsRoot(input))
     return `Claude Code refuses --dangerously-skip-permissions as root. Set "rootSandbox": true on the ${input.harness} install in ~/.876/accounts.json (IS_SANDBOX=1 reaches the worker), then re-delegate the same Brief.`
   if (classification.modelError)
@@ -100,7 +121,7 @@ function nextAction(input: RecoveryInput, hasChanges: boolean): string {
   if (classification.endReason === 'usage-limit')
     return 'Wait until the quota resets for this route, or delegate the same Brief without a target to use the next healthy route.'
   if (classification.endReason === 'auth')
-    return `Log ${input.harness} in again for this route, then re-delegate the same Brief.`
+    return `Fix the ${input.harness} account: sign it in again for this route, and do not re-delegate until it is signed in. Then re-delegate the same Brief.`
   if (classification.endReason === 'no-work')
     return `The worker exited without reaching 876, changing files or filing a report. Read the output above to see why ${input.harness} did nothing, then re-delegate the same Brief.`
   if (classification.runtimeStatus === 'startup_failed')
@@ -177,6 +198,13 @@ export function buildRecoveryReport(
     '',
     '## Output (last lines, secrets redacted)',
     tail,
+    ...(input.outputTail
+      ? [
+          '',
+          '## Last error lines (at most 5 lines, 500 characters, secrets redacted)',
+          lastErrorLines(redactSecrets(input.outputTail)) || 'none',
+        ]
+      : []),
     ...(input.startupFailure && input.launchCommand?.length
       ? [
           '',

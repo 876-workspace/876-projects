@@ -77,6 +77,11 @@ import {
   type RunPreflightOptions,
 } from './preflight.js'
 import { headlessInstallEnv } from './root-sandbox.js'
+import {
+  accountRefusal,
+  clearAccountRefusal,
+  refusalMessage,
+} from './account-refusal.js'
 import { isRouteSuspended } from './route-suspension.js'
 import {
   LaunchTargetError,
@@ -662,7 +667,38 @@ export async function startDelegation(
       !options.freshRefusals?.length ||
       !matchesAttempt(candidate, options.freshRefusals, usage)
   )
-  let eligibleCandidates: UsageCandidate[] = candidates
+  // An account the harness refused for billing or authentication stays out of
+  // routing until a quota read or worker run clears it.
+  const knownRoutes = [
+    ...(usage.suspendedRoutes ?? []),
+    ...(await usage.ledger.routes().catch(() => [])),
+  ]
+  const refusals = candidates.flatMap((candidate) => {
+    const record = accountRefusal(
+      knownRoutes,
+      candidate.route.harness,
+      candidate.accountRef
+    )
+    return record ? [{ candidate, record }] : []
+  })
+  if (refusals.length > 0 && refusals.length === candidates.length) {
+    const first = refusals[0]!
+    return await failStartup(
+      {
+        ok: false,
+        executionId,
+        route: first.candidate.name,
+        code: 'route-suspended',
+        error: refusalMessage(first.candidate.name, first.record),
+      },
+      'crashed'
+    )
+  }
+  const refusedNames = new Set(refusals.map((entry) => entry.candidate.name))
+  const routable = candidates.filter(
+    (candidate) => !refusedNames.has(candidate.name)
+  )
+  let eligibleCandidates: UsageCandidate[] = routable
   const preflightOptions: RunPreflightOptions = {
     route,
     routeName,
@@ -676,7 +712,7 @@ export async function startDelegation(
     // The project's execution rules decide which routes may work on this Brief
     // before any quota is read or anything is sent to a worker.
     eligibility: {
-      candidates,
+      candidates: routable,
       check: async (candidates) => {
         const answer = await projects.delivery.executions.policyEligibility(
           organizationId,
@@ -703,7 +739,7 @@ export async function startDelegation(
       },
     },
     usage: {
-      candidates,
+      candidates: routable,
       deps: usage,
     },
     now,
@@ -1237,6 +1273,25 @@ export async function handleDelegationExit(
         options.observerTokens
       )
   const { endReason } = classification
+  if (
+    delegation &&
+    !options.evidenceOnly &&
+    classification.endClass === 'ok' &&
+    !classification.modelError
+  ) {
+    // A worker that ran to a normal end proves the account works again.
+    const worked = await resolveRouteAccount(
+      delegation.usage.host,
+      delegation.route,
+      { env: delegation.options.env }
+    )
+    await clearAccountRefusal(
+      delegation.usage.ledger,
+      delegation.route.harness,
+      worked.accountRef,
+      options.now?.() ?? nowSeconds()
+    ).catch(() => false)
+  }
   if (
     !delegation ||
     classification.modelError ||

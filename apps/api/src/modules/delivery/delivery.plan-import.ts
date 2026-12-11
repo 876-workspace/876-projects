@@ -583,76 +583,88 @@ export async function importPlanningFolder(
     ? await repository.findRunByPlan(tenantId, projectId, existingPlan.id)
     : null
 
-  if (
-    input.expectRunId &&
-    existingRunBySourceRef &&
-    existingRunBySourceRef.id !== input.expectRunId
-  ) {
-    return {
-      data: null,
-      error: getError('projects/plan-import-invalid', {
-        params: {
-          reason: `Plan folder ${input.folder} belongs to run ${existingRunBySourceRef.id}, not ${input.expectRunId}.`,
-        },
-      }),
+  let handedOverFrom: Awaited<ReturnType<typeof repository.retrieveRun>> = null
+  let planLocked = false
+  const lockedRun =
+    [existingRunBySourceRef, existingRunByPlan].find(
+      (run) => run?.status === 'completed'
+    ) ??
+    (existingPlan
+      ? await repository.findCompletedRunForPlan(tenantId, existingPlan.id)
+      : null)
+  if (existingPlan?.status === 'completed' || lockedRun) {
+    // A Run that only planned hands its Plan on to the next Run on the same
+    // Issue; a Run that delivered keeps its Plan locked.
+    const lockedRunRow = lockedRun
+      ? await repository.retrieveRun(tenantId, lockedRun.id)
+      : null
+    const handOver =
+      existingPlan !== null &&
+      existingPlan.status !== 'completed' &&
+      lockedRunRow !== null &&
+      lockedRunRow.id !== input.expectRunId &&
+      !(await repository.runDeliveredWork(tenantId, lockedRunRow))
+    if (handOver) handedOverFrom = lockedRunRow
+    else planLocked = true
+  }
+  const existingRun = handedOverFrom
+    ? null
+    : (existingRunBySourceRef ?? existingRunByPlan)
+  if (!handedOverFrom) {
+    if (
+      input.expectRunId &&
+      existingRunBySourceRef &&
+      existingRunBySourceRef.id !== input.expectRunId
+    ) {
+      return {
+        data: null,
+        error: getError('projects/plan-import-invalid', {
+          params: {
+            reason: `Plan folder ${input.folder} belongs to run ${existingRunBySourceRef.id}, not ${input.expectRunId}.`,
+          },
+        }),
+      }
+    }
+    if (
+      input.expectRunId &&
+      existingRunByPlan &&
+      existingRunByPlan.id !== input.expectRunId
+    ) {
+      return {
+        data: null,
+        error: getError('projects/plan-import-invalid', {
+          params: {
+            reason: `Plan folder ${input.folder} belongs to run ${existingRunByPlan.id}, not ${input.expectRunId}.`,
+          },
+        }),
+      }
+    }
+    if (
+      input.expectPlanId &&
+      existingPlan &&
+      existingPlan.id !== input.expectPlanId
+    ) {
+      return {
+        data: null,
+        error: getError('projects/plan-import-invalid', {
+          params: {
+            reason: `plan folder belongs to plan ${existingPlan.id}, not the Run's plan`,
+          },
+        }),
+      }
+    }
+    if (input.expectPlanId && !existingPlan) {
+      return {
+        data: null,
+        error: getError('projects/plan-import-invalid', {
+          params: {
+            reason: `plan folder ${input.folder} does not belong to the Run's plan ${input.expectPlanId}`,
+          },
+        }),
+      }
     }
   }
-  if (
-    input.expectRunId &&
-    existingRunByPlan &&
-    existingRunByPlan.id !== input.expectRunId
-  ) {
-    return {
-      data: null,
-      error: getError('projects/plan-import-invalid', {
-        params: {
-          reason: `Plan folder ${input.folder} belongs to run ${existingRunByPlan.id}, not ${input.expectRunId}.`,
-        },
-      }),
-    }
-  }
-  if (
-    input.expectPlanId &&
-    existingPlan &&
-    existingPlan.id !== input.expectPlanId
-  ) {
-    return {
-      data: null,
-      error: getError('projects/plan-import-invalid', {
-        params: {
-          reason: `plan folder belongs to plan ${existingPlan.id}, not the Run's plan`,
-        },
-      }),
-    }
-  }
-  if (input.expectPlanId && !existingPlan) {
-    return {
-      data: null,
-      error: getError('projects/plan-import-invalid', {
-        params: {
-          reason: `plan folder ${input.folder} does not belong to the Run's plan ${input.expectPlanId}`,
-        },
-      }),
-    }
-  }
-
-  if (
-    existingPlan?.status === 'completed' ||
-    existingRunBySourceRef?.status === 'completed' ||
-    existingRunByPlan?.status === 'completed'
-  ) {
-    return { data: null, error: getError('plan/completed') }
-  }
-  if (existingPlan) {
-    const completedRun = await repository.findCompletedRunForPlan(
-      tenantId,
-      existingPlan.id
-    )
-    if (completedRun) {
-      return { data: null, error: getError('plan/completed') }
-    }
-  }
-  const existingRun = existingRunBySourceRef ?? existingRunByPlan
+  if (planLocked) return { data: null, error: getError('plan/completed') }
 
   // Resolve links before validation so an existing Issue or Goal stays a reference.
   const goalSpec = planImportGoal(parsed, input.goal)
@@ -719,8 +731,12 @@ export async function importPlanningFolder(
     }
   }
 
-  if (!issueId && existingRun) {
-    issueId = existingRun.issueId
+  if (handedOverFrom && issueId && issueId !== handedOverFrom.issueId) {
+    // The next Run must be on the Issue the planning Run belonged to.
+    return { data: null, error: getError('plan/completed') }
+  }
+  if (!issueId && (existingRun ?? handedOverFrom)) {
+    issueId = (existingRun ?? handedOverFrom)!.issueId
     issueAction = 'unchanged'
     if (goalSpec) {
       const existingIssueRes = await issuesService.retrieve(
@@ -764,7 +780,7 @@ export async function importPlanningFolder(
   }
 
   const writingFindings = checkPlanningFolderWriting(parsed, {
-    createIssue: !issueId && !existingRun,
+    createIssue: !issueId && !existingRun && !handedOverFrom,
     newGoalName,
   })
   if (writingFindings.some((finding) => finding.severity === 'error')) {
@@ -1056,7 +1072,7 @@ export async function importPlanningFolder(
     }
   }
 
-  if (!issueId && !existingRun) {
+  if (!issueId && !existingRun && !handedOverFrom) {
     issueAction = 'created'
     if (!input.dryRun) {
       const createIssueResult = await writePlanningFile(
@@ -1109,6 +1125,10 @@ export async function importPlanningFolder(
   })
 
   let runId: string | null = null
+  if (handedOverFrom && !input.dryRun && planId) {
+    // The planning Run delivered nothing: unpin the Plan so the next Run adopts it.
+    await repository.releasePlanFromCompletedRuns(tenantId, planId)
+  }
   if (existingRun) {
     runId = existingRun.id
     // Active Runs follow the latest imported revision of their pinned Plan via
@@ -1194,7 +1214,9 @@ export async function importPlanningFolder(
         () =>
           deliveryService.createRun(organizationId, issueId, {
             title: parsed.plan.title,
-            sourceRef: runSourceRef,
+            sourceRef: handedOverFrom
+              ? `${runSourceRef}:handover:${handedOverFrom.id}`
+              : runSourceRef,
             createdByUserId: input.createdByUserId,
             ...(planId ? { planId } : {}),
             ...(planRevisionId ? { planRevisionId } : {}),

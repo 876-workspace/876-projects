@@ -229,4 +229,45 @@ describe('buildRecoveryReport', () => {
       'Report the worker wrote'
     )
   })
+
+  const failing = (outputTail: string, code = 1) => {
+    const base = input()
+    return input({
+      outputTail,
+      exit: { ...exit, code },
+      classification: {
+        ...base.classification,
+        endReason: 'crashed',
+        runtimeStatus: 'startup_failed',
+        endDetail: null,
+      },
+    })
+  }
+
+  it.each([
+    ['Error: your payment is past due', 'Account subscription refused (billing)'],
+    [
+      '--dangerously-skip-permissions cannot be used with root/sudo privileges',
+      'Root launch refused (set rootSandbox)',
+    ],
+  ])('names the cause from "%s"', (tail, cause) => {
+    const report = buildRecoveryReport(failing(`warming up\n${tail}\n`))
+    expect(report.bodyMarkdown).toContain(`- Cause: ${cause}`)
+    expect(report.title).toBe(`Recovery report (synthetic): ${cause}`)
+  })
+
+  it('tells billing refusals to fix the account, not re-delegate', () => {
+    const report = buildRecoveryReport(failing('payment is past due'))
+    expect(report.bodyMarkdown).toContain('Fix the codex account')
+    expect(report.bodyMarkdown).toContain('do not re-delegate')
+  })
+
+  it('uses the last error line for an unknown error and redacts secrets', () => {
+    const report = buildRecoveryReport(
+      failing('a\nBearer abcdefghijklmnop1234 failed\nsegfault in foo')
+    )
+    expect(report.bodyMarkdown).toContain('- Cause: exited with code 1: segfault in foo')
+    expect(report.bodyMarkdown).toContain('## Last error lines')
+    expect(report.bodyMarkdown).not.toContain('abcdefghijklmnop1234')
+  })
 })
