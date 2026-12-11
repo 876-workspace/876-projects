@@ -1,101 +1,104 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-const db = vi.hoisted(() => {
-  const tx = {
-    $queryRaw: vi.fn(),
-    issue: { findFirst: vi.fn() },
-    plan: { findMany: vi.fn() },
-    planAssociation: {
-      findFirst: vi.fn(),
-      findMany: vi.fn(),
-      deleteMany: vi.fn(),
-      createMany: vi.fn(),
-    },
-  }
-  return {
-    tx,
-    transaction: vi.fn(async (fn: (client: typeof tx) => unknown) => fn(tx)),
-  }
-})
-
-vi.mock('../../db/index.js', () => ({
-  prisma: { $transaction: db.transaction },
-}))
-vi.mock('../../db/generated/prisma/client.js', () => ({
-  Prisma: { sql: (...args: unknown[]) => args },
-}))
-vi.mock('./plans.service.js', () => ({
-  retrievePage: vi.fn(async () => ({
-    data: { id: 'plan_new', tenantId: 'ten_1', projectId: 'prj_1' },
-    error: null,
-  })),
-  planLineage: vi.fn(),
-}))
-vi.mock('../collaboration/index.js', () => ({
-  validateExecutionAuthor: vi.fn(async () => null),
-}))
-vi.mock('../delivery/index.js', () => ({
-  retrieveExecution: vi.fn(async () => ({
-    data: {
-      runId: 'imprun_2',
-      harnessKey: 'claude',
-      harnessVersion: null,
-      modelProviderKey: 'anthropic',
-      rawModelIdentifier: null,
-      modelKey: 'sonnet',
-    },
-    error: null,
-  })),
-}))
-vi.mock('../issues/index.js', () => ({
-  recordIssueActivity: vi.fn(async () => undefined),
-}))
-
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { supersede } from './lineage.service.js'
 
-describe('plan supersession', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-    db.tx.issue.findFirst.mockResolvedValue({ id: 'iss_1' })
-    db.tx.plan.findMany.mockResolvedValue([
-      { id: 'plan_new' },
-      { id: 'plan_old' },
-    ])
-    db.tx.planAssociation.findFirst.mockResolvedValue(null)
-    db.tx.planAssociation.findMany.mockResolvedValue([{ planId: 'plan_old' }])
-  })
+const fixtures = vi.hoisted(() => ({
+  retrievePage: vi.fn(),
+  retrieveExecution: vi.fn(),
+  validateExecutionAuthor: vi.fn(),
+  supersedePlan: vi.fn(),
+}))
+vi.mock('./plans.service.js', () => ({
+  retrievePage: fixtures.retrievePage,
+  planLineage: vi.fn(),
+}))
+vi.mock('./lineage.repository.js', () => ({
+  supersedePlan: fixtures.supersedePlan,
+}))
+vi.mock('../collaboration/index.js', () => ({
+  validateExecutionAuthor: fixtures.validateExecutionAuthor,
+}))
+vi.mock('../delivery/index.js', () => ({
+  retrieveExecution: fixtures.retrieveExecution,
+}))
 
-  it('links the successor to the predecessor and returns the full lineage', async () => {
-    const result = await supersede('org_1', 'CORE', 'plan_new', {
-      predecessorIds: ['plan_old'],
-      targetType: 'issue',
-      targetId: 'iss_1',
-      reason: 'Planning run completed',
-      authorUserId: 'user_1',
-      authorExecutionId: 'agex_1',
-    })
-    expect(result.error).toBeNull()
-    expect(result.data).toMatchObject({
-      object: 'projects.plan-lineage',
-      tenantId: 'ten_1',
-      projectId: 'prj_1',
-      successorId: 'plan_new',
-      predecessorIds: ['plan_old'],
-      targetType: 'issue',
-      targetId: 'iss_1',
-      reason: 'Planning run completed',
-      provenance: { executionId: 'agex_1', runId: 'imprun_2' },
-    })
-    const edges = db.tx.planAssociation.createMany.mock.calls
-      .map(([arg]) => arg.data)
-      .flat()
-      .filter((row: { relation: string }) => row.relation === 'supersedes')
-    expect(edges).toEqual([
-      expect.objectContaining({
-        planId: 'plan_new',
-        targetType: 'plan',
-        targetId: 'plan_old',
-      }),
-    ])
-  })
+afterEach(() => vi.resetAllMocks())
+const input = {
+  predecessorIds: ['plan_old'],
+  targetType: 'project',
+  targetId: 'project',
+  authorUserId: 'human',
+  authorExecutionId: 'execution',
+}
+
+describe('plan supersession response', () => {
+  it.each([undefined, '  Re-scoped launch  '])(
+    'returns the committed lineage and caller attribution (reason %s)',
+    async (reason) => {
+      fixtures.retrievePage.mockResolvedValue({
+        data: { id: 'plan_new', tenantId: 'tenant', projectId: 'project' },
+        error: null,
+      })
+      fixtures.validateExecutionAuthor.mockResolvedValue(null)
+      fixtures.retrieveExecution.mockResolvedValue({
+        data: {
+          runId: 'run',
+          harnessKey: 'codex',
+          harnessVersion: '1',
+          modelProviderKey: 'openai',
+          rawModelIdentifier: null,
+          modelKey: 'model',
+        },
+        error: null,
+      })
+      fixtures.supersedePlan.mockResolvedValue({
+        lineage: {
+          id: 'lineage',
+          successorId: 'plan_new',
+          predecessorIds: ['plan_old'],
+          createdAt: 12n,
+        },
+        error: null,
+      })
+      const result = await supersede('org', 'project', 'plan_new', {
+        ...input,
+        reason,
+      })
+      const provenance = {
+        principalUserId: 'human',
+        actorKind: 'ai',
+        executionId: 'execution',
+        runId: 'run',
+        submittedVia: {
+          harness: 'codex',
+          harnessVersion: '1',
+          provider: 'openai',
+          model: 'model',
+        },
+      }
+      expect(fixtures.supersedePlan).toHaveBeenCalledWith(
+        'tenant',
+        'project',
+        'plan_new',
+        expect.objectContaining({ targetId: 'project' }),
+        expect.objectContaining(provenance),
+        expect.any(BigInt)
+      )
+      expect(result).toEqual({
+        data: {
+          object: 'projects.plan-lineage',
+          id: 'lineage',
+          tenantId: 'tenant',
+          projectId: 'project',
+          successorId: 'plan_new',
+          predecessorIds: ['plan_old'],
+          targetType: 'project',
+          targetId: 'project',
+          reason: reason?.trim() ?? null,
+          provenance: expect.objectContaining(provenance),
+          createdAt: 12,
+        },
+        error: null,
+      })
+    }
+  )
 })

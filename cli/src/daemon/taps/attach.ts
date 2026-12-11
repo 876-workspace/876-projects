@@ -247,6 +247,8 @@ async function resolveClaudeTranscript(input: {
         if (await fileExists(direct)) {
           return { file: direct, nativeSessionId: input.nativeSessionId }
         }
+        // A known identity must not inherit another session's transcript.
+        continue
       }
       const entries = await readdir(dir, { withFileTypes: true }).catch(
         () => []
@@ -267,8 +269,7 @@ async function resolveClaudeTranscript(input: {
       if (best) {
         return {
           file: best.file,
-          nativeSessionId:
-            input.nativeSessionId ?? basename(best.file, '.jsonl'),
+          nativeSessionId: basename(best.file, '.jsonl'),
         }
       }
     }

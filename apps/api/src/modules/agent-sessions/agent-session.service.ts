@@ -761,7 +761,15 @@ async function treeWithReports(
           }) => request
         )
       session.milestones = milestones.get(session.runId) ?? []
-      session.attempts = attempts.get(session.runId) ?? []
+      const runAttempts = attempts.get(session.runId) ?? []
+      session.attempts =
+        session.parentId === null
+          ? runAttempts
+          : runAttempts.filter((attempt) =>
+              session.briefId != null
+                ? attempt.briefId === session.briefId
+                : attempt.executionId === session.id
+            )
       // Progress is only a live signal: ended sessions have outcome, and a
       // quiet execution needs fresh server activity to tell "No progress
       // reported" apart from "No recent activity".

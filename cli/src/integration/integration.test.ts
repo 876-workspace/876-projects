@@ -1064,6 +1064,30 @@ describe('credentials', () => {
 describe('setup', () => {
   const cli = ['eight76']
   const launch = mcpLaunch(null)
+  it.each([
+    { args: ['--help'], tty: true, expected: 0, prompts: 0 },
+    { args: ['-h'], tty: true, expected: 0, prompts: 0 },
+    { args: [], tty: true, expected: 0, prompts: 1 },
+    { args: [], tty: false, expected: 2, prompts: 0 },
+    { args: ['--harness', '--yes'], tty: true, expected: 2, prompts: 0 },
+  ])('leaves harness configuration untouched with $args and tty=$tty', async ({ args, tty, expected, prompts }) => {
+    const h = home()
+    mkdirSync(join(h, '.claude'))
+    const settings = join(h, '.claude', 'settings.json')
+    writeFileSync(settings, '{"theme":"dark"}')
+    const ask = vi.fn(async () => '')
+    const log = vi.fn()
+    const code = await runIntegrationCommand('setup', args, envFor(h), {
+      log, ask, readStdin: async () => '', stdinIsTTY: tty, env: {}, cwd: h,
+    })
+    expect(code).toBe(expected)
+    expect(ask).toHaveBeenCalledTimes(prompts)
+    if (args.includes('--help') || args.includes('-h'))
+      expect(log).toHaveBeenCalledWith(expect.stringContaining('Usage: eight76 setup'))
+    expect(read(settings, 'utf8')).toBe('{"theme":"dark"}')
+    expect(existsSync(join(h, '.claude.json'))).toBe(false)
+  })
+
   it('detects agy in dry-run without prompts or config writes', async () => {
     const h = home()
     const config = join(h, '.gemini', 'config', 'mcp_config.json')

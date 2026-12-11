@@ -607,6 +607,13 @@ export async function handleIssuesList(
   const result = await client.issues.list(config.organizationId, query)
   if (result.error !== null) return toolError(result.error)
 
+  // An empty filtered list looks the same for an unknown project and for a
+  // project with no matching issues. Validate only the ambiguous case.
+  if (query.project !== undefined && result.data.data.length === 0) {
+    const project = await client.projects.retrieve(config.organizationId, query.project)
+    if (project.error !== null) return toolError(project.error)
+  }
+
   if (parsed.data.startingAfter !== undefined) {
     if (
       result.data.data.some((issue) => issue.id === parsed.data.startingAfter)

@@ -124,6 +124,8 @@ export class MachineMonitor {
   private pending: Promise<void> | null = null
   private draining = false
   private lastTick = 0
+  private lastHeartbeatAcknowledgedAt: number | null = null
+  private lastHeartbeatError: string | null = null
   private lastInventoryPublished = 0
   private sentCandidates: string | null = null
   private sentCheckouts: string | null = null
@@ -354,7 +356,12 @@ export class MachineMonitor {
       ...(changedFacts ? { facts } : {}),
       ...(t3Changed ? t3Fields : {}),
       ...(inventoryChanged ? { inventories } : {}),
+    }).catch((error: unknown) => {
+      this.lastHeartbeatError = error instanceof Error ? error.message : 'Machine heartbeat failed.'
+      throw error
     })
+    this.lastHeartbeatAcknowledgedAt = Date.now()
+    this.lastHeartbeatError = null
     if (t3Changed) this.publishedT3Signature = t3Signature
     if (toolsChanged) this.publishedToolsSignature = toolsSignature
     if (scan?.changed) this.observer?.sentSet(scan.processes)
@@ -380,6 +387,10 @@ export class MachineMonitor {
     this.inventories = inventories
     if (inventoryChanged) this.lastInventoryPublished = inventories.refreshedAt
     this.lastTick = Date.now()
+  }
+
+  get heartbeatStatus() {
+    return { lastAcknowledgedAt: this.lastHeartbeatAcknowledgedAt, error: this.lastHeartbeatError }
   }
 
   /** Main checkouts of registered repositories found on this machine. */

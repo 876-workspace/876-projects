@@ -90,6 +90,26 @@ async function home() {
 }
 
 describe('machine monitor heartbeat integration', () => {
+  it('keeps heartbeat rejection visible until a later acknowledgement', async () => {
+    const dir = await home()
+    const failed = new Error('machine revoked')
+    const accepted = { draining: false, repositories: [] }
+    const machineHeartbeat = vi.fn()
+      .mockRejectedValueOnce(failed).mockResolvedValueOnce(accepted)
+      .mockRejectedValueOnce(failed).mockResolvedValueOnce(accepted)
+    const enrollMachine = vi.fn(async (_input, credential) => ({ machineId: 'machine', credential }))
+    const api = { enrollMachine, machineHeartbeat } as unknown as DaemonApi
+    const monitor = new MachineMonitor(dir, 'machine', () => api, undefined, noT3Options)
+    await expect(monitor.tick([], 0, true)).rejects.toThrow('machine revoked')
+    expect(monitor.heartbeatStatus).toEqual({ lastAcknowledgedAt: null, error: 'machine revoked' })
+    await monitor.tick([], 0, true)
+    const lastAcknowledgedAt = monitor.heartbeatStatus.lastAcknowledgedAt
+    expect(lastAcknowledgedAt).toEqual(expect.any(Number))
+    await expect(monitor.tick([], 0, true)).rejects.toThrow('machine revoked')
+    expect(monitor.heartbeatStatus).toEqual({ lastAcknowledgedAt, error: 'machine revoked' })
+    await monitor.tick([], 0, true)
+    expect(monitor.heartbeatStatus.error).toBeNull()
+  })
   it('persists a private credential before enrollment, publishes the machine, and learns drain state', async () => {
     const dir = await home()
     const enrollMachine = vi.fn(async (_input, credential) => {

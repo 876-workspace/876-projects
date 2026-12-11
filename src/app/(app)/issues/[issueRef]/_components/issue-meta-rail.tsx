@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import type { CustomField, Issue } from '@876/projects/contracts'
 import { formatDate } from '@/features/projects/format-date'
+import { personLabel } from '@/lib/people/display'
 import {
   IssueAssigneeControl,
   IssueDueDateControl,
@@ -58,6 +59,7 @@ export function IssueMetaRail({
   parentIssue = null,
   customFields = [],
   userLabels = {},
+  assigneeOptions = [],
   projectHref,
   releaseOptions = [],
   externalTracking = <span className="text-fg-muted">Not linked</span>,
@@ -67,6 +69,7 @@ export function IssueMetaRail({
   parentIssue?: Issue | null
   customFields?: readonly CustomField[]
   userLabels?: Readonly<Record<string, string>>
+  assigneeOptions?: readonly { userId: string; label: string }[]
   projectHref?: string
   releaseOptions?: readonly IntroducedInReleaseOption[]
   externalTracking?: ReactNode
@@ -153,6 +156,7 @@ export function IssueMetaRail({
           canEdit={editable.canEdit}
           assigneeUserId={issue.assigneeUserId}
           userLabels={userLabels}
+          assigneeOptions={assigneeOptions}
           currentUserId={editable.currentUserId}
         />
       ) : (
@@ -165,9 +169,7 @@ export function IssueMetaRail({
         ? `${issue.creatorActorId ?? 'Agent'} (AI)`
         : issue.creatorActorType === 'system'
           ? (issue.creatorActorId ?? 'System')
-          : issue.creatorUserId
-            ? (userLabels[issue.creatorUserId] ?? issue.creatorUserId)
-            : 'System',
+          : personLabel(userLabels, issue.creatorUserId, 'System'),
     ],
     [
       'Due date',

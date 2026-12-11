@@ -78,6 +78,7 @@ export type RunCompletionState = {
   preferences?:
     readonly { key: string; value: unknown }[] | Record<string, unknown> | null
   steps?: readonly { id: string; status: string }[]
+  briefs?: readonly { id: string; status: string }[]
   taskAttempts?: readonly {
     id: string
     status: string
@@ -258,6 +259,10 @@ export function resolveHardCompletionBlockers(
   return blockers
 }
 
+export function isOpenCompletionBriefStatus(status: string): boolean {
+  return status === 'ready' || status === 'dispatched' || status === 'running'
+}
+
 export function resolveResultCompletionBlockers(
   state: RunCompletionState,
   result: RunResult,
@@ -269,6 +274,7 @@ export function resolveResultCompletionBlockers(
   ).filter((blocker) => result === 'completed' || blocker.kind === 'executions')
   if (result !== 'completed') return blockers
   const unresolved = [
+    ['briefs', (state.briefs ?? []).filter((brief) => isOpenCompletionBriefStatus(brief.status))],
     [
       'tasks',
       (state.taskAttempts ?? []).filter(
