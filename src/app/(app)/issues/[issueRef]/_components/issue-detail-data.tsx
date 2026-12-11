@@ -497,7 +497,7 @@ export async function IssueDetailData({
           details={
             <IssueMetaRail
               {...detailProps}
-
+              assigneeOptions={membersResult.memberOptions}
               editable={{
                 canEdit,
                 issueRef: issue.identifier,

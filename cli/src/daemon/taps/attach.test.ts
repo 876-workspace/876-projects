@@ -363,6 +363,42 @@ describe('transcript attacher', () => {
     expect(revoked).toEqual(['cred_1'])
   })
 
+  it('waits for the exact Claude transcript when the native session is known', async () => {
+    const home = await mkdtemp(join(tmpdir(), 'attach-claude-known-'))
+    dirs.push(home)
+    const claudeDir = join(home, '.claude', 'projects', '-repo')
+    await mkdir(claudeDir, { recursive: true })
+    const other = join(claudeDir, 'other-session.jsonl')
+    await writeFile(other, '{"type":"user","sessionId":"other-session"}\n')
+    await utimes(other, BASE_NOW / 1000, BASE_NOW / 1000)
+
+    const { api } = makeFakeApi()
+    const attacher = createTranscriptAttacher({
+      homeDir: home,
+      outbox: () => null,
+      api: () => api,
+      handleHook: async () => {},
+      now: () => BASE_NOW,
+    })
+    activeAttachers.push(attacher)
+    const table: ProcessTable = new Map()
+    const processes: ObservedProcess[] = []
+    addProc(table, processes, {
+      pid: 101,
+      harness: 'claude',
+      args: ['claude', '--session-id', 'wanted-session'],
+      env: { HOME: home },
+    })
+    await attacher.reconcile({ table, processes })
+    expect(attacher.activeCount()).toBe(0)
+
+    const resumedDir = join(home, '.claude', 'projects', '-previous-repo')
+    await mkdir(resumedDir, { recursive: true })
+    await writeFile(join(resumedDir, 'wanted-session.jsonl'), '')
+    await attacher.reconcile({ table, processes })
+    expect(attacher.activeCount()).toBe(1)
+  })
+
   it('skips T3 server, T3 node-wrapped children, Codex app-server, daemon-managed, and stream-tapped processes, while attaching tmux/watch sessions', async () => {
     const home = await mkdtemp(join(tmpdir(), 'attach-filter-'))
     dirs.push(home)

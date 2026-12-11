@@ -224,6 +224,17 @@ async function login(args: string[], env: HostEnvironment, io: IntegrationIo) {
 }
 
 async function setup(args: string[], env: HostEnvironment, io: IntegrationIo) {
+  if (args.includes('--help') || args.includes('-h')) {
+    io.log(
+      'Usage: eight76 setup [--dry-run] [--yes|-y | --harness <id> ...] [--local [--repo <path>]]'
+    )
+    io.log('Without a selection, setup makes no changes.')
+    return 0
+  }
+  if (args.some((arg, i) => arg === '--harness' && (!args[i + 1] || args[i + 1]!.startsWith('-')))) {
+    io.log('FAIL --harness requires a harness ID')
+    return 2
+  }
   const yes = args.includes('--yes') || args.includes('-y')
   const root = args.includes('--local')
     ? findMcpRepoRoot(flag(args, '--repo') ?? io.cwd)
@@ -256,10 +267,18 @@ async function setup(args: string[], env: HostEnvironment, io: IntegrationIo) {
     ? SETUP_TARGETS.filter((t) => wanted.includes(t.id))
     : detected.map((d) => d.target)
   if (!wanted.length && !yes) {
-    const answer = await io.ask(
-      `Set up which? [all] (comma separated: ${chosen.map((t) => t.id).join(', ')}): `
-    )
-    if (answer && answer !== 'all') {
+    if (!io.stdinIsTTY) {
+      io.log('FAIL choose --yes or one or more --harness values for non-interactive setup')
+      return 2
+    }
+    const answer = (await io.ask(
+      `Set up which? (all or comma separated: ${chosen.map((t) => t.id).join(', ')}; Enter cancels): `
+    )).trim()
+    if (!answer) {
+      io.log('Setup canceled. No changes made.')
+      return 0
+    }
+    if (answer !== 'all') {
       const ids = answer.split(/[\s,]+/).filter(Boolean)
       chosen = chosen.filter((t) => ids.includes(t.id))
     }

@@ -119,6 +119,65 @@ describe('projects_workflow', () => {
     expect(body(viaWorkflow)).toBe(textOf(direct))
   })
 
+  it('dispatches plan supersession with the documented workflow input', async () => {
+    const g = await gateway()
+    const lineage = {
+      object: 'projects.plan-lineage' as const,
+      id: 'lineage',
+      successorId: 'plan_new',
+      predecessorIds: ['plan_old'],
+      tenantId: 'tenant',
+      projectId: 'project',
+      targetType: 'project' as const,
+      targetId: 'project',
+      reason: null,
+      createdAt: 12,
+      provenance: {
+        principalUserId: null,
+        actorKind: 'ai' as const,
+        executionId: 'execution',
+        runId: 'run',
+        source: 'api' as const,
+        attestation: 'declared' as const,
+        submittedVia: {
+          harness: 'codex',
+          harnessVersion: null,
+          provider: null,
+          model: null,
+        },
+        draftedBy: null,
+      },
+    }
+    const supersede = vi
+      .spyOn(g.operator.plans, 'supersede')
+      .mockResolvedValue({ data: lineage, error: null })
+    const result = await run(g, {
+      name: 'plan.supersede',
+      confirm: true,
+      input: {
+        projectId: 'project',
+        planId: 'plan_new',
+        predecessorIds: ['plan_old'],
+        targetType: 'project',
+        targetId: 'project',
+        authorExecutionId: 'execution',
+      },
+    })
+    expect(supersede).toHaveBeenCalledWith(
+      'org_test_123',
+      'project',
+      'plan_new',
+      expect.objectContaining({
+        predecessorIds: ['plan_old'],
+        targetType: 'project',
+        targetId: 'project',
+        authorExecutionId: 'execution',
+      })
+    )
+    expect(result.isError).not.toBe(true)
+    expect(result.structuredContent).toMatchObject({ lineage })
+  })
+
   it('answers an unknown workflow with the allowed names', async () => {
     const g = await gateway()
     const result = await run(g, { name: 'nothing.here' })

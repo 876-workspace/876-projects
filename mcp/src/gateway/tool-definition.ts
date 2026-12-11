@@ -86,16 +86,16 @@ export function gatewaySchema<S extends z.ZodType>(
             [relaxEnum.key]: relaxEnum.placeholder,
           }
           const checked = standard.validate(probe)
-          const restore = (out: unknown) =>
-            out && typeof out === 'object' && 'value' in out
-              ? {
-                  ...out,
-                  value: {
-                    ...(out as { value: object }).value,
-                    [relaxEnum.key]: original,
-                  },
-                }
-              : out
+          const restore = (out: unknown) => {
+            if (!out || typeof out !== 'object' || !('value' in out)) return out
+            const parsed = out.value
+            if (!parsed || typeof parsed !== 'object' || deferredInputError(parsed))
+              return out
+            // Preserve the WeakMap identity used for deferred input diagnostics.
+            const args = parsed as Record<string, unknown>
+            args[relaxEnum.key] = original
+            return out
+          }
           return checked instanceof Promise
             ? checked.then(restore)
             : restore(checked)

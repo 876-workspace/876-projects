@@ -205,7 +205,7 @@ export function withRunCompletionWrite<T>(
           )
         },
         state: async () => {
-          const [checks, criteria, executions, steps, taskAttempts, policy] =
+          const [checks, criteria, executions, steps, taskAttempts, policy, briefs] =
             await Promise.all([
               tx.verification.findMany({
                 where: {
@@ -252,6 +252,7 @@ export function withRunCompletionWrite<T>(
               tx.projectDevelopmentPolicy.findFirst({
                 where: { tenantId, projectId: run.projectId },
               }),
+              tx.brief.findMany({ where: { tenantId, runId }, select: { id: true, status: true } }),
             ])
           // Open Docs requirements for the Run's changes; feeds the Tier 1 gate.
           const docsDebt = await docsDebtForRun(tenantId, run.projectId, runId)
@@ -265,6 +266,7 @@ export function withRunCompletionWrite<T>(
             executions,
             steps,
             policy,
+            briefs,
             reports: [],
             taskAttempts: canonicalTaskAttempts(
               taskAttempts.filter((task) =>
