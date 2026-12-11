@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createDaemonNoticesCache } from './notices.js'
+import { createDaemonNoticesCache, formatEndNotice } from './notices.js'
 import type { DelegationApi } from './delegations.js'
 import { formatNoticeBlock, type ExecutionNotice } from '@876/projects/notices'
 
@@ -203,5 +203,35 @@ describe('createDaemonNoticesCache', () => {
     expect(formatNoticeBlock(notices, 100_000)).toBe(
       '876 notices:\n- 00:01 UTC claude/sonnet worker (exec_child): report ready at /work/report.md. The process has exited.'
     )
+  })
+})
+
+describe('formatEndNotice', () => {
+  const sample = {
+    classification: { endClass: 'ok' } as Parameters<typeof formatEndNotice>[0]['classification'],
+    account: 'worker',
+    bucket: 'test',
+    run: 'run_1',
+    machine: 'machine',
+    cwd: '/workspace',
+    executionId: 'exec_child',
+    changedFiles: 3,
+    sharedTree: false,
+    reportWritten: false,
+    outputTail: '',
+  }
+
+  it('identifies the execution without changing the parseable first line', () => {
+    const notice = formatEndNotice(sample)
+    expect(notice.split('\n')[0]).toBe('876-ended: ok account=worker bucket=test run=run_1 machine=machine')
+    expect(notice).toContain('execution: exec_child')
+    expect(notice).toContain('3 files changed')
+  })
+
+  it('does not attribute a shared-worktree delta or invent a missing count', () => {
+    const shared = formatEndNotice({ ...sample, sharedTree: true })
+    expect(shared).toContain('change count unavailable in shared worktree')
+    expect(shared).not.toContain('3 files changed')
+    expect(formatEndNotice({ ...sample, changedFiles: null })).not.toContain('0 files changed')
   })
 })
