@@ -26,9 +26,9 @@ export function formatEndNotice(input: {
   run: string
   machine: string
   cwd: string
-  executionId: string
+  executionId?: string
   changedFiles: number | null
-  sharedTree: boolean
+  sharedTree?: boolean
   reportWritten: boolean
   outputTail: string
   attempts?: string[]
@@ -66,7 +66,7 @@ export function formatEndNotice(input: {
     : input.changedFiles === null
       ? 'change count unavailable'
       : `${input.changedFiles} ${input.changedFiles === 1 ? 'file' : 'files'} changed`
-  return `${head}${attempts}\nexecution: ${safe(input.executionId)}\nevidence: ${evidence}\nwork: worktree ${safe(input.cwd)} (${changeCount}), report ${input.reportWritten ? 'written' : 'not written'}. ${resume}${leftovers}`.slice(0, 2000)
+  return `${head}${attempts}${input.executionId ? `\nexecution: ${safe(input.executionId)}` : ''}\nevidence: ${evidence}\nwork: worktree ${safe(input.cwd)} (${changeCount}), report ${input.reportWritten ? 'written' : 'not written'}. ${resume}${leftovers}`.slice(0, 2000)
 }
 
 export const DAEMON_NOTICES_CACHE_TTL_MS = 10_000

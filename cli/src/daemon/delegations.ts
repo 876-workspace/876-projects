@@ -533,6 +533,7 @@ export async function startDelegation(
           run: execution.runId,
           machine: (await machineConfig(options.homeDir)).label,
           cwd,
+          executionId,
           changedFiles: 0,
           reportWritten: false,
           outputTail: result.error,
