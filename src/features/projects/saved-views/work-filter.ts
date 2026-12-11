@@ -1,5 +1,4 @@
 import {
-  ISSUE_FILTER_MAX_CONDITIONS,
   createIssueFilter,
   issueFilterSchema,
   type IssueFilter,
@@ -67,7 +66,8 @@ export function buildProjectIssueViewSections(
 }
 
 /**
- * Builds the filter a Work-tab "Save view" stores. Always a valid
+ * Builds the filter a Work-tab "Save view" stores. Returns null rather than
+ * changing the requested conditions when the result is not a valid
  * `IssueFilter` (`v: 1` with `kind` nodes). Scalar page state that the list
  * query carries outside the filter (My work's `assignee`, the Team chip's
  * `team`, optional `priority`) is serialized as conditions so the saved view
@@ -78,9 +78,10 @@ export function buildSaveableIssueFilter(input: {
   assignee?: string
   team?: string
   priority?: IssuePriority
-}): IssueFilter {
+}): IssueFilter | null {
   const children: IssueFilterGroup['children'] = []
   const parsed = issueFilterSchema.safeParse(input.filter)
+  if (input.filter !== undefined && !parsed.success) return null
   if (parsed.success) {
     const { root } = parsed.data
     if (root.op === 'and') children.push(...root.children)
@@ -107,10 +108,6 @@ export function buildSaveableIssueFilter(input: {
       operator: 'is',
       value: input.priority,
     })
-  const filter = createIssueFilter(
-    children.slice(0, ISSUE_FILTER_MAX_CONDITIONS)
-  )
-  return issueFilterSchema.safeParse(filter).success
-    ? filter
-    : createIssueFilter()
+  const result = issueFilterSchema.safeParse(createIssueFilter(children))
+  return result.success ? result.data : null
 }

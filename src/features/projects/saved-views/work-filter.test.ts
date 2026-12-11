@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { issueFilterSchema, type SavedView } from '@876/projects/contracts'
+import {
+  createIssueFilter,
+  ISSUE_FILTER_MAX_CONDITIONS,
+  issueFilterSchema,
+  type SavedView,
+} from '@876/projects/contracts'
 import {
   buildProjectIssuesHref,
   buildProjectIssueViewSections,
@@ -84,13 +89,13 @@ describe('buildSaveableIssueFilter', () => {
       team: 'team_1',
     })
     expect(issueFilterSchema.safeParse(filter).success).toBe(true)
-    expect(filter.root.children).toEqual([
+    expect(filter?.root.children).toEqual([
       { kind: 'condition', field: 'assignee', operator: 'is', value: 'usr_1' },
       { kind: 'condition', field: 'team', operator: 'is', value: 'team_1' },
     ])
   })
 
-  it('keeps an existing valid filter and drops an invalid legacy one', () => {
+  it('keeps a valid filter and rejects an invalid legacy filter', () => {
     const blocked = {
       v: 1,
       root: {
@@ -103,10 +108,25 @@ describe('buildSaveableIssueFilter', () => {
     }
     const merged = buildSaveableIssueFilter({ filter: blocked, team: 't1' })
     expect(issueFilterSchema.safeParse(merged).success).toBe(true)
-    expect(merged.root.children).toHaveLength(2)
+    expect(merged?.root.children).toHaveLength(2)
     const legacy = buildSaveableIssueFilter({
       filter: { version: 1, root: { op: 'and', children: [] } },
     })
-    expect(legacy.root.children).toEqual([])
+    expect(legacy).toBeNull()
+  })
+
+  it('accepts the limit but rejects a view that would lose a condition', () => {
+    const filter = createIssueFilter(
+      Array.from({ length: ISSUE_FILTER_MAX_CONDITIONS }, (_, index) => ({
+        kind: 'condition',
+        field: 'label',
+        operator: 'isAnyOf',
+        value: ['label_' + index],
+      }))
+    )
+    expect(buildSaveableIssueFilter({ filter })?.root.children).toHaveLength(
+      ISSUE_FILTER_MAX_CONDITIONS
+    )
+    expect(buildSaveableIssueFilter({ filter, team: 'team_1' })).toBeNull()
   })
 })

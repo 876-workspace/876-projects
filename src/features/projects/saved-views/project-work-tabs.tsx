@@ -69,7 +69,7 @@ export type ProjectWorkTabsProps = {
   participatingTeams: ParticipatingTeam[]
   selectedTeamId?: string
   selectedPriority?: IssuePriority
-  currentFilters?: IssueFilter
+  currentFilters?: IssueFilter | null
   canEdit: boolean
   newIssueHref?: string
 }
@@ -130,6 +130,10 @@ export function ProjectWorkTabs({
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault()
     if (!newViewName.trim()) return
+    if (currentFilters === null) {
+      setError('Adjust the filters before saving. A condition is invalid or the filter is too large.')
+      return
+    }
     setBusy(true)
     setError(null)
     try {
@@ -707,7 +711,9 @@ export function ProjectWorkTabs({
               Cancel
             </Button>
           </div>
-          {error ? <span className="text-bad-fg text-xs">{error}</span> : null}
+          {error ? (
+            <span role="alert" className="text-bad-fg text-xs">{error}</span>
+          ) : null}
         </form>
       ) : null}
     </>
