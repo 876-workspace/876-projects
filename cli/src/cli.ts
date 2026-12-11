@@ -1327,7 +1327,7 @@ async function commandDelegateInner(
   }
   const readQuota = async () => {
     const fleet = await readFleet()
-    return quotaCheckIn(fleet?.accounts ?? [])
+    return quotaCheckIn(fleet?.accounts ?? [], undefined, fleet?.suspendedRoutes ?? [])
   }
 
   const localCwdExists = existsSync(cwd)

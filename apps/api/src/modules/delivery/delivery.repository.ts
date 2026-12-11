@@ -5367,6 +5367,56 @@ export async function findCompletedRunForPlan(
   return row
 }
 
+/**
+ * True when a Run delivered anything: a done phase Issue, a merged pull
+ * request, or a final Execution Report from a non-planning Execution. A Run
+ * that did not deliver hands its Plan on to the next Run on the same Issue.
+ */
+export async function runDeliveredWork(
+  tenantId: string,
+  run: { id: string; planId: string | null }
+): Promise<boolean> {
+  if (run.planId) {
+    const doneIssue = await prisma.planPhaseIssue.findFirst({
+      where: {
+        tenantId,
+        phase: { planId: run.planId },
+        issue: { completedAt: { not: null } },
+      },
+      select: { issueId: true },
+    })
+    if (doneIssue) return true
+  }
+  const mergedPr = await prisma.workItemDevelopmentLink.findFirst({
+    where: { tenantId, runId: run.id, state: 'merged' },
+    select: { id: true },
+  })
+  if (mergedPr) return true
+  const report = await prisma.executionReport.findFirst({
+    where: {
+      tenantId,
+      status: 'final',
+      execution: {
+        runId: run.id,
+        role: { in: ['implementer', 'reviewer', 'verifier', 'documenter'] },
+      },
+    },
+    select: { id: true },
+  })
+  return report !== null
+}
+
+/** Unpins a Plan from completed Runs so the next Run on the Issue can adopt it. */
+export async function releasePlanFromCompletedRuns(
+  tenantId: string,
+  planId: string
+): Promise<void> {
+  await prisma.run.updateMany({
+    where: { tenantId, planId, status: 'completed' },
+    data: { planId: null, planRevisionId: null },
+  })
+}
+
 /** Returns the active or completed Run in this Project that pins the given plan, or null. */
 export async function findRunByPlan(
   tenantId: string,

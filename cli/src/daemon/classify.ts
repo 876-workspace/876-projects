@@ -5,6 +5,7 @@ import type { AgentEndReason, EndClass } from '@876/projects/agent-end-reason'
 import type { AgentSessionOutcome } from '@876/projects/contracts'
 import type { RuntimeStatus } from '@876/projects'
 
+import { describeFailureCause } from '@876/projects/agent-daemon'
 import { classifyWorkerEnd } from '../end-reason.js'
 import { parseQuotaReset } from './quota.js'
 import { parseHarnessEnd, type QuotaLaunch } from './quota-parsers.js'
@@ -265,6 +266,18 @@ export function classifyExit(facts: ExitFacts): ExitClassification {
     end.outcome = 'failed'
     end.detail = parsed.evidence
   }
+  const refusal = describeFailureCause(facts.outputTail)
+  if (
+    refusal.kind === 'billing' &&
+    facts.cause === 'exit' &&
+    facts.exitCode !== 0 &&
+    facts.reportResult !== 'completed'
+  ) {
+    // A billing refusal is an account problem: no retry on it can succeed.
+    end.reason = 'auth'
+    end.outcome = 'failed'
+    end.detail = refusal.text
+  }
   const quota =
     end.reason === 'usage-limit'
       ? {
@@ -286,7 +299,7 @@ export function classifyExit(facts: ExitFacts): ExitClassification {
     endReason: end.reason,
     endDetail: end.detail,
     endClass: endClassOf(facts, end),
-    ...(modelError ? { modelError: true } : {}),
+    ...(modelError && end.reason !== 'auth' ? { modelError: true } : {}),
     quota,
   }
 }

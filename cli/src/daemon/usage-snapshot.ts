@@ -14,6 +14,7 @@ import {
 } from '@876/projects/usage-ledger'
 
 import { expandConfigLocation, missingAccountConfig, readInstallRoutes, resolveRouteAccount } from './accounts.js'
+import { accountRefusal, clearAccountRefusal } from './account-refusal.js'
 import { mergeDetectedPlans } from './account-state.js'
 import { acquireLock } from './lock.js'
 import { accountInstance } from './observer.js'
@@ -231,6 +232,7 @@ export async function collectUsageSnapshot(deps: UsageReaderDeps, options: {
   const locked = !options.signal?.aborted && await acquireLock(lock)
   try {
     const cached = await deps.ledger.cached()
+    let routeRecords = await deps.ledger.routes().catch(() => [])
     for (const entry of groups.values()) {
       const { route, resolved, env, configRequired } = entry
       const previous = cached.filter((row) => row.harnessKey === route.harness && row.accountRef === resolved.accountRef)
@@ -272,6 +274,13 @@ export async function collectUsageSnapshot(deps: UsageReaderDeps, options: {
             state.signIn = { files, stamp: await signInStamp(files) }
           }
           options.readerState?.set(key, state)
+          if (result.status === 'read' && options.record) {
+            // A readable quota proves the account works again.
+            const cleared = await clearAccountRefusal(
+              deps.ledger, route.harness, resolved.accountRef, startedAt
+            ).catch(() => false)
+            if (cleared) routeRecords = await deps.ledger.routes().catch(() => routeRecords)
+          }
           if (result.status === 'read' && result.detectedPlan) {
             detectedPlans[resolved.accountRef] = result.detectedPlan
           }
@@ -300,12 +309,14 @@ export async function collectUsageSnapshot(deps: UsageReaderDeps, options: {
       })
       const latest = rows.reduce<number | null>((time, row) =>
         time === null ? row.observedAt : Math.max(time, row.observedAt), verifiedEmptyAt)
+      const refusal = accountRefusal(routeRecords, route.harness, resolved.accountRef)
       const health: CollectorHealth = paused ? 'paused' : state?.health ?? 'paused'
       accounts.push({
         account: resolved.label, accountRef: resolved.accountRef, harness: route.harness,
         installs: entry.installs, status, configRequired, observedAt: latest,
         authentication: state?.authentication ?? 'unknown' as const,
         lastError: state?.lastError ?? null,
+        refusal: refusal ? (refusal.detail ?? 'authentication refusal') : null,
         collectorHealth: health, freshness: freshness(latest, observedAt), quota: accountQuota(rows, observedAt),
         ageSeconds: latest === null ? null : usageReadingAge(latest, observedAt).ageSeconds,
         stale: latest === null ? null : usageReadingAge(latest, observedAt).stale,
@@ -338,10 +349,10 @@ export function formatUsageSnapshot(snapshot: Awaited<ReturnType<typeof collectU
   return [
     `Quota snapshot ${snapshot.generatedAt}`,
     ...snapshot.accounts.flatMap((account) => [
-      `${account.account} (${account.harness}) [${account.installs.join(', ') || 'no install'}] · auth ${account.authentication} · quota ${account.quota} · ${account.freshness} · collector ${account.collectorHealth}${account.lastError ? ` · last error ${account.lastError.reason}` : ''}${account.configRequired ? ` · set ${account.configRequired}` : ''}`,
+      `${account.account} (${account.harness}) [${account.installs.join(', ') || 'no install'}] · auth ${account.authentication} · quota ${account.quota} · ${account.freshness} · collector ${account.collectorHealth}${account.lastError ? ` · last error ${account.lastError.reason}` : ''}${account.refusal ? ` · refused: ${account.refusal}` : ''}${account.configRequired ? ` · set ${account.configRequired}` : ''}`,
       ...account.windows.map((window) => {
         const reading = window.state === 'needs-verification'
-          ? 'needs verification'
+          ? account.refusal ? `refused: ${account.refusal}` : 'needs verification'
           : `${formatLimitQuantity(window)} · ${window.quota}`
         return `  ${window.bucket}/${window.windowKind}: ${reading} · ${new Date(window.observedAt * 1000).toISOString()} (${formatResetDuration(window.ageSeconds)} ago, ${formatUsageWindowStatus(window, window.observedAt + window.ageSeconds)})`
       }),

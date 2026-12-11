@@ -8,7 +8,7 @@ import {
   accountPlanSummarySchema,
   accountStatusSchema,
 } from './accounts.js'
-import { agentRouteHealthSchema } from './route-health.js'
+import { agentRouteHealthSchema, type AgentRouteHealth } from './route-health.js'
 import {
   formatResetDuration,
   formatUsageReadingAge,
@@ -674,7 +674,8 @@ export function unlinkedInstallsNote(count: number | null): string {
 
 export function quotaCheckIn(
   accounts: readonly FleetAccount[],
-  now = Math.floor(Date.now() / 1000)
+  now = Math.floor(Date.now() / 1000),
+  suspendedRoutes: readonly AgentRouteHealth[] = []
 ) {
   const nameOf = (account: FleetAccount) =>
     `${account.providerKey}\0${account.label}`
@@ -685,6 +686,13 @@ export function quotaCheckIn(
       (entriesByName.get(nameOf(account)) ?? 0) + 1
     )
   const readings = accounts.map((account) => {
+    // A billing or authentication refusal shows its cause instead of a stale reading.
+    const refusal = suspendedRoutes.find(
+      (route) =>
+        route.status === 'suspended' &&
+        route.reason === 'auth' &&
+        route.accountRef === account.accountRef
+    )
     const observedAt = account.windows.reduce<number | null>(
       (latest, row) => Math.max(latest ?? row.observedAt, row.observedAt),
       null
@@ -737,6 +745,7 @@ export function quotaCheckIn(
       observedAt,
       windows,
       /** Every window with its status, including those with nothing left to quote. */
+      refusal: refusal ? (refusal.detail ?? 'authentication refusal') : null,
       windowLines: account.windows
         .filter((row) => !row.cleared)
         .map((row) => {
@@ -748,7 +757,9 @@ export function quotaCheckIn(
           )
           const value = quoted
             ? `${Number(quoted.remainingPercent.toFixed(1))}% left`
-            : row.resetsAt !== null && row.resetsAt <= now
+            : refusal
+              ? `refused: ${refusal.detail ?? 'authentication refusal'}`
+              : row.resetsAt !== null && row.resetsAt <= now
               ? 'needs verification'
               : 'remaining unknown'
           const scope = row.scopeModel ? ` (${row.scopeModel})` : ''
@@ -795,7 +806,9 @@ export function quotaCheckIn(
       ...readings.map((account) => {
         const detail = account.windowLines.length
           ? account.windowLines.join('; ')
-          : 'no reading'
+          : account.refusal
+            ? `refused: ${account.refusal}`
+            : 'no reading'
         return `${account.label}${underTenPercent.includes(account.accountRef) ? ' (under 10%)' : ''}${unlinkedInstallsNote(account.unlinkedInstalls)}${account.paused ? ' (paused)' : ''} · ${detail}`
       }),
     ].join('\n'),

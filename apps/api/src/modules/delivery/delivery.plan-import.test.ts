@@ -46,6 +46,9 @@ const mocks = vi.hoisted(() => ({
   repositoryFindRunByPlan: vi.fn(),
   repositoryListRunsByIssue: vi.fn(),
   repositoryFindCompletedRunForPlan: vi.fn(),
+  repositoryRetrieveRun: vi.fn(),
+  repositoryRunDeliveredWork: vi.fn(),
+  repositoryReleasePlan: vi.fn(),
   repositoryCountBriefExecutions: vi.fn(),
   repositoryListDependenciesByRun: vi.fn(),
   repositoryFindPlanDecisionBySourceRef: vi.fn(),
@@ -173,6 +176,9 @@ vi.mock('./delivery.repository.js', () => ({
   findRunByPlan: mocks.repositoryFindRunByPlan,
   listRunsByIssue: mocks.repositoryListRunsByIssue,
   findCompletedRunForPlan: mocks.repositoryFindCompletedRunForPlan,
+  retrieveRun: mocks.repositoryRetrieveRun,
+  runDeliveredWork: mocks.repositoryRunDeliveredWork,
+  releasePlanFromCompletedRuns: mocks.repositoryReleasePlan,
   countBriefExecutions: mocks.repositoryCountBriefExecutions,
   listDependenciesByRun: mocks.repositoryListDependenciesByRun,
   findBriefNoteBySourceRef: mocks.repositoryFindBriefNoteBySourceRef,
@@ -257,6 +263,9 @@ describe('delivery.plan-import', () => {
     mocks.repositoryFindRunByPlan.mockResolvedValue(null)
     mocks.repositoryListRunsByIssue.mockResolvedValue([])
     mocks.repositoryFindCompletedRunForPlan.mockResolvedValue(null)
+    mocks.repositoryRetrieveRun.mockResolvedValue(null)
+    mocks.repositoryRunDeliveredWork.mockResolvedValue(true)
+    mocks.repositoryReleasePlan.mockResolvedValue(undefined)
     mocks.repositoryFindPlanDecisionBySourceRef.mockResolvedValue(null)
     mocks.repositoryRetrieveRunExecutionBySourceRef.mockResolvedValue(null)
     mocks.repositoryListImportedReports.mockResolvedValue([])
@@ -2302,6 +2311,64 @@ describe('delivery.plan-import', () => {
     )
     expect(mocks.plansUpdate).not.toHaveBeenCalled()
     expect(mocks.deliveryCreateRun).not.toHaveBeenCalled()
+  })
+
+  it('17b. hands a Plan to a new Run when the completed Run only planned', async () => {
+    mocks.repositoryFindPlanBySourceRef.mockResolvedValue({
+      id: 'plan_done',
+      status: 'draft',
+      updatedAt: 1000n,
+    })
+    mocks.repositoryFindCompletedRunForPlan.mockResolvedValue({
+      id: 'imprun_done',
+      status: 'completed',
+    })
+    mocks.repositoryRetrieveRun.mockResolvedValue({
+      id: 'imprun_done',
+      status: 'completed',
+      issueId: 'iss_1',
+      planId: 'plan_done',
+    })
+    mocks.repositoryRunDeliveredWork.mockResolvedValue(false)
+    mocks.planPhasesListPhases.mockResolvedValue(ok([]))
+    mocks.plansRetrieve.mockResolvedValue(
+      ok({ page: { body: '# Plan\n\nBody', currentRevisionId: 'rev_1' } })
+    )
+
+    const result = await importPlanningFolder(orgId, projectId, {
+      folder: 'planned-only',
+      files: [{ path: 'plan.md', content: '# Planned Only\n\nBody.' }],
+      dryRun: true,
+    })
+
+    expect(result.error).toBeNull()
+  })
+
+  it('17c. keeps the Plan locked when the completed Run delivered work', async () => {
+    mocks.repositoryFindPlanBySourceRef.mockResolvedValue({
+      id: 'plan_done',
+      status: 'draft',
+      updatedAt: 1000n,
+    })
+    mocks.repositoryFindCompletedRunForPlan.mockResolvedValue({
+      id: 'imprun_done',
+      status: 'completed',
+    })
+    mocks.repositoryRetrieveRun.mockResolvedValue({
+      id: 'imprun_done',
+      status: 'completed',
+      issueId: 'iss_1',
+      planId: 'plan_done',
+    })
+    mocks.repositoryRunDeliveredWork.mockResolvedValue(true)
+
+    const result = await importPlanningFolder(orgId, projectId, {
+      folder: 'delivered',
+      files: [{ path: 'plan.md', content: '# Delivered\n\nBody.' }],
+    })
+
+    expect(result.error?.code).toBe('plan/completed')
+    expect(mocks.repositoryReleasePlan).not.toHaveBeenCalled()
   })
 
   it('18. returns plan/completed BEFORE plan or document writes when only the runSourceRef match is completed', async () => {

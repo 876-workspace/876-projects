@@ -225,7 +225,7 @@ export type Availability =
   | { kind: 'now' }
   | { kind: 'at'; at: number }
   | { kind: 'unknown' }
-  | { kind: 'signed-out' }
+  | { kind: 'signed-out'; cause?: string }
 
 /** When the given windows of one account let work run again. */
 export function availabilityOf(
@@ -286,12 +286,13 @@ export function nextAvailableByFamily(
     families.set(family, list)
   }
   for (const account of fleet.accounts) {
-    const signedOut = fleet.suspendedRoutes.some(
+    const refusal = fleet.suspendedRoutes.find(
       (route) =>
         route.status === 'suspended' &&
         route.reason === 'auth' &&
         route.accountRef === account.accountRef
     )
+    const signedOut = refusal !== undefined
     const modelNames = new Set(
       account.windows
         .map((row) => row.scopeModel)
@@ -308,7 +309,9 @@ export function nextAvailableByFamily(
     for (const name of names) {
       const scoped = account.windows.filter((row) => row.scopeModel === name)
       const availability: Availability = signedOut
-        ? { kind: 'signed-out' }
+        ? refusal.detail
+          ? { kind: 'signed-out', cause: refusal.detail }
+          : { kind: 'signed-out' }
         : account.status === 'exhausted' && account.windows.length === 0
           ? { kind: 'unknown' }
           : availabilityOf(
@@ -342,7 +345,9 @@ export function nextAvailableByFamily(
           entry.availability.kind === 'at'
             ? `${entry.account} at ${formatUtcClock(entry.availability.at)}`
             : entry.availability.kind === 'signed-out'
-              ? `${entry.account} signed out`
+              ? entry.availability.cause
+                ? `${entry.account} refused: ${entry.availability.cause}`
+                : `${entry.account} signed out`
               : `${entry.account} reset unknown`
         ),
       ].filter((part): part is string => part !== null)
