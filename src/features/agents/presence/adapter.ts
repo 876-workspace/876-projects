@@ -43,6 +43,16 @@ const seconds = (iso: string | null | undefined) =>
 const isUntitled = (title: string | null | undefined) =>
   /^(untitled work|untitled)$/i.test((title ?? '').trim())
 
+/**
+ * Sessions with no Issue share the project's standing placeholder Issue. Its
+ * title names the bucket, not the work, so it never titles a session.
+ */
+const UNPLANNED_PLACEHOLDER = /^agent sessions without an issue$/i
+const ownSessionTitle = (session: AgentSession) =>
+  session.title && UNPLANNED_PLACEHOLDER.test(session.title.trim())
+    ? null
+    : session.title
+
 function flatten(session: AgentSession): AgentSession[] {
   return [
     session,
@@ -127,7 +137,7 @@ function stableTitle(session: AgentSession): string {
   return resolveWorkName({
     isRoot:
       session.parentId === null || session.identity.role === 'orchestrator',
-    sessionTitle: session.title,
+    sessionTitle: ownSessionTitle(session),
     briefTitle: session.assignment?.brief?.title,
     taskTitle: session.assignment?.task?.title,
     currentTask: session.currentTask,
