@@ -556,9 +556,9 @@ describe('launch failure from the daemon face', () => {
     })
     expect(launchFailureCause(execution, 'crashed')).toBe('model not available')
     // Real work still wins over the face.
-    expect(rowStatus({ ...execution, changedPathCount: 3 }, 700).launchFailed).toBe(
-      false
-    )
+    expect(
+      rowStatus({ ...execution, changedPathCount: 3 }, 700).launchFailed
+    ).toBe(false)
     // A worker that moved a todo on before the model error stopped partway.
     const partway = {
       ...execution,
