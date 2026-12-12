@@ -16,11 +16,26 @@ export const END_FACE_REASONS = [
 ] as const
 export type EndFaceReason = (typeof END_FACE_REASONS)[number]
 
+/**
+ * Why a worker never started, for the live view's launch failure row
+ * ("4 launches failed: model not available"). A fixed word, never raw text.
+ */
+export const LAUNCH_CAUSES = [
+  'model',
+  'auth',
+  'startup-timeout',
+  'no-work',
+  'startup-failed',
+] as const
+export type LaunchCause = (typeof LAUNCH_CAUSES)[number]
+
 /** Stored in the final runtime update's metadata as `endFace`. */
 export type EndFace = {
   reason: EndFaceReason
   /** Unix seconds when an out-of-quota limit resets, when known. */
   resetsAt: number | null
+  /** Only on "never started": what kept the worker from starting. */
+  cause?: LaunchCause
 }
 
 /**
@@ -35,21 +50,22 @@ export function classifyEndFace(
     'outcome' | 'runtimeStatus' | 'endReason' | 'modelError' | 'quota'
   >
 ): EndFace | null {
-  const face = (reason: EndFaceReason, resetsAt: number | null = null) => ({
-    reason,
-    resetsAt,
+  const face = (
+    reason: EndFaceReason,
+    resetsAt: number | null = null
+  ): EndFace => ({ reason, resetsAt })
+  const neverStarted = (cause: LaunchCause): EndFace => ({
+    ...face('never started'),
+    cause,
   })
   const { endReason, outcome, runtimeStatus } = classification
   if (endReason === 'usage-limit')
     return face('out of quota', classification.quota?.resetAt ?? null)
-  if (classification.modelError) return face('never started')
-  if (
-    endReason === 'auth' ||
-    endReason === 'startup-timeout' ||
-    endReason === 'no-work' ||
-    runtimeStatus === 'startup_failed'
-  )
-    return face('never started')
+  if (classification.modelError) return neverStarted('model')
+  if (endReason === 'auth') return neverStarted('auth')
+  if (endReason === 'startup-timeout') return neverStarted('startup-timeout')
+  if (endReason === 'no-work') return neverStarted('no-work')
+  if (runtimeStatus === 'startup_failed') return neverStarted('startup-failed')
   if (endReason === 'lost' || runtimeStatus === 'lost') return face('lost')
   if (
     endReason === 'canceled' ||
