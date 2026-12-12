@@ -114,7 +114,7 @@ export const Eight76 = async () => ({
           filePath: a.filePath ?? a.path,
           command:
             typeof a.command === 'string'
-              ? a.command.trim().split(/s+/)[0]
+              ? a.command.trim().split(/\s+/)[0]
               : undefined,
         },
       })
