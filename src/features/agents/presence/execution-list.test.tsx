@@ -652,3 +652,24 @@ describe('launch failure row', () => {
     expect(screen.queryByTestId('agent-workers')).toBeNull()
   })
 })
+
+describe('launch failure line for quota', () => {
+  it('keeps the out of quota status and its reset time', () => {
+    const quota: PresenceExecution = {
+      ...worker(1),
+      id: 'q1',
+      title: 'Quota launch',
+      state: 'ended',
+      live: false,
+      outcome: 'failed',
+      endReason: { reason: 'usage-limit', detail: 'Quota hit' },
+      startedAt: 10,
+      finishedAt: 20,
+    }
+    render(<EarlierAgents executions={[quota]} now={100} />)
+    fireEvent.click(screen.getByRole('button', { name: /1 launch failed/ }))
+    expect(screen.getByTestId('launch-failure')).toHaveTextContent(
+      'Stopped: out of quota'
+    )
+  })
+})

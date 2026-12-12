@@ -523,7 +523,12 @@ function LaunchFailureLine({
       .filter(Boolean)
       .join(' · ') || 'Worker'
   const attempts = (execution.earlierAttempts?.length ?? 0) + 1
-  const why = status.launchCause ?? face.status
+  // "Stopped: out of quota" carries the reset time; the other causes read
+  // better as the plain cause.
+  const why =
+    status.face === 'out of quota'
+      ? face.status
+      : (status.launchCause ?? face.status)
   return (
     <li
       data-testid="launch-failure"
