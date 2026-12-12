@@ -113,8 +113,13 @@ export function LiveScopeCard({
   const lead =
     executions.find((execution) => execution.parentId == null) ?? executions[0]
   const children = executions.filter((execution) => execution !== lead)
-  // A replaced attempt is part of its task's row, not an agent of its own.
-  const current = children.filter((execution) => !execution.supersededBy)
+  // A replaced attempt is part of its task's row, not an agent of its own,
+  // when that row is on this card.
+  const childIds = new Set(children.map((execution) => execution.id))
+  const current = children.filter(
+    (execution) =>
+      !execution.supersededBy || !childIds.has(execution.supersededBy)
+  )
   const idleUnplanned = isIdleUnplannedCard(model, lead, children)
   const grouped = groupRows(children, now)
   const rollup = countsSummary(grouped.counts)
