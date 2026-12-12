@@ -31,37 +31,16 @@ export type HomeDashboardProjectSummary = z.infer<
   typeof homeDashboardProjectSummarySchema
 >
 
-export const homeRecentWorkCatalogEntitySchema = z.object({
+export const homeCloserCatalogEntitySchema = z.object({
   key: z.string(),
   name: z.string(),
 })
 
-export const homeRecentWorkPersonSchema = z.object({
+export const homeCloserPersonSchema = z.object({
   userId: z.string(),
   name: z.string(),
   avatar: z.string().nullable(),
 })
-
-export const homeRecentWorkSchema = z.object({
-  executionId: z.string(),
-  /** The report shown for this work: the worker's own when it filed one. */
-  reportId: z.string().nullable(),
-  /** Null when the session ran without a real Issue. */
-  issueIdentifier: z.string().nullable(),
-  issueSummary: z.string().nullable(),
-  projectKey: z.string(),
-  title: z.string(),
-  harness: homeRecentWorkCatalogEntitySchema.nullable(),
-  model: homeRecentWorkCatalogEntitySchema.nullable(),
-  person: homeRecentWorkPersonSchema.nullable(),
-  /** False when 876 wrote the only report because the worker filed none. */
-  ownReport: z.boolean(),
-  changedPaths: z.array(z.string()),
-  changedPathCount: count,
-  finishedAt: z.number().int().nonnegative(),
-})
-export type HomeRecentWork = z.infer<typeof homeRecentWorkSchema>
-
 
 export const completedScopeSchema = z.enum(['everyone', 'projects', 'mine'])
 export type CompletedScope = z.infer<typeof completedScopeSchema>
@@ -74,11 +53,11 @@ const closedIssueSchema = z.object({
 })
 
 const closerSchema = z.discriminatedUnion('kind', [
-  homeRecentWorkPersonSchema.extend({ kind: z.literal('person') }),
+  homeCloserPersonSchema.extend({ kind: z.literal('person') }),
   z.object({
     kind: z.literal('agent'),
-    model: homeRecentWorkCatalogEntitySchema,
-    harness: homeRecentWorkCatalogEntitySchema.nullable(),
+    model: homeCloserCatalogEntitySchema,
+    harness: homeCloserCatalogEntitySchema.nullable(),
   }),
 ])
 
@@ -114,19 +93,12 @@ export const homeDashboardSchema = z.object({
   recentlyCompleted: recentlyCompletedSchema,
   myIssues: z.array(homeDashboardIssueSummarySchema),
   projects: z.array(homeDashboardProjectSummarySchema),
-  recentWork: z.object({
-    items: z.array(homeRecentWorkSchema),
-  }),
 })
 export type HomeDashboard = z.infer<typeof homeDashboardSchema>
 
 export const homeDashboardQuerySchema = z.object({
   assigneeUserId: z.string().trim().min(1),
   completedScope: completedScopeSchema.default('everyone'),
-  includeDelivery: z
-    .enum(['true', 'false'])
-    .default('false')
-    .transform((value) => value === 'true'),
 })
 export type HomeDashboardQuery = Omit<
   z.output<typeof homeDashboardQuerySchema>,

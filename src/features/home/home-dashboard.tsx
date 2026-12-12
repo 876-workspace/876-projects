@@ -1,6 +1,6 @@
 'use client'
 
-import { recentWorkDescription } from './recent-work-description.js'
+import { RecentlyCompletedCard } from './recently-completed-card.js'
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -11,28 +11,14 @@ import type {
   MyWork,
   MyWorkAgentIssue,
   MyWorkIssue,
-  HomeDashboard as HomeDashboardData,
-  HomeRecentWork,
+  RecentlyCompleted,
   HomeDashboardProjectSummary,
 } from '@876/projects/contracts'
 import {
   ChartBarIcon,
-  CheckCircle2,
-  ChevronRight,
   FolderIcon,
   SignalIcon,
 } from '@/components/ui/icons'
-import {
-  resolveAiIdentity,
-  resolveModelLogoKey,
-} from '@876/projects/shared/ai-branding/identity'
-import { ModelName } from '@/ai/catalog/model-name'
-import { HarnessMark } from '@/features/agents/presence/harness-mark'
-import {
-  Avatar,
-  AvatarFallback,
-  AvatarImage,
-} from '@/design-system/primitives/avatar'
 import { Badge } from '@/design-system/primitives/badge'
 import { formatDate } from '@876/projects/shared/core/lib/timestamps'
 import { InsightGrid } from '@/design-system/insights'
@@ -49,10 +35,8 @@ import {
 import type { MyWorkResult } from '@/types/issues'
 
 import { useLiveSnapshot } from '@/features/agents/polling/use-live-snapshot'
-import { formatCompactRelativeTime as relativeActivity } from '@/features/agents/polling/relative-time'
 import { AgentSessionRow } from '@/features/agents/agents-page'
 import { isLiveSession } from '@/features/agents/presence/adapter'
-import { stripReasoningEffortSuffix } from '@/features/agents/presence/identity'
 import type {
   LiveSnapshotRequest,
   LiveSnapshotResult,
@@ -72,7 +56,6 @@ import { Callout } from '@/design-system/data/callout'
 
 const ISSUE_LIMIT = 5
 const PROJECT_LIMIT = 5
-const RECENT_WORK_LIMIT = 5
 const pollInterval = () => 60_000
 
 export type HomeDashboardProps = {
@@ -83,9 +66,8 @@ export type HomeDashboardProps = {
   metrics: HomeHeadlineMetrics
   myWork: MyWorkResult
   projects: HomeDashboardProjectSummary[]
-  recentWork: HomeDashboardRecentWork
+  recentlyCompleted: RecentlyCompleted | null
 }
-type HomeDashboardRecentWork = HomeDashboardData['recentWork']
 
 export type HomeHeadlineMetrics = {
   user: HeadlineMetrics
@@ -360,180 +342,6 @@ function ActiveProjects({
   )
 }
 
-function personInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean)
-  if (parts.length === 0) return '?'
-  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase()
-  return `${parts[0]![0] ?? ''}${parts[parts.length - 1]![0] ?? ''}`.toUpperCase()
-}
-
-function RecentWorkFooter({ work }: { work: HomeRecentWork }) {
-  const eyebrow = work.issueIdentifier ?? work.projectKey
-  const modelLabel = work.model
-    ? stripReasoningEffortSuffix(work.model.name).model || work.model.name
-    : null
-  const modelKey = work.model
-    ? stripReasoningEffortSuffix(work.model.key).model || work.model.key
-    : null
-  const modelIconKey = work.model
-    ? (resolveModelLogoKey({ model: modelKey ?? work.model.key }) ??
-      resolveModelLogoKey({ model: modelLabel ?? work.model.name }))
-    : null
-  const harnessIconKey = work.harness
-    ? resolveAiIdentity({ harness: work.harness.key }).harness.iconKey
-    : null
-
-  const hasAttribution = Boolean(modelLabel)
-  const hasAfterIssue = Boolean(work.person || hasAttribution)
-  const hasLeading = Boolean(eyebrow || hasAfterIssue)
-  const hasTrailing = work.changedPathCount > 0
-  if (!hasLeading && !hasTrailing) return null
-
-  return (
-    <div className="text-fg-muted mt-2 flex min-w-0 items-center justify-between gap-2 text-xs">
-      <div className="flex min-w-0 items-center gap-1.5">
-        {eyebrow ? (
-          <span className="shrink-0 font-mono font-medium">{eyebrow}</span>
-        ) : null}
-        {eyebrow && hasAfterIssue ? <span aria-hidden="true">·</span> : null}
-        {work.person ? (
-          <span
-            role="img"
-            aria-label={work.person.name}
-            title={work.person.name}
-            className="relative z-10 inline-flex shrink-0 items-center"
-          >
-            <Avatar className="ring-card size-[18px] ring-1">
-              {work.person.avatar ? (
-                <AvatarImage src={work.person.avatar} alt="" />
-              ) : null}
-              <AvatarFallback aria-hidden="true" className="text-[0.5rem]">
-                {personInitials(work.person.name)}
-              </AvatarFallback>
-            </Avatar>
-          </span>
-        ) : null}
-        {modelLabel ? (
-          <span className="relative z-10 min-w-0 font-medium">
-            <ModelName
-              modelKey={modelKey}
-              rawModelIdentifier={work.model?.key ?? modelLabel}
-              name={modelLabel}
-              iconKey={modelIconKey}
-              showEffort={false}
-              size={14}
-              afterIcon={
-                work.harness ? (
-                  <HarnessMark
-                    iconKey={harnessIconKey}
-                    name={work.harness.name}
-                  />
-                ) : null
-              }
-            />
-          </span>
-        ) : null}
-      </div>
-      {hasTrailing ? (
-        <span className="bg-filled text-fg-muted inline-flex h-5 shrink-0 items-center rounded-full px-2 text-[11px] font-medium tabular-nums">
-          {work.changedPathCount}{' '}
-          {work.changedPathCount === 1 ? 'file' : 'files'}
-        </span>
-      ) : null}
-    </div>
-  )
-}
-
-export function RecentWork({
-  recentWork,
-  now,
-}: {
-  recentWork: HomeDashboardRecentWork
-  now: number
-}) {
-  const { items } = recentWork
-  return (
-    <Section className="lg:col-span-5">
-      <SectionHeader title="Recently completed" href="/reports/runs" />
-      <Card>
-        <CardContent className={items.length ? 'p-2 sm:p-2.5' : undefined}>
-          {items.length ? (
-            <ul className="divide-line/60 min-w-0 divide-y">
-              {items.slice(0, RECENT_WORK_LIMIT).map((work) => {
-                const description = recentWorkDescription(work)
-                return (
-                  <li
-                    key={work.executionId}
-                    className="min-w-0 py-1 first:pt-0 last:pb-0"
-                  >
-                    <div className="group hover:bg-filled/60 relative min-h-11 min-w-0 rounded-xl px-3 py-2.5 transition-colors">
-                      <div className="flex min-w-0 items-start gap-2">
-                        <CheckCircle2
-                          aria-hidden
-                          className="text-good mt-0.5 size-4 shrink-0"
-                        />
-                        <Link
-                          href={
-                            work.reportId
-                              ? `/reports/runs/${work.reportId}`
-                              : `/agents?session=${encodeURIComponent(work.executionId)}`
-                          }
-                          className="text-fg focus-visible:outline-info line-clamp-2 min-w-0 flex-1 rounded-sm text-sm leading-snug font-semibold break-words group-hover:underline after:absolute after:inset-0 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2"
-                        >
-                          {work.title}
-                        </Link>
-                        <span className="flex shrink-0 items-center gap-1 pt-0.5 text-xs">
-                          <time
-                            suppressHydrationWarning
-                            dateTime={new Date(
-                              work.finishedAt * 1000
-                            ).toISOString()}
-                            title={new Date(
-                              work.finishedAt * 1000
-                            ).toISOString()}
-                            className="text-fg-muted tabular-nums"
-                          >
-                            {relativeActivity(work.finishedAt, now)}
-                          </time>
-                          <ChevronRight
-                            aria-hidden
-                            className="text-fg-muted/50 group-hover:text-fg-muted size-3.5 shrink-0 transition-transform group-hover:translate-x-0.5"
-                          />
-                        </span>
-                      </div>
-                      {description ? (
-                        <p className="text-fg-muted mt-1 line-clamp-1 text-xs leading-relaxed break-words">
-                          {description}
-                        </p>
-                      ) : null}
-                      <RecentWorkFooter work={work} />
-                    </div>
-                  </li>
-                )
-              })}
-            </ul>
-          ) : (
-            <Empty>
-              <EmptyHeader>
-                <EmptyMedia variant="icon">{<ChartBarIcon />}</EmptyMedia>
-                <EmptyTitle>No completed runs yet</EmptyTitle>
-              </EmptyHeader>
-              <EmptyContent>
-                <Link
-                  href="/reports/runs"
-                  className={buttonVariants({ variant: 'ghost', size: 'sm' })}
-                >
-                  Browse execution reports
-                </Link>
-              </EmptyContent>
-            </Empty>
-          )}
-        </CardContent>
-      </Card>
-    </Section>
-  )
-}
-
 export function HomeDashboard({
   canViewDelivery,
   initialSessions,
@@ -542,7 +350,7 @@ export function HomeDashboard({
   metrics,
   myWork,
   projects,
-  recentWork,
+  recentlyCompleted,
 }: HomeDashboardProps) {
   const router = useRouter()
   const fetchSnapshot = useCallback(
@@ -645,7 +453,7 @@ export function HomeDashboard({
       </Section>
       <MyWorkSection myWork={myWork} />
       <ActiveProjects projects={projects} active={agents.data} />
-      <RecentWork recentWork={recentWork} now={agents.now} />
+      {recentlyCompleted ? <RecentlyCompletedCard key={recentlyCompleted.scope} initial={recentlyCompleted} now={agents.now} /> : null}
     </div>
   )
 }

@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { completedScopeSchema } from '@876/projects/contracts'
 
 import { DashboardData } from '@/features/insights/dashboard-data'
 import { loadHomeDashboard } from '@/features/insights/load'
@@ -12,9 +13,13 @@ import { Card, CardContent } from '@/design-system/data/card'
 export async function HomeData({
   canViewDelivery,
   agentsEnabled,
+  canViewCompleted,
+  searchParams,
 }: {
   canViewDelivery: boolean
   agentsEnabled: boolean
+  canViewCompleted: boolean
+  searchParams: Promise<{ completed?: string | string[] }>
 }) {
   const { orgId, userId } = await requireProjectsContext()
   // A chosen dashboard replaces the default Home; none, or a failed read, keeps it.
@@ -34,13 +39,16 @@ export async function HomeData({
         <DashboardData orgId={orgId} userId={userId} dashboard={chosen} />
       </div>
     )
+  const { completed } = await searchParams
+  const selected = completedScopeSchema.safeParse(completed)
+  const completedScope = selected.success ? selected.data : 'everyone'
   const user = { type: 'user' as const, id: userId }
   const organization = { type: 'organization' as const }
   const [result, myWork, userMetrics, organizationMetrics, todayMetrics] =
     await Promise.all([
       projects.homeDashboard.retrieve(orgId, {
         assigneeUserId: userId,
-        includeDelivery: canViewDelivery,
+        completedScope,
       }),
       projects.myWork.retrieve(orgId, userId),
       loadHeadlineMetrics(orgId, {
@@ -96,7 +104,12 @@ export async function HomeData({
         }}
         myWork={myWork}
         projects={snapshot?.projects ?? []}
-        recentWork={snapshot?.recentWork ?? { items: [] }}
+        recentlyCompleted={!canViewCompleted ? null : snapshot?.recentlyCompleted ?? {
+          scope: completedScope,
+          windowSeconds: 86400,
+          counts: { total: 0, agents: 0, people: 0 },
+          rows: [],
+        }}
       />
     </div>
   )
