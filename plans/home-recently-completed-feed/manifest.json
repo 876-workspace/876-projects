@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "importedAt": 1797111722,
+  "importedAt": 1797112256,
   "project": "PROJ",
   "planId": "wpg_01a26c34accb73cfb3f3de615e67c428",
   "runId": "imprun_01a26c34addc765a9dd83e510beea9c4",
@@ -10,10 +10,10 @@
     "plan.md": {
       "kind": "plan",
       "id": "wpg_01a26c34accb73cfb3f3de615e67c428",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Home recently completed feed of closed issues across the organization",
-        "body": "Owner, 2026-12-12: the Recently completed card on Home is an at-a-glance, organization-wide view of what just happened. Agents now close many issues quickly, so a list of the last five agent runs covers only minutes and misses issues people close by hand. No deploy; this merges in its own pull request.\n\n## Summary\n\nToday the card lists the newest five agent executions whose outcome is `completed`, across the whole organization, from `listRecentFinishedWork` (plan `home-recently-completed`, owner decision 2026-12-06). Issues closed by people never appear.\n\nThe card becomes a feed of closed issues:\n\n1. A count line: issues closed in the last 24 hours, split into people and agents.\n2. Up to five rows, newest first. Closes by the same actor in the same project close together in time roll up into one row, for example \"Claude Sonnet 5.5 closed 12 issues in Invoicing\", which expands to the issues.\n3. Each row shows who closed it: the person's avatar and name, or the agent's model and harness marks.\n4. Scope chips: Everyone (default), My projects, Mine.\n5. See all opens the Issues list filtered to done and sorted by close time.\n\nOnly issues the viewer can read are shown or counted. Agent runs stay on the live Agents card and the run reports page (`/reports/runs`).\n\n## Decisions\n\n| Decision | Summary |\n| --- | --- |\n| [D01](decisions/D01-feed-built-from-closed-issues.md) | The card is built from closed issues, not agent executions |\n| [D02](decisions/D02-only-issues-the-viewer-can-read.md) | Only issues the viewer can read are shown or counted |\n| [D03](decisions/D03-what-counts-as-closed.md) | Closed means a completed-category state with `completedAt` set |\n| [D04](decisions/D04-rolling-24-hour-count.md) | The count covers a rolling 24 hours |\n| [D05](decisions/D05-rollup-rule.md) | Same actor, same project, gaps of 60 minutes or less roll up |\n| [D06](decisions/D06-who-closed-it.md) | Who closed it comes from the issue's `closed` event |\n| [D07](decisions/D07-scope-chips.md) | Everyone, My projects and Mine scopes, Everyone by default |\n| [D08](decisions/D08-home-contract-replaces-recent-work.md) | `recentlyCompleted` replaces `recentWork` in the Home contract |\n| [D09](decisions/D09-index-on-completed-at.md) | A new `(tenantId, completedAt)` index on Issue |\n\n## Phases\n\n| Phase | Brief |\n| --- | --- |\n| 1 Closed issues feed data for Home | [01](briefs/01-closed-issues-feed-data-for-home.md) |\n| 2 Recently completed card with count, rollups and scope chips | [02](briefs/02-recently-completed-card-with-count-rollups-and-scope-chips.md) |\n| 3 Issues list sorted by close time | [03](briefs/03-issues-list-sorted-by-close-time.md) |\n\nPhase 2 depends on Phase 1. Phase 3 is independent and can run beside Phase 1; Phase 2 links to the view Phase 3 adds.\n\n## Risks\n\n- Who closed an issue for agent work depends on how the delivery lifecycle writes the `closed` event. If it writes it as `system` with no execution id, agent closes count as people until Phase 1 resolves the execution another way (see D06).\n- The migration must not add `pnpm check:database` violations. That check already fails on `main` with 11 existing violations unrelated to this work, so compare against `main`, not against a clean run.\n- The SDK `@876/projects` contract loses `recentWork`. Any reader outside this repository breaks; a search found readers only in `src/features/home` and the SDK tests.\n\n## Verification\n\nScoped tests for the home-dashboard and issues API modules, the SDK home-dashboard schema and resource, and `src/features/home`. `pnpm check:database` compared with `main`. A 390 px screenshot of the card. No deploy.\n\n## Out of scope\n\nA daily or weekly digest of completed work (a later plan), changes to the Agents card or the run reports pages, notifications.\n"
+        "body": "Owner, 2026-12-12: the Recently completed card on Home is an at-a-glance, organization-wide view of what just happened. Agents now close many issues quickly, so a list of the last five agent runs covers only minutes and misses issues people close by hand. No deploy; this merges in its own pull request.\n\n## Summary\n\nToday the card lists the newest five agent executions whose outcome is `completed`, across the whole organization, from `listRecentFinishedWork` (plan `home-recently-completed`, owner decision 2026-12-06). Issues closed by people never appear.\n\nThe card becomes a feed of closed issues:\n\n1. A count line: issues closed in the last 24 hours, split into people and agents.\n2. Up to five rows, newest first. Closes by the same actor in the same project close together in time roll up into one row, for example \"Claude Sonnet 5.5 closed 12 issues in Invoicing\", which expands to the issues.\n3. Each row shows who closed it: the person's avatar and name, or the agent's model and harness marks.\n4. Scope chips: Everyone (default), My projects, Mine.\n5. See all opens the Issues list filtered to done and sorted by close time.\n\nOnly issues the viewer can read are shown or counted. Agent runs stay on the live Agents card and the run reports page (`/reports/runs`).\n\n## Decisions\n\n| Decision | Summary |\n| --- | --- |\n| [D01](decisions/D01-feed-built-from-closed-issues.md) | The card is built from closed issues, not agent executions |\n| [D02](decisions/D02-only-issues-the-viewer-can-read.md) | Only issues the viewer can read are shown or counted |\n| [D03](decisions/D03-what-counts-as-closed.md) | Closed means a completed-category state with `completedAt` set |\n| [D04](decisions/D04-rolling-24-hour-count.md) | The count covers a rolling 24 hours |\n| [D05](decisions/D05-rollup-rule.md) | Same actor, same project, gaps of 60 minutes or less roll up |\n| [D06](decisions/D06-who-closed-it.md) | Who closed it comes from the issue's `closed` event |\n| [D07](decisions/D07-scope-chips.md) | Everyone, My projects and Mine scopes, Everyone by default |\n| [D08](decisions/D08-home-contract-replaces-recent-work.md) | `recentlyCompleted` replaces `recentWork` in the Home contract |\n| [D09](decisions/D09-index-on-completed-at.md) | A new `(tenantId, completedAt)` index on Issue |\n\n## Phases\n\n| Phase | Brief |\n| --- | --- |\n| 1 Closed issues feed data for Home | [01](briefs/01-closed-issues-feed-data-for-home.md) |\n| 2 Recently completed card with count, rollups and scope chips | [02](briefs/02-recently-completed-card-with-count-rollups-and-scope-chips.md) |\n| 3 Issues list sorted by close time | [03](briefs/03-issues-list-sorted-by-close-time.md) |\n\nPhase 2 depends on Phase 1. Phase 3 is independent and can run beside Phase 1; Phase 2 links to the view Phase 3 adds.\n\n## Risks\n\n- Who closed an issue for agent work depends on how the delivery lifecycle writes the `closed` event. If it writes it as `system` with no execution id, agent closes count as people until Phase 1 resolves the execution another way (see D06).\n- The migration must not add `pnpm check:database` violations. That check already fails on `main` with 11 existing violations unrelated to this work, so compare against `main`, not against a clean run.\n- The SDK `@876/projects` contract loses `recentWork`. Any reader outside this repository breaks; a search found readers only in `src/features/home` and the SDK tests.\n\n## Verification\n\nScoped tests for the home-dashboard and issues API modules, the SDK home-dashboard schema and resource, and `src/features/home`. `pnpm check:database` compared with `main`. A 390 px screenshot of the card. No deploy.\n\n## Out of scope\n\nA daily or weekly digest of completed work (a later plan), changes to the Agents card or the run reports pages, notifications."
       }
     },
     "plan.md#goal": {
@@ -29,7 +29,7 @@
     "briefs/01-closed-issues-feed-data-for-home.md": {
       "kind": "brief",
       "id": "impbrf_01a26c34af3676969582b03875f692d6",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Closed issues feed data for Home",
         "objective": "`GET` Home dashboard returns `recentlyCompleted`: a 24-hour count of closed issues split by agents and people, and up to five rows of closed issues, newest first, with bursts rolled up, for the scope the viewer asks for. Only issues the viewer can read are included.",
@@ -44,7 +44,7 @@
     "briefs/02-recently-completed-card-with-count-rollups-and-scope-chips.md": {
       "kind": "brief",
       "id": "impbrf_01a26c34afbb715e95374ed6b6903143",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Recently completed card with count, rollups and scope chips",
         "objective": "The Home Recently completed card shows the 24-hour count, up to five rows of closed issues and rolled-up groups with who closed them, and Everyone, My projects and Mine chips.",
@@ -59,7 +59,7 @@
     "briefs/03-issues-list-sorted-by-close-time.md": {
       "kind": "brief",
       "id": "impbrf_01a26c34b045765d853e5fb4bdf50d79",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Issues list sorted by close time",
         "objective": "The Issues list can be sorted by close time, newest first, so the Home card's See all opens completed issues in the order the card shows them.",
@@ -74,7 +74,7 @@
     "decisions/D01-feed-built-from-closed-issues.md": {
       "kind": "decision",
       "id": "impdec_01a26c34b0e27623b9e18a49576b9dae",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Feed built from closed issues",
         "body": "Since 2026-12-06 (plan `home-recently-completed`) the Recently completed card lists completed agent executions from `listRecentFinishedWork`. Issues closed by people never appear, and agent runs that close issues are a subset of closed issues. On 2026-12-12 the owner described the card as an organization-wide view of what just happened.\n\nThe card is built from closed issues. Agent work appears through the issues it closed, marked with the agent's model and harness.\n\nClosed issues cover both people and agents in one list. Execution-only rows miss manual work; showing both would list the same work twice.",
@@ -84,7 +84,7 @@
     "decisions/D02-only-issues-the-viewer-can-read.md": {
       "kind": "decision",
       "id": "impdec_01a26c34b108700bb673678abf061ea6",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Only issues the viewer can read",
         "body": "The 2026-12-06 decision showed finished executions from the whole organization to every viewer, including projects the viewer cannot read. Issue titles from private projects would leak the same way.\n\nThe feed and its counts include only issues the viewer can read, using the same scope the Home open-issue lists use today: `readableTeamIdsFor(access.actor)` and `{ readableProjectIds, allowUnassignedWorkspace }` from `home-dashboard.service.ts`.\n\nThe card is a summary, not an audit view. It must not reveal what the Issues list would hide.",
@@ -94,7 +94,7 @@
     "decisions/D03-what-counts-as-closed.md": {
       "kind": "decision",
       "id": "impdec_01a26c34b12177e993e3bcf041a29f1e",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "What counts as closed",
         "body": "Workflow states have a `category`. `issueLifecycle` sets `Issue.completedAt` when an issue enters a `completed` state and clears it otherwise, and writes a `closed` issue event (`issues.service.ts`, the `status-changed` block).\n\nAn issue counts when its workflow state's category is `completed` and `completedAt` is set. Cancelled issues, archived issues and deleted issues are excluded. A reopened issue drops out because `completedAt` is cleared.\n\nCancelled and duplicate closes are noise in a view of what got done.",
@@ -104,7 +104,7 @@
     "decisions/D04-rolling-24-hour-count.md": {
       "kind": "decision",
       "id": "impdec_01a26c34b13471ed9c31776722c72972",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Rolling 24-hour count",
         "body": "The count line needs a period. Home is rendered on the server, which does not know the viewer's time zone.\n\nThe count covers the last 24 hours from the request time: total, by agents and by people. The label reads \"in the last 24 hours\".\n\nA rolling window is correct for every viewer with no time zone input and no midnight reset to zero.",
@@ -114,7 +114,7 @@
     "decisions/D05-rollup-rule.md": {
       "kind": "decision",
       "id": "impdec_01a26c34b152733084f516ec5c04834d",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Rollup rule",
         "body": "Agents close many issues in bursts. Five plain rows would show one burst and nothing else.\n\nWalk closed issues newest first. A close joins the current group when it has the same actor (same user id, or same agent model and harness) and the same project, and closed 60 minutes or less after the next-newer close in the group. A group of two or more renders as one row: \"{actor} closed {n} issues in {project}\", time of the newest close, expandable to the issues. Show up to five rows after grouping. The server reads up to 200 closes to build them.\n\nActor plus project matches how a burst of agent work looks. A 60-minute gap keeps a working session together without merging a morning and an afternoon.",
@@ -124,7 +124,7 @@
     "decisions/D06-who-closed-it.md": {
       "kind": "decision",
       "id": "impdec_01a26c34b16f70adbb9dfa0c3552e085",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Who closed it",
         "body": "Every status change to a completed state writes an `IssueEvent` of type `closed` with `actorType` (`user`, `agent` or `system`) and `actorId`. Activity history already resolves `agex_` execution ids to an agent identity (`src/features/projects/load-activity-agents.ts`, `activity-agent.ts`).\n\nThe closing actor is the newest `closed` event for the issue. A `user` actor shows the person's avatar and name from the existing member lookup. An actor whose id is an execution id shows that execution's model and harness, resolved with the same catalog code as today's recent-work rows (`resolveModel`, `resolveHarness` in `home-dashboard.recent-work.ts`). A `system` actor with no execution id shows no actor, and the row still shows.\n\nThe event log already records who closed each issue; no new tracking is needed.",
@@ -134,7 +134,7 @@
     "decisions/D07-scope-chips.md": {
       "kind": "decision",
       "id": "impdec_01a26c34b1867746a32962636ec1139f",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Scope chips",
         "body": "The owner wants an organization-wide view, and also asked for \"projects the person is a member of\".\n\nThree chips: Everyone (default), My projects (projects where the viewer has a `ProjectMember` row, the same filter as the Home projects card's `memberUserId`), Mine (issues assigned to the viewer). The chip applies to rows and the count. The choice is kept in the URL (`?completed=everyone|projects|mine`) so a reload keeps it.\n\nEveryone answers \"what just happened\"; the other two narrow it without another page.",
@@ -144,7 +144,7 @@
     "decisions/D08-home-contract-replaces-recent-work.md": {
       "kind": "decision",
       "id": "impdec_01a26c34b19e73c4adff05f1529caa1d",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Home contract replaces recentWork",
         "body": "`homeDashboardSchema` in `sdk/src/home-dashboard.ts` carries `recentWork.items` (`homeRecentWorkSchema`). Its only readers are `src/features/home` and the SDK tests.\n\nAdd `recentlyCompleted` with `windowSeconds`, `counts { total, agents, people }`, `scope` and `rows`. A row is either a single closed issue or a group, with actor, project, newest `completedAt` and the issues. Remove `recentWork`, `homeRecentWorkSchema` and the `includeDelivery` fetch it needed. Add a changeset, as other Home contract changes did.\n\nKeeping both doubles the Home query cost for a field nothing reads.",
@@ -154,11 +154,26 @@
     "decisions/D09-index-on-completed-at.md": {
       "kind": "decision",
       "id": "impdec_01a26c34b1b973f1afada7414914592f",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Index on completedAt",
         "body": "`Issue` has no index that leads with `tenantId, completedAt`. The feed sorts and windows by `completedAt` for a tenant on every Home load.\n\nAdd `@@index([tenantId, completedAt])` to `model Issue` with a new migration under `apps/api/prisma/migrations/`.\n\nHome loads often. A scan of a tenant's issues sorted by `completedAt` grows with the issue count.",
         "consequences": "`pnpm check:database` must show no new violations compared with `main`, which already has 11."
+      }
+    },
+    "briefs/04-release-fixes-and-verification.md": {
+      "kind": "brief",
+      "id": "impbrf_01a26c3cd78077c683d0e1dd5d4f3836",
+      "action": "created",
+      "base": {
+        "title": "Release fixes and verification for the Home feed",
+        "objective": null,
+        "body": "Issue PROJ-805 · Plan `plans/home-recently-completed-feed/plan.md` · Worktree `/root/wt/home-feed-review`, branch `release/projects-home-feed`.\nThis branch already contains Phases 1 to 3 (closed issues feed data, the Recently completed card, the closed-time sort) plus `chore/projects-main-tree-changes` (Next.js config, AI plan notes, the Cursor provider icon, and removing the Home greeting header). Do not redo any of it. Make it release-ready.\n\n## Do\n\n1. `src/app/(app)/_components/home-data.test.tsx` still calls `HomeData({ canViewDelivery, agentsEnabled })`, but Phase 2 added `canViewCompleted` and `searchParams`. All 5 tests fail and `tsc` reports 3 errors. Update the test for the new props and add a case where `canViewCompleted` is false (the card's feed is not loaded).\n2. Confirm `src/app/(app)/page.tsx` passes the new props after the greeting header removal, and that nothing still imports `home-header`.\n3. Run the full web suite and fix anything this branch broke. Fix the code when a test exposes a real gap; update a test only when its expectation is out of date, and say which.\n\n## Checks\n\n- `pnpm test:web` (vitest.config.ts) — 0 failures.\n- `pnpm --filter @876/projects-api exec vitest run src/modules/home-dashboard src/modules/issues` — 0 failures (generate the Prisma client first with a placeholder `PROJECTS_DATABASE_URL` if it is missing).\n- `npx tsc --noEmit -p tsconfig.json` at the root and in `apps/api` — 0 errors.\n\n## Report\n\nWrite `plans/home-recently-completed-feed/reports/04-release-fixes-and-verification-report.md`: what changed, checks with observed results, anything left. Do not commit.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
       }
     }
   }
