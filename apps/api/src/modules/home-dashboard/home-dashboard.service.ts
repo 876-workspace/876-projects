@@ -12,16 +12,12 @@ import { providers } from '../../providers/index.js'
 import { listHarnesses, listModels } from '../ai-catalog/index.js'
 import { list as listIssues } from '../issues/index.js'
 import { list as listProjects } from '../projects/index.js'
-import { listRecentFinishedWork } from '../delivery/index.js'
 import {
-  buildRecentWork,
   resolveModel,
   resolveHarness,
-  personUserIdOf,
-  selectCompletedRecentWork,
-  type RecentWorkCatalog,
-  type RecentWorkPerson,
-} from './home-dashboard.recent-work.js'
+  type CloserCatalog,
+  type ClosingPerson,
+} from './home-dashboard.closed-feed-actors.js'
 import {
   type AccessibleProjectScope,
   canReadSharedScope,
@@ -40,15 +36,13 @@ import { rollUpClosedIssues } from './home-dashboard.closed-feed.js'
 const ISSUE_LIMIT = 100
 const PROJECT_FETCH_LIMIT = 100
 const HOME_PROJECT_LIMIT = 5
-const RECENT_WORK_LIMIT = 6
-const FINISHED_WINDOW = 40
 const WEEK_SECONDS = 7 * 24 * 60 * 60
 
 const log = getLogger('home-dashboard-service')
 
-async function loadRecentWorkCatalog(
+async function loadCloserCatalog(
   organizationId: string
-): Promise<RecentWorkCatalog> {
+): Promise<CloserCatalog> {
   try {
     const [modelsResult, harnessesResult] = await Promise.all([
       listModels(organizationId),
@@ -64,12 +58,11 @@ async function loadRecentWorkCatalog(
   }
 }
 
-async function loadRecentWorkPeople(
-  userIds: readonly string[],
-  allowEmailFallback = true
-): Promise<Map<string, RecentWorkPerson>> {
+async function loadClosingPeople(
+  userIds: readonly string[]
+): Promise<Map<string, ClosingPerson>> {
   const uniqueIds = [...new Set(userIds)]
-  const people = new Map<string, RecentWorkPerson>()
+  const people = new Map<string, ClosingPerson>()
   if (uniqueIds.length === 0) return people
   let client: ReturnType<typeof providers.identity.createHostPlatformClient>
   try {
@@ -88,7 +81,6 @@ async function loadRecentWorkPeople(
             .map((part) => part?.trim())
             .filter(Boolean)
             .join(' ') ||
-          (allowEmailFallback ? result.data.email?.trim() : null) ||
           ''
         if (!name) return
         people.set(userId, {
@@ -145,11 +137,10 @@ async function loadClosedFeed(
       (issue) =>
         issue.modelKey || issue.canonicalModelKey || issue.rawModelIdentifier
     )
-      ? loadRecentWorkCatalog(organizationId)
+      ? loadCloserCatalog(organizationId)
       : Promise.resolve({ models: [], harnesses: [] }),
-    loadRecentWorkPeople(
-      issues.flatMap(({ personId }) => (personId ? [personId] : [])),
-      false
+    loadClosingPeople(
+      issues.flatMap(({ personId }) => (personId ? [personId] : []))
     ),
   ])
   return {
@@ -237,7 +228,6 @@ export async function retrieveHomeDashboard(
     issuesResult,
     mineResult,
     projectsResult,
-    reportsResult,
     recentlyCompleted,
   ] =
     await Promise.all([
@@ -273,11 +263,6 @@ export async function retrieveHomeDashboard(
             access.actor ?? undefined
           )
         : Promise.resolve(emptyProjects),
-      query.includeDelivery
-        ? listRecentFinishedWork(organizationId, {
-            limit: FINISHED_WINDOW,
-          })
-        : Promise.resolve({ data: [], error: null } as const),
       loadClosedFeed(
         organizationId,
         completedScope,
@@ -292,7 +277,6 @@ export async function retrieveHomeDashboard(
   if (issuesResult.error) return { data: null, error: issuesResult.error }
   if (mineResult.error) return { data: null, error: mineResult.error }
   if (projectsResult.error) return { data: null, error: projectsResult.error }
-  if (reportsResult.error) return { data: null, error: reportsResult.error }
 
   const openIssues = issuesResult.data.items
   const dueSoon = openIssues.filter(
@@ -311,21 +295,6 @@ export async function retrieveHomeDashboard(
     }))
     .sort((a, b) => b.updatedAt - a.updatedAt)
     .slice(0, HOME_PROJECT_LIMIT)
-
-  const selectedRecentWork = selectCompletedRecentWork(
-    reportsResult.data,
-    RECENT_WORK_LIMIT
-  )
-  const [recentWorkCatalog, recentWorkPeople] = selectedRecentWork.length
-    ? await Promise.all([
-        loadRecentWorkCatalog(organizationId),
-        loadRecentWorkPeople(
-          selectedRecentWork
-            .map(({ work }) => personUserIdOf(work))
-            .filter((userId): userId is string => userId !== null)
-        ),
-      ])
-    : [{ models: [], harnesses: [] }, new Map<string, RecentWorkPerson>()]
 
   return {
     data: homeDashboardSchema.parse({
@@ -349,10 +318,7 @@ export async function retrieveHomeDashboard(
       })),
       projects,
       recentlyCompleted,
-      recentWork: buildRecentWork(reportsResult.data, RECENT_WORK_LIMIT, {
-        catalog: recentWorkCatalog,
-        people: recentWorkPeople,
-      }),
+
     }),
     error: null,
   }

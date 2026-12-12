@@ -21,7 +21,9 @@ export const metadata: Metadata = {
   description: 'Projects, issues, and the work this organization is tracking.',
 }
 
-export default async function HomePage() {
+export default async function HomePage({ searchParams }: {
+  searchParams: Promise<{ completed?: string | string[] }>
+}) {
   const access = await requireAppPermission('dashboard.view')
   const { orgName } = await requireProjectsContext()
 
@@ -33,6 +35,8 @@ export default async function HomePage() {
     : 'User'
   const canViewDelivery =
     canAccessModule(access, 'delivery') && canAccess(access, 'delivery.view')
+  const canViewCompleted =
+    canAccessModule(access, 'issues') && canAccess(access, 'issues.view')
   const agentsEnabled = canViewDelivery && hasAccessFeature(access, AGENTS_FLAG)
 
   return (
@@ -42,6 +46,8 @@ export default async function HomePage() {
         <HomeData
           canViewDelivery={canViewDelivery}
           agentsEnabled={agentsEnabled}
+          canViewCompleted={canViewCompleted}
+          searchParams={searchParams}
         />
       </Suspense>
       <Suspense fallback={null}>
