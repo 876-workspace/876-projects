@@ -939,13 +939,13 @@ describe('eight76 delegate CLI', () => {
     expect(out.errors[0]).not.toContain('\n')
   })
 
-  it('refuses --profile as an unknown option before creating an Execution', async () => {
+  it('refuses a missing launch profile before creating an Execution', async () => {
     process.env.PROJECTS_EXECUTION_ID = 'agex_parent_root'
     const out = collector()
     expect(
       await runCli(['delegate', '--task', 'Old flag', '--profile', 'x'], env, out)
     ).toBe(2)
-    expect(out.lines.join('\n')).toContain('Unknown option for delegate: --profile.')
+    expect(out.lines.join('\n')).toContain('No launch profiles file found')
     expect(fakeApi.projects.delivery.delegations.create).not.toHaveBeenCalled()
   })
 
@@ -1258,6 +1258,19 @@ describe('eight76 delegate CLI', () => {
     }
     daemonMock.createDaemonClient.mockReturnValue(undefined)
 
+    await writeFile(
+      join(tempHome, '.876', 'profiles.json'),
+      JSON.stringify({
+        profiles: {
+          preview: {
+            harness: 'codex',
+            account: 'codex',
+            model: 'gpt-5',
+            effort: 'low',
+          },
+        },
+      })
+    )
     const jsonOut = collector()
     const jsonCode = await runCli(
       [
@@ -1266,10 +1279,8 @@ describe('eight76 delegate CLI', () => {
         '0',
         '--task',
         'Preview only',
-        '--account',
-        'codex',
-        '--model',
-        'gpt-5',
+        '--profile',
+        'preview',
         '--effort',
         'medium',
         '--dry-run',

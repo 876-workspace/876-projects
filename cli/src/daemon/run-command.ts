@@ -69,15 +69,17 @@ import {
   type InstallRoute,
 } from './launch-target.js'
 import { resolveRunTitle } from './run-title.js'
+import { readLegacyLaunchProfile } from './import-profiles.js'
 import { createUsageDependencies, runUsageStep } from './usage-preflight.js'
 import { prepareIsolatedWorktree } from './worktree.js'
 
 const execFileAsync = promisify(execFile)
 
 export const RUN_USAGE =
-  'Usage: eight76 run --name <name> [--model <m>] [--effort <e>] [--harness <h>] [--account <a>] [--title <text>] [--cwd <dir>] [--worktree] [--brief <id>] [--issue <key>] [--role <role>] [--grant <cap,cap>] [--allow-open-decisions] [--join] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--attach] [--json] -- [prompt args]'
+  'Usage: eight76 run --name <name> [--model <m>] [--effort <e>] [--harness <h>] [--account <a>] [--profile <name>] [--title <text>] [--cwd <dir>] [--worktree] [--brief <id>] [--issue <key>] [--role <role>] [--grant <cap,cap>] [--allow-open-decisions] [--join] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--attach] [--json] -- [prompt args]'
 
 export type RunArgs = {
+  profile?: string
   account?: string
   harness?: string
   model?: string
@@ -119,6 +121,7 @@ const HEADLESS_COMMAND_TOKENS = new Set([
 const VALUE_FLAGS = [
   '--harness',
   '--account',
+  '--profile',
   '--model',
   '--effort',
   '--name',
@@ -169,6 +172,8 @@ export function parseRunArgs(
   }
   if (positional.length > 0)
     return { error: `Unexpected argument ${positional[0]}.` }
+  if (values['--profile'] !== undefined && !values['--profile'].trim())
+    return { error: '--profile needs a name.' }
   if (!values['--name']?.trim()) return { error: '--name is required.' }
   if (!attach && !values['--brief'] && !prompt)
     return { error: 'Pass --brief <id> or the prompt after --.' }
@@ -192,6 +197,7 @@ export function parseRunArgs(
     }
   }
   return {
+    ...(values['--profile'] ? { profile: values['--profile'].trim() } : {}),
     ...(values['--account'] ? { account: values['--account'] } : {}),
     ...(values['--harness'] ? { harness: values['--harness'] } : {}),
     ...(values['--model'] ? { model: values['--model'] } : {}),
@@ -1017,12 +1023,20 @@ export async function commandRun(
   argv: string[],
   deps: RunDeps = {}
 ): Promise<number> {
-  const args = parseRunArgs(argv, deps.cwd ?? process.cwd())
-  if ('error' in args) {
-    out.log(args.error)
+  const parsed = parseRunArgs(argv, deps.cwd ?? process.cwd())
+  if ('error' in parsed) {
+    out.log(parsed.error)
     out.log(RUN_USAGE)
     return 2
   }
+  const selectedProfile = parsed.profile
+    ? await readLegacyLaunchProfile(env, parsed.profile)
+    : undefined
+  if (selectedProfile && !selectedProfile.ok) {
+    logError(out, parsed.json, undefined, selectedProfile.error)
+    return 2
+  }
+  const args = { ...selectedProfile?.profile, ...parsed }
   const api =
     deps.api === undefined ? await resolveDelegationApi(env.homeDir) : deps.api
   if (!api) {

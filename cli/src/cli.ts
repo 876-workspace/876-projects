@@ -45,6 +45,7 @@ import {
   resolveCallingExecutionId,
 } from './daemon/commands.js'
 import { readAccountsConfig } from './daemon/accounts.js'
+import { readLegacyLaunchProfile } from './daemon/import-profiles.js'
 import {
   createDaemonClient,
   daemonPaths,
@@ -608,7 +609,7 @@ function flagValue(args: string[], flag: string): string | undefined {
 }
 
 const DELEGATE_USAGE =
-  'eight76 delegate [<harness>] --task <text>|--brief <id> [--issue <key>] [--parent <id>] [--machine <label|id>] [--dry-run] [--role <role>] [--grant <cap,cap>] [--harness <harness>] [--model <model>] [--effort <effort>] [--account <name>] [--cwd] [--worktree] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--join] [--max-runtime <ms>] [--max-wait <duration>] [--confirm-timeout <duration>] [--wait [--timeout <ms>]] [--install] [--json]'
+  'eight76 delegate [<harness>] --task <text>|--brief <id> [--issue <key>] [--parent <id>] [--machine <label|id>] [--dry-run] [--role <role>] [--grant <cap,cap>] [--harness <harness>] [--model <model>] [--effort <effort>] [--account <name>] [--profile <name>] [--cwd] [--worktree] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--join] [--max-runtime <ms>] [--max-wait <duration>] [--confirm-timeout <duration>] [--wait [--timeout <ms>]] [--install] [--json]'
 
 const REMOTE_DISPATCH_WAIT_MS = 15_000
 const REMOTE_POLL_DELAYS_MS = [25, 100, 250] as const
@@ -622,6 +623,7 @@ type ParsedDelegateArgs = {
   machine?: string
   role?: ReturnType<typeof delegationRoleSchema.parse>
   grants?: string[]
+  profile?: string
   harness?: string
   account?: string
   model?: string
@@ -680,6 +682,7 @@ function parseDelegateArgs(
   let machine: string | undefined
   let role: ParsedDelegateArgs['role']
   let grants: string[] | undefined
+  let profile: string | undefined
   let harness: string | undefined
   let account: string | undefined
   let model: string | undefined
@@ -772,6 +775,13 @@ function parseDelegateArgs(
           return fail('--grant needs a comma-separated list of capabilities.')
         }
         grants = parsedGrants
+        i++
+        break
+      }
+      case '--profile': {
+        const value = takeValue(i)?.trim()
+        if (!value) return fail('--profile needs a name.')
+        profile = value
         i++
         break
       }
@@ -923,6 +933,7 @@ function parseDelegateArgs(
       machine,
       role,
       grants,
+      profile,
       harness,
       account,
       model,
@@ -1068,6 +1079,13 @@ async function commandDelegateInner(
     out.log(`Usage: ${DELEGATE_USAGE}`)
     return 0
   }
+  const selectedProfile = parsedArgs.value.profile
+    ? await readLegacyLaunchProfile(env, parsedArgs.value.profile)
+    : undefined
+  if (selectedProfile && !selectedProfile.ok) {
+    return failDelegate(out, parsedArgs.value.json, selectedProfile.error, 2)
+  }
+  const preset = selectedProfile?.profile
   const {
     task,
     brief,
@@ -1076,10 +1094,10 @@ async function commandDelegateInner(
     machine: requestedMachine,
     role,
     grants,
-    harness,
-    account,
-    model,
-    effort,
+    harness = preset && (launchHarnessId(preset.harness) ?? preset.harness),
+    account = preset?.account,
+    model = preset?.model,
+    effort = preset?.effort,
     cwd,
     worktree,
     scopePaths,

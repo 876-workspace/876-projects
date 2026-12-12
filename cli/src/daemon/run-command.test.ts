@@ -247,7 +247,7 @@ describe('parseRunArgs', () => {
     [['--', 'x'], '--name is required.'],
     [['--name', 'n'], 'Pass --brief <id> or the prompt after --.'],
     [['claude2', '--name', 'n', '--', 'x'], 'Unexpected argument claude2.'],
-    [['--profile', 'claude2', '--name', 'n', '--', 'x'], 'Unknown option --profile.'],
+    [['--name', 'n', '--profile'], '--profile needs a value.'],
     [
       ['--name', 'n', '--bogus', '--', 'x'],
       'Unknown option --bogus.',
@@ -548,6 +548,57 @@ describe('commandRun', () => {
       allowOpenDecisions: true,
       target: { harness: 'claude', model: 'sonnet' },
     })
+  })
+
+  it('uses a local profile for a Brief and lets explicit launch flags win', async () => {
+    await writeFile(
+      join(homeDir, '.876', 'profiles.json'),
+      JSON.stringify({
+        profiles: {
+          focused: {
+            harness: 'claude',
+            account: 'claude2',
+            model: 'sonnet',
+            effort: 'high',
+            env: { SECRET_SHOULD_NOT_PROPAGATE: 'ignore' },
+            access: 'trusted',
+          },
+        },
+      })
+    )
+    const { run, create } = setup()
+    expect(
+      await run(
+        '--name',
+        'worker',
+        '--brief',
+        'brf_1',
+        '--profile',
+        'focused',
+        '--model',
+        'opus'
+      )
+    ).toBe(0)
+    expect(create.mock.calls[0]![1].target).toEqual({
+      harness: 'claude',
+      account: 'claude2',
+      model: 'opus',
+      effort: 'high',
+    })
+  })
+
+  it('rejects an unknown profile before creating an Execution', async () => {
+    await writeFile(
+      join(homeDir, '.876', 'profiles.json'),
+      JSON.stringify({ profiles: {} })
+    )
+    const { run, create, call, lines } = setup()
+    expect(
+      await run('--name', 'worker', '--brief', 'brf_1', '--profile', 'missing')
+    ).toBe(2)
+    expect(lines.join('\n')).toContain('Unknown launch profile')
+    expect(create).not.toHaveBeenCalled()
+    expect(call).not.toHaveBeenCalled()
   })
 
   it('fails with the signed-out message and starts nothing when the account is signed out', async () => {
