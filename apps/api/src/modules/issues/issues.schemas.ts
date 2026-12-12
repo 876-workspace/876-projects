@@ -33,6 +33,7 @@ export const issueOrderSchema = z.enum([
   'updated',
   'created',
   'priority',
+  'completed',
 ])
 
 export const issueWorkKindSchema = z.enum([
