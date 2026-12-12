@@ -3,6 +3,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -14,7 +15,10 @@ import { NOW, account, fleet, machine, reading } from './fleet-fixtures'
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/fleet' }))
 
-afterEach(() => cleanup())
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
 
 const request = (extra: Partial<ExecutionRequest> = {}): ExecutionRequest => ({
   id: 'r1',
@@ -61,34 +65,21 @@ describe('Fleet overview', () => {
     const card = screen.getByTestId('machine-card')
     expect(card).toHaveAttribute('data-state', 'at-capacity')
     expect(within(card).getByText('At capacity')).toBeInTheDocument()
+    expect(within(card).getByTestId('machine-reason')).not.toBeEmptyDOMElement()
     const worker = within(card).getByTestId('machine-worker')
     expect(worker).toHaveTextContent('PROJ-1')
     expect(worker).toHaveTextContent('Orchestrator orch_1')
-    const load = within(card).getByLabelText('Load on worker-1')
-    expect(load).toHaveTextContent('Running1')
-    expect(load).toHaveTextContent('Waiting1')
-    expect(load).toHaveTextContent('Reserved2.0 GB')
+    expect(within(card).getByTestId('machine-work')).toHaveTextContent(
+      'Running 1 · Waiting 1 · Reserved 2.0 GB'
+    )
   })
-  it('shows the Machines KPI strip, daily wait trend, ranked workers tile, and state filter chips', () => {
-    const { container } = render(
+
+  it('opens with one sentence on what needs you, and puts the machine that needs a look first', () => {
+    render(
       <FleetPage
         initialFleet={fleet({
           machines: [
-            machine({
-              id: 'm1',
-              label: 'worker-1',
-              heavyStats: {
-                sinceDays: 7,
-                computedAt: NOW - 60,
-                keys: [],
-                cannotFit: [],
-                daily: [
-                  { date: '2026-11-13', waitMinutes: 2 },
-                  { date: '2026-11-14', waitMinutes: 5 },
-                ],
-                totals: { waitMinutes: 7 },
-              },
-            }),
+            machine({ id: 'm1', label: 'alpha' }),
             machine({ id: 'm2', label: 'old-box', online: false }),
           ],
         })}
@@ -96,38 +87,105 @@ describe('Fleet overview', () => {
           machines: [
             {
               machineId: 'm1',
-              label: 'worker-1',
+              label: 'alpha',
               online: true,
-              requests: [request({ machineId: 'm1' })],
+              requests: [
+                request({ machineId: 'm1' }),
+                request({
+                  id: 'r2',
+                  machineId: 'm1',
+                  state: 'queued',
+                  reasonCode: 'MACHINE_AT_CAPACITY',
+                }),
+              ],
             },
           ],
         }}
         generatedAt={NOW}
       />
     )
-
-    const kpis = screen.getByRole('region', { name: 'Fleet machine summary' })
-    expect(within(kpis).getByText('1 / 2')).toBeInTheDocument()
+    expect(screen.getByTestId('machines-summary')).toHaveTextContent(
+      /^1 of 2 machines online\. alpha needs attention: /
+    )
+    const cards = screen.getAllByTestId('machine-card')
+    expect(cards.map((card) => card.getAttribute('data-state'))).toEqual([
+      'at-capacity',
+      'offline',
+    ])
+    // The KPI strip, charts and filter chips are gone.
     expect(
-      container.querySelector('[data-slot="hatch-columns"]')
-    ).toBeInTheDocument()
-    const ranked = screen.getByRole('region', {
-      name: 'Workers and load by machine',
-    })
-    expect(within(ranked).getByText('worker-1')).toBeInTheDocument()
+      screen.queryByRole('region', { name: 'Fleet machine summary' })
+    ).toBeNull()
+    expect(screen.queryByRole('button', { name: /Filter/ })).toBeNull()
+  })
 
-    fireEvent.click(screen.getByRole('button', { name: /Filter/ }))
-    fireEvent.change(screen.getByLabelText('State'), {
-      target: { value: 'offline' },
-    })
-    expect(screen.getAllByTestId('machine-card')).toHaveLength(1)
-    expect(screen.getByLabelText('Remove state filter')).toBeInTheDocument()
+  it('keeps stuck agents apart from live ones and marks them ended only after a confirm', async () => {
+    const fetchMock = vi.fn<
+      (url: string, init?: RequestInit) => Promise<Response>
+    >(async () =>
+      Response.json({ data: { ended: 1 }, error: null }, { status: 200 })
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    render(
+      <FleetPage
+        initialFleet={fleet({
+          machines: [
+            machine({
+              stuckAgents: [
+                {
+                  provenance: 'managed',
+                  harness: 'claude',
+                  accountRef: 'acct_1',
+                  accountLabel: 'account-2',
+                  model: 'claude-sonnet-5-5',
+                  runId: 'run_1',
+                  executionId: 'ex_2',
+                  pid: null,
+                  state: 'running',
+                  linked: true,
+                  protected: false,
+                  startedAt: NOW - 9000,
+                  cwd: null,
+                  title: 'Fix login',
+                  lastSeenAt: NOW - 7200,
+                  attempts: 2,
+                  executionIds: ['ex_2', 'ex_1'],
+                },
+              ],
+            }),
+          ],
+        })}
+        generatedAt={NOW}
+      />
+    )
+    expect(screen.getByTestId('machines-summary')).toHaveTextContent(
+      '1 stuck agent can be marked ended.'
+    )
+    const stuck = screen.getByTestId('stuck-agents')
+    expect(stuck).toHaveTextContent('Fix login')
+    fireEvent.click(
+      within(stuck).getByRole('button', { name: 'Mark as ended' })
+    )
+    expect(fetchMock).not.toHaveBeenCalled()
+    fireEvent.click(
+      within(stuck).getByRole('button', { name: 'Yes, mark ended' })
+    )
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+    expect(fetchMock.mock.calls[0]![0]).toBe(
+      '/api/delivery/fleet/machines/machine_1/stuck-agents'
+    )
+    await waitFor(() =>
+      expect(within(stuck).getByRole('status')).toHaveTextContent(
+        'Marked 1 agent ended.'
+      )
+    )
+    expect(within(stuck).queryByTestId('machine-stuck-agent')).toBeNull()
   })
 })
 
 describe('Usage page', () => {
-  it('shows each account once under its provider with plan, price, machine chips, bucket notes, history and footer', () => {
-    const { container } = render(
+  it('says which harness is ready now, what needs you, and each account once under its provider', () => {
+    render(
       <UsagePage
         generatedAt={NOW}
         initialFleet={fleet({
@@ -192,136 +250,66 @@ describe('Usage page', () => {
         })}
       />
     )
-    expect(
-      screen.getByRole('region', { name: 'Fleet usage summary' })
-    ).toBeInTheDocument()
-    expect(
-      container.querySelector('[data-slot="hatch-columns"]')
-    ).toBeInTheDocument()
-    const [first, second] = screen.getAllByRole('article')
-    expect(first).toHaveTextContent('account-2')
-    const planLink = within(first!).getByRole('link', { name: 'Claude Ultra' })
-    expect(planLink).toHaveAttribute(
-      'href',
-      '/runs/ai-catalog/plans#claude-ultra'
+    const ready = screen.getAllByTestId('ready-now-line')
+    expect(ready.map((line) => line.textContent)).toContain(
+      'ClaudeReady on account-2'
     )
-    expect(planLink.className).not.toContain('truncate')
-    expect(within(first!).getByTestId('account-plan-price')).toHaveTextContent(
+
+    const needs = screen.getAllByTestId('needs-you-item')
+    expect(needs).toHaveLength(1)
+    expect(needs[0]).toHaveTextContent('agy-3')
+    expect(needs[0]).toHaveTextContent('Not signed in on any machine.')
+
+    const [first, second] = screen.getAllByTestId('account-row')
+    expect(within(first!).getByTestId('status-chip')).toHaveTextContent('Ready')
+    expect(first).toHaveTextContent('updated 1 min ago')
+    expect(first).toHaveTextContent('25% used')
+    expect(first).not.toHaveAttribute('open')
+
+    const article = within(first!).getByRole('article')
+    const limits = within(article).getAllByTestId('usage-limit')
+    expect(limits[0]).toHaveTextContent('25% used')
+    expect(limits[0]).toHaveTextContent(/Resets /)
+    expect(within(limits[0]!).queryByTestId('limit-status')).toBeNull()
+    expect(limits[1]).toHaveTextContent('No percentage reported')
+    expect(
+      within(article).getByRole('link', { name: 'Claude Ultra' })
+    ).toHaveAttribute('href', '/runs/ai-catalog/plans#claude-ultra')
+    expect(within(article).getByTestId('account-plan-price')).toHaveTextContent(
       '$200/mo'
     )
-    const chips = within(first!).getAllByTestId('account-machine-chip')
-    expect(chips.map((chip) => chip.textContent)).toEqual([
-      'worker-1',
-      'foxy-boxy',
-    ])
-    expect(within(first!).queryByTestId('status-chip')).toBeNull()
-    expect(within(first!).getByTestId('account-footer')).toHaveTextContent(
-      'read by worker-1 1m ago'
-    )
-    const windows = within(first!).getAllByTestId('usage-window')
-    expect(windows[0]).toHaveTextContent('75% left')
-    expect(windows[0]).toHaveTextContent('Resets in 2h')
     expect(
-      within(windows[0]!).getByRole('img', { name: '5-hour change history' })
+      within(article)
+        .getAllByTestId('account-machine-chip')
+        .map((chip) => chip.textContent)
+    ).toEqual(['worker-1', 'foxy-boxy'])
+    expect(within(article).getByTestId('account-footer')).toHaveTextContent(
+      'Read by worker-1 · last reading 1 min ago'
+    )
+    expect(within(article).getByTestId('window-bucket-note')).toHaveTextContent(
+      '10x Pro usage every week'
+    )
+    expect(
+      within(article).getByRole('img', { name: /change history/ })
     ).toBeInTheDocument()
-    expect(within(windows[0]!).queryByTestId('window-bucket-note')).toBeNull()
-    // No percent reported: nothing is invented, and no line is drawn; weekly bucket note still explains the bar.
-    expect(windows[1]).toHaveTextContent('Weekly · no reading yet')
-    expect(
-      within(windows[1]!).getByTestId('window-bucket-note')
-    ).toHaveTextContent(
-      '10x Pro usage every week*; No 5-hour limit for verified accounts'
+
+    expect(within(second!).getByTestId('status-chip')).toHaveTextContent(
+      'No reading yet'
     )
-    expect(within(windows[1]!).queryByRole('img')).toBeNull()
-    expect(second).toHaveTextContent('agy-3')
     expect(within(second!).getByTestId('account-plan')).toHaveTextContent(
       'Free tier'
     )
-    expect(within(second!).getByTestId('account-machines')).toHaveTextContent(
-      'Not signed in on any machine'
-    )
-    expect(second).toHaveTextContent('No reading yet')
-    expect(within(second!).getByTestId('account-footer')).toHaveTextContent(
-      'no machine is reading it'
-    )
-    for (const text of ['No percent', 'No changes recorded', 'No reset known'])
-      expect(container).not.toHaveTextContent(text)
-    expect(
-      screen.getByRole('heading', { name: 'Anthropic' })
-    ).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Google' })).toBeInTheDocument()
-    expect(screen.getAllByRole('region', { name: /Provider/ })).toHaveLength(2)
 
-    fireEvent.click(screen.getByRole('button', { name: /Filter/ }))
-    fireEvent.change(screen.getByLabelText('Provider'), {
-      target: { value: 'google' },
-    })
-    expect(screen.getAllByRole('region', { name: /Provider/ })).toHaveLength(1)
-    expect(screen.getByLabelText('Remove provider filter')).toBeInTheDocument()
-  })
-
-  it('shows Plan unknown when an account has neither a catalogue plan nor a plan label, and renders the weekly bucket note under a populated weekly bar', () => {
-    render(
-      <UsagePage
-        generatedAt={NOW}
-        initialFleet={fleet({
-          machines: [machine()],
-          accounts: [
-            account({
-              accountRef: 'a',
-              label: 'claude-1',
-              plan: {
-                id: 'plan_claude_pro',
-                key: 'claude-pro',
-                name: 'Claude Pro',
-                prices: [{ amount: '20', currency: 'USD', period: 'month' }],
-                buckets: [
-                  {
-                    key: 'weekly',
-                    windowMinutes: 10080,
-                    notes:
-                      'Weekly usage limit resets at a fixed time each week.',
-                  },
-                ],
-              },
-              windows: [
-                reading({
-                  accountRef: 'a',
-                  windowKind: 'weekly',
-                  windowMinutes: 10080,
-                  usedPercent: 40,
-                  resetsAt: NOW + 86_400,
-                }),
-              ],
-            }),
-            account({
-              accountRef: 'b',
-              label: 'mystery-acct',
-              plan: null,
-              planLabel: null,
-            }),
-          ],
-        })}
-      />
+    expect(screen.getAllByRole('region', { name: /^Provider / })).toHaveLength(
+      2
     )
-    const [first, second] = screen.getAllByRole('article')
-    expect(
-      within(first!).getByRole('link', { name: 'Claude Pro' })
-    ).toHaveAttribute('href', '/runs/ai-catalog/plans#claude-pro')
-    expect(within(first!).getByTestId('account-plan-price')).toHaveTextContent(
-      '$20/mo'
-    )
-    const weeklyRow = within(first!).getByTestId('usage-window')
-    expect(weeklyRow).toHaveTextContent('60% left')
-    expect(
-      within(weeklyRow).getByTestId('window-bucket-note')
-    ).toHaveTextContent('Weekly usage limit resets at a fixed time each week.')
-    expect(within(second!).getByTestId('account-plan')).toHaveTextContent(
-      'Plan unknown'
+    fireEvent.click(screen.getByRole('button', { name: 'Google 1' }))
+    expect(screen.getAllByRole('region', { name: /^Provider / })).toHaveLength(
+      1
     )
   })
 
-  it('chooses one status chip: out of quota before stale, none when fresh', () => {
+  it('never calls a spent limit available, and says when an account has not been read', () => {
     render(
       <UsagePage
         generatedAt={NOW}
@@ -330,35 +318,43 @@ describe('Usage page', () => {
             account({
               accountRef: 'a',
               label: 'a-spent',
-              status: 'exhausted',
-              windows: [reading({ observedAt: NOW - 86_400 })],
+              windows: [
+                reading({
+                  accountRef: 'a',
+                  usedPercent: 100,
+                  state: 'exhausted',
+                  resetsAt: NOW + 1800,
+                }),
+              ],
             }),
             account({
               accountRef: 'b',
               label: 'b-old',
-              windows: [reading({ observedAt: NOW - 86_400 })],
+              windows: [reading({ accountRef: 'b', observedAt: NOW - 86_400 })],
             }),
             account({
               accountRef: 'c',
               label: 'c-fresh',
               displayName: 'ra…@example.com',
-              windows: [reading()],
+              windows: [reading({ accountRef: 'c' })],
             }),
           ],
         })}
       />
     )
-    const [spent, old, fresh] = screen.getAllByRole('article')
+    const [spent, old, fresh] = screen.getAllByTestId('account-row')
     expect(within(spent!).getByTestId('status-chip')).toHaveTextContent(
-      'Out of quota'
+      'Limit reached'
     )
+    expect(spent).toHaveTextContent('opens in 30 min')
+    expect(spent).toHaveTextContent('100% used')
+    expect(spent).not.toHaveTextContent(/available|Ready/)
     expect(within(old!).getByTestId('status-chip')).toHaveTextContent(
-      'Stale 1d'
+      'Not read lately'
     )
-    expect(within(fresh!).queryByTestId('status-chip')).toBeNull()
-    expect(
-      within(fresh!).getByRole('heading', { name: 'ra…@example.com' })
-    ).toBeInTheDocument()
+    expect(old).toHaveTextContent('not read for 1 day')
+    expect(within(fresh!).getByTestId('status-chip')).toHaveTextContent('Ready')
+    expect(fresh).toHaveTextContent('ra…@example.com')
     expect(fresh).toHaveTextContent('c-fresh')
   })
 
@@ -379,7 +375,7 @@ describe('Usage page', () => {
     expect(paused).toHaveTextContent('Paused accounts (1)')
     expect(paused).toHaveTextContent('a-off')
     expect(paused).not.toHaveTextContent('b-on')
-    expect(screen.getAllByRole('article')[0]).toHaveTextContent('b-on')
+    expect(screen.getAllByTestId('account-row')[0]).toHaveTextContent('b-on')
   })
 
   it('says so when no account reports', () => {

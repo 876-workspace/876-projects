@@ -3,7 +3,9 @@
 import { useId, useState } from 'react'
 import { formatResetDuration } from '@876/projects/contracts'
 import { FleetBadge } from '@/features/fleet/fleet-badge'
-import { formatUtcClock, machineStateLabel } from '@/features/fleet/fleet-model'
+import { machineStateLabel } from '@/features/fleet/fleet-model'
+import { formatClock } from '@/features/fleet/fleet-time'
+import { useViewerTimeZone } from '@/features/fleet/use-viewer-time-zone'
 import {
   PROVENANCE_HINTS,
   PROVENANCE_LABELS,
@@ -69,6 +71,7 @@ export function QuotaEnd({
   now: number
 }) {
   const { routes } = useFleetFacts()
+  const timeZone = useViewerTimeZone()
   if (
     execution.state !== 'ended' ||
     (execution.runtimeSummary?.endClass !== 'quota' &&
@@ -85,7 +88,7 @@ export function QuotaEnd({
   const reset =
     route?.resetAt != null
       ? route.resetAt > now
-        ? `resets ${formatUtcClock(route.resetAt)} (in ${formatResetDuration(route.resetAt - now)})`
+        ? `resets ${formatClock(route.resetAt, timeZone)} (in ${formatResetDuration(route.resetAt - now)})`
         : 'reset time has passed'
       : null
   return (
