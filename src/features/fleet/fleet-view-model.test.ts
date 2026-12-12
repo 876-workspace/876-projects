@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import type { ExecutionRequest } from '@876/projects/contracts'
 import { account, machine, NOW, reading } from './fleet-fixtures'
 import {
-  collectorOf,
   formatPlanMonthlyPrice,
   freshnessOf,
   groupByProvider,
@@ -14,7 +13,6 @@ import {
   shortenBucketNote,
   sparklinePath,
   waitText,
-  windowUsages,
 } from './fleet-view-model'
 
 const request = (extra: Partial<ExecutionRequest> = {}): ExecutionRequest => ({
@@ -118,67 +116,15 @@ describe('queue', () => {
 describe('usage', () => {
   it('reads freshness from the newest window and says none when there is no reading', () => {
     const fresh = account({ windows: [reading({ observedAt: NOW - 60 })] })
-    const aging = account({ windows: [reading({ observedAt: NOW - 1000 })] })
+    const edge = account({ windows: [reading({ observedAt: NOW - 900 })] })
     const stale = account({ windows: [reading({ observedAt: NOW - 5000 })] })
     expect(freshnessOf(fresh, NOW).freshness).toBe('fresh')
-    expect(freshnessOf(aging, NOW).freshness).toBe('aging')
+    expect(freshnessOf(edge, NOW).freshness).toBe('fresh')
     expect(freshnessOf(stale, NOW).freshness).toBe('stale')
     expect(freshnessOf(account(), NOW)).toEqual({
       freshness: 'none',
       observedAt: null,
     })
-  })
-
-  it('names the collector from the lease, and says when nobody reads the account', () => {
-    const label = (id: string) => `label-${id}`
-    expect(
-      collectorOf(
-        account({ collector: { machineId: 'm1', expiresAt: NOW + 500 } }),
-        label
-      ).label
-    ).toBe('Read by label-m1')
-    expect(collectorOf(account(), label).tone).toBe('warn')
-  })
-
-  it('shows percent left and the recorded history, and never invents a percent', () => {
-    const subscription = reading({ usedPercent: 40, resetsAt: NOW + 3600 })
-    const none = reading({
-      windowKind: 'weekly',
-      usedPercent: null,
-      resetsAt: null,
-    })
-    const passed = reading({
-      windowKind: 'monthly',
-      usedPercent: 99,
-      resetsAt: NOW - 5,
-    })
-    const [first, second, third] = windowUsages(
-      account({
-        windows: [subscription, none, passed],
-        history: [
-          {
-            harnessKey: 'claude',
-            bucket: 'subscription',
-            windowKind: 'five_hour',
-            scopeModel: null,
-            points: [
-              [NOW - 300, 10],
-              [NOW - 200, null],
-              [NOW - 100, 40],
-            ],
-          },
-        ],
-      }),
-      NOW
-    )
-    expect(first).toMatchObject({
-      name: '5-hour',
-      remainingPercent: 60,
-      resetText: '1h',
-      history: [10, 40],
-    })
-    expect(second).toMatchObject({ remainingPercent: null, history: [] })
-    expect(third).toMatchObject({ remainingPercent: null, resetText: null })
   })
 
   it('shows each account once under its provider', () => {

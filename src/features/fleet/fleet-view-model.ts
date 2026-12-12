@@ -1,5 +1,5 @@
 import {
-  formatResetDuration,
+  usageReadingAge,
   type AccountPlanBucket,
   type AccountPlanSummary,
   type ExecutionBoard,
@@ -13,12 +13,7 @@ import {
 } from '@876/projects/contracts'
 import { AI_PROVIDERS } from '@876/projects/shared/ai-branding/identity'
 import { formatDecimalPrice } from '@/ai/catalog/format'
-import {
-  capacityView,
-  diskView,
-  STALE_READING_SECONDS,
-  windowStatusLabel,
-} from './fleet-model'
+import { capacityView, diskView } from './fleet-model'
 
 /** Compact age: `45s`, `12m`, `3h`, `2d`. */
 export function formatAge(seconds: number): string {
@@ -190,15 +185,9 @@ export function queueRows(board: ExecutionBoard): QueueRow[] {
 
 // ---- Usage -----------------------------------------------------------------
 
-export type Freshness = 'fresh' | 'aging' | 'stale' | 'none'
-export const FRESHNESS_LABEL: Record<Freshness, string> = {
-  fresh: 'Fresh',
-  aging: 'Aging',
-  stale: 'Stale',
-  none: 'No reading',
-}
+export type Freshness = 'fresh' | 'stale' | 'none'
 
-/** Fresh under 15 minutes, aging under 30, stale after. No reading is its own state. */
+/** From the one freshness rule in the SDK; no reading is its own state. */
 export function freshnessOf(
   account: Pick<FleetAccount, 'windows'>,
   now: number
@@ -206,46 +195,10 @@ export function freshnessOf(
   const live = account.windows.filter((row) => !row.cleared)
   if (live.length === 0) return { freshness: 'none', observedAt: null }
   const observedAt = Math.max(...live.map((row) => row.observedAt))
-  const age = now - observedAt
   return {
-    freshness:
-      age <= 900 ? 'fresh' : age <= STALE_READING_SECONDS ? 'aging' : 'stale',
+    freshness: usageReadingAge(observedAt, now).stale ? 'stale' : 'fresh',
     observedAt,
   }
-}
-
-export type CollectorView = {
-  tone: 'good' | 'warn' | 'neutral'
-  label: string
-}
-
-/** Server knowledge only: a live collection lease names the machine reading it. */
-export function collectorOf(
-  account: FleetAccount,
-  machineLabelOf: (id: string) => string
-): CollectorView {
-  if (account.collector)
-    return {
-      tone: 'good',
-      label: `Read by ${machineLabelOf(account.collector.machineId)}`,
-    }
-  if (account.kind === 'api')
-    return { tone: 'neutral', label: 'Reported by usage, not read' }
-  return { tone: 'warn', label: 'No machine is reading this account' }
-}
-
-export type WindowUsage = {
-  key: string
-  name: string
-  /** Percent left, or null when the provider reported no percentage. */
-  remainingPercent: number | null
-  resetsIn: number | null
-  resetText: string | null
-  observedAt: number
-  status: string
-  history: number[]
-  /** One-line summary and full text of the matching catalogue plan bucket note, if any. */
-  bucketNote: PlanBucketNote | null
 }
 
 export type PlanBucketNote = {
@@ -412,56 +365,6 @@ export function installedToolTooltip(
   return version ? `${displayName} ${version}` : displayName
 }
 
-function windowName(reading: UsageLimitReading): string {
-  const kind = reading.windowKind
-    .replace(/_/g, ' ')
-    .replace(/^five hour$/, '5-hour')
-  return [reading.scopeModel, kind].filter(Boolean).join(' ')
-}
-
-/**
- * Windows of one account, with percent left and the recorded change history.
- * A window that reports no percentage shows none; nothing is estimated.
- */
-export function windowUsages(
-  account: FleetAccount,
-  now: number
-): WindowUsage[] {
-  return account.windows
-    .filter((row) => !row.cleared)
-    .map((reading) => {
-      const series = account.history?.find(
-        (entry) =>
-          entry.harnessKey === reading.harnessKey &&
-          entry.bucket === reading.bucket &&
-          entry.windowKind === reading.windowKind &&
-          entry.scopeModel === reading.scopeModel
-      )
-      const resetPassed = reading.resetsAt !== null && reading.resetsAt <= now
-      const resetsIn =
-        reading.resetsAt !== null && !resetPassed
-          ? reading.resetsAt - now
-          : null
-      return {
-        key: `${reading.harnessKey}/${reading.bucket}/${reading.scopeModel ?? ''}/${reading.windowKind}/${reading.rawId ?? ''}`,
-        name: windowName(reading),
-        // After a reset passes the old percent no longer describes the window.
-        remainingPercent:
-          reading.usedPercent === null || resetPassed
-            ? null
-            : Math.max(0, Math.round(100 - reading.usedPercent)),
-        resetsIn,
-        resetText: resetsIn === null ? null : formatResetDuration(resetsIn),
-        observedAt: reading.observedAt,
-        status: windowStatusLabel(reading, now),
-        history: (series?.points ?? [])
-          .map(([, percent]) => percent)
-          .filter((percent): percent is number => percent !== null),
-        bucketNote: planBucketNote(account.plan, reading),
-      }
-    })
-}
-
 export type ProviderGroup = { provider: string; accounts: FleetAccount[] }
 
 /** Each account once, grouped by provider; the instances stay inside the account. */
@@ -497,35 +400,6 @@ export function accountHarnessKey(account: FleetAccount): string | null {
     PROVIDER_HARNESS[account.providerKey] ??
     null
   )
-}
-
-/** The one chip on an account card; a fresh, usable account has none. */
-export function accountStatusChip(
-  account: Pick<FleetAccount, 'status' | 'windows'>,
-  now: number
-): { tone: 'bad' | 'warn'; label: string } | null {
-  if (account.status === 'exhausted')
-    return { tone: 'bad', label: 'Out of quota' }
-  const { freshness, observedAt } = freshnessOf(account, now)
-  if (freshness === 'stale' && observedAt !== null)
-    return { tone: 'warn', label: `Stale ${formatAge(now - observedAt)}` }
-  return null
-}
-
-/** Bar colour by the share that is left. */
-export function remainingTone(
-  remainingPercent: number
-): 'neutral' | 'warning' | 'negative' {
-  if (remainingPercent < 20) return 'negative'
-  if (remainingPercent <= 50) return 'warning'
-  return 'neutral'
-}
-
-/** `weekly` reads as a label; a model-scoped name keeps its model id. */
-export function windowTitle(name: string): string {
-  return name.includes(' ')
-    ? name
-    : name.charAt(0).toUpperCase() + name.slice(1)
 }
 
 /** `0,0 L 100,40` path of a series scaled into a box; null when fewer than two points. */

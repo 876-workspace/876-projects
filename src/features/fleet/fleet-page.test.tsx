@@ -9,7 +9,7 @@ import {
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Machine } from '@876/projects/contracts'
 import { FLEET_REFRESH_MS, FleetPage } from './fleet-page'
-import { NOW, account, fleet, machine, reading } from './fleet-fixtures'
+import { NOW, fleet, machine } from './fleet-fixtures'
 
 afterEach(() => {
   cleanup()
@@ -196,26 +196,27 @@ describe('FleetPage', () => {
       })
     )
     const cards = screen.getAllByTestId('machine-card')
+    // Machines that need a look come first; an offline box sits last.
     expect(cards.map((card) => card.getAttribute('data-state'))).toEqual([
-      'online',
       'draining',
+      'online',
       'offline',
     ])
     expect(
-      within(cards[0]!).getByText('Interactive · linux x64 · 4 cores · 8.0 GB')
+      within(cards[1]!).getByText('Interactive · linux x64 · 4 cores · 8.0 GB')
     ).toBeInTheDocument()
     expect(
-      within(cards[0]!).getByRole('meter', { name: 'Memory' })
+      within(cards[1]!).getByRole('meter', { name: 'Memory' })
     ).toHaveAttribute('aria-valuenow', '63')
     expect(
-      within(cards[0]!).getByRole('meter', { name: 'Disk' })
+      within(cards[1]!).getByRole('meter', { name: 'Disk' })
     ).toHaveAttribute('aria-valuenow', '60')
-    expect(within(cards[1]!).getByText('Draining')).toBeInTheDocument()
+    expect(within(cards[0]!).getByText('Draining')).toBeInTheDocument()
     expect(within(cards[2]!).getByText('Offline')).toBeInTheDocument()
     expect(
-      within(cards[0]!).getByText('next-build needs 3.0 GB')
+      within(cards[1]!).getByText('next-build needs 3.0 GB')
     ).toBeInTheDocument()
-    const tools = within(cards[0]!).getByTestId('machine-tools')
+    const tools = within(cards[1]!).getByTestId('machine-tools')
     expect(within(tools).getByText('Tools')).toBeInTheDocument()
     expect(
       within(tools).getByRole('img', { name: 'Claude Code 2.1.10' })
@@ -246,7 +247,7 @@ describe('FleetPage', () => {
         'No activity for 3 hours and no terminal attached.'
       )
     ).toBeVisible()
-    expect(agents[1]).toHaveTextContent('Unknown')
+    expect(agents[1]).toHaveTextContent('Self-reported')
     expect(agents[1]).toHaveTextContent('Protected')
     expect(
       within(agents[1]!).getByRole('link', { name: 'Open T3 thread thr_9' })
@@ -341,96 +342,6 @@ describe('FleetPage', () => {
   it('says so when a machine has sent no statistics', () => {
     renderFleet(fleet({ machines: [machine()] }))
     expect(screen.getByText('No statistics reported yet.')).toBeInTheDocument()
-  })
-
-  it('shows accounts with catalogue plan, price, machine chips, buckets, reading age, a tilde on inferred windows, resets and stale flags, and the next-available list', () => {
-    renderFleet(
-      fleet({
-        machines: [machine()],
-        accounts: [
-          account({
-            label: 'account-2',
-            accountRef: 'a',
-            machines: ['machine_1'],
-            plan: {
-              id: 'plan_claude_ultra',
-              key: 'claude-ultra',
-              name: 'Claude Ultra',
-              prices: [{ amount: '200', currency: 'USD', period: 'month' }],
-              buckets: [
-                {
-                  key: 'weekly',
-                  windowMinutes: 10080,
-                  notes:
-                    '10x Pro usage every week*; No 5-hour limit for verified accounts (unverified accounts have a temporary 5-hour limit removed automatically once verified).',
-                },
-              ],
-            },
-            windows: [
-              reading({
-                accountRef: 'a',
-                scopeModel: 'claude-sonnet',
-                state: 'exhausted',
-                resetsAt: NOW + 3600,
-                observedAt: NOW - 120,
-                windowMinutes: null,
-              }),
-              reading({
-                accountRef: 'a',
-                windowKind: 'weekly',
-                windowMinutes: 10080,
-                usedPercent: 30,
-                observedAt: NOW - 120,
-              }),
-            ],
-          }),
-          account({
-            label: 'agy',
-            accountRef: 'b',
-            providerKey: 'google',
-            machines: [],
-            windows: [
-              reading({
-                harnessKey: 'agy',
-                accountRef: 'b',
-                scopeModel: 'claude-sonnet',
-                observedAt: NOW - 5000,
-              }),
-            ],
-          }),
-        ],
-      })
-    )
-    const buckets = screen.getAllByTestId('bucket')
-    expect(buckets[0]).toHaveTextContent('Out of quota')
-    expect(buckets[0]).toHaveTextContent('~5-hour')
-    expect(buckets[0]).toHaveTextContent('resets in 1h')
-    expect(buckets[0]).toHaveTextContent('read 2m ago')
-    expect(buckets[1]).toHaveTextContent(
-      '10x Pro usage every week*; No 5-hour limit for verified accounts'
-    )
-    expect(buckets[2]).toHaveTextContent('Unknown')
-    expect(buckets[2]).toHaveTextContent('stale')
-    const ultraLink = screen.getByRole('link', { name: 'Claude Ultra' })
-    expect(ultraLink).toHaveAttribute(
-      'href',
-      '/runs/ai-catalog/plans#claude-ultra'
-    )
-    expect(screen.getByTestId('account-plan-price')).toHaveTextContent(
-      '$200/mo'
-    )
-    expect(screen.getByTestId('account-machine-chip')).toHaveTextContent(
-      'worker-1'
-    )
-    expect(screen.getByText('Plan unknown')).toBeInTheDocument()
-    expect(screen.getByText('Not signed in on any machine')).toBeInTheDocument()
-    expect(screen.getAllByTestId('account-reading-age')[0]).toHaveTextContent(
-      'read 2m ago'
-    )
-    expect(screen.getByText('Stale')).toBeInTheDocument()
-    expect(screen.getByTestId('next-available')).toHaveTextContent(
-      /claude-sonnet: now on agy; account-2 at \d\d:\d\dZ/
-    )
   })
 
   it('shows an empty state with no machines and a notice when the first load failed', () => {

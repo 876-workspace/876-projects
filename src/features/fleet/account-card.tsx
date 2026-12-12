@@ -1,27 +1,17 @@
 import Link from 'next/link'
 import type { FleetAccount, FleetStatus } from '@876/projects/contracts'
-import { AiBrandIcon } from '@/ai/branding/react/ai-brand-icon'
-import { Card, CardContent } from '@/design-system/data/card'
 import { AccountKeepAliveSettings } from './account-keepalive-settings'
 import { FleetBadge } from './fleet-badge'
 import { machineLabel } from './fleet-model'
+import { formatAgo } from './fleet-time'
 import {
   accountHarnessKey,
-  accountStatusChip,
-  formatAge,
   formatPlanMonthlyPrice,
   freshnessOf,
   planCatalogHref,
-  providerIdentity,
-  remainingTone,
   sparklinePath,
-  windowTitle,
-  windowUsages,
-  type WindowUsage,
 } from './fleet-view-model'
-
-/** `2h47m` reads as one word on a phone; `2h 47m` does not. */
-const spaced = (duration: string) => duration.replace(/([dh])(\d)/, '$1 $2')
+import { accountLimits, type LimitRow } from './usage-model'
 
 export function AccountPlanRow({ account }: { account: FleetAccount }) {
   const plan = account.plan
@@ -102,177 +92,202 @@ function Sparkline({ values, label }: { values: number[]; label: string }) {
       aria-label={label}
       viewBox="0 0 100 24"
       preserveAspectRatio="none"
-      className="text-data hidden h-4 w-16 shrink-0 md:block"
+      className="text-data h-4 w-16 shrink-0"
     >
       <path d={path} fill="none" stroke="currentColor" strokeWidth="1.5" />
     </svg>
   )
 }
 
-function WindowRow({ window }: { window: WindowUsage }) {
-  const title = windowTitle(window.name)
-  const reset = window.resetText ? spaced(window.resetText) : null
-  // Why a window can't be read (sign-in, rate limit) is worth keeping.
-  const problem = window.status.startsWith('unreadable: ')
-    ? window.status.slice('unreadable: '.length)
-    : null
-  const remaining = window.remainingPercent
-
-  if (remaining === null)
-    return (
-      <li data-testid="usage-window" className="min-w-0 py-1">
-        <p className="text-fg-muted text-caption tabular-nums">
-          {[title, reset ? `resets in ${reset}` : 'no reading yet', problem]
-            .filter(Boolean)
-            .join(' · ')}
-        </p>
-        {window.bucketNote ? (
-          <p
-            data-testid="window-bucket-note"
-            title={window.bucketNote.full}
-            className="text-fg-muted text-caption truncate"
-          >
-            {window.bucketNote.summary}
-          </p>
-        ) : null}
-      </li>
-    )
-
-  const detail = [reset ? `Resets in ${reset}` : null, problem]
-    .filter(Boolean)
-    .join(' · ')
-  const tone = remainingTone(remaining)
+/** A thin meter of the share used; colour only says how close it is to full. */
+export function UsedMeter({
+  usedPercent,
+  tone,
+  label,
+}: {
+  usedPercent: number
+  tone: 'neutral' | 'warning' | 'negative'
+  label: string
+}) {
   return (
-    <li data-testid="usage-window" className="min-w-0 py-1">
+    <div
+      role="meter"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={usedPercent}
+      data-tone={tone}
+      className="ds-meter h-1.5 min-w-0 flex-1"
+    >
+      <div
+        className="h-full rounded-(--console-radius-pill) bg-(--tone)"
+        style={{ width: `${Math.min(100, usedPercent)}%` }}
+      />
+    </div>
+  )
+}
+
+function LimitItem({ row }: { row: LimitRow }) {
+  return (
+    <li data-testid="usage-limit" className="min-w-0 py-1.5">
       <div className="flex min-w-0 items-center gap-3">
         <span
-          className="text-fg text-small w-20 shrink-0 truncate"
-          title={title}
+          className="text-fg text-small w-24 shrink-0 truncate"
+          title={row.title}
         >
-          {title}
+          {row.title}
         </span>
-        <div
-          aria-hidden="true"
-          data-tone={tone}
-          className="ds-meter h-1.5 min-w-0 flex-1"
-        >
-          <div
-            className="h-full rounded-(--console-radius-pill) bg-(--tone)"
-            style={{ width: `${Math.min(100, remaining)}%` }}
+        {row.usedPercent !== null ? (
+          <UsedMeter
+            usedPercent={row.usedPercent}
+            tone={row.meterTone}
+            label={`${row.title}: ${row.usedPercent}% used`}
           />
-        </div>
-        <Sparkline values={window.history} label={`${title} change history`} />
-        <span className="text-fg text-small w-16 shrink-0 text-right font-medium tabular-nums">
-          {remaining}% left
+        ) : (
+          <span className="text-fg-muted text-caption min-w-0 flex-1">
+            No percentage reported
+          </span>
+        )}
+        <span className="text-fg text-small w-20 shrink-0 text-right font-medium tabular-nums">
+          {row.usedPercent !== null ? `${row.usedPercent}% used` : null}
         </span>
       </div>
-      {detail ? (
-        <p className="text-fg-muted text-caption tabular-nums">{detail}</p>
-      ) : null}
-      {window.bucketNote ? (
-        <p
-          data-testid="window-bucket-note"
-          title={window.bucketNote.full}
-          className="text-fg-muted text-caption truncate"
-        >
-          {window.bucketNote.summary}
-        </p>
-      ) : null}
+      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 pt-0.5">
+        {row.status !== 'ok' ? (
+          <FleetBadge tone={row.tone} data-testid="limit-status">
+            {row.statusLabel}
+          </FleetBadge>
+        ) : null}
+        {row.detail ? (
+          <span className="text-fg-muted text-caption tabular-nums">
+            {row.detail}
+          </span>
+        ) : null}
+      </div>
     </li>
   )
 }
 
-/** Who last read this account, on one line. */
-function footerText(
+/** Who reads this account and when it was last read, on one line. */
+function readerText(
   account: FleetAccount,
   machines: FleetStatus['machines'],
   now: number
 ): string {
-  const label = (id: string) => machineLabel(machines, id)
   const { observedAt } = freshnessOf(account, now)
-  const age = observedAt === null ? null : `${formatAge(now - observedAt)} ago`
+  const age = observedAt === null ? null : formatAgo(observedAt, now)
   if (account.collector)
-    return ['read by', label(account.collector.machineId), age]
+    return [
+      `Read by ${machineLabel(machines, account.collector.machineId)}`,
+      age ? `last reading ${age}` : null,
+    ]
       .filter(Boolean)
-      .join(' ')
+      .join(' · ')
   if (account.kind === 'api')
-    return age ? `reported by usage ${age}` : 'reported by usage'
-  return age ? `read ${age}` : 'no machine is reading it'
+    return age ? `Reported from usage, ${age}` : 'Reported from usage'
+  return age
+    ? `No machine is reading it now · last reading ${age}`
+    : 'No machine is reading it'
 }
 
+/**
+ * What an account row opens to: every limit as % used with its one status and
+ * when it resets, each model's own limits under them, and the rest (machines,
+ * reader, plan, keep-alive, history) behind Details.
+ */
 export function AccountCard({
   account,
   machines,
   now,
+  timeZone,
 }: {
   account: FleetAccount
   machines: FleetStatus['machines']
   now: number
+  timeZone?: string
 }) {
-  const provider = providerIdentity(account.providerKey)
   const name = account.displayName || account.label
-  const secondaryLabel = name === account.label ? null : account.label
-  const chip = accountStatusChip(account, now)
-  const windows = windowUsages(account, now)
-  const footer = footerText(account, machines, now)
+  const limits = accountLimits(account, now, timeZone)
+  const notes = [...limits.account, ...limits.models].filter(
+    (row) => row.bucketNote
+  )
+  const histories = [...limits.account, ...limits.models].filter(
+    (row) => row.history.length >= 2
+  )
 
   return (
-    <Card size="sm" className="h-full py-3 data-[size=sm]:py-3">
-      <CardContent>
-        <article
-          aria-label={`Account ${account.label}`}
-          className="flex h-full min-w-0 flex-col gap-1.5"
-        >
-          <header className="flex min-w-0 items-center gap-2">
-            <span className="flex shrink-0" title={provider.name}>
-              <AiBrandIcon
-                iconKey={provider.iconKey}
-                name={provider.name}
-                size={24}
-              />
-              <span className="sr-only">{provider.name}</span>
-            </span>
-            <h3 className="text-fg text-body min-w-0 truncate font-medium">
-              {name}
-            </h3>
-            {secondaryLabel ? (
-              <span className="text-fg-muted text-caption min-w-0 truncate">
-                {secondaryLabel}
-              </span>
-            ) : null}
-            {chip ? (
-              <span className="ml-auto shrink-0">
-                <FleetBadge tone={chip.tone} data-testid="status-chip">
-                  {chip.label}
-                </FleetBadge>
-              </span>
-            ) : null}
-          </header>
+    <article
+      aria-label={`Account ${account.label}`}
+      className="flex min-w-0 flex-col gap-2"
+    >
+      {limits.account.length === 0 && limits.models.length === 0 ? (
+        <p className="text-fg-muted text-caption">No reading yet</p>
+      ) : null}
+      {limits.account.length > 0 ? (
+        <ul className="divide-divider divide-y">
+          {limits.account.map((row) => (
+            <LimitItem key={row.key} row={row} />
+          ))}
+        </ul>
+      ) : null}
+      {limits.models.length > 0 ? (
+        <section aria-label="Model limits" className="space-y-1">
+          <h4 className="text-fg-muted text-caption font-medium">
+            Model limits
+          </h4>
+          <ul className="divide-divider border-line divide-y border-l pl-3">
+            {limits.models.map((row) => (
+              <LimitItem key={row.key} row={row} />
+            ))}
+          </ul>
+        </section>
+      ) : null}
+      <details data-testid="account-details" className="group">
+        <summary className="text-fg-muted text-small cursor-pointer py-1">
+          Details
+        </summary>
+        <div className="flex min-w-0 flex-col gap-2 pt-1">
           <AccountPlanRow account={account} />
           <AccountMachineChips account={account} machines={machines} />
-          {windows.length === 0 ? (
-            <p className="text-fg-muted text-caption py-1">No reading yet</p>
-          ) : (
-            <ul className="divide-divider divide-y">
-              {windows.map((window) => (
-                <WindowRow key={window.key} window={window} />
+          <p
+            className="text-fg-muted text-caption"
+            data-testid="account-footer"
+          >
+            {readerText(account, machines, now)}
+          </p>
+          {notes.map((row) => (
+            <p
+              key={row.key}
+              data-testid="window-bucket-note"
+              title={row.bucketNote!.full}
+              className="text-fg-muted text-caption"
+            >
+              {row.title}: {row.bucketNote!.summary}
+            </p>
+          ))}
+          {histories.length > 0 ? (
+            <ul className="flex flex-wrap gap-x-4 gap-y-1">
+              {histories.map((row) => (
+                <li
+                  key={row.key}
+                  className="text-fg-muted text-caption flex items-center gap-2"
+                >
+                  <span>{row.title} history</span>
+                  <Sparkline
+                    values={row.history}
+                    label={`${row.title} change history`}
+                  />
+                </li>
               ))}
             </ul>
-          )}
-          <p
-            className="text-fg-muted text-caption mt-auto truncate"
-            data-testid="account-footer"
-            title={footer}
-          >
-            {footer}
-          </p>
+          ) : null}
           <AccountKeepAliveSettings
             accountRef={account.accountRef}
             accountName={name}
             harness={accountHarnessKey(account)}
           />
-        </article>
-      </CardContent>
-    </Card>
+        </div>
+      </details>
+    </article>
   )
 }

@@ -93,6 +93,12 @@ describe('usageLimitStatus', () => {
       resetsAt: NOW - 10,
     })
     expect(usageLimitStatus(stalePassed, NOW).status).toBe('probably-reset')
+    const readBefore = reading({
+      usedPercent: 60,
+      observedAt: NOW - 300,
+      resetsAt: NOW - 10,
+    })
+    expect(usageLimitStatus(readBefore, NOW).status).toBe('probably-reset')
   })
 
   it('uses the one freshness rule', () => {

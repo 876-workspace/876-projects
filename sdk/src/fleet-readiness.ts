@@ -62,12 +62,16 @@ export function usageLimitStatus(
   const { ageSeconds, stale } = usageReadingAge(reading.observedAt, now)
   const { reason } = usageWindowStatus(reading, now)
   const resetPassed = reading.resetsAt !== null && reading.resetsAt <= now
+  // A reading taken before its reset says nothing about the new window.
+  const readBeforeReset =
+    resetPassed && reading.observedAt < (reading.resetsAt as number)
   const view = (status: UsageLimitStatus): UsageLimitStatusView => ({
     status,
     readProblem: reason,
     ageSeconds,
   })
-  if (resetPassed && (usedUp(reading) || stale)) return view('probably-reset')
+  if (resetPassed && (usedUp(reading) || stale || readBeforeReset))
+    return view('probably-reset')
   if (usedUp(reading) && (reading.resetsAt !== null ? !resetPassed : !stale))
     return view('limit-reached')
   if (reason) return view('read-failed')
