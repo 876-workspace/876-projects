@@ -971,6 +971,13 @@
     "monochrome": true,
     "verifiedAt": "2026-12-07"
   },
+  "providers/cursor": {
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/cursor.svg",
+    "license": "MIT",
+    "monochrome": true,
+    "verifiedAt": "2026-12-08"
+  },
   "providers/daoxe": {
     "source": "models-dev",
     "sourceUrl": "https://models.dev/logos/daoxe.svg",

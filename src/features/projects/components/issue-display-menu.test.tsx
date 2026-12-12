@@ -82,6 +82,19 @@ describe('IssueDisplayMenu', () => {
     expect(pushedDisplay()?.group).toBe('status')
   })
 
+  it('sets Closed and drops the cursor while preserving the active status', () => {
+    mocks.search = 'status=completed&cursor=iss_previous'
+    renderMenu()
+    openMenu()
+    expect(screen.getByRole('option', { name: 'Closed' })).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('Ordering'), { target: { value: 'completed' } })
+    const url = new URL(mocks.push.mock.calls.at(-1)?.[0] ?? '', 'http://test')
+    expect(url.searchParams.get('status')).toBe('completed')
+    expect(url.searchParams.get('order')).toBe('completed')
+    expect(url.searchParams.has('cursor')).toBe(false)
+    expect(pushedDisplay()?.order).toBe('completed')
+  })
+
   it('toggles sub-issues and empty groups', () => {
     renderMenu()
     openMenu()

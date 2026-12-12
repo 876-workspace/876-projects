@@ -1591,6 +1591,18 @@ export const AI_BRAND_MANIFEST: AiBrandManifest = {
     license: 'MIT',
     verifiedAt: '2026-12-07',
   },
+  'providers/cursor': {
+    iconKey: 'providers/cursor',
+    category: 'providers',
+    file: 'providers/cursor.svg',
+    url: '/providers/cursor.svg',
+    monochrome: true,
+    source: 'lobe-icons',
+    sourceUrl:
+      'https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/cursor.svg',
+    license: 'MIT',
+    verifiedAt: '2026-12-08',
+  },
   'providers/daoxe': {
     iconKey: 'providers/daoxe',
     category: 'providers',

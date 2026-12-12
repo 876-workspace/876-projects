@@ -2,20 +2,25 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   listIssues: vi.fn(),
+  resolveTenant: vi.fn(),
+  readClosedFeed: vi.fn(),
   listProjects: vi.fn(),
   listActiveWork: vi.fn(),
-  listRecentFinishedWork: vi.fn(),
   listWorkflowStates: vi.fn(),
   listModels: vi.fn(),
   listHarnesses: vi.fn(),
   retrieveUser: vi.fn(),
 }))
 
+vi.mock('../tenants/index.js', () => ({ resolveTenant: mocks.resolveTenant }))
+vi.mock('./home-dashboard.closed-feed.repository.js', () => ({
+  CLOSED_WINDOW_SECONDS: 86400,
+  readClosedFeed: mocks.readClosedFeed,
+}))
 vi.mock('../issues/index.js', () => ({ list: mocks.listIssues }))
 vi.mock('../projects/index.js', () => ({ list: mocks.listProjects }))
 vi.mock('../delivery/index.js', () => ({
   listActiveDeliveryScopes: mocks.listActiveWork,
-  listRecentFinishedWork: mocks.listRecentFinishedWork,
 }))
 vi.mock('../work-structure/index.js', () => ({
   listWorkflowStates: mocks.listWorkflowStates,
@@ -180,6 +185,11 @@ function scope(
 
 beforeEach(() => {
   vi.clearAllMocks()
+  mocks.resolveTenant.mockResolvedValue({ id: 'tenant_1' })
+  mocks.readClosedFeed.mockResolvedValue({
+    counts: { total: 0, agents: 0, people: 0 },
+    issues: [],
+  })
   mocks.listWorkflowStates.mockResolvedValue({
     data: [
       { id: 'wfs_backlog', key: 'backlog', category: 'backlog' },
@@ -192,7 +202,6 @@ beforeEach(() => {
   mocks.listIssues.mockResolvedValue(listResult([openIssue], 12))
   mocks.listProjects.mockResolvedValue(listResult([project], 1))
   mocks.listActiveWork.mockResolvedValue(listResult([scope(work)]))
-  mocks.listRecentFinishedWork.mockResolvedValue({ data: [], error: null })
   mocks.listModels.mockResolvedValue({ data: [], error: null })
   mocks.listHarnesses.mockResolvedValue({ data: [], error: null })
   mocks.retrieveUser.mockResolvedValue({ data: null, error: null })
@@ -202,6 +211,48 @@ beforeEach(() => {
 })
 
 describe('Home dashboard projection', () => {
+  it('does not forward an unverified assignee as the completed-feed viewer', async () => {
+    const result = await retrieveHomeDashboard(
+      'org_1',
+      {
+        assigneeUserId: 'other_user',
+        completedScope: 'mine',
+      },
+      ['issues'],
+      {
+        scope: {
+          unrestricted: true,
+          readableIds: new Set<string>(),
+          writableIds: new Set<string>(),
+          hiddenIds: [],
+        },
+      }
+    )
+    expect(result.data?.recentlyCompleted?.scope).toBe('mine')
+    expect(mocks.readClosedFeed).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tenantId: 'tenant_1',
+        scope: 'mine',
+        userId: undefined,
+      })
+    )
+  })
+
+  it('does not read the completed feed without an established access scope', async () => {
+    const result = await retrieveHomeDashboard(
+      'org_1',
+      { assigneeUserId: 'other_user' },
+      ['issues']
+    )
+    expect(mocks.readClosedFeed).not.toHaveBeenCalled()
+    expect(result.data?.recentlyCompleted).toEqual({
+      windowSeconds: 86400,
+      scope: 'everyone',
+      counts: { total: 0, agents: 0, people: 0 },
+      rows: [],
+    })
+  })
+
   it('filters open issues by workflow state IDs for tenants with many custom states', async () => {
     const customStates = Array.from({ length: 40 }, (_, index) => ({
       id: `wfs_custom_${index}`,
@@ -217,7 +268,7 @@ describe('Home dashboard projection', () => {
 
     const result = await retrieveHomeDashboard(
       'org_1',
-      { assigneeUserId: 'user_1', includeDelivery: false },
+      { assigneeUserId: 'user_1' },
       ['issues', 'projects']
     )
 
@@ -241,7 +292,6 @@ describe('Home dashboard projection', () => {
       'org_1',
       {
         assigneeUserId: 'user_1',
-        includeDelivery: false,
       },
       ['delivery']
     )
@@ -274,7 +324,7 @@ describe('Home dashboard projection', () => {
 
     const result = await retrieveHomeDashboard(
       'org_1',
-      { assigneeUserId: 'user_1', includeDelivery: false },
+      { assigneeUserId: 'user_1' },
       ['issues', 'projects']
     )
 
@@ -308,7 +358,7 @@ describe('Home dashboard projection', () => {
 
     const result = await retrieveHomeDashboard(
       'org_1',
-      { assigneeUserId: 'user_1', includeDelivery: false },
+      { assigneeUserId: 'user_1' },
       ['issues', 'projects']
     )
 
@@ -325,7 +375,7 @@ describe('Home dashboard projection', () => {
 
     const result = await retrieveHomeDashboard(
       'org_1',
-      { assigneeUserId: 'user_1', includeDelivery: false },
+      { assigneeUserId: 'user_1' },
       ['issues', 'projects']
     )
 
@@ -371,7 +421,7 @@ describe('Home dashboard projection', () => {
     }
     const result = await retrieveHomeDashboard(
       'org_1',
-      { assigneeUserId: 'user_1', includeDelivery: true },
+      { assigneeUserId: 'user_1' },
       ['issues', 'projects'],
       { actor }
     )
@@ -385,106 +435,4 @@ describe('Home dashboard projection', () => {
     expect(result.data?.projects.map((item) => item.id)).toEqual(['prj_mine'])
   })
 
-  it('loads organization-wide completed recent work without readableProjectIds and resolves catalog and person', async () => {
-    mocks.listRecentFinishedWork.mockResolvedValue({
-      data: [
-        {
-          id: 'agex_other_project',
-          briefId: 'impbrf_1',
-          status: 'completed',
-          terminationReason: null,
-          sessionTitle: null,
-          harnessKey: 'codex-cli',
-          modelKey: 'gpt-6-sol',
-          canonicalModelKey: 'gpt-6-sol',
-          rawModelIdentifier: null,
-          startedAt: 100n,
-          finishedAt: 500n,
-          updatedAt: 500n,
-          brief: { title: 'Ship org-wide card' },
-          assignedIssue: null,
-          run: {
-            createdByUserId: 'user_2',
-            issue: {
-              identifier: 'SEC-9',
-              summary: 'Shows organization-wide completed runs on Home.',
-              assigneeUserId: null,
-            },
-            project: { key: 'SEC' },
-          },
-          reports: [
-            {
-              id: 'rpt_9',
-              kind: 'implementation',
-              status: 'final',
-              result: 'completed',
-              title: 'Shipped',
-              summary: 'Updated Home card.',
-              submittedAt: 495n,
-            },
-          ],
-          changedPaths: ['src/features/home/home-dashboard.tsx'],
-        },
-      ],
-      error: null,
-    })
-    mocks.listHarnesses.mockResolvedValue({
-      data: [{ key: 'codex-cli', name: 'Codex' }],
-      error: null,
-    })
-    mocks.listModels.mockResolvedValue({
-      data: [{ key: 'gpt-6-sol', name: 'GPT-6 Sol', aliases: [] }],
-      error: null,
-    })
-    mocks.retrieveUser.mockResolvedValue({
-      data: {
-        id: 'user_2',
-        email: 'ada@example.test',
-        first_name: 'Ada',
-        last_name: 'Lovelace',
-        avatar: 'https://cdn.example/ada.png',
-      },
-      error: null,
-    })
-
-    const result = await retrieveHomeDashboard(
-      'org_1',
-      { assigneeUserId: 'user_1', includeDelivery: true },
-      ['delivery'],
-      {
-        scope: {
-          unrestricted: false,
-          readableIds: new Set(['prj_1']),
-        } as never,
-      }
-    )
-
-    expect(result.error).toBeNull()
-    expect(mocks.listRecentFinishedWork).toHaveBeenCalledWith('org_1', {
-      limit: 40,
-    })
-    expect(result.data?.recentWork).toEqual({
-      items: [
-        {
-          executionId: 'agex_other_project',
-          reportId: 'rpt_9',
-          issueIdentifier: 'SEC-9',
-          issueSummary: 'Shows organization-wide completed runs on Home.',
-          projectKey: 'SEC',
-          title: 'Ship org-wide card',
-          harness: { key: 'codex-cli', name: 'Codex' },
-          model: { key: 'gpt-6-sol', name: 'GPT-6 Sol' },
-          person: {
-            userId: 'user_2',
-            name: 'Ada Lovelace',
-            avatar: 'https://cdn.example/ada.png',
-          },
-          ownReport: true,
-          changedPaths: ['src/features/home/home-dashboard.tsx'],
-          changedPathCount: 1,
-          finishedAt: 500,
-        },
-      ],
-    })
-  })
 })
