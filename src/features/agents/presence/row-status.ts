@@ -283,10 +283,13 @@ function endedStatus(execution: PresenceExecution, now: number): RowStatus {
     )
   if (attentionReason(reason)) {
     const copy = END_REASON_COPY[reason]
+    const cause = launchFailed ? launchFailureCause(execution, reason) : null
     return stopped(
       launchFailed ? 'quiet' : 'attention',
       faceReasonOf(reason, launchFailed),
-      reasonLine(copy.label),
+      cause && cause !== 'never started' && reason === 'crashed'
+        ? reasonLine(`Never started: ${cause}`)
+        : reasonLine(copy.label),
       copy.hint,
       launchFailed ? 'muted' : 'bad'
     )

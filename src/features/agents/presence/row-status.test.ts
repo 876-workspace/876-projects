@@ -552,6 +552,7 @@ describe('launch failure from the daemon face', () => {
       face: 'never started',
       launchFailed: true,
       launchCause: 'model not available',
+      reason: 'Never started: model not available.',
     })
     expect(launchFailureCause(execution, 'crashed')).toBe('model not available')
     // Real work still wins over the face.
