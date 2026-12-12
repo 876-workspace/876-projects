@@ -1,7 +1,7 @@
 # Home recently completed feed of closed issues across the organization
 
 Project: PROJ
-Issue: none yet. Create one before `eight76 plans import`.
+Issue: PROJ-803
 Goal: Workflow automation in Projects
 
 Owner, 2026-12-12: the Recently completed card on Home is an at-a-glance, organization-wide view of what just happened. Agents now close many issues quickly, so a list of the last five agent runs covers only minutes and misses issues people close by hand. No deploy; this merges in its own pull request.
