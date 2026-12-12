@@ -80,6 +80,10 @@ export async function EditIssueData({ issueRef }: { issueRef: string }) {
           )
         )
       : []
+  // Teams answer not-found while the organization's Teams schema flag is off,
+  // which means the issue has no Teams to choose from, not a load failure.
+  const teamsError =
+    teams.error?.code === 'projects/not-found' ? null : teams.error
   const loadError = [
     types.error,
     states.error,
@@ -90,7 +94,7 @@ export async function EditIssueData({ issueRef }: { issueRef: string }) {
     issueList.error,
     members.error,
     cycles.error,
-    teams.error,
+    teamsError,
     ...goalResults.map((result) => result.error),
     ...taskListResults.map((result) => result.error),
   ].find(Boolean)
