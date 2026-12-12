@@ -219,6 +219,35 @@ describe('PATCH /api/issues/:issueRef', () => {
     })
   })
 
+  it('passes a summary set or clear straight to the owning update', async () => {
+    const response = await PATCH(
+      request({ title: 'Crash on save', summary: 'Saving fails.' }),
+      context
+    )
+
+    expect(response.status).toBe(200)
+    expect(mocks.update).toHaveBeenCalledWith('org_1', 'CONSOLE-12', {
+      title: 'Crash on save',
+      summary: 'Saving fails.',
+      actorUserId: 'user_1',
+    })
+
+    mocks.update.mockClear()
+    await PATCH(request({ summary: null }), context)
+
+    expect(mocks.update).toHaveBeenCalledWith('org_1', 'CONSOLE-12', {
+      summary: null,
+      actorUserId: 'user_1',
+    })
+  })
+
+  it('rejects a summary longer than the owning service allows', async () => {
+    const response = await PATCH(request({ summary: 'x'.repeat(281) }), context)
+
+    expect(response.status).toBe(422)
+    expect(mocks.update).not.toHaveBeenCalled()
+  })
+
   it('rejects an unknown work kind', async () => {
     const response = await PATCH(
       request({ workKind: 'something-new' }),
