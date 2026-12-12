@@ -9,6 +9,7 @@ import {
   stuckToolLabel,
   type FaceReason,
   type FaceStatus,
+  type LaunchCause,
 } from './row-face'
 import type { PresenceExecution } from './types'
 
@@ -37,8 +38,10 @@ export type RowStatus = {
   hint: string | null
   /** A live row whose data has gone quiet. */
   stale: boolean
-  /** Ended with nothing recorded: no card, one line in the quiet disclosure. */
+  /** Never got going: no card, one line in the launch failure row. */
   launchFailed: boolean
+  /** Why a launch failed, in plain words ("model not available"); null otherwise. */
+  launchCause?: string | null
   /** No usable name: never rendered as a card or titled "Untitled work". */
   untitled: boolean
 }
@@ -81,13 +84,24 @@ export function didRealWork(execution: PresenceExecution, now: number) {
   )
 }
 
-/** Ended with no report, tasks or changed paths, and never got going. */
+/**
+ * Ended with no report, tasks or changed paths, and never got going. The
+ * daemon's "never started" face settles it whatever the elapsed time or
+ * seeded todos: it read the exit itself (an unavailable model, a refused
+ * sign-in, a startup that never connected).
+ */
 function isLaunchFailure(
   execution: PresenceExecution,
   reason: StoredEndReason | null,
   now: number
 ) {
   if (execution.outcome === 'completed' || execution.report) return false
+  if (
+    storedEndFace(execution)?.reason === 'never started' &&
+    (execution.changedPathCount ?? 0) === 0 &&
+    execution.taskCounts.completed === 0
+  )
+    return true
   if (
     execution.taskCounts.total > 0 ||
     execution.todos.length > 0 ||
@@ -99,6 +113,39 @@ function isLaunchFailure(
     end - execution.startedAt < QUIET_MAX_SECONDS ||
     LAUNCH_REASONS.some((item) => item === reason)
   )
+}
+
+const CAUSE_WORDS: Record<LaunchCause, string> = {
+  model: 'model not available',
+  auth: 'sign-in required',
+  'startup-timeout': 'never connected',
+  'no-work': 'did no work',
+  'startup-failed': 'could not start',
+}
+
+/**
+ * Why a launch failed, in the few plain words the launch failure row groups
+ * by. The daemon's recorded cause wins; older rows fall back to the stored
+ * end reason, then to "never started".
+ */
+export function launchFailureCause(
+  execution: PresenceExecution,
+  reason: StoredEndReason | null
+): string {
+  const cause = storedEndFace(execution)?.cause
+  if (cause) return CAUSE_WORDS[cause]
+  switch (reason) {
+    case 'usage-limit':
+      return 'out of quota'
+    case 'auth':
+      return CAUSE_WORDS.auth
+    case 'permission-denied':
+      return 'permission denied'
+    case 'startup-timeout':
+      return CAUSE_WORDS['startup-timeout']
+    default:
+      return 'never started'
+  }
 }
 
 /** "Stopped: usage limit reached" becomes "Usage limit reached." */
@@ -121,6 +168,7 @@ const status = (
   hint: null,
   stale: false,
   launchFailed: false,
+  launchCause: null,
   untitled: false,
   ...extra,
 })
@@ -218,7 +266,14 @@ function endedStatus(execution: PresenceExecution, now: number): RowStatus {
     why: string,
     hint: string | null,
     tone: RowStatus['tone'] = 'muted'
-  ) => status(kind, 'Stopped', tone, { face, reason: why, hint, launchFailed })
+  ) =>
+    status(kind, 'Stopped', tone, {
+      face,
+      reason: why,
+      hint,
+      launchFailed,
+      launchCause: launchFailed ? launchFailureCause(execution, reason) : null,
+    })
   if (reason === 'auto-ended')
     return stopped(
       'quiet',
@@ -243,15 +298,19 @@ function endedStatus(execution: PresenceExecution, now: number): RowStatus {
       'Canceled before it finished.',
       'Start it again if the work is still needed.'
     )
-  if (!work)
+  if (!work || launchFailed) {
+    const cause = launchFailed ? launchFailureCause(execution, reason) : null
     return stopped(
       'quiet',
       reason === 'lost' ? 'lost' : 'never started',
       reason === 'lost'
         ? reasonLine(END_REASON_COPY.lost.label)
-        : 'Ended before doing any work.',
+        : cause && cause !== 'never started'
+          ? reasonLine(`Never started: ${cause}`)
+          : 'Ended before doing any work.',
       'Start it again if the work is still needed.'
     )
+  }
   if (report && report.status === 'final') return status('done', 'Done', 'good')
   if (reason === 'lost')
     return stopped(

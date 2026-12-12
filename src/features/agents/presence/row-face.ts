@@ -62,18 +62,35 @@ export type FaceReason = (typeof FACE_REASONS)[number]
  * metadata as `endFace`. Older rows have none and fall back to the stored
  * end reason.
  */
-export type StoredEndFace = { reason: FaceReason; resetsAt: number | null }
+export type StoredEndFace = {
+  reason: FaceReason
+  resetsAt: number | null
+  /** Only on "never started": what kept the worker from starting. */
+  cause?: LaunchCause
+}
+
+/** The daemon's fixed causes for a worker that never started. */
+export const LAUNCH_CAUSES = [
+  'model',
+  'auth',
+  'startup-timeout',
+  'no-work',
+  'startup-failed',
+] as const
+export type LaunchCause = (typeof LAUNCH_CAUSES)[number]
 
 export function storedEndFace(
   execution: Pick<PresenceExecution, 'runtime'>
 ): StoredEndFace | null {
   const value = execution.runtime?.metadata?.endFace
   if (!value || typeof value !== 'object') return null
-  const { reason, resetsAt } = value as Record<string, unknown>
+  const { reason, resetsAt, cause } = value as Record<string, unknown>
   const known = FACE_REASONS.find((item) => item === reason)
   if (!known) return null
+  const launchCause = LAUNCH_CAUSES.find((item) => item === cause)
   return {
     reason: known,
+    ...(launchCause && known === 'never started' ? { cause: launchCause } : {}),
     resetsAt:
       typeof resetsAt === 'number' && Number.isFinite(resetsAt)
         ? resetsAt
