@@ -453,6 +453,7 @@ it('shows an ended worker outcome without an in-flight progress bar', () => {
     />
   )
   fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
+  fireEvent.click(screen.getByRole('button', { name: /^Show \d+ ended/ }))
   const row = screen.getByText('Stopped worker').closest('li')!
   expect(within(row).getByTestId('row-face')).toHaveTextContent(
     /^Stopped: taken over · ended/
@@ -789,6 +790,7 @@ it('offers Review for a worker with a final report', () => {
     children: [ended('a', { report: report(), ...worked }), worker('b')],
   })
   fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
+  fireEvent.click(screen.getByRole('button', { name: /^Show \d+ ended/ }))
   expect(screen.getByRole('button', { name: 'Review' })).toBeInTheDocument()
   expect(screen.queryByText(/no final report/i)).toBeNull()
 })
@@ -801,6 +803,7 @@ it('treats a partial report as no final report', () => {
     ],
   })
   fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
+  fireEvent.click(screen.getByRole('button', { name: /^Show \d+ ended/ }))
   expect(screen.getByText('Done')).toBeInTheDocument()
   expect(screen.queryByText(/no final report/i)).toBeNull()
 })
@@ -817,6 +820,7 @@ it('says why a failed worker stopped and what to do', () => {
     ],
   })
   fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
+  fireEvent.click(screen.getByRole('button', { name: /^Show \d+ ended/ }))
   expect(screen.getByText('Stopped: out of quota')).toBeInTheDocument()
   fireEvent.click(
     screen.getAllByRole('button', { name: /^Show details for/ })[1]!

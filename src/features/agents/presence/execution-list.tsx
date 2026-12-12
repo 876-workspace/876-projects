@@ -435,8 +435,88 @@ export function WorkerRow({
 }
 
 /**
- * Workers that matter now: live first, then queued, needs attention, done.
- * Quiet and replaced rows live in `EarlierAgents`. Stable within a group.
+ * Splits rows into live work (running, queued, waiting on someone) and rows
+ * that have ended (done or stopped). Ended rows sit behind "Show ended".
+ */
+export function splitEnded(rows: PresenceExecution[]) {
+  const active: PresenceExecution[] = []
+  const ended: PresenceExecution[] = []
+  for (const row of rows) (isFinished(row) ? ended : active).push(row)
+  return { active, ended }
+}
+
+/** "Show 7 ended", with how many of them stopped, e.g. "Show 7 ended · 2 stopped". */
+export function endedToggleLabel(
+  rows: PresenceExecution[],
+  statuses: Map<string, RowStatus>,
+  open: boolean
+) {
+  if (open) return 'Hide ended'
+  const stopped = rows.filter(
+    (row) => statuses.get(row.id)?.kind === 'attention'
+  ).length
+  return [`Show ${rows.length} ended`, stopped ? `${stopped} stopped` : null]
+    .filter(Boolean)
+    .join(' · ')
+}
+
+/** Ended rows behind one button, so the list keeps to live work. */
+export function EndedRows({
+  rows,
+  statuses,
+  now,
+  onSelect,
+  render,
+}: {
+  rows: PresenceExecution[]
+  statuses: Map<string, RowStatus>
+  now: number
+  onSelect?: (id: string) => void
+  render?: (execution: PresenceExecution) => React.ReactNode
+}) {
+  const id = useId()
+  const [open, setOpen] = useState(false)
+  if (!rows.length) return null
+  return (
+    <div data-testid="ended-rows">
+      <button
+        type="button"
+        data-testid="show-ended"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        aria-controls={id}
+        className="text-fg-muted hover:text-fg hover:bg-filled focus-visible:outline-info -ms-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm focus-visible:outline-2"
+      >
+        {endedToggleLabel(rows, statuses, open)}
+        <Chevron open={open} />
+      </button>
+      <Collapse open={open} id={id}>
+        <ol className="space-y-4 pt-3">
+          {rows.map((execution) =>
+            render ? (
+              <li key={execution.id} className="min-w-0">
+                {render(execution)}
+              </li>
+            ) : (
+              <WorkerRow
+                key={execution.id}
+                execution={execution}
+                depth={Math.max(0, execution.depth - 1)}
+                now={now}
+                onSelect={onSelect}
+              />
+            )
+          )}
+        </ol>
+      </Collapse>
+    </div>
+  )
+}
+
+/**
+ * Workers that matter now: live first, then queued, then waiting on someone.
+ * Done and stopped rows sit behind "Show ended"; the header still counts
+ * them. Quiet and replaced rows live in `EarlierAgents`. Stable within a group.
  */
 export function LiveWorkers({
   executions,
@@ -448,13 +528,13 @@ export function LiveWorkers({
   onSelect?: (id: string) => void
 }) {
   const grouped = groupRows(executions, now)
-  const shown = [
+  const { active, ended } = splitEnded([
     ...grouped.live,
     ...grouped.queued,
     ...grouped.attention,
     ...grouped.done,
-  ]
-  if (!shown.length) return null
+  ])
+  if (!active.length && !ended.length) return null
   const summary = countsSummary(grouped.counts)
   return (
     <section aria-label="Current" data-testid="agent-workers">
@@ -467,17 +547,27 @@ export function LiveWorkers({
           </span>
         ) : null}
       </h4>
-      <ol className="space-y-4">
-        {shown.map((execution) => (
-          <WorkerRow
-            key={execution.id}
-            execution={execution}
-            depth={Math.max(0, execution.depth - 1)}
-            now={now}
-            onSelect={onSelect}
-          />
-        ))}
-      </ol>
+      {active.length ? (
+        <ol className="space-y-4">
+          {active.map((execution) => (
+            <WorkerRow
+              key={execution.id}
+              execution={execution}
+              depth={Math.max(0, execution.depth - 1)}
+              now={now}
+              onSelect={onSelect}
+            />
+          ))}
+        </ol>
+      ) : null}
+      <div className={cn(active.length && 'mt-3')}>
+        <EndedRows
+          rows={ended}
+          statuses={grouped.statuses}
+          now={now}
+          onSelect={onSelect}
+        />
+      </div>
     </section>
   )
 }
