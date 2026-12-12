@@ -54,8 +54,13 @@ export type PresenceExecution = {
   /** Why it ended, when the supervisor or worker recorded it. */
   endReason?: { reason: StoredEndReason; detail: string | null } | null
   changedPathCount?: number
-  /** Execution id of a newer attempt on the same Issue, if any. */
+  /**
+   * Execution id of a newer attempt at the same work: a later Run attempt on
+   * the same Issue, or a relaunch of the same Brief, task or named worker.
+   */
   supersededBy?: string | null
+  /** Earlier attempts this row replaced, oldest first; only on the newest. */
+  earlierAttempts?: PresenceExecution[]
   /** Issue this worker serves, for grouping attempts. */
   issueId?: string | null
   assignment?: {
