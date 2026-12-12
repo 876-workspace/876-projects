@@ -507,10 +507,12 @@ function LaunchFailureLine({
   execution,
   status,
   now,
+  onSelect,
 }: {
   execution: PresenceExecution
   status: RowStatus
   now: number
+  onSelect?: (id: string) => void
 }) {
   const face = rowFaceLine(execution, status, now)
   const who =
@@ -520,23 +522,111 @@ function LaunchFailureLine({
     ]
       .filter(Boolean)
       .join(' · ') || 'Worker'
+  const attempts = (execution.earlierAttempts?.length ?? 0) + 1
+  const why = status.launchCause ?? face.status
   return (
     <li
       data-testid="launch-failure"
-      className="text-fg-muted flex min-w-0 items-start gap-2 text-xs"
+      className="text-fg-muted flex min-w-0 items-center gap-2 text-xs"
     >
       <StatusIcon status={status} />
-      <span className="min-w-0 [overflow-wrap:anywhere]">
+      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
         <span className="text-fg font-medium">{who}</span>
-        {` · ${face.status}${face.time ? ` · ${face.time}` : ''}`}
+        {` · ${why}${face.time ? ` · ${face.time}` : ''}`}
+        {attempts > 1 ? ` · ${attempts} attempts` : ''}
       </span>
+      {onSelect ? (
+        <button
+          type="button"
+          onClick={() => onSelect(execution.id)}
+          className="text-info hover:bg-filled focus-visible:outline-info -my-2.5 inline-flex min-h-11 shrink-0 items-center rounded-lg px-2 focus-visible:outline-2"
+          aria-label={`Open ${who}`}
+        >
+          Open
+        </button>
+      ) : null}
     </li>
   )
 }
 
+/** "4 launches failed: model not available". */
+export function launchFailureLabel(count: number, cause: string | null) {
+  const head = `${count} ${count === 1 ? 'launch' : 'launches'} failed`
+  return cause && cause !== 'never started' ? `${head}: ${cause}` : head
+}
+
 /**
- * One quiet disclosure for rows that did nothing worth showing: failed
- * launches, unnamed work, or work replaced by a later attempt. Expands in place.
+ * Launches that never got going, as one short row per cause instead of a
+ * card each: "4 launches failed: model not available". Expands in place to
+ * one line per failed task.
+ */
+function LaunchFailureGroup({
+  cause,
+  rows,
+  statuses,
+  now,
+  onSelect,
+}: {
+  cause: string | null
+  rows: PresenceExecution[]
+  statuses: Map<string, RowStatus>
+  now: number
+  onSelect?: (id: string) => void
+}) {
+  const id = useId()
+  const [open, setOpen] = useState(false)
+  const first = statuses.get(rows[0]!.id)!
+  return (
+    <div data-testid="launch-failure-row">
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        aria-controls={id}
+        className="text-fg-muted hover:text-fg focus-visible:outline-info flex min-h-11 w-full min-w-0 items-center gap-2 rounded text-left text-xs focus-visible:outline-2"
+      >
+        <StatusIcon status={first} />
+        <span className="text-fg min-w-0 flex-1 font-medium [overflow-wrap:anywhere]">
+          {launchFailureLabel(rows.length, cause)}
+        </span>
+        <Chevron open={open} />
+      </button>
+      <Collapse open={open} id={id}>
+        <ol className="space-y-1 ps-6 pt-1">
+          {rows.map((execution) => (
+            <LaunchFailureLine
+              key={execution.id}
+              execution={execution}
+              status={statuses.get(execution.id)!}
+              now={now}
+              onSelect={onSelect}
+            />
+          ))}
+        </ol>
+      </Collapse>
+    </div>
+  )
+}
+
+/** Failed launches grouped by cause, in first-seen order. */
+export function launchFailureGroups(
+  rows: PresenceExecution[],
+  statuses: Map<string, RowStatus>
+): [string | null, PresenceExecution[]][] {
+  const groups = new Map<string | null, PresenceExecution[]>()
+  for (const row of rows) {
+    const s = statuses.get(row.id)
+    if (!s?.launchFailed) continue
+    const cause = s.launchCause ?? null
+    groups.set(cause, [...(groups.get(cause) ?? []), row])
+  }
+  return [...groups.entries()]
+}
+
+/**
+ * Rows that did nothing worth a card. Failed launches show as one short row
+ * per cause; unnamed work and work replaced by a later attempt sit in one
+ * quiet disclosure that expands in place.
  */
 export function EarlierAgents({
   executions,
@@ -554,47 +644,73 @@ export function EarlierAgents({
     (a, b) =>
       (b.finishedAt ?? -1) - (a.finishedAt ?? -1) || a.id.localeCompare(b.id)
   )
-  if (!quiet.length) return null
+  const failures = launchFailureGroups(quiet, grouped.statuses)
+  const rest = quiet.filter(
+    (execution) => !grouped.statuses.get(execution.id)?.launchFailed
+  )
+  if (!failures.length && !rest.length) return null
   return (
-    <section aria-label="Earlier agents">
-      <button
-        type="button"
-        onClick={() => setOpen(!open)}
-        aria-expanded={open}
-        aria-controls={id}
-        className={cn(
-          SECTION_LABEL,
-          'hover:text-fg focus-visible:outline-info flex min-h-11 items-center gap-1.5 rounded focus-visible:outline-2'
-        )}
-      >
-        <span className="font-normal tracking-normal normal-case">
-          {quietDisclosureLabel(quiet, grouped.statuses)}
-        </span>
-        <Chevron open={open} />
-      </button>
-      <Collapse open={open} id={id}>
-        <ol className="space-y-4 pt-3">
-          {quiet.map((execution) => {
-            const s = grouped.statuses.get(execution.id)
-            return s?.launchFailed || s?.untitled ? (
-              <LaunchFailureLine
-                key={execution.id}
-                execution={execution}
-                status={s}
-                now={now}
-              />
-            ) : (
-              <FinishedRow
-                key={execution.id}
-                execution={execution}
-                now={now}
-                onSelect={onSelect}
-              />
-            )
-          })}
-        </ol>
-      </Collapse>
-    </section>
+    <>
+      {failures.length ? (
+        <section
+          aria-label="Launch failures"
+          data-testid="launch-failures"
+          className="space-y-1"
+        >
+          {failures.map(([cause, rows]) => (
+            <LaunchFailureGroup
+              key={cause ?? ''}
+              cause={cause}
+              rows={rows}
+              statuses={grouped.statuses}
+              now={now}
+              onSelect={onSelect}
+            />
+          ))}
+        </section>
+      ) : null}
+      {rest.length ? (
+        <section aria-label="Earlier agents">
+          <button
+            type="button"
+            onClick={() => setOpen(!open)}
+            aria-expanded={open}
+            aria-controls={id}
+            className={cn(
+              SECTION_LABEL,
+              'hover:text-fg focus-visible:outline-info flex min-h-11 items-center gap-1.5 rounded focus-visible:outline-2'
+            )}
+          >
+            <span className="font-normal tracking-normal normal-case">
+              {quietDisclosureLabel(rest, grouped.statuses)}
+            </span>
+            <Chevron open={open} />
+          </button>
+          <Collapse open={open} id={id}>
+            <ol className="space-y-4 pt-3">
+              {rest.map((execution) => {
+                const s = grouped.statuses.get(execution.id)
+                return s?.untitled ? (
+                  <LaunchFailureLine
+                    key={execution.id}
+                    execution={execution}
+                    status={s}
+                    now={now}
+                  />
+                ) : (
+                  <FinishedRow
+                    key={execution.id}
+                    execution={execution}
+                    now={now}
+                    onSelect={onSelect}
+                  />
+                )
+              })}
+            </ol>
+          </Collapse>
+        </section>
+      ) : null}
+    </>
   )
 }
 

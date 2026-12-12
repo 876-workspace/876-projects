@@ -21,6 +21,8 @@ import {
   DetailsLink,
   EarlierAgents,
   isFinished,
+  launchFailureGroups,
+  launchFailureLabel,
   LiveWorkers,
   WorkerTimeline,
 } from './execution-list'
@@ -122,7 +124,20 @@ export function LiveScopeCard({
   )
   const idleUnplanned = isIdleUnplannedCard(model, lead, children)
   const grouped = groupRows(children, now)
-  const rollup = countsSummary(grouped.counts)
+  // Failed launches are named once on the card, not as an agent each.
+  const failures = launchFailureGroups(grouped.quiet, grouped.statuses)
+  const failedCount = failures.reduce((sum, [, rows]) => sum + rows.length, 0)
+  const rollup = [
+    countsSummary(grouped.counts),
+    failedCount
+      ? launchFailureLabel(
+          failedCount,
+          failures.length === 1 ? failures[0]![0] : null
+        )
+      : null,
+  ]
+    .filter(Boolean)
+    .join(' · ')
   const isLive = executions.some((execution) => execution.live) && !terminal
   const { shape } = model
   const orchestrated = shape !== 'solo' && children.length > 0

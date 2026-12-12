@@ -230,7 +230,7 @@ describe('LiveWorkers grouping, counts and order', () => {
 })
 
 describe('EarlierAgents disclosure and expansion', () => {
-  it('collapses failed launches and superseded rows into one disclosure and expands in place', () => {
+  it('shows failed launches as a short row and keeps replaced rows in the disclosure', () => {
     const stopped = {
       ...worker(1),
       id: 'w-stopped',
@@ -254,18 +254,22 @@ describe('EarlierAgents disclosure and expansion', () => {
 
     render(<EarlierAgents executions={[stopped, superseded]} now={100} />)
 
+    // A failed launch is one short row, not a card, and expands in place.
+    const failures = screen.getByRole('button', { name: /^1 launch failed$/ })
+    expect(failures).toHaveClass('min-h-11')
+    expect(screen.queryByTestId('launch-failure')).toBeNull()
+    fireEvent.click(failures)
+    expect(failures).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByTestId('launch-failure')).toBeInTheDocument()
+    expect(screen.queryByText('Stopped worker')).toBeNull()
+
     const disclosure = screen.getByRole('button', {
-      name: /1 launch failed · 1 earlier attempt/i,
+      name: /^1 earlier attempt/i,
     })
     expect(disclosure).toHaveAttribute('aria-expanded', 'false')
     expect(disclosure).toHaveClass('min-h-11')
-
-    // Clicking expands in place
     fireEvent.click(disclosure)
     expect(disclosure).toHaveAttribute('aria-expanded', 'true')
-    // A failed launch is one compact line, not a card.
-    expect(screen.getByTestId('launch-failure')).toBeInTheDocument()
-    expect(screen.queryByText('Stopped worker')).toBeNull()
     expect(screen.getByText('Replaced worker')).toBeInTheDocument()
     expect(screen.getByText(/Stopped: taken over/)).toBeInTheDocument()
   })
@@ -575,5 +579,76 @@ describe('WorkerRow attempt history', () => {
   it('shows no attempt count for a first try', () => {
     render(<WorkerRow execution={worker(1)} depth={1} now={2} />)
     expect(screen.queryByTestId('row-attempts')).toBeNull()
+  })
+})
+
+describe('launch failure row', () => {
+  const unavailable = (index: number): PresenceExecution => ({
+    ...worker(1),
+    id: `f${index}`,
+    title: `Task ${index}`,
+    modelName: 'GPT 6.2 Terra',
+    state: 'ended',
+    live: false,
+    outcome: 'failed',
+    // Past the two-minute quiet window, with todos seeded from its Brief.
+    startedAt: 1,
+    finishedAt: 400,
+    todos: [{ id: 't', title: 'Seeded step', status: 'pending' }],
+    taskCounts: { total: 1, completed: 0, inProgress: 0 },
+    endReason: { reason: 'crashed', detail: 'model is not supported' },
+    runtime: {
+      provider: 'codex',
+      authority: 'projects',
+      accessMode: null,
+      metadata: { endFace: { reason: 'never started', resetsAt: null, cause: 'model' } },
+    },
+  })
+
+  it('collapses four unavailable-model launches into one row with their tasks', () => {
+    const picked: string[] = []
+    render(
+      <EarlierAgents
+        executions={[0, 1, 2, 3].map(unavailable)}
+        now={500}
+        onSelect={(id) => picked.push(id)}
+      />
+    )
+    expect(screen.getAllByTestId('launch-failure-row')).toHaveLength(1)
+    const row = screen.getByRole('button', {
+      name: '4 launches failed: model not available',
+    })
+    fireEvent.click(row)
+    const lines = screen.getAllByTestId('launch-failure')
+    expect(lines).toHaveLength(4)
+    expect(lines[0]).toHaveTextContent('GPT 6.2 Terra · model not available')
+    fireEvent.click(screen.getAllByRole('button', { name: /^Open Task/ })[0]!)
+    expect(picked).toHaveLength(1)
+  })
+
+  it('gives each cause its own row', () => {
+    const auth = {
+      ...unavailable(9),
+      runtime: {
+        ...unavailable(9).runtime!,
+        metadata: { endFace: { reason: 'never started', resetsAt: null, cause: 'auth' } },
+      },
+    }
+    render(
+      <EarlierAgents executions={[unavailable(1), unavailable(2), auth]} now={500} />
+    )
+    expect(
+      screen.getByRole('button', { name: '2 launches failed: model not available' })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: '1 launch failed: sign-in required' })
+    ).toBeInTheDocument()
+  })
+
+  it('keeps the launch failures out of the live list', () => {
+    render(
+      <LiveWorkers executions={[0, 1, 2, 3].map(unavailable)} now={500} />
+    )
+    expect(screen.queryByTestId('agent-workers')).toBeNull()
   })
 })
