@@ -91,11 +91,18 @@ export const usageLimitReadingSchema = z.object({
 })
 export type UsageLimitReading = z.infer<typeof usageLimitReadingSchema>
 
-export const USAGE_READING_STALE_SECONDS = 15 * 60
+/**
+ * The one freshness rule for usage readings: a reading is fresh for three
+ * collection intervals and old after that. Every surface (fleet, usage,
+ * check-ins) reads this constant.
+ */
+export const USAGE_FRESH_SECONDS = 3 * USAGE_COLLECTION_INTERVAL_SECONDS
+/** @deprecated Use `USAGE_FRESH_SECONDS`; kept for existing callers. */
+export const USAGE_READING_STALE_SECONDS = USAGE_FRESH_SECONDS
 
 export function usageReadingAge(observedAt: number, now: number) {
   const ageSeconds = Math.max(0, now - observedAt)
-  return { ageSeconds, stale: ageSeconds > USAGE_READING_STALE_SECONDS }
+  return { ageSeconds, stale: ageSeconds > USAGE_FRESH_SECONDS }
 }
 
 type WindowFreshness = {
@@ -106,7 +113,7 @@ type WindowFreshness = {
 
 /**
  * A window's status, from when the provider produced its reading: `fresh` while
- * younger than two collection intervals, `unreadable` while a later read failed.
+ * no older than `USAGE_FRESH_SECONDS`, `unreadable` while a later read failed.
  */
 export function usageWindowStatus(
   reading: WindowFreshness,
@@ -118,10 +125,7 @@ export function usageWindowStatus(
   )
     return { status: 'unreadable', reason: reading.unreadableReason }
   return {
-    status:
-      now - reading.observedAt < 2 * USAGE_COLLECTION_INTERVAL_SECONDS
-        ? 'fresh'
-        : 'stale',
+    status: usageReadingAge(reading.observedAt, now).stale ? 'stale' : 'fresh',
     reason: null,
   }
 }
@@ -142,17 +146,38 @@ export function formatUsageReadingAge(observedAt: number, now: number): string {
 /** A completed turn confirms bucket availability even when its window is unknown. */
 export const SUCCESSFUL_TURN_WINDOW = 'successful_turn'
 
-export function currentUsageReadings<T extends Pick<UsageLimitReading,
-  'harnessKey' | 'accountRef' | 'bucket' | 'windowKind' | 'scopeModel' | 'state' | 'observedAt' | 'cleared'
->>(rows: readonly T[]): T[] {
-  return rows.filter((row) => !row.cleared && (row.state !== 'exhausted' || !rows.some((other) =>
-    !other.cleared && other.state === 'available' && other.observedAt > row.observedAt &&
-    other.harnessKey === row.harnessKey && other.accountRef === row.accountRef &&
-    other.bucket === row.bucket &&
-    (other.scopeModel === null || other.scopeModel === row.scopeModel) &&
-    (other.windowKind === row.windowKind ||
-      other.windowKind === SUCCESSFUL_TURN_WINDOW || row.windowKind === 'unknown')
-  )))
+export function currentUsageReadings<
+  T extends Pick<
+    UsageLimitReading,
+    | 'harnessKey'
+    | 'accountRef'
+    | 'bucket'
+    | 'windowKind'
+    | 'scopeModel'
+    | 'state'
+    | 'observedAt'
+    | 'cleared'
+  >,
+>(rows: readonly T[]): T[] {
+  return rows.filter(
+    (row) =>
+      !row.cleared &&
+      (row.state !== 'exhausted' ||
+        !rows.some(
+          (other) =>
+            !other.cleared &&
+            other.state === 'available' &&
+            other.observedAt > row.observedAt &&
+            other.harnessKey === row.harnessKey &&
+            other.accountRef === row.accountRef &&
+            other.bucket === row.bucket &&
+            (other.scopeModel === null ||
+              other.scopeModel === row.scopeModel) &&
+            (other.windowKind === row.windowKind ||
+              other.windowKind === SUCCESSFUL_TURN_WINDOW ||
+              row.windowKind === 'unknown')
+        ))
+  )
 }
 
 function formatLimitNumber(value: number): string {
@@ -169,7 +194,8 @@ export function formatResetDuration(seconds: number): string {
   if (minutes < 60) return `${minutes}m`
   const hours = Math.floor(minutes / 60)
   const remMinutes = minutes % 60
-  if (hours < 24) return remMinutes > 0 ? `${hours}h${remMinutes}m` : `${hours}h`
+  if (hours < 24)
+    return remMinutes > 0 ? `${hours}h${remMinutes}m` : `${hours}h`
   const days = Math.floor(hours / 24)
   const remHours = hours % 24
   return remHours > 0 ? `${days}d${remHours}h` : `${days}d`
@@ -185,7 +211,9 @@ export function formatLimitQuantity(
   const unitSuffix = reading.unit ? ` ${reading.unit}` : ''
   if (reading.used !== null && reading.limit !== null) {
     const pct =
-      reading.usedPercent !== null ? ` (${formatLimitNumber(reading.usedPercent)}%)` : ''
+      reading.usedPercent !== null
+        ? ` (${formatLimitNumber(reading.usedPercent)}%)`
+        : ''
     return `${formatLimitNumber(reading.used)}/${formatLimitNumber(reading.limit)}${unitSuffix}${pct}`
   }
   if (reading.usedPercent !== null) {
