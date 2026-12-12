@@ -238,6 +238,30 @@ describe('machineSnapshotSchema heavy block', () => {
 })
 
 describe('machine heavy summaries and formatting lines', () => {
+  it('does not report high memory pressure when only CPU PSI is high', () => {
+    const machine = buildMachine({
+      snapshot: buildSnapshot({
+        totalMemoryBytes: 3.7 * gb,
+        availableMemoryBytes: 2.6 * gb,
+        freeMemoryBytes: gb,
+        memoryPressure: 0,
+        cpuPressure: 28,
+      }),
+    })
+    expect(machineSummary(machine)).toBe(
+      'worker-1 2.6/3.7 GB free, memory pressure low, CPU pressure high'
+    )
+  })
+
+  it('keeps missing PSI readings distinct from measured low pressure', () => {
+    const machine = buildMachine({
+      snapshot: buildSnapshot({ memoryPressure: null, cpuPressure: 0 }),
+    })
+    expect(machineSummary(machine)).toContain(
+      'memory pressure unknown, CPU pressure low'
+    )
+  })
+
   it('omits heavy counts when idle and includes running/waiting counts when active', () => {
     const idle = buildMachine({
       snapshot: buildSnapshot({
@@ -250,7 +274,7 @@ describe('machine heavy summaries and formatting lines', () => {
         },
       }),
     })
-    expect(machineSummary(idle)).toBe('worker-1 3.0/8.0 GB free, pressure low')
+    expect(machineSummary(idle)).toBe('worker-1 3.0/8.0 GB free, memory pressure low, CPU pressure low')
 
     const busy = buildMachine({
       snapshot: buildSnapshot({
@@ -264,7 +288,7 @@ describe('machine heavy summaries and formatting lines', () => {
       }),
     })
     expect(machineSummary(busy)).toBe(
-      'worker-1 3.0/8.0 GB free, pressure low, heavy 1 running, 1 waiting'
+      'worker-1 3.0/8.0 GB free, memory pressure low, CPU pressure low, heavy 1 running, 1 waiting'
     )
     const fleet: FleetStatus = {
       object: 'fleet',
@@ -274,7 +298,7 @@ describe('machine heavy summaries and formatting lines', () => {
       accounts: [],
     }
     expect(machinesSummary(fleet)).toBe(
-      'Machines: worker-1 3.0/8.0 GB free, pressure low, heavy 1 running, 1 waiting'
+      'Machines: worker-1 3.0/8.0 GB free, memory pressure low, CPU pressure low, heavy 1 running, 1 waiting'
     )
   })
 
