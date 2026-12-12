@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   listIssues: vi.fn(),
+  resolveTenant: vi.fn(),
+  readClosedFeed: vi.fn(),
   listProjects: vi.fn(),
   listActiveWork: vi.fn(),
   listRecentFinishedWork: vi.fn(),
@@ -11,6 +13,11 @@ const mocks = vi.hoisted(() => ({
   retrieveUser: vi.fn(),
 }))
 
+vi.mock('../tenants/index.js', () => ({ resolveTenant: mocks.resolveTenant }))
+vi.mock('./home-dashboard.closed-feed.repository.js', () => ({
+  CLOSED_WINDOW_SECONDS: 86400,
+  readClosedFeed: mocks.readClosedFeed,
+}))
 vi.mock('../issues/index.js', () => ({ list: mocks.listIssues }))
 vi.mock('../projects/index.js', () => ({ list: mocks.listProjects }))
 vi.mock('../delivery/index.js', () => ({
@@ -180,6 +187,11 @@ function scope(
 
 beforeEach(() => {
   vi.clearAllMocks()
+  mocks.resolveTenant.mockResolvedValue({ id: 'tenant_1' })
+  mocks.readClosedFeed.mockResolvedValue({
+    counts: { total: 0, agents: 0, people: 0 },
+    issues: [],
+  })
   mocks.listWorkflowStates.mockResolvedValue({
     data: [
       { id: 'wfs_backlog', key: 'backlog', category: 'backlog' },
@@ -202,6 +214,49 @@ beforeEach(() => {
 })
 
 describe('Home dashboard projection', () => {
+  it('does not forward an unverified assignee as the completed-feed viewer', async () => {
+    const result = await retrieveHomeDashboard(
+      'org_1',
+      {
+        assigneeUserId: 'other_user',
+        includeDelivery: false,
+        completedScope: 'mine',
+      },
+      ['issues'],
+      {
+        scope: {
+          unrestricted: true,
+          readableIds: new Set<string>(),
+          writableIds: new Set<string>(),
+          hiddenIds: [],
+        },
+      }
+    )
+    expect(result.data?.recentlyCompleted?.scope).toBe('mine')
+    expect(mocks.readClosedFeed).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tenantId: 'tenant_1',
+        scope: 'mine',
+        userId: undefined,
+      })
+    )
+  })
+
+  it('does not read the completed feed without an established access scope', async () => {
+    const result = await retrieveHomeDashboard(
+      'org_1',
+      { assigneeUserId: 'other_user', includeDelivery: false },
+      ['issues']
+    )
+    expect(mocks.readClosedFeed).not.toHaveBeenCalled()
+    expect(result.data?.recentlyCompleted).toEqual({
+      windowSeconds: 86400,
+      scope: 'everyone',
+      counts: { total: 0, agents: 0, people: 0 },
+      rows: [],
+    })
+  })
+
   it('filters open issues by workflow state IDs for tenants with many custom states', async () => {
     const customStates = Array.from({ length: 40 }, (_, index) => ({
       id: `wfs_custom_${index}`,

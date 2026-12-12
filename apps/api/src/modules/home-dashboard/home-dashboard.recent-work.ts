@@ -120,7 +120,7 @@ function stripEffort(value: string): string {
   return splitEffortSuffix(value)?.base ?? value
 }
 
-function resolveHarness(
+export function resolveHarness(
   harnessKey: string | null,
   harnesses: readonly Pick<AiHarness, 'key' | 'name'>[] = []
 ): HomeRecentWork['harness'] {
@@ -141,7 +141,7 @@ function resolveHarness(
   return null
 }
 
-function resolveModel(
+export function resolveModel(
   work: Pick<
     FinishedWork,
     'modelKey' | 'canonicalModelKey' | 'rawModelIdentifier'

@@ -18,6 +18,7 @@ export function createHomeDashboardResource(runtime: Runtime) {
         assigneeUserId: query.assigneeUserId,
         includeDelivery: String(query.includeDelivery),
       })
+      if (query.completedScope) params.set('completedScope', query.completedScope)
       return request(
         runtime,
         {
