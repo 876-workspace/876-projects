@@ -23,6 +23,7 @@ import {
   type RowStatus,
 } from './row-status'
 import { StatusIcon } from './row-status-ui'
+import { RetryLaunches } from './retry-launch'
 import { useTickingNow } from './use-ticking-now'
 import { LiveTodos } from './live-todos'
 import { TaskProgress } from './task-blocks'
@@ -603,11 +604,14 @@ function LaunchFailureLine({
   status,
   now,
   onSelect,
+  retryPool,
 }: {
   execution: PresenceExecution
   status: RowStatus
   now: number
   onSelect?: (id: string) => void
+  /** Agents whose models the Retry picker offers; no Retry without it. */
+  retryPool?: PresenceExecution[]
 }) {
   const face = rowFaceLine(execution, status, now)
   const who =
@@ -627,7 +631,7 @@ function LaunchFailureLine({
   return (
     <li
       data-testid="launch-failure"
-      className="text-fg-muted flex min-w-0 items-center gap-2 text-xs"
+      className="text-fg-muted flex min-w-0 flex-wrap items-center gap-2 text-xs"
     >
       <StatusIcon status={status} />
       <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
@@ -635,6 +639,13 @@ function LaunchFailureLine({
         {` · ${why}${face.time ? ` · ${face.time}` : ''}`}
         {attempts > 1 ? ` · ${attempts} attempts` : ''}
       </span>
+      {retryPool ? (
+        <RetryLaunches
+          rows={[execution]}
+          pool={retryPool}
+          cause={status.launchCause ?? null}
+        />
+      ) : null}
       {onSelect ? (
         <button
           type="button"
@@ -666,31 +677,37 @@ function LaunchFailureGroup({
   statuses,
   now,
   onSelect,
+  pool,
 }: {
   cause: string | null
   rows: PresenceExecution[]
   statuses: Map<string, RowStatus>
   now: number
   onSelect?: (id: string) => void
+  /** Every agent on the card, for the Retry model picker. */
+  pool: PresenceExecution[]
 }) {
   const id = useId()
   const [open, setOpen] = useState(false)
   const first = statuses.get(rows[0]!.id)!
   return (
     <div data-testid="launch-failure-row">
-      <button
-        type="button"
-        onClick={() => setOpen(!open)}
-        aria-expanded={open}
-        aria-controls={id}
-        className="text-fg-muted hover:text-fg focus-visible:outline-info flex min-h-11 w-full min-w-0 items-center gap-2 rounded text-left text-xs focus-visible:outline-2"
-      >
-        <StatusIcon status={first} />
-        <span className="text-fg min-w-0 flex-1 font-medium [overflow-wrap:anywhere]">
-          {launchFailureLabel(rows.length, cause)}
-        </span>
-        <Chevron open={open} />
-      </button>
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setOpen(!open)}
+          aria-expanded={open}
+          aria-controls={id}
+          className="text-fg-muted hover:text-fg focus-visible:outline-info flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded text-left text-xs focus-visible:outline-2"
+        >
+          <StatusIcon status={first} />
+          <span className="text-fg min-w-0 flex-1 font-medium [overflow-wrap:anywhere]">
+            {launchFailureLabel(rows.length, cause)}
+          </span>
+          <Chevron open={open} />
+        </button>
+        <RetryLaunches rows={rows} pool={pool} cause={cause} />
+      </div>
       <Collapse open={open} id={id}>
         <ol className="space-y-1 ps-6 pt-1">
           {rows.map((execution) => (
@@ -700,6 +717,7 @@ function LaunchFailureGroup({
               status={statuses.get(execution.id)!}
               now={now}
               onSelect={onSelect}
+              retryPool={rows.length > 1 ? pool : undefined}
             />
           ))}
         </ol>
@@ -771,6 +789,7 @@ export function EarlierAgents({
               statuses={grouped.statuses}
               now={now}
               onSelect={onSelect}
+              pool={executions}
             />
           ))}
         </section>

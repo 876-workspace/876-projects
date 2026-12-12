@@ -25,6 +25,7 @@ import type {
   AccountKeepAliveResult,
   KeepAliveSettings,
   DocsApplyPatchResult,
+  RelaunchExecutionResult,
 } from '@876/projects/contracts'
 
 import { request } from './request.js'
@@ -64,6 +65,20 @@ export const deliveryClient = {
     return request<{ runId: string; issueId: string }>(
       `/api/delivery/runs/${encodeURIComponent(runId)}/resume`,
       { method: 'POST' }
+    )
+  },
+  /** Retry an ended worker on the machine it first used, maybe on another model. */
+  relaunchExecution(
+    executionId: string,
+    input: { harness?: string; model?: string; effort?: string } = {}
+  ) {
+    return request<RelaunchExecutionResult>(
+      `/api/delivery/executions/${encodeURIComponent(executionId)}/relaunch`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(input),
+      }
     )
   },
   retryIssueLifecycle(runId: string) {
