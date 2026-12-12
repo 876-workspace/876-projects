@@ -619,12 +619,12 @@ export const SEED_PLANS: SeedPlan[] = [
       {
         familyKey: 'gpt-luna',
         notes:
-          'GPT-6 Luna listed as Yes on Go on chatgpt.com/pricing/; GPT-5.6 Luna rolling out as default and powers Think per OpenAI Help Center.',
+          'GPT-6 Luna listed as Yes on Go on chatgpt.com/pricing/; GPT-5.6 Luna rolling out as default and powers Think per OpenAI Help Center. OpenAI notes GPT-5.6 Luna will remain available in ChatGPT Work and Codex after the Dec 23, 2026 retirement window described in Model Release Notes (subject to product/surface rules).',
       },
       {
         familyKey: 'gpt-terra',
         notes:
-          'GPT-5.6 Terra: Limited access in Work and Codex on desktop on Go.',
+          'GPT-5.6 Terra: Limited access in Work and Codex on desktop on Go (per prior notes). OpenAI targeted Dec 23, 2026 to retire GPT-5.6 Terra in ChatGPT Work and Codex; workspaces with UAE inference residency were said to keep access for now (see OpenAI Model Release Notes, Nov 23, 2026). Verify current availability.',
       },
       {
         familyKey: 'gpt',
@@ -639,9 +639,9 @@ export const SEED_PLANS: SeedPlan[] = [
     effectiveFrom: null,
     effectiveTo: null,
     sourceUrl: 'https://chatgpt.com/pricing/',
-    checkedAt: '2026-12-07',
+    checkedAt: '2026-12-08',
     notes:
-      'Monthly billing only ($8/month US price per learn.chatgpt.com/docs/pricing and openai.com/index/introducing-chatgpt-go/; no annual billing). This plan may include ads. Does not include GPT-5.6 Sol, GPT-6 Sol, GPT-6.1 Sol, GPT-6 Astra, or API credits. OpenAI may use conversations to improve models; opt-out available. Zero-retention terms are not stated.',
+      'Monthly billing only ($8/month US price per learn.chatgpt.com/docs/pricing and openai.com/index/introducing-chatgpt-go/; no annual billing). This plan may include ads. Does not include GPT-5.6 Sol, GPT-6 Sol, GPT-6.1 Sol, GPT-6 Astra, or API credits. OpenAI may use conversations to improve models; opt-out available. Zero-retention terms are not stated. Time-sensitive (OpenAI Model Release Notes, Nov 23, 2026): targeted Dec 23, 2026 retirement of GPT-5.6 Sol in Chat and GPT-5.6 Sol/Terra in ChatGPT Work and Codex (GPT-5.6 Sol planned to remain via Daybreak Blue after; UAE inference residency workspaces said to keep GPT-5.6 Terra access for now). Confirm current behavior before relying on this entry.',
   },
   {
     providerKey: 'openai',
@@ -687,7 +687,7 @@ export const SEED_PLANS: SeedPlan[] = [
       {
         familyKey: 'gpt-sol',
         notes:
-          'GPT-6.1 Sol, GPT-6 Sol, and GPT-5.6 Sol listed as Yes on Plus; GPT-6.2 Sol available in Work and Codex.',
+          'GPT-6.1 Sol, GPT-6 Sol, and GPT-5.6 Sol listed as Yes on Plus (historical notes); GPT-6.2 Sol available in Work and Codex. OpenAI targeted Dec 23, 2026 to retire GPT-5.6 Sol in Chat and in ChatGPT Work/Codex contexts per Model Release Notes (Nov 23, 2026); GPT-5.6 Sol planned to remain available after via Daybreak Blue (verify current product UI).',
       },
       {
         familyKey: 'gpt-astra',
@@ -696,12 +696,13 @@ export const SEED_PLANS: SeedPlan[] = [
       },
       {
         familyKey: 'gpt-luna',
-        notes: 'GPT-6 Luna and GPT-5.6 Luna listed as Yes on Plus.',
+        notes:
+          'GPT-6 Luna and GPT-5.6 Luna listed as Yes on Plus. OpenAI noted GPT-5.6 Luna will remain available in ChatGPT Work and Codex after the Dec 23, 2026 window (verify Chat availability).',
       },
       {
         familyKey: 'gpt-terra',
         notes:
-          'GPT-5.6 Terra listed as Yes on Plus; GPT-6.1 Terra available in Work and Codex.',
+          'GPT-5.6 Terra listed as Yes on Plus (historical); GPT-6.1 Terra available in Work and Codex. OpenAI targeted Dec 23, 2026 to retire GPT-5.6 Terra in ChatGPT Work and Codex; UAE inference residency workspaces said to keep access for now (Model Release Notes, Nov 23, 2026).',
       },
       {
         familyKey: 'gpt',
@@ -716,9 +717,9 @@ export const SEED_PLANS: SeedPlan[] = [
     effectiveFrom: null,
     effectiveTo: null,
     sourceUrl: 'https://chatgpt.com/pricing/',
-    checkedAt: '2026-12-07',
+    checkedAt: '2026-12-08',
     notes:
-      'Monthly billing only ($20/month per help.openai.com/en/articles/6950777-what-is-chatgpt-plus and learn.chatgpt.com/docs/pricing; no annual billing). No monthly API credits included. OpenAI may use conversations to improve models; opt-out available. Zero-retention terms and fixed message counts are not stated.',
+      'Monthly billing only ($20/month per help.openai.com/en/articles/6950777-what-is-chatgpt-plus and learn.chatgpt.com/docs/pricing; no annual billing). No monthly API credits included. OpenAI may use conversations to improve models; opt-out available. Zero-retention terms and fixed message counts are not stated. Time-sensitive (OpenAI Model Release Notes, Nov 23, 2026): targeted Dec 23, 2026 retirement of GPT-5.6 Sol in Chat and GPT-5.6 Sol/Terra in ChatGPT Work/Codex; GPT-5.6 Sol planned via Daybreak Blue after; UAE workspaces may retain GPT-5.6 Terra for now. Verify current plan entitlements.',
   },
   {
     providerKey: 'openai',
@@ -803,9 +804,9 @@ export const SEED_PLANS: SeedPlan[] = [
     effectiveTo: null,
     sourceUrl:
       'https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers',
-    checkedAt: '2026-12-07',
+    checkedAt: '2026-12-08',
     notes:
-      'Monthly billing only ($100/month; no annual billing). Ultrafast is not included on Pro 100 and buying credits does not unlock it. OpenAI may use individual conversations to improve models; opt-out available. Exact numeric usage limits and zero-retention terms are not stated.',
+      'Monthly billing only ($100/month; no annual billing). Ultrafast is not included on Pro 100 and buying credits does not unlock it. OpenAI may use individual conversations to improve models; opt-out available. Exact numeric usage limits and zero-retention terms are not stated. Time-sensitive (OpenAI Model Release Notes, Nov 23, 2026): targeted Dec 23, 2026 retirement of GPT-5.6 Sol in Chat and GPT-5.6 Sol/Terra in ChatGPT Work/Codex (GPT-5.6 Luna said to remain in Work/Codex; GPT-5.6 Sol planned via Daybreak Blue after; UAE workspaces may retain GPT-5.6 Terra for now). Verify current entitlements.',
   },
   {
     providerKey: 'openai',
@@ -861,7 +862,7 @@ export const SEED_PLANS: SeedPlan[] = [
       {
         familyKey: 'gpt-sol',
         notes:
-          'Expanded GPT-6.1 Sol and GPT-6 Sol; Unlimited* GPT-5.6 Sol; GPT-5.6 Sol Pro included; GPT-6.2 Sol (with Ultrafast in Codex) in Work and Codex.',
+          'Expanded GPT-6.1 Sol and GPT-6 Sol; Unlimited* GPT-5.6 Sol (historical note); GPT-5.6 Sol Pro included; GPT-6.2 Sol (with Ultrafast in Codex) in Work and Codex. OpenAI targeted Dec 23, 2026 to retire GPT-5.6 Sol in Chat and in Work/Codex per Model Release Notes (Nov 23, 2026); planned via Daybreak Blue after (verify).',
       },
       {
         familyKey: 'gpt-astra',
@@ -870,11 +871,13 @@ export const SEED_PLANS: SeedPlan[] = [
       },
       {
         familyKey: 'gpt-luna',
-        notes: 'Expanded GPT-6 Luna; Unlimited* GPT-5.6 Luna.',
+        notes:
+          'Expanded GPT-6 Luna; Unlimited* GPT-5.6 Luna. OpenAI noted GPT-5.6 Luna remains available in Work and Codex after the Dec 23, 2026 window (verify).',
       },
       {
         familyKey: 'gpt-terra',
-        notes: 'Unlimited* GPT-5.6 Terra; GPT-6.1 Terra in Work and Codex.',
+        notes:
+          'Unlimited* GPT-5.6 Terra (historical); GPT-6.1 Terra in Work and Codex. OpenAI targeted Dec 23, 2026 to retire GPT-5.6 Terra in Work/Codex; UAE inference residency workspaces said to keep access for now (Model Release Notes, Nov 23, 2026).',
       },
       {
         familyKey: 'gpt',
@@ -890,9 +893,9 @@ export const SEED_PLANS: SeedPlan[] = [
     effectiveTo: null,
     sourceUrl:
       'https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers',
-    checkedAt: '2026-12-07',
+    checkedAt: '2026-12-08',
     notes:
-      'Monthly billing only ($200/month; no annual billing). Replaces the single chatgpt-pro entry. Ultrafast is included only for GPT-6.2 Sol in Work and Codex. OpenAI may use individual conversations to improve models; opt-out available. No numeric Plus multiplier, fixed quotas, or zero-retention terms are stated on the vendor pages.',
+      'Monthly billing only ($200/month; no annual billing). Replaces the single chatgpt-pro entry. Ultrafast is included only for GPT-6.2 Sol in Work and Codex. OpenAI may use individual conversations to improve models; opt-out available. No numeric Plus multiplier, fixed quotas, or zero-retention terms stated on vendor pages. Time-sensitive (OpenAI Model Release Notes, Nov 23, 2026): targeted Dec 23, 2026 retirement of GPT-5.6 Sol in Chat and GPT-5.6 Sol/Terra in ChatGPT Work/Codex; Sol planned via Daybreak Blue after; UAE workspaces may retain GPT-5.6 Terra for now. Verify current entitlements.',
   },
   {
     providerKey: 'openai',
@@ -977,9 +980,9 @@ export const SEED_PLANS: SeedPlan[] = [
     effectiveTo: null,
     sourceUrl:
       'https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers',
-    checkedAt: '2026-12-07',
+    checkedAt: '2026-12-08',
     notes:
-      'Monthly billing only ($500/month; no annual billing). Highest included usage among ChatGPT Pro tiers and includes full Ultrafast speed mode. OpenAI may use individual conversations to improve models; opt-out available. Exact numeric usage limits and zero-retention terms are not stated.',
+      'Monthly billing only ($500/month; no annual billing). Highest included usage among ChatGPT Pro tiers and includes full Ultrafast speed mode. OpenAI may use individual conversations to improve models; opt-out available. Exact numeric usage limits and zero-retention terms are not stated. Time-sensitive (OpenAI Model Release Notes, Nov 23, 2026): targeted Dec 23, 2026 retirement of GPT-5.6 Sol in Chat and GPT-5.6 Sol/Terra in ChatGPT Work/Codex (GPT-5.6 Luna said to remain in Work/Codex; GPT-5.6 Sol planned via Daybreak Blue after; UAE workspaces may retain GPT-5.6 Terra for now). Verify current entitlements.',
   },
   {
     providerKey: 'openai',
@@ -1066,9 +1069,9 @@ export const SEED_PLANS: SeedPlan[] = [
     effectiveTo: null,
     sourceUrl:
       'https://help.openai.com/en/articles/8792828-chatgpt-business-overview',
-    checkedAt: '2026-12-07',
+    checkedAt: '2026-12-08',
     notes:
-      'ChatGPT Business Standard seat (renamed from ChatGPT Team; 1–200 seats; $25/user/month monthly or $20/user/month billed annually; mix and match with Premium seats). OpenAI does not train on Business workspace data by default; Zero Data Retention requires a contracted offering.',
+      'ChatGPT Business Standard seat (renamed from ChatGPT Team; 1–200 seats; $25/user/month monthly or $20/user/month billed annually; mix and match with Premium seats). OpenAI does not train on Business workspace data by default; Zero Data Retention requires a contracted offering. Time-sensitive (OpenAI Model Release Notes, Nov 23, 2026): targeted Dec 23, 2026 retirement of GPT-5.6 Sol in Chat and GPT-5.6 Sol/Terra in ChatGPT Work/Codex (GPT-5.6 Luna said to remain in Work/Codex; GPT-5.6 Sol planned via Daybreak Blue after; UAE workspaces may retain GPT-5.6 Terra for now). Verify current entitlements.',
   },
   {
     providerKey: 'openai',
@@ -1150,9 +1153,9 @@ export const SEED_PLANS: SeedPlan[] = [
     effectiveTo: null,
     sourceUrl:
       'https://help.openai.com/en/articles/8792828-chatgpt-business-overview',
-    checkedAt: '2026-12-07',
+    checkedAt: '2026-12-08',
     notes:
-      'ChatGPT Business Premium seat (1–200 seats; $125/user/month monthly or $100/user/month billed annually; mix and match with Standard seats). No five-hour usage limit. OpenAI does not train on Business workspace data by default; Zero Data Retention requires a contracted offering.',
+      'ChatGPT Business Premium seat (1–200 seats; $125/user/month monthly or $100/user/month billed annually; mix and match with Standard seats). No five-hour usage limit. OpenAI does not train on Business workspace data by default; Zero Data Retention requires a contracted offering. Time-sensitive (OpenAI Model Release Notes, Nov 23, 2026): targeted Dec 23, 2026 retirement of GPT-5.6 Sol in Chat and GPT-5.6 Sol/Terra in ChatGPT Work/Codex (GPT-5.6 Luna said to remain in Work/Codex; GPT-5.6 Sol planned via Daybreak Blue after; UAE workspaces may retain GPT-5.6 Terra for now). Verify current entitlements.',
   },
   {
     providerKey: 'google',
