@@ -58,7 +58,9 @@ describe('PlanMap', () => {
     expect(within(task).getByText('one')).toBeInTheDocument()
     expect(within(task).getByText('two')).toBeInTheDocument()
     expect(screen.queryByText('Worker detail')).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Show details for one' }))
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Show details for one' })
+    )
     expect(screen.getByText('Worker detail')).toBeInTheDocument()
   })
   it('shows prior attempt outcome and the live retry', () => {
@@ -276,6 +278,32 @@ describe('PlanMap', () => {
     const step = screen.getByText('Build the API').closest('li')!
     expect(within(step).getByText('Second try')).toBeInTheDocument()
     expect(screen.queryByText('(No worker running)')).toBeNull()
+  })
+
+  it('keeps ended workers on no step behind Show ended', () => {
+    render(
+      <PlanMap
+        now={100}
+        todos={[]}
+        attempts={[]}
+        workers={[
+          worker('live-one', { title: 'Live one' }),
+          worker('ended-one', {
+            title: 'Ended one',
+            state: 'ended',
+            live: false,
+            outcome: 'completed',
+            report: { title: 'Final Report', status: 'final' },
+            taskCounts: { total: 1, completed: 1, inProgress: 0 },
+            finishedAt: 50,
+          }),
+        ]}
+      />
+    )
+    expect(screen.getByText('Live one')).toBeInTheDocument()
+    expect(screen.queryByText('Ended one')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Show 1 ended' }))
+    expect(screen.getByText('Ended one')).toBeInTheDocument()
   })
 })
 

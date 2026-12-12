@@ -1,6 +1,11 @@
 import type { Run } from '@876/projects/contracts'
 import { cn } from '@/lib/utils'
-import { EarlierAgents, WorkerRow } from './execution-list'
+import {
+  EarlierAgents,
+  EndedRows,
+  splitEnded,
+  WorkerRow,
+} from './execution-list'
 import { activityVerb, PlanStepItem } from './plan-step'
 import { formatElapsed, groupRows, rowStatus } from './row-status'
 import type {
@@ -69,7 +74,11 @@ export function PlanMap({
   const linked = new Set(
     todos.flatMap((task) => stepWorkers(task).map((worker) => worker.id))
   )
-  const unlinked = byRank(workers.filter((worker) => !linked.has(worker.id)))
+  // Workers on no step keep to live work; ended ones sit behind "Show ended".
+  // Workers on a step stay with it as that step's history.
+  const { active: unlinked, ended: unlinkedEnded } = splitEnded(
+    byRank(workers.filter((worker) => !linked.has(worker.id)))
+  )
   return (
     <section aria-label="Plan map">
       <ol aria-label="Plan steps">
@@ -224,6 +233,24 @@ export function PlanMap({
               onSelect={onSelect}
             />
           ))}
+        </div>
+      ) : null}
+      {unlinkedEnded.length ? (
+        <div className="mt-4">
+          <EndedRows
+            rows={unlinkedEnded}
+            statuses={grouped.statuses}
+            now={now}
+            render={(worker) => (
+              <WorkerRow
+                as="div"
+                execution={worker}
+                depth={0}
+                now={now}
+                onSelect={onSelect}
+              />
+            )}
+          />
         </div>
       ) : null}
       <div className="mt-4 empty:hidden">
