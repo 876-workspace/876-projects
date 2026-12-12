@@ -2,6 +2,7 @@ import { readFile, rename, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { z } from 'zod'
 import type { HostEnvironment } from '../env.js'
+import { isValidModelToken } from '../model-token.js'
 import {
   ACCOUNT_CONFIG_VARIABLES,
   readAccountsConfig,
@@ -9,7 +10,7 @@ import {
   type LocalInstanceEntry,
 } from './accounts.js'
 
-/** The file older versions kept launch profiles in; only this import reads it. */
+/** Local launch presets from legacy installations. */
 export function legacyProfilesPath(env: HostEnvironment): string {
   return join(env.homeDir, '.876', 'profiles.json')
 }
@@ -36,6 +37,61 @@ const legacyProfileSchema = z.looseObject({
 const legacyProfilesSchema = z.object({
   profiles: z.record(z.string().min(1), legacyProfileSchema).default({}),
 })
+
+const launchProfileSchema = legacyProfileSchema.pick({
+  harness: true,
+  model: true,
+  effort: true,
+  account: true,
+})
+const profileIndexSchema = z.object({
+  profiles: z.record(z.string(), z.unknown()),
+})
+
+/**
+ * Read only the selected preset's launch selectors. Authorization, environment,
+ * account installation and workspace policy remain with the normal launch path.
+ */
+export async function readLegacyLaunchProfile(
+  env: HostEnvironment,
+  name: string
+): Promise<
+  | { ok: true; profile: z.infer<typeof launchProfileSchema> }
+  | { ok: false; error: string }
+> {
+  let contents: unknown
+  try {
+    contents = JSON.parse(await readFile(legacyProfilesPath(env), 'utf8'))
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      return {
+        ok: false,
+        error: 'No launch profiles file found at ~/.876/profiles.json.',
+      }
+    }
+    return {
+      ok: false,
+      error: 'Could not read launch profiles from ~/.876/profiles.json.',
+    }
+  }
+  const index = profileIndexSchema.safeParse(contents)
+  if (!index.success)
+    return {
+      ok: false,
+      error: 'Invalid launch profiles file at ~/.876/profiles.json.',
+    }
+  if (!Object.hasOwn(index.data.profiles, name))
+    return { ok: false, error: 'Unknown launch profile; check ~/.876/profiles.json.' }
+  const result = launchProfileSchema.safeParse(index.data.profiles[name])
+  if (
+    !result.success ||
+    !result.data.harness.trim() ||
+    !isValidModelToken(result.data.model)
+  )
+    return { ok: false, error: 'The selected launch profile is invalid.' }
+  const { harness, model, effort, account } = result.data
+  return { ok: true, profile: { harness: harness.trim(), model, effort, account } }
+}
 
 export async function importProfiles(
   env: HostEnvironment,
