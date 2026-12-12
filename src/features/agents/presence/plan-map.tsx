@@ -43,16 +43,38 @@ export function PlanMap({
     list
       .filter((worker) => rank.has(worker.id))
       .sort((a, b) => rank.get(a.id)! - rank.get(b.id)!)
-  const linked = new Set(todos.flatMap((task) => task.workerIds ?? []))
+  // A step lists the workers it started; a relaunch of one of them, linked
+  // through `supersededBy`, is on that step too.
+  const byId = new Map(workers.map((worker) => [worker.id, worker]))
+  const headOf = (worker: PresenceExecution) => {
+    const seen = new Set<string>()
+    let current = worker
+    while (
+      current.supersededBy &&
+      byId.has(current.supersededBy) &&
+      !seen.has(current.id)
+    ) {
+      seen.add(current.id)
+      current = byId.get(current.supersededBy)!
+    }
+    return current
+  }
+  const stepWorkers = (task: PresenceTodo) => {
+    const direct = (task.workerIds ?? []).flatMap((id) => {
+      const worker = byId.get(id)
+      return worker ? [worker] : []
+    })
+    return [...new Set([...direct, ...direct.map(headOf)])]
+  }
+  const linked = new Set(
+    todos.flatMap((task) => stepWorkers(task).map((worker) => worker.id))
+  )
   const unlinked = byRank(workers.filter((worker) => !linked.has(worker.id)))
   return (
     <section aria-label="Plan map">
       <ol aria-label="Plan steps">
         {todos.map((task, taskIndex) => {
-          const attached = (task.workerIds ?? []).flatMap((id) => {
-            const worker = workers.find((entry) => entry.id === id)
-            return worker ? [worker] : []
-          })
+          const attached = stepWorkers(task)
           const groups = new Map<string, PresenceExecution[]>()
           for (const worker of byRank(attached)) {
             const attempt = attempts.find(

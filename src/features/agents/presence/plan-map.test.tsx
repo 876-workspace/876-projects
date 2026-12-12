@@ -244,4 +244,38 @@ describe('PlanMap', () => {
     )
     expect(screen.getByText('(No worker running)')).toBeInTheDocument()
   })
+
+  it('keeps a relaunch on the step its failed attempt was on', () => {
+    render(
+      <PlanMap
+        now={600}
+        todos={[
+          {
+            id: 's1',
+            title: 'Build the API',
+            status: 'in-progress',
+            workerIds: ['first'],
+          },
+        ]}
+        workers={[
+          worker('first', {
+            title: 'First try',
+            state: 'ended',
+            live: false,
+            outcome: 'failed',
+            endReason: { reason: 'crashed', detail: null },
+            changedPathCount: 2,
+            finishedAt: 300,
+            supersededBy: 'second',
+          }),
+          worker('second', { title: 'Second try', startedAt: 400 }),
+        ]}
+        attempts={[]}
+      />
+    )
+    const step = screen.getByText('Build the API').closest('li')!
+    expect(within(step).getByText('Second try')).toBeInTheDocument()
+    expect(screen.queryByText('(No worker running)')).toBeNull()
+  })
 })
+
