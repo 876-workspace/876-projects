@@ -37,6 +37,19 @@ export const END_CLASSES = [
 export type EndClass = (typeof END_CLASSES)[number]
 
 /**
+ * Why a worker never started, recorded by the daemon beside a "never
+ * started" end face and shown in the live view's launch failure row.
+ */
+export const LAUNCH_CAUSES = [
+  'model',
+  'auth',
+  'startup-timeout',
+  'no-work',
+  'startup-failed',
+] as const
+export type LaunchCause = (typeof LAUNCH_CAUSES)[number]
+
+/**
  * Reasons only the server writes (stale-session and closed-Issue reconcile).
  * Workers cannot send these, so a worker-written summary cannot pose as one.
  */

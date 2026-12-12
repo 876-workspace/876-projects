@@ -1,3 +1,4 @@
+import type { LaunchCause } from '@876/projects/agent-end-reason'
 import type { ExitClassification } from './classify.js'
 
 /**
@@ -15,19 +16,6 @@ export const END_FACE_REASONS = [
   'taken over',
 ] as const
 export type EndFaceReason = (typeof END_FACE_REASONS)[number]
-
-/**
- * Why a worker never started, for the live view's launch failure row
- * ("4 launches failed: model not available"). A fixed word, never raw text.
- */
-export const LAUNCH_CAUSES = [
-  'model',
-  'auth',
-  'startup-timeout',
-  'no-work',
-  'startup-failed',
-] as const
-export type LaunchCause = (typeof LAUNCH_CAUSES)[number]
 
 /** Stored in the final runtime update's metadata as `endFace`. */
 export type EndFace = {

@@ -1,3 +1,4 @@
+import { LAUNCH_CAUSES, type LaunchCause } from '@876/projects/agent-end-reason'
 import { DEFAULT_TOOL_TIMEOUT_MS } from '@876/projects/agent-tools/tool-timeout'
 import { formatCompactRelativeTime } from '@/features/agents/polling/relative-time'
 import type { PresenceExecution } from './types'
@@ -68,16 +69,6 @@ export type StoredEndFace = {
   /** Only on "never started": what kept the worker from starting. */
   cause?: LaunchCause
 }
-
-/** The daemon's fixed causes for a worker that never started. */
-export const LAUNCH_CAUSES = [
-  'model',
-  'auth',
-  'startup-timeout',
-  'no-work',
-  'startup-failed',
-] as const
-export type LaunchCause = (typeof LAUNCH_CAUSES)[number]
 
 export function storedEndFace(
   execution: Pick<PresenceExecution, 'runtime'>
@@ -222,3 +213,5 @@ export function identityLine(
 ): string {
   return [execution.modelName, execution.reasoning].filter(Boolean).join(' · ')
 }
+
+export { LAUNCH_CAUSES, type LaunchCause }
