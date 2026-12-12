@@ -77,7 +77,8 @@ export function PlanMap({
   // Workers on no step keep to live work; ended ones sit behind "Show ended".
   // Workers on a step stay with it as that step's history.
   const { active: unlinked, ended: unlinkedEnded } = splitEnded(
-    byRank(workers.filter((worker) => !linked.has(worker.id)))
+    byRank(workers.filter((worker) => !linked.has(worker.id))),
+    grouped.statuses
   )
   return (
     <section aria-label="Plan map">

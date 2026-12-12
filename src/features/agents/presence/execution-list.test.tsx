@@ -170,7 +170,7 @@ describe('WorkerRow activity line', () => {
 })
 
 describe('LiveWorkers grouping, counts and order', () => {
-  it('orders live first, then stopped, then done, with truthful counts', () => {
+  it('orders live first, then needs attention, then done, with truthful counts', () => {
     const live = {
       ...worker(1),
       id: 'w-live',
@@ -220,11 +220,9 @@ describe('LiveWorkers grouping, counts and order', () => {
       screen.getByText(/1 running · 1 need attention · 1 done/)
     ).toBeInTheDocument()
 
-    // Live work only; done and stopped rows wait behind one button
-    expect(screen.getAllByRole('listitem')).toHaveLength(1)
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Show 2 ended · 1 stopped' })
-    )
+    // Live and stopped rows stay; done rows wait behind one button
+    expect(screen.getAllByRole('listitem')).toHaveLength(2)
+    fireEvent.click(screen.getByRole('button', { name: 'Show 1 ended' }))
 
     // Order check: live, attention, done
     const items = screen.getAllByRole('listitem')
@@ -803,31 +801,43 @@ describe('live work first', () => {
       <LiveWorkers
         executions={[
           ...[1, 2, 3, 4].map(running),
-          ...[1, 2, 3, 4, 5].map(finished),
-          ...[1, 2].map(stopped),
+          ...[1, 2, 3, 4, 5, 6, 7].map(finished),
         ]}
         now={100}
       />
     )
-    expect(
-      screen.getByText(/4 running · 2 need attention · 5 done/)
-    ).toBeInTheDocument()
+    expect(screen.getByText(/4 running · 7 done/)).toBeInTheDocument()
     const rows = screen.getAllByRole('listitem')
     expect(rows).toHaveLength(4)
     rows.forEach((row) => expect(row).toHaveTextContent(/Running/))
-    const toggle = screen.getByRole('button', {
-      name: 'Show 7 ended · 2 stopped',
-    })
+    const toggle = screen.getByRole('button', { name: 'Show 7 ended' })
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
 
     fireEvent.click(toggle)
     expect(screen.getAllByRole('listitem')).toHaveLength(11)
-    expect(screen.getByText('Stopped 1')).toBeInTheDocument()
-    expect(screen.getByText('Finished 5')).toBeInTheDocument()
+    expect(screen.getByText('Finished 7')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Hide ended' })).toHaveAttribute(
       'aria-expanded',
       'true'
     )
+  })
+
+  it('keeps stopped sessions that need someone in the main list', () => {
+    render(
+      <LiveWorkers
+        executions={[running(1), stopped(1), stopped(2), finished(1)]}
+        now={100}
+      />
+    )
+    expect(
+      screen.getByText(/1 running · 2 need attention · 1 done/)
+    ).toBeInTheDocument()
+    expect(screen.getAllByRole('listitem')).toHaveLength(3)
+    expect(screen.getByText('Stopped 1')).toBeInTheDocument()
+    expect(screen.getByText('Stopped 2')).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Show 1 ended' })
+    ).toBeInTheDocument()
   })
 
   it('keeps sessions waiting on you in the main list', () => {

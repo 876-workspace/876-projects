@@ -435,13 +435,21 @@ export function WorkerRow({
 }
 
 /**
- * Splits rows into live work (running, queued, waiting on someone) and rows
- * that have ended (done or stopped). Ended rows sit behind "Show ended".
+ * Splits rows into what stays in view (running, queued, waiting on someone,
+ * and stopped rows that need someone to act) and rows that have ended with
+ * nothing to do (done, handed off). Ended rows sit behind "Show ended".
  */
-export function splitEnded(rows: PresenceExecution[]) {
+export function splitEnded(
+  rows: PresenceExecution[],
+  statuses: Map<string, RowStatus>
+) {
   const active: PresenceExecution[] = []
   const ended: PresenceExecution[] = []
-  for (const row of rows) (isFinished(row) ? ended : active).push(row)
+  for (const row of rows)
+    (isFinished(row) && statuses.get(row.id)?.kind !== 'attention'
+      ? ended
+      : active
+    ).push(row)
   return { active, ended }
 }
 
@@ -453,7 +461,7 @@ export function endedToggleLabel(
 ) {
   if (open) return 'Hide ended'
   const stopped = rows.filter(
-    (row) => statuses.get(row.id)?.kind === 'attention'
+    (row) => statuses.get(row.id)?.label === 'Stopped'
   ).length
   return [`Show ${rows.length} ended`, stopped ? `${stopped} stopped` : null]
     .filter(Boolean)
@@ -514,9 +522,8 @@ export function EndedRows({
 }
 
 /**
- * Workers that matter now: live first, then queued, then waiting on someone.
- * Done and stopped rows sit behind "Show ended"; the header still counts
- * them. Quiet and replaced rows live in `EarlierAgents`. Stable within a group.
+ * Workers that matter now: live first, then queued, then needs attention.
+ * Done rows sit behind "Show ended"; the header still counts them. Quiet and replaced rows live in `EarlierAgents`. Stable within a group.
  */
 export function LiveWorkers({
   executions,
@@ -528,12 +535,10 @@ export function LiveWorkers({
   onSelect?: (id: string) => void
 }) {
   const grouped = groupRows(executions, now)
-  const { active, ended } = splitEnded([
-    ...grouped.live,
-    ...grouped.queued,
-    ...grouped.attention,
-    ...grouped.done,
-  ])
+  const { active, ended } = splitEnded(
+    [...grouped.live, ...grouped.queued, ...grouped.attention, ...grouped.done],
+    grouped.statuses
+  )
   if (!active.length && !ended.length) return null
   const summary = countsSummary(grouped.counts)
   return (

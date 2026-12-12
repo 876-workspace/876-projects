@@ -820,7 +820,6 @@ it('says why a failed worker stopped and what to do', () => {
     ],
   })
   fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
-  fireEvent.click(screen.getByRole('button', { name: /^Show \d+ ended/ }))
   expect(screen.getByText('Stopped: out of quota')).toBeInTheDocument()
   fireEvent.click(
     screen.getAllByRole('button', { name: /^Show details for/ })[1]!
