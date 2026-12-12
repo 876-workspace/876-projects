@@ -2,6 +2,7 @@
 import '@testing-library/jest-dom/vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
+import { linkRelaunches } from './attempt-groups'
 import { EarlierAgents, LiveWorkers, WorkerRow } from './execution-list'
 import type { PresenceExecution } from './types'
 
@@ -671,5 +672,93 @@ describe('launch failure line for quota', () => {
     expect(screen.getByTestId('launch-failure')).toHaveTextContent(
       'Stopped: out of quota'
     )
+  })
+})
+
+describe('failed launches clear once relaunched', () => {
+  const failedLaunch = (index: number, startedAt = 1): PresenceExecution => ({
+    ...worker(1),
+    id: `f${index}-${startedAt}`,
+    parentId: 'lead',
+    title: `Task ${index}`,
+    stableTitle: `Task ${index}`,
+    modelName: 'GPT 6.2 Terra',
+    state: 'ended',
+    live: false,
+    outcome: 'failed',
+    startedAt,
+    finishedAt: startedAt + 300,
+    endReason: { reason: 'crashed', detail: null },
+    runtime: {
+      provider: 'codex',
+      authority: 'projects',
+      accessMode: null,
+      metadata: {
+        endFace: { reason: 'never started', resetsAt: null, cause: 'model' },
+      },
+    },
+  })
+  const relaunch = (index: number): PresenceExecution => ({
+    ...worker(1),
+    id: `r${index}`,
+    parentId: 'lead',
+    title: 'Editing files',
+    stableTitle: `Task ${index}`,
+    modelName: 'GPT 6.1 Terra',
+    startedAt: 500,
+    lastActivityAt: 590,
+  })
+  const failed = [0, 1, 2, 3].map((index) => failedLaunch(index))
+
+  function renderList(executions: PresenceExecution[]) {
+    const rows = linkRelaunches(executions)
+    return render(
+      <>
+        <LiveWorkers executions={rows} now={600} />
+        <EarlierAgents executions={rows} now={600} />
+      </>
+    )
+  }
+
+  it('counts down as relaunches start', () => {
+    renderList([...failed, relaunch(2)])
+    expect(
+      screen.getByRole('button', {
+        name: '3 launches failed: model not available',
+      })
+    ).toBeInTheDocument()
+    expect(screen.getByTestId('agent-workers')).toHaveTextContent('Task 2')
+    expect(screen.getByTestId('agent-workers')).toHaveTextContent('1 running')
+  })
+
+  it('leaves no failure row once every task is relaunched', () => {
+    renderList([...failed, ...[0, 1, 2, 3].map(relaunch)])
+    expect(screen.queryByTestId('launch-failures')).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Earlier agents' })).toBeNull()
+    expect(screen.getAllByTestId('row-attempts')).toHaveLength(4)
+  })
+
+  it("keeps each failed attempt in its task's history with its end reason", () => {
+    renderList([failed[0]!, relaunch(0)])
+    fireEvent.click(screen.getByTestId('row-attempts'))
+    const history = screen.getByTestId('earlier-attempts')
+    expect(history).toHaveTextContent('Attempt 1 · GPT 6.2 Terra')
+    expect(history).toHaveTextContent('Never started: model not available.')
+  })
+
+  it('shows a relaunch that also failed as the one current failure', () => {
+    renderList([failed[1]!, failedLaunch(1, 400)])
+    expect(
+      screen.getByRole('button', {
+        name: '1 launch failed: model not available',
+      })
+    ).toBeInTheDocument()
+    fireEvent.click(
+      screen.getByRole('button', { name: '1 launch failed: model not available' })
+    )
+    expect(screen.getByTestId('launch-failure')).toHaveTextContent(
+      '2 attempts'
+    )
+    expect(screen.queryByRole('region', { name: 'Earlier agents' })).toBeNull()
   })
 })
