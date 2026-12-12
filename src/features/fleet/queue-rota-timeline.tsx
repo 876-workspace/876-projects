@@ -21,7 +21,8 @@ import {
 import { Badge } from '@/design-system/primitives/badge'
 import { Button } from '@/design-system/primitives/button'
 import { cn } from '@/lib/utils'
-import { formatMb, formatUtcClock } from './fleet-model'
+import { formatMb } from './fleet-model'
+import { formatClock } from './fleet-time'
 import type {
   QueueMachineLane,
   QueueRotaModel,
@@ -37,7 +38,12 @@ const SCALE_OPTIONS: readonly { value: QueueRotaScale; label: string }[] = [
 const LEGEND_ITEMS = [
   { key: 'running', label: 'Running', tone: 'info' as const, hatched: false },
   { key: 'queued', label: 'Queued', tone: 'warning' as const, hatched: true },
-  { key: 'blocked', label: 'Blocked', tone: 'negative' as const, hatched: true },
+  {
+    key: 'blocked',
+    label: 'Blocked',
+    tone: 'negative' as const,
+    hatched: true,
+  },
   {
     key: 'finished',
     label: 'Finished',
@@ -49,22 +55,27 @@ const LEGEND_ITEMS = [
 function BlockPopoverBody({
   block,
   machineLabel,
+  timeZone,
 }: {
   block: QueueTimelineBlock
   machineLabel: string
+  timeZone?: string
 }) {
   return (
     <>
       <PopoverHeader>
         <div className="flex items-start justify-between gap-2">
-          <PopoverTitle className="min-w-0 truncate">{block.label}</PopoverTitle>
+          <PopoverTitle className="min-w-0 truncate">
+            {block.label}
+          </PopoverTitle>
           <Badge variant="pill" tone={block.tone}>
             {block.stateLabel}
           </Badge>
         </div>
         <p className="text-caption text-fg-muted tabular-nums">
-          {machineLabel} · {formatUtcClock(block.startAt)} –{' '}
-          {block.live ? 'Now' : formatUtcClock(block.endAt)} ({block.durationLabel})
+          {machineLabel} · {formatClock(block.startAt, timeZone)} –{' '}
+          {block.live ? 'Now' : formatClock(block.endAt, timeZone)} (
+          {block.durationLabel})
         </p>
       </PopoverHeader>
 
@@ -80,7 +91,9 @@ function BlockPopoverBody({
         {block.accountLabel ? (
           <>
             <dt className="text-fg-muted">Account</dt>
-            <dd className="text-fg truncate text-right">{block.accountLabel}</dd>
+            <dd className="text-fg truncate text-right">
+              {block.accountLabel}
+            </dd>
           </>
         ) : null}
         {block.orchestratorId ? (
@@ -142,9 +155,11 @@ function BlockPopoverBody({
 function DesktopLaneRow({
   lane,
   tickCount,
+  timeZone,
 }: {
   lane: QueueMachineLane
   tickCount: number
+  timeZone?: string
 }) {
   const tracks = lane.tracks.length > 0 ? lane.tracks : [[]]
   const countSummary = [
@@ -180,7 +195,9 @@ function DesktopLaneRow({
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 grid"
-          style={{ gridTemplateColumns: `repeat(${tickCount}, minmax(0, 1fr))` }}
+          style={{
+            gridTemplateColumns: `repeat(${tickCount}, minmax(0, 1fr))`,
+          }}
         >
           {Array.from({ length: tickCount }, (_, index) => (
             <div
@@ -204,7 +221,7 @@ function DesktopLaneRow({
                   }}
                   aria-label={`${block.label}, ${block.stateLabel} on ${lane.label}, ${block.durationLabel}`}
                   className={cn(
-                    'group absolute inset-y-0.5 flex min-w-0 cursor-pointer items-center gap-1.5 overflow-hidden rounded-r-md rounded-l-xs border border-[var(--tone-line)] border-l-[3px] border-l-[var(--tone)] bg-[var(--tone-soft)] px-2 text-left transition-shadow outline-none hover:shadow-control focus-visible:ring-2 focus-visible:ring-(--console-focus)'
+                    'group hover:shadow-control absolute inset-y-0.5 flex min-w-0 cursor-pointer items-center gap-1.5 overflow-hidden rounded-l-xs rounded-r-md border border-l-[3px] border-[var(--tone-line)] border-l-[var(--tone)] bg-[var(--tone-soft)] px-2 text-left transition-shadow outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus)'
                   )}
                 >
                   {block.hatched ? (
@@ -230,7 +247,11 @@ function DesktopLaneRow({
                   ) : null}
                 </PopoverTrigger>
                 <PopoverContent align="start" className="w-72 gap-3 p-3.5">
-                  <BlockPopoverBody block={block} machineLabel={lane.label} />
+                  <BlockPopoverBody
+                    block={block}
+                    machineLabel={lane.label}
+                    timeZone={timeZone}
+                  />
                 </PopoverContent>
               </Popover>
             ))}
@@ -241,7 +262,13 @@ function DesktopLaneRow({
   )
 }
 
-function PhoneLaneList({ lanes }: { lanes: readonly QueueMachineLane[] }) {
+function PhoneLaneList({
+  lanes,
+  timeZone,
+}: {
+  lanes: readonly QueueMachineLane[]
+  timeZone?: string
+}) {
   return (
     <div
       data-testid="rota-phone-list"
@@ -280,7 +307,7 @@ function PhoneLaneList({ lanes }: { lanes: readonly QueueMachineLane[] }) {
                 <li
                   key={block.id}
                   data-tone={block.tone}
-                  className="relative overflow-hidden rounded-r-md rounded-l-xs border border-[var(--tone-line)] border-l-[3px] border-l-[var(--tone)] bg-[var(--tone-soft)] px-3 py-2"
+                  className="relative overflow-hidden rounded-l-xs rounded-r-md border border-l-[3px] border-[var(--tone-line)] border-l-[var(--tone)] bg-[var(--tone-soft)] px-3 py-2"
                 >
                   {block.hatched ? (
                     <span
@@ -314,8 +341,8 @@ function PhoneLaneList({ lanes }: { lanes: readonly QueueMachineLane[] }) {
                     </Badge>
                   </div>
                   <p className="text-caption text-fg-muted relative z-10 mt-0.5 tabular-nums">
-                    {formatUtcClock(block.startAt)} –{' '}
-                    {block.live ? 'Now' : formatUtcClock(block.endAt)} ·{' '}
+                    {formatClock(block.startAt, timeZone)} –{' '}
+                    {block.live ? 'Now' : formatClock(block.endAt, timeZone)} ·{' '}
                     {block.durationLabel}
                     {block.secondaryLabel ? ` · ${block.secondaryLabel}` : ''}
                   </p>
@@ -391,10 +418,7 @@ export function QueueRotaTimeline({
             className="text-caption text-fg-muted flex flex-wrap items-center gap-x-3 gap-y-1"
           >
             {LEGEND_ITEMS.map((item) => (
-              <span
-                key={item.key}
-                className="inline-flex items-center gap-1.5"
-              >
+              <span key={item.key} className="inline-flex items-center gap-1.5">
                 {item.hatched ? (
                   <span
                     aria-hidden="true"
@@ -529,13 +553,14 @@ export function QueueRotaTimeline({
                 key={lane.machineId}
                 lane={lane}
                 tickCount={model.ticks.length}
+                timeZone={model.timeZone}
               />
             ))}
           </div>
         </div>
 
         {/* Phone vertical list fallback */}
-        <PhoneLaneList lanes={model.lanes} />
+        <PhoneLaneList lanes={model.lanes} timeZone={model.timeZone} />
 
         {/* Capacity bar under the lanes */}
         <div
@@ -562,7 +587,9 @@ export function QueueRotaTimeline({
             >
               <div
                 className="h-full rounded-full bg-[var(--tone)] transition-[width]"
-                style={{ width: `${Math.min(100, Math.max(0, capacityFill))}%` }}
+                style={{
+                  width: `${Math.min(100, Math.max(0, capacityFill))}%`,
+                }}
               />
             </div>
             <p className="text-caption text-fg-muted tabular-nums">
@@ -573,7 +600,13 @@ export function QueueRotaTimeline({
 
         <SrTable
           caption="Fleet machine execution timeline"
-          columns={['Machine', 'Execution', 'Status', 'Duration', 'Wait reason']}
+          columns={[
+            'Machine',
+            'Execution',
+            'Status',
+            'Duration',
+            'Wait reason',
+          ]}
           rows={srRows}
         />
       </CardContent>

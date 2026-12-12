@@ -119,7 +119,7 @@ describe('SessionFleetLine', () => {
 
   it.each([
     ['observed', 'Observed'],
-    ['external', 'Unknown'],
+    ['external', 'Self-reported'],
   ])('reads %s authority as "%s" in the tooltip', (authority, label) => {
     renderLine(
       execution({
@@ -305,7 +305,7 @@ describe('SessionFleetLine', () => {
       })
     )
     expect(screen.getByTestId('quota-end')).toHaveTextContent(
-      /Out of quota.*claude\/subscription.*resets \d\d:\d\dZ \(in 2h\)/
+      /Out of quota.*claude\/subscription.*resets \d{1,2}:\d\d\s?[AP]M( UTC)? \(in 2h\)/
     )
   })
 })
