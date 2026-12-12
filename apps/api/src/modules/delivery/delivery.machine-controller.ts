@@ -75,6 +75,16 @@ export async function drain(req: Request, res: Response) {
   )
 }
 
+export async function endStuckAgents(req: Request, res: Response) {
+  const { organizationId, machineId } = machineParams.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await service.endStuckAgents(organizationId, machineId, {
+      userId: getActorUserId(req, res),
+    })
+  )
+}
+
 export async function revoke(req: Request, res: Response) {
   const { organizationId, machineId } = machineParams.parse(req.params)
   return sendProjectsResult(

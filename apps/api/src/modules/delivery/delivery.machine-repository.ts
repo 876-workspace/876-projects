@@ -8,8 +8,14 @@ import { claimsVersion } from '../issue-claims/issue-claim.pathcheck.js'
 import { reportUncommitted } from '../issue-claims/issue-claim.uncommitted.js'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
-import { endClosedRunExecutions, endOrphanExecutions } from './delivery.execution-sweep.js'
-import { latestTimestamp, observedProcessIds } from './delivery.machine-identity.js'
+import {
+  endClosedRunExecutions,
+  endOrphanExecutions,
+} from './delivery.execution-sweep.js'
+import {
+  latestTimestamp,
+  observedProcessIds,
+} from './delivery.machine-identity.js'
 
 export async function enrollMachine(input: {
   tenantId: string
@@ -79,7 +85,8 @@ export async function enrollMachine(input: {
     // but claims a machine enrolled before ownership existed.
     const ownership = {
       ...(ownerUserId && !existing?.ownerUserId ? { ownerUserId } : {}),
-      ...(enrollment.visibility && (!existing?.ownerUserId || existing.ownerUserId === ownerUserId)
+      ...(enrollment.visibility &&
+      (!existing?.ownerUserId || existing.ownerUserId === ownerUserId)
         ? { visibility: enrollment.visibility }
         : !existing && !ownerUserId
           ? { visibility: 'organization' }
@@ -370,13 +377,19 @@ export function revokeMachine(
   })
 }
 
-/** Bindings of processes that are alive on a machine, for the fleet agents section. */
+export const ACTIVE_BINDING_STATUSES = ['starting', 'connected', 'running']
+
+/**
+ * Bindings still marked running on a machine, for the fleet agents section.
+ * The service splits them into live and stuck by heartbeat and by the
+ * machine's own process scan.
+ */
 export function listActiveBindings(tenantId: string) {
   return prisma.executionRuntimeBinding.findMany({
     where: {
       tenantId,
       machineId: { not: null },
-      runtimeStatus: { in: ['starting', 'connected', 'running'] },
+      runtimeStatus: { in: ACTIVE_BINDING_STATUSES },
     },
     select: {
       executionId: true,
@@ -390,11 +403,49 @@ export function listActiveBindings(tenantId: string) {
       threadRef: true,
       runRef: true,
       runtimeStatus: true,
+      heartbeatAt: true,
+      runtimeUpdatedAt: true,
       execution: {
-        select: { runId: true, startedAt: true, createdAt: true },
+        select: {
+          runId: true,
+          startedAt: true,
+          createdAt: true,
+          finishedAt: true,
+          sessionTitle: true,
+          sessionActivityTitle: true,
+        },
       },
     },
   })
+}
+
+/**
+ * Marks the given bindings lost, re-checking in the write that each is still
+ * marked running and silent since `cutoff`, so a binding that heartbeats in
+ * between is left alone.
+ */
+export async function markBindingsLost(
+  tenantId: string,
+  executionIds: string[],
+  cutoff: bigint,
+  now: bigint,
+  terminationReason: string
+): Promise<number> {
+  if (executionIds.length === 0) return 0
+  const result = await prisma.executionRuntimeBinding.updateMany({
+    where: {
+      tenantId,
+      executionId: { in: executionIds },
+      runtimeStatus: { in: ACTIVE_BINDING_STATUSES },
+      OR: [
+        { heartbeatAt: { lte: cutoff } },
+        { heartbeatAt: null, runtimeUpdatedAt: { lte: cutoff } },
+        { heartbeatAt: null, runtimeUpdatedAt: null },
+      ],
+    },
+    data: { runtimeStatus: 'lost', runtimeUpdatedAt: now, terminationReason },
+  })
+  return result.count
 }
 
 /** T3-backed bindings on a machine whose Execution was accepted and whose warm thread is not yet stopped. */
@@ -424,7 +475,13 @@ export function listAcceptedT3Bindings(tenantId: string, machineId: string) {
 export function listExecutionsByIds(tenantId: string, ids: string[]) {
   return prisma.execution.findMany({
     where: { tenantId, id: { in: ids } },
-    select: { id: true, runId: true, finishedAt: true },
+    select: {
+      id: true,
+      runId: true,
+      finishedAt: true,
+      sessionTitle: true,
+      sessionActivityTitle: true,
+    },
   })
 }
 

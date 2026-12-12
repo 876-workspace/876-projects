@@ -8,7 +8,14 @@ import {
   accountPlanSummarySchema,
   accountStatusSchema,
 } from './accounts.js'
-import { agentRouteHealthSchema, type AgentRouteHealth } from './route-health.js'
+import {
+  agentRouteHealthSchema,
+  type AgentRouteHealth,
+} from './route-health.js'
+import {
+  fleetAccountReadinessSchema,
+  fleetReadyNowSchema,
+} from './fleet-readiness.js'
 import {
   formatResetDuration,
   formatUsageReadingAge,
@@ -487,6 +494,14 @@ export const fleetAgentSchema = z.object({
   t3Thread: z.boolean().optional(),
   threadRef: z.string().nullable().optional(),
   runRef: z.string().nullable().optional(),
+  /** What the session is working on, from its title; null when it has none. */
+  title: z.string().nullable().optional(),
+  /** The newest heartbeat or runtime update, for bindings. */
+  lastSeenAt: z.number().nullable().optional(),
+  /** Executions of the same Run folded into this row; absent means one. */
+  attempts: z.number().int().positive().optional(),
+  /** Every Execution folded into this row, newest first, when it folds more than one. */
+  executionIds: z.array(z.string()).optional(),
 })
 export const machineSchema = z.object({
   object: z.literal('machine'),
@@ -509,7 +524,13 @@ export const machineSchema = z.object({
     .nullable()
     .optional(),
   learnedLimits: z.array(z.string()),
+  /** Agents with a live heartbeat or a process seen on the machine. */
   agents: z.array(fleetAgentSchema),
+  /**
+   * Bindings still marked running with no heartbeat for 15 minutes and no
+   * process on the machine, one row per Run.
+   */
+  stuckAgents: z.array(fleetAgentSchema).optional(),
   locks: z.array(operationLockSchema).optional(),
   stopCandidates: z.array(stopCandidateSchema),
   heavyStats: machineHeavyStatsSchema.nullable().optional(),
@@ -569,6 +590,8 @@ export const fleetAccountSchema = z.object({
     .object({ machineId: z.string(), expiresAt: z.number().int() })
     .nullable()
     .optional(),
+  /** The account's one state, computed by the server with `fleetAccountReadiness`. */
+  readiness: fleetAccountReadinessSchema.optional(),
 })
 export const fleetStatusSchema = z.object({
   object: z.literal('fleet'),
@@ -578,6 +601,8 @@ export const fleetStatusSchema = z.object({
   suspendedRoutes: z.array(agentRouteHealthSchema),
   accounts: z.array(fleetAccountSchema),
   clearedWindows: z.array(usageLimitReadingSchema).optional(),
+  /** Per harness, where work can run now; computed by the server with `fleetReadyNow`. */
+  readyNow: z.array(fleetReadyNowSchema).optional(),
 })
 export const machineEnrollmentSchema = z.object({
   machineId: z.string(),
@@ -756,8 +781,8 @@ export function quotaCheckIn(
             : refusal
               ? `refused: ${refusal.detail ?? 'authentication refusal'}`
               : row.resetsAt !== null && row.resetsAt <= now
-              ? 'needs verification'
-              : 'remaining unknown'
+                ? 'needs verification'
+                : 'remaining unknown'
           const scope = row.scopeModel ? ` (${row.scopeModel})` : ''
           return {
             order: quoted?.remainingPercent ?? Infinity,
