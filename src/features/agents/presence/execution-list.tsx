@@ -630,8 +630,9 @@ export function launchFailureGroups(
 
 /**
  * Rows that did nothing worth a card. Failed launches show as one short row
- * per cause; unnamed work and work replaced by a later attempt sit in one
- * quiet disclosure that expands in place.
+ * per cause; unnamed work and work replaced by an attempt shown elsewhere sit
+ * in one quiet disclosure that expands in place. An attempt replaced by a row
+ * in the same list is left out: that row lists it under its attempts.
  */
 export function EarlierAgents({
   executions,
@@ -650,8 +651,13 @@ export function EarlierAgents({
       (b.finishedAt ?? -1) - (a.finishedAt ?? -1) || a.id.localeCompare(b.id)
   )
   const failures = launchFailureGroups(quiet, grouped.statuses)
+  // An attempt replaced by one in this list is in that row's attempt
+  // history, so it leaves the live view once the relaunch is under way.
+  const ids = new Set(executions.map((execution) => execution.id))
   const rest = quiet.filter(
-    (execution) => !grouped.statuses.get(execution.id)?.launchFailed
+    (execution) =>
+      !grouped.statuses.get(execution.id)?.launchFailed &&
+      !(execution.supersededBy && ids.has(execution.supersededBy))
   )
   if (!failures.length && !rest.length) return null
   return (
