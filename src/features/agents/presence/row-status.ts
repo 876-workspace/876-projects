@@ -87,8 +87,9 @@ export function didRealWork(execution: PresenceExecution, now: number) {
 /**
  * Ended with no report, tasks or changed paths, and never got going. The
  * daemon's "never started" face settles it whatever the elapsed time or
- * seeded todos: it read the exit itself (an unavailable model, a refused
- * sign-in, a startup that never connected).
+ * seeded todos: it read the exit itself. The daemon also records a model
+ * error or an empty run that came partway through, so a worker that moved a
+ * todo on is not a launch failure.
  */
 function isLaunchFailure(
   execution: PresenceExecution,
@@ -96,10 +97,16 @@ function isLaunchFailure(
   now: number
 ) {
   if (execution.outcome === 'completed' || execution.report) return false
+  const end = execution.finishedAt ?? now
+  const early = end - execution.startedAt < QUIET_MAX_SECONDS
+  const untouched =
+    execution.taskCounts.completed === 0 &&
+    execution.taskCounts.inProgress === 0 &&
+    execution.todos.every((todo) => todo.status === 'pending')
   if (
     storedEndFace(execution)?.reason === 'never started' &&
     (execution.changedPathCount ?? 0) === 0 &&
-    execution.taskCounts.completed === 0
+    (early || untouched)
   )
     return true
   if (
@@ -108,11 +115,7 @@ function isLaunchFailure(
     (execution.changedPathCount ?? 0) > 0
   )
     return false
-  const end = execution.finishedAt ?? now
-  return (
-    end - execution.startedAt < QUIET_MAX_SECONDS ||
-    LAUNCH_REASONS.some((item) => item === reason)
-  )
+  return early || LAUNCH_REASONS.some((item) => item === reason)
 }
 
 const CAUSE_WORDS: Record<LaunchCause, string> = {
