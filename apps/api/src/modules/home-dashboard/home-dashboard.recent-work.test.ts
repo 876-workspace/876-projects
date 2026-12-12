@@ -1,3 +1,5 @@
+import { homeRecentWorkSchema } from '@876/projects/contracts'
+import { UNPLANNED_ACTOR_ID } from '../delivery/delivery.lifecycle.js'
 import { describe, expect, it } from 'vitest'
 import {
   buildRecentWork,
@@ -484,5 +486,45 @@ describe('buildRecentWork', () => {
       'user_creator',
       'user_assignee',
     ])
+  })
+})
+
+it('does not attribute a standing session to its storage bucket', () => {
+  const base = work({
+    id: 'agex_loose',
+    changedPaths: ['src/one.ts', 'src/two.ts'],
+  })
+  const bucket = {
+    ...base.run.issue,
+    summary: 'Synthetic bucket summary',
+    creatorActorId: UNPLANNED_ACTOR_ID,
+  }
+  const { items } = buildRecentWork(
+    [
+      { ...base, run: { ...base.run, issue: bucket } },
+      {
+        ...base,
+        id: 'agex_assigned',
+        assignedIssue: base.run.issue,
+        run: { ...base.run, issue: bucket },
+      },
+      { ...base, id: 'agex_tracked', assignedIssue: bucket },
+    ],
+    5
+  )
+  expect(items[0]).toMatchObject({
+    issueIdentifier: null,
+    issueSummary: null,
+    reportId: 'rpt_default',
+    changedPaths: ['src/one.ts', 'src/two.ts'],
+  })
+  expect(homeRecentWorkSchema.parse(items[0]).issueIdentifier).toBeNull()
+  expect(items[1]).toMatchObject({
+    issueIdentifier: 'CORE-11',
+    issueSummary: base.run.issue.summary,
+  })
+  expect(items[2]).toMatchObject({
+    issueIdentifier: 'CORE-11',
+    issueSummary: base.run.issue.summary,
   })
 })

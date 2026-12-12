@@ -1,5 +1,7 @@
 'use client'
 
+import { recentWorkDescription } from './recent-work-description.js'
+
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ProjectMark } from '@/features/projects/project-mark'
@@ -457,53 +459,58 @@ export function RecentWork({
         <CardContent className={items.length ? 'p-2 sm:p-2.5' : undefined}>
           {items.length ? (
             <ul className="divide-line/60 min-w-0 divide-y">
-              {items.slice(0, RECENT_WORK_LIMIT).map((work) => (
-                <li
-                  key={work.executionId}
-                  className="min-w-0 py-1 first:pt-0 last:pb-0"
-                >
-                  <div className="group hover:bg-filled/60 relative min-h-11 min-w-0 rounded-xl px-3 py-2.5 transition-colors">
-                    <div className="flex min-w-0 items-start gap-2">
-                      <CheckCircle2
-                        aria-hidden
-                        className="text-good mt-0.5 size-4 shrink-0"
-                      />
-                      <Link
-                        href={
-                          work.reportId
-                            ? `/reports/runs/${work.reportId}`
-                            : `/agents?session=${encodeURIComponent(work.executionId)}`
-                        }
-                        className="text-fg focus-visible:outline-info line-clamp-2 min-w-0 flex-1 rounded-sm text-sm leading-snug font-semibold break-words group-hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 after:absolute after:inset-0 after:content-['']"
-                      >
-                        {work.title}
-                      </Link>
-                      <span className="flex shrink-0 items-center gap-1 pt-0.5 text-xs">
-                        <time
-                          suppressHydrationWarning
-                          dateTime={new Date(
-                            work.finishedAt * 1000
-                          ).toISOString()}
-                          title={new Date(work.finishedAt * 1000).toISOString()}
-                          className="text-fg-muted tabular-nums"
-                        >
-                          {relativeActivity(work.finishedAt, now)}
-                        </time>
-                        <ChevronRight
+              {items.slice(0, RECENT_WORK_LIMIT).map((work) => {
+                const description = recentWorkDescription(work)
+                return (
+                  <li
+                    key={work.executionId}
+                    className="min-w-0 py-1 first:pt-0 last:pb-0"
+                  >
+                    <div className="group hover:bg-filled/60 relative min-h-11 min-w-0 rounded-xl px-3 py-2.5 transition-colors">
+                      <div className="flex min-w-0 items-start gap-2">
+                        <CheckCircle2
                           aria-hidden
-                          className="text-fg-muted/50 group-hover:text-fg-muted size-3.5 shrink-0 transition-transform group-hover:translate-x-0.5"
+                          className="text-good mt-0.5 size-4 shrink-0"
                         />
-                      </span>
+                        <Link
+                          href={
+                            work.reportId
+                              ? `/reports/runs/${work.reportId}`
+                              : `/agents?session=${encodeURIComponent(work.executionId)}`
+                          }
+                          className="text-fg focus-visible:outline-info line-clamp-2 min-w-0 flex-1 rounded-sm text-sm leading-snug font-semibold break-words group-hover:underline after:absolute after:inset-0 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2"
+                        >
+                          {work.title}
+                        </Link>
+                        <span className="flex shrink-0 items-center gap-1 pt-0.5 text-xs">
+                          <time
+                            suppressHydrationWarning
+                            dateTime={new Date(
+                              work.finishedAt * 1000
+                            ).toISOString()}
+                            title={new Date(
+                              work.finishedAt * 1000
+                            ).toISOString()}
+                            className="text-fg-muted tabular-nums"
+                          >
+                            {relativeActivity(work.finishedAt, now)}
+                          </time>
+                          <ChevronRight
+                            aria-hidden
+                            className="text-fg-muted/50 group-hover:text-fg-muted size-3.5 shrink-0 transition-transform group-hover:translate-x-0.5"
+                          />
+                        </span>
+                      </div>
+                      {description ? (
+                        <p className="text-fg-muted mt-1 line-clamp-1 text-xs leading-relaxed break-words">
+                          {description}
+                        </p>
+                      ) : null}
+                      <RecentWorkFooter work={work} />
                     </div>
-                    {work.issueSummary ? (
-                      <p className="text-fg-muted mt-1 line-clamp-1 text-xs leading-relaxed break-words">
-                        {work.issueSummary}
-                      </p>
-                    ) : null}
-                    <RecentWorkFooter work={work} />
-                  </div>
-                </li>
-              ))}
+                  </li>
+                )
+              })}
             </ul>
           ) : (
             <Empty>
@@ -597,9 +604,8 @@ export function HomeDashboard({
                   session={session}
                   now={agents.now}
                   projectName={
-                    projects.find(
-                      (project) => project.id === session.projectId
-                    )?.name
+                    projects.find((project) => project.id === session.projectId)
+                      ?.name
                   }
                   onSelect={(id) => {
                     window.location.href = `/agents?session=${encodeURIComponent(id)}`

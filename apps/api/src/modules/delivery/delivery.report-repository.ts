@@ -437,13 +437,23 @@ export function listRecentFinishedExecutions(
         take: 1,
       },
       assignedIssue: {
-        select: { identifier: true, summary: true, assigneeUserId: true },
+        select: {
+          identifier: true,
+          summary: true,
+          assigneeUserId: true,
+          creatorActorId: true,
+        },
       },
       run: {
         select: {
           createdByUserId: true,
           issue: {
-            select: { identifier: true, summary: true, assigneeUserId: true },
+            select: {
+              identifier: true,
+              summary: true,
+              assigneeUserId: true,
+              creatorActorId: true,
+            },
           },
           project: { select: { key: true } },
         },

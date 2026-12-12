@@ -1,7 +1,6 @@
 import { z } from 'zod'
 import { projectIdentitySchema } from './project-identity.js'
 
-
 const count = z.number().int().nonnegative()
 
 export const homeDashboardIssueSummarySchema = z.object({
@@ -47,7 +46,8 @@ export const homeRecentWorkSchema = z.object({
   executionId: z.string(),
   /** The report shown for this work: the worker's own when it filed one. */
   reportId: z.string().nullable(),
-  issueIdentifier: z.string(),
+  /** Null when the session ran without a real Issue. */
+  issueIdentifier: z.string().nullable(),
   issueSummary: z.string().nullable(),
   projectKey: z.string(),
   title: z.string(),
