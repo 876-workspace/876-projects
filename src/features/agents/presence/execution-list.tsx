@@ -182,6 +182,56 @@ function rowDetailLines(
 }
 
 /**
+ * The attempts a row replaced, oldest first, each with why it stopped. The
+ * "taken over" face is dropped so the attempt reads as it ended.
+ */
+function EarlierAttemptList({
+  attempts,
+  now,
+  onSelect,
+}: {
+  attempts: PresenceExecution[]
+  now: number
+  onSelect?: (id: string) => void
+}) {
+  return (
+    <section aria-label="Earlier attempts" data-testid="earlier-attempts">
+      <h5 className={cn(SECTION_LABEL, 'mb-1.5')}>Earlier attempts</h5>
+      <ol className="space-y-1 text-xs">
+        {attempts.map((attempt, index) => {
+          const own = rowStatus({ ...attempt, supersededBy: null }, now)
+          const face = rowFaceLine(attempt, own, now)
+          const label = `Attempt ${index + 1} · ${attempt.modelName ?? attempt.harnessName}`
+          return (
+            <li
+              key={attempt.id}
+              className="text-fg-muted flex min-w-0 items-center gap-2"
+            >
+              <StatusIcon status={own} />
+              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                <span className="text-fg">{label}</span>
+                {` · ${face.status}${face.time ? ` · ${face.time}` : ''}`}
+                {own.reason ? ` · ${own.reason}` : ''}
+              </span>
+              {onSelect ? (
+                <button
+                  type="button"
+                  onClick={() => onSelect(attempt.id)}
+                  className="text-info hover:bg-filled focus-visible:outline-info -my-2.5 inline-flex min-h-11 shrink-0 items-center rounded-lg px-2 focus-visible:outline-2"
+                  aria-label={`Open attempt ${index + 1}`}
+                >
+                  Open
+                </button>
+              ) : null}
+            </li>
+          )
+        })}
+      </ol>
+    </section>
+  )
+}
+
+/**
  * One worker as a flat row, never a card: a rail tinted with the agent's brand
  * accent (strong while live), indented a step per level up to two. Its face
  * follows the display standard: short name, model · harness · effort, and one
@@ -214,6 +264,7 @@ export function WorkerRow({
   const name = rowName(execution)
   const details = rowDetailLines(execution, status, tick)
   const rawEnd = execution.endReason?.detail?.trim() || null
+  const attempts = (execution.earlierAttempts?.length ?? 0) + 1
   const activity =
     execution.activity && !isFinished(execution)
       ? execution.activity.text
@@ -295,6 +346,18 @@ export function WorkerRow({
               </time>
             ) : null}
           </span>
+          {attempts > 1 ? (
+            <button
+              type="button"
+              data-testid="row-attempts"
+              aria-expanded={open}
+              aria-controls={id}
+              onClick={() => setOpen(!open)}
+              className="text-fg-muted hover:text-fg hover:bg-filled focus-visible:outline-info -my-2.5 inline-flex min-h-11 items-center rounded-lg px-2 text-xs tabular-nums focus-visible:outline-2"
+            >
+              {attempts} attempts
+            </button>
+          ) : null}
           {status.label === 'Done' && execution.report && onSelect ? (
             <button
               type="button"
@@ -348,6 +411,13 @@ export function WorkerRow({
           <SessionFleetLine execution={execution} now={now} />
           {execution.todos.length > 0 ? (
             <LiveTodos todos={execution.todos} owner={execution} />
+          ) : null}
+          {execution.earlierAttempts?.length ? (
+            <EarlierAttemptList
+              attempts={execution.earlierAttempts}
+              now={tick}
+              onSelect={onSelect}
+            />
           ) : null}
           {onSelect ? (
             <button

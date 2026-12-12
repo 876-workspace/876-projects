@@ -532,3 +532,48 @@ describe('display standard (PROJ-214)', () => {
     expect(face.textContent).not.toMatch(/https?:|log in|Exited with code/)
   })
 })
+
+describe('WorkerRow attempt history', () => {
+  it('offers the earlier attempts and why each stopped', () => {
+    const earlier: PresenceExecution = {
+      ...worker(1),
+      id: 'old',
+      title: 'Fix the card',
+      modelName: 'GPT 6.2 Terra',
+      state: 'ended',
+      live: false,
+      outcome: 'failed',
+      startedAt: 1,
+      finishedAt: 30,
+      endReason: { reason: 'startup-timeout', detail: null },
+      supersededBy: 'w1',
+    }
+    const picked: string[] = []
+    render(
+      <WorkerRow
+        execution={{
+          ...worker(1),
+          title: 'Fix the card',
+          earlierAttempts: [earlier],
+        }}
+        depth={1}
+        now={60}
+        onSelect={(id) => picked.push(id)}
+      />
+    )
+    const toggle = screen.getByTestId('row-attempts')
+    expect(toggle).toHaveTextContent('2 attempts')
+    fireEvent.click(toggle)
+    const list = screen.getByTestId('earlier-attempts')
+    expect(list).toHaveTextContent('Attempt 1 · GPT 6.2 Terra')
+    expect(list).toHaveTextContent('Stopped: never started')
+    expect(list).not.toHaveTextContent('taken over')
+    fireEvent.click(screen.getByRole('button', { name: 'Open attempt 1' }))
+    expect(picked).toEqual(['old'])
+  })
+
+  it('shows no attempt count for a first try', () => {
+    render(<WorkerRow execution={worker(1)} depth={1} now={2} />)
+    expect(screen.queryByTestId('row-attempts')).toBeNull()
+  })
+})
