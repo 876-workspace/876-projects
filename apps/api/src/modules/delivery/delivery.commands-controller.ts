@@ -1,6 +1,7 @@
 import {
   ackDaemonCommandSchema,
   cancelExecutionInputSchema,
+  relaunchExecutionInputSchema,
   reportDaemonCommandResultSchema,
   submitDelegateStartSchema,
   submitHeavyJobSchema,
@@ -112,5 +113,20 @@ export async function cancelExecution(req: Request, res: Response) {
       body,
       callerExecutionId(res)
     )
+  )
+}
+
+export async function relaunchExecution(req: Request, res: Response) {
+  const { organizationId, executionId } = executionParamsSchema.parse(
+    req.params
+  )
+  const body = relaunchExecutionInputSchema.parse(req.body ?? {})
+  // Loaded on demand: it pulls in the whole delegation service.
+  const { relaunchExecution: relaunch } = await import(
+    './delivery.relaunch-service.js'
+  )
+  return sendProjectsResult(
+    res,
+    await relaunch(organizationId, executionId, body, callerExecutionId(res))
   )
 }

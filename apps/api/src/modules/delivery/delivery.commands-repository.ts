@@ -445,3 +445,137 @@ export async function cancelExecutionWithCommands(input: {
     }
   })
 }
+
+/** How far back a relaunch looks through earlier retries for the first start. */
+const RELAUNCH_CHAIN_LIMIT = 10
+
+/**
+ * What a relaunch copies from an ended worker: the Execution, the last remote
+ * start (machine and folder), its Issue claim, and the first newer attempt at
+ * the same Brief under the same parent. A retry whose own start failed never
+ * got a start of its own, so the start is looked up through the attempts it
+ * retried, by their `relaunch:` source references.
+ */
+export async function findRelaunchSource(tenantId: string, executionId: string) {
+  const execution = await prisma.execution.findFirst({
+    where: { tenantId, id: executionId },
+    select: {
+      id: true,
+      runId: true,
+      role: true,
+      briefId: true,
+      parentExecutionId: true,
+      status: true,
+      finishedAt: true,
+      sessionOutcome: true,
+      harnessKey: true,
+      modelKey: true,
+      rawModelIdentifier: true,
+      rawReasoningEffort: true,
+      sourceRef: true,
+      createdAt: true,
+    },
+  })
+  if (!execution) return null
+  const [claim, newer] = await Promise.all([
+    prisma.issueClaim.findFirst({
+      where: { tenantId, executionId },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      select: { accountLabel: true, repository: true, branch: true },
+    }),
+    execution.parentExecutionId && execution.briefId
+      ? prisma.execution.findFirst({
+          where: {
+            tenantId,
+            parentExecutionId: execution.parentExecutionId,
+            briefId: execution.briefId,
+            role: execution.role,
+            createdAt: { gt: execution.createdAt },
+          },
+          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+          select: { id: true, sourceRef: true },
+        })
+      : null,
+  ])
+  let start: { machineId: string; payload: unknown } | null = null
+  let current: { id: string; sourceRef: string | null } | null = execution
+  for (let hop = 0; current && hop < RELAUNCH_CHAIN_LIMIT; hop++) {
+    start = await prisma.daemonCommand.findFirst({
+      where: { tenantId, executionId: current.id, kind: 'delegate_start' },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      select: { machineId: true, payload: true },
+    })
+    if (start) break
+    const retried: string | undefined =
+      current.sourceRef?.match(/:relaunch:([^:]+)$/)?.[1]
+    current = retried
+      ? await prisma.execution.findFirst({
+          where: { tenantId, id: retried },
+          select: { id: true, sourceRef: true },
+        })
+      : null
+  }
+  return { execution, start, claim, newer }
+}
+
+/** The start already queued for an Execution, if any. */
+export function findDelegateStart(tenantId: string, executionId: string) {
+  return prisma.daemonCommand.findFirst({
+    where: { tenantId, executionId, kind: 'delegate_start' },
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    select: { id: true, machineLabel: true },
+  })
+}
+
+/**
+ * Runs one relaunch of an Execution at a time, so two presses of Retry
+ * cannot both start the same new attempt.
+ */
+export function withRelaunchLock<T>(
+  tenantId: string,
+  executionId: string,
+  work: () => Promise<T>
+) {
+  return prisma.$transaction(
+    async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`relaunch:${tenantId}:${executionId}`}, 0))`
+      return work()
+    },
+    { maxWait: 10_000, timeout: 60_000 }
+  )
+}
+
+/**
+ * Marks a retry that never got a start as a launch that could not start, the
+ * way the daemon marks one, so the live view shows it as a failed launch with
+ * its own Retry.
+ */
+export async function recordRetryNotStarted(
+  tenantId: string,
+  executionId: string
+) {
+  const binding = await prisma.executionRuntimeBinding.findFirst({
+    where: { tenantId, executionId },
+    select: { metadata: true },
+  })
+  if (!binding) return
+  const metadata =
+    binding.metadata &&
+    typeof binding.metadata === 'object' &&
+    !Array.isArray(binding.metadata)
+      ? (binding.metadata as Prisma.JsonObject)
+      : {}
+  await prisma.executionRuntimeBinding.updateMany({
+    where: { tenantId, executionId },
+    data: {
+      metadata: {
+        ...metadata,
+        endFace: {
+          reason: 'never started',
+          resetsAt: null,
+          cause: 'startup-failed',
+        },
+      } as Prisma.InputJsonObject,
+    },
+  })
+}

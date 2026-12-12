@@ -342,6 +342,39 @@ export const cancelExecutionResultSchema = z
 
 export type CancelExecutionResult = z.infer<typeof cancelExecutionResultSchema>
 
+/**
+ * Start a fresh attempt at an ended worker's Brief, on the machine and folder
+ * its first start used. Model, harness and effort default to the old attempt's;
+ * a new model drops the old effort unless one is given.
+ */
+export const relaunchExecutionInputSchema = z
+  .object({
+    actorUserId: z.string().trim().min(1).max(200),
+    harness: z.string().trim().min(1).max(100).optional(),
+    model: z.string().trim().min(1).max(200).optional(),
+    effort: z.string().trim().min(1).max(50).optional(),
+  })
+  .strict()
+
+export type RelaunchExecutionInput = z.input<
+  typeof relaunchExecutionInputSchema
+>
+
+export const relaunchExecutionResultSchema = z
+  .object({
+    executionId: z.string(),
+    previousExecutionId: z.string(),
+    commandId: z.string(),
+    machineLabel: z.string(),
+    harness: z.string().nullable(),
+    model: z.string().nullable(),
+  })
+  .strict()
+
+export type RelaunchExecutionResult = z.infer<
+  typeof relaunchExecutionResultSchema
+>
+
 export const daemonCommandListSchema = z.object({
   object: z.literal('list'),
   data: z.array(daemonCommandSchema),
