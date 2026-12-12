@@ -9,12 +9,24 @@ import {
   resolveHarnessKey,
 } from '@876/projects/shared/ai-branding/index'
 import { fromDbUnixSeconds } from '../../platform/timestamps.js'
+import { UNPLANNED_ACTOR_ID } from '../delivery/delivery.lifecycle.js'
 import { splitEffortSuffix } from '../ai-catalog/ai-catalog.effort.js'
 
 const CHANGED_PATHS_SHOWN = 5
 const UNTITLED = 'Untitled work'
 
 type DbTime = bigint | number
+
+type RecentWorkIssue = {
+  identifier: string
+  summary?: string | null
+  assigneeUserId?: string | null
+  creatorActorId?: string | null
+}
+
+function isRealIssue(issue: RecentWorkIssue | null): issue is RecentWorkIssue {
+  return issue !== null && issue.creatorActorId !== UNPLANNED_ACTOR_ID
+}
 
 /** One finished Execution as the delivery module reads it for Home. */
 export type FinishedWork = {
@@ -36,18 +48,10 @@ export type FinishedWork = {
     run: { createdByUserId?: string | null }
   } | null
   issueClaims?: Array<{ ownerUserId: string | null }>
-  assignedIssue: {
-    identifier: string
-    summary?: string | null
-    assigneeUserId?: string | null
-  } | null
+  assignedIssue: RecentWorkIssue | null
   run: {
     createdByUserId?: string | null
-    issue: {
-      identifier: string
-      summary?: string | null
-      assigneeUserId?: string | null
-    }
+    issue: RecentWorkIssue
     project: { key: string }
   }
   reports: Array<{
@@ -276,13 +280,15 @@ export function buildRecentWork(
           }
         : null
 
-    const issue = work.assignedIssue ?? work.run.issue
-    const issueSummary = issue.summary?.trim() || null
+    // Standing runs use a synthetic Issue as a storage bucket. Reuse the
+    // live-session marker so it never appears as the work's actual Issue.
+    const issue = [work.assignedIssue, work.run.issue].find(isRealIssue)
+    const issueSummary = issue?.summary?.trim() || null
 
     return {
       executionId: work.id,
       reportId: report?.id ?? null,
-      issueIdentifier: issue.identifier,
+      issueIdentifier: issue?.identifier ?? null,
       issueSummary,
       projectKey: work.run.project.key,
       title,
