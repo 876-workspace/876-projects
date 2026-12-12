@@ -97,8 +97,6 @@ export type UsageLimitReading = z.infer<typeof usageLimitReadingSchema>
  * check-ins) reads this constant.
  */
 export const USAGE_FRESH_SECONDS = 3 * USAGE_COLLECTION_INTERVAL_SECONDS
-/** @deprecated Use `USAGE_FRESH_SECONDS`; kept for existing callers. */
-export const USAGE_READING_STALE_SECONDS = USAGE_FRESH_SECONDS
 
 export function usageReadingAge(observedAt: number, now: number) {
   const ageSeconds = Math.max(0, now - observedAt)
