@@ -1492,7 +1492,18 @@ export async function importPlanningFolder(
     })
   }
 
+  const blockedRootByKey = new Map<string, string>()
   for (const brief of [...pass1, ...pass2]) {
+    const blockedRoot = brief.parentKey
+      ? blockedRootByKey.get(brief.parentKey)
+      : undefined
+    if (blockedRoot !== undefined) {
+      problems.push({
+        path: brief.path,
+        message: `Brief ${brief.key} was skipped because parent ${brief.parentKey} was blocked by the existing phase Brief ${blockedRoot}.`,
+      })
+      continue
+    }
     const existingBrief = existingBriefsByKey.get(brief.key)
     const cleanedBriefBody = stripFileHeaderMetadata(brief.body)
     const briefContent = {
@@ -1514,9 +1525,10 @@ export async function importPlanningFolder(
         : null
       if (phaseId && !brief.parentKey && existingPhaseRootByPhaseId.has(phaseId)) {
         const storedRoot = existingPhaseRootByPhaseId.get(phaseId)!
+        blockedRootByKey.set(brief.key, storedRoot.key)
         problems.push({
           path: brief.path,
-          message: `This phase already has Brief ${storedRoot.key}. Edit it (each edit is a revision) or use a child brief (NNa-slug.md).`,
+          message: `This phase already has Brief ${storedRoot.key}. Restore briefs/${storedRoot.key}.md at its current phase to preserve its history, or put new work in a child Brief or an unused phase. Preview with a dry run before importing again.`,
         })
         continue
       }
