@@ -1135,6 +1135,67 @@ describe('delivery.plan-import', () => {
     )
   })
 
+  it.each([true, false])(
+    'skips children of an occupied replacement root (dryRun=%s)',
+    async (dryRun) => {
+      mockFresh()
+      mocks.planPhasesListPhases.mockResolvedValue(
+        ok([{ id: 'phase_1', number: 1, title: 'Phase One' }])
+      )
+      mocks.planServiceListBriefs.mockResolvedValue(
+        ok([
+          {
+            id: 'brief_01-phase-one',
+            key: '01-phase-one',
+            phaseId: 'phase_1',
+            parentBriefId: null,
+            title: 'Phase One',
+            bodyMarkdown: 'Stored Brief body',
+            size: null,
+            scopePaths: [],
+            forbiddenPaths: [],
+            parentSections: [],
+            stepId: null,
+          },
+        ])
+      )
+      const result = await importPlanningFolder(orgId, projectId, {
+        folder: 'test-folder',
+        dryRun,
+        files: [
+          minimalFiles[0]!,
+          {
+            path: 'briefs/01-alpha-replacement.md',
+            content: '# Alpha Replacement',
+          },
+          {
+            path: 'briefs/01a-child.md',
+            content: '---\nparent: 01-alpha-replacement\n---\n# Child',
+          },
+        ],
+      })
+
+      expect(result.error).toBeNull()
+      expect(result.data!.problems).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            path: 'briefs/01-alpha-replacement.md',
+            message: expect.stringContaining('Restore briefs/01-phase-one.md'),
+          }),
+          expect.objectContaining({
+            path: 'briefs/01a-child.md',
+            message: expect.stringContaining('parent 01-alpha-replacement was blocked'),
+          }),
+        ])
+      )
+      expect(
+        result.data!.items.some((item) => item.path === 'briefs/01a-child.md')
+      ).toBe(false)
+      expect(mocks.planServiceCreateBrief).not.toHaveBeenCalled()
+      expect(mocks.planServiceUpdateBrief).not.toHaveBeenCalled()
+    }
+  )
+
   it('imports companion briefs/NN-slug.notes.md entries (including fenced ## Ended continuation notes and refs) idempotently (Item 9)', async () => {
     mockFresh()
     const createdNotes = new Map<
