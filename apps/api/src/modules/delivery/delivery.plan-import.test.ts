@@ -1139,6 +1139,14 @@ describe('delivery.plan-import', () => {
     'skips children of an occupied replacement root (dryRun=%s)',
     async (dryRun) => {
       mockFresh()
+      mocks.repositoryFindPlanBySourceRef.mockResolvedValue({
+        id: 'plan_1',
+        status: 'draft',
+        updatedAt: 1000n,
+      })
+      mocks.plansRetrieve.mockResolvedValue(
+        ok({ page: { body: minimalFiles[0]!.content, currentRevisionId: 'rev_1' } })
+      )
       mocks.planPhasesListPhases.mockResolvedValue(
         ok([{ id: 'phase_1', number: 1, title: 'Phase One' }])
       )
@@ -1192,6 +1200,7 @@ describe('delivery.plan-import', () => {
         result.data!.items.some((item) => item.path === 'briefs/01a-child.md')
       ).toBe(false)
       expect(mocks.planServiceCreateBrief).not.toHaveBeenCalled()
+      expect(mocks.planServiceCreatePhaseBrief).not.toHaveBeenCalled()
       expect(mocks.planServiceUpdateBrief).not.toHaveBeenCalled()
     }
   )
