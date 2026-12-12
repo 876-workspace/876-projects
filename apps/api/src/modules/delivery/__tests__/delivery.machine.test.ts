@@ -22,6 +22,7 @@ const { repository, accountsRepo, shared, delivery, routeHealth, locksRepo } =
       listActiveBindings: vi.fn(),
       listAcceptedT3Bindings: vi.fn(),
       listExecutionsByIds: vi.fn(),
+      markBindingsLost: vi.fn(),
       setMachineDraining: vi.fn(),
       revokeMachine: vi.fn(),
       takePendingCommands: vi.fn(),
@@ -69,6 +70,7 @@ vi.mock('../../tenants/index.js', () => ({
 
 import { createDeliveryRouter } from '../delivery.routes.js'
 import {
+  endStuckAgents,
   enrollMachine,
   fleetStatus,
   machineHeartbeat,
@@ -200,7 +202,10 @@ describe('delivery.machine enrollment and fleet routes', () => {
     )
   })
   it('grants collection leases only to a machine with a valid credential', async () => {
-    leases.acquireCollectionLeases.mockResolvedValue({ granted: ['a'], held: [] })
+    leases.acquireCollectionLeases.mockResolvedValue({
+      granted: ['a'],
+      held: [],
+    })
     const ok = await request(app())
       .post(`${base}/machines/machine/collection-lease`)
       .set('x-876-machine-token', 'synthetic-credential')
@@ -208,7 +213,10 @@ describe('delivery.machine enrollment and fleet routes', () => {
     expect(ok.status).toBe(200)
     expect(ok.body.data).toEqual({ granted: ['a'], held: [] })
     expect(leases.acquireCollectionLeases).toHaveBeenCalledWith(
-      'tenant', 'machine', ['a', 'b'], expect.any(BigInt)
+      'tenant',
+      'machine',
+      ['a', 'b'],
+      expect.any(BigInt)
     )
     repository.findMachineCredential.mockResolvedValue(null)
     const denied = await request(app())
@@ -219,7 +227,9 @@ describe('delivery.machine enrollment and fleet routes', () => {
   })
   it('serves execution request claims only to a machine with a valid credential', async () => {
     executionRequests.claimExecutionRequest.mockResolvedValue({
-      claimed: null, waiting: [], ended: [],
+      claimed: null,
+      waiting: [],
+      ended: [],
     })
     const claim = {
       capacity: { maxWorkers: 2, availableMb: 4000, pressure: 0 },
@@ -231,7 +241,10 @@ describe('delivery.machine enrollment and fleet routes', () => {
       .send(claim)
     expect(ok.status).toBe(200)
     expect(executionRequests.claimExecutionRequest).toHaveBeenCalledWith(
-      'tenant', 'machine', expect.objectContaining({ holds: [], live: claim.live }), expect.any(Number)
+      'tenant',
+      'machine',
+      expect.objectContaining({ holds: [], live: claim.live }),
+      expect.any(Number)
     )
     const malformed = await request(app())
       .post(`${base}/machines/machine/execution-requests/claim`)
@@ -346,7 +359,9 @@ describe('delivery.machine enrollment and fleet routes', () => {
       tools: [],
       checkouts: [],
       credentials: [],
-      accountModels: [{ accountRef: 'acct-ref', harnessKey: 'codex', models: ['gpt-6-luna'] }],
+      accountModels: [
+        { accountRef: 'acct-ref', harnessKey: 'codex', models: ['gpt-6-luna'] },
+      ],
     }
     await request(app())
       .post(`${base}/machines/machine/heartbeat`)
@@ -354,7 +369,10 @@ describe('delivery.machine enrollment and fleet routes', () => {
       .send({ inventories })
       .expect(200)
     expect(repository.recordMachineHeartbeat).toHaveBeenCalledWith(
-      'tenant', 'machine', { inventories }, expect.any(BigInt)
+      'tenant',
+      'machine',
+      { inventories },
+      expect.any(BigInt)
     )
   })
   it('serializes learnedLimits from heavy snapshot and attaches non-expired OperationLocks matched by machineId', async () => {
@@ -538,6 +556,7 @@ describe('delivery.machine enrollment and fleet routes', () => {
       account: '~/.claude-account2',
       pid: 100,
       runtimeStatus: 'running',
+      heartbeatAt: 1090n,
       execution: { runId: 'run_1', startedAt: 900n, createdAt: 800n },
       ...change,
     })
@@ -591,6 +610,137 @@ describe('delivery.machine enrollment and fleet routes', () => {
       linked: false,
       executionId: null,
     })
+  })
+
+  it('splits silent bindings into stuck agents, one row per run', async () => {
+    const now = 5000
+    repository.listMachines.mockResolvedValue([
+      {
+        ...row,
+        sampledAt: 4990n,
+        lastHeartbeatAt: 4990n,
+        observedProcesses: [observed({ pid: 300, executionId: 'exe_quiet' })],
+      },
+    ])
+    const binding = (change: Record<string, unknown>) => ({
+      executionId: 'exe_live',
+      machineId: 'machine',
+      authority: 'projects',
+      harness: 'claude',
+      model: 'claude-sonnet-5-5',
+      account: null,
+      pid: null,
+      runtimeStatus: 'running',
+      heartbeatAt: 4900n,
+      runtimeUpdatedAt: 4000n,
+      execution: {
+        runId: 'run_live',
+        startedAt: 4000n,
+        createdAt: 4000n,
+        finishedAt: null,
+      },
+      ...change,
+    })
+    repository.listActiveBindings.mockResolvedValue([
+      binding({}),
+      // Silent, but its process is still on the machine: live.
+      binding({
+        executionId: 'exe_quiet',
+        heartbeatAt: 100n,
+        execution: { runId: 'run_quiet', startedAt: 90n, createdAt: 90n },
+      }),
+      // Silent for over 15 minutes with no process: stuck, folded by run.
+      binding({
+        executionId: 'exe_old_1',
+        heartbeatAt: 200n,
+        execution: { runId: 'run_old', startedAt: 100n, createdAt: 100n },
+      }),
+      binding({
+        executionId: 'exe_old_2',
+        heartbeatAt: null,
+        runtimeUpdatedAt: 300n,
+        execution: { runId: 'run_old', startedAt: 250n, createdAt: 250n },
+      }),
+      // The run finished but the binding was never closed: stuck.
+      binding({
+        executionId: 'exe_done',
+        execution: {
+          runId: 'run_done',
+          startedAt: 4500n,
+          createdAt: 4500n,
+          finishedAt: 4600n,
+        },
+      }),
+    ])
+    const fleet = await fleetStatus('org_1', undefined, now)
+    const machine = fleet.data!.machines[0]!
+    expect(machine.agents.map((agent) => agent.executionId)).toEqual([
+      'exe_live',
+      'exe_quiet',
+    ])
+    expect(machine.agents[0]).toMatchObject({ lastSeenAt: 4900 })
+    expect(
+      machine.stuckAgents?.map((agent) => [
+        agent.runId,
+        agent.attempts ?? 1,
+        agent.executionIds ?? [agent.executionId],
+      ])
+    ).toEqual([
+      ['run_done', 1, ['exe_done']],
+      ['run_old', 2, ['exe_old_2', 'exe_old_1']],
+    ])
+  })
+
+  it('marks only stuck bindings ended, re-checking silence in the write', async () => {
+    const now = 5000
+    repository.listMachines.mockResolvedValue([
+      { ...row, sampledAt: 4990n, lastHeartbeatAt: 4990n },
+    ])
+    repository.listActiveBindings.mockResolvedValue([
+      {
+        executionId: 'exe_old',
+        machineId: 'machine',
+        authority: 'projects',
+        harness: 'claude',
+        model: null,
+        account: null,
+        pid: 77,
+        runtimeStatus: 'running',
+        heartbeatAt: 100n,
+        execution: { runId: 'run_old', startedAt: 90n, createdAt: 90n },
+      },
+      {
+        executionId: 'exe_live',
+        machineId: 'machine',
+        authority: 'projects',
+        harness: 'claude',
+        model: null,
+        account: null,
+        pid: 78,
+        runtimeStatus: 'running',
+        heartbeatAt: 4950n,
+        execution: { runId: 'run_live', startedAt: 4000n, createdAt: 4000n },
+      },
+    ])
+    repository.markBindingsLost.mockResolvedValue(1)
+    const result = await endStuckAgents('org_1', 'machine', undefined, now)
+    expect(result).toEqual({ data: { ended: 1 }, error: null })
+    expect(repository.markBindingsLost).toHaveBeenCalledWith(
+      'tenant',
+      ['exe_old'],
+      4100n,
+      5000n,
+      expect.stringContaining('no heartbeat for 15 minutes')
+    )
+  })
+
+  it('does not write when a machine has no stuck agents', async () => {
+    repository.listMachines.mockResolvedValue([
+      { ...row, sampledAt: 4990n, lastHeartbeatAt: 4990n },
+    ])
+    const result = await endStuckAgents('org_1', 'machine', undefined, 5000)
+    expect(result).toEqual({ data: { ended: 0 }, error: null })
+    expect(repository.markBindingsLost).not.toHaveBeenCalled()
   })
 
   it('accepts heavy snapshot state on heartbeat, rejects malformed heavy fields, and returns heavy in GET /delivery/fleet', async () => {
@@ -728,6 +878,7 @@ describe('delivery.machine enrollment and fleet routes', () => {
         threadRef: 'thr_bind',
         runRef: 'turn_bind',
         runtimeStatus: 'running',
+        heartbeatAt: 1090n,
         execution: { runId: 'run_t3', startedAt: 950n, createdAt: 900n },
       },
     ])
@@ -887,6 +1038,7 @@ describe('delivery.machine enrollment and fleet routes', () => {
         account: '~/.claude-account2',
         pid: 120,
         runtimeStatus: 'running',
+        heartbeatAt: 3500n,
         execution: { runId: 'run_1', startedAt: 3500n, createdAt: 3500n },
       },
     ])
@@ -1123,6 +1275,7 @@ describe('delivery.machine enrollment and fleet routes', () => {
         threadRef: null,
         runRef: null,
         runtimeStatus: 'running',
+        heartbeatAt: 3900n,
         execution: { runId: 'run_1', startedAt: 3900n, createdAt: 3900n },
       },
     ])
@@ -1291,7 +1444,11 @@ describe('delivery.machine enrollment and fleet routes', () => {
       name: 'Claude Ultra',
       prices: [{ amount: '200', currency: 'USD', period: 'month' }],
       buckets: [
-        { key: 'weekly', windowMinutes: 10080, notes: '10x Pro usage every week*' },
+        {
+          key: 'weekly',
+          windowMinutes: 10080,
+          notes: '10x Pro usage every week*',
+        },
       ],
     }
     accountPlans.loadAccountPlansByIds.mockResolvedValueOnce(
@@ -1457,10 +1614,16 @@ describe('delivery.machine enrollment and fleet routes', () => {
 
     const fleet = await fleetStatus('org_1', undefined, now)
     expect(fleet.error).toBeNull()
-    const claude1 = fleet.data?.accounts.find((a) => a.accountRef === 'ref_claude_1')
+    const claude1 = fleet.data?.accounts.find(
+      (a) => a.accountRef === 'ref_claude_1'
+    )
     expect(claude1?.machines).toEqual(['mch_live'])
     expect(claude1?.installs).toEqual([
-      { machineId: 'mch_live', harnessKey: 'claude', configLocation: '~/.claude' },
+      {
+        machineId: 'mch_live',
+        harnessKey: 'claude',
+        configLocation: '~/.claude',
+      },
     ])
     expect(claude1?.duplicateLabels).toBeUndefined()
 
