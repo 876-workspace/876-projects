@@ -649,19 +649,15 @@ export function machineSummary(machine: Machine): string {
   const capacity = snapshot
     ? `${(snapshot.availableMemoryBytes / 1024 ** 3).toFixed(1)}/${(snapshot.totalMemoryBytes / 1024 ** 3).toFixed(1)} GB free`
     : 'capacity unknown'
-  const pressure =
-    snapshot?.memoryPressure == null && snapshot?.cpuPressure == null
-      ? 'unknown'
-      : Math.max(snapshot?.memoryPressure ?? 0, snapshot?.cpuPressure ?? 0) >=
-          10
-        ? 'high'
-        : 'low'
+  const pressureLevel = (psi: number | null | undefined) =>
+    psi == null ? 'unknown' : psi >= 10 ? 'high' : 'low'
+  const pressure = `memory pressure ${pressureLevel(snapshot?.memoryPressure)}, CPU pressure ${pressureLevel(snapshot?.cpuPressure)}`
   const heavy = snapshot?.heavy
   const heavyText =
     heavy && (heavy.entries.length > 0 || heavy.waiters.length > 0)
       ? `, heavy ${heavy.entries.length} running${heavy.waiters.length ? `, ${heavy.waiters.length} waiting` : ''}`
       : ''
-  return `${machine.label} ${capacity}, ${!machine.online ? 'offline' : machine.draining ? 'draining' : `pressure ${pressure}`}${!machine.online && machine.draining ? ', draining' : ''}${heavyText}`
+  return `${machine.label} ${capacity}, ${!machine.online ? 'offline' : machine.draining ? 'draining' : pressure}${!machine.online && machine.draining ? ', draining' : ''}${heavyText}`
 }
 
 export function machinesSummary(fleet: FleetStatus): string {
