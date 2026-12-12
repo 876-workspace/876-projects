@@ -110,7 +110,11 @@ describe('POST /api/issues', () => {
 
   it('passes the selected Team to the owning issue service', async () => {
     const response = await POST(
-      request({ title: 'Team backlog item', projectId: 'prj_1', teamId: 'team_1' })
+      request({
+        title: 'Team backlog item',
+        projectId: 'prj_1',
+        teamId: 'team_1',
+      })
     )
     expect(mocks.create).toHaveBeenCalledWith('org_1', {
       title: 'Team backlog item',
@@ -149,6 +153,40 @@ describe('POST /api/issues', () => {
     expect(response.status).toBe(404)
     expect(mocks.assignIssues).not.toHaveBeenCalled()
     expect(mocks.retrieve).not.toHaveBeenCalled()
+  })
+
+  it('passes the form summary, or an empty one, to the owning create', async () => {
+    const response = await POST(
+      request({ title: 'Wire the API', summary: 'Connect the save step.' })
+    )
+
+    expect(response.status).toBe(201)
+    expect(mocks.create).toHaveBeenCalledWith('org_1', {
+      title: 'Wire the API',
+      summary: 'Connect the save step.',
+      creatorUserId: 'usr_1',
+    })
+
+    mocks.create.mockClear()
+    const cleared = await POST(
+      request({ title: 'Wire the API', summary: null })
+    )
+
+    expect(cleared.status).toBe(201)
+    expect(mocks.create).toHaveBeenCalledWith('org_1', {
+      title: 'Wire the API',
+      summary: null,
+      creatorUserId: 'usr_1',
+    })
+  })
+
+  it('rejects a summary longer than the owning service allows', async () => {
+    const response = await POST(
+      request({ title: 'Wire the API', summary: 'x'.repeat(281) })
+    )
+
+    expect(response.status).toBe(422)
+    expect(mocks.create).not.toHaveBeenCalled()
   })
 
   it('requires a title', async () => {

@@ -34,6 +34,7 @@ const updateIssueSchema = z
     projectId: z.string().trim().min(1).nullable().optional(),
     teamId: z.string().trim().min(1).optional(),
     title: z.string().trim().min(1).max(300).optional(),
+    summary: z.string().trim().min(1).max(280).nullable().optional(),
     description: z.string().trim().nullable().optional(),
     status: workflowStateKeySchema.optional(),
     typeKey: z.string().trim().min(1).max(100).optional(),
