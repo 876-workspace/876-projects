@@ -8,6 +8,7 @@ export * from './machines.js'
 export * from './execution-requests.js'
 export * from './fleet-digest.js'
 export * from './usage-ledger.js'
+export * from './fleet-readiness.js'
 export * from './notices.js'
 export * from './delivery-capabilities.js'
 export * from './run-milestones.js'
@@ -16,7 +17,11 @@ export * from './brief-kind.js'
 export * from './brief-diff.js'
 export { createProjectsClient } from './client.js'
 export { createProjectsServiceCredential } from './service-credential.js'
-export { isProjectsApiUnavailable, isProjectsOutageStatus, projectsApiUnavailable } from './api-availability.js'
+export {
+  isProjectsApiUnavailable,
+  isProjectsOutageStatus,
+  projectsApiUnavailable,
+} from './api-availability.js'
 export type { ProjectsClient } from './client.js'
 export * from './delivery-provenance-types.js'
 export { issueRunProjectionSchema } from './issue-delivery-projection.js'
