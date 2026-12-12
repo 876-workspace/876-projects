@@ -194,6 +194,7 @@ export const ISSUE_ORDERS = [
   'updated',
   'created',
   'priority',
+  'completed',
 ] as const
 export const issueOrderSchema = z.enum(ISSUE_ORDERS)
 export type IssueOrder = z.infer<typeof issueOrderSchema>

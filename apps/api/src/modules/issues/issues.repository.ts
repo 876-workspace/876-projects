@@ -1,3 +1,5 @@
+import { completedIssueCursorWhere, completedIssueOrder } from './issues.completed-order.js'
+import type { IssueOrder } from './issues.schemas.js'
 import { issueLabelTermWhere } from './label-term-where.js'
 import { DEFAULT_BRANCH_FORMAT } from '@876/projects/branch-name'
 import type { IssueFilter } from '@876/projects/contracts'
@@ -57,7 +59,7 @@ export type ListIssuesOptions = {
   includeArchived?: boolean
   creator?: string
   claimed?: boolean
-  order: 'manual' | 'updated' | 'created' | 'priority'
+  order: IssueOrder
   limit: number
   startingAfter?: string
   endingBefore?: string
@@ -430,12 +432,14 @@ export function buildWhereClause(
   return where
 }
 
-function getOrderBy(order: 'manual' | 'updated' | 'created' | 'priority') {
+function getOrderBy(order: IssueOrder, backwards = false) {
   switch (order) {
     case 'manual':
       return [{ position: 'asc' as const }, { createdAt: 'asc' as const }]
     case 'created':
       return [{ createdAt: 'desc' as const }, { id: 'desc' as const }]
+    case 'completed':
+      return completedIssueOrder(backwards)
     case 'priority':
     case 'updated':
     default:
@@ -455,24 +459,37 @@ export async function list(
   tenantId: string,
   options: ListIssuesOptions
 ): Promise<IssueRow[]> {
-  const where = buildWhereClause(tenantId, options)
+  let where = buildWhereClause(tenantId, options)
   const cursorId = options.startingAfter ?? options.endingBefore
-  if (
-    cursorId &&
-    !(await prisma.issue.findFirst({
-      where: { tenantId, id: cursorId },
-      select: { id: true },
-    }))
-  )
-    return []
-  const orderBy = getOrderBy(options.order)
+  const completedOrder = options.order === 'completed'
+  const backwards = !options.startingAfter && Boolean(options.endingBefore)
+  if (cursorId) {
+    if (completedOrder) {
+      const anchor = await prisma.issue.findFirst({
+        where: { AND: [where, { id: cursorId }] },
+        select: { id: true, completedAt: true },
+      })
+      if (!anchor) return []
+      where = { AND: [where, completedIssueCursorWhere(anchor, backwards)] }
+    } else if (
+      !(await prisma.issue.findFirst({
+        where: { tenantId, id: cursorId },
+        select: { id: true },
+      }))
+    ) {
+      return []
+    }
+  }
 
   const rows = await prisma.issue.findMany({
     where,
-    cursor: cursorId ? { id: cursorId } : undefined,
-    skip: cursorId ? 1 : 0,
-    take: options.endingBefore ? -(options.limit + 1) : options.limit + 1,
-    orderBy,
+    cursor: !completedOrder && cursorId ? { id: cursorId } : undefined,
+    skip: !completedOrder && cursorId ? 1 : 0,
+    take:
+      !completedOrder && options.endingBefore
+        ? -(options.limit + 1)
+        : options.limit + 1,
+    orderBy: getOrderBy(options.order, backwards),
     include: {
       externalWorkItems: {
         select: {
@@ -501,7 +518,7 @@ export async function list(
     })
   }
 
-  return issueRows
+  return completedOrder && backwards ? issueRows.reverse() : issueRows
 }
 
 export async function count(

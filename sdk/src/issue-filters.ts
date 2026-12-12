@@ -622,6 +622,7 @@ export const ISSUE_DISPLAY_ORDER_LABELS: Readonly<Record<IssueOrder, string>> =
     created: 'Recently created',
     priority: 'Priority',
     manual: 'Manual',
+    completed: 'Closed',
   }
 
 export const DEFAULT_ISSUE_DISPLAY_PROPERTIES: readonly IssueDisplayProperty[] =

@@ -525,7 +525,10 @@ export async function list(
 
   const rows = await repository.list(tenant.id, options)
   const hasMore = rows.length > limit
-  const pagedRows = hasMore ? rows.slice(0, limit) : rows
+  const takeNewerPage = order === 'completed' && !query.starting_after && Boolean(query.ending_before)
+  const pagedRows = hasMore
+    ? (takeNewerPage ? rows.slice(-limit) : rows.slice(0, limit))
+    : rows
   const totalCount = await repository.count(tenant.id, {
     ...(filter ? { filter } : {}),
     project: query.project,

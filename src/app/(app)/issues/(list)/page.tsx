@@ -103,6 +103,7 @@ export default async function IssuesPage({ searchParams }: Props) {
     activeSavedView && !hasExplicitStatus
       ? undefined
       : resolveIssueStatusIds(statusView.value, stateOptions.scopedStates)
+  const noCompletedStates = statusView.value === 'completed' && statusIds?.length === 0
   const query = {
     ...filters.query,
     status: undefined,
@@ -240,6 +241,8 @@ export default async function IssuesPage({ searchParams }: Props) {
             <Callout tone="negative" role="alert" label="This saved view could not be applied">
               Review the saved conditions or clear the temporary filter.
             </Callout>
+          ) : noCompletedStates ? (
+            <p className="text-fg-muted px-3 py-4 text-sm">{stateOptions.error ? 'Completed issues could not be loaded.' : 'No completed issues.'}</p>
           ) : (
           <Suspense
             fallback={

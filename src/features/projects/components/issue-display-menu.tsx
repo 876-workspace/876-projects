@@ -56,6 +56,7 @@ export function IssueDisplayMenu({
     const stored = loadIssueDisplayPreference(orgId, userId)
     if (!stored || displayStatesEqual(stored, display)) return
     const params = new URLSearchParams(searchParams.toString())
+    params.delete('cursor')
     params.set('d', encodeIssueDisplayParam(stored))
     if (stored.group === 'none') params.delete('group')
     else params.set('group', stored.group)
@@ -68,6 +69,7 @@ export function IssueDisplayMenu({
   function update(next: IssueDisplayState) {
     saveIssueDisplayPreference(orgId, userId, next)
     const params = new URLSearchParams(searchParams.toString())
+    params.delete('cursor')
     params.delete('after')
     params.delete('before')
     params.set('d', encodeIssueDisplayParam(next))
