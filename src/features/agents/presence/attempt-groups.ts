@@ -21,10 +21,11 @@ const byStart = (a: PresenceExecution, b: PresenceExecution) =>
   a.startedAt - b.startedAt || a.id.localeCompare(b.id)
 
 /**
- * One card per task. Within a group of workers serving the same task, the
- * newest attempt is the card; every earlier attempt that ended without
- * completing points at it through `supersededBy`, and the newest carries the
- * earlier ones, oldest first, in `earlierAttempts`. A finished attempt and an
+ * One card per task. Within a group of workers serving the same task, an
+ * attempt that ended without completing points through `supersededBy` at the
+ * next attempt in the same role that started after it ended, and the newest
+ * of such a chain carries the earlier ones, oldest first, in
+ * `earlierAttempts`. A finished attempt and an
  * attempt still running alongside a newer one keep their own card. A link the
  * Run already recorded is kept as it is.
  */
@@ -45,12 +46,21 @@ export function linkRelaunches(
   for (const group of groups.values()) {
     if (group.length < 2) continue
     const ordered = [...group].sort(byStart)
-    const latest = ordered.at(-1)!
-    for (const earlier of ordered.slice(0, -1)) {
-      if (supersededBy.has(earlier.id)) continue
-      if (earlier.state !== 'ended' || earlier.outcome === 'completed') continue
-      supersededBy.set(earlier.id, latest.id)
-    }
+    ordered.forEach((earlier, index) => {
+      if (supersededBy.has(earlier.id)) return
+      if (earlier.state !== 'ended' || earlier.outcome === 'completed') return
+      if (earlier.finishedAt == null) return
+      // A relaunch does the same job and starts once the attempt has ended;
+      // a different role on the same task is its own work.
+      const next = ordered
+        .slice(index + 1)
+        .find(
+          (later) =>
+            later.role === earlier.role &&
+            later.startedAt >= earlier.finishedAt!
+        )
+      if (next) supersededBy.set(earlier.id, next.id)
+    })
   }
   if (!supersededBy.size) return executions
 

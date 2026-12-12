@@ -182,3 +182,20 @@ describe('linkRelaunches', () => {
     ])
   })
 })
+
+describe('only real relaunches fold', () => {
+  it('keeps a worker in another role on the same task as its own row', () => {
+    const reviewer = { ...failed('rev', 'Review the API'), role: 'reviewer' }
+    const implementer = running('impl', 'Review the API')
+    const [r, i] = linkRelaunches([reviewer, implementer])
+    expect(r!.supersededBy ?? null).toBeNull()
+    expect(i!.earlierAttempts).toBeUndefined()
+  })
+
+  it('does not fold an attempt into one that started before it ended', () => {
+    const first = failed('a', 'Build the API', 100)
+    const overlapping = running('b', 'Build the API', 200)
+    const [a] = linkRelaunches([first, overlapping])
+    expect(a!.supersededBy ?? null).toBeNull()
+  })
+})
