@@ -40,6 +40,8 @@ const HARNESS_PATTERNS: readonly [RegExp, string][] = [
   [/agy|antigravity/i, 'antigravity'],
   [/^gemini(?:-cli)?$/i, 'gemini-cli'],
   [/cursor/i, 'cursor'],
+  [/^pi$/i, 'pi'],
+  [/^hermes(?:-agent)?$/i, 'hermes-agent'],
   [/command[-\s]?code/i, 'command-code'],
 ]
 
@@ -108,9 +110,7 @@ export function resolvePresenceIdentity({
   const harnessName = !rawHarness
     ? UNKNOWN_HARNESS
     : (harnessLabels[harnessKey] ??
-      (base.harness.iconKey
-        ? base.harness.name
-        : prettifyModelName(rawHarness)))
+      (base.harness.iconKey ? base.harness.name : rawHarness))
 
   const hasModel = rawModel.length > 0 && !isGenericAgentName(rawModel)
   const iconKey = hasModel

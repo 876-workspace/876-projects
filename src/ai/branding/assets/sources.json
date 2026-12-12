@@ -19,10 +19,11 @@
     "monochrome": true
   },
   "harnesses/claude-code": {
-    "source": "manual",
+    "source": "lobe-icons",
+    "sourceUrl": "https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/claudecode-color.svg",
+    "license": "MIT",
     "monochrome": false,
-    "verifiedAt": "2026-12-04",
-    "sourceUrl": "https://claude.ai/favicon.svg"
+    "verifiedAt": "2026-12-06"
   },
   "harnesses/cline": {
     "source": "lobe-icons",
@@ -744,6 +745,13 @@
     "sourceUrl": "https://models.dev/logos/zhipuai.svg",
     "license": "MIT",
     "monochrome": true,
+    "verifiedAt": "2026-12-06"
+  },
+  "harnesses/pi": {
+    "source": "manual",
+    "sourceUrl": "https://github.com/badlogic/pi-mono/blob/main/packages/coding-agent/src/modes/interactive/components/pi-logo.ts",
+    "license": "MIT",
+    "monochrome": false,
     "verifiedAt": "2026-12-06"
   }
 }

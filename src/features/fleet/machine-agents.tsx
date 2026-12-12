@@ -1,6 +1,8 @@
-import type { FleetAgent, Machine } from '@876/projects/contracts'
+import type { Machine } from '@876/projects/contracts'
 import { formatRelativeTime } from '@/features/agents/polling/relative-time'
 import { StopCandidateBadge } from '@/features/agents/fleet/session-fleet-line'
+import { HarnessMark } from '@/features/agents/presence/harness-mark'
+import { resolvePresenceIdentity } from '@/features/agents/presence/identity'
 import { FleetBadge } from './fleet-badge'
 import {
   PROVENANCE_HINTS,
@@ -8,10 +10,6 @@ import {
   agentProvenance,
 } from './provenance'
 import { T3ThreadLink, t3EnvironmentUrl } from './t3-thread-link'
-
-function agentName(agent: FleetAgent): string {
-  return [agent.harness, agent.model].filter(Boolean).join(' · ') || 'Agent'
-}
 
 /** The agents on one machine, each with who it is, where it stands and how we know. */
 export function MachineAgents({
@@ -34,6 +32,10 @@ export function MachineAgents({
       ) : (
         <ul className="divide-line divide-y">
           {machine.agents.map((agent, index) => {
+            const identity = resolvePresenceIdentity({
+              harness: agent.harness,
+              model: agent.model,
+            })
             const provenance = agentProvenance(agent.provenance)
             const reason =
               (agent.executionId && stoppable.get(agent.executionId)) ||
@@ -44,8 +46,16 @@ export function MachineAgents({
                 data-testid="machine-agent"
                 className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 py-2"
               >
-                <span className="text-fg min-w-0 flex-1 truncate text-sm font-medium">
-                  {agentName(agent)}
+                <span className="text-fg flex min-w-0 flex-1 items-center gap-1 text-sm font-medium">
+                  {agent.harness ? (
+                    <HarnessMark
+                      name={identity.harnessName}
+                      iconKey={identity.harnessIconKey}
+                    />
+                  ) : null}
+                  <span className="truncate">
+                    {agent.model || (!agent.harness ? 'Agent' : null)}
+                  </span>
                 </span>
                 <FleetBadge
                   tone={provenance === 'managed' ? 'info' : 'neutral'}

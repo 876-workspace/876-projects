@@ -464,8 +464,9 @@ describe('display standard (PROJ-214)', () => {
       /^Session lifetime follows policy$/
     )
     expect(screen.getByTestId('worker-meta')).toHaveTextContent(
-      /^GPT 6.2 Sol · Codex · Low$/
+      /^GPT 6.2 Sol · Low$/
     )
+    expect(screen.getByTestId('worker-meta').querySelector('[aria-label="Codex"]')).toBeInTheDocument()
     expect(screen.getByTestId('row-face')).toHaveTextContent(
       /^Stopped: out of quota \(resets 9:15 PM\) · ended 21m ago$/
     )

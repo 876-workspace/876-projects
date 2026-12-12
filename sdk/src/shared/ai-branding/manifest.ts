@@ -40,9 +40,11 @@ export const AI_BRAND_MANIFEST: AiBrandManifest = {
     file: 'harnesses/claude-code.svg',
     url: '/harnesses/claude-code.svg',
     monochrome: false,
-    source: 'manual',
-    sourceUrl: 'https://claude.ai/favicon.svg',
-    verifiedAt: '2026-12-04',
+    source: 'lobe-icons',
+    sourceUrl:
+      'https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/claudecode-color.svg',
+    license: 'MIT',
+    verifiedAt: '2026-12-06',
   },
   'harnesses/cline': {
     iconKey: 'harnesses/cline',
@@ -253,6 +255,18 @@ export const AI_BRAND_MANIFEST: AiBrandManifest = {
       'https://unpkg.com/@lobehub/icons-static-svg@1.95.1/icons/openhands.svg',
     license: 'MIT',
     verifiedAt: '2026-10-12',
+  },
+  'harnesses/pi': {
+    iconKey: 'harnesses/pi',
+    category: 'harnesses',
+    file: 'harnesses/pi.svg',
+    url: '/harnesses/pi.svg',
+    monochrome: false,
+    source: 'manual',
+    sourceUrl:
+      'https://github.com/badlogic/pi-mono/blob/main/packages/coding-agent/src/modes/interactive/components/pi-logo.ts',
+    license: 'MIT',
+    verifiedAt: '2026-12-06',
   },
   'harnesses/replit-agent': {
     iconKey: 'harnesses/replit-agent',

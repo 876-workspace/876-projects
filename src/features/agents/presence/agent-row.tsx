@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils'
 import { formatCompactRelativeTime } from '@/features/agents/polling/relative-time'
 import { UNKNOWN_HARNESS } from './identity'
 import { identityLine, shortName } from './row-face'
+import { HarnessMark } from './harness-mark'
 import type { PresenceExecution } from './types'
 import {
   formatReasoningEffortLabel,
@@ -195,11 +196,8 @@ export function AgentIdentity({
   execution: PresenceExecution
   now: number
 }) {
-  const primary = execution.modelName ?? execution.harnessName
-  const meta = [
-    execution.modelName ? execution.harnessName : null,
-    meaningfulRole(execution.role) ? capitalizeRole(execution.role!) : null,
-  ].filter((part): part is string => Boolean(part))
+  const primary = execution.modelName ?? 'Agent'
+  const role = meaningfulRole(execution.role)
   return (
     <div
       data-testid="agent-identity"
@@ -228,12 +226,18 @@ export function AgentIdentity({
             primary
           )}
         </p>
-        {meta.length ? (
+        {shownHarness(execution) || role ? (
           <p
             data-testid="agent-meta"
-            className="text-fg-muted truncate text-xs"
+            className="text-fg-muted flex items-center gap-1 text-xs"
           >
-            {meta.join(' · ')}
+            {shownHarness(execution) ? (
+              <HarnessMark
+                name={execution.harnessName}
+                iconKey={execution.harnessIconKey}
+              />
+            ) : null}
+            {role ? <span>{capitalizeRole(role)}</span> : null}
           </p>
         ) : null}
       </div>
@@ -251,7 +255,7 @@ export function rowName(execution: PresenceExecution): string {
 
 /**
  * One worker's face: brand avatar beside its short name (up to two lines) and
- * one identity line, model · harness · effort. Summary, role, machine and
+ * one identity line, harness mark and model · effort. Summary, role, machine and
  * telemetry belong to the row's Details, never here.
  */
 export function AgentRow({
@@ -268,7 +272,7 @@ export function AgentRow({
   /** Replaces the plain title text, e.g. a link; it may wrap. */
   titleNode?: ReactNode
 }) {
-  const meta = identityLine(execution, UNKNOWN_HARNESS)
+  const meta = identityLine(execution)
   const name = rowName(execution)
   return (
     <div
@@ -290,12 +294,18 @@ export function AgentRow({
         >
           {titleNode ?? name}
         </p>
-        {meta ? (
+        {meta || shownHarness(execution) ? (
           <p
             data-testid="worker-meta"
             title={meta}
             className="text-fg-muted flex min-w-0 flex-wrap items-center gap-x-1 text-xs [overflow-wrap:anywhere]"
           >
+            {shownHarness(execution) ? (
+              <HarnessMark
+                name={execution.harnessName}
+                iconKey={execution.harnessIconKey}
+              />
+            ) : null}
             {execution.modelName ? (
               <>
                 <ModelName
@@ -309,11 +319,11 @@ export function AgentRow({
                   size={14}
                   className="text-fg-muted"
                 />
-                {shownHarness(execution) ? (
-                  <span>{' · '}{shownHarness(execution)}</span>
-                ) : null}
                 {execution.reasoning ? (
-                  <span>{' · '}{execution.reasoning}</span>
+                  <span>
+                    {' · '}
+                    {execution.reasoning}
+                  </span>
                 ) : null}
               </>
             ) : (

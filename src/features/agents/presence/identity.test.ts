@@ -106,3 +106,22 @@ it('flags generic names', () => {
   expect(isGenericAgentName('general-purpose')).toBe(true)
   expect(isGenericAgentName('Restore the Live card')).toBe(false)
 })
+
+it('resolves distinct harness marks and preserves unknown names', () => {
+  const harnesses = [
+    'claude',
+    'codex',
+    'antigravity',
+    'opencode',
+    'pi',
+    'hermes',
+  ]
+  const icons = harnesses.map(
+    (harness) => resolvePresenceIdentity({ harness }).harnessIconKey
+  )
+  expect(icons.every(Boolean)).toBe(true)
+  expect(new Set(icons).size).toBe(harnesses.length)
+  expect(resolvePresenceIdentity({ harness: 'My custom_agent' })).toMatchObject(
+    { harnessName: 'My custom_agent', harnessIconKey: null }
+  )
+})

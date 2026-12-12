@@ -9,6 +9,7 @@ import {
   useRouteResetAt,
 } from '@/features/agents/presence/execution-list'
 import { UNKNOWN_HARNESS } from '@/features/agents/presence/identity'
+import { HarnessMark } from '@/features/agents/presence/harness-mark'
 import { identityLine } from '@/features/agents/presence/row-face'
 import { rowStatus } from '@/features/agents/presence/row-status'
 import { StatusIcon } from '@/features/agents/presence/row-status-ui'
@@ -25,8 +26,8 @@ function flatten(
 }
 
 /**
- * One sub-agent, by the live view display standard: short name, model ·
- * harness · effort, and one status with a fixed reason and one time.
+ * One sub-agent, by the live view display standard: short name, harness mark,
+ * model · effort, and one status with a fixed reason and one time.
  */
 function CrewMember({
   execution,
@@ -39,7 +40,7 @@ function CrewMember({
 }) {
   const status = rowStatus(execution, now)
   const face = rowFaceLine(execution, status, now, useRouteResetAt(execution))
-  const identity = identityLine(execution, UNKNOWN_HARNESS)
+  const identity = identityLine(execution)
   return (
     <li
       data-testid="crew-member"
@@ -52,8 +53,17 @@ function CrewMember({
       >
         {rowName(execution)}
       </p>
-      {identity ? (
-        <p className="text-fg-muted text-xs break-words">{identity}</p>
+      {identity ||
+      !(execution.queued && execution.harnessName === UNKNOWN_HARNESS) ? (
+        <p className="text-fg-muted flex items-center gap-1 text-xs break-words">
+          {!(execution.queued && execution.harnessName === UNKNOWN_HARNESS) ? (
+            <HarnessMark
+              name={execution.harnessName}
+              iconKey={execution.harnessIconKey}
+            />
+          ) : null}
+          {identity}
+        </p>
       ) : null}
       <p
         data-testid="crew-face"
