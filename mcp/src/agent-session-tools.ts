@@ -18,7 +18,6 @@ import {
   registerPid,
   resolveParentSessionExecution,
   readT3EnvThreadRef,
-  updatePidEntry,
   type HarnessKey,
   type PidEntry,
   type ProcessIO,
@@ -47,7 +46,10 @@ import {
 } from './client-identity.js'
 import {
   hasRequestThread,
+  isPidEntryNativeId,
+  nativeSessionHostIO,
   nativeWorkSessionKey,
+  onNativeSessionReading,
   requestClientInfo,
   type ClientInfo,
 } from './work-session.js'
@@ -352,6 +354,24 @@ export function setCurrentPidEntry(
   currentPidEntry = entry
   currentPidHomeDir = homeDir
 }
+
+// A new conversation in this process owns none of the earlier one's bindings.
+// The earlier session stays open.
+onNativeSessionReading(
+  async ({ changed, nativeId, entry, homeDir, organizationId }) => {
+    if (changed || entry) setCurrentPidEntry(entry, homeDir)
+    if (!changed) return
+    setCurrentSession(undefined)
+    if (!nativeId) return
+    const state = await readState(homeDir, nativeId).catch(() => null)
+    const sessionId = !state
+      ? entry?.executionId
+      : !state.organizationId || state.organizationId === organizationId
+        ? state.sessionId
+        : undefined
+    if (sessionId && !isSessionEnded(sessionId)) setCurrentSession(sessionId)
+  }
+)
 
 function resolvePidHarnessKey(
   clientName: string | undefined,
@@ -712,6 +732,9 @@ export function registerAgentSessionTools(
                   clientInfo: observed,
                   binding,
                   nativeId,
+                  preferBinding: Boolean(
+                    nativeId && isPidEntryNativeId(nativeId)
+                  ),
                 })
               : {}
             const boundId =
@@ -891,7 +914,10 @@ export function registerAgentSessionTools(
             const sessionPidStartTime = sessionPid
               ? (currentPidEntry?.pid === sessionPid
                   ? currentPidEntry.startTime
-                  : await processStartTime(sessionPid).catch(() => null))
+                  : await processStartTime(
+                      sessionPid,
+                      nativeSessionHostIO()
+                    ).catch(() => null))
               : null
             const syncRootPidEntry = async (
               executionId: string,
@@ -899,14 +925,14 @@ export function registerAgentSessionTools(
             ) => {
               if (!sessionPid) return
               const pidHome = getCurrentPidHomeDir()
-              const existingEntry = await readPidEntry(pidHome, sessionPid).catch(
-                () => null
-              )
+              const existingEntry = await readPidEntry(
+                pidHome,
+                sessionPid,
+                nativeSessionHostIO()
+              ).catch(() => null)
               if (existingEntry) {
                 const updated: PidEntry = { ...existingEntry, executionId }
-                await updatePidEntry(pidHome, sessionPid, { executionId }).catch(
-                  () => undefined
-                )
+                await registerPid(pidHome, updated).catch(() => undefined)
                 currentPidEntry = updated
                 return
               }

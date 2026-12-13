@@ -6,6 +6,7 @@ import type {
 import { z } from 'zod'
 
 import { getRequestSession } from '../agent-session-tools.js'
+import { onNativeSessionReading } from '../work-session.js'
 import { FIELD_NOT_VALID_FOR_ACTION, sessionFirstLine } from './messages.js'
 import { withFirstLine } from './projection.js'
 import { gatewayError } from './resolve.js'
@@ -102,6 +103,10 @@ export const getReportedSessionRole = () => reportedRole
 export const resetReportedSessionRole = () => {
   reportedRole = undefined
 }
+
+onNativeSessionReading(({ changed }) => {
+  if (changed) reportedRole = undefined
+})
 
 /** The operation input for one action, with the legacy field names. */
 export function sessionInput(args: SessionArgs): Record<string, unknown> {
