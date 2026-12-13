@@ -33,6 +33,8 @@ import {
   type AckDaemonCommandInput,
   type ReportDaemonCommandResultInput,
   type SubmitDelegateStartInput,
+  relaunchExecutionResultSchema,
+  type RelaunchExecutionInput,
   type SubmitHeavyJobInput,
 } from '../daemon-commands.js'
 
@@ -403,6 +405,24 @@ export function createDaemonCommandsResource(
           signal: options.signal,
         },
         daemonCommandSchema
+      )
+    },
+    /** Start a fresh attempt at an ended worker on the machine it first used. */
+    relaunchExecution(
+      organizationId: string,
+      executionId: string,
+      input: RelaunchExecutionInput,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${base(organizationId)}/executions/${encodeURIComponent(executionId)}/relaunch`,
+          body: input,
+          signal: options.signal,
+        },
+        relaunchExecutionResultSchema
       )
     },
     retrieve(

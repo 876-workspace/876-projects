@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   countsSummary,
   groupRows,
+  launchFailureCause,
   quietDisclosureLabel,
   rowStatus,
 } from './row-status'
@@ -509,5 +510,62 @@ describe('face reasons (PROJ-214)', () => {
       face: null,
     })
     expect(waiting('host-busy').label).toBe('Working')
+  })
+})
+
+describe('launch failure from the daemon face', () => {
+  it('classes a model-unavailable end as a launch failure, whatever the elapsed time', () => {
+    const execution = {
+      id: 'm',
+      parentId: 'lead',
+      depth: 1,
+      startedAt: 0,
+      finishedAt: 600,
+      lastActivityAt: 600,
+      state: 'ended' as const,
+      live: false,
+      harnessName: 'Codex',
+      harnessIconKey: null,
+      modelName: 'GPT 6.2 Terra',
+      modelIconKey: null,
+      title: 'Record a navigation timing baseline',
+      todos: [{ id: 't', title: 'Seeded', status: 'pending' as const }],
+      taskCounts: { total: 1, completed: 0, inProgress: 0 },
+      role: 'implementer',
+      reasoning: null,
+      currentTask: null,
+      outcome: 'failed' as const,
+      endReason: { reason: 'crashed' as const, detail: 'model not supported' },
+      runtime: {
+        provider: 'codex',
+        authority: 'projects',
+        accessMode: null,
+        metadata: {
+          endFace: { reason: 'never started', resetsAt: null, cause: 'model' },
+        },
+      },
+    }
+    const status = rowStatus(execution, 700)
+    expect(status).toMatchObject({
+      kind: 'quiet',
+      tone: 'muted',
+      face: 'never started',
+      launchFailed: true,
+      launchCause: 'model not available',
+      reason: 'Never started: model not available.',
+    })
+    expect(launchFailureCause(execution, 'crashed')).toBe('model not available')
+    // Real work still wins over the face.
+    expect(
+      rowStatus({ ...execution, changedPathCount: 3 }, 700).launchFailed
+    ).toBe(false)
+    // A worker that moved a todo on before the model error stopped partway.
+    const partway = {
+      ...execution,
+      finishedAt: 1500,
+      todos: [{ id: 't', title: 'Seeded', status: 'in-progress' as const }],
+      taskCounts: { total: 6, completed: 0, inProgress: 1 },
+    }
+    expect(rowStatus(partway, 1600).launchFailed).toBe(false)
   })
 })

@@ -21,6 +21,8 @@ import {
   DetailsLink,
   EarlierAgents,
   isFinished,
+  launchFailureGroups,
+  launchFailureLabel,
   LiveWorkers,
   WorkerTimeline,
 } from './execution-list'
@@ -113,9 +115,29 @@ export function LiveScopeCard({
   const lead =
     executions.find((execution) => execution.parentId == null) ?? executions[0]
   const children = executions.filter((execution) => execution !== lead)
+  // A replaced attempt is part of its task's row, not an agent of its own,
+  // when that row is on this card.
+  const childIds = new Set(children.map((execution) => execution.id))
+  const current = children.filter(
+    (execution) =>
+      !execution.supersededBy || !childIds.has(execution.supersededBy)
+  )
   const idleUnplanned = isIdleUnplannedCard(model, lead, children)
   const grouped = groupRows(children, now)
-  const rollup = countsSummary(grouped.counts)
+  // Failed launches are named once on the card, not as an agent each.
+  const failures = launchFailureGroups(grouped.quiet, grouped.statuses)
+  const failedCount = failures.reduce((sum, [, rows]) => sum + rows.length, 0)
+  const rollup = [
+    countsSummary(grouped.counts),
+    failedCount
+      ? launchFailureLabel(
+          failedCount,
+          failures.length === 1 ? failures[0]![0] : null
+        )
+      : null,
+  ]
+    .filter(Boolean)
+    .join(' · ')
   const isLive = executions.some((execution) => execution.live) && !terminal
   const { shape } = model
   const orchestrated = shape !== 'solo' && children.length > 0
@@ -290,7 +312,7 @@ export function LiveScopeCard({
         {orchestrated ? (
           <div className="border-line flex min-w-0 items-center gap-3 border-y py-3">
             <span aria-hidden className="flex shrink-0 items-center ps-1.5">
-              {children.slice(0, 4).map((child) => (
+              {current.slice(0, 4).map((child) => (
                 <span
                   key={child.id}
                   className="ring-card -ms-1.5 rounded-[10px] ring-2"
@@ -298,9 +320,9 @@ export function LiveScopeCard({
                   <AgentAvatar execution={child} size="sm" />
                 </span>
               ))}
-              {children.length > 4 ? (
+              {current.length > 4 ? (
                 <span className="bg-filled text-fg-muted ring-card -ms-1.5 inline-flex h-7 min-w-7 items-center justify-center rounded-[10px] px-1 text-[11px] font-medium tabular-nums ring-2">
-                  +{children.length - 4}
+                  +{current.length - 4}
                 </span>
               ) : null}
             </span>
@@ -310,7 +332,7 @@ export function LiveScopeCard({
             >
               <span className="text-fg text-[13px] font-medium">
                 {rollup ||
-                  `${children.length} ${children.length === 1 ? 'agent' : 'agents'}, none active`}
+                  `${current.length} ${current.length === 1 ? 'agent' : 'agents'}, none active`}
               </span>
             </span>
           </div>

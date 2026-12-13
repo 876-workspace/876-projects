@@ -7,12 +7,10 @@ import {
   type AgentSession,
   type AgentSessionState,
 } from '@876/projects/contracts'
-import {
-  resolvePresenceIdentity,
-  stripReasoningEffortSuffix,
-} from './identity'
+import { resolvePresenceIdentity, stripReasoningEffortSuffix } from './identity'
 import { formatReasoningEffortLabel } from './reasoning-label'
 import { STATE_LABELS } from './execution-list'
+import { linkRelaunches } from './attempt-groups'
 import { didRealWork } from './row-status'
 import type {
   PresenceCardModel,
@@ -245,7 +243,8 @@ export function toPresenceExecution(
     queued,
     harnessName: identity.harnessName,
     harnessIconKey: identity.harnessIconKey,
-    modelKey: identity.modelName ? (cleanModel || null) : null,
+    harnessKey: session.identity.harness.value?.trim() || null,
+    modelKey: identity.modelName ? cleanModel || null : null,
     rawModelIdentifier: rawModel,
     modelName: identity.modelName,
     modelIconKey: identity.modelIconKey,
@@ -330,7 +329,9 @@ export function toPresenceCard(
   // A worker that did real work but has no name of its own reads as the Issue
   // or task it served (the card's title) rather than "Untitled work".
   const fallback = own.title
-  const executions = mapped.map((execution, index) =>
+  // One card per task: a relaunch replaces the attempt it retried. Grouped on
+  // each worker's own name, before unnamed workers borrow the card's title.
+  const executions = linkRelaunches(mapped).map((execution, index) =>
     index > 0 &&
     !isUntitled(fallback) &&
     isUntitled(execution.title) &&

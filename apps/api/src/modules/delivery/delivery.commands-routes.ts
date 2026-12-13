@@ -29,6 +29,11 @@ export function createDaemonCommandsRouter() {
     guard,
     controller.cancelExecution
   )
+  router.post(
+    '/delivery/executions/:executionId/relaunch',
+    guard,
+    controller.relaunchExecution
+  )
 
   return router
 }

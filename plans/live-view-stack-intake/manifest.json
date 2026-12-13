@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "importedAt": 1797181868,
+  "project": "PROJ",
+  "planId": "wpg_01a2706306a671a69cd236b3a53073d2",
+  "runId": "imprun_01a27063073d717788b4087d59a3cb24",
+  "issueId": "iss_01a26a9129c0740fbb1a384079c14d5a",
+  "files": {
+    "plan.md": {
+      "kind": "plan",
+      "id": "wpg_01a2706306a671a69cd236b3a53073d2",
+      "action": "created",
+      "base": {
+        "title": "Live view stack intake",
+        "body": "The live-view stack (#85 to #89 on raheemja/876-projects, mirrored as #281 to #285) adds one card per task, collapsed launch failures, live work first, and retry with a model picker. #89 contains the whole stack. This branch is #89 merged with current main, verified, then merged into main as one pull request.\n\n## Phases\n\n1. Verify the merged stack and fix anything broken (Codex Terra high, Brief 01).\n2. Review, open the pull request, merge, close #85 to #89 and #281 to #285, and push main to the workspace mirror (orchestrator).\n"
+      }
+    },
+    "plan.md#issue": {
+      "kind": "issue",
+      "id": "iss_01a26a9129c0740fbb1a384079c14d5a",
+      "action": "unchanged"
+    },
+    "briefs/01-verify-live-view-stack.md": {
+      "kind": "brief",
+      "id": "impbrf_01a27063080f71e6a74c4f04a2ffaa2b",
+      "action": "created",
+      "base": {
+        "title": "Verify the live view stack on current main",
+        "objective": null,
+        "body": "The branch is #89 (`feat/live-view-retry-launch`, which contains #85 to #88) merged with current `origin/main`, with no conflicts. The author reported passing tests and builds on an older main.\n\n## Task\n\n1. Review `git diff origin/main` for correctness, especially `apps/api` `delivery.relaunch-service.ts`. It must take the Brief, role, Run, parent, claim and machine only from the ended execution and its own `delegate_start` record, never from request input. It must also check that the caller may relaunch that execution.\n2. Run the changed test files in `src/features/agents`, `src/features/projects/plans`, `apps/api` (relaunch and daemon command) and `sdk` (resources), one command at a time, with `NODE_OPTIONS=--max-old-space-size=2048`.\n3. Run `tsc --noEmit` for the web root, `cli` and `sdk`, one at a time. For `apps/api`, compare the error count with `origin/main`: the stack must add none.\n4. Fix real defects in source and add a test for each fix.\n\n## Report\n\nWrite `plans/live-view-stack-intake/reports/01-verify-live-view-stack.md`: your findings, the commands you ran with exit codes, and any fixes.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    }
+  }
+}

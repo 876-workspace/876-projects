@@ -23,6 +23,7 @@ import {
   type RowStatus,
 } from './row-status'
 import { StatusIcon } from './row-status-ui'
+import { RetryLaunches } from './retry-launch'
 import { useTickingNow } from './use-ticking-now'
 import { LiveTodos } from './live-todos'
 import { TaskProgress } from './task-blocks'
@@ -182,6 +183,56 @@ function rowDetailLines(
 }
 
 /**
+ * The attempts a row replaced, oldest first, each with why it stopped. The
+ * "taken over" face is dropped so the attempt reads as it ended.
+ */
+function EarlierAttemptList({
+  attempts,
+  now,
+  onSelect,
+}: {
+  attempts: PresenceExecution[]
+  now: number
+  onSelect?: (id: string) => void
+}) {
+  return (
+    <section aria-label="Earlier attempts" data-testid="earlier-attempts">
+      <h5 className={cn(SECTION_LABEL, 'mb-1.5')}>Earlier attempts</h5>
+      <ol className="space-y-1 text-xs">
+        {attempts.map((attempt, index) => {
+          const own = rowStatus({ ...attempt, supersededBy: null }, now)
+          const face = rowFaceLine(attempt, own, now)
+          const label = `Attempt ${index + 1} · ${attempt.modelName ?? attempt.harnessName}`
+          return (
+            <li
+              key={attempt.id}
+              className="text-fg-muted flex min-w-0 items-center gap-2"
+            >
+              <StatusIcon status={own} />
+              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                <span className="text-fg">{label}</span>
+                {` · ${face.status}${face.time ? ` · ${face.time}` : ''}`}
+                {own.reason ? ` · ${own.reason}` : ''}
+              </span>
+              {onSelect ? (
+                <button
+                  type="button"
+                  onClick={() => onSelect(attempt.id)}
+                  className="text-info hover:bg-filled focus-visible:outline-info -my-2.5 inline-flex min-h-11 shrink-0 items-center rounded-lg px-2 focus-visible:outline-2"
+                  aria-label={`Open attempt ${index + 1}`}
+                >
+                  Open
+                </button>
+              ) : null}
+            </li>
+          )
+        })}
+      </ol>
+    </section>
+  )
+}
+
+/**
  * One worker as a flat row, never a card: a rail tinted with the agent's brand
  * accent (strong while live), indented a step per level up to two. Its face
  * follows the display standard: short name, model · harness · effort, and one
@@ -214,6 +265,7 @@ export function WorkerRow({
   const name = rowName(execution)
   const details = rowDetailLines(execution, status, tick)
   const rawEnd = execution.endReason?.detail?.trim() || null
+  const attempts = (execution.earlierAttempts?.length ?? 0) + 1
   const activity =
     execution.activity && !isFinished(execution)
       ? execution.activity.text
@@ -295,6 +347,18 @@ export function WorkerRow({
               </time>
             ) : null}
           </span>
+          {attempts > 1 ? (
+            <button
+              type="button"
+              data-testid="row-attempts"
+              aria-expanded={open}
+              aria-controls={id}
+              onClick={() => setOpen(!open)}
+              className="text-fg-muted hover:text-fg hover:bg-filled focus-visible:outline-info -my-2.5 inline-flex min-h-11 items-center rounded-lg px-2 text-xs tabular-nums focus-visible:outline-2"
+            >
+              {attempts} attempts
+            </button>
+          ) : null}
           {status.label === 'Done' && execution.report && onSelect ? (
             <button
               type="button"
@@ -349,6 +413,13 @@ export function WorkerRow({
           {execution.todos.length > 0 ? (
             <LiveTodos todos={execution.todos} owner={execution} />
           ) : null}
+          {execution.earlierAttempts?.length ? (
+            <EarlierAttemptList
+              attempts={execution.earlierAttempts}
+              now={tick}
+              onSelect={onSelect}
+            />
+          ) : null}
           {onSelect ? (
             <button
               type="button"
@@ -365,8 +436,95 @@ export function WorkerRow({
 }
 
 /**
- * Workers that matter now: live first, then queued, needs attention, done.
- * Quiet and replaced rows live in `EarlierAgents`. Stable within a group.
+ * Splits rows into what stays in view (running, queued, waiting on someone,
+ * and stopped rows that need someone to act) and rows that have ended with
+ * nothing to do (done, handed off). Ended rows sit behind "Show ended".
+ */
+export function splitEnded(
+  rows: PresenceExecution[],
+  statuses: Map<string, RowStatus>
+) {
+  const active: PresenceExecution[] = []
+  const ended: PresenceExecution[] = []
+  for (const row of rows)
+    (isFinished(row) && statuses.get(row.id)?.kind !== 'attention'
+      ? ended
+      : active
+    ).push(row)
+  return { active, ended }
+}
+
+/** "Show 7 ended", with how many of them stopped, e.g. "Show 7 ended · 2 stopped". */
+export function endedToggleLabel(
+  rows: PresenceExecution[],
+  statuses: Map<string, RowStatus>,
+  open: boolean
+) {
+  if (open) return 'Hide ended'
+  const stopped = rows.filter(
+    (row) => statuses.get(row.id)?.label === 'Stopped'
+  ).length
+  return [`Show ${rows.length} ended`, stopped ? `${stopped} stopped` : null]
+    .filter(Boolean)
+    .join(' · ')
+}
+
+/** Ended rows behind one button, so the list keeps to live work. */
+export function EndedRows({
+  rows,
+  statuses,
+  now,
+  onSelect,
+  render,
+}: {
+  rows: PresenceExecution[]
+  statuses: Map<string, RowStatus>
+  now: number
+  onSelect?: (id: string) => void
+  render?: (execution: PresenceExecution) => React.ReactNode
+}) {
+  const id = useId()
+  const [open, setOpen] = useState(false)
+  if (!rows.length) return null
+  return (
+    <div data-testid="ended-rows">
+      <button
+        type="button"
+        data-testid="show-ended"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        aria-controls={id}
+        className="text-fg-muted hover:text-fg hover:bg-filled focus-visible:outline-info -ms-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm focus-visible:outline-2"
+      >
+        {endedToggleLabel(rows, statuses, open)}
+        <Chevron open={open} />
+      </button>
+      <Collapse open={open} id={id}>
+        <ol className="space-y-4 pt-3">
+          {rows.map((execution) =>
+            render ? (
+              <li key={execution.id} className="min-w-0">
+                {render(execution)}
+              </li>
+            ) : (
+              <WorkerRow
+                key={execution.id}
+                execution={execution}
+                depth={Math.max(0, execution.depth - 1)}
+                now={now}
+                onSelect={onSelect}
+              />
+            )
+          )}
+        </ol>
+      </Collapse>
+    </div>
+  )
+}
+
+/**
+ * Workers that matter now: live first, then queued, then needs attention.
+ * Done rows sit behind "Show ended"; the header still counts them. Quiet and replaced rows live in `EarlierAgents`. Stable within a group.
  */
 export function LiveWorkers({
   executions,
@@ -378,13 +536,11 @@ export function LiveWorkers({
   onSelect?: (id: string) => void
 }) {
   const grouped = groupRows(executions, now)
-  const shown = [
-    ...grouped.live,
-    ...grouped.queued,
-    ...grouped.attention,
-    ...grouped.done,
-  ]
-  if (!shown.length) return null
+  const { active, ended } = splitEnded(
+    [...grouped.live, ...grouped.queued, ...grouped.attention, ...grouped.done],
+    grouped.statuses
+  )
+  if (!active.length && !ended.length) return null
   const summary = countsSummary(grouped.counts)
   return (
     <section aria-label="Current" data-testid="agent-workers">
@@ -397,17 +553,27 @@ export function LiveWorkers({
           </span>
         ) : null}
       </h4>
-      <ol className="space-y-4">
-        {shown.map((execution) => (
-          <WorkerRow
-            key={execution.id}
-            execution={execution}
-            depth={Math.max(0, execution.depth - 1)}
-            now={now}
-            onSelect={onSelect}
-          />
-        ))}
-      </ol>
+      {active.length ? (
+        <ol className="space-y-4">
+          {active.map((execution) => (
+            <WorkerRow
+              key={execution.id}
+              execution={execution}
+              depth={Math.max(0, execution.depth - 1)}
+              now={now}
+              onSelect={onSelect}
+            />
+          ))}
+        </ol>
+      ) : null}
+      <div className={cn(active.length && 'mt-3')}>
+        <EndedRows
+          rows={ended}
+          statuses={grouped.statuses}
+          now={now}
+          onSelect={onSelect}
+        />
+      </div>
     </section>
   )
 }
@@ -437,10 +603,15 @@ function LaunchFailureLine({
   execution,
   status,
   now,
+  onSelect,
+  retryPool,
 }: {
   execution: PresenceExecution
   status: RowStatus
   now: number
+  onSelect?: (id: string) => void
+  /** Agents whose models the Retry picker offers; no Retry without it. */
+  retryPool?: PresenceExecution[]
 }) {
   const face = rowFaceLine(execution, status, now)
   const who =
@@ -450,23 +621,131 @@ function LaunchFailureLine({
     ]
       .filter(Boolean)
       .join(' · ') || 'Worker'
+  const attempts = (execution.earlierAttempts?.length ?? 0) + 1
+  // "Stopped: out of quota" carries the reset time; the other causes read
+  // better as the plain cause.
+  const why =
+    status.face === 'out of quota'
+      ? face.status
+      : (status.launchCause ?? face.status)
   return (
     <li
       data-testid="launch-failure"
-      className="text-fg-muted flex min-w-0 items-start gap-2 text-xs"
+      className="text-fg-muted flex min-w-0 flex-wrap items-center gap-2 text-xs"
     >
       <StatusIcon status={status} />
-      <span className="min-w-0 [overflow-wrap:anywhere]">
+      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
         <span className="text-fg font-medium">{who}</span>
-        {` · ${face.status}${face.time ? ` · ${face.time}` : ''}`}
+        {` · ${why}${face.time ? ` · ${face.time}` : ''}`}
+        {attempts > 1 ? ` · ${attempts} attempts` : ''}
       </span>
+      {retryPool ? (
+        <RetryLaunches
+          rows={[execution]}
+          pool={retryPool}
+          cause={status.launchCause ?? null}
+        />
+      ) : null}
+      {onSelect ? (
+        <button
+          type="button"
+          onClick={() => onSelect(execution.id)}
+          className="text-info hover:bg-filled focus-visible:outline-info -my-2.5 inline-flex min-h-11 shrink-0 items-center rounded-lg px-2 focus-visible:outline-2"
+          aria-label={`Open ${who}`}
+        >
+          Open
+        </button>
+      ) : null}
     </li>
   )
 }
 
+/** "4 launches failed: model not available". */
+export function launchFailureLabel(count: number, cause: string | null) {
+  const head = `${count} ${count === 1 ? 'launch' : 'launches'} failed`
+  return cause && cause !== 'never started' ? `${head}: ${cause}` : head
+}
+
 /**
- * One quiet disclosure for rows that did nothing worth showing: failed
- * launches, unnamed work, or work replaced by a later attempt. Expands in place.
+ * Launches that never got going, as one short row per cause instead of a
+ * card each: "4 launches failed: model not available". Expands in place to
+ * one line per failed task.
+ */
+function LaunchFailureGroup({
+  cause,
+  rows,
+  statuses,
+  now,
+  onSelect,
+  pool,
+}: {
+  cause: string | null
+  rows: PresenceExecution[]
+  statuses: Map<string, RowStatus>
+  now: number
+  onSelect?: (id: string) => void
+  /** Every agent on the card, for the Retry model picker. */
+  pool: PresenceExecution[]
+}) {
+  const id = useId()
+  const [open, setOpen] = useState(false)
+  const first = statuses.get(rows[0]!.id)!
+  return (
+    <div data-testid="launch-failure-row">
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setOpen(!open)}
+          aria-expanded={open}
+          aria-controls={id}
+          className="text-fg-muted hover:text-fg focus-visible:outline-info flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded text-left text-xs focus-visible:outline-2"
+        >
+          <StatusIcon status={first} />
+          <span className="text-fg min-w-0 flex-1 font-medium [overflow-wrap:anywhere]">
+            {launchFailureLabel(rows.length, cause)}
+          </span>
+          <Chevron open={open} />
+        </button>
+        <RetryLaunches rows={rows} pool={pool} cause={cause} />
+      </div>
+      <Collapse open={open} id={id}>
+        <ol className="space-y-1 ps-6 pt-1">
+          {rows.map((execution) => (
+            <LaunchFailureLine
+              key={execution.id}
+              execution={execution}
+              status={statuses.get(execution.id)!}
+              now={now}
+              onSelect={onSelect}
+              retryPool={rows.length > 1 ? pool : undefined}
+            />
+          ))}
+        </ol>
+      </Collapse>
+    </div>
+  )
+}
+
+/** Failed launches grouped by cause, in first-seen order. */
+export function launchFailureGroups(
+  rows: PresenceExecution[],
+  statuses: Map<string, RowStatus>
+): [string | null, PresenceExecution[]][] {
+  const groups = new Map<string | null, PresenceExecution[]>()
+  for (const row of rows) {
+    const s = statuses.get(row.id)
+    if (!s?.launchFailed) continue
+    const cause = s.launchCause ?? null
+    groups.set(cause, [...(groups.get(cause) ?? []), row])
+  }
+  return [...groups.entries()]
+}
+
+/**
+ * Rows that did nothing worth a card. Failed launches show as one short row
+ * per cause; unnamed work and work replaced by an attempt shown elsewhere sit
+ * in one quiet disclosure that expands in place. An attempt replaced by a row
+ * in the same list is left out: that row lists it under its attempts.
  */
 export function EarlierAgents({
   executions,
@@ -484,47 +763,79 @@ export function EarlierAgents({
     (a, b) =>
       (b.finishedAt ?? -1) - (a.finishedAt ?? -1) || a.id.localeCompare(b.id)
   )
-  if (!quiet.length) return null
+  const failures = launchFailureGroups(quiet, grouped.statuses)
+  // An attempt replaced by one in this list is in that row's attempt
+  // history, so it leaves the live view once the relaunch is under way.
+  const ids = new Set(executions.map((execution) => execution.id))
+  const rest = quiet.filter(
+    (execution) =>
+      !grouped.statuses.get(execution.id)?.launchFailed &&
+      !(execution.supersededBy && ids.has(execution.supersededBy))
+  )
+  if (!failures.length && !rest.length) return null
   return (
-    <section aria-label="Earlier agents">
-      <button
-        type="button"
-        onClick={() => setOpen(!open)}
-        aria-expanded={open}
-        aria-controls={id}
-        className={cn(
-          SECTION_LABEL,
-          'hover:text-fg focus-visible:outline-info flex min-h-11 items-center gap-1.5 rounded focus-visible:outline-2'
-        )}
-      >
-        <span className="font-normal tracking-normal normal-case">
-          {quietDisclosureLabel(quiet, grouped.statuses)}
-        </span>
-        <Chevron open={open} />
-      </button>
-      <Collapse open={open} id={id}>
-        <ol className="space-y-4 pt-3">
-          {quiet.map((execution) => {
-            const s = grouped.statuses.get(execution.id)
-            return s?.launchFailed || s?.untitled ? (
-              <LaunchFailureLine
-                key={execution.id}
-                execution={execution}
-                status={s}
-                now={now}
-              />
-            ) : (
-              <FinishedRow
-                key={execution.id}
-                execution={execution}
-                now={now}
-                onSelect={onSelect}
-              />
-            )
-          })}
-        </ol>
-      </Collapse>
-    </section>
+    <>
+      {failures.length ? (
+        <section
+          aria-label="Launch failures"
+          data-testid="launch-failures"
+          className="space-y-1"
+        >
+          {failures.map(([cause, rows]) => (
+            <LaunchFailureGroup
+              key={cause ?? ''}
+              cause={cause}
+              rows={rows}
+              statuses={grouped.statuses}
+              now={now}
+              onSelect={onSelect}
+              pool={executions}
+            />
+          ))}
+        </section>
+      ) : null}
+      {rest.length ? (
+        <section aria-label="Earlier agents">
+          <button
+            type="button"
+            onClick={() => setOpen(!open)}
+            aria-expanded={open}
+            aria-controls={id}
+            className={cn(
+              SECTION_LABEL,
+              'hover:text-fg focus-visible:outline-info flex min-h-11 items-center gap-1.5 rounded focus-visible:outline-2'
+            )}
+          >
+            <span className="font-normal tracking-normal normal-case">
+              {quietDisclosureLabel(rest, grouped.statuses)}
+            </span>
+            <Chevron open={open} />
+          </button>
+          <Collapse open={open} id={id}>
+            <ol className="space-y-4 pt-3">
+              {rest.map((execution) => {
+                const s = grouped.statuses.get(execution.id)
+                return s?.untitled ? (
+                  <LaunchFailureLine
+                    key={execution.id}
+                    execution={execution}
+                    status={s}
+                    now={now}
+                  />
+                ) : (
+                  <FinishedRow
+                    key={execution.id}
+                    execution={execution}
+                    now={now}
+                    onSelect={onSelect}
+                  />
+                )
+              })}
+            </ol>
+          </Collapse>
+        </section>
+      ) : null}
+    </>
   )
 }
 

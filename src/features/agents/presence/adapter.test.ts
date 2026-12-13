@@ -272,3 +272,37 @@ describe('short live card', () => {
     expect(queued.live).toBe(false)
   })
 })
+
+describe('one card per task', () => {
+  it('folds a relaunched worker over the attempt that never started', () => {
+    const brief = { id: 'b1', title: 'Record a navigation timing baseline' }
+    const lead = session({
+      id: 'root',
+      parentId: null,
+      depth: 0,
+      identity: { ...session().identity, role: 'orchestrator' },
+      children: [
+        session({
+          id: 'old',
+          title: brief.title,
+          assignment: { brief, task: null },
+          state: 'ended',
+          outcome: 'failed',
+          endedAt: '2026-01-01T00:01:00.000Z',
+        }),
+        session({
+          id: 'new',
+          title: brief.title,
+          assignment: { brief, task: null },
+          startedAt: '2026-01-01T00:02:00.000Z',
+          lastActivityAt: '2026-01-01T00:02:00.000Z',
+        }),
+      ],
+    })
+    const card = toPresenceCard(lead, Date.parse('2026-01-01T00:02:30Z') / 1000)
+    const old = card.executions.find((entry) => entry.id === 'old')!
+    const current = card.executions.find((entry) => entry.id === 'new')!
+    expect(old.supersededBy).toBe('new')
+    expect(current.earlierAttempts?.map((entry) => entry.id)).toEqual(['old'])
+  })
+})

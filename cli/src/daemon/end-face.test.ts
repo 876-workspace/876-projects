@@ -42,16 +42,16 @@ describe('classifyEndFace', () => {
     [{ endReason: 'max-runtime' }, 'cancelled'],
     [{ endReason: 'timed-out' }, 'cancelled'],
     [{ endReason: 'lost', runtimeStatus: 'lost' }, 'lost'],
-    [{ endReason: 'auth' }, 'never started'],
-    [{ endReason: 'startup-timeout' }, 'never started'],
-    [{ endReason: 'no-work' }, 'never started'],
-    [{ runtimeStatus: 'startup_failed' }, 'never started'],
-    [{ endReason: 'crashed', modelError: true }, 'never started'],
+    [{ endReason: 'auth' }, 'never started', 'auth'],
+    [{ endReason: 'startup-timeout' }, 'never started', 'startup-timeout'],
+    [{ endReason: 'no-work' }, 'never started', 'no-work'],
+    [{ runtimeStatus: 'startup_failed' }, 'never started', 'startup-failed'],
+    [{ endReason: 'crashed', modelError: true }, 'never started', 'model'],
     [{ outcome: 'handed_off', endReason: null }, 'taken over'],
-  ] as const)('%o → %s', (patch, reason) => {
+  ] as const)('%o → %s', (patch, reason, cause?: string) => {
     expect(
       classifyEndFace({ ...base, ...(patch as Partial<ExitClassification>) })
-    ).toEqual({ reason, resetsAt: null })
+    ).toEqual({ reason, resetsAt: null, ...(cause ? { cause } : {}) })
   })
 
   it('has no reason for a clean end', () => {
