@@ -13,7 +13,7 @@ import {
   adoptPidSession,
   noteSessionActivity,
 } from './agent-session-tools.js'
-import { requestClientInfo } from './work-session.js'
+import { requestClientInfo, setInitializedClientName } from './work-session.js'
 import {
   registerDelegateTools,
   type DelegateToolsOptions,
@@ -155,6 +155,7 @@ export function buildProjectsMcpServerWithRegistry(
   )
 
   server.server.oninitialized = () => {
+    setInitializedClientName(server.server.getClientVersion()?.name)
     void adoptPidSession(
       server.server.getClientVersion()?.name,
       process.env,

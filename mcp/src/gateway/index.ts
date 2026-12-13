@@ -13,7 +13,7 @@ import {
 import type { Config } from '../config.js'
 import type { OperationRegistry } from '../operations/index.js'
 import { guardToolCall } from '../request-guard.js'
-import { withWorkSession } from '../work-session.js'
+import { withLiveWorkSession } from '../work-session.js'
 import { registerContextTool } from './context.js'
 import { registerDescribeTool } from './describe.js'
 import { registerReadTool } from './read.js'
@@ -37,7 +37,7 @@ function withGatewaySession(server: McpServer, deps: GatewayDeps): McpServer {
         handler: (args: unknown, extra: ServerContext) => Promise<unknown>
       ) =>
         register(name, definition, (args: unknown, extra: ServerContext) =>
-          guardToolCall(name, () => withWorkSession(
+          guardToolCall(name, () => withLiveWorkSession(
             extra,
             async () => {
               const adoptedId =
@@ -74,7 +74,7 @@ function withGatewaySession(server: McpServer, deps: GatewayDeps): McpServer {
                 ? await withSessionActivity(adoptedId, runWithScope)
                 : await runWithScope()
             },
-            deps.config.organizationId
+            deps.config
           ))
         )
     },

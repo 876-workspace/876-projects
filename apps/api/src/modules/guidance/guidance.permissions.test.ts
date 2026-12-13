@@ -313,4 +313,48 @@ describe('guidance publication permissions', () => {
       expect.objectContaining({ operatorId: 'u_draft' })
     )
   })
+
+  it('lets a machine credential with guidance.draft propose a draft but not publish', async () => {
+    as(undefined, ['guidance.draft'])
+    const proposeSpy = vi
+      .spyOn(service, 'proposeUpstream')
+      .mockResolvedValue({ artifact: {}, revision: {} } as never)
+    const app = createApp()
+    const proposed = await request(app)
+      .post('/v1/organizations/org_1/guidance/gdnc_1/proposals')
+      .set('x-876-service-token', 'token')
+      .send({ body: '# Rule' })
+    expect(proposed.status).toBe(201)
+    expect(proposeSpy).toHaveBeenCalledWith(
+      'org_1',
+      'gdnc_1',
+      expect.anything(),
+      expect.objectContaining({ operatorId: null })
+    )
+
+    const published = await request(app)
+      .post('/v1/organizations/org_1/guidance-admin/some-rule/releases')
+      .set('x-876-service-token', 'token')
+      .send(release)
+    expect(published.status).toBe(403)
+  })
+
+  it('names the missing scope when a credential cannot propose', async () => {
+    as(undefined, ['guidance.read'])
+    const proposeSpy = vi.spyOn(service, 'proposeUpstream')
+    const res = await request(createApp())
+      .post('/v1/organizations/org_1/guidance/gdnc_1/proposals')
+      .set('x-876-service-token', 'token')
+      .send({ body: '# Rule' })
+    expect(res.status).toBe(403)
+    expect(res.body.error.message).toContain('guidance.draft')
+    expect(proposeSpy).not.toHaveBeenCalled()
+
+    as({ userId: 'u_none', permissions: [] }, ['guidance.draft'])
+    const operatorDenied = await request(createApp())
+      .post('/v1/organizations/org_1/guidance/gdnc_1/proposals')
+      .set('x-876-service-token', 'token')
+      .send({ body: '# Rule' })
+    expect(operatorDenied.status).toBe(403)
+  })
 })
