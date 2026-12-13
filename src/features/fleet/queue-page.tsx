@@ -27,6 +27,7 @@ import {
   type QueueRotaScale,
 } from './queue-rota-model'
 import { QueueRotaTimeline } from './queue-rota-timeline'
+import { useViewerTimeZone } from './use-viewer-time-zone'
 
 const refreshInterval = () => FLEET_REFRESH_MS
 const EMPTY_SESSIONS: readonly AgentSession[] = []
@@ -53,7 +54,8 @@ export function QueuePage({
     fetchBoard,
     refreshInterval
   )
-  const pollFleet = initialFleet.machines.length > 0 || initialFleet.accounts.length > 0
+  const pollFleet =
+    initialFleet.machines.length > 0 || initialFleet.accounts.length > 0
   const liveFleet = useLiveSnapshot(
     initialFleet,
     generatedAt,
@@ -63,19 +65,25 @@ export function QueuePage({
     refreshInterval
   )
 
+  const timeZone = useViewerTimeZone()
   const [scale, setScale] = useState<QueueRotaScale>('day')
-  const [anchor, setAnchor] = useState<number>(() =>
-    resolveQueueAnchor(generatedAt, 'day')
-  )
+  // Any time inside the shown window; the model snaps it to local midnight.
+  const [anchor, setAnchor] = useState<number>(generatedAt)
 
   const handleScaleChange = (nextScale: QueueRotaScale) => {
     setScale(nextScale)
-    setAnchor(resolveQueueAnchor(liveBoard.now, nextScale))
+    setAnchor(resolveQueueAnchor(liveBoard.now, nextScale, timeZone))
   }
 
   const handleShift = (direction: 'previous' | 'next' | 'today') => {
     setAnchor((current) =>
-      shiftQueueAnchor(current, scale, direction, liveBoard.now)
+      shiftQueueAnchor(
+        resolveQueueAnchor(current, scale, timeZone),
+        scale,
+        direction,
+        liveBoard.now,
+        timeZone
+      )
     )
   }
 
@@ -88,8 +96,17 @@ export function QueuePage({
         scale,
         anchor,
         now: liveBoard.now,
+        timeZone,
       }),
-    [liveBoard.data, liveBoard.now, liveFleet.data, initialSessions, scale, anchor]
+    [
+      liveBoard.data,
+      liveBoard.now,
+      liveFleet.data,
+      initialSessions,
+      scale,
+      anchor,
+      timeZone,
+    ]
   )
 
   return (

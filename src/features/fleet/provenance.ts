@@ -3,7 +3,7 @@ export type Provenance = 'managed' | 'observed' | 'unknown'
 export const PROVENANCE_LABELS: Record<Provenance, string> = {
   managed: 'Managed',
   observed: 'Observed',
-  unknown: 'Unknown',
+  unknown: 'Self-reported',
 }
 
 export const PROVENANCE_HINTS: Record<Provenance, string> = {

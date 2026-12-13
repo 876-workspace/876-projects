@@ -80,6 +80,7 @@ const nextConfig: NextConfig = {
     ]
   },
   transpilePackages: ['@876/projects'],
+  serverExternalPackages: ['@sentry/nextjs'],
   // `pnpm dev:web` and `pnpm build` run webpack, which resolves the `.js`
   // import specifiers used in source (extensionAlias below).
   webpack(config) {
@@ -96,9 +97,15 @@ const nextConfig: NextConfig = {
     return config
   },
   experimental: {
+    preloadEntriesOnStart: false,
     webpackMemoryOptimizations: true,
     webpackBuildWorker: true,
-    optimizePackageImports: ['zod'],
+    optimizePackageImports: [
+      'zod',
+      '@base-ui/react',
+      '@heroicons/react',
+      'lucide-react',
+    ],
     serverActions: {
       allowedOrigins: [
         'localhost:3007',

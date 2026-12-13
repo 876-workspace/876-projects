@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({
   defaultViewRef: undefined as string | undefined,
   query: vi.fn(),
+  omitCompletedStates: false,
   search: '',
   savedViews: [] as Array<{ id: string; name: string; filters: unknown }>,
 }))
@@ -40,7 +41,7 @@ vi.mock('@/features/projects/workflow-state-options', () => ({
       { id: 'backlog', category: 'backlog' },
       { id: 'todo', category: 'unstarted' },
       { id: 'started', key: 'same-key', category: 'started' },
-      { id: 'done', key: 'same-key', category: 'completed' },
+      ...(mocks.omitCompletedStates ? [] : [{ id: 'done', key: 'same-key', category: 'completed' }]),
       { id: 'canceled', category: 'canceled' },
     ],
   }),
@@ -68,11 +69,24 @@ afterEach(() => {
   cleanup()
   mocks.defaultViewRef = undefined
   mocks.search = ''
+  mocks.omitCompletedStates = false
   mocks.savedViews = []
   mocks.query.mockClear()
 })
 
 describe('Issues page status views', () => {
+  it('uses the visible completed state ids and the requested close-time order', async () => {
+    render(await IssuesPage({ searchParams: Promise.resolve({ status: 'completed', order: 'completed', group: 'none' }) }))
+    expect(mocks.query).toHaveBeenCalledWith(expect.objectContaining({ statusIds: ['done'], order: 'completed' }))
+  })
+
+  it('does not broaden a completed-only view when no completed state is readable', async () => {
+    mocks.omitCompletedStates = true
+    render(await IssuesPage({ searchParams: Promise.resolve({ status: 'completed', order: 'completed' }) }))
+    expect(mocks.query).not.toHaveBeenCalled()
+    expect(screen.getByText('No completed issues.')).toBeVisible()
+  })
+
   it('does not apply an implicit status to a workspace saved view', async () => {
     const filter = {
       v: 1,

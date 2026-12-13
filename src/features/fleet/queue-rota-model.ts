@@ -15,9 +15,15 @@ import {
   capacityView,
   formatGiB,
   formatMb,
-  formatUtcClock,
   windowLabel as formatWindowLabel,
 } from './fleet-model'
+import {
+  formatClock,
+  startOfZonedDay,
+  startOfZonedWeek,
+  zoneName,
+  zoneOffsetSeconds,
+} from './fleet-time'
 import {
   formatAge,
   MACHINE_STATE_LABEL,
@@ -49,12 +55,7 @@ const WAITING_STATES: readonly ExecutionRequestState[] = [
 export type QueueRotaScale = 'day' | 'week'
 
 export type QueueBlockStatus =
-  | 'running'
-  | 'queued'
-  | 'blocked'
-  | 'recovering'
-  | 'finished'
-  | 'failed'
+  'running' | 'queued' | 'blocked' | 'recovering' | 'finished' | 'failed'
 
 export type QueueTimelineTick = {
   at: number
@@ -180,6 +181,8 @@ export type QueueRotaModel = {
   windowSubLabel: string
   nowPercent: number | null
   nowLabel: string
+  /** The viewer zone the model was built in; undefined means UTC. */
+  timeZone?: string
   ticks: QueueTimelineTick[]
   lanes: QueueMachineLane[]
   capacity: QueueCapacitySummary
@@ -191,32 +194,25 @@ export type QueueRotaModel = {
   hasAnyActivity: boolean
 }
 
-const SHORT_DATE = new Intl.DateTimeFormat('en-US', {
-  month: 'short',
-  day: 'numeric',
-  timeZone: 'UTC',
-})
+function shortDate(timeZone: string) {
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    timeZone,
+  })
+}
 
-const FULL_DAY_DATE = new Intl.DateTimeFormat('en-US', {
-  weekday: 'short',
-  month: 'short',
-  day: 'numeric',
-  year: 'numeric',
-  timeZone: 'UTC',
-})
+function fullDayDate(timeZone: string) {
+  return new Intl.DateTimeFormat('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone,
+  })
+}
 
 const WEEKDAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const
-
-export function startOfUtcDay(timestamp: number): number {
-  return Math.floor(timestamp / DAY_SECONDS) * DAY_SECONDS
-}
-
-/** Monday 00:00 UTC of the week containing `timestamp`. */
-export function startOfUtcWeek(timestamp: number): number {
-  const day = startOfUtcDay(timestamp)
-  const weekday = (Math.floor(day / DAY_SECONDS) + 3) % WEEK_DAYS
-  return day - weekday * DAY_SECONDS
-}
 
 export function isoWeekOfUtc(timestamp: number): number {
   const date = new Date(timestamp * 1000)
@@ -229,24 +225,32 @@ export function isoWeekOfUtc(timestamp: number): number {
   return Math.ceil(((utc.getTime() - yearStart.getTime()) / 86_400_000 + 1) / 7)
 }
 
+/** Local midnight (day) or local Monday midnight (week) in the viewer's zone. */
 export function resolveQueueAnchor(
   timestamp: number,
-  scale: QueueRotaScale
+  scale: QueueRotaScale,
+  timeZone?: string
 ): number {
-  return scale === 'week' ? startOfUtcWeek(timestamp) : startOfUtcDay(timestamp)
+  const zone = timeZone ?? 'UTC'
+  return scale === 'week'
+    ? startOfZonedWeek(timestamp, zone)
+    : startOfZonedDay(timestamp, zone)
 }
 
 export function shiftQueueAnchor(
   anchor: number,
   scale: QueueRotaScale,
   direction: 'previous' | 'next' | 'today',
-  now: number
+  now: number,
+  timeZone?: string
 ): number {
-  if (direction === 'today') return resolveQueueAnchor(now, scale)
+  if (direction === 'today') return resolveQueueAnchor(now, scale, timeZone)
   const step = scale === 'week' ? WEEK_DAYS * DAY_SECONDS : DAY_SECONDS
+  // Two hours in, so a 23- or 25-hour day still lands inside the right day.
   return resolveQueueAnchor(
-    anchor + (direction === 'next' ? step : -step),
-    scale
+    anchor + (direction === 'next' ? step : -step) + 2 * HOUR_SECONDS,
+    scale,
+    timeZone
   )
 }
 
@@ -343,12 +347,11 @@ function computeSpanGeometry(
   const duration = Math.max(1, windowEnd - windowStart)
   const clampedStart = Math.max(windowStart, startAt)
   const clampedEnd = Math.min(windowEnd, safeEnd)
-  const rawStartPct = clampPercent(((clampedStart - windowStart) / duration) * 100)
-  const rawWidthPct = ((clampedEnd - clampedStart) / duration) * 100
-  const widthPercent = Math.min(
-    100,
-    Math.max(rawWidthPct, minWidthPercent)
+  const rawStartPct = clampPercent(
+    ((clampedStart - windowStart) / duration) * 100
   )
+  const rawWidthPct = ((clampedEnd - clampedStart) / duration) * 100
+  const widthPercent = Math.min(100, Math.max(rawWidthPct, minWidthPercent))
   // Keep narrow blocks anchored inside [0, 100] when near the right edge.
   const startPercent = Math.min(rawStartPct, Math.max(0, 100 - widthPercent))
   return { startPercent, widthPercent }
@@ -388,17 +391,24 @@ export function packLaneTracks(
 function buildTicks(
   windowStart: number,
   scale: QueueRotaScale,
-  now: number
+  now: number,
+  timeZone: string
 ): QueueTimelineTick[] {
-  const todayStart = startOfUtcDay(now)
+  const todayStart = startOfZonedDay(now, timeZone)
   if (scale === 'week') {
+    const dayOfMonth = new Intl.DateTimeFormat('en-US', {
+      day: 'numeric',
+      timeZone,
+    })
     return Array.from({ length: WEEK_DAYS }, (_, index) => {
-      const at = windowStart + index * DAY_SECONDS
-      const date = new Date(at * 1000)
+      const at = startOfZonedDay(
+        windowStart + index * DAY_SECONDS + 2 * HOUR_SECONDS,
+        timeZone
+      )
       return {
         at,
         percent: (index / WEEK_DAYS) * 100,
-        label: String(date.getUTCDate()),
+        label: dayOfMonth.format(at * 1000),
         subLabel: WEEKDAY_SHORT[index],
         isToday: at === todayStart,
       }
@@ -426,7 +436,8 @@ const ADMISSION_POLICY_DEFINITION: readonly {
   {
     step: 1,
     title: 'Fair share',
-    detail: 'Warns when the orchestrator already has a queued request on this machine',
+    detail:
+      'Warns when the orchestrator already has a queued request on this machine',
     reasonCodes: ['FAIR_SHARE'],
   },
   {
@@ -518,9 +529,12 @@ export function buildQueueRotaModel(input: {
   scale: QueueRotaScale
   anchor: number
   now: number
+  /** The viewer's zone; undefined until the browser reports it (reads UTC). */
+  timeZone?: string
 }): QueueRotaModel {
-  const { board, fleet, scale, now } = input
-  const windowStart = resolveQueueAnchor(input.anchor, scale)
+  const { board, fleet, scale, now, timeZone } = input
+  const zone = timeZone ?? 'UTC'
+  const windowStart = resolveQueueAnchor(input.anchor, scale, timeZone)
   const windowSpan = scale === 'week' ? WEEK_DAYS * DAY_SECONDS : DAY_SECONDS
   const windowEnd = windowStart + windowSpan
   const minWidthPercent = scale === 'week' ? 2.2 : 3.2
@@ -666,7 +680,10 @@ export function buildQueueRotaModel(input: {
       if (!geom) continue
       coveredExecIds.add(session.id)
       const presentation = sessionBlockStatus(session)
-      if (presentation.status === 'finished' || presentation.status === 'failed')
+      if (
+        presentation.status === 'finished' ||
+        presentation.status === 'failed'
+      )
         finishedCount += 1
       const modelOrHarness =
         session.identity.model.value ?? session.identity.harness.value ?? null
@@ -806,8 +823,13 @@ export function buildQueueRotaModel(input: {
     : null
   const totalMemoryBytes = hasMemorySnapshot ? totalMemoryBytesSum : null
   const memoryUsedPercent =
-    usedMemoryBytes !== null && totalMemoryBytes !== null && totalMemoryBytes > 0
-      ? Math.min(100, Math.max(0, Math.round((usedMemoryBytes / totalMemoryBytes) * 100)))
+    usedMemoryBytes !== null &&
+    totalMemoryBytes !== null &&
+    totalMemoryBytes > 0
+      ? Math.min(
+          100,
+          Math.max(0, Math.round((usedMemoryBytes / totalMemoryBytes) * 100))
+        )
       : null
 
   const capacityTone: ToneName =
@@ -820,7 +842,9 @@ export function buildQueueRotaModel(input: {
         : 'positive'
 
   const coverageLabel =
-    memoryUsedPercent !== null && usedMemoryBytes !== null && totalMemoryBytes !== null
+    memoryUsedPercent !== null &&
+    usedMemoryBytes !== null &&
+    totalMemoryBytes !== null
       ? `${formatGiB(usedMemoryBytes)} of ${formatGiB(totalMemoryBytes)} used (${memoryUsedPercent}%) · ${onlineMachines}/${totalMachines} online`
       : `${onlineMachines} of ${totalMachines} ${totalMachines === 1 ? 'machine' : 'machines'} online · ${runningWorkers} running, ${waitingRequests} waiting`
 
@@ -953,7 +977,9 @@ export function buildQueueRotaModel(input: {
     .sort(
       (a, b) =>
         (b.usedPercent ?? -1) - (a.usedPercent ?? -1) ||
-        b.activeRequests + b.waitingRequests - (a.activeRequests + a.waitingRequests) ||
+        b.activeRequests +
+          b.waitingRequests -
+          (a.activeRequests + a.waitingRequests) ||
         a.label.localeCompare(b.label)
     )
 
@@ -964,13 +990,13 @@ export function buildQueueRotaModel(input: {
 
   const windowLabel =
     scale === 'week'
-      ? `${SHORT_DATE.format(windowStart * 1000)} – ${SHORT_DATE.format((windowEnd - 1) * 1000)}`
-      : FULL_DAY_DATE.format(windowStart * 1000)
+      ? `${shortDate(zone).format(windowStart * 1000)} – ${shortDate(zone).format((windowEnd - 1) * 1000)}`
+      : fullDayDate(zone).format(windowStart * 1000)
 
   const windowSubLabel =
     scale === 'week'
-      ? `Week ${isoWeekOfUtc(windowStart)} · UTC`
-      : '24-hour window · UTC'
+      ? `Week ${isoWeekOfUtc(windowStart + zoneOffsetSeconds(windowStart, zone))} · ${zoneName(windowStart, timeZone)}`
+      : `24-hour window · ${zoneName(windowStart, timeZone)}`
 
   const hasAnyActivity =
     lanes.length > 0 || orderedRequests.length > 0 || requestKeys.size > 0
@@ -982,8 +1008,9 @@ export function buildQueueRotaModel(input: {
     windowLabel,
     windowSubLabel,
     nowPercent,
-    nowLabel: formatUtcClock(now),
-    ticks: buildTicks(windowStart, scale, now),
+    nowLabel: formatClock(now, timeZone),
+    timeZone,
+    ticks: buildTicks(windowStart, scale, now, zone),
     lanes,
     capacity: {
       onlineMachines,

@@ -1,146 +1,256 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import type { FleetStatus } from '@876/projects/contracts'
+import type { FleetAccount, FleetStatus } from '@876/projects/contracts'
 import { AiBrandIcon } from '@/ai/branding/react/ai-brand-icon'
 import { useLiveSnapshot } from '@/features/agents/polling/use-live-snapshot'
-import { defineTile, resolveDashboard } from '@/lib/dashboards/layout'
-import {
-  buildCountRankedMetric,
-  buildPercentRankedMetric,
-  buildTrendMetric,
-} from '@/features/reports/dashboard-metrics'
-import {
-  DashboardKpiStrip,
-  type DashboardKpiItem,
-} from '@/features/reports/components/dashboard-kpi-strip'
-import { TabbedRankedListTile } from '@/features/reports/components/tabbed-ranked-list-tile'
-import {
-  TabbedTrendTile,
-  type TrendSeriesTab,
-} from '@/features/reports/components/tabbed-trend-tile'
-import {
-  ActiveFilterChips,
-  FilterField,
-  ListFilterMenu,
-  type ActiveFilterChip,
-} from '@/components/patterns/list-filter-menu'
-import { NativeSelect } from '@/design-system/forms/native-select'
-import { AccountCard } from './account-card'
-import { FLEET_REFRESH_MS } from './fleet-data'
-import { fetchFleet } from './fleet-page'
-import {
-  freshnessOf,
-  groupByProvider,
-  providerIdentity,
-  type ProviderGroup,
-  windowUsages,
-} from './fleet-view-model'
 import { Card, CardContent } from '@/design-system/data/card'
 import { Callout } from '@/design-system/data/callout'
-import { Dashboard } from '@/design-system/data/dashboard'
 import {
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyTitle,
 } from '@/design-system/data/empty'
-
-const USAGE_TILES = [
-  defineTile({
-    key: 'usage-history-trend',
-    title: 'Usage change history',
-    kind: 'chart',
-    sizes: ['wide'],
-    defaultSize: 'wide',
-    zone: 'grid',
-    metrics: ['fleet-usage-history'],
-  }),
-  defineTile({
-    key: 'usage-accounts-ranked',
-    title: 'Account usage',
-    kind: 'list',
-    sizes: ['card'],
-    defaultSize: 'card',
-    zone: 'grid',
-    metrics: ['fleet-account-used-percent', 'fleet-accounts-by-provider'],
-  }),
-] as const
-
-const USAGE_DASHBOARD = resolveDashboard(
-  {
-    key: 'fleet-usage',
-    notices: [],
-    actions: [],
-    grid: [
-      { tile: 'usage-history-trend', size: 'wide' },
-      { tile: 'usage-accounts-ranked', size: 'card' },
-    ],
-  },
-  USAGE_TILES,
-  { permissions: [], modules: [] }
-)
+import { SegmentedControl } from '@/design-system/data/segmented-control'
+import { AccountCard, UsedMeter } from './account-card'
+import { FleetBadge } from './fleet-badge'
+import { FLEET_REFRESH_MS } from './fleet-data'
+import { fetchFleet } from './fleet-page'
+import {
+  groupByProvider,
+  providerIdentity,
+  type ProviderGroup,
+} from './fleet-view-model'
+import {
+  accountSummary,
+  harnessName,
+  readyNowLine,
+  readyNowOf,
+  usedTone,
+  type AccountSummary,
+} from './usage-model'
+import { useViewerTimeZone } from './use-viewer-time-zone'
 
 const refreshInterval = () => FLEET_REFRESH_MS
 
-function AccountGrid({
-  accounts,
+type Row = { account: FleetAccount; summary: AccountSummary }
+
+function ReadyNow({
+  fleet,
+  now,
+  timeZone,
+}: {
+  fleet: FleetStatus
+  now: number
+  timeZone?: string
+}) {
+  const groups = readyNowOf(fleet, now)
+  if (groups.length === 0) return null
+  return (
+    <section aria-labelledby="usage-ready-now" className="space-y-2">
+      <h2 id="usage-ready-now" className="text-fg text-heading font-medium">
+        Ready now
+      </h2>
+      <ul className="divide-divider border-line rounded-card divide-y border">
+        {groups.map((group) => {
+          const line = readyNowLine(group, now, timeZone)
+          return (
+            <li
+              key={group.harnessKey}
+              data-testid="ready-now-line"
+              className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5 px-3 py-2"
+            >
+              <span className="text-fg text-small w-20 shrink-0 font-medium">
+                {harnessName(group.harnessKey)}
+              </span>
+              <span
+                className={
+                  line.ready ? 'text-fg text-small' : 'text-fg-muted text-small'
+                }
+              >
+                {line.text}
+              </span>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
+  )
+}
+
+function NeedsYou({ rows }: { rows: Row[] }) {
+  const needing = rows.filter((row) => row.summary.action !== null)
+  if (needing.length === 0) return null
+  return (
+    <section aria-labelledby="usage-needs-you" className="space-y-2">
+      <h2 id="usage-needs-you" className="text-fg text-heading font-medium">
+        Needs you
+      </h2>
+      <ul className="divide-divider border-line rounded-card divide-y border">
+        {needing.map(({ account, summary }) => (
+          <li
+            key={account.accountRef}
+            data-testid="needs-you-item"
+            className="flex min-w-0 flex-col gap-0.5 px-3 py-2"
+          >
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="text-fg text-small truncate font-medium">
+                {account.displayName || account.label}
+              </span>
+              <FleetBadge tone={summary.tone}>{summary.label}</FleetBadge>
+              {summary.note ? (
+                <span className="text-fg-muted text-caption truncate">
+                  {summary.note}
+                </span>
+              ) : null}
+            </div>
+            <p className="text-fg-muted text-caption">{summary.action}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function AccountRow({
+  row,
   machines,
   now,
+  timeZone,
 }: {
-  accounts: ProviderGroup['accounts']
+  row: Row
   machines: FleetStatus['machines']
   now: number
+  timeZone?: string
 }) {
+  const { account, summary } = row
+  const provider = providerIdentity(account.providerKey)
+  const name = account.displayName || account.label
   return (
-    <ul className="grid gap-3 @min-[40rem]:grid-cols-2">
-      {accounts.map((account) => (
-        <li key={account.accountRef} className="min-w-0">
-          <AccountCard account={account} machines={machines} now={now} />
-        </li>
-      ))}
-    </ul>
+    <li className="min-w-0">
+      <details data-testid="account-row" className="group">
+        <summary className="flex min-w-0 cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5">
+          <span className="flex shrink-0" title={provider.name}>
+            <AiBrandIcon
+              iconKey={provider.iconKey}
+              name={provider.name}
+              size={20}
+            />
+          </span>
+          <span className="text-fg text-body min-w-0 flex-1 truncate font-medium">
+            {name}
+            {name !== account.label ? (
+              <span className="text-fg-muted text-caption ml-2 font-normal">
+                {account.label}
+              </span>
+            ) : null}
+          </span>
+          <FleetBadge tone={summary.tone} data-testid="status-chip">
+            {summary.label}
+          </FleetBadge>
+          {summary.note ? (
+            <span className="text-fg-muted text-caption tabular-nums">
+              {summary.note}
+            </span>
+          ) : null}
+          {summary.usedPercent !== null ? (
+            <span className="flex w-full items-center gap-2 @min-[40rem]:w-40">
+              <UsedMeter
+                usedPercent={summary.usedPercent}
+                tone={
+                  summary.state === 'limit-reached'
+                    ? 'negative'
+                    : usedTone(summary.usedPercent)
+                }
+                label={`${name}: ${summary.usedPercent}% used`}
+              />
+              <span className="text-fg text-caption w-16 shrink-0 text-right tabular-nums">
+                {summary.usedPercent}% used
+              </span>
+            </span>
+          ) : null}
+        </summary>
+        <div className="px-3 pb-3">
+          <AccountCard
+            account={account}
+            machines={machines}
+            now={now}
+            timeZone={timeZone}
+          />
+        </div>
+      </details>
+    </li>
   )
 }
 
 function ProviderSection({
   group,
+  rows,
   machines,
   now,
+  timeZone,
 }: {
   group: ProviderGroup
+  rows: Row[]
   machines: FleetStatus['machines']
   now: number
+  timeZone?: string
 }) {
   const provider = providerIdentity(group.provider)
-  const active = group.accounts.filter((entry) => entry.status !== 'disabled')
-  const paused = group.accounts.filter((entry) => entry.status === 'disabled')
+  const active = rows.filter((row) => row.account.status !== 'disabled')
+  const paused = rows.filter((row) => row.account.status === 'disabled')
   return (
-    <section aria-label={`Provider ${provider.name}`} className="space-y-3">
+    <section aria-label={`Provider ${provider.name}`} className="space-y-2">
       <h2 className="text-fg text-heading flex items-center gap-2 font-medium">
-        <AiBrandIcon
-          iconKey={provider.iconKey}
-          name={provider.name}
-          size={20}
-        />
         {provider.name}
+        <span className="text-fg-muted text-small font-normal">
+          {group.accounts.length}
+        </span>
       </h2>
       {active.length > 0 ? (
-        <AccountGrid accounts={active} machines={machines} now={now} />
+        <Card size="sm" className="py-0 data-[size=sm]:py-0">
+          <CardContent className="px-0">
+            <ul className="divide-divider divide-y">
+              {active.map((row) => (
+                <AccountRow
+                  key={row.account.accountRef}
+                  row={row}
+                  machines={machines}
+                  now={now}
+                  timeZone={timeZone}
+                />
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
       ) : null}
       {paused.length > 0 ? (
-        <details data-testid="paused-accounts" className="space-y-3">
+        <details data-testid="paused-accounts" className="space-y-2">
           <summary className="text-fg-muted text-small cursor-pointer py-1">
             Paused accounts ({paused.length})
           </summary>
-          <AccountGrid accounts={paused} machines={machines} now={now} />
+          <ul className="divide-divider border-line rounded-card divide-y border">
+            {paused.map((row) => (
+              <AccountRow
+                key={row.account.accountRef}
+                row={row}
+                machines={machines}
+                now={now}
+                timeZone={timeZone}
+              />
+            ))}
+          </ul>
         </details>
       ) : null}
     </section>
   )
 }
 
-/** The accounts by provider, each once with its windows, status and where it is read. */
+/**
+ * Usage: where work can run now, what needs you, then every account once
+ * under its provider as a short row that opens to its limits.
+ */
 export function UsagePage({
   initialFleet,
   initialError = false,
@@ -158,164 +268,36 @@ export function UsagePage({
     fetchFleet,
     refreshInterval
   )
+  const timeZone = useViewerTimeZone()
   const [providerFilter, setProviderFilter] = useState<string>('all')
 
-  const allGroups = useMemo(
+  const groups = useMemo(
     () => groupByProvider(live.data.accounts),
     [live.data.accounts]
   )
-  const visibleGroups = useMemo(
-    () =>
-      providerFilter === 'all'
-        ? allGroups
-        : allGroups.filter((group) => group.provider === providerFilter),
-    [allGroups, providerFilter]
-  )
-  const visibleAccounts = useMemo(
-    () => visibleGroups.flatMap((group) => group.accounts),
-    [visibleGroups]
-  )
-
-  const kpis = useMemo<DashboardKpiItem[]>(() => {
-    const total = visibleAccounts.length
-    const exhausted = visibleAccounts.filter(
-      (account) => account.status === 'exhausted'
-    ).length
-    const available = total - exhausted
-    let fresh = 0
-    let stale = 0
-    for (const account of visibleAccounts) {
-      const { freshness } = freshnessOf(account, live.now)
-      if (freshness === 'fresh') fresh += 1
-      if (freshness === 'stale') stale += 1
-    }
-    const collectors = visibleAccounts.filter((account) =>
-      Boolean(account.collector)
-    ).length
-
-    return [
-      { key: 'accounts', label: 'Accounts', value: total },
-      {
-        key: 'available',
-        label: 'Available',
-        value: available,
-        valueTone: total > 0 && available === 0 ? 'bad' : undefined,
-        hint: exhausted > 0 ? `${exhausted} out of quota` : undefined,
-      },
-      {
-        key: 'fresh',
-        label: 'Fresh readings',
-        value: fresh,
-        valueTone: stale > 0 ? 'warn' : undefined,
-        hint: stale > 0 ? `${stale} stale` : undefined,
-      },
-      {
-        key: 'collectors',
-        label: 'Active collectors',
-        value: collectors,
-      },
-    ]
-  }, [visibleAccounts, live.now])
-
-  const dashboardData = useMemo(() => {
-    const trendTabs: TrendSeriesTab[] = []
-    for (const account of visibleAccounts) {
-      for (const series of account.history ?? []) {
-        const points = series.points.filter(
-          (point): point is [number, number] => point[1] !== null
-        )
-        if (points.length === 0) continue
-        const kindLabel = series.windowKind
-          .replace(/_/g, ' ')
-          .replace(/^five hour$/, '5-hour')
-        const tabLabel = [account.label, series.scopeModel, kindLabel]
-          .filter(Boolean)
-          .join(' · ')
-        const sorted = [...points].sort((a, b) => a[0] - b[0])
-        trendTabs.push({
-          key: `${account.accountRef}-${series.harnessKey}-${series.bucket}-${series.windowKind}-${series.scopeModel ?? ''}`,
-          label: tabLabel,
-          periodLabel: '% used',
-          result: buildTrendMetric({
-            key: `fleet-usage-${account.accountRef}`,
-            unit: 'percent',
-            granularity: 'hour',
-            buckets: sorted.map(([observedAt, usedPercent], index) => ({
-              start: observedAt,
-              end: sorted[index + 1]?.[0] ?? observedAt + 3600,
-              value: Math.round(usedPercent * 100),
-            })),
-          }),
-          emptyMessage: 'No usage change history recorded yet.',
-        })
-        if (trendTabs.length >= 4) break
-      }
-      if (trendTabs.length >= 4) break
-    }
-    if (trendTabs.length === 0) {
-      trendTabs.push({
-        key: 'empty',
-        label: 'Usage history',
-        result: buildTrendMetric({
-          key: 'fleet-usage-history',
-          unit: 'percent',
-          granularity: 'hour',
-          buckets: [],
-        }),
-        emptyMessage: 'No usage change history recorded yet.',
+  const rowsByRef = useMemo(() => {
+    const map = new Map<string, Row>()
+    for (const account of live.data.accounts)
+      map.set(account.accountRef, {
+        account,
+        summary: accountSummary(
+          account,
+          live.data.suspendedRoutes,
+          live.now,
+          timeZone
+        ),
       })
-    }
-
-    const usedRows = visibleAccounts.flatMap((account) => {
-      const windows = windowUsages(account, live.now)
-      const percents = windows
-        .map((w) =>
-          w.remainingPercent === null
-            ? null
-            : Math.max(0, 100 - w.remainingPercent)
-        )
-        .filter((value): value is number => value !== null)
-      if (percents.length === 0) return []
-      return [
-        {
-          key: account.accountRef,
-          label: account.label,
-          value: Math.max(...percents),
-        },
-      ]
-    })
-
-    const usedMetric = buildPercentRankedMetric(
-      'fleet-account-used-percent',
-      usedRows
-    )
-    const providerMetric = buildCountRankedMetric(
-      'fleet-accounts-by-provider',
-      visibleGroups.map((group) => ({
-        key: group.provider,
-        label: providerIdentity(group.provider).name,
-        value: group.accounts.length,
-      }))
-    )
-
-    return { trendTabs, usedMetric, providerMetric }
-  }, [visibleAccounts, visibleGroups, live.now])
-
-  const activeChips: ActiveFilterChip[] =
-    providerFilter !== 'all'
-      ? [
-          {
-            id: 'provider',
-            field: 'Provider',
-            value: providerIdentity(providerFilter).name,
-            onRemove: () => setProviderFilter('all'),
-            removeLabel: 'Remove provider filter',
-          },
-        ]
-      : []
+    return map
+  }, [live.data.accounts, live.data.suspendedRoutes, live.now, timeZone])
+  const visibleGroups =
+    providerFilter === 'all'
+      ? groups
+      : groups.filter((group) => group.provider === providerFilter)
+  const rowsOf = (group: ProviderGroup) =>
+    group.accounts.flatMap((account) => rowsByRef.get(account.accountRef) ?? [])
 
   return (
-    <div className="@container space-y-6">
+    <div className="@container space-y-6 pb-20 md:pb-0">
       {live.failed || live.authRequired ? (
         <Callout
           tone="negative"
@@ -326,7 +308,7 @@ export function UsagePage({
         </Callout>
       ) : null}
 
-      {allGroups.length === 0 ? (
+      {groups.length === 0 ? (
         <Card>
           <CardContent>
             <Empty>
@@ -341,94 +323,32 @@ export function UsagePage({
         </Card>
       ) : (
         <>
-          {allGroups.length > 1 ? (
-            <div className="flex flex-col gap-2">
-              <div className="flex items-center justify-end">
-                <ListFilterMenu
-                  label="Filter"
-                  activeCount={activeChips.length}
-                  onClear={
-                    activeChips.length > 0
-                      ? () => setProviderFilter('all')
-                      : undefined
-                  }
-                >
-                  <FilterField
-                    label="Provider"
-                    htmlFor="fleet-usage-provider-filter"
-                  >
-                    <NativeSelect
-                      id="fleet-usage-provider-filter"
-                      value={providerFilter}
-                      onChange={(event) =>
-                        setProviderFilter(event.target.value)
-                      }
-                      className="w-full"
-                    >
-                      <option value="all">All providers</option>
-                      {allGroups.map((group) => (
-                        <option key={group.provider} value={group.provider}>
-                          {providerIdentity(group.provider).name}
-                        </option>
-                      ))}
-                    </NativeSelect>
-                  </FilterField>
-                </ListFilterMenu>
-              </div>
-              {activeChips.length > 0 ? (
-                <ActiveFilterChips
-                  chips={activeChips}
-                  onClearAll={() => setProviderFilter('all')}
-                />
-              ) : null}
-            </div>
+          <ReadyNow fleet={live.data} now={live.now} timeZone={timeZone} />
+          <NeedsYou rows={[...rowsByRef.values()]} />
+
+          {groups.length > 1 ? (
+            <SegmentedControl
+              ariaLabel="Provider"
+              options={[
+                { value: 'all', label: 'All' },
+                ...groups.map((group) => ({
+                  value: group.provider,
+                  label: `${providerIdentity(group.provider).name} ${group.accounts.length}`,
+                })),
+              ]}
+              value={providerFilter}
+              onValueChange={setProviderFilter}
+            />
           ) : null}
-
-          <DashboardKpiStrip items={kpis} label="Fleet usage summary" />
-
-          <Dashboard
-            dashboard={USAGE_DASHBOARD}
-            renderTile={(tile, size) => {
-              if (tile.key === 'usage-history-trend') {
-                return (
-                  <TabbedTrendTile
-                    title="Usage change history"
-                    size={size}
-                    tabs={dashboardData.trendTabs}
-                  />
-                )
-              }
-              return (
-                <TabbedRankedListTile
-                  title="Account usage"
-                  size={size}
-                  tabs={[
-                    {
-                      key: 'used',
-                      label: 'Tightest usage',
-                      metricLabel: '% used',
-                      result: dashboardData.usedMetric,
-                      emptyMessage: 'No percent readings reported yet.',
-                    },
-                    {
-                      key: 'providers',
-                      label: 'By provider',
-                      metricLabel: 'Accounts',
-                      result: dashboardData.providerMetric,
-                      emptyMessage: 'No accounts reporting.',
-                    },
-                  ]}
-                />
-              )
-            }}
-          />
 
           {visibleGroups.map((group) => (
             <ProviderSection
               key={group.provider}
               group={group}
+              rows={rowsOf(group)}
               machines={live.data.machines}
               now={live.now}
+              timeZone={timeZone}
             />
           ))}
         </>

@@ -1,5 +1,7 @@
 import {
   homeDashboardSchema,
+  type CompletedScope,
+  type RecentlyCompleted,
   type HomeDashboard,
   type HomeDashboardQuery,
 } from '@876/projects/contracts'
@@ -10,14 +12,12 @@ import { providers } from '../../providers/index.js'
 import { listHarnesses, listModels } from '../ai-catalog/index.js'
 import { list as listIssues } from '../issues/index.js'
 import { list as listProjects } from '../projects/index.js'
-import { listRecentFinishedWork } from '../delivery/index.js'
 import {
-  buildRecentWork,
-  personUserIdOf,
-  selectCompletedRecentWork,
-  type RecentWorkCatalog,
-  type RecentWorkPerson,
-} from './home-dashboard.recent-work.js'
+  resolveModel,
+  resolveHarness,
+  type CloserCatalog,
+  type ClosingPerson,
+} from './home-dashboard.closed-feed-actors.js'
 import {
   type AccessibleProjectScope,
   canReadSharedScope,
@@ -26,18 +26,23 @@ import {
 } from '../software/project-access.js'
 import { listWorkflowStates } from '../work-structure/index.js'
 
+import { resolveTenant } from '../tenants/index.js'
+import {
+  CLOSED_WINDOW_SECONDS,
+  readClosedFeed,
+} from './home-dashboard.closed-feed.repository.js'
+import { rollUpClosedIssues } from './home-dashboard.closed-feed.js'
+
 const ISSUE_LIMIT = 100
 const PROJECT_FETCH_LIMIT = 100
 const HOME_PROJECT_LIMIT = 5
-const RECENT_WORK_LIMIT = 6
-const FINISHED_WINDOW = 40
 const WEEK_SECONDS = 7 * 24 * 60 * 60
 
 const log = getLogger('home-dashboard-service')
 
-async function loadRecentWorkCatalog(
+async function loadCloserCatalog(
   organizationId: string
-): Promise<RecentWorkCatalog> {
+): Promise<CloserCatalog> {
   try {
     const [modelsResult, harnessesResult] = await Promise.all([
       listModels(organizationId),
@@ -53,11 +58,11 @@ async function loadRecentWorkCatalog(
   }
 }
 
-async function loadRecentWorkPeople(
+async function loadClosingPeople(
   userIds: readonly string[]
-): Promise<Map<string, RecentWorkPerson>> {
+): Promise<Map<string, ClosingPerson>> {
   const uniqueIds = [...new Set(userIds)]
-  const people = new Map<string, RecentWorkPerson>()
+  const people = new Map<string, ClosingPerson>()
   if (uniqueIds.length === 0) return people
   let client: ReturnType<typeof providers.identity.createHostPlatformClient>
   try {
@@ -76,7 +81,6 @@ async function loadRecentWorkPeople(
             .map((part) => part?.trim())
             .filter(Boolean)
             .join(' ') ||
-          result.data.email?.trim() ||
           ''
         if (!name) return
         people.set(userId, {
@@ -90,6 +94,77 @@ async function loadRecentWorkPeople(
     })
   )
   return people
+}
+
+async function loadClosedFeed(
+  organizationId: string,
+  scope: CompletedScope,
+  enabled: boolean,
+  access: {
+    actor?: KnowledgeActor | null
+    scope?: AccessibleProjectScope | null
+  },
+  readableTeamIds: readonly string[] | undefined,
+  issueScope:
+    | { readableProjectIds: string[]; allowUnassignedWorkspace: boolean }
+    | undefined,
+  now: number
+): Promise<RecentlyCompleted> {
+  const empty = {
+    windowSeconds: CLOSED_WINDOW_SECONDS,
+    scope,
+    counts: { total: 0, agents: 0, people: 0 },
+    rows: [],
+  } as const
+  if (!enabled || !access.scope || access.actor?.denied)
+    return { ...empty, rows: [] }
+
+  const tenant = await resolveTenant(organizationId)
+  if (!tenant) return { ...empty, rows: [] }
+
+  const { counts, issues } = await readClosedFeed({
+    tenantId: tenant.id,
+    now,
+    scope,
+    // Dashboard's assignee query is not a verified viewer identity.
+    userId: access.actor?.userId ?? access.actor?.attestedUserId,
+    membershipId: access.actor?.membershipId,
+    readableTeamIds,
+    ...issueScope,
+  })
+  const [catalog, people] = await Promise.all([
+    issues.some(
+      (issue) =>
+        issue.modelKey || issue.canonicalModelKey || issue.rawModelIdentifier
+    )
+      ? loadCloserCatalog(organizationId)
+      : Promise.resolve({ models: [], harnesses: [] }),
+    loadClosingPeople(
+      issues.flatMap(({ personId }) => (personId ? [personId] : []))
+    ),
+  ])
+  return {
+    windowSeconds: CLOSED_WINDOW_SECONDS,
+    scope,
+    counts,
+    rows: rollUpClosedIssues(
+      issues.map((row) => {
+        const { id, identifier, title, completedAt, project, personId } = row
+        const person = personId ? people.get(personId) : undefined
+        const model = personId ? null : resolveModel(row, catalog.models)
+        const actor = person
+          ? { kind: 'person' as const, ...person }
+          : model
+            ? {
+                kind: 'agent' as const,
+                model,
+                harness: resolveHarness(row.harnessKey, catalog.harnesses),
+              }
+            : null
+        return { issue: { id, identifier, title, completedAt }, actor, project }
+      })
+    ),
+  }
 }
 
 export async function retrieveHomeDashboard(
@@ -146,7 +221,15 @@ export async function retrieveHomeDashboard(
   const memberUserId =
     access.actor?.userId ?? access.actor?.attestedUserId ?? query.assigneeUserId
 
-  const [issuesResult, mineResult, projectsResult, reportsResult] =
+  const now = Math.floor(Date.now() / 1000)
+  const completedScope = query.completedScope ?? 'everyone'
+
+  const [
+    issuesResult,
+    mineResult,
+    projectsResult,
+    recentlyCompleted,
+  ] =
     await Promise.all([
       issuesEnabled
         ? listIssues(
@@ -180,19 +263,21 @@ export async function retrieveHomeDashboard(
             access.actor ?? undefined
           )
         : Promise.resolve(emptyProjects),
-      query.includeDelivery
-        ? listRecentFinishedWork(organizationId, {
-            limit: FINISHED_WINDOW,
-          })
-        : Promise.resolve({ data: [], error: null } as const),
+      loadClosedFeed(
+        organizationId,
+        completedScope,
+        issuesEnabled,
+        access,
+        readableTeamIds,
+        issueScope,
+        now
+      ),
     ])
 
   if (issuesResult.error) return { data: null, error: issuesResult.error }
   if (mineResult.error) return { data: null, error: mineResult.error }
   if (projectsResult.error) return { data: null, error: projectsResult.error }
-  if (reportsResult.error) return { data: null, error: reportsResult.error }
 
-  const now = Math.floor(Date.now() / 1000)
   const openIssues = issuesResult.data.items
   const dueSoon = openIssues.filter(
     (issue) => issue.dueDate !== null && issue.dueDate <= now + WEEK_SECONDS
@@ -210,21 +295,6 @@ export async function retrieveHomeDashboard(
     }))
     .sort((a, b) => b.updatedAt - a.updatedAt)
     .slice(0, HOME_PROJECT_LIMIT)
-
-  const selectedRecentWork = selectCompletedRecentWork(
-    reportsResult.data,
-    RECENT_WORK_LIMIT
-  )
-  const [recentWorkCatalog, recentWorkPeople] = selectedRecentWork.length
-    ? await Promise.all([
-        loadRecentWorkCatalog(organizationId),
-        loadRecentWorkPeople(
-          selectedRecentWork
-            .map(({ work }) => personUserIdOf(work))
-            .filter((userId): userId is string => userId !== null)
-        ),
-      ])
-    : [{ models: [], harnesses: [] }, new Map<string, RecentWorkPerson>()]
 
   return {
     data: homeDashboardSchema.parse({
@@ -247,10 +317,8 @@ export async function retrieveHomeDashboard(
         blocked: issue.blocked,
       })),
       projects,
-      recentWork: buildRecentWork(reportsResult.data, RECENT_WORK_LIMIT, {
-        catalog: recentWorkCatalog,
-        people: recentWorkPeople,
-      }),
+      recentlyCompleted,
+
     }),
     error: null,
   }

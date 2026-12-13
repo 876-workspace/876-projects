@@ -347,6 +347,26 @@ export function createMachinesResource(
         z.object({ revoked: z.boolean() })
       )
     },
+    /**
+     * Marks a machine's stuck agent bindings lost: bindings still marked
+     * running with no heartbeat for 15 minutes and no process on the machine.
+     */
+    endStuckAgents(
+      organizationId: string,
+      machine: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${base(organizationId)}/machines/${encodeURIComponent(machine)}/stuck-agents/end`,
+          body: {},
+          signal: options.signal,
+        },
+        z.object({ ended: z.number().int().nonnegative() })
+      )
+    },
   }
 }
 

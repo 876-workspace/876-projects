@@ -2,6 +2,8 @@ import { createHash, randomBytes } from 'node:crypto'
 import { uuidv7Hex } from '@876/projects/shared/core/lib/id/index'
 import {
   cleanupReportSchema,
+  fleetAccountReadiness,
+  fleetReadyNow,
   machineFactsSchema,
   machineHeavyStatsSchema,
   machineInventoriesSchema,
@@ -42,11 +44,24 @@ import * as locksRepository from './delivery.locks-repository.js'
 import { serializeOperationLock } from './delivery.locks-service.js'
 import * as repository from './delivery.machine-repository.js'
 import * as deliveryRepository from './delivery.repository.js'
-import { buildFleetAccounts, toUsageLimitReading } from './delivery.quota-windows.js'
+import {
+  buildFleetAccounts,
+  toUsageLimitReading,
+} from './delivery.quota-windows.js'
 import { listRouteHealth } from './delivery.route-health-service.js'
-import { acquireCollectionLeases, readAccountTrends } from './delivery.usage-history.js'
-import { canSee, hiddenAccountRefs, type FleetViewer } from './delivery.fleet-access.js'
-import { canonicalizeMachines, latestTimestamp } from './delivery.machine-identity.js'
+import {
+  acquireCollectionLeases,
+  readAccountTrends,
+} from './delivery.usage-history.js'
+import {
+  canSee,
+  hiddenAccountRefs,
+  type FleetViewer,
+} from './delivery.fleet-access.js'
+import {
+  canonicalizeMachines,
+  latestTimestamp,
+} from './delivery.machine-identity.js'
 
 const MACHINE_ONLINE_TTL_SECONDS = 180
 
@@ -55,10 +70,7 @@ export function isMachineOnline(
   now = nowUnixSeconds()
 ): boolean {
   const freshAt = latestTimestamp(row.lastHeartbeatAt, row.sampledAt)
-  return (
-    freshAt !== null &&
-    now - Number(freshAt) <= MACHINE_ONLINE_TTL_SECONDS
-  )
+  return freshAt !== null && now - Number(freshAt) <= MACHINE_ONLINE_TTL_SECONDS
 }
 
 export function selectMatchingMachines(
@@ -107,41 +119,104 @@ function resolveAgentAccount(
     : { accountRef: rawAccount, accountLabel: null }
 }
 
-/** Managed and reported agents come from bindings; the rest from the process scan. */
+/** A binding silent this long, with no process on the machine, is stuck. */
+export const AGENT_SILENCE_SECONDS = 15 * 60
+
+type ExecutionLookup = Map<
+  string,
+  {
+    runId: string
+    finishedAt: bigint | null
+    sessionTitle?: string | null
+    sessionActivityTitle?: string | null
+  }
+>
+
+const sessionTitleOf = (execution: {
+  sessionTitle?: string | null
+  sessionActivityTitle?: string | null
+}) =>
+  execution.sessionTitle?.trim() ||
+  execution.sessionActivityTitle?.trim() ||
+  null
+
+export type MachineAgentSections = {
+  /** Agents with a live heartbeat or a process seen on the machine. */
+  agents: FleetAgent[]
+  /** Bindings marked running that are silent and have no process, one row per Run. */
+  stuckAgents: FleetAgent[]
+}
+
+/**
+ * Managed and reported agents come from bindings; the rest from the process
+ * scan. A binding is live when it heartbeat in the last 15 minutes or the
+ * machine still reports its process; otherwise it is stuck, and stuck rows of
+ * one Run fold into one row with an attempt count.
+ */
 export function machineAgents(
   row: MachineRow,
   bindings: BindingRow[],
-  executions: Map<string, { runId: string; finishedAt: bigint | null }>,
-  accounts: AccountLookup = emptyAccountLookup
-): FleetAgent[] {
+  executions: ExecutionLookup,
+  accounts: AccountLookup = emptyAccountLookup,
+  now = nowUnixSeconds()
+): MachineAgentSections {
   const mine = bindings.filter((binding) => binding.machineId === row.id)
   const bound = new Set(mine.map((binding) => binding.executionId))
   const boundPids = new Set(mine.flatMap((binding) => binding.pid ?? []))
-  const agents: FleetAgent[] = mine.map((binding) => ({
-    provenance: binding.authority === 'projects' ? 'managed' : 'reported',
-    harness: binding.harness,
-    ...resolveAgentAccount(accounts, row.id, binding.harness, binding.account),
-    model: binding.model,
-    runId: binding.execution.runId,
-    executionId: binding.executionId,
-    pid: binding.pid,
-    state: binding.runtimeStatus,
-    linked: true,
-    protected: false,
-    startedAt: Number(
-      binding.execution.startedAt ?? binding.execution.createdAt
-    ),
-    cwd: null,
-    ...(binding.provider === 't3' || binding.harness === 't3'
-      ? { t3Thread: true }
-      : {}),
-    ...(binding.threadRef != null ? { threadRef: binding.threadRef } : {}),
-    ...(binding.runRef != null ? { runRef: binding.runRef } : {}),
-  }))
-  const observed = z
+  const parsed = z
     .array(observedProcessSchema)
     .safeParse(row.observedProcesses ?? [])
-  for (const process of observed.success ? observed.data : []) {
+  const processes = parsed.success ? parsed.data : []
+  // A process list from a machine that stopped reporting proves nothing.
+  const seen = isMachineOnline(row, now) ? processes : []
+  const seenExecutions = new Set(
+    seen.flatMap((process) => process.executionId ?? [])
+  )
+  const seenPids = new Set(seen.map((process) => process.pid))
+  const cutoff = now - AGENT_SILENCE_SECONDS
+  const live: FleetAgent[] = []
+  const stuck: FleetAgent[] = []
+  for (const binding of mine) {
+    const lastSeen =
+      nullableFromDbUnixSeconds(binding.heartbeatAt) ??
+      nullableFromDbUnixSeconds(binding.runtimeUpdatedAt)
+    const agent: FleetAgent = {
+      provenance: binding.authority === 'projects' ? 'managed' : 'reported',
+      harness: binding.harness,
+      ...resolveAgentAccount(
+        accounts,
+        row.id,
+        binding.harness,
+        binding.account
+      ),
+      model: binding.model,
+      runId: binding.execution.runId,
+      executionId: binding.executionId,
+      pid: binding.pid,
+      state: binding.runtimeStatus,
+      linked: true,
+      protected: false,
+      startedAt: Number(
+        binding.execution.startedAt ?? binding.execution.createdAt
+      ),
+      cwd: null,
+      title: sessionTitleOf(binding.execution),
+      lastSeenAt: lastSeen,
+      ...(binding.provider === 't3' || binding.harness === 't3'
+        ? { t3Thread: true }
+        : {}),
+      ...(binding.threadRef != null ? { threadRef: binding.threadRef } : {}),
+      ...(binding.runRef != null ? { runRef: binding.runRef } : {}),
+    }
+    const processSeen =
+      seenExecutions.has(binding.executionId) ||
+      (binding.pid !== null && seenPids.has(binding.pid))
+    const finished = binding.execution.finishedAt != null
+    if (!finished && (processSeen || (lastSeen !== null && lastSeen > cutoff)))
+      live.push(agent)
+    else stuck.push(agent)
+  }
+  for (const process of processes) {
     if (
       (process.executionId && bound.has(process.executionId)) ||
       boundPids.has(process.pid)
@@ -150,7 +225,7 @@ export function machineAgents(
     const execution = process.executionId
       ? executions.get(process.executionId)
       : undefined
-    agents.push({
+    live.push({
       provenance: 'observed',
       harness: process.harness,
       ...resolveAgentAccount(
@@ -170,8 +245,9 @@ export function machineAgents(
         : 'unlinked',
       linked: Boolean(execution),
       protected: process.protected,
-      startedAt: null,
+      startedAt: process.startedAt ?? null,
       cwd: process.cwd,
+      title: execution ? sessionTitleOf(execution) : null,
       ...(process.t3Thread !== undefined ? { t3Thread: process.t3Thread } : {}),
       ...(process.threadRef !== undefined
         ? { threadRef: process.threadRef }
@@ -179,7 +255,39 @@ export function machineAgents(
       ...(process.runRef !== undefined ? { runRef: process.runRef } : {}),
     })
   }
-  return agents
+  return { agents: live, stuckAgents: foldStuckByRun(stuck) }
+}
+
+/** One row per Run, the newest attempt first, with how many attempts it folds. */
+export function foldStuckByRun(agents: FleetAgent[]): FleetAgent[] {
+  const byRun = new Map<string, FleetAgent[]>()
+  const loose: FleetAgent[] = []
+  for (const agent of agents) {
+    if (!agent.runId) {
+      loose.push(agent)
+      continue
+    }
+    const list = byRun.get(agent.runId) ?? []
+    list.push(agent)
+    byRun.set(agent.runId, list)
+  }
+  const folded = [...byRun.values()].map((list) => {
+    const sorted = [...list].sort(
+      (a, b) => (b.startedAt ?? 0) - (a.startedAt ?? 0)
+    )
+    const newest = sorted[0]!
+    return list.length > 1
+      ? {
+          ...newest,
+          attempts: list.length,
+          executionIds: sorted.flatMap((agent) => agent.executionId ?? []),
+        }
+      : newest
+  })
+  return [...folded, ...loose].sort(
+    (a, b) =>
+      (b.lastSeenAt ?? b.startedAt ?? 0) - (a.lastSeenAt ?? a.startedAt ?? 0)
+  )
 }
 
 export function serializeMachine(
@@ -187,7 +295,8 @@ export function serializeMachine(
   now: number,
   detail = false,
   agents: FleetAgent[] = [],
-  locks: OperationLock[] = []
+  locks: OperationLock[] = [],
+  stuckAgents: FleetAgent[] = []
 ): Machine {
   const snapshot = machineSnapshotSchema.safeParse(row.snapshot)
   const parsedSnapshot = snapshot.success ? snapshot.data : null
@@ -220,6 +329,7 @@ export function serializeMachine(
       : {}),
     learnedLimits: parsedSnapshot?.heavy?.learnedLimits ?? [],
     agents,
+    stuckAgents,
     locks,
     stopCandidates:
       z.array(stopCandidateSchema).safeParse(row.stopCandidates ?? []).data ??
@@ -408,13 +518,13 @@ export async function fleetStatus(
   if (tenant.error) return tenant
   const [allRows, routes, allBindings, allLimits, allLocks, allAccounts] =
     await Promise.all([
-    repository.listMachines(tenant.data.id),
-    listRouteHealth(organizationId, { active: true }, now),
-    repository.listActiveBindings(tenant.data.id),
-    repository.listLimitSnapshots(tenant.data.id),
-    locksRepository.list(tenant.data.id),
-    accountsRepository.listAccounts(tenant.data.id),
-  ])
+      repository.listMachines(tenant.data.id),
+      listRouteHealth(organizationId, { active: true }, now),
+      repository.listActiveBindings(tenant.data.id),
+      repository.listLimitSnapshots(tenant.data.id),
+      locksRepository.list(tenant.data.id),
+      accountsRepository.listAccounts(tenant.data.id),
+    ])
   if (routes.error) return routes
   // Private machines, accounts and their usage never leave the service for other users.
   const visibleRows = allRows.filter((row) => canSee(viewer, row))
@@ -502,7 +612,8 @@ export async function fleetStatus(
         route.accountRef === '*' ||
         !hiddenRefs.has(route.accountRef))
   )
-  const clearedWindows = limits.filter((row) => row.cleared)
+  const clearedWindows = limits
+    .filter((row) => row.cleared)
     .map((row) => toUsageLimitReading(row, now))
   const planIds = accounts
     .map((account) => account.planId)
@@ -515,36 +626,50 @@ export async function fleetStatus(
     ),
     loadAccountPlansByIds(tenant.data.id, planIds),
   ])
+  const fleetAccounts = buildFleetAccounts({
+    accounts,
+    snapshots: limits,
+    suspendedRoutes,
+    plansById,
+    includeDisabled: options.includeDisabled,
+    now,
+  }).map((account) => {
+    const trend = trends.get(account.accountRef)
+    return {
+      ...account,
+      history: trend?.history ?? [],
+      collector: trend?.collector ?? null,
+      readiness: fleetAccountReadiness(account, suspendedRoutes, now),
+    }
+  })
   return {
     data: {
       object: 'fleet',
       protectedRules: [...PROTECTED_PROCESS_RULES],
-      machines: selected.map((row) =>
-        serializeMachine(
+      machines: selected.map((row) => {
+        const sections = machineAgents(
+          row,
+          bindings,
+          executions,
+          accountLookup,
+          now
+        )
+        return serializeMachine(
           row,
           now,
           !!machine,
-          machineAgents(row, bindings, executions, accountLookup),
-          locksByMachine.get(row.id) ?? []
+          sections.agents,
+          locksByMachine.get(row.id) ?? [],
+          sections.stuckAgents
         )
-      ),
+      }),
       suspendedRoutes,
       ...(clearedWindows.length ? { clearedWindows } : {}),
-      accounts: buildFleetAccounts({
-        accounts,
-        snapshots: limits,
-        suspendedRoutes,
-        plansById,
-        includeDisabled: options.includeDisabled,
-        now,
-      }).map((account) => {
-        const trend = trends.get(account.accountRef)
-        return {
-          ...account,
-          history: trend?.history ?? [],
-          collector: trend?.collector ?? null,
-        }
-      }),
+      accounts: fleetAccounts,
+      readyNow: fleetReadyNow(
+        { accounts: fleetAccounts, suspendedRoutes },
+        now
+      ),
     },
     error: null,
   }
@@ -577,6 +702,36 @@ export async function resolveAvailableTargetMachine(
       }),
     }
   return { data: machine, error: null }
+}
+
+/**
+ * Marks one machine's stuck agent bindings lost, the same write the orphan
+ * sweep makes. Only bindings the fleet shows as stuck are touched, and the
+ * write re-checks that each is still silent.
+ */
+export async function endStuckAgents(
+  organizationId: string,
+  machine: string,
+  viewer?: FleetViewer,
+  now = nowUnixSeconds()
+): Promise<ServiceResult<{ ended: number }>> {
+  const fleet = await fleetStatus(organizationId, machine, now, viewer)
+  if (fleet.error) return fleet
+  const tenant = await resolveEnabledTenant(organizationId)
+  if (tenant.error) return tenant
+  const executionIds = (fleet.data.machines[0]?.stuckAgents ?? []).flatMap(
+    (agent) =>
+      agent.executionIds ?? (agent.executionId ? [agent.executionId] : [])
+  )
+  if (executionIds.length === 0) return { data: { ended: 0 }, error: null }
+  const ended = await repository.markBindingsLost(
+    tenant.data.id,
+    [...new Set(executionIds)],
+    BigInt(now - AGENT_SILENCE_SECONDS),
+    BigInt(now),
+    'Marked ended from Fleet: no heartbeat for 15 minutes and no process on the machine.'
+  )
+  return { data: { ended }, error: null }
 }
 
 export async function drainMachine(

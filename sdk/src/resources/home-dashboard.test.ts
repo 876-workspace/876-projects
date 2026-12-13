@@ -31,14 +31,19 @@ describe('Home dashboard resource', () => {
       },
       myIssues: [],
       projects: [],
-      recentWork: { items: [] },
+      recentlyCompleted: {
+        windowSeconds: 86400,
+        scope: 'mine',
+        counts: { total: 0, agents: 0, people: 0 },
+        rows: [],
+      },
     }
     const { client, fetch } = setup(dashboard)
     const signal = new AbortController().signal
 
     const result = await client.homeDashboard.retrieve(
       'org/1',
-      { assigneeUserId: 'user 1', includeDelivery: true },
+      { assigneeUserId: 'user 1', completedScope: 'mine' },
       { signal }
     )
 
@@ -48,7 +53,7 @@ describe('Home dashboard resource', () => {
     expect(url.pathname).toBe('/v1/organizations/org%2F1/home-dashboard')
     expect(Object.fromEntries(url.searchParams)).toEqual({
       assigneeUserId: 'user 1',
-      includeDelivery: 'true',
+      completedScope: 'mine',
     })
     expect(fetch.mock.calls[0][1]?.signal).toBe(signal)
   })
@@ -64,14 +69,18 @@ describe('Home dashboard resource', () => {
       },
       myIssues: [{ id: 'invalid' }],
       projects: [],
-      recentWork: { items: [] },
+      recentlyCompleted: {
+        windowSeconds: 86400,
+        scope: 'mine',
+        counts: { total: 0, agents: 0, people: 0 },
+        rows: [],
+      },
     })
 
     expect(
       (
         await client.homeDashboard.retrieve('org_1', {
           assigneeUserId: 'user_1',
-          includeDelivery: false,
         })
       ).error?.code
     ).toBe('projects/invalid-response')

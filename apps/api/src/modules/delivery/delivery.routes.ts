@@ -93,6 +93,11 @@ export function createDeliveryRouter(): Router {
     machines.drain
   )
   router.post(
+    '/delivery/machines/:machineId/stuck-agents/end',
+    machineOperator,
+    machines.endStuckAgents
+  )
+  router.post(
     '/delivery/machines/:machineId/revoke',
     machineOperator,
     machines.revoke
@@ -190,7 +195,11 @@ export function createDeliveryRouter(): Router {
   )
   router.post(
     '/delivery/reports/:reportId/promote',
-    [requireInternalKey, requireModules('delivery', 'documentation'), guardReport],
+    [
+      requireInternalKey,
+      requireModules('delivery', 'documentation'),
+      guardReport,
+    ],
     controller.promoteReport
   )
   router.post(
@@ -216,12 +225,20 @@ export function createDeliveryRouter(): Router {
 
   router.get(
     '/delivery/projects/:projectId/development-policy',
-    [requireInternalKey, requireModules('delivery'), requireProjectAccessByMethod],
+    [
+      requireInternalKey,
+      requireModules('delivery'),
+      requireProjectAccessByMethod,
+    ],
     controller.getDevelopmentPolicy
   )
   router.patch(
     '/delivery/projects/:projectId/development-policy',
-    [requireInternalKey, requireModules('delivery'), requireProjectAccessByMethod],
+    [
+      requireInternalKey,
+      requireModules('delivery'),
+      requireProjectAccessByMethod,
+    ],
     controller.updateDevelopmentPolicy
   )
 
@@ -238,7 +255,11 @@ export function createDeliveryRouter(): Router {
   )
   router.get(
     '/delivery/reports',
-    [requireInternalKey, requireModules('delivery'), attachOrganizationProjectScope()],
+    [
+      requireInternalKey,
+      requireModules('delivery'),
+      attachOrganizationProjectScope(),
+    ],
     controller.listExecutionReports
   )
   router.get(
@@ -302,24 +323,29 @@ export function createDeliveryRouter(): Router {
     [
       requireInternalKey,
       requireModules('delivery'),
-      requireProjectAccessVia(
-        async (req) => {
-          const pid = (req.body as { projectId?: unknown } | undefined)?.projectId
-          return typeof pid === 'string' && pid.trim() ? pid.trim() : null
-        },
-        'write'
-      ),
+      requireProjectAccessVia(async (req) => {
+        const pid = (req.body as { projectId?: unknown } | undefined)?.projectId
+        return typeof pid === 'string' && pid.trim() ? pid.trim() : null
+      }, 'write'),
     ],
     controller.linkProjectRepository
   )
   router.delete(
     '/delivery/repositories/:repositoryId/projects/:projectId',
-    [requireInternalKey, requireModules('delivery'), requireProjectAccessByMethod],
+    [
+      requireInternalKey,
+      requireModules('delivery'),
+      requireProjectAccessByMethod,
+    ],
     controller.unlinkProjectRepository
   )
   router.get(
     '/delivery/projects/:projectId/repositories',
-    [requireInternalKey, requireModules('delivery'), requireProjectAccessByMethod],
+    [
+      requireInternalKey,
+      requireModules('delivery'),
+      requireProjectAccessByMethod,
+    ],
     controller.listProjectRepositories
   )
 
@@ -375,7 +401,11 @@ export function createDeliveryRouter(): Router {
   )
   router.get(
     '/delivery/cleanup-receipts/:receiptId',
-    [requireOperatorReadOrInternal, requireModules('delivery'), guardCleanupReceipt],
+    [
+      requireOperatorReadOrInternal,
+      requireModules('delivery'),
+      guardCleanupReceipt,
+    ],
     controller.retrieveCleanupReceipt
   )
   router.get(
@@ -581,7 +611,11 @@ export function createDeliveryRouter(): Router {
   )
   router.get(
     '/delivery/work-context',
-    [requireInternalKey, requireModules('delivery'), attachOrganizationProjectScope()],
+    [
+      requireInternalKey,
+      requireModules('delivery'),
+      attachOrganizationProjectScope(),
+    ],
     controller.getWorkContext
   )
   router.post(
@@ -591,17 +625,29 @@ export function createDeliveryRouter(): Router {
   )
   router.get(
     '/delivery/projects/:projectId/decisions/checks',
-    [requireInternalKey, requireModules('delivery'), requireProjectAccessByMethod],
+    [
+      requireInternalKey,
+      requireModules('delivery'),
+      requireProjectAccessByMethod,
+    ],
     controller.decisionChecks
   )
   router.get(
     '/delivery/projects/:projectId/decisions',
-    [requireInternalKey, requireModules('delivery'), requireProjectAccessByMethod],
+    [
+      requireInternalKey,
+      requireModules('delivery'),
+      requireProjectAccessByMethod,
+    ],
     controller.listProjectDecisions
   )
   router.get(
     '/delivery/projects/:projectId/decisions/by-number/:number',
-    [requireInternalKey, requireModules('delivery'), requireProjectAccessByMethod],
+    [
+      requireInternalKey,
+      requireModules('delivery'),
+      requireProjectAccessByMethod,
+    ],
     controller.retrieveProjectDecisionByNumber
   )
   router.get(
@@ -630,12 +676,20 @@ export function createDeliveryRouter(): Router {
   )
   router.post(
     '/delivery/projects/:projectId/plan-imports',
-    [requireInternalKey, requireModules('delivery'), requireProjectAccessByMethod],
+    [
+      requireInternalKey,
+      requireModules('delivery'),
+      requireProjectAccessByMethod,
+    ],
     controller.importPlan
   )
   router.post(
     '/delivery/projects/:projectId/plan-reconcile',
-    [requireInternalKey, requireModules('delivery'), requireProjectAccessByMethod],
+    [
+      requireInternalKey,
+      requireModules('delivery'),
+      requireProjectAccessByMethod,
+    ],
     controller.reconcilePlans
   )
   router.get(
@@ -670,7 +724,11 @@ export function createDeliveryRouter(): Router {
   )
   router.get(
     '/delivery/decision-references',
-    [requireInternalKey, requireModules('delivery'), attachOrganizationProjectScope()],
+    [
+      requireInternalKey,
+      requireModules('delivery'),
+      attachOrganizationProjectScope(),
+    ],
     controller.listTargetDecisionReferences
   )
 
@@ -860,7 +918,11 @@ export function createDeliveryRouter(): Router {
   )
   router.get(
     '/delivery/attribution',
-    [requireInternalKey, requireModules('delivery'), attachOrganizationProjectScope()],
+    [
+      requireInternalKey,
+      requireModules('delivery'),
+      attachOrganizationProjectScope(),
+    ],
     controller.getAttribution
   )
 
