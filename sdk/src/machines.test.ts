@@ -50,9 +50,9 @@ it('dates each account quota reading, including low stale readings and exactly 1
     { ...account, accountRef: 'empty', label: 'Claude Empty', windows: [] },
   ], 1901)
   expect(checkIn).toMatchObject({ latestObservedAt: 1001, ageSeconds: 900, stale: false, underTenPercent: ['account'] })
-  expect(checkIn.text).toContain('Claude Work (under 10%) · 7% left in claude/weekly · 1970-01-01T00:16:40.000Z (16m ago, stale)')
-  expect(checkIn.text).toContain('Claude Personal · 10% left')
-  expect(checkIn.text).toContain('Claude Empty · no reading')
+  expect(checkIn.text).toContain('anthropic (Claude Work) (under 10%) · 7% left in claude/weekly · 1970-01-01T00:16:40.000Z (16m ago, stale)')
+  expect(checkIn.text).toContain('anthropic (Claude Personal) · 10% left')
+  expect(checkIn.text).toContain('anthropic (Claude Empty) · no reading')
 
   const multiBucket = quotaCheckIn([
     {
@@ -77,13 +77,19 @@ it('explains entries that share a label and provider', () => {
     machines: [], tightestWindow: null, suspendedModels: [], nextAvailableAt: null, stale: true, windows: [],
   }
   const checkIn = quotaCheckIn(
-    [account, { ...account, accountRef: 'two' }, { ...account, accountRef: 'three', label: 'agy2' }],
+    [
+      account,
+      { ...account, accountRef: 'two' },
+      { ...account, accountRef: 'three', label: 'agy2' },
+      { ...account, accountRef: 'four', providerKey: 'anthropic' },
+    ],
     1000
   )
   expect(checkIn.text.split('\n').slice(1)).toEqual([
-    'agy (2 installs not linked) · no reading',
-    'agy (2 installs not linked) · no reading',
-    'agy2 · no reading',
+    'google (agy) (2 installs not linked) · no reading',
+    'google (agy) (2 installs not linked) · no reading',
+    'google (agy2) · no reading',
+    'anthropic (agy) · no reading',
   ])
 })
 
@@ -92,7 +98,7 @@ it('marks a disabled account as paused', () => {
     accountRef: 'one', label: 'agy', providerKey: 'google', kind: 'subscription', status: 'disabled',
     machines: [], tightestWindow: null, suspendedModels: [], nextAvailableAt: null, stale: true, windows: [],
   }
-  expect(quotaCheckIn([account], 1000).text).toContain('agy (paused) · no reading')
+  expect(quotaCheckIn([account], 1000).text).toContain('google (agy) (paused) · no reading')
 })
 
 function buildSnapshot(
