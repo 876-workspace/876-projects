@@ -593,6 +593,8 @@ async function authorizeGrantedWorkerRequest(
     )
   }
   if (route === 'GET /guidance/:slug') return allowed('projects.read')
+  if (route === 'POST /guidance/:guidanceId/proposals')
+    return allowed('guidance.propose')
   if (route === 'GET /agent-configuration') return allowed('projects.read')
   if (orchestrator && route === 'GET /agent-routing')
     return allowed('projects.read') && allowed('execution.delegate')

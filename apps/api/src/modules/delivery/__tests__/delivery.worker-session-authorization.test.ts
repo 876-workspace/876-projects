@@ -119,6 +119,36 @@ describe('delegated hook session authority', () => {
       false
     )
   })
+  it('allows a draft guidance proposal only with the guidance.propose capability', async () => {
+    const input = {
+      organizationId: 'org',
+      token: 'scoped',
+      method: 'POST',
+      route: '/guidance/:guidanceId/proposals',
+      params: { guidanceId: 'gdnc_1' },
+      body: { body: '# Rule' },
+    }
+    verify.mockResolvedValueOnce({
+      data: { ...grant, capabilities: ['guidance.propose'] },
+      error: null,
+    })
+    expect(await authorizeWorkerRequest(input)).toBe(true)
+    verify.mockResolvedValueOnce({
+      data: { ...grant, capabilities: ['projects.read'] },
+      error: null,
+    })
+    expect(await authorizeWorkerRequest(input)).toBe(false)
+    verify.mockResolvedValueOnce({
+      data: { ...grant, capabilities: ['guidance.propose'] },
+      error: null,
+    })
+    expect(
+      await authorizeWorkerRequest({
+        ...input,
+        route: '/guidance/:guidanceId/promote',
+      })
+    ).toBe(false)
+  })
   it('requires the parent capability and project for capability grants', async () => {
     const request = {
       executionId: 'child',
