@@ -9,6 +9,7 @@ import { Markdown } from '@/components/ui/components/markdown'
 import { formatAge, describeAuthor, presentHealth } from './overview-model.js'
 import { Badge } from '@/design-system/primitives/badge'
 import { projectHealthTone } from '@/features/projects/status-tones'
+import { UpdateChangeFactsPanel, UpdateChangePreview } from './update-change-facts.js'
 import { projectOverviewClient } from './project-client.js'
 import { Textarea } from '@/design-system/forms/textarea'
 import { Button } from '@/design-system/primitives/button'
@@ -111,6 +112,9 @@ export function UpdateComposer({
           onChange={(event) => setBody(event.target.value)}
         />
       </label>
+      {edit && edit.publishedAt !== null
+        ? <UpdateChangeFactsPanel facts={edit.changeFacts} />
+        : <UpdateChangePreview endpoint={`/api/projects/${encodeURIComponent(projectId)}/updates/change-preview`} />}
       {error ? (
         <p role="alert" className="text-bad text-caption">
           {error}
@@ -302,6 +306,9 @@ export function UpdateCard({
         {describeAuthor(update, memberLabels)}
       </p>
       <Markdown content={update.body} />
+      {draft
+        ? canEdit && <UpdateChangePreview endpoint={`/api/projects/${encodeURIComponent(projectId)}/updates/change-preview`} />
+        : <UpdateChangeFactsPanel facts={update.changeFacts} />}
       {draft ? null : (
         <ReactionBar
           subjectType="status_update"

@@ -6,6 +6,7 @@ import {
   statusUpdateListSchema,
   statusUpdateSchema,
   updateDraftContextSchema,
+  updateChangeFactsSchema,
   type CreateStatusUpdateCommentInput,
   type CreateStatusUpdateInput,
   type GetUpdateDraftContextQuery,
@@ -49,6 +50,17 @@ export function createStatusUpdatesResource(runtime: Runtime) {
         },
         statusUpdateListSchema
       )
+    },
+    changePreview(
+      organizationId: string,
+      projectId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(runtime, {
+        method: 'GET',
+        path: `${root(organizationId, projectId)}/change-preview`,
+        signal: options.signal,
+      }, updateChangeFactsSchema)
     },
     draftContext(
       organizationId: string,

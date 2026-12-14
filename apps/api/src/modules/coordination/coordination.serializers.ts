@@ -4,6 +4,7 @@ import type {
   StatusUpdate,
   StatusUpdateComment,
 } from '../../db/generated/prisma/client.js'
+import { updateChangeFactsSchema } from '@876/projects/contracts'
 import { fromDbUnixSeconds } from '../../platform/timestamps.js'
 import type { ReactionSummary } from '../reactions/reactions.serializers.js'
 import type { SerializedAttachmentLink } from '../portal/attachment-links.serializers.js'
@@ -17,6 +18,8 @@ export function serializeStatusUpdate(
   row: StatusUpdate,
   reactions: ReactionSummary[] = []
 ) {
+  const { _changeCursor, _changeFacts, ...progress } = asRecord(row.progress) ?? {}
+  const changes = updateChangeFactsSchema.safeParse(_changeFacts)
   return {
     object: 'projects.status-update' as const,
     id: row.id,
@@ -31,7 +34,9 @@ export function serializeStatusUpdate(
     actor: asRecord(row.actor),
     authorUserId: row.authorUserId,
     authorExecutionId: row.authorExecutionId,
-    progress: row.progress as { schemaVersion: number } | null,
+    progress: typeof progress.schemaVersion === 'number'
+      ? progress as { schemaVersion: number } : null,
+    ...(changes.success ? { changeFacts: changes.data } : {}),
     publishedAt:
       row.publishedAt === null ? null : fromDbUnixSeconds(row.publishedAt),
     publishedByUserId: row.publishedByUserId,

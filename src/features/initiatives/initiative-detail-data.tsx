@@ -195,10 +195,12 @@ export async function InitiativeDetailData({
         canEdit={canEdit}
       />
       <InitiativeResources pins={resourcesResult.data?.data ?? []} />
-      <InitiativeActivity
-        events={activityResult.data?.data ?? []}
-        people={members.labels}
-      />
+      <div id="activity">
+        <InitiativeActivity
+          events={activityResult.data?.data ?? []}
+          people={members.labels}
+        />
+      </div>
     </div>
   )
 }

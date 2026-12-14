@@ -1,5 +1,7 @@
 'use client'
 
+import { UpdateChangeFactsPanel, UpdateChangePreview } from '@/features/projects/overview/update-change-facts'
+
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import type { StatusUpdate, StatusUpdateComment } from '@876/projects/contracts'
@@ -230,6 +232,9 @@ export function InitiativeUpdates({
           {update.body}
         </p>
       ) : null}
+      {isDraft
+        ? canEdit && <UpdateChangePreview endpoint={`${base}/change-preview`} />
+        : <UpdateChangeFactsPanel facts={update.changeFacts} />}
       {isDraft ? (
         canEdit ? (
           <Button
@@ -292,6 +297,7 @@ export function InitiativeUpdates({
               onChange={(e) => setBody(e.target.value)}
             />
           </label>
+          <UpdateChangePreview endpoint={`${base}/change-preview`} />
           <Button
             type="submit"
             disabled={pending}

@@ -42,6 +42,22 @@ export const statusUpdateProgressSchema = z.looseObject({
 })
 export type StatusUpdateProgress = z.infer<typeof statusUpdateProgressSchema>
 
+export const updateChangeFactsSchema = z.strictObject({
+  previousUpdateId: z.string().nullable(),
+  previousPublishedAt: z.number().int().nullable(),
+  asOf: z.number().int(),
+  baseline: z.boolean(),
+  incomplete: z.boolean(),
+  facts: z.array(z.strictObject({
+    kind: z.enum(['target-date', 'lead', 'owner', 'project-added', 'project-removed', 'milestone', 'issue-scope']),
+    at: z.number().int(),
+    href: z.string().regex(/^\/(?:projects|initiatives)\//),
+    before: z.string().nullable(),
+    after: z.string().nullable(),
+  })).max(15),
+})
+export type UpdateChangeFacts = z.infer<typeof updateChangeFactsSchema>
+
 const actorSchema = z.record(z.string(), z.unknown()).nullable()
 const contentFormatSchema = z.enum(['markdown', 'richdoc'])
 
@@ -60,6 +76,7 @@ export const statusUpdateSchema = z.object({
   authorUserId: z.string().nullable(),
   authorExecutionId: z.string().nullable(),
   progress: statusUpdateProgressSchema.nullable(),
+  changeFacts: updateChangeFactsSchema.optional(),
   publishedAt: z.number().nullable(),
   publishedByUserId: z.string().nullable(),
   revision: z.number().int(),
