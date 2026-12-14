@@ -43,8 +43,9 @@ export const updateGoalWithActorBodySchema = z
     targetDate: z.number().int().nullable().optional(),
     position: z.number().int().optional(),
     actorUserId: actorUserIdSchema,
+    dryRun: z.boolean().optional(),
   })
-  .refine((data) => Object.keys(data).some((key) => key !== 'actorUserId'), {
+  .refine((data) => Object.keys(data).some((key) => key !== 'actorUserId' && key !== 'dryRun'), {
     message: 'At least one goal field must be provided.',
   })
 

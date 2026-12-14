@@ -50,6 +50,7 @@ function goalData(overrides = {}) {
 }
 
 beforeEach(() => {
+  vi.clearAllMocks()
   tenants.resolveTenant.mockResolvedValue(tenant)
   layouts.enforceLayoutRules.mockResolvedValue({ data: null, error: null })
   details.listGoalCustomFieldValues.mockResolvedValue([])
@@ -95,6 +96,20 @@ describe('goal completion outbox', () => {
         subjectId: 'ms_1',
       })
     )
+  })
+
+  it('runs the same layout checks for previews without firing outbox or activity', async () => {
+    const result = await service.updateGoal('org_1', 'ms_1', {
+      summary: 'Summary preview', status: 'completed', dryRun: true,
+    })
+    expect(result.error).toBeNull()
+    expect(layouts.enforceLayoutRules).toHaveBeenCalledOnce()
+    expect(core.updateGoal).toHaveBeenCalledWith(
+      'org_1', 'ms_1', { summary: 'Summary preview', status: 'completed' }, { dryRun: true }
+    )
+    expect(structureRepository.transaction).not.toHaveBeenCalled()
+    expect(automation.appendOutboxEvent).not.toHaveBeenCalled()
+    expect(details.createGoalEvent).not.toHaveBeenCalled()
   })
 
   it('appends nothing when the goal does not complete', async () => {

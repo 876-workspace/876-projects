@@ -182,7 +182,7 @@ export async function updateGoal(
       error: before.error ?? getError('projects/goal-not-found'),
     }
 
-  const { actorUserId, ...input } = body
+  const { actorUserId, dryRun, ...input } = body
   const storedValues = await listCustomFieldValues(organizationId, id)
   if (storedValues.error) return { data: null, error: storedValues.error }
   const storedCustomFields: layouts.LayoutFieldInput = {}
@@ -203,6 +203,7 @@ export async function updateGoal(
     incoming: goalLayoutIncoming(body),
   })
   if (layoutCheck.error) return { data: null, error: layoutCheck.error }
+  if (dryRun) return core.updateGoal(organizationId, id, input, { dryRun: true })
   let updated: Awaited<ReturnType<typeof core.updateGoal>>
   try {
     updated = await structureRepository.transaction(async (tx) => {

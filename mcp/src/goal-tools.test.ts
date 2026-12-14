@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { registerGoalWriteTools } from './goal-tools.js'
+import { goalUpdateSchema, registerGoalWriteTools } from './goal-tools.js'
 import { MCP_TOOL_POLICY } from './tool-policy.js'
 import { TOOL_FEATURES } from './feature-policy.js'
 import { mockGoal } from './handlers.test-fixtures.js'
@@ -115,6 +115,18 @@ describe('goal.update', () => {
       targetDate: 1800000000,
     })
     expect(result.structuredContent?.goal.parentGoalId).toBeNull()
+  })
+
+  it('forwards a summary preview to the same goal update endpoint', async () => {
+    const { handlers, client } = setup()
+    const input = goalUpdateSchema.parse({
+      goal: 'ms_1', summary: '  A previewable outcome  ', dryRun: true,
+    })
+    const result = await handlers.get('goal.update')!(input)
+    expect(result.isError).toBeFalsy()
+    expect(client.goals.update).toHaveBeenCalledWith('org_1', 'ms_1', {
+      summary: 'A previewable outcome', dryRun: true,
+    })
   })
 
   it('surfaces client errors', async () => {

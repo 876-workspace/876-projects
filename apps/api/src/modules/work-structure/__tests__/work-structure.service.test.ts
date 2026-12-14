@@ -836,6 +836,27 @@ describe('goals', () => {
     expect(cleared.data?.summary).toBeNull()
   })
 
+  it('previews the same summary normalization without writing a Goal', async () => {
+    repository.retrieveGoal.mockResolvedValue({ ...goalRow, summary: 'Old summary' })
+    const preview = await service.updateGoal('org_1', 'ms_1', {
+      summary: '  Ship the revised workflow  ',
+    }, { dryRun: true })
+    expect(preview.data?.summary).toBe('Ship the revised workflow')
+    expect(repository.updateGoal).not.toHaveBeenCalled()
+    const applied = await service.updateGoal('org_1', 'ms_1', {
+      summary: '  Ship the revised workflow  ',
+    })
+    expect(applied.data?.summary).toBe(preview.data?.summary)
+    expect(repository.updateGoal).toHaveBeenCalledOnce()
+  })
+
+  it('rejects inaccessible or missing Goals in dry run before attempting a write', async () => {
+    repository.retrieveGoal.mockResolvedValue(null)
+    const preview = await service.updateGoal('org_1', 'unknown', { summary: 'Hidden Goal' }, { dryRun: true })
+    expect(preview.error?.code).toBe('projects/goal-not-found')
+    expect(repository.updateGoal).not.toHaveBeenCalled()
+  })
+
   it('prevents a second organization from retrieving or updating another organization goal', async () => {
     const otherTenant = {
       id: 'prjten_2',
