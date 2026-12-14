@@ -13,6 +13,7 @@ import {
   type LockedLiveGoal,
 } from './goal-lock.js'
 import type { WorkStructurePreset } from './presets.js'
+import { seedPresetCustomFields } from './preset-custom-fields.repository.js'
 
 export {
   lockLiveGoal,
@@ -628,17 +629,8 @@ export async function seedPreset(
       createdAt: timestamp,
       updatedAt: timestamp,
     })),
-    customFields: preset.customFields.map((item) => ({
-      id: generateId('customField'),
-      tenantId,
-      ...item,
-      options: undefined,
-      required: false,
-      description: null,
-      archivedAt: null,
-      createdAt: timestamp,
-      updatedAt: timestamp,
-    })),
+    customFields: preset.customFields,
+    timestamp,
   })
 }
 
@@ -649,7 +641,8 @@ export async function seedMissing(
       Parameters<typeof prisma.workItemType.create>[0]['data']
     >
     workflowStates: Prisma.WorkflowStateCreateManyInput[]
-    customFields: Array<Parameters<typeof prisma.customField.create>[0]['data']>
+    customFields: WorkStructurePreset['customFields']
+    timestamp: bigint
   }
 ) {
   await prisma.$transaction(async (tx) => {
@@ -663,13 +656,7 @@ export async function seedMissing(
     for (const item of data.workflowStates) {
       await tx.workflowState.createMany({ data: [item], skipDuplicates: true })
     }
-    for (const item of data.customFields) {
-      await tx.customField.upsert({
-        where: { tenantId_key: { tenantId, key: item.key } },
-        create: item,
-        update: {},
-      })
-    }
+    await seedPresetCustomFields(tx, tenantId, data.customFields, data.timestamp)
     await backfillIssueTypeReferences(tx, tenantId)
   })
 }

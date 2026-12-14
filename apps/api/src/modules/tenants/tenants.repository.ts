@@ -2,6 +2,7 @@ import { prisma } from '../../db/index.js'
 import { generateId } from '../../platform/ids.js'
 import type { TenantRow } from './tenants.serializers.js'
 import type { WorkStructurePreset } from '../work-structure/presets.js'
+import { seedPresetCustomFields } from '../work-structure/preset-custom-fields.repository.js'
 
 export async function retrieveByOrganization(
   organizationId: string
@@ -180,21 +181,12 @@ export async function createWithTriageProject(params: {
         updatedAt: params.now,
       })),
     })
-    if (params.preset.customFields.length > 0) {
-      await tx.customField.createMany({
-        data: params.preset.customFields.map((item) => ({
-          id: generateId('customField'),
-          tenantId: tenant.id,
-          ...item,
-          options: undefined,
-          required: false,
-          description: null,
-          archivedAt: null,
-          createdAt: params.now,
-          updatedAt: params.now,
-        })),
-      })
-    }
+    await seedPresetCustomFields(
+      tx,
+      tenant.id,
+      params.preset.customFields,
+      params.now
+    )
 
     return tx.tenant.update({
       where: { id: tenant.id },
