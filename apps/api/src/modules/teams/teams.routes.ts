@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { requireInternalKeyOrSession } from '../../http/session-auth.js'
 import * as controller from './teams.controller.js'
+import * as retention from '../issues/issue-retention.controller.js'
 import * as workflow from '../work-structure/team-workflow.controller.js'
 import * as triage from '../work-structure/team-triage.controller.js'
 import * as teamCycles from '../work-structure/team-cycles.controller.js'
@@ -42,6 +43,10 @@ export function createTeamsRouter(
     permission: 'projects.edit',
   })
   router.get('/:teamId/workflow-states', workflow.list)
+  const retentionEdit = requireInternalKeyOrSession({ module: 'issues', permission: 'projects.edit' })
+  router.get('/:teamId/issue-retention', retentionEdit, retention.get)
+  router.post('/:teamId/issue-retention/preview', retentionEdit, retention.preview)
+  router.put('/:teamId/issue-retention', retentionEdit, retention.put)
   router.get('/:teamId/cycle-settings', cycleSettings.get)
   router.put('/:teamId/cycle-settings', edit, cycleSettings.put)
   router.get('/:teamId/cycles/current', teamCycles.current)

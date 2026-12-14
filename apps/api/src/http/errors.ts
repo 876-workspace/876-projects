@@ -78,6 +78,14 @@ export const PROJECTS_ERRORS = {
       'The draft changed on another device or was already published. Reload it before saving again.',
     httpStatus: 409 as HttpStatusCode,
   },
+  'projects/issue-retention-conflict': {
+    message: 'This Team’s retention policy changed. Reload it before saving.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/issue-retention-preview-changed': {
+    message: 'The eligible Issue count changed. Preview the policy again.',
+    httpStatus: 409 as HttpStatusCode,
+  },
   'projects/issue-update-conflict': {
     message: 'This issue changed while it was being edited. Please retry.',
     httpStatus: 409 as HttpStatusCode,

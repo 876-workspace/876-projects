@@ -40,6 +40,7 @@ import { createReportsRouter } from '../modules/reports/reports.routes.js'
 import { createTimeRouter } from '../modules/time/time.routes.js'
 import { createIssueTracesRouter } from '../modules/issues/issue-traces.routes.js'
 import { createIssueDraftsRouter } from '../modules/issues/issue-drafts.routes.js'
+import { createIssueRetentionInternalRouter } from '../modules/issues/issue-retention.internal-routes.js'
 import { createIssuesRouter } from '../modules/issues/issues.routes.js'
 import { createLabelsRouter } from '../modules/labels/labels.routes.js'
 import { createCapturesRouter } from '../modules/captures/captures.routes.js'
@@ -386,6 +387,7 @@ export function buildRoutes(
     )
   }
   router.use('/public/changelog', createPublicChangelogRouter())
+  router.use('/internal', createIssueRetentionInternalRouter())
   router.use('/internal', createAutomationInternalRouter())
   router.use('/internal', createTeamCycleSchedulerRouter())
   router.use('/internal', createTeamTriageSchedulerRouter())
