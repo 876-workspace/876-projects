@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { registerGoalWriteTools } from './goal-tools.js'
+import { goalUpdateSchema, registerGoalWriteTools } from './goal-tools.js'
 import { MCP_TOOL_POLICY } from './tool-policy.js'
 import { TOOL_FEATURES } from './feature-policy.js'
 import { mockGoal } from './handlers.test-fixtures.js'
@@ -117,6 +117,33 @@ describe('goal.update', () => {
     expect(result.structuredContent?.goal.parentGoalId).toBeNull()
   })
 
+  it.each(['open', 'completed', 'canceled'] as const)(
+    'updates a Goal to %s',
+    async (status) => {
+      const { handlers, client } = setup()
+      client.goals.update.mockResolvedValueOnce({
+        data: { ...mockGoal, status },
+        error: null,
+      })
+      const input = goalUpdateSchema.parse({ goal: 'ms_1', status })
+      const result = await handlers.get('goal.update')!(input)
+
+      expect(result.isError).toBeFalsy()
+      expect(client.goals.update).toHaveBeenCalledExactlyOnceWith(
+        'org_1',
+        'ms_1',
+        { status }
+      )
+      expect(result.structuredContent?.goal).toMatchObject({ status })
+    }
+  )
+
+  it('rejects values outside the API Goal status contract', () => {
+    expect(
+      goalUpdateSchema.safeParse({ goal: 'ms_1', status: 'done' }).success
+    ).toBe(false)
+  })
+
   it('surfaces client errors', async () => {
     const { handlers, client } = setup()
     client.goals.update.mockResolvedValueOnce({
@@ -140,11 +167,7 @@ describe('goal.delete', () => {
     const { handlers, client } = setup()
     const result = await handlers.get('goal.delete')!({ goal: 'ms_1' })
     expect(result.isError).toBeFalsy()
-    expect(client.goals.delete).toHaveBeenCalledWith(
-      'org_1',
-      'ms_1',
-      undefined
-    )
+    expect(client.goals.delete).toHaveBeenCalledWith('org_1', 'ms_1', undefined)
     expect(result.structuredContent?.goal).toMatchObject({
       object: 'projects.goal',
       id: mockGoal.id,
