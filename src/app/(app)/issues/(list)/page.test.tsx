@@ -121,6 +121,34 @@ describe('Issues page status views', () => {
     expect(screen.getByLabelText('Search issues')).toBeInTheDocument()
   })
 
+  it('applies a readable saved default and uses an explicit route or active fallback otherwise', async () => {
+    const filter = {
+      v: 1,
+      root: { kind: 'group', op: 'and', children: [
+        { kind: 'condition', field: 'status', operator: 'is', value: 'done' },
+      ] },
+    }
+    mocks.defaultViewRef = 'saved:view_done'
+    mocks.savedViews = [{ id: 'view_done', name: 'Finished work', filters: filter }]
+    const view = render(await IssuesPage({ searchParams: Promise.resolve({}) }))
+    expect(mocks.query).toHaveBeenLastCalledWith(expect.objectContaining({ statusIds: undefined, filter }))
+    expect(screen.getByRole('heading', { name: 'Issues: Finished work' })).toBeVisible()
+    view.rerender(await IssuesPage({ searchParams: Promise.resolve({ view: 'all' }) }))
+    expect(mocks.query).toHaveBeenLastCalledWith(expect.objectContaining({ statusIds: ['backlog', 'todo', 'started'] }))
+    mocks.savedViews = []
+    view.rerender(await IssuesPage({ searchParams: Promise.resolve({}) }))
+    expect(mocks.query).toHaveBeenLastCalledWith(expect.objectContaining({ statusIds: ['backlog', 'todo', 'started'] }))
+  })
+
+  it.each([
+    ['system:mine', 'assignee'],
+    ['system:created', 'creator'],
+  ])('applies built-in default %s to the authenticated viewer', async (ref, field) => {
+    mocks.defaultViewRef = ref
+    render(await IssuesPage({ searchParams: Promise.resolve({}) }))
+    expect(mocks.query).toHaveBeenCalledWith(expect.objectContaining({ [field]: 'user_1' }))
+  })
+
   it('maps a personal default by state ID and lets explicit All override it', async () => {
     mocks.defaultViewRef = 'system:completed'
     const view = render(await IssuesPage({ searchParams: Promise.resolve({}) }))

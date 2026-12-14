@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
-import { CheckIcon, ChevronDown, SearchIcon, Star } from '@/components/ui/icons'
+import { CheckIcon, ChevronDown, PinIcon, SearchIcon, Star } from '@/components/ui/icons'
 import type { ViewPreference } from '@/lib/personalization/views'
 import { buildFilterHref } from '@/components/patterns/filter-href'
 import { cn } from '@/lib/utils'
@@ -26,6 +26,8 @@ export type ViewHeadingOption = {
   disabled?: boolean
   /** Explicit URL for a view (e.g. saved views or cross-param links). */
   href?: string
+  /** Preference identity, independent of the route and display label. */
+  viewRef?: `system:${string}` | `saved:${string}`
 }
 
 /** A group of named views with a section heading. */
@@ -45,7 +47,7 @@ export type ViewHeadingProps = {
   views?: readonly ViewHeadingOption[]
   /** Alias for `views`. */
   options?: readonly ViewHeadingOption[]
-  /** Grouped sections of views (e.g. Default Views, Saved Views). */
+  /** Grouped sections of views (e.g. Standard Views, Saved Views). */
   sections?: readonly ViewHeadingSection[]
   /** The URL query parameter key (defaults to 'status'). */
   paramKey?: string
@@ -53,7 +55,7 @@ export type ViewHeadingProps = {
   basePath?: string
   /** Overrides the default view. Status views default to active when available; others default to all. */
   defaultValue?: string
-  /** Section label when using a flat list of views (defaults to 'DEFAULT VIEWS'). */
+  /** Section label when using a flat list of views (defaults to 'Standard views'). */
   sectionLabel?: string
   /** Whether to show a search filter input inside the dropdown menu (defaults to true if > 6 views). */
   searchable?: boolean
@@ -71,7 +73,7 @@ export function ViewHeading({
   paramKey = 'status',
   basePath,
   defaultValue,
-  sectionLabel = 'DEFAULT VIEWS',
+  sectionLabel = 'Standard views',
   searchable,
   resource,
   initialPreference,
@@ -102,9 +104,9 @@ export function ViewHeading({
   const heading = <PageTitle>{label}</PageTitle>
   if (allViews.length < 2) return heading
 
-  const preferred = preference.defaultViewRef?.startsWith('system:')
-    ? preference.defaultViewRef.slice(7)
-    : undefined
+  const preferred = allViews.find(
+    (option) => !option.disabled && viewRef(option) === preference.defaultViewRef
+  )?.value
   const candidate =
     value ?? searchParams.get(paramKey) ?? preferred ?? defaultView
   const selected =
@@ -126,7 +128,7 @@ export function ViewHeading({
 
   const favoriteViews = resource
     ? allViews.filter((view) =>
-        preference.favoriteViewRefs.includes(`system:${view.value}`)
+        preference.favoriteViewRefs.includes(viewRef(view))
       )
     : []
   const displaySections = favoriteViews.length
@@ -136,7 +138,7 @@ export function ViewHeading({
           ...section,
           views: section.views.filter(
             (view) =>
-              !preference.favoriteViewRefs.includes(`system:${view.value}`)
+              !preference.favoriteViewRefs.includes(viewRef(view))
           ),
         })),
       ]
@@ -254,6 +256,15 @@ export function ViewHeading({
                 </DropdownMenuLabel>
                 {section.views.map((option) => {
                   const active = selected?.value === option.value
+                  const ref = viewRef(option)
+                  const favorite = preference.favoriteViewRefs.includes(ref)
+                  const isDefault = preference.defaultViewRef === ref
+                  const favoriteLabel = favorite
+                    ? `Remove ${option.label} from favorites`
+                    : `Add ${option.label} to favorites`
+                  const defaultLabel = isDefault
+                    ? `“${option.label}” is my default`
+                    : `Make “${option.label}” my default`
                   return (
                     <div key={option.value} className="flex items-center">
                       <DropdownMenuItem
@@ -283,9 +294,7 @@ export function ViewHeading({
                           ) : null}
                         </span>
                         <span className="truncate">{option.label}</span>
-                        {resource &&
-                        preference.defaultViewRef ===
-                          `system:${option.value}` ? (
+                        {resource && isDefault ? (
                           <span className="text-fg-muted text-caption ml-auto">
                             Default
                           </span>
@@ -296,38 +305,33 @@ export function ViewHeading({
                           </span>
                         )}
                       </DropdownMenuItem>
-                      {resource &&
-                      !option.disabled &&
-                      (!titleDropdown || !option.href) ? (
-                        <DropdownMenuItem
-                          aria-label={`${preference.favoriteViewRefs.includes(`system:${option.value}`) ? 'Remove' : 'Add'} ${option.label} ${preference.favoriteViewRefs.includes(`system:${option.value}`) ? 'from' : 'to'} favorites`}
-                          disabled={pending}
-                          closeOnClick={false}
-                          nativeButton
-                          render={<button type="button" />}
-                          onClick={() =>
-                            void update(
-                              preference.favoriteViewRefs.includes(
-                                `system:${option.value}`
-                              )
-                                ? 'unfavorite'
-                                : 'favorite',
-                              `system:${option.value}`
-                            )
-                          }
-                          className="text-fg-muted flex size-11 shrink-0 items-center justify-center rounded-lg px-0 sm:size-9"
-                        >
-                          <Star
-                            className={cn(
-                              'size-4',
-                              preference.favoriteViewRefs.includes(
-                                `system:${option.value}`
-                              )
-                                ? '!text-(--console-info-fg)'
-                                : 'fill-none stroke-current'
-                            )}
-                          />
-                        </DropdownMenuItem>
+                      {resource && !option.disabled ? (
+                        <>
+                          <DropdownMenuItem
+                            aria-label={favoriteLabel}
+                            title={favoriteLabel}
+                            disabled={pending}
+                            closeOnClick={false}
+                            nativeButton
+                            render={<button type="button" />}
+                            onClick={() => void update(favorite ? 'unfavorite' : 'favorite', ref)}
+                            className="text-fg-muted flex size-11 shrink-0 items-center justify-center rounded-lg px-0 sm:size-9"
+                          >
+                            <Star aria-hidden="true" className={cn('size-4', favorite ? '!text-(--console-info-fg)' : 'fill-none stroke-current')} />
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            aria-label={defaultLabel}
+                            title={defaultLabel}
+                            disabled={pending || isDefault}
+                            closeOnClick={false}
+                            nativeButton
+                            render={<button type="button" />}
+                            onClick={() => void update('set-default', ref)}
+                            className="text-fg-muted flex size-11 shrink-0 items-center justify-center rounded-lg px-0 sm:size-9"
+                          >
+                            <PinIcon aria-hidden="true" className={cn('size-4', isDefault && 'text-accent-fg')} />
+                          </DropdownMenuItem>
+                        </>
                       ) : null}
                     </div>
                   )
@@ -335,28 +339,14 @@ export function ViewHeading({
               </div>
             ))
           )}
-          {resource && selected && (!titleDropdown || !selected.href) ? (
-            <>
-              <DropdownMenuSeparator className="my-1" />
-              <DropdownMenuItem
-                disabled={
-                  pending ||
-                  preference.defaultViewRef === `system:${selected.value}`
-                }
-                onClick={() =>
-                  void update('set-default', `system:${selected.value}`)
-                }
-              >
-                {preference.defaultViewRef === `system:${selected.value}`
-                  ? 'Default view'
-                  : `Make “${selected.label}” my default`}
-              </DropdownMenuItem>
-            </>
-          ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
   )
+}
+
+function viewRef(option: ViewHeadingOption) {
+  return option.viewRef ?? `system:${option.value}`
 }
 
 /**
