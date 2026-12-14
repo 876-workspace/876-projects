@@ -42,6 +42,7 @@ import {
   commandChildren,
   commandDaemon,
   commandWait,
+  commandWatch,
   resolveCallingExecutionId,
 } from './daemon/commands.js'
 import { readAccountsConfig } from './daemon/accounts.js'
@@ -491,6 +492,8 @@ function usage(out: CliOutput): number {
   out.log(
     '       eight76 wait <executionId> | --any | --issue <key> | --fleet [--on claim|execution|account|machine] [--timeout <ms>] [--inactivity-timeout <ms>] [--json]'
   )
+  out.log('       eight76 wait --any --parent <id> --since now [--timeout <ms>] [--json]')
+  out.log('       eight76 watch [--parent <id>] [--timeout <ms>] [--inactivity-timeout <ms>] [--json]')
   out.log(
     '       eight76 claim --fingerprint-from <command|test id|error text> --title <text> --finding <owned-defect|operational|unverified> [--scope <glob>…] [--evidence <text>] [--project <key>] [--join] [--json]'
   )
@@ -2386,6 +2389,8 @@ export async function runCli(
       out,
       [command, ...rest].filter((a): a is string => a !== undefined)
     )
+  if (group === 'watch')
+    return commandWatch(env, out, [command, ...rest].filter((a): a is string => a !== undefined))
   if (group === 'wait' || group === 'children' || group === 'cancel') {
     const args = [command, ...rest].filter((a): a is string => a !== undefined)
     if (group === 'wait' && args.includes('--issue'))
