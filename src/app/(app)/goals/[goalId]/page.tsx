@@ -1,3 +1,4 @@
+import { RecoverableSection } from '@/design-system/layout/recoverable-section'
 import { MilestoneProvenance } from '@/features/projects/components/milestone-provenance'
 import type { Metadata } from 'next'
 import { goalMetadata } from '@/lib/metadata/record-titles'
@@ -36,20 +37,24 @@ export default async function GoalDetailPage({ params, searchParams }: Props) {
   return (
     <Page>
       <PageBack href="/goals" label="Goals" />
-      <Suspense fallback={null}>
-        <MilestoneProvenance orgId={orgId} goalId={goalId}
-          canPromote={canAccess(access, 'projects.edit') && canAccess(access, 'projects.create')} />
-      </Suspense>
-      <Suspense fallback={<Skeleton className="h-[32rem]" />}>
-        <GoalDetailData
-          orgId={orgId}
-          goalId={goalId}
-          issueRef={issue}
-          currentUserId={access.subject.userId}
-          canEdit={canAccess(access, 'projects.edit')}
-          canCreate={canAccess(access, 'projects.create')}
-        />
-      </Suspense>
+      <RecoverableSection title="Milestone history could not be loaded">
+        <Suspense fallback={<Skeleton className="h-4 w-40" />}>
+          <MilestoneProvenance orgId={orgId} goalId={goalId}
+            canPromote={canAccess(access, 'projects.edit') && canAccess(access, 'projects.create')} />
+        </Suspense>
+      </RecoverableSection>
+      <RecoverableSection title="Goal overview could not be loaded">
+        <Suspense fallback={<Skeleton className="h-[32rem]" />}>
+          <GoalDetailData
+            orgId={orgId}
+            goalId={goalId}
+            issueRef={issue}
+            currentUserId={access.subject.userId}
+            canEdit={canAccess(access, 'projects.edit')}
+            canCreate={canAccess(access, 'projects.create')}
+          />
+        </Suspense>
+      </RecoverableSection>
     </Page>
   )
 }

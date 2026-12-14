@@ -1,3 +1,5 @@
+import { RecoverableSection } from '@/design-system/layout/recoverable-section'
+import { Skeleton } from '@/design-system/data/skeleton'
 import { MilestoneProvenance } from '@/features/projects/components/milestone-provenance'
 import type { Metadata } from 'next'
 import { projectMetadata } from '@/lib/metadata/record-titles'
@@ -33,18 +35,22 @@ export default async function ProjectDetailPage({ params }: Props) {
   return (
     <Page>
       <PageBack href="/projects" label="Projects" />
-      <Suspense fallback={null}>
-        <MilestoneProvenance orgId={orgId} projectId={projectId} />
-      </Suspense>
-      <Suspense fallback={<ProjectDetailSkeleton />}>
-        <ProjectDetailData
-          orgId={orgId}
-          userId={userId}
-          projectId={projectId}
-          canEdit={canAccess(access, 'projects.edit')}
-          roleKeys={access.permissions}
-        />
-      </Suspense>
+      <RecoverableSection title="Project history could not be loaded">
+        <Suspense fallback={<Skeleton className="h-4 w-40" />}>
+          <MilestoneProvenance orgId={orgId} projectId={projectId} />
+        </Suspense>
+      </RecoverableSection>
+      <RecoverableSection title="Project overview could not be loaded">
+        <Suspense fallback={<ProjectDetailSkeleton />}>
+          <ProjectDetailData
+            orgId={orgId}
+            userId={userId}
+            projectId={projectId}
+            canEdit={canAccess(access, 'projects.edit')}
+            roleKeys={access.permissions}
+          />
+        </Suspense>
+      </RecoverableSection>
     </Page>
   )
 }
