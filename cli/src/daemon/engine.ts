@@ -4556,10 +4556,11 @@ export class Engine {
     const cursorKey = params.parentExecutionId
     const after =
       params.after ??
-      (cursorKey && !params.executionId ? this.consumed.get(cursorKey) : 0) ??
+      (cursorKey && !params.executionId && params.consume !== false ? this.consumed.get(cursorKey) : 0) ??
       0
     const matches = (entry: Entry) =>
       isTerminal(entry) &&
+      (params.sinceMs === undefined || (entry.exit?.at ?? 0) >= params.sinceMs) &&
       (entry.seq !== null
         ? entry.seq > after
         : Boolean(params.executionId) && after === 0) &&
@@ -4569,7 +4570,7 @@ export class Engine {
           ? entry.parentExecutionId === params.parentExecutionId
           : true)
     const advance = (event: DaemonEvent | null) => {
-      if (event && cursorKey && !params.executionId)
+      if (event && cursorKey && !params.executionId && params.consume !== false)
         this.consumed.set(cursorKey, event.seq)
       return event
     }

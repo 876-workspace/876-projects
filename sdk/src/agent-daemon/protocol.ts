@@ -227,6 +227,9 @@ export type EventsNextParams = {
   parentExecutionId?: string
   executionId?: string
   after?: number
+  sinceMs?: number
+  /** A watch has its own cursor and must not consume events from wait callers. */
+  consume?: boolean
   timeoutMs: number
   any?: boolean
 }

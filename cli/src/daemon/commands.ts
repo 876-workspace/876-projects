@@ -623,13 +623,19 @@ export async function commandWait(
         '--parent',
         '--inactivity-timeout',
         '--stall-timeout',
+        '--since',
       ].includes(args[index - 1] ?? '')
   )
   const any = args.includes('--any')
   const json = args.includes('--json')
+  const sinceNow = flag(args, '--since') === 'now'
+  if (args.includes('--since') && (!sinceNow || !any || executionId)) {
+    out.log('Use --since now with wait --any.')
+    return 2
+  }
   if (!executionId && !any) {
     out.log(
-      'Usage: eight76 wait <executionId> | --any [--timeout <ms>] [--inactivity-timeout <ms>] [--json]'
+      'Usage: eight76 wait <executionId> | --any [--since now] [--timeout <ms>] [--inactivity-timeout <ms>] [--json]'
     )
     return 2
   }
@@ -732,7 +738,7 @@ export async function commandWait(
   const baselineApiTerminal = new Set<string>()
   if (!executionId && parentId) {
     const immediate = await client
-      .call('events.next', { timeoutMs: 0, parentExecutionId: parentId }, 2000)
+      .call('events.next', { timeoutMs: 0, parentExecutionId: parentId, ...(sinceNow ? { sinceMs: started } : {}) }, 2000)
       .then((result) => result.event)
       .catch(() => null)
     if (immediate) {
@@ -743,15 +749,18 @@ export async function commandWait(
       : Promise.resolve(null))
     const initialChildren = parentSession?.children ?? []
     for (const child of initialChildren) {
-      if (terminalLine(child) || finalReportEvent(child))
-        baselineApiTerminal.add(child.id)
+      if (terminalLine(child) || finalReportEvent(child)) {
+        const endedAt = Math.max(parseIsoMs(child.endedAt) ?? 0, parseIsoMs(child.report?.submittedAt) ?? 0)
+        if (!sinceNow || endedAt < Math.floor(started / 1000) * 1000)
+          baselineApiTerminal.add(child.id)
+      }
     }
     const hasLiveApiChild = initialChildren.some(
       (child) => !baselineApiTerminal.has(child.id)
     )
     // Only exit early when the server confirmed zero live children (not on a transient API outage)
     // and the local daemon also succeeded and confirmed zero live local children.
-    if (parentSession !== null && !hasLiveApiChild) {
+    if (!sinceNow && parentSession !== null && !hasLiveApiChild) {
       const daemonCheck = await client
         .call('children', { parentExecutionId: parentId }, 1500)
         .then((res) => ({
@@ -790,6 +799,7 @@ export async function commandWait(
         'events.next',
         {
           timeoutMs: slice,
+          ...(sinceNow ? { sinceMs: started } : {}),
           ...(executionId ? { executionId } : { parentExecutionId: parentId! }),
         },
         slice + 2000
@@ -824,6 +834,18 @@ export async function commandWait(
     const sessionById = new Map<string, AgentSession>()
     for (const session of remoteSessions) {
       if (!executionId && baselineApiTerminal.has(session.id)) continue
+      if (
+        sinceNow &&
+        !firstObservedAt.has(session.id) &&
+        (terminalLine(session) || finalReportEvent(session)) &&
+        Math.max(
+          parseIsoMs(session.endedAt) ?? 0,
+          parseIsoMs(session.report?.submittedAt) ?? 0
+        ) < Math.floor(started / 1000) * 1000
+      ) {
+        baselineApiTerminal.add(session.id)
+        continue
+      }
       sessionById.set(session.id, session)
     }
 
@@ -960,7 +982,7 @@ export async function commandWait(
       }
 
       // 3. Worker's account hit its quota limit (daemon, API runtime waiting, or usage ledger).
-      if (local?.quotaExhausted) {
+      if (local?.quotaExhausted && (!sinceNow || local.quotaExhausted.at >= started)) {
         return await print(
           quotaWaitEvent({
             executionId: id,
@@ -1157,6 +1179,96 @@ export async function commandWait(
       ).length
   printTimeout(now() - started, running)
   return 2
+}
+
+/** Stream new terminal events, visible stalls and local headroom without consuming wait's cursor. */
+export async function commandWatch(
+  env: HostEnvironment,
+  out: DaemonOutput,
+  args: string[],
+  deps: WaitDeps = {}
+): Promise<number> {
+  const parentId = await currentExecution(env, args)
+  const timeout = flag(args, '--timeout')
+  const timeoutMs = timeout === undefined ? Infinity : Number(timeout)
+  if (!parentId || (timeout !== undefined && (!Number.isFinite(timeoutMs) || timeoutMs < 0))) {
+    out.log('Usage: eight76 watch --parent <executionId> [--timeout <ms>] [--json]')
+    return 2
+  }
+  const inactivity = resolveInactivityTimeoutMs(args, deps)
+  if (!inactivity.ok) {
+    out.log(inactivity.error)
+    return 2
+  }
+  const client = deps.client ?? clientFor(env)
+  const api = deps.api !== undefined ? deps.api : await resolveDaemonApi(env.homeDir)
+  const now = deps.now ?? Date.now
+  const started = now()
+  const remoteCutoff = Math.floor(started / 1000) * 1000
+  const observed = new Map<string, number>()
+  const stalled = new Set<string>()
+  const ended = new Set<string>()
+  let after = 0
+  let previousHeadroom: string | undefined
+  const json = args.includes('--json')
+  function emit(event: DaemonEvent) {
+    if (json) out.log(JSON.stringify({ kind: 'worker', ...event }))
+    else out.log(formatWaitLine(event))
+  }
+  do {
+    const slice = Math.min(deps.pollMs ?? API_POLL_MS, Math.max(0, timeoutMs - (now() - started)))
+    const status = await client.call('status', {}, 1500).catch(() => null)
+    if (status?.headroom) {
+      const line = formatHeadroom(status.headroom)
+      if (line !== previousHeadroom) {
+        previousHeadroom = line
+        out.log(json ? JSON.stringify({ kind: 'headroom', headroom: status.headroom }) : line)
+      }
+    }
+    const eventResult = await client.call('events.next', {
+      parentExecutionId: parentId, after, sinceMs: started, timeoutMs: slice, consume: false,
+    }, slice + 2000).catch(() => null)
+    const event = eventResult?.event
+    if (event) {
+      after = event.seq
+      if (event.executionId && !ended.has(event.executionId)) {
+        ended.add(event.executionId)
+        emit(event)
+      }
+    }
+    const sessions = (await api?.session(parentId).catch(() => null))?.children ?? []
+    const localByExec = indexLocalProcesses(status?.processes ?? null)
+    const ids = new Set([
+      ...sessions.map((session) => session.id),
+      ...[...localByExec.values()].filter((proc) => proc.parentExecutionId === parentId)
+        .map((proc) => proc.executionId).filter((id): id is string => Boolean(id)),
+    ])
+    for (const id of ids) {
+      if (ended.has(id)) continue
+      const session = sessions.find((child) => child.id === id) ?? null
+      const local = localByExec.get(id) ?? null
+      if (session) {
+        const terminal = terminalLine(session) ?? finalReportEvent(session)
+        if (terminal) {
+          const eventAt = Math.max(parseIsoMs(session.endedAt) ?? 0, parseIsoMs(session.report?.submittedAt) ?? 0)
+          if (observed.has(id) || eventAt >= remoteCutoff) {
+            ended.add(id)
+            emit(terminal)
+          }
+          continue
+        }
+      }
+      if (local?.phase === 'queued' || local?.phase === 'exited' || local?.phase === 'finalized' || session?.processStatus === 'pending') continue
+      const idleMs = Math.max(0, now() - latestWorkerActivityMs(local, session, undefined, observed.get(id) ?? started))
+      if (!observed.has(id)) observed.set(id, started)
+      if (inactivity.ms > 0 && idleMs >= inactivity.ms && !stalled.has(id)) {
+        stalled.add(id)
+        emit(inactivityTimeoutEvent({ executionId: id, parentExecutionId: parentId, idleMs, limitMs: inactivity.ms, reportId: session?.report?.id ?? null }))
+      } else if (idleMs < inactivity.ms) stalled.delete(id)
+    }
+    if (!eventResult && slice > 0) await sleep(Math.min(slice, 1000))
+  } while (now() - started < timeoutMs)
+  return 0
 }
 
 async function childrenOf(
