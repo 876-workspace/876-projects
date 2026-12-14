@@ -29,6 +29,14 @@ export const SETTINGS_GROUPS: SettingsNavGroup[] = [
     label: 'Personal',
     items: [
       {
+        label: 'Color theme',
+        icon: 'preferences',
+        availability: 'available',
+        href: '/settings/theme',
+        keywords: ['appearance', 'light', 'dark', 'accent'],
+        requires: { module: 'projects', permission: 'projects.view' },
+      },
+      {
         label: 'Notifications',
         icon: 'preferences',
         availability: 'available',

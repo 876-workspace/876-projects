@@ -1,3 +1,5 @@
+import { readPersonalTheme } from '@/lib/personalization/personal-theme'
+import { PersonalThemeBridge } from './personal-theme-bridge.js'
 import type { ReactNode } from 'react'
 import { cookies } from 'next/headers'
 
@@ -71,7 +73,10 @@ export async function Shell({
   userId: string
   canCreateIssue: boolean
 }) {
-  const cookieStore = await cookies()
+  const [cookieStore, storedTheme] = await Promise.all([
+    cookies(),
+    readPersonalTheme(orgId, userId).catch(() => null),
+  ])
   const sidebarCookie =
     cookieStore.get(CONSOLE_SIDEBAR_COOKIE) ?? cookieStore.get('sidebar_state')
   const defaultSidebarOpen = sidebarCookie
@@ -109,6 +114,13 @@ export async function Shell({
       }}
     >
       <AppShell defaultOpen={defaultSidebarOpen}>
+        {storedTheme?.data ? (
+          <PersonalThemeBridge
+            key={`${orgId}:${userId}`}
+            workspaceId={orgId}
+            initial={storedTheme.data}
+          />
+        ) : null}
         <NavProgress />
 
         <AppShellSidebarArea>

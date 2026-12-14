@@ -5,6 +5,11 @@ import {
   featurePersonalKey,
   featurePolicyKey,
 } from '../agent-features.js'
+import {
+  PERSONAL_THEME_KEY,
+  personalThemeSchema,
+  DEFAULT_PERSONAL_THEME,
+} from './personal-theme.js'
 import { definePreference, type PreferenceDefinition } from './definitions.js'
 
 const words = (value: string) => value.replaceAll('-', ' ')
@@ -98,6 +103,17 @@ export const PREFERENCE_CATALOG: readonly PreferenceDefinition[] = [
     agentVisible: true,
     agentLabel: 'docs gate',
     display: words,
+  }),
+  definePreference({
+    key: PERSONAL_THEME_KEY,
+    group: 'planning',
+    label: 'Color theme',
+    description: 'A private color theme for this Projects workspace.',
+    scopes: ['user'],
+    schema: personalThemeSchema,
+    default: DEFAULT_PERSONAL_THEME,
+    enforced: false,
+    agentVisible: false,
   }),
   definePreference({
     key: 'docs.approval',
