@@ -15,6 +15,7 @@ import { resolveTeamActorMembershipId } from '@/lib/teams/actor'
 import { InitiativeActivity, InitiativeResources } from './initiative-activity'
 import { InitiativeHeader } from './initiative-header'
 import { InitiativeProgress } from './initiative-progress'
+import { InitiativeLifecycleActions } from './initiative-lifecycle-actions'
 import { InitiativeProjects } from './initiative-projects'
 import { InitiativeTree, type TreeNode } from './initiative-tree'
 import { InitiativeUpdates } from './initiative-updates'
@@ -154,6 +155,7 @@ export async function InitiativeDetailData({
           <PageDescription>Archived Initiative</PageDescription>
         ) : null}
       </PageHeader>
+      {canEdit ? <InitiativeLifecycleActions initiative={initiative} /> : null}
       {loadError ? (
         <Callout
           tone="negative"
