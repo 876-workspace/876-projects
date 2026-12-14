@@ -239,6 +239,7 @@ export function createCustomModulesResource(runtime: Runtime) {
     },
     updateIntakeFormSettings(org: string, module: string, body: CustomModuleFormConfigInput, options: RequestOptions = {}) {
       return request(runtime, { method: 'PUT', path: `${intake(org, module)}/settings`, body, signal: options.signal }, customModuleFormConfigResultSchema)
+    },
     /** Updates the read-only detail layout without changing record edit forms. */
     updateRecordDetailLayout(org: string, module: string, body: UpdateCustomRecordDetailLayout, options: RequestOptions = {}) {
       return request(runtime, {
