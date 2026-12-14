@@ -476,6 +476,9 @@ describe('gantt read model', () => {
     expect(result.data?.criticalIssueIds).toContain('iss_p_a')
     expect(result.data?.criticalIssueIds).toContain('iss_p_b')
     expect(result.data?.criticalIssueIds).not.toContain('iss_p_c')
+    expect(result.data?.slack).toEqual([
+      { issueId: 'iss_p_c', earliestFinish: 4200, latestFinish: 7200 },
+    ])
   })
 
   it('excludes undated work items from the critical path but keeps their rows', async () => {

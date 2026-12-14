@@ -17,6 +17,7 @@ import {
   type GanttIssueRow,
   type SerializedGantt,
   type SerializedGanttRow,
+  type SerializedGanttSlack,
 } from './gantt.serializers.js'
 import { resolveProject } from './projects.service.js'
 
@@ -278,8 +279,22 @@ export async function getGantt(
     }
   }
 
+  const slack = rows.flatMap((row): SerializedGanttSlack[] => {
+    if (!row.issueId) return []
+    const timing = scheduling.timings.get(row.issueId)
+    if (!timing || timing.totalFloatSeconds <= 0) return []
+    return [
+      {
+        issueId: row.issueId,
+        earliestFinish: timing.earliestFinish,
+        latestFinish: timing.latestFinish,
+      },
+    ]
+  })
+
   return {
     data: {
+      slack,
       object: 'gantt',
       rows,
       edges: projectEdges.map(serializeGanttEdge),

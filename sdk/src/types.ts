@@ -1583,6 +1583,11 @@ export const ganttSchema = z.object({
     start: z.number().nullable(),
     end: z.number().nullable(),
   }),
+  slack: z.array(z.object({
+    issueId: z.string(),
+    earliestFinish: z.number(),
+    latestFinish: z.number(),
+  })),
 })
 export type Gantt = z.infer<typeof ganttSchema>
 

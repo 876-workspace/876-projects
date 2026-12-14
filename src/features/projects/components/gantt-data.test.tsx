@@ -51,6 +51,7 @@ function gantt(): Gantt {
     edges: [],
     criticalIssueIds: [],
     range: { start: null, end: null },
+    slack: [],
   }
 }
 
