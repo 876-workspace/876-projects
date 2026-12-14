@@ -94,6 +94,13 @@ export async function listUpdates(req: Request, res: Response) {
   )
 }
 
+export async function previewUpdateChanges(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  return sendProjectsResult(res, await updates.previewUpdateChanges(
+    params.organizationId, params.projectId, typeOf(res)
+  ))
+}
+
 export async function getDraftContext(req: Request, res: Response) {
   const params = projectParamsSchema.parse(req.params)
   const query = getDraftContextQuerySchema.parse(req.query)

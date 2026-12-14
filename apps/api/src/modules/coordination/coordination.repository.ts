@@ -214,7 +214,7 @@ export function editStatusUpdate(
   })
 }
 
-export function publishStatusUpdate(
+export async function publishStatusUpdate(
   tx: Tx,
   id: string,
   data: {
@@ -223,9 +223,16 @@ export function publishStatusUpdate(
     progress: unknown
   }
 ) {
+  // Draft insertion order is not publication order. Allocate a fresh
+  // ordinal on publication while the caller holds the subject lock.
+  const [sequence] = await tx.$queryRaw<Array<{ ordinal: bigint }>>`
+    SELECT nextval(pg_get_serial_sequence('projects_status_updates', 'ordinal')) AS ordinal
+  `
+  if (!sequence) throw new Error('Status Update publication sequence was not available.')
   return tx.statusUpdate.update({
     where: { id },
     data: {
+      ordinal: sequence.ordinal,
       publishedAt: data.publishedAt,
       publishedByUserId: data.publishedByUserId,
       progress: jsonValue(data.progress),

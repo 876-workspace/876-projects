@@ -8,6 +8,7 @@ import {
   resourcePinListSchema,
   type CreateStatusUpdateCommentInput,
   updateDraftContextSchema,
+  updateChangeFactsSchema,
   type CreateStatusUpdateInput,
   type GetUpdateDraftContextQuery,
   type ListStatusUpdatesQuery,
@@ -445,6 +446,15 @@ export function createInitiativesResource(runtime: Runtime) {
           },
           statusUpdateSchema
         )
+      },
+      changePreview(
+        organizationId: string, initiativeId: string, options: RequestOptions = {}
+      ) {
+        return request(runtime, {
+          method: 'GET',
+          path: `${one(organizationId, initiativeId)}/updates/change-preview`,
+          signal: options.signal,
+        }, updateChangeFactsSchema)
       },
       draftContext(
         organizationId: string,
