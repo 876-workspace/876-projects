@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
 import {
@@ -18,6 +19,7 @@ import { InitiativeProjects } from './initiative-projects'
 import { InitiativeTree, type TreeNode } from './initiative-tree'
 import { InitiativeUpdates } from './initiative-updates'
 import { Callout } from '@/design-system/data/callout'
+import { buttonVariants } from '@/design-system/primitives/button'
 
 const MAX_TREE_NODES = 40
 
@@ -137,7 +139,17 @@ export async function InitiativeDetailData({
     <div className="flex min-w-0 flex-col gap-6">
       <PageBack href="/initiatives" label="Initiatives" />
       <PageHeader>
-        <PageTitle>{initiative.name}</PageTitle>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <PageTitle>{initiative.name}</PageTitle>
+          {canEdit ? (
+            <Link
+              className={buttonVariants({ variant: 'secondary' })}
+              href={`/initiatives/${encodeURIComponent(initiative.id)}/edit`}
+            >
+              Edit Initiative
+            </Link>
+          ) : null}
+        </div>
         {initiative.archivedAt ? (
           <PageDescription>Archived Initiative</PageDescription>
         ) : null}
@@ -158,10 +170,8 @@ export async function InitiativeDetailData({
           label: m.label,
         }))}
         teams={teamRows.map((team) => ({ value: team.id, label: team.name }))}
-        labels={(labelsResult.data?.data ?? []).map((l) => ({
-          id: l.id,
-          name: l.name,
-        }))}
+        labels={labelsResult.data?.data ?? []}
+        labelsLoaded={Boolean(labelsResult.data && selectedLabels.data)}
         selectedLabelIds={(selectedLabels.data?.data ?? []).map((l) => l.id)}
         canEdit={canEdit}
       />
