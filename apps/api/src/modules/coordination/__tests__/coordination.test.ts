@@ -163,6 +163,38 @@ describe('saved view validation', () => {
     }))
   })
 
+  it('only creates a personal Plans view scoped to an authorized Project', async () => {
+    const filters = { v: 1, status: 'completed', kind: 'exploration', q: 'design' }
+    const body = { ...base, subjectType: 'plan' as const, filters,
+      scopeType: 'project' as const, scopeId: 'alias' }
+    const viewer = { ...editor, readablePlanProject: async (ref: string) => ref === 'alias' ? 'prj_a' : null }
+    expect((await views.createView('org_a', body, alice)).error?.code)
+      .toBe('projects/saved-view-not-found')
+    expect((await views.createView('org_a', { ...body, visibility: 'shared' }, viewer)).error?.code)
+      .toBe('projects/forbidden')
+    expect((await views.createView('org_a', { ...body, scopeType: 'tenant' }, viewer)).error?.code)
+      .toBe('projects/invalid-request')
+    expect((await views.createView('org_a', { ...body, filters: { ...filters, projectId: 'foreign' } }, viewer)).error?.code)
+      .toBe('projects/invalid-request')
+    expect(repository.createSavedView).not.toHaveBeenCalled()
+    const success = await views.createView('org_a', body, viewer)
+    expect(success.data).toMatchObject({ subjectType: 'plan', scopeId: 'prj_a', visibility: 'personal', filters })
+  })
+
+  it('hides the owner’s Plans view after Project access is lost and never reveals it to a different owner', async () => {
+    const row = { id: 'view_plan', subjectType: 'plan', scopeType: 'project',
+      scopeId: 'prj_a', ownerUserId: alice.userId, visibility: 'personal',
+      createdAt: 1n, updatedAt: 1n, filters: { v: 1 }, display: {} }
+    const granted = { ...alice, readablePlanProject: async () => 'prj_a' }
+    const other = { ...granted, userId: 'usr_other' }
+    repository.listSavedViews.mockResolvedValue([row])
+    repository.retrieveSavedView.mockResolvedValue(row)
+    expect((await views.listViews('org_a', {}, granted)).data).toHaveLength(1)
+    expect((await views.listViews('org_a', {}, other)).data).toEqual([])
+    expect((await views.retrieveView('org_a', row.id, alice)).error?.code).toBe('projects/saved-view-not-found')
+    expect((await views.removeView('org_a', row.id, alice)).error?.code).toBe('projects/saved-view-not-found')
+  })
+
   it('validates issue views with the Issue filter schema', async () => {
     const bad = await views.createView(
       'org_a',
