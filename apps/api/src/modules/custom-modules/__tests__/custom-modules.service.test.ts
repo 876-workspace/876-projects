@@ -511,6 +511,18 @@ describe('records', () => {
     expect(result.data?.totalCount).toBe(1)
   })
 
+  it('trims the extra record from the correct end of a reverse cursor page', async () => {
+    repository.retrieveModule.mockResolvedValue(moduleRow())
+    repository.listRecords.mockResolvedValue([
+      recordRow({ id: 'extra' }), recordRow({ id: 'previous-1' }), recordRow({ id: 'previous-2' }),
+    ])
+    repository.countRecords.mockResolvedValue(4)
+    const result = await service.listRecords('org_1', 'cmod_1', { limit: 2, endingBefore: 'current', sort: 'title' })
+    expect(result.data?.items.map((item) => item.id)).toEqual(['previous-1', 'previous-2'])
+    expect(result.data?.hasMore).toBe(true)
+    expect(repository.listRecords).toHaveBeenCalledWith(tenant.id, expect.objectContaining({ endingBefore: 'current', sort: 'title' }))
+  })
+
   it('enforces restricted modules', async () => {
     repository.retrieveModule.mockResolvedValue(
       moduleRow({ restrictedToRoleKeys: ['admin'] })
