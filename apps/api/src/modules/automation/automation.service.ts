@@ -8,7 +8,6 @@ import {
 } from '../../platform/secure-field.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import {
-  matchesConditions,
   type LayoutCondition,
   type LayoutValues,
 } from '@876/projects/layout-rules'
@@ -17,6 +16,7 @@ import * as issues from '../issues/index.js'
 import * as projects from '../projects/index.js'
 import * as tenants from '../tenants/index.js'
 import * as repository from './automation.repository.js'
+import { matchesAutomationConditions, needsLayoutScope, validateRecordScope } from './automation-record-scope.js'
 import { isNotificationEnabled } from './notification-preferences.service.js'
 import type { OutboxWriter } from './automation.repository.js'
 import {
@@ -191,7 +191,7 @@ export async function createRule(
 ): Promise<ServiceResult<SerializedAutomationRule>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
-  const invalid = validateDevelopmentRule(body)
+  const invalid = validateDevelopmentRule(body) ?? validateRecordScope(body.trigger, body.conditions ?? [])
   if (invalid) return { data: null, error: invalid }
   const development = isDevelopmentTrigger(body.trigger)
   const ruleId = generateId('automationRule')
@@ -270,7 +270,7 @@ export async function updateRule(
       ((existing.developmentConditions ?? {}) as DevelopmentConditions),
     actions: body.actions ?? (Array.isArray(existing.actions) ? (existing.actions as Array<{ type: string }>) : []),
   }
-  const invalid = validateDevelopmentRule(merged)
+  const invalid = validateDevelopmentRule(merged) ?? validateRecordScope(merged.trigger, body.conditions ?? ruleConditions(existing))
   if (invalid) return { data: null, error: invalid }
   let sealed: SealedValue | null | undefined
   if (body.webhookSecret !== undefined) {
@@ -433,22 +433,23 @@ export async function testRule(
       error: getError('projects/automation-rule-not-found'),
     }
   const subjectType = triggerSubjectType(rule.trigger as AutomationTrigger)
+  const conditions = ruleConditions(rule)
   const snapshot = await buildSubjectSnapshot(
     organizationId,
     subjectType,
     body.subjectId,
-    body.projectId
+    body.projectId,
+    needsLayoutScope(conditions)
   )
   if (snapshot.error || !snapshot.snapshot)
     return { data: null, error: snapshot.error }
-  const conditions = ruleConditions(rule)
   const values: LayoutValues = snapshot.snapshot.values
   const perCondition = conditions.map((condition) => ({
     fieldKey: condition.fieldKey,
     op: condition.op,
-    matched: matchesConditions([condition], values),
+    matched: matchesAutomationConditions([condition], values),
   }))
-  const matched = matchesConditions(conditions, values)
+  const matched = perCondition.every((condition) => condition.matched)
   const actions = Array.isArray(rule.actions)
     ? (rule.actions as Array<{ type?: unknown }>)
     : []
