@@ -9,7 +9,12 @@ import type {
 import Link from 'next/link'
 import { useState } from 'react'
 
-import { formatRatio } from './overview-model.js'
+import type { Project } from '@876/projects/contracts'
+import { formatPrecisionDate, formatRatio } from './overview-model.js'
+import {
+  estimateProjectCompletion,
+  type CompletionForecast,
+} from './completion-forecast.js'
 import { projectOverviewClient } from './project-client.js'
 import {
   InsightProgress,
@@ -158,75 +163,105 @@ function Count({
   )
 }
 
-export function WorkGraph({ history }: { history: ProjectProgressHistory }) {
+const axisDate = (seconds: number) =>
+  new Date(seconds * 1000).toLocaleDateString('en', { timeZone: 'UTC' })
+
+export function WorkGraph({
+  history,
+  forecast,
+  target,
+}: {
+  history: ProjectProgressHistory
+  forecast?: CompletionForecast | null
+  target?: number | null
+}) {
   const { points } = history
+  const start = points[0]
+  const latest = points.at(-1)
+  if (!start || !latest || points.length < 2)
+    return <p className="text-fg-muted text-caption">Not enough history yet.</p>
+
   const width = 240
   const height = 56
+  const end = forecast?.latest ?? latest.date
   const max = Math.max(
     1,
     ...points.flatMap((point) => [point.scope, point.completed])
   )
-  const x = (index: number) =>
-    points.length <= 1 ? 0 : (index / (points.length - 1)) * width
+  const x = (date: number) => ((date - start.date) / (end - start.date)) * width
   const y = (value: number) => height - (value / max) * height
   const line = (pick: 'scope' | 'completed') =>
-    points.map((point, i) => `${x(i)},${y(point[pick])}`).join(' ')
+    points.map((point) => `${x(point.date)},${y(point[pick])}`).join(' ')
+  const visibleTarget =
+    target != null && target >= start.date && target <= end ? x(target) : null
   return (
     <figure className="flex flex-col gap-1">
-      {points.length > 1 ? (
-        <div className="flex max-w-sm gap-2">
-          <div className="text-fg-muted text-caption flex flex-col justify-between">
-            <span>{max}</span>
-            <span>0</span>
-          </div>
-          <svg
-            role="img"
-            aria-label="Work graph: scope and completed Issues over time"
-            viewBox={`0 0 ${width} ${height}`}
-            className="h-14 w-full max-w-sm"
-          >
-            <polyline
-              points={line('scope')}
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeDasharray="4 3"
-              className="text-fg-muted"
-            />
-            <polyline
-              points={line('completed')}
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              className="text-fg"
-            />
-          </svg>
+      <div className="flex max-w-sm gap-2">
+        <div className="text-fg-muted text-caption flex flex-col justify-between">
+          <span>{max}</span>
+          <span>0</span>
         </div>
-      ) : null}
-      {points.length > 1 ? (
-        <>
-          <div className="text-fg-muted text-caption flex max-w-sm justify-between">
-            <span>
-              {new Date(points[0].date * 1000).toLocaleDateString('en', {
-                timeZone: 'UTC',
-              })}
-            </span>
-            <span>
-              {new Date(
-                points[points.length - 1].date * 1000
-              ).toLocaleDateString('en', { timeZone: 'UTC' })}
-            </span>
-          </div>
-          <figcaption className="text-fg-muted text-caption flex gap-4">
-            <span>┄ Scope</span>
-            <span>━ Completed</span>
-          </figcaption>
-        </>
-      ) : (
-        <figcaption className="text-fg-muted text-caption">
-          Not enough history yet.
-        </figcaption>
-      )}
+        <svg
+          role="img"
+          aria-label={
+            forecast
+              ? 'Work graph: Issue scope, completed Issues and projected finish range'
+              : 'Work graph: scope and completed Issues over time'
+          }
+          viewBox={`0 0 ${width} ${height}`}
+          className="h-14 w-full max-w-sm overflow-visible"
+        >
+          {forecast ? (
+            <polygon
+              points={`${x(latest.date)},${y(latest.completed)} ${x(forecast.earliest)},${y(latest.scope)} ${x(forecast.latest)},${y(latest.scope)}`}
+              fill="currentColor"
+              fillOpacity="0.22"
+              stroke="currentColor"
+              strokeWidth="1"
+              strokeDasharray="3 3"
+              className="text-info"
+            />
+          ) : null}
+          {visibleTarget !== null ? (
+            <line
+              x1={visibleTarget}
+              y1={0}
+              x2={visibleTarget}
+              y2={height}
+              stroke="currentColor"
+              strokeDasharray="2 2"
+              className="text-warn"
+            />
+          ) : null}
+          <polyline
+            points={line('scope')}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeDasharray="4 3"
+            className="text-fg-muted"
+          />
+          <polyline
+            points={line('completed')}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            className="text-fg"
+          />
+        </svg>
+      </div>
+      <div className="text-fg-muted text-caption flex max-w-sm justify-between">
+        <span>{axisDate(start.date)}</span>
+        <span>{axisDate(end)}</span>
+      </div>
+      <figcaption className="text-fg-muted text-caption flex flex-wrap gap-x-4 gap-y-1">
+        <span>┄ Scope</span>
+        <span>━ Completed</span>
+        {forecast ? <span>Shaded: projected finish</span> : null}
+        {visibleTarget !== null ? (
+          <span>Dotted marker: planned target</span>
+        ) : null}
+      </figcaption>
     </figure>
   )
 }
@@ -386,16 +421,67 @@ export function DeliveryRow({
 /** Scope and completed Issues over the last 30 days. */
 export function ScopeChartTile({
   history,
+  project,
+  now,
 }: {
   history: ProjectProgressHistory
+  project: Pick<Project, 'status' | 'targetDate' | 'targetDatePrecision'>
+  now: number
 }) {
+  const forecast = estimateProjectCompletion(history, project.status, now)
+  const targetLabel = formatPrecisionDate(
+    project.targetDate,
+    project.targetDatePrecision
+  )
+  const exact =
+    project.targetDatePrecision === 'day' ? project.targetDate : null
+  const targetComparison =
+    !forecast || exact === null
+      ? null
+      : forecast.latest <= exact
+        ? 'The projected range is on or before the planned target.'
+        : forecast.earliest > exact
+          ? 'The projected range is after the planned target.'
+          : 'The planned target falls within the projected range.'
   return (
     <InsightTile
       title="Scope and completed, last 30 days"
       size="wide"
       state={{ kind: 'ready' }}
     >
-      <WorkGraph history={history} />
+      <WorkGraph history={history} forecast={forecast} target={exact} />
+      <div className="text-small mt-3 space-y-1">
+        <p>Planned target: {targetLabel}</p>
+        {forecast ? (
+          <>
+            <p>
+              <strong>Projected finish:</strong>{' '}
+              {formatPrecisionDate(forecast.earliest, 'day')} to{' '}
+              {formatPrecisionDate(forecast.latest, 'day')}
+            </p>
+            {targetComparison ? <p>{targetComparison}</p> : null}
+            <p>
+              {forecast.remaining} open · {forecast.completesInSample} retained
+              completions in {forecast.days} days (
+              {axisDate(forecast.sampleFrom)} to{' '}
+              {axisDate(forecast.sampleUntil)}).
+              {forecast.recentScopeIncrease > 0
+                ? ` Scope grew by ${forecast.recentScopeIncrease} Issues during the sample.`
+                : null}
+            </p>
+          </>
+        ) : project.status === 'active' ? (
+          <p>No reliable finish forecast yet.</p>
+        ) : null}
+        <p className="text-fg-muted text-caption">
+          Counts reflect today’s Issue scope and retained completions, not
+          historical snapshots. Last refreshed{' '}
+          {new Date(history.generatedAt * 1000).toLocaleString('en', {
+            timeZone: 'UTC',
+          })}{' '}
+          UTC.
+        </p>
+      </div>
     </InsightTile>
   )
 }
