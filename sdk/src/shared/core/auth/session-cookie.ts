@@ -17,6 +17,9 @@
 
 import { nowUnixSeconds } from '../lib/timestamps.js'
 
+/** Core's hosted session cookie contract (packages/core/src/auth/session-cookie-name.ts). */
+export const SESSION_COOKIE_NAME = '__Host-876-session'
+
 /** One signed-in account in the multi-account set (token-free identity + sid). */
 export type Session876Account = {
   userId: string

@@ -22,18 +22,12 @@
  * @module @876/core/auth/callback-session
  */
 
+import { SESSION_COOKIE_NAME } from '@876/projects/shared/core/auth/session-cookie'
 import { getSetCookies } from '@876/projects/shared/core/fetch/bridge'
 import { cookieHeaderOf, resolveBrowserSession } from './browser-session.js'
 
-const DEFAULT_SESSION_COOKIE_NAME = '876-session'
-
-/** The session cookie name this deployment reads. */
-export function sessionCookieName(): string {
-  return process.env.SESSION_COOKIE_NAME || DEFAULT_SESSION_COOKIE_NAME
-}
-
 export function setsSessionCookie(response: Response): boolean {
-  const prefix = `${sessionCookieName()}=`
+  const prefix = `${SESSION_COOKIE_NAME}=`
   return getSetCookies(response.headers).some(
     (cookie) =>
       cookie.startsWith(prefix) &&

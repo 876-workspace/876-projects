@@ -44,7 +44,7 @@ function sessionResponse(): Response {
       headers: {
         'content-type': 'application/json',
         'set-cookie':
-          '876-session=sealed.value; Path=/; HttpOnly; SameSite=Lax',
+          '__Host-876-session=sealed.value; Path=/; HttpOnly; SameSite=Lax; Secure',
       },
     }
   )
@@ -118,7 +118,7 @@ describe('GET /callback', () => {
       expect(response.status).toBe(307)
       expect(response.headers.get('location')).toBe(`${ORIGIN}/auth/complete`)
       expect(response.headers.getSetCookie()).toContain(
-        '876-session=sealed.value; Path=/; HttpOnly; SameSite=Lax'
+        '__Host-876-session=sealed.value; Path=/; HttpOnly; SameSite=Lax; Secure'
       )
       expect(mocks.fetchApiBridge).toHaveBeenCalledTimes(1)
     })
@@ -234,7 +234,7 @@ describe('GET /callback', () => {
       expect(response.headers.get('location')).toBe(`${ORIGIN}/auth/complete`)
       expect(mocks.fetchApiBridge).toHaveBeenCalledTimes(1)
       expect(response.headers.getSetCookie()).toContain(
-        '876-session=sealed.value; Path=/; HttpOnly; SameSite=Lax'
+        '__Host-876-session=sealed.value; Path=/; HttpOnly; SameSite=Lax; Secure'
       )
     })
 
@@ -301,7 +301,7 @@ describe('GET /callback', () => {
         `${ORIGIN}/login?authError=auth%2Foauth-failed`
       )
       expect(response.headers.getSetCookie()).not.toContain(
-        '876-session=sealed.value; Path=/; HttpOnly; SameSite=Lax'
+        '__Host-876-session=sealed.value; Path=/; HttpOnly; SameSite=Lax; Secure'
       )
     })
 
