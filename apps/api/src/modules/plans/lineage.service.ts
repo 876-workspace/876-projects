@@ -17,9 +17,13 @@ export async function supersede(
   successorRef: string,
   body: unknown
 ) {
-  const input = planSupersedeSchema.parse(body)
+  const requested = planSupersedeSchema.parse(body)
   const page = await retrievePage(organizationId, projectRef, successorRef)
   if (page.error) return page
+  const input =
+    requested.targetType === 'project' && requested.targetId === projectRef
+      ? { ...requested, targetId: page.data.projectId }
+      : requested
   if (!input.authorUserId && !input.authorExecutionId)
     return {
       data: null,
@@ -89,8 +93,6 @@ export async function supersede(
       projectId: page.data.projectId,
       targetType: input.targetType,
       targetId: input.targetId,
-      reason: input.reason ?? null,
-      provenance,
       createdAt: Number(result.lineage.createdAt),
     }),
     error: null,
