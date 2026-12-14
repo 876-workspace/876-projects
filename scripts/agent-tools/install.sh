@@ -16,12 +16,22 @@ if [[ "$repo" == *"'"* || "$repo" == *$'\n'* ]]; then
   exit 1
 fi
 
+# Record the real executable, not the fnm shell shim or its temporary PATH.
+node_bin=''
+if command -v node >/dev/null 2>&1; then
+  node_bin="$(node -p 'process.execPath' 2>/dev/null || true)"
+fi
+if [[ "$node_bin" != /* || ! -x "$node_bin" || "$node_bin" == *"'"* || "$node_bin" == *$'\n'* ]]; then
+  node_bin=''
+fi
+
 mkdir -p "$bin"
 for name in eight76 876-projects-mcp; do
   from="$here/$name"
   target="$bin/$name"
   content="$(<"$from")"
   content="${content//@REPO_DIR@/$repo}"
+  content="${content//@NODE_BIN@/$node_bin}"
   staged="$(mktemp "$bin/.$name.XXXXXX")"
   printf '%s\n' "$content" >"$staged"
   chmod 755 "$staged"
