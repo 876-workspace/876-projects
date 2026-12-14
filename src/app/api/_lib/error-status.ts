@@ -78,6 +78,7 @@ const STATUS_BY_CODE: Readonly<Record<string, number>> = {
   'projects/invalid-period': 422,
   'projects/invalid-request': 422,
   'projects/not-configured': 503,
+  'projects/issue-template-fields-required': 422,
   'projects/template-not-found': 404,
   'projects/template-key-taken': 409,
   'projects/project-key-taken': 409,

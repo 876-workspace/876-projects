@@ -4,8 +4,10 @@ import { useState } from 'react'
 import type {
   IssueTemplate,
   IssueTemplateDefinition,
+  IssueTemplateField,
   TeamIssueTemplateDefaults,
 } from '@876/projects/contracts'
+import { ISSUE_TEMPLATE_FIELD_LABELS } from '@876/projects/contracts'
 import { request } from '@/lib/client/request'
 import { NativeSelect } from '@/design-system/forms/native-select'
 import { Button } from '@/design-system/primitives/button'
@@ -25,6 +27,10 @@ type Draft = {
   body: string
   priority: Priority | ''
   stateKey: string
+  typeKey: string
+  assigneeUserId: string
+  labelIds: string[]
+  requiredFields: IssueTemplateField[]
   subIssues: string[]
 }
 
@@ -36,6 +42,10 @@ const emptyDraft: Draft = {
   body: '',
   priority: '',
   stateKey: '',
+  typeKey: '',
+  assigneeUserId: '',
+  labelIds: [],
+  requiredFields: [],
   subIssues: [],
 }
 
@@ -49,6 +59,10 @@ function toDraft(template: IssueTemplate): Draft {
     body: defaults.description ?? '',
     priority: defaults.priority ?? '',
     stateKey: defaults.stateKey ?? '',
+    typeKey: defaults.typeKey ?? '',
+    assigneeUserId: defaults.assigneeUserId ?? '',
+    labelIds: defaults.labelIds ?? [],
+    requiredFields: template.definition.requiredFields ?? [],
     subIssues: (subIssues ?? []).map((item) => item.title),
   }
 }
@@ -57,7 +71,7 @@ function toDefinition(
   draft: Draft,
   previous?: IssueTemplateDefinition
 ): IssueTemplateDefinition {
-  // Fields this editor does not expose (labels, assignee, per-blueprint defaults) are preserved.
+  // Preserve defaults that this editor does not expose and defaults for unchanged child blueprints.
   const defaults: IssueTemplateDefinition['defaults'] = {
     ...previous?.defaults,
   }
@@ -72,10 +86,14 @@ function toDefinition(
   set('description', draft.body.trim())
   set('priority', draft.priority)
   set('stateKey', draft.stateKey)
+  set('typeKey', draft.typeKey)
+  set('assigneeUserId', draft.assigneeUserId)
+  set('labelIds', draft.labelIds.length ? draft.labelIds : undefined)
   const titles = draft.subIssues.map((title) => title.trim()).filter(Boolean)
   return {
     schemaVersion: 1,
     defaults,
+    ...(draft.requiredFields.length ? { requiredFields: draft.requiredFields } : {}),
     ...(titles.length
       ? {
           subIssues: titles.map((title, index) => ({
@@ -152,6 +170,9 @@ export function TeamIssueTemplatesManager({
   initialTemplates,
   initialDefaults,
   states,
+  types = [],
+  people = [],
+  labels = [],
   canManage,
   loadError = null,
 }: {
@@ -159,6 +180,9 @@ export function TeamIssueTemplatesManager({
   initialTemplates: IssueTemplate[]
   initialDefaults: TeamIssueTemplateDefaults | null
   states: Array<{ key: string; name: string }>
+  types?: Array<{ key: string; name: string }>
+  people?: Array<{ userId: string; label: string }>
+  labels?: Array<{ id: string; name: string }>
   canManage: boolean
   loadError?: string | null
 }) {
@@ -487,6 +511,42 @@ export function TeamIssueTemplatesManager({
                 </NativeSelect>
               </label>
             </div>
+            <div className="flex flex-wrap gap-3">
+              <label className="text-caption flex flex-col gap-1">
+                Default type
+                <NativeSelect value={draft.typeKey} onChange={(event) => setDraft({ ...draft, typeKey: event.target.value })}>
+                  <option value="">Not set</option>
+                  {types.map((type) => <option key={type.key} value={type.key}>{type.name}</option>)}
+                </NativeSelect>
+              </label>
+              <label className="text-caption flex flex-col gap-1">
+                Default assignee
+                <NativeSelect value={draft.assigneeUserId} onChange={(event) => setDraft({ ...draft, assigneeUserId: event.target.value })}>
+                  <option value="">Not set</option>
+                  {people.map((person) => <option key={person.userId} value={person.userId}>{person.label}</option>)}
+                </NativeSelect>
+              </label>
+              <label className="text-caption flex flex-col gap-1">
+                Default labels
+                <NativeSelect multiple value={draft.labelIds}
+                  onChange={(event) => setDraft({ ...draft, labelIds: Array.from(event.target.selectedOptions, (item) => item.value) })}>
+                  {labels.map((label) => <option key={label.id} value={label.id}>{label.name}</option>)}
+                </NativeSelect>
+              </label>
+            </div>
+            <fieldset className="flex flex-wrap gap-3">
+              <legend className="text-caption font-medium">Required to create the Issue</legend>
+              {(Object.keys(ISSUE_TEMPLATE_FIELD_LABELS) as IssueTemplateField[]).map((field) => (
+                <label className="text-caption flex items-center gap-1" key={field}>
+                  <input type="checkbox" checked={draft.requiredFields.includes(field)} onChange={(event) => setDraft({
+                    ...draft, requiredFields: event.target.checked
+                      ? [...draft.requiredFields, field]
+                      : draft.requiredFields.filter((item) => item !== field),
+                  })} />
+                  {ISSUE_TEMPLATE_FIELD_LABELS[field]}
+                </label>
+              ))}
+            </fieldset>
             <fieldset className="flex flex-col gap-2">
               <legend className="text-fg text-caption font-medium">
                 Sub-issues ({draft.subIssues.length} of {MAX_SUB_ISSUES})

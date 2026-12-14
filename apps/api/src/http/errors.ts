@@ -1257,6 +1257,10 @@ export const PROJECTS_ERRORS = {
     message: 'The active layout does not allow changing this field.',
     httpStatus: 400 as HttpStatusCode,
   },
+  'projects/issue-template-fields-required': {
+    message: 'This issue template requires: {fields}.',
+    httpStatus: 422 as HttpStatusCode,
+  },
   'projects/template-not-found': {
     message: 'The project template could not be found.',
     httpStatus: 404 as HttpStatusCode,

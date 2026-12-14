@@ -8,33 +8,7 @@ import { projectsErrorStatus } from '@/app/api/_lib/error-status'
 import { requireApiPermission } from '@/lib/auth/api-permission'
 import { resolveTeamActorMembershipId } from '@/lib/teams/actor'
 
-export const issueTemplateDefaultsSchema = z.strictObject({
-  titlePrefix: z.string().max(300).optional(),
-  description: z.string().max(10000).nullable().optional(),
-  typeKey: z.string().min(1).max(100).optional(),
-  stateKey: z.string().min(1).max(100).optional(),
-  priority: z.enum(['none', 'low', 'medium', 'high', 'urgent']).optional(),
-  estimate: z.number().int().min(0).max(100).nullable().optional(),
-  labelIds: z.array(z.string().min(1)).max(50).optional(),
-  assigneeUserId: z.string().min(1).nullable().optional(),
-  projectId: z.string().min(1).nullable().optional(),
-})
-
-export const issueTemplateDefinitionSchema = z.strictObject({
-  schemaVersion: z.literal(1),
-  defaults: issueTemplateDefaultsSchema,
-  subIssues: z
-    .array(
-      z.strictObject({
-        title: z.string().trim().min(1).max(300),
-        defaults: issueTemplateDefaultsSchema
-          .omit({ titlePrefix: true })
-          .optional(),
-      })
-    )
-    .max(20)
-    .optional(),
-})
+export { issueTemplateDefinitionSchema } from '@876/projects/contracts'
 
 export type IssueTemplateRouteContext = {
   params: Promise<{ templateId?: string; teamId?: string }>

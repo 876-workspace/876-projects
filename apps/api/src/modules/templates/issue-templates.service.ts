@@ -1,3 +1,4 @@
+import { ISSUE_TEMPLATE_FIELD_LABELS, missingIssueTemplateFields } from '@876/projects/contracts'
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
@@ -39,18 +40,27 @@ export async function createIssueFromTemplate(
   const parsed = issueTemplateDefinitionSchema.safeParse(snapshot.definition)
   if (!parsed.success) return { data: null, error: getError('projects/invalid-request') }
   const { titlePrefix, stateKey, ...defaults } = parsed.data.defaults
+  const input = {
+    ...defaults,
+    ...(stateKey === undefined ? {} : { status: stateKey }),
+    ...overrides,
+    title: titlePrefix ? `${titlePrefix} ${overrides.title}` : overrides.title,
+  }
+  const missing = missingIssueTemplateFields(parsed.data.requiredFields, input)
+  if (missing.length) return {
+    data: null,
+    error: getError('projects/issue-template-fields-required', {
+      params: { fields: missing.map((field) => ISSUE_TEMPLATE_FIELD_LABELS[field]).join(', ') },
+      details: { fields: missing },
+    }),
+  }
   const provenance = { templateId, templateVersion: pinnedVersion }
   class ChildCreationError extends Error {
     constructor(readonly projectsError: ProjectsError) { super() }
   }
   const notifications: Array<() => Promise<void>> = []
   try {
-    return await issues.create(organizationId, {
-      ...defaults,
-      ...(stateKey === undefined ? {} : { status: stateKey }),
-      ...overrides,
-      title: titlePrefix ? `${titlePrefix} ${overrides.title}` : overrides.title,
-    }, {
+    return await issues.create(organizationId, input, {
       ...context,
       deferredNotifications: notifications,
       templateProvenance: provenance,

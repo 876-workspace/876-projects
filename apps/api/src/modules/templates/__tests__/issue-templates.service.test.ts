@@ -87,6 +87,27 @@ describe('createIssueFromTemplate', () => {
     expect(committed[0].body).toMatchObject({ priority: 'low', description: null })
   })
 
+  it('validates required fields after defaults and explicit overrides, before any write', async () => {
+    mocks.versions.mockResolvedValue([{ version: 2, definition: {
+      schemaVersion: 1,
+      defaults: { description: 'Default', typeKey: 'bug', labelIds: ['label_1'] },
+      requiredFields: ['description', 'labelIds', 'typeKey', 'assigneeUserId'],
+    } }])
+    const result = await createIssueFromTemplate('org', 'tpl', {
+      title: 'Crash', teamId: 'team', description: '   ', labelIds: [],
+    })
+    expect(result.error).toMatchObject({
+      code: 'projects/issue-template-fields-required', httpStatus: 422,
+      details: { fields: ['description', 'labelIds', 'assigneeUserId'] },
+    })
+    expect(mocks.issueCreate).not.toHaveBeenCalled()
+    const valid = await createIssueFromTemplate('org', 'tpl', {
+      title: 'Crash', teamId: 'team', assigneeUserId: 'user_1',
+    })
+    expect(valid.error).toBeNull()
+    expect(committed[0]?.body).toMatchObject({ description: 'Default', typeKey: 'bug', labelIds: ['label_1'], assigneeUserId: 'user_1' })
+  })
+
   it('rolls back the parent when a child is rejected', async () => {
     const error = { code: 'invalid-child' }
     const original = mocks.issueCreate.getMockImplementation()!
