@@ -138,7 +138,7 @@ export function LiveScopeCard({
   ]
     .filter(Boolean)
     .join(' · ')
-  const isLive = executions.some((execution) => execution.live) && !terminal
+  const isLive = !idleUnplanned && !terminal && executions.some((execution) => execution.live)
   const { shape } = model
   const orchestrated = shape !== 'solo' && children.length > 0
   const showPlanMap = orchestrated && model.todos.length > 0
@@ -392,7 +392,7 @@ export function LiveScopeCard({
             className="flex min-w-0 items-center gap-3"
           >
             <div className="min-w-0 flex-1">
-              {attention ? null : (
+              {attention || idleUnplanned ? null : (
                 <CurrentTaskLine
                   text={
                     lead?.activity?.text ??
