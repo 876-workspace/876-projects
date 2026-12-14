@@ -150,7 +150,9 @@ import {
   customModulesListSchema,
   customRecordGetSchema,
   customRecordsListSchema,
+  cycleCreateSchema,
   cycleGetSchema,
+  cycleUpdateSchema,
   cyclesListSchema,
   issueCommentSchema,
   issueCommentsSchema,
@@ -1962,6 +1964,69 @@ export async function handleCycleGet(
 
   return toolSuccess(formatCycle(result.data), {
     cycle: result.data,
+  })
+}
+
+export async function handleCycleCreate(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = cycleCreateSchema.safeParse(args)
+  if (!parsed.success)
+    return toolError({
+      code: 'validation/invalid-arguments',
+      message: parsed.error.issues.map((issue) => issue.message).join(', '),
+    })
+
+  const result = await client.cycles.create(config.organizationId, {
+    ...parsed.data,
+    ...(config.defaultUserId ? { actorUserId: config.defaultUserId } : {}),
+  })
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(formatCycle(result.data), { cycle: result.data })
+}
+
+export async function handleCycleUpdate(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = cycleUpdateSchema.safeParse(args)
+  if (!parsed.success)
+    return toolError({
+      code: 'validation/invalid-arguments',
+      message: parsed.error.issues.map((issue) => issue.message).join(', '),
+    })
+
+  const { cycle, ...input } = parsed.data
+  const result = await client.cycles.update(config.organizationId, cycle, {
+    ...input,
+    ...(config.defaultUserId ? { actorUserId: config.defaultUserId } : {}),
+  })
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(formatCycle(result.data), { cycle: result.data })
+}
+
+export async function handleCycleDelete(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = cycleGetSchema.safeParse(args)
+  if (!parsed.success)
+    return toolError({
+      code: 'validation/invalid-arguments',
+      message: parsed.error.issues.map((issue) => issue.message).join(', '),
+    })
+
+  const result = await client.cycles.delete(
+    config.organizationId,
+    parsed.data.cycle
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(`Deleted cycle ${result.data.id}.`, {
+    deleted: result.data,
   })
 }
 

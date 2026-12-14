@@ -1148,6 +1148,45 @@ export const cycleGetSchema = z
   })
   .strict()
 
+const cycleEditableFields = {
+  projectId: z.string().trim().min(1).nullable().optional(),
+  name: z.string().trim().min(1).max(100),
+  description: z.string().trim().nullable().optional(),
+  focus: z.string().trim().nullable().optional(),
+  startsAt: z.number().int().describe('Cycle start as Unix seconds.'),
+  endsAt: z.number().int().describe('Cycle end as Unix seconds.'),
+}
+
+const cycleRangeError = {
+  message: 'The cycle end must be after its start.',
+  path: ['endsAt'],
+}
+
+export const cycleCreateSchema = z
+  .strictObject(cycleEditableFields)
+  .refine(({ startsAt, endsAt }) => endsAt > startsAt, cycleRangeError)
+
+export const cycleUpdateSchema = z
+  .strictObject({
+    ...z.strictObject(cycleEditableFields).partial().shape,
+    completedAt: z.number().int().nullable().optional(),
+    cycle: cycleGetSchema.shape.cycle,
+  })
+  .refine(
+    ({ cycle: _cycle, ...fields }) =>
+      Object.values(fields).some((value) => value !== undefined),
+    { message: 'Provide at least one cycle field to update.' }
+  )
+  .refine(
+    ({ startsAt, endsAt }) =>
+      startsAt === undefined || endsAt === undefined || endsAt > startsAt,
+    cycleRangeError
+  )
+
+export const cycleDeleteOutputSchema = z.object({
+  deleted: deletedPayloadSchema,
+})
+
 export const taskListsListSchema = z
   .object({
     projectId: z
