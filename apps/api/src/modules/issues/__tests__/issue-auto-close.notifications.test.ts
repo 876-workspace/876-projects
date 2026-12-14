@@ -61,12 +61,13 @@ const person = (userId: string, status = 'active') => ({
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.followers.mockResolvedValue(
-    ['allowed', 'disabled', 'departed', 'no-team', 'no-project'].map(
+    ['allowed', 'backup', 'disabled', 'departed', 'no-team', 'no-project'].map(
       (userId) => ({ userId })
     )
   )
   mocks.directory.mockResolvedValue([
     person('allowed'),
+    person('backup'),
     person('disabled'),
     person('departed', 'inactive'),
     person('no-team'),
@@ -82,7 +83,7 @@ beforeEach(() => {
   mocks.projectAccess.mockImplementation(async (_project, { userId }) => ({
     allowed: userId !== 'no-project',
   }))
-  mocks.eligible.mockResolvedValue(['allowed'])
+  mocks.eligible.mockResolvedValue(['allowed', 'backup'])
 })
 describe('automatic closure subscriber notices', () => {
   it('uses current follows, current record access, automation preferences and a per-revision dedupe key', async () => {
@@ -99,16 +100,24 @@ describe('automatic closure subscriber notices', () => {
     )
     expect(mocks.eligible).toHaveBeenCalledWith('tenant_1', 'automation', [
       'allowed',
+      'backup',
       'disabled',
     ])
-    expect(mocks.write).toHaveBeenCalledTimes(1)
+    expect(mocks.write).toHaveBeenCalledTimes(2)
+    expect(mocks.write).toHaveBeenCalledWith(
+      'tenant_1',
+      expect.objectContaining({
+        userId: 'backup',
+        dedupeKey: 'issue-auto-close:tenant_1:iss_1:13:backup',
+      })
+    )
     expect(mocks.write).toHaveBeenCalledWith(
       'tenant_1',
       expect.objectContaining({
         userId: 'allowed',
         subjectId: 'iss_1',
         kind: 'automation',
-        dedupeKey: 'issue-auto-close:iss_1:13',
+        dedupeKey: 'issue-auto-close:tenant_1:iss_1:13:allowed',
       })
     )
   })

@@ -86,7 +86,7 @@ export async function notifyOfAutomaticClose(
       subjectType: 'work-item',
       subjectId: candidate.id,
       preferenceChecked: true,
-      dedupeKey: `issue-auto-close:${candidate.id}:${issue.revision}`,
+      dedupeKey: `issue-auto-close:${candidate.tenantId}:${candidate.id}:${issue.revision}:${userId}`,
     })
   }
 }
