@@ -1,5 +1,6 @@
 import type { HostEnvironment } from '../env.js'
 import { commandCatalog, CATALOG_USAGE } from './catalog.js'
+import { commandGoals, GOALS_USAGE } from './goals.js'
 import { guardDeployRollback } from './deploy-rollback.js'
 import { commandLabels, LABELS_USAGE } from './labels.js'
 import { commandPolicy, POLICY_USAGE } from './policy.js'
@@ -16,6 +17,7 @@ export const OPERATOR_USAGE = [
   ...POLICY_USAGE,
   ...REPOS_USAGE,
   ...PROJECTS_USAGE,
+  ...GOALS_USAGE,
   ...LABELS_USAGE,
   ...CATALOG_USAGE,
 ]
@@ -25,6 +27,7 @@ export const OPERATOR_GROUPS = [
   'policy',
   'repos',
   'projects',
+  'goals',
   'labels',
   'catalog',
 ] as const
@@ -49,6 +52,8 @@ export function commandOperator(
       return commandPolicy(args, context)
     case 'repos':
       return commandRepos(args, context)
+    case 'goals':
+      return commandGoals(args, context)
     case 'projects':
       return commandProjects(args, context)
     case 'labels':
