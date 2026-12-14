@@ -11,6 +11,7 @@ model WorkspaceIdentity {
   @@map("projects_workspace_identities")
 }
 
+// @schema-check-ignore tenant-unique: the globally unique key is the reference target; (tenantId, key) is also unique
 model WorkspaceUrlKey {
   key      String @id
   tenantId String @map("tenant_id")

@@ -1,5 +1,6 @@
 // The original Goal and Issues retain their own lifecycle. This receipt is
 // traceability plus the reviewed, idempotent plan for the new Project.
+// @schema-check-ignore tenant-unique: the composite primary key (tenantId, goalId) is the reference target for moves
 model MilestonePromotion {
   tenantId        String @map("tenant_id")
   goalId          String @map("goal_id")

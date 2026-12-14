@@ -39,6 +39,10 @@ CREATE TABLE projects_harness_installations (
   last_seen_at BIGINT NOT NULL,
   removed_at BIGINT,
   PRIMARY KEY (tenant_id, machine_id, id),
+  CONSTRAINT harness_installations_mcp_state_check
+    CHECK (mcp_state IS NULL OR mcp_state IN ('configured', 'not-configured', 'unknown')),
+  CONSTRAINT harness_installations_hooks_state_check
+    CHECK (hooks_state IS NULL OR hooks_state IN ('configured', 'not-configured', 'unknown')),
   CONSTRAINT harness_installations_identity_key UNIQUE (tenant_id, machine_id, harness_key, id),
   CONSTRAINT harness_installations_machine_fkey FOREIGN KEY (tenant_id, machine_id)
     REFERENCES projects_machines (tenant_id, id) ON DELETE CASCADE

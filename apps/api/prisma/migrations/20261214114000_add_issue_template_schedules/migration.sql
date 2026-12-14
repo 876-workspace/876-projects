@@ -24,3 +24,6 @@ CREATE INDEX "projects_tpl_sched_due_idx"
 
 CREATE INDEX "projects_tpl_sched_project_idx"
   ON "projects_issue_template_schedules" ("tenant_id", "project_id", "template_id");
+
+CREATE INDEX "projects_tpl_sched_template_idx"
+  ON "projects_issue_template_schedules" ("tenant_id", "template_id");

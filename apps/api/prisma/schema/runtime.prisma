@@ -53,6 +53,7 @@ model Machine {
   @@map("projects_machines")
 }
 
+// @schema-check-ignore tenant-unique: installation ids are scoped to a machine; references use (tenantId, machineId, harnessKey, id)
 model HarnessInstallation {
   tenantId     String  @map("tenant_id")
   machineId    String  @map("machine_id")
@@ -188,6 +189,7 @@ model RuntimeSessionBinding {
   @@map("projects_runtime_session_bindings")
 }
 
+// @schema-check-ignore tenant-unique: the replay key (tenantId, observerInstanceId, sourceEventId) is the reference target for payload archives
 model RuntimeEvent {
   id                   String  @id
   tenantId             String  @map("tenant_id")
