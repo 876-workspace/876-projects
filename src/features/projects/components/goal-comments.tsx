@@ -4,6 +4,10 @@ import type { GoalComment } from '@876/projects/contracts'
 import { Markdown } from '@/components/ui/components/markdown'
 import { MarkdownEditor } from '@/components/ui/components/markdown-editor'
 import { useState } from 'react'
+import {
+  isCommentSendKey,
+  useInteractionPreferences,
+} from '@/features/projects/shortcuts/interaction-preferences'
 
 import { formatDateTime } from '@/features/projects/format-date'
 import { ClientVisibleToggle } from '@/features/collaboration/components/client-visible-toggle'
@@ -30,6 +34,7 @@ export function GoalComments({
   commentVisibilityBasePath?: string
   canToggleClientVisibility?: boolean
 }) {
+  const preferences = useInteractionPreferences()
   const [items, setItems] = useState([...comments])
   const [body, setBody] = useState('')
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -109,7 +114,12 @@ export function GoalComments({
   }
 
   return (
-    <section aria-label="Goal comments" className="flex flex-col gap-4">
+    <section
+      aria-label="Goal comments"
+      className="flex flex-col gap-4"
+      data-comment-links={preferences.commentLinks}
+      data-comment-caret={preferences.commentCaret}
+    >
       <h2 className="text-fg text-small mb-3 font-medium">
         Comments ({items.length})
       </h2>
@@ -173,7 +183,9 @@ export function GoalComments({
                   </div>
                 ) : (
                   <>
-                    <Markdown content={comment.body} className="mt-2" />
+                    <div data-comment-content>
+                      <Markdown content={comment.body} className="mt-2" />
+                    </div>
                     {canToggleClientVisibility &&
                     commentVisibilityBasePath &&
                     clientVisibilityById?.[comment.id] !== undefined ? (
@@ -239,6 +251,17 @@ export function GoalComments({
           <MarkdownEditor
             value={body}
             onValueChange={setBody}
+            onSendKey={(event) => {
+              if (
+                !canEdit ||
+                !body.trim() ||
+                pending ||
+                !isCommentSendKey(event, preferences.commentSend)
+              )
+                return false
+              void create()
+              return true
+            }}
             minRows={4}
             disabled={pending}
             placeholder="Add a goal comment…"

@@ -53,6 +53,7 @@ export function RichDocField({
   onPickReference,
   artifactSource,
   onChange,
+  onSendKey,
 }: {
   id: string
   label: string
@@ -66,6 +67,7 @@ export function RichDocField({
   onPickReference?: () => Promise<PickedReference | null>
   artifactSource?: ArtifactSource
   onChange: (value: RichDocFieldValue) => void
+  onSendKey?: (event: KeyboardEvent) => boolean
 }) {
   const [mode, setMode] = useState<'markdown' | 'rich'>(() =>
     initialFormat === 'richdoc' && richdoc ? 'rich' : 'markdown'
@@ -116,6 +118,10 @@ export function RichDocField({
           disabled={disabled}
           rows={rows ?? 24}
           className="font-mono text-sm"
+          onKeyDown={(event) => {
+            if (!disabled && onSendKey?.(event.nativeEvent))
+              event.preventDefault()
+          }}
           onChange={(event) => {
             setMarkdownText(event.target.value)
             onChange({ contentFormat: 'markdown', body: event.target.value })
@@ -202,6 +208,8 @@ export function RichDocField({
           value={richValue}
           label={label}
           profile={profile}
+          readOnly={disabled}
+          onSendKey={onSendKey}
           members={[...members]}
           onPickReference={onPickReference}
           artifactSource={artifactSource}

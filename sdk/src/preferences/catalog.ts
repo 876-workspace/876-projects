@@ -5,6 +5,11 @@ import {
   featurePersonalKey,
   featurePolicyKey,
 } from '../agent-features.js'
+import {
+  INTERACTION_PREFERENCES_KEY,
+  interactionPreferencesSchema,
+  DEFAULT_INTERACTION_PREFERENCES,
+} from './interaction.js'
 import { definePreference, type PreferenceDefinition } from './definitions.js'
 
 const words = (value: string) => value.replaceAll('-', ' ')
@@ -84,6 +89,18 @@ export const PREFERENCE_CATALOG: readonly PreferenceDefinition[] = [
     agentVisible: true,
     agentLabel: 'docs depth',
     display: words,
+  }),
+  definePreference({
+    key: INTERACTION_PREFERENCES_KEY,
+    group: 'writing',
+    label: 'Keyboard and comments',
+    description:
+      'Personal shortcut, comment send, link, and editor caret settings.',
+    scopes: ['user'],
+    schema: interactionPreferencesSchema,
+    default: DEFAULT_INTERACTION_PREFERENCES,
+    enforced: false,
+    agentVisible: false,
   }),
   definePreference({
     key: 'docs.gate',
@@ -610,7 +627,8 @@ export const PREFERENCE_CATALOG: readonly PreferenceDefinition[] = [
   definePreference({
     key: 'guidance.ruleSizeWarning',
     group: 'guidance',
-    label: 'TODO(guidance): Rule size warning label for guidance.ruleSizeWarning',
+    label:
+      'TODO(guidance): Rule size warning label for guidance.ruleSizeWarning',
     description:
       'TODO(guidance): Description for guidance.ruleSizeWarning preference (advisory line count threshold, default 400).',
     scopes: ['organization', 'team', 'project'],

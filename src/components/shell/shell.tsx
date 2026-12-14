@@ -1,3 +1,6 @@
+import { DEFAULT_INTERACTION_PREFERENCES } from '@876/projects/preferences'
+import { InteractionPreferencesProvider } from '@/features/projects/shortcuts/interaction-preferences'
+import { readInteractionPreferences } from '@/lib/personalization/interaction-preferences'
 import type { ReactNode } from 'react'
 import { cookies } from 'next/headers'
 
@@ -71,7 +74,12 @@ export async function Shell({
   userId: string
   canCreateIssue: boolean
 }) {
-  const cookieStore = await cookies()
+  const [cookieStore, personalInteraction] = await Promise.all([
+    cookies(),
+    readInteractionPreferences(orgId, userId).catch(() => null),
+  ])
+  const interaction =
+    personalInteraction?.data?.settings ?? DEFAULT_INTERACTION_PREFERENCES
   const sidebarCookie =
     cookieStore.get(CONSOLE_SIDEBAR_COOKIE) ?? cookieStore.get('sidebar_state')
   const defaultSidebarOpen = sidebarCookie
@@ -129,17 +137,19 @@ export async function Shell({
         </AppShellSidebarArea>
 
         <AppShellContent>
-          <AnnouncementRegion />
-          <ProjectsShortcutsHost triageEnabled={triageCount !== null} />
-          <QuickCreateIssueHost
-            orgId={orgId}
-            userId={userId}
-            enabled={canCreateIssue}
-          />
+          <InteractionPreferencesProvider settings={interaction}>
+            <AnnouncementRegion />
+            <ProjectsShortcutsHost triageEnabled={triageCount !== null} />
+            <QuickCreateIssueHost
+              orgId={orgId}
+              userId={userId}
+              enabled={canCreateIssue}
+            />
 
-          <AppShellBody>
-            <AppShellMain>{children}</AppShellMain>
-          </AppShellBody>
+            <AppShellBody>
+              <AppShellMain>{children}</AppShellMain>
+            </AppShellBody>
+          </InteractionPreferencesProvider>
         </AppShellContent>
 
         <div data-has-fab={uiFeatures.globalAdd ? 'true' : undefined}>

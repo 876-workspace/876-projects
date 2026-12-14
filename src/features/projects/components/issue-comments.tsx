@@ -33,6 +33,10 @@ import { MoreHorizontalIcon, Pencil, Trash } from '@/components/ui/icons'
 import { Markdown } from '@/components/ui/components/markdown'
 import { MarkdownEditor } from '@/components/ui/components/markdown-editor'
 import { useState } from 'react'
+import {
+  isCommentSendKey,
+  useInteractionPreferences,
+} from '@/features/projects/shortcuts/interaction-preferences'
 
 import { ReactionBar } from '@/features/collaboration/components/reaction-bar'
 import { Section, SectionHeader } from '@/components/patterns/section'
@@ -102,11 +106,21 @@ function CommentBody({
   resolveReference?: ReferenceResolver
 }) {
   const rich = storedRichDoc(comment)
-  if (!rich) return <Markdown content={comment.body} className="mt-2" />
+  if (!rich)
+    return (
+      <div data-comment-content>
+        <Markdown content={comment.body} className="mt-2" />
+      </div>
+    )
   const reader = <RichDocReader value={rich} />
-  if (!resolveReference) return <div className="mt-2">{reader}</div>
+  if (!resolveReference)
+    return (
+      <div data-comment-content className="mt-2">
+        {reader}
+      </div>
+    )
   return (
-    <div className="mt-2">
+    <div data-comment-content className="mt-2">
       <ReferenceEnhancer value={rich} resolve={resolveReference}>
         {reader}
       </ReferenceEnhancer>
@@ -128,6 +142,7 @@ export function IssueComments({
   onPickReference,
   resolveReference,
 }: IssueCommentsProps) {
+  const preferences = useInteractionPreferences()
   const [items, setItems] = useState([...comments])
   const [lastComments, setLastComments] = useState(comments)
   if (comments !== lastComments) {
@@ -178,6 +193,17 @@ export function IssueComments({
     setFormKey((key) => key + 1)
   }
 
+  function sendKey(event: KeyboardEvent): boolean {
+    if (
+      !canSubmit ||
+      pending ||
+      !isCommentSendKey(event, preferences.commentSend)
+    )
+      return false
+    void submit()
+    return true
+  }
+
   function replaceComment(comment: Comment) {
     setItems((current) =>
       current.map((c) => (c.id === comment.id ? comment : c))
@@ -189,7 +215,11 @@ export function IssueComments({
   }
 
   return (
-    <Section aria-label={events.length ? 'Timeline' : 'Comments'}>
+    <Section
+      aria-label={events.length ? 'Timeline' : 'Comments'}
+      data-comment-links={preferences.commentLinks}
+      data-comment-caret={preferences.commentCaret}
+    >
       <SectionHeader title={events.length ? 'Timeline' : 'Comments'} />
       <Card>
         <CardContent className="space-y-4">
@@ -322,12 +352,14 @@ export function IssueComments({
                 disabled={pending}
                 rows={6}
                 onPickReference={onPickReference}
+                onSendKey={sendKey}
                 onChange={setFieldValue}
               />
             ) : (
               <MarkdownEditor
                 value={body}
                 onValueChange={setBody}
+                onSendKey={sendKey}
                 placeholder="Add a comment in Markdown…"
                 disabled={pending}
                 minRows={4}

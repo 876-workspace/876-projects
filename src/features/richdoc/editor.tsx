@@ -101,6 +101,7 @@ export interface RichDocEditorProps {
   /** Block menu, toolbar, and reference targets. Defaults to 'plan'. */
   profile?: RichDocEditorProfile
   onChange: (doc: RichDoc) => void
+  onSendKey?: (event: KeyboardEvent) => boolean
   members?: RichDocEditorMember[]
   readOnly?: boolean
   label?: string
@@ -163,6 +164,7 @@ export function RichDocEditor({
   value,
   profile = 'plan',
   onChange,
+  onSendKey,
   members = [],
   readOnly = false,
   label = 'Document',
@@ -353,7 +355,7 @@ export function RichDocEditor({
           'aria-label': label,
         },
         handleKeyDown: (view, event) => {
-          void view
+          if (view.composing || event.isComposing) return false
           return popupKeyRef.current(event)
         },
       },
@@ -493,7 +495,8 @@ export function RichDocEditor({
         }
         return false
       }
-      return false
+      // Comment submission comes after mention and slash menu handling.
+      return !readOnly && onSendKey?.(event) === true
     }
   })
 
