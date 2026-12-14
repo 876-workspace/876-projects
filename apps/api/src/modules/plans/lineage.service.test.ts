@@ -50,19 +50,6 @@ describe('plan supersession response', () => {
         },
         error: null,
       })
-      fixtures.supersedePlan.mockResolvedValue({
-        lineage: {
-          id: 'lineage',
-          successorId: 'plan_new',
-          predecessorIds: ['plan_old'],
-          createdAt: 12n,
-        },
-        error: null,
-      })
-      const result = await supersede('org', 'project', 'plan_new', {
-        ...input,
-        reason,
-      })
       const provenance = {
         principalUserId: 'human',
         actorKind: 'ai',
@@ -75,6 +62,32 @@ describe('plan supersession response', () => {
           model: 'model',
         },
       }
+      fixtures.supersedePlan.mockResolvedValue({
+        lineage: {
+          id: 'lineage',
+          successorId: 'plan_new',
+          predecessorIds: ['plan_old'],
+          createdAt: 12n,
+          reason: reason?.trim() ?? null,
+          provenance: {
+            ...provenance,
+            draftedBy: null,
+            attestation: 'declared',
+            source: 'api',
+          },
+        },
+        error: null,
+      })
+      const result = await supersede('org', 'PROJ', 'plan_new', {
+        ...input,
+        targetId: 'PROJ',
+        reason,
+      })
+      expect(fixtures.retrievePage).toHaveBeenCalledWith(
+        'org',
+        'PROJ',
+        'plan_new'
+      )
       expect(fixtures.supersedePlan).toHaveBeenCalledWith(
         'tenant',
         'project',
