@@ -12,6 +12,9 @@ import {
   formatWaitLine,
   formatHeadroom,
   formatWaitTimeout,
+  formatStartupNotice,
+  workerStartupNotice,
+  type WorkerStartupNotice,
   type DaemonClient,
   type DaemonEvent,
   type DaemonProcessSummary,
@@ -372,6 +375,8 @@ export async function commandDaemon(
             out.log(
               `  ${proc.executionId ?? proc.nativeRef ?? proc.pid} ${proc.managed ? 'managed' : 'observed'} ${state}`
             )
+            if (proc.startupNotice)
+              out.log(`    ${formatStartupNotice(proc.executionId ?? proc.nativeRef ?? '-', proc.startupNotice)}`)
           }
         }
         return 0
@@ -665,6 +670,8 @@ export async function commandWait(
     deps.checkAccountQuota ??
     createLocalAccountQuotaChecker(env.homeDir, () => Math.floor(now() / 1000))
   const started = now()
+  const activeStartup = new Map<string, WorkerStartupNotice>()
+  const lastStartupText = new Map<string, string>()
   let latestAdmission: LaunchAdmission | undefined = deps.admission
   let wasQueued = deps.admission?.decision === 'queued'
   let lastQueuedKey: string | null =
@@ -715,6 +722,9 @@ export async function commandWait(
           running,
           ...(executionId ? { executionId } : { parentExecutionId: parentId }),
           ...(latestAdmission ? { admission: latestAdmission } : {}),
+          ...(activeStartup.size ? {
+            startupNotices: [...activeStartup].map(([id, notice]) => ({ executionId: id, ...notice })),
+          } : {}),
         })
       )
     } else {
@@ -849,6 +859,8 @@ export async function commandWait(
       }
     }
 
+    const present = new Set(candidateIds)
+    for (const id of activeStartup.keys()) if (!present.has(id)) activeStartup.delete(id)
     const checkNow = now()
     for (const id of candidateIds) {
       const session = sessionById.get(id) ?? null
@@ -869,10 +881,9 @@ export async function commandWait(
         return await print(reportEvent)
       }
 
-      const queued =
-        local?.phase === 'queued' || session?.processStatus === 'pending'
+      const queued = local ? local.phase === 'queued' : session?.processStatus === 'pending'
+      let nextAdmission: LaunchAdmission | undefined
       if (queued) {
-        let nextAdmission: LaunchAdmission | undefined
         if (local?.admission) {
           nextAdmission = normalizeQueuedAdmission({
             admission: local.admission,
@@ -897,7 +908,7 @@ export async function commandWait(
               }))
             )
             .find((item) => item.req.key === id)
-          if (match && (match.req.reasonCode || match.req.reasonDetail)) {
+          if (match) {
             nextAdmission = normalizeQueuedAdmission({
               admission: {
                 machineId: match.machine.machineId,
@@ -948,6 +959,29 @@ export async function commandWait(
           )
         }
       }
+      // Advisory only. Prefer current local evidence; an old server pending
+      // row must not override a daemon that has already started the worker.
+      const serverWorking = session?.processStatus === 'running' || session?.processStatus === 'connected' ||
+        !!session?.lastActivityAt || !!session?.runtimeSummary?.lastActivityAt
+      const advisory = local ? (local.startupNotice?.phase === 'starting' && serverWorking ? null : local.startupNotice) : session &&
+        (session.processStatus === 'pending' || session.processStatus === 'starting') && !serverWorking
+        ? workerStartupNotice({
+          phase: queued ? 'queued' : 'starting',
+          since: parseIsoMs(session.startedAt),
+          now: checkNow,
+          reasonCode: nextAdmission?.reasonCode,
+          detail: nextAdmission?.reason,
+          queuePosition: nextAdmission?.queuePosition,
+        }) : null
+      if (advisory) {
+        activeStartup.set(id, advisory)
+        const key = JSON.stringify([advisory.phase, advisory.since, advisory.reasonCode, advisory.detail, advisory.queuePosition])
+        if (!json && lastStartupText.get(id) !== key) {
+          out.log(formatStartupNotice(id, advisory))
+          lastStartupText.set(id, key)
+        }
+      } else activeStartup.delete(id)
+
       if (!firstObservedAt.has(id)) firstObservedAt.set(id, checkNow)
       const activityMs = latestWorkerActivityMs(
         local,
@@ -1174,8 +1208,12 @@ async function childrenOf(
     (await api?.session(parentId))?.children ?? []
   ).filter((child) => child.parentId === undefined || child.parentId === parentId)
   const known = new Set(remote.map((child) => child.id))
+  const localById = indexLocalProcesses(local)
   return [
-    ...remote.map(childStatusOf),
+    ...remote.map((child) => {
+      const notice = localById.get(child.id)?.startupNotice
+      return { ...childStatusOf(child), ...(notice ? { startupNotice: notice } : {}) }
+    }),
     ...local
       .filter((child) => child.executionId && !known.has(child.executionId))
       .map((child) => ({
@@ -1193,6 +1231,7 @@ async function childrenOf(
           ? { id: child.reportId, status: 'unknown', synthetic: false }
           : null,
         endReason: child.endReason,
+        ...(child.startupNotice ? { startupNotice: child.startupNotice } : {}),
         pendingQuestion: false,
       })),
   ]
