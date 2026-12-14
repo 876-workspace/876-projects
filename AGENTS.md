@@ -64,6 +64,7 @@ server are its agent interface.
   never add AI attribution to commits or PRs, keep internal Projects keys out of PR titles,
   bodies, and branch names, use Conventional Commits, and include `Summary` and `Verification`
   headings in PR descriptions.
+- **Codex cloud does no design work.** Codex cloud ("codex dots") never files, claims or implements Issues labelled `design`, and never changes visual design: layout, spacing, typography, colour, icons, page anatomy, phone rows or shells. It may port functionality (saved views, filters, paging, record navigation, data loading) behind the existing look. When scanning PRs or code for Issues to file, it files only functional work; anything about how a screen looks is left for the owner, unfiled.
 
 ## Product and service boundaries
 
