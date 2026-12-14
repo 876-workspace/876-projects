@@ -4,6 +4,8 @@ import { notFound } from 'next/navigation'
 import { PublicChangelogView } from '@/features/projects/releases/public-changelog-view'
 import { fetchPublicChangelog } from '@/lib/public-changelog'
 
+export const dynamic = 'force-dynamic'
+
 type Props = {
   params: Promise<{ organizationSlug: string; unitKey: string }>
 }

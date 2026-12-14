@@ -6,10 +6,12 @@ import {
   workspaceLinkResultSchema,
   type WorkspaceIdentity,
 } from '../types/workspace-identity.js'
+import { publicSharingPolicySchema, type PublicSharingPolicy } from '../types/public-sharing.js'
 import { tenantSchema, type RequestOptions } from '../types.js'
 
 export function createTenantsResource(runtime: Runtime) {
   const root = (organizationId: string) => `/v1/tenants/${encodeURIComponent(organizationId)}`
+  const policy = (organizationId: string) => `${root(organizationId)}/public-sharing`
   return {
     /** Reads the current signed-in organization's Projects-specific display identity. */
     readWorkspaceIdentity(organizationId: string, options: RequestOptions = {}) {
@@ -28,6 +30,14 @@ export function createTenantsResource(runtime: Runtime) {
       return request(runtime, {
         method: 'GET', path: `${root(organizationId)}/workspace-links/${encodeURIComponent(key)}`, signal: options.signal,
       }, workspaceLinkResultSchema)
+    },
+    /** Reads the verified organization's anonymous publishing policy. */
+    readPublicSharingPolicy(organizationId: string, options: RequestOptions = {}) {
+      return request(runtime, { method: 'GET', path: policy(organizationId), signal: options.signal }, publicSharingPolicySchema)
+    },
+    /** Sets the organization publishing policy. Only verified admins can update it. */
+    updatePublicSharingPolicy(organizationId: string, body: PublicSharingPolicy, options: RequestOptions = {}) {
+      return request(runtime, { method: 'PUT', path: policy(organizationId), body, signal: options.signal }, publicSharingPolicySchema)
     },
     ensure(
       organizationId: string,

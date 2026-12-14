@@ -1008,3 +1008,4 @@ export {
   type IssueTemplateSchedule,
 } from './types.js'
 export * from './types/workspace-identity.js'
+export * from './types/public-sharing.js'

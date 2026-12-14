@@ -78,6 +78,8 @@ const STATUS_BY_CODE: Readonly<Record<string, number>> = {
 
   'projects/tenant-not-found': 404,
   'projects/workspace-url-key-unavailable': 409,
+  'projects/public-sharing-blocked': 403,
+  'projects/public-sharing-teams-invalid': 422,
   'projects/time-entry-not-found': 404,
   'projects/time-entry-forbidden': 403,
   'projects/time-entry-locked': 409,
