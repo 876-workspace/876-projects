@@ -118,6 +118,7 @@ import { commandKnowledge } from './knowledge-sync.js'
 import { commandSoftware } from './software-sync.js'
 import { recordCommitCommand } from './commits.js'
 import {
+  plansCollectionCommand,
   plansExportCommand,
   plansImportCommand,
   plansReconcileCommand,
@@ -542,6 +543,8 @@ function usage(out: CliOutput): number {
   out.log(
     '       plans import <folder> --project <id|key> [--issue <key>] [--dry-run]   Import a planning folder into 876'
   )
+  out.log('       plans list --project <id|key>   List Plan IDs, slugs, titles and status')
+  out.log('       plans pull --project <id|key> [--status open|all] [--into plans/] [--force]')
   out.log(
     '       plans export <planId> <folder> --project <id|key> [--force]   Write a Plan to a planning folder'
   )
@@ -2497,6 +2500,13 @@ export async function runCli(
     )
   }
   if (group === 'plans') {
+    if (command === 'list' || command === 'pull') {
+      return plansCollectionCommand(command, rest.filter((a): a is string => a !== undefined), {
+        cwd: process.cwd(),
+        homeDir: env.homeDir,
+        print: (line: string) => out.log(line),
+      })
+    }
     if (command === 'import') {
       return plansImportCommand(
         rest.filter((a): a is string => a !== undefined),
