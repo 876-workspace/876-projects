@@ -714,6 +714,25 @@ describe('issues module', () => {
     expect(result.data?.projectKey).toBe('CONSOLE')
   })
 
+  it('rejects a new outside date before allocating an Issue number when enforcing project dates', async () => {
+    const project = { ...mockProjectRow, startDate: 86400n, startDatePrecision: 'day' }
+    projectsRepo.retrieve.mockResolvedValue(project)
+    const preferences = await import('../../preferences/preferences.service.js')
+    const retrieve = vi.spyOn(preferences, 'retrieve').mockResolvedValueOnce({
+      key: 'planning.enforceProjectDateBoundaries', value: true, source: 'project',
+      enforced: true, sourceScopeId: project.id, revision: 1, lockedBy: null,
+    })
+    try {
+      const result = await service.create('org_test_1', {
+        projectId: project.id, title: 'Create before project start', dueDate: 0,
+      })
+      expect(result.error).toMatchObject({ code: 'projects/invalid-request', param: 'dueDate' })
+      expect(txMock.createIssue).not.toHaveBeenCalled()
+    } finally {
+      retrieve.mockRestore()
+    }
+  })
+
   it('create allocates a prefix sequence number and creates the issue inside one transaction', async () => {
     const result = await service.create('org_test_1', {
       projectId: mockProjectRow.id,
@@ -1774,6 +1793,33 @@ describe('issues module', () => {
       }),
       txMock.transactionClient
     )
+  })
+
+  it('does not move an Issue with an unchanged date outside an enforcing destination', async () => {
+    const destination = {
+      ...mockProjectRow,
+      id: 'prj_date_target',
+      key: 'DATES',
+      startDate: 86400n,
+      startDatePrecision: 'day',
+    }
+    projectsRepo.retrieve.mockResolvedValueOnce(destination)
+    repository.retrieve.mockResolvedValue({ ...mockIssueRow, plannedFinishDate: 0n })
+    const preferences = await import('../../preferences/preferences.service.js')
+    const retrieve = vi.spyOn(preferences, 'retrieve').mockResolvedValueOnce({
+      key: 'planning.enforceProjectDateBoundaries', value: true, source: 'project',
+      enforced: true, sourceScopeId: destination.id, revision: 1, lockedBy: null,
+    })
+    try {
+      const result = await service.update('org_test_1', mockIssueRow.id, {
+        projectId: destination.id,
+      })
+      expect(result.error).toMatchObject({ code: 'projects/invalid-request', param: 'plannedFinishDate' })
+      expect(txMock.allocateIssueNumber).not.toHaveBeenCalled()
+      expect(txMock.updateIssue).not.toHaveBeenCalled()
+    } finally {
+      retrieve.mockRestore()
+    }
   })
 
   it('moving an issue to another project allocates the target project key and preserves the old key as an alias', async () => {

@@ -163,6 +163,7 @@ describe('PREFERENCE_CATALOG', () => {
       'docs.gate',
       'docs.approval',
       'docs.stoppedKinds',
+      'planning.enforceProjectDateBoundaries',
       'planning.completenessCheck',
       'planning.repoStorage',
       'planning.repoFolder',
