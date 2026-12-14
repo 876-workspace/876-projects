@@ -91,6 +91,8 @@ export type IssueMutationContext = {
   organizationId?: string
   permissions?: string[]
   transaction?: repository.TransactionRepo
+  /** Worker-only precondition. Executed with the Issue row locked just before mutation. */
+  confirmAutomaticClose?: (tx: Prisma.TransactionClient) => Promise<boolean>
   templateProvenance?: { templateId: string; templateVersion: number }
   deferredNotifications?: Array<() => Promise<void>>
   automationRuleId?: string
@@ -1659,6 +1661,7 @@ async function updateWithoutOutbound(
       type: 'status-changed',
       fromValue: existing.status,
       toValue: body.status,
+      ...(context?.confirmAutomaticClose ? { metadata: { reason: 'team-inactivity' } } : {}),
     })
     if (targetStatus?.category === 'completed') {
       eventsToWrite.push({
@@ -2080,6 +2083,8 @@ async function updateWithoutOutbound(
             })
           )
         if (!sameIssueRevision(existing, locked)) throw new RetryIssueMutation()
+        if (context?.confirmAutomaticClose && !(await context.confirmAutomaticClose(tx.transactionClient)))
+          throw new IssueMutationError(getError('projects/issue-auto-close-ineligible'))
       }
       // Team-owned Issues must stay on a Project that the Team is attached to.
       if (

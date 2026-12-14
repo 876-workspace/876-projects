@@ -28,6 +28,10 @@ export const config = api
           schedule: '20 6 * * *',
         },
         {
+          path: '/internal/issues/close-stale',
+          schedule: '40 6 * * *',
+        },
+        {
           path: '/internal/automation/drain',
           schedule: '0 6 * * *',
         },

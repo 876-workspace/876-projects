@@ -86,6 +86,18 @@ export const PROJECTS_ERRORS = {
     message: 'The eligible Issue count changed. Preview the policy again.',
     httpStatus: 409 as HttpStatusCode,
   },
+  'projects/issue-auto-close-ineligible': {
+    message: 'The Issue no longer qualifies for automatic closure.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/issue-auto-close-policy-conflict': {
+    message: 'This Team’s policy changed. Reload it before saving.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/issue-auto-close-preview-changed': {
+    message: 'The eligible Issue count changed. Review the preview again.',
+    httpStatus: 409 as HttpStatusCode,
+  },
   'projects/issue-update-conflict': {
     message: 'This issue changed while it was being edited. Please retry.',
     httpStatus: 409 as HttpStatusCode,

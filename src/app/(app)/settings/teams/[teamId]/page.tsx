@@ -16,6 +16,7 @@ import { TeamMembersManager } from '../_components/team-members-manager.js'
 import { TeamGroupBindingsManager } from '../_components/team-group-bindings-manager.js'
 import { TeamTriageSettings } from '../_components/team-triage-settings.js'
 import { TeamIssueRetention } from '../_components/team-issue-retention.js'
+import { TeamIssueAutoClose } from '../_components/team-issue-auto-close.js'
 import { TeamCycleSettings } from '../_components/team-cycle-settings.js'
 import { TeamWorkflowManager } from '../_components/team-workflow-manager.js'
 import { TeamIssueTemplatesManager } from '../_components/team-issue-templates-manager.js'
@@ -183,6 +184,7 @@ export default async function TeamMembersPage({
         canManage={canManage}
       />
       {canManage && canAccess(appAccess, 'projects.edit') ? <TeamIssueRetention key={teamId} teamId={teamId} /> : null}
+      {canManage && canAccess(appAccess, 'projects.edit') ? <TeamIssueAutoClose key={teamId} teamId={teamId} /> : null}
       <TeamCycleSettings
         teamId={teamId}
         initial={cycleSettingsResult?.data ?? null}

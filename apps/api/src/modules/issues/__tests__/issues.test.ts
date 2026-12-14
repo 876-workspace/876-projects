@@ -3202,5 +3202,32 @@ describe('publishing a private Issue draft', () => {
     const result = await service.create(tenant.organizationId, body, context)
     expect(result.error?.code).toBe('projects/issue-draft-conflict')
     await expect(execute.mock.results[0]!.value).rejects.toThrow()
+    })
+  })
+
+describe('inactivity closure rechecks the Issue under its write lock', () => {
+  const autoClose = { type: 'system' as const, id: 'team-issue-auto-close' }
+
+  it('rolls the status transition back when a policy or protection has changed', async () => {
+    repository.retrieve.mockResolvedValue(mockIssueRow)
+    const confirm = vi.fn().mockResolvedValue(false)
+    const result = await service.update(tenant.organizationId, mockIssueRow.id,
+      { status: 'done', expectedRevision: mockIssueRow.revision },
+      { actor: autoClose, confirmAutomaticClose: confirm })
+    expect(result.error?.code).toBe('projects/issue-auto-close-ineligible')
+    expect(confirm).toHaveBeenCalledWith(txMock.transactionClient)
+    expect(txMock.updateIssue).not.toHaveBeenCalled()
+  })
+
+  it('records the original workflow event with the inactivity reason and worker attribution', async () => {
+    repository.retrieve.mockResolvedValue(mockIssueRow)
+    const result = await service.update(tenant.organizationId, mockIssueRow.id,
+      { status: 'done', expectedRevision: mockIssueRow.revision },
+      { actor: autoClose, confirmAutomaticClose: async () => true })
+    expect(result.error).toBeNull()
+    expect(txMock.createEvent).toHaveBeenCalledWith(expect.objectContaining({
+      type: 'status-changed', actorType: 'system', actorId: 'team-issue-auto-close',
+      metadata: { reason: 'team-inactivity' },
+    }))
   })
 })
