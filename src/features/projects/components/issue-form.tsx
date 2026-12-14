@@ -26,6 +26,7 @@ import { MarkdownEditor } from '@/components/ui/components/markdown-editor'
 import { useRouter } from 'next/navigation'
 import { useMemo, useState, type FormEvent } from 'react'
 
+import { showScheduleWarning } from './schedule-warning.js'
 import { issuesClient } from '@/lib/client'
 import {
   customFieldInputValue,
@@ -570,6 +571,7 @@ function IssueForm({
         () => router.refresh()
       )
 
+    showScheduleWarning(result.data)
     router.push(`/issues/${result.data.identifier}`)
     router.refresh()
   }
@@ -704,6 +706,7 @@ function IssueForm({
         () => router.refresh()
       )
 
+    showScheduleWarning(result.data)
     router.push(`/issues/${result.data.identifier}`)
     router.refresh()
   }

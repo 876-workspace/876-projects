@@ -23,6 +23,7 @@ const bodySchema = z
     visibility: z.enum(['organization', 'private']).optional(),
     status: z.enum(PROJECT_STATUSES).optional(),
     priority: z.enum(['none', 'low', 'medium', 'high', 'urgent']).optional(),
+    dependencyConflictMode: z.enum(['off', 'advisory', 'strict']).optional(),
     startDate: seconds.optional(),
     targetDate: seconds.optional(),
     startDatePrecision: z

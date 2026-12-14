@@ -8,6 +8,7 @@ import {
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
+import { showScheduleWarning } from './schedule-warning.js'
 import { issuesClient } from '@/lib/client'
 import { Callout } from '@/design-system/data/callout'
 
@@ -46,6 +47,7 @@ export function GanttView({ gantt, issuesBaseHref, canEdit }: Props) {
       return
     }
 
+    showScheduleWarning(result.data)
     router.refresh()
   }
 

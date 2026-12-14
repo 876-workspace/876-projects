@@ -30,6 +30,11 @@ export const PROJECT_STATUS_OPTIONS = [
   'canceled',
 ] as const
 const PRIORITIES = ['none', 'low', 'medium', 'high', 'urgent'] as const
+const DEPENDENCY_CONFLICT_OPTIONS = {
+  off: 'Off',
+  advisory: 'Warn after saving',
+  strict: 'Block conflicting edits',
+} as const
 const PRECISIONS = ['day', 'month', 'quarter', 'half', 'year'] as const
 const READ_ONLY = "You don't have permission to edit projects"
 
@@ -41,6 +46,7 @@ const FIELD_LABELS: Record<string, string> = {
   status: 'Status',
   priority: 'Priority',
   leadUserId: 'Lead',
+  dependencyConflictMode: 'Dependency conflicts',
   startDate: 'Start date',
   targetDate: 'Target date',
   startDatePrecision: 'Start precision',
@@ -590,6 +596,37 @@ export function ProjectProperties({
           </NativeSelect>
         ) : (
           <span title={READ_ONLY}>{titleCase(project.priority)}</span>
+        )}
+      </Row>
+      <Row label="Dependency conflicts">
+        {canEdit ? (
+          <NativeSelect
+            aria-label="Dependency conflicts"
+            value={project.dependencyConflictMode ?? 'off'}
+            disabled={mutation.pending}
+            onChange={(event) => {
+              const next = event.target
+                .value as keyof typeof DEPENDENCY_CONFLICT_OPTIONS
+              void mutation.save({ dependencyConflictMode: next })
+            }}
+            className="w-48 max-sm:min-h-11"
+          >
+            {Object.entries(DEPENDENCY_CONFLICT_OPTIONS).map(
+              ([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              )
+            )}
+          </NativeSelect>
+        ) : (
+          <span title={READ_ONLY}>
+            {
+              DEPENDENCY_CONFLICT_OPTIONS[
+                project.dependencyConflictMode ?? 'off'
+              ]
+            }
+          </span>
         )}
       </Row>
       <Row label="Lead">

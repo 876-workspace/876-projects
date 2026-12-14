@@ -6,11 +6,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({
   update: vi.fn(),
   refresh: vi.fn(),
+  warning: vi.fn(),
 }))
 
 vi.mock('@/lib/client', () => ({
   issuesClient: { update: mocks.update },
 }))
+vi.mock('sonner', () => ({ toast: { warning: mocks.warning } }))
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: mocks.refresh }),
 }))
@@ -69,6 +71,22 @@ describe('GanttView', () => {
       plannedFinishDate: 1788307200 + DAY * 5,
     })
     await waitFor(() => expect(mocks.refresh).toHaveBeenCalled())
+  })
+
+  it('warns after an advisory write and still refreshes', async () => {
+    mocks.update.mockResolvedValue({
+      data: { scheduleWarning: 'dependency-date-conflict' },
+      error: null,
+    })
+    render(<GanttView gantt={gantt()} issuesBaseHref="/issues" canEdit />)
+    fireEvent.keyDown(
+      screen.getByRole('button', { name: /Interview customers/ }),
+      { key: 'ArrowRight' }
+    )
+    await waitFor(() => expect(mocks.warning).toHaveBeenCalledWith(
+      'Dates saved with a dependency conflict.'
+    ))
+    expect(mocks.refresh).toHaveBeenCalled()
   })
 
   it('shows a banner and does not refresh when the write fails', async () => {

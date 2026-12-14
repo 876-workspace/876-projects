@@ -539,6 +539,7 @@ export async function create(
     status: body.status ?? 'planned',
     health: body.health ?? 'no-signal',
     priority: body.priority ?? 'none',
+    dependencyConflictMode: body.dependencyConflictMode ?? 'off',
     updateCadence: body.updateCadence ?? 'off',
     startDate: nullableToDbUnixSeconds(body.startDate),
     targetDate: nullableToDbUnixSeconds(body.targetDate),
@@ -742,6 +743,8 @@ export async function update(
   if (body.status !== undefined) updatedParams.status = body.status
   if (body.health !== undefined) updatedParams.health = body.health
   if (body.priority !== undefined) updatedParams.priority = body.priority
+  if (body.dependencyConflictMode !== undefined)
+    updatedParams.dependencyConflictMode = body.dependencyConflictMode
   if (body.updateCadence !== undefined)
     updatedParams.updateCadence = body.updateCadence
   if (body.startDate !== undefined)
