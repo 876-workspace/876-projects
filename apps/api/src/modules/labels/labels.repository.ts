@@ -74,6 +74,6 @@ export async function update(
 
 export async function hardDelete(tenantId: string, id: string): Promise<void> {
   await prisma.label.delete({
-    where: { id },
+    where: { tenantId_id: { tenantId, id } },
   })
 }

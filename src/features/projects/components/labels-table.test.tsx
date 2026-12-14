@@ -29,6 +29,19 @@ describe('ProjectsLabelsTable', () => {
     expect(table.parentElement?.className).toContain('ds-table-wrap')
   })
 
+  it('links to label detail on desktop without adding a phone row action', () => {
+    const { container } = render(<ProjectsLabelsTable labels={[label()]} />)
+    expect(
+      within(screen.getByRole('table')).getByRole('link', { name: 'View api' })
+    ).toHaveAttribute('href', '/labels/lbl_1')
+    const mobile = container.querySelector(
+      '[data-slot="data-table-rows"]'
+    ) as HTMLElement
+    expect(
+      within(mobile).queryByRole('link', { name: 'View api' })
+    ).not.toBeInTheDocument()
+  })
+
   it('renders the quiet empty state without rows in desktop and phone views', () => {
     const { container } = render(<ProjectsLabelsTable labels={[]} />)
     expect(

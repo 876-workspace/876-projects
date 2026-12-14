@@ -27,10 +27,11 @@ type RouteContext = { params: Promise<{ labelId: string }> }
 
 function conflictMessage(details: unknown): string | null {
   if (typeof details !== 'object' || details === null) return null
-  const { issues = 0, projects = 0, initiatives = 0 } = details as Record<
-    string,
-    number
-  >
+  const {
+    issues = 0,
+    projects = 0,
+    initiatives = 0,
+  } = details as Record<string, number>
   return `${issues} issues, ${projects} projects and ${initiatives} initiatives would carry two labels of this group.`
 }
 
@@ -53,9 +54,14 @@ export async function PATCH(request: NextRequest, route: RouteContext) {
       ? 'keep-latest'
       : undefined
 
-  const result = await projects.labels.update(auth.orgId, labelId, parsed.data, {
-    resolve,
-  })
+  const result = await projects.labels.update(
+    auth.orgId,
+    labelId,
+    parsed.data,
+    {
+      resolve,
+    }
+  )
   if (result.error || !result.data)
     return projectsFailure(
       result.error
@@ -63,10 +69,31 @@ export async function PATCH(request: NextRequest, route: RouteContext) {
             code: result.error.code,
             message:
               result.error.code === 'projects/label-group-conflict'
-                ? (conflictMessage(result.error.details) ?? result.error.message)
+                ? (conflictMessage(result.error.details) ??
+                  result.error.message)
                 : result.error.message,
           }
         : { code: 'projects/label-update-failed', message: 'Label not saved.' }
     )
-  return apiJson({ data: result.data }, { headers: { 'Cache-Control': 'no-store' } })
+  return apiJson(
+    { data: result.data },
+    { headers: { 'Cache-Control': 'no-store' } }
+  )
+}
+
+export async function DELETE(_request: NextRequest, route: RouteContext) {
+  const auth: ApiContext = await requireApiAccess({
+    module: 'issues',
+    permission: 'labels.delete',
+  })
+  if (auth.response) return auth.response
+
+  const { labelId } = await route.params
+  const result = await projects.labels.delete(auth.orgId, labelId)
+  if (result.error) return projectsFailure(result.error)
+
+  return apiJson(
+    { data: result.data },
+    { headers: { 'Cache-Control': 'no-store' } }
+  )
 }

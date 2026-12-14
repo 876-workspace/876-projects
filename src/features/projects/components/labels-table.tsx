@@ -1,6 +1,7 @@
 'use client'
 
 import { useMemo } from 'react'
+import Link from 'next/link'
 import type { Label } from '@876/projects/contracts'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 
@@ -125,6 +126,21 @@ export function ProjectsLabelsTable({
       })
     }
 
+    cols.push({
+      id: 'details',
+      enableSorting: false,
+      meta: { mobile: 'hidden' } satisfies DataTableColumnMeta,
+      header: 'Details',
+      cell: ({ row }) => (
+        <Link
+          className="text-accent-fg hover:underline"
+          href={`/labels/${encodeURIComponent(row.original.label.id)}`}
+          aria-label={`View ${row.original.label.name}`}
+        >
+          View
+        </Link>
+      ),
+    })
     return cols
   }, [canEdit, groupLabelRows])
 
