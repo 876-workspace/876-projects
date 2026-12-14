@@ -1,3 +1,10 @@
+import {
+  customModuleFormConfigResultSchema,
+  customModuleFormSchema,
+  customModuleFormReceiptSchema,
+  type CustomModuleFormConfigInput,
+  type CustomModuleFormSubmission,
+} from '../types/custom-module-form.js'
 import { credentialHeaders } from '../credential-headers.js'
 import { request } from '../request.js'
 import type { Runtime } from '../runtime.js'
@@ -214,7 +221,22 @@ export function createCustomModulesResource(runtime: Runtime) {
       customModuleCreatedReportSchema
     )
   }
+  const intake = (org: string, module: string) => `${modulesRoot(org)}/${encodeURIComponent(module)}/intake-form`
   return {
+    /** Reads the active signed-in intake form and the module's current property definitions. */
+    retrieveIntakeForm(org: string, module: string, options: RequestOptions = {}) {
+      return request(runtime, { method: 'GET', path: intake(org, module), signal: options.signal }, customModuleFormSchema)
+    },
+    /** Submits to the form's fixed collection scope. Reuse the nonce when retrying. */
+    submitIntakeForm(org: string, module: string, body: CustomModuleFormSubmission, options: RequestOptions = {}) {
+      return request(runtime, { method: 'POST', path: intake(org, module), body, signal: options.signal }, customModuleFormReceiptSchema)
+    },
+    retrieveIntakeFormSettings(org: string, module: string, options: RequestOptions = {}) {
+      return request(runtime, { method: 'GET', path: `${intake(org, module)}/settings`, signal: options.signal }, customModuleFormConfigResultSchema)
+    },
+    updateIntakeFormSettings(org: string, module: string, body: CustomModuleFormConfigInput, options: RequestOptions = {}) {
+      return request(runtime, { method: 'PUT', path: `${intake(org, module)}/settings`, body, signal: options.signal }, customModuleFormConfigResultSchema)
+    },
     listModules(organizationId: string, options: RequestOptions = {}) {
       return request(runtime, { method: 'GET', path: modulesRoot(organizationId), signal: options.signal }, customModuleListSchema)
     },

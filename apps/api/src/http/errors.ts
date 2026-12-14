@@ -256,6 +256,18 @@ export const PROJECTS_ERRORS = {
       'This setting changed since you read it (now revision {revision}). Read it again and reapply your change.',
     httpStatus: 409 as HttpStatusCode,
   },
+  'projects/custom-module-form-too-many-fields': {
+    message: 'Record intake forms support up to 100 custom properties.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/custom-module-form-changed': {
+    message: 'This form changed. Reload it before submitting.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/custom-module-form-retry-conflict': {
+    message: 'This submission was already used with different answers.',
+    httpStatus: 409 as HttpStatusCode,
+  },
   'projects/preference-forbidden': {
     message:
       'You cannot change this setting at this scope. Personal settings belong to their user; other scopes need the settings.edit permission.',

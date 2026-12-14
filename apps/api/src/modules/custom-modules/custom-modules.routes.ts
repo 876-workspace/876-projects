@@ -3,6 +3,8 @@ import { Router } from 'express'
 
 import { requireInternalKey } from '../../http/internal-auth.js'
 import { attachOrganizationProjectScope } from '../software/project-access.js'
+import { requireInternalKeyOrSession } from '../../http/session-auth.js'
+import * as form from './custom-module-form.controller.js'
 import * as controller from './custom-modules.controller.js'
 
 export function createCustomModulesRouter(): Router {
@@ -26,6 +28,14 @@ export function createCustomModulesRouter(): Router {
   router.get('/custom-modules/:moduleId', guard, controller.retrieveModule)
   router.patch('/custom-modules/:moduleId', guard, controller.updateModule)
   router.delete('/custom-modules/:moduleId', guard, controller.removeModule)
+
+  const formScope = '/custom-modules/:moduleId/intake-form'
+  const formSettings = requireInternalKeyOrSession({ module: 'custom-data', permission: 'settings.edit' })
+  const formSubmitter = requireInternalKeyOrSession({ module: 'custom-data', permission: 'projects.edit' })
+  router.get(`${formScope}/settings`, formSettings, form.retrieveSettings)
+  router.put(`${formScope}/settings`, formSettings, form.updateSettings)
+  router.get(formScope, formSubmitter, form.retrieveForm)
+  router.post(formScope, formSubmitter, form.submitForm)
 
   router.get('/custom-modules/:moduleId/fields', guard, controller.listFields)
   router.post('/custom-modules/:moduleId/fields', guard, controller.createField)

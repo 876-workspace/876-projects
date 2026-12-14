@@ -8,6 +8,7 @@ model CustomModule {
   pluralName           String   @map("plural_name")
   icon                 String?
   version              Int      @default(1)
+  intakeForm           Json?    @map("intake_form")
   restrictedToRoleKeys String[] @default([]) @map("restricted_to_role_keys")
   deletedAt            BigInt?  @map("deleted_at")
   deletedBy            String?  @map("deleted_by")
@@ -18,6 +19,7 @@ model CustomModule {
   fields   CustomModuleField[]
   statuses CustomModuleStatus[]
   records  CustomModuleRecord[]
+  formSubmissions CustomModuleFormSubmission[]
   widgets  DashboardWidget[]
 
   @@unique([tenantId, key], map: "projects_cmod_tenant_key_uidx")
@@ -88,12 +90,14 @@ model CustomModuleRecord {
   tenant      Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   module      CustomModule              @relation(fields: [tenantId, moduleId], references: [tenantId, id], onDelete: Cascade)
   values      CustomModuleRecordValue[]
+  formSubmissions CustomModuleFormSubmission[]
   sourceLinks CustomModuleLink[]        @relation("LinkSource")
 
   @@index([tenantId, moduleId], map: "projects_cmodr_tenant_module_idx")
   @@index([tenantId, moduleId, statusKey], map: "projects_cmodr_module_status_idx")
   @@index([tenantId, projectId], map: "projects_cmodr_tenant_project_idx")
   @@unique([tenantId, id])
+  @@unique([tenantId, moduleId, id], map: "projects_cmodr_tenant_module_id_key")
   @@map("projects_custom_module_records")
 }
 
@@ -159,4 +163,20 @@ model DashboardWidget {
   @@index([tenantId, moduleId], map: "projects_dshw_tenant_module_idx")
   @@index([tenantId, userId], map: "projects_dshw_tenant_user_idx")
   @@map("projects_dashboard_widgets")
+}
+
+model CustomModuleFormSubmission {
+  tenantId String @map("tenant_id")
+  moduleId String @map("module_id")
+  userId   String @map("user_id")
+  nonce    String
+  hash     String
+  recordId String @map("record_id")
+
+  module CustomModule       @relation(fields: [tenantId, moduleId], references: [tenantId, id], onDelete: Cascade, map: "projects_cmod_form_submission_module_fkey")
+  record CustomModuleRecord @relation(fields: [tenantId, moduleId, recordId], references: [tenantId, moduleId, id], onDelete: Cascade, map: "projects_cmod_form_submission_record_fkey")
+
+  @@id([tenantId, moduleId, userId, nonce], map: "projects_cmod_form_submission_pkey")
+  @@index([tenantId, moduleId, recordId], map: "projects_cmod_form_submission_record_idx")
+  @@map("projects_custom_module_form_submissions")
 }

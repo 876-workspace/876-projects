@@ -808,7 +808,10 @@ export async function createRecord(
   moduleId: string,
   body: CreateRecordBody,
   roleKeys: string[] = [],
-  context?: { causationDepth?: number }
+  context?: {
+    causationDepth?: number
+    inCreateTransaction?: (client: repository.CustomModuleTransactionClient, recordId: string) => Promise<void>
+  }
 ): Promise<ServiceResult<SerializedCustomRecord>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
@@ -924,6 +927,7 @@ export async function createRecord(
           },
         })
       }
+      await context?.inCreateTransaction?.(client, recordId)
       await automation.appendOutboxEvent(client as never, {
         tenantId: resolved.tenant.id,
         type: 'custom-record.created',
@@ -949,7 +953,7 @@ export async function createRecord(
       error: null,
     }
   } catch (error) {
-    if (error instanceof Error && error.message.includes('layout')) throw error
+    if (context?.inCreateTransaction || (error instanceof Error && error.message.includes('layout'))) throw error
     return { data: null, error: getError('projects/internal-error') }
   }
 }
