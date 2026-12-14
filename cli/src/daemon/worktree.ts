@@ -17,6 +17,12 @@ export type DependencyInstallCommand = {
 }
 
 export type IsolatedWorktreeOptions = {
+  /** Optional explicit new branch for this attempt. Never reuses an existing branch. */
+  branch?: string
+  /** Optional local starting ref or commit, resolved before creating the worktree. */
+  base?: string
+  /** Explicit root-relative folder of committed Markdown from the caller's HEAD. */
+  planFolder?: string
   /** Repository checkout or subdirectory inside it. */
   repoCwd: string
   /** Execution id used to derive unique worktree path and branch name. */
@@ -76,6 +82,14 @@ async function execGit(
     env: nonInteractiveGitEnv(env),
   })
   return stdout.trim()
+}
+
+/** Linked worktrees have different roots even though they share a Git directory. */
+export async function findCheckoutRoot(
+  cwd: string,
+  env?: Record<string, string | undefined>
+): Promise<string | null> {
+  return execGit(['rev-parse', '--show-toplevel'], resolve(cwd), env).catch(() => null)
 }
 
 async function packageHasDependencies(worktreePath: string): Promise<boolean> {
@@ -176,7 +190,7 @@ async function defaultRunInstall(
       child = nodeSpawn(cmd.command, cmd.args, {
         cwd,
         env,
-        stdio: ['ignore', 'pipe', 'pipe'],
+        stdio: ['ignore', 'ignore', 'pipe'],
       })
       child.stderr?.on('data', (chunk) => {
         stderr = (stderr + String(chunk)).slice(-2000)
@@ -217,6 +231,32 @@ async function rollbackWorktree(
     .catch(() => undefined)
 }
 
+const GIT_REF_TOKEN = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,179}$/
+const PLAN_FOLDER = /^plans\/[A-Za-z0-9][A-Za-z0-9_-]{0,173}$/
+
+async function verifyPlanFolder(
+  repoRoot: string,
+  head: string,
+  folder: string,
+  env?: Record<string, string | undefined>
+): Promise<void> {
+  if (!PLAN_FOLDER.test(folder)) throw new Error('Expected a folder under plans/<name>.')
+  const listing = await execGit(['ls-tree', '-r', '-z', head, '--', folder + '/'], repoRoot, env)
+  const entries = listing.split('\0').filter(Boolean)
+  if (entries.length === 0)
+    throw new Error(`Plan folder ${folder} has no committed files in the caller's HEAD.`)
+  for (const entry of entries) {
+    const [metadata, path] = entry.split('\t', 2)
+    if (
+      !metadata?.startsWith('100644 blob ') ||
+      !path?.startsWith(folder + '/') ||
+      !/\.md$/i.test(path)
+    ) {
+      throw new Error(`Plan folder ${folder} must contain only regular, non-executable Markdown files.`)
+    }
+  }
+}
+
 /**
  * Creates an isolated git worktree for a worker, registers it as daemon-owned
  * for later cleanup, and installs workspace dependencies so the worker starts
@@ -226,14 +266,8 @@ export async function prepareIsolatedWorktree(
   options: IsolatedWorktreeOptions
 ): Promise<IsolatedWorktreeResult> {
   const requestedCwd = resolve(options.repoCwd)
-  let repoRoot: string
-  try {
-    repoRoot = await execGit(
-      ['rev-parse', '--show-toplevel'],
-      requestedCwd,
-      options.env
-    )
-  } catch {
+  const repoRoot = await findCheckoutRoot(requestedCwd, options.env)
+  if (!repoRoot) {
     throw new Error(
       `Cannot create an isolated worktree: ${requestedCwd} is not inside a git repository.`
     )
@@ -247,6 +281,23 @@ export async function prepareIsolatedWorktree(
     )
   }
 
+  const { branch: requestedBranch, base, planFolder } = options
+  if (requestedBranch !== undefined && !GIT_REF_TOKEN.test(requestedBranch))
+    throw new Error('Expected a valid worktree branch name.')
+  if (requestedBranch !== undefined) {
+    await execGit(['check-ref-format', '--branch', requestedBranch], repoRoot, options.env)
+  }
+  if (base !== undefined && !GIT_REF_TOKEN.test(base))
+    throw new Error('Expected a local Git base ref or commit.')
+  const start = base === undefined ? head : await execGit(
+    ['rev-parse', '--verify', '--end-of-options', `${base}^{commit}`],
+    repoRoot,
+    options.env
+  ).catch(() => {
+    throw new Error(`Cannot resolve isolated worktree base ${base} on this machine. Fetch or create the ref first.`)
+  })
+  if (planFolder !== undefined) await verifyPlanFolder(repoRoot, head, planFolder, options.env)
+
   const relSubdir = relative(repoRoot, requestedCwd)
   const repoName = sanitizeSegment(basename(repoRoot))
   const safeExec = sanitizeSegment(options.executionId)
@@ -256,48 +307,53 @@ export async function prepareIsolatedWorktree(
 
   let suffix = ''
   let worktreePath = join(worktreesBase, `${repoName}-${safeExec}`)
-  let branch = `eight76/${safeExec}`
+  let branch = requestedBranch ?? `eight76/${safeExec}`
   for (let attempt = 1; existsSync(worktreePath); attempt++) {
     suffix = `-${attempt}`
     worktreePath = join(worktreesBase, `${repoName}-${safeExec}${suffix}`)
-    branch = `eight76/${safeExec}${suffix}`
+    branch = requestedBranch ?? `eight76/${safeExec}${suffix}`
   }
 
   await execGit(
-    ['worktree', 'add', '-b', branch, worktreePath, head],
+    ['worktree', 'add', '-b', branch, '--', worktreePath, start],
     repoRoot,
     options.env
   )
 
   const owned = new OwnedWorktrees(join(options.daemonDir, 'owned-worktrees.json'))
-  const currentOwned = await owned.load()
-  if (!currentOwned.some((entry) => entry.path === worktreePath)) {
-    await owned.set([
-      ...currentOwned,
-      { path: worktreePath, repo: repoRoot, branch },
-    ])
-  }
-
   let installedDeps = false
-  if (options.installDeps !== false) {
-    const installCmd = await detectWorktreeInstallCommand(worktreePath)
-    if (installCmd) {
-      const installEnv = nonInteractiveGitEnv(options.env)
-      const runner = options.runInstall ?? defaultRunInstall
-      const outcome = await runner(
-        installCmd,
-        worktreePath,
-        installEnv,
-        options.installTimeoutMs ?? DEFAULT_INSTALL_TIMEOUT_MS
-      )
-      if (!outcome.ok) {
-        await rollbackWorktree(repoRoot, worktreePath, branch, owned, options.env)
-        throw new Error(
-          `Isolated worktree dependency setup failed: ${outcome.error ?? 'unknown error'}`
-        )
-      }
-      installedDeps = true
+  try {
+    const currentOwned = await owned.load()
+    if (!currentOwned.some((entry) => entry.path === worktreePath)) {
+      await owned.set([...currentOwned, { path: worktreePath, repo: repoRoot, branch }])
     }
+    // Take the plan from the invoking checkout's committed HEAD, not its local edits.
+    // The index and branch base stay untouched so the plan delta is visible to the worker.
+    if (planFolder !== undefined && start !== head) {
+      await execGit(
+        ['restore', '--source=' + head, '--worktree', '--', planFolder + '/'],
+        worktreePath,
+        options.env
+      )
+    }
+    if (options.installDeps !== false) {
+      const installCmd = await detectWorktreeInstallCommand(worktreePath)
+      if (installCmd) {
+        const runner = options.runInstall ?? defaultRunInstall
+        const outcome = await runner(
+          installCmd,
+          worktreePath,
+          nonInteractiveGitEnv(options.env),
+          options.installTimeoutMs ?? DEFAULT_INSTALL_TIMEOUT_MS
+        )
+        if (!outcome.ok)
+          throw new Error(`Isolated worktree dependency setup failed: ${outcome.error ?? 'unknown error'}`)
+        installedDeps = true
+      }
+    }
+  } catch (error) {
+    await rollbackWorktree(repoRoot, worktreePath, branch, owned, options.env)
+    throw error
   }
 
   const effectiveCwd =

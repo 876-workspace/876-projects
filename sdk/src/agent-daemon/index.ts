@@ -28,6 +28,7 @@ export {
   submitDelegateStartSchema,
   heavyJobPayloadSchema,
   delegateStartPayloadSchema,
+  type WorktreeSetup,
   cancelCommandPayloadSchema,
   daemonCommandResultSchema,
   resumeDaemonCommandSchema,

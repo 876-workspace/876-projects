@@ -511,6 +511,7 @@ describe('delivery daemon command channel HTTP contract', () => {
         executionId: 'agex_remote_1',
         cwd: '/root/projects/remote',
         worktree: true,
+        worktreeSetup: { base: 'origin/main', planFolder: 'plans/rollout' },
         requestedByExecutionId: 'agex_parent',
       })
     expect(submitRes.status).toBe(201)
@@ -525,6 +526,7 @@ describe('delivery daemon command channel HTTP contract', () => {
         executionId: 'agex_remote_1',
         cwd: '/root/projects/remote',
         worktree: true,
+        worktreeSetup: { base: 'origin/main', planFolder: 'plans/rollout' },
       },
     })
 
@@ -542,6 +544,7 @@ describe('delivery daemon command channel HTTP contract', () => {
         executionId: 'agex_remote_1',
         cwd: '/root/projects/remote',
         worktree: true,
+        worktreeSetup: { base: 'origin/main', planFolder: 'plans/rollout' },
       },
       result: null,
       createdAt: now,
@@ -558,6 +561,9 @@ describe('delivery daemon command channel HTTP contract', () => {
     expect(pollRes.status).toBe(200)
     expect(pollRes.body.data.data).toHaveLength(1)
     expect(pollRes.body.data.data[0].kind).toBe('delegate_start')
+    expect(pollRes.body.data.data[0].payload.worktreeSetup).toEqual({
+      base: 'origin/main', planFolder: 'plans/rollout',
+    })
 
     const delegationPayload = {
       ok: true,

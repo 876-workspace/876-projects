@@ -616,7 +616,7 @@ function flagValue(args: string[], flag: string): string | undefined {
 }
 
 const DELEGATE_USAGE =
-  'eight76 delegate [<harness>] --task <text>|--brief <id> [--issue <key>] [--parent <id>] [--machine <label|id> | --on <label|id>] [--dry-run] [--role <role>] [--grant <cap,cap>] [--harness <harness>] [--model <model>] [--effort <effort>] [--account <name>] [--profile <name>] [--cwd] [--worktree] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--join] [--max-runtime <ms>] [--max-wait <duration>] [--confirm-timeout <duration>] [--wait [--timeout <ms>]] [--install] [--json]'
+  'eight76 delegate [<harness>] --task <text>|--brief <id> [--issue <key>] [--parent <id>] [--machine <label|id> | --on <label|id>] [--dry-run] [--role <role>] [--grant <cap,cap>] [--harness <harness>] [--model <model>] [--effort <effort>] [--account <name>] [--profile <name>] [--cwd <dir>] [--worktree [<branch>] [--base <ref>] [--plan-folder plans/<name>]] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--join] [--max-runtime <ms>] [--max-wait <duration>] [--confirm-timeout <duration>] [--wait [--timeout <ms>]] [--install] [--json]'
 
 const REMOTE_DISPATCH_WAIT_MS = 15_000
 const REMOTE_POLL_DELAYS_MS = [25, 100, 250] as const
@@ -637,6 +637,7 @@ type ParsedDelegateArgs = {
   effort?: string
   cwd: string
   worktree: boolean
+  worktreeSetup?: { branch?: string; base?: string; planFolder?: string }
   scopePaths: string[]
   forbiddenPaths: string[]
   after: string[]
@@ -696,6 +697,7 @@ function parseDelegateArgs(
   let effort: string | undefined
   let cwd = process.cwd()
   let worktree = false
+  const worktreeSetup: NonNullable<ParsedDelegateArgs['worktreeSetup']> = {}
   const scopePaths: string[] = []
   const forbiddenPaths: string[] = []
   const after: string[] = []
@@ -903,9 +905,32 @@ function parseDelegateArgs(
         i++
         break
       }
-      case '--worktree':
+      case '--worktree': {
         worktree = true
+        const branch = takeValue(i)
+        if (branch) {
+          if (!/^[A-Za-z0-9][A-Za-z0-9._/-]{0,179}$/.test(branch))
+            return fail('--worktree needs a Git branch name.')
+          worktreeSetup.branch = branch
+          i++
+        }
         break
+      }
+      case '--base':
+      case '--plan-folder': {
+        const value = takeValue(i)
+        if (arg === '--base') {
+          if (!value || !/^[A-Za-z0-9][A-Za-z0-9._/-]{0,179}$/.test(value))
+            return fail('--base needs a local Git ref or commit.')
+          worktreeSetup.base = value
+        } else {
+          if (!value || !/^plans\/[A-Za-z0-9][A-Za-z0-9_-]{0,173}$/.test(value))
+            return fail('--plan-folder needs a path like plans/my-plan.')
+          worktreeSetup.planFolder = value
+        }
+        i++
+        break
+      }
       case '--allow-open-decisions':
         allowOpenDecisions = true
         break
@@ -928,6 +953,9 @@ function parseDelegateArgs(
     }
   }
 
+  if (!worktree && (worktreeSetup.base || worktreeSetup.planFolder))
+    return fail('--base and --plan-folder require --worktree.')
+
   if (!task && !brief) {
     return fail(`Usage: ${DELEGATE_USAGE}`)
   }
@@ -949,6 +977,7 @@ function parseDelegateArgs(
       effort,
       cwd,
       worktree,
+      ...(Object.keys(worktreeSetup).length ? { worktreeSetup } : {}),
       scopePaths,
       forbiddenPaths,
       after,
@@ -1109,6 +1138,7 @@ async function commandDelegateInner(
     effort = preset?.effort,
     cwd,
     worktree,
+    worktreeSetup,
     scopePaths,
     forbiddenPaths,
     after,
@@ -1224,6 +1254,7 @@ async function commandDelegateInner(
       json,
       install,
       worktree,
+      worktreeSetup,
       maxRuntimeMs,
       ...(wait ? { waitMs: timeoutMs } : {}),
     })
@@ -1706,6 +1737,7 @@ async function commandDelegateInner(
         cwd,
         ...(install ? { install: true } : {}),
         ...(worktree ? { worktree: true } : {}),
+        ...(worktreeSetup ? { worktreeSetup } : {}),
         ...(maxRuntimeMs ? { maxRuntimeMs } : {}),
         ...(grants ? { grants } : {}),
         ...(authority.capabilities
@@ -1848,6 +1880,9 @@ async function commandDelegateInner(
     localClient = dependencyClient ?? (await connectDaemon())
 
     if (!localClient) {
+      if (worktree) {
+        return failDelegate(out, json, 'A local 876 daemon is required for isolated worktree setup. No worker was started.', 1)
+      }
       if (grants || role === 'orchestrator' || authority.capabilities) {
         return failDelegate(
           out,
@@ -1930,6 +1965,7 @@ async function commandDelegateInner(
           cwd,
           install,
           ...(worktree ? { worktree: true } : {}),
+          ...(worktreeSetup ? { worktreeSetup } : {}),
           maxRuntimeMs,
           ...(grants ? { grants } : {}),
           ...(authority.capabilities

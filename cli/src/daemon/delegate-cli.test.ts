@@ -1040,7 +1040,7 @@ describe('eight76 delegate CLI', () => {
     )
   })
 
-  it('forwards --worktree to delegation.start', async () => {
+  it('forwards the explicit worktree branch, base and plan folder to delegation.start', async () => {
     process.env.PROJECTS_EXECUTION_ID = 'agex_parent_root'
     fakeApi.projects.delivery.delegations.create.mockResolvedValueOnce({
       data: {
@@ -1076,6 +1076,11 @@ describe('eight76 delegate CLI', () => {
           '--task',
           'Isolated task',
           '--worktree',
+          'worker/phase-1',
+          '--base',
+          'origin/main',
+          '--plan-folder',
+          'plans/rollout',
         ],
         env,
         out
@@ -1086,9 +1091,19 @@ describe('eight76 delegate CLI', () => {
       expect.objectContaining({
         executionId: 'agex_child_wt',
         worktree: true,
+        worktreeSetup: { branch: 'worker/phase-1', base: 'origin/main', planFolder: 'plans/rollout' },
       }),
       expect.any(Number)
     )
+  })
+
+  it('rejects worktree setup flags before creating a delegation when isolation is not selected', async () => {
+    for (const setup of [['--base', 'main'], ['--plan-folder', 'plans/rollout']]) {
+      const out = collector()
+      expect(await runCli(['delegate', '--task', 'Isolated task', ...setup], env, out)).toBe(2)
+      expect(out.lines.join(' ')).toContain('require --worktree')
+    }
+    expect(fakeApi.projects.delivery.delegations.create).not.toHaveBeenCalled()
   })
 
   it('forwards --issue to delegations.create and rejects a missing --issue value (PROJ-246)', async () => {

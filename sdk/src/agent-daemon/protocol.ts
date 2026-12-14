@@ -428,6 +428,7 @@ export type DaemonMethods = {
       cwd?: string
       install?: boolean
       worktree?: boolean
+      worktreeSetup?: import('../daemon-commands.js').WorktreeSetup
       maxRuntimeMs?: number
       reportPath?: string
       grants?: string[]
