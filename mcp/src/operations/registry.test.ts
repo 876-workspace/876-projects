@@ -190,6 +190,7 @@ describe('operation registry', () => {
         'lifecycle.get',
         'lifecycle.list',
         'lifecycle.update',
+        'member.list',
         'metric.get',
         'metric.list',
         'phase_note.resolve',

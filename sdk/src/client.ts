@@ -56,6 +56,7 @@ import { createGanttResource } from './resources/gantt.js'
 import { createGoalsResource } from './resources/goals.js'
 import { createTaskListsResource } from './resources/task-lists.js'
 import { createPresetsResource } from './resources/presets.js'
+import { createMembersResource } from './resources/members.js'
 import { createProjectsResource } from './resources/projects.js'
 import { createIssueIntakeResource } from './resources/issue-intake.js'
 import { createIssueTemplatesResource } from './resources/issue-templates.js'
@@ -107,6 +108,7 @@ function createBaseProjectsClient(runtime: Runtime) {
     reviews: createReviewsResource(runtime),
     tenants: createTenantsResource(runtime),
     projects: createProjectsResource(runtime),
+    members: createMembersResource(runtime),
     projectDependencies: createProjectDependenciesResource(runtime),
     software: createSoftwareResource(runtime),
     knowledge: createKnowledgeResource(runtime),
