@@ -5,7 +5,6 @@ import {
   requireInternalKey,
   requireOperatorReadOrInternal,
 } from '../../http/internal-auth.js'
-import { requireInternalKeyOrSession } from '../../http/session-auth.js'
 import {
   attachOrganizationProjectScope,
   requireProjectAccessByMethod,
@@ -35,6 +34,7 @@ import * as planCatalog from './delivery.plan-catalog-controller.js'
 import * as machines from './delivery.machine-controller.js'
 import * as executionRequests from './delivery.execution-request-controller.js'
 import { delegationRateLimit } from './delivery.delegation-rate-limit.js'
+import { createReleaseQueueRouter } from './delivery.release-queue-routes.js'
 import { createOperationLocksRouter } from './delivery.locks-routes.js'
 import { createDaemonCommandsRouter } from './delivery.commands-routes.js'
 
@@ -188,6 +188,7 @@ export function createDeliveryRouter(): Router {
     planCatalog.updateSubscription
   )
   router.use(createOperationLocksRouter())
+  router.use(createReleaseQueueRouter())
   router.post(
     '/delivery/runs/:runId/workflow',
     [requireInternalKey, requireModules('delivery'), guardRun],

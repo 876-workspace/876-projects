@@ -4,6 +4,7 @@ model OperationLock {
   holderExecutionId String @map("holder_execution_id")
   machineId         String
   fencingToken      BigInt @map("fencing_token")
+  acquiredAt        BigInt @default(0) @map("acquired_at")
   expiresAt         BigInt @map("expires_at")
 
   @@id([tenantId, scope])

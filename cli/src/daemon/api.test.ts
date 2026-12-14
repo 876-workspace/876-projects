@@ -807,3 +807,23 @@ describe('createDaemonVerificationApi', () => {
     })
   })
 })
+
+describe('fleet release queue board read', () => {
+  it('merges only the optional signed-reader response into the unchanged operator board', async () => {
+    const operator = fakeHttp()
+    const signed = fakeHttp()
+    const board = { machines: [] }
+    const projection = { releaseQueues: [], moreReleaseQueues: false }
+    vi.mocked(operator.get).mockResolvedValue({ data: board, error: null })
+    vi.mocked(signed.get).mockResolvedValueOnce({ data: projection, error: null })
+      .mockResolvedValueOnce({ data: null, error: { code: 'projects/forbidden', message: 'Denied' } })
+
+    const api = createDaemonApi(operator, null, { releaseQueueHttp: signed })
+    expect(await api.executionBoard?.()).toEqual({ ...board, ...projection })
+    expect(operator.get).toHaveBeenLastCalledWith('/delivery/execution-requests', expect.any(AbortSignal))
+    expect(signed.get).toHaveBeenLastCalledWith('/delivery/release-queues', expect.any(AbortSignal))
+    expect(await api.executionBoard?.()).toEqual(board)
+    expect(await createDaemonApi(operator).executionBoard?.()).toEqual(board)
+    expect(signed.get).toHaveBeenCalledTimes(2)
+  })
+})

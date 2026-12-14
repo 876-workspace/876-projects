@@ -46,9 +46,10 @@ describe('operation lock repository atomicity contract', () => {
     prismaRef.current.$queryRaw.mockResolvedValue([])
     expect(await list('tenant_two')).toEqual([])
     const call = prismaRef.current.$queryRaw.mock.calls[0]!
-    expect(call.slice(1)).toEqual(['tenant_two'])
+    expect(call.slice(1)).toEqual(['tenant_two', 'release:repo:'])
     const query = (call[0] as TemplateStringsArray).join('?')
     expect(query).toContain('expires_at >')
+    expect(query).toContain('starts_with(scope, ?) = false')
     expect(query).toContain('LIMIT 200')
   })
 })
