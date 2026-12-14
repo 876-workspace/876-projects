@@ -7,6 +7,7 @@ model WorkflowTransition {
   name               String
   requiredPermission String?  @map("required_permission")
   requiredFieldKeys  String[] @default([]) @map("required_field_keys")
+  fieldCriteria      Json     @default("[]") @map("field_criteria")
   requiresComment    Boolean  @default(false) @map("requires_comment")
   createdAt          BigInt   @map("created_at")
   updatedAt          BigInt   @map("updated_at")

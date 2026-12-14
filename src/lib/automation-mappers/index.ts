@@ -273,6 +273,7 @@ export function serviceBlueprintToUi(blueprint: ServiceBlueprint): UiBlueprint {
       name: transition.name,
       requiredPermission: transition.requiredPermission,
       requiredFieldKeys: transition.requiredFieldKeys,
+      ...(transition.fieldCriteria ? { fieldCriteria: transition.fieldCriteria } : {}),
       requiresComment: transition.requiresComment,
     })),
     updatedAt: blueprint.updatedAt ?? 0,
@@ -289,6 +290,7 @@ export function uiTransitionsToServiceInput(
       name: transition.name,
       requiredPermission: transition.requiredPermission,
       requiredFieldKeys: transition.requiredFieldKeys,
+      ...(transition.fieldCriteria ? { fieldCriteria: transition.fieldCriteria } : {}),
       requiresComment: transition.requiresComment,
     })),
   }

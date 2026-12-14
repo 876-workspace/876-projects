@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { LAYOUT_SYSTEM_FIELD_KEYS } from '@876/projects/layout-rules'
 
 import {
   requireAppPermission,
@@ -20,20 +21,6 @@ import { Callout } from '@/design-system/data/callout'
 export const metadata = { title: 'Workflow blueprint' }
 
 type Props = { params: Promise<{ workItemTypeId: string }> }
-
-const WORK_ITEM_SYSTEM_FIELD_KEYS = [
-  'title',
-  'description',
-  'state',
-  'priority',
-  'assignee',
-  'dueDate',
-  'startDate',
-  'estimate',
-  'labels',
-  'goal',
-  'taskList',
-]
 
 const BLUEPRINT_PERMISSION_OPTIONS = [
   'projects.view',
@@ -119,8 +106,13 @@ export default async function WorkflowBlueprintPage({ params }: Props) {
           label: state.name,
         }))}
         availableFieldKeys={[
-          ...WORK_ITEM_SYSTEM_FIELD_KEYS,
-          ...(fields.data?.data ?? []).map((field) => `cf:${field.key}`),
+          ...LAYOUT_SYSTEM_FIELD_KEYS,
+          ...(fields.data?.data ?? [])
+            .filter(
+              (field) =>
+                !field.typeIds.length || field.typeIds.includes(decodedId)
+            )
+            .map((field) => `cf:${field.key}`),
         ]}
         permissionOptions={BLUEPRINT_PERMISSION_OPTIONS}
       />

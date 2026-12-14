@@ -10,6 +10,7 @@ export type CreateTransitionData = {
   name: string
   requiredPermission: string | null
   requiredFieldKeys: string[]
+  fieldCriteria: Array<{ fieldKey: string; op: string; value?: string | string[] }>
   requiresComment: boolean
   createdAt: bigint
   updatedAt: bigint

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { LayoutCondition } from '@876/projects/layout-rules'
 
 const keySchema = z
   .string()
@@ -339,6 +340,7 @@ export interface BlueprintTransitionDto {
   name: string
   requiredPermission: string | null
   requiredFieldKeys: string[]
+  fieldCriteria?: LayoutCondition[]
   requiresComment: boolean
 }
 
@@ -355,6 +357,7 @@ export interface BlueprintTransitionInput {
   name: string
   requiredPermission?: string | null
   requiredFieldKeys?: string[]
+  fieldCriteria?: LayoutCondition[]
   requiresComment?: boolean
 }
 

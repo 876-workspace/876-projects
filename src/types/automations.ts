@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { LayoutCondition } from '@876/projects/layout-rules'
 
 export const automationTriggerInputSchema = z.enum([
   'work-item.created',
@@ -117,6 +118,7 @@ const blueprintTransitionInputSchema = z.strictObject({
     .array(z.string().trim().min(1).max(120))
     .max(100)
     .optional(),
+  fieldCriteria: z.array(automationConditionInputSchema).max(20).optional(),
   requiresComment: z.boolean().optional(),
 })
 
@@ -174,6 +176,7 @@ export interface ServiceBlueprintTransition {
   name: string
   requiredPermission: string | null
   requiredFieldKeys: string[]
+  fieldCriteria?: LayoutCondition[]
   requiresComment: boolean
 }
 
@@ -191,6 +194,7 @@ export interface ServiceBlueprintInput {
     name: string
     requiredPermission?: string | null
     requiredFieldKeys?: string[]
+    fieldCriteria?: LayoutCondition[]
     requiresComment?: boolean
   }>
 }

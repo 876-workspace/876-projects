@@ -1,7 +1,11 @@
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
-import { toLayoutValue } from '@876/projects/layout-rules'
+import {
+  LAYOUT_SYSTEM_FIELD_KEYS,
+  matchesConditions,
+  toLayoutValue,
+} from '@876/projects/layout-rules'
 import * as tenants from '../tenants/index.js'
 import * as workStructure from '../work-structure/index.js'
 import * as repository from './workflows.repository.js'
@@ -9,7 +13,10 @@ import {
   serializeBlueprint,
   type SerializedBlueprint,
 } from './workflows.serializers.js'
-import type { BlueprintBody } from './workflows.schemas.js'
+import {
+  workflowFieldCriteriaSchema,
+  type BlueprintBody,
+} from './workflows.schemas.js'
 
 export type ServiceResult<T> =
   { data: T; error: null } | { data: null; error: ProjectsError }
@@ -72,6 +79,17 @@ export async function putBlueprint(
 
   const seen = new Set<string>()
   for (const transition of body.transitions) {
+    if (
+      !workflowFieldCriteriaSchema.safeParse(transition.fieldCriteria ?? [])
+        .success
+    )
+      return {
+        data: null,
+        error: getError('projects/invalid-request', {
+          param: 'fieldCriteria',
+          description: 'Enter valid conditions for the transition.',
+        }),
+      }
     const pair = `${transition.fromStateKey ?? ''}→${transition.toStateKey}`
     if (seen.has(pair))
       return {
@@ -103,6 +121,31 @@ export async function putBlueprint(
       }
   }
 
+  const fieldKeys = body.transitions.flatMap((transition) =>
+    (transition.fieldCriteria ?? []).map(({ fieldKey }) => fieldKey)
+  )
+  if (fieldKeys.length > 0) {
+    const allowed = new Set<string>(LAYOUT_SYSTEM_FIELD_KEYS)
+    if (fieldKeys.some((fieldKey) => fieldKey.startsWith('cf:'))) {
+      const fields = await workStructure.listCustomFields(organizationId)
+      if (fields.error) return { data: null, error: fields.error }
+      for (const field of fields.data ?? []) {
+        if (!field.typeIds.length || field.typeIds.includes(workItemTypeId))
+          allowed.add(`cf:${field.key}`)
+      }
+    }
+    const unknown = fieldKeys.find((fieldKey) => !allowed.has(fieldKey))
+    if (unknown)
+      return {
+        data: null,
+        error: getError('projects/invalid-request', {
+          param: 'fieldCriteria',
+          description:
+            'A condition refers to a field unavailable on this work item type.',
+        }),
+      }
+  }
+
   const timestamp = now()
   const rows = await repository.replaceBlueprint(
     resolved.tenant.id,
@@ -116,6 +159,7 @@ export async function putBlueprint(
       name: transition.name,
       requiredPermission: transition.requiredPermission ?? null,
       requiredFieldKeys: transition.requiredFieldKeys ?? [],
+      fieldCriteria: transition.fieldCriteria ?? [],
       requiresComment: transition.requiresComment ?? false,
       createdAt: timestamp,
       updatedAt: timestamp,
@@ -147,11 +191,15 @@ export async function checkTransition(
   )
   if (rows.length === 0) return { data: null, error: null }
 
-  const match = rows.find(
+  const candidates = rows.filter(
     (row) =>
       (row.fromStateKey === null || row.fromStateKey === input.fromStateKey) &&
       row.toStateKey === input.toStateKey
   )
+  const specificity = (row: (typeof rows)[number]) =>
+    (row.workItemTypeId === input.workItemTypeId ? 2 : 0) +
+    (row.fromStateKey === input.fromStateKey ? 1 : 0)
+  const match = candidates.sort((a, b) => specificity(b) - specificity(a))[0]
   if (!match)
     return {
       data: null,
@@ -170,6 +218,22 @@ export async function checkTransition(
     if (isEmptyFieldValue(input.fieldValues[fieldKey])) missing.push(fieldKey)
   }
   if (match.requiresComment && !input.comment?.trim()) missing.push('comment')
+  const parsedCriteria = workflowFieldCriteriaSchema.safeParse(
+    match.fieldCriteria ?? []
+  )
+  if (!parsedCriteria.success) missing.push('fieldCriteria')
+  else {
+    const values = Object.fromEntries(
+      Object.entries(input.fieldValues).map(([key, value]) => [
+        key,
+        toLayoutValue(value),
+      ])
+    )
+    for (const criterion of parsedCriteria.data) {
+      if (!matchesConditions([criterion], values))
+        missing.push(`criteria:${criterion.fieldKey}`)
+    }
+  }
 
   if (missing.length > 0)
     return {
