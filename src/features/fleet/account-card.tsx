@@ -163,6 +163,9 @@ function LimitItem({ row }: { row: LimitRow }) {
             {row.detail}
           </span>
         ) : null}
+        <span className="text-fg-muted text-caption" data-testid="limit-source">
+          {row.source}
+        </span>
       </div>
     </li>
   )
@@ -176,13 +179,16 @@ function readerText(
 ): string {
   const { observedAt } = freshnessOf(account, now)
   const age = observedAt === null ? null : formatAgo(observedAt, now)
-  if (account.collector)
+  if (account.collector && account.collector.expiresAt > now) {
+    const machine = machines.find(({ id }) => id === account.collector?.machineId)
+    const label = machineLabel(machines, account.collector.machineId)
     return [
-      `Read by ${machineLabel(machines, account.collector.machineId)}`,
+      machine?.online ? `Read by ${label}` : `Reader lease on ${label} (${machine ? 'offline' : 'status unknown'})`,
       age ? `last reading ${age}` : null,
     ]
       .filter(Boolean)
       .join(' · ')
+  }
   if (account.kind === 'api')
     return age ? `Reported from usage, ${age}` : 'Reported from usage'
   return age
