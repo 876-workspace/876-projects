@@ -2,7 +2,7 @@ import { Client } from '@modelcontextprotocol/client'
 import { InMemoryTransport } from '@modelcontextprotocol/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { config, createClient } from './handlers.test-fixtures.js'
-import { DEFAULT_FEATURES } from './feature-policy.js'
+import { DEFAULT_FEATURES, toolFeatureEnabled } from './feature-policy.js'
 import { createFeatureAwareMcpServer } from './server.js'
 
 afterEach(() => {
@@ -22,6 +22,16 @@ async function describedResources(client: Client): Promise<string> {
 }
 
 describe('connection feature configuration', () => {
+  it('keeps cycle mutations disabled when the cycles feature is off', () => {
+    for (const action of ['create', 'update', 'delete']) {
+      const name = `cycle.${action}`
+      expect(
+        toolFeatureEnabled(name, { ...DEFAULT_FEATURES, cycles: false })
+      ).toBe(false)
+      expect(toolFeatureEnabled(name, DEFAULT_FEATURES)).toBe(true)
+    }
+  })
+
   it('hides disabled cycles from describe and keeps the six tools', async () => {
     const { client: operator } = createClient()
     const retrieve = vi
