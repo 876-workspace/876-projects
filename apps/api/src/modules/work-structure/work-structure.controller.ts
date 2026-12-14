@@ -24,6 +24,7 @@ import {
   updateGoalBodySchema,
   updateWorkItemTypeBodySchema,
   updateWorkflowStateBodySchema,
+  reorderWorkflowStatesBodySchema,
   workflowStateListQuerySchema,
 } from './work-structure.schemas.js'
 import * as service from './work-structure.service.js'
@@ -95,6 +96,16 @@ export async function createWorkflowState(req: Request, res: Response) {
     201
   )
 }
+export async function reorderWorkflowStates(req: Request, res: Response) {
+  const { organizationId } = organizationParamsSchema.parse(req.params)
+  const { stateIds } = reorderWorkflowStatesBodySchema.parse(req.body)
+  return sendProjectsList(
+    res,
+    await service.reorderWorkflowStates(organizationId, stateIds),
+    `/v1/organizations/${organizationId}/workflow-states`
+  )
+}
+
 export async function retrieveWorkflowState(req: Request, res: Response) {
   const { organizationId, id } = resourceParamsSchema.parse(req.params)
   return sendProjectsResult(

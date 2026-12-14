@@ -1544,6 +1544,24 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
     effect: 'read',
     legacy: 'workflow_states_list',
   },
+  'workflow_state.create': {
+    route: 'write',
+    effect: 'write',
+  },
+  'workflow_state.update': {
+    route: 'write',
+    effect: 'write',
+    refParam: 'stateId',
+  },
+  'workflow_state.reorder': {
+    route: 'write',
+    effect: 'write',
+  },
+  'workflow_state.archive': {
+    route: 'write',
+    effect: 'write',
+    refParam: 'stateId',
+  },
   'workspace.get': {
     route: 'read',
     effect: 'read',

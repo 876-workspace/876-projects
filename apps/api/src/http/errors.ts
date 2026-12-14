@@ -1201,6 +1201,11 @@ export const PROJECTS_ERRORS = {
     message: 'Another workflow state already uses that key.',
     httpStatus: 409 as HttpStatusCode,
   },
+  'projects/workflow-state-order-conflict': {
+    message:
+      'List all active workspace workflow states and send their IDs once each, in category order.',
+    httpStatus: 409 as HttpStatusCode,
+  },
   'projects/workflow-state-in-use': {
     message: 'This workflow state is still used by an issue.',
     httpStatus: 409 as HttpStatusCode,

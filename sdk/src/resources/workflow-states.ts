@@ -3,6 +3,7 @@ import type { Runtime } from '../runtime.js'
 import type { TeamRequestOptions } from './teams.js'
 import {
   archivedTeamWorkflowStateSchema,
+  deletedSchema,
   workflowStateListSchema,
   workflowStateSchema,
   type ArchiveTeamWorkflowStateInput,
@@ -189,6 +190,22 @@ export function createWorkflowStatesResource(runtime: Runtime) {
         archivedTeamWorkflowStateSchema
       )
     },
+    reorder(
+      organizationId: string,
+      stateIds: string[],
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: `${root(organizationId)}/reorder`,
+          body: { stateIds },
+          signal: options.signal,
+        },
+        workflowStateListSchema
+      )
+    },
     delete(organizationId: string, id: string, options: RequestOptions = {}) {
       return request(
         runtime,
@@ -197,7 +214,7 @@ export function createWorkflowStatesResource(runtime: Runtime) {
           path: `${root(organizationId)}/${encodeURIComponent(id)}`,
           signal: options.signal,
         },
-        workflowStateSchema
+        deletedSchema
       )
     },
   }

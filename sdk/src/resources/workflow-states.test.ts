@@ -6,6 +6,7 @@ import { request } from '../request.js'
 import { buildRuntime } from '../runtime.js'
 import {
   archivedTeamWorkflowStateSchema,
+  deletedSchema,
   workflowStateListSchema,
   workflowStateSchema,
 } from '../types.js'
@@ -87,7 +88,21 @@ describe('workflow states resource', () => {
         path: '/v1/organizations/org%201/workflow-states/wfs%2F1',
         signal: undefined,
       },
-      workflowStateSchema
+      deletedSchema
+    )
+  })
+
+  it('sends the complete order to the workspace reorder endpoint', async () => {
+    await resource.reorder('org 1', ['second', 'first'])
+    expect(requestMock).toHaveBeenCalledWith(
+      expect.anything(),
+      {
+        method: 'POST',
+        path: '/v1/organizations/org%201/workflow-states/reorder',
+        body: { stateIds: ['second', 'first'] },
+        signal: undefined,
+      },
+      workflowStateListSchema
     )
   })
 

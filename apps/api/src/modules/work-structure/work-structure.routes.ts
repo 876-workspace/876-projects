@@ -190,6 +190,11 @@ export function createWorkStructureRouter(): Router {
     requireInternalKey,
     controller.createWorkflowState
   )
+  router.post(
+    '/workflow-states/reorder',
+    requireInternalKey,
+    controller.reorderWorkflowStates
+  )
   router.get(
     '/workflow-states/:id',
     requireInternalKey,
