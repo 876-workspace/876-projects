@@ -177,11 +177,27 @@ export async function updateIssueTemplate(
   })
 }
 
+export type ProjectTemplateAudience = {
+  workspace: boolean
+  teamIds?: readonly string[]
+}
+
 export async function listTemplates(
-  tenantId: string
+  tenantId: string,
+  audience?: ProjectTemplateAudience
 ): Promise<ProjectTemplateRow[]> {
   const rows = await prisma.projectTemplate.findMany({
-    where: { tenantId, kind: 'project', deletedAt: null },
+    where: {
+      tenantId, kind: 'project', deletedAt: null,
+      ...(audience ? {
+        OR: [
+          ...(audience.workspace ? [{ teamId: null }] : []),
+          ...(audience.teamIds === undefined
+            ? [{ teamId: { not: null } }]
+            : [{ teamId: { in: [...audience.teamIds] } }]),
+        ],
+      } : {}),
+    },
     orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
   })
   return rows as unknown as ProjectTemplateRow[]
@@ -199,10 +215,11 @@ export async function retrieveTemplate(
 
 export async function retrieveTemplateByKey(
   tenantId: string,
-  key: string
+  key: string,
+  teamId: string | null
 ): Promise<ProjectTemplateRow | null> {
   const row = await prisma.projectTemplate.findFirst({
-    where: { tenantId, key, kind: 'project', deletedAt: null },
+    where: { tenantId, key, teamId, kind: 'project', deletedAt: null },
   })
   return row as unknown as ProjectTemplateRow | null
 }
@@ -210,6 +227,7 @@ export async function retrieveTemplateByKey(
 export async function createTemplate(params: {
   id: string
   tenantId: string
+  teamId?: string | null
   key: string
   name: string
   description: string | null
@@ -225,6 +243,7 @@ export async function createTemplate(params: {
         id: params.id,
         tenantId: params.tenantId,
         key: params.key,
+        teamId: params.teamId ?? null,
         name: params.name,
         description: params.description,
         currentVersion: 1,
@@ -336,6 +355,8 @@ export async function findInstantiation(
 }
 
 export type InstantiateProjectInput = {
+  teamId?: string | null
+  members?: readonly { userId: string; membershipId: string }[]
   name: string
   key: string
   slug: string
@@ -402,6 +423,7 @@ export async function instantiateInTransaction(
         slug: input.project.slug,
         description: input.project.description,
         status: input.project.status,
+        ...(input.project.teamId ? { visibility: 'private' } : {}),
         health: input.project.health,
         updateCadence: input.project.updateCadence ?? 'off',
         startDate: nullableToDbUnixSeconds(input.project.startDate),
@@ -413,6 +435,33 @@ export async function instantiateInTransaction(
         updatedAt: input.now,
       },
     })
+
+    if (input.project.teamId) {
+      await tx.projectTeam.create({
+        data: {
+          id: generateId('projectTeam'),
+          tenantId: input.tenantId,
+          projectId,
+          teamId: input.project.teamId,
+          role: 'lead',
+          createdAt: input.now,
+        },
+      })
+    }
+
+    if (input.project.members?.length) {
+      await tx.projectMember.createMany({
+        data: input.project.members.map(({ userId, membershipId }) => ({
+          id: generateId('projectMember'),
+          tenantId: input.tenantId,
+          projectId,
+          userId,
+          membershipId,
+          role: 'member',
+          createdAt: input.now,
+        })),
+      })
+    }
 
     if (input.plan.projectLabelIds.length > 0) {
       await tx.entityLabel.createMany({
@@ -552,6 +601,7 @@ export async function instantiateInTransaction(
           id: issueId,
           tenantId: input.tenantId,
           projectId,
+          ...(input.project.teamId ? { teamId: input.project.teamId } : {}),
           title: item.title,
           description: item.description,
           status: item.stateKey,

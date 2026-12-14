@@ -451,7 +451,10 @@ export async function retrieve(p: HumanPrincipal, teamId: string) {
 }
 
 /** Team IDs a human principal may read; callers apply this before pagination/counting. */
-export async function listReadableTeamIds(p: HumanPrincipal) {
+export async function listReadableTeamIds(
+  p: HumanPrincipal,
+  options: { membersOnly?: boolean } = {}
+) {
   const teams = await prisma.team.findMany({
     where: { tenantId: p.tenantId, status: 'active' },
     select: { id: true },
@@ -460,7 +463,8 @@ export async function listReadableTeamIds(p: HumanPrincipal) {
   const readable: string[] = []
   for (const team of teams) {
     const { resolved } = await access(prisma, p, team.id)
-    if (canReadTeam(p, resolved)) readable.push(team.id)
+    if (canReadTeam(p, resolved) && (!options.membersOnly || resolved.role))
+      readable.push(team.id)
   }
   return readable
 }
@@ -479,6 +483,26 @@ export async function listMyWorkTeamScope(p: HumanPrincipal) {
     if (resolved.role) member.push(team.id)
   }
   return { readable, member }
+}
+
+/** An active Team member may use Team-owned templates, not merely see the Team. */
+export async function isActiveTemplateTeamMember(p: HumanPrincipal, teamId: string) {
+  const { resolved } = await access(prisma, p, teamId)
+  return resolved.status === 'active' && Boolean(resolved.role) && canReadTeam(p, resolved)
+}
+
+/** A template must not make a Project with Team-restricted readership more public. */
+export async function canShareProjectSourceWithTemplateScope(
+  tenantId: string,
+  projectId: string,
+  teamId: string | null
+) {
+  const linkedTeams = await prisma.projectTeam.findMany({
+    where: { tenantId, projectId },
+    select: { teamId: true },
+  })
+  return linkedTeams.length === 0 ||
+    (teamId !== null && linkedTeams.some((link) => link.teamId === teamId))
 }
 
 export async function canReadTeamIssue(p: HumanPrincipal, teamId: string) {

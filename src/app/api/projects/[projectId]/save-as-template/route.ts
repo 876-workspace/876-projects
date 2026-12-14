@@ -13,6 +13,7 @@ export const runtime = 'nodejs'
 type Context = { params: Promise<{ projectId: string }> }
 
 const saveAsTemplateSchema = z.strictObject({
+  teamId: z.string().trim().min(1).optional(),
   key: z.string().trim().min(1).max(80),
   name: z.string().trim().min(1).max(120).optional(),
   description: z.string().trim().max(2000).nullable().optional(),

@@ -23,12 +23,13 @@ function root(organizationId: string) {
 
 export function createProjectTemplatesResource(runtime: Runtime) {
   return {
-    list(organizationId: string, options: RequestOptions = {}) {
+    list(organizationId: string, options: RequestOptions & { teamId?: string } = {}) {
       return request(
         runtime,
         {
           method: 'GET',
           path: root(organizationId),
+          ...(options.teamId ? { query: { teamId: options.teamId } } : {}),
           signal: options.signal,
         },
         projectTemplateListSchema

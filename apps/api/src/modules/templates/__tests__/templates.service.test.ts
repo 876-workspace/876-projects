@@ -23,6 +23,7 @@ const {
   workStructure: {
     listWorkItemTypes: vi.fn(),
     listWorkflowStates: vi.fn(),
+    listEffectiveWorkflowStates: vi.fn(),
     listGoals: vi.fn(),
     listTaskLists: vi.fn(),
     listCustomFields: vi.fn(),
@@ -50,6 +51,14 @@ vi.mock('../../issues/index.js', () => issues)
 vi.mock('../../labels/index.js', () => labels)
 vi.mock('../../finance/index.js', () => finance)
 vi.mock('../templates.repository.js', () => templatesRepo)
+
+const directory = vi.hoisted(() => ({
+  loadCoreTeamPeople: vi.fn(),
+  teamPrincipal: vi.fn(() => ({ kind: 'human' })),
+  isActiveTemplateTeamMember: vi.fn(),
+}))
+vi.mock('../../../platform/team-identity.js', () => directory)
+vi.mock('../../teams/index.js', () => directory)
 
 const service = await import('../templates.service.js')
 
@@ -90,6 +99,7 @@ function templateRowFixture(definition: unknown) {
   return {
     id: 'prjtpl_1',
     tenantId: 'prjten_1',
+    teamId: null,
     key: 'sprint-pack',
     name: 'Sprint pack',
     description: null,
@@ -674,5 +684,51 @@ describe('createTemplate', () => {
       definition: definitionFixture(),
     })
     expect(result.error?.code).toBe('projects/invalid-template-key')
+  })
+})
+
+describe('team project template materialization', () => {
+  beforeEach(() => {
+    workStructure.listEffectiveWorkflowStates.mockResolvedValue([
+      { id: 'team-todo', key: 'todo', category: 'unstarted' },
+    ])
+    directory.loadCoreTeamPeople.mockResolvedValue([{
+      membershipId: 'mem_1', userId: 'usr_1',
+      status: 'active', memberType: 'member', projectsAccess: true,
+    }])
+    directory.isActiveTemplateTeamMember.mockResolvedValue(true)
+    const definition = definitionFixture()
+    definition.project = { ...definition.project, memberMembershipIds: ['mem_1', 'mem_1'] }
+    templatesRepo.retrieveTemplate.mockResolvedValue({
+      ...templateRowFixture(definition),
+      teamId: 'team_1',
+    })
+  })
+
+  it('uses the effective Team workflow and commits the Team, roster, status and work in one transaction', async () => {
+    const result = await service.instantiateTemplate('org_1', 'prjtpl_1', {
+      name: 'Team sprint', startDate: START,
+    })
+    expect(result.error).toBeNull()
+    expect(workStructure.listEffectiveWorkflowStates).toHaveBeenCalledWith('prjten_1', 'team_1')
+    expect(templatesRepo.instantiateInTransaction).toHaveBeenCalledWith(expect.objectContaining({
+      project: expect.objectContaining({
+        teamId: 'team_1', status: 'active',
+        members: [{ userId: 'usr_1', membershipId: 'mem_1' }],
+      }),
+      plan: expect.objectContaining({
+        goals: [expect.objectContaining({ name: 'Goal A' })],
+        workItems: [expect.objectContaining({ workflowStateId: 'team-todo' })],
+      }),
+    }))
+  })
+
+  it('rejects an out-of-scope roster before writing anything', async () => {
+    directory.isActiveTemplateTeamMember.mockResolvedValue(false)
+    const result = await service.instantiateTemplate('org_1', 'prjtpl_1', {
+      name: 'Team sprint', startDate: START,
+    })
+    expect(result.error?.code).toBe('projects/invalid-template-definition')
+    expect(templatesRepo.instantiateInTransaction).not.toHaveBeenCalled()
   })
 })

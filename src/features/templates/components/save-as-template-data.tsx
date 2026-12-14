@@ -12,10 +12,10 @@ export async function SaveAsTemplateData({
   orgId: string
   projectId: string
 }) {
-  const result = await projects.projects.retrieve(
-    orgId,
-    decodeURIComponent(projectId)
-  )
+  const [result, availableTeams] = await Promise.all([
+    projects.projects.retrieve(orgId, decodeURIComponent(projectId)),
+    projects.teams.manageable(orgId),
+  ])
 
   if (result.error?.code === 'projects/project-not-found') notFound()
   if (result.error || !result.data)
@@ -32,6 +32,7 @@ export async function SaveAsTemplateData({
   return (
     <SaveAsTemplateForm
       project={{ id: result.data.id, name: result.data.name }}
+      teams={availableTeams.data?.data ?? []}
     />
   )
 }

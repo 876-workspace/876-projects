@@ -45,7 +45,7 @@ export async function FromTemplateData({
         templates={templates.map((template) => ({
           id: template.id,
           key: template.key,
-          name: template.name,
+          name: template.teamId ? `${template.name} (Team)` : template.name,
         }))}
         initial={{
           templateId: query?.templateId ?? '',

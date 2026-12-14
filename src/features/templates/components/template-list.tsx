@@ -50,6 +50,7 @@ export function ProjectsTemplateList({
       <TableHeader>
         <TableRow>
           <TableHead>Template</TableHead>
+          <TableHead>Scope</TableHead>
           <TableHead>Key</TableHead>
           <TableHead>Version</TableHead>
           <TableHead>Counts</TableHead>
@@ -59,7 +60,7 @@ export function ProjectsTemplateList({
       <TableBody>
         {templates.length === 0 ? (
           <TableRow>
-            <TableCell colSpan={5} className="py-8">
+            <TableCell colSpan={6} className="py-8">
               <Empty>
                 <EmptyHeader>
                   <EmptyTitle>{EMPTY_TITLE}</EmptyTitle>
@@ -84,6 +85,9 @@ export function ProjectsTemplateList({
                     </p>
                   ) : null}
                 </div>
+              </TableCell>
+              <TableCell className="text-fg-muted text-caption">
+                {template.teamId ? 'Team' : 'Workspace'}
               </TableCell>
               <TableCell className="text-fg-muted text-caption font-mono">
                 {template.key}

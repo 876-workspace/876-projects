@@ -21,6 +21,7 @@ import { TeamCycleSettings } from '../_components/team-cycle-settings.js'
 import { TeamWorkflowManager } from '../_components/team-workflow-manager.js'
 import { TeamIssueTemplatesManager } from '../_components/team-issue-templates-manager.js'
 import { TeamHierarchyManager } from '../_components/team-hierarchy-manager.js'
+import { ProjectsTemplateList } from '@/features/templates/components/template-list'
 import { Callout } from '@/design-system/data/callout'
 
 export const metadata = { title: 'Team members' }
@@ -78,7 +79,7 @@ export default async function TeamMembersPage({
     teamId
   )
   const templateOptions = actorId ? { actorMembershipId: actorId } : {}
-  const [templatesResult, templateDefaultsResult, workspaceStates, templateTypes, templateLabels] =
+  const [templatesResult, templateDefaultsResult, workspaceStates, templateTypes, templateLabels, projectTemplates] =
     await Promise.all([
       projects.issueTemplates.list(orgId, { teamId }, templateOptions),
       projects.issueTemplates.getTeamDefaults(orgId, teamId, templateOptions),
@@ -87,6 +88,7 @@ export default async function TeamMembersPage({
         : projects.workflowStates.list(orgId),
       canManage ? projects.workItemTypes.list(orgId) : null,
       canManage ? projects.labels.list(orgId) : null,
+      ownMembership ? projects.projectTemplates.list(orgId, { teamId }) : null,
     ])
 
   return (
@@ -197,6 +199,21 @@ export default async function TeamMembersPage({
         canManage={canManage}
         loadError={workflowResult.error?.message ?? null}
       />
+      {projectTemplates ? (
+        <section aria-label="Project templates" className="flex flex-col gap-2">
+          <h2 className="text-heading font-semibold">Team project templates</h2>
+          {projectTemplates.error ? (
+            <Callout tone="negative" label="Project templates could not be loaded">
+              {projectTemplates.error.message}
+            </Callout>
+          ) : (
+            <ProjectsTemplateList
+              templates={projectTemplates.data?.data ?? []}
+              hrefBase="/settings/templates"
+            />
+          )}
+        </section>
+      ) : null}
       <TeamIssueTemplatesManager
         teamId={teamId}
         initialTemplates={templatesResult.data?.data ?? []}

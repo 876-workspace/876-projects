@@ -3683,6 +3683,7 @@ export const templateDefinitionSchema = z.object({
   project: z
     .object({
       description: z.string().nullable().optional(),
+      memberMembershipIds: z.array(z.string()).max(50).optional(),
       status: projectStatusSchema.optional(),
       health: projectHealthSchema.optional(),
       updateCadence: z
@@ -3795,6 +3796,7 @@ export type TemplateCounts = z.infer<typeof templateCountsSchema>
 
 export const projectTemplateSchema = z.object({
   object: z.literal('projects.project-template'),
+  teamId: z.string().nullable(),
   id: z.string(),
   key: z.string(),
   name: z.string(),
@@ -3961,6 +3963,7 @@ export const templatePreviewSchema = z.object({
 export type TemplatePreview = z.infer<typeof templatePreviewSchema>
 
 export interface CreateProjectTemplateInput {
+  teamId?: string | null
   key: string
   name: string
   description?: string | null
@@ -3975,6 +3978,7 @@ export interface UpdateProjectTemplateInput {
 }
 
 export interface SaveAsTemplateInput {
+  teamId?: string | null
   key: string
   name?: string
   description?: string | null

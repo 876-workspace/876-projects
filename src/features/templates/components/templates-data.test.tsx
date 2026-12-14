@@ -11,6 +11,7 @@ const { TemplatesData } = await import('./templates-data.js')
 
 const TEMPLATE = {
   object: 'projects.project-template',
+  teamId: null,
   id: 'tpl_1',
   key: 'agile-sprint',
   name: 'Agile sprint',

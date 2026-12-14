@@ -6,6 +6,7 @@ import { ProjectsTemplateSummary } from './template-summary.js'
 
 const template: ProjectTemplate = {
   object: 'projects.project-template',
+  teamId: null,
   id: 'tmpl_1',
   key: 'website',
   name: 'Website launch',

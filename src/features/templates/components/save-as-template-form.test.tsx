@@ -52,6 +52,17 @@ describe('SaveAsTemplateForm', () => {
     expect(mocks.push).toHaveBeenCalledWith('/settings/templates/tpl_1')
   })
 
+  it('passes the selected Team instead of sharing its blueprint with the Workspace', async () => {
+    render(<SaveAsTemplateForm project={{ id: 'prj_1', name: 'Apollo' }} teams={[{ id: 'team_a', name: 'Design' }]} />)
+    fireEvent.change(screen.getByLabelText('Available to'), { target: { value: 'team_a' } })
+    fireEvent.change(screen.getByLabelText('Key'), { target: { value: 'Design kickoff' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await screen.findByRole('button', { name: 'Save' })
+    expect(mocks.saveAsTemplate).toHaveBeenLastCalledWith('prj_1', {
+      teamId: 'team_a', key: 'design-kickoff', name: 'Apollo', description: null,
+    })
+  })
+
   it('banners a template that could not be saved', async () => {
     mocks.saveAsTemplate.mockResolvedValue({
       data: null,

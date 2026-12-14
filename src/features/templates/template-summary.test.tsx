@@ -9,6 +9,7 @@ import type { ProjectTemplate } from './types.js'
 function makeTemplate(overrides?: Partial<ProjectTemplate>): ProjectTemplate {
   return {
     object: 'projects.project-template',
+    teamId: null,
     id: 'tpl_agile',
     key: 'agile-sprint',
     name: 'Agile sprint',
