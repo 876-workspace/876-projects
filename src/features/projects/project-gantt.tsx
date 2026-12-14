@@ -160,6 +160,10 @@ function dateBounds(gantt: Gantt): { earliest: number; latest: number } | null {
   }
   consider(gantt.range.start)
   consider(gantt.range.end)
+  for (const entry of gantt.slack) {
+    consider(entry.earliestFinish)
+    consider(entry.latestFinish)
+  }
 
   if (earliest > latest) return null
   return { earliest: dayStart(earliest), latest: dayStart(latest) }
@@ -315,6 +319,43 @@ function buildTree(
   return { rows: ordered, parents }
 }
 
+/** Keep non-critical ancestors only so critical descendants retain their hierarchy. */
+function keepCriticalRows(
+  rows: readonly GanttRow[],
+  criticalIds: ReadonlySet<string>
+) {
+  const byId = new Map(rows.map((row) => [row.id, row]))
+  const visible = new Set<string>()
+  for (const row of rows) {
+    if (
+      !row.isCritical &&
+      (row.issueId === null || !criticalIds.has(row.issueId))
+    )
+      continue
+    let current: GanttRow | undefined = row
+    while (current && !visible.has(current.id)) {
+      visible.add(current.id)
+      current = current.parentRowId ? byId.get(current.parentRowId) : undefined
+    }
+  }
+  return rows.filter((row) => visible.has(row.id))
+}
+
+function formatSlack(seconds: number): string {
+  const minutes = Math.floor(seconds / 60)
+  if (minutes === 0) return 'less than a minute'
+  const days = Math.floor(minutes / 1440)
+  const hours = Math.floor((minutes % 1440) / 60)
+  const rest = minutes % 60
+  return [
+    days ? `${days}d` : '',
+    hours ? `${hours}h` : '',
+    rest ? `${rest}m` : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
+
 /** Planned dates drive the summary bar even when the row has no work item. */
 function plannedRange(row: GanttRow): PlannedRange | null {
   if (row.plannedStart === null || row.plannedFinish === null) return null
@@ -356,6 +397,10 @@ export function ProjectGantt({
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(
     () => new Set<string>()
   )
+  const [criticalOnly, setCriticalOnly] = useState(false)
+  const [criticalCollapsed, setCriticalCollapsed] = useState<
+    ReadonlySet<string>
+  >(() => new Set<string>())
   const [drag, setDrag] = useState<DragState | null>(null)
   const [selectedLink, setSelectedLink] = useState<LinkAnchor | null>(null)
   const [linkPreview, setLinkPreview] = useState<LinkPreview | null>(null)
@@ -366,13 +411,22 @@ export function ProjectGantt({
   const markerId = useId().replace(/[^A-Za-z0-9_-]/g, '')
 
   const timeline = useMemo(() => buildTimeline(gantt, zoom), [gantt, zoom])
-  const tree = useMemo(
-    () => buildTree(gantt.rows, collapsed),
-    [gantt.rows, collapsed]
-  )
   const criticalIds = useMemo(
     () => new Set(gantt.criticalIssueIds),
     [gantt.criticalIssueIds]
+  )
+  const slackByIssue = useMemo(
+    () => new Map(gantt.slack.map((entry) => [entry.issueId, entry])),
+    [gantt.slack]
+  )
+  const visibleCollapsed = criticalOnly ? criticalCollapsed : collapsed
+  const tree = useMemo(
+    () =>
+      buildTree(
+        criticalOnly ? keepCriticalRows(gantt.rows, criticalIds) : gantt.rows,
+        visibleCollapsed
+      ),
+    [gantt.rows, visibleCollapsed, criticalOnly, criticalIds]
   )
 
   const plannedIssueCount = tree.rows.filter(
@@ -470,7 +524,10 @@ export function ProjectGantt({
   }
 
   function toggleRow(rowId: string) {
-    setCollapsed((current) => {
+    const setVisibleCollapsed = criticalOnly
+      ? setCriticalCollapsed
+      : setCollapsed
+    setVisibleCollapsed((current) => {
       const next = new Set(current)
       if (next.has(rowId)) next.delete(rowId)
       else next.add(rowId)
@@ -572,7 +629,12 @@ export function ProjectGantt({
     interactive: boolean
   ): string {
     const planned = `planned ${formatFullDate(range.start)} to ${formatFullDate(range.finish)}`
-    const suffix = critical ? ', on the critical path' : ''
+    const slack = row.issueId ? slackByIssue.get(row.issueId) : undefined
+    const suffix = critical
+      ? ', on the critical path'
+      : slack
+        ? `, schedule slack ${formatSlack(slack.latestFinish - slack.earliestFinish)}`
+        : ''
     if (!interactive) return `${row.name}, ${planned}${suffix}`
     return `${row.name}, ${planned}${suffix}. Arrow keys move one ${ZOOM_SCALES[zoom].unitLabel}, shift plus arrow keys resize.`
   }
@@ -660,6 +722,14 @@ export function ProjectGantt({
             </button>
           ))}
         </div>
+        <button
+          type="button"
+          aria-pressed={criticalOnly}
+          className="border-border text-foreground hover:bg-muted rounded-md border px-3 py-1 text-sm focus-visible:ring-2 focus-visible:outline-none"
+          onClick={() => setCriticalOnly((current) => !current)}
+        >
+          Critical path only
+        </button>
       </div>
 
       {mayLink ? (
@@ -670,6 +740,11 @@ export function ProjectGantt({
           {selectedLink
             ? `Link from ${selectedLink.title}. Choose a target on another bar, or press Esc to cancel.`
             : 'Drag the end of a planned bar to the start of another, or choose the two link handles.'}
+          </p>
+        ) : null}
+      {criticalOnly && tree.rows.length === 0 ? (
+        <p className="text-muted-foreground px-4 py-3 text-sm">
+          No critical work items in this schedule.
         </p>
       ) : null}
       <div className="flex">
@@ -685,7 +760,7 @@ export function ProjectGantt({
               row.isCritical ||
               (row.issueId !== null && criticalIds.has(row.issueId))
             const hasChildren = tree.parents.has(row.id)
-            const isCollapsed = collapsed.has(row.id)
+            const isCollapsed = visibleCollapsed.has(row.id)
 
             return (
               <div
@@ -810,6 +885,9 @@ export function ProjectGantt({
                           y: rowIndex * ROW_HEIGHT + ROW_HEIGHT / 2,
                         }
                       : null
+                  const slack = row.issueId
+                    ? slackByIssue.get(row.issueId)
+                    : undefined
 
                   return (
                     <div
@@ -829,6 +907,27 @@ export function ProjectGantt({
                               xFor(actual.finish, timeline) -
                                 xFor(actual.start, timeline)
                             ),
+                          }}
+                        />
+                      ) : null}
+
+                      {slack && !critical ? (
+                        <span
+                          data-gantt-slack={row.issueId}
+                          className="border-warning absolute bottom-2 border-t-2 border-dashed"
+                          role={range ? undefined : 'img'}
+                          aria-hidden={range ? true : undefined}
+                          aria-label={
+                            range
+                              ? undefined
+                              : `${row.name}, schedule slack ${formatSlack(slack.latestFinish - slack.earliestFinish)}`
+                          }
+                          title={`Schedule slack: ${formatSlack(slack.latestFinish - slack.earliestFinish)}`}
+                          style={{
+                            left: xFor(slack.earliestFinish, timeline),
+                            width:
+                              xFor(slack.latestFinish, timeline) -
+                              xFor(slack.earliestFinish, timeline),
                           }}
                         />
                       ) : null}

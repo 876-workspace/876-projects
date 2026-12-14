@@ -119,6 +119,7 @@ function makeGantt(overrides: Partial<Gantt> = {}): Gantt {
     edges,
     criticalIssueIds: ['iss_1'],
     range: { start: day(0), end: day(9) },
+    slack: [],
     ...overrides,
   }
 }
@@ -207,6 +208,57 @@ describe('ProjectGantt', () => {
       'row-sub-1',
       'row-list-2',
     ])
+  })
+
+  it('draws authoritative positive slack without shifting the planned bar', () => {
+    const { container } = renderGantt({
+      gantt: makeGantt({
+        slack: [
+          { issueId: 'iss_2', earliestFinish: day(8), latestFinish: day(13) },
+        ],
+      }),
+    })
+    const gap = container.querySelector<HTMLElement>(
+      '[data-gantt-slack="iss_2"]'
+    )
+    expect(gap).toHaveStyle({ left: '300px', width: '150px' })
+    expect(gap).toHaveAttribute('title', 'Schedule slack: 5d')
+    expect(barFor('row-item-2')).toHaveStyle({ left: '210px' })
+    expect(barFor('row-item-2')).toHaveAccessibleName(/schedule slack 5d/)
+    expect(
+      container.querySelector('[data-gantt-slack="iss_1"]')
+    ).not.toBeInTheDocument()
+  })
+
+  it('isolates the critical path and expands its ancestor groups independently', () => {
+    const { container } = renderGantt()
+    expect(container.querySelectorAll('[data-gantt-connector]')).toHaveLength(2)
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse Discovery' }))
+    expect(rowIds(container)).toEqual(['row-goal-1', 'row-list-2'])
+    const toggle = screen.getByRole('button', { name: 'Critical path only' })
+    fireEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    expect(rowIds(container)).toEqual([
+      'row-goal-1',
+      'row-list-1',
+      'row-item-1',
+    ])
+    expect(container.querySelectorAll('[data-gantt-connector]')).toHaveLength(0)
+    fireEvent.click(toggle)
+    expect(rowIds(container)).toEqual(['row-goal-1', 'row-list-2'])
+  })
+
+  it('explains when the isolated view has no critical work items', () => {
+    renderGantt({
+      gantt: makeGantt({
+        criticalIssueIds: [],
+        rows: rows.map((item) => ({ ...item, isCritical: false })),
+      }),
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Critical path only' }))
+    expect(
+      screen.getByText('No critical work items in this schedule.')
+    ).toBeInTheDocument()
   })
 
   it('links a work item row to the issues base href', () => {

@@ -46,6 +46,7 @@ function gantt(): Gantt {
     edges: [],
     criticalIssueIds: [],
     range: { start: 1788307200, end: 1788307200 + DAY * 4 },
+    slack: [],
   }
 }
 
