@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { CleanupReport, ExecutionBoardOrchestrator } from '@876/projects'
+import type { CleanupReport, ExecutionBoardOrchestrator, FleetStatus } from '@876/projects'
 import type { DaemonClient } from '@876/projects/agent-daemon'
 
 import type { DaemonApi } from './api.js'
@@ -216,6 +216,32 @@ describe('eight76 fleet status', () => {
     expect(call).toHaveBeenCalledTimes(1)
     expect(call).toHaveBeenCalledWith('sweep', {}, 2000)
     expect(logs.join('\n')).toContain('Machines: none enrolled')
+  })
+
+  it('separates offline host placement, account access, and collector leases from observed quota', () => {
+    const now = 1_800_000_000
+    const fleet: FleetStatus = {
+      object: 'fleet', protectedRules: [], suspendedRoutes: [],
+      machines: [{
+        object: 'machine', id: 'm1', label: 'build-host', role: 'agents',
+        online: false, draining: false, sampledAt: now - 1200, lastHeartbeatAt: now - 1200,
+        snapshot: null, learnedLimits: [], agents: [], stopCandidates: [], cleanup: null,
+      }],
+      accounts: [{
+        accountRef: 'opaque', providerKey: 'anthropic', label: 'Work', kind: 'subscription',
+        planLabel: 'Team', status: 'disabled', machines: ['m1'], nextAvailableAt: null,
+        windows: [], stale: true, tightestWindow: null, suspendedModels: [],
+        collector: { machineId: 'm1', expiresAt: now + 60 },
+        installs: [{ machineId: 'm1', harnessKey: 'claude', configLocation: '/private/path' }],
+      }],
+    }
+    const output = formatServerFleet(fleet, now)
+    expect(output).toContain('Work (anthropic) · Team · paused')
+    expect(output).toContain('machines: build-host (offline)')
+    expect(output).toContain('collector lease: build-host (offline)')
+    expect(output).toContain('Quota readings unavailable.')
+    expect(output).not.toContain('/private/path')
+    expect(formatServerFleet(fleet, now + 61)).toContain('no active collector lease')
   })
 
   it('says the server is unreachable, then falls back to this machine', async () => {

@@ -1,11 +1,13 @@
 import { createInterface } from 'node:readline/promises'
 
 import {
+  fleetAccountReadiness,
   machinesSummary,
   quotaCheckIn,
   type CleanupReport,
   type ExecutionBoard,
   type ExecutionBoardOrchestrator,
+  type FleetAccountReadiness,
   type FleetStatus,
   type Machine,
 } from '@876/projects'
@@ -60,15 +62,47 @@ export function formatMachineToolsLine(machine: Machine): string | null {
   return `  ${machine.label} tools: ${formatted}`
 }
 
-/** Every machine and account the server shows the caller: machines, then each account's quota. */
-export function formatServerFleet(fleet: FleetStatus): string {
+const READY_ACCOUNT_LABELS: Record<FleetAccountReadiness['state'], string> = {
+  ready: 'ready',
+  paused: 'paused',
+  'signed-out': 'sign-in required',
+  'limit-reached': 'limit reached',
+  'not-read': 'reading stale',
+  'no-reading': 'no reading yet',
+}
+
+function fleetAccountLines(fleet: FleetStatus, now: number) {
+  const machines = new Map(fleet.machines.map((machine) => [machine.id, machine]))
+  const label = (id: string) => {
+    const machine = machines.get(id)
+    if (!machine) return 'unknown machine'
+    return `${machine.label} (${!machine.online ? 'offline' : machine.draining ? 'draining' : 'online'})`
+  }
+  return fleet.accounts.map((account) => {
+    const state = fleetAccountReadiness(account, fleet.suspendedRoutes, now)
+    const plan = account.plan?.name || account.planLabel?.trim() || 'plan unknown'
+    const placement = [...new Set(account.machines)].map(label)
+    const lease = account.collector && account.collector.expiresAt > now
+      ? `collector lease: ${label(account.collector.machineId)}`
+      : 'no active collector lease'
+    const opens = state.opensAt === null
+      ? ''
+      : ` · next known availability ${new Date(state.opensAt * 1000).toISOString()}`
+    return `  ${account.displayName?.trim() || account.label} (${account.providerKey}) · ${plan} · ${READY_ACCOUNT_LABELS[state.state]}${opens} · machines: ${placement.join(', ') || 'none'} · ${lease}`
+  })
+}
+
+/** Machine capacity, account readiness and collector placement, then separate quota readings. */
+export function formatServerFleet(fleet: FleetStatus, now = Math.floor(Date.now() / 1000)): string {
   const toolLines = fleet.machines
     .map(formatMachineToolsLine)
     .filter((line): line is string => line !== null)
+  const accounts = fleetAccountLines(fleet, now)
   return [
     machinesSummary(fleet),
     ...toolLines,
-    quotaCheckIn(fleet.accounts ?? [], undefined, fleet.suspendedRoutes ?? []).text,
+    ...(accounts.length ? ['Accounts:', ...accounts] : ['Accounts: none registered']),
+    quotaCheckIn(fleet.accounts, now, fleet.suspendedRoutes).text,
   ].join('\n')
 }
 

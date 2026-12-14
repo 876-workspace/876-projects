@@ -17,6 +17,8 @@ import {
   fleetReadyNowSchema,
 } from './fleet-readiness.js'
 import {
+  limitProvenanceLabel,
+  type UsageLimitReading,
   formatResetDuration,
   formatUsageReadingAge,
   formatUsageWindowStatus,
@@ -722,13 +724,15 @@ export function quotaCheckIn(
         route.reason === 'auth' &&
         route.accountRef === account.accountRef
     )
-    const observedAt = account.windows.reduce<number | null>(
+    const currentRows = account.windows.filter((row) => !row.cleared)
+    const observedAt = currentRows.reduce<number | null>(
       (latest, row) => Math.max(latest ?? row.observedAt, row.observedAt),
       null
     )
-    const windows = account.windows
+    const percentByReading = new Map<UsageLimitReading, number>()
+    const windows = currentRows
       .flatMap((row) => {
-        if (row.resetsAt !== null && row.resetsAt <= now) return []
+        if (refusal || (row.resetsAt !== null && row.resetsAt <= now)) return []
         const remaining =
           row.state === 'exhausted'
             ? 0
@@ -737,22 +741,19 @@ export function quotaCheckIn(
               : row.used !== null && row.limit !== null && row.limit > 0
                 ? 100 * (1 - row.used / row.limit)
                 : null
-        return remaining === null
-          ? []
-          : [
-              {
-                bucket: row.bucket,
-                windowKind: row.windowKind,
-                scopeModel: row.scopeModel,
-                remainingPercent: Math.max(0, Math.min(100, remaining)),
-                observedAt: row.observedAt,
-                ...(row.receivedAt === undefined
-                  ? {}
-                  : { receivedAt: row.receivedAt }),
-                ...usageWindowStatus(row, now),
-                ...usageReadingAge(row.observedAt, now),
-              },
-            ]
+        if (remaining === null) return []
+        const left = Math.max(0, Math.min(100, remaining))
+        percentByReading.set(row, left)
+        return [{
+          bucket: row.bucket,
+          windowKind: row.windowKind,
+          scopeModel: row.scopeModel,
+          remainingPercent: left,
+          observedAt: row.observedAt,
+          ...(row.receivedAt === undefined ? {} : { receivedAt: row.receivedAt }),
+          ...usageWindowStatus(row, now),
+          ...usageReadingAge(row.observedAt, now),
+        }]
       })
       .sort(
         (a, b) =>
@@ -775,26 +776,24 @@ export function quotaCheckIn(
       windows,
       /** Every window with its status, including those with nothing left to quote. */
       refusal: refusal ? (refusal.detail ?? 'authentication refusal') : null,
-      windowLines: account.windows
-        .filter((row) => !row.cleared)
+      windowLines: currentRows
         .map((row) => {
-          const quoted = windows.find(
-            (window) =>
-              window.bucket === row.bucket &&
-              window.windowKind === row.windowKind &&
-              window.scopeModel === row.scopeModel
-          )
-          const value = quoted
-            ? `${Number(quoted.remainingPercent.toFixed(1))}% left`
+          const left = percentByReading.get(row)
+          const value = left !== undefined
+            ? `${Number(left.toFixed(1))}% left`
             : refusal
               ? `refused: ${refusal.detail ?? 'authentication refusal'}`
               : row.resetsAt !== null && row.resetsAt <= now
                 ? 'needs verification'
                 : 'remaining unknown'
           const scope = row.scopeModel ? ` (${row.scopeModel})` : ''
+          const observed = `${new Date(row.observedAt * 1000).toISOString()} (${formatResetDuration(Math.max(0, now - row.observedAt))} ago, ${formatUsageWindowStatus(row, now)})`
+          const reset = row.resetsAt === null
+            ? 'reset unknown'
+            : `${row.resetsAt > now ? 'resets' : 'last reset'} ${new Date(row.resetsAt * 1000).toISOString()}`
           return {
-            order: quoted?.remainingPercent ?? Infinity,
-            text: `${value} in ${row.bucket}/${row.windowKind}${scope} · ${new Date(row.observedAt * 1000).toISOString()} (${formatResetDuration(Math.max(0, now - row.observedAt))} ago, ${formatUsageWindowStatus(row, now)})`,
+            order: left ?? Infinity,
+            text: `${value} in ${row.bucket}/${row.windowKind}${scope} · ${observed} · source: ${limitProvenanceLabel(row.provenance)} · ${reset}`,
           }
         })
         .sort((a, b) => a.order - b.order)
