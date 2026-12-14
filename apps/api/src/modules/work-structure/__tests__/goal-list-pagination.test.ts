@@ -1,0 +1,45 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const db = vi.hoisted(() => ({ findFirst: vi.fn(), findMany: vi.fn() }))
+vi.mock('../../../db/index.js', () => ({ prisma: { goal: db } }))
+import { listOrganizationGoals } from '../goal-list.repository.js'
+
+describe('Goals pagination', () => {
+  beforeEach(() => {
+    vi.resetAllMocks()
+    db.findMany.mockResolvedValue([])
+  })
+
+  it('applies the authorized project scope and user filters before taking a page', async () => {
+    db.findFirst.mockResolvedValue({ id: 'goal_2', createdAt: 42n, position: 7, key: 'GOAL-9' })
+    await listOrganizationGoals('tenant_1', {
+      projectId: 'prj_1', readableProjectIds: ['prj_1'], status: 'open',
+      teamId: 'team_1', ownerUserId: 'user_1', limit: 25, after: 'goal_2',
+    })
+    const scope = {
+      tenantId: 'tenant_1', deletedAt: null, status: 'open',
+      teamId: 'team_1', ownerUserId: 'user_1', projectId: 'prj_1',
+      AND: [{ projectId: { in: ['prj_1'] } }],
+    }
+    expect(db.findFirst).toHaveBeenCalledWith({
+      where: { ...scope, id: 'goal_2' }, select: { id: true, createdAt: true, position: true, key: true },
+    })
+    expect(db.findMany).toHaveBeenCalledWith({
+      where: { ...scope, OR: [
+        { position: { gt: 7 } },
+        { position: 7, key: { gt: 'GOAL-9' } },
+        { position: 7, key: 'GOAL-9', id: { gt: 'goal_2' } },
+      ] },
+      orderBy: [{ position: 'asc' }, { key: 'asc' }, { id: 'asc' }],
+      take: 26,
+    })
+  })
+
+  it('does not widen the collection when a scoped cursor cannot be found', async () => {
+    db.findFirst.mockResolvedValue(null)
+    expect(await listOrganizationGoals('tenant_1', {
+      after: 'inaccessible', limit: 25, readableProjectIds: ['prj_1'],
+    })).toEqual([])
+    expect(db.findMany).not.toHaveBeenCalled()
+  })
+})

@@ -57,11 +57,14 @@ function toQueryString(
   return `?${search.toString()}`
 }
 
-function allQueryString(options: Pick<GoalListParams, 'status' | 'teamId' | 'ownerUserId'>) {
+function allQueryString(options: Pick<GoalListParams, 'status' | 'teamId' | 'ownerUserId' | 'projectId'> & { limit?: number; after?: string }) {
   const search = new URLSearchParams()
   if (options.status) search.set('status', options.status)
   if (options.teamId) search.set('teamId', options.teamId)
   if (options.ownerUserId) search.set('ownerUserId', options.ownerUserId)
+  if (options.projectId) search.set('projectId', options.projectId)
+  if (options.limit !== undefined) search.set('limit', String(options.limit))
+  if (options.after) search.set('after', options.after)
   return search.size ? `?${search.toString()}` : ''
 }
 
@@ -88,6 +91,9 @@ export function createGoalsResource(runtime: Runtime) {
         status?: 'open' | 'completed' | 'canceled'
         teamId?: string
         ownerUserId?: string
+        projectId?: string
+        limit?: number
+        after?: string
         signal?: AbortSignal
       } = {}
     ) {
