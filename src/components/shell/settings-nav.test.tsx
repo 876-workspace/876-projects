@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 
 import '@testing-library/jest-dom/vitest'
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 const { usePathname } = vi.hoisted(() => ({
@@ -94,6 +94,17 @@ describe('SettingsNav', () => {
       '/settings/teams'
     )
     expect(within(nav).getByText('Planned')).toBeInTheDocument()
+  })
+
+  it('filters settings navigation without treating future items as destinations', () => {
+    usePathname.mockReturnValue('/settings')
+    render(<SettingsNav groups={groups} />)
+    const search = screen.getByRole('searchbox', { name: 'Search settings' })
+    fireEvent.change(search, { target: { value: 'workspace teams' } })
+    expect(screen.getByRole('link', { name: 'Teams' })).toHaveAttribute('href', '/settings/teams')
+    expect(screen.queryByText('Categories')).toBeNull()
+    fireEvent.change(search, { target: { value: 'categories' } })
+    expect(screen.getByText('No settings match your search.')).toBeVisible()
   })
 
   it('hides on phone and marks the active destination on settings subpages', () => {
