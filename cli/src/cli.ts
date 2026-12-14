@@ -65,6 +65,7 @@ import {
   type Machine,
 } from '@876/projects'
 import {
+  boardQueueAdmission,
   detectRemoteDaemonHolds,
   evaluateMachineAdmission,
   formatAdmissionHold,
@@ -1303,8 +1304,8 @@ async function commandDelegateInner(
     }
     return fleetCache
   }
-  const readBoard = async (): Promise<ExecutionBoard | null> => {
-    if (boardCache !== undefined) return boardCache
+  const readBoard = async (refresh = false): Promise<ExecutionBoard | null> => {
+    if (!refresh && boardCache !== undefined) return boardCache
     try {
       const res = await api.projects.delivery.machines?.executionBoard?.(
         api.organizationId,
@@ -2055,7 +2056,14 @@ async function commandDelegateInner(
 
   let admission: LaunchAdmission
   if (effectiveState === 'queued') {
-    const [fleet, board] = await Promise.all([readFleet(), readBoard()])
+    const [fleet, board] = await Promise.all([
+      readFleet(),
+      readBoard(!targetMachine.local),
+    ])
+    const boardHold =
+      !targetMachine.local && !startResult.admission?.reasonCode
+        ? boardQueueAdmission(board, created.executionId, targetMachine.id)
+        : undefined
     const suggested = suggestMachinesWithRoom(fleet, board, {
       excludeMachineId: targetMachine.id,
       excludeMachineLabel: targetMachine.label,
@@ -2070,21 +2078,26 @@ async function commandDelegateInner(
           }).numbers
         : undefined
     admission = normalizeQueuedAdmission({
-      admission: startResult.admission
+      admission: boardHold
         ? {
-            ...startResult.admission,
-            ...(fallbackNumbers && !startResult.admission.numbers
-              ? { numbers: fallbackNumbers }
-              : {}),
+            ...boardHold,
+            numbers: startResult.admission?.numbers ?? fallbackNumbers,
           }
-        : fallbackNumbers
+        : startResult.admission
           ? {
-              decision: 'queued',
-              reasonCode: null,
-              reason: startResult.queuedReason ?? null,
-              numbers: fallbackNumbers,
+              ...startResult.admission,
+              ...(fallbackNumbers && !startResult.admission.numbers
+                ? { numbers: fallbackNumbers }
+                : {}),
             }
-          : undefined,
+          : fallbackNumbers
+            ? {
+                decision: 'queued',
+                reasonCode: null,
+                reason: startResult.queuedReason ?? null,
+                numbers: fallbackNumbers,
+              }
+            : undefined,
       queuedReason: startResult.queuedReason,
       machineId: targetMachine.id,
       machineLabel: targetMachine.label,
