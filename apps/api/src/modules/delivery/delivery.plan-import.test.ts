@@ -714,14 +714,11 @@ describe('delivery.plan-import', () => {
     expect([...mocks.documents.keys()]).toEqual(['notes.txt'])
   })
 
-  it('predicts document creation in a dry run without writing', async () => {
+  it('previews a new Plan folder without writing any planning records', async () => {
     const result = await importPlanningFolder(orgId, projectId, {
       folder: 'docs',
       dryRun: true,
-      files: [
-        { path: 'plan.md', content: '# Plan' },
-        { path: 'runbook.md', content: '# Runbook' },
-      ],
+      files: [...minimalFiles, { path: 'runbook.md', content: '# Runbook' }],
     })
     expect(result.data?.documents).toEqual({
       created: 1,
@@ -729,7 +726,22 @@ describe('delivery.plan-import', () => {
       unchanged: 0,
       notUploaded: [],
     })
-    expect(mocks.documentCreate).not.toHaveBeenCalled()
+    expect(result.error).toBeNull()
+    expect(result.data?.items).toEqual(expect.arrayContaining([
+      expect.objectContaining({ kind: 'plan', action: 'created', id: null }),
+      expect.objectContaining({ kind: 'brief', action: 'created', id: null }),
+      expect.objectContaining({ kind: 'decision', action: 'created', id: null }),
+    ]))
+    for (const write of [
+      mocks.plansCreate, mocks.plansUpdate, mocks.plansLinksUpdate,
+      mocks.issuesCreate, mocks.issuesUpdate, mocks.planPhasesCreatePhase,
+      mocks.deliveryCreateRun, mocks.deliveryUpdateRun,
+      mocks.planServiceCreateStep, mocks.planServiceCreateBrief,
+      mocks.planServiceCreatePhaseBrief, mocks.planServiceUpdateBrief,
+      mocks.planServiceCreateDependency, mocks.phaseServiceCreateScopedDecision,
+      mocks.executionServiceCreateExecution, mocks.reportServiceCreateExecutionReport,
+      mocks.documentCreate, mocks.documentUpdate,
+    ]) expect(write).not.toHaveBeenCalled()
     expect(mocks.documents.size).toBe(0)
   })
 

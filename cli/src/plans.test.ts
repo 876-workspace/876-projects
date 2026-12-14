@@ -384,6 +384,10 @@ describe('Planning folder CLI (eight76 plans)', () => {
         deps
       )
       expect(dryRunCode).toBe(0)
+      expect(mockCreate.mock.lastCall?.[2]).toMatchObject({ dryRun: true })
+      expect(printed[0]).toBe(
+        `Dry run for ${path.basename(tempDir)}: would create 1, update 0, leave 0 unchanged, and stage 0; 0 conflicts. No changes were applied.`
+      )
       expect(fs.existsSync(manifestPath)).toBe(false)
 
       // Test error code 1 on API failure
