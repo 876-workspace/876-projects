@@ -113,13 +113,15 @@ export default async function RecordDetailPage({ params }: Props) {
           </Link>
         }
       />
-      <div className="flex max-w-3xl flex-col gap-8">
+      <div className={bundle.module.detailLayout ? "flex min-w-0 max-w-6xl flex-col gap-8" : "flex max-w-3xl flex-col gap-8"}>
         <ProjectsRecordSummary
           record={uiRecord}
+          detailLayout={bundle.module.detailLayout}
           statuses={bundle.statuses}
           fields={bundle.fields.map((field) => ({
             fieldKey: field.key,
             label: field.label,
+            fieldType: field.fieldType,
           }))}
         />
         {links.error ? (
