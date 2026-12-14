@@ -224,6 +224,7 @@ export async function whatsNew(req: Request, res: Response) {
 }
 
 export async function publicChangelog(req: Request, res: Response) {
+  res.setHeader('Cache-Control', 'no-store')
   const params = publicChangelogParamsSchema.parse(req.params)
   const query = whatsNewQuerySchema.parse(req.query)
   const { unitKey, format } = parseChangelogTarget(params.unitKey)

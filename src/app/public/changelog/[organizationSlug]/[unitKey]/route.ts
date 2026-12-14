@@ -27,6 +27,6 @@ export async function GET(request: Request, { params }: Context) {
 
   return new Response(body, {
     status: upstream.status,
-    headers: { 'Content-Type': contentType },
+    headers: { 'Content-Type': contentType, 'Cache-Control': 'no-store' },
   })
 }

@@ -50,6 +50,14 @@ export const SETTINGS_GROUPS: SettingsNavGroup[] = [
     label: 'Workspace',
     items: [
       {
+        label: 'Public sharing',
+        icon: 'access',
+        availability: 'available',
+        href: '/settings/public-sharing',
+        keywords: ['publishing', 'privacy', 'changelog', 'feeds'],
+        requires: { permission: 'settings.edit' },
+      },
+      {
         label: 'GitHub issue tracking',
         icon: 'integrations',
         availability: 'available',

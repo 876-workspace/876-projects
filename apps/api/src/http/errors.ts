@@ -380,6 +380,14 @@ export const PROJECTS_ERRORS = {
     message: 'The deployment could not be found.',
     httpStatus: 404 as HttpStatusCode,
   },
+  'projects/public-sharing-blocked': {
+    message: 'Workspace policy does not allow public sharing for this Project.',
+    httpStatus: 403 as HttpStatusCode,
+  },
+  'projects/public-sharing-teams-invalid': {
+    message: 'Choose active Teams in the current workspace.',
+    httpStatus: 422 as HttpStatusCode,
+  },
   'projects/release-revision-conflict': {
     // TODO(guidance): wording for a stale release revision
     message:

@@ -1,4 +1,5 @@
 import { generateId } from '../../platform/ids.js'
+import { canSharePublicly } from '../tenants/public-sharing.service.js'
 import * as tenants from '../tenants/index.js'
 import { enqueueWebhookDeliveries } from '../webhooks/index.js'
 
@@ -36,6 +37,7 @@ const DEPLOYMENT_STATUS_TO_EVENT: Record<
 }
 
 async function resolveEventUrl(input: {
+  tenantId: string
   organizationId: string
   projectId: string
   releaseId: string
@@ -44,7 +46,7 @@ async function resolveEventUrl(input: {
   deploymentUrl?: string | null
 }): Promise<string> {
   if (input.deploymentUrl) return input.deploymentUrl
-  if (input.publicChangelog) {
+  if (input.publicChangelog && await canSharePublicly(input.tenantId, input.projectId).catch(() => false)) {
     const slug = await tenants
       .resolveOrganizationSlug(input.organizationId)
       .catch(() => null)
@@ -65,6 +67,7 @@ export async function emitReleasePublishedEvents(input: {
   time: number
 }): Promise<number> {
   const url = await resolveEventUrl({
+    tenantId: input.tenantId,
     organizationId: input.organizationId,
     projectId: input.projectId,
     releaseId: input.release.id,
@@ -133,6 +136,7 @@ export async function emitDeploymentStatusEvent(input: {
 
   const unitKey = input.unit?.tagPrefix ?? input.release.releaseUnitId
   const url = await resolveEventUrl({
+    tenantId: input.tenantId,
     organizationId: input.organizationId,
     projectId: input.projectId,
     releaseId: input.release.id,
