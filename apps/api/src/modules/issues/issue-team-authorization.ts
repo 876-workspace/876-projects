@@ -203,6 +203,19 @@ export function issueTeamAuthorization(): RequestHandler {
 
         if (req.method === 'POST' && req.path === '/') {
           ;(res.locals as Record<string, unknown>).issueTeamIdentity = identity
+          const selectionRef = req.body?.selectionSource?.issueRef
+          if (typeof selectionRef === 'string') {
+            const source = await issues.resolveIssue(identity.tenantId, selectionRef.trim())
+            if (
+              identity.actor.kind !== 'person' ||
+              !identity.userId ||
+              !source ||
+              source.deletedAt != null ||
+              source.archivedAt != null ||
+              !(await canBulkEditIssue(identity, source))
+            ) return denied(res)
+            res.locals.issueSelectionAuthorization = { userId: identity.userId, sourceId: source.id }
+          }
           if (req.body?.projectId) {
             const targetProject = await projects.resolveProject(
               identity.tenantId,

@@ -9,7 +9,7 @@ import type {
 import { ISSUE_TEMPLATE_FIELD_LABELS, missingIssueTemplateFields } from '@876/projects/contracts'
 import { MarkdownEditor } from '@/components/ui/components/markdown-editor'
 import { useRouter } from 'next/navigation'
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { issuesClient } from '@/lib/client'
 import { IssueTemplatePicker } from './issue-template-picker.js'
 import {
@@ -27,6 +27,14 @@ import { Button } from '@/design-system/primitives/button'
 type Props = {
   issue?: Issue
   initialProjectId?: string
+  selection?: {
+    draftId: string
+    issueRef: string
+    teamId: string | null
+    title: string
+    description: string
+  }
+  onCreated?: (issue: Issue) => void
   projects: Project[]
   workflowStates: WorkflowState[]
   members: Array<{ userId: string; label: string }>
@@ -37,6 +45,8 @@ type Props = {
 export function IssueCoreForm({
   issue,
   initialProjectId = '',
+  selection,
+  onCreated,
   projects,
   workflowStates,
   members,
@@ -44,8 +54,10 @@ export function IssueCoreForm({
   labels = [],
 }: Props) {
   const router = useRouter()
-  const [title, setTitle] = useState(issue?.title ?? '')
-  const [description, setDescription] = useState(issue?.description ?? '')
+  const [title, setTitle] = useState(issue?.title ?? selection?.title ?? '')
+  const [description, setDescription] = useState(
+    issue?.description ?? selection?.description ?? ''
+  )
   const [projectId, setProjectId] = useState(
     issue?.projectId ?? initialProjectId
   )
@@ -65,6 +77,10 @@ export function IssueCoreForm({
   const templateId = template?.id ?? ''
   const [typeKey, setType] = useState('')
   const [labelIds, setLabelIds] = useState<string[]>([])
+  const activeSubmission = useRef(false)
+  const [relationship, setRelationship] = useState<'related' | 'child'>(
+    'related'
+  )
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -75,7 +91,7 @@ export function IssueCoreForm({
     const defaults = template?.definition.defaults
     if (!defaults) return
     // Prefill so the explicit values the form sends match the template.
-    if (defaults.description !== undefined) setDescription(defaults.description ?? '')
+    if (!selection && defaults.description !== undefined) setDescription(defaults.description ?? '')
     if (defaults.priority) setPriority(defaults.priority)
     if (
       defaults.stateKey &&
@@ -83,13 +99,17 @@ export function IssueCoreForm({
     )
       setStatus(defaults.stateKey)
     if (defaults.assigneeUserId !== undefined) setAssignee(defaults.assigneeUserId ?? '')
-    if (defaults.projectId && projects.some((p) => p.id === defaults.projectId))
+    if (
+      !selection &&
+      defaults.projectId &&
+      projects.some((p) => p.id === defaults.projectId)
+    )
       setProjectId(defaults.projectId)
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (saving) return
+    if (saving || activeSubmission.current) return
     if (template && !issue) {
       const missing = missingIssueTemplateFields(template.definition.requiredFields, {
         description, assigneeUserId, typeKey, labelIds,
@@ -99,6 +119,7 @@ export function IssueCoreForm({
         return
       }
     }
+    activeSubmission.current = true
     setSaving(true)
     setError(null)
     try {
@@ -129,6 +150,16 @@ export function IssueCoreForm({
               ...(typeKey ? { typeKey } : {}),
               ...(template?.teamId ? { teamId: template.teamId } : {}),
             } : {}),
+            ...(selection
+              ? {
+                  ...(selection.teamId ? { teamId: selection.teamId } : {}),
+                  selectionSource: {
+                    issueRef: selection.issueRef,
+                    draftId: selection.draftId,
+                    relationship,
+                  },
+                }
+              : {}),
           })
       if (result.error || !result.data) {
         setError(result.error?.message ?? 'The issue could not be saved.')
@@ -157,11 +188,16 @@ export function IssueCoreForm({
           )
         }
       }
+      if (onCreated) {
+        onCreated(result.data)
+        return
+      }
       router.push(`/issues/${encodeURIComponent(result.data.identifier)}`)
       router.refresh()
     } catch {
       setError('The issue could not be saved. Please try again.')
     } finally {
+      activeSubmission.current = false
       setSaving(false)
     }
   }
@@ -218,9 +254,29 @@ export function IssueCoreForm({
           placeholder="Describe the issue in Markdown…"
         />
       </FormRow>
+      {selection ? (
+        <FormRow
+          label="Link to source as"
+          htmlFor="issue-selection-relationship"
+        >
+          <NativeSelect
+            id="issue-selection-relationship"
+            value={relationship}
+            onChange={(event) =>
+              setRelationship(
+                event.target.value === 'child' ? 'child' : 'related'
+              )
+            }
+          >
+            <option value="related">Related issue</option>
+            <option value="child">Sub-issue</option>
+          </NativeSelect>
+        </FormRow>
+      ) : null}
       <FormRow label="Project" htmlFor="issue-project">
         <NativeSelect
           id="issue-project"
+          disabled={Boolean(selection)}
           value={projectId}
           onChange={(e) => setProjectId(e.target.value)}
         >

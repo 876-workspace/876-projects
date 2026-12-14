@@ -86,6 +86,11 @@ export const listIssuesQuerySchema = z
 
 export const createIssueBodySchema = z.strictObject({
   templateId: z.string().trim().min(1).optional(),
+  selectionSource: z.strictObject({
+    issueRef: z.string().trim().min(1).max(100),
+    relationship: z.enum(['related', 'child']),
+    draftId: z.uuid(),
+  }).optional(),
   projectId: z.string().trim().min(1).nullable().optional(),
   teamId: z.string().trim().min(1).optional(),
   title: z.string().trim().min(1).max(300),

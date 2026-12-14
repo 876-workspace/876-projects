@@ -35,6 +35,9 @@ export async function IssueRoutePage({
         canAccess(access, 'projects.view') &&
         canAccess(access, 'projects.edit')
       }
+      canCreateFromSelection={
+        canAccess(access, 'issues.create') && canAccess(access, 'issues.edit')
+      }
       canToggleVisibility={canAccess(access, 'projects.edit')}
       canViewDelivery={canAccess(access, 'delivery.view')}
       canViewDocs={

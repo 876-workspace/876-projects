@@ -104,7 +104,7 @@ function appFor(operatorRead = false) {
   )
   const router = express.Router({ mergeParams: true })
   router.post('/', issueTeamAuthorization(), (_req, res) =>
-    res.status(201).json({ created: true })
+    res.status(201).json({ created: true, selection: res.locals.issueSelectionAuthorization })
   )
   router.post(
     '/:issueRef/dependencies',
@@ -324,5 +324,18 @@ describe('dependency endpoint writes', () => {
         successorIssueId: 'iss_target',
       })
       .expect(201)
+    })
+  })
+
+describe('selected Issue authorization', () => {
+  const input = { projectId: 'prj1', teamId: 'team-readable', selectionSource: { issueRef: 'ISS-1' } }
+  it('attests the actual Issue and human after scoped write authorization', async () => {
+    const response = await request(appFor()).post('/v1/organizations/org1/issues').send(input).expect(201)
+    expect(response.body.selection).toEqual({ userId: 'u1', sourceId: 'issue1' })
+  })
+  it('conceals a source that the viewer cannot edit even if they can create new issues', async () => {
+    mocks.canEdit.mockResolvedValue(false)
+    await request(appFor()).post('/v1/organizations/org1/issues').send(input).expect(404)
+    expect(mocks.canCreate).not.toHaveBeenCalled()
   })
 })

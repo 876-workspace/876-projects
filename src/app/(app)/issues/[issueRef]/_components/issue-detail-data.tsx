@@ -59,6 +59,7 @@ export async function IssueDetailData({
   userId,
   canEdit,
   canTrackTime = false,
+  canCreateFromSelection = false,
   canToggleVisibility,
   canViewDelivery,
   canViewDocs = false,
@@ -70,6 +71,7 @@ export async function IssueDetailData({
   userId: string
   canEdit: boolean
   canTrackTime?: boolean
+  canCreateFromSelection?: boolean
   canToggleVisibility: boolean
   canViewDelivery: boolean
   canViewDocs?: boolean
@@ -360,6 +362,7 @@ export async function IssueDetailData({
                 {...detailProps}
 
                 editHref={editHref}
+                selectionActor={canCreateFromSelection && issue.archivedAt == null ? { organizationId: orgId, viewerId: userId } : undefined}
                 canEdit={canEdit}
                 acceptanceCriteria={
                   <Suspense
