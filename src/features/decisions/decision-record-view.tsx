@@ -1,3 +1,4 @@
+import { recordDisplayName } from '@/lib/records/display-name'
 import Link from 'next/link'
 import type {
   Decision,
@@ -84,7 +85,7 @@ function ReferenceList({
             {reference.targetType === 'code-path' ? (
               <code>{reference.targetId}</code>
             ) : (
-              (reference.label ?? reference.targetId)
+              recordDisplayName(reference.label, 'Reference unavailable', reference.targetId)
             )}
             {' · '}
             {reference.relation}

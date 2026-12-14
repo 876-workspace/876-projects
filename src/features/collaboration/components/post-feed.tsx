@@ -1,5 +1,7 @@
 'use client'
 
+import { recordDisplayName } from '@/lib/records/display-name'
+import { personLabel } from '@/lib/people/display'
 import Link from 'next/link'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
@@ -65,12 +67,10 @@ function actor(item: Discussion | DiscussionPost, labels: Scope['labels']) {
   const agent = item.actor?.kind === 'agent'
   return {
     label: agent
-      ? (item.actor?.label ?? item.actor?.agentIdentityId ?? 'AI agent')
-      : (labels[item.authorUserId ?? ''] ?? 'Unknown'),
+      ? recordDisplayName(item.actor?.label, 'AI agent', item.actor?.agentIdentityId)
+      : personLabel(labels, item.authorUserId, 'Unknown member'),
     owner: agent
-      ? (labels[item.actor?.ownerUserId ?? ''] ??
-        item.actor?.ownerUserId ??
-        'Unknown')
+      ? personLabel(labels, item.actor?.ownerUserId, 'Unknown member')
       : null,
     avatar: item.actor?.avatarUrl,
   }

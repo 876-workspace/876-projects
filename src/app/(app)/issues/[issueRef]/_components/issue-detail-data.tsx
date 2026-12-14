@@ -148,10 +148,14 @@ export async function IssueDetailData({
     timelineEventsPromise,
     releasesPromise,
   ])
-  const agentActors = await loadActivityAgentMap(
-    orgId,
-    (timelineEventsResult?.data?.data ?? []).map(issueEventExecutionId)
-  )
+  const creatorExecutionId = canUseDelivery && issue.creatorActorType === 'agent'
+    ? issue.creatorActorId
+    : null
+  const agentActors = await loadActivityAgentMap(orgId, [
+    ...(timelineEventsResult?.data?.data ?? []).map(issueEventExecutionId),
+    creatorExecutionId,
+  ])
+  const creatorAgentLabel = creatorExecutionId ? agentActors[creatorExecutionId]?.label : null
   const agentLabels = activityAgentLabels(agentActors)
   const enrichmentError =
     fieldsResult.error ??
@@ -519,6 +523,7 @@ export async function IssueDetailData({
           details={
             <IssueMetaRail
               {...detailProps}
+              creatorAgentLabel={creatorAgentLabel}
               assigneeOptions={membersResult.memberOptions}
               editable={{
                 canEdit,

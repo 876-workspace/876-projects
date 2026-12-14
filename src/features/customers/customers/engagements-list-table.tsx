@@ -1,5 +1,6 @@
 'use client'
 
+import { recordDisplayName } from '@/lib/records/display-name'
 import { useMemo } from 'react'
 import { useRouter } from 'next/navigation'
 import type { EngagementDto } from '@876/projects/customers'
@@ -44,7 +45,7 @@ export function EngagementsListTable({
       {
         id: 'customer',
         accessorFn: (engagement) =>
-          engagement.customer?.name ?? engagement.billingCustomerId,
+          recordDisplayName(engagement.customer?.name, 'Customer unavailable', engagement.billingCustomerId),
         enableSorting: false,
         meta: { mobile: 'meta' } satisfies DataTableColumnMeta,
         header: 'Customer',
@@ -56,7 +57,7 @@ export function EngagementsListTable({
               onClick={(event) => event.stopPropagation()}
               className="text-primary hover:underline"
             >
-              {engagement.customer?.name ?? engagement.billingCustomerId}
+              {recordDisplayName(engagement.customer?.name, 'Customer unavailable', engagement.billingCustomerId)}
             </a>
           )
         },

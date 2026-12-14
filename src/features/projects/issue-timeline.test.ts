@@ -65,5 +65,9 @@ describe('issue event wording and attribution', () => {
     expect(issueEventActor(event('created', 100, { actorType: 'agent', actorId: 'agex_1' }))).toBe('AI agent')
     expect(issueEventActor(event('created', 100, { actorType: 'system', actorId: 'svc_1' }))).toBe('System')
     expect(issueEventActor(event('created'), { usr_1: 'Rae' })).toBe('Rae')
+    expect(issueEventActor(event('created'))).toBe('Former member')
+    expect(issueEventActor(event('created', 100, {
+      actorType: 'agent', actorId: 'agex_1', metadata: { agentName: 'agex_1' },
+    }))).toBe('AI agent')
   })
 })

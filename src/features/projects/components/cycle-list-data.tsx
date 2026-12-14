@@ -1,3 +1,4 @@
+import { recordDisplayName } from '@/lib/records/display-name'
 import { formatDate } from '@/features/projects/format-date'
 
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
@@ -48,7 +49,7 @@ export async function CycleListData({
     Boolean(status) || (rows.length >= 2 && uniqueStatuses.size === 1)
   const foldedSummary = [
     foldProject && rows[0]?.projectId
-      ? (projectNames.get(rows[0].projectId) ?? rows[0].projectId)
+      ? recordDisplayName(projectNames.get(rows[0].projectId), 'Project unavailable', rows[0].projectId)
       : null,
     foldStatus && rows[0] ? `All ${STATUS_LABEL[rows[0].status]}` : null,
   ]
@@ -60,7 +61,7 @@ export async function CycleListData({
     name: cycle.name,
     href: `/cycles/${encodeURIComponent(cycle.id)}`,
     projectName: cycle.projectId
-      ? (projectNames.get(cycle.projectId) ?? cycle.projectId)
+      ? recordDisplayName(projectNames.get(cycle.projectId), 'Project unavailable', cycle.projectId)
       : null,
     status: cycle.status,
     dateRange: `${formatDate(cycle.startsAt)} → ${formatDate(cycle.endsAt)}`,

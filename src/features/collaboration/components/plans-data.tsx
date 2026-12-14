@@ -1,3 +1,4 @@
+import { recordDisplayName } from '@/lib/records/display-name'
 import Link from 'next/link'
 import { Suspense } from 'react'
 import { notFound } from 'next/navigation'
@@ -315,7 +316,7 @@ export async function PlanData({
           {
             id: assoc.targetId,
             kind: 'context',
-            label: assoc.title ?? assoc.targetId,
+            label: recordDisplayName(assoc.title, 'Context record', assoc.targetId),
             href: `/projects/${encodeURIComponent(projectId)}/context`,
           },
         ]
@@ -325,7 +326,7 @@ export async function PlanData({
           {
             id: assoc.targetId,
             kind: 'issue',
-            label: assoc.title ?? assoc.targetId,
+            label: recordDisplayName(assoc.title, 'Linked issue', assoc.targetId),
             href: `/issues/${encodeURIComponent(assoc.targetId)}`,
           },
         ]
@@ -335,7 +336,7 @@ export async function PlanData({
           {
             id: assoc.targetId,
             kind: 'run',
-            label: assoc.title ?? `Run ${assoc.targetId.slice(0, 8)}`,
+            label: recordDisplayName(assoc.title, 'Linked run', assoc.targetId),
             href: `/runs/${encodeURIComponent(assoc.targetId)}`,
           },
         ]
@@ -345,7 +346,7 @@ export async function PlanData({
     ...plan.pinnedRuns.map((run): TraceLinkItem => ({
       id: run.id,
       kind: 'run',
-      label: `Run ${run.id.slice(0, 8)}`,
+      label: 'Pinned run',
       href: `/runs/${encodeURIComponent(run.id)}`,
     })),
   ]

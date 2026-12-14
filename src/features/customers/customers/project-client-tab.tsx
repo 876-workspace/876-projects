@@ -1,3 +1,4 @@
+import { recordDisplayName } from '@/lib/records/display-name'
 import type { ReactNode } from 'react'
 import type {
   CustomerProjectLinkDto,
@@ -111,7 +112,7 @@ export function ProjectClientTab({
                         href={customerDetailHref(link.billingCustomerId)}
                         className="text-primary font-medium hover:underline"
                       >
-                        {link.customer?.name ?? link.billingCustomerId}
+                        {recordDisplayName(link.customer?.name, 'Customer unavailable', link.billingCustomerId)}
                       </a>
                       {link.customer?.companyName &&
                       link.customer.companyName !== link.customer.name ? (

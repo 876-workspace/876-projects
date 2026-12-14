@@ -18,5 +18,7 @@ describe('person display', () => {
     expect(personLabel(labels, 'user_1', 'No lead')).toBe('Ada Lovelace')
     expect(personLabel(labels, null, 'No lead')).toBe('No lead')
     expect(personLabel(labels, 'user_404', 'No lead')).toBe(UNKNOWN_PERSON)
+    expect(personLabel({ user_404: ' user_404 ' }, 'user_404', 'No lead')).toBe(UNKNOWN_PERSON)
+    expect(personLabel({}, 'toString', 'No lead')).toBe(UNKNOWN_PERSON)
   })
 })

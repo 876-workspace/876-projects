@@ -1,3 +1,4 @@
+import { recordDisplayName } from '@/lib/records/display-name'
 import { notFound } from 'next/navigation'
 
 import { loadMemberLabels } from '@/features/projects/member-labels'
@@ -45,7 +46,7 @@ export async function ProjectTimeData({
     projectResult.error ??
     members.error
   const entries = entriesResult.data?.data ?? []
-  const projectName = projectResult.data?.name ?? projectId
+  const projectName = recordDisplayName(projectResult.data?.name, 'Project unavailable', projectId)
   const projectNames = new Map([[projectId, projectName]])
   const issueTitles = new Map(
     (issuesResult.data?.data ?? []).map((issue) => [issue.id, issue.title])

@@ -1,5 +1,6 @@
 'use client'
 
+import { recordDisplayName } from '@/lib/records/display-name'
 import Link from 'next/link'
 import type { Plan, PlanSummary } from '@876/projects/contracts'
 import { Badge } from '@/design-system/primitives/badge'
@@ -22,21 +23,21 @@ function buildPlanTraceItems(projectId: string, plan: Plan): TraceLinkItem[] {
       items.push({
         id: assoc.targetId,
         kind: 'context',
-        label: assoc.title ?? assoc.targetId,
+        label: recordDisplayName(assoc.title, 'Context record', assoc.targetId),
         href: `/projects/${encodeURIComponent(projectId)}/context`,
       })
     } else if (assoc.targetType === 'issue') {
       items.push({
         id: assoc.targetId,
         kind: 'issue',
-        label: assoc.title ?? assoc.targetId,
+        label: recordDisplayName(assoc.title, 'Linked issue', assoc.targetId),
         href: `/issues/${encodeURIComponent(assoc.targetId)}`,
       })
     } else if (assoc.targetType === 'run') {
       items.push({
         id: assoc.targetId,
         kind: 'run',
-        label: assoc.title ?? `Run ${assoc.targetId.slice(0, 8)}`,
+        label: recordDisplayName(assoc.title, 'Linked run', assoc.targetId),
         href: `/runs/${encodeURIComponent(assoc.targetId)}`,
       })
     }
@@ -46,7 +47,7 @@ function buildPlanTraceItems(projectId: string, plan: Plan): TraceLinkItem[] {
       items.push({
         id: pinned.id,
         kind: 'run',
-        label: `Run ${pinned.id.slice(0, 8)}`,
+        label: 'Pinned run',
         href: `/runs/${encodeURIComponent(pinned.id)}`,
       })
     }
@@ -356,7 +357,7 @@ export function ProjectPlanTabView({
                     </div>
                     {issueLink && (
                       <span className="text-fg-muted font-mono text-xs">
-                        Linked issue: {issueLink.title || issueLink.targetId}
+                        Linked issue: {recordDisplayName(issueLink.title, 'Unavailable', issueLink.targetId)}
                       </span>
                     )}
                   </div>

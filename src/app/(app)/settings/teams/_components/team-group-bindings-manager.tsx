@@ -1,5 +1,6 @@
 'use client'
 
+import { recordDisplayName } from '@/lib/records/display-name'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { request } from '@/lib/client/request'
@@ -98,8 +99,11 @@ export function TeamGroupBindingsManager({
               >
                 <div>
                   <p className="text-fg text-small">
-                    {groups.find((group) => group.id === binding.groupId)
-                      ?.name ?? binding.groupId}
+                    {recordDisplayName(
+                      groups.find((group) => group.id === binding.groupId)?.name,
+                      'Group unavailable',
+                      binding.groupId
+                    )}
                   </p>
                   <p className="text-fg-muted text-caption">
                     On unbind:{' '}

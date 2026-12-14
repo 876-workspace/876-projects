@@ -1,3 +1,5 @@
+import { recordDisplayName } from '@/lib/records/display-name'
+import { personLabel } from '@/lib/people/display'
 import type { GoalDetail, Project } from '@876/projects/contracts'
 import Link from 'next/link'
 
@@ -80,7 +82,7 @@ export function GoalList({
             key={goal.id}
             goal={goal}
             projectName={
-              projectNames.get(goal.projectId) ?? goal.projectId
+              recordDisplayName(projectNames.get(goal.projectId), 'Project unavailable', goal.projectId)
             }
             goalsHref={goalsHref}
           />
@@ -118,7 +120,7 @@ export function GoalList({
                     </div>
                   </td>
                   <td className="text-fg-body">
-                    {projectNames.get(goal.projectId) ?? goal.projectId}
+                    {recordDisplayName(projectNames.get(goal.projectId), 'Project unavailable', goal.projectId)}
                   </td>
                   <td>
                     {goal.status === 'open' ? (
@@ -129,7 +131,7 @@ export function GoalList({
                   </td>
                   <td className="text-fg-body">
                     {goal.ownerUserId
-                      ? (ownerLabels[goal.ownerUserId] ?? goal.ownerUserId)
+                      ? personLabel(ownerLabels, goal.ownerUserId, 'Unassigned')
                       : 'Unassigned'}
                   </td>
                   <td className="text-fg-muted tabular-nums">

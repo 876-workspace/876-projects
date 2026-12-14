@@ -1,5 +1,6 @@
 'use client'
 
+import { recordDisplayName } from '@/lib/records/display-name'
 import { useState } from 'react'
 import { request } from '@/lib/client/request'
 import { Card, CardContent } from '@/design-system/data/card'
@@ -34,7 +35,7 @@ export function TeamTriageSettings({
   const [error, setError] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
   const label = (userId: string) =>
-    people.find((person) => person.userId === userId)?.label ?? userId
+    recordDisplayName(people.find((person) => person.userId === userId)?.label, 'Former member', userId)
 
   async function save() {
     setPending(true)

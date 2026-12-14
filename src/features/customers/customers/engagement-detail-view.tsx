@@ -1,3 +1,4 @@
+import { recordDisplayName } from '@/lib/records/display-name'
 import type { ReactNode } from 'react'
 import { PageTitle } from '@/design-system/layout/page'
 import type {
@@ -109,7 +110,7 @@ export function EngagementDetailView({
               href={customerDetailHref(engagement.billingCustomerId)}
               className="text-primary hover:underline"
             >
-              {engagement.customer?.name ?? engagement.billingCustomerId}
+              {recordDisplayName(engagement.customer?.name, 'Customer unavailable', engagement.billingCustomerId)}
             </a>{' '}
             / {engagement.key}
           </div>

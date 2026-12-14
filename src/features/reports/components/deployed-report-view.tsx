@@ -1,5 +1,6 @@
 'use client'
 
+import { recordDisplayName } from '@/lib/records/display-name'
 import { useMemo, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import type {
@@ -131,7 +132,7 @@ function aggregateDeployedRows(
     const existing = byUnit.get(item.releaseUnitId) ?? {
       key: item.releaseUnitId,
       projectId: item.projectId,
-      projectName: projectNames[item.projectId] ?? item.projectId,
+      projectName: recordDisplayName(projectNames[item.projectId], 'Project unavailable', item.projectId),
       unitId: item.releaseUnitId,
       unitName,
       production: null,
@@ -229,7 +230,7 @@ export function DeployedReportView({
       .map((item) => ({
         releaseId: item.releaseId,
         projectId: item.projectId,
-        projectName: projectNames[item.projectId] ?? item.projectId,
+        projectName: recordDisplayName(projectNames[item.projectId], 'Project unavailable', item.projectId),
         unitId: item.releaseUnitId,
         unitName: item.packageName ?? item.unit,
         version: item.version,

@@ -1,5 +1,6 @@
 'use client'
 
+import { personLabel } from '@/lib/people/display'
 import Link from 'next/link'
 import { ProjectMark } from './project-mark.js'
 import type { ReactNode } from 'react'
@@ -51,6 +52,7 @@ export type ProjectsTableProps = {
   projectsHref: string
   newProjectHref?: string | null
   emptyState?: ReactNode
+  userLabels?: Readonly<Record<string, string>>
 }
 
 export type ProjectsListProps = {
@@ -58,6 +60,7 @@ export type ProjectsListProps = {
   projectsHref: string
   newProjectHref?: string | null
   emptyState?: ReactNode
+  userLabels?: Readonly<Record<string, string>>
 }
 
 function ProjectCell({
@@ -98,11 +101,13 @@ export function ProjectTableRow({
   projectsHref,
   showStatus = true,
   showHealth = true,
+  userLabels = {},
 }: {
   project: Project
   projectsHref: string
   showStatus?: boolean
   showHealth?: boolean
+  userLabels?: Readonly<Record<string, string>>
 }) {
   return (
     <TableRow className="transition-colors">
@@ -127,7 +132,7 @@ export function ProjectTableRow({
       </TableCell>
       <TableCell className="text-fg-muted text-small">
         {project.leadUserId ? (
-          <span className="font-mono text-xs">{project.leadUserId}</span>
+          <span>{personLabel(userLabels, project.leadUserId, 'No lead')}</span>
         ) : (
           <span className="text-fg-muted">—</span>
         )}
@@ -169,6 +174,7 @@ export function ProjectsTable({
   projectsHref,
   newProjectHref,
   emptyState,
+  userLabels,
 }: ProjectsTableProps) {
   const uniqueStatuses = new Set(projects.map((p) => p.status))
   const uniqueHealths = new Set(projects.map((p) => p.health))
@@ -254,6 +260,7 @@ export function ProjectsTable({
                   projectsHref={projectsHref}
                   showStatus={!foldStatus}
                   showHealth={!foldHealth}
+                  userLabels={userLabels}
                 />
               ))
             )}
@@ -273,6 +280,7 @@ export function ProjectsList({
   projectsHref,
   newProjectHref,
   emptyState,
+  userLabels,
 }: ProjectsListProps) {
   const segments = useDetailSegments()
   const searchParams = useSearchParams()
@@ -295,6 +303,7 @@ export function ProjectsList({
         projectsHref={projectsHref}
         newProjectHref={newProjectHref}
         emptyState={emptyState}
+        userLabels={userLabels}
       />
     )
 

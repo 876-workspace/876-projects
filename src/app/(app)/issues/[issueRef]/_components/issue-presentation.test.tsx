@@ -185,6 +185,20 @@ describe('IssueMetaRail', () => {
     expect(markup).toContain('bug')
   })
 
+  it('shows resolved agent attribution without exposing the execution or automation ID', () => {
+    const issue = makeIssue({ creatorActorType: 'agent', creatorActorId: 'agex_creator_1' })
+    const named = renderToStaticMarkup(<IssueMetaRail issue={issue} creatorAgentLabel="GPT Codex · Codex" />)
+    const unknown = renderToStaticMarkup(<IssueMetaRail issue={issue} />)
+    const automation = renderToStaticMarkup(<IssueMetaRail issue={makeIssue({
+      creatorActorType: 'system', creatorActorId: 'automation:rule_secret_1',
+    })} />)
+    expect(named).toContain('GPT Codex · Codex (AI)')
+    expect(unknown).toContain('Agent (AI)')
+    expect(named + unknown).not.toContain('agex_creator_1')
+    expect(automation).toContain('Automation')
+    expect(automation).not.toContain('rule_secret_1')
+  })
+
   it('marks an overdue open issue', () => {
     const markup = renderToStaticMarkup(
       <IssueMetaRail issue={makeIssue({ dueDate: 1 })} />

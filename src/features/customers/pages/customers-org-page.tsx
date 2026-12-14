@@ -1,3 +1,4 @@
+import { recordDisplayName } from '@/lib/records/display-name'
 import type { ReactNode } from 'react'
 import type { HostedPageProps } from '@/app-host/extension-types'
 import { resolveListView } from '@/lib/personalization/list-view'
@@ -582,7 +583,7 @@ async function customerDetailPage(
           ...customer.projectLinks.map((link) => ({
             scopeType: 'project' as const,
             scopeId: link.projectId,
-            label: `Project: ${link.project?.name ?? link.projectId}`,
+            label: `Project: ${recordDisplayName(link.project?.name, 'Unavailable', link.projectId)}`,
           })),
         ]}
         contacts={
