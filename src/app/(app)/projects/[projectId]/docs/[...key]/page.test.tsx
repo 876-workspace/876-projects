@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   relations: vi.fn(),
   pages: vi.fn(),
   featureLinks: vi.fn(),
+  glossaryTerms: vi.fn(),
 }))
 vi.mock('next/navigation', () => ({ notFound: vi.fn() }))
 vi.mock('@/lib/auth/require-projects-context', () => ({
@@ -21,6 +22,7 @@ vi.mock('@/lib/auth/require-projects-context', () => ({
 vi.mock('@/lib/auth/access-context', () => ({ canAccess: mocks.canAccess }))
 vi.mock('@/lib/clients/projects', () => ({
   projects: {
+    knowledge: { glossaryTerms: { list: mocks.glossaryTerms } },
     docs: {
       pageByKey: mocks.pageByKey,
       catalog: mocks.catalog,
@@ -154,6 +156,10 @@ async function renderPage() {
 }
 
 beforeEach(() => {
+  mocks.glossaryTerms.mockResolvedValue({
+    data: { data: [], has_more: false },
+    error: null,
+  })
   mocks.canAccess.mockReturnValue(true)
   mocks.catalog.mockResolvedValue({ data: catalogFixture(), error: null })
   mocks.setMenu.mockResolvedValue({ data: menuFixture(), error: null })
@@ -721,10 +727,9 @@ describe('Docs page route', () => {
     )
     const tocs = screen.getAllByRole('navigation', { name: 'On this page' })
     for (const toc of tocs) {
-      expect(within(toc).getByRole('link', { name: 'Glossary' })).toHaveAttribute(
-        'aria-current',
-        'location'
-      )
+      expect(
+        within(toc).getByRole('link', { name: 'Glossary' })
+      ).toHaveAttribute('aria-current', 'location')
       expect(
         within(toc).getByRole('link', { name: 'Limits' })
       ).not.toHaveAttribute('aria-current')
