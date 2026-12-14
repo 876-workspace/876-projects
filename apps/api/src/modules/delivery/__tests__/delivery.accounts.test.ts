@@ -66,6 +66,7 @@ const store = vi.hoisted(() => ({
       harnessKey: string
       configLocation: string
       t3InstanceId: string | null
+      harnessInstallationId?: string | null
       lastSeenAt: bigint | null
       createdAt: bigint
       updatedAt: bigint
@@ -148,8 +149,11 @@ const instKey = (k: {
 
 vi.mock('../delivery.locks-repository.js', () => ({ list: vi.fn(async () => []) }))
 
-vi.mock('../../../db/index.js', () => ({
-  prisma: {
+vi.mock('../../../db/index.js', () => {
+  const database = {
+    $transaction: async <T>(use: (tx: unknown) => Promise<T>): Promise<T> => use(database),
+    $executeRaw: vi.fn(async () => 0),
+    harnessInstallation: { findMany: vi.fn(async (): Promise<{id: string}[]> => []) },
     tenant: {
       findUnique: vi.fn(async ({ where }: { where: { organizationId?: string } }) =>
         where.organizationId === 'org_1'
@@ -398,8 +402,9 @@ vi.mock('../../../db/index.js', () => ({
         })
       }),
     },
-  },
-}))
+  }
+  return { prisma: database }
+})
 
 vi.mock('../delivery.machine-repository.js', async (importOriginal) => {
   const actual =

@@ -17,6 +17,10 @@ import {
   observedProcessIds,
 } from './delivery.machine-identity.js'
 
+import {
+  diskColumns, machineInventoryRevision, machineSystemColumns, reconcileHarnessInventory,
+} from './delivery.harness-inventory.js'
+
 export async function enrollMachine(input: {
   tenantId: string
   enrollment: EnrollMachine
@@ -39,6 +43,7 @@ export async function enrollMachine(input: {
     // Serialize enrollments per tenant so concurrent re-enrollments of the
     // same OS fingerprint or machine ID cannot race into duplicate rows.
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`${tenantId}:machine-enroll`}, 0))`
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`${tenantId}:${enrollment.machineId}`}, 0))`
     const where = { tenantId_id: { tenantId, id: enrollment.machineId } }
     const existing = await tx.machine.findUnique({ where })
     if (
@@ -59,7 +64,11 @@ export async function enrollMachine(input: {
         }))
       if (!credential) return 'credential-invalid' as const
     }
+    const inventoryAt = machineInventoryRevision(enrollment.facts, existing?.harnessInventoryAt, now)
     const data = {
+      ...machineSystemColumns(enrollment.facts),
+      ...(!existing?.sampledAt ? diskColumns(enrollment.facts) : {}),
+      ...(inventoryAt !== null ? { harnessInventoryAt: inventoryAt } : {}),
       label: enrollment.label,
       role: enrollment.role ?? 'agents',
       osFingerprint: enrollment.facts.osFingerprint,
@@ -103,6 +112,8 @@ export async function enrollMachine(input: {
         createdAt: now,
       },
     })
+    if (inventoryAt !== null)
+      await reconcileHarnessInventory(tx, tenantId, enrollment.machineId, enrollment.facts, inventoryAt)
     if (!existing?.osFingerprint)
       await tx.machineEnrollment.create({
         data: {
@@ -173,7 +184,13 @@ export function findMachineCredential(
 export function listMachines(tenantId: string) {
   return prisma.machine.findMany({
     where: { tenantId },
-    include: { enrollments: { select: { revokedAt: true } } },
+    include: {
+      enrollments: { select: { revokedAt: true } },
+      harnessInstallations: {
+        where: { removedAt: null },
+        orderBy: [{ harnessKey: 'asc' }, { binary: 'asc' }, { id: 'asc' }],
+      },
+    },
     orderBy: [{ label: 'asc' }, { id: 'asc' }],
   })
 }
@@ -229,6 +246,7 @@ export async function recordMachineHeartbeat(
       (!machine.inventories ||
         body.inventories.refreshedAt >=
           (machine.inventories as { refreshedAt: number }).refreshedAt)
+    const inventoryAt = machineInventoryRevision(body.facts, machine.harnessInventoryAt, now)
     const nextT3EnvironmentId =
       body.t3EnvironmentId !== undefined
         ? body.t3EnvironmentId
@@ -255,7 +273,9 @@ export async function recordMachineHeartbeat(
         (!machine.sampledAt || BigInt(sampledAt) > machine.sampledAt)
           ? { sampledAt: BigInt(sampledAt) }
           : {}),
-        ...(body.facts ? { facts: body.facts } : {}),
+        ...(body.facts ? { facts: body.facts, ...machineSystemColumns(body.facts) } : {}),
+        ...(newer ? diskColumns(body.snapshot!) : !machine.sampledAt && body.facts ? diskColumns(body.facts) : {}),
+        ...(inventoryAt !== null ? { harnessInventoryAt: inventoryAt } : {}),
         ...(nextT3EnvironmentId !== undefined
           ? { t3EnvironmentId: nextT3EnvironmentId }
           : {}),
@@ -282,6 +302,8 @@ export async function recordMachineHeartbeat(
           : {}),
       },
     })
+    if (inventoryAt !== null && body.facts)
+      await reconcileHarnessInventory(tx, tenantId, machineId, body.facts, inventoryAt)
     // A machine heartbeat confirms the machine is online; promote started
     // requests out of queued/reserved and renew active execution-request leases
     // for workers confirmed alive on this machine.

@@ -264,59 +264,69 @@ export type UpsertAccountInstanceResult =
 export async function upsertAccountInstance(
   params: UpsertAccountInstanceParams
 ): Promise<UpsertAccountInstanceResult> {
-  const account = await prisma.account.findUnique({
-    where: {
-      tenantId_accountRef: {
-        tenantId: params.tenantId,
-        accountRef: params.accountRef,
+  return prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`${params.tenantId}:${params.machineId}`}, 0))`
+    const account = await tx.account.findUnique({
+      where: {
+        tenantId_accountRef: {
+          tenantId: params.tenantId,
+          accountRef: params.accountRef,
+        },
       },
-    },
-    select: { id: true, accountRef: true, ownerUserId: true },
-  })
-  if (!account) return { kind: 'account-not-found' }
-
-  const machine = await prisma.machine.findUnique({
-    where: { tenantId_id: { tenantId: params.tenantId, id: params.machineId } },
-    select: { id: true, ownerUserId: true },
-  })
-  if (!machine) return { kind: 'machine-not-found' }
-  // An account first seen on a person's machine belongs to that person (D04); it stays private.
-  if (!account.ownerUserId && machine.ownerUserId)
-    await prisma.account.updateMany({
-      where: { id: account.id, tenantId: params.tenantId, ownerUserId: null },
-      data: { ownerUserId: machine.ownerUserId, updatedAt: params.now },
+      select: { id: true, accountRef: true, ownerUserId: true },
     })
+    if (!account) return { kind: 'account-not-found' }
 
-  const instance = await prisma.accountInstance.upsert({
-    where: {
-      tenantId_machineId_harnessKey_configLocation: {
+    const machine = await tx.machine.findUnique({
+      where: { tenantId_id: { tenantId: params.tenantId, id: params.machineId } },
+      select: { id: true, ownerUserId: true },
+    })
+    if (!machine) return { kind: 'machine-not-found' }
+    // An account first seen on a person's machine belongs to that person (D04); it stays private.
+    if (!account.ownerUserId && machine.ownerUserId)
+      await tx.account.updateMany({
+        where: { id: account.id, tenantId: params.tenantId, ownerUserId: null },
+        data: { ownerUserId: machine.ownerUserId, updatedAt: params.now },
+      })
+
+    const candidates = await tx.harnessInstallation.findMany({
+      where: { tenantId: params.tenantId, machineId: params.machineId, harnessKey: params.harnessKey, removedAt: null },
+      select: { id: true }, take: 2,
+    })
+    const harnessInstallationId = candidates.length === 1 ? candidates[0]!.id : null
+    const instance = await tx.accountInstance.upsert({
+      where: {
+        tenantId_machineId_harnessKey_configLocation: {
+          tenantId: params.tenantId,
+          machineId: params.machineId,
+          harnessKey: params.harnessKey,
+          configLocation: params.configLocation,
+        },
+      },
+      create: {
+        id: params.id,
         tenantId: params.tenantId,
+        accountId: account.id,
         machineId: params.machineId,
         harnessKey: params.harnessKey,
         configLocation: params.configLocation,
+        harnessInstallationId,
+        t3InstanceId: params.t3InstanceId ?? null,
+        lastSeenAt: params.lastSeenAt ?? params.now,
+        createdAt: params.now,
+        updatedAt: params.now,
       },
-    },
-    create: {
-      id: params.id,
-      tenantId: params.tenantId,
-      accountId: account.id,
-      machineId: params.machineId,
-      harnessKey: params.harnessKey,
-      configLocation: params.configLocation,
-      t3InstanceId: params.t3InstanceId ?? null,
-      lastSeenAt: params.lastSeenAt ?? params.now,
-      createdAt: params.now,
-      updatedAt: params.now,
-    },
-    update: {
-      accountId: account.id,
-      ...(params.t3InstanceId !== undefined
-        ? { t3InstanceId: params.t3InstanceId }
-        : {}),
-      lastSeenAt: params.lastSeenAt ?? params.now,
-      updatedAt: params.now,
-    },
-  })
+      update: {
+        accountId: account.id,
+        harnessInstallationId,
+        ...(params.t3InstanceId !== undefined
+          ? { t3InstanceId: params.t3InstanceId }
+          : {}),
+        lastSeenAt: params.lastSeenAt ?? params.now,
+        updatedAt: params.now,
+      },
+    })
 
-  return { kind: 'ok', instance, accountRef: account.accountRef }
+    return { kind: 'ok', instance, accountRef: account.accountRef }
+  })
 }

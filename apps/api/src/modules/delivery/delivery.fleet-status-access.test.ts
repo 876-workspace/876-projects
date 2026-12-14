@@ -165,6 +165,16 @@ describe('fleet status and personal queue access with two owners', () => {
         ...baseMachine,
         id: 'mch_bob',
         label: 'bob-laptop',
+        operatingSystem: 'linux',
+        cpuCount: 8,
+        memoryBytes: 34359738368n,
+        harnessInventoryAt: 100n,
+        harnessInstallations: [{
+          id: 'install_bob', harnessKey: 'codex-cli', binary: 'codex',
+          binaryPath: '/home/bob/private-bin/codex', version: '2.0',
+          mcpState: 'configured', hooksState: null, checkResult: 'version-detected',
+          source: 'daemon', lastSeenAt: 100n,
+        }],
         ownerUserId: 'usr_bob',
         visibility: 'private',
       },
@@ -269,6 +279,19 @@ describe('fleet status and personal queue access with two owners', () => {
     expect(serviceFleet.data?.accounts.map((a) => a.accountRef).sort()).toEqual(
       ['ref_alice', 'ref_bob', 'ref_shared']
     )
+  })
+
+  it('projects typed system facts and installation metadata only for a visible machine', async () => {
+    const alice = await fleetStatus('org_1', undefined, now, { userId: 'usr_alice', organizationId: 'org_1' })
+    expect(JSON.stringify(alice)).not.toContain('/home/bob/private-bin')
+    const bob = await fleetStatus('org_1', undefined, now, { userId: 'usr_bob', organizationId: 'org_1' })
+    expect(bob.data?.machines.find((machine) => machine.id === 'mch_bob')).toMatchObject({
+      system: { os: 'linux', cpuCount: 8, totalMemoryBytes: 34359738368 },
+      harnessInstallations: [{
+        id: 'install_bob', path: '/home/bob/private-bin/codex', checkResult: 'version-detected',
+        mcpState: 'configured', hooksState: 'unknown', lastSeenAt: 100,
+      }],
+    })
   })
 
   it('GET /delivery/fleet filters machines and accounts by attested actor user', async () => {

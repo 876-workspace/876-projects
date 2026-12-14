@@ -37,6 +37,7 @@ export function serializeAccountInstance(
     harnessKey: row.harnessKey,
     configLocation: row.configLocation,
     t3InstanceId: row.t3InstanceId,
+    harnessInstallationId: row.harnessInstallationId ?? null,
     lastSeenAt: nullableFromDbUnixSeconds(row.lastSeenAt),
     createdAt: fromDbUnixSeconds(row.createdAt),
     updatedAt: fromDbUnixSeconds(row.updatedAt),

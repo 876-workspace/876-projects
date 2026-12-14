@@ -9,6 +9,16 @@ model Machine {
   role              String  @default("agents")
   osFingerprint     String? @map("os_fingerprint")
   facts             Json?
+  operatingSystem   String? @map("operating_system")
+  operatingSystemVersion String? @map("operating_system_version")
+  architecture      String?
+  kernelRelease     String? @map("kernel_release")
+  cpuModel          String? @map("cpu_model")
+  cpuCount          Int?    @map("cpu_count")
+  memoryBytes       BigInt? @map("memory_bytes")
+  diskTotalBytes    BigInt? @map("disk_total_bytes")
+  diskAvailableBytes BigInt? @map("disk_available_bytes")
+  harnessInventoryAt BigInt? @map("harness_inventory_at")
   snapshot          Json?
   sampledAt         BigInt? @map("sampled_at")
   lastHeartbeatAt   BigInt? @map("last_heartbeat_at")
@@ -30,6 +40,7 @@ model Machine {
 
   tenant          Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   enrollments     MachineEnrollment[]
+  harnessInstallations HarnessInstallation[]
   runtimeBindings ExecutionRuntimeBinding[]
   limitSnapshots   AgentLimitSnapshot[]
   accountInstances AccountInstance[]
@@ -40,6 +51,30 @@ model Machine {
   @@id([tenantId, id])
   @@index([tenantId, ownerUserId])
   @@map("projects_machines")
+}
+
+model HarnessInstallation {
+  tenantId     String  @map("tenant_id")
+  machineId    String  @map("machine_id")
+  id           String
+  harnessKey   String  @map("harness_key")
+  binary       String @map("binary_name")
+  binaryPath   String  @map("binary_path")
+  version      String?
+  mcpState     String? @map("mcp_state")
+  hooksState   String? @map("hooks_state")
+  checkResult  String  @map("check_result")
+  source       String
+  lastSeenAt   BigInt  @map("last_seen_at")
+  removedAt    BigInt? @map("removed_at")
+
+  machine Machine @relation(fields: [tenantId, machineId], references: [tenantId, id], onDelete: Cascade, map: "harness_installations_machine_fkey")
+  accountInstances AccountInstance[]
+
+  @@id([tenantId, machineId, id])
+  @@unique([tenantId, machineId, harnessKey, id], map: "harness_installations_identity_key")
+  @@index([tenantId, machineId, removedAt, harnessKey], map: "harness_installations_active_idx")
+  @@map("projects_harness_installations")
 }
 
 /// A cleanup or stop the server asks one machine's daemon to run; the daemon's report completes it.

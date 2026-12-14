@@ -161,7 +161,12 @@ export class MachineMonitor {
     this.log = options?.log ?? (() => undefined)
     this.probeT3Fn = options?.probeT3 ?? (() => probeT3())
     this.probeInstalledToolsFn =
-      options?.probeInstalledTools ?? (() => probeInstalledTools(process.env))
+      options?.probeInstalledTools ?? (async () => {
+        const tools = await probeInstalledTools(process.env)
+        if (tools.length === 0) return tools
+        const { withHarnessIntegrationInventory } = await import('./harness-integration-inventory.js')
+        return withHarnessIntegrationInventory(this.homeDir, tools)
+      })
     this.onAcceptedT3Executions = options?.onAcceptedT3Executions
     this.onEnrolled = options?.onEnrolled
     this.heavyState = options?.heavy
@@ -248,7 +253,7 @@ export class MachineMonitor {
     }
     const toolsSignature = installedToolsSignature(installedTools)
     const hasTools = installedTools.length > 0
-    const includeTools = hasTools || this.publishedToolsSignature !== null
+    const includeTools = this.cachedInstalledTools !== null || hasTools || this.publishedToolsSignature !== null
     const toolsChanged =
       this.publishedToolsSignature === null
         ? hasTools
@@ -256,7 +261,12 @@ export class MachineMonitor {
     const facts: MachineFacts = {
       ...baseFacts,
       ...(includeT3 ? t3Fields : {}),
-      ...(includeTools ? { installedTools } : {}),
+      ...(includeTools ? {
+        installedTools,
+        ...(this.cachedInstalledTools ? {
+          installedToolsSampledAt: Math.floor(this.cachedInstalledTools.at / 1000),
+        } : {}),
+      } : {}),
     }
     // Free disk is a live snapshot fact; it must not trigger fixed-fact updates.
     const fixed = (value: MachineFacts) =>
