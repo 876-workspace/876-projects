@@ -22,3 +22,10 @@ describe('issueNextPageHref', () => {
     expect(issueNextPageHref('/issues', false, [{ id: 'last' }])).toBeNull()
   })
 })
+
+import { issuePhonePage } from './issue-page-cursor'
+
+it('shares the Issues server boundary with an append loader', () => {
+  expect(issuePhonePage({ data: [{ id: 'visible' }, { id: 'hidden-child' }], has_more: true }).nextCursor).toBe('hidden-child')
+  expect(issuePhonePage({ data: [{ id: 'end' }], has_more: false }).nextCursor).toBeUndefined()
+})
