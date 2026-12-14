@@ -12,6 +12,7 @@ export type PreferenceGroup =
   | 'releases'
   | 'guidance'
   | 'appearance'
+  | 'navigation'
   | 'module-setup'
 
 export const PREFERENCE_GROUP_LABELS: Record<PreferenceGroup, string> = {
@@ -24,6 +25,7 @@ export const PREFERENCE_GROUP_LABELS: Record<PreferenceGroup, string> = {
   releases: 'Releases',
   guidance: 'Shared rules',
   appearance: 'Appearance',
+  navigation: 'Navigation',
   'module-setup': 'Module setup',
 }
 

@@ -987,7 +987,6 @@ export * from './types/docs-init.js'
 export * from './agent-work-name.js'
 export * from './agent-activity.js'
 
-export * from './project-directory.js'
 export * from './types/issue-drafts.js'
 export * from './types/issue-retention.js'
 export * from './types/issue-auto-close.js'
