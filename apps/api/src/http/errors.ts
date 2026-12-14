@@ -68,6 +68,18 @@ export const PROJECTS_ERRORS = {
       'Delegated worker credentials cannot re-parent sessions; re-parent with your own 876 credentials (eight76 reparent).',
     httpStatus: 403 as HttpStatusCode,
   },
+  'projects/issue-auto-close-ineligible': {
+    message: 'The Issue no longer qualifies for automatic closure.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/issue-auto-close-policy-conflict': {
+    message: 'This Team’s policy changed. Reload it before saving.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/issue-auto-close-preview-changed': {
+    message: 'The eligible Issue count changed. Review the preview again.',
+    httpStatus: 409 as HttpStatusCode,
+  },
   'projects/issue-update-conflict': {
     message: 'This issue changed while it was being edited. Please retry.',
     httpStatus: 409 as HttpStatusCode,

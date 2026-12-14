@@ -38,6 +38,7 @@ model Team {
   issues                Issue[]
   workflowStates        WorkflowState[]
   cycles                Cycle[]
+  issueAutoClosePolicy  TeamIssueAutoClosePolicy?
   cycleSettings         TeamCycleSettings?
   issueTemplateDefaults TeamIssueTemplateDefaults?
   leadInitiatives       Initiative[]

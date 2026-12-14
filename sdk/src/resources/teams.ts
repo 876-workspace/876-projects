@@ -1,3 +1,4 @@
+import { issueAutoClosePolicySchema, issueAutoClosePreviewSchema, issueAutoCloseSettingsSchema, type IssueAutoCloseInput, type IssueAutoCloseUpdate } from '../types/issue-auto-close.js'
 import { z } from 'zod'
 import { request } from '../request.js'
 import { createListSchema } from '../list-schema.js'
@@ -52,6 +53,15 @@ export function createTeamsResource(runtime: Runtime) {
   const teamPath = (org: string, teamId: string) =>
     `${root(org)}/${encodeURIComponent(teamId)}`
   return {
+    getIssueAutoClose(organizationId: string, teamId: string, options: TeamRequestOptions = {}) {
+      return request(runtime, { method: 'GET', path: `${teamPath(organizationId, teamId)}/issue-auto-close`, ...context(options) }, issueAutoCloseSettingsSchema)
+    },
+    previewIssueAutoClose(organizationId: string, teamId: string, input: IssueAutoCloseInput, options: TeamRequestOptions = {}) {
+      return request(runtime, { method: 'POST', path: `${teamPath(organizationId, teamId)}/issue-auto-close/preview`, body: input, ...context(options) }, issueAutoClosePreviewSchema)
+    },
+    updateIssueAutoClose(organizationId: string, teamId: string, input: IssueAutoCloseUpdate, options: TeamRequestOptions = {}) {
+      return request(runtime, { method: 'PUT', path: `${teamPath(organizationId, teamId)}/issue-auto-close`, body: input, ...context(options) }, issueAutoClosePolicySchema)
+    },
     manageable(organizationId: string, options: TeamRequestOptions = {}) {
       return request(
         runtime,

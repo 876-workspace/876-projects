@@ -1,0 +1,14 @@
+model TeamIssueAutoClosePolicy {
+  tenantId           String   @map("tenant_id")
+  teamId             String   @map("team_id")
+  days               Int?
+  eligibleStateIds   String[] @default([]) @map("eligible_state_ids")
+  destinationStateId String?  @map("destination_state_id")
+  revision           Int      @default(1)
+  updatedAt          BigInt   @map("updated_at")
+
+  team Team @relation(fields: [tenantId, teamId], references: [tenantId, id], onDelete: Cascade)
+
+  @@id([tenantId, teamId])
+  @@map("projects_team_issue_auto_close_policies")
+}
