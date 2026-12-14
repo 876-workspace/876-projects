@@ -46,9 +46,12 @@ function context(): OpencodeMapperContext {
 }
 
 describe('isSupportedOpencodeVersion', () => {
-  it('maps 2.0.x and fails closed otherwise', () => {
+  it('maps 2.0.x and 2.1.x, and fails closed otherwise', () => {
     expect(isSupportedOpencodeVersion('2.0.27')).toBe(true)
-    expect(isSupportedOpencodeVersion('2.1.0')).toBe(false)
+    expect(isSupportedOpencodeVersion('2.1.0')).toBe(true)
+    expect(isSupportedOpencodeVersion('2.1.4')).toBe(true)
+    expect(isSupportedOpencodeVersion('2.2.0')).toBe(false)
+    expect(isSupportedOpencodeVersion('2.1garbage')).toBe(false)
     expect(isSupportedOpencodeVersion('1.18.35')).toBe(false)
     expect(isSupportedOpencodeVersion(null)).toBe(false)
     expect(isSupportedOpencodeVersion('next')).toBe(false)
@@ -69,6 +72,24 @@ describe('mapOpencodeSnapshot', () => {
     })
     expect(result.events[0]?.safeAttributes.model).toContain('muse-spark')
     expect(result.recognizedClasses).toContain(OPENCODE_CLASS_SESSION)
+  })
+
+  it('emits a session model on 2.1.4 using the native row mapping', () => {
+    const result = mapOpencodeSnapshot(
+      { ...context(), harnessVersion: '2.1.4' },
+      { session: { ...corpus.session, model: '{"id":"muse-spark","providerID":"opencode"}' } }
+    )
+    expect(result.warnings).toEqual([])
+    expect(result.events).toEqual([
+      expect.objectContaining({
+        harnessVersion: '2.1.4',
+        kind: 'session.started',
+        safeAttributes: expect.objectContaining({
+          model: 'muse-spark',
+          provider: 'opencode',
+        }),
+      }),
+    ])
   })
 
   it('expands real tool parts into brackets without content', () => {
