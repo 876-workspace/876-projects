@@ -87,6 +87,14 @@ export default async function CustomModuleDetailPage({ params }: Props) {
           {`${module.data.key} · ${module.data.scope === 'org' ? 'Organization' : 'Project'} scope`}
         </PageDescription>
       </PageHeader>
+      {module.data.scope === 'org' || module.data.projectId ? (
+        <Link
+          href={`/settings/custom-modules/${encodeURIComponent(module.data.id)}/intake-form`}
+          className="text-accent-fg self-start underline"
+        >
+          Manage record intake form
+        </Link>
+      ) : null}
       {loadError ? (
         <Callout
           tone="negative"
