@@ -1356,6 +1356,18 @@ async function updateWithoutOutbound(
 
   const targetProjectId =
     newProjectId === undefined ? existing.projectId : newProjectId
+  if (
+    targetProjectId !== existing.projectId &&
+    existing.goalId &&
+    body.goalId === undefined
+  )
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        param: 'goalId',
+        message: 'Select a Goal in the destination project or explicitly clear the current Goal before moving.',
+      }),
+    }
   const movedToProject = targetProjectId !== existing.projectId
   const datesToCheck: IssueProjectDates = {}
   for (const field of ISSUE_PROJECT_DATE_FIELDS) {
@@ -1663,7 +1675,6 @@ async function updateWithoutOutbound(
   }
   if (newProjectId !== undefined && newProjectId !== existing.projectId) {
     // Existing project-specific structure cannot follow an Issue to another scope.
-    if (body.goalId === undefined) body = { ...body, goalId: null }
     if (body.taskListId === undefined) body = { ...body, taskListId: null }
     if (body.cycleId === undefined) body = { ...body, cycleId: null }
     if (body.releaseId === undefined) body = { ...body, releaseId: null }
