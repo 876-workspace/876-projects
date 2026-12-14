@@ -27,22 +27,42 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       await prisma.tenant.create({
         data: { id: tenantId, organizationId, createdAt: at, updatedAt: at },
       })
-      const machine = (id: string, ownerUserId: string | null, visibility = 'private') =>
+      const machine = (
+        id: string,
+        ownerUserId: string | null,
+        visibility = 'private'
+      ) =>
         prisma.machine.create({
           data: {
-            id, tenantId, label: id, ownerUserId, visibility,
-            createdAt: at, updatedAt: at,
+            id,
+            tenantId,
+            label: id,
+            ownerUserId,
+            visibility,
+            createdAt: at,
+            updatedAt: at,
           },
         })
       await machine('m-alice', 'usr_alice')
       await machine('m-bob', 'usr_bob')
       await machine('m-shared', 'usr_alice', 'organization')
-      const account = (accountRef: string, ownerUserId: string, visibility = 'private') =>
+      const account = (
+        accountRef: string,
+        ownerUserId: string,
+        visibility = 'private'
+      ) =>
         prisma.account.create({
           data: {
-            id: `acct_${accountRef.slice(0, 4)}_${suffix}`, tenantId, accountRef,
-            ownerUserId, visibility, providerKey: 'anthropic', label: `label-${accountRef[0]}`,
-            kind: 'subscription', createdAt: at, updatedAt: at,
+            id: `acct_${accountRef.slice(0, 4)}_${suffix}`,
+            tenantId,
+            accountRef,
+            ownerUserId,
+            visibility,
+            providerKey: 'anthropic',
+            label: `label-${accountRef[0]}`,
+            kind: 'subscription',
+            createdAt: at,
+            updatedAt: at,
           },
         })
       await account(refA, 'usr_alice')
@@ -50,12 +70,22 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       await account(refShared, 'usr_alice', 'organization')
       for (const accountRef of [refA, refB, refShared])
         await recordLimitSnapshots(organizationId, {
-          snapshots: [{
-            observedOnMachineId: 'm-alice', harnessKey: 'claude', accountRef,
-            bucket: 'claude', windowKind: 'weekly', windowMinutes: 10080,
-            state: 'available', provenance: 'reported', scopeModel: null,
-            usedPercent: 10, resetsAt: null, observedAt: Number(at),
-          }],
+          snapshots: [
+            {
+              observedOnMachineId: 'm-alice',
+              harnessKey: 'claude',
+              accountRef,
+              bucket: 'claude',
+              windowKind: 'weekly',
+              windowMinutes: 10080,
+              state: 'available',
+              provenance: 'reported',
+              scopeModel: null,
+              usedPercent: 10,
+              resetsAt: null,
+              observedAt: Number(at),
+            },
+          ],
         })
     })
 
@@ -66,7 +96,10 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
 
     it('shows the second user in the organization no private machine, account or usage', async () => {
       const fleet = await fleetStatus(organizationId, undefined, undefined, bob)
-      expect(fleet.data?.machines.map((m) => m.id).sort()).toEqual(['m-bob', 'm-shared'])
+      expect(fleet.data?.machines.map((m) => m.id).sort()).toEqual([
+        'm-bob',
+        'm-shared',
+      ])
       expect(fleet.data?.accounts.map((a) => a.accountRef).sort()).toEqual(
         [refB, refShared].sort()
       )
@@ -75,13 +108,24 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         [refB, refShared].sort()
       )
       const usage = await usageSummary(
-        organizationId, { since: '2020-01-01' } as never, undefined, bob
+        organizationId,
+        { since: '2020-01-01' } as never,
+        undefined,
+        bob
       )
       expect(usage.data?.limits.map((l) => l.accountRef).sort()).toEqual(
         [refB, refShared].sort()
       )
-      const owner = await fleetStatus(organizationId, undefined, undefined, alice)
-      expect(owner.data?.machines.map((m) => m.id).sort()).toEqual(['m-alice', 'm-shared'])
+      const owner = await fleetStatus(
+        organizationId,
+        undefined,
+        undefined,
+        alice
+      )
+      expect(owner.data?.machines.map((m) => m.id).sort()).toEqual([
+        'm-alice',
+        'm-shared',
+      ])
     })
 
     it('keeps the unfiltered view for a service credential', async () => {
@@ -91,18 +135,41 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
 
     it('grants one collector per account and hands over after the lease lapses', async () => {
       const now = at
-      const first = await acquireCollectionLeases(tenantId, 'm-alice', [refA, refB], now)
+      const first = await acquireCollectionLeases(
+        tenantId,
+        'm-alice',
+        [refA, refB],
+        now
+      )
       expect(first.granted.sort()).toEqual([refA, refB].sort())
-      const second = await acquireCollectionLeases(tenantId, 'm-bob', [refA, refShared], now + 5n)
+      const second = await acquireCollectionLeases(
+        tenantId,
+        'm-bob',
+        [refA, refShared],
+        now + 5n
+      )
       expect(second.granted).toEqual([refShared])
       expect(second.held).toEqual([
-        expect.objectContaining({ accountRef: refA, holderMachineId: 'm-alice' }),
+        expect.objectContaining({
+          accountRef: refA,
+          holderMachineId: 'm-alice',
+        }),
       ])
       // The holder renews; a rival still cannot take it.
       await acquireCollectionLeases(tenantId, 'm-alice', [refA], now + 300n)
-      const rival = await acquireCollectionLeases(tenantId, 'm-bob', [refA], now + 700n)
+      const rival = await acquireCollectionLeases(
+        tenantId,
+        'm-bob',
+        [refA],
+        now + 700n
+      )
       expect(rival.granted).toEqual([])
-      const lapsed = await acquireCollectionLeases(tenantId, 'm-bob', [refA], now + 1000n)
+      const lapsed = await acquireCollectionLeases(
+        tenantId,
+        'm-bob',
+        [refA],
+        now + 1000n
+      )
       expect(lapsed.granted).toEqual([refA])
     })
 
@@ -120,9 +187,15 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       await expect(
         prisma.agentLimitSnapshot.create({
           data: {
-            id: `dup_${suffix}`, tenantId, observedOnMachineId: 'm-alice',
-            harnessKey: 'claude', accountRef: refA, bucket: 'claude',
-            windowKind: 'weekly', scopeModel: null, observedAt: at,
+            id: `dup_${suffix}`,
+            tenantId,
+            observedOnMachineId: 'm-alice',
+            harnessKey: 'claude',
+            accountRef: refA,
+            bucket: 'claude',
+            windowKind: 'weekly',
+            scopeModel: null,
+            observedAt: at,
           },
         })
       ).rejects.toMatchObject({ code: 'P2002' })
@@ -130,9 +203,15 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
 
     it('writes history only on change and ignores redelivery and older readings', async () => {
       const base = {
-        observedOnMachineId: 'm-alice', harnessKey: 'claude', accountRef: refA,
-        bucket: 'claude', windowKind: 'daily', windowMinutes: 1440,
-        state: 'available' as const, provenance: 'reported' as const, scopeModel: null,
+        observedOnMachineId: 'm-alice',
+        harnessKey: 'claude',
+        accountRef: refA,
+        bucket: 'claude',
+        windowKind: 'daily',
+        windowMinutes: 1440,
+        state: 'available' as const,
+        provenance: 'reported' as const,
+        scopeModel: null,
         resetsAt: null,
       }
       const post = (usedPercent: number, observedAt: number) =>
@@ -161,22 +240,43 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
     it('folds readings older than 90 days into hourly rows and drops hourly rows after a year', async () => {
       const old = at - BigInt(100 * 86_400)
       const key = {
-        tenantId, observedOnMachineId: 'm-alice', harnessKey: 'claude',
-        accountRef: refB, bucket: 'claude', windowKind: 'old', scopeModel: '',
+        tenantId,
+        observedOnMachineId: 'm-alice',
+        harnessKey: 'claude',
+        accountRef: refB,
+        bucket: 'claude',
+        windowKind: 'old',
+        scopeModel: '',
         state: 'available',
       }
       const hour = (old / 3600n) * 3600n
       await prisma.agentLimitReading.createMany({
         data: [
-          { id: `r1_${suffix}`, ...key, usedPercent: 10, observedAt: hour + 10n },
-          { id: `r2_${suffix}`, ...key, usedPercent: 30, observedAt: hour + 20n },
+          {
+            id: `r1_${suffix}`,
+            ...key,
+            usedPercent: 10,
+            observedAt: hour + 10n,
+          },
+          {
+            id: `r2_${suffix}`,
+            ...key,
+            usedPercent: 30,
+            observedAt: hour + 20n,
+          },
         ],
       })
       await prisma.agentLimitReadingHourly.create({
         data: {
-          tenantId, harnessKey: 'claude', accountRef: refB, bucket: 'claude',
-          windowKind: 'ancient', scopeModel: '', hourStart: at - BigInt(400 * 86_400),
-          lastState: 'available', readings: 1,
+          tenantId,
+          harnessKey: 'claude',
+          accountRef: refB,
+          bucket: 'claude',
+          windowKind: 'ancient',
+          scopeModel: '',
+          hourStart: at - BigInt(400 * 86_400),
+          lastState: 'available',
+          readings: 1,
         },
       })
       await pruneUsageHistory(at)
@@ -185,10 +285,20 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       })
       expect(hourly).toHaveLength(1)
       expect(hourly[0]).toMatchObject({
-        windowKind: 'old', minPercent: 10, maxPercent: 30, lastPercent: 30, readings: 2,
+        windowKind: 'old',
+        readings: 2,
       })
       expect(
-        await prisma.agentLimitReading.count({ where: { tenantId, windowKind: 'old' } })
+        [
+          hourly[0]?.minPercent,
+          hourly[0]?.maxPercent,
+          hourly[0]?.lastPercent,
+        ].map(Number)
+      ).toEqual([10, 30, 30])
+      expect(
+        await prisma.agentLimitReading.count({
+          where: { tenantId, windowKind: 'old' },
+        })
       ).toBe(0)
     })
   }

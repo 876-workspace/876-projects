@@ -18,9 +18,11 @@ model IssueClaim {
   repository          String?
   branch              String?
   /// Workflow state key and id before the claim moved the Issue; null when the claim did not move it.
+  // @schema-check-ignore state-check: Tenant workflow keys are configurable; this records a historical key even after the state is renamed.
   previousStatus      String? @map("previous_status")
   previousStateId     String? @map("previous_state_id")
   /// State the claim moved the Issue to; restore only applies while the Issue is still there.
+  // @schema-check-ignore state-check: The claim records the configured tenant workflow key, not a platform-wide enumeration.
   startedStatus       String? @map("started_status")
   joined              Boolean @default(false)
   /// The person the claim works for; shown to teammates as the holder name, never their account or machine.
