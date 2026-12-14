@@ -189,6 +189,39 @@ describe('offline eight76 launches', () => {
     }
   )
 
+  it('replays the effective local launch choice and stable account label', async () => {
+    const id = newOfflineExecutionId()
+    await saveOfflineExecution(home, {
+      id,
+      organizationId: 'org_1',
+      request: { task: 'Work', target: { model: 'requested-only' } },
+      parent: { executionId: 'agex_original' },
+      harness: 'codex',
+      model: 'gpt-5',
+      effort: 'high',
+      account: 'codex-2',
+      cwd: home,
+      startedAt: Date.now(),
+      pid: 99999999,
+      pidStartTime: null,
+      exit: { code: 0, signal: null },
+    })
+    apiState = 'healthy'
+    expect(await cli('offline', 'sync')).toBe(0)
+    expect(
+      calls.find(({ path }) => path.endsWith('/runtime-update'))?.body
+    ).toMatchObject({
+      runtimeStatus: 'exited',
+      launchSelection: {
+        source: 'offline-replay',
+        harness: 'codex',
+        model: 'gpt-5',
+        effort: 'high',
+        account: 'codex-2',
+      },
+    })
+  })
+
   it('imports profiles into installs on daemon startup', async () => {
     await mkdir(join(home, '.876'), { recursive: true })
     await writeFile(

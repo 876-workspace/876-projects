@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => {
       create: vi.fn(),
       update: vi.fn(),
     },
-    executionLaunchProvenance: { updateMany: vi.fn() },
+    executionLaunchProvenance: { updateMany: vi.fn(), upsert: vi.fn() },
     runDispatchItem: { findMany: vi.fn(), updateMany: vi.fn() },
     runDispatchAttempt: { updateMany: vi.fn() },
     delegationAccessRequest: {
@@ -41,6 +41,106 @@ describe('updateProcessRuntime', () => {
     mocks.tx.runDispatchItem.findMany.mockResolvedValue([])
     mocks.tx.runDispatchItem.updateMany.mockResolvedValue({ count: 0 })
     mocks.tx.runDispatchAttempt.updateMany.mockResolvedValue({ count: 0 })
+  })
+
+  const recordedLaunch = {
+    source: 'offline-replay' as const,
+    harness: 'codex-cli',
+    model: 'selected-model',
+    effort: 'high',
+    account: 'codex2',
+    attribution: {
+      modelProviderKey: null,
+      gatewayProviderKey: null,
+      harnessKey: 'codex-cli',
+      harnessVersion: null,
+      controllerHarnessKey: null,
+      routeKey: null,
+      modelKey: null,
+      rawModelIdentifier: 'selected-model',
+      reasoningEffort: null,
+      rawReasoningEffort: 'high',
+      reasoningCanonical: 'high',
+      canonicalModelKey: 'canonical-model',
+      modelFamily: null,
+      modelDeveloperOrgKey: null,
+      harnessOrgKey: null,
+      runtimeConfiguration: {} as ReturnType<
+        typeof import('@876/projects/ai-execution-runtime').buildExecutionConfiguration
+      >,
+    },
+  }
+
+  it('records effective attribution and account on a daemon-owned execution in one transaction', async () => {
+    mocks.tx.execution.findFirst.mockResolvedValueOnce({
+      id: 'agex_1',
+      status: 'queued',
+      runtimeBinding: null,
+      launchProvenance: null,
+      briefId: 'brf_1',
+      taskId: 'task_1',
+    })
+    expect(
+      await updateProcessRuntime({
+        tenantId: 'ten_1',
+        runId: 'run_1',
+        executionId: 'agex_1',
+        runtimeStatus: 'running',
+        recordedLaunch,
+        updatedAt: 200n,
+      })
+    ).toEqual({ kind: 'updated', runtimeStatus: 'running' })
+    expect(mocks.tx.executionLaunchProvenance.upsert).toHaveBeenCalledWith({
+      where: {
+        tenantId_executionId: { tenantId: 'ten_1', executionId: 'agex_1' },
+      },
+      create: expect.objectContaining({
+        tenantId: 'ten_1',
+        executionId: 'agex_1',
+        launchSource: 'offline-replay',
+        briefId: 'brf_1',
+        taskId: 'task_1',
+        resolvedAccount: 'codex2',
+        resolvedModel: 'canonical-model',
+        resolvedEffort: 'high',
+      }),
+      update: expect.objectContaining({ resolvedAccount: 'codex2' }),
+    })
+    expect(mocks.tx.execution.update).toHaveBeenCalledWith({
+      where: { id: 'agex_1' },
+      data: expect.objectContaining({
+        canonicalModelKey: 'canonical-model',
+        reasoningCanonical: 'high',
+      }),
+    })
+    expect(mocks.tx.executionRuntimeBinding.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        reasoningEffort: 'high',
+        model: 'selected-model',
+        harness: 'codex-cli',
+      }),
+    })
+  })
+
+  it('cannot override a launch already recorded by a different source', async () => {
+    mocks.tx.execution.findFirst.mockResolvedValueOnce({
+      id: 'agex_1',
+      status: 'running',
+      runtimeBinding: { runtimeStatus: 'running' },
+      launchProvenance: { launchSource: 'run-attach' },
+    })
+    expect(
+      await updateProcessRuntime({
+        tenantId: 'ten_1',
+        runId: 'run_1',
+        executionId: 'agex_1',
+        runtimeStatus: 'running',
+        recordedLaunch,
+        updatedAt: 200n,
+      })
+    ).toEqual({ kind: 'launch-conflict' })
+    expect(mocks.tx.executionLaunchProvenance.upsert).not.toHaveBeenCalled()
+    expect(mocks.tx.executionRuntimeBinding.update).not.toHaveBeenCalled()
   })
 
   it('ends a launch cancelled while queued and releases its scope claim', async () => {

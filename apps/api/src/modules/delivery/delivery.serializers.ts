@@ -295,6 +295,7 @@ export type ExecutionRow = {
     resolvedModel?: string | null
     requestedEffort?: string | null
     resolvedEffort?: string | null
+    resolvedAccount?: string | null
   } | null
   status: string
   startedAt: NullableDbTime

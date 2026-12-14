@@ -322,6 +322,7 @@ export async function launchOffline(
         harness: route.harness,
         model: route.model,
         effort: route.effort ?? null,
+        ...(route.account ? { account: route.account } : {}),
         cwd,
         startedAt,
         pid: launched.pid,

@@ -1,6 +1,7 @@
 import { findPlanSummary, resolvePlanById } from '../plans/index.js'
 import { findPageSummary } from '../docs/index.js'
 import { getLogger } from '../../platform/logger.js'
+import type { ExecutionRuntimeAttribution } from '../ai-catalog/ai-catalog.attribution.js'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { isDeepStrictEqual } from 'node:util'
 import { briefCapabilities } from './delivery.brief-policy.js'
@@ -2629,6 +2630,7 @@ export async function retrieveExecution(
           resolvedModel: true,
           requestedEffort: true,
           resolvedEffort: true,
+          resolvedAccount: true,
         },
       },
     },
@@ -2813,11 +2815,20 @@ export async function updateProcessRuntime(params: {
   metadata?: Prisma.InputJsonObject | null
   signal?: string | null
   scopeViolations?: string[]
+  recordedLaunch?: {
+    source: 'offline-replay' | 'run-attach'
+    harness: string
+    model: string
+    effort?: string
+    account?: string
+    attribution: ExecutionRuntimeAttribution
+  }
   updatedAt: bigint
 }): Promise<
   | { kind: 'updated'; runtimeStatus: string }
   | { kind: 'terminal'; currentStatus: string }
   | { kind: 'invalid-transition'; currentStatus: string }
+  | { kind: 'launch-conflict' }
   | { kind: 'not-found' }
 > {
   const result = await withRunTransaction(
@@ -2833,7 +2844,7 @@ export async function updateProcessRuntime(params: {
             ? { parentExecutionId: params.parentExecutionId }
             : {}),
         },
-        include: { runtimeBinding: true },
+        include: { runtimeBinding: true, launchProvenance: true },
       })
       if (!execution) return { kind: 'not-found' as const }
       const binding = execution.runtimeBinding
@@ -2878,6 +2889,54 @@ export async function updateProcessRuntime(params: {
         if (toRank < fromRank)
           return { kind: 'invalid-transition' as const, currentStatus }
       }
+      const selected = params.recordedLaunch
+      if (selected) {
+        if (binding?.authority === 'external')
+          return { kind: 'launch-conflict' as const }
+        const existing = execution.launchProvenance
+        const { attribution } = selected
+        const fields = {
+          launchSource: selected.source,
+          resolvedHarness: attribution.harnessKey ?? selected.harness,
+          resolvedModel: attribution.canonicalModelKey ?? selected.model,
+          resolvedEffort:
+            attribution.reasoningCanonical ?? selected.effort ?? null,
+          resolvedAccount: selected.account ?? null,
+        }
+        if (existing && existing.launchSource !== 'delegation') {
+          if (
+            Object.entries(fields).some(
+              ([key, value]) => existing[key as keyof typeof fields] !== value
+            )
+          )
+            return { kind: 'launch-conflict' as const }
+        } else {
+          await tx.executionLaunchProvenance.upsert({
+            where: {
+              tenantId_executionId: {
+                tenantId: params.tenantId,
+                executionId: execution.id,
+              },
+            },
+            update: fields,
+            create: {
+              ...fields,
+              tenantId: params.tenantId,
+              executionId: execution.id,
+              taskId: execution.taskId,
+              briefId: execution.briefId,
+            },
+          })
+          // Before its first running transition, the launch choice supersedes
+          // the requested model. Do not rewrite a running worker's observed identity.
+          if (execution.status === 'queued') {
+            await tx.execution.update({
+              where: { id: execution.id },
+              data: { ...attribution, updatedAt: params.updatedAt },
+            })
+          }
+        }
+      }
       const existingMeta =
         binding?.metadata &&
         typeof binding.metadata === 'object' &&
@@ -2921,12 +2980,22 @@ export async function updateProcessRuntime(params: {
         ...(params.accountRef !== undefined
           ? { accountRef: params.accountRef }
           : {}),
-        ...(params.model !== undefined ? { model: params.model } : {}),
+        ...(selected
+          ? {
+              model: selected.model,
+              harness: selected.harness,
+              ...(selected.effort ? { reasoningEffort: selected.effort } : {}),
+            }
+          : params.model !== undefined
+            ? { model: params.model }
+            : {}),
         ...(params.machineId !== undefined
           ? { machineId: params.machineId }
           : {}),
         ...(params.provider !== undefined ? { provider: params.provider } : {}),
-        ...(params.harness !== undefined ? { harness: params.harness } : {}),
+        ...(!selected && params.harness !== undefined
+          ? { harness: params.harness }
+          : {}),
         ...(params.threadRef !== undefined
           ? { threadRef: params.threadRef }
           : {}),
@@ -3001,7 +3070,7 @@ export async function updateProcessRuntime(params: {
       }
       // A launch that names no harness on the Execution; the daemon
       // reports it here so the live view never reads "Unknown harness".
-      if (params.harness !== undefined && !execution.harnessKey) {
+      if (!selected && params.harness !== undefined && !execution.harnessKey) {
         await tx.execution.update({
           where: { id: execution.id },
           data: { harnessKey: params.harness, updatedAt: params.updatedAt },

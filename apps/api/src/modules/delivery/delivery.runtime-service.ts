@@ -4,6 +4,7 @@ import {
 } from '@876/projects/agent-end-reason'
 import { getError } from '../../http/errors.js'
 import { tenantFieldError } from '../../http/result.js'
+import { attributeExecutionRuntime } from '../ai-catalog/index.js'
 import { generateId } from '../../platform/ids.js'
 import { EXECUTION_STATUS_EVENTS } from './delivery.lifecycle.js'
 import * as repository from './delivery.repository.js'
@@ -334,6 +335,38 @@ export async function updateDelegationRuntime(
         description: `Execution ${executionId} does not belong to parentExecutionId ${input.parentExecutionId}.`,
       }),
     }
+  const selection = input.launchSelection
+  if (
+    selection &&
+    (input.authority === 'external' ||
+      (options.delegatedExecutionId !== undefined &&
+        (selection.source !== 'run-attach' ||
+          options.delegatedExecutionId !== execution.parentExecutionId)))
+  ) {
+    return {
+      data: null,
+      error: getError('projects/forbidden', {
+        param: 'launchSelection',
+        message:
+          'Only the authorized launcher may record this process selection.',
+      }),
+    }
+  }
+  if (selection) {
+    const supportedStatus =
+      selection.source === 'run-attach'
+        ? input.runtimeStatus === 'running'
+        : input.runtimeStatus !== undefined &&
+          ['running', 'exited', 'lost'].includes(input.runtimeStatus)
+    if (!supportedStatus || !input.pid)
+      return {
+        data: null,
+        error: getError('projects/invalid-request', {
+          param: !supportedStatus ? 'runtimeStatus' : 'pid',
+        }),
+      }
+  }
+
   const timestamp = toDbUnixSeconds(nowUnixSeconds())
   if (
     input.status !== undefined &&
@@ -376,6 +409,16 @@ export async function updateDelegationRuntime(
     : input.terminationReason !== undefined
       ? sanitizeTerminationReason(input.terminationReason)
       : undefined
+  const recordedLaunch = selection
+    ? {
+        ...selection,
+        attribution: await attributeExecutionRuntime(tenant.data.id, {
+          harnessKey: selection.harness,
+          rawModelIdentifier: selection.model,
+          rawReasoningEffort: selection.effort,
+        }),
+      }
+    : undefined
   const result = await repository.updateProcessRuntime({
     tenantId: tenant.data.id,
     runId: execution.runId,
@@ -413,6 +456,7 @@ export async function updateDelegationRuntime(
     ...(input.scopeViolations !== undefined
       ? { scopeViolations: input.scopeViolations }
       : {}),
+    ...(recordedLaunch ? { recordedLaunch } : {}),
     updatedAt: timestamp,
   })
   if (result.kind === 'not-found')
@@ -431,6 +475,15 @@ export async function updateDelegationRuntime(
           input.parentExecutionId !== undefined
             ? `Execution ${executionId} was not found for parentExecutionId ${input.parentExecutionId}.`
             : `Execution ${executionId} was not found.`,
+      }),
+    }
+  if (result.kind === 'launch-conflict')
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        param: 'launchSelection',
+        message:
+          'This execution already has different or externally owned launch provenance.',
       }),
     }
   if (result.kind === 'terminal')
