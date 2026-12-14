@@ -801,6 +801,27 @@ export const issueEventsSchema = z
 
 export const labelsListSchema = z.object({}).strict()
 
+const labelIdSchema = z.string().trim().min(1).describe('The label ID.')
+
+export const labelUpdateSchema = z
+  .strictObject({
+    labelId: labelIdSchema,
+    name: z.string().trim().min(1).max(60).optional(),
+    color: z.string().trim().min(1).optional(),
+    description: z.string().trim().nullable().optional(),
+    parentId: z.string().trim().min(1).nullable().optional(),
+    isGroup: z.boolean().optional(),
+  })
+  .refine(
+    ({ name, color, description, parentId, isGroup }) =>
+      [name, color, description, parentId, isGroup].some(
+        (value) => value !== undefined
+      ),
+    { message: 'Provide at least one label field to update.' }
+  )
+
+export const labelDeleteSchema = z.strictObject({ labelId: labelIdSchema })
+
 export const labelCreateSchema = z
   .object({
     name: z.string().trim().min(1).describe('Display name of the new label.'),
@@ -1688,6 +1709,10 @@ export const issueEventsOutputSchema = z.object({
 
 export const labelsListOutputSchema = z.object({
   labels: z.array(labelSchema),
+})
+
+export const labelDeleteOutputSchema = z.object({
+  deleted: deletedPayloadSchema,
 })
 
 export const labelCreateOutputSchema = z.object({

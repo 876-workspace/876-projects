@@ -167,6 +167,8 @@ import {
   issuesListSchema,
   issueUpdateSchema,
   labelCreateSchema,
+  labelDeleteSchema,
+  labelUpdateSchema,
   captureCreateSchema,
   capturesListSchema,
   capturePromoteSchema,
@@ -610,7 +612,10 @@ export async function handleIssuesList(
   // An empty filtered list looks the same for an unknown project and for a
   // project with no matching issues. Validate only the ambiguous case.
   if (query.project !== undefined && result.data.data.length === 0) {
-    const project = await client.projects.retrieve(config.organizationId, query.project)
+    const project = await client.projects.retrieve(
+      config.organizationId,
+      query.project
+    )
     if (project.error !== null) return toolError(project.error)
   }
 
@@ -1606,6 +1611,52 @@ export async function handleLabelCreate(
 
   return toolSuccess(formatLabel(result.data), {
     label: result.data,
+  })
+}
+
+export async function handleLabelUpdate(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = labelUpdateSchema.safeParse(args)
+  if (!parsed.success)
+    return toolError({
+      code: 'validation/invalid-arguments',
+      message: parsed.error.issues.map((issue) => issue.message).join(', '),
+    })
+
+  const { labelId, ...input } = parsed.data
+  const result = await client.labels.update(
+    config.organizationId,
+    labelId,
+    input
+  )
+  if (result.error !== null) return toolError(result.error)
+
+  return toolSuccess(formatLabel(result.data), { label: result.data })
+}
+
+export async function handleLabelDelete(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = labelDeleteSchema.safeParse(args)
+  if (!parsed.success)
+    return toolError({
+      code: 'validation/invalid-arguments',
+      message: parsed.error.issues.map((issue) => issue.message).join(', '),
+    })
+
+  const result = await client.labels.delete(
+    config.organizationId,
+    parsed.data.labelId
+  )
+  if (result.error !== null) return toolError(result.error)
+
+  return toolSuccess(`Deleted label ${result.data.id}.`, {
+    deleted: result.data,
   })
 }
 
