@@ -1746,3 +1746,43 @@ export async function isAutoAssignAgentWorkEnabled(
   )
   return resolved[0]?.value !== false
 }
+
+/** Adopt the supplied Goal only when this tenant's Issue does not have one. */
+export async function setIssueGoalIfMissing(
+  tx: IssueTransactionClient,
+  input: { tenantId: string; issueId: string; goalId: string }
+): Promise<void> {
+  await tx.issue.updateMany({
+    where: { tenantId: input.tenantId, id: input.issueId, goalId: null },
+    data: { goalId: input.goalId },
+  })
+}
+
+/** Persist the activity from an early claim release in the caller's transaction. */
+export async function recordEarlyClaimRelease(
+  tx: IssueTransactionClient,
+  input: {
+    tenantId: string
+    issueId: string
+    actorUserId: string | null
+    repository: string
+    branch: string | null
+    paths: readonly string[]
+    timestamp: bigint
+  }
+): Promise<void> {
+  await tx.issueEvent.create({
+    data: {
+      id: generateId('issueEvent'),
+      tenantId: input.tenantId,
+      issueId: input.issueId,
+      actorType: input.actorUserId ? 'user' : 'system',
+      actorId: input.actorUserId,
+      actorUserId: input.actorUserId,
+      type: 'claim_released_early',
+      toValue: input.repository,
+      metadata: { branch: input.branch, paths: input.paths.slice(0, 20) },
+      createdAt: input.timestamp,
+    },
+  })
+}
