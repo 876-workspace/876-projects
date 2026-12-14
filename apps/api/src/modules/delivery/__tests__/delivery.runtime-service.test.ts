@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { repository, service } = vi.hoisted(() => ({
+const { repository, service, attribute } = vi.hoisted(() => ({
   repository: {
     retrieveExecution: vi.fn(),
     bindExecutionRuntime: vi.fn(),
@@ -12,9 +12,13 @@ const { repository, service } = vi.hoisted(() => ({
     updateExecutionIfStatus: vi.fn(),
   },
   service: { resolveEnabledTenant: vi.fn() },
+  attribute: vi.fn(),
 }))
 vi.mock('../delivery.repository.js', () => repository)
 vi.mock('../delivery.service.js', () => service)
+vi.mock('../../ai-catalog/ai-catalog.attribution.js', () => ({
+  attributeExecutionRuntime: attribute,
+}))
 const {
   bindDelegationRuntime,
   updateDelegationRuntime,
@@ -242,6 +246,45 @@ describe('supervised launch updates', () => {
   })
   const notices = () =>
     repository.createExecutionNotice.mock.calls.map(([notice]) => notice)
+
+  it('accepts a scoped parent reporting its attached child, and rejects self-written or unrelated launch provenance', async () => {
+    const launchSelection = {
+      source: 'run-attach' as const,
+      harness: 'codex-cli',
+      model: 'gpt-5',
+      effort: 'high',
+      account: 'codex2',
+    }
+    const input = {
+      runtimeStatus: 'running' as const,
+      pid: 1234,
+      launchSelection,
+    }
+    const resolved = {
+      harnessKey: 'codex-cli',
+      canonicalModelKey: 'gpt-5',
+      reasoningCanonical: 'high',
+    }
+    attribute.mockResolvedValueOnce(resolved)
+    for (const actor of ['child', 'other']) {
+      const denied = await updateDelegationRuntime('org', 'child', input, {
+        delegatedExecutionId: actor,
+      })
+      expect(denied.error?.code).toBe('projects/forbidden')
+    }
+    expect(repository.updateProcessRuntime).not.toHaveBeenCalled()
+    const result = await updateDelegationRuntime('org', 'child', input, {
+      delegatedExecutionId: 'parent',
+    })
+    expect(result.error).toBeNull()
+    expect(repository.updateProcessRuntime).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tenantId: 'tenant',
+        executionId: 'child',
+        recordedLaunch: { ...launchSelection, attribution: resolved },
+      })
+    )
+  })
 
   it('records the process start time, account and model on the binding', async () => {
     await updateDelegationRuntime('org', 'child', {

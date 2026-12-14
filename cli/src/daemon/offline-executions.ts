@@ -44,6 +44,7 @@ export type OfflineExecution = {
   harness: string
   model: string
   effort: string | null
+  account?: string
   cwd: string
   startedAt: number
   pid: number
@@ -285,6 +286,7 @@ async function syncExecution(
     record.pidStartTime !== null &&
     (await isProcessAlive(record.pid, record.pidStartTime))
   if (alive && record.executionId) return
+  const account = record.account ?? record.request.target?.account
   const result = await delivery.delegation.runtimeUpdate(
     org,
     executionId,
@@ -298,6 +300,15 @@ async function syncExecution(
       pidStartTime: record.pidStartTime,
       model: record.model,
       harness: record.harness,
+      launchSelection: {
+        source: 'offline-replay',
+        harness: record.harness,
+        model: record.model,
+        ...(record.effort ? { effort: record.effort } : {}),
+        ...(account && /^[a-z0-9][a-z0-9._@+-]{0,119}$/i.test(account)
+          ? { account }
+          : {}),
+      },
       metadata: {
         offlineExecutionId: record.id,
         cwd: record.cwd,

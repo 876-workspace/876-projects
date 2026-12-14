@@ -285,6 +285,19 @@ export type BindDelegationRuntimeBody = z.infer<
   typeof bindDelegationRuntimeBodySchema
 >
 export const updateDelegationRuntimeBodySchema = z.strictObject({
+  launchSelection: z
+    .strictObject({
+      source: z.enum(['offline-replay', 'run-attach']),
+      harness: z.string().trim().min(1).max(100),
+      model: z.string().trim().min(1).max(200),
+      effort: z.string().trim().min(1).max(80).optional(),
+      account: z
+        .string()
+        .trim()
+        .regex(/^[a-z0-9][a-z0-9._@+-]{0,119}$/i)
+        .optional(),
+    })
+    .optional(),
   parentExecutionId: z.string().trim().min(1).optional(),
   status: z.enum(['running', 'completed', 'failed', 'canceled']).optional(),
   runtimeStatus: z.enum(RUNTIME_STATUSES).optional(),

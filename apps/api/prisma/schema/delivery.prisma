@@ -649,6 +649,7 @@ model ExecutionLaunchProvenance {
   resolvedModel          String? @map("resolved_model")
   requestedEffort        String? @map("requested_effort")
   resolvedEffort         String? @map("resolved_effort")
+  resolvedAccount        String? @map("resolved_account")
   requestedAccess        String? @map("requested_access")
   resolvedAccess         String? @map("resolved_access")
   taskId                 String? @map("task_id")

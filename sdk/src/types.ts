@@ -6093,6 +6093,7 @@ export const executionLaunchProvenanceSchema = z.object({
   resolvedModel: z.string().nullable().optional(),
   requestedEffort: z.string().nullable().optional(),
   resolvedEffort: z.string().nullable().optional(),
+  resolvedAccount: z.string().nullable().optional(),
 })
 export type ExecutionLaunchProvenance = z.infer<
   typeof executionLaunchProvenanceSchema
@@ -6220,7 +6221,17 @@ export type DelegationRuntimeBindingInput = {
   accessMode?: string | null
   metadata?: Record<string, unknown> | null
 }
+export type LocalLaunchSelection = {
+  source: 'offline-replay' | 'run-attach'
+  harness: string
+  model: string
+  effort?: string
+  account?: string
+}
+
 export type DelegationRuntimeUpdateInput = {
+  /** Launcher-reported effective choice; account is a label, never credentials or policy authority. */
+  launchSelection?: LocalLaunchSelection
   parentExecutionId?: string
   status?: 'running' | 'completed' | 'failed' | 'canceled'
   runtimeStatus?: import('./types/agent-sessions.js').RuntimeStatus
