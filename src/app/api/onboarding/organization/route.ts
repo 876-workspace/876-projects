@@ -3,6 +3,7 @@ import 'server-only'
 import { createHash } from 'node:crypto'
 import { setActiveOrganization } from '@/lib/auth/active-organization-cookie'
 import { isLocalIdentity } from '@/lib/configuration'
+import { preferenceProfileKeySchema } from '@876/projects/preferences'
 import { apiJson } from '@876/projects/shared/core/api'
 import * as Sentry from '@sentry/nextjs'
 import { cookies } from 'next/headers'
@@ -20,11 +21,15 @@ export const runtime = 'nodejs'
 
 const organizationName = z.string().trim().min(1).max(120)
 const organizationSchema = z.union([
-  z.strictObject({ name: organizationName.optional() }),
+  z.strictObject({
+    name: organizationName.optional(),
+    preferenceProfile: preferenceProfileKeySchema.optional(),
+  }),
   z.strictObject({
     name: organizationName,
     action: z.literal('create-new'),
     requestId: z.uuid(),
+    preferenceProfile: preferenceProfileKeySchema.optional(),
   }),
 ])
 
@@ -130,6 +135,9 @@ export async function POST(request: NextRequest) {
       usable[0])
 
   let organizationId = existing?.organization.id
+  // Provisioning profile selection is for a newly created workspace only.
+  // Adding the app to an existing organization keeps its established policy.
+  const preferenceProfile = existing ? undefined : parsed.data.preferenceProfile
 
   if (existing && !PROVISIONING_ROLES.has(normalizeOrgRole(existing.role)))
     return apiJson(
@@ -215,6 +223,7 @@ export async function POST(request: NextRequest) {
 
   const tenant = await projects.tenants.ensure(organizationId, {
     onboarding: true,
+    ...(preferenceProfile ? { preferenceProfile } : {}),
   })
 
   if (tenant.error) {

@@ -1,11 +1,22 @@
 import { describe, expect, it } from 'vitest'
-import { PROJECTS_MODULE_REGISTRY } from './shared/core/modules.js'
-import { PROJECTS_MODULE_CATALOG, resolveProjectsModules } from './settings-catalog.js'
+import { PROJECTS_MODULES } from './product/modules.js'
+import { findPreferenceDefinition } from './preferences/catalog.js'
+import { PROJECTS_MODULE_CATALOG, moduleSetupPreferenceKey, resolveProjectsModules } from './settings-catalog.js'
 
 describe('Projects module catalog', () => {
   it('projects exact canonical identities with enabled defaults and real preferences only', () => {
-    expect(PROJECTS_MODULE_CATALOG.map(({ key, label, description }) => ({ key, label, description }))).toEqual(PROJECTS_MODULE_REGISTRY.modules)
-    expect(PROJECTS_MODULE_CATALOG.every((module) => module.enabledByDefault && module.preferences.length === 0)).toBe(true)
+    expect(PROJECTS_MODULE_CATALOG.map(({ key, label, description }) => ({ key, label, description }))).toEqual(Object.values(PROJECTS_MODULES))
+    expect(PROJECTS_MODULE_CATALOG.every((module) => module.enabledByDefault)).toBe(true)
+    for (const module of PROJECTS_MODULE_CATALOG) {
+      expect(module.setup.steps.length).toBeGreaterThan(0)
+      expect(module.setup.href.startsWith('/')).toBe(true)
+      expect(module.preferences.length).toBe(module.setup.preferenceKeys.length + 1)
+      const definition = findPreferenceDefinition(moduleSetupPreferenceKey(module.key))
+      expect(definition).toMatchObject({ default: false, scopes: ['organization'], agentVisible: false })
+      for (const [index, key] of module.setup.preferenceKeys.entries()) {
+        expect(module.preferences[index]?.default).toEqual(findPreferenceDefinition(key)?.default)
+      }
+    }
     expect(PROJECTS_MODULE_CATALOG.filter((module) => !module.optional).map((module) => module.key)).toEqual(['projects', 'issues'])
   })
   it('never manufactures commercial entitlement from defaults or organization state', () => {

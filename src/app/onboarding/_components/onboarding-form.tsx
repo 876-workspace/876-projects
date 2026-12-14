@@ -1,10 +1,16 @@
 'use client'
 import Link from 'next/link'
+import {
+  PREFERENCE_PROFILES,
+  preferenceProfileKeySchema,
+  type PreferenceProfileKey,
+} from '@876/projects/preferences'
 import { useRouter } from 'next/navigation'
 import { useRef, useState } from 'react'
 
 import { client } from '@/lib/client'
 import { Label } from '@/design-system/forms/label'
+import { NativeSelect } from '@/design-system/forms/native-select'
 import { Input } from '@/design-system/forms/input'
 import { PageTitle } from '@/design-system/layout/page'
 import { Button } from '@/design-system/primitives/button'
@@ -19,6 +25,7 @@ export function OnboardingForm({
   const router = useRouter()
   const [name, setName] = useState('')
   const attempt = useRef<{ name: string; id: string } | null>(null)
+  const [profile, setProfile] = useState<PreferenceProfileKey | ''>('')
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
@@ -39,10 +46,14 @@ export function OnboardingForm({
             name: trimmedName,
             action: 'create-new',
             requestId: attempt.current.id,
+            ...(profile ? { preferenceProfile: profile } : {}),
           }
         : existingOrgName
           ? {}
-          : { name: trimmedName }
+          : {
+              name: trimmedName,
+              ...(profile ? { preferenceProfile: profile } : {}),
+            }
     )
 
     if (result.error) {
@@ -102,6 +113,29 @@ export function OnboardingForm({
               required
               autoFocus
             />
+          </div>
+        )}
+
+        {existingOrgName ? null : (
+          <div>
+            <Label htmlFor="projects-profile">Projects preferences</Label>
+            <NativeSelect
+              id="projects-profile"
+              value={profile}
+              onChange={(event) => {
+                const parsed = preferenceProfileKeySchema.safeParse(
+                  event.currentTarget.value
+                )
+                setProfile(parsed.success ? parsed.data : '')
+              }}
+            >
+              <option value="">Workspace default</option>
+              {PREFERENCE_PROFILES.map((option) => (
+                <option key={option.key} value={option.key}>
+                  {option.name}
+                </option>
+              ))}
+            </NativeSelect>
           </div>
         )}
 

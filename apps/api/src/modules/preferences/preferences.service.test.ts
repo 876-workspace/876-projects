@@ -1,3 +1,4 @@
+import { PROJECTS_MODULE_CATALOG, moduleSetupPreferenceKey } from '@876/projects/settings-catalog'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { definePreference } from '@876/projects/preferences'
@@ -123,6 +124,8 @@ describe('preferences service', () => {
     expect(new Set(keys).size).toBe(keys.length)
     expect(keys).toContain('docs.depth')
     expect(keys.length).toBeGreaterThanOrEqual(28)
+    expect(preferenceDefinitions.filter((row) => row.group === 'module-setup').map((row) => row.key))
+      .toEqual(PROJECTS_MODULE_CATALOG.map((module) => moduleSetupPreferenceKey(module.key)))
   })
   it('rejects unknown keys', async () => {
     const r = await service.set('o1', 'nope', org('a'), service_, defs)
@@ -219,6 +222,20 @@ describe('preferences service', () => {
       expect(isError(ok)).toBe(false)
     }
   })
+  it('persists module review only as a boolean organization preference writable by settings admins', async () => {
+    const key = moduleSetupPreferenceKey('projects')
+    const initial = await service.retrieve('o1', key, {}, service_)
+    expect(initial).toMatchObject({ value: false, source: 'default' })
+    const denied = await service.set('o1', key, org(true), member('u1'))
+    expect(isError(denied) && denied.code).toBe('projects/preference-forbidden')
+    expect(isError(await service.set('o1', key, org('true'), service_))).toBe(true)
+    const set = await service.set('o1', key, org(true), member('u1', ['settings.edit']))
+    expect(isError(set)).toBe(false)
+    expect(await service.retrieve('o1', key, {}, service_)).toMatchObject({
+      source: 'organization', value: true,
+    })
+  })
+
   it('checks expectedRevision', async () => {
     const first = await service.set(
       'o1',

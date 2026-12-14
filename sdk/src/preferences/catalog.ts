@@ -1,4 +1,6 @@
 import { PROJECT_UPDATE_DIGEST_KEY } from '../types/status-update-feed.js'
+import { PROJECTS_MODULES } from '../product/modules.js'
+import { moduleSetupPreferenceKey } from '../module-setup.js'
 import { z } from 'zod'
 import { DOCS_UNIT_KINDS, type DocsUnitKind } from '../docs-templates.js'
 import {
@@ -95,6 +97,19 @@ export const interfaceFontSizeSchema = z.enum(['standard', 'large', 'extra-large
 export type InterfaceFontSize = z.infer<typeof interfaceFontSizeSchema>
 
 export const PREFERENCE_CATALOG: readonly PreferenceDefinition[] = [
+  ...Object.values(PROJECTS_MODULES).map((module) =>
+    definePreference({
+      key: moduleSetupPreferenceKey(module.key),
+      group: 'module-setup',
+      label: module.label + ' setup reviewed',
+      description: 'An organization admin confirmed reviewing this module’s setup steps.',
+      scopes: ['organization'],
+      schema: z.boolean(),
+      default: false,
+      enforced: false,
+      agentVisible: false,
+    })
+  ),
   definePreference({
     key: HOME_DESTINATION_KEY,
     group: 'navigation',

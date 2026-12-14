@@ -91,7 +91,7 @@ async function AgentsSettingsData({
 
   return (
     <PreferenceForm
-      definitions={defsResult.data}
+      definitions={defsResult.data.filter((definition) => definition.group !== 'module-setup')}
       values={valsResult.data}
       scope={{ type: 'organization', id: orgId }}
       canEdit={canEdit}

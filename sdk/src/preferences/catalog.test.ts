@@ -1,3 +1,5 @@
+import { PROJECTS_MODULES } from '../product/modules.js'
+import { moduleSetupPreferenceKey } from '../module-setup.js'
 import { describe, expect, it } from 'vitest'
 import { HOME_DESTINATION_KEY, PREFERENCE_CATALOG, homeDestinationSchema, modelSelectorSchema } from './catalog.js'
 import { resolvePreference } from './resolver.js'
@@ -130,6 +132,7 @@ describe('PREFERENCE_CATALOG', () => {
 
   it('keys equal the exact ordered list', () => {
     const expected = [
+      ...Object.values(PROJECTS_MODULES).map((module) => moduleSetupPreferenceKey(module.key)),
       HOME_DESTINATION_KEY,
       'docs.depth',
       'docs.gate',
