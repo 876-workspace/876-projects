@@ -1308,3 +1308,10 @@ export async function listPlatformSyncRuns(
     error: null,
   }
 }
+
+/** Resolve ancestor keys for execution-policy lookups. */
+export function findModelFamilyAncestors(
+  ...input: Parameters<typeof repository.findModelFamilyAncestors>
+) {
+  return repository.findModelFamilyAncestors(...input)
+}
