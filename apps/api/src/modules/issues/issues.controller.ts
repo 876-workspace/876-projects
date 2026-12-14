@@ -23,20 +23,21 @@ import {
   updateIssueBodySchema,
 } from './issues.schemas.js'
 import * as service from './issues.service.js'
+import { issueNeighboursInPage } from './issue-neighbours.js'
 import {
   canBulkEditIssue,
   type IssueTeamAccessContext,
   type IssueTeamIdentity,
 } from './issue-team-authorization.js'
 
-export async function list(req: Request, res: Response) {
-  const params = organizationParamsSchema.parse(req.params)
+async function readIssueCollection(req: Request, res: Response) {
+  const { organizationId } = organizationParamsSchema.parse(req.params)
   const query = listIssuesQuerySchema.parse(req.query)
   const scope = (res.locals as Record<string, unknown>).issueTeamAccess as
     | IssueTeamAccessContext
     | undefined
   const result = await service.list(
-    params.organizationId,
+    organizationId,
     query,
     scope?.readableTeamIds,
     scope
@@ -53,11 +54,23 @@ export async function list(req: Request, res: Response) {
         }
       : {}
   )
-  return sendProjectsList(
-    res,
-    result,
-    `/v1/organizations/${params.organizationId}/issues`
-  )
+  return { organizationId, result }
+}
+
+export async function list(req: Request, res: Response) {
+  const { organizationId, result } = await readIssueCollection(req, res)
+  return sendProjectsList(res, result, `/v1/organizations/${organizationId}/issues`)
+}
+
+const neighbourAnchorSchema = z.string().trim().min(1).max(160)
+
+export async function neighbours(req: Request, res: Response) {
+  const anchor = neighbourAnchorSchema.parse(req.query.anchor)
+  const { result } = await readIssueCollection(req, res)
+  if (result.error) return sendProjectsResult(res, result)
+  const neighbours = issueNeighboursInPage(result.data.items, anchor)
+  if (!neighbours) return sendProjectsError(res, 'projects/issue-not-found')
+  return sendProjectsResult(res, neighbours)
 }
 
 const SYNTHETIC_OPERATOR_USER_IDS = new Set(['local-operator'])
