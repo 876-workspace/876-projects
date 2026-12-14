@@ -2,6 +2,7 @@ import { mkdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { daemonPaths } from '@876/projects/agent-daemon'
+import type { AgentRouteHealth } from '@876/projects/route-health'
 import {
   currentUsageReadings,
   formatLimitQuantity,
@@ -176,6 +177,7 @@ export async function collectUsageSnapshot(deps: UsageReaderDeps, options: {
   runtimeDir?: string
   record?: boolean
   reuseFresh?: boolean
+  serverRoutes?: readonly AgentRouteHealth[]
 } = {}) {
   const now = options.now ?? nowSeconds
   const routes = options.routes ?? (await readInstallRoutes(deps.host.homeDir))
@@ -232,7 +234,11 @@ export async function collectUsageSnapshot(deps: UsageReaderDeps, options: {
   const locked = !options.signal?.aborted && await acquireLock(lock)
   try {
     const cached = await deps.ledger.cached()
-    let routeRecords = await deps.ledger.routes().catch(() => [])
+    const allRouteRecords = async () => [
+      ...(options.serverRoutes ?? []),
+      ...(await deps.ledger.routes().catch(() => [])),
+    ]
+    let routeRecords = await allRouteRecords()
     for (const entry of groups.values()) {
       const { route, resolved, env, configRequired } = entry
       const previous = cached.filter((row) => row.harnessKey === route.harness && row.accountRef === resolved.accountRef)
@@ -277,9 +283,9 @@ export async function collectUsageSnapshot(deps: UsageReaderDeps, options: {
           if (result.status === 'read' && options.record) {
             // A readable quota proves the account works again.
             const cleared = await clearAccountRefusal(
-              deps.ledger, route.harness, resolved.accountRef, startedAt
+              deps.ledger, route.harness, resolved.accountRef, startedAt, options.serverRoutes
             ).catch(() => false)
-            if (cleared) routeRecords = await deps.ledger.routes().catch(() => routeRecords)
+            if (cleared) routeRecords = await allRouteRecords()
           }
           if (result.status === 'read' && result.detectedPlan) {
             detectedPlans[resolved.accountRef] = result.detectedPlan

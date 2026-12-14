@@ -18,7 +18,7 @@ import type { HostEnvironment } from '../env.js'
 import type { HarnessId } from '../harness.js'
 import { collectUsageSnapshot, formatUsageSnapshot } from './usage-snapshot.js'
 
-export const USAGE_HELP = 'Usage: eight76 usage snapshot [--local] [--json] | check|classify|show --harness <h> --account <a> --model <m> [--exit-code <n>] [--signal <s>] [--observed-at <epoch-seconds>]'
+export const USAGE_HELP = 'Usage: eight76 usage snapshot [--local|--refresh] [--json] | check|classify|show --harness <h> --account <a> --model <m> [--exit-code <n>] [--signal <s>] [--observed-at <epoch-seconds>]'
 
 /** The same preflight used by managed launches, or a classifier for an exit tail on stdin. */
 export async function commandUsage(
@@ -29,35 +29,47 @@ export async function commandUsage(
 ): Promise<number> {
   const [command, ...flags] = argv
   if (command === 'snapshot') {
-    if (flags.some((flag) => flag !== '--json' && flag !== '--local')) {
+    if (flags.some((flag) => !['--json', '--local', '--refresh'].includes(flag))) {
       out.log(USAGE_HELP)
       return 2
     }
     const json = flags.includes('--json')
-    if (!flags.includes('--local')) {
-      // Every account the caller may see, read from the server (no model turn).
-      const fleet = deps.readFleet
-        ? await deps.readFleet()
-        : await (async () => {
-            const api = await resolveDelegationApi(host.homeDir)
-            const result = api
-              ? await api.projects.delivery.fleet
-                  .retrieve(api.organizationId, { signal: AbortSignal.timeout(5000) })
-                  .catch(() => null)
-              : null
-            return result?.data ?? null
-          })()
-      if (fleet) {
-        const quota = quotaCheckIn(fleet.accounts ?? [], deps.now, fleet.suspendedRoutes ?? [])
-        out.log(json ? JSON.stringify(quota, null, 2) : quota.text)
-        return 0
-      }
-      out.log('The server is unreachable; reading this machine only.')
+    const refresh = flags.includes('--refresh')
+    const local = flags.includes('--local')
+    const api = (refresh && !deps.usage) || (!local && !deps.readFleet)
+      ? await resolveDelegationApi(host.homeDir)
+      : null
+    const remote = refresh || !local
+      ? await (deps.readFleet
+          ? deps.readFleet()
+          : api
+            ? api.projects.delivery.fleet
+                .retrieve(api.organizationId, { signal: AbortSignal.timeout(5000) })
+                .then((result) => result.data ?? null)
+            : Promise.resolve(null)
+        ).catch(() => null)
+      : null
+    if (!refresh && !local && remote) {
+      const quota = quotaCheckIn(remote.accounts ?? [], deps.now, remote.suspendedRoutes ?? [])
+      out.log(json ? JSON.stringify(quota, null, 2) : quota.text)
+      return 0
     }
-    const usage = deps.usage ?? createUsageDependencies({ host, machineId: 'local' })
+    if (!refresh && !local && !remote)
+      out.log('The server is unreachable; reading this machine only.')
+
+    const usage = deps.usage ?? createUsageDependencies({
+      host,
+      machineId: refresh ? await machineId(host.homeDir) : 'local',
+      projects: refresh ? api?.projects : undefined,
+      organizationId: refresh ? api?.organizationId : undefined,
+    })
     const { snapshot } = await collectUsageSnapshot(usage, {
       now: deps.now === undefined ? undefined : () => deps.now!,
+      record: refresh,
+      serverRoutes: refresh ? remote?.suspendedRoutes : undefined,
     })
+    if (refresh && !remote && !json)
+      out.log('The server is unreachable; this refresh can only confirm local readings.')
     out.log(json ? JSON.stringify(snapshot, null, 2) : formatUsageSnapshot(snapshot))
     return 0
   }
