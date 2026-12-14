@@ -15,7 +15,7 @@ import {
   resolveCustomModuleNavEntries,
   visibleModules,
 } from '@/lib/custom-modules/module-access'
-import { canAccess, resolveAccessContext } from '@/lib/auth/access-context'
+import { canAccess, canAccessModule, resolveAccessContext } from '@/lib/auth/access-context'
 import { resolveCreateActions } from '@/lib/auth/create-actions'
 import { getProjectsContextResult } from '@/lib/auth/context'
 import { PROJECTS_NAVIGATION as navConfig } from '@876/projects/product'
@@ -165,6 +165,12 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       notificationCount={notificationCount}
       triageCount={triageCount}
       triageTeams={triageTeams}
+      canTrackTime={
+        access.status === 'ok' &&
+        canAccessModule(access.context, 'time-tracking') &&
+        canAccess(access.context, 'projects.view') &&
+        canAccess(access.context, 'projects.edit')
+      }
       orgId={orgId}
       userId={userId}
       canCreateIssue={

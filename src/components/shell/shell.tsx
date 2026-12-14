@@ -20,6 +20,7 @@ import { CONSOLE_SIDEBAR_COOKIE } from '@/design-system/layout/sidebar-cookie'
 import { ProjectsShortcutsHost } from '@/features/projects/shortcuts/shortcuts-host'
 import { QuickCreateIssueHost } from '@/features/projects/components/quick-create-issue'
 import type { CreateAction } from '@/lib/auth/create-actions'
+import { GlobalTimer } from '@/features/time/components/global-timer'
 import { HostedExtensions } from '@/app-host/extensions'
 
 import { FloatingGlobalAdd } from './global-add.js'
@@ -51,6 +52,7 @@ export async function Shell({
   orgId,
   userId,
   canCreateIssue,
+  canTrackTime = false,
 }: {
   children: ReactNode
   user: SidebarUserMenuUser
@@ -70,6 +72,7 @@ export async function Shell({
   orgId: string
   userId: string
   canCreateIssue: boolean
+  canTrackTime?: boolean
 }) {
   const cookieStore = await cookies()
   const sidebarCookie =
@@ -130,6 +133,11 @@ export async function Shell({
 
         <AppShellContent>
           <AnnouncementRegion />
+          {canTrackTime ? (
+            <div className="flex justify-end px-3 py-1">
+              <GlobalTimer key={JSON.stringify([orgId, userId])} />
+            </div>
+          ) : null}
           <ProjectsShortcutsHost triageEnabled={triageCount !== null} />
           <QuickCreateIssueHost
             orgId={orgId}
