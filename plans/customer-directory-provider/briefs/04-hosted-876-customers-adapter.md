@@ -1,8 +1,10 @@
 # Implement the hosted 876 customers adapter
 
-Issue: PROJ-819 · Plan: Customer directory independent of Billing, Phase 4 · Worker: Codex Sol medium · Repository: 876 (`/root/projects/876`)
+Issue: PROJ-819 · Plan: Customer directory independent of Billing, Phase 4 · Worker: Codex Sol medium
 
 ## Objective
+
+Work in the 876 repository at `/root/projects/876`.
 
 `@876/projects-provider-876` provides the `customers` capability by calling 876 Billing's customer routes. Stop when the hosted provider passes the Phase 5 contract suite against a dev Billing API.
 

@@ -1,0 +1,180 @@
+{
+  "schemaVersion": 1,
+  "importedAt": 1797283076,
+  "project": "PROJ",
+  "planId": "wpg_01a2766b188c773f8e1e98ac3fc83024",
+  "runId": "imprun_01a2766b195b706e9f56723eff2aecca",
+  "issueId": "iss_01a27661720c77e689f6aae4089877ed",
+  "goalId": "ms_01a2765f3970745085ca13cd3a26ffd3",
+  "files": {
+    "plan.md": {
+      "kind": "plan",
+      "id": "wpg_01a2766b188c773f8e1e98ac3fc83024",
+      "action": "updated",
+      "base": {
+        "title": "Customer directory independent of Billing",
+        "body": "Owner, 2026-12-14: the Customers sidebar item opens to \"The billing service is currently unavailable.\" Projects is open source and must manage customers on its own, while hosted organizations must see the same customer in Projects, Invoice and CRM without two codebases. Accepted as proposed; the next orchestrator reviews and may edit before launch.\n\n## Summary\n\nChecked 2026-12-14 (Projects main f53314f07, 876 main 4c8b821dd; full notes on PROJ-816):\n\n- **876 Billing owns customers.** `apps/billing-api/prisma/schema/customer.prisma` `Customer` and `contact.prisma` `Contact`, with generic routes in `apps/billing-api/src/modules/customers/customers.routes.ts` (list, create, retrieve, update, delete, contacts CRUD, activity). CRM's `CustomerProfile` is keyed by `billingCustomerId`.\n- **Projects has no customer table.** `CustomerProjectLink`, `Engagement` and the other Customers-module tables store `billingCustomerId` (`apps/api/prisma/schema/customers.prisma`). All reads go through `apps/api/src/modules/customers/billing.ts` (`listBillingCustomers`, `retrieveBillingCustomer`, `lookupBillingCustomersMap`, `retrieveBillingContact`, …), which call `providers.billing.createClient().customers`.\n- **The bug.** The local Billing provider (`apps/api/src/providers/billing/local.ts`) has no `customers` operations, so standalone installs get `projects/billing-unavailable` (502), and hosted installs lose the whole page when Billing is down.\n\nThe fix is a separate **customers provider**, the reference pattern for requests, Work and Time:\n\n```\nCustomers module (routes, service)          one code path\n        │\nproviders.customers.createClient(ctx)       new provider key\n        │\n ┌──────┴────────────────────┐\n local (public repo)          876 (private package)\n projects_customers +         calls 876 Billing /customers and\n projects_customer_contacts   /customers/:id/contacts\n in the Projects database     (same customer as Invoice and CRM)\n```\n\nBilling stays a separate, optional provider for quotes, invoices and billing projects, each shown only when its capability exists and failing on its own.\n\n## Phases\n\n| Phase | Name | Issue | Brief |\n| --- | --- | --- | --- |\n| Phase 1 | Customers page without hosted Billing | PROJ-817 | `briefs/01-customers-page-without-billing.md` |\n| Phase 2 | Customers provider contract and local implementation | PROJ-818 | `briefs/02-customers-provider-and-local.md` |\n| Phase 3 | Customers module on the customers provider | PROJ-818, PROJ-820 | `briefs/03-customers-module-on-the-provider.md` |\n| Phase 4 | Hosted 876 customers adapter | PROJ-819 | `briefs/04-hosted-876-customers-adapter.md` |\n| Phase 5 | Customers provider contract tests | PROJ-821 | `briefs/05-customers-provider-contract-tests.md` |\n| Phase 6 | Customers provider documentation | PROJ-817 | `briefs/06-customers-provider-documentation.md` |\n\nPhase 1 is a small fix that can merge on its own today. Phases 2 to 5 follow in order. Phase 4 changes the private 876 repository (`packages/projects-provider-876`) and lands after Phase 2's contract is published in the Projects SDK. One implementation worker per phase (Codex Sol medium, else Gemini Neon high, else Claude Sonnet); the orchestrator reviews each full diff and commits. Branches: `fix/customers-without-billing` (Phase 1), `feat/customers-provider` in 876-projects (Phases 2, 3, 5), `feat/projects-customers-adapter` in 876 (Phase 4).\n\n## Decisions\n\n- D01 Customers is its own provider, separate from Billing\n- D02 Customer references become provider-neutral customer IDs\n- D03 Hosted Projects stores links only, never a customer copy\n- D04 The customers key joins the current provider registry now\n- D05 Platform customers stay outside Projects\n- D06 Finance and request sections are optional and isolated\n\n## Verification\n\n- Scoped tests per phase (listed in each Brief).\n- Standalone smoke: `BILLING_PROVIDER=local CUSTOMERS_PROVIDER=local`, create a customer and contact, link it to a project, open the customer page; no 502.\n- Hosted smoke (orchestrator, on dev with the 876 provider): a customer created in Projects appears in Invoice and the reverse; stopping Billing's quotes route leaves the customer page usable.\n- `pnpm typecheck` once at the end in both repositories.\n\n## Out of scope\n\n- The generic provider registry (Goal: Provider registry without hosted-specific code); D04 explains the interim.\n- CRM requests through a provider (Goal: Requests, Work and Time through providers).\n- Read-only customer projections and change events; reconsider when Billing emits customer events.\n"
+      }
+    },
+    "plan.md#goal": {
+      "kind": "goal",
+      "id": "ms_01a2765f3970745085ca13cd3a26ffd3",
+      "action": "unchanged"
+    },
+    "plan.md#issue": {
+      "kind": "issue",
+      "id": "iss_01a27661720c77e689f6aae4089877ed",
+      "action": "updated"
+    },
+    "briefs/01-customers-page-without-billing.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2766b1ac7751cae5793ae886d55b3",
+      "action": "unchanged",
+      "base": {
+        "title": "Show the Customers page when hosted Billing is absent",
+        "objective": "Stop the Customers page returning a 502 on installs without hosted Billing. Small, standalone fix; merges before the provider work.",
+        "body": "## Objective\n\nStop the Customers page returning a 502 on installs without hosted Billing. Small, standalone fix; merges before the provider work.\n\n## Facts\n\n- `apps/api/src/modules/customers/billing.ts:301` `listBillingCustomers` already returns `projects/customers-billing-not-configured` when `client.customers?.list` is missing; `retrieveBillingCustomer` (line 321) and others return `billingUnavailable()` (502) instead.\n- Errors: `apps/api/src/modules/customers/kernel/errors.ts`.\n- Web page: find the Customers list page under `src/app/(app)/customers/` and its data component in `src/features/customers/`.\n\n## Change\n\n1. Every helper in `billing.ts` returns `projects/customers-billing-not-configured` (make its HTTP status 409 with message \"Customers need a customers provider. Set CUSTOMERS_PROVIDER or connect Billing.\") when the operation is missing, and keeps `billing-unavailable` only for real failures.\n2. The web list and detail pages render an empty state for `customers-billing-not-configured`: title \"Customers are not set up\", body naming the setting, no error toast. Real 502s keep the existing error boundary.\n\n## Tests\n\n`apps/api/src/modules/customers/__tests__` for the helpers with a client lacking `customers`; the page data component test for the empty state. Run only those.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/02-customers-provider-and-local.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2766b1b2e76559190e33ece863ba2",
+      "action": "unchanged",
+      "base": {
+        "title": "Add the customers provider contract and local implementation",
+        "objective": "Add a `customers` provider (contract, capabilities, local implementation with its own tables) and register it. Stop when the provider works through `providers.customers` with tests; the Customers module still uses Billing until Phase 3.",
+        "body": "## Objective\n\nAdd a `customers` provider (contract, capabilities, local implementation with its own tables) and register it. Stop when the provider works through `providers.customers` with tests; the Customers module still uses Billing until Phase 3.\n\n## Read first\n\nDecisions D01, D02, D04. Patterns: `apps/api/src/providers/billing/local.ts` (local provider shape, `localFailure`), `apps/api/src/providers/time/` (a provider with its own tables), `sdk/src/types/providers.ts` (contracts), `apps/api/src/configuration/providers.ts` and `apps/api/src/providers/index.ts` (registry), `apps/api/src/providers/hosted-package.ts` (hosted capability list), `apps/api/src/providers/provider-ids.test.ts`.\n\n## Contract (`sdk/src/types/providers.ts`)\n\n```ts\nexport type CustomersCapabilities = { write: boolean; contacts: boolean; archive: boolean; search: boolean }\nexport interface CustomersProvider {\n  readonly capabilities: CustomersCapabilities\n  createClient(context: { organizationId: string; accessToken?: string; requestId?: string }): CustomersOperations\n}\nexport interface CustomersOperations {\n  customers: {\n    list(params: CustomerListParams): Promise<Result<CustomerList>>   // { query?, status?, limit, startingAfter?, ids? }\n    retrieve(customerId: string): Promise<Result<Customer>>\n    create?(input: CustomerCreateInput, options?: { idempotencyKey?: string }): Promise<Result<Customer>>\n    update?(customerId: string, input: CustomerUpdateInput): Promise<Result<Customer>>\n    archive?(customerId: string): Promise<Result<Customer>>\n  }\n  contacts?: {\n    list(customerId: string): Promise<Result<CustomerContact[]>>\n    retrieve(customerId: string, contactId: string): Promise<Result<CustomerContact>>\n    create(customerId: string, input: CustomerContactInput): Promise<Result<CustomerContact>>\n    update(customerId: string, contactId: string, input: Partial<CustomerContactInput>): Promise<Result<CustomerContact>>\n    remove(customerId: string, contactId: string): Promise<Result<{ deleted: true }>>\n  }\n}\n```\n\n`Customer` fields: `id`, `kind` (`individual` | `business`), `name`, `companyName`, `firstName`, `lastName`, `email`, `phone`, `website`, `defaultCurrency`, `status` (`active` | `archived`), `primaryContact`, `createdAt`, `updatedAt`. Copy field names from the current `CustomersBillingCustomer` (`apps/api/src/modules/customers/billing.ts:27`) where they overlap, so Phase 3's swap is mechanical. Define zod schemas beside the types.\n\n## Local implementation\n\n- Prisma `apps/api/prisma/schema/customers.prisma`: `LocalCustomer` (`projects_local_customers`: id, tenant_id, kind, name, company_name, first_name, last_name, email, phone, website, default_currency, status, created_at, updated_at; index `(tenant_id, status, name)`) and `LocalCustomerContact` (`projects_local_customer_contacts`, FK to customer with tenant, `is_primary` with a partial unique index like `CustomerProjectLink`). BigInt epoch seconds, `cus_`/`cct_` IDs via the existing ID helper.\n- Migration `apps/api/prisma/migrations/<timestamp>_local_customers/`.\n- `apps/api/src/providers/customers/local.ts` + repository; all queries tenant-scoped; list ordered by name with cursor pagination; `ids` filter for batch lookups.\n\n## Registration (D04)\n\n`customers` in `ProviderKey`, `selectors` (`CUSTOMERS_PROVIDER`), `locals()`, the `providers` facade, `ProviderMap`, hosted capability list, `.env.example` files, and `provider-ids.test.ts`.\n\n## Tests\n\n`apps/api/src/providers/customers/__tests__/local.test.ts` (DB test gated like other `PROJECTS_*_DB_TESTS`): create, list with search and pagination, archive, contacts with one primary, tenant isolation. Configuration tests for the new selector. Run only these.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/03-customers-module-on-the-provider.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2766b1b8b768682328f7123b273b4",
+      "action": "unchanged",
+      "base": {
+        "title": "Move the Customers module onto the customers provider",
+        "objective": "The Customers module reads and writes customers and contacts only through `providers.customers`, customer IDs are provider-neutral, and finance sections are optional and isolated. Stop when a standalone install manages customers end to end with Billing local.",
+        "body": "## Objective\n\nThe Customers module reads and writes customers and contacts only through `providers.customers`, customer IDs are provider-neutral, and finance sections are optional and isolated. Stop when a standalone install manages customers end to end with Billing local.\n\n## Read first\n\nD02, D03, D06. `apps/api/src/modules/customers/billing.ts` (every `*BillingCustomer*` / `*BillingContact*` helper), `provider-capabilities.ts`, `customers.service.ts`, `customers.routes.ts`, `crm.ts`, `contact-access.service.ts`; schema `apps/api/prisma/schema/customers.prisma` and `finance.prisma:7`; web `src/features/customers/`.\n\n## Steps\n\n1. New `apps/api/src/modules/customers/directory.ts` wrapping `providers.customers` with the same `ServiceResult` style; move `listBillingCustomers`, `retrieveBillingCustomer`, `lookupBillingCustomersMap`, `retrieveBillingContact`, `verifyBillingContactIfInspectable` there under neutral names (`listCustomers`, …). Errors: `projects/customers-unavailable` (502), `projects/customer-not-found` (404), `projects/customers-read-only` (409) when an operation is not offered.\n2. Add create, update, archive and contact routes to `customers.routes.ts` that call the provider (permissions `customers.create` / `customers.update` / `customers.archive`; add them to the permission registry if missing).\n3. D02 rename: one migration renaming `billing_customer_id` → `customer_id` on `projects_customer_project_links`, `projects_engagements`, client requests, agreements, contact access, contact login tokens, contact sessions, and the finance table; update Prisma fields, indexes' names, services, serializers, SDK types (`sdk/src`), web code (about 20 files reference `billingCustomerId`; `grep -rln billingCustomerId apps src sdk`). No aliases.\n4. `billing.ts` keeps only quotes, invoices and billing projects. Each customer-page section that uses them is its own endpoint or `Promise.allSettled` branch, gated by `customersBilling.createClient()` exposing the operation (D06).\n5. Web: customer list and detail pages use the new fields; create and edit forms and contacts tab appear when the provider's capabilities allow; quotes, invoices and billing project sections render their own empty or error state.\n6. Remove Phase 1's `customers-billing-not-configured` path for customer reads; it no longer applies.\n\n## Tests\n\nModule tests under `apps/api/src/modules/customers/__tests__` updated for the rename and the provider; new tests: Billing local + customers local lists and creates; Billing client throwing leaves customer retrieve working and only the quotes section failing. Web tests for the sections. Run only touched test files; the orchestrator runs the migration on a scratch database.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/04-hosted-876-customers-adapter.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2766b55e67353801db62d2afb5f91",
+      "action": "created",
+      "base": {
+        "title": "Implement the hosted 876 customers adapter",
+        "objective": "Work in the 876 repository at `/root/projects/876`.",
+        "body": "## Objective\n\nWork in the 876 repository at `/root/projects/876`.\n\n`@876/projects-provider-876` provides the `customers` capability by calling 876 Billing's customer routes. Stop when the hosted provider passes the Phase 5 contract suite against a dev Billing API.\n\n## Facts\n\n- Provider package: `packages/projects-provider-876/src/providers/` (copy the structure of `billing/`: `876.ts`, `runtime.ts`, `transport.ts`, `request.ts`, `integration/types/customer.schema.ts`).\n- Billing routes (`apps/billing-api/src/modules/customers/customers.routes.ts`): `GET/POST /customers`, `GET/PATCH/DELETE /customers/:customerId`, `GET/POST /customers/:customerId/contacts`, `GET/PATCH/DELETE /customers/:customerId/contacts/:contactId`.\n- Entry: `createHostedProviders(selected)` must return `customers` when selected; update the package's capability list and its tests.\n\n## Behaviour\n\n- Map Billing `Customer` → contract `Customer` (`customerKind` → `kind`, `status` ACTIVE/ARCHIVED → lowercase). Filter list results to external customers (D05: pass the Billing `customerType` filter Invoice uses; check `apps/invoice` customer list for the exact parameter).\n- `archive` calls the Billing operation Invoice uses to deactivate a customer (inspect `apps/invoice`); if Billing has none, omit `archive` and set `capabilities.archive = false`.\n- Pass `idempotencyKey` through on create.\n- Errors map to the contract's `Result` errors; never throw.\n\n## Tests\n\nUnit tests with a fake transport for mapping and errors; run the Phase 5 contract suite against the adapter with the fake. Do not change Billing.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/05-customers-provider-contract-tests.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2766b5659750da1ab041a2092c73c",
+      "action": "created",
+      "base": {
+        "title": "Write the shared customers provider contract tests",
+        "objective": "One exported conformance suite that any customers provider runs, used by the local implementation here and the 876 adapter in the private repository.",
+        "body": "## Objective\n\nOne exported conformance suite that any customers provider runs, used by the local implementation here and the 876 adapter in the private repository.\n\n## Target\n\n`sdk/src/testing/customers-provider-contract.ts` exporting `customersProviderContract(name, makeProvider: () => Promise<{ provider: CustomersProvider; organizationId: string; otherOrganizationId: string; cleanup(): Promise<void> }>)` using vitest `describe`/`it`. Cases: create and retrieve; list paginates with `limit` and `startingAfter`; `ids` filter returns only those; search by name; update changes only given fields; archive hides from default list; contacts create, list, single primary; tenant isolation (other organization cannot retrieve); missing optional operations match `capabilities`. Export it from the SDK's testing entry.\n\nRun it in `apps/api/src/providers/customers/__tests__/contract.test.ts` against local. The 876 run is wired in Phase 4.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/06-customers-provider-documentation.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2766b56b9726f98c6eaefb5a44d0e",
+      "action": "created",
+      "base": {
+        "title": "Write the customers provider documentation",
+        "objective": "After Phases 1 to 5 merge, read the code and publish two pages with the `docs.write` workflow to PROJ: \"Customers in standalone and hosted installs\" (what each provider stores, the `CUSTOMERS_PROVIDER` setting, what happens when Billing is off or down) and \"Writing a customers provider\" (the contract, capabilities and the conformance suite). No repository files.",
+        "body": "## Objective\n\nAfter Phases 1 to 5 merge, read the code and publish two pages with the `docs.write` workflow to PROJ: \"Customers in standalone and hosted installs\" (what each provider stores, the `CUSTOMERS_PROVIDER` setting, what happens when Billing is off or down) and \"Writing a customers provider\" (the contract, capabilities and the conformance suite). No repository files.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "decisions/D01-customers-is-its-own-provider.md": {
+      "kind": "decision",
+      "id": "impdec_01a2766b57247101837cbf2e1eba27d4",
+      "action": "created",
+      "base": {
+        "title": "Customers is its own provider, separate from Billing",
+        "body": "The Customers module reads customers through the Billing provider (`apps/api/src/modules/customers/billing.ts`). The local Billing provider deliberately keeps only invoice drafts, so standalone installs have no customers, and a Billing outage takes the customer page down.\n\nAdd a `customers` provider with `local` and `876` implementations. The Customers module reads and writes customers and contacts only through it. Billing remains a separate provider for quotes, invoices and billing projects.",
+        "consequences": "A deployment can have customers without Billing. The `876` customers implementation calls the same Billing customer API, so hosted customers stay one record."
+      }
+    },
+    "decisions/D02-provider-neutral-customer-ids.md": {
+      "kind": "decision",
+      "id": "impdec_01a2766b5746755c9cf2b58d861267bd",
+      "action": "created",
+      "base": {
+        "title": "Customer references become provider-neutral customer IDs",
+        "body": "Seven Customers-module tables and `finance.prisma` store `billing_customer_id`. With a customers provider the ID may come from the local table or from 876 Billing.\n\nRename every `billingCustomerId` / `billing_customer_id` that refers to a customer to `customerId` / `customer_id`, in one migration, with matching API fields, SDK types and serializers. The value is an opaque ID from the configured customers provider. Pre-launch rule: no aliases or compatibility fields. `billingProjectId` stays, because it is a Billing record.",
+        "consequences": "Existing hosted rows keep their values, which are 876 Billing customer IDs and remain valid under the `876` provider. Switching an install's customers provider later needs an explicit data migration, which is out of scope here; links whose ID the provider cannot find show the raw ID and a \"Customer not found\" state."
+      }
+    },
+    "decisions/D03-hosted-stores-links-only.md": {
+      "kind": "decision",
+      "id": "impdec_01a2766b576373fe8f7a67e68170c4a8",
+      "action": "created",
+      "base": {
+        "title": "Hosted Projects stores links only, never a customer copy",
+        "body": "With the `876` customers provider, Projects stores only its own relations (project links, engagements, contact access) by customer ID. Names and contacts are read from 876 Billing on demand; the `local_customers` tables stay empty. A hosted outage shows an error in the customer section; Projects never falls back to writing local customers.",
+        "consequences": "No second editable copy and no sync to maintain. Lists that show customer names batch-read them (`lookupBillingCustomersMap` already does this) and must tolerate a failed lookup by showing the ID."
+      }
+    },
+    "decisions/D04-customers-key-joins-current-registry.md": {
+      "kind": "decision",
+      "id": "impdec_01a2766b577b7172800128fde3dcf4f8",
+      "action": "created",
+      "base": {
+        "title": "The customers key joins the current provider registry now",
+        "body": "The generic provider registry is a separate Goal and not started.\n\nAdd `customers` to the existing fixed registry: `ProviderKey` and `selectors` (`CUSTOMERS_PROVIDER`) in `apps/api/src/configuration/providers.ts`, `locals()` and the facade in `apps/api/src/providers/index.ts`, and the hosted loader's capability list. Default `local`; the `876` profile selects `876`. The registry Goal later generalises it with every other key.",
+        "consequences": "One more key moves when the registry changes; the contract itself does not."
+      }
+    },
+    "decisions/D05-platform-customers-stay-outside.md": {
+      "kind": "decision",
+      "id": "impdec_01a2766b579177dc94a1e3b79ad846c3",
+      "action": "created",
+      "base": {
+        "title": "Platform customers stay outside Projects",
+        "body": "Projects' Customers are the organization's own clients. Organizations that pay Efesto are Billing customers with a platform `customerType` and are never listed, created or edited by Projects. The `876` adapter filters to the organization's external customers, as Invoice does. Signing in never creates a customer.",
+        "consequences": "Standalone installs have no notion of a platform customer at all."
+      }
+    },
+    "decisions/D06-finance-sections-optional-and-isolated.md": {
+      "kind": "decision",
+      "id": "impdec_01a2766b57a6709180195329243b13c1",
+      "action": "created",
+      "base": {
+        "title": "Finance and request sections are optional and isolated",
+        "body": "Quotes, invoices, balances, billing projects and CRM requests on customer pages render only when the configured provider exposes them, each loaded separately with its own error state. \"Unsupported\" hides the section; \"unavailable\" shows a recoverable message in that section only.",
+        "consequences": "The customer directory works with Billing off or down. Each finance call keeps its own error code (`projects/billing-unavailable` stays, scoped to its section)."
+      }
+    }
+  }
+}
