@@ -109,7 +109,7 @@ export default async function IssuesPage({ searchParams }: Props) {
     ? resolveWorkspaceSavedFilter(
         activeSavedView.filters,
         filters.filter,
-        Boolean(params.f)
+        params.f !== undefined
       )
     : null
   const hasExplicitStatus = ISSUE_STATUS_VIEWS.some(
@@ -228,7 +228,7 @@ export default async function IssuesPage({ searchParams }: Props) {
           }))}
           statusInHeading
           defaultStatus="active"
-          filter={filters.filter}
+          filter={savedFilter?.ok ? savedFilter.filter : filters.filter}
           display={filters.display}
           hasSavedView={Boolean(activeSavedView)}
           orgId={orgId}

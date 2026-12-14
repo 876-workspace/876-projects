@@ -12,7 +12,6 @@ import {
   ISSUE_ORDERS,
   countIssueFilterConditions,
   encodeIssueDisplayParam,
-  encodeIssueFilterParam,
   type IssueDisplayProperty,
   type IssueDisplayState,
   type IssueFilter,
@@ -21,6 +20,7 @@ import {
   type Label,
   type Project,
 } from '@876/projects/contracts'
+import { writeWorkspaceFilter } from '@/features/projects/saved-views/workspace-saved-view'
 import { useRouter, useSearchParams } from 'next/navigation'
 import {
   useEffect,
@@ -271,21 +271,21 @@ export function IssueFilterBar({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search])
 
+  function workingFilterParams(next: IssueFilter | null) {
+    return writeWorkspaceFilter(
+      new URLSearchParams(searchParams.toString()),
+      next,
+      hasSavedView ? values.view : undefined
+    )
+  }
+
   function hrefWithFilter(next: IssueFilter | null): string {
-    const params = new URLSearchParams(searchParams.toString())
-    params.delete('after')
-    params.delete('before')
-    if (next) params.set('f', encodeIssueFilterParam(next))
-    else params.delete('f')
-    const query = params.toString()
+    const query = workingFilterParams(next).toString()
     return query ? `${action}?${query}` : action
   }
 
   function applyFilter(next: IssueFilter | null) {
-    const params = new URLSearchParams(searchParams.toString())
-    if (next) params.set('f', encodeIssueFilterParam(next))
-    else params.delete('f')
-    navigate(params)
+    navigate(workingFilterParams(next))
   }
 
   function removeTopLevelFilter(index: number): IssueFilter | null {
@@ -354,7 +354,7 @@ export function IssueFilterBar({
     for (const key of CLEARABLE_FILTER_PARAMS) {
       if (key !== 'status' || !statusInHeading) params.delete(key)
     }
-    params.delete('cursor')
+    writeWorkspaceFilter(params, null, hasSavedView ? values.view : undefined)
     const query = params.toString()
     return query ? `${action}?${query}` : action
   }
@@ -632,7 +632,7 @@ export function IssueFilterBar({
         />
         <div className="border-line border-t pt-3">
           <IssueFilterBuilder
-            key={values.f ?? 'no-filter'}
+            key={values.f ?? values.view ?? 'no-filter'}
             filter={filter}
             states={states}
             projects={projects}

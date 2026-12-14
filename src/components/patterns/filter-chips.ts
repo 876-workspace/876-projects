@@ -1,13 +1,5 @@
-import { buildFilterHref, type FilterQueryInput } from './filter-href'
+import { buildFilterHref, buildParamsUrl, toSearchParams, type FilterQueryInput } from './filter-href'
 import type { ActiveFilterChip, UrlFilterField } from './list-filter-menu'
-
-const CURSOR_KEYS = new Set([
-  'after',
-  'before',
-  'cursor',
-  'starting_after',
-  'startingAfter',
-])
 
 /**
  * Pure helper (usable in Server Components) that builds active removable chips
@@ -92,14 +84,9 @@ export function buildActiveFilterChips(
 
   let clearHref: string | undefined
   if (chips.length > 0) {
-    const cleared = new URLSearchParams()
-    map.forEach((v, k) => {
-      if (!CURSOR_KEYS.has(k) && !fields.some((f) => f.paramKey === k)) {
-        cleared.set(k, v)
-      }
-    })
-    const qs = cleared.toString()
-    clearHref = qs ? `${basePath}?${qs}` : basePath
+    const cleared = toSearchParams(currentParams)
+    for (const field of fields) cleared.delete(field.paramKey)
+    clearHref = buildParamsUrl(basePath, cleared)
   }
 
   return { chips, clearHref }

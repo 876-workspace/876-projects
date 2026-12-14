@@ -143,6 +143,20 @@ describe('GoalFilterBar', () => {
     }
   })
 
+  it('clears the Goal filters and all page state without changing the active view', () => {
+    mocks.search = 'status=completed&project=prj_1&page=2&after=next&sort=target&scope=a&scope=b'
+    renderBar({ project: 'prj_1', status: 'completed' })
+
+    expect(screen.getByRole('link', { name: 'Clear all' })).toHaveAttribute(
+      'href',
+      '/goals?status=completed&sort=target&scope=a&scope=b'
+    )
+    expect(screen.getByRole('link', { name: 'Remove project filter' })).toHaveAttribute(
+      'href',
+      '/goals?status=completed&sort=target&scope=a&scope=b'
+    )
+  })
+
   it('renders an active chip and Clear all only while a filter is applied', () => {
     const { unmount } = renderBar()
     expect(screen.queryByRole('link', { name: 'Clear all' })).toBeNull()
