@@ -174,7 +174,11 @@ const {
     },
     automation: {
       appendOutboxEvent: vi.fn(),
-      filterEnabledRecipients: async (_t: string, _k: string, ids: readonly string[]) => [...ids],
+      filterEnabledRecipients: async (
+        _t: string,
+        _k: string,
+        ids: readonly string[]
+      ) => [...ids],
       isNotificationEnabled: async () => true,
     },
     workflows: { checkTransition: vi.fn() },
@@ -216,6 +220,12 @@ vi.mock(
 vi.mock('../../work-structure/goal-list.repository.js', () => goalListRepo)
 vi.mock('../../work-structure/task-lists.repository.js', () => taskListsRepo)
 vi.mock('../../work-structure/cycles.repository.js', () => cyclesRepo)
+vi.mock('../../issue-claims/issue-claim.reads.js', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('../../issue-claims/issue-claim.reads.js')
+  >()),
+  liveClaimsForIssues: vi.fn(async () => new Map()),
+}))
 vi.mock('../issues.repository.js', () => repository)
 vi.mock('../issue-links.repository.js', () => issueLinksRepo)
 vi.mock('../../automation/index.js', () => automation)
@@ -1045,7 +1055,18 @@ describe('issue relations', () => {
       data: null,
       error: {
         code: 'projects/invalid-request',
-        message: 'The request could not be processed.',
+        param: 'type',
+        message: expect.stringContaining('Invalid type'),
+        description: expect.stringContaining('Invalid option'),
+        details: {
+          issues: [
+            {
+              code: 'invalid_value',
+              param: 'type',
+              message: expect.stringContaining('Invalid option'),
+            },
+          ],
+        },
       },
     })
     expect(issueLinksRepo.createRelation).not.toHaveBeenCalled()
