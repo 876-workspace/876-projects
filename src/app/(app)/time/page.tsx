@@ -14,7 +14,6 @@ import {
   resolveTimePeriod,
 } from '@/features/time/components/time-period'
 import { MyTimeData } from '@/features/time/components/my-time-data'
-import { HeaderTimer } from '@/features/time/components/header-timer'
 import { TimePeriodNav } from '@/features/time/components/time-period-nav'
 import {
   DataTableSkeleton,
@@ -52,21 +51,6 @@ export default async function TimePage({ searchParams }: Props) {
   const current = defaultTimePeriod(now)
   const canEdit = canAccess(access, 'projects.edit')
 
-  let timerProjects: { id: string; name: string }[] = []
-  if (canEdit) {
-    try {
-      const { projects } = await import('@/lib/clients/projects')
-      const listed = await projects.projects.list(orgId, { limit: 100 })
-      if (listed.data)
-        timerProjects = listed.data.data.map((project) => ({
-          id: project.id,
-          name: project.name,
-        }))
-    } catch {
-      timerProjects = []
-    }
-  }
-
   return (
     <Page>
       <ResourceToolbar
@@ -74,17 +58,12 @@ export default async function TimePage({ searchParams }: Props) {
         description="Entries and timesheets for the selected week."
         controls={
           canEdit ? (
-            <>
-              {timerProjects.length > 0 ? (
-                <HeaderTimer projects={timerProjects} />
-              ) : null}
-              <Link
-                href="/time/approvals"
-                className={buttonVariants({ variant: 'outline', size: 'sm' })}
-              >
-                Approvals
-              </Link>
-            </>
+            <Link
+              href="/time/approvals"
+              className={buttonVariants({ variant: 'outline', size: 'sm' })}
+            >
+              Approvals
+            </Link>
           ) : undefined
         }
         primaryLabel={canEdit ? 'Add entry' : undefined}

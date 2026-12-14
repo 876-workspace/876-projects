@@ -1,3 +1,4 @@
+import { IssueTimerTrigger } from '@/features/time/components/issue-timer-trigger'
 import Link from 'next/link'
 import { IssueArchiveAction } from '@/features/projects/components/issue-archive-action'
 import { ExternalTrackingData } from '@/features/projects/components/external-tracking-data'
@@ -56,6 +57,7 @@ export async function IssueDetailData({
   orgId,
   userId,
   canEdit,
+  canTrackTime = false,
   canToggleVisibility,
   canViewDelivery,
   canViewDocs = false,
@@ -66,6 +68,7 @@ export async function IssueDetailData({
   orgId: string
   userId: string
   canEdit: boolean
+  canTrackTime?: boolean
   canToggleVisibility: boolean
   canViewDelivery: boolean
   canViewDocs?: boolean
@@ -219,6 +222,13 @@ export async function IssueDetailData({
           }
           actions={
             <>
+              {canTrackTime && issue.projectId && issue.archivedAt == null ? (
+                <IssueTimerTrigger target={{
+                  projectId: issue.projectId,
+                  issueId: issue.id,
+                  issueIdentifier: issue.identifier,
+                }} />
+              ) : null}
               <IssueVisibilityData
                 issueRef={issue.identifier}
                 className="hidden sm:inline-flex"
