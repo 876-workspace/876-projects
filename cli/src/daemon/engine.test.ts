@@ -828,6 +828,23 @@ describe('reboot recovery', () => {
     finalizedAt: null,
   })
 
+  it('shows startup advisories without treating queued or launching workers as lost', async () => {
+    const now = 180000
+    const { engine } = await createEngine({ now: () => now })
+    const active = orphan(1000)
+    const unstarted = { ...active, phase: 'queued' as const, runtimeStatus: 'pending' as const, spawnedAt: null, pid: null }
+    expect(engine.summary(unstarted)).toMatchObject({
+      phase: 'queued', startupNotice: { phase: 'queued', reasonCode: 'admission-not-confirmed', since: 1000 },
+    })
+    const launching = { ...active, runtimeStatus: 'starting' as const, spawnedAt: 1000 }
+    expect(engine.summary(launching)).toMatchObject({
+      phase: 'running', startupNotice: { phase: 'starting', since: 1000, reasonCode: 'observer-not-seen' },
+    })
+    expect(engine.summary({ ...launching, spawnedAt: now - 1000 }).startupNotice).toBeUndefined()
+    expect(engine.summary(active).startupNotice).toBeUndefined()
+    expect(engine.summary({ ...launching, managed: false }).startupNotice).toBeUndefined()
+  })
+
   it('marks a binding whose process no longer matches as lost: machine restarted', async () => {
     const state = emptyState()
     state.entries['exec:exe_gone'] = orphan(1_000)

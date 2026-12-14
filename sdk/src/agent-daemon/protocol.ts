@@ -1,3 +1,4 @@
+import type { WorkerStartupNotice } from './startup-notice.js'
 import { join } from 'node:path'
 
 import type { AgentEndReason, StoredEndReason } from '../agent-end-reason.js'
@@ -192,6 +193,8 @@ export type DaemonProcessSummary = {
   runtimeStatus: RuntimeStatus | null
   /** True when the live managed process is running without an 876 observer. */
   unobserved?: boolean
+  /** Non-terminal notice when admission or observer connection takes too long. */
+  startupNotice?: WorkerStartupNotice
   /** Why a queued managed process has not started yet. */
   queuedReason?: string | null
   /** Latest structured admission decision while queued or recently admitted. */

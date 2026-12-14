@@ -22,6 +22,7 @@ import type {
   LaunchParams,
   WatchRegisterParams,
 } from '@876/projects/agent-daemon'
+import { DEFAULT_STARTUP_NOTICE_MS, workerStartupNotice } from '@876/projects/agent-daemon'
 import { formatEndReason } from '@876/projects/agent-end-reason'
 import { classifyEndFace, endFaceSummary } from './end-face.js'
 import {
@@ -188,6 +189,8 @@ export type EngineTiming = {
   scanMs: number
   heartbeatMs: number
   admissionMs: number
+  /** Advisory delay after queue entry or spawn; 0 disables notices. */
+  startupNoticeMs: number
   startupWindowMs: number
   startupPollMs: number
   /** How often a connected managed worker checks the API for server-side cancellation. */
@@ -213,6 +216,7 @@ export const DEFAULT_TIMING: EngineTiming = {
   scanMs: 10_000,
   heartbeatMs: HEARTBEAT_MS,
   admissionMs: ADMISSION_RECHECK_MS,
+  startupNoticeMs: DEFAULT_STARTUP_NOTICE_MS,
   startupWindowMs: 240_000,
   startupPollMs: 30_000,
   sessionPollMs: 15_000,
@@ -3773,6 +3777,8 @@ export class Engine {
     }
     if (
       !entry.startupUnconfirmed &&
+      !this.worked.has(entry.id) &&
+      !this.sawHarnessEvent.has(entry.id) &&
       now - (entry.spawnedAt ?? now) >= this.timing.startupWindowMs
     ) {
       await this.record({
@@ -4436,6 +4442,24 @@ export class Engine {
       evidence !== undefined &&
       evidence.parsed.class === 'quota' &&
       !evidence.startup
+    const admission = this.queuedAdmission.get(entry.id)
+    const reason = this.queuedReason.get(entry.id)
+    const timedPhase = entry.phase === 'queued' ? 'queued'
+      : entry.phase === 'running' &&
+        entry.runtimeStatus !== 'running' && entry.runtimeStatus !== 'connected' &&
+        !this.connected.has(entry.id) && !this.worked.has(entry.id) &&
+        !this.sawHarnessEvent.has(entry.id) && !entry.reportReadyAt
+        ? 'starting' : null
+    const notice = entry.managed && timedPhase ? workerStartupNotice({
+      phase: timedPhase,
+      since: timedPhase === 'queued' ? entry.registeredAt : entry.spawnedAt,
+      now: this.now(),
+      deadlineMs: this.timing.startupNoticeMs,
+      reasonCode: admission?.reasonCode ?? (reason ? localReasonCode(reason) : null),
+      detail: admission?.reason ?? reason,
+      queuePosition: admission?.queuePosition,
+      observerRefused: Boolean(entry.observerRefused),
+    }) : null
     return {
       executionId: entry.executionId,
       parentExecutionId: entry.parentExecutionId,
@@ -4464,6 +4488,7 @@ export class Engine {
           }
         : {}),
       runtimeStatus: entry.runtimeStatus,
+      ...(notice ? { startupNotice: notice } : {}),
       ...(entry.observerRefused && entry.phase === 'running'
         ? { unobserved: true }
         : {}),

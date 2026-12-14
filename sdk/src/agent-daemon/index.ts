@@ -65,3 +65,5 @@ export {
   type CancelExecutionInput,
   type CancelExecutionResult,
 } from '../daemon-commands.js'
+
+export * from './startup-notice.js'

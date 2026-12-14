@@ -1,3 +1,4 @@
+import type { WorkerStartupNotice } from './startup-notice.js'
 import { answerAccessRequestCommand } from '../delegations.js'
 import { describeFailureCause } from './failure-cause.js'
 import type { AgentSession } from '../types/agent-sessions.js'
@@ -10,6 +11,9 @@ export const formatDuration = (ms: number): string => {
     ? `${minutes}m ${seconds % 60}s`
     : `${Math.floor(minutes / 60)}h ${minutes % 60}m`
 }
+
+export const formatStartupNotice = (id: string, notice: WorkerStartupNotice) =>
+  `Startup delayed for ${id} (${notice.phase}, ${formatDuration(notice.elapsedMs)}${notice.queuePosition ? `, queue #${notice.queuePosition}` : ''}): ${notice.detail.replace(/[\u0000-\u001f\u007f-\u009f]+/g, ' ').replace(/\s+/g, ' ')}`
 
 /** What one status line needs; `null` fields print as `-`. */
 export type PendingQuestion = {
@@ -33,6 +37,7 @@ export type ChildStatus = {
   endReason: string | null
   /** The end reason's detail text; the source of the one-line cause. */
   endDetail?: string | null
+  startupNotice?: WorkerStartupNotice
   pendingQuestion: boolean
   pendingQuestions?: PendingQuestion[]
 }
@@ -119,6 +124,7 @@ export function formatChildLines(child: ChildStatus, now: number): string[] {
   return [
     `${child.executionId}  ${child.status}  ${child.route ?? '-'}  Brief ${child.briefKey ?? '-'}  ${elapsed}  ${child.summary ?? '-'}${task}`,
     `  report: ${report}   review: not reviewed   next: ${nextStep(child)}`,
+    ...(child.startupNotice ? [`  ${formatStartupNotice(child.executionId, child.startupNotice)}`] : []),
     ...(child.pendingQuestions ?? []).flatMap((question) => [
       `  question ${question.requestId}: ${question.capability} on ${question.issueId}: ${question.reason}`,
       `  answer: ${answerAccessRequestCommand(question.requestId)}`,
