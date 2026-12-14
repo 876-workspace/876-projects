@@ -65,6 +65,28 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('CustomersOrgPage status defaults', () => {
+  it('shows setup instead of a broken or empty directory when Billing has no customer capability', async () => {
+    mocks.loadCustomers.mockResolvedValue({
+      status: 'error', code: 'projects/customers-billing-not-configured', message: 'not configured',
+    })
+    render(await CustomersOrgPage(baseProps([])))
+    expect(screen.getByRole('heading', { name: 'Customers' })).toBeVisible()
+    expect(screen.getByRole('status')).toHaveTextContent('The Billing customer directory is not configured')
+    expect(screen.queryByRole('table')).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Retry loading customers' })).toBeNull()
+  })
+
+  it('lets users retry a temporary Billing outage without showing the upstream error', async () => {
+    mocks.loadCustomers.mockResolvedValue({
+      status: 'error', code: 'projects/billing-unavailable', message: 'upstream request diagnostic',
+    })
+    render(await CustomersOrgPage(baseProps([], { q: 'Acme & Co', status: 'archived' })))
+    expect(screen.getByRole('status')).toHaveTextContent('Billing is temporarily unavailable')
+    expect(screen.queryByText('upstream request diagnostic')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Retry loading customers' }))
+      .toHaveAttribute('href', '/x/customers?q=Acme+%26+Co&status=archived')
+  })
+
   it('defaults Customers to Active and lets an explicit status override default and saved preference', async () => {
     const view = render(await CustomersOrgPage(baseProps([])))
 
