@@ -64,6 +64,7 @@ type Options = {
   json: boolean
   install?: boolean
   worktree?: boolean
+  worktreeSetup?: import('@876/projects/agent-daemon').WorktreeSetup
   reportPath?: string
   maxRuntimeMs?: number
   waitMs?: number
@@ -176,9 +177,10 @@ export async function launchOffline(
       throw new Error(installCheck.message ?? 'Install preflight failed.')
     }
     const paths = daemonPaths(env.homeDir, process.env)
-    if (options.worktree || route.workspaceStrategy === 'worktree') {
+    if (options.worktree || options.worktreeSetup || route.workspaceStrategy === 'worktree') {
       const prepared = await prepareIsolatedWorktree({
         repoCwd: cwd,
+        ...options.worktreeSetup,
         executionId: id,
         homeDir: env.homeDir,
         daemonDir: paths.dir,

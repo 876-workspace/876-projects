@@ -100,7 +100,7 @@ import {
 } from './usage-preflight.js'
 import { startT3Delegation } from './runtimes/t3.js'
 import { formatEndNotice } from './notices.js'
-import { prepareIsolatedWorktree } from './worktree.js'
+import { findCheckoutRoot, prepareIsolatedWorktree } from './worktree.js'
 
 const DEFAULT_TTL_SECONDS = 7200
 
@@ -322,6 +322,7 @@ export type StartDelegationOptions = DelegationContext & {
   install?: boolean
   /** Create an isolated git worktree with dependencies installed before launching. */
   worktree?: boolean
+  worktreeSetup?: import('@876/projects/agent-daemon').WorktreeSetup
   /** Hard runtime limit; overrides the profile's. */
   maxRuntimeMs?: number
   /** A file the worker writes its report to; resolved against the working directory. */
@@ -707,7 +708,7 @@ export async function startDelegation(
     env: host,
     headless: true,
     skipWorkspaceInstallCheck: Boolean(
-      options.worktree || route.workspaceStrategy === 'worktree'
+      options.worktree || options.worktreeSetup || route.workspaceStrategy === 'worktree'
     ),
     machineLabel: (await machineConfig(options.homeDir)).label,
     // The project's execution rules decide which routes may work on this Brief
@@ -772,7 +773,7 @@ export async function startDelegation(
   }
   const useIsolatedWorktree =
     route.runtime !== 't3' &&
-    Boolean(options.worktree || route.workspaceStrategy === 'worktree')
+    Boolean(options.worktree || options.worktreeSetup || route.workspaceStrategy === 'worktree')
   if (
     preflightOptions.skipWorkspaceInstallCheck &&
     !useIsolatedWorktree &&
@@ -813,6 +814,7 @@ export async function startDelegation(
     try {
       const prepared = await prepareIsolatedWorktree({
         repoCwd: cwd,
+        ...options.worktreeSetup,
         executionId,
         homeDir: options.homeDir,
         daemonDir: daemonPaths(options.homeDir, options.env).dir,
@@ -831,6 +833,19 @@ export async function startDelegation(
         },
         'crashed'
       )
+    }
+  }
+  if (!createdWorktree) {
+    const otherFolders = [...new Set([...activeDelegations(engine)]
+      .filter(([id]) => id !== executionId).map(([, worker]) => worker.cwd))]
+    if (otherFolders.length > 0) {
+      const [here, ...others] = await Promise.all(
+        [cwd, ...otherFolders].map((folder) => findCheckoutRoot(folder, options.env))
+      )
+      if ((here !== null && others.includes(here)) ||
+          (here === null && otherFolders.some((folder) => resolve(folder) === resolve(cwd)))) {
+        warnings.push('Another daemon-managed execution is using this checkout. Use --worktree to avoid overlapping edits.')
+      }
     }
   }
   if (preflight.warning) warnings.push(preflight.warning)

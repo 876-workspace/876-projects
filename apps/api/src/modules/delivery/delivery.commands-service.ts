@@ -166,6 +166,7 @@ export async function submitDaemonCommand(
       cwd: input.cwd,
       ...(input.install !== undefined ? { install: input.install } : {}),
       ...(input.worktree !== undefined ? { worktree: input.worktree } : {}),
+      ...(input.worktreeSetup ? { worktreeSetup: input.worktreeSetup } : {}),
       ...(input.maxRuntimeMs !== undefined
         ? { maxRuntimeMs: input.maxRuntimeMs }
         : {}),
