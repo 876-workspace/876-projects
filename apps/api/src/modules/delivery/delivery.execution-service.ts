@@ -1932,6 +1932,7 @@ export async function joinBriefAttempt(
       delegationDepth: ancestry.depth,
       harnessSessionId: caller?.harnessSessionId ?? null,
       nativeRef: movedNativeRef,
+      ...(movedNativeRef ? { reuseNativeBriefAttempt: true } : {}),
       continuationOfExecutionId,
       continuationNote: body.continuationNote ?? null,
       sourceRef: null,
@@ -1990,29 +1991,32 @@ export async function joinBriefAttempt(
     return { data: null, error: getError('projects/run-immutable') }
 
   let executionRow = createdRow
-  // A Brief without a snapshot still records the guidance it delivered. If
-  // the update fails the Execution keeps the Brief's copy: it must not be
-  // lost, and a retry would create a second one.
-  try {
-    const delivered = await deliveredGuidance(organizationId, createdRow.id)
-    executionRow = await repository.updateExecutionSnapshot(
-      tenantId,
-      createdRow.id,
-      snapshotJson({
-        takenAt: briefSnapshot?.takenAt ?? Number(timestamp),
-        preferences: briefSnapshot?.preferences ?? [],
-        decisions: briefSnapshot?.decisions ?? [],
-        guidance: mergeSnapshotGuidance(
-          briefSnapshot?.guidance ?? [],
-          delivered
-        ),
-      })
-    )
-  } catch (error) {
-    log.warn(
-      { err: error, executionId: createdRow.id },
-      'delivered guidance could not be recorded on the Execution'
-    )
+  const created = !movedNativeRef || createdRow.id === executionId
+  if (created) {
+    // A Brief without a snapshot still records the guidance it delivered. If
+    // the update fails the Execution keeps the Brief's copy: it must not be
+    // lost, and a retry would create a second one.
+    try {
+      const delivered = await deliveredGuidance(organizationId, createdRow.id)
+      executionRow = await repository.updateExecutionSnapshot(
+        tenantId,
+        createdRow.id,
+        snapshotJson({
+          takenAt: briefSnapshot?.takenAt ?? Number(timestamp),
+          preferences: briefSnapshot?.preferences ?? [],
+          decisions: briefSnapshot?.decisions ?? [],
+          guidance: mergeSnapshotGuidance(
+            briefSnapshot?.guidance ?? [],
+            delivered
+          ),
+        })
+      )
+    } catch (error) {
+      log.warn(
+        { err: error, executionId: createdRow.id },
+        'delivered guidance could not be recorded on the Execution'
+      )
+    }
   }
 
   if (body.correction) {
@@ -2025,9 +2029,8 @@ export async function joinBriefAttempt(
     executionRow = { ...executionRow, taskId: body.correction }
   }
 
-  await cascadeBriefExecutionBoundSafely(tenantId, run.data.id, createdRow.id, {
-    organizationId,
-  })
+  if (created)
+    await cascadeBriefExecutionBoundSafely(tenantId, run.data.id, createdRow.id, { organizationId })
   const updatedBrief =
     (await repository.retrieveBrief(tenantId, storedBrief.id)) ?? storedBrief
   const allAttempts = await repository.listBriefExecutions(
@@ -2043,7 +2046,7 @@ export async function joinBriefAttempt(
       execution: serializeExecution(executionRow),
       brief: serializeBrief(updatedBrief),
       attempt,
-      created: true,
+      created,
     },
     error: null,
   }
