@@ -1,3 +1,4 @@
+import { MilestoneProvenance } from '@/features/projects/components/milestone-provenance'
 import type { Metadata } from 'next'
 import { goalMetadata } from '@/lib/metadata/record-titles'
 import { Suspense } from 'react'
@@ -35,6 +36,10 @@ export default async function GoalDetailPage({ params, searchParams }: Props) {
   return (
     <Page>
       <PageBack href="/goals" label="Goals" />
+      <Suspense fallback={null}>
+        <MilestoneProvenance orgId={orgId} goalId={goalId}
+          canPromote={canAccess(access, 'projects.edit') && canAccess(access, 'projects.create')} />
+      </Suspense>
       <Suspense fallback={<Skeleton className="h-[32rem]" />}>
         <GoalDetailData
           orgId={orgId}

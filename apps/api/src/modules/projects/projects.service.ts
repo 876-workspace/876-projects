@@ -480,7 +480,8 @@ export async function backfillIdentities(
 export async function create(
   organizationId: string,
   body: CreateProjectBody,
-  creator?: ProjectCreator
+  creator?: ProjectCreator,
+  afterCreate?: repository.AfterProjectCreated
 ): Promise<ServiceResult<SerializedProject>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error !== null) return { data: null, error: resolved.error }
@@ -526,7 +527,7 @@ export async function create(
   const slug = await deriveUniqueSlug(tenant.id, body.name)
   const now = toDbUnixSeconds(nowUnixSeconds())
 
-  const created = await repository.create({
+  const params: Parameters<typeof repository.create>[0] = {
     ...(body.identity ? { manualIdentity: body.identity } : {}),
     id: generateId('project'),
     tenantId: tenant.id,
@@ -551,7 +552,10 @@ export async function create(
     createdAt: now,
     updatedAt: now,
     ...(body.leadTeamId ? { leadTeamId: body.leadTeamId } : {}),
-  })
+  }
+  const created = afterCreate
+    ? await repository.create(params, afterCreate)
+    : await repository.create(params)
 
   if (!created)
     return { data: null, error: getError('projects/team-not-found') }

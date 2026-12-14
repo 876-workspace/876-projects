@@ -33,6 +33,7 @@ model Tenant {
   projects                        Project[]
   projectDependencies             ProjectDependency[]
   issues                          Issue[]
+  milestonePromotions             MilestonePromotion[]
   issueRelations                  IssueRelation[]
   issueDependencies               IssueDependency[]
   labels                          Label[]

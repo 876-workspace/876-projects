@@ -68,6 +68,14 @@ export const PROJECTS_ERRORS = {
       'Delegated worker credentials cannot re-parent sessions; re-parent with your own 876 credentials (eight76 reparent).',
     httpStatus: 403 as HttpStatusCode,
   },
+  'projects/milestone-promotion-conflict': {
+    message: 'The milestone, selected issues or destination changed. Review before continuing.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/milestone-promotion-team-unavailable': {
+    message: 'The source lead Team cannot keep its existing access settings on a new Project.',
+    httpStatus: 409 as HttpStatusCode,
+  },
   'projects/issue-update-conflict': {
     message: 'This issue changed while it was being edited. Please retry.',
     httpStatus: 409 as HttpStatusCode,

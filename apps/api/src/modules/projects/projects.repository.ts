@@ -173,6 +173,11 @@ export async function retrieveBySlug(
   return row as ProjectRow | null
 }
 
+export type AfterProjectCreated = (
+  tx: Prisma.TransactionClient,
+  projectId: string
+) => Promise<void>
+
 export async function create(params: {
   manualIdentity?: ManualProjectIdentity
   id: string
@@ -199,7 +204,7 @@ export async function create(params: {
   updatedAt: bigint
   leadTeamId?: string
   lead?: ProjectLead
-}): Promise<ProjectRow | null> {
+}, afterCreate?: AfterProjectCreated): Promise<ProjectRow | null> {
   const { leadTeamId, lead, ...projectData } = params
   return prisma.$transaction(async (tx) => {
     if (leadTeamId) {
@@ -247,6 +252,7 @@ export async function create(params: {
         lead,
         createdAt: params.createdAt,
       })
+    await afterCreate?.(tx, row.id)
     return (
       lead
         ? await tx.project.findUniqueOrThrow({
