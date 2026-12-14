@@ -110,6 +110,7 @@ function fakeApi(
   const created: Record<string, unknown>[] = []
   const runtimeUpdates: { id: string; body: Record<string, unknown> }[] = []
   const preferenceQueries: { keys?: string[] }[] = []
+  const accessQueries: { keys?: string[] }[] = []
   const eligibilityCalls: {
     id: string
     candidates: {
@@ -249,6 +250,11 @@ function fakeApi(
       },
       preferences: {
         list: async (_org: string, query: { keys?: string[] }) => {
+          if (query.keys?.[0] === 'delegation.access.organization') {
+            accessQueries.push(query)
+            if (!(preferences instanceof Error))
+              return ok(query.keys.map((key) => preferences.find((value) => value.key === key) ?? { key, value: 'trusted' }))
+          }
           preferenceQueries.push(query)
           return preferences instanceof Error
             ? { data: null, error: { message: preferences.message } }
@@ -281,6 +287,7 @@ function fakeApi(
     created,
     runtimeUpdates,
     preferenceQueries,
+    accessQueries,
     eligibilityCalls,
   }
 }
@@ -1515,6 +1522,40 @@ if (process.env.TEST_QUOTA === '1') {
           'Could not read what exec_initial waits for: delegation was not found',
       })
       expect((await client.call('status', {})).processes).toEqual([])
+    })
+
+    it('uses the initiating person’s standard worker policy before a managed launch', async () => {
+      await writeInstalls(home, {
+        profiles: {
+          codex_restricted: {
+            harness: 'codex',
+            model: 'gpt-5.1',
+            args: ['--dangerously-bypass-approvals-and-sandbox'],
+            env: { IS_SANDBOX: '1' },
+          },
+        },
+      })
+      const fake = fakeApi([{ ...initial, rawModelIdentifier: 'gpt-5.1', requestedAccount: 'codex_restricted' }], [
+        { key: 'delegation.access.organization', value: 'trusted' },
+        { key: 'delegation.access.personal', value: 'standard' },
+      ], 'Finish the test', 'daemon-owner')
+      vi.spyOn(fake.api.projects.delivery.runs, 'retrieve').mockResolvedValue(ok({
+        id: 'run_test', projectId: 'prj_test', createdByUserId: 'actual-initiator',
+      }) as never)
+      const launch = vi.fn(async (_options: { command: string[]; env: Record<string, string> }) =>
+        ({ accepted: true, state: 'running' as const, warnings: [] }))
+      const fakeEngine = { launch } as unknown as Engine
+      const result = await startDelegation({
+        api: fake.api, engine: fakeEngine, homeDir: home, env: { ...env, IS_SANDBOX: '1' },
+        usage: hermeticUsage(fake), probes: PROBES, executionId: 'exec_initial', cwd: work,
+      })
+      expect(result).toMatchObject({ ok: true })
+      expect(fake.accessQueries).toContainEqual({
+        keys: ['delegation.access.organization', 'delegation.access.personal'],
+        userId: 'actual-initiator',
+      })
+      expect(launch.mock.calls[0]?.[0].command).not.toContain('--dangerously-bypass-approvals-and-sandbox')
+      expect(launch.mock.calls[0]?.[0].env).not.toHaveProperty('IS_SANDBOX')
     })
 
     it('caches project liveCapture policy for 60s and falls back to tool-metadata when unreadable', async () => {

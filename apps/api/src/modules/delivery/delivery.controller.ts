@@ -333,8 +333,13 @@ export async function listRuns(req: Request, res: Response) {
 export async function createRun(req: Request, res: Response) {
   const params = issueRunsParamsSchema.parse(req.params)
   const parsed = createRunBodySchema.parse(req.body)
-  const createdByUserId =
-    parsed.createdByUserId ?? (await resolveRunCreatorUserId(req, res))
+  const actorUserId = await resolveRunCreatorUserId(req, res)
+  // A delegated caller inherits its recorded Run identity, never a body override.
+  const createdByUserId = actorUserId ?? (
+    res.locals.projectsAuth?.role === 'service' && !res.locals.projectsDelegation
+      ? parsed.createdByUserId ?? null
+      : null
+  )
   const result = await service.createRun(params.organizationId, params.issueRef, {
     ...parsed,
     createdByUserId,

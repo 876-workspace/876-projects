@@ -17,13 +17,11 @@ import {
   resolveLaunchTarget,
   type LaunchRoute,
 } from './daemon/launch-target.js'
-import { headlessInstallEnv } from './daemon/root-sandbox.js'
+import { headlessInstallEnv, ROOT_SANDBOX_ENV } from './daemon/root-sandbox.js'
 import type { HostEnvironment } from './env.js'
 import { launchHarnessId } from './harness.js'
 import {
   buildDelegatedHarnessCommand,
-  headlessAccessFor,
-  headlessAccessWarning,
 } from './harnesses/command.js'
 
 export type NativeWorkerTarget = {
@@ -90,7 +88,7 @@ export async function buildNativeWorkerCommand(
         route.rawModelIdentifier === route.model
           ? route.effort
           : undefined,
-      access: headlessAccessFor(route.harness),
+      access: 'standard',
     },
     buildWorkerPreamble({
       brief: input.brief,
@@ -98,15 +96,13 @@ export async function buildNativeWorkerCommand(
       continuationNote: input.continuationNote,
     })
   )
-  const accessWarning = headlessAccessWarning(route.harness)
-  if (accessWarning) input.onWarning?.(accessWarning)
-  const installEnv = headlessInstallEnv(route)
+  input.onWarning?.('Worker preferences cannot be verified for the native fallback; using standard access.')
+  const installEnv = headlessInstallEnv({ ...route, access: 'standard' })
   // The fallback prints a shell command. Only expose installation paths and
   // the root sandbox setting, since other route variables can hold secrets.
   const installKeys = new Set([
     'HOME',
     'PATH',
-    'IS_SANDBOX',
     ACCOUNT_CONFIG_VARIABLES[route.harness],
   ])
   const installEnvPairs = Object.entries(installEnv)
@@ -114,7 +110,7 @@ export async function buildNativeWorkerCommand(
     .map(([name, value]) => `${name}=${quote(value)}`)
   return [
     'env',
-    ...[...CHILD_SCOPED_VARS, ...STRIPPED_ORCHESTRATOR_VARS].flatMap((name) => [
+    ...[...CHILD_SCOPED_VARS, ...STRIPPED_ORCHESTRATOR_VARS, ROOT_SANDBOX_ENV].flatMap((name) => [
       '-u',
       name,
     ]),
