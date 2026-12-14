@@ -1,5 +1,6 @@
 import 'server-only'
 
+import { preferenceProfileKeySchema } from '@876/projects/preferences'
 import { apiJson } from '@876/projects/shared/core/api'
 import * as Sentry from '@sentry/nextjs'
 import { cookies } from 'next/headers'
@@ -15,6 +16,7 @@ export const runtime = 'nodejs'
 
 const organizationSchema = z.strictObject({
   name: z.string().trim().min(1).max(120).optional(),
+  preferenceProfile: preferenceProfileKeySchema.optional(),
 })
 
 const PROVISIONING_ROLES = new Set(['super-admin', 'admin'])
@@ -72,6 +74,9 @@ export async function POST(request: NextRequest) {
     usable[0]
 
   let organizationId = existing?.organization.id
+  // Provisioning profile selection is for a newly created workspace only.
+  // Adding the app to an existing organization keeps its established policy.
+  const preferenceProfile = existing ? undefined : parsed.data.preferenceProfile
 
   if (existing && !PROVISIONING_ROLES.has(existing.role))
     return apiJson(
@@ -124,6 +129,7 @@ export async function POST(request: NextRequest) {
 
   const tenant = await projects.tenants.ensure(organizationId, {
     onboarding: true,
+    ...(preferenceProfile ? { preferenceProfile } : {}),
   })
 
   if (tenant.error) {

@@ -109,6 +109,28 @@ describe('POST /api/onboarding/organization', () => {
     })
   })
 
+  it('passes a validated preference profile only for a newly created organization', async () => {
+    mocks.listRouting.mockResolvedValue({ data: { data: [] }, error: null })
+    let res = await POST(req({ name: 'Acme Labs', preferenceProfile: 'minimal-reporting' }))
+    expect(res.status).toBe(200)
+    expect(mocks.ensureTenant).toHaveBeenLastCalledWith('org_new', {
+      onboarding: true, preferenceProfile: 'minimal-reporting',
+    })
+    mocks.listRouting.mockResolvedValue({ data: { data: [{
+      status: 'active', role: 'admin', organization: { id: 'org_existing', status: 'active' },
+    }] }, error: null })
+    res = await POST(req({ preferenceProfile: 'detailed-engineering' }))
+    expect(res.status).toBe(200)
+    expect(mocks.ensureTenant).toHaveBeenLastCalledWith('org_existing', { onboarding: true })
+  })
+
+  it('rejects unknown preference profiles before creating or enabling an organization', async () => {
+    const res = await POST(req({ name: 'Acme Labs', preferenceProfile: 'not-a-profile' }))
+    expect(res.status).toBe(422)
+    expect(mocks.createOrg).not.toHaveBeenCalled()
+    expect(mocks.ensureTenant).not.toHaveBeenCalled()
+  })
+
   it('forbids non-admin members from activating 876-projects on an existing org', async () => {
     mocks.listRouting.mockResolvedValue({
       data: {

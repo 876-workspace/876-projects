@@ -1,3 +1,5 @@
+import { PROJECTS_MODULES } from '../product/modules.js'
+import { moduleSetupPreferenceKey } from '../module-setup.js'
 import { z } from 'zod'
 import { DOCS_UNIT_KINDS, type DocsUnitKind } from '../docs-templates.js'
 import {
@@ -71,6 +73,19 @@ const repoFolder = z
   })
 
 export const PREFERENCE_CATALOG: readonly PreferenceDefinition[] = [
+  ...Object.values(PROJECTS_MODULES).map((module) =>
+    definePreference({
+      key: moduleSetupPreferenceKey(module.key),
+      group: 'module-setup',
+      label: module.label + ' setup reviewed',
+      description: 'An organization admin confirmed reviewing this module’s setup steps.',
+      scopes: ['organization'],
+      schema: z.boolean(),
+      default: false,
+      enforced: false,
+      agentVisible: false,
+    })
+  ),
   definePreference({
     key: 'docs.depth',
     group: 'docs',

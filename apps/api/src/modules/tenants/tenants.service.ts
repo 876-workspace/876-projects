@@ -1,3 +1,4 @@
+import type { PreferenceProfileKey } from '@876/projects/preferences'
 import { randomBytes } from 'node:crypto'
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
@@ -122,7 +123,7 @@ async function completeOnboarding(tenant: TenantRow): Promise<TenantRow> {
  */
 export async function ensure(
   organizationId: string,
-  options: { onboarding?: boolean } = {}
+  options: { onboarding?: boolean; preferenceProfile?: PreferenceProfileKey } = {}
 ): Promise<EnsureResult> {
   const existing = await repository.retrieveByOrganization(organizationId)
   if (existing) {
@@ -171,7 +172,7 @@ export async function ensure(
 
     try {
       const profile =
-        await providers.preferencePolicy.profileFor(organizationId)
+        options.preferenceProfile ?? await providers.preferencePolicy.profileFor(organizationId)
       await applyProfile(organizationId, profile)
     } catch (error) {
       getLogger('tenants').warn(

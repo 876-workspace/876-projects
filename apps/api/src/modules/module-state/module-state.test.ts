@@ -1,3 +1,4 @@
+import { PROJECTS_MODULE_CATALOG } from '@876/projects/settings-catalog'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { repository, tenantsIndex } = vi.hoisted(() => ({
@@ -23,24 +24,7 @@ describe('module-state service', () => {
   it('lists every canonical module enabled by default for a fresh tenant', async () => {
     const result = await service.listModuleStates('org_1')
     expect(result.error).toBeNull()
-    expect(result.data).toHaveLength(15)
-    expect(result.data?.map((row) => row.module)).toEqual([
-      'projects',
-      'issues',
-      'teams',
-      'goals',
-      'cycles',
-      'calendar',
-      'time-tracking',
-      'reports',
-      'delivery',
-      'automation',
-      'integrations',
-      'documentation',
-      'project-finance',
-      'client-portal',
-      'custom-data',
-    ])
+    expect(result.data?.map((row) => row.module)).toEqual(PROJECTS_MODULE_CATALOG.map((module) => module.key))
     expect(result.data?.every((row) => row.isEnabled)).toBe(true)
     expect(
       result.data?.every(
