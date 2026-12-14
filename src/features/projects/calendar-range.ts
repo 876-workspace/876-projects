@@ -1,3 +1,5 @@
+import { DEFAULT_CALENDAR_PREFERENCES, type CalendarPreferences } from '@876/projects/preferences'
+import { calendarDateText } from './calendar-presentation.js'
 import {
   CALENDAR_VIEWS,
   DAY_SECONDS,
@@ -52,10 +54,9 @@ export function startOfDayUtc(timestamp: number): number {
 }
 
 /** Monday-first week start, the layout the month and week grids render. */
-export function startOfWeekUtc(timestamp: number): number {
+export function startOfWeekUtc(timestamp: number, firstDay = 1): number {
   const day = startOfDayUtc(timestamp)
-  // 1970-01-01 was a Thursday, so +3 shifts Monday to weekday zero.
-  const weekday = (Math.floor(day / DAY_SECONDS) + 3) % WEEK_LENGTH_DAYS
+  const weekday = ((new Date(day * 1_000).getUTCDay() - firstDay) + WEEK_LENGTH_DAYS) % WEEK_LENGTH_DAYS
   return day - weekday * DAY_SECONDS
 }
 
@@ -83,7 +84,7 @@ export function addMonthsUtc(timestamp: number, months: number): number {
  * Resolves the window a view queries.
  *
  * The window is always calendar-aligned: a day covers one UTC day, a week
- * starts on Monday, a month grid covers whole weeks so the leading and trailing
+ * starts on the saved weekday, a month grid covers whole weeks so the leading and trailing
  * days of the neighbouring months appear, and a list covers the anchor month
  * exactly. `anchor` is the view's canonical start (day start, week start, or
  * first of month) and is what labels and navigation step from. An explicit `to`
@@ -95,6 +96,7 @@ export function resolveCalendarWindow(input: {
   from?: number | null
   to?: number | null
   now?: number
+  weekStart?: number
 }): ResolvedCalendarWindow {
   const now = input.now ?? Math.floor(Date.now() / 1000)
   const anchorSource = input.from ?? now
@@ -110,7 +112,7 @@ export function resolveCalendarWindow(input: {
     }
 
     if (input.view === 'week') {
-      const from = startOfWeekUtc(anchorSource)
+      const from = startOfWeekUtc(anchorSource, input.weekStart)
       return {
         from,
         to: addDaysUtc(from, WEEK_LENGTH_DAYS) - 1,
@@ -126,8 +128,8 @@ export function resolveCalendarWindow(input: {
         anchor: monthStart,
       }
 
-    const gridStart = startOfWeekUtc(monthStart)
-    const gridEnd = startOfWeekUtc(addMonthsUtc(monthStart, 1) - 1)
+    const gridStart = startOfWeekUtc(monthStart, input.weekStart)
+    const gridEnd = startOfWeekUtc(addMonthsUtc(monthStart, 1) - 1, input.weekStart)
     return {
       from: gridStart,
       to: addDaysUtc(gridEnd, WEEK_LENGTH_DAYS) - 1,
@@ -176,6 +178,7 @@ export function calendarNavHref(input: {
   anchor: number
   project?: string | null
   direction: CalendarNavDirection
+  weekStart?: number
 }): string {
   if (input.direction === 'today')
     return calendarHref({ view: input.view, project: input.project })
@@ -187,22 +190,31 @@ export function calendarNavHref(input: {
       : input.view === 'week'
         ? addDaysUtc(input.anchor, step * WEEK_LENGTH_DAYS)
         : addMonthsUtc(startOfMonthUtc(input.anchor), step)
-  const target = resolveCalendarWindow({ view: input.view, from })
+  const target = resolveCalendarWindow({ view: input.view, from, weekStart: input.weekStart })
 
   // The anchor, not the window start: a month grid begins in the previous
   // month, and re-resolving from there would step the label back a month.
   return calendarHref({
     view: input.view,
     from: target.anchor,
-    to: target.to,
+    to: input.weekStart === undefined ? target.to : undefined,
     project: input.project,
   })
 }
 
 export function calendarWindowLabel(
   view: CalendarView,
-  window: ResolvedCalendarWindow
+  window: ResolvedCalendarWindow,
+  settings?: CalendarPreferences
 ): string {
+  if (settings && (settings.locale !== DEFAULT_CALENDAR_PREFERENCES.locale || settings.dateStyle !== 'default')) {
+    if (view === 'day') return calendarDateText(window.anchor, settings, {
+      weekday: 'short', month: 'short', day: 'numeric', year: 'numeric',
+    })
+    if (view === 'week') return `${calendarDateText(window.anchor, settings)} – ${calendarDateText(window.to, settings)}`
+    return new Intl.DateTimeFormat(settings.locale, { month: 'long', year: 'numeric', timeZone: 'UTC' })
+      .format(window.anchor * 1_000)
+  }
   if (view === 'day') return DAY_WINDOW_LABEL.format(window.anchor * 1000)
 
   if (view === 'week')
@@ -219,7 +231,10 @@ export function calendarDayLabel(day: number): string {
   return SHORT_DATE_LABEL.format(day * 1000)
 }
 
-export function calendarWeekdayShort(day: number): string {
+export function calendarWeekdayShort(day: number, locale?: string): string {
+  if (locale && locale !== 'en-US') return new Intl.DateTimeFormat(locale, {
+    weekday: 'short', timeZone: 'UTC',
+  }).format(day * 1_000)
   const weekday =
     (Math.floor(startOfDayUtc(day) / DAY_SECONDS) + 3) % WEEK_LENGTH_DAYS
   return WEEKDAY_LABELS[weekday] ?? 'Mon'

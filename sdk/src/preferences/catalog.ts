@@ -5,6 +5,7 @@ import {
   featurePersonalKey,
   featurePolicyKey,
 } from '../agent-features.js'
+import { CALENDAR_PREFERENCES_KEY, calendarPreferencesSchema, DEFAULT_CALENDAR_PREFERENCES } from './calendar.js'
 import { definePreference, type PreferenceDefinition } from './definitions.js'
 
 const words = (value: string) => value.replaceAll('-', ' ')
@@ -101,6 +102,17 @@ export const PREFERENCE_CATALOG: readonly PreferenceDefinition[] = [
     agentVisible: true,
     agentLabel: 'docs depth',
     display: words,
+  }),
+  definePreference({
+    key: CALENDAR_PREFERENCES_KEY,
+    group: 'planning',
+    label: 'Calendar display',
+    description: 'Personal calendar language, time zone, week start and date/time formats.',
+    scopes: ['user'],
+    schema: calendarPreferencesSchema,
+    default: DEFAULT_CALENDAR_PREFERENCES,
+    enforced: false,
+    agentVisible: false,
   }),
   definePreference({
     key: 'docs.gate',

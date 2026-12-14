@@ -52,6 +52,14 @@ export const SETTINGS_GROUPS: SettingsNavGroup[] = [
         keywords: ['ai', 'models', 'features', 'usage'],
         requires: { module: 'projects', permission: 'projects.view' },
       },
+      {
+        label: 'Calendar and locale',
+        icon: 'preferences',
+        availability: 'available',
+        href: '/settings/calendar',
+        keywords: ['week start', 'language', 'date format', 'time zone'],
+        requires: { module: 'calendar', permission: 'projects.view' },
+      },
     ],
   },
   {
