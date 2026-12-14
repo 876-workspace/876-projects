@@ -16,6 +16,7 @@ export function teamWorkflowStatus(code?: string): number {
   if (code === 'projects/team-not-found' || code === 'projects/not-found') return 404
   if (code === 'projects/forbidden') return 403
   if (code === 'projects/identity-unavailable') return 503
+  if (code === 'projects/team-final-owner' || code === 'projects/team-retired') return 409
   if (code === 'projects/team-workflow-not-customized' || code === 'projects/workflow-state-replacement-required') return 409
   if (code === 'projects/workflow-state-replacement-invalid') return 400
   return code?.startsWith('projects/') ? 400 : 502

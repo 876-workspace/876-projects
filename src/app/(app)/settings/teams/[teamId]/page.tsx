@@ -11,6 +11,7 @@ import { getWorkspace } from '@/lib/clients/workspace'
 import { projects } from '@/lib/clients/projects'
 import { resolveTeamActorMembershipId } from '@/lib/teams/actor'
 import { IconTile } from '@/design-system/primitives/icon-tile'
+import { TeamSettingsManager } from '../_components/team-settings-manager.js'
 import { TeamMembersManager } from '../_components/team-members-manager.js'
 import { TeamGroupBindingsManager } from '../_components/team-group-bindings-manager.js'
 import { TeamTriageSettings } from '../_components/team-triage-settings.js'
@@ -51,6 +52,7 @@ export default async function TeamMembersPage({
     (member) => member.membershipId === actorId
   )
   const canManage = ownMembership?.effectiveRole === 'owner'
+  const canEditSettings = canManage && ownMembership?.status === 'active' && canAccess(appAccess, 'projects.edit')
   const teamsResult = actorId
     ? await projects.teams.list(orgId, {}, { actorMembershipId: actorId })
     : null
@@ -100,8 +102,8 @@ export default async function TeamMembersPage({
             Teams
           </Link>
         }
-        title={`${team.name} members`}
-        description={`Manage membership and ownership for ${team.name}.`}
+        title={team.name}
+        description={`Manage settings, membership and ownership for ${team.name}.`}
       />
       {membersResult.error ? (
         <Callout
@@ -121,6 +123,7 @@ export default async function TeamMembersPage({
           {teamMembersResult.error.message}
         </Callout>
       ) : null}
+      {canEditSettings ? <TeamSettingsManager key={team.id} team={team} /> : null}
       <TeamMembersManager
         teamId={teamId}
         members={teamMembers.map((member) => ({
