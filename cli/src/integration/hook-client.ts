@@ -38,6 +38,7 @@ export interface HookEndInput {
   endDetail?: string
 }
 export interface HookSessionApi {
+  inspectIdentity?(id: string): Promise<{ nativeRef: string | null; model: string | null; effort: string | null }>
   connected(id: string): Promise<void>
   recover(id: string, cwd: string): Promise<void>
   start(input: {
@@ -64,6 +65,8 @@ export interface HookSessionApi {
       title?: string
       tasks?: HookTask[]
       identity?: HookIdentity
+      identityNativeRef?: string
+      identityNativePid?: number
       note?: string
       activity?: AgentActivityInput
     }
@@ -125,6 +128,16 @@ export function createHookClient(
     return result.data
   }
   return {
+    async inspectIdentity(id) {
+      const session = unwrap(
+        await projectsFor(id).agentSessions.retrieve(org, id, options())
+      )
+      return {
+        nativeRef: session.nativeRef ?? null,
+        model: session.identity.model.value ?? null,
+        effort: session.identity.reasoningEffort.value ?? null,
+      }
+    },
     async connected(id) {
       unwrap(
         await projectsFor(id).delivery.delegation.runtimeUpdate(

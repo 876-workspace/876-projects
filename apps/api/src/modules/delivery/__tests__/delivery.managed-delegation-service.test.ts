@@ -28,6 +28,7 @@ const {
     retrieveExecution: vi.fn(),
     findDelegationSnapshotBySourceRef: vi.fn(),
     retrieveBrief: vi.fn(),
+    findImportedBriefByPath: vi.fn(),
     listBriefExecutions: vi.fn(),
     listRunsByIssue: vi.fn(),
     findOrCreateOpenRunForIssue: vi.fn(),
@@ -198,6 +199,62 @@ describe('delivery.managed-delegation-service', () => {
   })
 
   describe('createDelegation', () => {
+    it('resolves the exact imported child Brief path within the launcher project', async () => {
+      repository.retrieveBrief.mockResolvedValueOnce(null)
+      repository.findImportedBriefByPath.mockResolvedValueOnce({
+        id: 'brief_child',
+        key: '02g-list-search-width',
+        kind: 'implementation',
+        title: 'Align list search width',
+        runId: 'run_parent',
+        phaseId: 'phase_2',
+        parentBriefId: 'brief_phase',
+        status: 'ready',
+        issuedAt: 1n,
+        closedAt: null,
+        scopePaths: [],
+      })
+      repository.listBriefExecutions.mockResolvedValueOnce([])
+      repository.createManagedDelegation.mockImplementationOnce(async (params) => ({
+        id: params.execution.id,
+        runId: params.runId,
+        parentExecutionId: params.execution.parentExecutionId,
+        briefId: params.execution.briefId,
+        status: 'queued',
+        runtimeBinding: null,
+        reports: [],
+        pendingAccessRequests: [],
+      }))
+      const result = await createDelegation('org_1', {
+        parentExecutionId: 'exec_parent',
+        briefId: '/repo/plans/frontend/briefs/02g-list-search-width.md',
+      })
+      expect(result.error).toBeNull()
+      expect(repository.findImportedBriefByPath).toHaveBeenCalledWith(
+        'tnt_1', 'prj_1', '02g-list-search-width',
+        ['plan:repo/plans/frontend', 'plan:plans/frontend', 'plan:frontend']
+      )
+      expect(repository.createManagedDelegation).toHaveBeenCalledWith(expect.objectContaining({
+        execution: expect.objectContaining({ briefId: 'brief_child', sessionTitle: 'Align list search width' }),
+      }))
+      expect(repository.createManagedDelegation.mock.calls[0]?.[0]).not.toHaveProperty('newBrief')
+    })
+
+    it('does not guess a phase Brief from a malformed or unresolved child file reference', async () => {
+      repository.retrieveBrief.mockResolvedValue(null)
+      repository.findImportedBriefByPath.mockResolvedValue(null)
+      const unresolved = await createDelegation('org_1', {
+        parentExecutionId: 'exec_parent', briefId: '/repo/plans/frontend/briefs/absent.md',
+      })
+      const malformed = await createDelegation('org_1', {
+        parentExecutionId: 'exec_parent', briefId: '/repo/plans/../briefs/absent.md',
+      })
+      expect(unresolved.error?.code).toBe('projects/brief-not-found')
+      expect(malformed.error?.code).toBe('projects/brief-not-found')
+      expect(repository.findImportedBriefByPath).toHaveBeenCalledTimes(1)
+      expect(repository.createManagedDelegation).not.toHaveBeenCalled()
+    })
+
     it('assigns the documenter role for a documentation Brief and creates a scoped documentation Brief for a documenter task', async () => {
       repository.retrieveBrief.mockResolvedValueOnce({
         id: 'brief_docs',
@@ -1117,9 +1174,10 @@ describe('delivery.managed-delegation-service', () => {
       expect(repository.createManagedDelegation).toHaveBeenCalledWith(
         expect.objectContaining({
           runId: 'run_proj246_2',
-          newBrief: expect.objectContaining({ title, bodyMarkdown: task }),
+          newBrief: expect.objectContaining({ id: result.data?.briefId, title, bodyMarkdown: task }),
           execution: expect.objectContaining({
             assignedIssueId: 'iss_proj246',
+            briefId: result.data?.briefId,
             sessionTitle: title,
           }),
         })

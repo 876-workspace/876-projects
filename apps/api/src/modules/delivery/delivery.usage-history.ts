@@ -19,7 +19,11 @@ export type WindowValues = {
 
 /** Percent moved a point or more, the state changed, or the reset moved. */
 export function readingChanged(
-  last: WindowValues | null,
+  last:
+    | (Omit<WindowValues, 'usedPercent'> & {
+        usedPercent: number | Prisma.Decimal | null
+      })
+    | null,
   next: WindowValues
 ): boolean {
   if (!last) return true
@@ -27,7 +31,10 @@ export function readingChanged(
   if (last.resetsAt !== next.resetsAt) return true
   if (last.usedPercent === null || next.usedPercent === null)
     return last.usedPercent !== next.usedPercent
-  return Math.abs(next.usedPercent - last.usedPercent) >= 1
+  return new Prisma.Decimal(next.usedPercent)
+    .minus(last.usedPercent)
+    .abs()
+    .greaterThanOrEqualTo(1)
 }
 
 export type WindowKey = {
@@ -197,7 +204,11 @@ export async function releaseCollectionLeases(
   accountRefs: string[]
 ): Promise<number> {
   const result = await prisma.accountCollectionLease.deleteMany({
-    where: { tenantId, holderMachineId: machineId, accountRef: { in: accountRefs } },
+    where: {
+      tenantId,
+      holderMachineId: machineId,
+      accountRef: { in: accountRefs },
+    },
   })
   return result.count
 }
@@ -278,7 +289,10 @@ export async function readAccountTrends(
       }
       trend.history.push(series)
     }
-    series.points.push([Number(row.observedAt), row.usedPercent])
+    series.points.push([
+      Number(row.observedAt),
+      row.usedPercent === null ? null : Number(row.usedPercent),
+    ])
   }
   for (const trend of trends.values())
     for (const series of trend.history)

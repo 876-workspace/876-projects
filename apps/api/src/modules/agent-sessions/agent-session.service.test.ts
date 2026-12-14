@@ -1343,6 +1343,35 @@ Without Projects access, return report for orchestrator to save, then:
       identitySources: { harness: 'observed', model: 'reported' },
     })
   })
+  it('refuses an identity write from a different native conversation on the same open execution', async () => {
+    rows.push(row('root', { nativeRef: 'claude-code:primary', rawModelIdentifier: 'primary-model' }))
+    const rejected = await service.update('org', 'root', {
+      identity: { model: 'other-model', source: 'observed' },
+      identityNativeRef: 'claude-code:secondary',
+    })
+    expect(rejected.error?.code).toBe('projects/invalid-request')
+    expect(tx.execution.update).not.toHaveBeenCalled()
+    expect(rows[0]?.rawModelIdentifier).toBe('primary-model')
+
+    const allowed = await service.update('org', 'root', {
+      identity: { model: 'primary-model', reasoningEffort: 'high', source: 'observed' },
+      identityNativeRef: 'claude-code:primary',
+    })
+    expect(allowed.error).toBeNull()
+    expect(tx.execution.update).toHaveBeenCalledOnce()
+  })
+
+  it('does not claim an unbound execution from a different managed process', async () => {
+    rows.push(row('root', { nativeRef: null, runtimeBinding: { pid: 1234 } }))
+    const rejected = await service.update('org', 'root', {
+      identity: { model: 'secondary-model', source: 'observed' },
+      identityNativeRef: 'claude-code:secondary',
+      identityNativePid: 1235,
+    })
+    expect(rejected.error?.code).toBe('projects/invalid-request')
+    expect(tx.execution.update).not.toHaveBeenCalled()
+  })
+
   it('updates the session title from the first prompt without creating work', async () => {
     rows.push(row())
     const result = await service.update('org', 'root', {
@@ -1352,7 +1381,7 @@ Without Projects access, return report for orchestrator to save, then:
     expect(mocks.run).not.toHaveBeenCalled()
     expect(mocks.issue).not.toHaveBeenCalled()
   })
-  it.each(['completed', 'failed', 'cancelled', 'handed_off'] as const)(
+  it.each(['completed', 'failed', 'cancelled'] as const)(
     'ends with outcome %s and closes all executions on the root run',
     async (outcome) => {
       rows.push(
@@ -1368,9 +1397,7 @@ Without Projects access, return report for orchestrator to save, then:
         summary: 'Finished',
         state: 'ended',
       })
-      expect(rows[0]?.status).toBe(
-        outcome === 'handed_off' ? 'completed' : outcome
-      )
+      expect(rows[0]?.status).toBe(outcome)
       expect(mocks.endClosedRunExecutions).toHaveBeenCalledWith(
         tx,
         'tenant',
@@ -1384,6 +1411,29 @@ Without Projects access, return report for orchestrator to save, then:
       )
     }
   )
+
+  it('leaves the planning Run open for a new orchestrator after a handoff', async () => {
+    rows.push(row('planner', { role: 'orchestrator', sessionStage: 'planning' }))
+    mocks.endSessionDescendants.mockResolvedValueOnce(['planner-child'])
+    const handedOff = await service.end('org', 'planner', {
+      outcome: 'handed_off',
+      summary: 'Ready for the new orchestrator',
+    })
+    expect(handedOff.data).toMatchObject({ outcome: 'handed_off', state: 'ended' })
+    expect(tx.run.update).not.toHaveBeenCalled()
+    expect(mocks.endClosedRunExecutions).not.toHaveBeenCalled()
+    expect(mocks.endSessionDescendants).toHaveBeenCalledWith(tx, 'tenant', timestamp, 'planner')
+    mocks.findOpenRunByIssue.mockResolvedValueOnce({
+      id: 'run', status: 'planning', startedAt: timestamp,
+    })
+    const resumed = await service.start('org', {
+      title: 'Continue the existing plan',
+      issueKey: 'PRJ-1',
+      stage: 'planning',
+    })
+    expect(resumed.data?.session.runId).toBe('run')
+    expect(mocks.run).not.toHaveBeenCalled()
+  })
 
   it('only cancels an unowned execution and leaves its run open', async () => {
     rows.push(row())

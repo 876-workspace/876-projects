@@ -1,8 +1,9 @@
 import { recordIssueActivity } from '../issues/index.js'
 import { Prisma } from '../../db/generated/prisma/client.js'
-import type {
-  ActorProvenance,
-  PlanSupersedeInput,
+import {
+  actorProvenanceSchema,
+  type ActorProvenance,
+  type PlanSupersedeInput,
 } from '@876/projects/contracts'
 import { prisma } from '../../db/index.js'
 import { generateId } from '../../platform/ids.js'
@@ -10,7 +11,10 @@ import {
   associationRows,
   validateAssociationTargets,
 } from './plan-associations.repository.js'
-import { SUPERSESSION_METADATA_KEY } from './plans.repository.js'
+import {
+  SUPERSESSION_METADATA_KEY,
+  supersessionSessionId,
+} from './plans.repository.js'
 
 export async function supersedePlan(
   tenantId: string,
@@ -55,7 +59,10 @@ export async function supersedePlan(
       targetType: input.targetType,
       targetId: input.targetId,
     }
-    const previous = await tx.planAssociation.findFirst({
+    const primary = await tx.planAssociation.findFirst({
+      where: { ...target, relation: 'primary_plan' },
+    })
+    const previous = await tx.planAssociation.findMany({
       where: {
         tenantId,
         projectId,
@@ -78,14 +85,49 @@ export async function supersedePlan(
         ],
       },
     })
-    if (previous)
+    // A previously committed write can have lost its response. Replay only
+    // the exact current session; neither replace it nor rewrite its attribution.
+    if (
+      primary?.planId === successorId &&
+      previous.length === input.predecessorIds.length &&
+      previous.every((edge) => edge.planId === successorId) &&
+      input.predecessorIds.every((id) =>
+        previous.some((edge) => edge.targetId === id)
+      )
+    ) {
+      const first = previous[0]!
+      const sessionId = supersessionSessionId(first.metadata)
+      const metadata = first.metadata as {
+        provenance?: unknown
+        reason?: unknown
+      } | null
+      const recorded = actorProvenanceSchema.safeParse(metadata?.provenance)
+      if (
+        sessionId &&
+        recorded.success &&
+        previous.every(
+          (edge) => supersessionSessionId(edge.metadata) === sessionId
+        )
+      ) {
+        return {
+          lineage: {
+            id: sessionId,
+            successorId,
+            predecessorIds: input.predecessorIds,
+            createdAt: first.createdAt,
+            reason:
+              typeof metadata?.reason === 'string' ? metadata.reason : null,
+            provenance: recorded.data,
+          },
+          error: null,
+        } as const
+      }
+    }
+    if (previous.length)
       return {
         error:
           'Previous plans cannot become current again or be superseded twice on the same target.',
       } as const
-    const primary = await tx.planAssociation.findFirst({
-      where: { ...target, relation: 'primary_plan' },
-    })
     if (primary && !input.predecessorIds.includes(primary.planId))
       return {
         error: 'Include the current primary plan among the predecessors.',
@@ -191,6 +233,8 @@ export async function supersedePlan(
         successorId,
         predecessorIds: input.predecessorIds,
         createdAt: now,
+        reason: input.reason ?? null,
+        provenance,
       },
       error: null,
     } as const

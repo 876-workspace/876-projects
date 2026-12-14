@@ -856,6 +856,26 @@ export async function retrieveBrief(
   return row as BriefRow | null
 }
 
+/** Look up an imported Brief by its file key and owning plan, not by basename alone. */
+export async function findImportedBriefByPath(
+  tenantId: string,
+  projectId: string,
+  key: string,
+  planSourceRefs: string[]
+): Promise<BriefRow | null> {
+  const plan = { tenantId, projectId, sourceRef: { in: planSourceRefs } }
+  const rows = await prisma.brief.findMany({
+    where: {
+      tenantId,
+      key,
+      OR: [{ phase: { plan } }, { run: { plan } }],
+    },
+    include: { _count: { select: { executions: true } } },
+    take: 2,
+  })
+  return rows.length === 1 ? (rows[0] as BriefRow) : null
+}
+
 export async function retrieveBriefParentChain(
   tenantId: string,
   briefId: string,
@@ -3599,6 +3619,7 @@ export async function createExecution(
   params: {
     taskId?: string | null
     exclusiveTask?: boolean
+    reuseNativeBriefAttempt?: true
     id: string
     tenantId: string
     runId: string
@@ -3693,6 +3714,7 @@ export async function createExecution(
         event,
         launchProvenance,
         exclusiveTask,
+        reuseNativeBriefAttempt,
         briefSnapshot,
         placeBrief,
         afterCreate,
@@ -3727,6 +3749,23 @@ export async function createExecution(
         }))
       )
         throw new TaskAlreadyDelegatedError()
+      // A live hook and the launcher can both reach the Brief attempt path.
+      // Check after taking the Run lock so matching starts cannot race.
+      if (reuseNativeBriefAttempt && data.nativeRef && data.briefId) {
+        const existing = await tx.execution.findFirst({
+          where: {
+            tenantId: data.tenantId,
+            runId: data.runId,
+            briefId: data.briefId,
+            nativeRef: data.nativeRef,
+            parentExecutionId: data.parentExecutionId,
+            finishedAt: null,
+            sessionOutcome: null,
+            status: { in: ['queued', 'running'] },
+          },
+        })
+        if (existing) return existing
+      }
       if (placeBrief) {
         await placeBriefTreeInRunTx(tx, {
           tenantId: data.tenantId,

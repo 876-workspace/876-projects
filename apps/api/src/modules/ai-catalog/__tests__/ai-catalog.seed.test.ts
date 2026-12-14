@@ -33,6 +33,10 @@ const { repository } = vi.hoisted(() => ({
   },
 }))
 
+const { logError } = vi.hoisted(() => ({ logError: vi.fn() }))
+vi.mock('../../../platform/logger.js', () => ({
+  getLogger: () => ({ error: logError }),
+}))
 vi.mock('../ai-catalog.repository.js', () => repository)
 vi.mock('../../../db/index.js', async () => {
   const fake = await import('../../delivery/__tests__/plan-catalog-fake.js')
@@ -65,11 +69,56 @@ describe('syncBootstrapAiCatalog', () => {
     const result = await syncBootstrapAiCatalog({ apply: true })
     expect(result.data).toBeNull()
     expect(result.error?.code).toBe('projects/ai-catalog-seed-failed')
+    expect(logError).toHaveBeenCalledWith(
+      {
+        stage: 'catalogue transaction',
+        runId: expect.any(String),
+        failure: { type: 'Error', message: 'write failed' },
+      },
+      'ai_catalog_seed_failed'
+    )
     expect(repository.finishSyncRun).toHaveBeenCalledWith(
       expect.any(String),
       expect.objectContaining({ status: 'failed', failures: 1 })
     )
   })
+  it('reports a Prisma error code without logging database messages or metadata', async () => {
+    const error = Object.assign(new Error('sensitive query values'), {
+      name: 'PrismaClientKnownRequestError',
+      code: 'P2002',
+      meta: { value: 'do not persist' },
+    })
+    repository.upsertOrganizationByKey.mockRejectedValueOnce(error)
+    await syncBootstrapAiCatalog({ apply: true })
+    expect(logError).toHaveBeenCalledWith(
+      {
+        stage: 'catalogue transaction',
+        runId: expect.any(String),
+        failure: { type: error.name, code: 'P2002' },
+      },
+      'ai_catalog_seed_failed'
+    )
+  })
+
+  it('redacts credentials before putting fallback messages in deployment logs', async () => {
+    repository.upsertOrganizationByKey.mockRejectedValueOnce(
+      new Error(
+        'write failed using postgres://user:pass@db/project; authorization: Bearer hidden'
+      )
+    )
+    await syncBootstrapAiCatalog({ apply: true })
+    expect(logError).toHaveBeenCalledWith(
+      expect.objectContaining({
+        failure: {
+          type: 'Error',
+          message:
+            'write failed using [redacted URL]; authorization [redacted]',
+        },
+      }),
+      'ai_catalog_seed_failed'
+    )
+  })
+
   it('dry-runs counts without writing', async () => {
     const result = await syncBootstrapAiCatalog({ apply: false })
     expect(result.error).toBeNull()

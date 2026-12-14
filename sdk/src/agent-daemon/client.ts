@@ -16,6 +16,8 @@ import {
 import { cleanDaemonEnv } from './clean-env.js'
 import {
   detectScopeSupport,
+  insideSystemdScope,
+  userScopeRuntimeDir,
   scopedUnitCommand,
   type ScopeSupport,
 } from './scope.js'
@@ -151,6 +153,8 @@ export async function ensureDaemon(options: {
   scopeSupport?: ScopeSupport
   /** Override scope-support detector while exercising isolation gates (for tests). */
   detectScope?: (env: Record<string, string | undefined>) => ScopeSupport
+  /** Require the isolated path instead of direct fallback (primarily a test seam). */
+  requireIsolation?: boolean
   /** Override child spawn (primarily for tests). */
   spawn?: typeof spawn
 }): Promise<DaemonClient | null> {
@@ -171,6 +175,16 @@ export async function ensureDaemon(options: {
       : isIsolatedDaemonEnv(env)
         ? null
         : (options.detectScope ?? detectScopeSupport)(env)
+  const isolationRequired =
+    options.requireIsolation ??
+    (!isIsolatedDaemonEnv(env) && insideSystemdScope())
+  if (!support && isolationRequired) return null
+  if (support === 'user') {
+    const uid = process.getuid?.()
+    const runtimeDir =
+      uid === undefined ? undefined : userScopeRuntimeDir(env, uid)
+    if (runtimeDir) cleanEnv.XDG_RUNTIME_DIR = runtimeDir
+  }
   const launchDirect = () => {
     try {
       const direct = spawnFn(process.execPath, [options.daemonEntry], {
@@ -187,7 +201,7 @@ export async function ensureDaemon(options: {
   }
   let fellBack = false
   const fallbackDirect = () => {
-    if (fellBack) return
+    if (fellBack || isolationRequired) return
     fellBack = true
     launchDirect()
   }
@@ -209,7 +223,7 @@ export async function ensureDaemon(options: {
       })
       scoped.unref?.()
     } catch {
-      if (!launchDirect()) return null
+      if (isolationRequired || !launchDirect()) return null
     }
   } else if (!launchDirect()) {
     return null

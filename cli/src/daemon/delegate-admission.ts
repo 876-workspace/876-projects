@@ -479,6 +479,33 @@ export function detectRemoteDaemonHolds(
   return holds
 }
 
+/** The current dispatch hold for this exact execution, if the board has one. */
+export function boardQueueAdmission(
+  board: ExecutionBoard | null,
+  executionId: string,
+  machineId?: string | null
+): LaunchAdmission | undefined {
+  for (const machine of board?.machines ?? []) {
+    if (machine.private || (machineId && machine.machineId !== machineId))
+      continue
+    const waiting = machine.requests.filter((request) =>
+      WAITING_STATES.has(request.state)
+    )
+    const index = waiting.findIndex((request) => request.key === executionId)
+    const request = waiting[index]
+    if (request && (request.reasonCode || request.reasonDetail)) {
+      return {
+        machineId: machine.machineId,
+        machineLabel: machine.label,
+        decision: 'queued',
+        reasonCode: request.reasonCode,
+        reason: request.reasonDetail,
+        queuePosition: index + 1,
+      }
+    }
+  }
+}
+
 export function normalizeQueuedAdmission(input: {
   admission?: LaunchAdmission
   queuedReason?: string

@@ -1157,12 +1157,13 @@ model AgentLimitReading {
   harnessKey          String  @map("harness_key")
   accountRef          String  @map("account_ref")
   bucket              String
+  // @schema-check-ignore state-check: Providers may send additional window names; the SDK contract intentionally uses an open string.
   windowKind          String  @map("window_kind")
   /// Empty string for an account-wide window, so the key has no null.
   scopeModel          String  @default("") @map("scope_model")
   state               String
   cleared             Boolean @default(false)
-  usedPercent         Float?  @map("used_percent")
+  usedPercent         Decimal?  @map("used_percent") @db.Decimal
   resetsAt            BigInt? @map("resets_at")
   observedAt          BigInt  @map("observed_at")
 
@@ -1180,13 +1181,14 @@ model AgentLimitReadingHourly {
   harnessKey  String  @map("harness_key")
   accountRef  String  @map("account_ref")
   bucket      String
+  // @schema-check-ignore state-check: Providers may send additional window names; the SDK contract intentionally uses an open string.
   windowKind  String  @map("window_kind")
   scopeModel  String  @default("") @map("scope_model")
   /// Start of the hour, unix seconds.
   hourStart   BigInt  @map("hour_start")
-  minPercent  Float?  @map("min_percent")
-  maxPercent  Float?  @map("max_percent")
-  lastPercent Float?  @map("last_percent")
+  minPercent  Decimal?  @map("min_percent") @db.Decimal
+  maxPercent  Decimal?  @map("max_percent") @db.Decimal
+  lastPercent Decimal?  @map("last_percent") @db.Decimal
   lastState   String  @map("last_state")
   readings    Int
 

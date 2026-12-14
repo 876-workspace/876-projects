@@ -49,6 +49,29 @@ export function resolveHarness(
   return null
 }
 
+/**
+ * The feed names the model selected when the work was launched. Observed
+ * runtime identity can be revised later (or report a harness default).
+ * Unmanaged work has no launch provenance, so use the recorded runtime.
+ */
+export function resolveClosingModel(
+  work: Parameters<typeof resolveModel>[0] & { launchModelKey?: string | null },
+  models: Parameters<typeof resolveModel>[1] = []
+): Agent['model'] | null {
+  if (work.launchModelKey?.trim()) {
+    const selected = resolveModel(
+      {
+        modelKey: work.launchModelKey,
+        canonicalModelKey: null,
+        rawModelIdentifier: null,
+      },
+      models
+    )
+    if (selected) return selected
+  }
+  return resolveModel(work, models)
+}
+
 export function resolveModel(
   work: {
     modelKey: string | null

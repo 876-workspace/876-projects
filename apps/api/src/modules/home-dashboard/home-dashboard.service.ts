@@ -13,7 +13,7 @@ import { listHarnesses, listModels } from '../ai-catalog/index.js'
 import { list as listIssues } from '../issues/index.js'
 import { list as listProjects } from '../projects/index.js'
 import {
-  resolveModel,
+  resolveClosingModel,
   resolveHarness,
   type CloserCatalog,
   type ClosingPerson,
@@ -135,7 +135,7 @@ async function loadClosedFeed(
   const [catalog, people] = await Promise.all([
     issues.some(
       (issue) =>
-        issue.modelKey || issue.canonicalModelKey || issue.rawModelIdentifier
+        issue.launchModelKey || issue.modelKey || issue.canonicalModelKey || issue.rawModelIdentifier
     )
       ? loadCloserCatalog(organizationId)
       : Promise.resolve({ models: [], harnesses: [] }),
@@ -151,7 +151,7 @@ async function loadClosedFeed(
       issues.map((row) => {
         const { id, identifier, title, completedAt, project, personId } = row
         const person = personId ? people.get(personId) : undefined
-        const model = personId ? null : resolveModel(row, catalog.models)
+        const model = personId ? null : resolveClosingModel(row, catalog.models)
         const actor = person
           ? { kind: 'person' as const, ...person }
           : model

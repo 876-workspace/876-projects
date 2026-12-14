@@ -1907,7 +1907,10 @@ describe('eight76 delegate CLI', () => {
       JSON.stringify({ label: 'hz-main', role: 'agents', roots: [] })
     )
     const stalePollAt = Math.floor(Date.now() / 1000) - 120
-    const buildApi = (remoteMachine: Record<string, unknown>) => ({
+    const buildApi = (
+      remoteMachine: Record<string, unknown>,
+      board: unknown = { machines: [] }
+    ) => ({
       organizationId: 'org_test',
       projects: {
         agentSessions: { retrieve: vi.fn() },
@@ -1942,7 +1945,8 @@ describe('eight76 delegate CLI', () => {
           machines: {
             executionBoard: vi
               .fn()
-              .mockResolvedValue({ data: { machines: [] }, error: null }),
+              .mockResolvedValueOnce({ data: { machines: [] }, error: null })
+              .mockResolvedValue({ data: board, error: null }),
           },
           daemonCommands: {
             submitDelegateStart: vi.fn().mockResolvedValue({
@@ -2044,6 +2048,45 @@ describe('eight76 delegate CLI', () => {
     expect(staleBuildOut.lines.join('\n')).toContain(
       'held: foxy-boxy daemon build is stale'
     )
+    const board = {
+      machines: [{
+        machineId: '22222222-2222-4222-8222-222222222222',
+        label: 'foxy-boxy',
+        requests: [
+          { key: 'unrelated_running', state: 'running' },
+          { key: 'agex_held_1', state: 'blocked', reasonCode: 'OPERATION_LOCK_HELD', reasonDetail: 'waiting on deploy lock' },
+        ],
+      }],
+    }
+    for (const json of [false, true]) {
+      const pending = buildApi({
+        lastHeartbeatAt: Math.floor(Date.now() / 1000),
+        snapshot: { memoryPressure: 0, availableMemoryBytes: 2672 * 1024 * 1024 },
+      }, board)
+      apiMock.resolveDelegationApi.mockResolvedValueOnce(pending)
+      const out = collector()
+      expect(await runCli(
+        ['delegate', '--confirm-timeout', '0', '--task', 'Remote queued work',
+          '--machine', 'foxy-boxy', '--cwd', '/foxy/repo', ...(json ? ['--json'] : [])],
+        env,
+        out
+      )).toBe(0)
+      expect(pending.projects.delivery.machines.executionBoard).toHaveBeenCalledTimes(2)
+      if (json) {
+        expect(JSON.parse(out.lines.join('\n'))).toMatchObject({
+          status: 'queued',
+          admission: {
+            reasonCode: 'OPERATION_LOCK_HELD',
+            reason: 'waiting on deploy lock',
+            queuePosition: 1,
+            numbers: { availableMb: 2672, pressure: 0 },
+          },
+        })
+      } else {
+        expect(out.lines.join('\n')).toContain('OPERATION_LOCK_HELD: waiting on deploy lock (queue #1)')
+      }
+    }
+
   })
 })
 

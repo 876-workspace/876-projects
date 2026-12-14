@@ -862,6 +862,22 @@ describe('Phase 5b: Brief and Execution snapshots', () => {
       )
     })
 
+    it('reuses the winner of a race after the initial native-ref lookup missed it', async () => {
+      storedBriefs.set('b_1', makeBriefRow('b_1', { status: 'ready' }))
+      mocks.findOpenExecutionByNativeRef.mockResolvedValue(null)
+      const winner = makeExecutionRow('exec_winner', {
+        briefId: 'b_1', nativeRef: 'opencode:worker',
+      })
+      mocks.createExecution.mockResolvedValue(winner)
+      mocks.listBriefExecutions.mockResolvedValue([winner])
+      const result = await joinBriefAttempt('org_1', 'b_1', { nativeRef: 'opencode:worker' })
+      expect(result.data).toMatchObject({ execution: { id: 'exec_winner' }, attempt: 1, created: false })
+      expect(mocks.createExecution).toHaveBeenCalledWith(expect.objectContaining({
+        reuseNativeBriefAttempt: true, nativeRef: 'opencode:worker',
+      }))
+      expect(mocks.updateExecutionSnapshot).not.toHaveBeenCalled()
+    })
+
     it('does not touch snapshot when joinBriefAttempt reuses an Execution', async () => {
       const existingExecution = makeExecutionRow('exe_caller', {
         briefId: 'b_1',

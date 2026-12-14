@@ -36,6 +36,7 @@ import {
   isTerminalExecutionStatus,
 } from '../delivery/index.js'
 import { createIssueInTransaction, resolveIssue } from '../issues/index.js'
+import { setIssueGoalIfMissing } from '../issues/issues.repository.js'
 import {
   claimIssue,
   claimRefusal,
@@ -809,9 +810,10 @@ async function adoptGoalForExistingIssue(
   context: StartContext
 ): Promise<void> {
   if (!context.issue || !context.goalId) return
-  await tx.issue.updateMany({
-    where: { tenantId, id: context.issue.id, goalId: null },
-    data: { goalId: context.goalId },
+  await setIssueGoalIfMissing(tx, {
+    tenantId,
+    issueId: context.issue.id,
+    goalId: context.goalId,
   })
 }
 /** Catalogue and parent-less lookups need no atomicity; keep them off the transaction clock. */
@@ -2018,6 +2020,18 @@ export async function update(
   }
   return execute(organizationId, async (tx, tenantId) => {
     const row = await lockedSession(tx, tenantId, id)
+    const nativeRef = input.identity ? input.identityNativeRef : undefined
+    if (
+      nativeRef &&
+      (row.nativeRef
+        ? row.nativeRef !== nativeRef
+        : row.runtimeBinding?.pid != null && row.runtimeBinding.pid !== input.identityNativePid)
+    )
+      fail('projects/invalid-request', {
+        param: 'identityNativeRef',
+        description: 'Identity belongs to a different native session.',
+      })
+
     const timestamp = now()
     let moved: { runId: string; projectId: string; issueId: string } | null =
       null
@@ -2167,6 +2181,7 @@ export async function update(
         lastServerActivityAt: timestamp,
         lastSessionUpdateAt: timestamp,
         updatedAt: timestamp,
+        ...(nativeRef && !row.nativeRef ? { nativeRef } : {}),
         ...identityPatch(input.identity, row),
       },
     })
@@ -2434,9 +2449,10 @@ export async function end(
       },
     })
     if (!row.parentExecutionId && !input.onlyUnowned) {
-      const standing = await onStandingIssue(tx, tenantId, row)
+      const handingOff = outcome === 'handed_off'
+      const standing = !handingOff && (await onStandingIssue(tx, tenantId, row))
       const otherLiveRoot =
-        !standing && typeof tx.execution?.findFirst === 'function'
+        !handingOff && !standing && typeof tx.execution?.findFirst === 'function'
           ? await tx.execution.findFirst({
               where: {
                 tenantId,
@@ -2450,9 +2466,9 @@ export async function end(
               select: { id: true },
             })
           : null
-      if (standing || otherLiveRoot) {
-        // The Run stays open for the other live sessions; only this session's
-        // own workers end with it.
+      if (handingOff || standing || otherLiveRoot) {
+        // A handoff ends this execution, not the Run that owns the plan. The
+        // next orchestrator can join that existing Run without losing lineage.
         const endedChildren = await repository.endSessionDescendants(
           tx,
           tenantId,
