@@ -144,6 +144,18 @@ describe('goal.update', () => {
     ).toBe(false)
   })
 
+  it('forwards a summary preview to the same goal update endpoint', async () => {
+    const { handlers, client } = setup()
+    const input = goalUpdateSchema.parse({
+      goal: 'ms_1', summary: '  A previewable outcome  ', dryRun: true,
+    })
+    const result = await handlers.get('goal.update')!(input)
+    expect(result.isError).toBeFalsy()
+    expect(client.goals.update).toHaveBeenCalledWith('org_1', 'ms_1', {
+      summary: 'A previewable outcome', dryRun: true,
+    })
+  })
+
   it('surfaces client errors', async () => {
     const { handlers, client } = setup()
     client.goals.update.mockResolvedValueOnce({

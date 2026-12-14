@@ -40,7 +40,7 @@ export function refusalMessage(
   account: string,
   record: AgentRouteHealth
 ): string {
-  return `Account ${account} is refused: ${record.detail ?? 'authentication or billing refusal'}. Fix the account, then delegate again; a successful quota read or worker run on it clears this.`
+  return `Account ${account} is refused: ${record.detail ?? 'authentication or billing refusal'}. Fix the account, run eight76 usage snapshot --refresh on its machine, then delegate again.`
 }
 
 /**
@@ -56,10 +56,11 @@ export async function clearAccountRefusal(
 ): Promise<boolean> {
   const routes = await ledger.routes().catch(() => [])
   const refusal = accountRefusal([...serverRoutes, ...routes], harness, accountRef)
-  if (!refusal) return false
+  if (!refusal || now <= refusal.observedAt) return false
   await ledger.recordRoute({
     ...refusal,
     status: 'healthy',
+    observedByExecutionId: null,
     observedAt: now,
     updatedAt: now,
   })

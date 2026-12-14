@@ -1356,6 +1356,18 @@ async function updateWithoutOutbound(
 
   const targetProjectId =
     newProjectId === undefined ? existing.projectId : newProjectId
+  if (
+    targetProjectId !== existing.projectId &&
+    existing.goalId &&
+    body.goalId === undefined
+  )
+    return {
+      data: null,
+      error: getError('projects/invalid-request', {
+        param: 'goalId',
+        message: 'Select a Goal in the destination project or explicitly clear the current Goal before moving.',
+      }),
+    }
   const movedToProject = targetProjectId !== existing.projectId
   const datesToCheck: IssueProjectDates = {}
   for (const field of ISSUE_PROJECT_DATE_FIELDS) {
@@ -1663,7 +1675,6 @@ async function updateWithoutOutbound(
   }
   if (newProjectId !== undefined && newProjectId !== existing.projectId) {
     // Existing project-specific structure cannot follow an Issue to another scope.
-    if (body.goalId === undefined) body = { ...body, goalId: null }
     if (body.taskListId === undefined) body = { ...body, taskListId: null }
     if (body.cycleId === undefined) body = { ...body, cycleId: null }
     if (body.releaseId === undefined) body = { ...body, releaseId: null }
@@ -2530,6 +2541,9 @@ export async function bulkUpdate(
             case 'set-cycle':
               patch.cycleId = operation.cycleId
               break
+            case 'set-goal':
+              patch.goalId = operation.goalId
+              break
             case 'set-estimate':
               patch.estimate = operation.estimate
               break
@@ -2571,13 +2585,19 @@ export async function bulkUpdate(
               code: result.error.code,
               message: result.error.message,
             })
-          else if (
-            issue.goalId &&
-            ((patch.status !== undefined && patch.status !== issue.status) ||
-              (patch.projectId !== undefined &&
-                patch.projectId !== issue.projectId))
-          ) {
-            affectedGoalIds.add(issue.goalId)
+          else {
+            const beforeGoalId = issue.goalId ?? null
+            const afterGoalId = patch.goalId === undefined ? beforeGoalId : patch.goalId
+            if (beforeGoalId !== afterGoalId) {
+              if (beforeGoalId) affectedGoalIds.add(beforeGoalId)
+              if (afterGoalId) affectedGoalIds.add(afterGoalId)
+            } else if (
+              beforeGoalId &&
+              ((patch.status !== undefined && patch.status !== issue.status) ||
+                (patch.projectId !== undefined && patch.projectId !== issue.projectId))
+            ) {
+              affectedGoalIds.add(beforeGoalId)
+            }
           }
         }
         if (

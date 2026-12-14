@@ -193,8 +193,10 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
     capability: 'documentation.manage',
     resource: 'Project',
   },
+  'goal_comment.list': read('projects.read'),
   'goal.get': read('projects.read'),
   'goal.list': read('projects.read'),
+  'member.list': read('projects.read'),
   'authorization.create': orchestratorWrite('work.prepare'),
   'context.guidance': read('projects.read'),
   'guidance.get': read('projects.read'),
@@ -446,6 +448,7 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   ),
   'goal.create': agentWrite('goal.manage'),
   'goal.update': agentWrite('goal.manage'),
+  'goal_comment.create': agentWrite('goal.manage', 'Goal named by args.goal'),
   'goal.delete': agentWrite('goal.manage', 'Goal named by args.goal'),
   'plan.create': agentWrite(
     'documentation.manage',

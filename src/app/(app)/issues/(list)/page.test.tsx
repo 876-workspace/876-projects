@@ -11,14 +11,15 @@ const mocks = vi.hoisted(() => ({
   savedViews: [] as Array<{ id: string; name: string; filters: unknown }>,
 }))
 
-vi.mock('next/headers', () => ({
-  cookies: async () => ({
-    get: () => ({
-      value: JSON.stringify({
-        defaultViewRef: mocks.defaultViewRef ?? null,
-        favoriteViewRefs: [],
-      }),
-    }),
+vi.mock('@/lib/personalization/view-preference-store', () => ({
+  readPersonalViews: async () => ({
+    data: {
+      views: {
+        'issues.status': { defaultViewRef: mocks.defaultViewRef ?? null, favoriteViewRefs: [] },
+      },
+      revision: 1,
+    },
+    error: null,
   }),
 }))
 vi.mock('next/navigation', () => ({

@@ -3,16 +3,17 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({
   requireAccess: vi.fn(),
   create: vi.fn(),
+  list: vi.fn(),
 }))
 
 vi.mock('@/lib/auth/api-permission', () => ({
   requireApiAccess: mocks.requireAccess,
 }))
 vi.mock('@/lib/clients/projects', () => ({
-  projects: { goals: { create: mocks.create } },
+  projects: { goals: { create: mocks.create, list: mocks.list } },
 }))
 
-const { POST } = await import('./route.js')
+const { GET, POST } = await import('./route.js')
 
 function request(body: unknown) {
   return new Request('http://localhost/api/goals', {
@@ -92,5 +93,36 @@ describe('POST /api/goals', () => {
 
     expect(response.status).toBe(403)
     expect(mocks.create).not.toHaveBeenCalled()
+  })
+})
+
+describe('GET Goal options', () => {
+  it('lists open Goals within the authenticated organization and project', async () => {
+    mocks.list.mockResolvedValue({
+      data: { data: [{ id: 'g1', name: 'Launch', description: 'Not needed' }] },
+      error: null,
+    })
+    const response = await GET(
+      new Request('http://localhost/api/goals?projectId=prj_1')
+    )
+    expect(response.status).toBe(200)
+    expect(mocks.list).toHaveBeenCalledWith('org_1', 'prj_1', {
+      status: 'open',
+    })
+    expect(await response.json()).toEqual({
+      data: [{ id: 'g1', name: 'Launch' }],
+      error: null,
+    })
+  })
+
+  it('does not enumerate Goals when the viewer is denied', async () => {
+    mocks.requireAccess.mockResolvedValue({
+      response: new Response(null, { status: 403 }),
+    })
+    const response = await GET(
+      new Request('http://localhost/api/goals?projectId=prj_1')
+    )
+    expect(response.status).toBe(403)
+    expect(mocks.list).not.toHaveBeenCalled()
   })
 })

@@ -665,6 +665,27 @@ describe('issues module', () => {
     expect(txMock.updateIssue).not.toHaveBeenCalled()
   })
 
+  it('refuses to bulk-link an Issue to a Goal in another Project', async () => {
+    txMock.retrieveIssueForUpdate.mockResolvedValue({ ...mockIssueRow, id: 'iss_1' })
+    workStructureRepo.retrieveGoal.mockResolvedValue({
+      id: 'goal_elsewhere',
+      projectId: 'prj_elsewhere',
+      deletedAt: null,
+    })
+
+    const result = await service.bulkUpdate(
+      tenant.organizationId,
+      { issueIds: ['iss_1'], operations: [{ type: 'set-goal', goalId: 'goal_elsewhere' }] },
+      { actor: { type: 'agent', id: 'agent_1' } }
+    )
+
+    expect(result.error).toMatchObject({
+      code: 'projects/bulk-issue-update-invalid',
+      details: { failures: [{ issueId: 'iss_1', code: 'projects/goal-not-found' }] },
+    })
+    expect(txMock.updateIssue).not.toHaveBeenCalled()
+  })
+
   it('aborts the transaction when a later issue fails validation', async () => {
     txMock.retrieveIssueForUpdate.mockImplementation(
       async (_tenantId: string, id: string) => ({
@@ -1866,6 +1887,24 @@ describe('issues module', () => {
     } finally {
       retrieve.mockRestore()
     }
+  })
+
+  it('rejects project moves that would silently drop an existing Goal before allocating a number', async () => {
+    const target = { ...mockProjectRow, id: 'prj_beta_2', key: 'BETA' }
+    projectsRepo.retrieve.mockImplementation(async (_tenantId: string, id: string) =>
+      id === target.id ? target : mockProjectRow
+    )
+    repository.retrieve.mockResolvedValue({ ...mockIssueRow, goalId: 'ms_original' })
+
+    const result = await service.update('org_test_1', mockIssueRow.id, { projectId: target.id })
+    expect(result.error).toMatchObject({
+      code: 'projects/invalid-request',
+      param: 'goalId',
+      message: expect.stringContaining('explicitly clear'),
+    })
+    expect(txMock.allocateIssueNumber).not.toHaveBeenCalled()
+    expect(txMock.recordIdentifierAlias).not.toHaveBeenCalled()
+    expect(txMock.updateIssue).not.toHaveBeenCalled()
   })
 
   it('moving an issue to another project allocates the target project key and preserves the old key as an alias', async () => {

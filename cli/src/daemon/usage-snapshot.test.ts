@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type { AgentRouteHealth } from '@876/projects/route-health'
 import type { UsageRead } from './usage-collector.js'
 import { bucketStatus, normalizeLedgerRow, UsageLedger } from './usage-ledger.js'
 import type { InstallRoute } from './launch-target.js'
@@ -55,6 +56,28 @@ describe('usage snapshots', () => {
     const failed = await collectUsageSnapshot(deps, { routes, now: () => 1301 })
     expect(failed.readings).toEqual([])
     expect(failed.snapshot.accounts[0]?.windows.map((window) => window.windowKind)).toEqual(['weekly'])
+  })
+
+  it('clears a server-only refusal only after a newer authenticated local read', async () => {
+    const serverRoutes = [{
+      id: 'route_1', scopeKey: 'agy|agy1|*|*', harnessKey: 'agy', accountRef: 'agy1',
+      model: null, bucket: null, status: 'suspended', reason: 'auth', detail: 'Not logged in',
+      resetAt: null, observedByExecutionId: null, observedAt: 1200, createdAt: 1200, updatedAt: 1200,
+    }] satisfies AgentRouteHealth[]
+    const options = { routes, serverRoutes, record: true, now: () => 1500 }
+    reader.mockResolvedValueOnce({ status: 'auth-required' })
+    const failed = await collectUsageSnapshot(deps, options)
+    expect(failed.snapshot.accounts[0]?.refusal).toBe('Not logged in')
+    expect(await deps.ledger.routes()).toEqual([])
+
+    reader.mockResolvedValueOnce({ status: 'read', rows: [] })
+    const healthy = await collectUsageSnapshot(deps, options)
+    expect(healthy.snapshot.accounts[0]).toMatchObject({
+      authentication: 'authenticated', refusal: null,
+    })
+    expect(await deps.ledger.routes()).toEqual([
+      expect.objectContaining({ accountRef: 'agy1', status: 'healthy', observedAt: 1500 }),
+    ])
   })
 
   it('reads an account only when the server grants this machine its lease', async () => {

@@ -21,6 +21,8 @@ import {
 } from './personal-theme.js'
 import { definePreference, type PreferenceDefinition } from './definitions.js'
 
+import { VIEW_PREFERENCES_KEY, viewPreferenceMapSchema } from './view-preferences.js'
+
 const words = (value: string) => value.replaceAll('-', ' ')
 const onOff = (value: boolean) => (value ? 'on' : 'off')
 
@@ -182,6 +184,17 @@ export const PREFERENCE_CATALOG: readonly PreferenceDefinition[] = [
     scopes: ['organization', 'project'],
     schema: ganttHolidayPreferenceSchema,
     default: '',
+    enforced: false,
+    agentVisible: false,
+  }),
+  definePreference({
+    key: VIEW_PREFERENCES_KEY,
+    group: 'live-view',
+    label: 'Personal view preferences',
+    description: 'Personal default views and favorites for this workspace.',
+    scopes: ['user'],
+    schema: viewPreferenceMapSchema,
+    default: {},
     enforced: false,
     agentVisible: false,
   }),

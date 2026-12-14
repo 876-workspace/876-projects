@@ -264,6 +264,14 @@ describe('PATCH /api/issues/:issueRef', () => {
     })
   })
 
+  it('updates the Goal and summary together without dropping either field', async () => {
+    const response = await PATCH(request({ goalId: 'goal_1', summary: null }), context)
+    expect(response.status).toBe(200)
+    expect(mocks.update).toHaveBeenCalledWith('org_1', 'CONSOLE-12', {
+      goalId: 'goal_1', summary: null, actorUserId: 'user_1',
+    })
+  })
+
   it('rejects a summary longer than the owning service allows', async () => {
     const response = await PATCH(request({ summary: 'x'.repeat(281) }), context)
 

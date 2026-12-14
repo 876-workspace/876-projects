@@ -614,6 +614,7 @@ export async function handleIssuesList(
 
   const query: ListIssuesQuery = {}
   if (parsed.data.project !== undefined) query.project = parsed.data.project
+  if (parsed.data.goal !== undefined) query.goalId = parsed.data.goal
   if (parsed.data.status !== undefined) query.status = parsed.data.status
   if (parsed.data.priority !== undefined) query.priority = parsed.data.priority
   if (parsed.data.workKind !== undefined) query.workKind = parsed.data.workKind

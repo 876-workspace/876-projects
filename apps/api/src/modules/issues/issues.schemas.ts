@@ -206,6 +206,10 @@ export const bulkIssueOperationSchema = z.discriminatedUnion('type', [
     cycleId: z.string().trim().min(1).nullable(),
   }),
   z.strictObject({
+    type: z.literal('set-goal'),
+    goalId: z.string().trim().min(1).nullable(),
+  }),
+  z.strictObject({
     type: z.literal('set-estimate'),
     estimate: z.number().int().min(0).max(100).nullable(),
   }),

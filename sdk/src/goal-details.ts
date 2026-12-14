@@ -237,6 +237,7 @@ export type CreateGoalWithActorInput = CreateGoalInput & {
   actorUserId?: string | null
 }
 export type UpdateGoalWithActorInput = UpdateGoalInput & {
+  dryRun?: boolean
   ownerUserId?: string | null
   actorUserId?: string | null
 }
