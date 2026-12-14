@@ -1,6 +1,11 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Issue, Project, WorkflowState } from '@876/projects/contracts'
+import type {
+  Issue,
+  Project,
+  WorkflowState,
+  WorkItemType,
+} from '@876/projects/contracts'
 const mocks = vi.hoisted(() => ({
   create: vi.fn(),
   update: vi.fn(),
@@ -46,6 +51,10 @@ const project = { id: 'prj_1', name: 'Shop' } as Project
 const props = {
   projects: [project],
   workflowStates: [state],
+  workItemTypes: [
+    { id: 'type-task', key: 'task', name: 'Task', isDefault: true },
+    { id: 'type-bug', key: 'bug', name: 'Bug', isDefault: false },
+  ] as WorkItemType[],
   members: [{ userId: 'user_1', label: 'Alex' }],
 }
 beforeEach(() => {
@@ -125,6 +134,28 @@ describe('Issue foundation creation', () => {
       })
     )
     expect(screen.queryByLabelText('Labels')).not.toBeInTheDocument()
+  })
+  it('defaults to the organization type and sends a changed type and summary', async () => {
+    render(<IssueCoreForm {...props} />)
+    expect(screen.getByLabelText('Type')).toHaveValue('task')
+    fireEvent.change(screen.getByLabelText('Title'), {
+      target: { value: 'Regression' },
+    })
+    fireEvent.change(screen.getByLabelText('Type'), {
+      target: { value: 'bug' },
+    })
+    fireEvent.change(screen.getByLabelText('Summary'), {
+      target: { value: '  Short explanation  ' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Create issue' }))
+    await waitFor(() =>
+      expect(mocks.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          typeKey: 'bug',
+          summary: 'Short explanation',
+        })
+      )
+    )
   })
   it('preselects the current Project and submits priority, assignment and UTC due date', async () => {
     render(<IssueCoreForm {...props} initialProjectId="prj_1" />)

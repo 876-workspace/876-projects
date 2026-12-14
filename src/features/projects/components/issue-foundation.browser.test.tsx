@@ -59,6 +59,7 @@ const sdk = createProjectsOperatorClient({
 const props = {
   projects: [{ id: config.projectId, name: 'Shop' }] as Project[],
   workflowStates: config.states as WorkflowState[],
+  workItemTypes: [],
   members: [],
 }
 afterEach(() => {
