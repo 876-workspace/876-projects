@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs'
+import { stat } from 'node:fs/promises'
 import {
   type GuidanceEntry,
   guidanceArtifactSchema,
@@ -355,6 +355,16 @@ function toGuidanceEntry(
   }
 }
 
+async function checkoutIsMissing(root: string): Promise<boolean> {
+  try {
+    await stat(root)
+    return false
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException)?.code === 'ENOENT') return true
+    throw error
+  }
+}
+
 export function createDeliveryLibraryGuidanceSource(
   options: DeliveryLibraryGuidanceSourceOptions = {},
 ): DeliveryLibraryGuidanceSource {
@@ -365,15 +375,24 @@ export function createDeliveryLibraryGuidanceSource(
     id,
     async entries({ organizationId, channel }) {
       const targetRoot = options.libraryRoot ?? DEFAULT_DELIVERY_LIBRARY_ROOT
-      if (!options.libraryRoot && !existsSync(targetRoot)) {
-        return []
+      if (!options.commitShaPin && await checkoutIsMissing(targetRoot)) return []
+      let library: LoadedDeliveryLibrary
+      try {
+        library = await loadDeliveryLibrary({
+          libraryRoot: targetRoot,
+          repositoryId: id,
+          commitShaPin: options.commitShaPin,
+          gitShaResolver,
+        })
+      } catch (error) {
+        if (options.commitShaPin || (error as NodeJS.ErrnoException)?.code !== 'ENOENT')
+          throw error
+        // A checkout can disappear between deployment's directory check and
+        // the loader's scan. Only a missing root is optional; a missing file
+        // within a present checkout must still show the real library error.
+        if (await checkoutIsMissing(targetRoot)) return []
+        throw error
       }
-      const library = await loadDeliveryLibrary({
-        libraryRoot: targetRoot,
-        repositoryId: id,
-        commitShaPin: options.commitShaPin,
-        gitShaResolver,
-      })
       const now = Math.floor(Date.now() / 1000)
       const payloads = buildDeliveryGuidancePayloads(library)
       return payloads.map((payload) => toGuidanceEntry(payload, organizationId, channel, now))
