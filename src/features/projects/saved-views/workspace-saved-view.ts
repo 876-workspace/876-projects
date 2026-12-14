@@ -4,6 +4,7 @@ import {
   ISSUE_DISPLAY_PROPERTIES,
   ISSUE_ORDERS,
   issueFilterSchema,
+  legacyParamsToFilter,
   type IssueDisplayState,
   type IssueFilter,
   type SavedView,
@@ -15,9 +16,12 @@ export function resolveWorkspaceSavedFilter(
   hasOverlayParam: boolean
 ): { ok: true; filter: IssueFilter } | { ok: false } {
   const savedFilter = issueFilterSchema.safeParse(saved)
-  if (!savedFilter.success || (hasOverlayParam && !overlay)) return { ok: false }
-  if (!overlay?.root.children.length) return { ok: true, filter: savedFilter.data }
-  if (!savedFilter.data.root.children.length) return { ok: true, filter: overlay }
+  if (!savedFilter.success || (hasOverlayParam && !overlay))
+    return { ok: false }
+  if (!overlay?.root.children.length)
+    return { ok: true, filter: savedFilter.data }
+  if (!savedFilter.data.root.children.length)
+    return { ok: true, filter: overlay }
   const { root } = savedFilter.data
   const children = (group: IssueFilter['root']) =>
     group.op === 'and' ? group.children : [group]
@@ -41,4 +45,54 @@ export function savedWorkspaceDisplay(
     ...(order ? { order } : {}),
     ...(properties?.length ? { properties: [...new Set(properties)] } : {}),
   }
+}
+
+/** Store the effective list, not just its filter-bar overlay. */
+export function workspaceIssueViewSnapshot(input: {
+  filter?: IssueFilter
+  malformed?: boolean
+  statusIds?: string[]
+  display: IssueDisplayState
+  project?: string
+  assignee?: string
+  creator?: string
+  label?: string
+  priority?: string
+  q?: string
+  github?: string
+  includeArchived?: boolean
+}): { filters: IssueFilter; display: SavedView['display'] } | null {
+  // These query modes cannot be represented by the stored Issue filter.
+  if (
+    input.malformed ||
+    input.q ||
+    input.includeArchived ||
+    input.github ||
+    input.statusIds?.length === 0
+  )
+    return null
+  const conditions = legacyParamsToFilter({
+    project: input.project,
+    assignee: input.assignee,
+    creator: input.creator,
+    label: input.label,
+    priority: input.priority,
+    status: input.statusIds?.join(','),
+  }).root.children
+  const combined = resolveWorkspaceSavedFilter(
+    input.filter ?? createIssueFilter(),
+    createIssueFilter(conditions),
+    true
+  )
+  return combined.ok
+    ? {
+        filters: combined.filter,
+        display: {
+          layout: 'list',
+          groupBy: input.display.group,
+          orderBy: input.display.order,
+          properties: input.display.properties,
+        },
+      }
+    : null
 }

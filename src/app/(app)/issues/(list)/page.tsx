@@ -1,8 +1,8 @@
 import type { Metadata } from 'next'
 import { Suspense } from 'react'
-import { resolveWorkspaceSavedFilter, savedWorkspaceDisplay } from '@/features/projects/saved-views/workspace-saved-view'
+import { resolveWorkspaceSavedFilter, savedWorkspaceDisplay, workspaceIssueViewSnapshot } from '@/features/projects/saved-views/workspace-saved-view'
 
-import { IssueFilterBar } from '@/features/projects/components/issue-filter-bar'
+import { WorkspaceIssueFilterBar } from '@/features/projects/saved-views/workspace-issue-filter-bar'
 import { IssuesData } from '@/features/projects/components/issues-data'
 import { IssuesViewLayout } from '@/features/projects/components/issues-grid-controls'
 import { SavedViewsRail } from '@/features/projects/saved-views/saved-views-rail'
@@ -26,10 +26,7 @@ import {
   type DataTableSkeletonColumn,
 } from '@/design-system/data/data-table-skeleton'
 import { ListViewPreferenceProvider } from '@/design-system/data/list-view-switcher'
-import {
-  ViewHeading,
-  type ViewHeadingSection,
-} from '@/design-system/data/view-heading'
+import type { ViewHeadingSection } from '@/design-system/data/view-heading'
 import { Page } from '@/design-system/layout/page'
 import type { IssueSearchParams } from '@/types/issues'
 
@@ -172,48 +169,53 @@ export default async function IssuesPage({ searchParams }: Props) {
         options={['list', 'grid']}
         defaultView="list"
       >
-        <IssueFilterBar
-          titleView={
-            <ViewHeading
-              titleDropdown
-              label="Issues"
-              basePath="/issues"
-              resource="issues.status"
-              initialPreference={statusView.preference}
-              value={
-                params.status === undefined
-                  ? (selectedView ?? statusView.value)
-                  : statusView.value
-              }
-              sections={[
-                { label: 'Status', views: ISSUE_STATUS_VIEWS },
-                ...viewSections.map((section) => ({
-                  ...section,
-                  views: section.views.filter((view) => view.value !== 'all'),
-                })),
-              ]}
-            />
-          }
-          primaryLabel={canCreate ? 'New issue' : undefined}
-          primaryHref={canCreate ? '/issues/new' : undefined}
-          action="/issues"
-          values={values}
-          groupBy={filters.groupBy}
-          projects={projectList.data?.data ?? []}
-          labels={labelList.data?.data ?? []}
-          members={memberOptions}
-          states={stateOptions.states.map((state) => ({
-            key: state.key,
-            label: state.name,
-          }))}
-          statusInHeading
-          defaultStatus="active"
-          filter={filters.filter}
-          display={filters.display}
-          hasSavedView={Boolean(activeSavedView)}
-          orgId={orgId}
+        <WorkspaceIssueFilterBar
+          heading={{
+            titleDropdown: true,
+            label: 'Issues',
+            basePath: '/issues',
+            resource: 'issues.status',
+            initialPreference: statusView.preference,
+            value: params.status === undefined ? (selectedView ?? statusView.value) : statusView.value,
+            sections: [
+              { label: 'Status', views: ISSUE_STATUS_VIEWS },
+              ...viewSections.map((section) => ({
+                ...section,
+                views: section.views.filter((view) => view.value !== 'all'),
+              })),
+            ],
+          }}
+          toolbar={{
+            primaryLabel: canCreate ? 'New issue' : undefined,
+            primaryHref: canCreate ? '/issues/new' : undefined,
+            action: '/issues',
+            values,
+            groupBy: filters.groupBy,
+            projects: projectList.data?.data ?? [],
+            labels: labelList.data?.data ?? [],
+            members: memberOptions,
+            states: stateOptions.states.map((state) => ({ key: state.key, label: state.name })),
+            statusInHeading: true,
+            defaultStatus: 'active',
+            filter: filters.filter,
+            display: filters.display,
+            hasSavedView: Boolean(activeSavedView),
+            orgId,
+            userId,
+            canCreate,
+          }}
+          snapshot={workspaceIssueViewSnapshot({
+            ...query,
+            filter: query.filter,
+            malformed: Boolean((params.f && !filters.filter) || (savedFilter && !savedFilter.ok) || (stateOptions.error && statusIds !== undefined)),
+            display: filters.display,
+          })}
+          canEdit={canAccess(access, 'projects.edit')}
           userId={userId}
-          canCreate={canCreate}
+          view={activeSavedView ? {
+            id: activeSavedView.id, name: activeSavedView.name,
+            visibility: activeSavedView.visibility, ownerUserId: activeSavedView.ownerUserId,
+          } : undefined}
         />
 
         {chromeError ? (

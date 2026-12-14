@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { CheckIcon, ChevronDown, SearchIcon, Star } from '@/components/ui/icons'
@@ -59,6 +59,7 @@ export type ViewHeadingProps = {
   searchable?: boolean
   resource?: 'users' | 'organizations' | (string & {})
   initialPreference?: ViewPreference
+  menuActions?: ReactNode
 }
 
 export function ViewHeading({
@@ -75,6 +76,7 @@ export function ViewHeading({
   searchable,
   resource,
   initialPreference,
+  menuActions,
 }: ViewHeadingProps) {
   const pathname = usePathname()
   const searchParams = useSearchParams()
@@ -351,6 +353,12 @@ export function ViewHeading({
                   ? 'Default view'
                   : `Make “${selected.label}” my default`}
               </DropdownMenuItem>
+            </>
+          ) : null}
+          {menuActions ? (
+            <>
+              <DropdownMenuSeparator className="my-1" />
+              {menuActions}
             </>
           ) : null}
         </DropdownMenuContent>
