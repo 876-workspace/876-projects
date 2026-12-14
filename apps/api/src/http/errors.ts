@@ -43,7 +43,8 @@ export const PROJECTS_ERRORS = {
     httpStatus: 409 as HttpStatusCode,
   },
   'agent-sessions/runtime-owned': {
-    message: 'A runtime still owns this execution. Cancel it through its daemon.',
+    message:
+      'A runtime still owns this execution. Cancel it through its daemon.',
     httpStatus: 409 as HttpStatusCode,
   },
   'agent-sessions/project-required': {
@@ -1161,6 +1162,10 @@ export const PROJECTS_ERRORS = {
     message: 'The cycle could not be found.',
     httpStatus: 404 as HttpStatusCode,
   },
+  'projects/cycle-has-assigned-issues': {
+    message: 'Move or unassign all Issues before deleting this cycle.',
+    httpStatus: 409 as HttpStatusCode,
+  },
   'projects/cycle-number-taken': {
     message: 'Another cycle already uses that number.',
     httpStatus: 409 as HttpStatusCode,
@@ -1706,7 +1711,8 @@ export const PROJECTS_ERRORS = {
     httpStatus: 422 as HttpStatusCode,
   },
   'projects/invoice-currency-missing': {
-    message: 'Configure a currency for the linked Billing project before drafting an invoice.',
+    message:
+      'Configure a currency for the linked Billing project before drafting an invoice.',
     httpStatus: 422 as HttpStatusCode,
   },
   'projects/nothing-to-invoice': {

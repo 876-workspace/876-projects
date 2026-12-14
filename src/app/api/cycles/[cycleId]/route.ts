@@ -3,6 +3,7 @@ import 'server-only'
 import { apiJson } from '@876/projects/shared/core/api'
 import { z } from 'zod'
 
+import { projectsFailure } from '@/app/api/_lib/projects-failure'
 import { requireApiAccess } from '@/lib/auth/api-permission'
 import { projects } from '@/lib/clients/projects'
 import type { ApiContext } from '@/types/access'
@@ -68,11 +69,7 @@ export async function DELETE(_request: Request, { params }: Context) {
     auth.orgId,
     decodeURIComponent(cycleId)
   )
-  if (result.error)
-    return apiJson(
-      { error: result.error.message },
-      { status: errorStatus(result.error.code) }
-    )
+  if (result.error) return projectsFailure(result.error)
 
   return apiJson({ data: result.data })
 }

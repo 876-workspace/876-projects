@@ -12,32 +12,51 @@ import { cyclesClient } from '@/lib/client/cycles'
 import { IconTile } from '@/design-system/primitives/icon-tile'
 import { Badge } from '@/design-system/primitives/badge'
 import { Button } from '@/design-system/primitives/button'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/design-system/overlays/alert-dialog'
 import { Card, CardContent } from '@/design-system/data/card'
 
 export function CycleHeader({
   cycle,
   projectName,
   canEdit,
-  onError,
 }: {
   cycle: Cycle
   projectName: string | null
   canEdit: boolean
-  onError: (error: { code: string; message: string }) => void
 }) {
   const router = useRouter()
   const [pending, setPending] = useState(false)
+  const [deleteOpen, setDeleteOpen] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
 
   async function removeCycle() {
     if (pending) return
     setPending(true)
-    const result = await cyclesClient.delete(cycle.id)
-    setPending(false)
-    if (result.error) {
-      onError(result.error)
-      return
+    setDeleteError(null)
+    try {
+      const result = await cyclesClient.delete(cycle.id)
+      if (result.error) {
+        setDeleteError(result.error.message)
+        return
+      }
+      setDeleteOpen(false)
+      router.replace('/cycles')
+      router.refresh()
+    } catch {
+      setDeleteError('Could not reach 876 Projects. Try again.')
+    } finally {
+      setPending(false)
     }
-    router.push('/cycles')
   }
 
   return (
@@ -86,13 +105,47 @@ export function CycleHeader({
               >
                 Edit
               </Button>
-              <Button
-                variant="secondary"
-                onClick={removeCycle}
-                disabled={pending}
+              <AlertDialog
+                open={deleteOpen}
+                onOpenChange={(open) => {
+                  if (pending) return
+                  setDeleteError(null)
+                  setDeleteOpen(open)
+                }}
               >
-                Delete
-              </Button>
+                <AlertDialogTrigger
+                  render={<Button type="button" variant="destructive" />}
+                >
+                  Delete
+                </AlertDialogTrigger>
+                <AlertDialogContent size="sm">
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Delete {cycle.name}?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      Move or unassign all Issues before deleting this cycle.
+                      Deleting a cycle does not delete any Issues.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  {deleteError ? (
+                    <p role="alert" className="text-bad-fg">
+                      {deleteError}
+                    </p>
+                  ) : null}
+                  <AlertDialogFooter>
+                    <AlertDialogCancel disabled={pending}>
+                      Cancel
+                    </AlertDialogCancel>
+                    <AlertDialogAction
+                      type="button"
+                      variant="destructive"
+                      disabled={pending}
+                      onClick={() => void removeCycle()}
+                    >
+                      {pending ? 'Deleting…' : 'Delete cycle'}
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
             </>
           ) : undefined
         }
