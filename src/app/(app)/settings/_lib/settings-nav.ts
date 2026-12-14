@@ -50,6 +50,14 @@ export const SETTINGS_GROUPS: SettingsNavGroup[] = [
     label: 'Workspace',
     items: [
       {
+        label: 'Workspace identity',
+        icon: 'preferences',
+        availability: 'available',
+        href: '/settings/workspace-identity',
+        keywords: ['branding', 'name', 'icon', 'url'],
+        requires: { permission: 'settings.edit' },
+      },
+      {
         label: 'GitHub issue tracking',
         icon: 'integrations',
         availability: 'available',

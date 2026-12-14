@@ -1,4 +1,6 @@
 model Tenant {
+  workspaceIdentity WorkspaceIdentity?
+  workspaceUrlKeys WorkspaceUrlKey[]
   teamMembershipSources TeamMembershipSource[]
   docsTeamspaceMembershipSources DocsTeamspaceMembershipSource[]
   docsRevisionSections DocsRevisionSection[]

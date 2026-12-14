@@ -64,6 +64,7 @@ const STATUS_BY_CODE: Readonly<Record<string, number>> = {
   'projects/github-user-link-not-found': 404,
 
   'projects/tenant-not-found': 404,
+  'projects/workspace-url-key-unavailable': 409,
   'projects/time-entry-not-found': 404,
   'projects/time-entry-forbidden': 403,
   'projects/time-entry-locked': 409,

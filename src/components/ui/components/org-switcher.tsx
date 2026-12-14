@@ -1,5 +1,7 @@
 'use client'
 
+import type { WorkspaceIcon } from '@876/projects/contracts'
+
 import { CheckIcon, ChevronDown } from '../icons.js'
 import { cn } from '../lib/utils.js'
 import { Badge } from './badge.js'
@@ -20,6 +22,7 @@ export type OrgSwitcherOrg = {
   slug: string
   role?: string | null
   logoUrl?: string | null
+  workspaceIcon?: WorkspaceIcon
   planName?: string | null
 }
 

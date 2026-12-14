@@ -1,9 +1,33 @@
 import { request } from '../request.js'
 import type { Runtime } from '../runtime.js'
+import {
+  workspaceIdentityResultSchema,
+  workspaceLinkResultSchema,
+  type WorkspaceIdentity,
+} from '../types/workspace-identity.js'
 import { tenantSchema, type RequestOptions } from '../types.js'
 
 export function createTenantsResource(runtime: Runtime) {
+  const root = (organizationId: string) => `/v1/tenants/${encodeURIComponent(organizationId)}`
   return {
+    /** Reads the current signed-in organization's Projects-specific display identity. */
+    readWorkspaceIdentity(organizationId: string, options: RequestOptions = {}) {
+      return request(runtime, {
+        method: 'GET', path: `${root(organizationId)}/workspace-identity`, signal: options.signal,
+      }, workspaceIdentityResultSchema)
+    },
+    /** Saves the Projects display identity and reserves previous entry keys as aliases. */
+    updateWorkspaceIdentity(organizationId: string, body: WorkspaceIdentity, options: RequestOptions = {}) {
+      return request(runtime, {
+        method: 'PUT', path: `${root(organizationId)}/workspace-identity`, body, signal: options.signal,
+      }, workspaceIdentityResultSchema)
+    },
+    /** Resolves a Projects entry key only within the supplied organization. */
+    resolveWorkspaceLink(organizationId: string, key: string, options: RequestOptions = {}) {
+      return request(runtime, {
+        method: 'GET', path: `${root(organizationId)}/workspace-links/${encodeURIComponent(key)}`, signal: options.signal,
+      }, workspaceLinkResultSchema)
+    },
     ensure(
       organizationId: string,
       options: RequestOptions & { onboarding?: boolean } = {}

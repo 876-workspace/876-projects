@@ -1,4 +1,5 @@
 import { PostDraftScope } from '@/features/collaboration/components/post-draft-scope'
+import type { WorkspaceIdentity } from '@876/projects/contracts'
 import type { ReactNode } from 'react'
 import { redirect } from 'next/navigation'
 
@@ -95,13 +96,18 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   }
 
   let notificationCount = 0
+  let identity: WorkspaceIdentity | null = null
   try {
     const { projects } = await import('@/lib/clients/projects')
-    const notifications = await projects.notifications.list(orgId, userId)
-    if (notifications.data)
-      notificationCount = notifications.data.data.filter(
+    const [notifications, workspace] = await Promise.allSettled([
+      projects.notifications.list(orgId, userId),
+      projects.tenants.readWorkspaceIdentity(orgId),
+    ])
+    if (notifications.status === 'fulfilled' && notifications.value.data)
+      notificationCount = notifications.value.data.data.filter(
         (notification) => notification.readAt === null
       ).length
+    if (workspace.status === 'fulfilled') identity = workspace.value.data?.identity ?? null
   } catch {
     notificationCount = 0
   }
@@ -140,7 +146,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     <Shell
       user={{ name: displayName, email, avatar: user?.avatar ?? null }}
       userRole={role}
-      currentOrg={currentOrg}
+      currentOrg={identity ? { ...currentOrg, name: identity.name, workspaceIcon: identity.icon } : currentOrg}
       orgs={orgs}
       apps={
         isLocalIdentity() ? [] : buildAppsDirectory({ current: 'projects' })
