@@ -23,6 +23,7 @@ export type ClosedFeedRow = {
   completedAt: number
   project: RecentlyCompleted['rows'][number]['project']
   personId: string | null
+  launchModelKey?: string | null
   modelKey: string | null
   canonicalModelKey: string | null
   rawModelIdentifier: string | null
@@ -96,7 +97,8 @@ function closerProjection(input: Prisma.Sql) {
   return Prisma.sql`
     SELECT i.*, CASE WHEN ev.actor_type = 'user' THEN COALESCE(ev.actor_id, ev.actor_user_id) END AS person_id,
       (ev.actor_type = 'agent' OR e.id IS NOT NULL) IS TRUE AS closed_by_agent,
-      e.model_key, e.canonical_model_key, e.raw_model_identifier, e.harness_key
+      e.model_key, e.canonical_model_key, e.raw_model_identifier, e.harness_key,
+      launch.resolved_model AS launch_model_key
     FROM ${input} i
     LEFT JOIN LATERAL (
       SELECT a.actor_id, a.actor_type, a.actor_user_id
@@ -122,6 +124,8 @@ function closerProjection(input: Prisma.Sql) {
       ORDER BY (x.id = ev.actor_id) DESC, x.finished_at DESC NULLS LAST, x.id DESC
       LIMIT 1
     ) e ON TRUE
+    LEFT JOIN projects_execution_launch_provenance launch
+      ON launch.tenant_id = i.tenant_id AND launch.execution_id = e.id
   `
 }
 
@@ -149,7 +153,7 @@ export async function readClosedFeed(input: Limits): Promise<ClosedFeedData> {
       SELECT jsonb_agg(jsonb_build_object(
         'id', a.id, 'identifier', a.identifier, 'title', a.title, 'completedAt', a.completed_at,
         'project', CASE WHEN p.id IS NOT NULL THEN jsonb_build_object('id', p.id, 'key', p.key, 'name', p.name) END,
-        'personId', a.person_id, 'modelKey', a.model_key, 'canonicalModelKey', a.canonical_model_key,
+        'personId', a.person_id, 'modelKey', a.model_key, 'launchModelKey', a.launch_model_key, 'canonicalModelKey', a.canonical_model_key,
         'rawModelIdentifier', a.raw_model_identifier, 'harnessKey', a.harness_key
       ) ORDER BY a.completed_at DESC, a.id DESC)
       FROM (${closerProjection(Prisma.sql`recent`)}) a
