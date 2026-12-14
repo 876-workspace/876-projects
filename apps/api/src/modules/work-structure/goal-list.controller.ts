@@ -11,6 +11,9 @@ import { listOrganizationGoals } from './goal-list.service.js'
 
 const querySchema = z.strictObject({
   status: goalStatusSchema.optional(),
+  projectId: z.string().trim().min(1).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+  after: z.string().trim().min(1).max(160).optional(),
   teamId: z.string().trim().min(1).optional(),
   ownerUserId: z.string().trim().min(1).optional(),
 })
@@ -20,14 +23,13 @@ export async function listOrganizationGoalsController(
   res: Response
 ) {
   const { organizationId } = organizationParamsSchema.parse(req.params)
-  const { status, teamId, ownerUserId } = querySchema.parse(req.query)
-  const result = await listOrganizationGoals(organizationId, status, { teamId, ownerUserId })
+  const query = querySchema.parse(req.query)
   const scope = getRequestProjectAccessScope(res)
-  if (result.error === null && scope && !scope.unrestricted) {
-    result.data = result.data.filter((goal) =>
-      scope.readableIds.has(goal.projectId)
-    )
-  }
+  const result = await listOrganizationGoals(organizationId, {
+    ...query,
+    ...(query.after && query.limit === undefined ? { limit: 25 } : {}),
+    ...(scope && !scope.unrestricted ? { readableProjectIds: [...scope.readableIds] } : {}),
+  })
 
   return sendProjectsList(
     res,

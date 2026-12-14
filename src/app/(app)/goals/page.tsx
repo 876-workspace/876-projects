@@ -58,6 +58,7 @@ export default async function GoalsPage({ searchParams }: Props) {
           teamId={filters.teamId}
           ownerUserId={filters.ownerUserId}
           filterStatus={filters.filterStatus}
+          after={typeof params.after === 'string' ? params.after : undefined}
           preference={selected.preference}
         />
       </Suspense>

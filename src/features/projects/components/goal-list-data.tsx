@@ -1,3 +1,4 @@
+import { DataTablePagination } from '@/design-system/data/data-table-pagination'
 import { recordDisplayName } from '@/lib/records/display-name'
 import { personLabel } from '@/lib/people/display'
 import { formatDate } from '@/features/projects/format-date'
@@ -28,12 +29,14 @@ function goalLabel(status: string): string {
 export async function GoalListData({
   project,
   filterStatus,
+  after,
   teamId,
   ownerUserId,
   preference,
 }: {
   project?: string
   filterStatus: GoalFilterStatus
+  after?: string
   teamId?: string
   ownerUserId?: string
   preference?: ViewPreference
@@ -47,12 +50,25 @@ export async function GoalListData({
 
   const status = goalQueryStatus(filterStatus)
   const ownership = { ...(teamId ? { teamId } : {}), ...(ownerUserId ? { ownerUserId } : {}) }
-  const goals = project
-    ? await projects.goals.list(orgId, project, { status, ...ownership })
-    : await projects.goals.listAll(orgId, { status, ...ownership })
+  const goals = await projects.goals.listAll(orgId, {
+    status,
+    ...ownership,
+    ...(project ? { projectId: project } : {}),
+    limit: 25,
+    ...(after ? { after } : {}),
+  })
 
   const loadError = goals.error ?? projectList.error ?? members.error
   const rows = goals.data?.data ?? []
+  const pageQuery = new URLSearchParams({ status: filterStatus })
+  if (project) pageQuery.set('project', project)
+  if (teamId) pageQuery.set('teamId', teamId)
+  if (ownerUserId) pageQuery.set('ownerUserId', ownerUserId)
+  const firstHref = `/goals?${pageQuery}`
+  const lastRow = rows.at(-1)
+  const nextHref = goals.data?.has_more && lastRow
+    ? `${firstHref}&after=${encodeURIComponent(lastRow.id)}`
+    : null
   const projectNames = new Map(
     (projectList.data?.data ?? []).map((entry) => [entry.id, entry.name])
   )
@@ -128,6 +144,14 @@ export async function GoalListData({
           {`${rows.length} goals in this view`}
         </CardFooter>
       </Card>
+      {after || nextHref ? (
+        <DataTablePagination
+          previousHref={after ? firstHref : null}
+          previousLabel="First page"
+          nextHref={nextHref}
+          nextLabel="Next page"
+        />
+      ) : null}
     </div>
   )
 }
