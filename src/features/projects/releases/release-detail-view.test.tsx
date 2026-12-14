@@ -147,6 +147,26 @@ beforeEach(() => {
 })
 
 describe('ReleaseDetailView', () => {
+  it('links to the editor only for managers of unreleased records', () => {
+    const draft: Release = { ...RELEASE, status: 'draft' }
+    const { rerender } = render(
+      <ReleaseDetailView projectId="prj_1" release={draft} />
+    )
+    expect(screen.queryByText('Edit release')).not.toBeInTheDocument()
+
+    rerender(
+      <ReleaseDetailView projectId="prj_1" release={draft} canManageRelease />
+    )
+    expect(
+      screen.getAllByText('Edit release')[0]?.closest('a')
+    ).toHaveAttribute('href', '/projects/prj_1/releases/rel_2/edit')
+
+    rerender(
+      <ReleaseDetailView projectId="prj_1" release={RELEASE} canManageRelease />
+    )
+    expect(screen.queryByText('Edit release')).not.toBeInTheDocument()
+  })
+
   it('renders sections, migrations notice, hotfix badge, BOM sources, verify command copy, and notes tabs', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined)
     Object.assign(navigator, { clipboard: { writeText } })
@@ -174,7 +194,9 @@ describe('ReleaseDetailView', () => {
       />
     )
 
-    expect(screen.getByText('Hotfix: 2 commits not on main')).toBeInTheDocument()
+    expect(
+      screen.getByText('Hotfix: 2 commits not on main')
+    ).toBeInTheDocument()
     expect(
       screen.getByText(
         'This release includes 1 migrations. Run them before the service deploy.'
@@ -186,12 +208,12 @@ describe('ReleaseDetailView', () => {
     expect(
       screen.getByText('status changed: candidate → released')
     ).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'PRJ-9 Auth redirect' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: 'PRJ-9 Auth redirect' })
+    ).toBeInTheDocument()
     expect(screen.queryByText('Known regressions')).not.toBeInTheDocument()
 
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Copy verify command' })
-    )
+    fireEvent.click(screen.getByRole('button', { name: 'Copy verify command' }))
     expect(writeText).toHaveBeenCalledWith(
       'eight76 release verify @876/api 0.2.1'
     )
@@ -242,7 +264,9 @@ describe('ReleaseDetailView', () => {
     })
     fireEvent.click(screen.getByLabelText('Also withdraw 0.2.1'))
 
-    const buttons = screen.getAllByRole('button', { name: 'Roll back to 0.2.0' })
+    const buttons = screen.getAllByRole('button', {
+      name: 'Roll back to 0.2.0',
+    })
     fireEvent.click(buttons[buttons.length - 1]!)
 
     await waitFor(() => {
@@ -270,7 +294,10 @@ describe('ReleaseDetailView', () => {
           data: {
             revision: 2,
             notes: {
-              public: { body: 'In this release: faster login.', state: 'draft' },
+              public: {
+                body: 'In this release: faster login.',
+                state: 'draft',
+              },
             },
             warnings: [],
           },
@@ -326,7 +353,9 @@ describe('ReleaseDetailView', () => {
       )
     })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Approve public notes' }))
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Approve public notes' })
+    )
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith(
         '/api/projects/prj_1/releases/rel_2/notes/public/approve',
