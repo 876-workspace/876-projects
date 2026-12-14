@@ -2020,6 +2020,18 @@ export async function update(
   }
   return execute(organizationId, async (tx, tenantId) => {
     const row = await lockedSession(tx, tenantId, id)
+    const nativeRef = input.identity ? input.identityNativeRef : undefined
+    if (
+      nativeRef &&
+      (row.nativeRef
+        ? row.nativeRef !== nativeRef
+        : row.runtimeBinding?.pid != null && row.runtimeBinding.pid !== input.identityNativePid)
+    )
+      fail('projects/invalid-request', {
+        param: 'identityNativeRef',
+        description: 'Identity belongs to a different native session.',
+      })
+
     const timestamp = now()
     let moved: { runId: string; projectId: string; issueId: string } | null =
       null
@@ -2169,6 +2181,7 @@ export async function update(
         lastServerActivityAt: timestamp,
         lastSessionUpdateAt: timestamp,
         updatedAt: timestamp,
+        ...(nativeRef && !row.nativeRef ? { nativeRef } : {}),
         ...identityPatch(input.identity, row),
       },
     })

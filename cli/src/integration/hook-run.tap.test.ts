@@ -365,13 +365,14 @@ describe('handleHookEvent', () => {
       })
     )
     expect(api.connected).toHaveBeenCalledWith('agex_child')
-    expect(api.update).toHaveBeenCalledWith('agex_child', {
+    expect(api.update).toHaveBeenCalledWith('agex_child', expect.objectContaining({
+      identityNativeRef: 'claude-code:child-native',
       identity: expect.objectContaining({
         harness: 'claude-code',
         model: 'claude-sonnet-4-6',
         source: 'observed',
       }),
-    })
+    }))
     const childState = await readState(homeDir, 'child-native')
     expect(childState?.sessionId).toBe('agex_child')
   })

@@ -137,6 +137,8 @@ export const updateSchema = object({
     .max(50)
     .optional(),
   identity: identity.optional(),
+  identityNativeRef: nativeRefSchema.optional(),
+  identityNativePid: z.number().int().positive().optional(),
   parentId: z.string().trim().min(1).optional(),
   issueKey: z.string().trim().min(1).optional(),
   projectId: z.string().trim().min(1).optional(),

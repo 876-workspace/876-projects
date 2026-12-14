@@ -726,6 +726,7 @@ async function handle(
   const { homeDir } = deps
   const harnessPid = await findHarnessPid(harness)
   const ownRef = formatNativeRef({ harness, nativeSessionId: event.nativeId })
+  const identityOrigin = { identityNativeRef: ownRef, ...(harnessPid ? { identityNativePid: harnessPid } : {}) }
   const credentials = deps.env.PROJECTS_DELEGATION_TOKEN
     ? null
     : await readCredentials(homeDir)
@@ -765,6 +766,23 @@ async function handle(
       await updatePidEntry(homeDir, harnessPid, {
         executionId: state.sessionId,
       })
+  }
+  if (state.sessionId && api?.inspectIdentity &&
+      (event.kind === 'session-start' || event.kind === 'session-end')) {
+    const owner = await api.inspectIdentity(state.sessionId).catch(() => null)
+    if (owner?.nativeRef && owner.nativeRef !== ownRef) {
+      // Inherited launcher credentials cannot create a separate session.
+      // In particular, a closing nested conversation must not end the owner.
+      if (isLaunchedEnv(deps.env) || event.kind === 'session-end') return ''
+      await commit((latest) => {
+        delete latest.sessionId
+        delete latest.parentNativeId
+        delete latest.tapped
+      })
+      delete state.sessionId
+      delete state.parentNativeId
+      delete state.tapped
+    }
   }
   const subKey = (agentId: string) => agentId.replace(/^agent-/, '')
   const childOf = (agentId: string) => state.children?.[subKey(agentId)]
@@ -1312,6 +1330,7 @@ async function handle(
           'update',
           () =>
             api.update(state.sessionId!, {
+              ...identityOrigin,
               identity: identityOf(harness, state),
             }),
           undefined
@@ -1408,7 +1427,7 @@ async function handle(
           })
         return ''
       }
-      // Stop fires every turn: refresh from the transcript, write only on change.
+      // Stop also repairs server identity that drifted while the local model stayed unchanged.
       // A Stop that a Stop hook already continued never gets notices again.
       const stopNotices = () =>
         event.stop && !event.stop.hookActive
@@ -1426,7 +1445,16 @@ async function handle(
         (event.effort !== undefined && event.effort !== state.effort) ||
         (event.version !== undefined && event.version !== state.version) ||
         (event.role !== undefined && event.role !== state.role)
-      if (!changed) {
+      const observed =
+        event.stop && api?.inspectIdentity && state.sessionId
+          ? await api.inspectIdentity(state.sessionId).catch(() => null)
+          : null
+      if (observed?.nativeRef && observed.nativeRef !== ownRef) return ''
+      const serverDrift = Boolean(
+        observed && ((model && (observed.model ?? '').toLowerCase() !== model.toLowerCase()) ||
+          (state.effort && observed.effort !== state.effort))
+      )
+      if (!changed && !serverDrift) {
         // A turn ended: that is activity, even when nothing about the agent changed.
         if (api && state.sessionId && !event.agentId)
           await touch(
@@ -1447,6 +1475,7 @@ async function handle(
       await save()
       if (api && state.sessionId)
         await api.update(state.sessionId, {
+          ...identityOrigin,
           identity: identityOf(harness, state),
         })
       return stopNotices()
@@ -1642,6 +1671,7 @@ async function handle(
           ...(plan && activity ? { activity } : {}),
           ...(updateModel || event.effort
             ? {
+                ...(!owner ? identityOrigin : {}),
                 identity: {
                   harness,
                   ...(updateModel ? { model: updateModel } : {}),

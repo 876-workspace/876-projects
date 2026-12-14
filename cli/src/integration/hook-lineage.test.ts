@@ -614,3 +614,41 @@ it('checks server liveness for an existing session file on SessionStart and star
   const pidEntry = await readPidEntry(deps.homeDir, process.pid)
   expect(pidEntry?.executionId).toBe('agex_replacement')
 })
+
+it('keeps identities separate when two Claude conversations inherit one launch and Stop repairs drift', async () => {
+  const deps = await setup()
+  deps.env.PROJECTS_EXECUTION_ID = 'agex_primary'
+  deps.env.PROJECTS_LAUNCHED_BY = 'eight76'
+  deps.api.inspectIdentity = vi.fn(async () => ({
+    nativeRef: 'claude-code:primary',
+    model: 'claude-stale',
+    effort: null,
+  }))
+  await writeState(deps.homeDir, 'primary', {
+    harness: 'claude-code', sessionId: 'agex_primary', model: 'claude-correct', effort: 'high',
+  })
+  await writeState(deps.homeDir, 'secondary', {
+    harness: 'claude-code', sessionId: 'agex_primary', model: 'claude-other',
+  })
+  await runHook('claude-code', 'SessionEnd', JSON.stringify({
+    session_id: 'secondary',
+  }), deps)
+  expect(deps.api.end).not.toHaveBeenCalled()
+
+  await runHook('claude-code', 'Stop', JSON.stringify({
+    session_id: 'secondary', model: 'claude-other', stop_hook_active: true,
+  }), deps)
+  expect(deps.api.update).not.toHaveBeenCalled()
+
+  await runHook('claude-code', 'Stop', JSON.stringify({
+    session_id: 'primary', model: 'claude-correct', stop_hook_active: true,
+  }), deps)
+  expect(deps.api.inspectIdentity).toHaveBeenCalledTimes(3)
+  expect(deps.api.update).toHaveBeenCalledExactlyOnceWith('agex_primary',
+    expect.objectContaining({
+      identityNativeRef: 'claude-code:primary',
+      identityNativePid: process.pid,
+      identity: expect.objectContaining({ model: 'claude-correct', reasoningEffort: 'high' }),
+    })
+  )
+})
