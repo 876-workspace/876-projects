@@ -181,6 +181,10 @@ export const machineSnapshotSchema = z
     diskFreeBytes: bytes.nullable(),
     processIds: z.array(z.string().max(200)).max(1000),
     queuedCount: z.number().int().nonnegative(),
+    workerHeadroom: z.strictObject({
+      workers: z.number().int().nonnegative(),
+      maxWorkers: z.number().int().nonnegative().nullable(),
+    }).optional(),
     heavy: machineHeavySnapshotSchema.optional(),
   })
   .strict()
@@ -677,12 +681,16 @@ export function machineSummary(machine: Machine): string {
   const pressureLevel = (psi: number | null | undefined) =>
     psi == null ? 'unknown' : psi >= 10 ? 'high' : 'low'
   const pressure = `memory pressure ${pressureLevel(snapshot?.memoryPressure)}, CPU pressure ${pressureLevel(snapshot?.cpuPressure)}`
+  const workers = machine.online ? snapshot?.workerHeadroom : null
+  const workerText = workers
+    ? `, workers ${workers.workers}${workers.maxWorkers === null ? ' (no slot cap)' : `/${workers.maxWorkers}`}`
+    : ''
   const heavy = snapshot?.heavy
   const heavyText =
     heavy && (heavy.entries.length > 0 || heavy.waiters.length > 0)
       ? `, heavy ${heavy.entries.length} running${heavy.waiters.length ? `, ${heavy.waiters.length} waiting` : ''}`
       : ''
-  return `${machine.label} ${capacity}, ${!machine.online ? 'offline' : machine.draining ? 'draining' : pressure}${!machine.online && machine.draining ? ', draining' : ''}${heavyText}`
+  return `${machine.label} ${capacity}, ${!machine.online ? 'offline' : machine.draining ? 'draining' : pressure}${!machine.online && machine.draining ? ', draining' : ''}${workerText}${heavyText}`
 }
 
 export function machinesSummary(fleet: FleetStatus): string {

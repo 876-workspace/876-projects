@@ -264,7 +264,7 @@ describe('supervised launches', () => {
     expect(reports).not.toHaveBeenCalled()
   })
 
-  it('admits a launch past the worker limit with a capacity warning', async () => {
+  it('keeps launches beyond the worker limit in the queue', async () => {
     const { engine } = await createEngine({
       maxWorkers: 1,
     })
@@ -284,13 +284,8 @@ describe('supervised launches', () => {
       cwd,
     })
     expect(second).toMatchObject({
-      state: 'running',
-      admission: {
-        decision: 'admitted',
-        warnings: expect.arrayContaining([
-          expect.objectContaining({ code: 'MACHINE_AT_CAPACITY' }),
-        ]),
-      },
+      state: 'queued',
+      admission: { decision: 'queued', reasonCode: 'MACHINE_AT_CAPACITY' },
     })
     await engine.cancel('exe_1')
     await engine.cancel('exe_2')
@@ -318,22 +313,19 @@ describe('supervised launches', () => {
       cwd,
     })
     expect(second).toMatchObject({
-      state: 'running',
-      admission: {
-        decision: 'admitted',
-        warnings: expect.arrayContaining([
-          expect.objectContaining({ code: 'MACHINE_AT_CAPACITY' }),
-        ]),
-      },
+      state: 'queued',
+      admission: { decision: 'queued', reasonCode: 'MACHINE_AT_CAPACITY' },
     })
     cap = 2
     expect(await engine.headroom()).toMatchObject({ maxWorkers: 2 })
+    await engine.admitQueued()
+    expect(engine.state.entries['exec:exe_2']?.phase).toBe('running')
     await engine.cancel('exe_1')
     await engine.cancel('exe_2')
     await stop(engine)
   })
 
-  it('starts another worker without waiting for a slot', async () => {
+  it('starts the next worker as soon as a slot is released', async () => {
     const { engine } = await createEngine({
       maxWorkers: 1,
       timing: {
@@ -359,15 +351,14 @@ describe('supervised launches', () => {
       cwd,
     })
     expect(second).toMatchObject({
-      state: 'running',
-      admission: {
-        decision: 'admitted',
-        warnings: expect.arrayContaining([
-          expect.objectContaining({ code: 'MACHINE_AT_CAPACITY' }),
-        ]),
-      },
+      state: 'queued',
+      admission: { decision: 'queued', reasonCode: 'MACHINE_AT_CAPACITY' },
     })
     await engine.cancel('exe_1')
+    await vi.waitFor(async () => {
+      await engine.admitQueued()
+      expect(engine.state.entries['exec:exe_2']?.phase).toBe('running')
+    }, { timeout: 3000 })
     await engine.cancel('exe_2')
   })
 

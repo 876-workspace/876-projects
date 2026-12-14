@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { daemonPaths } from '@876/projects/agent-daemon'
 
@@ -166,7 +166,7 @@ describe('the shared board in launch admission', () => {
     await engine.cancel('exe_b')
   })
 
-  it('acknowledges a reservation and warns at the local worker limit', async () => {
+  it('defers a granted reservation until a local worker slot opens', async () => {
     const { board, calls } = fakeBoard(() => ({
       exe_c: { kind: 'granted', leaseId: 'lease-2' },
     }))
@@ -177,13 +177,16 @@ describe('the shared board in launch admission', () => {
     await engine.launch(worker('exe_holder'))
     const result = await engine.launch(worker('exe_c'))
     expect(result).toMatchObject({
-      state: 'running',
-      admission: {
-        decision: 'admitted',
-        warnings: [expect.objectContaining({ code: 'MACHINE_AT_CAPACITY' })],
-      },
+      state: 'queued',
+      admission: { decision: 'queued', reasonCode: 'MACHINE_AT_CAPACITY' },
     })
-    expect(calls.released).toEqual([])
+    expect(calls.released).toEqual([expect.objectContaining({ key: 'exe_c', code: 'MACHINE_AT_CAPACITY' })])
+    expect(calls.acknowledged).toEqual([])
+    await engine.cancel('exe_holder')
+    await vi.waitFor(async () => {
+      await engine.admitQueued()
+      expect(engine.state.entries['exec:exe_c']?.phase).toBe('running')
+    }, { timeout: 3000 })
     expect(calls.acknowledged).toEqual([
       {
         key: 'exe_c',
@@ -193,7 +196,6 @@ describe('the shared board in launch admission', () => {
       },
     ])
     await engine.cancel('exe_c')
-    await engine.cancel('exe_holder')
   })
 
   it('falls back to the machine\'s own checks when the board cannot answer', async () => {
@@ -353,7 +355,7 @@ describe('the shared board in launch admission', () => {
     await engine.cancel('exe_second')
   })
 
-  it('honors a board grant with zero available memory and 90% pressure', async () => {
+  it('releases a board grant when current host resources cannot start the worker', async () => {
     const { board, calls } = fakeBoard(() => ({
       exe_ext: { kind: 'granted', leaseId: 'lease' },
     }))
@@ -362,10 +364,10 @@ describe('the shared board in launch admission', () => {
       readMeminfo: async () => 'MemAvailable: 0 kB',
       readPressure: async () => 'some avg10=90.00',
     })
-    expect(await engine.launch(worker('exe_ext'))).toMatchObject({ state: 'running' })
+    expect(await engine.launch(worker('exe_ext'))).toMatchObject({ state: 'queued', admission: { reasonCode: 'MACHINE_AT_CAPACITY' } })
     expect(calls.rounds[0]!.capacity).toMatchObject({ availableMb: 0, pressure: 90 })
-    expect(calls.released).toEqual([])
-    expect(calls.acknowledged).toHaveLength(1)
+    expect(calls.released).toEqual([expect.objectContaining({ key: 'exe_ext', leaseId: 'lease', code: 'MACHINE_AT_CAPACITY' })])
+    expect(calls.acknowledged).toHaveLength(0)
     await engine.cancel('exe_ext')
   })
 })

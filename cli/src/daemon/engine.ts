@@ -9,7 +9,7 @@ import {
   stat,
   writeFile,
 } from 'node:fs/promises'
-import { totalmem, uptime } from 'node:os'
+import { uptime } from 'node:os'
 import { dirname, join } from 'node:path'
 
 import type {
@@ -46,6 +46,8 @@ import {
   availableMemoryMb,
   DEFAULT_MIN_MEMORY_MB,
   capacityWarnings,
+  workerAdmissionHold,
+  WORKER_MEMORY_WARMUP_MS,
   memoryPressure,
 } from './queue.js'
 import type { BriefScope, DaemonApi } from './api.js'
@@ -320,7 +322,8 @@ export type EngineOptions = {
     tick(
       processIds: string[],
       queuedCount: number,
-      force?: boolean
+      force?: boolean,
+      workerHeadroom?: { workers: number; maxWorkers: number | null }
     ): Promise<void>
     readonly isDraining: boolean
   }
@@ -390,7 +393,8 @@ export function localReasonCode(
   reason: string
 ): 'MACHINE_AT_CAPACITY' | 'DEPENDENCY_PENDING' | null {
   if (reason.startsWith('waiting for')) return 'DEPENDENCY_PENDING'
-  if (/workers? running/.test(reason)) return 'MACHINE_AT_CAPACITY'
+  if (/workers? running|^memory headroom |^memory pressure /.test(reason))
+    return 'MACHINE_AT_CAPACITY'
   return null
 }
 
@@ -566,6 +570,7 @@ export class Engine {
   private stopped = false
 
   private maxWorkers: number | undefined
+  private readonly warmWorkers = new Map<string, { mb: number; until: number }>()
   /** Server reservations held by queued or just-started entries, by entry id. */
   private readonly serverLeases = new Map<string, string>()
   private renewingBoard = false
@@ -1303,6 +1308,8 @@ export class Engine {
   }
 
   private async machineHeartbeat() {
+    if (!this.options.machine) return
+    const headroom = await this.headroom().catch(() => undefined)
     const entries = this.entries()
     await this.options.machine
       ?.tick(
@@ -1310,7 +1317,11 @@ export class Engine {
           .filter((entry) => entry.phase === 'running')
           .map((entry) => entry.id),
         entries.filter((entry) => entry.phase === 'queued').length,
-        true
+        true,
+        headroom && {
+          workers: headroom.workers,
+          maxWorkers: headroom.maxWorkers,
+        }
       )
       .catch((error) =>
         this.options.log(
@@ -2041,9 +2052,38 @@ export class Engine {
     }
   }
 
+  private reservedMemoryMb(exceptId?: string) {
+    let reserved = 0
+    const now = this.now()
+    for (const [id, reservation] of this.warmWorkers) {
+      const entry = this.state.entries[id]
+      if (now >= reservation.until || !entry || !this.isRunningWorker(entry)) {
+        this.warmWorkers.delete(id)
+        continue
+      }
+      if (id !== exceptId && !this.spawning.has(id)) reserved += reservation.mb
+    }
+    for (const id of this.spawning) {
+      if (id !== exceptId)
+        reserved += this.state.entries[id]?.launch?.minMemoryMb ?? DEFAULT_MIN_MEMORY_MB
+    }
+    return reserved
+  }
+
+  private capacityHold(numbers: LaunchAdmissionNumbers, exceptId?: string) {
+    return workerAdmissionHold({
+      availableMb: numbers.availableMb ?? 0,
+      requiredMb: numbers.requiredMb ?? DEFAULT_MIN_MEMORY_MB,
+      reservedMb: this.reservedMemoryMb(exceptId),
+      workers: numbers.workers ?? 0,
+      maxWorkers: numbers.maxWorkers ?? null,
+      pressure: numbers.pressure ?? 0,
+    })
+  }
+
   /**
    * Read-only admission preview for `delegate --dry-run`: evaluates draining,
-   * dependencies and capacity warnings without creating an entry, posting to the
+   * dependencies and machine capacity without creating an entry, posting to the
    * board, or spawning.
    */
   async previewAdmission(params: {
@@ -2116,6 +2156,16 @@ export class Engine {
           reason: `waiting for ${waitingDeps.join(', ')}`,
           queuePosition,
         }
+      }
+    }
+    const hold = this.capacityHold(numbers)
+    if (hold) {
+      return {
+        ...base,
+        decision: 'queued',
+        reasonCode: 'MACHINE_AT_CAPACITY',
+        reason: hold,
+        queuePosition,
       }
     }
     return this.admittedSnapshot(numbers, params.parentExecutionId)
@@ -2257,7 +2307,7 @@ export class Engine {
     return {
       capacity: {
         maxWorkers: this.maxWorkers ?? 256,
-        availableMb,
+        availableMb: Math.max(0, availableMb - this.reservedMemoryMb()),
         pressure,
       },
       live,
@@ -2505,7 +2555,6 @@ export class Engine {
         if (verdict.kind === 'granted')
           this.serverLeases.set(entry.id, verdict.leaseId)
 
-        const availableMb = await availableMemoryMb(this.options.readMeminfo)
         if (this.stopped || this.options.machine?.isDraining) return
         if (entry.phase !== 'queued' || !entry.launch) return
 
@@ -2532,7 +2581,14 @@ export class Engine {
           }
         }
 
-        // Check state and dependencies again before recording the spawn in progress.
+        // Refresh at the last safe point, even when the board granted a slot.
+        const [availableMb, deadWorkers, pressure] = await Promise.all([
+          availableMemoryMb(this.options.readMeminfo),
+          this.deadWorkerEntries(),
+          memoryPressure(this.options.readPressure),
+          this.refreshMaxWorkers(),
+        ])
+        // Check state and dependencies again before reserving the spawn without yielding.
         if (this.stopped || this.options.machine?.isDraining) return
         if (entry.phase !== 'queued' || !entry.launch) return
         if (this.spawning.has(entry.id)) return
@@ -2548,13 +2604,38 @@ export class Engine {
           await this.setQueuedReason(entry, recheckDeps.reason)
           continue
         }
+        const numbers = this.buildCapacityNumbers({
+          availableMb,
+          requiredMb: entry.launch.minMemoryMb,
+          dead: deadWorkers,
+          pressure,
+          parentExecutionId: entry.parentExecutionId,
+          exceptEntryId: entry.id,
+        })
+        const hold = this.capacityHold(numbers, entry.id)
+        if (hold) {
+          await this.declineGrant(entry, hold)
+          await this.setQueuedReason(entry, hold, {
+            machineId: this.options.machineId,
+            machineLabel: this.options.machineLabel,
+            decision: 'queued',
+            reasonCode: 'MACHINE_AT_CAPACITY',
+            reason: hold,
+            queuePosition: this.queuePositionOf(entry.id),
+            numbers,
+          })
+          continue
+        }
+        const reservedMb = entry.launch.minMemoryMb
         this.spawning.add(entry.id)
         try {
-          if (availableMb * 1024 ** 2 < totalmem() * 0.05)
-            this.options.log(
-              `low memory: ${availableMb} MB free; the kernel may end a worker`
-            )
           await this.spawn(entry)
+          if (this.isRunningWorker(this.state.entries[entry.id] ?? entry)) {
+            this.warmWorkers.set(entry.id, {
+              mb: reservedMb,
+              until: this.now() + WORKER_MEMORY_WARMUP_MS,
+            })
+          }
         } finally {
           this.spawning.delete(entry.id)
         }

@@ -259,6 +259,15 @@ describe('machine heavy summaries and formatting lines', () => {
     )
   })
 
+  it('presents live worker slots alongside physical memory', () => {
+    const snapshot = machineSnapshotSchema.parse(buildSnapshot({
+      workerHeadroom: { workers: 2, maxWorkers: 4 },
+    }))
+    const machine = buildMachine({ snapshot })
+    expect(machineSummary(machine)).toContain('workers 2/4')
+    expect(machineSummary(machine)).toContain('3.0/8.0 GB free')
+  })
+
   it('keeps missing PSI readings distinct from measured low pressure', () => {
     const machine = buildMachine({
       snapshot: buildSnapshot({ memoryPressure: null, cpuPressure: 0 }),
