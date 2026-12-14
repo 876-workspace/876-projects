@@ -743,6 +743,11 @@ export function createDeliveryRouter(): Router {
     [requireInternalKey, requireModules('delivery'), guardRun],
     controller.createExecution
   )
+  router.post(
+    '/delivery/runs/:runId/external-executions',
+    [requireInternalKey, requireModules('delivery'), guardRun],
+    controller.recordExternalExecution
+  )
   router.get(
     '/delivery/executions/:executionId',
     [requireInternalKey, requireModules('delivery'), guardExecution],

@@ -998,3 +998,4 @@ export {
   automationDateOffsetSchema,
   type AutomationDateOffset,
 } from './types.js'
+export * from './external-execution.js'

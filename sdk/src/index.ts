@@ -1031,3 +1031,4 @@ export {
 } from './types/guidance.js'
 export * from './daemon-commands.js'
 export * from './types/operation-locks.js'
+export * from './external-execution.js'

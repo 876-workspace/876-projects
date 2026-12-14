@@ -1,3 +1,4 @@
+import { externalExecutionEvidenceSchema } from './external-execution.js'
 export * from './types/agent-sessions.js'
 export * from './delegations.js'
 export * from './accounts.js'
@@ -6155,6 +6156,7 @@ export const executionSchema = z.object({
   continuationOfExecutionId: z.string().nullable().optional(),
   continuationNote: z.string().nullable().optional(),
   sourceRef: z.string().nullable().default(null),
+  externalWork: externalExecutionEvidenceSchema.nullable().optional(),
   modelProviderKey: z.string().nullable().default(null),
   gatewayProviderKey: z.string().nullable().default(null),
   role: executionRoleReadSchema,

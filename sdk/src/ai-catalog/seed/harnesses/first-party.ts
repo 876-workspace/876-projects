@@ -6,6 +6,28 @@ const V = '2026-10-11'
 // Capabilities list supported entries only; absent means unknown.
 export const FIRST_PARTY_HARNESSES: SeedHarness[] = [
   {
+    key: 'codex-cloud',
+    name: 'Codex cloud',
+    organizationKey: 'openai',
+    kind: 'coding-agent',
+    capabilities: {},
+    iconKey: 'harnesses/codex-cli',
+    verificationStatus: 'unverified',
+    sourceKey: 'openai',
+    lastVerifiedAt: V,
+  },
+  {
+    key: 'claude-duet',
+    name: 'Claude Duet',
+    organizationKey: 'anthropic',
+    kind: 'coding-agent',
+    capabilities: {},
+    iconKey: 'harnesses/claude-code',
+    verificationStatus: 'unverified',
+    sourceKey: 'anthropic',
+    lastVerifiedAt: V,
+  },
+  {
     key: 'codex-cli',
     name: 'Codex CLI',
     organizationKey: 'openai',

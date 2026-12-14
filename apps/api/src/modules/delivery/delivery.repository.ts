@@ -3637,6 +3637,9 @@ export async function createExecution(
     identitySources?: Prisma.InputJsonValue
     status: string
     startedAt: bigint | null
+    finishedAt?: bigint | null
+    reportResult?: string | null
+    reportSummary?: string | null
     createdAt: bigint
     updatedAt: bigint
     launchProvenance?: {
@@ -3805,6 +3808,17 @@ export async function createExecution(
     },
     transaction
   )
+}
+
+export async function findExternalExecutionReport(
+  tenantId: string,
+  executionId: string,
+  sourceRef: string | null
+) {
+  return prisma.executionReport.findFirst({
+    where: { tenantId, executionId, sourceRef, artifactType: 'external-work' },
+    select: { bodyMarkdown: true },
+  })
 }
 
 export async function attachChildExecutionToBrief(params: {

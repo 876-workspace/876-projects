@@ -31,6 +31,7 @@ import { RunTranscriptsPanel } from './run-transcripts-panel.js'
 import { RunRuntimeData } from './run-runtime-data.js'
 import { RunFinalization, RetryIssueLifecycle } from './run-finalization.js'
 import { RunBriefTimeline } from './run-brief-timeline.js'
+import { RecordExternalWork } from './record-external-work.js'
 import { TimelineHeader } from './timeline/timeline-header.js'
 import { summarizeUsageTotals } from './timeline/timeline-model.js'
 import { loadRunReviews } from '@/features/reviews/load-review-data'
@@ -319,6 +320,7 @@ async function RunPanelData({
 export async function RunDetailData({
   orgId,
   canFinalize = false,
+  canRecordExternal = false,
   params,
   searchParams,
   canViewDocs = false,
@@ -328,6 +330,7 @@ export async function RunDetailData({
 }: {
   orgId: string
   canFinalize?: boolean
+  canRecordExternal?: boolean
   params: Promise<{ runId: string }>
   searchParams: Promise<DeliveryRunQuery>
   canViewDocs?: boolean
@@ -487,6 +490,10 @@ export async function RunDetailData({
         costCurrency={usageTotals.costCurrency}
         costBasis={usageTotals.costBasis}
       />
+
+      {canRecordExternal && !['completed', 'canceled', 'failed'].includes(run.status) ? (
+        <RecordExternalWork runId={run.id} issueId={run.issueId} />
+      ) : null}
 
       {canViewDocs && docsAttention ? (
         <Callout

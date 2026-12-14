@@ -655,7 +655,7 @@ export async function ExecutionDetailData({
         actions={headerActions}
         recordId={execution.id}
         trigger={triggerNode}
-        startedAt={execution.startedAt ?? execution.createdAt}
+        startedAt={execution.externalWork ? null : execution.startedAt ?? execution.createdAt}
         durationSeconds={duration}
         agentCount={timelineExecutions.length}
         totalTokens={
@@ -673,6 +673,15 @@ export async function ExecutionDetailData({
         costCurrency={headerUsage.currency}
         costBasis={headerUsage.costBasis}
       />
+
+      {execution.externalWork ? (
+        <Callout tone="neutral" label="Recorded outside Projects">
+          {execution.externalWork.model} · Unverified report ·{' '}
+          <a href={execution.externalWork.pullRequestUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
+            Open pull request
+          </a>
+        </Callout>
+      ) : null}
 
       {run.error ? (
         <Callout tone="negative" role="alert" label="Run context unavailable">

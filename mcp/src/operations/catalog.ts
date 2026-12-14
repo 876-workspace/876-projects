@@ -620,6 +620,10 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
     effect: 'write',
     legacy: 'execution_create',
   },
+  'execution.record_external': {
+    route: 'write',
+    effect: 'write',
+  },
   'execution.report': {
     route: 'workflow',
     effect: 'write',
