@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   canMove: vi.fn(),
   issue: vi.fn(),
   project: vi.fn(),
+  executionFindFirst: vi.fn(),
   projectFindFirst: vi.fn(),
   projectFindMany: vi.fn(),
   projectMemberFindFirst: vi.fn(),
@@ -33,6 +34,7 @@ vi.mock('../../tenants/index.js', () => ({ resolveTenant: mocks.tenant }))
 vi.mock('../../projects/index.js', () => ({ resolveProject: mocks.project }))
 vi.mock('../../../db/index.js', () => ({
   prisma: {
+    execution: { findFirst: mocks.executionFindFirst },
     project: {
       findFirst: mocks.projectFindFirst,
       findMany: mocks.projectFindMany,
@@ -261,6 +263,9 @@ describe('Issue unified project + Team authorization middleware', () => {
         'Core directory must not be consulted for non-person credentials'
       )
     )
+    mocks.executionFindFirst.mockResolvedValue({
+      run: { projectId: 'prj1', createdByUserId: null },
+    })
     const makeNonPersonApp = (role: 'service' | 'worker') => {
       const app = express()
       app.use((_req, res, next) => {
@@ -288,7 +293,27 @@ describe('Issue unified project + Team authorization middleware', () => {
     await request(makeNonPersonApp('worker'))
       .get('/v1/organizations/org1/issues/ISS-1')
       .expect(200)
+    expect(mocks.executionFindFirst).toHaveBeenCalledExactlyOnceWith({
+      where: { tenantId: 'tenant1', id: 'agex_1' },
+      select: {
+        run: { select: { projectId: true, createdByUserId: true } },
+      },
+    })
     expect(mocks.people).not.toHaveBeenCalled()
+
+    mocks.issue.mockResolvedValueOnce({
+      id: 'issue2',
+      projectId: 'prj_other',
+      teamId: null,
+    })
+    mocks.projectFindFirst.mockResolvedValueOnce({
+      id: 'prj_other',
+      tenantId: 'tenant1',
+      visibility: 'organization',
+    })
+    await request(makeNonPersonApp('worker'))
+      .get('/v1/organizations/org1/issues/OTHER-1')
+      .expect(404)
 
     // Service key WITH x-actor-membership-id enforces project and Team checks.
     mocks.people.mockResolvedValue([person])
