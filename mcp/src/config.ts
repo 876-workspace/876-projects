@@ -189,6 +189,17 @@ export async function resolveConfig(
       'PROJECTS_API_URL',
       'PROJECTS_API_URL differs from the saved login. Run eight76 login for this API or supply a launcher credential.'
     )
+  const environmentOrganization = env.PROJECTS_ORGANIZATION_ID?.trim()
+  if (
+    savedKey &&
+    legacy?.organizationId &&
+    environmentOrganization &&
+    environmentOrganization !== legacy.organizationId
+  )
+    throw new ConfigError(
+      'PROJECTS_ORGANIZATION_ID',
+      'PROJECTS_ORGANIZATION_ID differs from the saved login. Remove the stale override, run eight76 login for this organization, or supply a launcher credential.'
+    )
   const savedPlatformKey =
     savedKey && isSecretKey(savedKey) ? savedKey : undefined
   const inheritedKey = env.PROJECTS_INTERNAL_KEY?.trim()
@@ -210,7 +221,7 @@ export async function resolveConfig(
     PROJECTS_INTERNAL_KEY: fallbackKey,
     PROJECTS_API_URL: apiUrl,
     PROJECTS_ORGANIZATION_ID:
-      env.PROJECTS_ORGANIZATION_ID?.trim() ||
+      environmentOrganization ||
       connect?.organizationId ||
       legacy?.organizationId,
     PROJECTS_DEFAULT_USER_ID:

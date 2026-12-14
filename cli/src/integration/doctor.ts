@@ -144,6 +144,25 @@ export async function runDoctor(
         })
     }
   }
+  const savedOrganization = creds?.organizationId ?? connect?.organizationId
+  const environmentOrganization = processEnv.PROJECTS_ORGANIZATION_ID?.trim()
+  const hasLauncherCredential = Boolean(
+    processEnv.PROJECTS_DELEGATION_TOKEN?.trim() ||
+    processEnv.API_876_SECRET_KEY?.trim() ||
+    processEnv.LOCAL_SERVICE_KEY?.trim()
+  )
+  if (
+    savedOrganization &&
+    environmentOrganization &&
+    environmentOrganization !== savedOrganization &&
+    !hasLauncherCredential
+  ) {
+    checks.push({
+      name: 'mcp organization',
+      ok: false,
+      detail: 'PROJECTS_ORGANIZATION_ID differs from the active saved credentials. Remove the stale environment override or sign in to the intended organization.',
+    })
+  }
   const savedKey = file?.legacy?.apiKey
   if (savedKey) {
     const mismatches = ['PROJECTS_INTERNAL_KEY', 'API_876_SECRET_KEY'].filter(

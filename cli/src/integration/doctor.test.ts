@@ -157,6 +157,29 @@ describe('doctor checks repo-local MCP configuration', () => {
   )
 })
 
+describe('doctor checks the active MCP organization', () => {
+  it('fails for a stale inherited organization but allows an explicit launcher', async () => {
+    const homeDir = makeTempDir()
+    await writeCredentials(homeDir, {
+      apiUrl: 'https://projects.test',
+      projectsApiUrl: 'https://projects.test',
+      apiKey: '876_sk_saved',
+      organizationId: 'org_current',
+      userId: '',
+    })
+    const check = async (env: Record<string, string>) =>
+      (await runDoctor(envFor(homeDir), async () => Response.json({}), undefined, null, { env }))
+        .find(({ name }) => name === 'mcp organization')
+    const stale = await check({ PROJECTS_ORGANIZATION_ID: 'org_stale' })
+    expect(stale).toMatchObject({ ok: false })
+    expect(renderCheck(stale!)).toContain('PROJECTS_ORGANIZATION_ID differs')
+    expect(await check({ PROJECTS_ORGANIZATION_ID: ' org_current ' })).toBeUndefined()
+    expect(await check({
+      PROJECTS_ORGANIZATION_ID: 'org_stale', PROJECTS_DELEGATION_TOKEN: 'pjdt_explicit',
+    })).toBeUndefined()
+  })
+})
+
 describe('doctor checks inherited MCP keys', () => {
   it.each([
     ['876_sk_old_internal', '876_sk_saved', ['PROJECTS_INTERNAL_KEY']],
