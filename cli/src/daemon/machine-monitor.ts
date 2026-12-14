@@ -10,6 +10,7 @@ import type {
   MachineFacts,
   MachineHeavyStats,
   MachineInventoryReport,
+  MachineSnapshot,
   StopCandidate,
   T3LinkedEnvironment,
 } from '@876/projects'
@@ -124,6 +125,7 @@ export class MachineMonitor {
   private pending: Promise<void> | null = null
   private draining = false
   private lastTick = 0
+  private workerHeadroom?: MachineSnapshot['workerHeadroom']
   private lastHeartbeatAcknowledgedAt: number | null = null
   private lastHeartbeatError: string | null = null
   private lastInventoryPublished = 0
@@ -188,8 +190,10 @@ export class MachineMonitor {
   tick(
     processIds: string[] = [],
     queuedCount = 0,
-    force = false
+    force = false,
+    workerHeadroom?: MachineSnapshot['workerHeadroom']
   ): Promise<void> {
+    if (workerHeadroom) this.workerHeadroom = workerHeadroom
     if (!force && Date.now() - this.lastTick < 60_000)
       return this.pending ?? Promise.resolve()
     this.pending ??= this.publish(processIds, queuedCount).finally(() => {
@@ -308,7 +312,12 @@ export class MachineMonitor {
     const heavy = await Promise.resolve()
       .then(() => this.heavyState?.() ?? null)
       .catch(() => null)
-    const sample = await this.sampler.sample(processIds, queuedCount, heavy)
+    const sample = await this.sampler.sample(
+      processIds,
+      queuedCount,
+      heavy,
+      this.workerHeadroom
+    )
     const publishSnapshot = this.sampler.shouldPublish(sample)
     this.inventory ??= new MachineInventory(
       this.homeDir,

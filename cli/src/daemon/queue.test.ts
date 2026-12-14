@@ -191,12 +191,12 @@ describe('HeavyQueue', () => {
     await queue.stop()
   })
 
-  it('admits multiple jobs at zero available memory and 90% pressure', async () => {
+  it('keeps the separate non-verification concurrency policy under pressure', async () => {
     const { queue, setCapacity } = setup()
     setCapacity({ availableMb: 0, totalMb: 4096, cores: 4, pressure: 90 })
     const jobs = await Promise.all([
-      queue.enqueue(request()),
-      queue.enqueue(request()),
+      queue.enqueue(request({ jobClass: 'build' })),
+      queue.enqueue(request({ jobClass: 'build' })),
     ])
     await queue.tick()
     expect(jobs.map((job) => queue.status(job.id).state)).toEqual([
@@ -208,8 +208,8 @@ describe('HeavyQueue', () => {
 
   it('keeps waiting for a slot beyond the former timeout', async () => {
     const { queue, setTime } = setup()
-    const first = await queue.enqueue(request({ key: 'first' }))
-    const second = await queue.enqueue(request({ key: 'second' }))
+    const first = await queue.enqueue(request({ key: 'first', jobClass: 'build' }))
+    const second = await queue.enqueue(request({ key: 'second', jobClass: 'build' }))
     setTime(24 * 60 * 60_000)
     await queue.tick()
     expect(queue.status(second.id)).toMatchObject({
@@ -593,10 +593,14 @@ describe('in-flight verification sharing', () => {
     )
 
     expect(first.state).toBe('admitted')
-    expect(secondDifferentFp.state).toBe('admitted')
+    expect(secondDifferentFp.state).toBe('queued')
     expect(secondDifferentFp.shared).toBeUndefined()
-    expect(thirdDifferentCmd.state).toBe('admitted')
+    expect(thirdDifferentCmd.state).toBe('queued')
     expect(thirdDifferentCmd.shared).toBeUndefined()
+    await queue.finish(first.id)
+    expect(queue.status(secondDifferentFp.id).state).toBe('admitted')
+    await queue.finish(secondDifferentFp.id)
+    expect(queue.status(thirdDifferentCmd.id).state).toBe('admitted')
     await queue.stop()
   })
 

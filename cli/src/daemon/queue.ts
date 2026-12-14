@@ -24,6 +24,27 @@ import {
 import { isProcessAlive } from './watcher.js'
 
 export const DEFAULT_MIN_MEMORY_MB = 1500
+export const WORKER_MEMORY_WARMUP_MS = 15_000
+export const MAX_WORKER_MEMORY_PRESSURE = 20
+
+export function workerAdmissionHold(input: {
+  availableMb: number
+  requiredMb: number
+  reservedMb: number
+  workers: number
+  maxWorkers: number | null
+  pressure: number
+}): string | null {
+  if (input.maxWorkers !== null && input.workers >= input.maxWorkers)
+    return `${input.workers} workers running or starting (limit ${input.maxWorkers})`
+  const headroom = Math.max(0, input.availableMb - input.reservedMb)
+  if (headroom < input.requiredMb)
+    return `memory headroom ${headroom} MB after launch reservations; needs ${input.requiredMb} MB`
+  if (input.pressure >= MAX_WORKER_MEMORY_PRESSURE)
+    return `memory pressure ${input.pressure}% is at or above the ${MAX_WORKER_MEMORY_PRESSURE}% limit`
+  return null
+}
+
 export const ADMISSION_RECHECK_MS = 15_000
 export const COMPLETED_STATUS_TTL_MS = 60_000
 export { HEAVY_SAMPLE_MS }
@@ -42,7 +63,7 @@ export async function availableMemoryMb(
 
 export type CapacityWarning = { code: string; message: string }
 
-/** Fair share and the worker limit warn on an admitted launch. */
+/** Fair share is advisory; only actual machine capacity is a hard gate. */
 export function capacityWarnings(input: {
   workers: number | null
   maxWorkers: number | null
@@ -64,7 +85,7 @@ export function capacityWarnings(input: {
   )
     warnings.push({
       code: 'MACHINE_AT_CAPACITY',
-      message: `${input.workers} workers running, ${on} allows ${input.maxWorkers}; launching anyway.`,
+      message: `${input.workers} workers running, ${on} allows ${input.maxWorkers}; new launches wait for a slot.`,
     })
   return warnings
 }
@@ -121,11 +142,19 @@ export async function readCapacity(): Promise<Capacity> {
   }
 }
 
-/** Classes that change shared state: one of each at a time on a machine. */
+/** Resource-intensive checks and shared-state writers each get one machine lease. */
 export const EXCLUSIVE_HEAVY_CLASSES: ReadonlySet<HeavyClass> = new Set([
   'deploy',
   'migrate',
+  'check',
 ])
+
+// Checks (including tsc) and tests (including Vitest) share one verification lease.
+function leaseClass(jobClass: HeavyClass): HeavyClass
+function leaseClass(jobClass: HeavyClass | 'observed' | undefined): HeavyClass | 'observed' | undefined
+function leaseClass(jobClass: HeavyClass | 'observed' | undefined) {
+  return jobClass === 'test' ? 'check' : jobClass
+}
 
 /** The default worker slot limit and the heavy-job limit both use half the cores. */
 export function heavyConcurrencyLimit(cores: number): number {
@@ -139,12 +168,12 @@ export function decideHeavyAdmission(
 ): Admission {
   if (
     lease &&
-    EXCLUSIVE_HEAVY_CLASSES.has(lease.jobClass) &&
+    EXCLUSIVE_HEAVY_CLASSES.has(leaseClass(lease.jobClass)) &&
     lease.runningOfClass >= 1
   )
     return {
       admit: false,
-      reason: `a ${lease.jobClass} job is already running on this machine (limit 1)`,
+      reason: `a ${leaseClass(lease.jobClass) === 'check' ? 'verification' : lease.jobClass} job is already running on this machine (limit 1)`,
       classLimited: true,
     }
   const cap = heavyConcurrencyLimit(cores)
@@ -665,7 +694,7 @@ export class HeavyQueue {
       ? {
           jobClass: params.jobClass,
           runningOfClass: holders.filter(
-            (holder) => holder.jobClass === params.jobClass
+            (holder) => leaseClass(holder.jobClass) === leaseClass(params.jobClass)
           ).length,
         }
       : undefined
@@ -1102,19 +1131,14 @@ export class HeavyQueue {
     )
 
     let running = active.length + this.observedHolders.size
-    const runningByClass = new Map<HeavyClass, number>()
-    for (const job of active)
-      runningByClass.set(
-        job.request.jobClass,
-        (runningByClass.get(job.request.jobClass) ?? 0) + 1
-      )
-    for (const tree of this.observedHolders.values()) {
-      if (tree.jobClass)
-        runningByClass.set(
-          tree.jobClass,
-          (runningByClass.get(tree.jobClass) ?? 0) + 1
-        )
+    const runningByClass = new Map<ReturnType<typeof leaseClass>, number>()
+    const occupy = (jobClass: HeavyClass) => {
+      const key = leaseClass(jobClass)
+      runningByClass.set(key, (runningByClass.get(key) ?? 0) + 1)
     }
+    for (const job of active) occupy(job.request.jobClass)
+    for (const tree of this.observedHolders.values())
+      if (tree.jobClass) occupy(tree.jobClass)
     const pending = this.sortedPending()
     const machine = this.machineName()
     let queuedCount = 0
@@ -1130,11 +1154,11 @@ export class HeavyQueue {
       const jobClass = job.request.jobClass
       const decision = decideHeavyAdmission(capacity.cores, running, {
         jobClass,
-        runningOfClass: runningByClass.get(jobClass) ?? 0,
+        runningOfClass: runningByClass.get(leaseClass(jobClass)) ?? 0,
       })
       const primaryHolder = decision.admit || !decision.classLimited
         ? activeHolders[0]
-        : activeHolders.find((holder) => holder.jobClass === jobClass)
+        : activeHolders.find((holder) => leaseClass(holder.jobClass) === leaseClass(jobClass))
       const retryAfterSec = primaryHolder
         ? computeRetryAfterSec(
             this.options.costs.durationMs(primaryHolder.key),
@@ -1147,10 +1171,7 @@ export class HeavyQueue {
         job.startedAt ??= tickNow
         job.holderPidStart = undefined
         running++
-        runningByClass.set(
-          job.request.jobClass,
-          (runningByClass.get(job.request.jobClass) ?? 0) + 1
-        )
+        occupy(jobClass)
         const newHolder: HeavyHolder = {
           pid: job.pid ?? job.request.ownerPid,
           startTime: job.startTime ?? job.request.ownerStartTime,

@@ -1,6 +1,6 @@
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
-import { hostname, tmpdir } from 'node:os'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
@@ -354,44 +354,21 @@ describe('daemon', () => {
         cwd: repo,
       })
       expect(second).toMatchObject({
-        state: 'running',
+        state: 'queued',
         admission: {
-          decision: 'admitted',
+          decision: 'queued',
+          reasonCode: 'MACHINE_AT_CAPACITY',
           numbers: { maxWorkers: 1 },
-          warnings: expect.arrayContaining([
-            expect.objectContaining({
-              code: 'MACHINE_AT_CAPACITY',
-              message: `1 workers running, ${hostname()} allows 1; launching anyway.`,
-            }),
-          ]),
         },
       })
       expect((await client.call('status', {})).headroom?.maxWorkers).toBe(1)
-      await client.call('cancel', { executionId: 'agex_cap2' })
-      await until(
-        async () => (await client.call('status', {})).headroom?.workers === 1
-      )
       if (operation === 'remove') await rm(config)
       else await writeFile(config, JSON.stringify({ maxWorkers: 2 }))
       expect((await client.call('status', {})).headroom?.maxWorkers).toBe(2)
-      const third = await client.call('launch', {
-        executionId: 'agex_cap3',
-        command: ['sleep', '30'],
-        env: {},
-        cwd: repo,
-      })
-      expect(third).toMatchObject({
-        state: 'running',
-        admission: {
-          decision: 'admitted',
-          numbers: { maxWorkers: 2 },
-        },
-      })
-      expect(third.admission?.warnings ?? []).toEqual([])
+      await until(async () => (await client.call('status', {})).headroom?.workers === 2)
     } finally {
       await client.call('cancel', { executionId: 'agex_cap1' }).catch(() => {})
       await client.call('cancel', { executionId: 'agex_cap2' }).catch(() => {})
-      await client.call('cancel', { executionId: 'agex_cap3' }).catch(() => {})
     }
   })
 
@@ -427,16 +404,11 @@ describe('daemon', () => {
           cwd: repo,
         })
       ).toMatchObject({
-        state: 'running',
+        state: 'queued',
         admission: {
-          decision: 'admitted',
+          decision: 'queued',
+          reasonCode: 'MACHINE_AT_CAPACITY',
           numbers: { maxWorkers: 1 },
-          warnings: expect.arrayContaining([
-            expect.objectContaining({
-              code: 'MACHINE_AT_CAPACITY',
-              message: `1 workers running, ${hostname()} allows 1; launching anyway.`,
-            }),
-          ]),
         },
       })
       expect((await client.call('status', {})).headroom?.maxWorkers).toBe(1)

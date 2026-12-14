@@ -270,10 +270,11 @@ describe('machine monitor heartbeat integration', () => {
       undefined,
       { ...noT3Options, heavy: heavyProvider }
     )
-    await monitor.tick(['exec_1'], 1, true)
-    expect(sampleSpy).toHaveBeenCalledWith(['exec_1'], 1, heavyState)
+    const slots = { workers: 2, maxWorkers: 3 }
+    await monitor.tick(['exec_1'], 1, true, slots)
+    expect(sampleSpy).toHaveBeenCalledWith(['exec_1'], 1, heavyState, slots)
     await monitor.tick([], 0, true)
-    expect(sampleSpy).toHaveBeenLastCalledWith([], 0, null)
+    expect(sampleSpy).toHaveBeenLastCalledWith([], 0, null, slots)
   })
 
   it('sends heavy statistics when they change, at most every ten minutes', async () => {
