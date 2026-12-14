@@ -16,6 +16,7 @@ import type {
   GoalComment,
   GoalCustomFieldValue,
   GoalDetail,
+  Deleted,
   MarkDuplicateInput,
   MarkDuplicateResult,
   Project,
@@ -25,6 +26,7 @@ import type {
   SetCustomFieldValueInput,
   UpdateCustomFieldInput,
   UpdateIssueInput,
+  UpdateLabelInput,
   UpdateGoalInput,
   UpdateWorkItemTypeInput,
   UpdateWorkflowStateInput,
@@ -293,7 +295,7 @@ export const labelsClient = {
   },
   update(
     labelId: string,
-    params: { parentId?: string | null; isGroup?: boolean; name?: string; color?: string; description?: string | null; position?: number; archived?: boolean },
+    params: UpdateLabelInput,
     options: { resolve?: 'keep-latest' } = {}
   ) {
     return request<Label>(
@@ -306,6 +308,11 @@ export const labelsClient = {
         body: JSON.stringify(params),
       }
     )
+  },
+  delete(labelId: string) {
+    return request<Deleted>(`/api/labels/${encodeURIComponent(labelId)}`, {
+      method: 'DELETE',
+    })
   },
 }
 
