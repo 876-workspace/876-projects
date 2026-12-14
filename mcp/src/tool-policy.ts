@@ -30,6 +30,8 @@ export interface McpToolPolicyEntry {
    * the boundary is enforced here per operation instead.
    */
   roles?: readonly AgentAuthorityRole[]
+  /** Reserved for an operator, with this permission when explicitly scoped. */
+  operatorPermission?: string
   /** How the handler resolves the authoritative target before authorizing. */
   resource?: string
   /** Why a worker-callable write legitimately has no target. */
@@ -83,6 +85,18 @@ function orchestratorRead(capability: AgentCapability): McpToolPolicyEntry {
 }
 
 export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
+  'cycle.create': {
+    ...orchestratorWrite('policy.manage'),
+    operatorPermission: 'projects.edit',
+  },
+  'cycle.update': {
+    ...orchestratorWrite('policy.manage', 'Cycle'),
+    operatorPermission: 'projects.edit',
+  },
+  'cycle.delete': {
+    ...orchestratorWrite('policy.manage', 'Cycle'),
+    operatorPermission: 'projects.edit',
+  },
   'code_attribution.get': read('issue.read'),
   'code_pull_request.get': read('issue.read'),
   'code_branch.get_name': read('issue.read'),

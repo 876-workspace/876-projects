@@ -79,7 +79,10 @@ import {
   handleCustomModulesList,
   handleCustomRecordGet,
   handleCustomRecordsList,
+  handleCycleCreate,
+  handleCycleDelete,
   handleCycleGet,
+  handleCycleUpdate,
   handleCyclesList,
   handleIssueComment,
   handleIssueComments,
@@ -211,7 +214,10 @@ import {
   customRecordsListOutputSchema,
   customRecordsListSchema,
   cycleGetOutputSchema,
+  cycleCreateSchema,
+  cycleDeleteOutputSchema,
   cycleGetSchema,
+  cycleUpdateSchema,
   cyclesListOutputSchema,
   cyclesListSchema,
   issueCommentOutputSchema,
@@ -883,6 +889,41 @@ export function registerProjectTools(
       annotations: READ_ONLY_ANNOTATIONS,
     },
     withToolErrorBoundary((args) => handleCycleGet(client, config, args))
+  )
+
+  server.registerTool(
+    'cycle.create',
+    {
+      description:
+        'Create a cycle for this organization or a specific project, with a start and end in Unix seconds.',
+      inputSchema: cycleCreateSchema,
+      outputSchema: cycleGetOutputSchema,
+      annotations: CREATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) => handleCycleCreate(client, config, args))
+  )
+
+  server.registerTool(
+    'cycle.update',
+    {
+      description:
+        'Edit an existing cycle by ID. Omit unchanged fields. Set projectId to null to clear the project.',
+      inputSchema: cycleUpdateSchema,
+      outputSchema: cycleGetOutputSchema,
+      annotations: UPDATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) => handleCycleUpdate(client, config, args))
+  )
+
+  server.registerTool(
+    'cycle.delete',
+    {
+      description: 'Permanently delete a cycle by ID. Requires confirmation.',
+      inputSchema: cycleGetSchema,
+      outputSchema: cycleDeleteOutputSchema,
+      annotations: UPDATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) => handleCycleDelete(client, config, args))
   )
 
   // 22. task_list.list

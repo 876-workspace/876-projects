@@ -331,6 +331,15 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
     effect: 'read',
     legacy: 'custom_records_list',
   },
+  'cycle.create': {
+    route: 'write',
+    effect: 'write',
+  },
+  'cycle.delete': {
+    route: 'write',
+    effect: 'write',
+    refParam: 'cycle',
+  },
   'cycle.get': {
     route: 'read',
     effect: 'read',
@@ -340,6 +349,11 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
     route: 'read',
     effect: 'read',
     legacy: 'cycles_list',
+  },
+  'cycle.update': {
+    route: 'write',
+    effect: 'write',
+    refParam: 'cycle',
   },
   'decision.create': {
     route: 'write',
