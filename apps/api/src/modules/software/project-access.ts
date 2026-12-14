@@ -768,7 +768,7 @@ export async function resolveProjectActor(
   return actor
 }
 
-async function ensureDirectoryIdentity(
+export async function ensureDirectoryIdentity(
   tenantId: string,
   actor: KnowledgeActor
 ): Promise<KnowledgeActor> {
