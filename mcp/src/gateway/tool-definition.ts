@@ -22,7 +22,7 @@ export type GatewayDeps = {
   registry: OperationRegistry
   config: Config
   getFeatures: () => AgentFeatures
-  touchActivity?: (sessionId: string) => Promise<void>
+  touchActivity?: (sessionId: string) => Promise<boolean>
   readQuota?: () => Promise<QuotaCheckIn>
   /** The fleet digest for the caller; null when the server cannot be read. */
   readFleetDigest?: (caller: FleetDigestCaller) => Promise<FleetDigest | null>

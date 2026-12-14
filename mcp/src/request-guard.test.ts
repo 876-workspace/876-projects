@@ -7,6 +7,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   createBuildWatch,
   createRequestGuard,
+  timeoutResult,
+  mcpToolSignal,
   toolTimeoutMs,
   type BuildWatch,
 } from './request-guard.js'
@@ -58,15 +60,81 @@ describe('tool call timeout', () => {
     expect(text).toMatch(/reconnect/i)
   })
 
+  it('does not mark an ambiguous write timeout safe for automatic retry', () => {
+    expect(
+      timeoutResult('projects_read', 1000).structuredContent
+    ).toMatchObject({
+      error: { retryable: true },
+    })
+    expect(
+      timeoutResult('projects_write', 1000).structuredContent
+    ).toMatchObject({
+      error: {
+        retryable: false,
+        message: expect.stringContaining('Check whether any write took effect'),
+      },
+    })
+  })
+
   it('passes a prompt answer through untouched', async () => {
     const guard = createRequestGuard({ timeoutMs: 1000 })
     await expect(guard('projects_read', async () => 'ok')).resolves.toBe('ok')
   })
 
+  it('aborts a slow request without aborting an overlapping tool after a long-lived session', async () => {
+    vi.useFakeTimers()
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const guard = createRequestGuard({ timeoutMs: 1000 })
+    await vi.advanceTimersByTimeAsync(2 * 60 * 60 * 1000)
+    let slowSignal: AbortSignal | undefined
+    const slow = guard('projects_write', () => {
+      slowSignal = mcpToolSignal()
+      return new Promise(() => undefined)
+    })
+    await vi.advanceTimersByTimeAsync(500)
+    let finish: (() => void) | undefined
+    let fastSignal: AbortSignal | undefined
+    const fast = guard('projects_read', () => {
+      fastSignal = mcpToolSignal()
+      return new Promise<string>((resolve) => {
+        finish = () => resolve('healthy')
+      })
+    })
+    await vi.advanceTimersByTimeAsync(500)
+    expect(await slow).toMatchObject({ isError: true })
+    expect(slowSignal?.aborted).toBe(true)
+    expect(fastSignal?.aborted).toBe(false)
+    finish?.()
+    expect(await fast).toBe('healthy')
+    expect(mcpToolSignal()).toBeUndefined()
+  })
+
+  it('forwards client cancellation and never starts an already-cancelled tool', async () => {
+    const guard = createRequestGuard({ timeoutMs: 1000 })
+    const sender = new AbortController()
+    let active: AbortSignal | undefined
+    const result = guard(
+      'projects_session',
+      () => {
+        active = mcpToolSignal()
+        return new Promise(() => undefined)
+      },
+      sender.signal
+    )
+    sender.abort()
+    expect(await result).toMatchObject({ isError: true })
+    expect(active?.aborted).toBe(true)
+    const late = vi.fn()
+    expect(await guard('projects_write', late, sender.signal)).toMatchObject({
+      isError: true,
+    })
+    expect(late).not.toHaveBeenCalled()
+  })
+
   it('reads the limit from PROJECTS_MCP_TOOL_TIMEOUT_MS', () => {
     expect(toolTimeoutMs({ PROJECTS_MCP_TOOL_TIMEOUT_MS: '5000' })).toBe(5000)
-    expect(toolTimeoutMs({ PROJECTS_MCP_TOOL_TIMEOUT_MS: 'x' })).toBe(60_000)
-    expect(toolTimeoutMs({})).toBe(60_000)
+    expect(toolTimeoutMs({ PROJECTS_MCP_TOOL_TIMEOUT_MS: 'x' })).toBe(50_000)
+    expect(toolTimeoutMs({})).toBe(50_000)
   })
 })
 

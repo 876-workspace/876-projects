@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -13,10 +14,15 @@ import type { CallToolResult } from '@modelcontextprotocol/server'
 
 import { toolError } from './format.js'
 
-/** `PROJECTS_MCP_TOOL_TIMEOUT_MS`, or the default when unset or invalid. */
+// Return an MCP error before the usual 60 s transport timeout consumes the reply.
+const MCP_RESPONSE_TIMEOUT_MS = DEFAULT_TOOL_TIMEOUT_MS - 10_000
+const requestSignal = new AsyncLocalStorage<AbortSignal>()
+export const mcpToolSignal = () => requestSignal.getStore()
+
+/** `PROJECTS_MCP_TOOL_TIMEOUT_MS`, or the server's earlier reply deadline. */
 export function toolTimeoutMs(env: NodeJS.ProcessEnv = process.env): number {
   const raw = Number(env.PROJECTS_MCP_TOOL_TIMEOUT_MS)
-  return Number.isFinite(raw) && raw > 0 ? raw : DEFAULT_TOOL_TIMEOUT_MS
+  return Number.isFinite(raw) && raw > 0 ? raw : MCP_RESPONSE_TIMEOUT_MS
 }
 
 /** Short label for one build: source hash prefix plus build time. */
@@ -78,14 +84,19 @@ export interface RequestGuardOptions {
 
 export type GuardedCall = (
   tool: string,
-  run: () => Promise<unknown>
+  run: () => Promise<unknown>,
+  callerSignal?: AbortSignal
 ) => Promise<unknown>
 
 export function timeoutResult(tool: string, timeoutMs: number): CallToolResult {
   return toolError({
     code: 'mcp/tool-timeout',
-    message: `876 MCP tool ${tool} did not answer within ${Math.round(timeoutMs / 1000)} s and was abandoned. The 876 MCP server may be stuck or running an outdated build: reconnect it (/mcp in Claude Code, or restart the session) and retry.`,
-    retryable: true,
+    message: `876 MCP tool ${tool} did not answer within ${Math.round(timeoutMs / 1000)} s and was abandoned. Check whether any write took effect before retrying. If tools remain unavailable, reconnect the 876 MCP server.`,
+    retryable: [
+      'projects_read',
+      'projects_context',
+      'projects_describe',
+    ].includes(tool),
   })
 }
 
@@ -111,7 +122,14 @@ export function createRequestGuard(
     }
   }
 
-  return async (tool, run) => {
+  return async (tool, run, callerSignal) => {
+    const cancelResult = () =>
+      toolError({
+        code: 'mcp/tool-cancelled',
+        message: `876 MCP tool ${tool} was cancelled. Check whether any write took effect before retrying.`,
+        retryable: false,
+      })
+    if (callerSignal?.aborted) return cancelResult()
     if (!staleTarget && watch) {
       const installed = watch.newerInstalled()
       if (installed) {
@@ -122,19 +140,36 @@ export function createRequestGuard(
       }
     }
     inFlight++
+    const controller = new AbortController()
     let timer: ReturnType<typeof setTimeout> | undefined
-    const timeout = new Promise<CallToolResult>((resolve) => {
+    let onCancel: (() => void) | undefined
+    const stop = new Promise<CallToolResult>((resolve) => {
+      onCancel = () => {
+        resolve(cancelResult())
+        controller.abort(callerSignal?.reason)
+      }
+      callerSignal?.addEventListener('abort', onCancel, { once: true })
       timer = setTimeout(() => {
         console.error(
           `876 Projects MCP: ${tool} exceeded ${timeoutMs} ms; answered with a timeout error.`
         )
         resolve(timeoutResult(tool, timeoutMs))
+        controller.abort(
+          new DOMException('Projects MCP tool deadline', 'TimeoutError')
+        )
       }, timeoutMs)
     })
     try {
-      return await Promise.race([Promise.resolve().then(run), timeout])
+      const work = requestSignal.run(controller.signal, async () => {
+        controller.signal.throwIfAborted()
+        return run()
+      })
+      return await Promise.race([stop, work])
     } finally {
       clearTimeout(timer)
+      if (onCancel) callerSignal?.removeEventListener('abort', onCancel)
+      // No fire-and-forget SDK requests should survive their parent tool.
+      controller.abort()
       settle()
     }
   }
@@ -148,4 +183,5 @@ export function configureRequestGuard(options: RequestGuardOptions) {
 }
 
 /** Runs one tool call through the process-wide guard. */
-export const guardToolCall: GuardedCall = (tool, run) => processGuard(tool, run)
+export const guardToolCall: GuardedCall = (tool, run, callerSignal) =>
+  processGuard(tool, run, callerSignal)

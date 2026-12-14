@@ -1513,6 +1513,13 @@ describe('bundled role defaults', () => {
     const client = new Client({ name: 'claude-code', version: '2.1.0' })
     await client.connect(ct)
     try {
+      // A failed presence probe must not make the local activity look fresh.
+      retrieve.mockResolvedValueOnce({
+        data: null, error: { code: 'network/offline', message: 'fixture outage' },
+      } as never)
+      expect((await client.callTool({ name: 'projects_describe', arguments: {} })).isError).not.toBe(true)
+      expect(lastSessionActivity('ses_gateway_1')).toBeUndefined()
+      retrieve.mockClear()
       // First local-only call adopts ses_gateway_1 from SessionState and pings activity once.
       const d1 = await client.callTool({
         name: 'projects_describe',
