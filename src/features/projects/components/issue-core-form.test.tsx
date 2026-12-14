@@ -1,6 +1,11 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Issue, Project, WorkflowState } from '@876/projects/contracts'
+import type {
+  Issue,
+  IssueTemplate,
+  Project,
+  WorkflowState,
+} from '@876/projects/contracts'
 const mocks = vi.hoisted(() => ({
   create: vi.fn(),
   update: vi.fn(),
@@ -153,6 +158,54 @@ describe('Issue foundation creation', () => {
       )
     )
   })
+  it('opens a prefilled form without creating anything and does not copy the description', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    })
+    const template = {
+      id: 'itpl_1',
+      teamId: 'team_1',
+      definition: { defaults: { description: 'Private body' } },
+    } as IssueTemplate
+    render(
+      <IssueCoreForm
+        {...props}
+        workspaceId="org_1"
+        initialProjectId="prj_1"
+        initialTitle="Review me"
+        initialTemplate={template}
+      />
+    )
+    expect(screen.getByLabelText('Title')).toHaveValue('Review me')
+    expect(screen.getByLabelText('Description')).toHaveValue('Private body')
+    fireEvent.click(screen.getByRole('button', { name: 'Copy creation link' }))
+    await screen.findByText('Creation link copied.')
+    const url = new URL(writeText.mock.calls[0]![0])
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      compose: '1',
+      workspace: 'org_1',
+      project: 'prj_1',
+      template: 'itpl_1',
+      title: 'Review me',
+    })
+    expect(url.href).not.toContain('Private')
+    expect(mocks.create).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Create issue' }))
+    await waitFor(() =>
+      expect(mocks.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          projectId: 'prj_1',
+          templateId: 'itpl_1',
+          teamId: 'team_1',
+          title: 'Review me',
+          description: 'Private body',
+        })
+      )
+    )
+  })
+
   it('preserves entered values and surfaces a denied mutation without navigating', async () => {
     mocks.create.mockResolvedValue({
       data: null,

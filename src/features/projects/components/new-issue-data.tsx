@@ -3,14 +3,17 @@ import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import { resolveTeamActorMembershipId } from '@/lib/teams/actor'
 import { IssueCoreForm } from './issue-core-form.js'
+import type { IssueCreationDefaults } from './issue-creation-link.js'
 import { Callout } from '@/design-system/data/callout'
 
 export async function NewIssueData({
   projectId,
   parentRef,
+  creation,
 }: {
   projectId?: string
   parentRef?: string
+  creation?: IssueCreationDefaults | null
 }) {
   if (parentRef) {
     const { NewIssueData: LegacyNewIssueData } =
@@ -22,27 +25,43 @@ export async function NewIssueData({
     ? await resolveTeamActorMembershipId(orgId, userId)
     : null
 
-  const [projectTeams, projectList, members, selectedProject] =
-    await Promise.all([
-      projectId && projects.projectTeams?.list
-        ? projects.projectTeams.list(
-            orgId,
-            projectId,
-            actorMembershipId ? { actorMembershipId } : undefined
-          )
-        : Promise.resolve({ data: null, error: null }),
-      projects.projects.list(orgId, { limit: 100 }),
-      loadMemberLabels(orgId),
-      projectId
-        ? projects.projects.retrieve(orgId, projectId)
-        : Promise.resolve({ data: null, error: null }),
-    ])
-
+  const shared = creation?.workspace === orgId ? creation : null
+  const templateResult =
+    shared?.template && actorMembershipId
+      ? await projects.issueTemplates.retrieve(orgId, shared.template, {
+          actorMembershipId,
+        })
+      : null
+  const template = templateResult?.data ?? null
+  const requestedProject =
+    shared?.project ?? template?.definition.defaults.projectId ?? projectId
+  const [projectList, members, selectedProject] = await Promise.all([
+    projects.projects.list(orgId, { limit: 100 }),
+    loadMemberLabels(orgId),
+    requestedProject
+      ? projects.projects.retrieve(orgId, requestedProject)
+      : Promise.resolve({ data: null, error: null }),
+  ])
+  const effectiveProjectId = selectedProject.data?.id
+  const projectTeams =
+    effectiveProjectId && projects.projectTeams?.list
+      ? await projects.projectTeams.list(
+          orgId,
+          effectiveProjectId,
+          actorMembershipId ? { actorMembershipId } : undefined
+        )
+      : { data: null, error: null }
+  const fallback = Boolean(
+    creation &&
+    (creation.invalid ||
+      !shared ||
+      (shared.template && !template) ||
+      (requestedProject && (!effectiveProjectId || projectTeams.error)))
+  )
   const initialError =
-    selectedProject.error ??
     projectList.error ??
     members.error ??
-    (projectId ? projectTeams.error : null)
+    (creation ? null : (selectedProject.error ?? projectTeams.error))
   if (initialError)
     return (
       <Callout
@@ -58,9 +77,10 @@ export async function NewIssueData({
     (pt) => pt.role === 'lead'
   )?.teamId
 
+  const teamId = template?.teamId ?? leadTeamId
   const states = await projects.workflowStates.list(
     orgId,
-    leadTeamId ? { teamId: leadTeamId } : {}
+    teamId ? { teamId } : {}
   )
   if (states.error)
     return (
@@ -80,16 +100,29 @@ export async function NewIssueData({
     ...(selectedProject.data ? [selectedProject.data] : []),
   ]
   return (
-    <IssueCoreForm
-      workflowStates={states.data?.data ?? []}
-      projects={items}
-      initialProjectId={
-        items.some((p) => p.id === projectId) ? projectId : undefined
-      }
-      members={Object.entries(members.labels).map(([userId, label]) => ({
-        userId,
-        label,
-      }))}
-    />
+    <div className="space-y-4">
+      {fallback ? (
+        <Callout
+          tone="negative"
+          role="alert"
+          label="Some creation link defaults are unavailable"
+        >
+          Review the fields below. Defaults that could not be verified were
+          omitted.
+        </Callout>
+      ) : null}
+      <IssueCoreForm
+        workflowStates={states.data?.data ?? []}
+        projects={items}
+        initialProjectId={projectTeams.error ? undefined : effectiveProjectId}
+        initialTitle={shared?.title}
+        initialTemplate={template}
+        workspaceId={orgId}
+        members={Object.entries(members.labels).map(([userId, label]) => ({
+          userId,
+          label,
+        }))}
+      />
+    </div>
   )
 }

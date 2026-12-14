@@ -2,6 +2,7 @@ import { Suspense } from 'react'
 import type { Metadata } from 'next'
 
 import { NewIssueData } from '@/features/projects/components/new-issue-data'
+import { readIssueCreationLink } from '@/features/projects/components/issue-creation-link'
 import { requireAppAccess } from '@/lib/auth/require-projects-context'
 import {
   Page,
@@ -18,12 +19,12 @@ export default async function NewIssuePage({
   searchParams,
 }: {
   searchParams: Promise<{
-    parent?: string | string[]
-    project?: string | string[]
+    [key: string]: string | string[] | undefined
   }>
 }) {
   await requireAppAccess({ module: 'issues', permission: 'issues.create' })
   const query = await searchParams
+  const creation = readIssueCreationLink(query)
   const parentRef = Array.isArray(query.parent) ? query.parent[0] : query.parent
 
   return (
@@ -41,9 +42,14 @@ export default async function NewIssuePage({
       <div className="max-w-3xl">
         <Suspense fallback={<Skeleton className="h-96 w-full" />}>
           <NewIssueData
-            parentRef={parentRef}
+            parentRef={creation ? undefined : parentRef}
+            creation={creation}
             projectId={
-              Array.isArray(query.project) ? query.project[0] : query.project
+              creation
+                ? undefined
+                : Array.isArray(query.project)
+                  ? query.project[0]
+                  : query.project
             }
           />
         </Suspense>
