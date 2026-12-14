@@ -5,6 +5,7 @@ import { requireModules } from '../../http/module-access.js'
 import { requireInternalKeyOrSession } from '../../http/session-auth.js'
 import { createCommentsRouter } from '../comments/comments.routes.js'
 import { createCustomFieldValuesRouter } from '../work-structure/work-structure.routes.js'
+import * as duplicateEvidence from './duplicate-evidence.controller.js'
 import * as issueLinksController from './issue-links.controller.js'
 import * as controller from './issues.controller.js'
 import {
@@ -109,6 +110,13 @@ export function createIssuesRouter(
     teamAuthorization,
     controller.reorder
   )
+  router.post('/:issueRef/duplicate-evidence/preview',
+    requireInternalKeyOrSession({ module: 'issues', permission: 'issues.edit' }),
+    teamAuthorization, duplicateEvidence.preview)
+  router.post('/:issueRef/duplicate-evidence',
+    [requireInternalKey, requireModules('issues'), teamAuthorization], duplicateEvidence.apply)
+  router.get('/:issueRef/consolidated-evidence',
+    [requireInternalKey, requireModules('issues'), teamAuthorization], duplicateEvidence.list)
   router.post(
     '/:issueRef/mark-duplicate',
     requireInternalKeyOrSession({

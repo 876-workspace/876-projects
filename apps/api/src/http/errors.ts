@@ -106,6 +106,14 @@ export const PROJECTS_ERRORS = {
     message: 'The source lead Team cannot keep its existing access settings on a new Project.',
     httpStatus: 409 as HttpStatusCode,
   },
+  'projects/duplicate-evidence-scope': {
+    message: 'This duplicate and canonical Issue do not share a safe evidence scope.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/duplicate-evidence-relation-required': {
+    message: 'Mark this Issue as a duplicate of the selected canonical Issue first.',
+    httpStatus: 409 as HttpStatusCode,
+  },
   'projects/issue-update-conflict': {
     message: 'This issue changed while it was being edited. Please retry.',
     httpStatus: 409 as HttpStatusCode,

@@ -23,6 +23,8 @@ const STATUS_BY_CODE: Readonly<Record<string, number>> = {
   'projects/issue-auto-close-preview-changed': 409,
   'projects/milestone-promotion-conflict': 409,
   'projects/milestone-promotion-team-unavailable': 409,
+  'projects/duplicate-evidence-scope': 409,
+  'projects/duplicate-evidence-relation-required': 409,
   'projects/bulk-issue-update-invalid': 422,
   'projects/invalid-issue-filter': 422,
   'projects/invalid-issue-assignee': 422,

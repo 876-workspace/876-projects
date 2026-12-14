@@ -2,11 +2,17 @@
 
 import { useRouter } from 'next/navigation'
 import { useRef, useState, type RefObject } from 'react'
-import type { Issue } from '@876/projects/contracts'
+import type {
+  DuplicateEvidencePreview,
+  DuplicateEvidenceResult,
+  DuplicateEvidenceSelection,
+  Issue,
+} from '@876/projects/contracts'
 
 import { toast } from '@/components/ui/components/sonner'
-import { buttonVariants } from '@/design-system/primitives/button'
+import { Button, buttonVariants } from '@/design-system/primitives/button'
 import { issuesClient } from '@/lib/client'
+import { request } from '@/lib/client/request'
 
 import {
   announceIssueAction,
@@ -55,29 +61,112 @@ export function IssueDuplicateAction({
   }
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [preview, setPreview] = useState<
+    (DuplicateEvidencePreview & { filesAvailable?: boolean }) | null
+  >(null)
+  const [selected, setSelected] = useState<DuplicateEvidenceSelection[]>([])
+  const [evidenceResult, setEvidenceResult] =
+    useState<DuplicateEvidenceResult | null>(null)
+  const busy = useRef(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
+  const endpoint = `/api/issues/${encodeURIComponent(issue.identifier)}/duplicate-evidence`
 
-  async function markDuplicate(canonicalIssueRef: string) {
-    if (pending) return
+  async function review(canonicalIssueRef: string) {
+    if (busy.current) return
+    busy.current = true
     setPending(true)
     setError(null)
-    const result = await issuesClient.markDuplicate(issue.identifier, {
-      canonicalIssueRef,
-      expectedRevision: currentIssueRevision(issue.identifier, issue.revision),
-    })
-    setPending(false)
-    if (result.error || !result.data) {
-      setError(
-        result.error?.message ?? 'The issue could not be marked as duplicate.'
-      )
-      return
+    setPreview(null)
+    setSelected([])
+    setEvidenceResult(null)
+    try {
+      const response = await request<
+        DuplicateEvidencePreview & { filesAvailable?: boolean }
+      >(endpoint, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ canonicalIssueRef }),
+      })
+      if (!response.data)
+        setError(
+          response.error?.message ?? 'The selected Issue could not be reviewed.'
+        )
+      else setPreview(response.data)
+    } catch {
+      setError('The selected Issue could not be reviewed.')
+    } finally {
+      setPending(false)
+      busy.current = false
     }
-    recordIssueRevision(issue.identifier, result.data.duplicate.revision)
-    setOpen(false)
-    const message = `Marked ${result.data.duplicate.identifier} as a duplicate of ${result.data.canonical.identifier}.`
-    toast.success(message)
-    announceIssueAction(message)
-    router.refresh()
+  }
+
+  async function apply(carryEvidence: boolean) {
+    if (!preview || busy.current || (carryEvidence && !selected.length)) return
+    busy.current = true
+    setPending(true)
+    setError(null)
+    let marked = preview.marked
+    try {
+      if (!marked) {
+        const result = await issuesClient.markDuplicate(issue.identifier, {
+          canonicalIssueRef: preview.canonicalId,
+          expectedRevision: currentIssueRevision(
+            issue.identifier,
+            issue.revision
+          ),
+        })
+        if (result.error || !result.data) {
+          setError(
+            result.error?.message ??
+              'The Issue could not be marked as duplicate.'
+          )
+          return
+        }
+        marked = true
+        recordIssueRevision(issue.identifier, result.data.duplicate.revision)
+        setPreview({ ...preview, marked: true })
+        const message = `Marked ${result.data.duplicate.identifier} as a duplicate of ${result.data.canonical.identifier}.`
+        toast.success(message)
+        announceIssueAction(message)
+      }
+      if (!carryEvidence) {
+        setOpen(false)
+        router.refresh()
+        return
+      }
+      const result = await request<DuplicateEvidenceResult>(endpoint, {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          canonicalIssueRef: preview.canonicalId,
+          selection: selected,
+        }),
+      })
+      if (!result.data) {
+        setError(
+          result.error?.message ??
+            'The duplicate is marked, but its evidence could not be linked. You can retry.'
+        )
+        return
+      }
+      setEvidenceResult(result.data)
+      // Keep only skipped references available for another attempt.
+      setSelected(
+        result.data.skipped.map(({ kind, referenceId }) => ({
+          kind,
+          referenceId,
+        }))
+      )
+    } catch {
+      setError(
+        marked
+          ? 'The duplicate is marked, but its evidence could not be linked. You can retry.'
+          : 'The Issue could not be marked as duplicate.'
+      )
+    } finally {
+      setPending(false)
+      busy.current = false
+    }
   }
 
   return (
@@ -111,27 +200,163 @@ export function IssueDuplicateAction({
           <DialogHeader>
             <DialogTitle>Mark as duplicate</DialogTitle>
             <DialogDescription>
-              Pick the issue that should remain canonical. This issue keeps its
-              history and moves to a canceled state when the workspace has one.
+              Pick the canonical Issue, then review what to keep with it. The
+              duplicate and its history remain, and the duplicate moves to a
+              canceled state when one exists.
             </DialogDescription>
           </DialogHeader>
           {error ? (
             <Callout
               tone="negative"
               role="alert"
-              label="The issue could not be marked as duplicate"
+              label="Duplicate action needs attention"
             >
               {error}
             </Callout>
           ) : null}
-          <WorkItemCombobox
-            projectId={issue.projectId}
-            excludedIds={[issue.id]}
-            autoFocus
-            label="Canonical issue"
-            placeholder="Search for the canonical issue…"
-            onSelect={(item) => void markDuplicate(item.identifier)}
-          />
+          {!preview ? (
+            <WorkItemCombobox
+              projectId={issue.projectId}
+              excludedIds={[issue.id]}
+              autoFocus
+              label="Canonical issue"
+              placeholder="Search for the canonical issue…"
+              onSelect={(item) => void review(item.identifier)}
+            />
+          ) : (
+            <div className="space-y-3">
+              <p>
+                Canonical Issue: <strong>{preview.canonicalIdentifier}</strong>
+              </p>
+              {preview.marked ? (
+                <p role="status">The duplicate relationship is saved.</p>
+              ) : null}
+              {!preview.canConsolidate ? (
+                <p>
+                  These Issues cannot safely share evidence. You can mark the
+                  duplicate without moving anything.
+                </p>
+              ) : null}
+              {preview.filesAvailable === false ? (
+                <p>
+                  Storage could not be checked. File references are excluded for
+                  now.
+                </p>
+              ) : null}
+              {preview.canConsolidate && preview.items.length ? (
+                <fieldset
+                  disabled={pending}
+                  className="grid max-h-48 gap-2 overflow-y-auto"
+                >
+                  <legend>Evidence to reference on the canonical Issue</legend>
+                  {preview.items.map((item) => {
+                    const matches = (entry: DuplicateEvidenceSelection) =>
+                      entry.kind === item.kind &&
+                      entry.referenceId === item.referenceId
+                    return (
+                      <label
+                        key={`${item.kind}:${item.referenceId}`}
+                        className="flex items-center gap-2"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={selected.some(matches)}
+                          disabled={
+                            selected.length >= 50 && !selected.some(matches)
+                          }
+                          onChange={(event) => {
+                            const checked = event.target.checked
+                            setSelected((current) =>
+                              checked
+                                ? [
+                                    ...current,
+                                    {
+                                      kind: item.kind,
+                                      referenceId: item.referenceId,
+                                    },
+                                  ]
+                                : current.filter((entry) => !matches(entry))
+                            )
+                          }}
+                        />
+                        <span>{item.name}</span>
+                      </label>
+                    )
+                  })}
+                </fieldset>
+              ) : preview.canConsolidate ? (
+                <p>No accessible evidence to reference.</p>
+              ) : null}
+              {evidenceResult ? (
+                <div role="status" className="space-y-1">
+                  <p>
+                    {evidenceResult.added} linked ·{' '}
+                    {evidenceResult.alreadyPresent} already present ·{' '}
+                    {evidenceResult.skipped.length} skipped.
+                  </p>
+                  {evidenceResult.skipped.map((item) => (
+                    <p key={`${item.kind}:${item.referenceId}`}>
+                      {preview.items.find(
+                        (original) =>
+                          original.kind === item.kind &&
+                          original.referenceId === item.referenceId
+                      )?.name ?? 'Evidence'}
+                      : {item.reason}
+                    </p>
+                  ))}
+                </div>
+              ) : null}
+              <div className="flex flex-wrap gap-2">
+                {!preview.marked ? (
+                  <>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={pending}
+                      onClick={() => apply(false)}
+                    >
+                      Mark duplicate only
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      disabled={pending}
+                      onClick={() => {
+                        setPreview(null)
+                        setSelected([])
+                        setError(null)
+                      }}
+                    >
+                      Choose a different Issue
+                    </Button>
+                  </>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={pending}
+                    onClick={() => {
+                      setOpen(false)
+                      router.refresh()
+                    }}
+                  >
+                    Done
+                  </Button>
+                )}
+                {preview.canConsolidate && preview.items.length ? (
+                  <Button
+                    type="button"
+                    disabled={pending || !selected.length}
+                    onClick={() => apply(true)}
+                  >
+                    {preview.marked
+                      ? 'Link selected evidence'
+                      : 'Mark and link selected evidence'}
+                  </Button>
+                ) : null}
+              </div>
+            </div>
+          )}
         </DialogContent>
       </Dialog>
     </>

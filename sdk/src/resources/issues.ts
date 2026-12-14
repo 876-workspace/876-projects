@@ -3,6 +3,7 @@ import {
   issueDraftsListSchema,
   type IssueDraftFields,
 } from '../types/issue-drafts.js'
+import { consolidatedEvidenceSchema, duplicateEvidencePreviewSchema, duplicateEvidenceResultSchema, type DuplicateEvidenceApply } from '../types/duplicate-evidence.js'
 import { request } from '../request.js'
 import type { TeamRequestOptions } from './teams.js'
 import { issueTracesSchema } from '../project-reads.js'
@@ -210,6 +211,23 @@ export function createIssuesResource(runtime: Runtime) {
         },
         reorderIssueResultSchema
       )
+    },
+    previewDuplicateEvidence(organizationId: string, issueRef: string, canonicalIssueRef: string) {
+      return request(runtime, {
+        method: 'POST', path: `${root(organizationId)}/${encodeURIComponent(issueRef)}/duplicate-evidence/preview`,
+        body: { canonicalIssueRef },
+      }, duplicateEvidencePreviewSchema)
+    },
+    consolidateDuplicateEvidence(organizationId: string, issueRef: string, input: DuplicateEvidenceApply) {
+      return request(runtime, {
+        method: 'POST', path: `${root(organizationId)}/${encodeURIComponent(issueRef)}/duplicate-evidence`,
+        body: input,
+      }, duplicateEvidenceResultSchema)
+    },
+    consolidatedEvidence(organizationId: string, issueRef: string) {
+      return request(runtime, {
+        method: 'GET', path: `${root(organizationId)}/${encodeURIComponent(issueRef)}/consolidated-evidence`,
+      }, consolidatedEvidenceSchema)
     },
     markDuplicate(
       organizationId: string,
