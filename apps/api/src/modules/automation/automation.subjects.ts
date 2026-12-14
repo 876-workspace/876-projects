@@ -1,10 +1,12 @@
 import { getError, type ProjectsError } from '../../http/errors.js'
 import {
   toLayoutValue,
+  type LayoutEntity,
   type LayoutValues,
 } from '@876/projects/layout-rules'
 import * as finance from '../finance/index.js'
 import * as issues from '../issues/index.js'
+import * as layouts from '../layouts/index.js'
 import * as time from '../time/index.js'
 import * as workStructure from '../work-structure/index.js'
 import type {
@@ -57,11 +59,24 @@ export function triggerSubjectType(
   }
 }
 
+async function layoutScope(
+  includeLayout: boolean,
+  organizationId: string,
+  entity: LayoutEntity,
+  workItemTypeId?: string | null
+): Promise<string | null> {
+  if (!includeLayout) return null
+  const result = await layouts.resolveLayout(organizationId, entity, workItemTypeId)
+  if (!result.data) return null
+  return result.data.builtIn ? 'built-in' : result.data.id
+}
+
 export async function buildSubjectSnapshot(
   organizationId: string,
   subjectType: AutomationSubjectType,
   subjectId: string,
-  projectIdOrKey?: string
+  projectIdOrKey?: string,
+  includeLayout = false
 ): Promise<
   | { snapshot: SubjectSnapshot; error: null }
   | { snapshot: null; error: ProjectsError }
@@ -83,6 +98,10 @@ export async function buildSubjectSnapshot(
           subjectId: issue.id,
           projectId: issue.projectId,
           values: {
+            recordType: issue.typeKey,
+            layoutId: issue.type
+              ? await layoutScope(includeLayout, organizationId, 'work-item', issue.type.id)
+              : null,
             // Routing vocabulary for Team triage entry rules.
             team: scalar(issue.teamId ?? null),
             source: scalar(triage?.source ?? null),
@@ -122,6 +141,8 @@ export async function buildSubjectSnapshot(
           subjectId: goal.id,
           projectId: goal.projectId,
           values: {
+            recordType: 'goal',
+            layoutId: await layoutScope(includeLayout, organizationId, 'goal'),
             title: scalar(goal.name),
             description: scalar(goal.description),
             state: scalar(goal.status),
@@ -148,6 +169,7 @@ export async function buildSubjectSnapshot(
           subjectId: entry.id,
           projectId: entry.projectId,
           values: {
+            recordType: 'time-entry',
             userId: scalar(entry.userId),
             project: scalar(entry.projectId),
             issue: scalar(entry.issueId),
@@ -186,6 +208,7 @@ export async function buildSubjectSnapshot(
           subjectId: budget.id,
           projectId: budget.projectId,
           values: {
+            recordType: 'budget',
             scope: scalar(budget.scope),
             threshold: scalar(budget.thresholdPercent),
             project: scalar(budget.projectId),
@@ -212,6 +235,8 @@ export async function buildSubjectSnapshot(
         state: scalar(record.statusKey),
         project: scalar(record.projectId),
         module: scalar(record.moduleKey),
+        recordType: record.moduleKey,
+        layoutId: await layoutScope(includeLayout, organizationId, `custom-module:${record.moduleKey}`),
       }
       for (const [fieldKey, fieldValue] of Object.entries(record.fields))
         values[`cf:${fieldKey}`] = scalar(

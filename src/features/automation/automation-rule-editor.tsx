@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useId, useState } from 'react'
 
 import { Button } from '@/components/ui/components/button'
 import { Checkbox } from '@/components/ui/components/checkbox'
@@ -129,6 +129,7 @@ function defaultParams(type: AutomationActionType): ActionDraft['params'] {
  * `webhookSecret` password input so a blank value keeps the stored secret.
  */
 export function AutomationRuleEditor({ initial }: AutomationRuleEditorProps) {
+  const scopeFieldsId = useId()
   const [name, setName] = useState(initial.name)
   const [enabled, setEnabled] = useState(initial.enabled)
   const [trigger, setTrigger] = useState<AutomationTrigger>(initial.trigger)
@@ -268,6 +269,15 @@ export function AutomationRuleEditor({ initial }: AutomationRuleEditorProps) {
           </Button>
         </div>
 
+        <p className="text-muted-foreground text-sm" id={`${scopeFieldsId}-help`}>
+          For record scope, use the “Record type” or “Layout” field with equals or is one of.
+          Enter the type or module key, or the layout ID (use built-in for the default built-in layout).
+        </p>
+        <datalist id={scopeFieldsId}>
+          <option value="recordType">Record type</option>
+          <option value="layoutId">Layout</option>
+        </datalist>
+
         {conditions.length === 0 ? (
           <p className="text-muted-foreground text-sm">
             No conditions. The rule runs on every trigger event.
@@ -287,6 +297,8 @@ export function AutomationRuleEditor({ initial }: AutomationRuleEditorProps) {
               <Input
                 id={domId('condition', String(index), 'field')}
                 aria-label={`Condition field ${index + 1}`}
+                aria-describedby={`${scopeFieldsId}-help`}
+                list={scopeFieldsId}
                 className="w-40"
                 value={condition.fieldKey}
                 onChange={(event) =>

@@ -19,6 +19,7 @@ import {
   type AutomationEventRow,
   type AutomationRuleRow,
 } from '../modules/automation/automation.serializers.js'
+import { matchesAutomationConditions, needsLayoutScope } from '../modules/automation/automation-record-scope.js'
 import type { AutomationAction } from '../modules/automation/automation.schemas.js'
 import { countCodeMetric } from '../platform/code-metrics.js'
 import { isDevelopmentTrigger } from '../modules/automation/automation.development.js'
@@ -40,7 +41,6 @@ import {
   type DrainWebhooksResult,
 } from '../modules/webhooks/index.js'
 import {
-  matchesConditions,
   type LayoutCondition,
 } from '@876/projects/layout-rules'
 
@@ -599,7 +599,8 @@ export async function processAutomationEvent(
     organizationId,
     event.subjectType as SubjectSnapshot['subjectType'],
     event.subjectId,
-    readPayloadProjectId(event)
+    readPayloadProjectId(event),
+    rules.some((rule) => needsLayoutScope(ruleConditions(rule)))
   )
   if (snapshot.error || !snapshot.snapshot) {
     const code =
@@ -636,7 +637,7 @@ export async function processAutomationEvent(
       continue
     }
     const conditions = ruleConditions(rule)
-    if (!matchesConditions(conditions, subject.values)) {
+    if (!matchesAutomationConditions(conditions, subject.values)) {
       await writeRun({
         tenantId: event.tenantId,
         ruleId: rule.id,

@@ -39,6 +39,10 @@ const {
 
 vi.mock('../../tenants/index.js', () => tenants)
 vi.mock('../automation.repository.js', () => repository)
+const layouts = vi.hoisted(() => ({ resolveLayout: vi.fn() }))
+vi.mock('../../layouts/index.js', () => layouts)
+const customModules = vi.hoisted(() => ({ retrieveRecordForAutomation: vi.fn() }))
+vi.mock('../../custom-modules/index.js', () => customModules)
 const prefs = vi.hoisted(() => ({ findUsersDisabling: vi.fn() }))
 vi.mock('../notification-preferences.repository.js', () => prefs)
 vi.mock('../../../platform/secure-field.js', () => secureField)
@@ -89,6 +93,7 @@ function issueData(overrides = {}) {
 }
 
 beforeEach(() => {
+  layouts.resolveLayout.mockReset()
   workStructure.getTriageEntry.mockResolvedValue(null)
   tenants.resolveTenant.mockResolvedValue(tenant)
   repository.retrieveRule.mockResolvedValue(ruleRow())
@@ -310,6 +315,93 @@ describe('testRule dry-run', () => {
     expect(issues.update).not.toHaveBeenCalled()
     expect(repository.createNotification).not.toHaveBeenCalled()
     expect(repository.appendOutboxEvent).not.toHaveBeenCalled()
+  })
+
+  it('resolves the effective Issue layout and requires both scope conditions', async () => {
+    const conditions = [
+      { fieldKey: 'layoutId', op: 'equals', value: 'lay_bug' },
+      { fieldKey: 'recordType', op: 'in', value: ['bug', 'regression'] },
+    ]
+    repository.retrieveRule.mockResolvedValue(ruleRow({ conditions }))
+    issues.retrieve.mockResolvedValue({
+      data: issueData({ type: { id: 'wit_bug' }, typeKey: 'bug' }), error: null,
+    })
+    layouts.resolveLayout.mockResolvedValue({ data: { id: 'lay_bug', builtIn: false }, error: null })
+
+    const match = await service.testRule('org_1', 'arl_1', { subjectId: 'iss_1' })
+    expect(layouts.resolveLayout).toHaveBeenCalledWith('org_1', 'work-item', 'wit_bug')
+    expect(match.data?.matched).toBe(true)
+    issues.retrieve.mockResolvedValue({
+      data: issueData({ type: { id: 'wit_task' }, typeKey: 'task' }), error: null,
+    })
+    const other = await service.testRule('org_1', 'arl_1', { subjectId: 'iss_1' })
+    expect(other.data?.matched).toBe(false)
+    expect(other.data?.conditions).toEqual([
+      { fieldKey: 'layoutId', op: 'equals', matched: true },
+      { fieldKey: 'recordType', op: 'in', matched: false },
+    ])
+  })
+
+  it('matches the tenant custom-module key and that module’s layout', async () => {
+    repository.retrieveRule.mockResolvedValue(ruleRow({
+      trigger: 'custom-record.updated',
+      conditions: [
+        { fieldKey: 'layoutId', op: 'equals', value: 'lay_risk' },
+        { fieldKey: 'recordType', op: 'equals', value: 'risk-log' },
+      ],
+    }))
+    customModules.retrieveRecordForAutomation.mockResolvedValueOnce({
+      data: { id: 'rec_1', moduleKey: 'risk-log', fields: {} }, error: null,
+    })
+    layouts.resolveLayout.mockResolvedValueOnce({ data: { id: 'lay_risk', builtIn: false }, error: null })
+    const result = await service.testRule('org_1', 'arl_1', { subjectId: 'rec_1' })
+    expect(result.data?.matched).toBe(true)
+    expect(layouts.resolveLayout).toHaveBeenCalledWith('org_1', 'custom-module:risk-log', undefined)
+  })
+
+  it('does not apply an unrelated default layout to an Issue with an unresolved type', async () => {
+    repository.retrieveRule.mockResolvedValue(ruleRow({
+      conditions: [{ fieldKey: 'layoutId', op: 'equals', value: 'built-in' }],
+    }))
+    expect((await service.testRule('org_1', 'arl_1', { subjectId: 'iss_1' })).data?.matched).toBe(false)
+    expect(layouts.resolveLayout).not.toHaveBeenCalled()
+  })
+
+  it('distinguishes the built-in layout from a missing layout resolution', async () => {
+    issues.retrieve.mockResolvedValue({
+      data: issueData({ type: { id: 'wit_bug' }, typeKey: 'bug' }), error: null,
+    })
+    repository.retrieveRule.mockResolvedValue(ruleRow({
+      conditions: [{ fieldKey: 'layoutId', op: 'equals', value: 'built-in' }],
+    }))
+    layouts.resolveLayout.mockResolvedValueOnce({ data: { id: null, builtIn: true }, error: null })
+    layouts.resolveLayout.mockResolvedValueOnce({ data: null, error: { code: 'projects/not-found' } })
+    expect((await service.testRule('org_1', 'arl_1', { subjectId: 'iss_1' })).data?.matched).toBe(true)
+    expect((await service.testRule('org_1', 'arl_1', { subjectId: 'iss_1' })).data?.matched).toBe(false)
+  })
+
+  it('does not look up layouts for ordinary rules', async () => {
+    await service.testRule('org_1', 'arl_1', { subjectId: 'iss_1' })
+    expect(layouts.resolveLayout).not.toHaveBeenCalled()
+  })
+
+  it('rejects broad or unsupported scope at create and trigger change', async () => {
+    const rule = {
+      name: 'Narrow',
+      trigger: 'work-item.created' as const,
+      actions: [{ type: 'notify' as const, userId: 'usr_1', title: 'Test' }],
+    }
+    const result = await service.createRule('org_1', {
+      ...rule, conditions: [{ fieldKey: 'recordType', op: 'is-empty' }],
+    })
+    expect(result.error?.code).toBe('projects/invalid-request')
+    const scoped = await service.createRule('org_1', {
+      ...rule, conditions: [{ fieldKey: 'layoutId', op: 'equals', value: 'lay_1' }],
+    })
+    expect(scoped.error).toBeNull()
+    repository.retrieveRule.mockResolvedValue(ruleRow({ conditions: scoped.data?.conditions }))
+    expect((await service.updateRule('org_1', 'arl_1', { trigger: 'time-entry.submitted' })).error?.code)
+      .toBe('projects/invalid-request')
   })
 
   it('reports unmatched conditions per condition', async () => {

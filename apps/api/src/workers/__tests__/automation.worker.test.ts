@@ -255,6 +255,29 @@ describe('processAutomationEvent', () => {
     expect(counts.succeeded).toBe(1)
   })
 
+  it('runs on the selected layout and skips other or unresolved layouts', async () => {
+    repository.listRules.mockResolvedValue([ruleRow({
+      conditions: [
+        { fieldKey: 'layoutId', op: 'equals', value: 'lay_bug' },
+        { fieldKey: 'recordType', op: 'equals', value: 'bug' },
+      ],
+    })])
+    for (const [index, layoutId] of ['lay_bug', 'lay_other', null].entries()) {
+      subjects.buildSubjectSnapshot.mockResolvedValueOnce({
+        snapshot: {
+          subjectType: 'work-item', subjectId: 'iss_1', projectId: 'prj_1',
+          values: { layoutId, recordType: 'bug' },
+        },
+        error: null,
+      })
+      const counts = await worker.processAutomationEvent(eventRow({ id: `scope_${index}` }))
+      expect(counts.succeeded).toBe(index === 0 ? 1 : 0)
+      expect(counts.skipped).toBe(index === 0 ? 0 : 1)
+    }
+    expect(automationService.createNotificationRecord).toHaveBeenCalledTimes(1)
+    expect(subjects.buildSubjectSnapshot.mock.calls.every((call) => call[4] === true)).toBe(true)
+  })
+
   it('records skipped runs when conditions do not match', async () => {
     subjects.buildSubjectSnapshot.mockResolvedValue({
       snapshot: subject({ values: { state: 'todo' } }),
