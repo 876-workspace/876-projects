@@ -32,6 +32,7 @@ import { projects } from '@/lib/clients/projects'
 import { getIssueVisibility } from '@/lib/visibility'
 
 import { IssueActivityTimeline } from './issue-activity.js'
+import { IssueFavoriteAction } from '@/features/projects/components/issue-favorites-data'
 import { IssueHeader } from './issue-header.js'
 import { IssueDeliveryProjectionData } from './issue-delivery-projection-data.js'
 import { IssueImplementationData } from './issue-implementation-data.js'
@@ -219,6 +220,9 @@ export async function IssueDetailData({
           }
           actions={
             <>
+              <Suspense fallback={null}>
+                <IssueFavoriteAction orgId={orgId} userId={userId} issueId={issue.id} archived={issue.archivedAt != null} />
+              </Suspense>
               <IssueVisibilityData
                 issueRef={issue.identifier}
                 className="hidden sm:inline-flex"
@@ -262,6 +266,9 @@ export async function IssueDetailData({
           }
           mobileActions={
             <>
+              <Suspense fallback={null}>
+                <IssueFavoriteAction orgId={orgId} userId={userId} issueId={issue.id} archived={issue.archivedAt != null} />
+              </Suspense>
               <Suspense fallback={null}>
                 <IssueRemindMeData
                   orgId={orgId}

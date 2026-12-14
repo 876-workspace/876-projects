@@ -70,7 +70,21 @@ const repoFolder = z
     message: 'Use a path inside the repository.',
   })
 
+export const ISSUE_FAVORITES_KEY = 'issues.favoriteIds'
+export const issueFavoriteIdsSchema = z.array(z.string().trim().min(1).max(120)).max(20)
+
 export const PREFERENCE_CATALOG: readonly PreferenceDefinition[] = [
+  definePreference({
+    key: ISSUE_FAVORITES_KEY,
+    group: 'planning',
+    label: 'Favorite Issues',
+    description: 'Private Issue shortcuts for this workspace.',
+    scopes: ['user'],
+    schema: issueFavoriteIdsSchema,
+    default: [],
+    enforced: false,
+    agentVisible: false,
+  }),
   definePreference({
     key: 'docs.depth',
     group: 'docs',

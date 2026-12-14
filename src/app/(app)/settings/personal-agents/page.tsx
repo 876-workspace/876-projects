@@ -1,4 +1,5 @@
 import { Suspense } from 'react'
+import { ISSUE_FAVORITES_KEY } from '@876/projects/preferences'
 import {
   requireAppAccess,
   requireProjectsContext,
@@ -88,7 +89,7 @@ async function PersonalAgentsSettingsData({
 
   return (
     <PreferenceForm
-      definitions={defsResult.data}
+      definitions={defsResult.data.filter((definition) => definition.key !== ISSUE_FAVORITES_KEY)}
       values={valsResult.data}
       scope={{ type: 'user', id: userId }}
       canEdit={true}

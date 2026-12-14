@@ -167,6 +167,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       triageTeams={triageTeams}
       orgId={orgId}
       userId={userId}
+      canReadIssues={
+        access.status === 'ok' && canAccess(access.context, 'issues.view')
+      }
       canCreateIssue={
         access.status === 'ok' && canAccess(access.context, 'issues.create')
       }
