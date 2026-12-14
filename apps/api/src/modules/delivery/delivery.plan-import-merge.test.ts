@@ -125,3 +125,12 @@ describe('resolveImportContent', () => {
     ).toBe('conflict')
   })
 })
+
+
+it('does not flag a remote edit caused only by Markdown line endings or its final newline', () => {
+  const repo = { title: 'Plan', body: '## Scope\r\nBody  \r\n' }
+  const remote = { title: 'Plan', body: '## Scope\nBody  ' }
+  const result = resolveImportContent('plan.md', repo, remote, undefined, undefined, true)
+  expect(result.action).toBe('unchanged')
+  expect(result.sync.repo).toBeUndefined()
+})

@@ -13,6 +13,22 @@ type Sync = NonNullable<PlanImportResult['sync']>[string]
 const equal = (left: unknown, right: unknown) =>
   JSON.stringify(left) === JSON.stringify(right)
 
+// Markdown line endings and a single final newline do not represent a
+// content edit. Do not trim indentation, trailing spaces, or extra blank lines.
+function markdownLineEndings(value: string): string {
+  return value.replace(/\r\n/g, '\n')
+}
+
+function canonicalMarkdown(value: string): string {
+  return markdownLineEndings(value).replace(/\n$/, '')
+}
+
+function equalField(field: PropertyKey, left: unknown, right: unknown): boolean {
+  return field === 'body' && typeof left === 'string' && typeof right === 'string'
+    ? canonicalMarkdown(left) === canonicalMarkdown(right)
+    : equal(left, right)
+}
+
 const lines = (text: string) => text.match(/[^\n]*\n|[^\n]+$/g) ?? []
 
 function edits(base: string, next: string): Edit[] | undefined {
@@ -103,12 +119,12 @@ export function resolveImportContent<T extends PlanImportContent>(
     const ancestor: Value | undefined =
       base && Object.hasOwn(base, field) ? base[field] : undefined
     if (
-      equal(local, stored) ||
-      equal(stored, ancestor) ||
+      equalField(field, local, stored) ||
+      equalField(field, stored, ancestor) ||
       (ancestor === undefined && !remoteMayHaveChanged)
     )
       continue
-    if (equal(local, ancestor)) {
+    if (equalField(field, local, ancestor)) {
       content[field] = stored
       continue
     }
@@ -117,7 +133,9 @@ export function resolveImportContent<T extends PlanImportContent>(
       typeof local === 'string' &&
       typeof stored === 'string'
     ) {
-      const merged = mergeText(ancestor, local, stored, prefer)
+      const merged = field === 'body'
+        ? mergeText(markdownLineEndings(ancestor), markdownLineEndings(local), markdownLineEndings(stored), prefer)
+        : mergeText(ancestor, local, stored, prefer)
       if (merged !== undefined) {
         Object.assign(content, { [field]: merged })
         continue
@@ -145,13 +163,13 @@ export function resolveImportContent<T extends PlanImportContent>(
     }
   }
   return {
-    action: fields.every((field) => equal(content[field], remote[field]))
+    action: fields.every((field) => equalField(field, content[field], remote[field]))
       ? 'unchanged'
       : 'updated',
     content,
     sync: {
       base: content,
-      ...(!fields.every((field) => equal(content[field], repo[field]))
+      ...(!fields.every((field) => equalField(field, content[field], repo[field]))
         ? { repo: content }
         : {}),
     },
