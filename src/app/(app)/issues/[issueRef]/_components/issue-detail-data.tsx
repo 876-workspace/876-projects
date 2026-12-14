@@ -9,6 +9,7 @@ import { MoreHorizontalIcon } from '@/components/ui/icons'
 import { notFound, redirect } from 'next/navigation'
 import { Suspense } from 'react'
 
+import { ConsolidatedIssueEvidence } from '@/features/projects/components/consolidated-issue-evidence'
 import { AttachmentsData } from '@/features/projects/components/attachments-data'
 import { ClientVisibleToggle } from '@/features/collaboration/components/client-visible-toggle'
 import { SubscribeButton } from '@/features/collaboration/components/subscribe-button'
@@ -481,6 +482,7 @@ export async function IssueDetailData({
                 </div>
               }
             >
+              <ConsolidatedIssueEvidence orgId={orgId} userId={userId} issueId={issue.id} />
               <AttachmentsData
                 orgId={orgId}
                 userId={userId}

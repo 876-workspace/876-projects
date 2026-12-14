@@ -78,6 +78,8 @@ export function issueEventText(event: IssueEvent): string {
     case 'labeled': return `added label${to ? ` ${to}` : ''}`
     case 'unlabeled': return `removed label${from ? ` ${from}` : ''}`
     case 'properties-changed': return 'changed issue properties'
+    case 'duplicate-evidence-added':
+      return 'linked evidence from a duplicate Issue'
     case 'relation-added':
       return type === 'blocks' ? `Marked as blocking ${target}` :
         type === 'duplicates' ? `Marked as duplicating ${target}` :
