@@ -855,6 +855,26 @@ export async function retrieveBrief(
   return row as BriefRow | null
 }
 
+/** Look up an imported Brief by its file key and owning plan, not by basename alone. */
+export async function findImportedBriefByPath(
+  tenantId: string,
+  projectId: string,
+  key: string,
+  planSourceRefs: string[]
+): Promise<BriefRow | null> {
+  const plan = { tenantId, projectId, sourceRef: { in: planSourceRefs } }
+  const rows = await prisma.brief.findMany({
+    where: {
+      tenantId,
+      key,
+      OR: [{ phase: { plan } }, { run: { plan } }],
+    },
+    include: { _count: { select: { executions: true } } },
+    take: 2,
+  })
+  return rows.length === 1 ? (rows[0] as BriefRow) : null
+}
+
 export async function retrieveBriefParentChain(
   tenantId: string,
   briefId: string,
