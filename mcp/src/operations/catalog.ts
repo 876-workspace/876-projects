@@ -914,10 +914,20 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
     cli: 'eight76 labels create',
     legacy: 'label_create',
   },
+  'label.delete': {
+    route: 'write',
+    effect: 'write',
+    refParam: 'labelId',
+  },
   'label.list': {
     route: 'read',
     effect: 'read',
     legacy: 'labels_list',
+  },
+  'label.update': {
+    route: 'write',
+    effect: 'write',
+    refParam: 'labelId',
   },
   'lifecycle.get': {
     route: 'read',

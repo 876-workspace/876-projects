@@ -130,6 +130,8 @@ import {
   handleRunStepsList,
   handleRunStepsUpdate,
   handleLabelCreate,
+  handleLabelDelete,
+  handleLabelUpdate,
   handleCaptureCreate,
   handleCapturesList,
   handleCapturePromote,
@@ -303,6 +305,9 @@ import {
   runStepOutputSchema,
   labelCreateOutputSchema,
   labelCreateSchema,
+  labelDeleteOutputSchema,
+  labelDeleteSchema,
+  labelUpdateSchema,
   captureCreateOutputSchema,
   captureCreateSchema,
   capturesListOutputSchema,
@@ -769,6 +774,30 @@ export function registerProjectTools(
       annotations: CREATE_ANNOTATIONS,
     },
     withToolErrorBoundary((args) => handleLabelCreate(client, config, args))
+  )
+
+  server.registerTool(
+    'label.update',
+    {
+      description:
+        'Update an organization label by ID. Set parentId to null to remove it from a group and description to null to clear its description. Conflicting group assignments are not removed automatically.',
+      inputSchema: labelUpdateSchema,
+      outputSchema: labelCreateOutputSchema,
+      annotations: UPDATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) => handleLabelUpdate(client, config, args))
+  )
+
+  server.registerTool(
+    'label.delete',
+    {
+      description:
+        'Permanently delete an organization label by ID. Requires confirmation.',
+      inputSchema: labelDeleteSchema,
+      outputSchema: labelDeleteOutputSchema,
+      annotations: UPDATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) => handleLabelDelete(client, config, args))
   )
 
   server.registerTool(

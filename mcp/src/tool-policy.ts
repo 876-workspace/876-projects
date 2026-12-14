@@ -30,6 +30,8 @@ export interface McpToolPolicyEntry {
    * the boundary is enforced here per operation instead.
    */
   roles?: readonly AgentAuthorityRole[]
+  /** Reserved for an operator, with this permission when explicitly scoped. */
+  operatorPermission?: string
   /** How the handler resolves the authoritative target before authorizing. */
   resource?: string
   /** Why a worker-callable write legitimately has no target. */
@@ -462,6 +464,14 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
     'args.decision identifies the mutated decision'
   ),
   'development_policy.update': orchestratorWrite('policy.manage'),
+  'label.update': {
+    ...orchestratorWrite('policy.manage', 'Label'),
+    operatorPermission: 'labels.create',
+  },
+  'label.delete': {
+    ...orchestratorWrite('policy.manage', 'Label'),
+    operatorPermission: 'labels.delete',
+  },
   // Execution creation is orchestrator-only.
   'execution.create': orchestratorWrite('execution.create'),
   'execution.review': orchestratorWrite(

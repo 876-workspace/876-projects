@@ -112,6 +112,21 @@ export function toolPolicyDenial(
           message: 'This tool has no delegated authority policy.',
         })
       : null
+  if (policy.operatorPermission) {
+    if (config.principal || config.delegationToken || callerExecutionId())
+      return toolError({
+        code: 'auth/forbidden-capability',
+        message: `A scoped execution may not call '${name}'; an organization operator is required.`,
+      })
+    if (
+      config.permissions &&
+      !config.permissions.includes(policy.operatorPermission)
+    )
+      return toolError({
+        code: 'projects/forbidden',
+        message: `Missing required permission '${policy.operatorPermission}' for ${name}.`,
+      })
+  }
   if (
     Boolean(config.principal) &&
     ['access_request.create', 'access_request.get'].includes(name)
