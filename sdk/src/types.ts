@@ -1586,6 +1586,7 @@ export const ganttSchema = z.object({
   rows: z.array(ganttRowSchema),
   edges: z.array(ganttEdgeSchema),
   criticalIssueIds: z.array(z.string()),
+  holidayDates: z.array(z.iso.date()),
   range: z.object({
     start: z.number().nullable(),
     end: z.number().nullable(),

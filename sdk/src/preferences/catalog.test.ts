@@ -1,10 +1,34 @@
 import { PROJECTS_MODULES } from '../product/modules.js'
 import { moduleSetupPreferenceKey } from '../module-setup.js'
 import { describe, expect, it } from 'vitest'
-import { HOME_DESTINATION_KEY, PREFERENCE_CATALOG, homeDestinationSchema, modelSelectorSchema } from './catalog.js'
+import {
+  GANTT_HOLIDAYS_KEY,
+  HOME_DESTINATION_KEY,
+  PREFERENCE_CATALOG,
+  ganttHolidayDates,
+  homeDestinationSchema,
+  modelSelectorSchema,
+} from './catalog.js'
 import { resolvePreference } from './resolver.js'
 
 describe('PREFERENCE_CATALOG', () => {
+  it('validates actual holiday dates and normalizes them for the Gantt response', () => {
+    const definition = PREFERENCE_CATALOG.find(
+      (item) => item.key === GANTT_HOLIDAYS_KEY
+    )!
+    expect(definition.scopes).toEqual(['organization', 'project'])
+    expect(definition.schema.safeParse('2026-02-29').success).toBe(false)
+    expect(definition.schema.safeParse('2026-04-31, 2026-12-25').success).toBe(
+      false
+    )
+    expect(definition.schema.safeParse('2028-02-29').success).toBe(true)
+    expect(ganttHolidayDates('2026-12-26, 2026-12-25, 2026-12-26')).toEqual([
+      '2026-12-25',
+      '2026-12-26',
+    ])
+    expect(ganttHolidayDates(undefined)).toEqual([])
+  })
+
   it('defaults docs.depth to standard, enforced and agent-visible', () => {
     const definition = PREFERENCE_CATALOG.find((d) => d.key === 'docs.depth')!
     expect(definition).toMatchObject({
@@ -134,6 +158,7 @@ describe('PREFERENCE_CATALOG', () => {
     const expected = [
       ...Object.values(PROJECTS_MODULES).map((module) => moduleSetupPreferenceKey(module.key)),
       HOME_DESTINATION_KEY,
+      'planning.ganttHolidays',
       'docs.depth',
       'docs.gate',
       'docs.approval',

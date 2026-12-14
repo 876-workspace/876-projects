@@ -1,4 +1,9 @@
 import { getError, type ProjectsError } from '../../http/errors.js'
+import {
+  GANTT_HOLIDAYS_KEY,
+  ganttHolidayDates,
+} from '@876/projects/preferences'
+import { resolveForProject } from '../preferences/index.js'
 import * as tenants from '../tenants/index.js'
 import * as repository from './gantt.repository.js'
 import { computeCriticalPath } from './gantt.scheduling.js'
@@ -53,10 +58,11 @@ export async function getGantt(
   if (!project)
     return { data: null, error: getError('projects/project-not-found') }
 
-  const [goals, taskLists, issues] = await Promise.all([
+  const [goals, taskLists, issues, preferences] = await Promise.all([
     repository.listGanttGoals(tenantId, project.id),
     repository.listGanttTaskLists(tenantId, project.id),
     repository.listGanttIssues(tenantId, project.id),
+    resolveForProject(organizationId, project.id, [GANTT_HOLIDAYS_KEY]),
   ])
 
   const issueIds = issues.map((issue) => issue.id)
@@ -284,6 +290,9 @@ export async function getGantt(
       rows,
       edges: projectEdges.map(serializeGanttEdge),
       criticalIssueIds: scheduling.criticalIssueIds,
+      holidayDates: ganttHolidayDates(
+        preferences.find(({ key }) => key === GANTT_HOLIDAYS_KEY)?.value
+      ),
       range: { start: rangeStart, end: rangeEnd },
     },
     error: null,

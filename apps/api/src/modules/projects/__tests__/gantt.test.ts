@@ -3,6 +3,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { errorHandler } from '../../../http/error-handler.js'
 
+const projectPreferences = vi.hoisted(() => vi.fn())
+vi.mock('../../preferences/index.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../preferences/index.js')>()),
+  resolveForProject: projectPreferences,
+}))
+
 const {
   layoutsRepo,
   projectCustomFieldsRepo,
@@ -333,9 +339,34 @@ beforeEach(() => {
   ganttRepo.listGanttTaskLists.mockResolvedValue([])
   ganttRepo.listGanttIssues.mockResolvedValue([])
   ganttRepo.listGanttDependencies.mockResolvedValue([])
+  projectPreferences.mockResolvedValue([])
 })
 
 describe('gantt read model', () => {
+  it('returns effective holidays for the resolved project without changing the schedule', async () => {
+    projectPreferences.mockResolvedValueOnce([
+      {
+        key: 'planning.ganttHolidays',
+        value: '2026-12-26, 2026-12-25, 2026-12-26',
+      },
+    ])
+    const result = await ganttService.getGantt('org_gantt_1', project.id, {
+      zoom: 'week',
+      includeSubItems: true,
+    })
+    expect(projectPreferences).toHaveBeenCalledExactlyOnceWith(
+      'org_gantt_1',
+      project.id,
+      ['planning.ganttHolidays']
+    )
+    expect(result.data).toMatchObject({
+      holidayDates: ['2026-12-25', '2026-12-26'],
+      rows: [],
+      criticalIssueIds: [],
+      range: { start: null, end: null },
+    })
+  })
+
   it('returns empty rows and null range for an empty project', async () => {
     const result = await ganttService.getGantt('org_gantt_1', project.id, {
       zoom: 'week',

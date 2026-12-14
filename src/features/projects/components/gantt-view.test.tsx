@@ -26,6 +26,7 @@ const DAY = 86400
 function gantt(): Gantt {
   return {
     object: 'gantt',
+    holidayDates: [],
     rows: [
       {
         object: 'gantt-row',

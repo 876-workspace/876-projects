@@ -114,6 +114,7 @@ const edges: GanttEdge[] = [
 function makeGantt(overrides: Partial<Gantt> = {}): Gantt {
   return {
     object: 'gantt',
+    holidayDates: [],
     rows,
     edges,
     criticalIssueIds: ['iss_1'],
@@ -164,6 +165,36 @@ function barFor(id: string): HTMLElement {
 
 describe('ProjectGantt', () => {
   afterEach(cleanup)
+
+  it.each([
+    ['day', 210, -180, 150, 30],
+    ['week', 98, 0, 154, 14],
+    ['month', 28, -20, 136, 4],
+  ] as const)(
+    'aligns weekends and configured holidays when zoomed to %s',
+    (zoom, period, offset, left, width) => {
+      const { container } = renderGantt({
+        gantt: makeGantt({ holidayDates: ['2026-09-04', '2027-01-01'] }),
+        zoom,
+      })
+      const shading = container.querySelector<HTMLElement>(
+        '[data-gantt-nonworking]'
+      )
+      expect(shading?.style.backgroundSize).toBe(`${period}px 100%`)
+      expect(shading?.style.backgroundPositionX).toBe(`${offset}px`)
+      const holiday = container.querySelector<HTMLElement>(
+        '[data-gantt-holiday="2026-09-04"]'
+      )
+      expect(holiday?.style.left).toBe(`${left}px`)
+      expect(holiday?.style.width).toBe(`${width}px`)
+      expect(
+        container.querySelector('[data-gantt-holiday="2027-01-01"]')
+      ).toBeNull()
+      expect(
+        screen.getByText('Shaded: Saturdays, Sundays and configured holidays.')
+      ).toBeInTheDocument()
+    }
+  )
 
   it('renders the row hierarchy in payload order', () => {
     const { container } = renderGantt()

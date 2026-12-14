@@ -71,6 +71,7 @@ describe('gantt resource', () => {
   it('validates the gantt payload shape', () => {
     const parsed = ganttSchema.safeParse({
       object: 'gantt',
+      holidayDates: ['2026-12-25'],
       rows: [
         {
           object: 'gantt-row',
@@ -101,11 +102,13 @@ describe('gantt resource', () => {
       range: { start: 1000, end: 2000 },
     })
     expect(parsed.success).toBe(true)
+    expect(parsed.data?.holidayDates).toEqual(['2026-12-25'])
   })
 
   it('rejects rows with an unknown kind', () => {
     const parsed = ganttSchema.safeParse({
       object: 'gantt',
+      holidayDates: [],
       rows: [
         {
           object: 'gantt-row',

@@ -239,6 +239,45 @@ function xFor(seconds: number, timeline: Timeline): number {
   return ((seconds - timeline.start) / DAY_SECONDS) * timeline.pxPerDay
 }
 
+function NonWorkingDays({
+  timeline,
+  holidayDates,
+}: {
+  timeline: Timeline
+  holidayDates: readonly string[]
+}) {
+  const px = timeline.pxPerDay
+  const offset = xFor(weekStart(timeline.start), timeline)
+  const holidays = holidayDates.flatMap((date) => {
+    const seconds = Date.parse(`${date}T00:00:00Z`) / 1000
+    const left = xFor(seconds, timeline)
+    return Number.isFinite(left) && left >= 0 && left < timeline.width
+      ? [{ date, left }]
+      : []
+  })
+  return (
+    <div
+      aria-hidden="true"
+      data-gantt-nonworking
+      className="pointer-events-none absolute inset-0"
+      style={{
+        backgroundImage: `linear-gradient(to right, transparent ${px * 5}px, var(--muted) ${px * 5}px)`,
+        backgroundSize: `${px * 7}px 100%`,
+        backgroundPositionX: `${offset}px`,
+      }}
+    >
+      {holidays.map(({ date, left }) => (
+        <div
+          key={date}
+          data-gantt-holiday={date}
+          className="bg-warning/15 border-warning/40 absolute inset-y-0 border-x border-dashed"
+          style={{ left, width: px }}
+        />
+      ))}
+    </div>
+  )
+}
+
 function secondsForDeltaX(deltaX: number, zoom: GanttZoom): number {
   const scale = ZOOM_SCALES[zoom]
   const units = Math.round(deltaX / (scale.pxPerDay * scale.unitDays))
@@ -587,7 +626,18 @@ export function ProjectGantt({
       }}
     >
       <div className="border-border/60 flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
-        <h2 className="text-title text-fg">Timeline</h2>
+        <div>
+          <h2 className="text-title text-fg">Timeline</h2>
+          <p className="text-muted-foreground text-xs">
+            Shaded: Saturdays, Sundays
+            {gantt.holidayDates.length ? ' and configured holidays' : ''}.
+          </p>
+          {gantt.holidayDates.length ? (
+            <p className="sr-only">
+              Configured holiday dates: {gantt.holidayDates.join(', ')}.
+            </p>
+          ) : null}
+        </div>
         <div
           role="group"
           aria-label="Timeline zoom"
@@ -697,10 +747,14 @@ export function ProjectGantt({
 
         <div data-gantt-grid className="min-w-0 flex-1 overflow-x-auto">
           {timeline ? (
-            <div style={{ width: timeline.width }}>
+            <div className="relative" style={{ width: timeline.width }}>
+              <NonWorkingDays
+                timeline={timeline}
+                holidayDates={gantt.holidayDates}
+              />
               <div
                 aria-hidden="true"
-                className="border-border/60 flex border-b"
+                className="border-border/60 relative flex border-b"
                 style={{ height: HEADER_HEIGHT }}
               >
                 {timeline.columns.map((column) => (
