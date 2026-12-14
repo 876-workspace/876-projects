@@ -35,12 +35,7 @@ export function CycleDetailClient({
           {error.message}
         </Callout>
       ) : null}
-      <CycleHeader
-        cycle={cycle}
-        projectName={projectName}
-        canEdit={canEdit}
-        onError={setError}
-      />
+      <CycleHeader cycle={cycle} projectName={projectName} canEdit={canEdit} />
       <CycleIssues
         cycleId={cycle.id}
         assignedIssues={assignedIssues}

@@ -55,10 +55,7 @@ describe('PATCH /api/cycles/[cycleId]', () => {
   })
 
   it('binds the authenticated actor', async () => {
-    const response = await PATCH(
-      patchRequest({ name: 'Sprint 13' }),
-      context(),
-    )
+    const response = await PATCH(patchRequest({ name: 'Sprint 13' }), context())
 
     expect(response.status).toBe(200)
     expect(mocks.update).toHaveBeenCalledWith('org_1', 'cyc_1', {
@@ -80,16 +77,31 @@ describe('PATCH /api/cycles/[cycleId]', () => {
       error: { code: 'projects/cycle-not-found', message: 'Missing.' },
     })
 
-    const response = await PATCH(
-      patchRequest({ name: 'Sprint 13' }),
-      context(),
-    )
+    const response = await PATCH(patchRequest({ name: 'Sprint 13' }), context())
 
     expect(response.status).toBe(404)
   })
 })
 
 describe('DELETE /api/cycles/[cycleId]', () => {
+  it('preserves the API conflict response for an assigned Issue', async () => {
+    mocks.remove.mockResolvedValue({
+      data: null,
+      error: {
+        code: 'projects/cycle-has-assigned-issues',
+        message: 'Move or unassign all Issues before deleting this cycle.',
+      },
+    })
+    const response = await DELETE(
+      new Request('http://localhost/api/cycles/cyc_1'),
+      context()
+    )
+    expect(response.status).toBe(409)
+    expect(await response.json()).toMatchObject({
+      error: { code: 'projects/cycle-has-assigned-issues' },
+    })
+  })
+
   it('requires the projects edit permission', async () => {
     await DELETE(new Request('http://localhost/api/cycles/cyc_1'), context())
 
@@ -106,7 +118,7 @@ describe('DELETE /api/cycles/[cycleId]', () => {
 
     const response = await DELETE(
       new Request('http://localhost/api/cycles/cyc_1'),
-      context(),
+      context()
     )
 
     expect(response.status).toBe(403)

@@ -217,10 +217,15 @@ export async function removeCycle(
   const resolved = await resolveTenant(organizationId)
   if (resolved.error || !resolved.tenant)
     return { data: null, error: resolved.error }
-  const existing = await repository.retrieveCycle(resolved.tenant.id, id)
-  if (!existing)
+  const outcome = await repository.softDeleteCycle(
+    resolved.tenant.id,
+    id,
+    now()
+  )
+  if (outcome === 'missing')
     return { data: null, error: getError('projects/cycle-not-found') }
-  await repository.softDeleteCycle(existing.id, now())
+  if (outcome === 'assigned-issues')
+    return { data: null, error: getError('projects/cycle-has-assigned-issues') }
   return {
     data: { object: 'cycle', id, deleted: true as const },
     error: null,

@@ -843,13 +843,23 @@ describe('cycle routes', () => {
 
   it('soft-deletes a cycle and returns a cycle tombstone', async () => {
     cyclesRepo.retrieveCycle.mockResolvedValue(cycleRow())
+    cyclesRepo.softDeleteCycle.mockResolvedValueOnce('deleted')
     const { status, body } = await requestJson('DELETE', `${ORG}/cycles/cyc_1`)
     expect(status).toBe(200)
     expect(body.data).toEqual({ object: 'cycle', id: 'cyc_1', deleted: true })
     expect(cyclesRepo.softDeleteCycle).toHaveBeenCalled()
   })
 
+  it('will not delete a cycle with assigned Issues', async () => {
+    cyclesRepo.retrieveCycle.mockResolvedValue(cycleRow())
+    cyclesRepo.softDeleteCycle.mockResolvedValueOnce('assigned-issues')
+    const { status, body } = await requestJson('DELETE', `${ORG}/cycles/cyc_1`)
+    expect(status).toBe(409)
+    expect(body.error.code).toBe('projects/cycle-has-assigned-issues')
+  })
+
   it('maps an unknown cycle delete to 404', async () => {
+    cyclesRepo.softDeleteCycle.mockResolvedValueOnce('missing')
     const { status, body } = await requestJson(
       'DELETE',
       `${ORG}/cycles/missing`

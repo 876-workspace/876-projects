@@ -63,11 +63,37 @@ export async function updateCycle(
   return prisma.cycle.update({ where: { id }, data })
 }
 
-export async function softDeleteCycle(id: string, deletedAt: bigint) {
-  return prisma.cycle.update({
-    where: { id },
-    data: { deletedAt, updatedAt: deletedAt },
-  })
+export async function softDeleteCycle(
+  tenantId: string,
+  id: string,
+  deletedAt: bigint
+): Promise<'deleted' | 'assigned-issues' | 'missing'> {
+  return prisma.$transaction(
+    async (tx) => {
+      // The Issue assignment trigger takes FOR SHARE on this same live row.
+      // Check membership AFTER acquiring the lock so a concurrent assignment
+      // cannot pass validation while the cycle is being deleted.
+      const [cycle] = await tx.$queryRaw<{ id: string }[]>`
+      SELECT id
+      FROM projects_cycles
+      WHERE tenant_id = ${tenantId} AND id = ${id} AND deleted_at IS NULL
+      FOR UPDATE
+    `
+      if (!cycle) return 'missing'
+      const assigned = await tx.issue.findFirst({
+        where: { tenantId, cycleId: id },
+        select: { id: true },
+      })
+      if (assigned) return 'assigned-issues'
+
+      await tx.cycle.update({
+        where: { tenantId_id: { tenantId, id } },
+        data: { deletedAt, updatedAt: deletedAt },
+      })
+      return 'deleted'
+    },
+    { isolationLevel: 'ReadCommitted' }
+  )
 }
 
 export async function cycleProgress(tenantId: string, cycleId: string, startsAt: bigint | number, endsAt: bigint | number) {
