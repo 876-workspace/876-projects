@@ -293,7 +293,7 @@ export const labelsClient = {
   },
   update(
     labelId: string,
-    params: { parentId?: string | null; isGroup?: boolean; name?: string },
+    params: { parentId?: string | null; isGroup?: boolean; name?: string; color?: string; description?: string | null; position?: number; archived?: boolean },
     options: { resolve?: 'keep-latest' } = {}
   ) {
     return request<Label>(

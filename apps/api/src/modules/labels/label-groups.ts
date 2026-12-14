@@ -34,14 +34,17 @@ function invalid(description: string): { data: null; error: ProjectsError } {
 export async function collapseGroupSelection(
   tenantId: string,
   orderedIds: readonly string[],
-  db: Pick<Db, 'label'> = prisma
+  db: Pick<Db, 'label'> = prisma,
+  retainedIds: readonly string[] = []
 ): Promise<Result<string[]>> {
   const unique = [...new Set(orderedIds)]
   if (unique.length === 0) return { data: [], error: null }
   const rows = await db.label.findMany({
     where: { tenantId, id: { in: unique } },
-    select: { id: true, parentId: true, isGroup: true },
+    select: { id: true, parentId: true, isGroup: true, archivedAt: true },
   })
+  if (rows.some((row) => row.archivedAt != null && !retainedIds.includes(row.id)))
+    return { data: null, error: getError('projects/label-archived') }
   const byId = new Map(rows.map((row) => [row.id, row]))
   if (rows.some((row) => row.isGroup))
     return invalid('A label group cannot be applied; apply one of its labels.')
@@ -71,6 +74,7 @@ export async function validateGroupParent(
   if (!parent)
     return { data: null, error: getError('projects/label-not-found') }
   if (!parent.isGroup) return invalid('The parent label is not a group.')
+  if (parent.archivedAt != null) return { data: null, error: getError('projects/label-archived') }
   return { data: parent as LabelRow, error: null }
 }
 

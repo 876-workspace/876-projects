@@ -65,13 +65,14 @@ async function resolveTenant(organizationId: string) {
 }
 
 export async function list(
-  organizationId: string
+  organizationId: string,
+  includeArchived = false
 ): Promise<ServiceResult<SerializedLabel[]>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error !== null) return { data: null, error: resolved.error }
   const tenant = resolved.tenant
 
-  const rows = await repository.list(tenant.id)
+  const rows = includeArchived ? await repository.list(tenant.id, true) : await repository.list(tenant.id)
   return {
     data: rows.map(serializeLabel),
     error: null,
@@ -157,6 +158,28 @@ export async function update(
     return { data: null, error: getError('projects/label-not-found') }
   }
 
+  if (body.archived !== undefined) {
+    if (body.archived === (existing.archivedAt != null))
+      return { data: serializeLabel(existing), error: null }
+    if (body.archived && existing.isGroup && await hasChildren(tenant.id, labelId)) {
+      return { data: null, error: getError('projects/label-group-invalid', {
+        description: 'Move the group’s labels before archiving it.',
+      }) }
+    }
+    if (!body.archived && existing.parentId) {
+      const parent = await validateGroupParent(tenant.id, labelId, existing.parentId)
+      if (parent.error) return { data: null, error: parent.error }
+    }
+    const timestamp = toDbUnixSeconds(nowUnixSeconds())
+    const row = await repository.update(tenant.id, labelId, {
+      archivedAt: body.archived ? timestamp : null,
+      updatedAt: timestamp,
+    })
+    return { data: serializeLabel(row), error: null }
+  }
+  if (existing.archivedAt != null)
+    return { data: null, error: getError('projects/label-archived') }
+
   if (body.name !== undefined && body.name !== existing.name) {
     const colliding = await repository.retrieveByName(tenant.id, body.name)
     if (colliding && colliding.id !== labelId) {
@@ -170,6 +193,7 @@ export async function update(
   }
   if (body.name !== undefined) updateParams.name = body.name
   if (body.color !== undefined) updateParams.color = body.color
+  if (body.position !== undefined) updateParams.position = body.position
   if (body.description !== undefined)
     updateParams.description = body.description
 

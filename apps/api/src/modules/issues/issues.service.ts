@@ -280,11 +280,14 @@ async function resolveLabels(
 /** Applies the label-group single-select rule; the last child of a group wins. */
 async function collapseLabelGroups(
   tenantId: string,
-  labelIds: string[]
+  labelIds: string[],
+  retainedIds?: readonly string[]
 ): Promise<
   { data: string[]; error: null } | { data: null; error: ProjectsError }
 > {
-  return labels.collapseGroupSelection(tenantId, labelIds)
+  return retainedIds?.length
+    ? labels.collapseGroupSelection(tenantId, labelIds, undefined, retainedIds)
+    : labels.collapseGroupSelection(tenantId, labelIds)
 }
 
 async function validateParentHierarchy(
@@ -1223,7 +1226,9 @@ async function updateWithoutOutbound(
   if (body.labelIds !== undefined)
     resolvedLabelIds = await resolveLabels(tenant.id, body.labelIds)
   if (resolvedLabelIds !== undefined) {
-    const collapsed = await collapseLabelGroups(tenant.id, resolvedLabelIds)
+    const collapsed = await collapseLabelGroups(
+      tenant.id, resolvedLabelIds, existing.labels?.map((entry) => entry.label.id)
+    )
     if (collapsed.error !== null) return { data: null, error: collapsed.error }
     resolvedLabelIds = collapsed.data
   }

@@ -4,6 +4,8 @@ model Label {
   name        String
   color       String  @default("#6b7280")
   description String?
+  position    Int     @default(0)
+  archivedAt  BigInt? @map("archived_at")
   /// Label group: a child points at its group. Depth is 1 (a group has no parent).
   parentId    String? @map("parent_id")
   /// A group holds child labels and is never applied to a subject itself.
@@ -19,6 +21,7 @@ model Label {
 
   @@unique([tenantId, name])
   @@index([tenantId, parentId])
+  @@index([tenantId, archivedAt, position])
   @@unique([tenantId, id])
   @@map("projects_labels")
 }

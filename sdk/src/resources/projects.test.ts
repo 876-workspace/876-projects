@@ -215,6 +215,19 @@ describe('resources — projects', () => {
     ])
   })
 
+  it('opts into archived labels and preserves sort position and archive timestamp', async () => {
+    const archived = { ...sampleLabel, position: 10, archivedAt: 1690000000 }
+    fetch.mockResolvedValueOnce(jsonResponse({
+      object: 'list', data: [archived], has_more: false, total_count: 1, url: '/labels',
+    }))
+    const list = await client.labels.list('org_1', { includeArchived: true })
+    expect(list.data?.data).toEqual([archived])
+    expect(fetch.mock.calls[0]?.[0]).toBe('http://projects.test/v1/organizations/org_1/labels?include_archived=true')
+    fetch.mockResolvedValueOnce(jsonResponse({ ...archived, archivedAt: null }))
+    await client.labels.update('org_1', archived.id, { archived: false })
+    expect(JSON.parse(String(fetch.mock.calls[1]?.[1]?.body))).toEqual({ archived: false })
+  })
+
   it('rejects a progress payload with an unknown schemaVersion', async () => {
     fetch.mockResolvedValueOnce(
       jsonResponse({ object: 'projects.project-progress', schemaVersion: 2 })
