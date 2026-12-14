@@ -9,7 +9,7 @@ import {
   listProjectTaskLists,
 } from '@/lib/work-structure-data'
 
-import { EditIssueForm } from './issue-form.js'
+import { EditIssueForm, type IssueEditOption } from './issue-form.js'
 import { Callout } from '@/design-system/data/callout'
 
 export async function EditIssueData({ issueRef }: { issueRef: string }) {
@@ -84,31 +84,41 @@ export async function EditIssueData({ issueRef }: { issueRef: string }) {
   // which means the issue has no Teams to choose from, not a load failure.
   const teamsError =
     teams.error?.code === 'projects/not-found' ? null : teams.error
-  const loadError = [
-    types.error,
-    states.error,
-    ...teamStateResults.map(({ result }) => result.error),
-    projectList.error,
-    fields.error,
-    labels.error,
-    issueList.error,
-    members.error,
-    cycles.error,
-    teamsError,
-    ...goalResults.map((result) => result.error),
-    ...taskListResults.map((result) => result.error),
-  ].find(Boolean)
-
-  if (loadError)
+  // A permission failure is distinct from a missing option list. Do not
+  // degrade a forbidden Team lookup into an editor with wider apparent access.
+  if (teamsError?.code === 'projects/forbidden')
     return (
       <Callout
         tone="negative"
         role="alert"
         label="Issue editing options could not be loaded"
       >
-        {loadError.message}
+        {teamsError.message}
       </Callout>
     )
+
+  const optionFailures: [IssueEditOption, boolean][] = [
+    ['Work item types', Boolean(types.error)],
+    [
+      'Statuses',
+      Boolean(
+        states.error || teamStateResults.some(({ result }) => result.error)
+      ),
+    ],
+    ['Projects', Boolean(projectList.error)],
+    ['Custom fields', Boolean(fields.error)],
+    ['Labels', Boolean(labels.error)],
+    ['Parent issues', Boolean(issueList.error)],
+    ['Members', Boolean(members.error)],
+    ['Cycles', Boolean(cycles.error)],
+    ['Teams', Boolean(teamsError)],
+    ['Goals', goalResults.some((result) => Boolean(result.error))],
+    ['Task lists', taskListResults.some((result) => Boolean(result.error))],
+    ['Releases', releaseResults.some((result) => Boolean(result.error))],
+  ]
+  const unavailableOptions = optionFailures
+    .filter(([, failed]) => failed)
+    .map(([name]) => name)
 
   const memberOptions = Object.entries(members.labels).map(
     ([userId, label]) => ({
@@ -128,6 +138,7 @@ export async function EditIssueData({ issueRef }: { issueRef: string }) {
   return (
     <EditIssueForm
       issue={issueResult.data}
+      unavailableOptions={unavailableOptions}
       layout={layoutResult.data ?? null}
       workItemTypes={types.data?.data ?? []}
       workflowStates={states.data?.data ?? []}

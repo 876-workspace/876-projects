@@ -71,6 +71,7 @@ type Props = {
   issues?: Issue[]
   initialParentIssueId?: string
   issue?: Issue
+  unavailableOptions?: readonly IssueEditOption[]
   /** Server-resolved layout; when present the fields render through it. */
   layout?: Layout | null
 }
@@ -149,6 +150,31 @@ export function EditIssueForm(props: Props & { issue: Issue }) {
 
 type IssueUpdatePatch = Parameters<typeof issuesClient.update>[1]
 
+const editOptionFields = {
+  'Work item types': ['typeKey', 'introducedInReleaseId'],
+  Statuses: ['status', 'teamId'],
+  Projects: ['projectId'],
+  Teams: ['teamId'],
+  Goals: ['goalId', 'projectId'],
+  'Task lists': ['taskListId', 'projectId'],
+  Cycles: ['cycleId', 'projectId'],
+  Releases: ['introducedInReleaseId', 'projectId', 'typeKey'],
+  Labels: ['labelIds'],
+  Members: ['assigneeUserId'],
+  'Parent issues': ['parentIssueId', 'projectId'],
+  'Custom fields': ['customFields', 'typeKey'],
+} as const satisfies Record<string, readonly (keyof IssueUpdatePatch)[]>
+export type IssueEditOption = keyof typeof editOptionFields
+
+function preserveUnavailableFields(
+  input: IssueUpdatePatch,
+  unavailableFields: ReadonlySet<keyof IssueUpdatePatch>
+): IssueUpdatePatch {
+  const patch = { ...input }
+  for (const field of unavailableFields) delete patch[field]
+  return patch
+}
+
 /**
  * True when the update input changes nothing except the project — the
  * precondition for a lossless project-move undo from this form.
@@ -208,7 +234,8 @@ function offerProjectMoveUndo(
 ) {
   recordIssueRevision(issue.identifier, result.revision)
   if (expectedRevision !== issue.revision) return
-  if ((input.projectId ?? null) === issue.projectId) return
+  if (input.projectId === undefined || input.projectId === issue.projectId)
+    return
   if (!projectMoveOnly(input, issue)) return
   if (!projectMoveIsLossless(issue, result)) return
   offerPropertyUndo(
@@ -235,10 +262,26 @@ function IssueForm({
   issues = [],
   initialParentIssueId = '',
   issue,
+  unavailableOptions = [],
   layout = null,
 }: Props) {
   const router = useRouter()
   const editing = Boolean(issue)
+  const unavailableFields = new Set<keyof IssueUpdatePatch>(
+    unavailableOptions.flatMap<keyof IssueUpdatePatch>(
+      (option) => editOptionFields[option]
+    )
+  )
+  const unavailableNotice = unavailableOptions.length ? (
+    <Callout
+      tone="warning"
+      role="status"
+      label="Some options could not be loaded"
+    >
+      {unavailableOptions.join(', ')}. Saving will leave the affected fields
+      unchanged.
+    </Callout>
+  ) : null
   const [title, setTitle] = useState(issue?.title ?? '')
   const [summary, setSummary] = useState(issue?.summary ?? '')
   const [description, setDescription] = useState(issue?.description ?? '')
@@ -493,32 +536,35 @@ function IssueForm({
       )
         system.taskListId = null
     }
-    const layoutInput = {
-      ...system,
-      projectId: projectId || null,
-      ...(issue && teamId !== (issue.teamId ?? '') ? { teamId } : {}),
-      description: system.description,
-      typeKey: typeKey || issue?.typeKey,
-      status:
-        issue &&
-        teamId !== (issue.teamId ?? '') &&
-        system.status === issue.status
-          ? undefined
-          : (system.status ?? issue?.status),
-      goalId: system.goalId,
-      parentIssueId: parentIssueId || null,
-      ...(issue && cycleId !== (issue.cycleId ?? '')
-        ? { cycleId: cycleId || null }
-        : {}),
-      ...(issue &&
-      typeKey === 'bug' &&
-      introducedInReleaseId !== (issue.introducedInReleaseId ?? '')
-        ? { introducedInReleaseId: introducedInReleaseId || null }
-        : {}),
-      ...(layoutCustomFields.length > 0
-        ? { customFields: layoutCustomFields }
-        : {}),
-    }
+    const layoutInput = preserveUnavailableFields(
+      {
+        ...system,
+        projectId: projectId || null,
+        ...(issue && teamId !== (issue.teamId ?? '') ? { teamId } : {}),
+        description: system.description,
+        typeKey: typeKey || issue?.typeKey,
+        status:
+          issue &&
+          teamId !== (issue.teamId ?? '') &&
+          system.status === issue.status
+            ? undefined
+            : (system.status ?? issue?.status),
+        goalId: system.goalId,
+        parentIssueId: parentIssueId || null,
+        ...(issue && cycleId !== (issue.cycleId ?? '')
+          ? { cycleId: cycleId || null }
+          : {}),
+        ...(issue &&
+        typeKey === 'bug' &&
+        introducedInReleaseId !== (issue.introducedInReleaseId ?? '')
+          ? { introducedInReleaseId: introducedInReleaseId || null }
+          : {}),
+        ...(layoutCustomFields.length > 0
+          ? { customFields: layoutCustomFields }
+          : {}),
+      },
+      unavailableFields
+    )
     const expectedRevision = issue
       ? currentIssueRevision(issue.identifier, issue.revision)
       : undefined
@@ -606,42 +652,45 @@ function IssueForm({
     const parsedEstimate = estimate === '' ? null : Number(estimate)
     const parsedDueDate = dateTimestamp(dueDate)
 
-    const updateInput = {
-      title: title.trim(),
-      summary: summary.trim() || null,
-      projectId: projectId || null,
-      description: description.trim() || null,
-      typeKey: typeKey || issue?.typeKey,
-      workKind: workKind || null,
-      status:
-        issue && teamId !== (issue.teamId ?? '') && status === issue.status
-          ? undefined
-          : status || issue?.status,
-      ...(issue && teamId !== (issue.teamId ?? '') ? { teamId } : {}),
-      goalId: goalId || null,
-      priority,
-      assigneeUserId: assigneeUserId || null,
-      parentIssueId: parentIssueId || null,
-      estimate: parsedEstimate,
-      dueDate: parsedDueDate,
-      plannedStartDate: dateTimestamp(plannedStart),
-      plannedFinishDate: dateTimestamp(plannedFinish),
-      plannedDurationMinutes:
-        plannedDuration === '' ? null : Number(plannedDuration),
-      labelIds,
-      customFields: customFieldValues,
-      ...(issue && taskListId !== (issue.taskListId ?? '')
-        ? { taskListId: taskListId || null }
-        : {}),
-      ...(issue && cycleId !== (issue.cycleId ?? '')
-        ? { cycleId: cycleId || null }
-        : {}),
-      ...(issue &&
-      typeKey === 'bug' &&
-      introducedInReleaseId !== (issue.introducedInReleaseId ?? '')
-        ? { introducedInReleaseId: introducedInReleaseId || null }
-        : {}),
-    }
+    const updateInput = preserveUnavailableFields(
+      {
+        title: title.trim(),
+        summary: summary.trim() || null,
+        projectId: projectId || null,
+        description: description.trim() || null,
+        typeKey: typeKey || issue?.typeKey,
+        workKind: workKind || null,
+        status:
+          issue && teamId !== (issue.teamId ?? '') && status === issue.status
+            ? undefined
+            : status || issue?.status,
+        ...(issue && teamId !== (issue.teamId ?? '') ? { teamId } : {}),
+        goalId: goalId || null,
+        priority,
+        assigneeUserId: assigneeUserId || null,
+        parentIssueId: parentIssueId || null,
+        estimate: parsedEstimate,
+        dueDate: parsedDueDate,
+        plannedStartDate: dateTimestamp(plannedStart),
+        plannedFinishDate: dateTimestamp(plannedFinish),
+        plannedDurationMinutes:
+          plannedDuration === '' ? null : Number(plannedDuration),
+        labelIds,
+        customFields: customFieldValues,
+        ...(issue && taskListId !== (issue.taskListId ?? '')
+          ? { taskListId: taskListId || null }
+          : {}),
+        ...(issue && cycleId !== (issue.cycleId ?? '')
+          ? { cycleId: cycleId || null }
+          : {}),
+        ...(issue &&
+        typeKey === 'bug' &&
+        introducedInReleaseId !== (issue.introducedInReleaseId ?? '')
+          ? { introducedInReleaseId: introducedInReleaseId || null }
+          : {}),
+      },
+      unavailableFields
+    )
     const expectedRevision = issue
       ? currentIssueRevision(issue.identifier, issue.revision)
       : undefined
@@ -711,6 +760,7 @@ function IssueForm({
   if (useLayout && layout) {
     return (
       <form onSubmit={onSubmit} className="max-w-2xl space-y-4">
+        {unavailableNotice}
         {error ? (
           <Callout
             tone="negative"
@@ -732,6 +782,7 @@ function IssueForm({
         <FormRow label="Project" htmlFor="project">
           <NativeSelect
             id="project"
+            disabled={unavailableFields.has('projectId')}
             value={projectId}
             onChange={(event) => {
               setProjectId(event.target.value)
@@ -752,6 +803,7 @@ function IssueForm({
           <FormRow label="Owning Team" htmlFor="issue-team">
             <NativeSelect
               id="issue-team"
+              disabled={unavailableFields.has('teamId')}
               value={teamId}
               onChange={(event) => changeTeam(event.target.value)}
               className="w-full"
@@ -781,6 +833,7 @@ function IssueForm({
         <FormRow label="Type" htmlFor="type">
           <NativeSelect
             id="type"
+            disabled={unavailableFields.has('typeKey')}
             value={typeKey}
             onChange={(event) => setTypeKey(event.target.value)}
             className="w-full"
@@ -815,6 +868,7 @@ function IssueForm({
         <FormRow label="Cycle" htmlFor="cycle">
           <NativeSelect
             id="cycle"
+            disabled={unavailableFields.has('cycleId')}
             value={cycleId}
             onChange={(event) => setCycleId(event.target.value)}
             className="w-full"
@@ -830,6 +884,7 @@ function IssueForm({
         <FormRow label="Parent" htmlFor="parent">
           <NativeSelect
             id="parent"
+            disabled={unavailableFields.has('parentIssueId')}
             value={parentIssueId}
             onChange={(event) => setParentIssueId(event.target.value)}
             className="w-full"
@@ -884,6 +939,7 @@ function IssueForm({
 
   return (
     <form onSubmit={onSubmit} className="max-w-2xl space-y-4">
+      {unavailableNotice}
       {error ? (
         <Callout
           tone="negative"
@@ -923,6 +979,7 @@ function IssueForm({
       <FormRow label="Project" htmlFor="project">
         <NativeSelect
           id="project"
+          disabled={unavailableFields.has('projectId')}
           value={projectId}
           onChange={(event) => {
             setProjectId(event.target.value)
@@ -945,6 +1002,7 @@ function IssueForm({
         <FormRow label="Owning Team" htmlFor="issue-team">
           <NativeSelect
             id="issue-team"
+            disabled={unavailableFields.has('teamId')}
             value={teamId}
             onChange={(event) => changeTeam(event.target.value)}
             className="w-full"
@@ -967,6 +1025,7 @@ function IssueForm({
       <FormRow label="Type" htmlFor="type">
         <NativeSelect
           id="type"
+          disabled={unavailableFields.has('typeKey')}
           value={typeKey}
           onChange={(event) => setTypeKey(event.target.value)}
           className="w-full"
@@ -999,6 +1058,7 @@ function IssueForm({
       <FormRow label="Status" htmlFor="status">
         <NativeSelect
           id="status"
+          disabled={unavailableFields.has('status')}
           value={status}
           onChange={(event) => setStatus(event.target.value)}
           className="w-full"
@@ -1014,6 +1074,7 @@ function IssueForm({
       <FormRow label="Goal" htmlFor="goal">
         <NativeSelect
           id="goal"
+          disabled={unavailableFields.has('goalId')}
           value={goalId}
           onChange={(event) => setGoalId(event.target.value)}
           className="w-full"
@@ -1030,6 +1091,7 @@ function IssueForm({
       <FormRow label="Task list" htmlFor="task-list">
         <NativeSelect
           id="task-list"
+          disabled={unavailableFields.has('taskListId')}
           value={taskListId}
           onChange={(event) => setTaskListId(event.target.value)}
           className="w-full"
@@ -1046,6 +1108,7 @@ function IssueForm({
       <FormRow label="Cycle" htmlFor="cycle">
         <NativeSelect
           id="cycle"
+          disabled={unavailableFields.has('cycleId')}
           value={cycleId}
           onChange={(event) => setCycleId(event.target.value)}
           className="w-full"
@@ -1063,6 +1126,7 @@ function IssueForm({
         <FormRow label="Introduced in" htmlFor="introduced-in-release">
           <NativeSelect
             id="introduced-in-release"
+            disabled={unavailableFields.has('introducedInReleaseId')}
             value={introducedInReleaseId}
             onChange={(event) => setIntroducedInReleaseId(event.target.value)}
             className="w-full"
@@ -1099,6 +1163,7 @@ function IssueForm({
       <FormRow label="Assignee" htmlFor="assignee">
         <NativeSelect
           id="assignee"
+          disabled={unavailableFields.has('assigneeUserId')}
           value={assigneeUserId}
           onChange={(event) => setAssigneeUserId(event.target.value)}
           className="w-full"
@@ -1114,6 +1179,7 @@ function IssueForm({
       <FormRow label="Parent" htmlFor="parent">
         <NativeSelect
           id="parent"
+          disabled={unavailableFields.has('parentIssueId')}
           value={parentIssueId}
           onChange={(event) => setParentIssueId(event.target.value)}
           className="w-full"

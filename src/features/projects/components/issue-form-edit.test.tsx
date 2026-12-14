@@ -252,27 +252,89 @@ describe('EditIssueForm', () => {
         issue={makeIssue({ teamId: 'team_old' })}
         workItemTypes={[workItemType]}
         workflowStates={[workflowState]}
-        workflowStatesByTeam={{ team_new: [{ ...workflowState, key: 'review', name: 'Review' }] }}
+        workflowStatesByTeam={{
+          team_new: [{ ...workflowState, key: 'review', name: 'Review' }],
+        }}
         projects={[project]}
         goals={[goal]}
         customFields={[environmentField]}
         labels={[label]}
         issues={[parentIssue, makeIssue()]}
-        teams={[{
-          object: 'projects.team', id: 'team_new', tenantId: 'tenant_1',
-          name: 'New Team', key: 'NEW', slug: 'new', description: null,
-          icon: null, color: null, accessMode: 'open', nonMemberAccess: 'contribute',
-          allowGuests: false, triageEnabled: false, triageApiEnabled: false, triageOwnerUserId: null, triageRotationUserIds: [], status: 'active', timezone: null, retiredAt: null,
-          createdAt: 1, updatedAt: 1,
-        }]}
+        teams={[
+          {
+            object: 'projects.team',
+            id: 'team_new',
+            tenantId: 'tenant_1',
+            name: 'New Team',
+            key: 'NEW',
+            slug: 'new',
+            description: null,
+            icon: null,
+            color: null,
+            accessMode: 'open',
+            nonMemberAccess: 'contribute',
+            allowGuests: false,
+            triageEnabled: false,
+            triageApiEnabled: false,
+            triageOwnerUserId: null,
+            triageRotationUserIds: [],
+            status: 'active',
+            timezone: null,
+            retiredAt: null,
+            createdAt: 1,
+            updatedAt: 1,
+          },
+        ]}
       />
     )
-    fireEvent.change(screen.getByLabelText('Owning Team'), { target: { value: 'team_new' } })
+    fireEvent.change(screen.getByLabelText('Owning Team'), {
+      target: { value: 'team_new' },
+    })
     expect(screen.getByLabelText('Status')).toHaveValue('review')
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
-    await waitFor(() => expect(mocks.updateIssue).toHaveBeenCalledWith(
-      'CONSOLE-2', expect.objectContaining({ teamId: 'team_new', status: 'review' })
-    ))
+    await waitFor(() =>
+      expect(mocks.updateIssue).toHaveBeenCalledWith(
+        'CONSOLE-2',
+        expect.objectContaining({ teamId: 'team_new', status: 'review' })
+      )
+    )
+  })
+
+  it('saves an independent edit without sending values for unavailable options', async () => {
+    render(
+      <EditIssueForm
+        issue={makeIssue()}
+        workItemTypes={[workItemType]}
+        workflowStates={[workflowState]}
+        projects={[project]}
+        goals={[]}
+        customFields={[]}
+        labels={[]}
+        members={[]}
+        unavailableOptions={['Labels', 'Members', 'Goals', 'Custom fields']}
+      />
+    )
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Labels, Members, Goals, Custom fields'
+    )
+    expect(screen.getByLabelText('Project')).toBeDisabled()
+    fireEvent.change(screen.getByLabelText('Title'), {
+      target: { value: 'Independent edit' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(mocks.updateIssue).toHaveBeenCalled())
+    const payload = mocks.updateIssue.mock.calls[0]?.[1]
+    expect(payload).toMatchObject({ title: 'Independent edit' })
+    for (const protectedField of [
+      'projectId',
+      'labelIds',
+      'assigneeUserId',
+      'goalId',
+      'customFields',
+      'typeKey',
+    ]) {
+      expect(payload).not.toHaveProperty(protectedField)
+    }
   })
 
   it('initializes the complete editable issue state', () => {
