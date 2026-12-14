@@ -131,7 +131,10 @@ describe('machine monitor heartbeat integration', () => {
     expect(machineHeartbeat).toHaveBeenCalledWith(
       'machine',
       expect.any(String),
-      expect.objectContaining({ sampledAt: 1000, snapshot: sample, facts })
+      expect.objectContaining({
+        sampledAt: 1000, snapshot: sample,
+        facts: expect.objectContaining({ ...facts, installedTools: [], installedToolsSampledAt: expect.any(Number) }),
+      })
     )
     expect(monitor.isDraining).toBe(true)
     await monitor.tick()
@@ -453,7 +456,7 @@ describe('machine monitor heartbeat integration', () => {
     expect(saved.accountRefSalt).toBe('tenant_salt_synthetic_123')
   })
 
-  it('caches installed tool probes for 1 hour and publishes facts.installedTools only when the sorted list changes', async () => {
+  it('caches installed tool probes for 1 hour and publishes a fresh inventory observation on each scan', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     try {
       const dir = await home()
@@ -474,7 +477,7 @@ describe('machine monitor heartbeat integration', () => {
         .fn()
         // Returned unsorted on first probe; monitor must sort before publishing.
         .mockResolvedValueOnce([codex, claude])
-        // After 1 hour, identical tools in a different order: must NOT re-publish facts.
+        // After 1 hour, identical tools in a different order: refresh last-seen data.
         .mockResolvedValueOnce([claude, codex])
         // After another hour, version changed: must publish facts.
         .mockResolvedValueOnce([claudeUpgraded, codex])
@@ -511,11 +514,13 @@ describe('machine monitor heartbeat integration', () => {
       expect(probeTools).toHaveBeenCalledTimes(1)
       expect(machineHeartbeat.mock.calls[1]![2]).not.toHaveProperty('facts')
 
-      // After 1 hour: probe re-runs, but unchanged sorted list does not re-publish facts.
+      // After 1 hour: probe re-runs and updates the observation time even if tools are unchanged.
       vi.setSystemTime(Date.now() + 31 * 60_000)
       await monitor.tick([], 0, true)
       expect(probeTools).toHaveBeenCalledTimes(2)
-      expect(machineHeartbeat.mock.calls[2]![2]).not.toHaveProperty('facts')
+      expect(machineHeartbeat.mock.calls[2]![2]).toMatchObject({
+        facts: { installedTools: [claude, codex], installedToolsSampledAt: Math.floor(Date.now() / 1000) },
+      })
 
       // After another hour: changed tool version triggers facts publish.
       vi.setSystemTime(Date.now() + 61 * 60_000)

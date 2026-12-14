@@ -136,12 +136,18 @@ export const t3LinkedEnvironmentSchema = z
   })
   .strict()
 
+const harnessIntegrationStateSchema = z.enum(['configured', 'not-configured', 'unknown'])
+const harnessCheckResultSchema = z.enum(['version-detected', 'version-unavailable'])
+
 export const installedToolSchema = z
   .object({
     harnessKey: z.string().min(1).max(100),
     binary: z.string().min(1).max(100),
     path: z.string().min(1).max(2000),
     version: z.string().min(1).max(100).nullable(),
+    mcpState: harnessIntegrationStateSchema.optional(),
+    hooksState: harnessIntegrationStateSchema.optional(),
+    checkResult: harnessCheckResultSchema.optional(),
   })
   .strict()
 
@@ -149,6 +155,7 @@ export const machineFactsSchema = z
   .object({
     os: z.string().min(1).max(100),
     arch: z.string().min(1).max(100),
+    osVersion: z.string().min(1).max(500).optional(),
     kernel: z.string().min(1).max(200),
     cpuModel: z.string().max(500),
     cpuCount: z.number().int().positive(),
@@ -164,6 +171,7 @@ export const machineFactsSchema = z
       .nullable()
       .optional(),
     installedTools: z.array(installedToolSchema).max(50).optional(),
+    installedToolsSampledAt: z.number().int().nonnegative().optional(),
   })
   .strict()
 
@@ -509,6 +517,27 @@ export const fleetAgentSchema = z.object({
   /** Every Execution folded into this row, newest first, when it folds more than one. */
   executionIds: z.array(z.string()).optional(),
 })
+export const machineSystemSchema = z.object({
+  os: z.string().nullable(),
+  osVersion: z.string().nullable(),
+  arch: z.string().nullable(),
+  kernel: z.string().nullable(),
+  cpuModel: z.string().nullable(),
+  cpuCount: z.number().int().nullable(),
+  totalMemoryBytes: bytes.nullable(),
+  diskTotalBytes: bytes.nullable(),
+  diskFreeBytes: bytes.nullable(),
+})
+export const harnessInstallationSchema = installedToolSchema.extend({
+  id: z.string(),
+  mcpState: harnessIntegrationStateSchema,
+  hooksState: harnessIntegrationStateSchema,
+  checkResult: harnessCheckResultSchema,
+  source: z.literal('daemon'),
+  lastSeenAt: z.number().int().nonnegative(),
+})
+export type HarnessInstallation = z.infer<typeof harnessInstallationSchema>
+
 export const machineSchema = z.object({
   object: z.literal('machine'),
   id: z.string(),
@@ -522,6 +551,8 @@ export const machineSchema = z.object({
   lastHeartbeatAt: z.number().nullable(),
   snapshot: machineSnapshotSchema.nullable(),
   facts: machineFactsSchema.nullable().optional(),
+  system: machineSystemSchema.optional(),
+  harnessInstallations: z.array(harnessInstallationSchema).optional(),
   inventories: machineInventoriesSchema.nullable().optional(),
   t3EnvironmentId: z.string().nullable().optional(),
   t3Version: z.string().nullable().optional(),

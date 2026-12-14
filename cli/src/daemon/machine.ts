@@ -19,6 +19,7 @@ import {
   platform,
   release,
   totalmem,
+  version,
 } from 'node:os'
 import { isAbsolute, join } from 'node:path'
 import { promisify } from 'node:util'
@@ -185,6 +186,7 @@ export async function machineFacts(homeDir: string): Promise<MachineFacts> {
     .digest('hex')
   return {
     os: platform(),
+    osVersion: version().slice(0, 500),
     arch: arch(),
     kernel: release(),
     cpuModel: cpu[0]?.model ?? '',

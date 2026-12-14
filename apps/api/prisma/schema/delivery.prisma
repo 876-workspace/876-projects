@@ -935,6 +935,7 @@ model AccountInstance {
   harnessKey     String  @map("harness_key")
   configLocation String  @map("config_location")
   t3InstanceId   String? @map("t3_instance_id")
+  harnessInstallationId String? @map("harness_installation_id")
   lastSeenAt     BigInt? @map("last_seen_at")
   createdAt      BigInt  @map("created_at")
   updatedAt      BigInt  @map("updated_at")
@@ -943,6 +944,9 @@ model AccountInstance {
   account Account @relation(fields: [tenantId, accountId], references: [tenantId, id], onDelete: Cascade)
   machine Machine @relation(fields: [tenantId, machineId], references: [tenantId, id], onDelete: Cascade, map: "projects_account_instances_machine_fkey")
 
+  harnessInstallation HarnessInstallation? @relation(fields: [tenantId, machineId, harnessKey, harnessInstallationId], references: [tenantId, machineId, harnessKey, id], onDelete: NoAction, map: "account_installations_harness_fkey")
+
+  @@index([tenantId, machineId, harnessKey, harnessInstallationId], map: "account_installations_harness_idx")
   @@unique([tenantId, machineId, harnessKey, configLocation], map: "projects_account_instances_machine_harness_config_key")
   @@index([tenantId, accountId])
   @@map("projects_account_instances")
