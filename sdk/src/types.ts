@@ -3784,37 +3784,54 @@ export type ProjectTemplateVersionList = z.infer<
   typeof projectTemplateVersionListSchema
 >
 
-export const issueTemplateDefaultsSchema = z.object({
-  titlePrefix: z.string().optional(),
-  description: z.string().nullable().optional(),
-  typeKey: z.string().optional(),
-  stateKey: z.string().optional(),
+export const issueTemplateFieldSchema = z.enum([
+  'description',
+  'typeKey',
+  'labelIds',
+  'assigneeUserId',
+])
+export type IssueTemplateField = z.infer<typeof issueTemplateFieldSchema>
+export const ISSUE_TEMPLATE_FIELD_LABELS: Record<IssueTemplateField, string> = {
+  description: 'Description',
+  typeKey: 'Type',
+  labelIds: 'Labels',
+  assigneeUserId: 'Assignee',
+}
+
+export const issueTemplateDefaultsSchema = z.strictObject({
+  titlePrefix: z.string().trim().max(300).optional(),
+  description: z.string().max(10000).nullable().optional(),
+  typeKey: z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/).optional(),
+  stateKey: z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/).optional(),
   priority: issuePrioritySchema.optional(),
-  estimate: z.number().nullable().optional(),
-  labelIds: z.array(z.string()).optional(),
-  assigneeUserId: z.string().nullable().optional(),
-  projectId: z.string().nullable().optional(),
+  estimate: z.number().int().min(0).max(100).nullable().optional(),
+  labelIds: z.array(z.string().trim().min(1)).max(50).optional(),
+  assigneeUserId: z.string().trim().min(1).nullable().optional(),
+  projectId: z.string().trim().min(1).nullable().optional(),
 })
 export type IssueTemplateDefaults = z.infer<typeof issueTemplateDefaultsSchema>
 
-export const issueTemplateDefinitionSchema = z.object({
+export const issueTemplateDefinitionSchema = z.strictObject({
   schemaVersion: z.literal(1),
   defaults: issueTemplateDefaultsSchema,
-  subIssues: z
-    .array(
-      z.object({
-        title: z.string(),
-        defaults: issueTemplateDefaultsSchema
-          .omit({ titlePrefix: true })
-          .optional(),
-      })
-    )
-    .max(20)
-    .optional(),
+  requiredFields: z.array(issueTemplateFieldSchema).max(4).optional(),
+  subIssues: z.array(z.strictObject({
+    title: z.string().trim().min(1).max(300),
+    defaults: issueTemplateDefaultsSchema.omit({ titlePrefix: true }).optional(),
+  })).max(20).optional(),
 })
-export type IssueTemplateDefinition = z.infer<
-  typeof issueTemplateDefinitionSchema
->
+export type IssueTemplateDefinition = z.infer<typeof issueTemplateDefinitionSchema>
+
+export function missingIssueTemplateFields(
+  required: readonly IssueTemplateField[] | undefined,
+  value: Pick<IssueTemplateDefaults, IssueTemplateField>,
+): IssueTemplateField[] {
+  return [...new Set(required)].filter((field) =>
+    field === 'labelIds'
+      ? !value.labelIds?.some((label) => label.trim())
+      : !value[field]?.trim()
+  )
+}
 
 export const issueTemplateSchema = z.object({
   object: z.literal('projects.issue-template'),

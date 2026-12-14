@@ -29,10 +29,14 @@ describe('TeamIssueTemplatesManager', () => {
 
   it('creates a template with a sub-issue blueprint and live preview', async () => {
     fetchMock.mockReturnValueOnce(reply(template('n', 'Incident', 't1'), 201))
-    render(<TeamIssueTemplatesManager teamId="t1" initialTemplates={[]} initialDefaults={null} states={states} canManage />)
+    render(<TeamIssueTemplatesManager teamId="t1" initialTemplates={[]} initialDefaults={null} states={states} canManage types={[{ key: 'bug', name: 'Bug' }]} labels={[{ id: 'label_1', name: 'Support' }]} people={[{ userId: 'user_1', label: 'Alex' }]} />)
     await userEvent.click(screen.getByRole('button', { name: 'New template' }))
     await userEvent.type(screen.getByLabelText('Name'), 'Incident')
     await userEvent.type(screen.getByLabelText('Title prefix'), 'INC:')
+    await userEvent.selectOptions(screen.getByLabelText('Default type'), 'bug')
+    await userEvent.selectOptions(screen.getByLabelText('Default assignee'), 'user_1')
+    await userEvent.selectOptions(screen.getByLabelText('Default labels'), 'label_1')
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Description' }))
     await userEvent.click(screen.getByRole('button', { name: 'Add sub-issue' }))
     await userEvent.type(screen.getByLabelText('Sub-issue 1 title'), 'Write postmortem')
     const preview = screen.getByRole('region', { name: 'Template preview' })
@@ -42,7 +46,7 @@ describe('TeamIssueTemplatesManager', () => {
     expect(await screen.findByText(/Saved Incident as version 1/)).toBeTruthy()
     const call = fetchMock.mock.calls[0]
     expect(String(call[0])).toBe('/api/issue-templates')
-    expect(JSON.parse(String(call[1].body))).toMatchObject({ name: 'Incident', teamId: 't1', definition: { defaults: { titlePrefix: 'INC:' }, subIssues: [{ title: 'Write postmortem' }] } })
+    expect(JSON.parse(String(call[1].body))).toMatchObject({ name: 'Incident', teamId: 't1', definition: { requiredFields: ['description'], defaults: { titlePrefix: 'INC:', typeKey: 'bug', assigneeUserId: 'user_1', labelIds: ['label_1'] }, subIssues: [{ title: 'Write postmortem' }] } })
   })
 
   it('surfaces a server error', async () => {

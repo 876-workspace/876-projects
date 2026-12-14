@@ -74,13 +74,15 @@ export default async function TeamMembersPage({
     teamId
   )
   const templateOptions = actorId ? { actorMembershipId: actorId } : {}
-  const [templatesResult, templateDefaultsResult, workspaceStates] =
+  const [templatesResult, templateDefaultsResult, workspaceStates, templateTypes, templateLabels] =
     await Promise.all([
       projects.issueTemplates.list(orgId, { teamId }, templateOptions),
       projects.issueTemplates.getTeamDefaults(orgId, teamId, templateOptions),
       workflowResult.data?.data.length
         ? Promise.resolve(null)
         : projects.workflowStates.list(orgId),
+      canManage ? projects.workItemTypes.list(orgId) : null,
+      canManage ? projects.labels.list(orgId) : null,
     ])
 
   return (
@@ -198,6 +200,12 @@ export default async function TeamMembersPage({
         )
           .filter((state) => !state.archivedAt)
           .map(({ key, name }) => ({ key, name }))}
+        types={templateTypes?.data?.data ?? []}
+        labels={templateLabels?.data?.data ?? []}
+        people={activeMembers.map((member) => ({
+          userId: member.user_id,
+          label: member.email ?? member.user_id,
+        }))}
         canManage={canManage}
         loadError={
           templatesResult.error?.message ??

@@ -1,3 +1,4 @@
+export { issueTemplateDefinitionSchema, issueTemplateDefaultsSchema, ISSUE_TEMPLATE_FIELD_LABELS, missingIssueTemplateFields } from './types.js'
 export * from './types/agent-sessions.js'
 export * from './types/issue-claims.js'
 export * from './delegations.js'
@@ -763,6 +764,7 @@ export type {
   IssueTemplate,
   IssueTemplateList,
   IssueTemplateDefinition,
+  IssueTemplateField,
   IssueTemplateDefaults,
   TeamIssueTemplateDefaults,
   CreateIssueTemplateInput,
@@ -982,3 +984,5 @@ export * from './types/docs-units.js'
 export * from './types/docs-init.js'
 export * from './agent-work-name.js'
 export * from './agent-activity.js'
+
+export * from './project-directory.js'

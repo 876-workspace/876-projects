@@ -1,4 +1,5 @@
 import {
+  issueTemplateDefinitionSchema,
   savedViewDisplaySchema,
   savedViewFilterSchemaFor,
 } from '@876/projects/contracts'
@@ -23,29 +24,7 @@ export const templateIssuePrioritySchema = z.enum([
   'urgent',
 ])
 
-// Issue templates are separate from project template definitions: they describe
-// defaults for a single Issue and a bounded set of direct children.
-const issueTemplateDefaultsSchema = z.strictObject({
-  titlePrefix: z.string().trim().max(300).optional(),
-  description: z.string().max(10000).nullable().optional(),
-  typeKey: kebabKeySchema.optional(),
-  stateKey: kebabKeySchema.optional(),
-  priority: templateIssuePrioritySchema.optional(),
-  estimate: z.number().int().min(0).max(100).nullable().optional(),
-  labelIds: z.array(z.string().trim().min(1)).max(50).optional(),
-  assigneeUserId: z.string().trim().min(1).nullable().optional(),
-  projectId: z.string().trim().min(1).nullable().optional(),
-})
-
-export const issueTemplateDefinitionSchema = z.strictObject({
-  schemaVersion: z.literal(TEMPLATE_SCHEMA_VERSION),
-  defaults: issueTemplateDefaultsSchema,
-  subIssues: z.array(z.strictObject({
-    title: z.string().trim().min(1).max(300),
-    defaults: issueTemplateDefaultsSchema.omit({ titlePrefix: true }).optional(),
-  })).max(20).optional(),
-})
-
+export { issueTemplateDefinitionSchema }
 export type IssueTemplateDefinition = z.infer<typeof issueTemplateDefinitionSchema>
 
 export const createIssueTemplateBodySchema = z.strictObject({
