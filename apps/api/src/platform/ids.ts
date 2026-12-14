@@ -22,6 +22,7 @@ export const ENTITY_PREFIXES = {
   project: 'prj_',
   projectMember: 'prjmem_',
   issue: 'iss_',
+  issueIntakeForm: 'intake_',
   label: 'lbl_',
   capture: 'cap_',
   developmentLink: 'devl_',

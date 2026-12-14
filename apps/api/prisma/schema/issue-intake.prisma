@@ -1,0 +1,35 @@
+model IssueIntakeForm {
+  id          String  @id
+  tenantId    String  @map("tenant_id")
+  name        String
+  description String?
+  questions   Json
+  createdBy   String  @map("created_by")
+  createdAt   BigInt  @map("created_at")
+  closedAt    BigInt? @map("closed_at")
+
+  tenant      Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  submissions IssueIntakeSubmission[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, createdAt])
+  @@map("projects_issue_intake_forms")
+}
+
+model IssueIntakeSubmission {
+  tenantId    String @map("tenant_id")
+  formId      String @map("form_id")
+  userId      String @map("user_id")
+  requestId   String @map("request_id")
+  payloadHash String @map("payload_hash")
+  issueId     String @map("issue_id")
+  createdAt   BigInt @map("created_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  form   IssueIntakeForm @relation(fields: [tenantId, formId], references: [tenantId, id], onDelete: Cascade)
+  issue  Issue @relation(fields: [tenantId, issueId], references: [tenantId, id], onDelete: Cascade)
+
+  @@id([tenantId, formId, userId, requestId])
+  @@index([tenantId, issueId])
+  @@map("projects_issue_intake_submissions")
+}

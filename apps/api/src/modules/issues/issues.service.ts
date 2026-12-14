@@ -99,6 +99,8 @@ export type IssueMutationContext = {
    */
   /** Set when the description text originates from an external system. */
   descriptionProvenance?: 'untrusted-external'
+  /** Intake answers are literal text and may not subscribe or notify people. */
+  suppressDescriptionMentions?: boolean
   inCreateTransaction?: (
     tx: repository.TransactionRepo,
     issue: { id: string }
@@ -764,7 +766,7 @@ export async function create(
   const issueId = generateId('issue')
   let createdRow: IssueRow
   let triageEntry: { teamId: string; source: string } | null = null
-  const createdMentionedUserIds = body.description
+  const createdMentionedUserIds = body.description && !context?.suppressDescriptionMentions
     ? collaboration.mentionedUserIds(
         body.description,
         body.creatorUserId ?? null

@@ -87,6 +87,8 @@ model Issue {
   externalWorkItems    ExternalWorkItemLink[]
   externalPublications ExternalPublication[]
 
+  intakeSubmissions IssueIntakeSubmission[]
+
   @@unique([tenantId, id])
   @@unique([tenantId, identifier])
   // Number belongs to the original prefix, even after a move.
