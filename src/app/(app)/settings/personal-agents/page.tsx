@@ -90,7 +90,10 @@ async function PersonalAgentsSettingsData({
   return (
     <PreferenceForm
       definitions={defsResult.data.filter(
-        (definition) => definition.key !== CALENDAR_PREFERENCES_KEY && definition.key !== ISSUE_FAVORITES_KEY,
+        (definition) =>
+          definition.key !== CALENDAR_PREFERENCES_KEY &&
+          definition.key !== ISSUE_FAVORITES_KEY &&
+          definition.group !== 'appearance',
       )}
       values={valsResult.data}
       scope={{ type: 'user', id: userId }}

@@ -79,6 +79,9 @@ export const homeDestinationSchema = z.union([
 
 export const ISSUE_FAVORITES_KEY = 'issues.favoriteIds'
 export const issueFavoriteIdsSchema = z.array(z.string().trim().min(1).max(120)).max(20)
+export const INTERFACE_FONT_SIZE_KEY = 'appearance.interfaceFontSize'
+export const interfaceFontSizeSchema = z.enum(['standard', 'large', 'extra-large'])
+export type InterfaceFontSize = z.infer<typeof interfaceFontSizeSchema>
 
 export const PREFERENCE_CATALOG: readonly PreferenceDefinition[] = [
   definePreference({
@@ -125,6 +128,17 @@ export const PREFERENCE_CATALOG: readonly PreferenceDefinition[] = [
     scopes: ['user'],
     schema: calendarPreferencesSchema,
     default: DEFAULT_CALENDAR_PREFERENCES,
+    enforced: false,
+    agentVisible: false,
+  }),
+  definePreference({
+    key: INTERFACE_FONT_SIZE_KEY,
+    group: 'appearance',
+    label: 'Interface font size',
+    description: 'Adjust readability without changing what other people see.',
+    scopes: ['user'],
+    schema: interfaceFontSizeSchema,
+    default: 'standard',
     enforced: false,
     agentVisible: false,
   }),

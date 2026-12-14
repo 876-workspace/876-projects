@@ -1,5 +1,6 @@
 import { PostDraftScope } from '@/features/collaboration/components/post-draft-scope'
-import type { ReactNode } from 'react'
+import { Suspense, type ReactNode } from 'react'
+import { InterfaceFontSizeMarker } from '@/components/shell/interface-font-size-marker'
 import { redirect } from 'next/navigation'
 
 import { resolveNavigation } from '@876/projects/shared/core/access/index'
@@ -184,6 +185,11 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       }
     >
       <PostDraftScope orgId={orgId} userId={userId} />
+      {access.status === 'ok' && canAccess(access.context, 'projects.view') ? (
+        <Suspense fallback={null}>
+          <InterfaceFontSizeMarker orgId={orgId} userId={userId} />
+        </Suspense>
+      ) : null}
       {access.status === 'unavailable' ? (
         <Callout
           tone="negative"
