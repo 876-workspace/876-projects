@@ -1123,6 +1123,7 @@ describe('MCP delegate tools', () => {
   })
 
   it('prints pendingQuestions and answer commands in delegate.wait and delegation.get text lines', async () => {
+    daemonCallMock.mockClear()
     const { client: operator } = createClient()
     vi.spyOn(operator.delivery.fleet, 'retrieve').mockResolvedValue({
       data: {
@@ -1184,6 +1185,12 @@ describe('MCP delegate tools', () => {
         timeoutMs: 25,
       })
       expect(waited.isError).toBeFalsy()
+      expect(waited.structuredContent).toMatchObject({
+        status: 'running',
+        hasPendingQuestion: true,
+        waitTimedOut: false,
+      })
+      expect(daemonCallMock).not.toHaveBeenCalled()
       const waitText = (waited.content[0] as { type: 'text'; text: string })
         .text
       expect(waitText).toContain('next: answer question')
