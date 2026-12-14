@@ -19,6 +19,36 @@ import { reconcileAllExactObservations } from './ai-catalog.reconciliation.js'
 
 const log = getLogger('ai-catalog-seed')
 
+// The logger redacts objects before Pino serializes them, so Error's
+// non-enumerable fields must be extracted explicitly. Prisma messages and
+// metadata can also contain query values; keep only its diagnostic code.
+function seedFailureDetails(error: unknown) {
+  if (!(error instanceof Error)) return { type: 'NonError' }
+  const { name } = error
+  if (name.startsWith('PrismaClient')) {
+    const code =
+      'code' in error
+        ? error.code
+        : 'errorCode' in error
+          ? error.errorCode
+          : undefined
+    return {
+      type: name,
+      ...(typeof code === 'string' && /^P[0-9]{4}$/.test(code) ? { code } : {}),
+    }
+  }
+  return {
+    type: name,
+    message: error.message
+      .replace(/\b[a-z][a-z0-9+.-]*:\/\/[^\s,;)'"`]+/gi, '[redacted URL]')
+      .replace(
+        /\b(authorization|bearer|password|token|secret|api[_-]?key)\s*(?:[:=]\s*)?(?:bearer\s+)?[^\s,;]+/gi,
+        '$1 [redacted]'
+      )
+      .slice(0, 400),
+  }
+}
+
 export type AiCatalogPlanSeedSummary = {
   plansCreated: number
   plansUpdated: number
@@ -397,7 +427,10 @@ export async function syncBootstrapAiCatalog(options?: {
   try {
     catalog = validateSeedCatalog()
   } catch (error) {
-    log.error({ err: error }, 'ai_catalog_seed_invalid')
+    log.error(
+      { stage: 'validate', failure: seedFailureDetails(error) },
+      'ai_catalog_seed_invalid'
+    )
     return { data: null, error: getError('projects/ai-catalog-seed-invalid') }
   }
 
@@ -458,6 +491,7 @@ export async function syncBootstrapAiCatalog(options?: {
     })
   }
 
+  let stage = 'catalogue transaction'
   try {
     const mutate = async () => {
       for (const org of catalog.organizations) {
@@ -638,10 +672,12 @@ export async function syncBootstrapAiCatalog(options?: {
     if (apply)
       await repository.withCatalogTransaction(async () => {
         await mutate()
+        stage = 'reconcile observations'
         await reconcileAllExactObservations()
       })
     else await mutate()
 
+    stage = 'seed plans'
     const planSummary = await applySeedPlans({
       plans: catalog.plans,
       apply,
@@ -653,7 +689,10 @@ export async function syncBootstrapAiCatalog(options?: {
     summary.subscriptionsRepointed = planSummary.subscriptionsRepointed
   } catch (error) {
     failures += 1
-    log.error({ err: error }, 'ai_catalog_seed_failed')
+    log.error(
+      { stage, runId, failure: seedFailureDetails(error) },
+      'ai_catalog_seed_failed'
+    )
   }
 
   if (apply) {
