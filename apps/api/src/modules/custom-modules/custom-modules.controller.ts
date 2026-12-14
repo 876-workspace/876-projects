@@ -1,4 +1,6 @@
 import type { Request, Response } from 'express'
+import { z } from 'zod'
+import { listRecordAutomationButtons, queueRecordAutomationButton } from '../automation/index.js'
 
 import { prisma } from '../../db/index.js'
 import {
@@ -634,6 +636,47 @@ export async function retrieveRecord(req: Request, res: Response) {
       roleKeys(req)
     )
   )
+}
+
+const recordButtonInput = z.strictObject({
+  ruleId: z.string().trim().min(1).max(120),
+  requestId: z.uuid(),
+})
+
+async function recordForAutomationButton(req: Request, res: Response) {
+  const { organizationId, moduleId, recordId } = recordParamsSchema.parse(req.params)
+  if (!(await guardCustomModuleRecord(req, res, organizationId, moduleId, recordId, 'write'))) return null
+  const tenant = await tenants.resolveTenant(organizationId)
+  if (!tenant) {
+    sendProjectsError(res, 'projects/tenant-not-found')
+    return null
+  }
+  const roles = roleKeys(req)
+  const result = await service.retrieveRecord(organizationId, moduleId, recordId, roles)
+  if (!result.data) {
+    sendProjectsResult(res, result)
+    return null
+  }
+  return { organizationId, tenantId: tenant.id, record: result.data, roleKeys: roles }
+}
+
+export async function listRecordButtons(req: Request, res: Response) {
+  const context = await recordForAutomationButton(req, res)
+  if (!context) return
+  return sendProjectsResult(res, {
+    data: await listRecordAutomationButtons(context.tenantId, context.record), error: null,
+  })
+}
+
+export async function runRecordButton(req: Request, res: Response) {
+  const body = recordButtonInput.parse(req.body)
+  const context = await recordForAutomationButton(req, res)
+  if (!context) return
+  const actor = await resolveActorSafe(req, res, context.tenantId)
+  if (!actor) return
+  return sendProjectsResult(res, await queueRecordAutomationButton({
+    ...context, ...body, actorUserId: actor.userId ?? actor.attestedUserId ?? null,
+  }), 202)
 }
 
 export async function updateRecord(req: Request, res: Response) {

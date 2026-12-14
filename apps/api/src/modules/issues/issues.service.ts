@@ -621,6 +621,18 @@ export async function create(
     return { data: null, error: getError('projects/invalid-request') }
   const writing = validateRecordWriting('issue', body)
   if (writing.error) return { data: null, error: writing.error }
+  // Keep the Execution as the actor. Credit a human only from authenticated
+  // context or the same-organization Run, never the customer's request body.
+  const actingAgent = actor.type === 'agent' && context?.createSource === 'mcp'
+  const humanFromContext = context?.tokenOwnerUserId?.trim()
+  const agentPrincipal = actingAgent
+    ? humanFromContext && humanFromContext !== 'local-operator'
+      ? humanFromContext
+      : context?.sessionId?.startsWith('agex_')
+        ? (await repository.findExecutionRunContext(organizationId, context.sessionId)
+            .catch(() => null))?.createdByUserId ?? null
+        : null
+    : null
   const projectResolution = body.projectId
     ? await resolveProject(tenant, body.projectId)
     : null
@@ -874,6 +886,7 @@ export async function create(
         tenantId: tenant.id,
         issueId: issue.id,
         ...eventActor(actor),
+        ...(agentPrincipal && agentPrincipal !== 'local-operator' ? { actorUserId: agentPrincipal } : {}),
         type: 'created',
         fromValue: null,
         toValue: identifier,
@@ -2054,6 +2067,32 @@ async function updateWithoutOutbound(
       ) {
         updatedFields.push('assigneeUserId')
       }
+
+      const eventProperty: Record<string, string> = {
+        'status-changed': 'state', 'priority-changed': 'priority',
+        'work-kind-changed': 'workKind', assigned: 'assignee', unassigned: 'assignee',
+        'project-changed': 'project', 'issue.team_changed': 'team',
+        'goal-changed': 'goal', 'task-list-changed': 'taskList', 'cycle-changed': 'cycle',
+        'release-changed': 'release', 'introduced-in-release-changed': 'introducedInRelease',
+        labeled: 'labels', unlabeled: 'labels', 'title-changed': 'title',
+        'description-changed': 'description', 'due-date-changed': 'dueDate',
+      }
+      const properties = new Set(changedProperties)
+      for (const entry of txEvents) {
+        const property = eventProperty[entry.type]
+        if (property) properties.add(property)
+      }
+      for (const field of body.customFields ?? []) {
+        const before = storedValues.find((value) => value.fieldId === field.fieldId)
+        if (JSON.stringify(before?.value ?? null) !== JSON.stringify(field.value))
+          properties.add(`cf:${field.fieldId}`)
+      }
+      if (properties.size)
+        await automation.appendOutboxEvent(tx.transactionClient, {
+          tenantId: tenant.id, type: 'work-item.property-changed', subjectType: 'work-item', subjectId: existing.id,
+          payload: { organizationId, projectId: targetProjectId, changedProperties: [...properties] },
+          causationDepth: context?.causationDepth ?? 0,
+        })
 
       await automation.appendOutboxEvent(tx.transactionClient, {
         tenantId: tenant.id,
@@ -3621,6 +3660,20 @@ export async function assignIssueStructure(
               ...event,
               createdAt: params.updatedAt,
             })
+          await automation.appendOutboxEvent(tx.transactionClient, {
+            tenantId,
+            type: 'work-item.property-changed',
+            subjectType: 'work-item',
+            subjectId: id,
+            payload: {
+              organizationId,
+              projectId: issue.projectId,
+              changedProperties: events.map(({ type }) =>
+                type === 'cycle-changed' ? 'cycle' : type === 'task-list-changed' ? 'taskList' : 'goal'
+              ),
+            },
+            causationDepth: 0,
+          })
           await automation.appendOutboxEvent(tx.transactionClient, {
             tenantId,
             type: 'work-item.updated',

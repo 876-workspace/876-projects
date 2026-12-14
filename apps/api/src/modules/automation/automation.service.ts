@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { getPostDisplayTitle } from '@876/projects/post-display-title'
 import type { Prisma } from '../../db/generated/prisma/client.js'
 import { getError, type ProjectsError } from '../../http/errors.js'
@@ -17,6 +18,7 @@ import * as issues from '../issues/index.js'
 import * as projects from '../projects/index.js'
 import * as tenants from '../tenants/index.js'
 import * as repository from './automation.repository.js'
+import { buttonRuleFingerprint, cleanChangedProperties, exactButtonModule, matchChangedProperties, PROPERTY_EVENT, RECORD_BUTTON_EVENT, validatePropertyRule } from './automation.property-controls.js'
 import { isNotificationEnabled } from './notification-preferences.service.js'
 import type { OutboxWriter } from './automation.repository.js'
 import {
@@ -176,6 +178,65 @@ function ruleConditions(row: { conditions: unknown }): LayoutCondition[] {
     : []
 }
 
+type RecordAutomationTarget = {
+  id: string
+  moduleKey: string
+  projectId: string | null
+}
+
+function validButtonRule(
+  rule: Awaited<ReturnType<typeof repository.retrieveRule>>,
+  record: RecordAutomationTarget,
+) {
+  const actions = rule?.actions
+  return !!rule && rule.enabled && rule.trigger === RECORD_BUTTON_EVENT &&
+    (rule.projectId === null || rule.projectId === record.projectId) &&
+    exactButtonModule(ruleConditions(rule)) === record.moduleKey &&
+    Array.isArray(actions) && actions.length > 0 &&
+    actions.every((action) => action !== null && typeof action === 'object' &&
+      !Array.isArray(action) && action.type === 'set-field')
+}
+
+/** Caller first resolves the record through its own role and project write guard. */
+export async function listRecordAutomationButtons(tenantId: string, record: RecordAutomationTarget) {
+  const rules = await repository.listRecordButtonRules(tenantId, record.projectId)
+  return rules.filter((rule) => validButtonRule(rule, record)).slice(0, 50)
+    .map(({ id, name }) => ({ id, name }))
+}
+
+export async function queueRecordAutomationButton(input: {
+  organizationId: string
+  tenantId: string
+  record: RecordAutomationTarget
+  roleKeys: string[]
+  actorUserId: string | null
+  ruleId: string
+  requestId: string
+}): Promise<ServiceResult<{ queued: true }>> {
+  const rule = await repository.retrieveRule(input.tenantId, input.ruleId)
+  if (!rule || !validButtonRule(rule, input.record)) return {
+    data: null, error: getError('projects/automation-rule-not-found'),
+  }
+  const eventDigest = createHash('sha256').update(JSON.stringify([
+    input.tenantId, input.record.id, input.ruleId, input.actorUserId, input.requestId,
+  ])).digest('hex')
+  await repository.queueRecordButtonEvent({
+    id: `aevt_${eventDigest}`,
+    tenantId: input.tenantId,
+    subjectId: input.record.id,
+    subjectType: 'custom-record',
+    type: RECORD_BUTTON_EVENT,
+    payload: toJson({
+      organizationId: input.organizationId, projectId: input.record.projectId,
+      ruleId: input.ruleId, buttonFingerprint: buttonRuleFingerprint(rule),
+      actorUserId: input.actorUserId, roleKeys: input.roleKeys,
+    }),
+    causationDepth: 0,
+    createdAt: now(),
+  })
+  return { data: { queued: true }, error: null }
+}
+
 export async function listRules(
   organizationId: string
 ): Promise<ServiceResult<SerializedAutomationRule[]>> {
@@ -191,7 +252,7 @@ export async function createRule(
 ): Promise<ServiceResult<SerializedAutomationRule>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
-  const invalid = validateDevelopmentRule(body)
+  const invalid = validateDevelopmentRule(body) ?? validatePropertyRule(body.trigger, body.conditions ?? [], body.actions)
   if (invalid) return { data: null, error: invalid }
   const development = isDevelopmentTrigger(body.trigger)
   const ruleId = generateId('automationRule')
@@ -270,7 +331,7 @@ export async function updateRule(
       ((existing.developmentConditions ?? {}) as DevelopmentConditions),
     actions: body.actions ?? (Array.isArray(existing.actions) ? (existing.actions as Array<{ type: string }>) : []),
   }
-  const invalid = validateDevelopmentRule(merged)
+  const invalid = validateDevelopmentRule(merged) ?? validatePropertyRule(merged.trigger, body.conditions ?? ruleConditions(existing), merged.actions)
   if (invalid) return { data: null, error: invalid }
   let sealed: SealedValue | null | undefined
   if (body.webhookSecret !== undefined) {
@@ -443,12 +504,16 @@ export async function testRule(
     return { data: null, error: snapshot.error }
   const conditions = ruleConditions(rule)
   const values: LayoutValues = snapshot.snapshot.values
+  const changed = cleanChangedProperties(body.changedProperties)
+  const propertyEvent = (PROPERTY_EVENT as readonly string[]).includes(rule.trigger)
   const perCondition = conditions.map((condition) => ({
     fieldKey: condition.fieldKey,
     op: condition.op,
-    matched: matchesConditions([condition], values),
+    matched: condition.fieldKey === 'changedProperty'
+      ? propertyEvent && matchChangedProperties([condition], changed)
+      : matchesConditions([condition], values),
   }))
-  const matched = matchesConditions(conditions, values)
+  const matched = (!propertyEvent || changed.length > 0) && perCondition.every((condition) => condition.matched)
   const actions = Array.isArray(rule.actions)
     ? (rule.actions as Array<{ type?: unknown }>)
     : []

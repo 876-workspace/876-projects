@@ -40,6 +40,8 @@ export const CUSTOM_RECORD_TRIGGERS = [
   'custom-record.created',
   'custom-record.updated',
   'custom-record.status-changed',
+  'custom-record.property-changed',
+  'custom-record.button-pressed',
 ] as const
 
 export const organizationParamsSchema = z.strictObject({

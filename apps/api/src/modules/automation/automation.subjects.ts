@@ -50,6 +50,8 @@ export function triggerSubjectType(
       return 'budget'
     case 'custom-record.created':
     case 'custom-record.updated':
+    case 'custom-record.property-changed':
+    case 'custom-record.button-pressed':
     case 'custom-record.status-changed':
       return 'custom-record'
     default:

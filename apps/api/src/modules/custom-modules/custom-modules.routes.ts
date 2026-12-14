@@ -88,6 +88,10 @@ export function createCustomModulesRouter(): Router {
     controller.removeRecord
   )
 
+  const automationButtonGuard = [requireInternalKey, requireModules('custom-data', 'automation'), orgScope]
+  router.get('/custom-modules/:moduleId/records/:recordId/automation-buttons', automationButtonGuard, controller.listRecordButtons)
+  router.post('/custom-modules/:moduleId/records/:recordId/automation-buttons', automationButtonGuard, controller.runRecordButton)
+
   router.get(
     '/custom-modules/:moduleId/records/:recordId/links',
     guard,

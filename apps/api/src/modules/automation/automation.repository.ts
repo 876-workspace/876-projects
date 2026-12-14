@@ -126,6 +126,22 @@ export async function listRules(
   return rows as unknown as AutomationRuleRow[]
 }
 
+export async function listRecordButtonRules(tenantId: string, projectId: string | null) {
+  const rows = await prisma.automationRule.findMany({
+    where: {
+      tenantId, enabled: true, trigger: 'custom-record.button-pressed', deletedAt: null,
+      OR: projectId ? [{ projectId }, { projectId: null }] : [{ projectId: null }],
+    },
+    orderBy: [{ name: 'asc' }, { id: 'asc' }],
+    take: 200,
+  })
+  return rows as unknown as AutomationRuleRow[]
+}
+
+export async function queueRecordButtonEvent(data: OutboxEventData) {
+  await prisma.automationEvent.createMany({ data: [data], skipDuplicates: true })
+}
+
 export async function retrieveRule(
   tenantId: string,
   id: string

@@ -15,6 +15,8 @@ const {
     appendOutboxEvent: vi.fn(),
     directWriter: vi.fn(() => ({ automationEvent: { create: vi.fn() } })),
     listRules: vi.fn(),
+    listRecordButtonRules: vi.fn(),
+    queueRecordButtonEvent: vi.fn(),
     retrieveRule: vi.fn(),
     createRule: vi.fn(),
     updateRule: vi.fn(),
@@ -291,7 +293,74 @@ describe('listRuns', () => {
   })
 })
 
+describe('manual record button scope and event identity', () => {
+  const actions = [{ type: 'set-field', fieldKey: 'cf:severity', value: 'high' }]
+  const conditions = [{ fieldKey: 'module', op: 'equals', value: 'risk-log' }]
+  const record = { id: 'cmodr_1', moduleKey: 'risk-log', projectId: 'prj_1' }
+  const rule = ruleRow({ trigger: 'custom-record.button-pressed', projectId: 'prj_1', actions, conditions })
+  const input = {
+    organizationId: 'org_1', tenantId: tenant.id, record, roleKeys: ['client-operator'],
+    actorUserId: 'usr_1', ruleId: 'arl_1', requestId: 'req_1',
+  }
+
+  it('does not show rules intended for another module or allow non-local actions', async () => {
+    repository.listRecordButtonRules.mockResolvedValue([
+      rule, { ...rule, id: 'other', conditions: [{ fieldKey: 'module', op: 'equals', value: 'customer' }] },
+      { ...rule, id: 'external', actions: [{ type: 'call-webhook', url: 'https://example.test' }] },
+    ])
+    expect(await service.listRecordAutomationButtons(tenant.id, record)).toEqual([{ id: 'arl_1', name: 'Ship it' }])
+    repository.retrieveRule.mockResolvedValue(rule)
+    expect((await service.queueRecordAutomationButton({ ...input, record: { ...record, projectId: null } })).error?.code)
+      .toBe('projects/automation-rule-not-found')
+    expect(repository.queueRecordButtonEvent).not.toHaveBeenCalled()
+  })
+
+  it('uses a stable event key for retries scoped to the initiating viewer and exact record', async () => {
+    repository.retrieveRule.mockResolvedValue(rule)
+    expect((await service.queueRecordAutomationButton(input)).data).toEqual({ queued: true })
+    expect((await service.queueRecordAutomationButton(input)).data).toEqual({ queued: true })
+    expect((await service.queueRecordAutomationButton({ ...input, actorUserId: 'usr_2' })).data).toEqual({ queued: true })
+    const payloads = repository.queueRecordButtonEvent.mock.calls.map(([event]) => event)
+    expect(payloads[0]?.id).toEqual(payloads[1]?.id)
+    expect(payloads[2]?.id).not.toEqual(payloads[1]?.id)
+    expect(payloads[0]).toMatchObject({
+      type: 'custom-record.button-pressed', tenantId: tenant.id, subjectId: record.id,
+      payload: { projectId: 'prj_1', roleKeys: ['client-operator'], ruleId: 'arl_1' },
+    })
+  })
+
+  it('validates manual scope and refuses a changed-property test using an unrelated trigger', async () => {
+    const button = {
+      name: 'Set severity',
+      trigger: 'custom-record.button-pressed' as const,
+      conditions: [{ fieldKey: 'module', op: 'equals' as const, value: 'risk-log' }],
+      actions: [{ type: 'set-field' as const, fieldKey: 'cf:severity', value: 'high' }],
+    }
+    expect((await service.createRule('org_1', button)).error).toBeNull()
+    expect((await service.createRule('org_1', { ...button, conditions: [] })).error?.code)
+      .toBe('projects/invalid-request')
+    expect((await service.createRule('org_1', {
+      ...button, trigger: 'work-item.updated',
+      conditions: [{ fieldKey: 'changedProperty', op: 'equals', value: 'title' }],
+    })).error?.code).toBe('projects/invalid-request')
+  })
+})
+
 describe('testRule dry-run', () => {
+  it('simulates a property event only with explicitly supplied exact property evidence', async () => {
+    repository.retrieveRule.mockResolvedValue(ruleRow({
+      trigger: 'work-item.property-changed',
+      conditions: [{ fieldKey: 'changedProperty', op: 'equals', value: 'priority' }],
+    }))
+    const proposed = await service.testRule('org_1', 'arl_1', {
+      subjectId: 'iss_1', changedProperties: ['priority'],
+    })
+    const noChange = await service.testRule('org_1', 'arl_1', { subjectId: 'iss_1' })
+    expect(proposed.data?.matched).toBe(true)
+    expect(noChange.data?.matched).toBe(false)
+    expect(repository.recordRun).not.toHaveBeenCalled()
+  })
+
   it('reports matched conditions and planned actions without performing anything', async () => {
     const result = await service.testRule('org_1', 'arl_1', {
       subjectId: 'iss_1',

@@ -19,6 +19,7 @@ import {
   type AutomationEventRow,
   type AutomationRuleRow,
 } from '../modules/automation/automation.serializers.js'
+import { buttonRuleFingerprint, cleanChangedProperties, exactButtonModule, isInternalPropertyEvent, matchChangedProperties, PROPERTY_EVENT, RECORD_BUTTON_EVENT } from '../modules/automation/automation.property-controls.js'
 import type { AutomationAction } from '../modules/automation/automation.schemas.js'
 import { countCodeMetric } from '../platform/code-metrics.js'
 import { isDevelopmentTrigger } from '../modules/automation/automation.development.js'
@@ -53,6 +54,8 @@ export type AutomationActionContext = {
   tenantId: string
   ruleId: string
   causationDepth: number
+  recordRoleKeys?: string[]
+  expectedRecordProjectId?: string | null
 }
 
 export type ActionResult =
@@ -136,7 +139,10 @@ async function executeSetField(
       ctx.organizationId,
       subject.subjectId,
       patch,
-      { automationRuleId: ctx.ruleId, causationDepth: ctx.causationDepth }
+      {
+        automationRuleId: ctx.ruleId, causationDepth: ctx.causationDepth,
+        roleKeys: ctx.recordRoleKeys, expectedProjectId: ctx.expectedRecordProjectId,
+      }
     )
     return result.error
       ? { ok: false, errorCode: result.error.code }
@@ -554,8 +560,18 @@ export async function processAutomationEvent(
             BigInt(computeRetryDelaySeconds(attempt))
         )
       : markEventProcessed(event.id, toDbUnixSeconds(nowUnixSeconds()))
+  const payload = typeof event.payload === 'object' && event.payload !== null
+    ? event.payload as Record<string, unknown> : {}
+  const button = event.type === RECORD_BUTTON_EVENT
+  const property = (PROPERTY_EVENT as readonly string[]).includes(event.type)
+  const changedProperties = property ? cleanChangedProperties(payload.changedProperties) : []
   const rules = (await listRules(event.tenantId)).filter(
-    (rule) => rule.enabled && rule.trigger === event.type
+    (rule) => rule.enabled && rule.trigger === event.type &&
+      (!button || (
+        event.subjectType === 'custom-record' && rule.id === payload.ruleId &&
+        buttonRuleFingerprint(rule) === payload.buttonFingerprint &&
+        ruleActions(rule).length > 0 && ruleActions(rule).every((action) => action.type === 'set-field')
+      ))
   )
   if (rules.length === 0) {
     await settleEarly()
@@ -626,7 +642,6 @@ export async function processAutomationEvent(
   for (const rule of rules) {
     if (
       rule.projectId !== null &&
-      subject.projectId !== null &&
       rule.projectId !== subject.projectId
     )
       continue
@@ -636,7 +651,14 @@ export async function processAutomationEvent(
       continue
     }
     const conditions = ruleConditions(rule)
-    if (!matchesConditions(conditions, subject.values)) {
+    const buttonScope = button ? exactButtonModule(conditions) : null
+    if ((button && (!buttonScope || buttonScope !== subject.values.module ||
+          payload.projectId !== subject.projectId)) ||
+        (property && !matchChangedProperties(conditions, changedProperties)) ||
+        !matchesConditions(
+          property ? conditions.filter((condition) => condition.fieldKey !== 'changedProperty') : conditions,
+          subject.values,
+        )) {
       await writeRun({
         tenantId: event.tenantId,
         ruleId: rule.id,
@@ -655,6 +677,10 @@ export async function processAutomationEvent(
       tenantId: event.tenantId,
       ruleId: rule.id,
       causationDepth: event.causationDepth + 1,
+      ...(button ? { expectedRecordProjectId: subject.projectId } : {}),
+      ...(button && Array.isArray(payload.roleKeys) ? {
+        recordRoleKeys: payload.roleKeys.filter((value): value is string => typeof value === 'string').slice(0, 100)
+      } : {}),
     }
     let failure: string | null = null
     let responseCode: number | null = null
@@ -751,7 +777,8 @@ export async function drainAutomation(
     },
   }
   for (const event of claimed) {
-    await enqueueWebhookDeliveries({
+    // These workflow-only events may carry role context or private property keys.
+    if (!isInternalPropertyEvent(event.type)) await enqueueWebhookDeliveries({
       id: event.id,
       tenantId: event.tenantId,
       type: event.type,

@@ -1844,6 +1844,7 @@ export type WorkflowBlueprint = z.infer<typeof workflowBlueprintSchema>
 export const automationTriggerSchema = z.enum([
   'work-item.created',
   'work-item.updated',
+  'work-item.property-changed',
   'work-item.state-changed',
   'development.branch.created',
   'development.branch.copied',
@@ -1874,6 +1875,8 @@ export const automationTriggerSchema = z.enum([
   'budget.threshold-reached',
   'custom-record.created',
   'custom-record.updated',
+  'custom-record.property-changed',
+  'custom-record.button-pressed',
   'custom-record.status-changed',
 ])
 export type AutomationTrigger = z.infer<typeof automationTriggerSchema>

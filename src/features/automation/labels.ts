@@ -3,6 +3,9 @@ import type { AutomationActionType, AutomationTrigger } from './types.js'
 export const TRIGGER_LABELS: Record<AutomationTrigger, string> = {
   'work-item.created': 'Work item created',
   'work-item.updated': 'Work item updated',
+  'work-item.property-changed': 'Work item property changed',
+  'custom-record.property-changed': 'Custom record property changed',
+  'custom-record.button-pressed': 'Custom record button pressed',
   'work-item.state-changed': 'Work item state changed',
   'goal.completed': 'Goal completed',
   'due-date.approaching': 'Due date approaching',

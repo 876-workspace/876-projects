@@ -211,9 +211,20 @@ export async function retrieveRecordById(tenantId: string, recordId: string) {
   })
 }
 
-export async function listRecordValues(recordIds: string[]) {
+export async function lockCustomRecord(
+  client: CustomModuleTransactionClient, tenantId: string, recordId: string
+) {
+  await client.$queryRaw`
+    SELECT id FROM projects_custom_module_records
+     WHERE tenant_id = ${tenantId} AND id = ${recordId} FOR UPDATE`
+  return client.customModuleRecord.findFirst({ where: { tenantId, id: recordId, deletedAt: null } })
+}
+
+export async function listRecordValues(
+  recordIds: string[], client: CustomModuleTransactionClient = prisma
+) {
   if (recordIds.length === 0) return []
-  return prisma.customModuleRecordValue.findMany({
+  return client.customModuleRecordValue.findMany({
     where: { recordId: { in: recordIds } },
     include: { field: true },
   })
