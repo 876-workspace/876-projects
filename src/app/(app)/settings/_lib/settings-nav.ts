@@ -53,6 +53,14 @@ export const SETTINGS_GROUPS: SettingsNavGroup[] = [
         requires: { module: 'projects', permission: 'projects.view' },
       },
       {
+        label: 'Keyboard and comments',
+        icon: 'preferences',
+        availability: 'available',
+        href: '/settings/interaction',
+        keywords: ['shortcuts', 'enter', 'comments', 'links', 'caret'],
+        requires: { module: 'projects', permission: 'projects.view' },
+      },
+      {
         label: 'Agents',
         icon: 'preferences',
         availability: 'available',

@@ -6,6 +6,11 @@ import {
   featurePolicyKey,
 } from '../agent-features.js'
 import { CALENDAR_PREFERENCES_KEY, calendarPreferencesSchema, DEFAULT_CALENDAR_PREFERENCES } from './calendar.js'
+import {
+  INTERACTION_PREFERENCES_KEY,
+  interactionPreferencesSchema,
+  DEFAULT_INTERACTION_PREFERENCES,
+} from './interaction.js'
 import { definePreference, type PreferenceDefinition } from './definitions.js'
 
 const words = (value: string) => value.replaceAll('-', ' ')
@@ -139,6 +144,18 @@ export const PREFERENCE_CATALOG: readonly PreferenceDefinition[] = [
     scopes: ['user'],
     schema: interfaceFontSizeSchema,
     default: 'standard',
+    enforced: false,
+    agentVisible: false,
+  }),
+  definePreference({
+    key: INTERACTION_PREFERENCES_KEY,
+    group: 'writing',
+    label: 'Keyboard and comments',
+    description:
+      'Personal shortcut, comment send, link, and editor caret settings.',
+    scopes: ['user'],
+    schema: interactionPreferencesSchema,
+    default: DEFAULT_INTERACTION_PREFERENCES,
     enforced: false,
     agentVisible: false,
   }),
@@ -667,7 +684,8 @@ export const PREFERENCE_CATALOG: readonly PreferenceDefinition[] = [
   definePreference({
     key: 'guidance.ruleSizeWarning',
     group: 'guidance',
-    label: 'TODO(guidance): Rule size warning label for guidance.ruleSizeWarning',
+    label:
+      'TODO(guidance): Rule size warning label for guidance.ruleSizeWarning',
     description:
       'TODO(guidance): Description for guidance.ruleSizeWarning preference (advisory line count threshold, default 400).',
     scopes: ['organization', 'team', 'project'],

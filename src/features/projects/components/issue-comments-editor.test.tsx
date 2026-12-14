@@ -2,6 +2,8 @@
 import '@testing-library/jest-dom/vitest'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import type { Comment } from '@876/projects/contracts'
+import { DEFAULT_INTERACTION_PREFERENCES } from '@876/projects/preferences'
+import { InteractionPreferencesProvider } from '@/features/projects/shortcuts/interaction-preferences'
 import { describe, expect, it, vi } from 'vitest'
 
 import { IssueComments, type IssueCommentInput } from './issue-comments.js'
@@ -65,6 +67,68 @@ describe('IssueComments editor composition', () => {
     expect(
       within(composer).getByRole('group', { name: 'Markdown editor' })
     ).toBeInTheDocument()
+  })
+
+  it('sends on Enter only when selected and preserves Shift+Enter and IME composition', async () => {
+    const onCreateComment = vi.fn(async () => ({
+      data: makeComment({ id: 'posted', body: 'Compose safely' }),
+      error: null,
+    }))
+    render(
+      <InteractionPreferencesProvider
+        settings={{
+          ...DEFAULT_INTERACTION_PREFERENCES,
+          commentSend: 'enter',
+          commentLinks: 'underlined',
+          commentCaret: 'emphasized',
+        }}
+      >
+        <IssueComments comments={[]} onCreateComment={onCreateComment} />
+      </InteractionPreferencesProvider>
+    )
+    const comments = screen.getByRole('region', { name: 'Comments' })
+    expect(comments).toHaveAttribute('data-comment-links', 'underlined')
+    expect(comments).toHaveAttribute('data-comment-caret', 'emphasized')
+    const textbox = within(
+      screen.getByRole('region', { name: 'Add a comment' })
+    ).getByRole('textbox')
+    fireEvent.change(textbox, { target: { value: 'Compose safely' } })
+    fireEvent.keyDown(textbox, { key: 'Enter', shiftKey: true })
+    fireEvent.keyDown(textbox, { key: 'Enter', isComposing: true })
+    fireEvent.keyDown(textbox, { key: 'Enter', repeat: true })
+    expect(onCreateComment).not.toHaveBeenCalled()
+    fireEvent.keyDown(textbox, { key: 'Enter' })
+    expect(onCreateComment).toHaveBeenCalledExactlyOnceWith({
+      contentFormat: 'markdown',
+      body: 'Compose safely',
+    })
+    expect(await screen.findByText('Compose safely')).toBeVisible()
+  })
+
+  it('uses only Ctrl/Command+Enter in modifier mode', async () => {
+    const onCreateComment = vi.fn(async () => ({
+      data: makeComment({ id: 'posted', body: 'Modifier' }),
+      error: null,
+    }))
+    render(
+      <InteractionPreferencesProvider
+        settings={{
+          ...DEFAULT_INTERACTION_PREFERENCES,
+          commentSend: 'modifier',
+        }}
+      >
+        <IssueComments comments={[]} onCreateComment={onCreateComment} />
+      </InteractionPreferencesProvider>
+    )
+    const textbox = within(
+      screen.getByRole('region', { name: 'Add a comment' })
+    ).getByRole('textbox')
+    fireEvent.change(textbox, { target: { value: 'Modifier' } })
+    fireEvent.keyDown(textbox, { key: 'Enter' })
+    expect(onCreateComment).not.toHaveBeenCalled()
+    fireEvent.keyDown(textbox, { key: 'Enter', ctrlKey: true })
+    expect(onCreateComment).toHaveBeenCalledTimes(1)
+    expect(await screen.findByText('Modifier')).toBeVisible()
   })
 
   it('uses the same Markdown editor for comment edits and preserves the draft after an update error', async () => {
