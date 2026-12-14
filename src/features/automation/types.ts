@@ -1,3 +1,5 @@
+import type { LayoutCondition } from '@876/projects/layout-rules'
+
 /** Canonical automation and blueprint contracts for transitions, rules, and runs. */
 
 type Transition = {
@@ -7,6 +9,7 @@ type Transition = {
   name: string
   requiredPermission: string | null
   requiredFieldKeys: string[]
+  fieldCriteria?: LayoutCondition[]
   requiresComment: boolean
 }
 

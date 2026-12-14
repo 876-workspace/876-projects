@@ -1,5 +1,7 @@
 'use client'
 
+import { TransitionFieldCriteria } from '@/features/automation/transition-field-criteria'
+
 import { useState } from 'react'
 
 import { Button } from '@/components/ui/components/button'
@@ -313,6 +315,11 @@ export function BlueprintEditor({
                 </div>
               )}
             </fieldset>
+            <TransitionFieldCriteria
+              fields={availableFieldKeys}
+              criteria={transition.fieldCriteria ?? []}
+              onChange={(fieldCriteria) => updateTransition(index, { fieldCriteria })}
+            />
 
             <div className="flex items-center gap-2">
               <Checkbox

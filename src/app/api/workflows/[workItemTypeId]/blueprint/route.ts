@@ -60,6 +60,7 @@ export async function PUT(request: NextRequest, { params }: Context) {
         name: transition.name,
         requiredPermission: transition.requiredPermission ?? null,
         requiredFieldKeys: transition.requiredFieldKeys ?? [],
+        ...(transition.fieldCriteria ? { fieldCriteria: transition.fieldCriteria } : {}),
         requiresComment: transition.requiresComment ?? false,
       })),
     }

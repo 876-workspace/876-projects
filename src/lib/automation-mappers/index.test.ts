@@ -136,6 +136,21 @@ describe('automation-mappers', () => {
     ])
   })
 
+  it('preserves field criteria when reading and saving a blueprint', () => {
+    const fieldCriteria = [{ fieldKey: 'priority', op: 'equals' as const, value: 'high' }]
+    const editor = serviceBlueprintToUi({
+      object: 'projects.workflow-blueprint',
+      workItemTypeId: 'wit_1',
+      updatedAt: 1,
+      transitions: [{
+        id: 'wtr_1', workItemTypeId: 'wit_1', fromStateKey: 'todo',
+        toStateKey: 'done', name: 'Ship', requiredPermission: null,
+        requiredFieldKeys: [], requiresComment: false, fieldCriteria,
+      }],
+    })
+    expect(uiTransitionsToServiceInput(editor.transitions).transitions[0].fieldCriteria).toEqual(fieldCriteria)
+  })
+
   it('strips editor row ids when saving a blueprint', () => {
     expect(
       uiTransitionsToServiceInput([

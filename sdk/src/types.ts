@@ -1832,6 +1832,7 @@ export const workflowTransitionSchema = z.object({
   name: z.string(),
   requiredPermission: z.string().nullable(),
   requiredFieldKeys: z.array(z.string()),
+  fieldCriteria: z.array(layoutConditionSchema).optional(),
   requiresComment: z.boolean(),
   createdAt: z.number(),
   updatedAt: z.number(),
