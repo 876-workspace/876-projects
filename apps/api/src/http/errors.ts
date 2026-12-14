@@ -310,6 +310,10 @@ export const PROJECTS_ERRORS = {
     message: 'This workspace URL key is not available. Choose a different key.',
     httpStatus: 409 as HttpStatusCode,
   },
+  'projects/export-policy-blocked': {
+    message: 'This workspace restricts exports.',
+    httpStatus: 403 as HttpStatusCode,
+  },
   'projects/preference-forbidden': {
     message:
       'You cannot change this setting at this scope. Personal settings belong to their user; other scopes need the settings.edit permission.',

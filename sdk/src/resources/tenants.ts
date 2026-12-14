@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import type { PreferenceProfileKey } from '../preferences/profiles.js'
 import { request } from '../request.js'
 import type { Runtime } from '../runtime.js'
@@ -7,11 +8,13 @@ import {
   type WorkspaceIdentity,
 } from '../types/workspace-identity.js'
 import { publicSharingPolicySchema, type PublicSharingPolicy } from '../types/public-sharing.js'
+import { workspaceExportPolicyPayloadSchema, type WorkspaceExportPolicy } from '../types/export-policy.js'
 import { tenantSchema, type RequestOptions } from '../types.js'
 
 export function createTenantsResource(runtime: Runtime) {
   const root = (organizationId: string) => `/v1/tenants/${encodeURIComponent(organizationId)}`
   const policy = (organizationId: string) => `${root(organizationId)}/public-sharing`
+  const exportPolicy = (organizationId: string) => `${root(organizationId)}/export-policy`
   return {
     /** Reads the current signed-in organization's Projects-specific display identity. */
     readWorkspaceIdentity(organizationId: string, options: RequestOptions = {}) {
@@ -38,6 +41,18 @@ export function createTenantsResource(runtime: Runtime) {
     /** Sets the organization publishing policy. Only verified admins can update it. */
     updatePublicSharingPolicy(organizationId: string, body: PublicSharingPolicy, options: RequestOptions = {}) {
       return request(runtime, { method: 'PUT', path: policy(organizationId), body, signal: options.signal }, publicSharingPolicySchema)
+    },
+    /** Reads this workspace's configured export ceiling. Requires a verified admin. */
+    readExportPolicy(organizationId: string, options: RequestOptions = {}) {
+      return request(runtime, { method: 'GET', path: exportPolicy(organizationId), signal: options.signal }, workspaceExportPolicyPayloadSchema)
+    },
+    /** Controls exports without changing the underlying record permissions. */
+    updateExportPolicy(organizationId: string, policy: WorkspaceExportPolicy, options: RequestOptions = {}) {
+      return request(runtime, { method: 'PUT', path: exportPolicy(organizationId), body: { policy }, signal: options.signal }, workspaceExportPolicyPayloadSchema)
+    },
+    /** Checks the signed-in person’s export ceiling; owning routes still enforce record access. */
+    checkExportPolicy(organizationId: string, options: RequestOptions = {}) {
+      return request(runtime, { method: 'GET', path: `${exportPolicy(organizationId)}/check`, signal: options.signal }, z.object({ allowed: z.literal(true) }))
     },
     ensure(
       organizationId: string,

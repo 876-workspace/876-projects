@@ -31,6 +31,7 @@ model Tenant {
   accountRefSalt      String?              @map("account_ref_salt")
   publicSharingMode    String               @default("allow") @map("public_sharing_mode")
   publicSharingTeamIds String[]             @default([]) @map("public_sharing_team_ids")
+  exportPolicy         String               @default("existing-access") @map("export_policy")
   createdAt           BigInt               @map("created_at")
   updatedAt           BigInt               @map("updated_at")
 

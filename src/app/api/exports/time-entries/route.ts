@@ -3,8 +3,9 @@ import 'server-only'
 import { apiJson } from '@876/projects/shared/core/api'
 import type { NextRequest } from 'next/server'
 
-import { csvDownload, searchParamsOf } from '@/app/api/_lib/reporting-api'
+import { csvDownload, searchParamsOf, serviceFailure } from '@/app/api/_lib/reporting-api'
 import { projectsErrorStatus } from '@/app/api/_lib/error-status'
+import { projects } from '@/lib/clients/projects'
 import { requireApiAccess } from '@/lib/auth/api-permission'
 import { getAuthSession } from '@/lib/auth/session'
 import {
@@ -32,6 +33,9 @@ export async function GET(request: NextRequest) {
   const parsed = exportTimeEntriesQuerySchema.safeParse(searchParamsOf(request))
   if (!parsed.success)
     return apiJson({ error: 'Enter a valid export query.' }, { status: 422 })
+
+  const policy = await projects.tenants.checkExportPolicy(auth.orgId)
+  if (policy.error || !policy.data) return serviceFailure(policy.error, 'Export is unavailable.')
 
   const session = await getAuthSession()
   const accessToken =

@@ -106,6 +106,14 @@ export const SETTINGS_GROUPS: SettingsNavGroup[] = [
         requires: { permission: 'settings.edit' },
       },
       {
+        label: 'Data exports',
+        icon: 'access',
+        availability: 'available',
+        href: '/settings/exports',
+        keywords: ['export', 'download', 'csv', 'privacy'],
+        requires: { permission: 'settings.edit' },
+      },
+      {
         label: 'GitHub issue tracking',
         icon: 'integrations',
         availability: 'available',

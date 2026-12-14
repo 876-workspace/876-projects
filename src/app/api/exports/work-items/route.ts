@@ -3,7 +3,7 @@ import 'server-only'
 import { apiJson } from '@876/projects/shared/core/api'
 import type { NextRequest } from 'next/server'
 
-import { csvDownload, searchParamsOf } from '@/app/api/_lib/reporting-api'
+import { csvDownload, searchParamsOf, serviceFailure } from '@/app/api/_lib/reporting-api'
 import { requireApiAccess } from '@/lib/auth/api-permission'
 import { exportWorkItemsQuerySchema } from '@/types/integrations'
 import { integration } from '@/lib/clients/integration'
@@ -24,10 +24,7 @@ export async function GET(request: NextRequest) {
 
   const result = await integration.exportWorkItemsCsv(auth.orgId, parsed.data)
   if (result.error || result.data === null)
-    return apiJson(
-      { error: result.error?.message ?? 'Work items could not be exported.' },
-      { status: 400 }
-    )
+    return serviceFailure(result.error, 'Work items could not be exported.')
 
   return csvDownload(result.data, 'work-items.csv')
 }

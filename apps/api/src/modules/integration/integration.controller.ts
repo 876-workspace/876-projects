@@ -1,3 +1,4 @@
+import { requireWorkspaceExport } from '../tenants/export-policy.js'
 import type { Request, Response } from 'express'
 
 import { sendProjectsList, sendProjectsResult } from '../../http/result.js'
@@ -247,6 +248,7 @@ export async function removeWebhookEndpoint(req: Request, res: Response) {
 }
 
 export async function exportWorkItemsCsv(req: Request, res: Response) {
+  if (!(await requireWorkspaceExport(req, res, organizationId(req), true))) return
   const query = exportWorkItemsQuerySchema.parse(req.query)
   const result = await exportsService.buildWorkItemsCsv(
     organizationId(req),
@@ -257,6 +259,7 @@ export async function exportWorkItemsCsv(req: Request, res: Response) {
 }
 
 export async function exportTimeEntriesCsv(req: Request, res: Response) {
+  if (!(await requireWorkspaceExport(req, res, organizationId(req), true))) return
   const query = exportTimeEntriesQuerySchema.parse(req.query)
   const result = await exportsService.buildTimeEntriesCsv(
     organizationId(req),

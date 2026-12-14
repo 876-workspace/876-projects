@@ -12,7 +12,9 @@ const mocks = vi.hoisted(() => ({
   resolveTenant: vi.fn(),
   resolveProject: vi.fn(),
   projectFindFirst: vi.fn(),
-  memberFindFirst: vi.fn(),
+  memberFindMany: vi.fn(),
+  exportPlan: vi.fn(),
+  mayExport: vi.fn(async (_req: Request, _res: Response) => true),
   history: vi.fn(),
   listPlanDocuments: vi.fn(),
   describeExhibits: vi.fn(),
@@ -23,10 +25,11 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../../db/index.js', () => ({
   prisma: {
     project: { findFirst: mocks.projectFindFirst },
-    projectMember: { findFirst: mocks.memberFindFirst },
+    projectMember: { findMany: mocks.memberFindMany },
     projectTeam: { findMany: vi.fn(async () => []) },
   },
 }))
+vi.mock('../tenants/export-policy.js', () => ({ requireWorkspaceExport: mocks.mayExport }))
 vi.mock('../tenants/index.js', () => ({ resolveTenant: mocks.resolveTenant }))
 vi.mock('../projects/index.js', () => ({
   resolveProject: mocks.resolveProject,
@@ -77,6 +80,7 @@ vi.mock('../../http/module-access.js', () => ({
 vi.mock('./plans.service.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./plans.service.js')>()),
   history: mocks.history,
+  exportPlan: mocks.exportPlan,
   listPlanDocuments: mocks.listPlanDocuments,
   describeExhibits: mocks.describeExhibits,
   resolveFeedback: mocks.resolveFeedback,
@@ -108,13 +112,13 @@ function app() {
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.resolveTenant.mockResolvedValue({ id: 'ten_1' })
-  mocks.resolveProject.mockResolvedValue({ id: 'prj_private', key: 'PRV' })
+  mocks.resolveProject.mockResolvedValue({ id: 'prj_private', key: 'PRV', visibility: 'private' })
   mocks.projectFindFirst.mockResolvedValue({
     id: 'prj_private',
     tenantId: 'ten_1',
     visibility: 'private',
   })
-  mocks.memberFindFirst.mockResolvedValue(null)
+  mocks.memberFindMany.mockResolvedValue([])
   mocks.history.mockResolvedValue({ data: [], error: null })
 })
 
@@ -124,7 +128,7 @@ describe('Plan routes respect private projects', () => {
     expect(hidden.status).toBe(404)
     expect(mocks.history).not.toHaveBeenCalled()
 
-    mocks.memberFindFirst.mockResolvedValue({ id: 'm', role: 'viewer' })
+    mocks.memberFindMany.mockResolvedValue([{ role: 'viewer' }])
     const shown = await request(app()).get(url).set('x-test-person', 'usr_in')
     expect(shown.status).toBe(200)
   })
@@ -157,7 +161,7 @@ describe('every Plan route is guarded', () => {
   })
 
   it('refuses a viewer on feedback resolution but lets a viewer describe exhibits (a read)', async () => {
-    mocks.memberFindFirst.mockResolvedValue({ id: 'm', role: 'viewer' })
+    mocks.memberFindMany.mockResolvedValue([{ role: 'viewer' }])
     const resolve = await request(app())
       .post(feedbackUrl)
       .set('x-test-person', 'usr_view')
@@ -170,6 +174,19 @@ describe('every Plan route is guarded', () => {
     expect(exhibits.status).toBe(200)
   })
 
+  it('retains private Project access and blocks Plan export when the workspace forbids it', async () => {
+    const exportUrl = '/v1/organizations/org_1/projects/prj_private/plans/plan_1/export'
+    expect((await request(app()).get(exportUrl).set('x-test-person', 'usr_out')).status).toBe(404)
+    expect(mocks.mayExport).not.toHaveBeenCalled()
+    mocks.memberFindMany.mockResolvedValue([{ role: 'viewer' }])
+    mocks.mayExport.mockImplementationOnce(async (_req, res) => {
+      res.sendStatus(403)
+      return false
+    })
+    expect((await request(app()).get(exportUrl).set('x-test-person', 'usr_view')).status).toBe(403)
+    expect(mocks.exportPlan).not.toHaveBeenCalled()
+  })
+
   it('guards plan documents (no :projectId) through the plan, and fails closed when the plan is unknown', async () => {
     const hidden = await request(app())
       .get(docsUrl)
@@ -177,7 +194,7 @@ describe('every Plan route is guarded', () => {
     expect(hidden.status).toBe(404)
     expect(mocks.listPlanDocuments).not.toHaveBeenCalled()
 
-    mocks.memberFindFirst.mockResolvedValue({ id: 'm', role: 'viewer' })
+    mocks.memberFindMany.mockResolvedValue([{ role: 'viewer' }])
     const member = await request(app())
       .get(docsUrl)
       .set('x-test-person', 'usr_in')
