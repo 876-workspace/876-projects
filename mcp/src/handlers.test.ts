@@ -96,6 +96,17 @@ describe('handlers', () => {
     expect(result.isError).toBeUndefined()
   })
 
+  it('passes the Goal database ID as the API issue-list filter', async () => {
+    const issues = { ...mockIssue, goalId: 'goal_1' }
+    const list = vi.spyOn(client.issues, 'list').mockResolvedValueOnce({
+      data: { object: 'list', data: [issues], has_more: false, total_count: 1, url: '/issues' },
+      error: null,
+    })
+    const result = await handleIssuesList(client, config, { goal: 'goal_1' })
+    expect(result.isError).toBeUndefined()
+    expect(list).toHaveBeenCalledWith('org_test_123', expect.objectContaining({ goalId: 'goal_1' }))
+  })
+
   it('issue.list converts ISO updatedSince to seconds and rejects unknown keys', async () => {
     const listSpy = vi.spyOn(client.issues, 'list').mockResolvedValue({
       data: {
