@@ -879,6 +879,39 @@ export const capturePromoteSchema = z
 
 export const workItemTypesListSchema = z.object({}).strict()
 
+export const workItemTypeCreateSchema = z.strictObject({
+  key: z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/),
+  name: z.string().trim().min(1).max(100),
+  iconKey: z.string().trim().min(1).max(100),
+  color: z.string().trim().min(1).max(32),
+  hierarchyLevel: z.number().int().min(0).max(2).optional(),
+  description: z.string().trim().nullable().optional(),
+  isDefault: z.boolean().optional(),
+  position: z.number().int().optional(),
+})
+
+export const workItemTypeUpdateSchema = z
+  .strictObject({
+    ...workItemTypeCreateSchema.omit({ key: true }).partial().shape,
+    typeId: z.string().trim().min(1),
+  })
+  .refine(
+    ({ typeId: _id, ...fields }) =>
+      Object.values(fields).some((value) => value !== undefined),
+    'Provide at least one work item type field.'
+  )
+
+export const workItemTypeArchiveSchema = z.strictObject({
+  typeId: z.string().trim().min(1),
+})
+
+export const workItemTypeOutputSchema = z.object({
+  workItemType: workItemTypeSchema,
+})
+export const workItemTypeArchiveOutputSchema = z.object({
+  archived: deletedPayloadSchema,
+})
+
 export const metricListSchema = z.object({}).strict()
 
 export const metricGetSchema = z

@@ -30,6 +30,8 @@ export interface McpToolPolicyEntry {
    * the boundary is enforced here per operation instead.
    */
   roles?: readonly AgentAuthorityRole[]
+  /** Reserved for an operator, with this permission when explicitly scoped. */
+  operatorPermission?: string
   /** How the handler resolves the authoritative target before authorizing. */
   resource?: string
   /** Why a worker-callable write legitimately has no target. */
@@ -472,6 +474,18 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
     'delivery.review',
     'args.execution identifies the scanned execution'
   ),
+  'work_item_type.create': {
+    ...orchestratorWrite('policy.manage'),
+    operatorPermission: 'settings.edit',
+  },
+  'work_item_type.update': {
+    ...orchestratorWrite('policy.manage', 'Work item type'),
+    operatorPermission: 'settings.edit',
+  },
+  'work_item_type.archive': {
+    ...orchestratorWrite('policy.manage', 'Work item type'),
+    operatorPermission: 'settings.edit',
+  },
   'escaped_defect.create': orchestratorWrite(
     'delivery.review',
     'args.execution identifies the Execution that introduced the defect'

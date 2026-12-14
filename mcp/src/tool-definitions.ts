@@ -159,6 +159,9 @@ import {
   handleVerificationCreate,
   handleVerificationUpdate,
   handleWorkflowStatesList,
+  handleWorkItemTypeArchive,
+  handleWorkItemTypeCreate,
+  handleWorkItemTypeUpdate,
   handleWorkItemTypesList,
   handleWorkspaceGet,
 } from './handlers.js'
@@ -358,6 +361,11 @@ import {
   verificationUpdateSchema,
   workflowStatesListOutputSchema,
   workflowStatesListSchema,
+  workItemTypeArchiveOutputSchema,
+  workItemTypeArchiveSchema,
+  workItemTypeCreateSchema,
+  workItemTypeOutputSchema,
+  workItemTypeUpdateSchema,
   workItemTypesListOutputSchema,
   workItemTypesListSchema,
   workspaceGetOutputSchema,
@@ -816,6 +824,47 @@ export function registerProjectTools(
     },
     withToolErrorBoundary((args) =>
       handleWorkItemTypesList(client, config, args)
+    )
+  )
+
+  server.registerTool(
+    'work_item_type.create',
+    {
+      description: 'Create a workspace work item type with a unique key.',
+      inputSchema: workItemTypeCreateSchema,
+      outputSchema: workItemTypeOutputSchema,
+      annotations: CREATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleWorkItemTypeCreate(client, config, args)
+    )
+  )
+
+  server.registerTool(
+    'work_item_type.update',
+    {
+      description:
+        'Edit the metadata and hierarchy of an active workspace work item type.',
+      inputSchema: workItemTypeUpdateSchema,
+      outputSchema: workItemTypeOutputSchema,
+      annotations: UPDATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleWorkItemTypeUpdate(client, config, args)
+    )
+  )
+
+  server.registerTool(
+    'work_item_type.archive',
+    {
+      description:
+        'Archive an unused workspace work item type. Requires confirmation; the default type is protected.',
+      inputSchema: workItemTypeArchiveSchema,
+      outputSchema: workItemTypeArchiveOutputSchema,
+      annotations: UPDATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleWorkItemTypeArchive(client, config, args)
     )
   )
 

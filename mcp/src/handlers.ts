@@ -190,6 +190,9 @@ import {
   timeEntryCreateSchema,
   timeSummaryQuerySchema,
   workflowStatesListSchema,
+  workItemTypeArchiveSchema,
+  workItemTypeCreateSchema,
+  workItemTypeUpdateSchema,
   workItemTypesListSchema,
   workspaceGetSchema,
   repositoriesListSchema,
@@ -610,7 +613,10 @@ export async function handleIssuesList(
   // An empty filtered list looks the same for an unknown project and for a
   // project with no matching issues. Validate only the ambiguous case.
   if (query.project !== undefined && result.data.data.length === 0) {
-    const project = await client.projects.retrieve(config.organizationId, query.project)
+    const project = await client.projects.retrieve(
+      config.organizationId,
+      query.project
+    )
     if (project.error !== null) return toolError(project.error)
   }
 
@@ -1538,6 +1544,66 @@ export async function handleWorkItemTypesList(
       workItemTypes: activeTypes,
     }
   )
+}
+
+export async function handleWorkItemTypeCreate(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = workItemTypeCreateSchema.safeParse(args)
+  if (!parsed.success) return workItemTypeInputError(parsed.error)
+  const result = await client.workItemTypes.create(
+    config.organizationId,
+    parsed.data
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(`Created work item type ${result.data.name}.`, {
+    workItemType: result.data,
+  })
+}
+
+export async function handleWorkItemTypeUpdate(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = workItemTypeUpdateSchema.safeParse(args)
+  if (!parsed.success) return workItemTypeInputError(parsed.error)
+  const { typeId, ...input } = parsed.data
+  const result = await client.workItemTypes.update(
+    config.organizationId,
+    typeId,
+    input
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(`Updated work item type ${result.data.name}.`, {
+    workItemType: result.data,
+  })
+}
+
+export async function handleWorkItemTypeArchive(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = workItemTypeArchiveSchema.safeParse(args)
+  if (!parsed.success) return workItemTypeInputError(parsed.error)
+  const result = await client.workItemTypes.delete(
+    config.organizationId,
+    parsed.data.typeId
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(`Archived work item type ${result.data.id}.`, {
+    archived: result.data,
+  })
+}
+
+function workItemTypeInputError(error: { issues: Array<{ message: string }> }) {
+  return toolError({
+    code: 'validation/invalid-arguments',
+    message: error.issues.map((issue) => issue.message).join(', '),
+  })
 }
 
 export async function handleWorkflowStatesList(
