@@ -7734,3 +7734,26 @@ export const usageSummarySchema = z.object({
   limits: z.array(usageAccountLimitsSchema),
 })
 export type UsageSummary = z.infer<typeof usageSummarySchema>
+
+export const issueTemplateScheduleInputSchema = z.strictObject({
+  title: z.string().trim().min(1).max(300),
+  interval: z.enum(['daily', 'weekly']),
+  firstRunAt: z.number().int().positive().max(253402300799),
+})
+export type IssueTemplateScheduleInput = z.infer<typeof issueTemplateScheduleInputSchema>
+
+export const issueTemplateScheduleSchema = z.object({
+  id: z.string(),
+  templateId: z.string(),
+  templateVersion: z.number().int().positive(),
+  projectId: z.string(),
+  title: z.string(),
+  interval: z.enum(['daily', 'weekly']),
+  nextRunAt: z.number().int(),
+  status: z.enum(['active', 'paused']),
+  lastRunAt: z.number().int().nullable(),
+  lastIssueId: z.string().nullable(),
+  suspendedReason: z.enum(['access-revoked', 'template-unavailable', 'issue-rejected']).nullable(),
+})
+export type IssueTemplateSchedule = z.infer<typeof issueTemplateScheduleSchema>
+export const issueTemplateScheduleListSchema = z.array(issueTemplateScheduleSchema)

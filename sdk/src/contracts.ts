@@ -982,3 +982,11 @@ export * from './types/docs-units.js'
 export * from './types/docs-init.js'
 export * from './agent-work-name.js'
 export * from './agent-activity.js'
+
+export {
+  issueTemplateScheduleInputSchema,
+  issueTemplateScheduleSchema,
+  issueTemplateScheduleListSchema,
+  type IssueTemplateScheduleInput,
+  type IssueTemplateSchedule,
+} from './types.js'

@@ -9,6 +9,8 @@ import {
   issueSchema,
   issueTemplateListSchema,
   issueTemplateSchema,
+  issueTemplateScheduleSchema,
+  issueTemplateScheduleListSchema,
   teamIssueTemplateDefaultsSchema,
 } from '../types.js'
 import { testCredential } from '../test-credential.js'
@@ -64,6 +66,17 @@ describe('issue templates resource', () => {
       }),
       issueSchema
     )
+  })
+
+  it('lists, creates, and pauses a Project-scoped schedule', async () => {
+    const path = '/v1/organizations/org_1/projects/prj%201/issue-templates/tpl%2F1/schedules'
+    const input = { title: 'Review', interval: 'weekly' as const, firstRunAt: 1800000000 }
+    await resource.listSchedules('org_1', 'prj 1', 'tpl/1')
+    await resource.createSchedule('org_1', 'prj 1', 'tpl/1', input)
+    await resource.pauseSchedule('org_1', 'prj 1', 'tpl/1', 'id 1')
+    expect(requestMock.mock.calls[0].slice(1)).toEqual([expect.objectContaining({ method: 'GET', path }), issueTemplateScheduleListSchema])
+    expect(requestMock.mock.calls[1].slice(1)).toEqual([expect.objectContaining({ method: 'POST', path, body: input }), issueTemplateScheduleSchema])
+    expect(requestMock.mock.calls[2][1]).toMatchObject({ method: 'POST', path: `${path}/id%201/pause` })
   })
 
   it('reads and writes Team default templates', async () => {

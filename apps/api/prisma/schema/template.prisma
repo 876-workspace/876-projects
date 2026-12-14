@@ -19,6 +19,7 @@ model ProjectTemplate {
   sourceProject  Project?                       @relation("TemplateSourceProject", fields: [tenantId, sourceProjectId], references: [tenantId, id], onDelete: SetNull)
   versions       ProjectTemplateVersion[]
   instantiations ProjectTemplateInstantiation[]
+  issueSchedules IssueTemplateSchedule[]
 
   @@unique([tenantId, key], map: "projects_project_templates_tenant_key_uidx")
   @@index([tenantId, updatedAt], map: "projects_tpl_tenant_updated_idx")
@@ -60,4 +61,28 @@ model ProjectTemplateInstantiation {
   @@unique([tenantId, templateId, idempotencyKey], map: "projects_tpl_inst_tenant_tpl_key_uidx")
   @@index([tenantId, projectId])
   @@map("projects_project_template_instantiations")
+}
+
+model IssueTemplateSchedule {
+  id              String  @id
+  tenantId        String  @map("tenant_id")
+  templateId      String  @map("template_id")
+  templateVersion Int     @map("template_version")
+  projectId       String  @map("project_id")
+  createdByUserId String  @map("created_by_user_id")
+  title           String
+  interval        String
+  nextRunAt       BigInt  @map("next_run_at")
+  retryAfter      BigInt  @default(0) @map("retry_after")
+  status          String  @default("active")
+  lastRunAt       BigInt? @map("last_run_at")
+  lastIssueId     String? @map("last_issue_id")
+  suspendedReason String? @map("suspended_reason")
+
+  template ProjectTemplate @relation(fields: [tenantId, templateId], references: [tenantId, id], onDelete: Cascade, map: "projects_tpl_sched_template_fkey")
+  project  Project         @relation("IssueTemplateScheduleProject", fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade, map: "projects_tpl_sched_project_fkey")
+
+  @@index([status, nextRunAt, id], map: "projects_tpl_sched_due_idx")
+  @@index([tenantId, projectId, templateId], map: "projects_tpl_sched_project_idx")
+  @@map("projects_issue_template_schedules")
 }
