@@ -1,0 +1,150 @@
+{
+  "schemaVersion": 1,
+  "importedAt": 1797282866,
+  "project": "PROJ",
+  "planId": "wpg_01a276681d4975ac961ee40e9ba2de3c",
+  "runId": "imprun_01a276681e57744bb9da5dac89d9b02a",
+  "issueId": "iss_01a276617f3d70e7a74c391813127b6f",
+  "goalId": "ms_01a2765f3ad377cf8ca6f69ffe7a9a70",
+  "files": {
+    "plan.md": {
+      "kind": "plan",
+      "id": "wpg_01a276681d4975ac961ee40e9ba2de3c",
+      "action": "created",
+      "base": {
+        "title": "AI usage ring and sheet",
+        "body": "Owner, 2026-12-14: replace the large usage dashboard on everyday pages with a small usage ring, after the Claude mobile app. A ring in the header shows the most-used limit as a percentage. Tapping it opens a usage sheet. Projects has to do this for several providers at once (Anthropic, OpenAI, Google and others), not one. The full Fleet usage page stays for people who want detail. The owner accepted the plan as proposed on 2026-12-14; the next orchestrator reviews and may edit it before launching workers.\n\n## Reference\n\nThe owner's screenshots of the Claude iOS app are in `research/reference/`:\n\n- `01-ring-in-session-header.png`: a yellow ring reading 85 sits in the session header, right of the title.\n- `02-usage-sheet-half.png`: tapping the ring opens a bottom sheet at half height: a one-sentence forecast (\"On track. You should reach Wednesday's reset with room to spare.\"), then Current session 85% used with \"Resets at 6:00 PM\", then Weekly limits, All models 12% used, \"Resets Wed 3:00 AM\".\n- `03-usage-sheet-full.png`: the sheet at full height adds Usage by product, Limit resets and Context window.\n\nThey show the interaction and layout to learn from. Projects uses its own tokens, icons and wording (D06).\n\n## Summary\n\nThe data already exists. Fleet accounts carry `windows: UsageLimitReading[]` with `usedPercent`, `resetsAt`, `windowKind`, `scopeModel`, `provenance` and `observedAt` (`sdk/src/usage-ledger.ts:78`). `src/features/fleet/usage-model.ts` already turns them into `LimitRow`s (`accountLimits`, line 145) with tones (`usedTone`: neutral below 70, amber 70 to 90, red above 90), and `sdk/src/fleet-readiness.ts:87` `forecastExhaustAt` predicts when a limit runs out at its current pace. The fleet status reaches the web app through `GET /api/delivery/fleet` (`src/app/api/delivery/fleet/route.ts`), refreshed every 60 s (`FLEET_REFRESH_MS`, `src/features/fleet/fleet-data.ts`).\n\nWhat is missing is a compact summary of those readings across providers and a small, everywhere-visible control. The plan adds:\n\n1. A pure summary function in the SDK and a small `GET /api/usage/summary` route, so the ring does not download the whole fleet status.\n2. A `UsageRing` button and a `UsageSheet` (bottom sheet on phones, popover on desktop).\n3. Placement in the desktop header and the phone top bar, a Home widget variant, visibility rules and a personal setting to hide it.\n4. Documentation.\n\n### Multi-provider design\n\n```\nHeader:   [ ... page title ... ]          ( 85 )  <- ring, colour of the worst limit\n                                              ^ small provider mark of that limit, bottom-right\n\nSheet:\n  ┌──────────────────────────────────────────────┐\n  │  Usage                              ⟳   ⓘ   │\n  │                                              │\n  │  Codex runs out in about 25 min at this      │  <- headline: the worst forecast,\n  │  pace. Claude and Gemini are on track.       │     or \"All accounts on track.\"\n  │                                              │\n  │  [Claude ▸] [Codex ▸] [Gemini ▸]  All        │  <- provider chips; ring of each\n  │                                              │\n  │  ◉ Codex · ChatGPT Plus · codex              │  <- account header: logo, plan, label\n  │  5-hour            ███████████████░░  92%    │\n  │  Resets 6:00 PM · runs out 4:32 PM           │\n  │  Weekly            ████░░░░░░░░░░░░░  28%    │\n  │  Resets Wed 3:00 AM                          │\n  │                                              │\n  │  ◉ Claude · Claude Pro · claude2             │\n  │  5-hour            ████████████░░░░░  85%    │\n  │  Weekly            ██░░░░░░░░░░░░░░░  12%    │\n  │  Opus weekly       ░░░░░░░░░░░░░░░░░   3%    │  <- model-scoped limits under the account\n  │                                              │\n  │  ◉ Gemini · Google AI Pro · agy3             │\n  │  Daily             Limit reached             │\n  │  Resets in 5 days                            │\n  │                                              │\n  │  Read 2 min ago                 All usage ›  │  <- freshness; link to /fleet/usage\n  └──────────────────────────────────────────────┘\n```\n\n- **Ring.** One ring, showing the highest `usedPercent` among the organization's fresh account-wide limits the viewer may see (D01, D02). The colour follows `usedTone`. With no fresh reading the ring is dashed grey and shows a dash, and its label says why. A small provider mark at the bottom-right says which provider the number belongs to.\n- **Headline.** One sentence from the worst forecast: \"Codex runs out in about 25 min at this pace.\" or \"On track. Claude should reach Wednesday's reset with room to spare.\" With several providers, it names the worst and summarises the rest (\"Claude and Gemini are on track.\").\n- **Provider chips.** One chip per provider with its own small ring, ordered most-used first. Tapping a chip filters the sheet; All is the default.\n- **Account blocks.** Ordered by their worst limit. Account-wide limits come first: the five-hour window is titled \"Current session\" on Anthropic accounts, matching their wording, and \"5-hour\" elsewhere; then weekly; then model-scoped limits indented beneath. Each bar has a reset line and, when `forecastExhaustAt` returns a time before the reset, \"runs out <time>\".\n- **Unreadable accounts.** Shown last as one line: \"agy · Signed out\" or \"claude3 · No reading yet\", with the reason from `limitProvenanceLabel` and `UsageUnreadableReason`.\n- **Refresh** refetches the summary from the server; it never asks machines to read again (D04). **ⓘ** opens a short note on where readings come from and how often.\n- **Context window** is not shown (D03).\n\n## Phases\n\n| Phase | Name | Issue | Brief |\n| --- | --- | --- | --- |\n| Phase 1 | Usage summary model and route | PROJ-837 | `briefs/01-usage-summary-model-and-route.md` |\n| Phase 2 | Usage ring and sheet components | PROJ-837 | `briefs/02-usage-ring-and-sheet.md` |\n| Phase 3 | Ring placement and visibility | PROJ-837 | `briefs/03-ring-placement-and-visibility.md` |\n| Phase 4 | Usage ring documentation | PROJ-837 | `briefs/04-usage-ring-documentation.md` |\n\nPhases run in order. Phase 2 can start against fixtures once Phase 1's types are merged. One implementation worker per phase (Codex Sol medium, else Gemini Neon high, else Claude Sonnet); Phase 4 goes to a documentation model. Work happens on branch `feat/ai-usage-ring` from `main`; the orchestrator reviews each phase's full diff, commits, and opens one PR. This plan lives on branch `plan/ai-usage-widget` until it is imported and merged with the feature.\n\n## Decisions\n\n- D01 The ring shows the single most-used limit\n- D02 The ring covers the organization's fleet accounts\n- D03 No context window in the sheet\n- D04 Refresh rereads the server, not the machines\n- D05 Provider marks come from the AI catalogue\n- D06 The Claude app is a reference, not a template\n\n## Verification\n\n- Scoped tests per phase: `sdk/src/usage-summary.test.ts`, `src/features/usage/*.test.tsx`, `src/app/api/usage/summary/route.test.ts`.\n- `pnpm typecheck` once at the end.\n- The orchestrator opens the app at 390 px and 1280 px with fixture accounts at 40%, 85% and 100% and one signed-out account, and screenshots the ring and both sheet heights.\n\n## Out of scope\n\n- Changing how readings are collected on machines.\n- Removing or redesigning the Fleet usage page (`src/features/fleet/usage-page.tsx`); Phase 3 only stops linking to it from everyday pages.\n- Cost and token analytics (PROJ-705 research).\n"
+      }
+    },
+    "plan.md#goal": {
+      "kind": "goal",
+      "id": "ms_01a2765f3ad377cf8ca6f69ffe7a9a70",
+      "action": "unchanged"
+    },
+    "plan.md#issue": {
+      "kind": "issue",
+      "id": "iss_01a276617f3d70e7a74c391813127b6f",
+      "action": "updated"
+    },
+    "briefs/01-usage-summary-model-and-route.md": {
+      "kind": "brief",
+      "id": "impbrf_01a276682088762b98aaf84ad9bf9007",
+      "action": "created",
+      "base": {
+        "title": "Build the usage summary model and route",
+        "objective": "Add a pure SDK function that turns fleet accounts into one compact usage summary, and a web route that returns it. Stop when the function and route exist with passing tests; no UI.",
+        "body": "## Objective\n\nAdd a pure SDK function that turns fleet accounts into one compact usage summary, and a web route that returns it. Stop when the function and route exist with passing tests; no UI.\n\n## Where you work\n\nBranch `feat/ai-usage-ring`. Do not commit; the orchestrator reviews and commits. Read `plans/ai-usage-widget/plan.md` and decisions D01, D02 and D04 first.\n\n## Facts you need (checked 2026-12-14 on main f53314f07)\n\n- `sdk/src/machines.ts` `fleetAccountSchema`: `accountRef`, `label`, `displayName?`, `providerKey`, `plan?` (`name`, `key`), `planLabel?`, `windows: UsageLimitReading[]`, `history?` (`bucket`, `windowKind`, `scopeModel`, `points: [time, percent|null][]`), `stale`, `readiness?`.\n- `sdk/src/usage-ledger.ts`: `UsageLimitReading` (line 78) has `windowKind`, `windowMinutes`, `scopeModel`, `usedPercent`, `state` (`available` | `exhausted`), `provenance`, `resetsAt`, `observedAt`, `cleared?`. `usageWindowStatus(reading, now)` gives `fresh` | `stale` | `unreadable`; `USAGE_FRESH_SECONDS` is 15 minutes.\n- `sdk/src/fleet-readiness.ts:87` `forecastExhaustAt(reading, points, now)` returns a time or null.\n- `src/features/fleet/usage-model.ts`: `usedTone` (line ~70) and `limitTitle` (private). Move `usedTone` into the new SDK module and re-export it from `usage-model.ts` callers by updating imports; do not keep two copies.\n- Existing route to copy: `src/app/api/delivery/fleet/route.ts` (auth with `requireApiAccess({ module: 'delivery', permission: 'delivery.view', feature: AGENTS_FLAG })`, then `projects.delivery.fleet.retrieve(orgId, …)`).\n\n## Target shape\n\nNew file `sdk/src/usage-summary.ts`, exported from the contracts entry the web app already imports (`@876/projects/contracts`):\n\n```ts\nexport type UsageTone = 'neutral' | 'warning' | 'negative'\n\nexport type UsageSummaryLimit = {\n  key: string                // `${accountRef}:${bucket}:${windowKind}:${scopeModel ?? '-'}`\n  title: string              // 'Current session' for anthropic five_hour, else '5-hour', 'Weekly', 'Daily', or the model name + window\n  scopeModel: string | null\n  usedPercent: number | null // exhausted => 100\n  tone: UsageTone\n  resetsAt: number | null\n  runsOutAt: number | null   // forecastExhaustAt, only when earlier than resetsAt\n  status: 'fresh' | 'stale' | 'unreadable'\n}\n\nexport type UsageSummaryAccount = {\n  accountRef: string\n  name: string               // displayName ?? label\n  providerKey: string\n  harnessKey: string | null  // installs[0]?.harnessKey\n  planName: string | null    // plan?.name ?? planLabel ?? null\n  worstPercent: number | null\n  limits: UsageSummaryLimit[] // account-wide first (5-hour, then weekly, then others), then model-scoped by title\n  unavailable: { reason: string } | null // signed out, no reading, not read lately — from readiness/provenance\n}\n\nexport type UsageSummary = {\n  ring: { percent: number | null; tone: UsageTone; providerKey: string | null; accountRef: string | null; label: string }\n  headline: string\n  providers: { providerKey: string; worstPercent: number | null; tone: UsageTone }[]\n  accounts: UsageSummaryAccount[] // readable first, by worstPercent desc; unavailable last\n  newestReadingAt: number | null\n}\n\nexport function summarizeUsage(accounts: readonly FleetAccount[], now: number, timeZone?: string): UsageSummary\n```\n\n## Behaviour\n\n| Situation | ring.percent | ring.tone | headline |\n| --- | --- | --- | --- |\n| No accounts | null | neutral | \"No AI accounts connected.\" |\n| Accounts but no fresh reading | null | neutral | \"No recent usage readings.\" |\n| Worst 40%, no forecast before reset | 40 | neutral | \"On track. All accounts should reach their resets.\" |\n| Worst 85% Claude 5-hour, reset 18:00, on pace | 85 | warning | \"On track. Claude should reach its 6:00 PM reset with room to spare.\" |\n| Worst 92% Codex, runsOutAt 25 min from now | 92 | negative | \"Codex runs out in about 25 min at this pace.\" plus \" Claude and Gemini are on track.\" when others are fresh |\n| A limit exhausted | 100 | negative | \"Codex limit reached. Resets in 3 h.\" |\n\n- Only fresh, non-cleared, account-wide readings drive `ring` and `worstPercent` (D01). Stale readings still appear in `limits` with `status: 'stale'`.\n- Provider display names come from `sdk/src/shared/ai-branding/identity.ts` provider list; fall back to `providerKey`.\n- Times in the headline use `timeZone` (default UTC) with `Intl.DateTimeFormat` short time; days beyond today use the weekday (\"Wed 3:00 AM\"), matching `formatWhen` in `src/features/fleet/fleet-time.ts` (reuse it if it can move to the SDK without React imports; otherwise copy its rules exactly and note it).\n- `ring.label` is the accessible label: \"Usage: Codex 5-hour limit 92% used\" or \"Usage: no recent readings\".\n\n## Route\n\n`src/app/api/usage/summary/route.ts`: same auth as the fleet route; retrieve fleet status; return `{ data: summarizeUsage(result.data.accounts, now, timeZone) }` where `timeZone` comes from an optional `tz` query parameter validated with `Intl.supportedValuesOf('timeZone')`. Errors map through `projectsErrorStatus` like the fleet route. `Cache-Control: no-store`.\n\n## Tests\n\n- `sdk/src/usage-summary.test.ts`: every row of the behaviour table; ordering of accounts and limits; exhausted counts as 100; stale readings excluded from the ring; Anthropic five-hour titled \"Current session\".\n- `src/app/api/usage/summary/route.test.ts`: copy the fleet route test setup; 403 without access, 200 with a summary, 422 for a bad `tz`.\n- Run only these files and `src/features/fleet/usage-model.test.ts`.\n\n## Do not\n\n- Change `fleetAccountSchema`, readers, or the fleet route.\n- Add UI.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/02-usage-ring-and-sheet.md": {
+      "kind": "brief",
+      "id": "impbrf_01a27668216c7791902aaac34f0bd0ba",
+      "action": "created",
+      "base": {
+        "title": "Build the usage ring and sheet components",
+        "objective": "Build `UsageRing` and `UsageSheet` in `src/features/usage/` from the Phase 1 `UsageSummary`. Stop when both render from fixtures with tests passing; they are not yet placed in the shell (Phase 3).",
+        "body": "## Objective\n\nBuild `UsageRing` and `UsageSheet` in `src/features/usage/` from the Phase 1 `UsageSummary`. Stop when both render from fixtures with tests passing; they are not yet placed in the shell (Phase 3).\n\n## Where you work\n\nBranch `feat/ai-usage-ring`, after Phase 1 is committed. Do not commit. Look at `plans/ai-usage-widget/research/reference/*.png` and read the plan's \"Multi-provider design\" section and decisions D01, D03, D04, D05 and D06.\n\n## Facts you need\n\n- Meter: `UsedMeter` in `src/features/fleet/account-card.tsx:103` (`role=\"meter\"`, class `ds-meter`). Move it to `src/features/usage/used-meter.tsx` and import it back into `account-card.tsx`; one copy only.\n- Phone sheet: `BottomSheet`, `BottomSheetContent`, `BottomSheetTitle` from `src/components/shell/bottom-sheet.tsx`.\n- Desktop popover: `src/design-system/overlays/popover.tsx`; header popover pattern to copy: `src/features/time/ui/timer-popover.tsx`.\n- Icons: `AiBrandIcon` (`iconKey`, `name`, `size`) and `HarnessMark` in `src/ai/branding/react/ai-brand-icon.tsx`; provider icon keys are `providers/<key>` in `sdk/src/shared/ai-branding/identity.ts`.\n- Phone detection: follow how `src/components/shell/mobile-dock.tsx` decides phone layout; do not add a new media-query hook if one exists.\n\n## Target\n\n1. `usage-ring.tsx` — `UsageRing({ summary, size = 32, onOpen })`: a `<button>` with an SVG ring (stroke 3, track `--color-border`, arc coloured by tone: neutral `--color-fg-muted`, warning amber token, negative danger token; use the tokens `ds-meter` already uses). The number centred in tabular figures; a 12 px provider `AiBrandIcon` at bottom-right on a background disc. `null` percent → dashed track and \"–\". `aria-label` = `summary.ring.label`. Respect `prefers-reduced-motion` (arc animates only otherwise).\n2. `usage-sheet-body.tsx` — the shared content: header row \"Usage\" with refresh and info icon buttons; headline sentence; provider chips (each with a 14 px mini ring) plus \"All\", filtering accounts in local state; account blocks (logo, name, plan; each limit as title, `NN% used`, meter, then a muted line \"Resets 6:00 PM · runs out 4:32 PM\"); model-scoped limits indented; unavailable accounts as one muted line each; footer \"Read N min ago\" and link \"All usage\" to `/fleet/usage`. Info button shows a short note: readings come from connected machines every five minutes; percentages are what the provider reports.\n3. `usage-sheet.tsx` — `UsageSheet({ summary, open, onOpenChange, onRefresh, refreshing })`: `BottomSheet` on phones (half height by default, draggable to full, matching reference 02 and 03), popover 360 px wide anchored to the ring on desktop, both rendering `UsageSheetBody`.\n4. `use-usage-summary.ts` — client hook fetching `/api/usage/summary?tz=<viewer zone>` with the existing live polling helper used by `src/features/fleet/fleet-data.ts` (`LiveSnapshotRequest`), every 60 s while the tab is visible; returns `{ summary, refresh, refreshing, error }`. A 401/403 returns `summary: null` so callers render nothing.\n5. `usage-fixtures.ts` — summaries for: no accounts, all fresh at 40%, Claude 85% on track, Codex 92% running out, one exhausted, one signed-out account.\n\n## Tests\n\n`src/features/usage/usage-ring.test.tsx` and `usage-sheet.test.tsx` with Testing Library: ring shows the number, colour class per tone, dash when null, accessible label; sheet lists accounts in order, chip filter, unavailable line, refresh calls `onRefresh`, \"All usage\" link. Run only these files and `src/features/fleet/*.test.tsx` touched by the meter move.\n\n## Do not\n\n- Place the ring in the shell or Home (Phase 3).\n- Copy Anthropic colours or artwork (D06).\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/03-ring-placement-and-visibility.md": {
+      "kind": "brief",
+      "id": "impbrf_01a27668220274c0882928c893c96c96",
+      "action": "created",
+      "base": {
+        "title": "Place the usage ring and set when it shows",
+        "objective": "Show the ring in the desktop header and the phone top bar, add a Home widget variant, hide it when it has nothing to show, and add a personal setting to turn it off.",
+        "body": "## Objective\n\nShow the ring in the desktop header and the phone top bar, add a Home widget variant, hide it when it has nothing to show, and add a personal setting to turn it off.\n\n## Facts you need\n\n- Shell: `src/components/shell/shell.tsx`, `shell-chrome.tsx` (`ShellChromeProvider`, `useShellChrome`), phone top bar in `mobile-dock.tsx` / `phone-search.tsx`. Find where the desktop header renders its right-hand actions (global add, theme toggle) and put the ring before them.\n- Access: the ring renders only when the agents feature is on and the viewer has `delivery.view` (the same check as `src/app/api/delivery/fleet/route.ts`; client side use the access data the sidebar already uses).\n- Home widgets: `src/features/home/` and the insight catalog in `src/features/insights/`; add a \"AI usage\" widget that renders `UsageSheetBody` inline (no ring) and is optional, off by default in the default layout.\n- Preferences: `src/features/preferences/preference-form.tsx` and the preference registry it reads; add a boolean personal preference `usageRing.show`, default true.\n\n## Visibility rules\n\n| Condition | Ring |\n| --- | --- |\n| No fleet access or agents feature off | Not rendered |\n| Preference off | Not rendered |\n| Summary has no accounts | Not rendered |\n| Accounts but no fresh reading | Dashed ring with \"–\" |\n| Otherwise | Ring with the number |\n\n## Also\n\n- Replace links from everyday pages (Home, My Work) to the full usage dashboard with the ring or the widget; keep `/fleet/usage` and its Fleet tab unchanged.\n- Keyboard: the ring is focusable; Enter opens the popover; Escape closes it; focus returns to the ring.\n\n## Tests\n\nShell render tests for each visibility row; preference toggle hides the ring; Home widget renders from a fixture. Run only touched test files. The orchestrator screenshots 390 px and 1280 px.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/04-usage-ring-documentation.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2766822c876928552f863c99492d9",
+      "action": "created",
+      "base": {
+        "title": "Write the usage ring documentation page",
+        "objective": "Read the merged code of Phases 1 to 3, then write one page in 876 Projects docs, \"AI usage ring\", published with the `docs.write` workflow to project PROJ.",
+        "body": "## Objective\n\nRead the merged code of Phases 1 to 3, then write one page in 876 Projects docs, \"AI usage ring\", published with the `docs.write` workflow to project PROJ.\n\n## Contents\n\n- What the ring number means (the single most-used limit across connected accounts) and its colours.\n- What the sheet shows per provider and account, forecasts (\"runs out at\"), and unavailable accounts.\n- Where readings come from and how old they can be; refresh behaviour.\n- Who sees it (fleet access) and how to hide it (personal setting); the optional Home widget.\n- The `GET /api/usage/summary` response shape and `summarizeUsage` in the SDK.\n\nWrite in plain sentences, Stripe-docs style. No files in the repository.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "decisions/D01-ring-shows-the-most-used-limit.md": {
+      "kind": "decision",
+      "id": "impdec_01a27668236777ce9a602de966e13f12",
+      "action": "created",
+      "base": {
+        "title": "The ring shows the single most-used limit",
+        "body": "The Claude app ring shows one account's session limit. Projects has several providers and accounts, each with a five-hour, weekly and model-scoped limits.\n\nThe ring shows the highest `usedPercent` among fresh, account-wide limits (`scopeModel === null`, `usageWindowStatus === 'fresh'`) across the accounts in scope, coloured by `usedTone`, with that limit's provider mark. A limit in state `exhausted` counts as 100. Model-scoped limits appear in the sheet but do not drive the ring.",
+        "consequences": "The number always answers \"how close is the nearest stop\". Provider chips in the sheet give the per-provider view."
+      }
+    },
+    "decisions/D02-ring-covers-the-organizations-fleet-accounts.md": {
+      "kind": "decision",
+      "id": "impdec_01a27668239f7293b8a61090184ace22",
+      "action": "created",
+      "base": {
+        "title": "The ring covers the organization's fleet accounts",
+        "body": "`fleetAccountSchema` (`sdk/src/machines.ts`) has no owner user, so Projects cannot tell which accounts belong to the viewer.\n\nThe ring and sheet cover every fleet account in the organization, and only for viewers allowed to see the fleet (`delivery.view` with the agents feature, as `src/app/api/delivery/fleet/route.ts` requires). Viewers without that access see no ring. A per-person filter waits until accounts gain an owner.",
+        "consequences": "Solo owners and small teams see exactly their accounts. Larger organizations will want \"my accounts\"; file an Issue for account ownership when one asks."
+      }
+    },
+    "decisions/D03-no-context-window-in-the-sheet.md": {
+      "kind": "decision",
+      "id": "impdec_01a2766823bc73ee9cc86bc8b9757076",
+      "action": "created",
+      "base": {
+        "title": "No context window in the sheet",
+        "body": "The Claude app sheet shows the current conversation's context window. Projects sees accounts and runs, not one open conversation.\n\nThe sheet shows account limits only. Context use stays in the harness, and on run and execution pages where Projects already records tokens.",
+        "consequences": "No new collection is needed. If harnesses later report live context per session, it belongs in Live view, not the usage sheet."
+      }
+    },
+    "decisions/D04-refresh-rereads-the-server.md": {
+      "kind": "decision",
+      "id": "impdec_01a2766823df724dbc0d2a8e1e356f66",
+      "action": "created",
+      "base": {
+        "title": "Refresh rereads the server, not the machines",
+        "body": "Machines read quotas every five minutes (`USAGE_COLLECTION_INTERVAL_SECONDS`). Forcing a provider read from the browser would spend provider rate limits and needs a machine command path.\n\nThe refresh button refetches `GET /api/usage/summary`. The sheet shows how old the newest reading is (\"Read 2 min ago\") so people know what they are looking at.",
+        "consequences": "A reading can be up to five minutes old. A \"read now\" command can be added later through the daemon if people ask."
+      }
+    },
+    "decisions/D05-provider-marks-from-the-ai-catalogue.md": {
+      "kind": "decision",
+      "id": "impdec_01a2766823fc70febb5e079b4ff51463",
+      "action": "created",
+      "base": {
+        "title": "Provider marks come from the AI catalogue",
+        "body": "Provider and harness marks use `AiBrandIcon` and `HarnessMark` (`src/ai/branding/react/ai-brand-icon.tsx`) with icon keys from `sdk/src/shared/ai-branding/identity.ts`. Account names use `displayName ?? label`; plan names use `account.plan?.name ?? account.planLabel`. No new logo assets are added in this plan.",
+        "consequences": "A provider without a catalogue icon shows its name initial, as other pages already do."
+      }
+    },
+    "decisions/D06-claude-app-is-a-reference.md": {
+      "kind": "decision",
+      "id": "impdec_01a2766824167086bdee425e72273888",
+      "action": "created",
+      "base": {
+        "title": "The Claude app is a reference, not a template",
+        "body": "The screenshots in `research/reference/` guide the interaction: a compact ring in the header, a sheet with a one-line forecast, one bar per limit and a reset time under each. Projects builds it from its own design system (`ds-meter`, `BottomSheet`, the popover primitive, its own tokens and type), its own wording and its own icons. It does not copy Anthropic's artwork, colours or exact layout.",
+        "consequences": "The result looks like Projects, works for several providers, and raises no trade-dress concerns for an open-source product."
+      }
+    }
+  }
+}
