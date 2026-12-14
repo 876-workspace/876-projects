@@ -306,6 +306,10 @@ export const PROJECTS_ERRORS = {
       'This setting changed since you read it (now revision {revision}). Read it again and reapply your change.',
     httpStatus: 409 as HttpStatusCode,
   },
+  'projects/workspace-url-key-unavailable': {
+    message: 'This workspace URL key is not available. Choose a different key.',
+    httpStatus: 409 as HttpStatusCode,
+  },
   'projects/preference-forbidden': {
     message:
       'You cannot change this setting at this scope. Personal settings belong to their user; other scopes need the settings.edit permission.',

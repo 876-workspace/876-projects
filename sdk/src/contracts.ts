@@ -1007,3 +1007,4 @@ export {
   type IssueTemplateScheduleInput,
   type IssueTemplateSchedule,
 } from './types.js'
+export * from './types/workspace-identity.js'
