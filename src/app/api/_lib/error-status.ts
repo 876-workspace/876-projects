@@ -8,6 +8,8 @@
 const STATUS_BY_CODE: Readonly<Record<string, number>> = {
   'agent-sessions/not-found': 404,
   'projects/issue-update-conflict': 409,
+  'projects/issue-intake-form-not-found': 404,
+  'projects/issue-intake-request-conflict': 409,
   'projects/label-group-conflict': 409,
   'projects/label-group-invalid': 422,
   'projects/label-name-taken': 409,

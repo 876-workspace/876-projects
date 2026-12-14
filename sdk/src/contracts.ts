@@ -930,6 +930,7 @@ export type {
 export * from './branch-name.js'
 export * from './layout-rules.js'
 export * from './goal-details.js'
+export * from './types/issue-intake.js'
 export * from './coordination.js'
 export * from './dashboards.js'
 export * from './initiatives.js'

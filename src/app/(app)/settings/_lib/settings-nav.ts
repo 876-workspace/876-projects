@@ -168,6 +168,13 @@ export const SETTINGS_GROUPS: SettingsNavGroup[] = [
         requires: { module: 'automation', permission: 'settings.edit' },
       },
       {
+        label: 'Issue intake forms',
+        icon: 'preferences',
+        availability: 'available',
+        href: '/settings/issue-intake',
+        requires: { module: 'issues', permission: 'settings.edit' },
+      },
+      {
         label: 'Email intake',
         icon: 'email',
         availability: 'planned',

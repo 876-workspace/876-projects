@@ -56,6 +56,7 @@ import { createGoalsResource } from './resources/goals.js'
 import { createTaskListsResource } from './resources/task-lists.js'
 import { createPresetsResource } from './resources/presets.js'
 import { createProjectsResource } from './resources/projects.js'
+import { createIssueIntakeResource } from './resources/issue-intake.js'
 import { createIssueTemplatesResource } from './resources/issue-templates.js'
 import { createProjectTemplatesResource } from './resources/project-templates.js'
 import { createTenantsResource } from './resources/tenants.js'
@@ -98,6 +99,7 @@ function createBaseProjectsClient(runtime: Runtime) {
     projectTeams: createProjectTeamsResource(runtime),
     projectCollaborators: createProjectCollaboratorsResource(runtime),
     modules: createModulesResource(runtime),
+    issueIntake: createIssueIntakeResource(runtime),
     guidance: createGuidanceResource(runtime),
     preferences: createPreferencesResource(runtime),
     reviews: createReviewsResource(runtime),

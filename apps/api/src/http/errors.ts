@@ -420,6 +420,14 @@ export const PROJECTS_ERRORS = {
     message: 'A project key must be 2 to 10 uppercase letters or digits.',
     httpStatus: 400 as HttpStatusCode,
   },
+  'projects/issue-intake-form-not-found': {
+    message: 'Issue intake form not found or closed.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/issue-intake-request-conflict': {
+    message: 'This submission ID has already been used for different answers.',
+    httpStatus: 409 as HttpStatusCode,
+  },
   'projects/issue-not-found': {
     message: 'The issue could not be found.',
     httpStatus: 404 as HttpStatusCode,
