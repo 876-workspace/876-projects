@@ -78,11 +78,14 @@ export function serializeExecutionReportSummary(
   row: ExecutionReportSummaryRow
 ): ExecutionReportSummary {
   const { execution, ...report } = row
-  const { run, assignedIssue, ...attribution } = execution
+  const { run, assignedIssue, launchProvenance, ...attribution } = execution
+  const launchModel = launchProvenance?.resolvedModel || null
   return executionReportSummarySchema.parse({
     ...report,
     ...sourceCounts(report.kind, report.artifactMetadata),
     ...attribution,
+    modelKey: launchModel ?? attribution.modelKey,
+    rawModelIdentifier: launchModel ?? attribution.rawModelIdentifier,
     object: 'projects.execution-report',
     runId: run.id,
     runNumber: run.number,

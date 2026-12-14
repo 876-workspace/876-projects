@@ -167,7 +167,27 @@ describe('report library query', () => {
       execution: {
         tenantId: 'tenant_1',
         role: { in: ['reviewer'] },
-        modelKey: { in: ['retired-model', 'current-model'] },
+        AND: [
+          {
+            OR: [
+              {
+                launchProvenance: {
+                  is: {
+                    resolvedModel: { in: ['retired-model', 'current-model'] },
+                  },
+                },
+              },
+              {
+                modelKey: { in: ['retired-model', 'current-model'] },
+                OR: [
+                  { launchProvenance: null },
+                  { launchProvenance: { is: { resolvedModel: null } } },
+                  { launchProvenance: { is: { resolvedModel: '' } } },
+                ],
+              },
+            ],
+          },
+        ],
         run: { tenantId: 'tenant_1', id: 'run_1', projectId: 'project_1' },
       },
     })
@@ -185,6 +205,9 @@ describe('report library query', () => {
     expect(args.take).toBe(6)
     expect(args.cursor).toEqual({ id: 'agexrpt_cursor' })
     expect(args.select).not.toHaveProperty('bodyMarkdown')
+    expect(args.select.execution.select.launchProvenance).toEqual({
+      select: { resolvedModel: true },
+    })
     expect(args.orderBy).toEqual([{ submittedAt: 'desc' }, { id: 'desc' }])
     expect(args.where.tenantId).toBe('tenant_1')
   })

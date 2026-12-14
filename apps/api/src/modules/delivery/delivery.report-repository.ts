@@ -268,6 +268,7 @@ const REPORT_SUMMARY_SELECT = {
   updatedAt: true,
   execution: {
     select: {
+      launchProvenance: { select: { resolvedModel: true } },
       modelKey: true,
       rawModelIdentifier: true,
       modelProviderKey: true,
@@ -334,7 +335,29 @@ export function reportListWhere(
     execution: {
       tenantId,
       role: filter(query.role),
-      modelKey: filter(query.modelKey),
+      ...(query.modelKey
+        ? {
+            AND: [
+              {
+                OR: [
+                  {
+                    launchProvenance: {
+                      is: { resolvedModel: filter(query.modelKey) },
+                    },
+                  },
+                  {
+                    modelKey: filter(query.modelKey),
+                    OR: [
+                      { launchProvenance: null },
+                      { launchProvenance: { is: { resolvedModel: null } } },
+                      { launchProvenance: { is: { resolvedModel: '' } } },
+                    ],
+                  },
+                ],
+              },
+            ],
+          }
+        : {}),
       modelProviderKey: filter(query.modelProviderKey),
       harnessKey: filter(query.harnessKey),
       routeKey: filter(query.routeKey),
