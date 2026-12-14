@@ -358,6 +358,8 @@ export const projectCreateSchema = z
 
 export const projectUpdateSchema = z
   .object({
+    archived: z.boolean().optional().describe('Archive (true) or restore (false); this never deletes records.'),
+    expectedRevision: z.number().int().nonnegative().optional().describe('Expected Project revision; required for archive and restore.'),
     detectFromDirectory: z
       .strictObject({
         directory: z
@@ -450,6 +452,10 @@ export const projectUpdateSchema = z
       ),
   })
   .strict()
+  .refine((input) => input.archived === undefined || input.expectedRevision !== undefined, {
+    path: ['expectedRevision'],
+    message: 'Read the Project first and include its current revision when archiving or restoring.',
+  })
 
 export const issuesListSchema = z
   .object({
