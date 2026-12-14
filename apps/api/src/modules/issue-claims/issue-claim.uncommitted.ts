@@ -2,6 +2,7 @@ import { normalizeRepository } from '@876/projects/repository-identity'
 import { generateId } from '../../platform/ids.js'
 import type { Prisma } from '../../db/generated/prisma/client.js'
 import { canReleaseEarly } from '@876/projects/path-claims'
+import { recordEarlyClaimRelease } from '../issues/issues.repository.js'
 
 /** Paths one checkout reports at most; the rest are summarized by a shorter prefix on the machine. */
 export const UNCOMMITTED_PATH_LIMIT = 500
@@ -121,19 +122,14 @@ export async function releaseUncommittedEarly(
     return { released: false, reason: 'forbidden' }
   await tx.uncommittedWork.delete({ where: { id: row.id } })
   if (claim)
-    await tx.issueEvent.create({
-      data: {
-        id: generateId('issueEvent'),
-        tenantId: input.tenantId,
-        issueId: claim.issueId,
-        actorType: input.actorUserId ? 'user' : 'system',
-        actorId: input.actorUserId,
-        actorUserId: input.actorUserId,
-        type: 'claim_released_early',
-        toValue: row.repository,
-        metadata: { branch: row.branch, paths: row.paths.slice(0, 20) },
-        createdAt: input.timestamp,
-      },
+    await recordEarlyClaimRelease(tx, {
+      tenantId: input.tenantId,
+      issueId: claim.issueId,
+      actorUserId: input.actorUserId,
+      repository: row.repository,
+      branch: row.branch,
+      paths: row.paths,
+      timestamp: input.timestamp,
     })
   return { released: true, issueId: claim?.issueId ?? null }
 }

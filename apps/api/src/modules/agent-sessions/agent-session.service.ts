@@ -36,6 +36,7 @@ import {
   isTerminalExecutionStatus,
 } from '../delivery/index.js'
 import { createIssueInTransaction, resolveIssue } from '../issues/index.js'
+import { setIssueGoalIfMissing } from '../issues/issues.repository.js'
 import {
   claimIssue,
   claimRefusal,
@@ -809,9 +810,10 @@ async function adoptGoalForExistingIssue(
   context: StartContext
 ): Promise<void> {
   if (!context.issue || !context.goalId) return
-  await tx.issue.updateMany({
-    where: { tenantId, id: context.issue.id, goalId: null },
-    data: { goalId: context.goalId },
+  await setIssueGoalIfMissing(tx, {
+    tenantId,
+    issueId: context.issue.id,
+    goalId: context.goalId,
   })
 }
 /** Catalogue and parent-less lookups need no atomicity; keep them off the transaction clock. */
