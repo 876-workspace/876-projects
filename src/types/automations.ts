@@ -1,3 +1,4 @@
+import { automationDateOffsetSchema, type AutomationDateOffset } from '@876/projects/contracts'
 import { z } from 'zod'
 
 export const automationTriggerInputSchema = z.enum([
@@ -6,6 +7,7 @@ export const automationTriggerInputSchema = z.enum([
   'work-item.state-changed',
   'goal.completed',
   'due-date.approaching',
+  'date-offset',
   'time-entry.submitted',
   'budget.threshold-reached',
 ])
@@ -83,6 +85,7 @@ export const createAutomationRuleInputSchema = z.strictObject({
   name: z.string().trim().min(1).max(200),
   enabled: z.boolean().optional(),
   trigger: automationTriggerInputSchema,
+  dateOffset: automationDateOffsetSchema.nullable().optional(),
   conditions: z.array(automationConditionInputSchema).max(50).optional(),
   actions: z.array(automationActionInputSchema).max(50),
   webhookSecret: z.string().max(500).nullable().optional(),
@@ -94,6 +97,7 @@ export const updateAutomationRuleInputSchema = z
     name: z.string().trim().min(1).max(200).optional(),
     enabled: z.boolean().optional(),
     trigger: automationTriggerInputSchema.optional(),
+    dateOffset: automationDateOffsetSchema.nullable().optional(),
     conditions: z.array(automationConditionInputSchema).max(50).optional(),
     actions: z.array(automationActionInputSchema).max(50).optional(),
     webhookSecret: z.string().max(500).nullable().optional(),
@@ -130,6 +134,7 @@ export type AutomationTriggerInput =
   | 'work-item.state-changed'
   | 'goal.completed'
   | 'due-date.approaching'
+  | 'date-offset'
   | 'time-entry.submitted'
   | 'budget.threshold-reached'
 
@@ -149,6 +154,7 @@ export interface ServiceAutomationRule {
   name: string
   enabled: boolean
   trigger: string
+  dateOffset?: AutomationDateOffset | null
   conditions: Array<{ fieldKey: string; op: string; value?: string | string[] }>
   actions: AutomationActionInput[]
   hasWebhookSecret: boolean
@@ -162,6 +168,7 @@ export interface ServiceAutomationTest {
   subjectType: string
   subjectId: string
   matched: boolean
+  scheduledAt?: number | null
   conditions: Array<{ fieldKey: string; op: string; matched: boolean }>
   plannedActions: Array<{ type: string }>
 }
@@ -200,6 +207,7 @@ export interface ServiceRuleInput {
   name: string
   enabled?: boolean
   trigger: AutomationTriggerInput
+  dateOffset?: AutomationDateOffset | null
   conditions?: AutomationConditionInput[]
   actions: AutomationActionInput[]
   webhookSecret?: string | null
@@ -212,6 +220,7 @@ export interface ServiceAutomationRuleDto {
   name: string
   enabled: boolean
   trigger: AutomationTriggerInput
+  dateOffset?: AutomationDateOffset | null
   conditions: AutomationConditionInput[]
   actions: AutomationActionInput[]
   hasWebhookSecret: boolean

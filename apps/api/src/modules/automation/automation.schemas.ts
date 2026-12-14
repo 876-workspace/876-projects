@@ -1,3 +1,4 @@
+import { automationDateOffsetSchema } from '@876/projects/contracts'
 import { z } from 'zod'
 
 import { layoutConditionSchema } from '../layouts/layouts.schemas.js'
@@ -33,6 +34,7 @@ export const automationTriggerSchema = z.enum([
   'execution.killed',
   'goal.completed',
   'due-date.approaching',
+  'date-offset',
   'time-entry.submitted',
   'budget.threshold-reached',
   'custom-record.created',
@@ -43,6 +45,7 @@ export const automationTriggerSchema = z.enum([
 export const automationSubjectTypeSchema = z.enum([
   'work-item',
   'goal',
+  'project',
   'time-entry',
   'budget',
   'custom-record',
@@ -168,6 +171,7 @@ export const createRuleBodySchema = z.strictObject({
   name: z.string().trim().min(1).max(120),
   enabled: z.boolean().optional(),
   trigger: automationTriggerSchema,
+  dateOffset: automationDateOffsetSchema.nullable().optional(),
   conditions: z.array(layoutConditionSchema).max(25).optional(),
   actions: z.array(automationActionSchema).min(1).max(10),
   webhookSecret: z.string().min(1).max(500).nullable().optional(),
@@ -183,6 +187,7 @@ export const updateRuleBodySchema = z
     name: z.string().trim().min(1).max(120).optional(),
     enabled: z.boolean().optional(),
     trigger: automationTriggerSchema.optional(),
+    dateOffset: automationDateOffsetSchema.nullable().optional(),
     conditions: z.array(layoutConditionSchema).max(25).optional(),
     actions: z.array(automationActionSchema).min(1).max(10).optional(),
     webhookSecret: z.string().min(1).max(500).nullable().optional(),

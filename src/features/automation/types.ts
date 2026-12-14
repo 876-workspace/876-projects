@@ -1,3 +1,4 @@
+import type { AutomationDateOffset } from '@876/projects/contracts'
 /** Canonical automation and blueprint contracts for transitions, rules, and runs. */
 
 type Transition = {
@@ -23,6 +24,7 @@ type AutomationTrigger =
   | 'work-item.state-changed'
   | 'goal.completed'
   | 'due-date.approaching'
+  | 'date-offset'
   | 'time-entry.submitted'
   | 'budget.threshold-reached'
 
@@ -59,6 +61,7 @@ type AutomationRule = {
   name: string
   enabled: boolean
   trigger: AutomationTrigger
+  dateOffset?: AutomationDateOffset | null
   conditions: AutomationCondition[]
   actions: AutomationAction[]
   hasWebhookSecret: boolean

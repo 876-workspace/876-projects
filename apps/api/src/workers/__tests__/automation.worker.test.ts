@@ -47,6 +47,8 @@ const {
   },
 }))
 
+const dates = vi.hoisted(() => ({ scheduledAnchorIsCurrent: vi.fn() }))
+vi.mock('../../modules/automation/date-offset.repository.js', () => dates)
 vi.mock('../../modules/automation/automation.repository.js', () => repository)
 vi.mock(
   '../../modules/automation/automation.service.js',
@@ -183,6 +185,7 @@ beforeEach(() => {
     tenants: 1,
     dueApproaching: 2,
     budgetThreshold: 0,
+    dateOffsets: 0,
   })
   repository.claimEvents.mockResolvedValue([])
   webhook.postWebhook.mockResolvedValue({ status: 200, durationMs: 5 })
@@ -687,6 +690,44 @@ describe('automation actions', () => {
       }),
       expect.objectContaining({ automationRuleId: 'arl_1', causationDepth: 1 })
     )
+  })
+})
+
+describe('date-offset dispatch', () => {
+  const dateOffset = { field: 'issue.dueDate', days: -3 }
+  const payload = {
+    organizationId: 'org_1', projectId: 'prj_1', teamId: null,
+    ruleId: 'arl_1', ruleUpdatedAt: 1, dateOffset, anchor: 300000,
+    scheduledAt: 300000 - 3 * 86400,
+  }
+  const event = () => eventRow({ type: 'date-offset', payload })
+  const rule = (id: string) => ruleRow({
+    id, projectId: 'prj_1', updatedAt: 1n, trigger: 'date-offset', dateOffset,
+    actions: [{ type: 'notify', userId: 'usr_target', title: 'Due soon' }],
+  })
+
+  it('runs only the targeted live rule and keys a notification for retries', async () => {
+    dates.scheduledAnchorIsCurrent.mockResolvedValue(true)
+    repository.listRules.mockResolvedValue([rule('arl_other'), rule('arl_1')])
+    const result = await worker.processAutomationEvent(event())
+    expect(result.succeeded).toBe(1)
+    expect(automationService.createNotificationRecord).toHaveBeenCalledTimes(1)
+    expect(automationService.createNotificationRecord).toHaveBeenCalledWith(
+      expect.any(String), expect.objectContaining({ dedupeKey: 'aev_1:arl_1:0:usr_target' })
+    )
+  })
+
+  it('drops a stale anchor or configuration before any action or webhook fanout', async () => {
+    dates.scheduledAnchorIsCurrent.mockResolvedValue(false)
+    repository.listRules.mockResolvedValue([rule('arl_1')])
+    repository.claimEvents.mockResolvedValue([event()])
+    expect((await worker.drainAutomation()).succeeded).toBe(0)
+    expect(platformWebhooks.enqueueWebhookDeliveries).not.toHaveBeenCalled()
+    expect(automationService.createNotificationRecord).not.toHaveBeenCalled()
+    repository.listRules.mockResolvedValue([{ ...rule('arl_1'), updatedAt: 2n }])
+    dates.scheduledAnchorIsCurrent.mockClear()
+    expect((await worker.processAutomationEvent(event())).succeeded).toBe(0)
+    expect(dates.scheduledAnchorIsCurrent).not.toHaveBeenCalled()
   })
 })
 

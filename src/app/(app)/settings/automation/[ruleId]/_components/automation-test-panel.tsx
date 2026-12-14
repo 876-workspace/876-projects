@@ -93,7 +93,9 @@ export function AutomationTestPanel({ ruleId }: Props) {
           >
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="dot" tone={result.matched ? 'positive' : 'neutral'}>
-                {result.matched ? 'Would run' : 'Would not run'}
+                {result.scheduledAt !== undefined
+                  ? result.matched ? 'Conditions match' : 'Conditions do not match'
+                  : result.matched ? 'Would run' : 'Would not run'}
               </Badge>
               <span className="text-fg-muted text-caption">
                 {result.subjectType} · {result.subjectId}
@@ -135,6 +137,13 @@ export function AutomationTestPanel({ ruleId }: Props) {
               <h3 className="text-fg text-small mb-1 font-medium">
                 Planned actions
               </h3>
+              {result.scheduledAt !== undefined ? (
+                <p className="text-fg-muted text-caption">
+                  {result.scheduledAt === null
+                    ? 'No date is set on this record.'
+                    : `Scheduled time (UTC): ${new Date(result.scheduledAt * 1000).toISOString()}`}
+                </p>
+              ) : null}
               {result.plannedActions.length === 0 ? (
                 <p className="text-fg-muted text-caption">
                   No actions planned.

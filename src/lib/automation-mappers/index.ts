@@ -23,6 +23,7 @@ const TRIGGER_VALUES: readonly string[] = [
   'work-item.state-changed',
   'goal.completed',
   'due-date.approaching',
+  'date-offset',
   'time-entry.submitted',
   'budget.threshold-reached',
 ]
@@ -219,6 +220,7 @@ export function serviceRuleToUi(rule: ServiceAutomationRule): UiAutomationRule {
     name: rule.name,
     enabled: rule.enabled,
     trigger: toAutomationTrigger(rule.trigger) as UiAutomationTrigger,
+    ...(rule.dateOffset ? { dateOffset: rule.dateOffset } : {}),
     conditions: rule.conditions.map(serviceConditionToUi),
     actions: rule.actions.map(serviceActionToUi),
     hasWebhookSecret: rule.hasWebhookSecret,
@@ -238,6 +240,7 @@ export function uiRuleToServiceInput(
     name: rule.name,
     enabled: rule.enabled,
     trigger: toAutomationTrigger(rule.trigger),
+    ...(rule.dateOffset && rule.trigger === 'date-offset' ? { dateOffset: rule.dateOffset } : {}),
     conditions: rule.conditions.map((condition) => ({
       fieldKey: condition.fieldKey,
       op: toConditionOp(condition.op),

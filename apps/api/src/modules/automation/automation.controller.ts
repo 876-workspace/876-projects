@@ -13,12 +13,14 @@ import { listPlanProjects } from '../plans/index.js'
 import {
   canReadSharedScope,
   canWriteSharedScope,
+  effectiveTeamPrincipal,
   getRequestProjectAccessScope,
   resolveProjectActor,
   resolveProjectScope,
   type AccessibleProjectScope,
 } from '../software/project-access.js'
 import * as tenants from '../tenants/index.js'
+import * as teams from '../teams/index.js'
 import { updateNotificationPreferencesBodySchema } from './notification-preferences.schemas.js'
 import * as preferences from './notification-preferences.service.js'
 import {
@@ -205,7 +207,18 @@ export async function testRule(req: Request, res: Response) {
     if (checked.error)
       return sendProjectsResult(res, { data: null, error: checked.error })
   }
-  const result = await service.testRule(params.organizationId, params.id, body)
+  const scheduledSubjectAccess = scope && !scope.unrestricted
+    ? async (projectId: string | null, teamId: string | null) => {
+        if (projectId && !scope.readableIds.has(projectId)) return false
+        const actor = await resolveProjectActor(req, res)
+        if (!teamId) return Boolean(projectId) || canReadSharedScope(actor)
+        const principal = effectiveTeamPrincipal(actor)
+        return Boolean(principal && await teams.canReadTeamIssue(principal, teamId))
+      }
+    : undefined
+  const result = scheduledSubjectAccess
+    ? await service.testRule(params.organizationId, params.id, body, scheduledSubjectAccess)
+    : await service.testRule(params.organizationId, params.id, body)
   return sendProjectsResult(res, result)
 }
 
