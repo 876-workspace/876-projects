@@ -11,14 +11,20 @@ const mocks = vi.hoisted(() => ({
   loadProjectOptions: vi.fn(),
 }))
 
-vi.mock('next/headers', () => ({
-  cookies: async () => ({
-    get: () => ({
-      value: JSON.stringify({
-        defaultViewRef: mocks.defaultViewRef ?? null,
-        favoriteViewRefs: [],
-      }),
-    }),
+vi.mock('@/lib/auth/require-projects-context', () => ({
+  requireProjectsContext: async () => ({ orgId: 'org_1', userId: 'user_1' }),
+}))
+
+vi.mock('@/lib/personalization/view-preference-store', () => ({
+  readPersonalViews: async () => ({
+    data: {
+      views: {
+        'customers.status': { defaultViewRef: mocks.defaultViewRef ?? null, favoriteViewRefs: [] },
+        'engagements.status': { defaultViewRef: mocks.defaultViewRef ?? null, favoriteViewRefs: [] },
+      },
+      revision: 1,
+    },
+    error: null,
   }),
 }))
 

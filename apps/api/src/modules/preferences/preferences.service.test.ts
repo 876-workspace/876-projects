@@ -1,7 +1,10 @@
 import { PROJECTS_MODULE_CATALOG, moduleSetupPreferenceKey } from '@876/projects/settings-catalog'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { definePreference } from '@876/projects/preferences'
+import {
+  definePreference,
+  VIEW_PREFERENCES_KEY,
+} from '@876/projects/preferences'
 
 type Row = Record<string, unknown> & { revision: number }
 const store: Row[] = []
@@ -132,6 +135,11 @@ describe('preferences service', () => {
       expect.objectContaining({ key: 'delegation.access.personal', scopes: ['user'], default: 'trusted', enforced: true }),
     ]))
     expect(new Set(preferenceDefinitions.map((item) => item.key)).size).toBe(preferenceDefinitions.length)
+    expect(
+      preferenceDefinitions.find(
+        (definition) => definition.key === VIEW_PREFERENCES_KEY
+      )
+    ).toMatchObject({ scopes: ['user'], default: {}, agentVisible: false })
   })
   it('rejects unknown keys', async () => {
     const r = await service.set('o1', 'nope', org('a'), service_, defs)
@@ -323,6 +331,43 @@ describe('preferences service', () => {
     )
     expect(bump).toHaveBeenCalledTimes(2)
   })
+  it('persists named views for only the member and does not invalidate agent guidance', async () => {
+    const value = {
+      'issues.status': {
+        defaultViewRef: 'system:started',
+        favoriteViewRefs: ['saved:view_1'],
+      },
+    }
+    const input = {
+      scopeType: 'user' as const,
+      scopeId: 'u1',
+      value,
+      expectedRevision: 0,
+    }
+    expect(
+      await service.set('o1', VIEW_PREFERENCES_KEY, input, member('u2'))
+    ).toMatchObject({ code: 'projects/preference-forbidden' })
+    expect(
+      await service.set('o1', VIEW_PREFERENCES_KEY, input, member('u1'))
+    ).toMatchObject({ scopeId: 'u1', value, revision: 1 })
+    expect(
+      await service.retrieve(
+        'o1',
+        VIEW_PREFERENCES_KEY,
+        { userId: 'u1' },
+        member('u1')
+      )
+    ).toMatchObject({ value, source: 'user' })
+    expect(
+      await service.retrieve(
+        'o1',
+        VIEW_PREFERENCES_KEY,
+        { userId: 'u2' },
+        member('u2')
+      )
+    ).toMatchObject({ value: {}, source: 'default' })
+    expect(bump).not.toHaveBeenCalled()
+  })
   it('forbids reading another user’s settings and hides user rows otherwise', async () => {
     store.push({
       key: 'test.mode',
@@ -374,6 +419,12 @@ describe('preferences service', () => {
       .toEqual(preferenceDefinitions.map((definition) => definition.key).sort())
     expect(all.find((item) => item.key === 'delegation.access.organization')?.jsonSchema)
       .toMatchObject({ enum: ['standard', 'trusted'] })
+    expect(all).toContainEqual(
+      expect.objectContaining({
+        key: VIEW_PREFERENCES_KEY,
+        jsonSchema: expect.any(Object),
+      })
+    )
     for (const d of all)
       expect(d.jsonSchema === null || typeof d.jsonSchema === 'object').toBe(
         true
@@ -411,11 +462,7 @@ describe('preferences service', () => {
       const first = await service.applyProfile('o1', 'detailed-engineering')
       expect(isError(first)).toBe(false)
       expect(first).toEqual({
-        applied: [
-          'plans.detailLevel',
-          'briefs.detailLevel',
-          'reports.style',
-        ],
+        applied: ['plans.detailLevel', 'briefs.detailLevel', 'reports.style'],
         skipped: [],
       })
       expect(store.filter((r) => r.scopeType === 'organization')).toHaveLength(
@@ -425,11 +472,7 @@ describe('preferences service', () => {
       const second = await service.applyProfile('o1', 'detailed-engineering')
       expect(second).toEqual({
         applied: [],
-        skipped: [
-          'plans.detailLevel',
-          'briefs.detailLevel',
-          'reports.style',
-        ],
+        skipped: ['plans.detailLevel', 'briefs.detailLevel', 'reports.style'],
       })
       expect(store.filter((r) => r.scopeType === 'organization')).toHaveLength(
         3

@@ -24,14 +24,15 @@ const captured = vi.hoisted(() => ({
   railSections: undefined as unknown,
 }))
 
-vi.mock('next/headers', () => ({
-  cookies: async () => ({
-    get: () => ({
-      value: JSON.stringify({
-        defaultViewRef: captured.defaultViewRef ?? null,
-        favoriteViewRefs: [],
-      }),
-    }),
+vi.mock('@/lib/personalization/view-preference-store', () => ({
+  readPersonalViews: async () => ({
+    data: {
+      views: {
+        'project-issues.status': { defaultViewRef: captured.defaultViewRef ?? null, favoriteViewRefs: [] },
+      },
+      revision: 1,
+    },
+    error: null,
   }),
 }))
 vi.mock('next/navigation', () => ({ notFound: vi.fn() }))
