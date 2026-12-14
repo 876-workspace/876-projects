@@ -20,7 +20,7 @@ import type { ObserverCapabilities } from './capabilities.js'
  */
 export const OPENCODE_HARNESS_KEY = 'opencode'
 export const OPENCODE_SUPPORTED_MAJOR = 2
-export const OPENCODE_SUPPORTED_MINOR = 0
+const OPENCODE_SUPPORTED_MINORS = new Set([0, 1])
 
 export const OPENCODE_CLASS_SESSION = 'opencode.session'
 export const OPENCODE_CLASS_TURN = 'opencode.turn'
@@ -42,11 +42,11 @@ export const OPENCODE_NATIVE_CAPABILITIES: ObserverCapabilities = [
 
 export function isSupportedOpencodeVersion(version: string | null): boolean {
   if (version === null) return false
-  const match = /^(\d+)\.(\d+)/.exec(version.trim())
+  const match = /^(\d+)\.(\d+)(?:\.\d+)?(?:[-+][\w.+-]+)?$/.exec(version.trim())
   if (!match) return false
   return (
     Number(match[1]) === OPENCODE_SUPPORTED_MAJOR &&
-    Number(match[2]) === OPENCODE_SUPPORTED_MINOR
+    OPENCODE_SUPPORTED_MINORS.has(Number(match[2]))
   )
 }
 
