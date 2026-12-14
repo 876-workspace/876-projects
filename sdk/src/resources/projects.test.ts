@@ -167,6 +167,7 @@ describe('resources — projects', () => {
         schemaVersion: 1,
         projectId: 'prj_1',
         basis: 'work-progress',
+        generatedAt: 1732000000,
         points: [],
       })
     )

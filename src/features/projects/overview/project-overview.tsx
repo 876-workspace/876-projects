@@ -355,7 +355,13 @@ export function ProjectOverview(props: ProjectOverviewProps) {
             metrics={props.metrics}
             now={now}
           />
-          {props.history ? <ScopeChartTile history={props.history} /> : null}
+          {props.history ? (
+            <ScopeChartTile
+              history={props.history}
+              project={project}
+              now={now}
+            />
+          ) : null}
           <AttentionPanel
             project={project}
             progress={props.progress}

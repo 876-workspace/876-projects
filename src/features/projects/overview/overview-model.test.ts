@@ -144,6 +144,7 @@ describe('readinessChecks and graph', () => {
       schemaVersion: 1,
       projectId: 'p',
       basis: 'work-progress',
+      generatedAt: 1732000000,
       points: [
         { date: 0, scope: 5, completed: 1 },
         { date: DAY, scope: 8, completed: 4 },

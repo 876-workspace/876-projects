@@ -445,6 +445,30 @@ describe.runIf(process.env.PROJECTS_PROJECT_DB_TESTS === '1')(
         expect(history.data!.basis).toBe('work-progress')
       })
 
+      it('removes archived and moved Issues and stops crediting reopened work in progress history', async () => {
+        const source = await newProject(tenantA, 'PFSOURCE')
+        const destination = await newProject(tenantA, 'PFDEST')
+        const reopened = await newIssue({
+          tenantId: tenantA, projectId: source, state: 'done',
+          createdAt: now - 4 * DAY, completedAt: now - DAY,
+        })
+        const archived = await newIssue({
+          tenantId: tenantA, projectId: source, state: 'done',
+          createdAt: now - 2 * DAY, completedAt: now - DAY,
+        })
+        const moved = await newIssue({
+          tenantId: tenantA, projectId: source, state: 'todo', createdAt: now - 2 * DAY,
+        })
+        const before = await getProjectProgressHistory(tenantA, source, 7)
+        expect(before.data?.points.at(-1)).toMatchObject({ scope: 3, completed: 2 })
+        await prisma.issue.update({ where: { id: reopened }, data: { completedAt: null, status: 'todo', workflowStateId: state[`${tenantA}:todo`] } })
+        await prisma.issue.update({ where: { id: archived }, data: { archivedAt: BigInt(now) } })
+        await prisma.issue.update({ where: { id: moved }, data: { projectId: destination } })
+        const after = await getProjectProgressHistory(tenantA, source, 7)
+        expect(after.data?.generatedAt).toEqual(expect.any(Number))
+        expect(after.data?.points.at(-1)).toMatchObject({ scope: 1, completed: 0 })
+      })
+
       it('computes many Projects in a bounded number of queries', async () => {
         const extra = await Promise.all(
           Array.from({ length: 12 }, (_, i) => newProject(tenantA, `PFM${i}`))

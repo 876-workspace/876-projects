@@ -382,6 +382,7 @@ describe('scope chart tile and layout order', () => {
         schemaVersion: 1,
         projectId: 'prj_1',
         basis: 'work-progress',
+        generatedAt: 1732000000,
         points: [
           { date: 0, scope: 4, completed: 1 },
           { date: 86400, scope: 5, completed: 2 },
@@ -500,6 +501,33 @@ describe('updates, provenance and drafts', () => {
 })
 
 describe('progress', () => {
+  it('shows the projected range separately from the planned target and read time', () => {
+    const day = 86400
+    const today = 20000 * day
+    renderOverview({
+      now: today + 900,
+      project: { ...PROJECT, status: 'active', targetDate: today + 5 * day },
+      history: {
+        object: 'projects.project-progress-history',
+        schemaVersion: 1,
+        projectId: 'prj_1',
+        basis: 'work-progress',
+        generatedAt: today + 300,
+        points: Array.from({ length: 30 }, (_, index) => ({
+          date: today - (29 - index) * day,
+          scope: 20,
+          completed: Math.floor(index / 2),
+        })),
+      },
+    })
+    expect(screen.getByText(/^Planned target:/)).toBeVisible()
+    expect(screen.getByText('Projected finish:')).toBeVisible()
+    expect(
+      screen.getByText('The projected range is after the planned target.')
+    ).toBeVisible()
+    expect(screen.getByText(/Last refreshed.*UTC/)).toBeVisible()
+  })
+
   it('labels the chart series and its endpoints', () => {
     renderOverview({
       history: {
@@ -507,6 +535,7 @@ describe('progress', () => {
         schemaVersion: 1,
         projectId: 'prj_1',
         basis: 'work-progress',
+        generatedAt: 1732000000,
         points: [
           { date: 0, scope: 4, completed: 1 },
           { date: 86400, scope: 5, completed: 2 },
