@@ -8,6 +8,7 @@ export type CycleSearchParams = {
 export type GoalStatus = 'open' | 'completed' | 'canceled'
 
 export type GoalSearchParams = {
+  after?: string | string[]
   project?: string | string[]
   status?: string | string[]
   teamId?: string | string[]

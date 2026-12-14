@@ -1,4 +1,5 @@
 import { getError, type ProjectsError } from '../../http/errors.js'
+import { resolveProject } from '../projects/index.js'
 import * as tenants from '../tenants/index.js'
 import * as repository from './goal-list.repository.js'
 import {
@@ -11,13 +12,27 @@ export type ServiceResult<T> =
 
 export async function listOrganizationGoals(
   organizationId: string,
-  status?: 'open' | 'completed' | 'canceled',
-  ownership?: { teamId?: string; ownerUserId?: string }
-): Promise<ServiceResult<SerializedGoal[]>> {
+  query: repository.GoalCollectionQuery
+): Promise<ServiceResult<{ items: SerializedGoal[]; hasMore: boolean; totalCount?: number }>> {
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant)
     return { data: null, error: getError('projects/tenant-not-found') }
 
-  const rows = await repository.listOrganizationGoals(tenant.id, status, ownership)
-  return { data: rows.map(serializeGoal), error: null }
+  let projectId = query.projectId
+  if (projectId) {
+    const project = await resolveProject(tenant.id, projectId)
+    if (!project || (query.readableProjectIds && !query.readableProjectIds.includes(project.id)))
+      return { data: null, error: getError('projects/project-not-found') }
+    projectId = project.id
+  }
+  const rows = await repository.listOrganizationGoals(tenant.id, { ...query, projectId })
+  const limit = query.limit ?? rows.length
+  return {
+    data: {
+      items: rows.slice(0, limit).map(serializeGoal),
+      hasMore: rows.length > limit,
+      ...(query.limit === undefined ? { totalCount: rows.length } : {}),
+    },
+    error: null,
+  }
 }

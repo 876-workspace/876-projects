@@ -123,3 +123,34 @@ it('denies unauthenticated requests before reading or writing any view', async (
   expect(mock.stored).not.toHaveBeenCalled()
   expect(mock.save).not.toHaveBeenCalled()
 })
+
+
+it('persists ordered pins using the existing personal row, without changing favorites', async () => {
+  mock.stored.mockResolvedValue({ data: { views: {
+    'issues.status': { defaultViewRef: 'system:active', favoriteViewRefs: ['system:mine'], pinnedViewRefs: ['system:active'] },
+  }, revision: 8 } })
+  const target = { params: Promise.resolve({ resource: 'issues.status' }) }
+  const response = await PATCH(patch({ operation: 'pin', viewRef: 'saved:view_1' }), target)
+  expect(response.status).toBe(200)
+  const { data } = await response.json()
+  expect(data).toEqual({
+    defaultViewRef: 'system:active',
+    favoriteViewRefs: ['system:mine'],
+    pinnedViewRefs: ['system:active', 'saved:view_1'],
+  })
+})
+
+it('rejects an eleventh pin before writing the personal row', async () => {
+  mock.stored.mockResolvedValue({ data: { views: {
+    'issues.status': {
+      defaultViewRef: null, favoriteViewRefs: [],
+      pinnedViewRefs: Array.from({ length: 10 }, (_, i) => `saved:view_${i}`),
+    },
+  }, revision: 3 } })
+  const response = await PATCH(
+    patch({ operation: 'pin', viewRef: 'saved:view_12' }),
+    { params: Promise.resolve({ resource: 'issues.status' }) }
+  )
+  expect(response.status).toBe(422)
+  expect(mock.save).not.toHaveBeenCalled()
+})

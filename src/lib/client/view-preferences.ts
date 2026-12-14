@@ -4,7 +4,7 @@ import {
 } from '@/lib/personalization/views'
 
 export type ViewPreferenceAction =
-  'favorite' | 'unfavorite' | 'set-default' | 'clear-default'
+  'favorite' | 'unfavorite' | 'set-default' | 'clear-default' | 'pin' | 'unpin'
 
 const STORAGE_PREFIX = 'projects:view-preference:'
 const EMPTY: ViewPreference = { defaultViewRef: null, favoriteViewRefs: [] }

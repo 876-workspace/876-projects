@@ -1,9 +1,10 @@
+import Link from 'next/link'
 import type { ViewPreference } from '@/lib/personalization/views'
 import type {
   ProjectViewFilter,
   SavedViewDisplay,
 } from '@876/projects/contracts'
-import { SAVED_VIEW_FILTER_VERSION } from '@876/projects/contracts'
+import { projectViewFilterSchema, SAVED_VIEW_FILTER_VERSION } from '@876/projects/contracts'
 import type { ProjectFilterStatus } from '@/features/projects/status-options'
 import { canAccess } from '@/lib/auth/access-context'
 import {
@@ -76,9 +77,24 @@ export async function ProjectsData({
   ])
 
   const savedViews = savedViewsRes.data?.data ?? []
-  const selectedSavedView = queryParams.view
-    ? savedViews.find((v) => v.id === queryParams.view)
-    : undefined
+  const defaultRef = preference?.defaultViewRef
+  const preferredId =
+    queryParams.status === undefined && defaultRef?.startsWith('saved:')
+      ? defaultRef.slice('saved:'.length)
+      : undefined
+  const selectedId = queryParams.view ?? preferredId
+  const selectedSavedView = savedViews.find((view) => view.id === selectedId)
+  const savedFilter = selectedSavedView
+    ? projectViewFilterSchema.safeParse(selectedSavedView.filters)
+    : null
+
+  if (queryParams.view !== undefined && !savedFilter?.success) {
+    return (
+      <Callout tone="negative" role="alert" label="This saved view is unavailable">
+        <Link href="/projects?status=active">Open active projects</Link>
+      </Callout>
+    )
+  }
 
   let rawFilters: Partial<ProjectViewFilter> = {
     v: SAVED_VIEW_FILTER_VERSION,
@@ -87,11 +103,8 @@ export async function ProjectsData({
   let initialGroupBy: PortfolioGroupBy = 'none'
   let initialColumns: PortfolioColumnKey[] = DEFAULT_PORTFOLIO_COLUMNS
 
-  if (selectedSavedView) {
-    rawFilters = {
-      v: SAVED_VIEW_FILTER_VERSION,
-      ...(selectedSavedView.filters as Partial<ProjectViewFilter>),
-    }
+  if (selectedSavedView && savedFilter?.success) {
+    rawFilters = savedFilter.data
     const display = selectedSavedView.display as SavedViewDisplay | undefined
     if (display?.layout === 'board' || display?.layout === 'list') {
       initialLayout = display.layout
@@ -146,7 +159,7 @@ export async function ProjectsData({
     }
   }
 
-  if (!selectedSavedView || queryParams.status !== undefined) {
+  if (!savedFilter?.success || queryParams.status !== undefined) {
     rawFilters.status = status === 'active' ? ['planned', 'active'] : [status]
   }
 
@@ -168,7 +181,7 @@ export async function ProjectsData({
 
   const activeViewId =
     queryParams.status === undefined
-      ? (selectedSavedView?.id ?? status)
+      ? (savedFilter?.success ? selectedSavedView?.id ?? status : status)
       : status
 
   const nextCursor = portfolioResult.data.nextCursor
@@ -178,6 +191,8 @@ export async function ProjectsData({
         entry[0] !== 'cursor' && typeof entry[1] === 'string' && entry[1] !== ''
     )
   )
+  if (selectedSavedView && savedFilter?.success)
+    nextParams.set('view', selectedSavedView.id)
   if (nextCursor) nextParams.set('cursor', nextCursor)
 
   return (

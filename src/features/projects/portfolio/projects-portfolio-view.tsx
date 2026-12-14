@@ -390,6 +390,7 @@ export function ProjectsPortfolioView({
             views: savedViews.map((view) => ({
               value: view.id,
               label: view.name,
+              viewRef: `saved:${view.id}` as const,
               href: `/projects?view=${encodeURIComponent(view.id)}`,
             })),
           },
@@ -555,6 +556,7 @@ export function ProjectsPortfolioView({
             basePath="/projects"
             defaultValue="active"
             resource="projects.status"
+            enablePins
             initialPreference={preference}
             value={activeViewId}
             sections={sections}

@@ -12,6 +12,8 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock('next/navigation', () => ({
+  usePathname: () => '/goals',
+  useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
 }))
 
@@ -82,7 +84,7 @@ describe('GoalListData', () => {
     'loads the matching %s lifecycle view',
     async (filterStatus, status) => {
       await GoalListData({ filterStatus })
-      expect(mocks.listGoals).toHaveBeenLastCalledWith('org_1', { status })
+      expect(mocks.listGoals).toHaveBeenLastCalledWith('org_1', { status, limit: 25 })
     }
   )
 
@@ -101,6 +103,22 @@ describe('GoalListData', () => {
     markup = renderToStaticMarkup(await GoalListData({ filterStatus: 'active' }))
     expect(markup).toContain('Release Team')
     expect(markup).toContain('Ada Lovelace')
+  })
+
+  it('preserves status, owner, team and project when paging', async () => {
+    mocks.listGoals.mockResolvedValue({
+      data: { data: [GOAL], has_more: true }, error: null,
+    })
+    const html = renderToStaticMarkup(await GoalListData({
+      filterStatus: 'active', teamId: 'team_1', ownerUserId: 'user_1',
+      project: 'project-1', after: 'goal_0',
+    }))
+    expect(mocks.listGoals).toHaveBeenLastCalledWith('org_1', {
+      status: 'open', teamId: 'team_1', ownerUserId: 'user_1',
+      projectId: 'project-1', after: 'goal_0', limit: 25,
+    })
+    expect(html).toContain('after=goal-1')
+    expect(html).toContain('ownerUserId=user_1')
   })
 
   it('keeps the count footer', async () => {

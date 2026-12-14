@@ -9,9 +9,11 @@ export const resourceKeySchema = z
   .string()
   .max(160)
   .regex(/^[a-z][a-z0-9-]*(\.[a-z0-9-]+)*$/)
+export const MAX_PINNED_VIEWS = 10
 export const viewPreferenceSchema = z.strictObject({
   defaultViewRef: viewRefSchema.nullable(),
   favoriteViewRefs: z.array(viewRefSchema).max(100),
+  pinnedViewRefs: z.array(viewRefSchema).max(MAX_PINNED_VIEWS).optional(),
 })
 export type ViewPreference = z.infer<typeof viewPreferenceSchema>
 export const EMPTY_VIEW_PREFERENCE: ViewPreference = {

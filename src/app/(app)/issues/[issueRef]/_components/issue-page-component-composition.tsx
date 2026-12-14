@@ -30,6 +30,7 @@ export function IssuePageComponentComposition({
   issueRef,
   section,
   activityCursor,
+  collection,
 }: {
   orgId: string
   userId: string
@@ -42,6 +43,7 @@ export function IssuePageComponentComposition({
   issueRef: string
   section: IssuePageSection
   activityCursor?: string
+  collection?: string
 }) {
   return (
     <IssueSheetRoot>
@@ -59,6 +61,7 @@ export function IssuePageComponentComposition({
             issueRef={issueRef}
             section={section}
             activityCursor={activityCursor}
+            collection={collection}
           />
         </Suspense>
       </Page>
