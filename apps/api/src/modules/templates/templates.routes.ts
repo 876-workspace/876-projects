@@ -5,6 +5,7 @@ import { requireModules } from '../../http/module-access.js'
 import { requireInternalKeyOrSession } from '../../http/session-auth.js'
 import { resolveTeamContext } from '../teams/index.js'
 import * as issueTemplates from './issue-templates.controller.js'
+import * as schedules from './issue-template-schedule.controller.js'
 import * as controller from './templates.controller.js'
 
 export function createTemplatesRouter(): Router {
@@ -80,6 +81,10 @@ export function createTemplatesRouter(): Router {
   router.delete('/issue-templates/:templateId', edit, resolveTeamContext, issueTemplates.remove)
   router.get('/issue-templates/:templateId/versions', view, resolveTeamContext, issueTemplates.listVersions)
   router.post('/issue-templates/:templateId/issues', create, issueTemplates.createIssue)
+  const schedulePath = '/projects/:projectId/issue-templates/:templateId/schedules'
+  router.get(schedulePath, view, requireModules('issues'), schedules.list)
+  router.post(schedulePath, create, requireModules('projects'), schedules.create)
+  router.post(`${schedulePath}/:scheduleId/pause`, create, requireModules('projects'), schedules.pause)
   router.get('/teams/:teamId/issue-template-defaults', view, resolveTeamContext, issueTemplates.getDefaults)
   router.put('/teams/:teamId/issue-template-defaults', edit, resolveTeamContext, issueTemplates.putDefaults)
 

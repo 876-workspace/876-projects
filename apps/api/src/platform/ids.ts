@@ -78,6 +78,7 @@ export const ENTITY_PREFIXES = {
   projectTemplate: 'prjtpl_',
   projectTemplateVersion: 'prjtplv_',
   projectTemplateInstantiation: 'prjtpli_',
+  issueTemplateSchedule: 'ists_',
   workflowTransition: 'wft_',
   automationRule: 'arl_',
   automationEvent: 'aev_',

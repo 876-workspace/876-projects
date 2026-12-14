@@ -16,6 +16,7 @@ import { issuesClient } from '@/lib/client'
 import { request } from '@/lib/client/request'
 import Link from 'next/link'
 import { IssueTemplatePicker } from './issue-template-picker.js'
+import { IssueTemplateSchedules } from './issue-template-schedules.js'
 import {
   currentIssueRevision,
   offerPropertyUndo,
@@ -102,6 +103,7 @@ export function IssueCoreForm({
   const [savedDraft, setSavedDraft] = useState(initialDraft)
   const [saveConfirmation, setSaveConfirmation] = useState(false)
   const busy = useRef(false)
+  const [workspaceTemplate, setWorkspaceTemplate] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -110,6 +112,7 @@ export function IssueCoreForm({
     setType(template?.definition.defaults.typeKey ?? '')
     setLabelIds(template?.definition.defaults.labelIds ?? [])
     setTeamId(template?.teamId ?? null)
+    setWorkspaceTemplate(Boolean(template && !template.teamId))
     const defaults = template?.definition.defaults
     if (!defaults) return
     // Prefill so the explicit values the form sends match the template.
@@ -369,6 +372,9 @@ export function IssueCoreForm({
           ))}
         </NativeSelect>
       </FormRow>
+      {!issue && workspaceTemplate && templateId && projectId ? (
+        <IssueTemplateSchedules key={`${projectId}:${templateId}`} projectId={projectId} templateId={templateId} title={title} />
+      ) : null}
       <FormRow label="Status" htmlFor="issue-status">
         <NativeSelect
           id="issue-status"

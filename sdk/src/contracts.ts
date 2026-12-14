@@ -1000,3 +1000,10 @@ export {
   type AutomationDateOffset,
 } from './types.js'
 export * from './external-execution.js'
+export {
+  issueTemplateScheduleInputSchema,
+  issueTemplateScheduleSchema,
+  issueTemplateScheduleListSchema,
+  type IssueTemplateScheduleInput,
+  type IssueTemplateSchedule,
+} from './types.js'

@@ -38,6 +38,7 @@ model Project {
   members                   ProjectMember[]
   initiativeLinks           InitiativeProject[]
   issues                    Issue[]
+  issueTemplateSchedules IssueTemplateSchedule[] @relation("IssueTemplateScheduleProject")
   customFieldValues         ProjectCustomFieldValue[]
   goals                Goal[]
   taskLists                 TaskList[]
