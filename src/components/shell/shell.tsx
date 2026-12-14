@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { Suspense, type ReactNode } from 'react'
 import { cookies } from 'next/headers'
 
 import type { AppSwitcherApp } from '@/components/ui/components/app-switcher'
@@ -18,6 +18,7 @@ import {
 } from '@/design-system/layout/app-shell'
 import { CONSOLE_SIDEBAR_COOKIE } from '@/design-system/layout/sidebar-cookie'
 import { ProjectsShortcutsHost } from '@/features/projects/shortcuts/shortcuts-host'
+import { IssueFavoritesSidebar } from '@/features/projects/components/issue-favorites-data'
 import { QuickCreateIssueHost } from '@/features/projects/components/quick-create-issue'
 import type { CreateAction } from '@/lib/auth/create-actions'
 import { GlobalTimer } from '@/features/time/components/global-timer'
@@ -53,6 +54,7 @@ export async function Shell({
   userId,
   canCreateIssue,
   canTrackTime = false,
+  canReadIssues = false,
 }: {
   children: ReactNode
   user: SidebarUserMenuUser
@@ -73,6 +75,7 @@ export async function Shell({
   userId: string
   canCreateIssue: boolean
   canTrackTime?: boolean
+  canReadIssues?: boolean
 }) {
   const cookieStore = await cookies()
   const sidebarCookie =
@@ -125,6 +128,11 @@ export async function Shell({
             searchNavigation={searchNavigation}
             createActions={createActions}
             quickCreateEnabled={canCreateIssue}
+            favorites={canReadIssues ? (
+              <Suspense fallback={null}>
+                <IssueFavoritesSidebar orgId={orgId} userId={userId} />
+              </Suspense>
+            ) : undefined}
             headerActions={
               <HostedExtensions location="workspace-header-actions" />
             }

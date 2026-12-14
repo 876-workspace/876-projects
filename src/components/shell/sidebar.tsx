@@ -97,6 +97,7 @@ export function Sidebar({
   createActions,
   quickCreateEnabled = false,
   headerActions,
+  favorites,
 }: {
   navigation: NavGroupDefinition[]
   user: { name: string; email: string; avatar: string | null }
@@ -109,6 +110,7 @@ export function Sidebar({
   createActions: CreateAction[]
   quickCreateEnabled?: boolean
   headerActions?: ReactNode
+  favorites?: ReactNode
 }) {
   const pathname = usePathname()
   const router = useRouter()
@@ -302,6 +304,7 @@ export function Sidebar({
       >
         <div className={cn('flex flex-col', collapsed && 'items-center')}>
           {visibleGroups.map(renderGroup)}
+          {expanded ? favorites : null}
         </div>
       </nav>
 

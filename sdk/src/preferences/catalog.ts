@@ -77,6 +77,9 @@ export const homeDestinationSchema = z.union([
   z.string().max(160).regex(/^saved:[a-zA-Z0-9][a-zA-Z0-9_-]*$/),
 ])
 
+export const ISSUE_FAVORITES_KEY = 'issues.favoriteIds'
+export const issueFavoriteIdsSchema = z.array(z.string().trim().min(1).max(120)).max(20)
+
 export const PREFERENCE_CATALOG: readonly PreferenceDefinition[] = [
   definePreference({
     key: HOME_DESTINATION_KEY,
@@ -86,6 +89,17 @@ export const PREFERENCE_CATALOG: readonly PreferenceDefinition[] = [
     scopes: ['user'],
     schema: homeDestinationSchema,
     default: 'home',
+    enforced: false,
+    agentVisible: false,
+  }),
+  definePreference({
+    key: ISSUE_FAVORITES_KEY,
+    group: 'planning',
+    label: 'Favorite Issues',
+    description: 'Private Issue shortcuts for this workspace.',
+    scopes: ['user'],
+    schema: issueFavoriteIdsSchema,
+    default: [],
     enforced: false,
     agentVisible: false,
   }),
