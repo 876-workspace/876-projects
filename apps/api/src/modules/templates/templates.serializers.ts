@@ -5,6 +5,7 @@ type Timestamp = bigint | number
 export type ProjectTemplateRow = {
   id: string
   tenantId: string
+  teamId: string | null
   key: string
   name: string
   description: string | null
@@ -37,6 +38,7 @@ export type TemplateCounts = {
 export type SerializedProjectTemplate = {
   object: 'projects.project-template'
   id: string
+  teamId: string | null
   key: string
   name: string
   description: string | null
@@ -113,6 +115,7 @@ export function serializeProjectTemplate(
     object: 'projects.project-template',
     id: row.id,
     key: row.key,
+    teamId: row.teamId,
     name: row.name,
     description: row.description,
     currentVersion: row.currentVersion,

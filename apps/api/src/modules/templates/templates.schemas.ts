@@ -268,6 +268,7 @@ export const templateSavedViewSchema = z
 export const templateProjectSettingsSchema = z
   .strictObject({
     description: z.string().trim().max(2000).nullable().optional(),
+    memberMembershipIds: z.array(z.string().trim().min(1)).max(50).optional(),
     status: z
       .enum(['planned', 'active', 'paused', 'completed', 'canceled'])
       .optional(),
@@ -339,7 +340,14 @@ export const templateProjectParamsSchema = z.strictObject({
   projectId: z.string().trim().min(1),
 })
 
+export const projectTemplateListQuerySchema = z.strictObject({
+  teamId: z.string().trim().min(1).optional(),
+})
+
+const projectTemplateTeamId = z.string().trim().min(1).nullable().optional()
+
 export const createTemplateBodySchema = z.strictObject({
+  teamId: projectTemplateTeamId,
   key: templateKeySchema,
   name: z.string().trim().min(1).max(120),
   description: z.string().trim().max(2000).nullable().optional(),
@@ -358,6 +366,7 @@ export const updateTemplateBodySchema = z
   })
 
 export const saveAsTemplateBodySchema = z.strictObject({
+  teamId: projectTemplateTeamId,
   key: templateKeySchema,
   name: z.string().trim().min(1).max(120).optional(),
   description: z.string().trim().max(2000).nullable().optional(),

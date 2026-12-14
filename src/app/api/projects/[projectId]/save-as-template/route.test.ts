@@ -18,6 +18,7 @@ const context = { params: Promise.resolve({ projectId: 'prj_1' }) }
 
 const TEMPLATE = {
   object: 'projects.project-template',
+  teamId: null,
   id: 'tpl_1',
   key: 'apollo',
   name: 'Apollo',

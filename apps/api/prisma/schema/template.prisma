@@ -20,7 +20,7 @@ model ProjectTemplate {
   versions       ProjectTemplateVersion[]
   instantiations ProjectTemplateInstantiation[]
 
-  @@unique([tenantId, key], map: "projects_project_templates_tenant_key_uidx")
+  // Active keys are unique within the Workspace or Team (partial indexes in SQL).
   @@index([tenantId, updatedAt], map: "projects_tpl_tenant_updated_idx")
   @@index([tenantId, kind, teamId], map: "projects_tpl_tenant_kind_team_idx")
   @@unique([tenantId, id])

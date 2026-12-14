@@ -1,7 +1,11 @@
 export * from './software.routes.js'
 export { createKnowledgeRouter } from './knowledge.routes.js'
 export {
+  canReadSharedScope,
+  effectiveTeamPrincipal,
+  isEffectiveAdmin,
   isPlainService,
+  sendAccessFailure,
   requireProjectAccess,
   resolveProjectActor,
   resolveProjectScope,

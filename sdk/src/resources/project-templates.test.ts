@@ -40,6 +40,15 @@ describe('project templates resource', () => {
     )
   })
 
+  it('filters Project templates to one authorized Team using the scoped endpoint', async () => {
+    await resource.list('org 1', { teamId: 'team_1' })
+    expect(requestMock).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ method: 'GET', query: { teamId: 'team_1' } }),
+      projectTemplateListSchema
+    )
+  })
+
   it('creates a template with a definition body', async () => {
     const input = {
       key: 'sprint-pack',
