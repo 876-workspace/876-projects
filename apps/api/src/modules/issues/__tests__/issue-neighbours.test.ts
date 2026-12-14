@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { issueNeighboursInPage } from '../issue-neighbours.js'
+import { issueNeighboursInPage, parseIssueNeighbourQuery } from '../issue-neighbours.js'
 
 const first = { id: 'issue_1', identifier: 'ENG-1' }
 const second = { id: 'issue_2', identifier: 'ENG-2' }
@@ -19,4 +19,16 @@ describe('authorized Issues page neighbours', () => {
     expect(issueNeighboursInPage(sorted, 'HIDDEN-1')).toBeNull()
     expect(issueNeighboursInPage([], 'issue_1')).toBeNull()
   })
+})
+
+
+it('removes the two navigation fields before strict list query validation', () => {
+  expect(parseIssueNeighbourQuery({
+    anchor: 'ENG-1', hide_children: 'true', order: 'manual', starting_after: 'issue_3',
+  })).toEqual({
+    anchor: 'ENG-1',
+    hideChildren: true,
+    listQuery: { order: 'manual', starting_after: 'issue_3' },
+  })
+  expect(() => parseIssueNeighbourQuery({ anchor: ['ENG-1', 'ENG-2'] })).toThrow()
 })

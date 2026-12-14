@@ -23,16 +23,16 @@ import {
   updateIssueBodySchema,
 } from './issues.schemas.js'
 import * as service from './issues.service.js'
-import { issueNeighboursInPage } from './issue-neighbours.js'
+import { issueNeighboursInPage, parseIssueNeighbourQuery } from './issue-neighbours.js'
 import {
   canBulkEditIssue,
   type IssueTeamAccessContext,
   type IssueTeamIdentity,
 } from './issue-team-authorization.js'
 
-async function readIssueCollection(req: Request, res: Response) {
+async function readIssueCollection(req: Request, res: Response, listQuery: unknown = req.query) {
   const { organizationId } = organizationParamsSchema.parse(req.params)
-  const query = listIssuesQuerySchema.parse(req.query)
+  const query = listIssuesQuerySchema.parse(listQuery)
   const scope = (res.locals as Record<string, unknown>).issueTeamAccess as
     | IssueTeamAccessContext
     | undefined
@@ -62,13 +62,14 @@ export async function list(req: Request, res: Response) {
   return sendProjectsList(res, result, `/v1/organizations/${organizationId}/issues`)
 }
 
-const neighbourAnchorSchema = z.string().trim().min(1).max(160)
-
 export async function neighbours(req: Request, res: Response) {
-  const anchor = neighbourAnchorSchema.parse(req.query.anchor)
-  const { result } = await readIssueCollection(req, res)
-  if (result.error) return sendProjectsResult(res, result)
-  const neighbours = issueNeighboursInPage(result.data.items, anchor)
+  const { anchor, hideChildren, listQuery: query } = parseIssueNeighbourQuery(req.query)
+  const { result } = await readIssueCollection(req, res, query)
+  if (result.error !== null) return sendProjectsResult(res, result)
+  const page = hideChildren
+    ? result.data.items.filter((issue) => !issue.parentIssueId)
+    : result.data.items
+  const neighbours = issueNeighboursInPage(page, anchor)
   if (!neighbours) return sendProjectsError(res, 'projects/issue-not-found')
   return sendProjectsResult(res, neighbours)
 }

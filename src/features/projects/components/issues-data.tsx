@@ -1,3 +1,4 @@
+import { buildIssueCollection } from './issue-collection-context'
 import type {
   IssueDisplayProperty,
   IssueDisplayState,
@@ -137,6 +138,12 @@ export async function IssuesData({
           </Callout>
         ) : null}
         <IssuesCollectionView
+          collection={groupBy === 'none' ? buildIssueCollection(
+            paginationHref,
+            query.startingAfter,
+            projects.issues.collectionQuery(query),
+            !display.showSubIssues
+          ) : undefined}
           rows={rows}
           groups={groups}
           groupBy={groupBy}

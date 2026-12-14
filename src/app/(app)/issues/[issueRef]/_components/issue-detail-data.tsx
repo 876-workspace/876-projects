@@ -1,3 +1,4 @@
+import { readIssueCollection, issueInCollectionHref } from '@/features/projects/components/issue-collection-context'
 import { IssueTimerTrigger } from '@/features/time/components/issue-timer-trigger'
 import Link from 'next/link'
 import { IssueArchiveAction } from '@/features/projects/components/issue-archive-action'
@@ -67,6 +68,7 @@ export async function IssueDetailData({
   issueRef,
   section,
   activityCursor,
+  collection,
 }: {
   orgId: string
   userId: string
@@ -79,6 +81,7 @@ export async function IssueDetailData({
   issueRef: string
   section: IssuePageSection
   activityCursor?: string
+  collection?: string
 }) {
   const decodedIssueRef = decodeURIComponent(issueRef)
   const issuePromise = projects.issues.retrieve(orgId, decodedIssueRef)
@@ -98,6 +101,7 @@ export async function IssueDetailData({
     )
 
   const issue = issueResult.data
+  const source = readIssueCollection(collection)
   const statesPromise = projects.workflowStates.list(orgId, {
     teamId: issue.teamId ?? undefined,
   })
@@ -210,7 +214,7 @@ export async function IssueDetailData({
         <IssueHeader
           issue={issue}
           parentIssue={parentResult.data}
-          issuesHref="/issues"
+          issuesHref={source?.back ?? "/issues"}
           editHref={editHref}
           canEdit={canEdit}
           revision={issue.revision}
@@ -230,6 +234,11 @@ export async function IssueDetailData({
           }
           actions={
             <>
+              {source && collection ? (
+                <Suspense fallback={null}>
+                  <CollectionLinks orgId={orgId} anchor={issue.id} token={collection} query={source.query} />
+                </Suspense>
+              ) : null}
               {canTrackTime && issue.projectId && issue.archivedAt == null ? (
                 <IssueTimerTrigger target={{
                   projectId: issue.projectId,
@@ -705,5 +714,31 @@ async function IssueActivityData({
         </Link>
       ) : null}
     </div>
+  )
+}
+
+async function CollectionLinks({ orgId, anchor, token, query }: {
+  orgId: string
+  anchor: string
+  token: string
+  query: string
+}) {
+  let result
+  try {
+    result = await projects.issues.neighbours(orgId, anchor, query)
+  } catch {
+    return null
+  }
+  if (result.error || !result.data) return null
+  const { previous, next } = result.data
+  return (
+    <>
+      {previous ? (
+        <Link className="text-small underline" href={issueInCollectionHref('/issues', previous.identifier, token)}>Previous issue</Link>
+      ) : null}
+      {next ? (
+        <Link className="text-small underline" href={issueInCollectionHref('/issues', next.identifier, token)}>Next issue</Link>
+      ) : null}
+    </>
   )
 }

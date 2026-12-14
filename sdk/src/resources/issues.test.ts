@@ -147,6 +147,21 @@ describe('resources — issues', () => {
     expect(String(fetch.mock.calls[2]?.[0])).toContain(`/${id}?revision=2`)
   })
 
+  it('replays the original collection query through the scoped neighbours route', async () => {
+    fetch.mockResolvedValueOnce(jsonResponse({
+      previous: null,
+      next: { id: 'issue_2', identifier: 'ISS-2' },
+    }))
+    const query = client.issues.collectionQuery({ order: 'manual', startingAfter: 'page_2' })
+    const result = await client.issues.neighbours('org/1', 'issue_1', query)
+    expect(result.data?.next?.identifier).toBe('ISS-2')
+    const url = new URL(String(fetch.mock.calls[0]?.[0]))
+    expect(url.pathname).toBe('/v1/organizations/org%2F1/issues/neighbours')
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      anchor: 'issue_1', order: 'manual', starting_after: 'page_2',
+    })
+  })
+
   it('list builds /v1/organizations/:org/issues with the org id encoded', async () => {
     fetch.mockResolvedValueOnce(
       jsonResponse({

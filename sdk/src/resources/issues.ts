@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import {
   issueDraftSchema,
   issueDraftsListSchema,
@@ -146,6 +147,20 @@ export function createIssuesResource(runtime: Runtime) {
           path: `${draftsRoot(organizationId)}/${encodeURIComponent(id)}?revision=${encodeURIComponent(revision)}`,
         },
         deletedSchema
+      )
+    },
+    collectionQuery(query: ListIssuesQuery): string {
+      return toQueryString(query).slice(1)
+    },
+    neighbours(organizationId: string, anchor: string, collection: string) {
+      const query = new URLSearchParams(collection)
+      query.set('anchor', anchor)
+      query.delete('include_deleted')
+      const record = z.object({ id: z.string(), identifier: z.string() })
+      return request(
+        runtime,
+        { method: 'GET', path: `${root(organizationId)}/neighbours?${query}` },
+        z.object({ previous: record.nullable(), next: record.nullable() })
       )
     },
     list(organizationId: string, query: ListIssuesQuery & RequestOptions = {}) {

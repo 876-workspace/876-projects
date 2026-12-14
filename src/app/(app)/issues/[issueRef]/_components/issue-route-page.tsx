@@ -16,7 +16,7 @@ export async function IssueRoutePage({
 }: {
   params: Promise<{ issueRef: string }>
   section: IssuePageSection
-  searchParams?: Promise<{ cursor?: string }>
+  searchParams?: Promise<{ cursor?: string; collection?: string | string[] }>
 }) {
   const access = await requireAppAccess({
     module: 'issues',
@@ -24,6 +24,8 @@ export async function IssueRoutePage({
   })
   const { orgId, userId } = await requireProjectsContext()
   const { issueRef } = await params
+
+  const query = await searchParams
 
   return (
     <IssuePageComponentComposition
@@ -46,7 +48,8 @@ export async function IssueRoutePage({
       }
       issueRef={issueRef}
       section={section}
-      activityCursor={(await searchParams)?.cursor}
+      activityCursor={query?.cursor}
+      collection={typeof query?.collection === 'string' ? query.collection : undefined}
     />
   )
 }

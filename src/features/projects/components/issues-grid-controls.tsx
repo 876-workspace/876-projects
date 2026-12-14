@@ -143,6 +143,7 @@ export type IssuesCollectionGroup = {
  */
 export function IssuesCollectionView({
   rows,
+  collection,
   groups,
   groupBy,
   display,
@@ -157,6 +158,7 @@ export function IssuesCollectionView({
   pagination,
 }: {
   rows: readonly Issue[]
+  collection?: string
   groups: readonly IssuesCollectionGroup[]
   groupBy: IssueGroupBy
   display: IssueDisplayState
@@ -207,6 +209,7 @@ export function IssuesCollectionView({
         <IssuesTable
           issues={groupBy === 'none' ? rows : []}
           issuesHref="/issues"
+          collection={collection}
           properties={ungroupedProperties}
           userLabels={userLabels}
           projectLabels={projectLabels}

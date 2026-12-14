@@ -1,5 +1,6 @@
 'use client'
 
+import { issueInCollectionHref } from './issue-collection-context'
 import { personLabel } from '@/lib/people/display'
 import Link from 'next/link'
 import {
@@ -59,6 +60,7 @@ import {
 export function IssuesTable({
   issues: serverIssues,
   issuesHref,
+  collection,
   showProject = false,
   userLabels = {},
   projectLabels = {},
@@ -75,6 +77,7 @@ export function IssuesTable({
 }: {
   issues: readonly Issue[]
   issuesHref: string
+  collection?: string
   userLabels?: Readonly<Record<string, string>>
   projectLabels?: Readonly<Record<string, string>>
   showProject?: boolean
@@ -315,7 +318,7 @@ export function IssuesTable({
                 return (
                   <RecordTableRow
                     key={issue.id}
-                    href={`${issuesHref}/${issue.identifier}`}
+                    href={issueInCollectionHref(issuesHref, issue.identifier, collection)}
                     issueId={activeSelection ? issue.id : undefined}
                     selected={selectable ? Boolean(selected) : undefined}
                     onContextMenu={
@@ -354,7 +357,7 @@ export function IssuesTable({
                         }
                       >
                         <Link
-                          href={`${issuesHref}/${issue.identifier}`}
+                          href={issueInCollectionHref(issuesHref, issue.identifier, collection)}
                           className="text-fg-muted hover:text-fg rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-(--console-focus)"
                         >
                           {issue.identifier}
@@ -373,7 +376,7 @@ export function IssuesTable({
                         }
                         title={
                           <Link
-                            href={`${issuesHref}/${issue.identifier}`}
+                            href={issueInCollectionHref(issuesHref, issue.identifier, collection)}
                             className="text-fg text-body block max-w-[60ch] min-w-0 truncate rounded-sm font-normal outline-none hover:underline focus-visible:ring-2 focus-visible:ring-(--console-focus)"
                           >
                             {issue.title}
