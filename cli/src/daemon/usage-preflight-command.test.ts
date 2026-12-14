@@ -3,6 +3,8 @@ import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { commandUsage } from './usage-command.js'
+import type { FleetStatus } from '@876/projects'
+import { buildRouteHealthScopeKey } from '@876/projects/route-health'
 import { UsageLedger, normalizeLedgerRow } from './usage-ledger.js'
 import { spawnRunner } from './usage-collector.js'
 import { writeInstalls } from './test-installs.js'
@@ -29,6 +31,35 @@ describe('usage commands', () => {
   })
   afterEach(async () => {
     await rm(home, { recursive: true, force: true })
+  })
+
+  it('publishes recovery from an explicit refresh after an authenticated local read', async () => {
+    await writeInstalls(deps.host, {
+      profiles: { agy: { harness: 'agy', account: 'agy1', model: 'gemini', env: { HOME: home } } },
+    })
+    const writeRouteRemote = vi.fn(async () => true)
+    deps.ledger = new UsageLedger({ homeDir: home, writeRouteRemote })
+    const readFleet = vi.fn(async () => ({
+      suspendedRoutes: [{
+        id: 'route_1',
+        scopeKey: buildRouteHealthScopeKey({ harnessKey: 'agy', accountRef: 'agy1', model: null }),
+        harnessKey: 'agy', accountRef: 'agy1', model: null, bucket: null,
+        status: 'suspended', reason: 'auth', detail: 'Not logged in',
+        resetAt: null, observedByExecutionId: 'agex_old', observedAt: 900, createdAt: 900, updatedAt: 900,
+      }],
+    }) as FleetStatus)
+    const reader = vi.fn(async () => ({ status: 'read' as const, rows: [] }))
+    const options = { usage: { ...deps, reader }, readFleet, now: 1000 }
+
+    expect(await commandUsage(deps.host, out, ['snapshot', '--local', '--json'], options)).toBe(0)
+    expect(writeRouteRemote).not.toHaveBeenCalled()
+    expect(readFleet).not.toHaveBeenCalled()
+
+    expect(await commandUsage(deps.host, out, ['snapshot', '--refresh', '--json'], options)).toBe(0)
+    expect(readFleet).toHaveBeenCalledOnce()
+    expect(writeRouteRemote).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      accountRef: 'agy1', status: 'healthy', observedAt: 1000, observedByExecutionId: null,
+    }))
   })
 
   it('records a fresh exhausted reading as advisory during usage check', async () => {

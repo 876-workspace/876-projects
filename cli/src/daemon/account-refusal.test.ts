@@ -78,6 +78,14 @@ describe('account refusal', () => {
     expect(await clearAccountRefusal(ledger, 'claude', 'acct_1', 300)).toBe(false)
   })
 
+  it('never clears a refusal with an older or same-second observation', async () => {
+    const routes = [record({ observedAt: 200 })]
+    const ledger = ledgerOf(routes)
+    expect(await clearAccountRefusal(ledger, 'claude', 'acct_1', 199)).toBe(false)
+    expect(await clearAccountRefusal(ledger, 'claude', 'acct_1', 200)).toBe(false)
+    expect(accountRefusal(routes, 'claude', 'acct_1')).not.toBeNull()
+  })
+
   it('a newer refusal wins over an older healthy record', () => {
     const healthy = record({ status: 'healthy', observedAt: 150 })
     const again = record({ observedAt: 200 })
