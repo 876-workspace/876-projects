@@ -72,6 +72,7 @@ export function GoalFilterBar({
           label="Goals"
           basePath="/goals"
           resource="goals.status"
+          enablePins
           initialPreference={preference}
           value={status}
           views={GOAL_FILTER_OPTIONS}
