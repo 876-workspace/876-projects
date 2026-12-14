@@ -598,6 +598,18 @@ describe('gantt read model', () => {
     expect(active?.percentComplete).toBe(0)
   })
 
+  it('uses explicitly recorded progress for the work item without changing dates', async () => {
+    ganttRepo.listGanttIssues.mockResolvedValue([
+      issueRow({ taskListId: null, goalId: null, status: 'in-progress', percentComplete: 40 }),
+    ])
+    const result = await ganttService.getGantt('org_gantt_1', project.id, {
+      zoom: 'week',
+      includeSubItems: true,
+    })
+    expect(result.data?.rows[0]).toMatchObject({ percentComplete: 40 })
+    expect(result.data?.range).toEqual({ start: 1788000000, end: 1788086400 })
+  })
+
   it('returns tenant-not-found when the organization has no workspace', async () => {
     tenantsRepo.retrieveByOrganization.mockResolvedValue(null)
     const result = await ganttService.getGantt('org_missing', project.id, {

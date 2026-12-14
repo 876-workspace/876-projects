@@ -158,6 +158,7 @@ function sameIssueRevision(before: IssueRow, locked: IssueRow): boolean {
     'plannedStartDate',
     'plannedFinishDate',
     'plannedDurationMinutes',
+    'percentComplete',
     'position',
     'revision',
     'startedAt',
@@ -861,6 +862,7 @@ export async function create(
         plannedStartDate: nullableToDbUnixSeconds(body.plannedStartDate),
         plannedFinishDate: nullableToDbUnixSeconds(body.plannedFinishDate),
         plannedDurationMinutes: body.plannedDurationMinutes ?? null,
+        percentComplete: body.percentComplete ?? null,
         position: body.position ?? 0,
         startedAt,
         completedAt,
@@ -1795,6 +1797,7 @@ async function updateWithoutOutbound(
     'plannedStartDate',
     'plannedFinishDate',
     'plannedDurationMinutes',
+    'percentComplete',
     'position',
   ] as const
   const changedProperties: string[] = otherFields.filter(
@@ -1867,6 +1870,8 @@ async function updateWithoutOutbound(
     )
   if (body.plannedDurationMinutes !== undefined)
     updateParams.plannedDurationMinutes = body.plannedDurationMinutes
+  if (body.percentComplete !== undefined)
+    updateParams.percentComplete = body.percentComplete
   if (body.position !== undefined) updateParams.position = body.position
   if (startedAt !== undefined) updateParams.startedAt = startedAt
   if (completedAt !== undefined) updateParams.completedAt = completedAt

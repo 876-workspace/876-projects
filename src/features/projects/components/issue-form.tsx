@@ -179,6 +179,8 @@ function projectMoveOnly(input: IssueUpdatePatch, issue: Issue): boolean {
     (input.plannedStartDate ?? null) === issue.plannedStartDate &&
     (input.plannedFinishDate ?? null) === issue.plannedFinishDate &&
     (input.plannedDurationMinutes ?? null) === issue.plannedDurationMinutes &&
+    (input.percentComplete === undefined ||
+      input.percentComplete === issue.percentComplete) &&
     (input.goalId ?? null) === (issue.goal?.id ?? null) &&
     (input.taskListId === undefined ||
       input.taskListId === (issue.taskListId ?? null)) &&
@@ -299,6 +301,9 @@ function IssueForm({
       issue?.plannedDurationMinutes === undefined
       ? ''
       : String(issue.plannedDurationMinutes)
+  )
+  const [progress, setProgress] = useState(
+    issue?.percentComplete == null ? '' : String(issue.percentComplete)
   )
   const [labelIds, setLabelIds] = useState<string[]>(
     issue?.labels.map((label) => label.id) ?? []
@@ -605,6 +610,7 @@ function IssueForm({
     )
     const parsedEstimate = estimate === '' ? null : Number(estimate)
     const parsedDueDate = dateTimestamp(dueDate)
+    const parsedProgress = progress === '' ? null : Number(progress)
 
     const updateInput = {
       title: title.trim(),
@@ -628,6 +634,9 @@ function IssueForm({
       plannedFinishDate: dateTimestamp(plannedFinish),
       plannedDurationMinutes:
         plannedDuration === '' ? null : Number(plannedDuration),
+      ...(issue && parsedProgress !== (issue.percentComplete ?? null)
+        ? { percentComplete: parsedProgress }
+        : {}),
       labelIds,
       customFields: customFieldValues,
       ...(issue && taskListId !== (issue.taskListId ?? '')
@@ -677,6 +686,9 @@ function IssueForm({
             : {}),
           ...(plannedDuration !== ''
             ? { plannedDurationMinutes: Number(plannedDuration) }
+            : {}),
+          ...(parsedProgress !== null
+            ? { percentComplete: parsedProgress }
             : {}),
           ...(labelIds.length > 0 ? { labelIds } : {}),
           ...(customFieldValues.length > 0
@@ -1172,6 +1184,17 @@ function IssueForm({
           step={1}
           value={plannedDuration}
           onChange={(event) => setPlannedDuration(event.target.value)}
+        />
+      </FormRow>
+      <FormRow label="Percent complete" htmlFor="issue-percent-complete">
+        <Input
+          id="issue-percent-complete"
+          type="number"
+          min={0}
+          max={100}
+          step={1}
+          value={progress}
+          onChange={(event) => setProgress(event.target.value)}
         />
       </FormRow>
       {labels.length > 0 ? (

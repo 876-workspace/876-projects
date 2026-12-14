@@ -40,6 +40,7 @@ export type GanttIssueRow = {
   plannedStartDate: Timestamp | null
   plannedFinishDate: Timestamp | null
   plannedDurationMinutes: number | null
+  percentComplete?: number | null
   position: number
   startedAt: Timestamp | null
   completedAt: Timestamp | null

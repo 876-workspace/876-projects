@@ -1325,6 +1325,18 @@ describe('issues module', () => {
     )
   })
 
+  it('persists progress on the Issue write path, preserving explicit zero and null', async () => {
+    for (const percentComplete of [0, 62, null]) {
+      txMock.updateIssue.mockClear()
+      const result = await service.update('org_test_1', mockIssueRow.id, { percentComplete })
+      expect(result.error).toBeNull()
+      expect(txMock.updateIssue).toHaveBeenCalledWith(
+        mockIssueRow.id,
+        expect.objectContaining({ percentComplete })
+      )
+    }
+  })
+
   it('update to in-progress sets startedAt only when it was null', async () => {
     repository.retrieve.mockResolvedValue({
       ...mockIssueRow,
@@ -1945,6 +1957,7 @@ describe('issues module', () => {
             plannedStartDate: null,
             plannedFinishDate: null,
             plannedDurationMinutes: null,
+            percentComplete: null,
             blocked: false,
             relationCount: 0,
             dependencyCount: 0,

@@ -135,6 +135,7 @@ export type CreateIssueParams = {
   plannedStartDate?: bigint | null
   plannedFinishDate?: bigint | null
   plannedDurationMinutes?: number | null
+  percentComplete?: number | null
   position: number
   startedAt?: bigint | null
   completedAt?: bigint | null
@@ -188,6 +189,7 @@ export type UpdateIssueParams = {
   plannedStartDate?: bigint | null
   plannedFinishDate?: bigint | null
   plannedDurationMinutes?: number | null
+  percentComplete?: number | null
   position?: number
   startedAt?: bigint | null
   completedAt?: bigint | null

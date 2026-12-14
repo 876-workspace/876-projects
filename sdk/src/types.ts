@@ -1330,6 +1330,7 @@ export const issueSchema = z.object({
   plannedStartDate: z.number().nullable(),
   plannedFinishDate: z.number().nullable(),
   plannedDurationMinutes: z.number().nullable(),
+  percentComplete: z.number().int().min(0).max(100).nullable(),
   blocked: z.boolean(),
   relationCount: z.number(),
   dependencyCount: z.number(),
@@ -2159,6 +2160,7 @@ export interface CreateIssueInput {
   plannedStartDate?: number | null
   plannedFinishDate?: number | null
   plannedDurationMinutes?: number | null
+  percentComplete?: number | null
   labelIds?: string[]
   customFields?: SetCustomFieldValueInput[]
   position?: number
@@ -2188,6 +2190,7 @@ export interface UpdateIssueInput {
   plannedStartDate?: number | null
   plannedFinishDate?: number | null
   plannedDurationMinutes?: number | null
+  percentComplete?: number | null
   labelIds?: string[]
   customFields?: SetCustomFieldValueInput[]
   position?: number

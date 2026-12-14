@@ -551,6 +551,7 @@ export async function IssueDetailData({
             plannedStartDate={issue.plannedStartDate}
             plannedFinishDate={issue.plannedFinishDate}
             plannedDurationMinutes={issue.plannedDurationMinutes}
+            percentComplete={issue.percentComplete}
           />
           <Suspense
             fallback={
