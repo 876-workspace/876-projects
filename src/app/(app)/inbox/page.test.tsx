@@ -8,14 +8,15 @@ const mocks = vi.hoisted(() => ({
   capturesProps: [] as Array<{ status?: string; canEdit?: boolean }>,
 }))
 
-vi.mock('next/headers', () => ({
-  cookies: async () => ({
-    get: () => ({
-      value: JSON.stringify({
-        defaultViewRef: mocks.defaultViewRef ?? null,
-        favoriteViewRefs: [],
-      }),
-    }),
+vi.mock('@/lib/personalization/view-preference-store', () => ({
+  readPersonalViews: async () => ({
+    data: {
+      views: {
+        'inbox.status': { defaultViewRef: mocks.defaultViewRef ?? null, favoriteViewRefs: [] },
+      },
+      revision: 1,
+    },
+    error: null,
   }),
 }))
 
@@ -26,6 +27,7 @@ vi.mock('next/navigation', () => ({
 }))
 
 vi.mock('@/lib/auth/require-projects-context', () => ({
+  requireProjectsContext: async () => ({ orgId: 'org_1', userId: 'user_1' }),
   requireAppAccess: vi.fn().mockResolvedValue({ permissions: [] }),
 }))
 

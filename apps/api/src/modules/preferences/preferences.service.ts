@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import {
+  VIEW_PREFERENCES_KEY,
   findPreferenceDefinition,
   resolvePreference,
   findPreferenceProfile,
@@ -230,7 +231,7 @@ export async function set(
     actorAppId: actor.appId,
   })
   if (result.conflict) return conflict(result.revision)
-  await bumpGuidanceVersion(organizationId)
+  if (key !== VIEW_PREFERENCES_KEY) await bumpGuidanceVersion(organizationId)
   return result.value
 }
 
@@ -264,7 +265,8 @@ export async function clear(
     actorAppId: actor.appId,
   })
   if (result.conflict) return conflict(result.revision)
-  if (result.cleared) await bumpGuidanceVersion(organizationId)
+  if (result.cleared && key !== VIEW_PREFERENCES_KEY)
+    await bumpGuidanceVersion(organizationId)
   return { cleared: result.cleared }
 }
 

@@ -39,6 +39,7 @@ export function useViewPreferences(options: {
     operation: ViewPreferenceAction,
     ref?: string
   ) => Promise<ViewPreference>
+  load?: (resource: string, signal: AbortSignal) => Promise<ViewPreference>
   onError: () => void
   onSaved?: (operation: ViewPreferenceAction) => void
   onExternalChange?: () => void
@@ -54,15 +55,44 @@ export function useViewPreferences(options: {
     setPreference(initial)
   }, [initial])
 
+  const { initial: serverInitial, resource, load, onExternalChange } = options
   useEffect(() => {
-    if (!options.resource || typeof BroadcastChannel === 'undefined') return
+    if (
+      pending ||
+      serverInitial ||
+      !resource ||
+      !load ||
+      resource.endsWith('.density')
+    )
+      return
+    const controller = new AbortController()
+    void load(resource, controller.signal)
+      .then((stored) => {
+        if (!controller.signal.aborted) setPreference(stored)
+      })
+      .catch(() => {})
+    return () => controller.abort()
+  }, [serverInitial, resource, load, pending])
+
+  useEffect(() => {
+    if (!resource || typeof BroadcastChannel === 'undefined') return
     const connection = new BroadcastChannel('876-personalization')
+    const controller = new AbortController()
     connection.onmessage = (event) => {
-      if (event.data?.resource === options.resource)
-        options.onExternalChange?.()
+      if (event.data?.resource !== resource) return
+      onExternalChange?.()
+      if (load && !serverInitial && !resource.endsWith('.density'))
+        void load(resource, controller.signal)
+          .then((stored) => {
+            if (!controller.signal.aborted) setPreference(stored)
+          })
+          .catch(() => {})
     }
-    return () => connection.close()
-  }, [options.resource, options.onExternalChange])
+    return () => {
+      controller.abort()
+      connection.close()
+    }
+  }, [resource, onExternalChange, load, serverInitial])
 
   async function update(operation: ViewPreferenceAction, ref?: string) {
     if (!options.resource || pending) return

@@ -1,22 +1,8 @@
 import 'server-only'
 
-import { cookies } from 'next/headers'
-import {
-  viewPreferenceCookie,
-  viewPreferenceSchema,
-  type ViewPreference,
-} from './views'
-
-function parsePreference(
-  value: string | undefined
-): ViewPreference | undefined {
-  if (!value) return undefined
-  try {
-    return viewPreferenceSchema.safeParse(JSON.parse(value)).data
-  } catch {
-    return undefined
-  }
-}
+import { requireProjectsContext } from '@/lib/auth/require-projects-context'
+import { readPersonalViews } from './view-preference-store'
+import { getNamedViewPreference } from './views'
 
 export async function resolveListView(
   resource: string,
@@ -24,9 +10,10 @@ export async function resolveListView(
   views: readonly { value: string }[],
   defaultValue: string
 ) {
-  const preference = parsePreference(
-    (await cookies()).get(viewPreferenceCookie(resource))?.value
-  ) ?? { defaultViewRef: null, favoriteViewRefs: [] }
+  const { orgId, userId } = await requireProjectsContext()
+  // A preference outage must not take down the list itself.
+  const stored = await readPersonalViews(orgId, userId).catch(() => null)
+  const preference = getNamedViewPreference(stored?.data?.views, resource)
   const ref = preference.defaultViewRef
   const preferred = ref?.startsWith('system:')
     ? ref.slice('system:'.length)

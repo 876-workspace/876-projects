@@ -8,7 +8,10 @@ import {
   type ViewPreferenceAction,
 } from '@/lib/personalization/react'
 import type { ViewPreference } from '@/lib/personalization/views'
-import { updateViewPreference } from '@/lib/client/view-preferences'
+import {
+  fetchViewPreference,
+  updateViewPreference,
+} from '@/lib/client/view-preferences'
 
 export function useViewPreference(
   resource?: string,
@@ -31,6 +34,7 @@ export function useViewPreference(
     resource,
     initial: initialPreference,
     save: updateViewPreference,
+    load: fetchViewPreference,
     onError,
     onSaved,
     onExternalChange,

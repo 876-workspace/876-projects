@@ -130,6 +130,7 @@ describe('PREFERENCE_CATALOG', () => {
 
   it('keys equal the exact ordered list', () => {
     const expected = [
+      'views.personal',
       'docs.depth',
       'docs.gate',
       'docs.approval',

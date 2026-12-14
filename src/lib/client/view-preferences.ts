@@ -1,5 +1,4 @@
 import {
-  viewPreferenceCookie,
   viewPreferenceSchema,
   type ViewPreference,
 } from '@/lib/personalization/views'
@@ -24,11 +23,39 @@ export function readStoredViewPreference(
   }
 }
 
+export async function fetchViewPreference(
+  resource: string,
+  signal: AbortSignal
+) {
+  const response = await fetch(
+    `/api/view-preferences/${encodeURIComponent(resource)}`,
+    {
+      cache: 'no-store',
+      signal,
+    }
+  )
+  if (!response.ok) throw new Error('Could not load view preference.')
+  return viewPreferenceSchema.parse((await response.json()).data)
+}
+
 export async function updateViewPreference(
   resource: string,
   operation: ViewPreferenceAction,
   viewRef?: string
 ): Promise<ViewPreference> {
+  if (!resource.endsWith('.density')) {
+    const response = await fetch(
+      `/api/view-preferences/${encodeURIComponent(resource)}`,
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ operation, ...(viewRef ? { viewRef } : {}) }),
+        cache: 'no-store',
+      }
+    )
+    if (!response.ok) throw new Error('Could not save view preference.')
+    return viewPreferenceSchema.parse((await response.json()).data)
+  }
   const current = readStoredViewPreference(resource) ?? EMPTY
   const next: ViewPreference = {
     defaultViewRef:
@@ -46,10 +73,6 @@ export async function updateViewPreference(
   }
   const validated = viewPreferenceSchema.parse(next)
   if (typeof window !== 'undefined') {
-    if (resource.endsWith('.status')) {
-      const encoded = encodeURIComponent(JSON.stringify(validated))
-      document.cookie = `${viewPreferenceCookie(resource)}=${encoded}; Path=/; Max-Age=31536000; SameSite=Lax${location.protocol === 'https:' ? '; Secure' : ''}`
-    }
     try {
       window.localStorage.setItem(
         `${STORAGE_PREFIX}${resource}`,

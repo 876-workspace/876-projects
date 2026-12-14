@@ -7,6 +7,8 @@ import {
 } from '../agent-features.js'
 import { definePreference, type PreferenceDefinition } from './definitions.js'
 
+import { VIEW_PREFERENCES_KEY, viewPreferenceMapSchema } from './view-preferences.js'
+
 const words = (value: string) => value.replaceAll('-', ' ')
 const onOff = (value: boolean) => (value ? 'on' : 'off')
 
@@ -71,6 +73,17 @@ const repoFolder = z
   })
 
 export const PREFERENCE_CATALOG: readonly PreferenceDefinition[] = [
+  definePreference({
+    key: VIEW_PREFERENCES_KEY,
+    group: 'live-view',
+    label: 'Personal view preferences',
+    description: 'Personal default views and favorites for this workspace.',
+    scopes: ['user'],
+    schema: viewPreferenceMapSchema,
+    default: {},
+    enforced: false,
+    agentVisible: false,
+  }),
   definePreference({
     key: 'docs.depth',
     group: 'docs',
