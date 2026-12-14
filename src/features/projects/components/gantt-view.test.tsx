@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   update: vi.fn(),
   refresh: vi.fn(),
   createLink: vi.fn(),
+  warning: vi.fn(),
 }))
 
 vi.mock('@/lib/client', () => ({
@@ -15,6 +16,7 @@ vi.mock('@/lib/client', () => ({
 vi.mock('@/lib/client/issue-links', () => ({
   issueLinksClient: { dependencies: { create: mocks.createLink } },
 }))
+vi.mock('sonner', () => ({ toast: { warning: mocks.warning } }))
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: mocks.refresh }),
 }))
@@ -112,6 +114,22 @@ describe('GanttView', () => {
     expect(
       screen.getByText('No Goals or task lists to summarize.')
     ).toBeInTheDocument()
+  })
+
+  it('warns after an advisory write and still refreshes', async () => {
+    mocks.update.mockResolvedValue({
+      data: { scheduleWarning: 'dependency-date-conflict' },
+      error: null,
+    })
+    render(<GanttView gantt={gantt()} issuesBaseHref="/issues" canEdit />)
+    fireEvent.keyDown(
+      screen.getByRole('button', { name: /Interview customers/ }),
+      { key: 'ArrowRight' }
+    )
+    await waitFor(() => expect(mocks.warning).toHaveBeenCalledWith(
+      'Dates saved with a dependency conflict.'
+    ))
+    expect(mocks.refresh).toHaveBeenCalled()
   })
 
   it('shows a banner and does not refresh when the write fails', async () => {

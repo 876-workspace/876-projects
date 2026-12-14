@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { worsensDependencyDates } from './issue-dependency-dates.js'
 import { DEFAULT_BRANCH_FORMAT } from '@876/projects/branch-name'
 import { parseIssueFilterJson, type IssueFilter } from '@876/projects/contracts'
 import { UNPLANNED_ACTOR_ID } from '../delivery/delivery.lifecycle.js'
@@ -2077,6 +2078,7 @@ async function updateWithoutOutbound(
         )
       : []
 
+  let dependencyScheduleWarning = false
   try {
     const transact = transaction
       ? <T>(callback: (tx: repository.TransactionRepo) => Promise<T>) =>
@@ -2125,6 +2127,49 @@ async function updateWithoutOutbound(
           !(await tx.teamIsActiveOnProject(targetProjectId, targetTeamId)))
       )
         throw new IssueMutationError(getError('projects/team-not-in-project'))
+      if (
+        targetProjectId &&
+        targetProjectId === existing.projectId &&
+        !teamChanged &&
+        (changedProperties.includes('plannedStartDate') ||
+          changedProperties.includes('plannedFinishDate'))
+      ) {
+        const checks = await repository.readDependencyDateChecks(
+          tx.transactionClient,
+          {
+            tenantId: tenant.id,
+            projectId: targetProjectId,
+            issueId: existing.id,
+            teamId: targetTeamId ?? null,
+          }
+        )
+        if (checks) {
+          const dates = {
+            plannedStartDate:
+              updateParams.plannedStartDate === undefined
+                ? existing.plannedStartDate
+                : updateParams.plannedStartDate,
+            plannedFinishDate:
+              updateParams.plannedFinishDate === undefined
+                ? existing.plannedFinishDate
+                : updateParams.plannedFinishDate,
+          }
+          const conflict = checks.edges.some((edge) =>
+            worsensDependencyDates(
+              edge,
+              edge,
+              edge.predecessorIssueId === existing.id
+                ? { ...edge, predecessor: dates }
+                : { ...edge, successor: dates }
+            )
+          )
+          if (conflict && checks.mode === 'strict')
+            throw new IssueMutationError(
+              getError('projects/issue-dependency-date-conflict')
+            )
+          dependencyScheduleWarning = conflict
+        }
+      }
       const txUpdateParams: repository.UpdateIssueParams = { ...updateParams }
       const txEvents = [...eventsToWrite]
       let movedToIdentifier: string | null = null
@@ -2376,6 +2421,9 @@ async function updateWithoutOutbound(
         ...structure,
       }),
       ...writing.fields,
+      ...(dependencyScheduleWarning
+        ? { scheduleWarning: 'dependency-date-conflict' as const }
+        : {}),
     },
     error: null,
   }

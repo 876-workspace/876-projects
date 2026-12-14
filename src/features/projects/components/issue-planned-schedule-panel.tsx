@@ -4,6 +4,7 @@ import { formatDate } from '@/features/projects/format-date'
 import { useRouter } from 'next/navigation'
 import { useId, useState } from 'react'
 
+import { showScheduleWarning } from './schedule-warning.js'
 import { issuesClient } from '@/lib/client'
 import { issueLinksClient } from '@/lib/client/issue-links'
 import { RailSection } from '@/components/patterns/rail-section'
@@ -145,6 +146,7 @@ export function IssuePlannedSchedulePanel({
       setError(result.error)
       return
     }
+    showScheduleWarning(result.data ?? null)
     setSavedValues({ plannedStart, plannedFinish, plannedDuration, progress })
     router.refresh()
   }

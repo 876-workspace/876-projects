@@ -267,6 +267,14 @@
                       "urgent"
                     ]
                   },
+                  "dependencyConflictMode": {
+                    "type": "string",
+                    "enum": [
+                      "off",
+                      "advisory",
+                      "strict"
+                    ]
+                  },
                   "updateCadence": {
                     "type": "string",
                     "enum": [
@@ -657,6 +665,14 @@
                       "medium",
                       "high",
                       "urgent"
+                    ]
+                  },
+                  "dependencyConflictMode": {
+                    "type": "string",
+                    "enum": [
+                      "off",
+                      "advisory",
+                      "strict"
                     ]
                   },
                   "updateCadence": {

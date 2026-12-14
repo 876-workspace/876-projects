@@ -1426,6 +1426,10 @@ export const PROJECTS_ERRORS = {
     message: 'The baseline could not be found.',
     httpStatus: 404 as HttpStatusCode,
   },
+  'projects/issue-dependency-date-conflict': {
+    message: 'These planned dates would create or worsen a dependency conflict.',
+    httpStatus: 409 as HttpStatusCode,
+  },
   'projects/issue-dependency-cycle': {
     message: 'This dependency would create a scheduling cycle.',
     httpStatus: 422 as HttpStatusCode,

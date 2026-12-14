@@ -93,6 +93,7 @@ export type IssueEventRow = {
 }
 
 export type SerializedIssue = {
+  scheduleWarning?: 'dependency-date-conflict'
   writingWarnings?: string[]
   /** Present on single-Issue reads: the branch name in the project's configured format. */
   branchName?: string

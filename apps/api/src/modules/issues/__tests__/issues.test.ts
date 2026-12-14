@@ -175,6 +175,7 @@ const {
       listIssueOrderScope: vi.fn(),
       createIssueTransaction: vi.fn(() => tx),
       transaction: vi.fn(),
+      readDependencyDateChecks: vi.fn(),
       findExecutionRunContext: vi.fn(async () => null),
       isAutoAssignAgentWorkEnabled: vi.fn(async () => true),
     },
@@ -457,6 +458,7 @@ beforeEach(() => {
     []
   )
   vi.clearAllMocks()
+  repository.readDependencyDateChecks.mockResolvedValue(null)
   workflows.checkTransition.mockResolvedValue({ data: null, error: null })
   delete process.env.DELETION_MODE
   issueLinksRepo.listRelations.mockResolvedValue([])
@@ -1538,6 +1540,50 @@ describe('issues module', () => {
     expect(resultNoChanges.error).toBeNull()
     expect(txMock.createEvent).not.toHaveBeenCalled()
   })
+
+  it.each(['strict', 'advisory'] as const)(
+    '%s mode handles a new planned dependency conflict',
+    async (mode) => {
+      repository.retrieve.mockResolvedValue({
+        ...mockIssueRow,
+        plannedStartDate: 1_800_000_000n,
+      })
+      repository.readDependencyDateChecks.mockResolvedValue({
+        mode,
+        edges: [{
+          type: 'finish-to-start',
+          lagMinutes: 0,
+          predecessorIssueId: 'iss_linked',
+          predecessor: { plannedFinishDate: 1_800_000_000n },
+          successor: { plannedStartDate: 1_800_000_000n },
+        }],
+      })
+
+      const result = await service.update('org_test_1', mockIssueRow.id, {
+        plannedStartDate: 1_799_913_600,
+      })
+
+      expect(repository.readDependencyDateChecks).toHaveBeenCalledWith(
+        txMock.transactionClient,
+        { tenantId: tenant.id, projectId: mockIssueRow.projectId, issueId: mockIssueRow.id, teamId: null }
+      )
+      if (mode === 'strict') {
+        expect(result.error).toMatchObject({
+          code: 'projects/issue-dependency-date-conflict',
+          httpStatus: 409,
+        })
+        expect(txMock.updateIssue).not.toHaveBeenCalled()
+        expect(txMock.createEvent).not.toHaveBeenCalled()
+      } else {
+        expect(result.error).toBeNull()
+        expect(result.data).toMatchObject({
+          scheduleWarning: 'dependency-date-conflict',
+        })
+        expect(txMock.updateIssue).toHaveBeenCalledTimes(1)
+      }
+      expect(JSON.stringify(result)).not.toContain('iss_linked')
+    }
+  )
 
   it('update rejects a stale expectedRevision with a 409 conflict and writes nothing', async () => {
     repository.retrieve.mockResolvedValue({ ...mockIssueRow, revision: 4 })

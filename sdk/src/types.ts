@@ -1188,6 +1188,8 @@ export const layoutSchema = z.object({
 })
 export type Layout = z.infer<typeof layoutSchema>
 
+export type DependencyConflictMode = 'off' | 'advisory' | 'strict'
+
 export const projectSchema = z.object({
   identity: projectIdentitySchema.optional(),
   object: z.literal('projects.project'),
@@ -1203,6 +1205,7 @@ export const projectSchema = z.object({
   status: projectStatusSchema,
   health: projectHealthSchema,
   priority: projectPrioritySchema,
+  dependencyConflictMode: z.enum(['off', 'advisory', 'strict']).optional(),
   updateCadence: z
     .enum(['off', 'weekly', 'biweekly', 'monthly'])
     .default('off'),
@@ -1297,6 +1300,7 @@ import { issueClaimSchema } from './types/issue-claims.js'
 import { shippedStateSchema } from './types/shipped.js'
 
 export const issueSchema = z.object({
+  scheduleWarning: z.literal('dependency-date-conflict').optional(),
   writingWarnings: z.array(z.string()).optional(),
   /** Single-Issue reads: live agent claims on this Issue. */
   claims: z.array(issueClaimSchema).optional(),
@@ -2091,6 +2095,7 @@ export interface ListProjectsQuery {
 }
 
 export interface CreateProjectInput {
+  dependencyConflictMode?: DependencyConflictMode
   identity?: ManualProjectIdentity | null
   leadTeamId?: string
   name: string
@@ -2113,6 +2118,7 @@ export interface CreateProjectInput {
 export interface UpdateProjectInput {
   /** Archive (true) or restore (false) without deleting any records. */
   archived?: boolean
+  dependencyConflictMode?: DependencyConflictMode
   /** Rejected with 409 `projects/project-revision-conflict` when stale. */
   expectedRevision?: number
   identity?: ManualProjectIdentity | null
