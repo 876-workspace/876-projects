@@ -9,10 +9,7 @@ import { createIssueGroups } from '@/features/projects/issue-grouping'
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
-import {
-  IssueBoard,
-  IssueBoardCard,
-} from './issue-board.js'
+import { IssueBoardCard } from './issue-board.js'
 import type { IssueGroupBy } from '@/types/issues'
 
 import { BoardDragBoard } from './board-drag-board.js'
@@ -71,18 +68,18 @@ export async function BoardData({
     id: project.id,
     name: project.name,
   }))
-  const groups =
-    groupBy === 'none'
-      ? []
-      : createIssueGroups(rows, groupBy, members.labels).filter(
-          (group) => display.showEmptyGroups || group.issues.length > 0
-        )
-  const visibleRows =
-    groupBy === 'status' || groupBy === 'none'
-      ? states.flatMap((state) =>
-          rows.filter((issue) => issue.status === state.key)
-        )
-      : groups.flatMap((group) => group.issues)
+  const isSwimlaneBoard = groupBy !== 'none' && groupBy !== 'status'
+  const stateKeys = new Set(states.map(({ key }) => key))
+  const populatedStates = new Set(rows.map(({ status }) => status))
+  const laneStates = display.showEmptyGroups
+    ? states
+    : states.filter(({ key }) => populatedStates.has(key))
+  const lanes = isSwimlaneBoard
+    ? createIssueGroups(rows, groupBy, members.labels)
+    : []
+  const visibleRows = isSwimlaneBoard
+    ? lanes.flatMap((lane) => lane.issues)
+    : rows.filter(({ status }) => stateKeys.has(status))
 
   return (
     <IssueSelectionProvider visibleIds={visibleRows.map((issue) => issue.id)}>
@@ -108,30 +105,72 @@ export async function BoardData({
             properties={display.properties}
             showEmptyGroups={display.showEmptyGroups}
           />
+        ) : lanes.length > 0 ? (
+          <div
+            className="min-w-0 md:overflow-x-auto"
+            data-slot="board-swimlanes"
+          >
+            <div className="flex flex-col gap-4 md:min-w-max">
+              {lanes.map((lane) => {
+                const knownIssues = lane.issues.filter(({ status }) =>
+                  stateKeys.has(status)
+                )
+                const unknownIssues = lane.issues.filter(
+                  ({ status }) => !stateKeys.has(status)
+                )
+                return (
+                  <section
+                    key={lane.key}
+                    aria-label={lane.label}
+                    className="border-line border-b pb-3"
+                  >
+                    <h2 className="text-fg text-sm font-semibold">
+                      {lane.label}
+                      <span className="text-fg-muted ml-2 font-normal">
+                        {lane.issues.length}
+                      </span>
+                    </h2>
+                    <BoardDragBoard
+                      issues={knownIssues}
+                      states={states}
+                      columnStateKeys={laneStates.map(({ key }) => key)}
+                      issuesHref="/issues"
+                      userLabels={members.labels}
+                      currentUserId={userId}
+                      projects={boardProjects}
+                      properties={display.properties}
+                      showEmptyGroups
+                      sharedHorizontalScroll
+                    />
+                    {unknownIssues.length > 0 ? (
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {unknownIssues.map((issue) => (
+                          <IssueBoardCard
+                            key={issue.id}
+                            issue={issue}
+                            issuesHref="/issues"
+                            assigneeLabels={members.labels}
+                            properties={display.properties}
+                            actions={
+                              <IssueActionsMenu
+                                issue={issue}
+                                issuesHref="/issues"
+                                statuses={states}
+                                projects={boardProjects}
+                                currentUserId={userId}
+                              />
+                            }
+                          />
+                        ))}
+                      </div>
+                    ) : null}
+                  </section>
+                )
+              })}
+            </div>
+          </div>
         ) : (
-          <IssueBoard
-            groups={groups}
-            issuesHref="/issues"
-            assigneeLabels={members.labels}
-            properties={display.properties}
-            renderCard={(issue) => (
-              <IssueBoardCard
-                issue={issue}
-                issuesHref="/issues"
-                assigneeLabels={members.labels}
-                properties={display.properties}
-                actions={
-                  <IssueActionsMenu
-                    issue={issue}
-                    issuesHref="/issues"
-                    statuses={states}
-                    projects={boardProjects}
-                    currentUserId={userId}
-                  />
-                }
-              />
-            )}
-          />
+          <p className="text-fg-muted text-sm">No issues match this board.</p>
         )}
         <IssueSelectionBar>
           <IssueBulkActions
