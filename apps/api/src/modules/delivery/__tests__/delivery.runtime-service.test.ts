@@ -291,6 +291,28 @@ describe('supervised launch updates', () => {
     ])
   })
 
+  it('delivers the observed reason for an empty exit-zero startup to the parent', async () => {
+    const endDetail = 'Exited 0 without binding a session or recording activity.'
+    await updateDelegationRuntime('org', 'child', {
+      runtimeStatus: 'startup_failed',
+      exitCode: 0,
+      endClass: 'crash',
+      endReason: 'no-work',
+      endDetail,
+    })
+    expect(notices()).toEqual([
+      expect.objectContaining({
+        kind: 'child.exited',
+        recipientExecutionId: 'parent',
+        summary: expect.stringContaining(endDetail),
+        payload: expect.objectContaining({
+          childExecutionId: 'child',
+          status: 'startup_failed',
+        }),
+      }),
+    ])
+  })
+
   it('preserves the daemon end format and sanitizes its evidence', async () => {
     const token = 'sk-1234567890abcdef1234567890abcdef'
     await updateDelegationRuntime('org', 'child', {

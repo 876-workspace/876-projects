@@ -244,7 +244,13 @@ export async function produceChildExitedNotice(params: {
 
   let text = ''
   if (params.status === 'startup_failed') {
-    const cause = params.causeText || 'startup error'
+    // A runtime update can carry diagnostic detail without a rendered end notice.
+    const diagnostic =
+      params.endClass === 'quota' || params.endClass === 'auth'
+        ? sanitizeHarnessRefusal(params.reasonText ?? '')
+        : sanitizeActivityText(params.reasonText)
+    const cause =
+      diagnostic || sanitizeActivityText(params.causeText) || 'startup error'
     const fix = params.fixText ? ` ${params.fixText}` : ''
     text = `failed to start (${cause}). Nothing ran.${fix}`
   } else if (params.status === 'cancelled') {
