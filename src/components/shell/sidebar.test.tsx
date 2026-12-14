@@ -216,6 +216,12 @@ describe('Sidebar', () => {
     ).toHaveTextContent('4')
   })
 
+  it('offers workspace creation from the account menu with a single hosted workspace', () => {
+    renderSidebar({ orgs: [baseProps.currentOrg] })
+    fireEvent.click(screen.getByRole('button', { name: 'Account: Taylor Jones' }))
+    expect(screen.getByRole('menuitem', { name: 'Create workspace' })).toHaveAttribute('href', '/workspaces/new')
+  })
+
   it('shows the user and organization in the footer and opens the account menu', () => {
     renderSidebar({
       user: {

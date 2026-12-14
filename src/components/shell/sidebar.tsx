@@ -435,6 +435,11 @@ export function Sidebar({
                   />
                 </>
               ) : null}
+              {uiFeatures.orgSwitcher ? (
+                <DropdownMenuItem render={<Link href="/workspaces/new" />}>
+                  Create workspace
+                </DropdownMenuItem>
+              ) : null}
               <DropdownMenuItem render={<Link href="/install" />}>
                 <ArrowDownFromLine
                   aria-hidden="true"

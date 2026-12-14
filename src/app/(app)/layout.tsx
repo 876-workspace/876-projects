@@ -145,7 +145,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       apps={
         isLocalIdentity() ? [] : buildAppsDirectory({ current: 'projects' })
       }
-      uiFeatures={uiFeatures}
+      uiFeatures={{ ...uiFeatures, orgSwitcher: !isLocalIdentity() && uiFeatures.orgSwitcher }}
       navigation={
         access.status === 'ok'
           ? [
