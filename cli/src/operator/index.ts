@@ -2,6 +2,7 @@ import type { HostEnvironment } from '../env.js'
 import { commandCatalog, CATALOG_USAGE } from './catalog.js'
 import { commandGoals, GOALS_USAGE } from './goals.js'
 import { guardDeployRollback } from './deploy-rollback.js'
+import { commandIssues, ISSUES_USAGE } from './issues.js'
 import { commandLabels, LABELS_USAGE } from './labels.js'
 import { commandPolicy, POLICY_USAGE } from './policy.js'
 import { commandProjects, PROJECTS_USAGE } from './projects.js'
@@ -20,6 +21,7 @@ export const OPERATOR_USAGE = [
   ...GOALS_USAGE,
   ...LABELS_USAGE,
   ...CATALOG_USAGE,
+  ...ISSUES_USAGE,
 ]
 
 export const OPERATOR_GROUPS = [
@@ -30,6 +32,7 @@ export const OPERATOR_GROUPS = [
   'goals',
   'labels',
   'catalog',
+  'issues',
 ] as const
 
 export function isOperatorGroup(group: string | undefined): boolean {
@@ -56,6 +59,8 @@ export function commandOperator(
       return commandGoals(args, context)
     case 'projects':
       return commandProjects(args, context)
+    case 'issues':
+      return commandIssues(args, context)
     case 'labels':
       return commandLabels(args, context)
     default:
