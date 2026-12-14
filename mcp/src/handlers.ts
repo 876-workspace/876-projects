@@ -1,3 +1,4 @@
+import { recordExternalExecutionSchema } from '@876/projects/contracts'
 import {
   budgetVarianceReportQuery,
   healthReportQuery,
@@ -3675,6 +3676,25 @@ export async function handleExecutionCreate(
   return toolSuccess(formatExecution(result.data), {
     execution: result.data,
   })
+}
+
+export const executionRecordExternalSchema = recordExternalExecutionSchema.safeExtend({
+  run: z.string().trim().min(1).describe('Run ID to attach the reported work to.'),
+})
+
+export async function handleExecutionRecordExternal(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = executionRecordExternalSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const authz = requireWriteCapability(config, 'execution.create')
+  if (authz) return authz
+  const { run, ...input } = parsed.data
+  const result = await client.delivery.executions.recordExternal(config.organizationId, run, input)
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(formatExecution(result.data), { execution: result.data })
 }
 
 export async function handleExecutionContext(

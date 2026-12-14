@@ -1,3 +1,4 @@
+import type { RecordExternalExecutionInput } from '../external-execution.js'
 import {
   phaseNoteListSchema,
   phaseNoteSchema,
@@ -1443,6 +1444,19 @@ export function createDeliveryResource(
         },
         executionSchema
       )
+    },
+    recordExternal(
+      organizationId: string,
+      runId: string,
+      input: RecordExternalExecutionInput,
+      options: RequestOptions = {}
+    ) {
+      return request(runtime, {
+        method: 'POST',
+        path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/external-executions`,
+        body: input,
+        signal: options.signal,
+      }, executionSchema)
     },
     retrieve(
       organizationId: string,

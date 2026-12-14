@@ -53,6 +53,7 @@ export default async function DeliveryRunPage({
         <RunDetailData
           orgId={orgId}
           canFinalize={canAccess(access, 'issues.edit')}
+          canRecordExternal={canAccess(access, 'delivery.manage')}
           canViewDocs={
             canAccessModule(access, 'projects') &&
             canAccess(access, 'projects.view')

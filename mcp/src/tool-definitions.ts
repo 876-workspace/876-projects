@@ -60,6 +60,8 @@ import {
   handleDevelopmentPolicyUpdate,
   handleExecutionContext,
   handleExecutionCreate,
+  handleExecutionRecordExternal,
+  executionRecordExternalSchema,
   handleExecutionReport,
   handleExecutionReportGet,
   handleExecutionReportSubmit,
@@ -1597,6 +1599,17 @@ export function registerProjectTools(
       annotations: CREATE_ANNOTATIONS,
     },
     withToolErrorBoundary((args) => handleExecutionCreate(client, config, args))
+  )
+
+  server.registerTool(
+    'execution.record_external',
+    {
+      description: 'Record a completed handoff from Codex cloud or Claude Duet on a Run and its Brief or Issue. Attach its GitHub PR URL and report for review. This does not launch an agent, verify the report or accept the Execution.',
+      inputSchema: executionRecordExternalSchema,
+      outputSchema: executionOutputSchema,
+      annotations: { ...CREATE_ANNOTATIONS, idempotentHint: true },
+    },
+    withToolErrorBoundary((args) => handleExecutionRecordExternal(client, config, args))
   )
 
   server.registerTool(

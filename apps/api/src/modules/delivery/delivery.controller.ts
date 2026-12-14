@@ -1,3 +1,5 @@
+import { recordExternalExecutionSchema } from '@876/projects/contracts'
+import { canReadIssueForRequest } from '../issues/issue-team-authorization.js'
 import { providers } from '../../providers/index.js'
 import {
   decisionInboxQuerySchema,
@@ -1230,6 +1232,20 @@ export async function createExecution(req: Request, res: Response) {
     ),
     201
   )
+}
+
+export async function recordExternalExecution(req: Request, res: Response) {
+  const params = runIssueParamsSchema.parse(req.params)
+  const input = recordExternalExecutionSchema.parse(req.body)
+  const actor = await resolveProjectActor(req, res)
+  if (actor.denied || actor.delegatedProjectId)
+    return sendProjectsError(res, 'projects/forbidden')
+  return sendProjectsResult(res, await executionService.recordExternalExecution(
+    params.organizationId, params.runId, input, {
+      recordedByUserId: actor.userId ?? actor.attestedUserId ?? null,
+      canReadIssue: (id) => canReadIssueForRequest(req, res, id),
+    }
+  ), 201)
 }
 
 export async function retrieveExecution(req: Request, res: Response) {
