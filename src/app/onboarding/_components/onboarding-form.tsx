@@ -1,6 +1,7 @@
 'use client'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 
 import { client } from '@/lib/client'
 import { Label } from '@/design-system/forms/label'
@@ -10,11 +11,14 @@ import { Button } from '@/design-system/primitives/button'
 
 export function OnboardingForm({
   existingOrgName,
+  createNew = false,
 }: {
   existingOrgName?: string
+  createNew?: boolean
 }) {
   const router = useRouter()
   const [name, setName] = useState('')
+  const attempt = useRef<{ name: string; id: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
@@ -26,8 +30,19 @@ export function OnboardingForm({
     setSubmitting(true)
     setError(null)
 
+    const trimmedName = name.trim()
+    if (createNew && attempt.current?.name !== trimmedName)
+      attempt.current = { name: trimmedName, id: crypto.randomUUID() }
     const result = await client.onboarding.createOrganization(
-      existingOrgName ? {} : { name: name.trim() }
+      createNew && attempt.current
+        ? {
+            name: trimmedName,
+            action: 'create-new',
+            requestId: attempt.current.id,
+          }
+        : existingOrgName
+          ? {}
+          : { name: trimmedName }
     )
 
     if (result.error) {
@@ -36,24 +51,40 @@ export function OnboardingForm({
       return
     }
 
-    router.replace('/')
-    router.refresh()
+    if (createNew) window.location.assign('/')
+    else {
+      router.replace('/')
+      router.refresh()
+    }
   }
 
+  const Frame = createNew ? 'section' : 'main'
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-lg items-center px-4 py-10">
+    <Frame
+      className={
+        createNew
+          ? 'mx-auto flex w-full max-w-lg items-center px-4 py-10'
+          : 'mx-auto flex min-h-screen w-full max-w-lg items-center px-4 py-10'
+      }
+    >
       <form
         onSubmit={handleSubmit}
         className="border-line bg-raised flex w-full flex-col gap-5 rounded-[18px] border p-6"
       >
         <div>
           <PageTitle>
-            {existingOrgName ? 'Add 876 Projects' : 'Set up your organization'}
+            {createNew
+              ? 'Create a workspace'
+              : existingOrgName
+                ? 'Add 876 Projects'
+                : 'Set up your organization'}
           </PageTitle>
           <p className="text-fg-muted text-small mt-1">
-            {existingOrgName
-              ? `Turn on 876 Projects for ${existingOrgName}.`
-              : 'Name the organization that will own this Projects workspace.'}
+            {createNew
+              ? 'Create a separate organization and switch to its Projects workspace.'
+              : existingOrgName
+                ? `Turn on 876 Projects for ${existingOrgName}.`
+                : 'Name the organization that will own this Projects workspace.'}
           </p>
         </div>
 
@@ -89,9 +120,19 @@ export function OnboardingForm({
             ? 'Setting up…'
             : existingOrgName
               ? 'Add 876 Projects'
-              : 'Continue'}
+              : createNew
+                ? 'Create workspace'
+                : 'Continue'}
         </Button>
+        {createNew ? (
+          <Link
+            href="/"
+            className="text-fg-muted text-small text-center underline"
+          >
+            Back to current workspace
+          </Link>
+        ) : null}
       </form>
-    </main>
+    </Frame>
   )
 }

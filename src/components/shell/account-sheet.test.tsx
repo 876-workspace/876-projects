@@ -121,6 +121,11 @@ describe('AccountSheet', () => {
     )
   })
 
+  it('offers a hosted workspace creation link', async () => {
+    await openSheet()
+    expect(screen.getByRole('link', { name: 'Create workspace' })).toHaveAttribute('href', '/workspaces/new')
+  })
+
   it('signs out via POST /api/auth/logout', async () => {
     const actor = await openSheet()
     await actor.click(screen.getByRole('button', { name: 'Sign out' }))

@@ -2,6 +2,7 @@ import { apiError, apiSuccess } from '@876/projects/shared/core/api'
 import { cookies } from 'next/headers'
 
 import { getPlatformClient } from '@/lib/clients/platform'
+import { setActiveOrganization } from '@/lib/auth/active-organization-cookie'
 import { getAuthSession, isSignedSession } from '@/lib/auth/session'
 import { switchOrganizationInputSchema } from '@/types/auth'
 
@@ -40,14 +41,7 @@ export async function POST(request: Request) {
       code: 'forbidden',
     })
 
-  const cookieStore = await cookies()
-  cookieStore.set('crm_active_org', parsed.data.organizationId, {
-    httpOnly: true,
-    sameSite: 'lax',
-    path: '/',
-    secure: process.env.NODE_ENV === 'production',
-    maxAge: 60 * 60 * 24 * 365,
-  })
+  setActiveOrganization(await cookies(), parsed.data.organizationId)
 
   return apiSuccess({ ok: true })
 }

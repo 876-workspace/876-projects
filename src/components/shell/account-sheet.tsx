@@ -214,6 +214,9 @@ export function AccountSheet({
                   )
                 })
               : null}
+            {showOrgSwitcher ? (
+              <GroupedListRow title="Create workspace" href="/workspaces/new" onClick={follow} />
+            ) : null}
             <GroupedListRow
               icon={<DestinationTile destination="notifications" />}
               title="Notifications"
