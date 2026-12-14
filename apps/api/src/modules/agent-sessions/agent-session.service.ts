@@ -2436,9 +2436,10 @@ export async function end(
       },
     })
     if (!row.parentExecutionId && !input.onlyUnowned) {
-      const standing = await onStandingIssue(tx, tenantId, row)
+      const handingOff = outcome === 'handed_off'
+      const standing = !handingOff && (await onStandingIssue(tx, tenantId, row))
       const otherLiveRoot =
-        !standing && typeof tx.execution?.findFirst === 'function'
+        !handingOff && !standing && typeof tx.execution?.findFirst === 'function'
           ? await tx.execution.findFirst({
               where: {
                 tenantId,
@@ -2452,9 +2453,9 @@ export async function end(
               select: { id: true },
             })
           : null
-      if (standing || otherLiveRoot) {
-        // The Run stays open for the other live sessions; only this session's
-        // own workers end with it.
+      if (handingOff || standing || otherLiveRoot) {
+        // A handoff ends this execution, not the Run that owns the plan. The
+        // next orchestrator can join that existing Run without losing lineage.
         const endedChildren = await repository.endSessionDescendants(
           tx,
           tenantId,

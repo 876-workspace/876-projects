@@ -1352,7 +1352,7 @@ Without Projects access, return report for orchestrator to save, then:
     expect(mocks.run).not.toHaveBeenCalled()
     expect(mocks.issue).not.toHaveBeenCalled()
   })
-  it.each(['completed', 'failed', 'cancelled', 'handed_off'] as const)(
+  it.each(['completed', 'failed', 'cancelled'] as const)(
     'ends with outcome %s and closes all executions on the root run',
     async (outcome) => {
       rows.push(
@@ -1368,9 +1368,7 @@ Without Projects access, return report for orchestrator to save, then:
         summary: 'Finished',
         state: 'ended',
       })
-      expect(rows[0]?.status).toBe(
-        outcome === 'handed_off' ? 'completed' : outcome
-      )
+      expect(rows[0]?.status).toBe(outcome)
       expect(mocks.endClosedRunExecutions).toHaveBeenCalledWith(
         tx,
         'tenant',
@@ -1384,6 +1382,29 @@ Without Projects access, return report for orchestrator to save, then:
       )
     }
   )
+
+  it('leaves the planning Run open for a new orchestrator after a handoff', async () => {
+    rows.push(row('planner', { role: 'orchestrator', sessionStage: 'planning' }))
+    mocks.endSessionDescendants.mockResolvedValueOnce(['planner-child'])
+    const handedOff = await service.end('org', 'planner', {
+      outcome: 'handed_off',
+      summary: 'Ready for the new orchestrator',
+    })
+    expect(handedOff.data).toMatchObject({ outcome: 'handed_off', state: 'ended' })
+    expect(tx.run.update).not.toHaveBeenCalled()
+    expect(mocks.endClosedRunExecutions).not.toHaveBeenCalled()
+    expect(mocks.endSessionDescendants).toHaveBeenCalledWith(tx, 'tenant', timestamp, 'planner')
+    mocks.findOpenRunByIssue.mockResolvedValueOnce({
+      id: 'run', status: 'planning', startedAt: timestamp,
+    })
+    const resumed = await service.start('org', {
+      title: 'Continue the existing plan',
+      issueKey: 'PRJ-1',
+      stage: 'planning',
+    })
+    expect(resumed.data?.session.runId).toBe('run')
+    expect(mocks.run).not.toHaveBeenCalled()
+  })
 
   it('only cancels an unowned execution and leaves its run open', async () => {
     rows.push(row())
