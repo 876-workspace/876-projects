@@ -6,6 +6,8 @@ import type {
   Reminder,
 } from '@876/projects/contracts'
 import Link from 'next/link'
+import { DEFAULT_CALENDAR_PREFERENCES, type CalendarPreferences } from '@876/projects/preferences'
+import { calendarClockText, calendarOccurrenceKey, calendarWallSeconds } from '@/features/projects/calendar-presentation'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { ExternalLink, Users } from '@/components/ui/icons'
@@ -19,10 +21,8 @@ import {
   calendarEntryHref,
 } from '@/features/projects/calendar-entries'
 import {
-  CALENDAR_WEEKDAY_LABELS,
   calendarDayIsToday,
   calendarDayNumber,
-  calendarTimeUtc,
   calendarWeekdayShort,
   startOfDayUtc,
 } from '@/features/projects/calendar-range'
@@ -48,14 +48,11 @@ type SharedPopoverContext = {
   memberNames: Readonly<Record<string, string>>
   currentUserId: string
   nowSeconds: number
+  settings: CalendarPreferences
 }
 
 function isEventEntry(entry: CalendarEntry): boolean {
   return entry.kind === 'event' || entry.kind === 'meeting'
-}
-
-function formatHourTick(hour: number): string {
-  return `${String(hour).padStart(2, '0')}:00`
 }
 
 function weeksOf(days: readonly number[]): number[][] {
@@ -107,6 +104,7 @@ function AllDayBlock({
             memberNames={ctx.memberNames}
             currentUserId={ctx.currentUserId}
             nowSeconds={ctx.nowSeconds}
+            settings={ctx.settings}
           />
         </Popover>
       </div>
@@ -204,6 +202,7 @@ function TimedBlock({
             memberNames={ctx.memberNames}
             currentUserId={ctx.currentUserId}
             nowSeconds={ctx.nowSeconds}
+            settings={ctx.settings}
           />
         </Popover>
       </div>
@@ -244,9 +243,10 @@ function TimeGridSurface({
       buildCalendarTimeGridLayout({
         entries,
         days,
-        nowSeconds: ctx.nowSeconds,
+        nowSeconds: calendarWallSeconds(ctx.nowSeconds, ctx.settings.timeZone),
+        settings: ctx.settings,
       }),
-    [entries, days, ctx.nowSeconds]
+    [entries, days, ctx.nowSeconds, ctx.settings]
   )
 
   useEffect(() => {
@@ -296,7 +296,7 @@ function TimeGridSurface({
                   isToday ? 'text-fg font-medium' : 'text-fg-muted'
                 )}
               >
-                {calendarWeekdayShort(day)}
+                {calendarWeekdayShort(day, ctx.settings.locale)}
               </span>
             </div>
           )
@@ -346,7 +346,7 @@ function TimeGridSurface({
                 className="text-fg-faint absolute right-2 -translate-y-1/2 text-[11px] tabular-nums"
                 style={{ top: `${hour * HOUR_HEIGHT_PX}px` }}
               >
-                {hour === 0 ? '' : formatHourTick(hour)}
+                {hour === 0 ? '' : calendarClockText(hour * 3_600, ctx.settings)}
               </div>
             ))}
 
@@ -478,7 +478,7 @@ function PhoneDayCalendar({
                   selected ? 'text-action-fg/80' : 'text-fg-muted'
                 )}
               >
-                {calendarWeekdayShort(day)}
+                {calendarWeekdayShort(day, ctx.settings.locale)}
               </span>
               <span className="text-small font-medium tabular-nums">
                 {calendarDayNumber(day)}
@@ -534,9 +534,9 @@ function MonthGridDesktop({
   return (
     <Card className="hidden gap-0 overflow-hidden py-0 md:block">
       <div className="text-fg-muted border-line bg-panel text-caption grid grid-cols-7 border-b font-medium">
-        {CALENDAR_WEEKDAY_LABELS.map((label) => (
-          <div key={label} className="px-3 py-2">
-            {label}
+        {days.slice(0, 7).map((day) => (
+          <div key={day} className="px-3 py-2">
+            {calendarWeekdayShort(day, ctx.settings.locale)}
           </div>
         ))}
       </div>
@@ -571,10 +571,10 @@ function MonthGridDesktop({
                     const style = CALENDAR_KIND_STYLES[entry.kind]
                     const time = entry.allDay
                       ? null
-                      : calendarTimeUtc(entry.occurrenceStart)
+                      : calendarClockText(entry.occurrenceStart, ctx.settings)
                     if (isEventEntry(entry)) {
                       return (
-                        <li key={`${entry.kind}:${entry.id}`}>
+                        <li key={calendarOccurrenceKey(entry)}>
                           <Popover>
                             <PopoverTrigger
                               className={`block w-full cursor-pointer truncate rounded-r-md rounded-l-xs border px-1.5 py-0.5 text-left text-xs ${style.chip}`}
@@ -597,13 +597,14 @@ function MonthGridDesktop({
                               memberNames={ctx.memberNames}
                               currentUserId={ctx.currentUserId}
                               nowSeconds={ctx.nowSeconds}
+                              settings={ctx.settings}
                             />
                           </Popover>
                         </li>
                       )
                     }
                     return (
-                      <li key={`${entry.kind}:${entry.id}`}>
+                      <li key={calendarOccurrenceKey(entry)}>
                         <Link
                           href={calendarEntryHref(entry)}
                           className={`block truncate rounded-r-md rounded-l-xs border px-1.5 py-0.5 text-xs ${style.chip}`}
@@ -649,6 +650,7 @@ export function CalendarTimeGrid({
   today,
   nowSeconds: initialNowSeconds,
   anchorMonth,
+  settings = DEFAULT_CALENDAR_PREFERENCES,
 }: {
   view: 'week' | 'day' | 'month'
   days: number[]
@@ -663,6 +665,7 @@ export function CalendarTimeGrid({
   today: number
   nowSeconds: number
   anchorMonth: number
+  settings?: CalendarPreferences
 }) {
   const [tick, setTick] = useState<{ base: number; elapsed: number }>({
     base: initialNowSeconds,
@@ -692,6 +695,7 @@ export function CalendarTimeGrid({
     memberNames,
     currentUserId,
     nowSeconds,
+    settings,
   }
 
   if (view === 'day') {

@@ -5,6 +5,9 @@ import type {
   Reminder,
 } from '@876/projects/contracts'
 import Link from 'next/link'
+import { DEFAULT_CALENDAR_PREFERENCES, type CalendarPreferences } from '@876/projects/preferences'
+import { calendarClockText, calendarDateText, calendarOccurrenceKey, projectCalendarEntry } from '@/features/projects/calendar-presentation'
+import { DAY_SECONDS } from '@/types/calendar'
 
 import {
   CALENDAR_KIND_LABELS,
@@ -15,7 +18,6 @@ import {
   sortCalendarEntries,
 } from '@/features/projects/calendar-entries'
 import {
-  calendarDayLabel,
   calendarDays,
   calendarNowUtcSeconds,
 } from '@/features/projects/calendar-range'
@@ -26,11 +28,6 @@ import { Card } from '@/design-system/data/card'
 import { Skeleton } from '@/design-system/data/skeleton'
 import { Callout } from '@/design-system/data/callout'
 import { CalendarTimeGrid } from './calendar-time-grid'
-
-function timeLabel(entry: CalendarEntry): string | null {
-  if (entry.allDay) return null
-  return new Date(entry.occurrenceStart * 1000).toISOString().slice(11, 16)
-}
 
 /** Colours are the only key a reader gets for free, so the key is always shown. */
 export function CalendarLegend() {
@@ -72,12 +69,14 @@ function EntryLink({
   entry,
   projectNames,
   showProject = false,
+  settings,
 }: {
   entry: CalendarEntry
   projectNames?: Readonly<Record<string, string>>
   showProject?: boolean
+  settings: CalendarPreferences
 }) {
-  const time = timeLabel(entry)
+  const time = entry.allDay ? null : calendarClockText(entry.occurrenceStart, settings)
   const style = CALENDAR_KIND_STYLES[entry.kind]
 
   return (
@@ -103,10 +102,12 @@ function CalendarListView({
   entries,
   days,
   projectNames,
+  settings,
 }: {
   entries: readonly CalendarEntry[]
   days: number[]
   projectNames: Readonly<Record<string, string>>
+  settings: CalendarPreferences
 }) {
   const byDay = calendarEntriesByDay(entries, days)
   const populated = days.filter((day) => (byDay.get(day) ?? []).length > 0)
@@ -123,19 +124,20 @@ function CalendarListView({
       {populated.map((day) => (
         <section
           key={day}
-          aria-label={calendarDayLabel(day)}
+          aria-label={calendarDateText(day, settings)}
           className="p-card min-w-0"
         >
           <h3 className="text-fg text-small mb-2 font-medium">
-            {calendarDayLabel(day)}
+            {calendarDateText(day, settings)}
           </h3>
           <ul className="space-y-1.5">
             {(byDay.get(day) ?? []).map((entry) => (
-              <li key={`${entry.kind}:${entry.id}`}>
+              <li key={calendarOccurrenceKey(entry)}>
                 <EntryLink
                   entry={entry}
                   projectNames={projectNames}
                   showProject
+                  settings={settings}
                 />
               </li>
             ))}
@@ -161,6 +163,7 @@ export async function CalendarData({
   nowSeconds = calendarNowUtcSeconds(),
   projectList: preloadedProjects,
   projectsError,
+  settings = DEFAULT_CALENDAR_PREFERENCES,
 }: {
   orgId: string
   userId?: string
@@ -173,12 +176,14 @@ export async function CalendarData({
   nowSeconds?: number
   projectList?: readonly Project[]
   projectsError?: string
+  settings?: CalendarPreferences
 }) {
+  const padding = settings.timeZone === 'UTC' ? 0 : DAY_SECONDS
   const [calendarResult, projectsResult, eventsResult, membersResult, remindersResult] =
     await Promise.all([
       projects.calendar.retrieve(orgId, {
-        from: window.from,
-        to: window.to,
+        from: Math.max(0, window.from - padding),
+        to: window.to + padding,
         ...(project ? { projectId: project } : {}),
       }),
       preloadedProjects
@@ -193,7 +198,8 @@ export async function CalendarData({
   const projectNames: Record<string, string> = {}
   for (const entry of projectList) projectNames[entry.id] = entry.name
 
-  const entries = sortCalendarEntries(calendarResult.data?.entries ?? [])
+  const entries = sortCalendarEntries((calendarResult.data?.entries ?? [])
+    .map((entry) => projectCalendarEntry(entry, settings.timeZone)))
   const goalNames: Record<string, string> = {}
   const issueLabels: Record<string, string> = {}
   for (const entry of entries) {
@@ -235,6 +241,7 @@ export async function CalendarData({
         <CalendarListView
           entries={entries}
           days={days}
+          settings={settings}
           projectNames={projectNames}
         />
       ) : (
@@ -251,6 +258,7 @@ export async function CalendarData({
           currentUserId={userId}
           today={today}
           nowSeconds={nowSeconds}
+          settings={settings}
           anchorMonth={window.anchor}
         />
       )}
