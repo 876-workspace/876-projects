@@ -76,7 +76,8 @@ import {
   type PreflightResult,
   type RunPreflightOptions,
 } from './preflight.js'
-import { headlessInstallEnv } from './root-sandbox.js'
+import { headlessInstallEnv, ROOT_SANDBOX_ENV } from './root-sandbox.js'
+import { clampDelegatedRoute, readDelegationAccess } from './delegation-access.js'
 import {
   accountRefusal,
   clearAccountRefusal,
@@ -369,13 +370,16 @@ async function fetchDelegationPreferences(
   goal: FeaturePolicy
   allowedFeatures: string[]
   projectId: string | null
+  runCreator: string | null
 }> {
   let raw: readonly { key: string; value: unknown }[] | undefined
   let projectId: string | null = null
+  let runCreator: string | null = null
   try {
     const run = await projects.delivery.runs.retrieve(organizationId, runId)
     if (!run.error) {
       projectId = run.data.projectId ?? null
+      runCreator = run.data.createdByUserId ?? null
       const preferences = await projects.preferences.list(organizationId, {
         projectId: run.data.projectId,
         keys: [...keys],
@@ -412,6 +416,7 @@ async function fetchDelegationPreferences(
     goal,
     allowedFeatures,
     projectId,
+    runCreator,
   }
 }
 
@@ -603,7 +608,7 @@ export async function startDelegation(
   }
   const hasExplicitTarget = Boolean(target.harness || target.model)
   const routing = await projects.agentConfiguration.routing(organizationId)
-  const { rules, goal, allowedFeatures, projectId } =
+  const { rules, goal, allowedFeatures, projectId, runCreator } =
     await fetchDelegationPreferences(
       projects,
       organizationId,
@@ -636,7 +641,21 @@ export async function startDelegation(
     )
   }
   warnings.push(...resolved.warnings)
-  let { routeName, route } = resolved
+  const accessPolicy = await readDelegationAccess(projects, organizationId, runCreator ?? api.userId ?? null)
+  if (!accessPolicy.verified)
+    warnings.push('Worker preferences could not be verified; using standard access.')
+  const permitted = resolved.candidates.flatMap((candidate) => {
+    const route = clampDelegatedRoute(candidate.route, accessPolicy.mode)
+    return route ? [{ ...candidate, route }] : []
+  })
+  if (!permitted.length)
+    return await failStartup({
+      ok: false, executionId, code: 'access-unsupported',
+      error: 'No matching route can enforce standard worker access. Select a local process route.',
+    }, 'permission-denied')
+  let { name: routeName, route } = permitted.find((candidate) => candidate.name === resolved.routeName) ?? permitted[0]!
+  if (route.access === 'standard')
+    warnings.push('Using standard worker access and the harness’s normal permission checks; extra route arguments are not passed.')
   const fleet = await projects.delivery.fleet
     .retrieve(organizationId, { signal: AbortSignal.timeout(3000) })
     .catch(() => null)
@@ -655,7 +674,7 @@ export async function startDelegation(
   }
   const candidates = (
     await Promise.all(
-      resolved.candidates.map(async (candidate) => ({
+      permitted.map(async (candidate) => ({
         ...candidate,
         accountRef: (
           await resolveRouteAccount(host, candidate.route, {
@@ -977,8 +996,8 @@ export async function startDelegation(
       )
     : async () => {}
 
-  const access = headlessAccessFor(route.harness)
-  const accessWarning = headlessAccessWarning(route.harness)
+  const access = route.access === 'standard' ? 'standard' : headlessAccessFor(route.harness)
+  const accessWarning = route.access === 'standard' ? undefined : headlessAccessWarning(route.harness)
   if (accessWarning) warnings.push(accessWarning)
 
   const spec: DelegationSpec = {
@@ -1045,6 +1064,7 @@ export async function startDelegation(
     injection,
     headlessInstallEnv(route)
   )
+  if (route.access === 'standard') delete childEnv.env[ROOT_SANDBOX_ENV]
   const activeEntry: ActiveDelegation = {
     routeName,
     route,

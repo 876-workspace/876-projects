@@ -1,16 +1,15 @@
 import type { InstallRoute } from './launch-target.js'
 
 /**
- * Claude Code refuses --dangerously-skip-permissions as root unless
- * IS_SANDBOX=1 is set. Headless Claude launches are always trusted, so a root
- * install needs the install's explicit `rootSandbox: true`. The daemon never
+ * Trusted Claude launches require an explicit root sandbox setting.
+ * Standard access does not add the trusted-mode switch and needs no override. The daemon never
  * relies on IS_SANDBOX inherited from the shell that started it.
  */
 export const ROOT_SANDBOX_ENV = 'IS_SANDBOX'
 
 export const ROOT_REFUSAL_PATTERN = /cannot be used with root\/sudo/i
 
-type SandboxRoute = Pick<InstallRoute, 'harness' | 'rootSandbox' | 'env'>
+type SandboxRoute = Pick<InstallRoute, 'harness' | 'rootSandbox' | 'env' | 'access'>
 
 export function runningAsRoot(): boolean {
   return typeof process.getuid === 'function' && process.getuid() === 0
@@ -18,10 +17,10 @@ export function runningAsRoot(): boolean {
 
 /** Whether a headless launch of this route hits Claude's root refusal. */
 export function needsRootSandbox(
-  route: Pick<InstallRoute, 'harness'>,
+  route: Pick<InstallRoute, 'harness' | 'access'>,
   isRoot: boolean = runningAsRoot()
 ): boolean {
-  return isRoot && route.harness === 'claude'
+  return isRoot && route.harness === 'claude' && route.access !== 'standard'
 }
 
 /** The setting is present: `rootSandbox: true`, or IS_SANDBOX=1 in the route env. */
@@ -45,6 +44,7 @@ export function headlessInstallEnv(
   isRoot: boolean = runningAsRoot()
 ): Record<string, string> {
   const env = { ...(route.env ?? {}) }
+  if (route.access === 'standard') delete env[ROOT_SANDBOX_ENV]
   if (needsRootSandbox(route, isRoot) && route.rootSandbox === true)
     env[ROOT_SANDBOX_ENV] = '1'
   return env

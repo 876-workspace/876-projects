@@ -126,6 +126,12 @@ describe('preferences service', () => {
     expect(keys.length).toBeGreaterThanOrEqual(28)
     expect(preferenceDefinitions.filter((row) => row.group === 'module-setup').map((row) => row.key))
       .toEqual(PROJECTS_MODULE_CATALOG.map((module) => moduleSetupPreferenceKey(module.key)))
+    const access = preferenceDefinitions.filter((item) => item.key.startsWith('delegation.access.'))
+    expect(access).toEqual(expect.arrayContaining([
+      expect.objectContaining({ key: 'delegation.access.organization', scopes: ['organization'], default: 'trusted', enforced: true }),
+      expect.objectContaining({ key: 'delegation.access.personal', scopes: ['user'], default: 'trusted', enforced: true }),
+    ]))
+    expect(new Set(preferenceDefinitions.map((item) => item.key)).size).toBe(preferenceDefinitions.length)
   })
   it('rejects unknown keys', async () => {
     const r = await service.set('o1', 'nope', org('a'), service_, defs)
@@ -366,6 +372,8 @@ describe('preferences service', () => {
     const all = service.definitions()
     expect(all.map((definition) => definition.key).sort())
       .toEqual(preferenceDefinitions.map((definition) => definition.key).sort())
+    expect(all.find((item) => item.key === 'delegation.access.organization')?.jsonSchema)
+      .toMatchObject({ enum: ['standard', 'trusted'] })
     for (const d of all)
       expect(d.jsonSchema === null || typeof d.jsonSchema === 'object').toBe(
         true

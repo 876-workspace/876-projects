@@ -75,7 +75,7 @@ export const probeHeadlessLaunch: ProbeHeadlessLaunchFn = async (
 ) => {
   const harness = route.harness as HarnessId
   const launch = HARNESS_LAUNCH_PROFILES[harness]
-  if (!launch?.fullAccessFlags.length) return null
+  if (route.access === 'standard' || !launch?.fullAccessFlags.length) return null
   const installEnv = headlessInstallEnv(route, isRoot)
   const path = [
     ...(installEnv.PATH?.split(host.pathSeparator) ?? []),
@@ -1502,7 +1502,7 @@ export async function runPreflight(
     }
   }
 
-  if (options.probeHeadlessLaunch && HARNESS_LAUNCH_PROFILES[route.harness]?.fullAccessFlags.length) {
+  if (route.access !== 'standard' && options.probeHeadlessLaunch && HARNESS_LAUNCH_PROFILES[route.harness]?.fullAccessFlags.length) {
     const refusal = await (probes.probeLaunch ?? probeHeadlessLaunch)(
       route,
       host,

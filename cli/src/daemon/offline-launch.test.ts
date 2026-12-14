@@ -492,14 +492,14 @@ describe('offline eight76 launches', () => {
     await expect(readdir(state)).rejects.toMatchObject({ code: 'ENOENT' })
   })
 
-  it('passes trusted write-access flag for offline headless codex runs without requiring --access', async () => {
+  it('keeps offline headless Codex on standard access without an approval bypass', async () => {
     apiState = 'offline'
     expect(
       await cli(
         'run',
         ...launchTarget(),
         '--name',
-        'offline-trusted',
+        'offline-standard',
         '--json',
         '--',
         'Edit files offline'
@@ -510,6 +510,6 @@ describe('offline eight76 launches', () => {
       expect(await isProcessAlive(pid, null)).toBe(false)
     )
     const loggedArgs = (await readFile(logFile, 'utf8')).split(/\r?\n/)
-    expect(loggedArgs).toContain('--dangerously-bypass-approvals-and-sandbox')
+    expect(loggedArgs).not.toContain('--dangerously-bypass-approvals-and-sandbox')
   })
 })

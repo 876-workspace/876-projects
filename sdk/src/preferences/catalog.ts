@@ -66,6 +66,11 @@ export type DeployFreeze = z.infer<typeof deployFreezeSchema>
 export const briefSizeSchema = z.enum(['small', 'medium', 'large'])
 export type BriefSize = z.infer<typeof briefSizeSchema>
 
+export const delegatedHarnessAccessSchema = z.enum(['standard', 'trusted'])
+export type DelegatedHarnessAccess = z.infer<typeof delegatedHarnessAccessSchema>
+export const DELEGATION_ACCESS_ORG_KEY = 'delegation.access.organization'
+export const DELEGATION_ACCESS_PERSONAL_KEY = 'delegation.access.personal'
+
 const detailLevel = z.enum(['adaptive', 'detailed', 'exhaustive'])
 const workIntents = z.enum([
   'research',
@@ -418,6 +423,28 @@ export const PREFERENCE_CATALOG: readonly PreferenceDefinition[] = [
     agentVisible: true,
     agentLabel: 'reports',
     display: words,
+  }),
+  definePreference({
+    key: DELEGATION_ACCESS_ORG_KEY,
+    group: 'delegation',
+    label: 'Organization worker access',
+    description: 'Standard uses the harness’s normal permission checks for managed workers. A personal setting cannot widen this ceiling.',
+    scopes: ['organization'],
+    schema: delegatedHarnessAccessSchema,
+    default: 'trusted',
+    enforced: true,
+    agentVisible: false,
+  }),
+  definePreference({
+    key: DELEGATION_ACCESS_PERSONAL_KEY,
+    group: 'delegation',
+    label: 'My worker access',
+    description: 'Use standard checks when your run delegates a worker. The organization can enforce standard access even when you prefer trusted.',
+    scopes: ['user'],
+    schema: delegatedHarnessAccessSchema,
+    default: 'trusted',
+    enforced: true,
+    agentVisible: false,
   }),
   definePreference({
     key: 'delegation.models.allowed',

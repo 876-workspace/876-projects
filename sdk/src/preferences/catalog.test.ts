@@ -151,6 +151,8 @@ describe('PREFERENCE_CATALOG', () => {
       'briefs.detailLevel',
       'briefs.requireGoal',
       'reports.style',
+      'delegation.access.organization',
+      'delegation.access.personal',
       'delegation.models.allowed',
       'delegation.models.denied',
       'delegation.briefSizeLimits',

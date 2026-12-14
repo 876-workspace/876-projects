@@ -112,11 +112,26 @@ describe('Run creator on delivery requests', () => {
     })
     const result = await request(appWithIdentity(delegated))
       .post(`${prefix}/issues/PROJ-303/runs`)
-      .send({ title: 'Run attribution' })
+      .send({ title: 'Run attribution', createdByUserId: 'usr_unrelated' })
     expect(result.status).toBe(201)
     expect(mocks.createRun).toHaveBeenCalledWith(organizationId, 'PROJ-303', {
       title: 'Run attribution',
       createdByUserId: 'usr_launcher',
+    })
+  })
+
+  it('does not accept a creator override from an unattributed delegated session', async () => {
+    mockExecutionCreator(null)
+    mocks.createRun.mockResolvedValueOnce({
+      data: { run: { id: 'run_unattributed' }, created: true },
+      error: null,
+    })
+    const result = await request(appWithIdentity(delegated))
+      .post(`${prefix}/issues/PROJ-303/runs`)
+      .send({ title: 'Unattributed', createdByUserId: 'usr_unrelated' })
+    expect(result.status).toBe(201)
+    expect(mocks.createRun).toHaveBeenCalledWith(organizationId, 'PROJ-303', {
+      title: 'Unattributed', createdByUserId: null,
     })
   })
 
