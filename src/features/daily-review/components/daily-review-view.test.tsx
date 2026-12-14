@@ -109,6 +109,22 @@ describe('DailyReviewView', () => {
     expect(screen.getByText('component')).toBeInTheDocument()
   })
 
+  it('shows merged Issue evidence as review only, with a link to the open Issue', () => {
+    render(<DailyReviewView canMaintain={true} review={{
+      ...EMPTY_DAY_DAILY_REVIEW_FIXTURE,
+      empty: false,
+      mergedCloseout: { available: true, more: true, items: [{
+        issueId: 'issue_verified', identifier: 'INV-8', title: 'Check closeout',
+        number: 34, mergedAt: 1, hasOpenRun: true,
+      }] },
+    }} />)
+    const section = screen.getByRole('heading', { name: 'Merged work with open Issues' }).closest('section')!
+    expect(within(section).getByRole('link', { name: 'INV-8 Check closeout' })).toHaveAttribute('href', '/issues/INV-8')
+    expect(within(section).getByText('PR #34 · Run still open')).toBeInTheDocument()
+    expect(within(section).getByText(/Showing the 15 latest/)).toBeInTheDocument()
+    expect(within(section).queryByRole('button')).not.toBeInTheDocument()
+  })
+
   it('wires Mark reviewed, This surprised me, Use recommendation, Answer, Later, and Stop generating', async () => {
     render(
       <DailyReviewView

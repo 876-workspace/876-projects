@@ -13,6 +13,7 @@ import {
 import { formatProjectDecisionNumber } from '@876/projects/decision-mentions'
 
 import { prisma } from '../../db/index.js'
+import { getLogger } from '../../platform/logger.js'
 import { getError, type ProjectsError } from '../../http/errors.js'
 import type { ServiceResult } from '../../http/result.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
@@ -32,6 +33,11 @@ import {
   type KnowledgeActor,
 } from '../software/knowledge.actor.js'
 import { verifiedStatementIds } from '../software/index.js'
+import { listOpenMergeCloseout } from '../development-links/development-links.closeout.js'
+import {
+  ensureDirectoryIdentity, isEffectiveAdmin, readableTeamIdsFor,
+} from '../software/project-access.js'
+import { resolveTeamFlags } from '../../platform/team-identity.js'
 import {
   comparePlannedAndRecordedChanges,
   parseBehaviourChangeSection,
@@ -42,6 +48,8 @@ import {
   evaluateBehaviourRiskFloor,
   parseRisk,
 } from './behaviour.risk.js'
+
+const log = getLogger('daily-review')
 
 export const MAX_DAILY_QUESTIONS = 5
 export const MAX_WORTH_READING = 3
@@ -123,11 +131,15 @@ async function resolveVisibleProjects(
       error: ProjectsError
     }
 > {
+  const scopedActor: KnowledgeActor = {
+    ...actor,
+    organizationId: actor.organizationId ?? organizationId,
+  }
   if (projectRef) {
     const scope = await resolveProjectScope(
       organizationId,
       projectRef,
-      actor,
+      scopedActor,
       'read'
     )
     if (scope.error) {
@@ -167,10 +179,6 @@ async function resolveVisibleProjects(
       error: tenant.error,
     }
   }
-  const scopedActor: KnowledgeActor = {
-    ...actor,
-    organizationId: actor.organizationId ?? organizationId,
-  }
   const hidden = await hiddenProjectIds(tenant.tenantId, scopedActor)
   const visible = await prisma.project.findMany({
     where: {
@@ -187,6 +195,32 @@ async function resolveVisibleProjects(
     selectedProject: null,
     projects: visible,
     error: null,
+  }
+}
+
+async function reviewMergeCloseout(
+  actor: KnowledgeActor,
+  organizationId: string,
+  tenantId: string,
+  readableProjectIds: string[],
+  through: number
+) {
+  if (!isPerson(actor) || actor.denied) return undefined
+  try {
+    const viewer = await ensureDirectoryIdentity(tenantId, { ...actor, organizationId })
+    if (viewer.denied) return undefined
+    const [readableTeamIds, flags] = await Promise.all([
+      readableTeamIdsFor(viewer),
+      isEffectiveAdmin(viewer) ? new Set<never>() : resolveTeamFlags(organizationId),
+    ])
+    const result = await listOpenMergeCloseout(tenantId, {
+      readableProjectIds, readableTeamIds,
+      requireTeam: flags.has('projects_issue_team_required'),
+    }, through)
+    return { ...result, available: true as const }
+  } catch {
+    log.warn({ msg: 'Merge closeout evidence unavailable for daily review' })
+    return { items: [], more: false, available: false as const }
   }
 }
 
@@ -265,6 +299,7 @@ export async function getDailyReview(
     recentDecisions,
     recentDocsPages,
     deferredEvents,
+    mergedCloseout,
   ] = await Promise.all([
     prisma.behaviourChange.findMany({
       where: {
@@ -349,6 +384,7 @@ export async function getDailyReview(
           take: 200,
         }) ?? []
       : [],
+    reviewMergeCloseout(actor, organizationId, tenantId, projectIds, window.endAt),
   ])
 
   const allEntityIds = [
@@ -879,7 +915,8 @@ export async function getDailyReview(
     changed.length === 0 &&
     needsYou.length === 0 &&
     differs.length === 0 &&
-    worthReading.length === 0
+    worthReading.length === 0 &&
+    !mergedCloseout?.items.length
 
   return {
     data: dailyReviewSchema.parse({
@@ -893,6 +930,7 @@ export async function getDailyReview(
       needsYou,
       differs,
       worthReading,
+      ...(mergedCloseout ? { mergedCloseout } : {}),
       waiting,
       unreadPageKinds: {
         windowDays: unreadWindowDays,

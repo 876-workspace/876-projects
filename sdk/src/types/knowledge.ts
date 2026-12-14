@@ -844,6 +844,19 @@ export const dailyReviewUnreadKindSchema = z.object({
 })
 export type DailyReviewUnreadKind = z.infer<typeof dailyReviewUnreadKindSchema>
 
+export const dailyReviewMergedCloseoutSchema = z.object({
+  items: z.array(z.object({
+    issueId: z.string(),
+    identifier: z.string(),
+    title: z.string(),
+    number: z.number().int().positive(),
+    mergedAt: z.number().int().nonnegative(),
+    hasOpenRun: z.boolean(),
+  })).max(15),
+  more: z.boolean(),
+})
+export type DailyReviewMergedCloseout = z.infer<typeof dailyReviewMergedCloseoutSchema>
+
 export const dailyReviewSchema = z.object({
   object: z.literal('projects.daily-review'),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -864,6 +877,7 @@ export const dailyReviewSchema = z.object({
   needsYou: z.array(dailyReviewQuestionSchema).max(5),
   differs: z.array(dailyReviewDiffersSchema),
   worthReading: z.array(dailyReviewLinkSchema).max(3),
+  mergedCloseout: dailyReviewMergedCloseoutSchema.extend({ available: z.boolean() }).optional(),
   waiting: z.object({
     total: z.number().int().nonnegative(),
     extraQuestions: z.number().int().nonnegative(),

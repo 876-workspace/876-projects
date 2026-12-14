@@ -31,10 +31,21 @@ export function formatDailyReviewInboxTitle(review: DailyReview): string {
     parts.push(`${plural(review.needsYou.length, 'question')} need you`)
   if (review.differs.length > 0)
     parts.push(`${review.differs.length} differs from agreed`)
+  const closeout = review.mergedCloseout
+  if (closeout?.items.length)
+    parts.push(`${closeout.items.length}${closeout.more ? '+' : ''} merged ${closeout.items.length === 1 && !closeout.more ? 'Issue' : 'Issues'} still open`)
   if (parts.length === 0) {
     return `Daily review (${review.date}): Nothing changed`
   }
   return `Daily review (${review.date}): ${parts.join(', ')}`
+}
+
+export function hasNewDailyReviewContent(review: DailyReview): boolean {
+  return review.changed.length > 0 || review.needsYou.length > 0 ||
+    review.differs.length > 0 || review.worthReading.length > 0 ||
+    Boolean(review.mergedCloseout?.items.some((issue) =>
+      issue.mergedAt >= review.window.startAt && issue.mergedAt <= review.window.endAt
+    ))
 }
 
 /**
@@ -73,7 +84,7 @@ export async function sendDailyReviewInboxForUser(params: {
     return { created: false, notificationId: null }
   }
   const review = reviewRes.data
-  if (review.empty && !params.includeEmpty) {
+  if (!params.includeEmpty && !hasNewDailyReviewContent(review)) {
     return { created: false, notificationId: null }
   }
 
