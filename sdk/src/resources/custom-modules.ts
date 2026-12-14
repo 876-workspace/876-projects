@@ -6,6 +6,7 @@ import {
   type CustomModuleFormConfigInput,
   type CustomModuleFormSubmission,
 } from '../types/custom-module-form.js'
+import type { UpdateCustomRecordDetailLayout } from '../types/custom-record-detail-layout.js'
 import { credentialHeaders } from '../credential-headers.js'
 import { request } from '../request.js'
 import type { Runtime } from '../runtime.js'
@@ -238,6 +239,11 @@ export function createCustomModulesResource(runtime: Runtime) {
     },
     updateIntakeFormSettings(org: string, module: string, body: CustomModuleFormConfigInput, options: RequestOptions = {}) {
       return request(runtime, { method: 'PUT', path: `${intake(org, module)}/settings`, body, signal: options.signal }, customModuleFormConfigResultSchema)
+    /** Updates the read-only detail layout without changing record edit forms. */
+    updateRecordDetailLayout(org: string, module: string, body: UpdateCustomRecordDetailLayout, options: RequestOptions = {}) {
+      return request(runtime, {
+        method: 'PUT', path: `${modulesRoot(org)}/${encodeURIComponent(module)}/detail-layout`, body, signal: options.signal,
+      }, customModuleSchema)
     },
     listModules(organizationId: string, options: RequestOptions = {}) {
       return request(runtime, { method: 'GET', path: modulesRoot(organizationId), signal: options.signal }, customModuleListSchema)

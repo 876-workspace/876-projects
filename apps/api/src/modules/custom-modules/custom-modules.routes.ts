@@ -5,6 +5,7 @@ import { requireInternalKey } from '../../http/internal-auth.js'
 import { attachOrganizationProjectScope } from '../software/project-access.js'
 import { requireInternalKeyOrSession } from '../../http/session-auth.js'
 import * as form from './custom-module-form.controller.js'
+import { updateDetailLayout } from './custom-module-detail-layout.controller.js'
 import * as controller from './custom-modules.controller.js'
 
 export function createCustomModulesRouter(): Router {
@@ -36,6 +37,11 @@ export function createCustomModulesRouter(): Router {
   router.put(`${formScope}/settings`, formSettings, form.updateSettings)
   router.get(formScope, formSubmitter, form.retrieveForm)
   router.post(formScope, formSubmitter, form.submitForm)
+  router.put(
+    '/custom-modules/:moduleId/detail-layout',
+    requireInternalKeyOrSession({ module: 'custom-data', permission: 'settings.edit' }),
+    updateDetailLayout
+  )
 
   router.get('/custom-modules/:moduleId/fields', guard, controller.listFields)
   router.post('/custom-modules/:moduleId/fields', guard, controller.createField)

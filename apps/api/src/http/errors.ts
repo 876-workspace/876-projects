@@ -326,6 +326,14 @@ export const PROJECTS_ERRORS = {
     message: 'This submission was already used with different answers.',
     httpStatus: 409 as HttpStatusCode,
   },
+  'projects/record-detail-layout-invalid-property': {
+    message: 'A property no longer belongs to this module. Reload the settings and try again.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/record-detail-layout-conflict': {
+    message: 'The module changed while you were editing. Reload the settings and try again.',
+    httpStatus: 409 as HttpStatusCode,
+  },
   'projects/preference-forbidden': {
     message:
       'You cannot change this setting at this scope. Personal settings belong to their user; other scopes need the settings.edit permission.',

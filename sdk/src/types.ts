@@ -1,4 +1,5 @@
 import { externalExecutionEvidenceSchema } from './external-execution.js'
+import { customRecordDetailLayoutSchema } from './types/custom-record-detail-layout.js'
 export * from './types/agent-sessions.js'
 export * from './delegations.js'
 export * from './accounts.js'
@@ -4523,6 +4524,7 @@ export const customModuleSchema = z.object({
   pluralName: z.string(),
   icon: z.string().nullable(),
   version: z.number(),
+  detailLayout: customRecordDetailLayoutSchema.optional(),
   restrictedToRoleKeys: z.array(z.string()),
   createdAt: z.number(),
   updatedAt: z.number(),

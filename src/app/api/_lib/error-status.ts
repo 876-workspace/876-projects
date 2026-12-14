@@ -84,6 +84,8 @@ const STATUS_BY_CODE: Readonly<Record<string, number>> = {
   'projects/custom-module-form-changed': 409,
   'projects/custom-module-form-too-many-fields': 422,
   'projects/custom-module-form-retry-conflict': 409,
+  'projects/record-detail-layout-conflict': 409,
+  'projects/record-detail-layout-invalid-property': 422,
   'projects/time-entry-not-found': 404,
   'projects/time-entry-forbidden': 403,
   'projects/time-entry-locked': 409,

@@ -213,6 +213,16 @@ describe('custom modules resource', () => {
     )
   })
 
+  it('updates just the custom record detail layout using its module version', async () => {
+    const body = { expectedVersion: 7, detailLayout: { pinned: ['owner'], hidden: [], groups: [] } }
+    await resource.updateRecordDetailLayout('org 1', 'cmod/1', body)
+    expect(requestMock).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ method: 'PUT', path: '/v1/organizations/org%201/custom-modules/cmod%2F1/detail-layout', body }),
+      customModuleSchema
+    )
+  })
+
   it('lists records with filters encoded', async () => {
     await resource.listRecords('org 1', 'cmod_1', {
       limit: 10,

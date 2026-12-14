@@ -1,3 +1,4 @@
+import { customRecordDetailLayoutSchema, type CustomRecordDetailLayout } from '@876/projects/contracts'
 import {
   fromDbUnixSeconds,
   nullableFromDbUnixSeconds,
@@ -17,6 +18,7 @@ export type CustomModuleRow = {
   icon: string | null
   version: number
   restrictedToRoleKeys: string[]
+  recordDetailLayout?: unknown
   deletedAt: Timestamp | null
   deletedBy: string | null
   createdAt: Timestamp
@@ -117,6 +119,7 @@ export type SerializedCustomModule = {
   icon: string | null
   version: number
   restrictedToRoleKeys: string[]
+  detailLayout?: CustomRecordDetailLayout
   createdAt: number
   updatedAt: number
 }
@@ -244,6 +247,7 @@ export type CreatedReport = {
 export function serializeCustomModule(
   row: CustomModuleRow
 ): SerializedCustomModule {
+  const detail = customRecordDetailLayoutSchema.safeParse(row.recordDetailLayout)
   return {
     object: 'projects.custom-module',
     id: row.id,
@@ -255,6 +259,7 @@ export function serializeCustomModule(
     icon: row.icon,
     version: row.version,
     restrictedToRoleKeys: row.restrictedToRoleKeys,
+    ...(detail.success ? { detailLayout: detail.data } : {}),
     createdAt: fromDbUnixSeconds(row.createdAt),
     updatedAt: fromDbUnixSeconds(row.updatedAt),
   }

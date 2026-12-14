@@ -9,6 +9,7 @@ model CustomModule {
   icon                 String?
   version              Int      @default(1)
   intakeForm           Json?    @map("intake_form")
+  recordDetailLayout   Json?    @map("record_detail_layout")
   restrictedToRoleKeys String[] @default([]) @map("restricted_to_role_keys")
   deletedAt            BigInt?  @map("deleted_at")
   deletedBy            String?  @map("deleted_by")
