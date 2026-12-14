@@ -133,12 +133,12 @@ describe('root sandbox setting', () => {
         'token=abcdef123456 do the work',
       ],
     })
-    expect(report.title).toContain('Root launch refused (set rootSandbox)')
+    expect(report.title).toContain('Root launch refused')
     expect(report.bodyMarkdown).toContain('cannot be used with root/sudo')
     expect(report.bodyMarkdown).toContain('## Launch command')
     expect(report.bodyMarkdown).toContain('claude --dangerously-skip-permissions')
     expect(report.bodyMarkdown).not.toContain('abcdef123456')
-    expect(report.bodyMarkdown).toContain('"rootSandbox": true')
+    expect(report.bodyMarkdown).toContain('Use an enrolled non-root worker')
   })
 
   it('doctor flags a root trusted Claude install without the setting', async () => {

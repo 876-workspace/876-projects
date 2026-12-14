@@ -28,7 +28,7 @@ const KNOWN: ReadonlyArray<{
   {
     pattern: /cannot be used with root\/sudo/i,
     kind: 'root',
-    text: 'Root launch refused (set rootSandbox)',
+    text: 'Root launch refused',
   },
   {
     pattern:
