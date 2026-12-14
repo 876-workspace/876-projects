@@ -786,6 +786,43 @@ describe('report ready', () => {
     void outbox
   })
 
+  it('files the launch report on the owning execution before ending a successful worker', async () => {
+    const { engine, outbox } = await createEngine()
+    const reportPath = join(cwd, 'owned-report.md')
+    await launch(engine, outbox, sh(`echo '# Finished worker task' > '${reportPath}'`), { reportPath, harness: 'opencode' })
+    await until(() => delivered.find((event) => event.kind === 'end-session'))
+    const filed = delivered.findIndex((event) => event.kind === 'report')
+    const end = delivered.findIndex((event) => event.kind === 'end-session')
+    expect(filed).toBeGreaterThanOrEqual(0)
+    expect(filed).toBeLessThan(end)
+    expect(delivered[filed]).toMatchObject({
+      executionId: 'exe_1',
+      body: { sourceRef: 'launch-report:exe_1', result: 'completed', status: 'final', bodyMarkdown: '# Finished worker task' },
+    })
+    expect(delivered[end]?.body).toMatchObject({ outcome: 'completed' })
+    expect(delivered.filter((event) => event.kind === 'report')).toHaveLength(1)
+  })
+
+  it('does not promote a stale file to a completed report', async () => {
+    const { engine, outbox } = await createEngine()
+    const reportPath = join(cwd, 'previous-report.md')
+    await writeFile(reportPath, 'Previous run, do not refile')
+    await pause(30)
+    await launch(engine, outbox, sh('exit 0'), { reportPath, harness: 'opencode' })
+    await until(() => delivered.find((event) => event.kind === 'end-session'))
+    expect(delivered.find((event) => event.kind === 'report')?.body).not.toMatchObject({ result: 'completed' })
+    expect(JSON.stringify(delivered.find((event) => event.kind === 'report')?.body)).not.toContain('Previous run')
+  })
+
+  it('preserves a worker-declared partial result even after a clean exit', async () => {
+    const { engine, outbox } = await createEngine()
+    const reportPath = join(cwd, 'partial-report.md')
+    await launch(engine, outbox, sh(`echo 'Result: partial' > '${reportPath}'`), { reportPath, harness: 'opencode' })
+    const end = await until(() => delivered.find((event) => event.kind === 'end-session'))
+    expect(delivered.find((event) => event.kind === 'report')?.body).toMatchObject({ status: 'final', result: 'partial' })
+    expect(end.body).toMatchObject({ outcome: 'handed_off' })
+  })
+
   it('is not sent at exit when no report was written', async () => {
     const { engine, outbox } = await createEngine()
     await launch(engine, outbox, sh('exit 0'), {

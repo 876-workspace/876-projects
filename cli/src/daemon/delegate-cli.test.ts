@@ -1074,7 +1074,7 @@ describe('eight76 delegate CLI', () => {
     )
   })
 
-  it('forwards --worktree to delegation.start', async () => {
+  it('forwards --worktree and the explicit report path to delegation.start', async () => {
     process.env.PROJECTS_EXECUTION_ID = 'agex_parent_root'
     fakeApi.projects.delivery.delegations.create.mockResolvedValueOnce({
       data: {
@@ -1110,6 +1110,7 @@ describe('eight76 delegate CLI', () => {
           '--task',
           'Isolated task',
           '--worktree',
+          '--report', 'reports/worker.md',
         ],
         env,
         out
@@ -1120,6 +1121,7 @@ describe('eight76 delegate CLI', () => {
       expect.objectContaining({
         executionId: 'agex_child_wt',
         worktree: true,
+        reportPath: 'reports/worker.md',
       }),
       expect.any(Number)
     )

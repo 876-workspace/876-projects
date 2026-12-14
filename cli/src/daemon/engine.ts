@@ -1,5 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
+import { constants } from 'node:fs'
 import {
+  lstat,
   mkdir,
   open,
   readdir,
@@ -404,6 +406,26 @@ type DepLookup =
 const isWorker = (entry: Entry) =>
   entry.managed || !!entry.parentExecutionId || !!entry.briefId
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/** Recover only a regular, fresh report explicitly declared for this launch. */
+async function readLaunchReport(path: string, startedAt: number, endedAt: number) {
+  // Nonblocking prevents opening a named pipe from hanging finalization.
+  const file = await open(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | constants.O_NONBLOCK).catch(() => null)
+  if (!file) return null
+  try {
+    const info = await file.stat()
+    if (!info.isFile() || !info.size || info.size > 100_000 ||
+        Math.floor(info.mtimeMs) < startedAt || Math.floor(info.mtimeMs) > endedAt) return null
+    const buffer = Buffer.alloc(info.size)
+    const { bytesRead } = await file.read(buffer, 0, info.size, 0)
+    if (bytesRead !== info.size) return null
+    return buffer.toString('utf8').trim() || null
+  } catch {
+    return null
+  } finally {
+    await file.close().catch(() => undefined)
+  }
+}
 
 /** Owns the watched and managed processes and their lifecycle to the API. */
 /** processes.ts keeps this many characters of a run log. */
@@ -2749,6 +2771,7 @@ export class Engine {
           childEnv.PATH ?? process.env.PATH ?? '',
           this.options.guardBinDir
         )
+      const spawnedAt = this.now()
       const child = await spawnManaged({
         command: launch.command,
         cwd: entry.cwd,
@@ -2790,7 +2813,6 @@ export class Engine {
           },
         }
       )
-      const spawnedAt = this.now()
       this.recordActivity(entry.id, spawnedAt)
       await this.record({
         type: 'launch.spawned',
@@ -3605,8 +3627,8 @@ export class Engine {
    */
   private async watchReport(entry: Entry, now: number, table?: ProcessTable) {
     const path = entry.launch!.reportPath!
-    const info = await stat(path).catch(() => null)
-    if (!info) {
+    const info = await lstat(path).catch(() => null)
+    if (!info?.isFile() || !info.size || info.mtimeMs < (entry.spawnedAt ?? entry.registeredAt)) {
       this.reportWatch.delete(entry.id)
       return
     }
@@ -3643,8 +3665,8 @@ export class Engine {
     const report = entry.launch?.reportPath
     if (
       report &&
-      (await stat(report).then(
-        () => true,
+      (await lstat(report).then(
+        (info) => info.isFile() && info.size > 0 && info.mtimeMs >= (entry.spawnedAt ?? entry.registeredAt),
         () => false
       ))
     )
@@ -3976,18 +3998,26 @@ export class Engine {
       brief?.scopePaths ?? [],
       brief?.forbiddenPaths ?? []
     )
+    const reportPath = entry.launch?.reportPath
+    const reportBody =
+      owesReport && !workerReport && reportPath && entry.spawnedAt !== null
+        ? await readLaunchReport(reportPath, entry.spawnedAt, exit.at)
+        : null
+    const fileReportResult =
+      reportBody && exit.cause === 'exit' && exit.known && exit.code === 0 &&
+      exit.signal === null && !earlyFailure && !this.liveEvidence.has(entry.id)
+        ? (/^Result:\s*(completed|partial|failed)\s*$/im.exec(reportBody)?.[1]?.toLowerCase() ?? 'completed')
+        : null
     const reportReady =
-      !cancelledBeforeSpawn && entry.launch?.reportPath && !entry.reportReadyAt
-        ? await stat(entry.launch.reportPath).then(
-            () => ({ path: entry.launch!.reportPath!, exited: true }),
-            () => null
-          )
+      reportBody && reportPath && !entry.reportReadyAt
+        ? { path: reportPath, exited: true }
         : null
     this.reportWatch.delete(entry.id)
     if (this.stopped) return
     const connected =
       this.connected.has(entry.id) ||
       workerReport !== null ||
+      fileReportResult !== null ||
       session?.processStatus === 'connected' ||
       session?.processStatus === 'running'
     const classification: ExitClassification = classifyExit({
@@ -4021,7 +4051,7 @@ export class Engine {
         !session?.lastActivityAt &&
         !session?.currentTask,
       outputTail: outputTail ?? '',
-      reportResult: workerReport?.result ?? null,
+      reportResult: workerReport?.result ?? fileReportResult,
       maxRuntimeMs: entry.launch?.maxRuntimeMs ?? null,
       cause: exit.cause,
       detail: exit.detail,
@@ -4043,6 +4073,7 @@ export class Engine {
       liveEvidence &&
       (liveEvidence.class === 'quota' || liveEvidence.class === 'auth') &&
       !workerReport &&
+      !fileReportResult &&
       exit.cause === 'exit'
     ) {
       classification.endReason =
@@ -4113,9 +4144,7 @@ export class Engine {
           changes,
           scope,
           sharedTree: entry.sharedTree,
-          writtenReport: entry.launch?.reportPath
-            ? await readFile(entry.launch.reportPath, 'utf8').catch(() => null)
-            : null,
+          writtenReport: reportBody,
           // A worker that never started or did no work has nothing private in
           // its output, and its tail is the only clue to why.
           outputTail:
@@ -4137,6 +4166,17 @@ export class Engine {
         await outbox.enqueue(`report:${report.sourceRef}`, executionId, {
           kind: 'report',
           body: report,
+        })
+      }
+      if (fileReportResult && reportBody) {
+        const sourceRef = `launch-report:${executionId}`
+        await outbox.enqueue(`report:${sourceRef}`, executionId, {
+          kind: 'report',
+          body: {
+            sourceRef, status: 'final', result: fileReportResult,
+            title: 'Worker report from the launch file',
+            bodyMarkdown: reportBody,
+          },
         })
       }
       // A startup retry can replace the current attempt and clear its log.
@@ -4174,7 +4214,7 @@ export class Engine {
           },
         })
       }
-      if (owesReport && !workerReport && !quotaExit) await queueRecoveryReport()
+      if (owesReport && !workerReport && !fileReportResult && !quotaExit) await queueRecoveryReport()
       const artifacts = await this.options
         .sessionArtifacts?.(entry, session)
         .catch(() => null)
@@ -4238,7 +4278,7 @@ export class Engine {
                 executionId,
                 changedFiles: changes?.paths.length ?? null,
                 sharedTree: entry.sharedTree,
-                reportWritten: !!workerReport || !!reportReady,
+                reportWritten: !!workerReport || !!reportBody,
                 outputTail: entry.launch?.tap ? '' : (outputTail ?? ''),
                 attempts: entry.startupAttempts,
                 leftoverProcesses,

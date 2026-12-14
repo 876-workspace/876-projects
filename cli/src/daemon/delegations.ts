@@ -985,7 +985,9 @@ export async function startDelegation(
       includeBriefBody: Boolean(preflight.mcpToolsMissing),
       harness: route.harness,
       goal,
-    })
+    }) + (options.reportPath
+      ? `\n\nWrite your final report as Markdown to ${JSON.stringify(options.reportPath)} before exiting. Include a plain line Result: completed, Result: partial, or Result: failed.`
+      : '')
   )
   const launchProfile: HarnessLaunchProfile =
     HARNESS_LAUNCH_PROFILES[route.harness]

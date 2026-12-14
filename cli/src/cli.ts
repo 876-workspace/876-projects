@@ -609,12 +609,13 @@ function flagValue(args: string[], flag: string): string | undefined {
 }
 
 const DELEGATE_USAGE =
-  'eight76 delegate [<harness>] --task <text>|--brief <id> [--issue <key>] [--parent <id>] [--machine <label|id>] [--dry-run] [--role <role>] [--grant <cap,cap>] [--harness <harness>] [--model <model>] [--effort <effort>] [--account <name>] [--profile <name>] [--cwd] [--worktree] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--join] [--max-runtime <ms>] [--max-wait <duration>] [--confirm-timeout <duration>] [--wait [--timeout <ms>]] [--install] [--json]'
+  'eight76 delegate [<harness>] --task <text>|--brief <id> [--issue <key>] [--parent <id>] [--machine <label|id>] [--dry-run] [--role <role>] [--grant <cap,cap>] [--harness <harness>] [--model <model>] [--effort <effort>] [--account <name>] [--profile <name>] [--cwd] [--report <path>] [--worktree] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--join] [--max-runtime <ms>] [--max-wait <duration>] [--confirm-timeout <duration>] [--wait [--timeout <ms>]] [--install] [--json]'
 
 const REMOTE_DISPATCH_WAIT_MS = 15_000
 const REMOTE_POLL_DELAYS_MS = [25, 100, 250] as const
 
 type ParsedDelegateArgs = {
+  reportPath?: string
   help?: boolean
   task?: string
   brief?: string
@@ -675,6 +676,7 @@ function parseDelegateArgs(
     }
   }
 
+  let reportPath: string | undefined
   let task: string | undefined
   let brief: string | undefined
   let issue: string | undefined
@@ -815,6 +817,14 @@ function parseDelegateArgs(
         i++
         break
       }
+      case '--report': {
+        const value = takeValue(i)?.trim()
+        if (!value || value.length > 1000 || /[\r\n\u0000]/.test(value))
+          return fail('--report needs a single file path.')
+        reportPath = value
+        i++
+        break
+      }
       case '--cwd': {
         const value = takeValue(i)
         if (!value) return fail('--cwd needs a directory path.')
@@ -926,6 +936,7 @@ function parseDelegateArgs(
   return {
     ok: true,
     value: {
+      reportPath,
       task,
       brief,
       issue,
@@ -1087,6 +1098,7 @@ async function commandDelegateInner(
   }
   const preset = selectedProfile?.profile
   const {
+    reportPath,
     task,
     brief,
     issue,
@@ -1211,6 +1223,7 @@ async function commandDelegateInner(
       install,
       worktree,
       maxRuntimeMs,
+      ...(reportPath ? { reportPath } : {}),
       ...(wait ? { waitMs: timeoutMs } : {}),
     })
   }
@@ -1688,6 +1701,7 @@ async function commandDelegateInner(
         executionId: created.executionId,
         ...(created.runId ? { runId: created.runId } : {}),
         cwd,
+        ...(reportPath ? { reportPath } : {}),
         ...(install ? { install: true } : {}),
         ...(worktree ? { worktree: true } : {}),
         ...(maxRuntimeMs ? { maxRuntimeMs } : {}),
@@ -1912,6 +1926,7 @@ async function commandDelegateInner(
         {
           executionId: created.executionId,
           cwd,
+          ...(reportPath ? { reportPath } : {}),
           install,
           ...(worktree ? { worktree: true } : {}),
           maxRuntimeMs,
