@@ -35,6 +35,8 @@ import {
   createNotificationRecord,
   sweepAutomationEvents,
 } from '../modules/automation/automation.service.js'
+import { DATE_OFFSET_TRIGGER, dateOffsetPayloadSchema, dateOffsetRuleIsCurrent, isDateOffsetActionSupported } from '../modules/automation/date-offset.js'
+import { scheduledAnchorIsCurrent } from '../modules/automation/date-offset.repository.js'
 import { postWebhook } from '../modules/automation/webhook.js'
 import {
   drainWebhookDeliveries,
@@ -53,6 +55,7 @@ export type AutomationActionContext = {
   organizationId: string
   tenantId: string
   ruleId: string
+  dedupeKey?: string
   causationDepth: number
   recordRoleKeys?: string[]
   expectedRecordProjectId?: string | null
@@ -439,6 +442,7 @@ export async function executeAutomationAction(
         userId: action.userId,
         kind: action.kind ?? 'automation',
         title: action.title,
+        ...(ctx.dedupeKey ? { dedupeKey: `${ctx.dedupeKey}:${action.userId}` } : {}),
         subjectType: subject.subjectType,
         subjectId: subject.subjectId,
       })
@@ -565,8 +569,16 @@ export async function processAutomationEvent(
   const button = event.type === RECORD_BUTTON_EVENT
   const property = (PROPERTY_EVENT as readonly string[]).includes(event.type)
   const changedProperties = property ? cleanChangedProperties(payload.changedProperties) : []
+  const scheduledType = event.type === DATE_OFFSET_TRIGGER
+  const parsedSchedule = scheduledType ? dateOffsetPayloadSchema.safeParse(event.payload) : null
+  if (scheduledType && !parsedSchedule?.success) {
+    await settleEarly()
+    return counts
+  }
+  const schedule = parsedSchedule?.success ? parsedSchedule.data : null
   const rules = (await listRules(event.tenantId)).filter(
     (rule) => rule.enabled && rule.trigger === event.type &&
+      (!schedule || dateOffsetRuleIsCurrent(rule, schedule, event.subjectType, nowUnixSeconds())) &&
       (!button || (
         event.subjectType === 'custom-record' && rule.id === payload.ruleId &&
         buttonRuleFingerprint(rule) === payload.buttonFingerprint &&
@@ -607,6 +619,11 @@ export async function processAutomationEvent(
         startedAtMs: Date.now(),
       })
     counts.failed += rules.length
+    await settleEarly()
+    return counts
+  }
+
+  if (schedule && !(await scheduledAnchorIsCurrent(event.tenantId, event.subjectId, schedule))) {
     await settleEarly()
     return counts
   }
@@ -672,6 +689,15 @@ export async function processAutomationEvent(
       counts.skipped += 1
       continue
     }
+    if (schedule && rule.mode === 'shadow') {
+      await writeRun({
+        tenantId: event.tenantId, ruleId: rule.id, eventId: event.id,
+        status: 'skipped', errorCode: 'automation/shadow-only',
+        attempt, startedAtMs: Date.now(),
+      })
+      counts.skipped += 1
+      continue
+    }
     const startedAtMs = Date.now()
     const ctx: AutomationActionContext = {
       organizationId,
@@ -686,13 +712,17 @@ export async function processAutomationEvent(
     let failure: string | null = null
     let responseCode: number | null = null
     try {
-      for (const action of ruleActions(rule)) {
+      for (const [index, action] of ruleActions(rule).entries()) {
+        if (schedule && !isDateOffsetActionSupported(action.type, schedule.dateOffset.field)) {
+          failure = 'automation/unsupported-action'
+          break
+        }
         const actionResult = await executeAutomationAction(
           action,
           rule,
           event,
           subject,
-          ctx
+          schedule ? { ...ctx, dedupeKey: `${event.id}:${rule.id}:${index}` } : ctx
         )
         if (!actionResult.ok) {
           failure = actionResult.errorCode
@@ -752,7 +782,7 @@ export async function processAutomationEvent(
 export type DrainResult = ProcessedEventCounts & {
   claimed: number
   processedEvents: number
-  swept: { tenants: number; dueApproaching: number; budgetThreshold: number }
+  swept: { tenants: number; dueApproaching: number; budgetThreshold: number; dateOffsets: number }
   webhooks: DrainWebhooksResult
 }
 
@@ -779,7 +809,7 @@ export async function drainAutomation(
   }
   for (const event of claimed) {
     // These workflow-only events may carry role context or private property keys.
-    if (!isInternalPropertyEvent(event.type)) await enqueueWebhookDeliveries({
+    if (!isInternalPropertyEvent(event.type) && event.type !== DATE_OFFSET_TRIGGER) await enqueueWebhookDeliveries({
       id: event.id,
       tenantId: event.tenantId,
       type: event.type,

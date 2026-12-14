@@ -1,6 +1,8 @@
 'use client'
 
 import { useState } from 'react'
+import type { AutomationDateOffset } from '@876/projects/contracts'
+import { DateOffsetFields } from '@/features/automation/date-offset-fields'
 
 import { ACTION_LABELS, TRIGGER_LABELS } from '@/features/automation/labels'
 import type {
@@ -137,6 +139,13 @@ export function ProjectsAutomationRuleEditor({
   const [name, setName] = useState(initial.name)
   const [enabled, setEnabled] = useState(initial.enabled)
   const [trigger, setTrigger] = useState<AutomationTrigger>(initial.trigger)
+  const [dateOffset, setDateOffset] = useState<AutomationDateOffset>(
+    initial.dateOffset ?? { field: 'issue.dueDate', days: -3 }
+  )
+  function selectTrigger(next: AutomationTrigger) {
+    if (next === 'date-offset' && trigger !== next) setEnabled(false)
+    setTrigger(next)
+  }
   const [conditions, setConditions] = useState<ConditionDraft[]>(() =>
     initial.conditions.map(conditionToDraft)
   )
@@ -151,6 +160,7 @@ export function ProjectsAutomationRuleEditor({
     name,
     enabled,
     trigger,
+    ...(trigger === 'date-offset' ? { dateOffset } : {}),
     conditions: conditions.map(draftToCondition),
     actions: actions.map((action) => ({
       type: action.type,
@@ -230,7 +240,7 @@ export function ProjectsAutomationRuleEditor({
                 id="automation-rule-trigger"
                 value={trigger}
                 onChange={(event) =>
-                  setTrigger(event.target.value as AutomationTrigger)
+                  selectTrigger(event.target.value as AutomationTrigger)
                 }
               >
                 {(Object.keys(TRIGGER_LABELS) as AutomationTrigger[]).map(
@@ -258,6 +268,10 @@ export function ProjectsAutomationRuleEditor({
           </div>
         </CardContent>
       </Card>
+
+      {trigger === 'date-offset' ? (
+        <DateOffsetFields value={dateOffset} onChange={setDateOffset} />
+      ) : null}
 
       <Card>
         <CardHeader>

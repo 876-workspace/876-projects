@@ -1,6 +1,8 @@
 'use client'
 
 import { useId, useState } from 'react'
+import type { AutomationDateOffset } from '@876/projects/contracts'
+import { DateOffsetFields } from './date-offset-fields.js'
 
 import { Button } from '@/components/ui/components/button'
 import { Checkbox } from '@/components/ui/components/checkbox'
@@ -134,6 +136,13 @@ export function AutomationRuleEditor({ initial }: AutomationRuleEditorProps) {
   const [name, setName] = useState(initial.name)
   const [enabled, setEnabled] = useState(initial.enabled)
   const [trigger, setTrigger] = useState<AutomationTrigger>(initial.trigger)
+  const [dateOffset, setDateOffset] = useState<AutomationDateOffset>(
+    initial.dateOffset ?? { field: 'issue.dueDate', days: -3 }
+  )
+  function selectTrigger(next: AutomationTrigger) {
+    if (next === 'date-offset' && trigger !== next) setEnabled(false)
+    setTrigger(next)
+  }
   const [conditions, setConditions] = useState<ConditionDraft[]>(() =>
     initial.conditions.map(conditionToDraft)
   )
@@ -148,6 +157,7 @@ export function AutomationRuleEditor({ initial }: AutomationRuleEditorProps) {
     name,
     enabled,
     trigger,
+    ...(trigger === 'date-offset' ? { dateOffset } : {}),
     conditions: conditions.map(draftToCondition),
     actions: actions.map((action) => ({
       type: action.type,
@@ -228,7 +238,7 @@ export function AutomationRuleEditor({ initial }: AutomationRuleEditorProps) {
             id="automation-rule-trigger"
             value={trigger}
             onChange={(event) =>
-              setTrigger(event.target.value as AutomationTrigger)
+              selectTrigger(event.target.value as AutomationTrigger)
             }
           >
             {(Object.keys(TRIGGER_LABELS) as AutomationTrigger[]).map(
@@ -251,6 +261,10 @@ export function AutomationRuleEditor({ initial }: AutomationRuleEditorProps) {
           </Label>
         </div>
       </div>
+
+      {trigger === 'date-offset' ? (
+        <DateOffsetFields value={dateOffset} onChange={setDateOffset} />
+      ) : null}
 
       <section className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-2">

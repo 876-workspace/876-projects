@@ -1847,6 +1847,21 @@ export const workflowBlueprintSchema = z.object({
 })
 export type WorkflowBlueprint = z.infer<typeof workflowBlueprintSchema>
 
+export const automationDateFieldSchema = z.enum([
+  'issue.dueDate',
+  'issue.plannedStartDate',
+  'issue.plannedFinishDate',
+  'goal.startDate',
+  'goal.targetDate',
+  'project.startDate',
+  'project.targetDate',
+])
+export const automationDateOffsetSchema = z.strictObject({
+  field: automationDateFieldSchema,
+  days: z.number().int().min(-365).max(365),
+})
+export type AutomationDateOffset = z.infer<typeof automationDateOffsetSchema>
+
 export const automationTriggerSchema = z.enum([
   'work-item.created',
   'work-item.updated',
@@ -1877,6 +1892,7 @@ export const automationTriggerSchema = z.enum([
   'execution.killed',
   'goal.completed',
   'due-date.approaching',
+  'date-offset',
   'time-entry.submitted',
   'budget.threshold-reached',
   'custom-record.created',
@@ -1956,6 +1972,7 @@ export const automationRuleSchema = z.object({
   name: z.string(),
   enabled: z.boolean(),
   trigger: automationTriggerSchema,
+  dateOffset: automationDateOffsetSchema.nullable().optional(),
   conditions: z.array(layoutConditionSchema),
   actions: z.array(automationActionSchema),
   hasWebhookSecret: z.boolean(),
@@ -1999,6 +2016,7 @@ export const automationTestSchema = z.object({
   subjectType: z.string(),
   subjectId: z.string(),
   matched: z.boolean(),
+  scheduledAt: z.number().int().nullable().optional(),
   conditions: z.array(
     z.object({ fieldKey: z.string(), op: z.string(), matched: z.boolean() })
   ),

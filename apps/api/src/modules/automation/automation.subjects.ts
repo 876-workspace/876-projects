@@ -7,6 +7,7 @@ import {
 import * as finance from '../finance/index.js'
 import * as issues from '../issues/index.js'
 import * as layouts from '../layouts/index.js'
+import * as projects from '../projects/index.js'
 import * as time from '../time/index.js'
 import * as workStructure from '../work-structure/index.js'
 import type {
@@ -116,6 +117,7 @@ export async function buildSubjectSnapshot(
             assignee: scalar(issue.assigneeUserId),
             dueDate: scalar(issue.dueDate),
             startDate: scalar(issue.plannedStartDate),
+            plannedFinishDate: scalar(issue.plannedFinishDate),
             estimate: scalar(issue.estimate),
             labels: issue.labels.map((label) => label.id),
             goal: scalar(issue.goal?.id ?? null),
@@ -155,6 +157,24 @@ export async function buildSubjectSnapshot(
         },
         error: null,
       }
+    }
+    case 'project': {
+      const result = await projects.retrieve(organizationId, subjectId)
+      if (!result.data || result.error)
+        return { snapshot: null, error: result.error ?? getError('projects/automation-subject-not-found') }
+      const project = result.data
+      return { snapshot: {
+        subjectType,
+        subjectId: project.id,
+        projectId: project.id,
+        values: {
+          title: scalar(project.name),
+          description: scalar(project.description),
+          state: scalar(project.status),
+          startDate: scalar(project.startDate),
+          dueDate: scalar(project.targetDate),
+        },
+      }, error: null }
     }
     case 'time-entry': {
       const result = await time.retrieveTimeEntry(organizationId, subjectId)

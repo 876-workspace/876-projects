@@ -40,6 +40,8 @@ const {
 }))
 
 vi.mock('../../tenants/index.js', () => tenants)
+const dates = vi.hoisted(() => ({ sweepDateOffsets: vi.fn(async () => 0) }))
+vi.mock('../date-offset.repository.js', () => dates)
 vi.mock('../automation.repository.js', () => repository)
 const layouts = vi.hoisted(() => ({ resolveLayout: vi.fn() }))
 vi.mock('../../layouts/index.js', () => layouts)
@@ -602,6 +604,46 @@ describe('notifications', () => {
     const result = await service.readNotification('org_1', 'ntf_missing')
 
     expect(result.error?.code).toBe('projects/notification-not-found')
+  })
+})
+
+describe('date-offset settings', () => {
+  it('stores date configuration only for its trigger and defaults it to disabled', async () => {
+    const input = {
+      name: 'Before due', trigger: 'date-offset' as const,
+      actions: [{ type: 'notify' as const, userId: 'usr_1', title: 'Due soon' }],
+      dateOffset: { field: 'issue.dueDate' as const, days: -3 },
+    }
+    repository.createRule.mockResolvedValue(ruleRow({ trigger: input.trigger, dateOffset: input.dateOffset }))
+    expect((await service.createRule('org_1', input)).error).toBeNull()
+    expect(repository.createRule).toHaveBeenCalledWith(expect.objectContaining({
+      enabled: false, dateOffset: input.dateOffset,
+    }))
+    expect((await service.createRule('org_1', { ...input, dateOffset: null })).error?.param).toBe('dateOffset')
+    expect((await service.createRule('org_1', { ...input, trigger: 'work-item.updated' })).error?.param).toBe('dateOffset')
+    expect((await service.createRule('org_1', { ...input, actions: [
+      { type: 'call-webhook', url: 'https://example.com/dev/null' },
+    ] })).error?.param).toBe('actions')
+    expect(repository.createRule).toHaveBeenCalledTimes(1)
+  })
+
+  it('returns a calculated dry-run date only for a readable subject', async () => {
+    repository.retrieveRule.mockResolvedValue(ruleRow({
+      trigger: 'date-offset', dateOffset: { field: 'issue.dueDate', days: -3 },
+    }))
+    issues.retrieve.mockResolvedValue({ data: issueData({ dueDate: 345600, status: 'todo' }), error: null })
+    expect((await service.testRule('org_1', 'arl_1', { subjectId: 'iss_1' }, async () => false)).error?.code)
+      .toBe('projects/automation-subject-not-found')
+    expect((await service.testRule('org_1', 'arl_1', { subjectId: 'iss_1' }, async () => true)).data?.scheduledAt)
+      .toBe(86400)
+  })
+
+  it('drains date offsets only through the tenant automation worker', async () => {
+    repository.listTenantIdentities.mockResolvedValue([{ id: tenant.id, organizationId: 'org_1' }])
+    dates.sweepDateOffsets.mockResolvedValueOnce(3)
+    const counts = await service.sweepAutomationEvents(1000)
+    expect(counts.dateOffsets).toBe(3)
+    expect(dates.sweepDateOffsets).toHaveBeenCalledWith(tenant.id, 'org_1', 1000)
   })
 })
 

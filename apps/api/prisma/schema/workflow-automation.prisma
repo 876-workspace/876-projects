@@ -25,6 +25,7 @@ model AutomationRule {
   name          String
   enabled       Boolean @default(true)
   trigger       String
+  dateOffset    Json?   @map("date_offset")
   conditions    Json    @default("[]")
   actions       Json    @default("[]")
   webhookSecret Json?   @map("webhook_secret")

@@ -993,3 +993,8 @@ export * from './types/issue-auto-close.js'
 export * from './types/status-update-feed.js'
 export * from './types/milestone-promotion.js'
 export * from './types/duplicate-evidence.js'
+export {
+  automationDateFieldSchema,
+  automationDateOffsetSchema,
+  type AutomationDateOffset,
+} from './types.js'

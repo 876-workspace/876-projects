@@ -8,6 +8,7 @@ import type {
 } from './automation.serializers.js'
 
 export const MAX_EVENT_ATTEMPTS = 5
+export const EVENT_CLAIM_LEASE_SECONDS = 15 * 60
 export const RETRY_BASE_DELAY_SECONDS = 30
 export const RETRY_MAX_DELAY_SECONDS = 3600
 
@@ -50,7 +51,7 @@ export async function appendOutboxEvent(
 }
 
 export function buildClaimEventsQuery(now: bigint, limit: number): Prisma.Sql {
-  return Prisma.sql`SELECT "id", "tenant_id" AS "tenantId", "type", "subject_type" AS "subjectType", "subject_id" AS "subjectId", "payload", "causation_depth" AS "causationDepth", "attempts", "claimed_at" AS "claimedAt", "processed_at" AS "processedAt", "next_attempt_at" AS "nextAttemptAt", "created_at" AS "createdAt" FROM "projects_automation_events" WHERE "processed_at" IS NULL AND "attempts" < ${MAX_EVENT_ATTEMPTS} AND ("next_attempt_at" IS NULL OR "next_attempt_at" <= ${now}) ORDER BY "created_at" ASC LIMIT ${limit} FOR UPDATE SKIP LOCKED`
+  return Prisma.sql`SELECT "id", "tenant_id" AS "tenantId", "type", "subject_type" AS "subjectType", "subject_id" AS "subjectId", "payload", "causation_depth" AS "causationDepth", "attempts", "claimed_at" AS "claimedAt", "processed_at" AS "processedAt", "next_attempt_at" AS "nextAttemptAt", "created_at" AS "createdAt" FROM "projects_automation_events" WHERE "processed_at" IS NULL AND "attempts" < ${MAX_EVENT_ATTEMPTS} AND ("claimed_at" IS NULL OR "claimed_at" <= ${now - BigInt(EVENT_CLAIM_LEASE_SECONDS)}) AND ("next_attempt_at" IS NULL OR "next_attempt_at" <= ${now}) ORDER BY "created_at" ASC LIMIT ${limit} FOR UPDATE SKIP LOCKED`
 }
 
 export async function claimEvents(
@@ -92,7 +93,7 @@ export async function recordEventAttempt(
 ): Promise<void> {
   await prisma.automationEvent.update({
     where: { id: eventId },
-    data: { attempts, nextAttemptAt },
+    data: { attempts, nextAttemptAt, claimedAt: null },
   })
 }
 
@@ -159,6 +160,7 @@ export async function createRule(data: {
   name: string
   enabled: boolean
   trigger: string
+  dateOffset?: Prisma.InputJsonValue | null
   conditions: Prisma.InputJsonValue
   actions: Prisma.InputJsonValue
   webhookSecret: Prisma.InputJsonValue | null
@@ -169,9 +171,9 @@ export async function createRule(data: {
   createdAt: bigint
   updatedAt: bigint
 }): Promise<AutomationRuleRow> {
-  const { webhookSecret, ...rest } = data
+  const { webhookSecret, dateOffset, ...rest } = data
   const row = await prisma.automationRule.create({
-    data: { ...rest, webhookSecret: webhookSecret ?? Prisma.DbNull },
+    data: { ...rest, webhookSecret: webhookSecret ?? Prisma.DbNull, dateOffset: dateOffset ?? Prisma.DbNull },
   })
   return row as unknown as AutomationRuleRow
 }
@@ -183,6 +185,7 @@ export async function updateRule(
     name: string
     enabled: boolean
     trigger: string
+    dateOffset: Prisma.InputJsonValue | null
     conditions: Prisma.InputJsonValue
     actions: Prisma.InputJsonValue
     webhookSecret: Prisma.InputJsonValue | null
@@ -193,11 +196,12 @@ export async function updateRule(
     updatedAt: bigint
   }>
 ): Promise<AutomationRuleRow> {
-  const { webhookSecret, ...rest } = data
+  const { webhookSecret, dateOffset, ...rest } = data
   const row = await prisma.automationRule.update({
     where: { id },
     data: {
       ...rest,
+      ...(dateOffset === undefined ? {} : { dateOffset: dateOffset ?? Prisma.DbNull }),
       ...(webhookSecret === undefined
         ? {}
         : { webhookSecret: webhookSecret ?? Prisma.DbNull }),
