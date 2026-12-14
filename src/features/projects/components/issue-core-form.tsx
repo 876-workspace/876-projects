@@ -5,6 +5,7 @@ import type {
   IssueTemplate,
   Project,
   WorkflowState,
+  WorkItemType,
 } from '@876/projects/contracts'
 import { MarkdownEditor } from '@/components/ui/components/markdown-editor'
 import { useRouter } from 'next/navigation'
@@ -28,6 +29,7 @@ type Props = {
   initialProjectId?: string
   projects: Project[]
   workflowStates: WorkflowState[]
+  workItemTypes: WorkItemType[]
   members: Array<{ userId: string; label: string }>
 }
 
@@ -36,10 +38,17 @@ export function IssueCoreForm({
   initialProjectId = '',
   projects,
   workflowStates,
+  workItemTypes,
   members,
 }: Props) {
   const router = useRouter()
   const [title, setTitle] = useState(issue?.title ?? '')
+  const [summary, setSummary] = useState(issue?.summary ?? '')
+  const [typeKey, setTypeKey] = useState(
+    issue
+      ? (issue.typeKey ?? '')
+      : (workItemTypes.find((type) => type.isDefault)?.key ?? '')
+  )
   const [description, setDescription] = useState(issue?.description ?? '')
   const [projectId, setProjectId] = useState(
     issue?.projectId ?? initialProjectId
@@ -66,6 +75,11 @@ export function IssueCoreForm({
     if (!defaults) return
     // Prefill so the explicit values the form sends match the template.
     if (defaults.description) setDescription(defaults.description)
+    if (
+      defaults.typeKey &&
+      workItemTypes.some((type) => type.key === defaults.typeKey)
+    )
+      setTypeKey(defaults.typeKey)
     if (defaults.priority) setPriority(defaults.priority)
     if (
       defaults.stateKey &&
@@ -85,6 +99,8 @@ export function IssueCoreForm({
     try {
       const input = {
         title: title.trim(),
+        summary: summary.trim() || null,
+        ...(typeKey ? { typeKey } : {}),
         description: description.trim() || null,
         projectId: projectId || null,
         status: status || undefined,
@@ -118,6 +134,8 @@ export function IssueCoreForm({
           expectedRevision === issue.revision &&
           (input.projectId ?? null) !== issue.projectId &&
           input.title === issue.title &&
+          input.summary === (issue.summary ?? null) &&
+          (input.typeKey ?? issue.typeKey) === issue.typeKey &&
           input.description === issue.description &&
           input.status === issue.status &&
           input.priority === issue.priority &&
@@ -169,6 +187,34 @@ export function IssueCoreForm({
           onChange={(e) => setTitle(e.target.value)}
         />
       </FormRow>
+      <FormRow label="Summary" htmlFor="issue-summary">
+        <Input
+          id="issue-summary"
+          maxLength={280}
+          value={summary}
+          onChange={(e) => setSummary(e.target.value)}
+        />
+      </FormRow>
+      {workItemTypes.length > 0 && (
+        <FormRow label="Type" htmlFor="issue-type">
+          <NativeSelect
+            id="issue-type"
+            value={typeKey}
+            onChange={(e) => setTypeKey(e.target.value)}
+          >
+            {!typeKey && <option value="">Organization default</option>}
+            {issue?.typeKey &&
+              !workItemTypes.some((type) => type.key === issue.typeKey) && (
+                <option value={issue.typeKey}>{issue.typeKey}</option>
+              )}
+            {workItemTypes.map((type) => (
+              <option key={type.id} value={type.key}>
+                {type.name}
+              </option>
+            ))}
+          </NativeSelect>
+        </FormRow>
+      )}
       <FormRow label="Description" htmlFor="issue-description">
         <MarkdownEditor
           id="issue-description"

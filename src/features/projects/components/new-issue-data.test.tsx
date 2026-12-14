@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   retrieve: vi.fn(),
   states: vi.fn(),
   teams: vi.fn(),
+  types: vi.fn(),
 }))
 vi.mock('@/lib/auth/require-projects-context', () => ({
   requireProjectsContext: async () => ({ orgId: 'org_1', userId: 'user_1' }),
@@ -19,6 +20,7 @@ vi.mock('@/lib/clients/projects', () => ({
   projects: {
     projects: { list: mocks.list, retrieve: mocks.retrieve },
     workflowStates: { list: mocks.states },
+    workItemTypes: { list: mocks.types },
     projectTeams: { list: mocks.teams },
   },
 }))
@@ -26,11 +28,17 @@ vi.mock('./issue-core-form.js', () => ({
   IssueCoreForm: ({
     initialProjectId,
     projects,
+    workItemTypes,
   }: {
     initialProjectId?: string
     projects: Array<{ id: string }>
+    workItemTypes: Array<{ id: string }>
   }) => (
-    <div data-testid="core-form" data-project={initialProjectId ?? ''}>
+    <div
+      data-testid="core-form"
+      data-project={initialProjectId ?? ''}
+      data-types={workItemTypes.map((t) => t.id).join(',')}
+    >
       {projects.map((p) => p.id).join(',')}
     </div>
   ),
@@ -47,6 +55,10 @@ beforeEach(() => {
     error: null,
   })
   mocks.teams.mockResolvedValue({ data: { data: [] }, error: null })
+  mocks.types.mockResolvedValue({
+    data: { data: [{ id: 'type-1', archivedAt: null }] },
+    error: null,
+  })
 })
 describe('Issue creation project context', () => {
   it('loads Team-scoped states when the selected Project has a lead Team', async () => {
@@ -83,6 +95,11 @@ describe('Issue creation project context', () => {
   it('leaves global creation unscoped', async () => {
     render(await NewIssueData({}))
     expect(mocks.retrieve).not.toHaveBeenCalled()
+    expect(mocks.types).toHaveBeenCalledWith('org_1')
+    expect(screen.getByTestId('core-form')).toHaveAttribute(
+      'data-types',
+      'type-1'
+    )
     expect(screen.getByTestId('core-form')).toHaveAttribute('data-project', '')
   })
 })

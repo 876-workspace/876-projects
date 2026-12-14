@@ -22,7 +22,7 @@ export async function NewIssueData({
     ? await resolveTeamActorMembershipId(orgId, userId)
     : null
 
-  const [projectTeams, projectList, members, selectedProject] =
+  const [projectTeams, projectList, members, types, selectedProject] =
     await Promise.all([
       projectId && projects.projectTeams?.list
         ? projects.projectTeams.list(
@@ -33,6 +33,7 @@ export async function NewIssueData({
         : Promise.resolve({ data: null, error: null }),
       projects.projects.list(orgId, { limit: 100 }),
       loadMemberLabels(orgId),
+      projects.workItemTypes.list(orgId),
       projectId
         ? projects.projects.retrieve(orgId, projectId)
         : Promise.resolve({ data: null, error: null }),
@@ -42,6 +43,7 @@ export async function NewIssueData({
     selectedProject.error ??
     projectList.error ??
     members.error ??
+    types.error ??
     (projectId ? projectTeams.error : null)
   if (initialError)
     return (
@@ -82,6 +84,9 @@ export async function NewIssueData({
   return (
     <IssueCoreForm
       workflowStates={states.data?.data ?? []}
+      workItemTypes={(types.data?.data ?? []).filter(
+        (type) => type.archivedAt == null
+      )}
       projects={items}
       initialProjectId={
         items.some((p) => p.id === projectId) ? projectId : undefined
