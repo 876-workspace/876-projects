@@ -37,6 +37,7 @@ async function ReleaseDetailData({
   canPromoteDeployments,
   canPublishReleases,
   canEditIssues,
+  canManageRelease,
 }: {
   orgId: string
   projectId: string
@@ -44,6 +45,7 @@ async function ReleaseDetailData({
   canPromoteDeployments: boolean
   canPublishReleases: boolean
   canEditIssues: boolean
+  canManageRelease: boolean
 }) {
   const [pageResult, activityResult] = await Promise.all([
     projects.releases.page(orgId, projectId, releaseId),
@@ -134,6 +136,7 @@ async function ReleaseDetailData({
       canPromoteDeployments={canPromoteDeployments}
       canPublishReleases={canPublishReleases}
       canEditIssues={canEditIssues}
+      canManageRelease={canManageRelease}
     />
   )
 }
@@ -167,6 +170,7 @@ export default async function ProjectReleaseDetailPage({
           canPromoteDeployments={canAccess(access, 'deployments.promote')}
           canPublishReleases={canAccess(access, 'releases.publish')}
           canEditIssues={canAccess(access, 'issues.edit')}
+          canManageRelease={canAccess(access, 'releases.manage')}
         />
       </Suspense>
     </Page>
