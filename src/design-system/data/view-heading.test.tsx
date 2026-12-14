@@ -190,6 +190,31 @@ describe('ViewHeading', () => {
     expect(await screen.findByText('Favorites')).toBeInTheDocument()
   })
 
+  it('offers favorite and default actions on saved and linked standard rows', async () => {
+    navigation.update
+      .mockResolvedValueOnce({
+        defaultViewRef: null,
+        favoriteViewRefs: ['saved:view_1'],
+      })
+      .mockResolvedValueOnce({
+        defaultViewRef: 'system:mine',
+        favoriteViewRefs: ['saved:view_1'],
+      })
+    render(<ViewHeading titleDropdown label="Issues" resource="issues.status" sections={[
+      { label: 'Standard views', views: [{ value: 'mine', label: 'My Issues', href: '/issues?view=mine' }] },
+      { label: 'Saved views', views: [{ value: 'view_1', label: 'My saved work', href: '/issues?view=view_1', viewRef: 'saved:view_1' }] },
+    ]} />)
+    const user = userEvent.setup()
+    screen.getByRole('button', { name: 'Change issues view' }).focus()
+    await user.keyboard('{Enter}')
+    expect(await screen.findByText('Standard views')).toBeInTheDocument()
+    await user.click(screen.getByRole('menuitem', { name: 'Add My saved work to favorites' }))
+    expect(navigation.update).toHaveBeenNthCalledWith(1, 'issues.status', 'favorite', 'saved:view_1')
+    expect(await screen.findByRole('menuitem', { name: 'Remove My saved work from favorites' })).toBeInTheDocument()
+    await user.click(screen.getByRole('menuitem', { name: 'Make “My Issues” my default' }))
+    expect(navigation.update).toHaveBeenNthCalledWith(2, 'issues.status', 'set-default', 'system:mine')
+  })
+
   it('rolls back a favorite if persistence fails', async () => {
     navigation.update.mockRejectedValue(new Error('unavailable'))
     render(<ViewHeading label="Users" options={options} resource="users" />)
