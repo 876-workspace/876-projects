@@ -45,6 +45,50 @@ function percentForIssues(issues: GanttIssueRow[]): number {
   return Math.round((done / issues.length) * 100)
 }
 
+// Rows are produced parent first. Roll missing summary dates up from visible
+// descendants in reverse order without changing any work item dates.
+function fillSummaryDates(rows: SerializedGanttRow[]) {
+  const reportedByParent = new Map<string, { start: number; end: number }>()
+  for (let index = rows.length - 1; index >= 0; index -= 1) {
+    const row = rows[index]!
+    const descendants = reportedByParent.get(row.id)
+    const isSummary = row.kind === 'goal' || row.kind === 'task-list'
+    if (isSummary) {
+      const start = row.plannedStart ?? descendants?.start ?? row.plannedFinish
+      const end = row.plannedFinish ?? descendants?.end ?? row.plannedStart
+      // An explicit target or start wins if the inferred opposite end would
+      // invert the summary. Two explicit dates remain as recorded.
+      row.plannedStart =
+        row.plannedStart === null &&
+        start !== null &&
+        end !== null &&
+        start > end
+          ? end
+          : start
+      row.plannedFinish =
+        row.plannedFinish === null &&
+        start !== null &&
+        end !== null &&
+        end < start
+          ? start
+          : end
+    }
+    if (!row.parentRowId) continue
+    const dates = [
+      row.plannedStart,
+      row.plannedFinish,
+      descendants?.start ?? null,
+      descendants?.end ?? null,
+    ].filter((date): date is number => date !== null)
+    if (dates.length === 0) continue
+    const sibling = reportedByParent.get(row.parentRowId)
+    reportedByParent.set(row.parentRowId, {
+      start: Math.min(...dates, sibling?.start ?? Infinity),
+      end: Math.max(...dates, sibling?.end ?? -Infinity),
+    })
+  }
+}
+
 export async function getGantt(
   organizationId: string,
   projectIdOrKey: string,
@@ -267,6 +311,8 @@ export async function getGantt(
   for (const issue of rootUnassigned) {
     pushIssueWithSubItems(issue, null, false)
   }
+
+  fillSummaryDates(rows)
 
   let rangeStart: number | null = null
   let rangeEnd: number | null = null

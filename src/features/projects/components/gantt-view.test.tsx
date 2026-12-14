@@ -78,6 +78,42 @@ describe('GanttView', () => {
     await waitFor(() => expect(mocks.refresh).toHaveBeenCalled())
   })
 
+  it('shows a Goal milestone in Summary only and restores Issues when toggled back', () => {
+    const data = gantt()
+    data.rows.unshift({
+      ...data.rows[0]!,
+      id: 'goal-1',
+      issueId: null,
+      kind: 'goal',
+      name: 'Launch checkpoint',
+      plannedFinish: data.rows[0]!.plannedStart,
+    })
+    render(<GanttView gantt={data} issuesBaseHref="/issues" canEdit />)
+    fireEvent.click(screen.getByRole('button', { name: 'Summary only' }))
+    expect(
+      screen.getByRole('button', { name: 'Summary only' })
+    ).toHaveAttribute('aria-pressed', 'true')
+    expect(
+      screen.getByRole('img', { name: /Launch checkpoint, milestone on/ })
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('link', { name: 'Interview customers' })
+    ).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Summary only' }))
+    expect(
+      screen.getByRole('link', { name: 'Interview customers' })
+    ).toBeInTheDocument()
+    expect(mocks.update).not.toHaveBeenCalled()
+  })
+
+  it('explains an empty summary without claiming the project has no work items', () => {
+    render(<GanttView gantt={gantt()} issuesBaseHref="/issues" canEdit />)
+    fireEvent.click(screen.getByRole('button', { name: 'Summary only' }))
+    expect(
+      screen.getByText('No Goals or task lists to summarize.')
+    ).toBeInTheDocument()
+  })
+
   it('shows a banner and does not refresh when the write fails', async () => {
     mocks.update.mockResolvedValue({
       data: null,

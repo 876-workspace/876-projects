@@ -409,6 +409,53 @@ describe('gantt read model', () => {
     expect(work?.parentRowId).toBe('task-list:tl_list_1')
   })
 
+  it('rolls missing Goal and task-list dates up across visible descendants and keeps explicit dates', async () => {
+    ganttRepo.listGanttGoals.mockResolvedValue([
+      goalRow({ startDate: null, targetDate: 5000n }),
+    ])
+    ganttRepo.listGanttTaskLists.mockResolvedValue([
+      taskListRow({ startDate: null, targetDate: null }),
+    ])
+    const parent = issueRow({
+      plannedStartDate: 2000n,
+      plannedFinishDate: 3000n,
+    })
+    ganttRepo.listGanttIssues.mockResolvedValue([
+      parent,
+      issueRow({
+        id: 'iss_gantt_nested',
+        parentIssueId: parent.id,
+        taskListId: null,
+        goalId: null,
+        plannedStartDate: 1000n,
+        plannedFinishDate: 4000n,
+      }),
+    ])
+    const result = await ganttService.getGantt('org_gantt_1', project.id, {
+      zoom: 'week',
+      includeSubItems: true,
+    })
+    expect(result.data?.rows).toMatchObject([
+      { kind: 'goal', plannedStart: 1000, plannedFinish: 5000 },
+      { kind: 'task-list', plannedStart: 1000, plannedFinish: 4000 },
+      { kind: 'work-item', plannedStart: 2000, plannedFinish: 3000 },
+      { kind: 'sub-item', plannedStart: 1000, plannedFinish: 4000 },
+    ])
+  })
+
+  it('treats a Goal with only a target date and no descendants as a milestone', async () => {
+    ganttRepo.listGanttGoals.mockResolvedValue([
+      goalRow({ startDate: null, targetDate: 4000n }),
+    ])
+    const result = await ganttService.getGantt('org_gantt_1', project.id, {
+      zoom: 'week',
+      includeSubItems: true,
+    })
+    expect(result.data?.rows).toMatchObject([
+      { kind: 'goal', plannedStart: 4000, plannedFinish: 4000 },
+    ])
+  })
+
   it('marks a linear chain as critical and returns its edges', async () => {
     ganttRepo.listGanttGoals.mockResolvedValue([])
     ganttRepo.listGanttTaskLists.mockResolvedValue([])
