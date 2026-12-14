@@ -1500,6 +1500,20 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
     effect: 'read',
     legacy: 'work_item_types_list',
   },
+  'work_item_type.create': {
+    route: 'write',
+    effect: 'write',
+  },
+  'work_item_type.update': {
+    route: 'write',
+    effect: 'write',
+    refParam: 'typeId',
+  },
+  'work_item_type.archive': {
+    route: 'write',
+    effect: 'write',
+    refParam: 'typeId',
+  },
   'workflow_state.list': {
     route: 'read',
     effect: 'read',

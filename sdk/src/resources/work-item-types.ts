@@ -1,6 +1,7 @@
 import { request } from '../request.js'
 import type { Runtime } from '../runtime.js'
 import {
+  deletedSchema,
   workItemTypeListSchema,
   workItemTypeSchema,
   type CreateWorkItemTypeInput,
@@ -73,7 +74,7 @@ export function createWorkItemTypesResource(runtime: Runtime) {
           path: `${root(organizationId)}/${encodeURIComponent(id)}`,
           signal: options.signal,
         },
-        workItemTypeSchema
+        deletedSchema
       )
     },
   }

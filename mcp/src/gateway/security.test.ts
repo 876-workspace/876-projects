@@ -802,6 +802,7 @@ describe('rejected input never reaches a handler', () => {
 describe('irreversible actions', () => {
   const CONFIRM_ACTIONS = new Set([
     'delete',
+    'archive',
     'unlink',
     'supersede',
     'mark_duplicate',
