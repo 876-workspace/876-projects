@@ -9,7 +9,8 @@ import type { ApiContext } from '@/types/access'
 
 export const runtime = 'nodejs'
 
-function errorStatus(code: string): 400 | 404 | 409 {
+function errorStatus(code: string): 400 | 403 | 404 | 409 {
+  if (code === 'projects/export-policy-blocked') return 403
   if (code === 'projects/tenant-not-found' || code === 'projects/import-job-not-found')
     return 404
   return code === 'projects/import-job-not-ready' ? 409 : 400
@@ -37,6 +38,7 @@ export async function GET(request: NextRequest, { params }: Context) {
     return new Response(csv.data, {
       headers: {
         'content-type': 'text/csv; charset=utf-8',
+        'cache-control': 'private, no-store',
         'content-disposition': `attachment; filename="linear-import-${id}.csv"`,
       },
     })

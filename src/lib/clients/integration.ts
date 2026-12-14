@@ -1,5 +1,6 @@
 import 'server-only'
 
+import { fetchAsVerifiedProjectsActor } from './projects.js'
 import { getServiceCredential } from './credential.js'
 
 import {
@@ -52,7 +53,7 @@ async function exportCsv(
   const authorization = await getServiceCredential().headersFor('projects')
   if (authorization.error) return { data: null, error: authorization.error }
   try {
-    response = await fetch(url, {
+    response = await fetchAsVerifiedProjectsActor(url, {
       method: 'GET',
       headers: {
         accept: 'text/csv',
@@ -292,9 +293,8 @@ export const integration = {
     jobId: string,
     options: IntegrationRequestOptions = {}
   ) {
-    return getIntegrationClient().importJobs.downloadLinearReportCsv(
-      organizationId,
-      jobId,
+    return exportCsv(
+      `/v1/organizations/${encodeURIComponent(organizationId)}/import-jobs/${encodeURIComponent(jobId)}/linear/report?format=csv`,
       options
     )
   },

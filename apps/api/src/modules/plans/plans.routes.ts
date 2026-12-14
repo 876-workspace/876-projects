@@ -1,3 +1,4 @@
+import { requireWorkspaceExport } from '../tenants/export-policy.js'
 import { Router, type Request, type Response } from 'express'
 import { z } from 'zod'
 import {
@@ -494,6 +495,7 @@ export function createPlansRouter() {
     ],
     async (req: Request, res: Response) => {
       const p = planParamsSchema.parse(req.params)
+      if (!(await requireWorkspaceExport(req, res, p.organizationId))) return
       const query = z
         .strictObject({
           format: z

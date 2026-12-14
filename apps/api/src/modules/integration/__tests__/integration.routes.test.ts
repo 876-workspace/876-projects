@@ -43,6 +43,8 @@ const {
   exportsService: { buildWorkItemsCsv: vi.fn(), buildTimeEntriesCsv: vi.fn() },
 }))
 
+vi.mock('../../tenants/export-policy.js', () => ({ requireWorkspaceExport: vi.fn(async () => true) }))
+
 vi.mock('../integration.repository.js', () => repository)
 vi.mock('../../projects/index.js', () => projects)
 vi.mock('../../issues/index.js', () => issues)

@@ -256,6 +256,10 @@ export const PROJECTS_ERRORS = {
       'This setting changed since you read it (now revision {revision}). Read it again and reapply your change.',
     httpStatus: 409 as HttpStatusCode,
   },
+  'projects/export-policy-blocked': {
+    message: 'This workspace restricts exports.',
+    httpStatus: 403 as HttpStatusCode,
+  },
   'projects/preference-forbidden': {
     message:
       'You cannot change this setting at this scope. Personal settings belong to their user; other scopes need the settings.edit permission.',

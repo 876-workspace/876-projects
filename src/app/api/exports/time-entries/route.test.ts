@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   requireAccess: vi.fn(),
+  checkExport: vi.fn(),
   getSession: vi.fn(),
   list: vi.fn(),
   createClient: vi.fn(),
@@ -11,6 +12,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/lib/auth/api-permission', () => ({
   requireApiAccess: mocks.requireAccess,
 }))
+vi.mock('@/lib/clients/projects', () => ({ projects: { tenants: { checkExportPolicy: mocks.checkExport } } }))
 vi.mock('@/lib/auth/session', () => ({
   getAuthSession: mocks.getSession,
 }))
@@ -39,6 +41,7 @@ const ENTRY = {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  mocks.checkExport.mockResolvedValue({ data: { allowed: true }, error: null })
   mocks.requireAccess.mockResolvedValue({
     response: null,
     orgId: 'org_1',
@@ -56,6 +59,13 @@ beforeEach(() => {
 })
 
 describe('GET /api/exports/time-entries', () => {
+  it('rejects a workspace export before reading shared Time records', async () => {
+    mocks.checkExport.mockResolvedValueOnce({ data: null, error: { code: 'projects/export-policy-blocked', message: 'Restricted' } })
+    const response = await GET(new NextRequest('http://localhost/x'))
+    expect(response.status).toBe(403)
+    expect(mocks.list).not.toHaveBeenCalled()
+  })
+
   it('requires the projects view permission', async () => {
     await GET(new NextRequest('http://localhost/x'))
     expect(mocks.requireAccess).toHaveBeenCalledWith({

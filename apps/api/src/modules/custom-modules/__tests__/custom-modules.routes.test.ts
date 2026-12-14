@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { errorHandler } from '../../../http/error-handler.js'
 
+const exportPolicy = vi.hoisted(() => vi.fn(async (_req: unknown, _res: express.Response) => true))
+vi.mock('../../tenants/export-policy.js', () => ({ requireWorkspaceExport: exportPolicy }))
 const { customModulesService } = vi.hoisted(() => ({
   customModulesService: {
     parseRoleKeysHeader: vi.fn((header?: string) =>
@@ -581,6 +583,16 @@ describe('custom module report routes', () => {
     expect(response.body.data.object).toBe(
       'projects.custom-module-status-report'
     )
+  })
+
+  it('stops a restricted CSV before reading custom module report rows', async () => {
+    exportPolicy.mockImplementationOnce(async (_req, res) => {
+      res.status(403).json({ error: { code: 'projects/export-policy-blocked' } })
+      return false
+    })
+    const response = await requestJson('GET', `${ORG}/custom-modules/cmod_1/reports/by-status?format=csv`)
+    expect(response.status).toBe(403)
+    expect(customModulesService.getStatusReport).not.toHaveBeenCalled()
   })
 
   it('returns the status report as CSV', async () => {

@@ -2,6 +2,7 @@ import 'server-only'
 
 import { createProjectsServiceClient } from '@876/projects/service'
 
+import { fetchAsVerifiedProjectsActor } from '@/lib/clients/projects'
 import { getServiceCredential } from '@/lib/clients/credential'
 
 function serviceBaseUrl(): string {
@@ -17,12 +18,14 @@ function serviceBaseUrl(): string {
  * `x-app-role-keys`. The keys come from the server-resolved access context —
  * never from request bodies, query strings, or browser headers.
  */
-export function serviceWithRoleKeys(roleKeys: readonly string[]) {
+export function serviceWithRoleKeys(roleKeys: readonly string[], options: { attestPerson?: boolean } = {}) {
   const headerValue = roleKeys
     .map((key) => key.trim())
     .filter((key) => key !== '')
     .join(',')
-  const baseFetch: typeof fetch = globalThis.fetch.bind(globalThis)
+  const baseFetch: typeof fetch = options.attestPerson
+    ? fetchAsVerifiedProjectsActor
+    : globalThis.fetch.bind(globalThis)
   const fetchWithRoles: typeof fetch = (input, init) => {
     const headers = new Headers(init?.headers)
     headers.set('x-app-role-keys', headerValue)

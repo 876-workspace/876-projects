@@ -31,7 +31,7 @@ export async function GET(request: NextRequest, { params }: Props) {
   const roleKeys = await resolveCallerRoleKeys(auth.userId, auth.orgId)
 
   if (parsedQuery.data.format === 'csv') {
-    const csv = await serviceWithRoleKeys(roleKeys).customModules.statusReport(
+    const csv = await serviceWithRoleKeys(roleKeys, { attestPerson: true }).customModules.statusReport(
       auth.orgId,
       decodedId,
       {
@@ -49,6 +49,7 @@ export async function GET(request: NextRequest, { params }: Props) {
     return new Response(csv.data, {
       headers: {
         'content-type': 'text/csv; charset=utf-8',
+        'cache-control': 'private, no-store',
         'content-disposition': `attachment; filename="${decodedId}-by-status.csv"`,
       },
     })

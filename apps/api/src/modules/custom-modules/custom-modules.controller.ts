@@ -1,3 +1,4 @@
+import { requireWorkspaceExport } from '../tenants/export-policy.js'
 import type { Request, Response } from 'express'
 
 import { prisma } from '../../db/index.js'
@@ -808,6 +809,7 @@ export async function getStatusReport(req: Request, res: Response) {
   ) {
     return
   }
+  if (query.format === 'csv' && !(await requireWorkspaceExport(req, res, params.organizationId))) return
   const result = await service.getStatusReport(
     params.organizationId,
     params.moduleId,
@@ -834,6 +836,7 @@ export async function getFieldReport(req: Request, res: Response) {
   ) {
     return
   }
+  if (query.format === 'csv' && !(await requireWorkspaceExport(req, res, params.organizationId))) return
   const result = await service.getFieldReport(
     params.organizationId,
     params.moduleId,
@@ -860,6 +863,7 @@ export async function getCreatedReport(req: Request, res: Response) {
   ) {
     return
   }
+  if (query.format === 'csv' && !(await requireWorkspaceExport(req, res, params.organizationId))) return
   const result = await service.getCreatedReport(
     params.organizationId,
     params.moduleId,
