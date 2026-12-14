@@ -566,6 +566,7 @@ async function loadRuntimeInputs(
           receivedAt: true,
           source: true,
           safeAttributesJson: true,
+          archivedPayload: { select: { safeAttributesJson: true } },
         },
         orderBy: [
           { occurredAt: 'desc' },
@@ -596,7 +597,11 @@ async function loadRuntimeInputs(
   }
   for (const event of runtimeEvents) {
     if (!event.executionId) continue
-    ensure(event.executionId).events.push(event)
+    const { archivedPayload, ...details } = event
+    ensure(event.executionId).events.push({
+      ...details,
+      safeAttributesJson: details.safeAttributesJson ?? archivedPayload?.safeAttributesJson ?? null,
+    })
   }
   return byExecution
 }
