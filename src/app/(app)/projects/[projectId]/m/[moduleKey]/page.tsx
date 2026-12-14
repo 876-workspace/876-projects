@@ -18,7 +18,12 @@ import {
   UrlSearchControl,
   type UrlFilterField,
 } from '@/components/patterns/list-filter-menu'
-import { ProjectsRecordList } from '@/features/projects/components/record-list'
+import {
+  RecordCollectionFooter,
+  RecordCollectionViews,
+  RecordViewControls,
+} from '@/features/projects/components/record-collection-views'
+import { readRecordView } from '@/features/projects/components/record-view-query'
 import { Callout } from '@/design-system/data/callout'
 import { Card, CardContent, CardFooter } from '@/design-system/data/card'
 import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
@@ -72,14 +77,18 @@ export default async function ProjectModuleRecordsPage({
   }
 
   const { bundle } = loaded
+  const config = readRecordView(filters, bundle.fields)
   const decodedProjectId = decodeURIComponent(projectId)
-  const records = await serviceWithRoleKeys(roleKeys).customModules.listRecords(
+  const records = await serviceWithRoleKeys(roleKeys, { attestPerson: true }).customModules.listRecords(
     orgId,
     bundle.module.id,
     {
       projectId: decodedProjectId,
-      ...(filters.status ? { status: filters.status } : {}),
-      ...(filters.q ? { q: filters.q } : {}),
+      ...(config.status ? { status: config.status } : {}),
+      ...(config.q ? { q: config.q } : {}),
+      ...(config.sort !== 'newest' ? { sort: config.sort } : {}),
+      ...(config.after ? { startingAfter: config.after } : {}),
+      ...(config.before ? { endingBefore: config.before } : {}),
     }
   )
 
@@ -106,6 +115,16 @@ export default async function ProjectModuleRecordsPage({
     filterFields
   )
   const rows = records.data?.data ?? []
+  const collection = {
+    config, filters,
+    records: rows.map(toUiRecord),
+    statuses: bundle.statuses,
+    fields: bundle.fields,
+    hrefBase: base,
+    collectionPath: projectModuleBase,
+    hasMore: records.data?.has_more ?? false,
+    totalCount: records.data?.total_count,
+  }
 
   return (
     <Page>
@@ -118,7 +137,7 @@ export default async function ProjectModuleRecordsPage({
         search={
           <UrlSearchControl
             basePath={projectModuleBase}
-            initialValue={filters.q ?? ''}
+            initialValue={config.q ?? ''}
             placeholder="Search records"
           />
         }
@@ -127,8 +146,9 @@ export default async function ProjectModuleRecordsPage({
             <UrlFilterMenu
               basePath={projectModuleBase}
               fields={filterFields}
-              values={{ status: filters.status ?? '' }}
+              values={{ status: config.status ?? '' }}
             />
+            <RecordViewControls {...collection} />
             <Link
               href={base}
               className={buttonVariants({ variant: 'outline', size: 'sm' })}
@@ -160,18 +180,10 @@ export default async function ProjectModuleRecordsPage({
 
       <Card aria-label={bundle.module.pluralName} className="py-2">
         <CardContent className="px-0">
-          <ProjectsRecordList
-            records={rows.map(toUiRecord)}
-            statuses={bundle.statuses}
-            columns={bundle.fields.map((field) => ({
-              fieldKey: field.key,
-              label: field.label,
-            }))}
-            hrefBase={base}
-          />
+          <RecordCollectionViews {...collection} />
         </CardContent>
-        <CardFooter className="text-fg-muted text-caption pb-2">
-          {`${rows.length} ${rows.length === 1 ? 'record' : 'records'} in this view`}
+        <CardFooter className="text-fg-muted text-caption flex-wrap gap-2 pb-2">
+          <RecordCollectionFooter {...collection} />
         </CardFooter>
       </Card>
     </Page>

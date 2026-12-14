@@ -4745,6 +4745,7 @@ export interface UpdateCustomRecordInput {
 
 export interface ListCustomRecordsQuery {
   limit?: number
+  sort?: import('./types/custom-record-sort.js').CustomRecordSort
   startingAfter?: string
   endingBefore?: string
   status?: string

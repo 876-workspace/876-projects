@@ -734,12 +734,15 @@ export async function listRecords(
     projectId: query.projectId,
     q: query.q,
     limit,
+    ...(query.sort ? { sort: query.sort } : {}),
     startingAfter: query.startingAfter,
     endingBefore: query.endingBefore,
     ...(listScope ? { listScope } : {}),
   })
   const hasMore = rows.length > limit
-  const paged = hasMore ? rows.slice(0, limit) : rows
+  const paged = hasMore
+    ? query.endingBefore ? rows.slice(-limit) : rows.slice(0, limit)
+    : rows
   let filtered = paged
   if (query.fieldKey && query.fieldValue !== undefined) {
     const field = await repository.retrieveModuleFieldByKey(

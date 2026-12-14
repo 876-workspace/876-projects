@@ -100,6 +100,7 @@ async function requestText(
 
 function toRecordsQuery(query: ListCustomRecordsQuery): string {
   const search = new URLSearchParams()
+  if (query.sort) search.set('sort', query.sort)
   if (query.limit !== undefined) search.set('limit', String(query.limit))
   if (query.startingAfter) search.set('startingAfter', query.startingAfter)
   if (query.endingBefore) search.set('endingBefore', query.endingBefore)

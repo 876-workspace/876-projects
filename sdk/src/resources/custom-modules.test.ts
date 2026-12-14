@@ -232,6 +232,17 @@ describe('custom modules resource', () => {
     )
   })
 
+  it('encodes the order and one cursor before reading a sorted page', async () => {
+    await resource.listRecords('org 1', 'cmod_1', { sort: 'title', endingBefore: 'record 2', projectId: 'prj_1' })
+    expect(requestMock).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        path: '/v1/organizations/org%201/custom-modules/cmod_1/records?sort=title&endingBefore=record+2&projectId=prj_1',
+      }),
+      customRecordListSchema
+    )
+  })
+
   it('creates, retrieves, updates, and deletes records', async () => {
     await resource.createRecord('org 1', 'cmod_1', { title: 'Risk one' })
     await resource.retrieveRecord('org 1', 'cmod_1', 'cmodr_1')
