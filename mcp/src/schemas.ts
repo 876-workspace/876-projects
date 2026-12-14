@@ -656,6 +656,23 @@ export const issueCreateSchema = z
       .max(100)
       .optional()
       .describe('Effort estimate points (0-100).'),
+    plannedDurationMinutes: z
+      .number()
+      .int()
+      .min(0)
+      .nullable()
+      .optional()
+      .describe('Planned duration in minutes; null clears it.'),
+    percentComplete: z
+      .number()
+      .int()
+      .min(0)
+      .max(100)
+      .nullable()
+      .optional()
+      .describe(
+        'Manually reported Issue progress from 0 to 100; null clears it.'
+      ),
     dueDate: timestampSchema.describe('Due date (Unix seconds or ISO-8601).'),
     labels: z.array(trimmedString).optional().describe('Label names or IDs.'),
   })
@@ -714,6 +731,23 @@ export const issueUpdateSchema = z
       .nullable()
       .optional()
       .describe('Updated estimate points (0-100, null to clear).'),
+    plannedDurationMinutes: z
+      .number()
+      .int()
+      .min(0)
+      .nullable()
+      .optional()
+      .describe('Planned duration in minutes; null clears it.'),
+    percentComplete: z
+      .number()
+      .int()
+      .min(0)
+      .max(100)
+      .nullable()
+      .optional()
+      .describe(
+        'Manually reported Issue progress from 0 to 100; null clears it.'
+      ),
     dueDate: nullableTimestampSchema.describe(
       'Updated due date (Unix seconds, ISO-8601, or null).'
     ),

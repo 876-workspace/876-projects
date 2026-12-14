@@ -596,6 +596,45 @@ describe('handlers', () => {
     )
   })
 
+  it('forwards explicit zero, duration and cleared progress through the Issue owner', async () => {
+    const create = vi
+      .spyOn(client.issues, 'create')
+      .mockResolvedValue({ data: mockIssue, error: null })
+    const update = vi
+      .spyOn(client.issues, 'update')
+      .mockResolvedValue({ data: mockIssue, error: null })
+
+    await handleIssueCreate(client, config, {
+      title: 'Schedule work',
+      percentComplete: 0,
+      plannedDurationMinutes: 40,
+    })
+    expect(create).toHaveBeenCalledWith(
+      'org_test_123',
+      expect.objectContaining({
+        percentComplete: 0,
+        plannedDurationMinutes: 40,
+      })
+    )
+
+    await handleIssueUpdate(client, config, {
+      issue: 'CONSOLE-12',
+      percentComplete: null,
+    })
+    expect(update).toHaveBeenCalledWith(
+      'org_test_123',
+      'CONSOLE-12',
+      expect.objectContaining({ percentComplete: null })
+    )
+
+    const bad = await handleIssueUpdate(client, config, {
+      issue: 'CONSOLE-12',
+      percentComplete: 101,
+    })
+    expect(bad.isError).toBe(true)
+    expect(update).toHaveBeenCalledTimes(1)
+  })
+
   it('issue handlers return structured content matching their output schemas', async () => {
     const issue = { ...mockIssue, title: 'Production release report' }
     vi.spyOn(client.issues, 'create').mockResolvedValue({

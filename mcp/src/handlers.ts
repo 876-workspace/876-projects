@@ -1214,6 +1214,12 @@ export async function handleIssueCreate(
     ...(parsed.data.estimate !== undefined
       ? { estimate: parsed.data.estimate }
       : {}),
+    ...(parsed.data.plannedDurationMinutes !== undefined
+      ? { plannedDurationMinutes: parsed.data.plannedDurationMinutes }
+      : {}),
+    ...(parsed.data.percentComplete !== undefined
+      ? { percentComplete: parsed.data.percentComplete }
+      : {}),
     ...(parsed.data.dueDate !== undefined
       ? { dueDate: parsed.data.dueDate }
       : {}),
@@ -1336,6 +1342,10 @@ export async function handleIssueUpdate(
   if (parsed.data.parentIssue !== undefined)
     input.parentIssueId = parsed.data.parentIssue
   if (parsed.data.estimate !== undefined) input.estimate = parsed.data.estimate
+  if (parsed.data.plannedDurationMinutes !== undefined)
+    input.plannedDurationMinutes = parsed.data.plannedDurationMinutes
+  if (parsed.data.percentComplete !== undefined)
+    input.percentComplete = parsed.data.percentComplete
   if (parsed.data.dueDate !== undefined) input.dueDate = parsed.data.dueDate
   if (parsed.data.labels !== undefined) input.labelIds = parsed.data.labels
   if (parsed.data.introducedInReleaseId !== undefined)

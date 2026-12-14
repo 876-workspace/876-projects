@@ -67,6 +67,7 @@ export async function listGanttIssues(
       plannedStartDate: true,
       plannedFinishDate: true,
       plannedDurationMinutes: true,
+      percentComplete: true,
       position: true,
       startedAt: true,
       completedAt: true,

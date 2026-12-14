@@ -143,7 +143,7 @@ export async function getGantt(
       plannedFinish: issuePlannedFinish(issue),
       actualStart: issueActualStart(issue),
       actualFinish: actualFinishFor(issue),
-      percentComplete: percentCompleteForStatus(issue.status),
+      percentComplete: issue.percentComplete ?? percentCompleteForStatus(issue.status),
       isCritical: criticalSet.has(issue.id),
     })
     if (query.includeSubItems) {

@@ -39,6 +39,7 @@ const createIssueSchema = z.strictObject({
   plannedStartDate: z.number().int().nullable().optional(),
   plannedFinishDate: z.number().int().nullable().optional(),
   plannedDurationMinutes: z.number().int().min(0).nullable().optional(),
+  percentComplete: z.number().int().min(0).max(100).nullable().optional(),
   labelIds: z.array(z.string().trim().min(1)).optional(),
   customFields: z
     .array(

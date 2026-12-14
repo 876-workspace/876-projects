@@ -37,12 +37,14 @@ export function IssuePlannedSchedulePanel({
   plannedStartDate,
   plannedFinishDate,
   plannedDurationMinutes,
+  percentComplete,
 }: {
   issueRef: string
   canEdit: boolean
   plannedStartDate: number | null
   plannedFinishDate: number | null
   plannedDurationMinutes: number | null
+  percentComplete: number | null
 }) {
   const router = useRouter()
   const id = useId()
@@ -55,7 +57,11 @@ export function IssuePlannedSchedulePanel({
   const [plannedDuration, setPlannedDuration] = useState(
     plannedDurationMinutes === null ? '' : String(plannedDurationMinutes)
   )
+  const [progress, setProgress] = useState(
+    percentComplete === null ? '' : String(percentComplete)
+  )
   const [savedValues, setSavedValues] = useState({
+    progress: percentComplete === null ? '' : String(percentComplete),
     plannedStart: dateInputValue(plannedStartDate),
     plannedFinish: dateInputValue(plannedFinishDate),
     plannedDuration:
@@ -71,14 +77,16 @@ export function IssuePlannedSchedulePanel({
     null
   )
   const [editing, setEditing] = useState(false)
-  const dirty =
+  const dirtySchedule =
     plannedStart !== savedValues.plannedStart ||
     plannedFinish !== savedValues.plannedFinish ||
     plannedDuration !== savedValues.plannedDuration
+  const dirty = dirtySchedule || progress !== savedValues.progress
   const hasSchedule =
     plannedStartDate !== null ||
     plannedFinishDate !== null ||
-    plannedDurationMinutes !== null
+    plannedDurationMinutes !== null ||
+    percentComplete !== null
 
   async function suggestFromDependencies() {
     if (pending) return
@@ -104,20 +112,40 @@ export function IssuePlannedSchedulePanel({
 
   async function savePlannedSchedule() {
     if (!dirty || pending) return
+    const nextProgress = progress === '' ? null : Number(progress)
+    if (
+      nextProgress !== null &&
+      (!Number.isInteger(nextProgress) ||
+        nextProgress < 0 ||
+        nextProgress > 100)
+    ) {
+      setError({
+        code: 'projects/invalid-request',
+        message: 'Enter a whole percent from 0 to 100, or leave it blank.',
+      })
+      return
+    }
     setPending(true)
     setError(null)
     const result = await issuesClient.update(issueRef, {
-      plannedStartDate: dateTimestamp(plannedStart),
-      plannedFinishDate: dateTimestamp(plannedFinish),
-      plannedDurationMinutes:
-        plannedDuration === '' ? null : Number(plannedDuration),
+      ...(dirtySchedule
+        ? {
+            plannedStartDate: dateTimestamp(plannedStart),
+            plannedFinishDate: dateTimestamp(plannedFinish),
+            plannedDurationMinutes:
+              plannedDuration === '' ? null : Number(plannedDuration),
+          }
+        : {}),
+      ...(progress !== savedValues.progress
+        ? { percentComplete: nextProgress }
+        : {}),
     })
     setPending(false)
     if (result.error) {
       setError(result.error)
       return
     }
-    setSavedValues({ plannedStart, plannedFinish, plannedDuration })
+    setSavedValues({ plannedStart, plannedFinish, plannedDuration, progress })
     router.refresh()
   }
 
@@ -150,6 +178,10 @@ export function IssuePlannedSchedulePanel({
           <dd className="text-fg">{formatDate(plannedFinishDate)}</dd>
           <dt className="text-fg-muted">Duration</dt>
           <dd className="text-fg">{durationLabel}</dd>
+          <dt className="text-fg-muted">Progress</dt>
+          <dd className="text-fg">
+            {percentComplete === null ? '—' : `${percentComplete}%`}
+          </dd>
         </dl>
         {canEdit && !editing ? (
           <button
@@ -198,6 +230,18 @@ export function IssuePlannedSchedulePanel({
                 onChange={(event) => setPlannedDuration(event.target.value)}
               />
             </div>
+            <div className="space-y-1.5">
+              <Label htmlFor={`percent-complete-${id}`}>Percent complete</Label>
+              <Input
+                id={`percent-complete-${id}`}
+                type="number"
+                min={0}
+                max={100}
+                step={1}
+                value={progress}
+                onChange={(event) => setProgress(event.target.value)}
+              />
+            </div>
             {suggestion ? (
               <p className="text-fg-muted text-xs">
                 Suggested: {dateInputValue(suggestion.earliestStart) || '—'} to{' '}
@@ -222,6 +266,7 @@ export function IssuePlannedSchedulePanel({
                     setPlannedStart(savedValues.plannedStart)
                     setPlannedFinish(savedValues.plannedFinish)
                     setPlannedDuration(savedValues.plannedDuration)
+                    setProgress(savedValues.progress)
                     setEditing(false)
                   }}
                 >
