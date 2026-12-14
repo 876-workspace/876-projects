@@ -19,6 +19,7 @@ import {
   repositoryRootPathSchema,
   budgetVarianceReportSchema,
   commentSchema,
+  customModuleFieldSchema,
   customModuleSchema,
   customRecordSchema,
   cycleSchema,
@@ -1285,6 +1286,110 @@ export const templateGetSchema = z
   .strict()
 
 export const customModulesListSchema = z.object({}).strict()
+
+const customEntityId = z.string().trim().min(1)
+const customEntityKey = z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/)
+
+export const customModuleCreateSchema = z
+  .strictObject({
+    scope: z.enum(['org', 'project']),
+    projectId: customEntityId.nullable().optional(),
+    key: customEntityKey,
+    singularName: z.string().trim().min(1).max(80),
+    pluralName: z.string().trim().min(1).max(80),
+    icon: z.string().trim().min(1).max(60).nullable().optional(),
+    restrictedToRoleKeys: z
+      .array(z.string().trim().min(1).max(80))
+      .max(50)
+      .optional(),
+  })
+  .refine(
+    ({ scope, projectId }) => (scope === 'project') === Boolean(projectId),
+    {
+      path: ['projectId'],
+      message:
+        'Project scope requires a project ID; organization scope does not accept one.',
+    }
+  )
+
+export const customModuleFieldsListSchema = z.strictObject({
+  module: customEntityId,
+})
+
+export const customModuleFieldCreateSchema =
+  customModuleFieldsListSchema.extend({
+    key: customEntityKey,
+    label: z.string().trim().min(1).max(100),
+    fieldType: z.enum([
+      'text',
+      'textarea',
+      'number',
+      'decimal',
+      'boolean',
+      'date',
+      'select',
+      'multi-select',
+      'user',
+      'url',
+    ]),
+    options: z
+      .array(
+        z.strictObject({
+          key: customEntityKey,
+          label: z.string().trim().min(1).max(100),
+        })
+      )
+      .optional(),
+    required: z.boolean().optional(),
+    position: z.number().int().optional(),
+  })
+
+const customRecordChangeFields = z.strictObject({
+  title: z.string().trim().min(1).max(300),
+  statusKey: z.string().trim().min(1).max(80).optional(),
+  projectId: customEntityId.nullable().optional(),
+  fields: z
+    .array(
+      z.strictObject({
+        key: customEntityKey,
+        value: z.union([
+          z.string(),
+          z.number(),
+          z.boolean(),
+          z.array(z.string()),
+          z.null(),
+        ]),
+      })
+    )
+    .max(100)
+    .optional(),
+})
+
+export const customRecordCreateSchema = customRecordChangeFields.extend({
+  module: customEntityId,
+})
+
+export const customRecordUpdateSchema = customRecordChangeFields
+  .partial()
+  .extend({
+    module: customEntityId,
+    record: customEntityId,
+  })
+  .refine(
+    ({ module: _module, record: _record, ...data }) =>
+      Object.values(data).some((value) => value !== undefined),
+    'Provide at least one custom record field to update.'
+  )
+
+export const customModuleCreateOutputSchema = z.object({
+  module: customModuleSchema,
+})
+export const customModuleFieldCreateOutputSchema = z.object({
+  field: customModuleFieldSchema,
+})
+export const customModuleFieldsListOutputSchema = z.object({
+  fields: z.array(customModuleFieldSchema),
+})
 
 export const customRecordsListSchema = z
   .object({

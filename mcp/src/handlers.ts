@@ -146,6 +146,11 @@ import {
 } from './format.js'
 import {
   activityListSchema,
+  customModuleCreateSchema,
+  customModuleFieldsListSchema,
+  customModuleFieldCreateSchema,
+  customRecordCreateSchema,
+  customRecordUpdateSchema,
   customModulesListSchema,
   customRecordGetSchema,
   customRecordsListSchema,
@@ -2237,6 +2242,105 @@ export async function handleTemplateGet(
 
   return toolSuccess(formatProjectTemplate(result.data), {
     template: result.data,
+  })
+}
+
+function customModuleInputError(error: { issues: Array<{ message: string }> }) {
+  return toolError({
+    code: 'validation/invalid-arguments',
+    message: error.issues.map((issue) => issue.message).join(', '),
+  })
+}
+
+export async function handleCustomModuleCreate(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = customModuleCreateSchema.safeParse(args)
+  if (!parsed.success) return customModuleInputError(parsed.error)
+  const result = await client.customModules.createModule(
+    config.organizationId,
+    parsed.data
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(`Created module: ${result.data.key}.`, {
+    module: result.data,
+  })
+}
+
+export async function handleCustomModuleFieldsList(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = customModuleFieldsListSchema.safeParse(args)
+  if (!parsed.success) return customModuleInputError(parsed.error)
+  const result = await client.customModules.listFields(
+    config.organizationId,
+    parsed.data.module
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(`Fields in module: ${result.data.data.length}.`, {
+    fields: result.data.data,
+  })
+}
+
+export async function handleCustomModuleFieldCreate(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = customModuleFieldCreateSchema.safeParse(args)
+  if (!parsed.success) return customModuleInputError(parsed.error)
+  const { module, ...input } = parsed.data
+  const result = await client.customModules.createField(
+    config.organizationId,
+    module,
+    input
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(`Created field: ${result.data.key}.`, {
+    field: result.data,
+  })
+}
+
+export async function handleCustomRecordCreate(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = customRecordCreateSchema.safeParse(args)
+  if (!parsed.success) return customModuleInputError(parsed.error)
+  const { module, ...input } = parsed.data
+  const result = await client.customModules.createRecord(
+    config.organizationId,
+    module,
+    input
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(`Created record: ${result.data.title}.`, {
+    record: result.data,
+  })
+}
+
+export async function handleCustomRecordUpdate(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = customRecordUpdateSchema.safeParse(args)
+  if (!parsed.success) return customModuleInputError(parsed.error)
+  const { module, record, ...input } = parsed.data
+  const result = await client.customModules.updateRecord(
+    config.organizationId,
+    module,
+    record,
+    input
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(`Updated record: ${result.data.title}.`, {
+    record: result.data,
   })
 }
 
