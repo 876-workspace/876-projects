@@ -85,6 +85,7 @@ export const goalUpdateSchema = z.strictObject({
     .enum(['open', 'completed', 'canceled'])
     .optional()
     .describe('Set the Goal status. Omit to keep its current status.'),
+  dryRun: z.boolean().optional().describe('Validate the update against the server without writing.'),
   ...z.object(fields).partial().shape,
 })
 export const goalDeleteSchema = z.strictObject({
@@ -163,7 +164,7 @@ export function registerGoalWriteTools(
     'goal.update',
     {
       description:
-        'Refine the name, dates, owner or status of an existing Goal. Issue membership uses projects_write resource issue action update.goalId; Goal completion is separate from Run completion.',
+        'Refine the name, summary, dates, owner or status of an existing Goal. Issue membership uses projects_write resource issue action update.goalId; Goal completion is separate from Run completion.',
       inputSchema: goalUpdateSchema,
       outputSchema: z.object({
         goal: goalDetailSchema,
@@ -219,7 +220,7 @@ export function registerGoalWriteTools(
         input
       )
       if (result.error) return toolError(result.error)
-      return toolSuccess(`${result.data.id} — ${result.data.name}`, {
+      return toolSuccess(`${input.dryRun ? 'Preview: ' : ''}${result.data.id} — ${result.data.name}`, {
         goal: result.data,
         trackingWarnings: lints.map((lint) => ({
           code: lint.code,

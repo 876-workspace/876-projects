@@ -664,7 +664,7 @@ export async function updateGoal(
   organizationId: string,
   id: string,
   body: UpdateGoalBody,
-  options?: { client?: repository.WorkStructureTransaction }
+  options?: { client?: repository.WorkStructureTransaction; dryRun?: boolean }
 ): Promise<ServiceResult<SerializedGoal>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
@@ -702,8 +702,18 @@ export async function updateGoal(
           : undefined,
     updatedAt: timestamp,
   }
-  const persist = async (client?: repository.WorkStructureTransaction) => {
-    const row = await repository.updateGoal(tenantId, id, updateData, client)
+  const persist = async (
+    client?: repository.WorkStructureTransaction,
+    previous = existing
+  ) => {
+    const row = options?.dryRun
+      ? {
+          ...previous,
+          ...Object.fromEntries(
+            Object.entries(updateData).filter(([key, value]) => key !== 'updatedAt' && value !== undefined)
+          ),
+        }
+      : await repository.updateGoal(tenantId, id, updateData, client)
     return { data: { ...serializeGoal(row), ...writing.fields }, error: null }
   }
 
@@ -715,14 +725,15 @@ export async function updateGoal(
     client: repository.WorkStructureTransaction
   ) => {
     await repository.lockGoalHierarchy(client, projectId)
-    if (!(await repository.retrieveGoal(tenantId, id, client)))
+    const current = await repository.retrieveGoal(tenantId, id, client)
+    if (!current)
       return { data: null, error: getError('projects/goal-not-found') }
     if (
       parentGoalId !== null &&
       !(await isValidParentGoal(client, tenantId, projectId, parentGoalId, id))
     )
       return { data: null, error: getError('projects/invalid-parent-goal') }
-    return persist(client)
+    return persist(client, current)
   }
   return options?.client
     ? updateHierarchy(options.client)
