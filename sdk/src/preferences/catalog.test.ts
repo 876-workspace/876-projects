@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { PREFERENCE_CATALOG, modelSelectorSchema } from './catalog.js'
+import { HOME_DESTINATION_KEY, PREFERENCE_CATALOG, homeDestinationSchema, modelSelectorSchema } from './catalog.js'
 import { resolvePreference } from './resolver.js'
 
 describe('PREFERENCE_CATALOG', () => {
@@ -130,6 +130,7 @@ describe('PREFERENCE_CATALOG', () => {
 
   it('keys equal the exact ordered list', () => {
     const expected = [
+      HOME_DESTINATION_KEY,
       'docs.depth',
       'docs.gate',
       'docs.approval',
@@ -179,6 +180,14 @@ describe('PREFERENCE_CATALOG', () => {
       'agents.feature.claude-cloud-review.personal',
     ]
     expect(PREFERENCE_CATALOG.map((d) => d.key)).toEqual(expected)
+  })
+
+  it('only accepts a built-in destination or an opaque saved-view id', () => {
+    expect(homeDestinationSchema.safeParse('saved:view_1').success).toBe(true)
+    expect(homeDestinationSchema.safeParse('https://example.test').success).toBe(false)
+    expect(homeDestinationSchema.safeParse('saved:../../outside').success).toBe(false)
+    expect(PREFERENCE_CATALOG.find((definition) => definition.key === HOME_DESTINATION_KEY))
+      .toMatchObject({ scopes: ['user'], default: 'home', agentVisible: false })
   })
 
   it('modelSelectorSchema rejects {}', () => {

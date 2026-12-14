@@ -5,6 +5,7 @@ import {
 import { redirect } from 'next/navigation'
 import type { NextRequest } from 'next/server'
 
+import { preferredHomeHref } from '@/lib/personalization/home-destination'
 import { getProjectsContextResult } from '@/lib/auth/context'
 import { getAuthSession, isSignedSession } from '@/lib/auth/session'
 
@@ -30,7 +31,7 @@ export async function GET(request: NextRequest) {
     result.context.accessStatus === 'active' ||
     result.context.accessStatus === 'trialing'
   )
-    redirect(returnTo)
+    redirect(returnTo === '/' ? await preferredHomeHref(result.context) : returnTo)
 
   if (
     result.context.accessStatus !== 'blocked' &&

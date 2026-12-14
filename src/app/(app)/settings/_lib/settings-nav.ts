@@ -29,6 +29,14 @@ export const SETTINGS_GROUPS: SettingsNavGroup[] = [
     label: 'Personal',
     items: [
       {
+        label: 'Start page',
+        icon: 'preferences',
+        availability: 'available',
+        href: '/settings/start-page',
+        keywords: ['home', 'sign-in', 'default landing page'],
+        requires: { module: 'projects', permission: 'projects.view' },
+      },
+      {
         label: 'Notifications',
         icon: 'preferences',
         availability: 'available',

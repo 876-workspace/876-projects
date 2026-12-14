@@ -58,7 +58,7 @@ export function Auth({
         )
         return
       }
-      router.replace(returnTo)
+      router.replace(returnTo === '/' ? '/auth/complete' : returnTo)
       router.refresh()
     } catch {
       setError('Sign-in is unavailable. Please try again.')

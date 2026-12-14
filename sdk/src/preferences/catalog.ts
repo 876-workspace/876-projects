@@ -70,7 +70,24 @@ const repoFolder = z
     message: 'Use a path inside the repository.',
   })
 
+export const HOME_DESTINATION_KEY = 'navigation.homeDestination'
+export const homeDestinationSchema = z.union([
+  z.enum(['home', 'my-work', 'issues']),
+  z.string().max(160).regex(/^saved:[a-zA-Z0-9][a-zA-Z0-9_-]*$/),
+])
+
 export const PREFERENCE_CATALOG: readonly PreferenceDefinition[] = [
+  definePreference({
+    key: HOME_DESTINATION_KEY,
+    group: 'navigation',
+    label: 'After sign-in',
+    description: 'The first page to open after sign-in when there is no requested destination.',
+    scopes: ['user'],
+    schema: homeDestinationSchema,
+    default: 'home',
+    enforced: false,
+    agentVisible: false,
+  }),
   definePreference({
     key: 'docs.depth',
     group: 'docs',
