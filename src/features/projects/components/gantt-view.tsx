@@ -25,6 +25,7 @@ type Props = {
 export function GanttView({ gantt, issuesBaseHref, canEdit }: Props) {
   const router = useRouter()
   const [zoom, setZoom] = useState<GanttZoom>('day')
+  const [summaryOnly, setSummaryOnly] = useState(false)
   const [error, setError] = useState<{ code?: string; message: string } | null>(
     null
   )
@@ -60,14 +61,44 @@ export function GanttView({ gantt, issuesBaseHref, canEdit }: Props) {
           {error.message}
         </Callout>
       ) : null}
-      <ProjectGantt
-        gantt={gantt}
-        issuesBaseHref={issuesBaseHref}
-        zoom={zoom}
-        onZoomChange={setZoom}
-        onReschedule={reschedule}
-        canEdit={canEdit}
-      />
+      <div className="flex flex-wrap items-center justify-end gap-3">
+        <button
+          type="button"
+          aria-pressed={summaryOnly}
+          className="border-border text-foreground hover:bg-muted rounded-md border px-3 py-1 text-sm focus-visible:ring-2 focus-visible:outline-none"
+          onClick={() => setSummaryOnly((current) => !current)}
+        >
+          Summary only
+        </button>
+      </div>
+      {summaryOnly &&
+      !gantt.rows.some(
+        (row) => row.kind === 'goal' || row.kind === 'task-list'
+      ) ? (
+        <p className="text-muted-foreground p-3 text-sm">
+          No Goals or task lists to summarize.
+        </p>
+      ) : (
+        <ProjectGantt
+          key={summaryOnly ? 'summary' : 'all'}
+          gantt={
+            summaryOnly
+              ? {
+                  ...gantt,
+                  rows: gantt.rows.filter(
+                    (row) => row.kind === 'goal' || row.kind === 'task-list'
+                  ),
+                  edges: [],
+                }
+              : gantt
+          }
+          issuesBaseHref={issuesBaseHref}
+          zoom={zoom}
+          onZoomChange={setZoom}
+          onReschedule={reschedule}
+          canEdit={canEdit && !summaryOnly}
+        />
+      )}
     </div>
   )
 }

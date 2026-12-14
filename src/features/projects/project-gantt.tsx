@@ -627,7 +627,17 @@ export function ProjectGantt({
                         />
                       ) : null}
 
-                      {range ? (
+                      {range &&
+                      row.kind === 'goal' &&
+                      range.start === range.finish ? (
+                        <span
+                          data-gantt-milestone={row.id}
+                          role="img"
+                          aria-label={`${row.name}, milestone on ${formatFullDate(range.finish)}`}
+                          className="bg-primary absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rotate-45"
+                          style={{ left: xFor(range.finish, timeline) }}
+                        />
+                      ) : range ? (
                         <div
                           data-gantt-bar={row.id}
                           data-critical={critical ? 'true' : undefined}
