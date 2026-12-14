@@ -1,3 +1,4 @@
+import { PROJECT_UPDATE_DIGEST_KEY } from '../types/status-update-feed.js'
 import { z } from 'zod'
 import { DOCS_UNIT_KINDS, type DocsUnitKind } from '../docs-templates.js'
 import {
@@ -113,6 +114,17 @@ export const PREFERENCE_CATALOG: readonly PreferenceDefinition[] = [
     scopes: ['user'],
     schema: issueFavoriteIdsSchema,
     default: [],
+    enforced: false,
+    agentVisible: false,
+  }),
+  definePreference({
+    key: PROJECT_UPDATE_DIGEST_KEY,
+    group: 'planning',
+    label: 'Weekly followed project updates',
+    description: 'Send one in-app digest for weeks with readable published updates from followed work.',
+    scopes: ['user'],
+    schema: z.boolean(),
+    default: false,
     enforced: false,
     agentVisible: false,
   }),

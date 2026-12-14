@@ -56,6 +56,10 @@ export const config = api
           schedule: '0 8 * * *',
         },
         {
+          path: '/internal/updates/weekly-digest',
+          schedule: '15 8 * * *',
+        },
+        {
           path: '/internal/updates/reminders',
           schedule: '0 8 * * *',
         },
