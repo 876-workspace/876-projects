@@ -1,6 +1,8 @@
 import { DEFAULT_INTERACTION_PREFERENCES } from '@876/projects/preferences'
 import { InteractionPreferencesProvider } from '@/features/projects/shortcuts/interaction-preferences'
 import { readInteractionPreferences } from '@/lib/personalization/interaction-preferences'
+import { readPersonalTheme } from '@/lib/personalization/personal-theme'
+import { PersonalThemeBridge } from './personal-theme-bridge.js'
 import { Suspense, type ReactNode } from 'react'
 import { cookies } from 'next/headers'
 
@@ -80,9 +82,10 @@ export async function Shell({
   canTrackTime?: boolean
   canReadIssues?: boolean
 }) {
-  const [cookieStore, personalInteraction] = await Promise.all([
+  const [cookieStore, personalInteraction, storedTheme] = await Promise.all([
     cookies(),
     readInteractionPreferences(orgId, userId).catch(() => null),
+    readPersonalTheme(orgId, userId).catch(() => null),
   ])
   const interaction =
     personalInteraction?.data?.settings ?? DEFAULT_INTERACTION_PREFERENCES
@@ -123,6 +126,13 @@ export async function Shell({
       }}
     >
       <AppShell defaultOpen={defaultSidebarOpen}>
+        {storedTheme?.data ? (
+          <PersonalThemeBridge
+            key={`${orgId}:${userId}`}
+            workspaceId={orgId}
+            initial={storedTheme.data}
+          />
+        ) : null}
         <NavProgress />
 
         <AppShellSidebarArea>

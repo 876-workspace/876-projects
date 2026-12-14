@@ -1,4 +1,5 @@
 import { Suspense } from 'react'
+import { PERSONAL_THEME_KEY } from '@876/projects/preferences'
 import {
   CALENDAR_PREFERENCES_KEY,
   INTERACTION_PREFERENCES_KEY,
@@ -98,6 +99,7 @@ async function PersonalAgentsSettingsData({
           definition.key !== CALENDAR_PREFERENCES_KEY &&
           definition.key !== INTERACTION_PREFERENCES_KEY &&
           definition.key !== ISSUE_FAVORITES_KEY &&
+          definition.key !== PERSONAL_THEME_KEY &&
           definition.group !== 'appearance',
       )}
       values={valsResult.data}
