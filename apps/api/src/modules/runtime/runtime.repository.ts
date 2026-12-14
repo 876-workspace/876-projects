@@ -1,6 +1,8 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
+
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
-import { AsyncLocalStorage } from 'node:async_hooks'
+import { runtimeEventPayload } from './runtime.event-retention.js'
 
 const transactionContext = new AsyncLocalStorage<Prisma.TransactionClient>()
 
@@ -515,6 +517,7 @@ export async function findEventBySourceId(
   sourceEventId: string
 ): Promise<RuntimeEventRow | null> {
   const row = await runtimeDatabase().runtimeEvent.findUnique({
+    include: { archivedPayload: { select: { safeAttributesJson: true, omittedAttributes: true } } },
     where: {
       tenantId_observerInstanceId_sourceEventId: {
         tenantId,
@@ -523,7 +526,9 @@ export async function findEventBySourceId(
       },
     },
   })
-  return row as RuntimeEventRow | null
+  if (!row) return null
+  const { archivedPayload, ...event } = row
+  return { ...event, ...runtimeEventPayload({ ...event, archivedPayload }) } as RuntimeEventRow
 }
 
 export async function createEvent(

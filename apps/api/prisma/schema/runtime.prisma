@@ -209,16 +209,33 @@ model RuntimeEvent {
   omittedAttributes    Json?   @map("omitted_attributes")
   credentialId         String  @map("credential_id")
   sessionBindingId     String  @map("session_binding_id")
+  payloadArchivedAt    BigInt? @map("payload_archived_at")
   transportAuthVersion Int     @map("transport_auth_version")
 
   tenant   Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   observer RuntimeObserverInstance @relation(fields: [tenantId, observerInstanceId], references: [tenantId, id], onDelete: Restrict)
+
+  archivedPayload RuntimeEventPayloadArchive?
 
   @@unique([tenantId, observerInstanceId, sourceEventId])
   @@index([tenantId, executionId, occurredAt])
   @@index([tenantId, externalSessionId, bindingGeneration, occurredAt])
   @@index([tenantId, observerInstanceId, occurredAt])
   @@map("projects_runtime_events")
+}
+
+model RuntimeEventPayloadArchive {
+  tenantId           String @map("tenant_id")
+  observerInstanceId String @map("observer_instance_id")
+  sourceEventId      String @map("source_event_id")
+  safeAttributesJson Json?  @map("safe_attributes_json")
+  omittedAttributes  Json?  @map("omitted_attributes")
+  archivedAt         BigInt @map("archived_at")
+
+  event RuntimeEvent @relation(fields: [tenantId, observerInstanceId, sourceEventId], references: [tenantId, observerInstanceId, sourceEventId], onDelete: Cascade, map: "runtime_event_payload_archive_event_fkey")
+
+  @@id([tenantId, observerInstanceId, sourceEventId])
+  @@map("projects_runtime_event_payload_archive")
 }
 
 model ExecutionTurn {
