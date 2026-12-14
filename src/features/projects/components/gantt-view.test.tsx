@@ -6,10 +6,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({
   update: vi.fn(),
   refresh: vi.fn(),
+  createLink: vi.fn(),
 }))
 
 vi.mock('@/lib/client', () => ({
   issuesClient: { update: mocks.update },
+}))
+vi.mock('@/lib/client/issue-links', () => ({
+  issueLinksClient: { dependencies: { create: mocks.createLink } },
 }))
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: mocks.refresh }),
@@ -46,6 +50,7 @@ function gantt(): Gantt {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  mocks.createLink.mockResolvedValue({ data: { id: 'dep_1' }, error: null })
   mocks.update.mockResolvedValue({
     data: { object: 'projects.issue' },
     error: null,
@@ -89,6 +94,62 @@ describe('GanttView', () => {
     expect(
       await screen.findByText('The new dates could not be saved')
     ).toBeInTheDocument()
+    expect(mocks.refresh).not.toHaveBeenCalled()
+  })
+
+  it('uses the owning Issue dependency route and refreshes the computed critical path', async () => {
+    const state = gantt()
+    state.rows.push({
+      ...state.rows[0]!,
+      id: 'row-2',
+      issueId: 'iss_2',
+      name: 'Deliver the brief',
+    })
+    render(<GanttView gantt={state} issuesBaseHref="/issues" canEdit />)
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Start dependency from Interview customers',
+      })
+    )
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'End dependency at Deliver the brief',
+      })
+    )
+    expect(mocks.createLink).toHaveBeenCalledExactlyOnceWith('iss_1', {
+      predecessorIssueId: 'iss_1',
+      successorIssueId: 'iss_2',
+      type: 'finish-to-start',
+      lagMinutes: 0,
+    })
+    await waitFor(() => expect(mocks.refresh).toHaveBeenCalledTimes(1))
+    expect(mocks.update).not.toHaveBeenCalled()
+  })
+
+  it('displays the server’s dependency validation failure and keeps the old graph', async () => {
+    const state = gantt()
+    state.rows.push({
+      ...state.rows[0]!,
+      id: 'row-2',
+      issueId: 'iss_2',
+      name: 'Deliver the brief',
+    })
+    mocks.createLink.mockResolvedValueOnce({
+      data: null,
+      error: { message: 'This would create a cycle.' },
+    })
+    render(<GanttView gantt={state} issuesBaseHref="/issues" canEdit />)
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Start dependency from Interview customers',
+      })
+    )
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'End dependency at Deliver the brief',
+      })
+    )
+    expect(await screen.findByText('This would create a cycle.')).toBeVisible()
     expect(mocks.refresh).not.toHaveBeenCalled()
   })
 

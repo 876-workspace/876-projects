@@ -133,6 +133,7 @@ function renderGantt({
 } = {}) {
   const onZoomChange = vi.fn<(zoom: GanttZoom) => void>()
   const onReschedule = vi.fn<(change: GanttReschedule) => void>()
+  const onLinkDependency = vi.fn()
 
   const view = render(
     <ProjectGantt
@@ -141,11 +142,12 @@ function renderGantt({
       zoom={zoom}
       onZoomChange={onZoomChange}
       onReschedule={onReschedule}
+      onLinkDependency={onLinkDependency}
       canEdit={canEdit}
     />
   )
 
-  return { onZoomChange, onReschedule, ...view }
+  return { onZoomChange, onReschedule, onLinkDependency, ...view }
 }
 
 function rowIds(container: HTMLElement): (string | null)[] {
@@ -330,6 +332,18 @@ describe('ProjectGantt', () => {
     })
   })
 
+  it('moves an existing connector during a bar drag but does not write until drop', () => {
+    const { container, onReschedule } = renderGantt()
+    const edge = container.querySelector('[data-gantt-connector="edge_1"]')
+    const before = edge?.getAttribute('d')
+    fireEvent.pointerDown(barFor('row-item-1'), { clientX: 100 })
+    fireEvent.pointerMove(window, { clientX: 160 })
+    expect(edge?.getAttribute('d')).not.toBe(before)
+    expect(onReschedule).not.toHaveBeenCalled()
+    fireEvent.pointerUp(window, { clientX: 160 })
+    expect(onReschedule).toHaveBeenCalledTimes(1)
+  })
+
   it('resizes from the right edge handle without moving the start', () => {
     const { onReschedule } = renderGantt()
     const handle = document.querySelector('[data-gantt-resize="row-item-1"]')
@@ -355,10 +369,77 @@ describe('ProjectGantt', () => {
     expect(onReschedule).not.toHaveBeenCalled()
   })
 
+  it('draws a dependency to another bar without rescheduling either Issue', () => {
+    const { onLinkDependency, onReschedule, container } = renderGantt({
+      gantt: makeGantt({ edges: [] }),
+    })
+    const source = screen.getByRole('button', {
+      name: 'Start dependency from Interview customers',
+    })
+    const target = screen.getByRole('button', {
+      name: 'End dependency at Draft the brief',
+    })
+    fireEvent.pointerDown(source, {
+      clientX: 100,
+      clientY: 40,
+      button: 0,
+      pointerId: 1,
+    })
+    fireEvent.pointerMove(window, { clientX: 145, clientY: 85, pointerId: 1 })
+    expect(
+      container.querySelector('[data-gantt-link-preview]')
+    ).toBeInTheDocument()
+    expect(onLinkDependency).not.toHaveBeenCalled()
+    fireEvent.pointerUp(target, { clientX: 145, clientY: 85, pointerId: 1 })
+    expect(onLinkDependency).toHaveBeenCalledExactlyOnceWith({
+      predecessorIssueId: 'iss_1',
+      successorIssueId: 'iss_2',
+    })
+    expect(onReschedule).not.toHaveBeenCalled()
+    expect(
+      container.querySelector('[data-gantt-link-preview]')
+    ).not.toBeInTheDocument()
+  })
+
+  it('offers a keyboard selection and stops cancel, self-link and already-linked pairs', () => {
+    const { onLinkDependency } = renderGantt()
+    const source = screen.getByRole('button', {
+      name: 'Start dependency from Interview customers',
+    })
+    fireEvent.click(source)
+    expect(source).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.keyDown(source, { key: 'Escape' })
+    expect(source).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(source)
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'End dependency at Interview customers',
+      })
+    )
+    fireEvent.click(source)
+    fireEvent.click(
+      screen.getByRole('button', { name: 'End dependency at Draft the brief' })
+    )
+    expect(onLinkDependency).not.toHaveBeenCalled()
+    fireEvent.click(source)
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'End dependency at Outline the sections',
+      })
+    )
+    expect(onLinkDependency).toHaveBeenCalledExactlyOnceWith({
+      predecessorIssueId: 'iss_1',
+      successorIssueId: 'iss_3',
+    })
+  })
+
   it('renders no drag handles when the viewer cannot edit', () => {
     const { container } = renderGantt({ canEdit: false })
 
     expect(container.querySelectorAll('[data-gantt-resize]')).toHaveLength(0)
+    expect(
+      screen.queryByRole('button', { name: /Start dependency/ })
+    ).not.toBeInTheDocument()
     expect(barFor('row-item-1')).toHaveAttribute('role', 'img')
     expect(
       screen.getByRole('img', { name: /Interview customers, planned/ })

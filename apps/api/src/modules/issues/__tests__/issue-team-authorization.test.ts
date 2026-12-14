@@ -106,6 +106,11 @@ function appFor(operatorRead = false) {
   router.post('/', issueTeamAuthorization(), (_req, res) =>
     res.status(201).json({ created: true })
   )
+  router.post(
+    '/:issueRef/dependencies',
+    issueTeamAuthorization(),
+    (_req, res) => res.status(201).json({ created: true })
+  )
   app.use('/v1/organizations/:organizationId/issues', router)
   app.use(errorHandler)
   return app
@@ -252,7 +257,9 @@ describe('Issue unified project + Team authorization middleware', () => {
 
   it('passes service keys without an actor and delegated workers scoped to the project', async () => {
     mocks.people.mockRejectedValue(
-      new Error('Core directory must not be consulted for non-person credentials')
+      new Error(
+        'Core directory must not be consulted for non-person credentials'
+      )
     )
     const makeNonPersonApp = (role: 'service' | 'worker') => {
       const app = express()
@@ -290,5 +297,32 @@ describe('Issue unified project + Team authorization middleware', () => {
       .get('/v1/organizations/org1/issues/ISS-1')
       .set('x-actor-membership-id', 'm1')
       .expect(404)
+  })
+})
+
+describe('dependency endpoint writes', () => {
+  it('requires both endpoints to be editable by the same verified team member', async () => {
+    mocks.issue.mockImplementation(async (_tenant, ref) => ({
+      id: ref,
+      projectId: null,
+      teamId: ref === 'iss_anchor' ? 'team_a' : 'team_b',
+    }))
+    mocks.canEdit.mockImplementation(async (_member, team) => team === 'team_a')
+    await request(appFor())
+      .post('/v1/organizations/org1/issues/iss_anchor/dependencies')
+      .send({
+        predecessorIssueId: 'iss_anchor',
+        successorIssueId: 'iss_target',
+      })
+      .expect(404)
+    expect(mocks.issue).toHaveBeenCalledWith('tenant1', 'iss_target')
+    mocks.canEdit.mockResolvedValue(true)
+    await request(appFor())
+      .post('/v1/organizations/org1/issues/iss_anchor/dependencies')
+      .send({
+        predecessorIssueId: 'iss_anchor',
+        successorIssueId: 'iss_target',
+      })
+      .expect(201)
   })
 })
