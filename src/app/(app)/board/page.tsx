@@ -68,7 +68,7 @@ export default async function BoardPage({ searchParams }: Props) {
     <Page>
       <IssueFilterBar
         title="Board"
-        description="Drag work between states, or group it another way."
+        description="Drag work between states or use Group by to arrange horizontal swimlanes."
         primaryLabel={canCreate ? 'New issue' : undefined}
         primaryHref={canCreate ? '/issues/new' : undefined}
         action="/board"

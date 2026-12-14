@@ -4,7 +4,7 @@ import Link from 'next/link'
 import type { Issue, IssueDisplayProperty } from '@876/projects/contracts'
 import { formatIssuePriority } from '@876/projects/issue-state'
 import { useRouter } from 'next/navigation'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 
 import { Plus } from '@/components/ui/icons'
 import { issuesClient } from '@/lib/client'
@@ -44,6 +44,8 @@ type Props = {
   projects?: readonly { id: string; name: string }[]
   properties?: readonly IssueDisplayProperty[]
   showEmptyGroups?: boolean
+  sharedHorizontalScroll?: boolean
+  columnStateKeys?: readonly string[]
 }
 
 type FailedMove = {
@@ -68,8 +70,11 @@ export function BoardDragBoard({
   projects = [],
   properties,
   showEmptyGroups = true,
+  sharedHorizontalScroll = false,
+  columnStateKeys,
 }: Props) {
   const router = useRouter()
+  const commentId = useId()
   const issues = useOptimisticIssues(serverIssues)
   const visible = properties ? new Set(properties) : null
   const shows = (property: IssueDisplayProperty) =>
@@ -90,6 +95,7 @@ export function BoardDragBoard({
   const [failedMove, setFailedMove] = useState<FailedMove | null>(null)
 
   const columns = states
+    .filter(({ key }) => !columnStateKeys || columnStateKeys.includes(key))
     .map((state) => ({
       state,
       issues: issues.filter((issue) => issue.status === state.key),
@@ -177,11 +183,11 @@ export function BoardDragBoard({
           </Callout>
           {needsComment ? (
             <div className="border-line bg-raised flex flex-col gap-2 rounded-[14px] border p-3.5">
-              <Label htmlFor="board-move-comment">
+              <Label htmlFor={commentId}>
                 Comment (required by this transition)
               </Label>
               <Textarea
-                id="board-move-comment"
+                id={commentId}
                 value={comment}
                 onChange={(event) => setComment(event.target.value)}
                 rows={3}
@@ -258,7 +264,13 @@ export function BoardDragBoard({
           )}
         />
       </div>
-      <div className="relative -mx-1 hidden [scrollbar-width:none] snap-x snap-mandatory gap-3 overflow-x-auto px-1 pb-2 md:flex [&::-webkit-scrollbar]:hidden">
+      <div
+        className={
+          sharedHorizontalScroll
+            ? 'hidden gap-3 pb-2 md:flex'
+            : 'relative -mx-1 hidden snap-x snap-mandatory [scrollbar-width:none] gap-3 overflow-x-auto px-1 pb-2 md:flex [&::-webkit-scrollbar]:hidden'
+        }
+      >
         {columns.map(({ state, issues: columnIssues }) => (
           <div
             key={state.key}
@@ -279,14 +291,16 @@ export function BoardDragBoard({
               label={state.label}
               count={columnIssues.length}
               action={
-                <button
-                  type="button"
-                  aria-label={`Create issue in ${state.label}`}
-                  onClick={() => openQuickCreateIssue({ status: state.key })}
-                  className="text-fg-muted hover:text-fg focus-visible:outline-info rounded-sm p-0.5 focus-visible:outline-2 focus-visible:outline-offset-1"
-                >
-                  <Plus aria-hidden="true" className="size-4" />
-                </button>
+                sharedHorizontalScroll ? undefined : (
+                  <button
+                    type="button"
+                    aria-label={`Create issue in ${state.label}`}
+                    onClick={() => openQuickCreateIssue({ status: state.key })}
+                    className="text-fg-muted hover:text-fg focus-visible:outline-info rounded-sm p-0.5 focus-visible:outline-2 focus-visible:outline-offset-1"
+                  >
+                    <Plus aria-hidden="true" className="size-4" />
+                  </button>
+                )
               }
             >
               {columnIssues.length === 0 ? (

@@ -1,5 +1,5 @@
 import type { Issue } from '@876/projects/contracts'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -148,6 +148,47 @@ describe('BoardData', () => {
     // Desktop columns and the stacked mobile groups both render; CSS
     // shows one tree per viewport.
     expect(screen.getAllByText('Ship the release').length).toBeGreaterThan(0)
+  })
+
+  it('keeps the same workflow columns in every assignee swimlane and uses one board selection', async () => {
+    const first = issue({ id: 'iss_1', assigneeUserId: 'usr_ana', title: 'Ana work' })
+    const second = issue({ id: 'iss_2', identifier: 'PROJ-2', assigneeUserId: null, status: 'done', title: 'Unassigned work' })
+    mocks.listIssues.mockResolvedValue({ data: { data: [first, second] }, error: null })
+    mocks.loadMembers.mockResolvedValue({ labels: { usr_ana: 'Ana Brown' }, error: null })
+    render(await BoardData({ query: {}, groupBy: 'assignee' }))
+
+    const ana = screen.getByRole('region', { name: 'Ana Brown' })
+    const unassigned = screen.getByRole('region', { name: 'Unassigned' })
+    function stateColumn(lane: HTMLElement, key: string) {
+      const element = lane.querySelector(`[data-slot="board-drag-column"][data-state="${key}"]`)
+      if (!(element instanceof HTMLElement)) throw new Error(`No workflow column: ${key}`)
+      return within(element)
+    }
+    expect(stateColumn(ana, 'todo').getByText('Ana work')).toBeTruthy()
+    expect(stateColumn(ana, 'done').queryByText('Unassigned work')).toBeNull()
+    expect(stateColumn(unassigned, 'done').getByText('Unassigned work')).toBeTruthy()
+    expect(stateColumn(unassigned, 'todo').queryByText('Ana work')).toBeNull()
+    expect(screen.getAllByRole('checkbox', { name: 'Select all visible issues' })).toHaveLength(1)
+  })
+
+  it('moves an issue between states within its lane without transferring its assignee', async () => {
+    const first = issue({ id: 'iss_1', assigneeUserId: 'usr_ana' })
+    const second = issue({ id: 'iss_2', identifier: 'PROJ-2', assigneeUserId: null, status: 'done' })
+    mocks.listIssues.mockResolvedValue({ data: { data: [first, second] }, error: null })
+    mocks.loadMembers.mockResolvedValue({ labels: { usr_ana: 'Ana Brown' }, error: null })
+    mocks.update.mockResolvedValue({ data: { ...first, status: 'done', revision: 1 }, error: null })
+    render(await BoardData({ query: {}, groupBy: 'assignee' }))
+    const target = (lane: string) =>
+      screen.getByRole('region', { name: lane }).querySelector('[data-state="done"]')!
+    const payload = { dataTransfer: { getData: () => first.id } }
+
+    fireEvent.drop(target('Unassigned'), payload)
+    expect(mocks.update).not.toHaveBeenCalled()
+    fireEvent.drop(target('Ana Brown'), payload)
+    await waitFor(() => expect(mocks.update).toHaveBeenCalledWith(
+      first.identifier,
+      { status: 'done', expectedRevision: first.revision }
+    ))
   })
 
   it('exposes card actions in non-status groupings', async () => {
