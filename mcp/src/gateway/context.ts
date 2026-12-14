@@ -388,9 +388,11 @@ async function buildContext(
   const issueProject =
     stringAt(findKey(assignmentData, 'issue'), ['projectId']) ??
     stringAt(findKey(assignmentData, 'issue'), ['projectKey']) ??
+    stringAt(findKey(assignmentData, 'run'), ['projectId']) ??
     envProject ??
     manifestProject
-  const runId = stringAt(findKey(assignmentData, 'run'), ['id'])
+  const unplanned = findKey(assignmentData, 'unplanned') === true
+  const runId = unplanned ? undefined : stringAt(findKey(assignmentData, 'run'), ['id'])
   const planId =
     stringAt(findKey(assignmentData, 'brief'), ['planId']) ??
     stringAt(findKey(assignmentData, 'run'), ['planId'])

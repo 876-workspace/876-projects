@@ -47,6 +47,7 @@ import {
 import {
   handleAcceptanceCriteriaCreate,
   handleAcceptanceCriteriaList,
+  handleExecutionContext,
   handleExecutionCreate,
   handleExecutionReport,
   handleExecutionReportGet,
@@ -841,6 +842,31 @@ describe('delivery handlers', () => {
     expect(briefsUpdateSchema.shape.parentSections.description).toBe(
       'Headings of the parent Brief sections this Brief implements, exactly as written in the parent.'
     )
+  })
+
+  it('never advertises the standing bucket as the caller’s assigned Issue', async () => {
+    vi.spyOn(client.delivery.executions, 'retrieve').mockResolvedValue({
+      data: { ...mockExecution, briefId: null, stepId: null, parentExecutionId: null }, error: null,
+    })
+    vi.spyOn(client.delivery.runs, 'retrieve').mockResolvedValue({ data: mockRun, error: null })
+    const loadIssue = vi.spyOn(client.issues, 'retrieve').mockResolvedValue({
+      data: { ...mockIssue, identifier: 'INV-235', creatorActorId: 'agent-sessions:standing' }, error: null,
+    })
+    const result = await handleExecutionContext(client, config, { execution: mockExecution.id })
+    expect(textOf(result)).toContain('No Issue assigned.')
+    expect(textOf(result)).not.toContain('INV-235')
+    expect(result.structuredContent).toMatchObject({
+      context: { issue: null, projectId: mockRun.projectId, unplanned: true },
+    })
+    vi.spyOn(client.delivery.executions, 'retrieve').mockResolvedValue({
+      data: { ...mockExecution, assignedIssueId: mockIssue.id, briefId: null, stepId: null, parentExecutionId: null }, error: null,
+    })
+    loadIssue.mockResolvedValue({ data: mockIssue, error: null })
+    const assigned = await handleExecutionContext(client, config, { execution: mockExecution.id })
+    expect(loadIssue).toHaveBeenLastCalledWith(config.organizationId, mockIssue.id)
+    expect(assigned.structuredContent).toMatchObject({
+      context: { issue: { id: mockIssue.id }, unplanned: false },
+    })
   })
 
   it('context.assignment output stays within 12000 chars for a large fixture', async () => {

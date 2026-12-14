@@ -5,6 +5,9 @@ import type { AgentActivity, AgentActivityInput } from '../agent-activity.js'
 import type { ObserverHealth } from '../runtime/display-state.js'
 import type { EndClass } from '../runtime/tap.js'
 
+/** Identifies the internal per-project bucket, never an assigned Issue. */
+export const STANDING_SESSION_ACTOR_ID = 'agent-sessions:standing'
+
 export const AGENT_SESSION_STAGES = [
   'planning',
   'implementing',

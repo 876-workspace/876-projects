@@ -209,6 +209,28 @@ describe('projects_context', () => {
     expect(textOf(result).split('\n')[0]).toBe('context: project, guidance')
   })
 
+  it('keeps the real project context without loading the shared no-Issue Run as an assignment', async () => {
+    const g = await connectedGateway(orchestrator)
+    close = g.close
+    setCurrentSession('exe_unplanned')
+    const stubs = stubAll(g, 3)
+    const execution = stub(g, 'context.execution', ok('No Issue assigned.', {
+      context: {
+        issue: null,
+        unplanned: true,
+        run: { id: 'internal_run', projectId: 'prj_current', planId: null },
+      },
+    }))
+    const result = await g.client.callTool({
+      name: 'projects_context',
+      arguments: { include: ['assignment', 'project', 'run'] },
+    })
+    expect(execution).toHaveBeenCalledOnce()
+    expect(stubs.overview.mock.calls[0]?.[0]).toEqual({ project: 'prj_current' })
+    expect(stubs.runContext).not.toHaveBeenCalled()
+    expect(textOf(result)).toContain('No Issue assigned.')
+  })
+
   it('loads the requested Brief’s phase and Run instead of inherited project context', async () => {
     const g = await connectedGateway(worker)
     close = g.close

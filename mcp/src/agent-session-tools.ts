@@ -1010,7 +1010,7 @@ export function registerAgentSessionTools(
                   `session: ${session.id}`,
                   `execution: ${session.id}`,
                   `run: ${session.runId}`,
-                  `issue: ${session.issueKey ?? session.issueId}`,
+                  `issue: ${session.unplanned ? 'none assigned' : (session.issueKey ?? session.issueId)}`,
                   await fleetSummary(client, org),
                   'To give another agent work, use the delegate.start workflow or launch it with the Brief id in its prompt.',
                   `next: keep using your own todo tool; send plan progress with projects_session update`,
@@ -1129,7 +1129,7 @@ export function registerAgentSessionTools(
                 `session: ${session.id}`,
                 `execution: ${session.id}`,
                 `run: ${session.runId}`,
-                `issue: ${session.issueKey ?? session.issueId}`,
+                `issue: ${session.unplanned ? 'none assigned' : (session.issueKey ?? session.issueId)}`,
                 url,
                 await fleetSummary(client, org),
                 a.parent
