@@ -203,7 +203,7 @@ export function registerPlanImportTools(
         folder,
         result.data.items,
         result.data.problems,
-        result.data
+        { ...result.data, dryRun: args.dryRun }
       )
       const completeness = result.data.missingSections ?? []
       return toolSuccess(

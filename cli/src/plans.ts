@@ -611,7 +611,7 @@ export async function plansImportCommand(
     folderName,
     result.items,
     result.problems,
-    { documents: result.documents, skippedTools: result.skippedTools }
+    { documents: result.documents, skippedTools: result.skippedTools, dryRun }
   ).split('\n')
   for (const line of summaryLines) {
     deps.print(line)

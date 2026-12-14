@@ -1129,17 +1129,23 @@ export function formatPlanImportSummary(
       notUploaded: readonly { path: string; reason: string }[]
     }
     skippedTools: number
+    dryRun?: boolean
   }
 ): string {
   const count = (action: string) =>
     items.filter((item) => item.action === action).length
+  const preview = documentResult?.dryRun === true
   const lines = [
-    `Imported ${folder}: ${count('created')} created, ${count('updated')} updated, ${count('unchanged')} unchanged, ${count('staged')} staged, ${count('conflict')} conflicts.`,
+    preview
+      ? `Dry run for ${folder}: would create ${count('created')}, update ${count('updated')}, leave ${count('unchanged')} unchanged, and stage ${count('staged')}; ${count('conflict')} conflicts. No changes were applied.`
+      : `Imported ${folder}: ${count('created')} created, ${count('updated')} updated, ${count('unchanged')} unchanged, ${count('staged')} staged, ${count('conflict')} conflicts.`,
   ]
   if (documentResult) {
     const { documents, skippedTools } = documentResult
     lines.push(
-      `Documents: ${documents.created} new, ${documents.updated} updated, ${documents.unchanged} unchanged.`
+      preview
+        ? `Documents: would create ${documents.created}, update ${documents.updated}, and leave ${documents.unchanged} unchanged.`
+        : `Documents: ${documents.created} new, ${documents.updated} updated, ${documents.unchanged} unchanged.`
     )
     lines.push(`Skipped: ${skippedTools} files under tools/.`)
     for (const entry of documents.notUploaded)
