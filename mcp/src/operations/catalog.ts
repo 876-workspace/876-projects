@@ -361,6 +361,24 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
     effect: 'write',
     refParam: 'cycle',
   },
+  'custom_field.list': {
+    route: 'read',
+    effect: 'read',
+  },
+  'custom_field.create': {
+    route: 'write',
+    effect: 'write',
+  },
+  'custom_field.update': {
+    route: 'write',
+    effect: 'write',
+    refParam: 'fieldId',
+  },
+  'custom_field.delete': {
+    route: 'write',
+    effect: 'write',
+    refParam: 'fieldId',
+  },
   'cycle.get': {
     route: 'read',
     effect: 'read',
