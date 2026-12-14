@@ -5,6 +5,7 @@ import { IssueRoutePage } from './_components/issue-route-page.js'
 
 type Props = {
   params: Promise<{ issueRef: string }>
+  searchParams: Promise<{ collection?: string | string[] }>
 }
 
 export async function generateMetadata({
@@ -15,6 +16,6 @@ export async function generateMetadata({
   return issueMetadata(params)
 }
 
-export default async function IssueDetailPage({ params }: Props) {
-  return <IssueRoutePage params={params} section="overview" />
+export default async function IssueDetailPage({ params, searchParams }: Props) {
+  return <IssueRoutePage params={params} section="overview" searchParams={searchParams} />
 }

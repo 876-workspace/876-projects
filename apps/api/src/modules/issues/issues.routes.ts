@@ -74,6 +74,16 @@ export function createIssuesRouter(
     controller.bulkUpdate
   )
   router.get(
+    '/neighbours',
+    requireInternalKeyOrSession({
+      operatorRead: true,
+      module: 'issues',
+      permission: 'issues.view',
+    }),
+    teamAuthorization,
+    controller.neighbours
+  )
+  router.get(
     '/:issueRef',
     requireInternalKeyOrSession({
       operatorRead: true,
