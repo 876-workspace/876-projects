@@ -194,6 +194,42 @@ describe('daemon client', () => {
     }
   })
 
+  it('never falls back to an unisolated daemon inside a systemd scope', async () => {
+    dir = await mkdtemp(join(tmpdir(), '876-sock-'))
+    const calls: Array<{ file: string; args: string[] }> = []
+    const fakeSpawn = ((file: string, args: string[]) => {
+      calls.push({ file, args })
+      const child = Object.assign(new EventEmitter(), { unref() {} })
+      setImmediate(() => child.emit('exit', 1))
+      return child
+    }) as unknown as typeof import('node:child_process').spawn
+    expect(
+      await ensureDaemon({
+        homeDir: dir,
+        daemonEntry: '/opt/daemon.js',
+        env: { PROJECTS_DAEMON_DIR: dir },
+        scopeSupport: 'user',
+        requireIsolation: true,
+        spawn: fakeSpawn,
+        startTimeoutMs: 110,
+      })
+    ).toBeNull()
+    expect(calls.map((call) => call.file)).toEqual(['systemd-run'])
+
+    calls.length = 0
+    expect(
+      await ensureDaemon({
+        homeDir: dir,
+        daemonEntry: '/opt/daemon.js',
+        env: { PROJECTS_DAEMON_DIR: dir },
+        scopeSupport: null,
+        requireIsolation: true,
+        spawn: fakeSpawn,
+      })
+    ).toBeNull()
+    expect(calls).toEqual([])
+  })
+
   it('spawns via systemd-run --scope and falls back to direct detached spawn if systemd-run fails', async () => {
     dir = await mkdtemp(join(tmpdir(), '876-sock-'))
     const calls: Array<{ file: string; args: string[] }> = []
@@ -212,6 +248,7 @@ describe('daemon client', () => {
       daemonEntry: join(dir, 'daemon.js'),
       env: { PROJECTS_DAEMON_DIR: dir },
       scopeSupport: 'user',
+      requireIsolation: false,
       spawn: fakeSpawn,
       startTimeoutMs: 150,
     })
