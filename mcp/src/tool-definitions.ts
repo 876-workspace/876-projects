@@ -523,7 +523,7 @@ export function registerProjectTools(
     'project.update',
     {
       description:
-        'Update an existing project in the 876 Projects workspace by ID or key, including its optional project-level default work item type.',
+        'Update a Project by ID or key, including its optional default work item type. Set archived to true to archive or false to restore; include the current expectedRevision. This does not delete records.',
       inputSchema: projectUpdateSchema,
       outputSchema: projectUpdateOutputSchema,
       annotations: UPDATE_ANNOTATIONS,

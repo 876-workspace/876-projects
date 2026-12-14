@@ -536,6 +536,9 @@ export async function handleProjectUpdate(
   if (resolved.error !== null) return toolError(resolved.error)
 
   const input: UpdateProjectInput = {}
+  if (parsed.data.archived !== undefined) input.archived = parsed.data.archived
+  if (parsed.data.expectedRevision !== undefined)
+    input.expectedRevision = parsed.data.expectedRevision
   if (parsed.data.identity !== undefined) input.identity = parsed.data.identity
   if (parsed.data.logo !== undefined) input.logo = parsed.data.logo
   if (parsed.data.identityObservation !== undefined)
@@ -570,7 +573,10 @@ export async function handleProjectUpdate(
   )
   if (result.error !== null) return toolError(result.error)
 
-  return toolSuccess(formatProject(result.data), {
+  const state = parsed.data.archived === undefined
+    ? ''
+    : result.data.archivedAt === null ? 'Restored. ' : 'Archived. '
+  return toolSuccess(`${state}${formatProject(result.data)}`, {
     project: result.data,
   })
 }

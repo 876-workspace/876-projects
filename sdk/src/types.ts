@@ -2076,6 +2076,8 @@ export interface CreateProjectInput {
 }
 
 export interface UpdateProjectInput {
+  /** Archive (true) or restore (false) without deleting any records. */
+  archived?: boolean
   /** Rejected with 409 `projects/project-revision-conflict` when stale. */
   expectedRevision?: number
   identity?: ManualProjectIdentity | null

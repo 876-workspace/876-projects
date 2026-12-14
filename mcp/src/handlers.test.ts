@@ -1580,6 +1580,24 @@ describe('handlers', () => {
     })
   })
 
+  it('archives and restores a Project with the expected revision, without deletion', async () => {
+    const update = vi.spyOn(client.projects, 'update')
+      .mockResolvedValueOnce({ data: { ...mockProject, archivedAt: 1234 }, error: null })
+      .mockResolvedValueOnce({ data: { ...mockProject, archivedAt: null }, error: null })
+    const remove = vi.spyOn(client.projects, 'delete')
+
+    const invalid = await handleProjectUpdate(client, config, { project: mockProject.id, archived: true })
+    expect(invalid.isError).toBe(true)
+    expect(update).not.toHaveBeenCalled()
+    const archived = await handleProjectUpdate(client, config, { project: mockProject.id, archived: true, expectedRevision: 3 })
+    expect(textOf(archived)).toContain('Archived.')
+    expect(update).toHaveBeenNthCalledWith(1, 'org_test_123', mockProject.id, { archived: true, expectedRevision: 3 })
+    const restored = await handleProjectUpdate(client, config, { project: mockProject.id, archived: false, expectedRevision: 4 })
+    expect(textOf(restored)).toContain('Restored.')
+    expect(update).toHaveBeenNthCalledWith(2, 'org_test_123', mockProject.id, { archived: false, expectedRevision: 4 })
+    expect(remove).not.toHaveBeenCalled()
+  })
+
   it('project.get resolves a project key before retrieval', async () => {
     vi.spyOn(client.projects, 'list').mockResolvedValueOnce({
       data: {

@@ -251,6 +251,8 @@ export function formatProject(project: Project): string {
     `ID: ${project.id}`,
     `Status: ${project.status}`,
     `Health: ${project.health}`,
+    `Revision: ${project.revision}`,
+    ...(project.archivedAt === null ? [] : ['Archived: yes']),
   ]
   if (project.leadUserId) {
     lines.push(`Lead: @${project.leadUserId}`)
