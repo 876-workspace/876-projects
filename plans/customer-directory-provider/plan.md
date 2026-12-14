@@ -1,10 +1,6 @@
-# Customer directory independent of Billing
-
-Project: PROJ
-Issue: PROJ-817
-Goal: Customer directory independent of Billing
-Issues delivered: PROJ-817, PROJ-818, PROJ-819, PROJ-820, PROJ-821
-
+---
+title: Customer directory independent of Billing
+---
 Owner, 2026-12-14: the Customers sidebar item opens to "The billing service is currently unavailable." Projects is open source and must manage customers on its own, while hosted organizations must see the same customer in Projects, Invoice and CRM without two codebases. Accepted as proposed; the next orchestrator reviews and may edit before launch.
 
 ## Summary
@@ -31,6 +27,10 @@ providers.customers.createClient(ctx)       new provider key
 
 Billing stays a separate, optional provider for quotes, invoices and billing projects, each shown only when its capability exists and failing on its own.
 
+## Roadmap standard
+
+This plan is the first implementation of the business domain standard in the platform architecture plan (`plans/projects-platform-roadmap/`, Issue PROJ-854). Its Decisions D03, D04, D06, D07 and D11 apply here. Customers must finish with every row of that standard met, including the conformance suite (Phase 5) and independent permissions and entitlement (D07 below).
+
 ## Phases
 
 | Phase | Name | Issue | Brief |
@@ -42,7 +42,7 @@ Billing stays a separate, optional provider for quotes, invoices and billing pro
 | Phase 5 | Customers provider contract tests | PROJ-821 | `briefs/05-customers-provider-contract-tests.md` |
 | Phase 6 | Customers provider documentation | PROJ-817 | `briefs/06-customers-provider-documentation.md` |
 
-Phase 1 is a small fix that can merge on its own today. Phases 2 to 5 follow in order. Phase 4 changes the private 876 repository (`packages/projects-provider-876`) and lands after Phase 2's contract is published in the Projects SDK. One implementation worker per phase (Codex Sol medium, else Gemini Neon high, else Claude Sonnet); the orchestrator reviews each full diff and commits. Branches: `fix/customers-without-billing` (Phase 1), `feat/customers-provider` in 876-projects (Phases 2, 3, 5), `feat/projects-customers-adapter` in 876 (Phase 4).
+Phase 1 is a small fix that can merge on its own today. Phases 2 to 5 follow in order, and Phase 2 starts only after the provider registry and module plans have recorded their target contracts (platform plan execution order, steps 4 and 5), so the customers provider is built against them. Phase 4 changes the private 876 repository (`packages/projects-provider-876`) and lands after Phase 2's contract is published in the Projects SDK. One implementation worker per phase (Codex Sol medium, else Gemini Neon high, else Claude Sonnet); the orchestrator reviews each full diff and commits. Branches: `fix/customers-without-billing` (Phase 1), `feat/customers-provider` in 876-projects (Phases 2, 3, 5), `feat/projects-customers-adapter` in 876 (Phase 4).
 
 ## Decisions
 
@@ -52,6 +52,7 @@ Phase 1 is a small fix that can merge on its own today. Phases 2 to 5 follow in 
 - D04 The customers key joins the current provider registry now
 - D05 Platform customers stay outside Projects
 - D06 Finance and request sections are optional and isolated
+- D07 Customers has its own permissions and entitlement
 
 ## Verification
 
