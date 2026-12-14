@@ -354,6 +354,7 @@ export function IssuesGrid({
             <div className="flex min-w-0 items-center gap-2">
               <WorkItemIcon
                 typeKey={issue.typeKey}
+                typeName={issue.type?.name}
                 workKind={issue.workKind}
                 className="mr-0 shrink-0"
               />

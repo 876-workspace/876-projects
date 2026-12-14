@@ -61,6 +61,7 @@ export function IssueBoardCard({
         icon={
           <WorkItemIcon
             typeKey={issue.typeKey}
+            typeName={issue.type?.name}
             workKind={issue.workKind}
             className="mr-0"
           />
