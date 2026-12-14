@@ -1,3 +1,5 @@
+import Link from 'next/link'
+import { z } from 'zod'
 import { Suspense } from 'react'
 import type { Metadata } from 'next'
 
@@ -22,10 +24,12 @@ export default async function NewIssuePage({
     project?: string | string[]
     fromIssue?: string
     selection?: string
+    draftId?: string
   }>
 }) {
   await requireAppAccess({ module: 'issues', permission: 'issues.create' })
   const query = await searchParams
+  const draftId = z.uuid().safeParse(query.draftId)
   const selection =
     typeof query.selection === 'string' &&
     typeof query.fromIssue === 'string' &&
@@ -52,11 +56,15 @@ export default async function NewIssuePage({
         <PageDescription>
           Describe the work, then assign it to someone.
         </PageDescription>
+        <Link href="/issues/drafts" className="text-small underline">
+          My drafts
+        </Link>
       </PageHeader>
       <div className="max-w-3xl">
         <Suspense fallback={<Skeleton className="h-96 w-full" />}>
           <NewIssueData
-            parentRef={parentRef}
+            parentRef={draftId.success ? undefined : parentRef}
+            draftId={draftId.success ? draftId.data : undefined}
             selection={selection}
             projectId={
               Array.isArray(query.project) ? query.project[0] : query.project

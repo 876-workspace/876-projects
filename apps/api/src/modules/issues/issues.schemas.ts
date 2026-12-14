@@ -1,3 +1,4 @@
+import { issueDraftPublishingSchema } from '@876/projects/contracts'
 import { z } from 'zod'
 
 import { customFieldValueInputSchema } from '../work-structure/work-structure.schemas.js'
@@ -85,6 +86,7 @@ export const listIssuesQuerySchema = z
   })
 
 export const createIssueBodySchema = z.strictObject({
+  savedDraft: issueDraftPublishingSchema.optional(),
   templateId: z.string().trim().min(1).optional(),
   selectionSource: z.strictObject({
     issueRef: z.string().trim().min(1).max(100),

@@ -6,7 +6,7 @@ import {
   sendProjectsList,
   sendProjectsResult,
 } from '../../http/result.js'
-import { getSessionUserId } from '../../http/session-auth.js'
+import { getSessionPrincipal, getSessionUserId } from '../../http/session-auth.js'
 import { loadCoreTeamPeople } from '../../platform/team-identity.js'
 import { SessionIdentityUnavailable } from '../../platform/identity-unavailable.js'
 import type { IssueMutationContext } from './issues.service.js'
@@ -155,6 +155,13 @@ export function mutationContext(
     membershipId,
     resolveMembershipId,
     selectionAuthorization: res.locals.issueSelectionAuthorization,
+    draftPublisherUserId: res.locals.issueDraftCanPublish
+      ? getSessionPrincipal(res)?.userId
+      : undefined,
+    draftPublisherTeamId: res.locals.issueDraftAuthorizedTeamId,
+    draftPublisherCanRead: Boolean(
+      res.locals.issueDraftCanPublish && getSessionPrincipal(res)?.permissions.includes('issues.view')
+    ),
     ...autoContext,
   }
 }

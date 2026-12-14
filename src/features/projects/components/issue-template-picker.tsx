@@ -9,11 +9,16 @@ import { NativeSelect } from '@/design-system/forms/native-select'
 
 type Props = {
   value: string
+  initialTemplate?: IssueTemplate | null
   onSelect: (template: IssueTemplate | null) => void
 }
 
 /** Lists the Issue templates the user can read; the choice is applied by the server on create. */
-export function IssueTemplatePicker({ value, onSelect }: Props) {
+export function IssueTemplatePicker({
+  value,
+  initialTemplate,
+  onSelect,
+}: Props) {
   const [templates, setTemplates] = useState<IssueTemplate[] | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -48,8 +53,12 @@ export function IssueTemplatePicker({ value, onSelect }: Props) {
         Loading templates…
       </p>
     )
-  if (templates.length === 0) return null
-  const selected = templates.find((item) => item.id === value)
+  const options =
+    initialTemplate && !templates.some((item) => item.id === initialTemplate.id)
+      ? [...templates, initialTemplate]
+      : templates
+  if (options.length === 0 && !value) return null
+  const selected = options.find((item) => item.id === value)
   return (
     <FormRow label="Template" htmlFor="issue-template">
       <NativeSelect
@@ -57,12 +66,15 @@ export function IssueTemplatePicker({ value, onSelect }: Props) {
         value={value}
         onChange={(event) =>
           onSelect(
-            templates.find((item) => item.id === event.target.value) ?? null
+            options.find((item) => item.id === event.target.value) ?? null
           )
         }
       >
         <option value="">No template</option>
-        {templates.map((template) => (
+        {value && !selected ? (
+          <option value={value}>Saved template unavailable</option>
+        ) : null}
+        {options.map((template) => (
           <option key={template.id} value={template.id}>
             {template.name}
             {template.teamId ? ' (Team)' : ''}

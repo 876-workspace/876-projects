@@ -35,6 +35,7 @@ model Tenant {
   issues                          Issue[]
   issueIntakeForms                IssueIntakeForm[]
   issueIntakeSubmissions          IssueIntakeSubmission[]
+  issueDrafts                     IssueDraft[]
   issueRelations                  IssueRelation[]
   issueDependencies               IssueDependency[]
   labels                          Label[]

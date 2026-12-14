@@ -3,6 +3,8 @@
 import type {
   Issue,
   IssueTemplate,
+  IssueDraft,
+  IssueDraftFields,
   Project,
   WorkflowState,
 } from '@876/projects/contracts'
@@ -11,6 +13,8 @@ import { MarkdownEditor } from '@/components/ui/components/markdown-editor'
 import { useRouter } from 'next/navigation'
 import { useRef, useState, type FormEvent } from 'react'
 import { issuesClient } from '@/lib/client'
+import { request } from '@/lib/client/request'
+import Link from 'next/link'
 import { IssueTemplatePicker } from './issue-template-picker.js'
 import {
   currentIssueRevision,
@@ -26,6 +30,8 @@ import { Button } from '@/design-system/primitives/button'
 
 type Props = {
   issue?: Issue
+  initialDraft?: IssueDraft
+  initialTemplate?: IssueTemplate | null
   initialProjectId?: string
   selection?: {
     draftId: string
@@ -44,6 +50,8 @@ type Props = {
 
 export function IssueCoreForm({
   issue,
+  initialDraft,
+  initialTemplate = null,
   initialProjectId = '',
   selection,
   onCreated,
@@ -54,33 +62,46 @@ export function IssueCoreForm({
   labels = [],
 }: Props) {
   const router = useRouter()
-  const [title, setTitle] = useState(issue?.title ?? selection?.title ?? '')
+  const initial = initialDraft?.fields
+  const [title, setTitle] = useState(
+    issue?.title ?? initial?.title ?? selection?.title ?? ''
+  )
   const [description, setDescription] = useState(
-    issue?.description ?? selection?.description ?? ''
+    issue?.description ?? initial?.description ?? selection?.description ?? ''
   )
   const [projectId, setProjectId] = useState(
-    issue?.projectId ?? initialProjectId
+    issue?.projectId ?? initial?.projectId ?? initialProjectId
   )
   const [status, setStatus] = useState(
-    issue?.status ?? workflowStates.find((s) => s.isDefault)?.key ?? ''
+    issue?.status ??
+      initial?.status ??
+      workflowStates.find((s) => s.isDefault)?.key ??
+      ''
   )
   const [priority, setPriority] = useState<Issue['priority']>(
-    issue?.priority ?? 'none'
+    issue?.priority ?? initial?.priority ?? 'none'
   )
-  const [assigneeUserId, setAssignee] = useState(issue?.assigneeUserId ?? '')
+  const [assigneeUserId, setAssignee] = useState(
+    issue?.assigneeUserId ?? initial?.assigneeUserId ?? ''
+  )
   const [dueDate, setDueDate] = useState(
-    issue?.dueDate
-      ? new Date(issue.dueDate * 1000).toISOString().slice(0, 10)
+    (issue?.dueDate ?? initial?.dueDate) != null
+      ? new Date((issue?.dueDate ?? initial?.dueDate ?? 0) * 1000)
+          .toISOString()
+          .slice(0, 10)
       : ''
   )
-  const [template, setTemplate] = useState<IssueTemplate | null>(null)
-  const templateId = template?.id ?? ''
+  const [template, setTemplate] = useState<IssueTemplate | null>(initialTemplate)
+  const templateId = template?.id ?? initial?.templateId ?? ''
   const [typeKey, setType] = useState('')
   const [labelIds, setLabelIds] = useState<string[]>([])
-  const activeSubmission = useRef(false)
   const [relationship, setRelationship] = useState<'related' | 'child'>(
     'related'
   )
+  const [teamId, setTeamId] = useState(initial?.teamId ?? null)
+  const [savedDraft, setSavedDraft] = useState(initialDraft)
+  const [saveConfirmation, setSaveConfirmation] = useState(false)
+  const busy = useRef(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -88,6 +109,7 @@ export function IssueCoreForm({
     setTemplate(template)
     setType(template?.definition.defaults.typeKey ?? '')
     setLabelIds(template?.definition.defaults.labelIds ?? [])
+    setTeamId(template?.teamId ?? null)
     const defaults = template?.definition.defaults
     if (!defaults) return
     // Prefill so the explicit values the form sends match the template.
@@ -107,9 +129,57 @@ export function IssueCoreForm({
       setProjectId(defaults.projectId)
   }
 
+  function draftFields(): IssueDraftFields {
+    return {
+      title,
+      description: description || null,
+      projectId: projectId || null,
+      status: status || null,
+      priority,
+      assigneeUserId: assigneeUserId || null,
+      teamId,
+      templateId: templateId || null,
+      dueDate: dueDate
+        ? Math.floor(Date.parse(`${dueDate}T00:00:00Z`) / 1000)
+        : null,
+    }
+  }
+
+  async function saveDraft() {
+    if (issue || busy.current) return
+    busy.current = true
+    setSaving(true)
+    setError(null)
+    setSaveConfirmation(false)
+    try {
+      const target = savedDraft
+        ? `/api/issue-drafts/${encodeURIComponent(savedDraft.id)}`
+        : '/api/issue-drafts'
+      const fields = draftFields()
+      const result = await request<IssueDraft>(target, {
+        method: savedDraft ? 'PATCH' : 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(
+          savedDraft ? { revision: savedDraft.revision, fields } : fields
+        ),
+      })
+      if (!result.data)
+        setError(result.error?.message ?? 'The draft could not be saved.')
+      else {
+        setSavedDraft(result.data)
+        setSaveConfirmation(true)
+      }
+    } catch {
+      setError('The draft could not be saved.')
+    } finally {
+      busy.current = false
+      setSaving(false)
+    }
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (saving || activeSubmission.current) return
+    if (busy.current) return
     if (template && !issue) {
       const missing = missingIssueTemplateFields(template.definition.requiredFields, {
         description, assigneeUserId, typeKey, labelIds,
@@ -119,20 +189,20 @@ export function IssueCoreForm({
         return
       }
     }
-    activeSubmission.current = true
+    busy.current = true
     setSaving(true)
+    setSaveConfirmation(false)
     setError(null)
     try {
+      const fields = draftFields()
       const input = {
-        title: title.trim(),
-        description: description.trim() || null,
-        projectId: projectId || null,
-        status: status || undefined,
-        priority,
-        assigneeUserId: assigneeUserId || null,
-        dueDate: dueDate
-          ? Math.floor(Date.parse(`${dueDate}T00:00:00Z`) / 1000)
-          : null,
+        title: fields.title.trim(),
+        description: fields.description?.trim() || null,
+        projectId: fields.projectId,
+        status: fields.status ?? undefined,
+        priority: fields.priority,
+        assigneeUserId: fields.assigneeUserId,
+        dueDate: fields.dueDate,
       }
       const expectedRevision = issue
         ? currentIssueRevision(issue.identifier, issue.revision)
@@ -148,8 +218,11 @@ export function IssueCoreForm({
               templateId,
               labelIds,
               ...(typeKey ? { typeKey } : {}),
-              ...(template?.teamId ? { teamId: template.teamId } : {}),
             } : {}),
+            ...(teamId ? { teamId } : {}),
+            ...(savedDraft
+              ? { savedDraft: { id: savedDraft.id, revision: savedDraft.revision } }
+              : {}),
             ...(selection
               ? {
                   ...(selection.teamId ? { teamId: selection.teamId } : {}),
@@ -197,7 +270,7 @@ export function IssueCoreForm({
     } catch {
       setError('The issue could not be saved. Please try again.')
     } finally {
-      activeSubmission.current = false
+      busy.current = false
       setSaving(false)
     }
   }
@@ -218,7 +291,11 @@ export function IssueCoreForm({
         </Callout>
       ) : null}
       {issue ? null : (
-        <IssueTemplatePicker value={templateId} onSelect={applyTemplate} />
+        <IssueTemplatePicker
+          value={templateId}
+          initialTemplate={initialTemplate}
+          onSelect={applyTemplate}
+        />
       )}
       <FormRow label="Title" htmlFor="issue-title">
         <Input
@@ -281,6 +358,10 @@ export function IssueCoreForm({
           onChange={(e) => setProjectId(e.target.value)}
         >
           <option value="">No project</option>
+          {projectId &&
+          !projects.some((project) => project.id === projectId) ? (
+            <option value={projectId}>Saved project unavailable</option>
+          ) : null}
           {projects.map((project) => (
             <option key={project.id} value={project.id}>
               {project.name}
@@ -294,6 +375,9 @@ export function IssueCoreForm({
           value={status}
           onChange={(e) => setStatus(e.target.value)}
         >
+          {status && !workflowStates.some((state) => state.key === status) ? (
+            <option value={status}>Saved status unavailable</option>
+          ) : null}
           {workflowStates.map((state) => (
             <option key={state.id} value={state.key}>
               {state.name}
@@ -321,6 +405,10 @@ export function IssueCoreForm({
           onChange={(e) => setAssignee(e.target.value)}
         >
           <option value="">Unassigned</option>
+          {assigneeUserId &&
+          !members.some((member) => member.userId === assigneeUserId) ? (
+            <option value={assigneeUserId}>Saved assignee unavailable</option>
+          ) : null}
           {members.map((member) => (
             <option key={member.userId} value={member.userId}>
               {member.label}
@@ -336,9 +424,35 @@ export function IssueCoreForm({
           onChange={(e) => setDueDate(e.target.value)}
         />
       </FormRow>
-      <Button type="submit" disabled={saving || !title.trim()}>
-        {saving ? 'Saving…' : issue ? 'Save issue' : 'Create issue'}
-      </Button>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="submit" disabled={saving || !title.trim()}>
+          {saving
+            ? 'Saving…'
+            : issue
+              ? 'Save issue'
+              : savedDraft
+                ? 'Publish issue'
+                : 'Create issue'}
+        </Button>
+        {issue ? null : (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={saving}
+            onClick={saveDraft}
+          >
+            {savedDraft ? 'Save draft changes' : 'Save as draft'}
+          </Button>
+        )}
+      </div>
+      {saveConfirmation && savedDraft ? (
+        <p role="status">
+          Draft saved privately.{' '}
+          <Link href="/issues/drafts" className="underline">
+            My drafts
+          </Link>
+        </p>
+      ) : null}
     </form>
   )
 }

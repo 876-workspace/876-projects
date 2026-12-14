@@ -10,10 +10,12 @@ export async function NewIssueData({
   projectId,
   parentRef,
   selection,
+  draftId,
 }: {
   projectId?: string
   parentRef?: string
   selection?: { id: string; source: string }
+  draftId?: string
 }) {
   if (parentRef) {
     const { NewIssueData: LegacyNewIssueData } =
@@ -33,6 +35,26 @@ export async function NewIssueData({
   if (source?.data) projectId = source.data.projectId ?? undefined
   const actorMembershipId = userId
     ? await resolveTeamActorMembershipId(orgId, userId)
+    : null
+  const draftResult = draftId
+    ? await projects.issues.retrieveDraft(orgId, draftId)
+    : null
+  if (draftId && !draftResult?.data)
+    return (
+      <Callout tone="negative" role="alert" label="Draft unavailable">
+        {draftResult?.error?.message ?? 'The draft could not be loaded.'}
+      </Callout>
+    )
+  const draft = draftResult?.data ?? undefined
+  if (draft) projectId = undefined
+  const initialTemplate = draft?.fields.templateId
+    ? (
+        await projects.issueTemplates.retrieve(
+          orgId,
+          draft.fields.templateId,
+          actorMembershipId ? { actorMembershipId } : undefined
+        )
+      ).data
     : null
 
   const [projectTeams, projectList, members, selectedProject, types, labels] =
@@ -77,7 +99,9 @@ export async function NewIssueData({
     orgId,
     source?.data?.teamId
       ? { teamId: source.data.teamId }
-      : leadTeamId
+      : draft?.fields.teamId
+        ? { teamId: draft.fields.teamId }
+        : leadTeamId
         ? { teamId: leadTeamId }
         : {}
   )
@@ -122,6 +146,8 @@ export async function NewIssueData({
       workflowStates={states.data?.data ?? []}
       workItemTypes={types.data?.data ?? []}
       labels={labels.data?.data ?? []}
+      initialDraft={draft}
+      initialTemplate={initialTemplate ?? null}
       projects={items}
       initialProjectId={
         items.some((p) => p.id === projectId) ? projectId : undefined

@@ -2,7 +2,10 @@ import { projectsErrorStatus } from '@/app/api/_lib/error-status'
 import 'server-only'
 
 import { apiJson } from '@876/projects/shared/core/api'
-import { workKindSchema } from '@876/projects/contracts'
+import {
+  issueDraftPublishingSchema,
+  workKindSchema,
+} from '@876/projects/contracts'
 import type { NextRequest } from 'next/server'
 import { z } from 'zod'
 
@@ -14,6 +17,7 @@ import type { ApiContext } from '@/types/access'
 export const runtime = 'nodejs'
 
 const createIssueSchema = z.strictObject({
+  savedDraft: issueDraftPublishingSchema.optional(),
   templateId: z.string().trim().min(1).optional(),
   selectionSource: z
     .strictObject({
