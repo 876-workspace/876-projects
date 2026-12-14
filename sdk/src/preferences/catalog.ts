@@ -70,6 +70,8 @@ const repoFolder = z
     message: 'Use a path inside the repository.',
   })
 
+export const PROJECT_DATE_BOUNDARIES_KEY = 'planning.enforceProjectDateBoundaries'
+
 export const PREFERENCE_CATALOG: readonly PreferenceDefinition[] = [
   definePreference({
     key: 'docs.depth',
@@ -126,6 +128,17 @@ export const PREFERENCE_CATALOG: readonly PreferenceDefinition[] = [
     agentVisible: true,
     agentLabel: 'stopped doc kinds',
     display: (kinds) => (kinds.length ? kinds.join(', ') : 'none'),
+  }),
+  definePreference({
+    key: PROJECT_DATE_BOUNDARIES_KEY,
+    group: 'planning',
+    label: 'Enforce project dates for Issues',
+    description: 'When on, new Issue dates, edited dates and dates on Issues moved into this project must be within the project dates. Missing boundaries and blank dates are allowed; existing dates are not rewritten.',
+    scopes: ['project'],
+    schema: z.boolean(),
+    default: false,
+    enforced: true,
+    agentVisible: false,
   }),
   definePreference({
     key: 'planning.completenessCheck',

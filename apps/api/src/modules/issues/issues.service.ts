@@ -15,6 +15,11 @@ import {
 } from './issues.auto-assignee.js'
 import { issueFilterToPrismaWhere } from './issue-filter-query.js'
 import { issueLifecycle } from './issue-lifecycle.js'
+import {
+  enforceIssueProjectDates,
+  ISSUE_PROJECT_DATE_FIELDS,
+  type IssueProjectDates,
+} from './issue-project-dates.js'
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { getLogger } from '../../platform/logger.js'
 import { validateRecordWriting } from '../../platform/record-writing.js'
@@ -627,6 +632,10 @@ export async function create(
   if (projectResolution?.error)
     return { data: null, error: projectResolution.error }
   const targetProject = projectResolution?.project ?? null
+  const dateError = await enforceIssueProjectDates(
+    organizationId, targetProject, body
+  )
+  if (dateError) return { data: null, error: dateError }
 
   let resolvedLabelIds: string[] = []
   if (body.labelIds && body.labelIds.length > 0)
@@ -1195,6 +1204,7 @@ async function updateWithoutOutbound(
     return { data: null, error: getError('projects/invalid-request') }
   let newProjectId: string | null | undefined
   let targetProjectKey = existing.project?.key ?? ''
+  let resolvedTargetProject: Awaited<ReturnType<typeof projects.resolveProject>> = null
   if (body.projectId === null) {
     newProjectId = null
     targetProjectKey = ''
@@ -1204,6 +1214,7 @@ async function updateWithoutOutbound(
       return { data: null, error: projectResolution.error }
     newProjectId = projectResolution.project.id
     targetProjectKey = projectResolution.project.key
+    resolvedTargetProject = projectResolution.project
   }
 
   let resolvedLabelIds: string[] | undefined
@@ -1217,6 +1228,22 @@ async function updateWithoutOutbound(
 
   const targetProjectId =
     newProjectId === undefined ? existing.projectId : newProjectId
+  const movedToProject = targetProjectId !== existing.projectId
+  const datesToCheck: IssueProjectDates = {}
+  for (const field of ISSUE_PROJECT_DATE_FIELDS) {
+    if (body[field] !== undefined) datesToCheck[field] = body[field]
+    else if (movedToProject) datesToCheck[field] = existing[field]
+  }
+  if (targetProjectId && Object.values(datesToCheck).some((date) => date != null)) {
+    const projectForDates = resolvedTargetProject ??
+      await projects.resolveProject(tenant.id, targetProjectId)
+    if (!projectForDates)
+      return { data: null, error: getError('projects/project-not-found') }
+    const dateError = await enforceIssueProjectDates(
+      organizationId, projectForDates, datesToCheck
+    )
+    if (dateError) return { data: null, error: dateError }
+  }
   const targetTeamId = body.teamId ?? existing.teamId ?? undefined
   const teamChanged =
     body.teamId !== undefined && body.teamId !== (existing.teamId ?? undefined)
