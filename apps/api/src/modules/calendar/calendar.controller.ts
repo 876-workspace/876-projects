@@ -6,6 +6,7 @@ import {
   sendProjectsResult,
 } from '../../http/result.js'
 import { requestModules } from '../../http/module-access.js'
+import { listMyWorkTeamScope } from '../teams/index.js'
 import {
   getSessionPrincipal,
   getSessionUserId,
@@ -13,6 +14,8 @@ import {
 import {
   actorFromRequest,
   canReadSharedScope,
+  effectiveTeamPrincipal,
+  isEffectiveAdmin,
   getRequestProjectAccessScope,
   resolveProjectActor,
   resolveProjectScope,
@@ -278,7 +281,13 @@ export async function getMyWork(req: Request, res: Response) {
   if (!modules) return sendProjectsError(res, 'projects/identity-unavailable')
   const scope = getRequestProjectAccessScope(res)
   const restricted = scope && !scope.unrestricted ? scope : null
-  // Issue sections filter by readable project inside their queries, so
+  const actor = await resolveProjectActor(req, res)
+  const principal = effectiveTeamPrincipal(actor)
+  const teamScope = principal
+    ? await listMyWorkTeamScope(principal)
+    : null
+  const ownRequest = (actor.userId ?? actor.attestedUserId) === query.userId
+  // Issue sections filter by readable project and Team inside their queries, so
   // counts and the 50-row limit only cover what the caller may see.
   const result = await service.getMyWork(
     params.organizationId,
@@ -287,6 +296,10 @@ export async function getMyWork(req: Request, res: Response) {
     undefined,
     {
       readableProjectIds: restricted ? [...restricted.readableIds] : null,
+      ...(teamScope ? {
+        ...(!isEffectiveAdmin(actor) ? { readableTeamIds: teamScope.readable } : {}),
+        memberTeamIds: ownRequest ? teamScope.member : [],
+      } : {}),
       allowUnassignedWorkspace: restricted
         ? canReadSharedScope(actorFromRequest(req, res))
         : true,

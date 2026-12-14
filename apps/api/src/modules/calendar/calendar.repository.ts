@@ -160,6 +160,8 @@ export const MY_WORK_SECTION_LIMIT = 50
 export type MyWorkAccess = {
   readableProjectIds: readonly string[] | null
   allowUnassignedWorkspace: boolean
+  readableTeamIds?: readonly string[]
+  memberTeamIds?: readonly string[]
 }
 
 export type MyWorkIssueRow = CalendarIssueRow & {
@@ -207,8 +209,15 @@ function myWorkWhere(
   return {
     tenantId,
     deletedAt: null,
+    archivedAt: null,
     workflowStateId: { in: [...openStateIds] },
-    AND: [...readable, ...extra],
+    AND: [
+      ...readable,
+      ...(access.readableTeamIds === undefined ? [] : [{
+        OR: [{ teamId: null }, { teamId: { in: [...access.readableTeamIds] } }],
+      }]),
+      ...extra,
+    ],
   }
 }
 
@@ -233,7 +242,6 @@ const MY_WORK_ISSUE_SELECT = {
  * `MY_WORK_SECTION_LIMIT`, and load full rows for only those.
  */
 async function topMyWorkIssues(
-  tenantId: string,
   where: ReturnType<typeof myWorkWhere>
 ): Promise<MyWorkSectionRows<MyWorkIssueRow>> {
   const matches = await prisma.issue.findMany({
@@ -250,7 +258,7 @@ async function topMyWorkIssues(
     .slice(0, MY_WORK_SECTION_LIMIT)
   if (ranked.length === 0) return { rows: [], totalCount: matches.length }
   const rows = await prisma.issue.findMany({
-    where: { tenantId, id: { in: ranked.map((match) => match.id) } },
+    where: { ...where, id: { in: ranked.map((match) => match.id) } },
     select: MY_WORK_ISSUE_SELECT,
   })
   const byId = new Map(rows.map((row) => [row.id, row]))
@@ -273,9 +281,45 @@ export function listAssignedMyWorkIssues(
   access: MyWorkAccess
 ): Promise<MyWorkSectionRows<MyWorkIssueRow>> {
   return topMyWorkIssues(
-    tenantId,
     myWorkWhere(tenantId, openStateIds, access, { assigneeUserId: userId })
   )
+}
+
+/** Open Issues owned by joined Teams, excluding Issues already assigned to the viewer. */
+export function listTeamMyWorkIssues(
+  tenantId: string,
+  userId: string,
+  openStateIds: readonly string[],
+  access: MyWorkAccess
+) {
+  return topMyWorkIssues(myWorkWhere(tenantId, openStateIds, access, {
+    teamId: { in: [...(access.memberTeamIds ?? [])] },
+    OR: [{ assigneeUserId: null }, { assigneeUserId: { not: userId } }],
+  }))
+}
+
+export async function listMyWorkGoals(tenantId: string, userId: string, access: MyWorkAccess) {
+  const where = {
+    tenantId,
+    deletedAt: null,
+    status: 'open',
+    ...(access.readableProjectIds === null ? {} : { projectId: { in: [...access.readableProjectIds] } }),
+    project: { archivedAt: null },
+    OR: [
+      { ownerUserId: userId },
+      { teamId: { in: [...(access.memberTeamIds ?? [])] } },
+    ],
+  }
+  const [totalCount, rows] = await Promise.all([
+    prisma.goal.count({ where }),
+    prisma.goal.findMany({
+      where,
+      select: { id: true, projectId: true, teamId: true, ownerUserId: true, name: true, targetDate: true },
+      orderBy: [{ targetDate: { sort: 'asc', nulls: 'last' } }, { id: 'asc' }],
+      take: MY_WORK_SECTION_LIMIT,
+    }),
+  ])
+  return { totalCount, rows }
 }
 
 /**
@@ -304,7 +348,6 @@ export async function listCreatedMyWorkIssues(
       : []),
   ]
   return topMyWorkIssues(
-    tenantId,
     myWorkWhere(tenantId, openStateIds, access, { OR: creator })
   )
 }
@@ -340,7 +383,6 @@ export async function listAgentWorkMyWorkIssues(
   }
   if (executionByIssue.size === 0) return { rows: [], totalCount: 0 }
   const section = await topMyWorkIssues(
-    tenantId,
     myWorkWhere(tenantId, openStateIds, access, {
       id: { in: [...executionByIssue.keys()] },
     })

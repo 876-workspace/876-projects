@@ -52,12 +52,17 @@ function toQueryString(
   const search = new URLSearchParams({ projectId })
   if (options.status) search.set('status', options.status)
   if (options.q) search.set('q', options.q)
+  if (options.teamId) search.set('teamId', options.teamId)
+  if (options.ownerUserId) search.set('ownerUserId', options.ownerUserId)
   return `?${search.toString()}`
 }
 
-function allQueryString(status?: 'open' | 'completed' | 'canceled') {
-  if (!status) return ''
-  return `?${new URLSearchParams({ status }).toString()}`
+function allQueryString(options: Pick<GoalListParams, 'status' | 'teamId' | 'ownerUserId'>) {
+  const search = new URLSearchParams()
+  if (options.status) search.set('status', options.status)
+  if (options.teamId) search.set('teamId', options.teamId)
+  if (options.ownerUserId) search.set('ownerUserId', options.ownerUserId)
+  return search.size ? `?${search.toString()}` : ''
 }
 
 export function createGoalsResource(runtime: Runtime) {
@@ -81,6 +86,8 @@ export function createGoalsResource(runtime: Runtime) {
       organizationId: string,
       options: {
         status?: 'open' | 'completed' | 'canceled'
+        teamId?: string
+        ownerUserId?: string
         signal?: AbortSignal
       } = {}
     ) {
@@ -88,7 +95,7 @@ export function createGoalsResource(runtime: Runtime) {
         runtime,
         {
           method: 'GET',
-          path: `${root(organizationId)}/all${allQueryString(options.status)}`,
+          path: `${root(organizationId)}/all${allQueryString(options)}`,
           signal: options.signal,
         },
         goalDetailListSchema

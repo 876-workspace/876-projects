@@ -11,12 +11,13 @@ export type ServiceResult<T> =
 
 export async function listOrganizationGoals(
   organizationId: string,
-  status?: 'open' | 'completed' | 'canceled'
+  status?: 'open' | 'completed' | 'canceled',
+  ownership?: { teamId?: string; ownerUserId?: string }
 ): Promise<ServiceResult<SerializedGoal[]>> {
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant)
     return { data: null, error: getError('projects/tenant-not-found') }
 
-  const rows = await repository.listOrganizationGoals(tenant.id, status)
+  const rows = await repository.listOrganizationGoals(tenant.id, status, ownership)
   return { data: rows.map(serializeGoal), error: null }
 }

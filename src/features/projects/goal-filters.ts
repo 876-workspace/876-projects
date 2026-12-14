@@ -34,6 +34,8 @@ export function parseGoalFilters(params: GoalSearchParams) {
 
   return {
     project,
+    ...(first(params.teamId)?.trim() ? { teamId: first(params.teamId)!.trim() } : {}),
+    ...(first(params.ownerUserId)?.trim() ? { ownerUserId: first(params.ownerUserId)!.trim() } : {}),
     status: goalQueryStatus(filterStatus),
     filterStatus,
     values: {

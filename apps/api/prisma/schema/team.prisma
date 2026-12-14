@@ -36,6 +36,7 @@ model Team {
   groupBindings         TeamGroupBinding[]
   docsTeamspaceBindings DocsTeamspaceTeamBinding[]
   issues                Issue[]
+  goals                 Goal[]
   workflowStates        WorkflowState[]
   cycles                Cycle[]
   cycleSettings         TeamCycleSettings?

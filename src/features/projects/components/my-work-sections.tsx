@@ -81,6 +81,7 @@ function SectionError({ error }: { error: { message: string } }) {
 const MODULE_OFF_MESSAGE = {
   Issues: 'Issues are turned off for this organization.',
   Calendar: 'Calendar is turned off for this organization.',
+  Goals: 'Goals are turned off for this organization.',
 } as const
 
 function ModuleOff({ module }: { module: keyof typeof MODULE_OFF_MESSAGE }) {
@@ -113,7 +114,7 @@ function priorityTone(priority: string): 'negative' | 'warning' | 'neutral' {
   return 'neutral'
 }
 
-type IssueSectionKey = 'assigned' | 'agentWork'
+type IssueSectionKey = 'assigned' | 'agentWork' | 'teamIssues'
 
 const ISSUE_SECTIONS: Record<
   IssueSectionKey,
@@ -123,6 +124,11 @@ const ISSUE_SECTIONS: Record<
     label: 'Assigned work items',
     empty: 'Nothing assigned to you',
     href: '/issues?view=mine',
+  },
+  teamIssues: {
+    label: 'Issues belonging to your teams',
+    empty: 'No open Issues for your teams',
+    href: '/issues',
   },
   agentWork: {
     label: 'Work items your agents are working on',
@@ -180,7 +186,7 @@ async function MyWorkIssueList({
   if (failure) return <SectionError error={failure} />
 
   const config = ISSUE_SECTIONS[section]
-  const { items, totalCount } = result.data[section]
+  const { items, totalCount } = result.data[section] ?? { items: [], totalCount: 0 }
   if (items.length === 0) return <EmptySection title={config.empty} />
 
   return (
@@ -221,6 +227,41 @@ export async function MyWorkAgentWork({
   myWork: Promise<MyWorkResult>
 }) {
   return MyWorkIssueList({ myWork, section: 'agentWork' })
+}
+
+export async function MyWorkTeamIssues({ myWork }: { myWork: Promise<MyWorkResult> }) {
+  return MyWorkIssueList({ myWork, section: 'teamIssues' })
+}
+
+export async function MyWorkGoals({ myWork }: { myWork: Promise<MyWorkResult> }) {
+  const result = await myWork
+  if (result.error) return <SectionError error={result.error} />
+  if (result.data.modules.goals === false) return <ModuleOff module="Goals" />
+  const section = result.data.assignedGoals
+  if (result.data.sectionErrors.assignedGoals)
+    return <SectionError error={result.data.sectionErrors.assignedGoals} />
+  if (!section?.items.length) return <EmptySection title="No open Goals for you or your teams" />
+  const assignment = { personal: 'You', team: 'Your team', both: 'You and your team' } as const
+  return (
+    <div>
+      <ul aria-label="Assigned Goals" className="divide-line divide-y">
+        {section.items.map((goal) => (
+          <li key={goal.id} className="text-small flex flex-wrap items-center gap-2 py-2">
+            <Link className="text-fg min-w-0 flex-1 hover:underline" href={`/goals/${encodeURIComponent(goal.id)}`}>
+              {goal.name}
+            </Link>
+            <span className="text-fg-muted text-caption">{assignment[goal.assignment]}</span>
+            {goal.targetDate !== null ? <span className="text-fg-muted text-caption">{formatDate(goal.targetDate)}</span> : null}
+          </li>
+        ))}
+      </ul>
+      {section.hasMore ? (
+        <p className="text-caption text-fg-muted">
+          Showing {section.items.length} of {section.totalCount} · <Link href="/goals" className="hover:underline">Browse Goals</Link>
+        </p>
+      ) : null}
+    </div>
+  )
 }
 
 export async function MyWorkEvents({

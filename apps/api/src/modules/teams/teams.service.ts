@@ -465,6 +465,22 @@ export async function listReadableTeamIds(p: HumanPrincipal) {
   return readable
 }
 
+/** My Work separates observable Team work from the Teams this person belongs to. */
+export async function listMyWorkTeamScope(p: HumanPrincipal) {
+  const teams = await prisma.team.findMany({
+    where: { tenantId: p.tenantId, status: 'active' }, select: { id: true },
+  })
+  const readable: string[] = []
+  const member: string[] = []
+  for (const team of teams) {
+    const { resolved } = await access(prisma, p, team.id)
+    if (!canReadTeam(p, resolved)) continue
+    readable.push(team.id)
+    if (resolved.role) member.push(team.id)
+  }
+  return { readable, member }
+}
+
 export async function canReadTeamIssue(p: HumanPrincipal, teamId: string) {
   const { resolved } = await access(prisma, p, teamId)
   return canReadTeam(p, resolved)

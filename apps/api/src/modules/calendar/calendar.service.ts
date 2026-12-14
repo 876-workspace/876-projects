@@ -1270,9 +1270,14 @@ export async function getMyWork(
   const moment = now ?? nowUnixSeconds()
   const issuesEnabled = modules.includes('issues')
   const calendarEnabled = modules.includes('calendar')
+  const goalsEnabled = modules.includes('goals')
   const sectionErrors: SerializedMyWork['sectionErrors'] = {}
 
   let assigned = emptyMyWorkSection<SerializedMyWorkIssue>()
+  let teamIssues = emptyMyWorkSection<SerializedMyWorkIssue>()
+  let assignedGoals: SerializedMyWork['assignedGoals'] = emptyMyWorkSection<
+    NonNullable<SerializedMyWork['assignedGoals']>['items'][number]
+  >()
   let created = emptyMyWorkSection<SerializedMyWorkIssue>()
   let agentWork = emptyMyWorkSection<SerializedMyWorkAgentIssue>()
 
@@ -1287,6 +1292,7 @@ export async function getMyWork(
       sectionErrors.assigned = error
       sectionErrors.created = error
       sectionErrors.agentWork = error
+      sectionErrors.teamIssues = error
     } else {
       const openStates = new Map<string, OpenWorkflowState>()
       for (const state of workflow.data)
@@ -1296,7 +1302,7 @@ export async function getMyWork(
             category: state.category,
           })
       const openStateIds = [...openStates.keys()]
-      const [assignedResult, createdResult, agentResult] =
+      const [assignedResult, createdResult, agentResult, teamIssuesResult] =
         await Promise.allSettled([
           repository.listAssignedMyWorkIssues(
             tenantId,
@@ -1322,6 +1328,9 @@ export async function getMyWork(
               executions
             )
           ),
+          access.memberTeamIds?.length
+            ? repository.listTeamMyWorkIssues(tenantId, userId, openStateIds, access)
+            : Promise.resolve({ rows: [], totalCount: 0 }),
         ])
       const failure = {
         code: 'projects/internal-error',
@@ -1355,6 +1364,34 @@ export async function getMyWork(
           })
         )
       else sectionErrors.agentWork = failure
+      if (teamIssuesResult.status === 'fulfilled')
+        teamIssues = toMyWorkSection(teamIssuesResult.value, openStates, (_row, issue) => issue)
+      else sectionErrors.teamIssues = failure
+    }
+  }
+
+  if (goalsEnabled) {
+    try {
+      const result = await repository.listMyWorkGoals(tenantId, userId, access)
+      assignedGoals = {
+        items: result.rows.map((row) => {
+          const personal = row.ownerUserId === userId
+          const team = row.teamId !== null && access.memberTeamIds?.includes(row.teamId)
+          return {
+            id: row.id,
+            projectId: row.projectId,
+            name: row.name,
+            targetDate: nullableFromDbUnixSeconds(row.targetDate),
+            assignment: personal && team ? 'both' : personal ? 'personal' : 'team',
+          }
+        }),
+        totalCount: result.totalCount,
+        hasMore: result.totalCount > result.rows.length,
+      }
+    } catch {
+      sectionErrors.assignedGoals = {
+        code: 'projects/internal-error', message: 'Assigned goals could not be loaded.',
+      }
     }
   }
 
@@ -1399,11 +1436,13 @@ export async function getMyWork(
       object: 'my-work',
       userId,
       assigned,
+      teamIssues,
+      assignedGoals,
       created,
       agentWork,
       upcomingEvents,
       dueReminders,
-      modules: { issues: issuesEnabled, calendar: calendarEnabled },
+      modules: { issues: issuesEnabled, calendar: calendarEnabled, goals: goalsEnabled },
       sectionErrors,
     },
     error: null,

@@ -111,17 +111,7 @@ export async function createGoal(
   const created = await core.createGoal(organizationId, input)
   if (created.error || !created.data) return created
 
-  let goal = created.data
-  if (input.ownerUserId !== undefined) {
-    const withOwner = await core.updateGoal(organizationId, goal.id, {
-      ownerUserId: input.ownerUserId,
-    })
-    if (withOwner.error || !withOwner.data) return withOwner
-    goal = {
-      ...withOwner.data,
-      ...(goal.writingWarnings ? { writingWarnings: goal.writingWarnings } : {}),
-    }
-  }
+  const goal = created.data
 
   await addEvent(
     goal.tenantId,

@@ -19,6 +19,7 @@ const createGoalSchema = z.strictObject({
   description: z.string().trim().nullable().optional(),
   status: goalStatusSchema.optional(),
   ownerUserId: z.string().trim().min(1).nullable().optional(),
+  teamId: z.string().trim().min(1).nullable().optional(),
   startDate: z.number().int().nullable().optional(),
   targetDate: z.number().int().nullable().optional(),
   position: z.number().int().optional(),

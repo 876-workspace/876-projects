@@ -28,6 +28,7 @@ export type GoalListRow = {
   projectName: string
   status: string
   owner: string | null
+  team?: string | null
   targetDateLabel: string | null
 }
 
@@ -130,12 +131,16 @@ export function GoalListTable({
       enableSorting: false,
       meta: { mobile: 'meta' } satisfies DataTableColumnMeta,
       header: 'Owner',
-      cell: ({ row }) =>
-        row.original.owner ? (
-          <span className="text-fg-body text-small">{row.original.owner}</span>
-        ) : (
-          <span className="text-fg-muted text-small">Unassigned</span>
-        ),
+      cell: ({ row }) => (
+        <div className="flex min-w-0 flex-col">
+          {row.original.owner ? (
+            <span className="text-fg-body text-small">{row.original.owner}</span>
+          ) : (
+            <span className="text-fg-muted text-small">{row.original.team ? 'No individual owner' : 'Unassigned'}</span>
+          )}
+          {row.original.team ? <span className="text-fg-muted text-caption">{row.original.team}</span> : null}
+        </div>
+      ),
     })
 
     if (hasTarget) {

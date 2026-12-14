@@ -366,6 +366,8 @@ export const goalSchema = z.object({
   summary: z.string().max(280).nullable().optional(),
   description: z.string().nullable(),
   status: z.string(),
+  ownerUserId: z.string().nullable().optional(),
+  teamId: z.string().nullable().optional(),
   startDate: z.number().nullable(),
   targetDate: z.number().nullable(),
   completedAt: z.number().nullable(),
@@ -2425,6 +2427,8 @@ export type ArchivedTeamWorkflowState = z.infer<
 >
 
 export interface CreateGoalInput {
+  teamId?: string | null
+  ownerUserId?: string | null
   projectId: string
   parentGoalId?: string | null
   key: string
@@ -2438,6 +2442,8 @@ export interface CreateGoalInput {
 }
 
 export interface UpdateGoalInput {
+  teamId?: string | null
+  ownerUserId?: string | null
   parentGoalId?: string | null
   name?: string
   summary?: string | null
@@ -2451,6 +2457,8 @@ export interface UpdateGoalInput {
 export interface GoalListParams {
   projectId: string
   status?: 'open' | 'completed' | 'canceled'
+  teamId?: string
+  ownerUserId?: string
   q?: string
 }
 
@@ -2948,13 +2956,27 @@ export const myWorkSchema = z.object({
   object: z.literal('my-work'),
   userId: z.string(),
   assigned: myWorkIssueListSchema,
+  teamIssues: myWorkIssueListSchema.optional(),
+  assignedGoals: z.object({
+    items: z.array(z.object({
+      id: z.string(),
+      projectId: z.string(),
+      name: z.string(),
+      targetDate: z.number().nullable(),
+      assignment: z.enum(['personal', 'team', 'both']),
+    })),
+    totalCount: z.number().int().nonnegative(),
+    hasMore: z.boolean(),
+  }).optional(),
   created: myWorkIssueListSchema,
   agentWork: myWorkAgentIssueListSchema,
   upcomingEvents: z.array(projectEventSchema),
   dueReminders: z.array(dueReminderSchema),
-  modules: z.object({ issues: z.boolean(), calendar: z.boolean() }),
+  modules: z.object({ issues: z.boolean(), calendar: z.boolean(), goals: z.boolean().optional() }),
   sectionErrors: z.object({
     assigned: myWorkSectionErrorSchema.optional(),
+    teamIssues: myWorkSectionErrorSchema.optional(),
+    assignedGoals: myWorkSectionErrorSchema.optional(),
     created: myWorkSectionErrorSchema.optional(),
     agentWork: myWorkSectionErrorSchema.optional(),
     upcomingEvents: myWorkSectionErrorSchema.optional(),

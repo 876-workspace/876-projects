@@ -240,13 +240,16 @@ export async function listGoals(
   tenantId: string,
   projectId: string,
   status?: string,
-  q?: string
+  q?: string,
+  ownership?: { teamId?: string; ownerUserId?: string }
 ) {
   return prisma.goal.findMany({
     where: {
       tenantId,
       projectId,
       deletedAt: null,
+      ...(ownership?.teamId ? { teamId: ownership.teamId } : {}),
+      ...(ownership?.ownerUserId ? { ownerUserId: ownership.ownerUserId } : {}),
       ...(status ? { status } : {}),
       ...(q
         ? {
@@ -260,6 +263,18 @@ export async function listGoals(
     },
     orderBy: [{ position: 'asc' }, { key: 'asc' }],
   })
+}
+
+export async function isGoalTeamAvailable(
+  tenantId: string,
+  projectId: string,
+  teamId: string,
+  transaction?: WorkStructureTransaction
+) {
+  return Boolean(await db(transaction).projectTeam.findFirst({
+    where: { tenantId, projectId, teamId, team: { status: 'active', accessMode: 'open' } },
+    select: { id: true },
+  }))
 }
 
 export async function retrieveGoal(
