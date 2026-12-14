@@ -11,6 +11,7 @@ import {
   DEFAULT_CONFIRM_TIMEOUT_MS,
   type LaunchConfirmation,
 } from './daemon/launch-confirmation.js'
+import { busyAccountWarning } from './daemon/account-launch-feedback.js'
 import { parseWaitDurationMs } from './daemon/wait-health.js'
 import { inspectMcpBuildCurrency } from './api-version.js'
 import { findStaleMcpServers, formatStaleMcpServers } from './mcp-processes.js'
@@ -1380,6 +1381,12 @@ async function commandDelegateInner(
   const targetMachine = resolvedMachine.target
   const target = targetMachine.local ? localTarget : rawTarget
   const request = buildRequest(target)
+  const agyTarget = target?.harness === 'agy' || target?.harness === 'antigravity'
+  if (agyTarget && target?.account) {
+    const busy = busyAccountWarning(await readFleet(), { account: target.account, machineId: targetMachine.id })
+    if (busy) launchNotes.push(busy)
+  }
+
 
   if (targetMachine.local && (target?.harness || target?.account)) {
     const installCheck = await withPhaseDeadline(
