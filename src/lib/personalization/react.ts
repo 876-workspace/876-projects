@@ -11,7 +11,7 @@ import {
 import type { ViewPreference } from './views'
 
 export type ViewPreferenceAction =
-  'favorite' | 'unfavorite' | 'set-default' | 'clear-default'
+  'favorite' | 'unfavorite' | 'set-default' | 'clear-default' | 'pin' | 'unpin'
 const EMPTY: ViewPreference = { defaultViewRef: null, favoriteViewRefs: [] }
 const PersonalizationContext = createContext<
   Readonly<Record<string, ViewPreference>>
@@ -99,6 +99,12 @@ export function useViewPreferences(options: {
     const before = preference
     setPending(true)
     setPreference({
+      ...before,
+      ...(ref && operation === 'pin'
+        ? { pinnedViewRefs: [...new Set([...(before.pinnedViewRefs ?? []), ref])] }
+        : ref && operation === 'unpin'
+          ? { pinnedViewRefs: before.pinnedViewRefs?.filter((pin) => pin !== ref) ?? [] }
+          : {}),
       defaultViewRef:
         operation === 'set-default'
           ? (ref ?? null)

@@ -18,7 +18,7 @@ import {
 type Context = { params: Promise<{ resource: string }> }
 const noRef = z.strictObject({ operation: z.literal('clear-default') })
 const withRef = z.strictObject({
-  operation: z.enum(['set-default', 'favorite', 'unfavorite']),
+  operation: z.enum(['set-default', 'favorite', 'unfavorite', 'pin', 'unpin']),
   viewRef: viewRefSchema,
 })
 const mutationSchema = z.union([withRef, noRef])
@@ -70,6 +70,12 @@ export async function PATCH(request: Request, context: Context) {
     )
   const current = getNamedViewPreference(stored.data.views, resource)
   const next = {
+    ...current,
+    ...(ref && operation === 'pin'
+      ? { pinnedViewRefs: [...new Set([...(current.pinnedViewRefs ?? []), ref])] }
+      : ref && operation === 'unpin'
+        ? { pinnedViewRefs: current.pinnedViewRefs?.filter((pin) => pin !== ref) ?? [] }
+        : {}),
     defaultViewRef:
       operation === 'set-default'
         ? ref

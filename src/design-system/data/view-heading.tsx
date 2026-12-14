@@ -4,6 +4,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { CheckIcon, ChevronDown, PinIcon, SearchIcon, Star } from '@/components/ui/icons'
+import { MAX_PINNED_VIEWS } from '@876/projects/preferences'
 import type { ViewPreference } from '@/lib/personalization/views'
 import { buildFilterHref } from '@/components/patterns/filter-href'
 import { cn } from '@/lib/utils'
@@ -61,6 +62,8 @@ export type ViewHeadingProps = {
   searchable?: boolean
   resource?: 'users' | 'organizations' | (string & {})
   initialPreference?: ViewPreference
+  /** Offer persistent pins using the existing selector; does not change list rows. */
+  enablePins?: boolean
 }
 
 export function ViewHeading({
@@ -77,6 +80,7 @@ export function ViewHeading({
   searchable,
   resource,
   initialPreference,
+  enablePins = false,
 }: ViewHeadingProps) {
   const pathname = usePathname()
   const searchParams = useSearchParams()
@@ -143,7 +147,23 @@ export function ViewHeading({
         })),
       ]
     : normalizedSections
-  const filteredSections = displaySections
+  const pinnedRefs = preference.pinnedViewRefs ?? []
+  const pinned = enablePins
+    ? pinnedRefs.flatMap((ref) => {
+        const option = allViews.find((view) => !view.disabled && viewRef(view) === ref)
+        return option ? [option] : []
+      })
+    : []
+  const menuSections = pinned.length
+    ? [
+        { label: 'Pinned views', views: pinned },
+        ...displaySections.map((section) => ({
+          ...section,
+          views: section.views.filter((view) => !pinnedRefs.includes(viewRef(view))),
+        })),
+      ]
+    : displaySections
+  const filteredSections = menuSections
     .map((section) => ({
       ...section,
       views: section.views.filter((view) =>
@@ -339,6 +359,23 @@ export function ViewHeading({
               </div>
             ))
           )}
+          {enablePins && resource && selected && !selected.disabled ? (
+            <>
+              <DropdownMenuSeparator className="my-1" />
+              <DropdownMenuItem
+                disabled={pending || (!pinnedRefs.includes(viewRef(selected)) && pinnedRefs.length >= MAX_PINNED_VIEWS)}
+                closeOnClick={false}
+                nativeButton
+                render={<button type="button" />}
+                onClick={() => void update(
+                  pinnedRefs.includes(viewRef(selected)) ? 'unpin' : 'pin',
+                  viewRef(selected)
+                )}
+              >
+                {pinnedRefs.includes(viewRef(selected)) ? 'Unpin this view' : 'Pin this view'}
+              </DropdownMenuItem>
+            </>
+          ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
     </div>

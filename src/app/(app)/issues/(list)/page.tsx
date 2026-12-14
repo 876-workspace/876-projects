@@ -97,6 +97,9 @@ export default async function IssuesPage({ searchParams }: Props) {
     params.view !== 'created'
       ? savedViews.find((view) => view.id === params.view)
       : undefined
+  const unavailableSavedView = Boolean(
+    params.view && !['all', 'mine', 'created'].includes(params.view) && !activeSavedView
+  )
   const filters = parseIssueFilters(
     params,
     'none',
@@ -193,6 +196,7 @@ export default async function IssuesPage({ searchParams }: Props) {
               label="Issues"
               basePath="/issues"
               resource="issues.status"
+              enablePins
               initialPreference={statusView.preference}
               value={
                 params.status === undefined
@@ -253,7 +257,11 @@ export default async function IssuesPage({ searchParams }: Props) {
             />
           }
         >
-          {savedFilter && !savedFilter.ok ? (
+          {unavailableSavedView ? (
+            <Callout tone="negative" role="alert" label="This saved view is unavailable">
+              Choose another view to see issues.
+            </Callout>
+          ) : savedFilter && !savedFilter.ok ? (
             <Callout tone="negative" role="alert" label="This saved view could not be applied">
               Review the saved conditions or clear the temporary filter.
             </Callout>
