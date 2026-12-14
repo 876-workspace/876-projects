@@ -2294,6 +2294,9 @@ export async function bulkUpdate(
             case 'set-cycle':
               patch.cycleId = operation.cycleId
               break
+            case 'set-goal':
+              patch.goalId = operation.goalId
+              break
             case 'set-estimate':
               patch.estimate = operation.estimate
               break
@@ -2335,13 +2338,19 @@ export async function bulkUpdate(
               code: result.error.code,
               message: result.error.message,
             })
-          else if (
-            issue.goalId &&
-            ((patch.status !== undefined && patch.status !== issue.status) ||
-              (patch.projectId !== undefined &&
-                patch.projectId !== issue.projectId))
-          ) {
-            affectedGoalIds.add(issue.goalId)
+          else {
+            const beforeGoalId = issue.goalId ?? null
+            const afterGoalId = patch.goalId === undefined ? beforeGoalId : patch.goalId
+            if (beforeGoalId !== afterGoalId) {
+              if (beforeGoalId) affectedGoalIds.add(beforeGoalId)
+              if (afterGoalId) affectedGoalIds.add(afterGoalId)
+            } else if (
+              beforeGoalId &&
+              ((patch.status !== undefined && patch.status !== issue.status) ||
+                (patch.projectId !== undefined && patch.projectId !== issue.projectId))
+            ) {
+              affectedGoalIds.add(beforeGoalId)
+            }
           }
         }
         if (

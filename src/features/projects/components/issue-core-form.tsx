@@ -10,6 +10,7 @@ import { MarkdownEditor } from '@/components/ui/components/markdown-editor'
 import { useRouter } from 'next/navigation'
 import { useState, type FormEvent } from 'react'
 import { issuesClient } from '@/lib/client'
+import { useProjectGoalOptions } from './use-project-goal-options'
 import { IssueTemplatePicker } from './issue-template-picker.js'
 import {
   currentIssueRevision,
@@ -44,6 +45,8 @@ export function IssueCoreForm({
   const [projectId, setProjectId] = useState(
     issue?.projectId ?? initialProjectId
   )
+  const [goalId, setGoalId] = useState(issue?.goal?.id ?? '')
+  const goalOptions = useProjectGoalOptions(projectId || null)
   const [status, setStatus] = useState(
     issue?.status ?? workflowStates.find((s) => s.isDefault)?.key ?? ''
   )
@@ -74,7 +77,13 @@ export function IssueCoreForm({
       setStatus(defaults.stateKey)
     if (defaults.assigneeUserId) setAssignee(defaults.assigneeUserId)
     if (defaults.projectId && projects.some((p) => p.id === defaults.projectId))
-      setProjectId(defaults.projectId)
+      changeProject(defaults.projectId)
+  }
+
+  function changeProject(next: string) {
+    if (next === projectId) return
+    setProjectId(next)
+    setGoalId('')
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -87,6 +96,12 @@ export function IssueCoreForm({
         title: title.trim(),
         description: description.trim() || null,
         projectId: projectId || null,
+        ...(!issue && goalId ? { goalId } : {}),
+        ...(issue &&
+        goalId !== (issue.goal?.id ?? '') &&
+        (!goalId || goalOptions.goals.some((goal) => goal.id === goalId))
+          ? { goalId: goalId || null }
+          : {}),
         status: status || undefined,
         priority,
         assigneeUserId: assigneeUserId || null,
@@ -118,6 +133,7 @@ export function IssueCoreForm({
           expectedRevision === issue.revision &&
           (input.projectId ?? null) !== issue.projectId &&
           input.title === issue.title &&
+          (!('goalId' in input) || input.goalId === (issue.goal?.id ?? null)) &&
           input.description === issue.description &&
           input.status === issue.status &&
           input.priority === issue.priority &&
@@ -182,7 +198,7 @@ export function IssueCoreForm({
         <NativeSelect
           id="issue-project"
           value={projectId}
-          onChange={(e) => setProjectId(e.target.value)}
+          onChange={(e) => changeProject(e.target.value)}
         >
           <option value="">No project</option>
           {projects.map((project) => (
@@ -192,6 +208,28 @@ export function IssueCoreForm({
           ))}
         </NativeSelect>
       </FormRow>
+      {projectId ? (
+        <FormRow label="Goal" htmlFor="issue-goal">
+          <NativeSelect
+            id="issue-goal"
+            value={goalId}
+            disabled={goalOptions.loading || Boolean(goalOptions.error)}
+            onChange={(event) => setGoalId(event.target.value)}
+          >
+            <option value="">No goal</option>
+            {issue?.goal &&
+            !goalOptions.goals.some((goal) => goal.id === issue.goal?.id) ? (
+              <option value={issue.goal.id}>{issue.goal.name}</option>
+            ) : null}
+            {goalOptions.goals.map((goal) => (
+              <option key={goal.id} value={goal.id}>
+                {goal.name}
+              </option>
+            ))}
+          </NativeSelect>
+          {goalOptions.error ? <p role="status">{goalOptions.error}</p> : null}
+        </FormRow>
+      ) : null}
       <FormRow label="Status" htmlFor="issue-status">
         <NativeSelect
           id="issue-status"

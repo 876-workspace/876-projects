@@ -152,6 +152,10 @@ export const issuesClient = {
 }
 
 export const goalsClient = {
+  listOpenForProject(projectId: string, signal?: AbortSignal) {
+    const query = new URLSearchParams({ projectId })
+    return request<Pick<GoalDetail, 'id' | 'name'>[]>(`/api/goals?${query}`, { signal })
+  },
   retrieve(goalId: string, signal?: AbortSignal) {
     return request<GoalDetail>(`/api/goals/${encodeURIComponent(goalId)}`, {
       signal,

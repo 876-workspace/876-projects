@@ -41,6 +41,8 @@ export function inverseOperation(
       return { type: 'set-due-date', dueDate: issue.dueDate }
     case 'set-cycle':
       return { type: 'set-cycle', cycleId: issue.cycleId }
+    case 'set-goal':
+      return { type: 'set-goal', goalId: issue.goal?.id ?? null }
     case 'set-parent':
       return { type: 'set-parent', parentIssueId: issue.parentIssueId }
     case 'set-project':

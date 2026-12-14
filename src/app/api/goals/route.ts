@@ -3,6 +3,7 @@ import 'server-only'
 import { apiJson } from '@876/projects/shared/core/api'
 import { z } from 'zod'
 
+import { projectsErrorStatus } from '@/app/api/_lib/error-status'
 import { requireApiAccess } from '@/lib/auth/api-permission'
 import { projects } from '@/lib/clients/projects'
 import type { ApiContext } from '@/types/access'
@@ -44,4 +45,32 @@ export async function POST(request: Request) {
     return apiJson({ error: result.error.message }, { status: 400 })
 
   return apiJson({ data: result.data }, { status: 201 })
+}
+
+export async function GET(request: Request) {
+  const auth: ApiContext = await requireApiAccess({
+    module: 'goals',
+    permission: 'projects.view',
+  })
+  if (auth.response) return auth.response
+  const projectId = z
+    .string()
+    .trim()
+    .min(1)
+    .max(160)
+    .safeParse(new URL(request.url).searchParams.get('projectId'))
+  if (!projectId.success)
+    return apiJson({ error: 'Choose a project.' }, { status: 422 })
+
+  const result = await projects.goals.list(auth.orgId, projectId.data, {
+    status: 'open',
+  })
+  if (result.error)
+    return apiJson(
+      { error: result.error.message },
+      { status: projectsErrorStatus(result.error.code) }
+    )
+  return apiJson({
+    data: result.data.data.map(({ id, name }) => ({ id, name })),
+  })
 }

@@ -659,6 +659,27 @@ describe('issues module', () => {
     expect(txMock.updateIssue).not.toHaveBeenCalled()
   })
 
+  it('refuses to bulk-link an Issue to a Goal in another Project', async () => {
+    txMock.retrieveIssueForUpdate.mockResolvedValue({ ...mockIssueRow, id: 'iss_1' })
+    workStructureRepo.retrieveGoal.mockResolvedValue({
+      id: 'goal_elsewhere',
+      projectId: 'prj_elsewhere',
+      deletedAt: null,
+    })
+
+    const result = await service.bulkUpdate(
+      tenant.organizationId,
+      { issueIds: ['iss_1'], operations: [{ type: 'set-goal', goalId: 'goal_elsewhere' }] },
+      { actor: { type: 'agent', id: 'agent_1' } }
+    )
+
+    expect(result.error).toMatchObject({
+      code: 'projects/bulk-issue-update-invalid',
+      details: { failures: [{ issueId: 'iss_1', code: 'projects/goal-not-found' }] },
+    })
+    expect(txMock.updateIssue).not.toHaveBeenCalled()
+  })
+
   it('aborts the transaction when a later issue fails validation', async () => {
     txMock.retrieveIssueForUpdate.mockImplementation(
       async (_tenantId: string, id: string) => ({

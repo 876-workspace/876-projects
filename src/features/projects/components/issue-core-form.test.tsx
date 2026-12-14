@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Issue, Project, WorkflowState } from '@876/projects/contracts'
 const mocks = vi.hoisted(() => ({
   create: vi.fn(),
+  listGoals: vi.fn(),
   update: vi.fn(),
   push: vi.fn(),
   refresh: vi.fn(),
@@ -14,7 +15,10 @@ vi.mock('./issue-property-mutation', async (importOriginal) => ({
   recordIssueRevision: vi.fn(),
   offerPropertyUndo: mocks.offerUndo,
 }))
-vi.mock('@/lib/client', () => ({ issuesClient: mocks }))
+vi.mock('@/lib/client', () => ({
+  issuesClient: mocks,
+  goalsClient: { listOpenForProject: mocks.listGoals },
+}))
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: mocks.push, refresh: mocks.refresh }),
 }))
@@ -50,6 +54,10 @@ const props = {
 }
 beforeEach(() => {
   vi.clearAllMocks()
+  mocks.listGoals.mockResolvedValue({
+    data: [{ id: 'goal_1', name: 'Launch' }],
+    error: null,
+  })
   mocks.create.mockResolvedValue({
     data: { identifier: 'ISS-142' },
     error: null,
@@ -153,6 +161,23 @@ describe('Issue foundation creation', () => {
       )
     )
   })
+  it('loads Goals for the selected Project and sends the selected Goal on creation', async () => {
+    render(<IssueCoreForm {...props} initialProjectId="prj_1" />)
+    await screen.findByRole('option', { name: 'Launch' })
+    fireEvent.change(screen.getByLabelText('Goal'), {
+      target: { value: 'goal_1' },
+    })
+    fireEvent.change(screen.getByLabelText('Title'), {
+      target: { value: 'Ship' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Create issue' }))
+    await waitFor(() =>
+      expect(mocks.create).toHaveBeenCalledWith(
+        expect.objectContaining({ projectId: 'prj_1', goalId: 'goal_1' })
+      )
+    )
+  })
+
   it('preserves entered values and surfaces a denied mutation without navigating', async () => {
     mocks.create.mockResolvedValue({
       data: null,

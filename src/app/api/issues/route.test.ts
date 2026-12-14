@@ -180,6 +180,14 @@ describe('POST /api/issues', () => {
     })
   })
 
+  it.each(['Short summary', null])('creates a Goal-linked Issue with summary %s', async (summary) => {
+    const response = await POST(request({ title: 'Link work', goalId: 'goal_1', summary }))
+    expect(response.status).toBe(201)
+    expect(mocks.create).toHaveBeenCalledWith('org_1', {
+      title: 'Link work', goalId: 'goal_1', summary, creatorUserId: 'usr_1',
+    })
+  })
+
   it('rejects a summary longer than the owning service allows', async () => {
     const response = await POST(
       request({ title: 'Wire the API', summary: 'x'.repeat(281) })
