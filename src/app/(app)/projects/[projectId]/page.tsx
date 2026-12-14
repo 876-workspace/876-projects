@@ -1,3 +1,4 @@
+import { MilestoneProvenance } from '@/features/projects/components/milestone-provenance'
 import type { Metadata } from 'next'
 import { projectMetadata } from '@/lib/metadata/record-titles'
 import { Suspense } from 'react'
@@ -32,6 +33,9 @@ export default async function ProjectDetailPage({ params }: Props) {
   return (
     <Page>
       <PageBack href="/projects" label="Projects" />
+      <Suspense fallback={null}>
+        <MilestoneProvenance orgId={orgId} projectId={projectId} />
+      </Suspense>
       <Suspense fallback={<ProjectDetailSkeleton />}>
         <ProjectDetailData
           orgId={orgId}

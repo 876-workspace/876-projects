@@ -98,6 +98,14 @@ export const PROJECTS_ERRORS = {
     message: 'The eligible Issue count changed. Review the preview again.',
     httpStatus: 409 as HttpStatusCode,
   },
+  'projects/milestone-promotion-conflict': {
+    message: 'The milestone, selected issues or destination changed. Review before continuing.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/milestone-promotion-team-unavailable': {
+    message: 'The source lead Team cannot keep its existing access settings on a new Project.',
+    httpStatus: 409 as HttpStatusCode,
+  },
   'projects/issue-update-conflict': {
     message: 'This issue changed while it was being edited. Please retry.',
     httpStatus: 409 as HttpStatusCode,

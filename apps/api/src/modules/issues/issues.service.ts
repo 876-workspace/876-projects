@@ -93,6 +93,8 @@ export type IssueMutationContext = {
   transaction?: repository.TransactionRepo
   /** Worker-only precondition. Executed with the Issue row locked just before mutation. */
   confirmAutomaticClose?: (tx: Prisma.TransactionClient) => Promise<boolean>
+  /** Optional internal cross-record precondition checked inside the Issue write transaction. */
+  beforeLockedMutation?: (tx: Prisma.TransactionClient, issue: IssueRow) => Promise<ProjectsError | null>
   templateProvenance?: { templateId: string; templateVersion: number }
   deferredNotifications?: Array<() => Promise<void>>
   automationRuleId?: string
@@ -2085,6 +2087,8 @@ async function updateWithoutOutbound(
         if (!sameIssueRevision(existing, locked)) throw new RetryIssueMutation()
         if (context?.confirmAutomaticClose && !(await context.confirmAutomaticClose(tx.transactionClient)))
           throw new IssueMutationError(getError('projects/issue-auto-close-ineligible'))
+        const precondition = await context?.beforeLockedMutation?.(tx.transactionClient, locked)
+        if (precondition) throw new IssueMutationError(precondition)
       }
       // Team-owned Issues must stay on a Project that the Team is attached to.
       if (
