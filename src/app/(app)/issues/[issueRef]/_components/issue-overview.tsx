@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { IssueSelectionAction } from '@/features/projects/components/issue-selection-action'
 import type { Issue } from '@876/projects/contracts'
 import { Markdown } from '@/components/ui/components/markdown'
 import type { ReactNode } from 'react'
@@ -18,12 +19,14 @@ export function IssueOverview({
   editHref,
   acceptanceCriteria,
   canEdit = true,
+  selectionActor,
 }: {
   issue: Issue
   subIssues?: readonly Issue[]
   editHref?: string
   acceptanceCriteria?: ReactNode
   canEdit?: boolean
+  selectionActor?: { organizationId: string; viewerId: string }
 }) {
   const goalWord = GOAL_LOWER
   const isContainer = (issue.type?.hierarchyLevel ?? 0) > 1
@@ -78,7 +81,16 @@ export function IssueOverview({
               </summary>
               <div className="text-small mt-3 max-w-[78ch] leading-6 break-words">
                 {issue.description ? (
-                  <Markdown content={issue.description} />
+                  selectionActor ? (
+                    <IssueSelectionAction
+                      issueRef={issue.identifier}
+                      {...selectionActor}
+                    >
+                      <Markdown content={issue.description} />
+                    </IssueSelectionAction>
+                  ) : (
+                    <Markdown content={issue.description} />
+                  )
                 ) : (
                   <p className="text-fg-muted my-0">
                     No description yet.{' '}

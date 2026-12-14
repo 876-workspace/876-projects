@@ -3037,3 +3037,65 @@ describe('issues module', () => {
     expect(repository.transaction).not.toHaveBeenCalled()
   })
 })
+
+describe('selection-sourced issue creation', () => {
+  const source = { ...mockIssueRow, teamId: null, archivedAt: null }
+  const input = {
+    title: 'Check storage allocation',
+    creatorUserId: 'usr_creator_1',
+    projectId: mockProjectRow.id,
+    selectionSource: {
+      issueRef: source.id,
+      relationship: 'related' as const,
+      draftId: '15e95840-14b0-41d7-91e6-3a23ec128723',
+    },
+  }
+  const context = {
+    actor: { type: 'user' as const, id: 'usr_creator_1' },
+    selectionAuthorization: { userId: 'usr_creator_1', sourceId: source.id },
+  }
+  beforeEach(() => {
+    repository.retrieve.mockImplementation(async (_tenant: string, id: string) => id === source.id ? source : null)
+    issueLinksRepo.createRelation.mockResolvedValue({ id: 'relation-1' })
+  })
+  it('does not write without owning API authorization or across project boundaries', async () => {
+    expect((await service.create(tenant.organizationId, input)).error?.code).toBe('projects/issue-not-found')
+    expect((await service.create(tenant.organizationId, { ...input, projectId: null }, context)).error?.code).toBe('projects/issue-not-found')
+    expect(txMock.createIssue).not.toHaveBeenCalled()
+  })
+  it('creates the relation in the same transaction and replays the original issue', async () => {
+    txMock.allocateIssueNumber.mockResolvedValue({ projectId: source.projectId, key: 'CONSOLE', number: 2 })
+    const first = await service.create(tenant.organizationId, input, context)
+    expect(first.error).toBeNull()
+    expect(first.data?.identifier).toBe('CONSOLE-2')
+    const write = { ...txMock.createIssue.mock.calls[0]![0], teamId: null }
+    expect(write).toMatchObject({ parentIssueId: null })
+    expect(issueLinksRepo.createRelation).toHaveBeenCalledWith(expect.objectContaining({ type: 'relates-to' }), txMock.transactionClient)
+    repository.retrieve.mockImplementation(async (_tenant: string, id: string) =>
+      id === source.id ? source : id === write.id ? { ...source, ...write } : null)
+    const replay = await service.create(tenant.organizationId, input, context)
+    expect(replay.data?.identifier).toBe('CONSOLE-2')
+    expect(txMock.createIssue).toHaveBeenCalledTimes(1)
+    expect(issueLinksRepo.createRelation).toHaveBeenCalledTimes(1)
+  })
+  it('uses the normal hierarchy for a sub-issue rather than duplicating the source link', async () => {
+    workStructureRepo.retrieveWorkItemTypeByKey.mockImplementation(
+      async (_tenant: string, key: string) => key === subtaskType.key ? subtaskType : taskType
+    )
+    const result = await service.create(tenant.organizationId, {
+      ...input,
+      selectionSource: { ...input.selectionSource, relationship: 'child' },
+    }, context)
+    expect(result.error).toBeNull()
+    expect(txMock.createIssue).toHaveBeenCalledWith(expect.objectContaining({
+      parentIssueId: source.id, typeKey: subtaskType.key,
+    }))
+    expect(issueLinksRepo.createRelation).not.toHaveBeenCalled()
+  })
+  it('rejects even an originally correct draft when its source is moved before commit', async () => {
+    txMock.retrieveIssueForUpdate.mockResolvedValue({ ...source, projectId: 'prj_other' })
+    const result = await service.create(tenant.organizationId, input, context)
+    expect(result.error?.code).toBe('projects/issue-update-conflict')
+    expect(issueLinksRepo.createRelation).not.toHaveBeenCalled()
+  })
+})

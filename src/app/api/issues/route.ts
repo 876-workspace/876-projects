@@ -15,6 +15,13 @@ export const runtime = 'nodejs'
 
 const createIssueSchema = z.strictObject({
   templateId: z.string().trim().min(1).optional(),
+  selectionSource: z
+    .strictObject({
+      issueRef: z.string().trim().min(1).max(100),
+      relationship: z.enum(['related', 'child']),
+      draftId: z.uuid(),
+    })
+    .optional(),
   title: z.string().trim().min(1).max(300),
   summary: z.string().trim().min(1).max(280).nullable().optional(),
   projectId: z.string().trim().min(1).nullable().optional(),

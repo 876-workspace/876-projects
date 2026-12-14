@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { DEFAULT_BRANCH_FORMAT } from '@876/projects/branch-name'
 import { parseIssueFilterJson, type IssueFilter } from '@876/projects/contracts'
 import { UNPLANNED_ACTOR_ID } from '../delivery/delivery.lifecycle.js'
@@ -33,6 +34,7 @@ import * as releases from '../releases/index.js'
 import * as tenants from '../tenants/index.js'
 import * as workflows from '../workflows/index.js'
 import * as workStructure from '../work-structure/index.js'
+import { createRelation as insertIssueRelation } from './issue-links.repository.js'
 import { summarizeLinks } from './issue-links.service.js'
 import { liveClaimsForIssues } from '../issue-claims/issue-claim.reads.js'
 import * as repository from './issues.repository.js'
@@ -78,6 +80,7 @@ export type PaginatedIssues = {
 
 export type IssueMutationContext = {
   actor?: IssueActor
+  selectionAuthorization?: { userId: string; sourceId: string }
   createSource?: 'api' | 'mcp' | 'integration' | 'import'
   membershipId?: string
   resolveMembershipId?: () => Promise<string>
@@ -606,6 +609,27 @@ export async function create(
   const tenant = tenantResolution.tenant
 
   const actor = mutationActor(context, body.creatorUserId ?? null, body.actor)
+  const attempt = body.selectionSource
+  const source = attempt ? await resolveIssue(tenant.id, attempt.issueRef) : null
+  if (attempt && (
+    !context?.selectionAuthorization ||
+    context.selectionAuthorization.userId !== actor.id ||
+    context.selectionAuthorization.sourceId !== source?.id ||
+    actor.type !== 'user' ||
+    !source || source.deletedAt != null || source.archivedAt != null ||
+    body.projectId !== source.projectId ||
+    (body.teamId ?? null) !== source.teamId ||
+    (body.parentIssueId && body.parentIssueId !== source.id)
+  )) return { data: null, error: getError('projects/issue-not-found') }
+
+  if (attempt && source)
+    body = { ...body, parentIssueId: attempt.relationship === 'child' ? source.id : null }
+
+  const attemptIssueId = attempt && source
+    ? 'iss_' + createHash('sha256')
+        .update(JSON.stringify([tenant.id, actor.id, source.id, attempt.draftId.toLowerCase()]))
+        .digest('hex').slice(0, 32)
+    : null
   const authorization =
     context?.organizationId && context.organizationId !== organizationId
       ? getError('projects/forbidden')
@@ -617,6 +641,13 @@ export async function create(
           action: 'create',
         })
   if (authorization) return { data: null, error: authorization }
+  if (attemptIssueId && source) {
+    const replayed = await repository.retrieve(tenant.id, attemptIssueId)
+    if (replayed)
+      return replayed.projectId === source.projectId && replayed.teamId === source.teamId
+        ? retrieve(organizationId, replayed.id)
+        : { data: null, error: getError('projects/issue-not-found') }
+  }
   if (!body.title.trim())
     return { data: null, error: getError('projects/invalid-request') }
   const writing = validateRecordWriting('issue', body)
@@ -638,12 +669,11 @@ export async function create(
   }
 
   const templateParent =
-    context?.transaction && body.parentIssueId && !body.typeKey
-      ? await context.transaction.retrieveIssueForUpdate(
-          tenant.id,
-          body.parentIssueId
-        )
-      : null
+    attempt?.relationship === 'child' && !body.typeKey
+      ? source
+      : context?.transaction && body.parentIssueId && !body.typeKey
+        ? await context.transaction.retrieveIssueForUpdate(tenant.id, body.parentIssueId)
+        : null
   const childType = templateParent
     ? await resolveChildWorkItemType(
         organizationId,
@@ -746,7 +776,7 @@ export async function create(
 
   const priority = body.priority ?? 'none'
   const timestamp = toDbUnixSeconds(nowUnixSeconds())
-  const issueId = generateId('issue')
+  const issueId = attemptIssueId ?? generateId('issue')
   let createdRow: IssueRow
   let triageEntry: { teamId: string; source: string } | null = null
   const createdMentionedUserIds = body.description
@@ -947,6 +977,29 @@ export async function create(
         })),
       ])
 
+      if (attempt && source) {
+        const currentSource = await tx.retrieveIssueForUpdate(tenant.id, source.id)
+        if (
+          !currentSource || currentSource.deletedAt != null ||
+          currentSource.archivedAt != null || currentSource.projectId !== issue.projectId ||
+          (currentSource.teamId ?? null) !== (issue.teamId ?? null) ||
+          (attempt.relationship === 'child' && currentSource.typeKey !== source.typeKey)
+        ) throw new IssueMutationError(getError('projects/issue-update-conflict'))
+        if (attempt.relationship === 'related') {
+          const [sourceIssueId, targetIssueId] = [source.id, issue.id].sort()
+          const relation = await insertIssueRelation({
+            id: generateId('issueRelation'), tenantId: tenant.id,
+            sourceIssueId, targetIssueId, type: 'relates-to', directed: false,
+            createdBy: actor.id ?? null, createdAt: timestamp,
+          }, tx.transactionClient)
+          await tx.createEvent({
+            id: generateId('issueEvent'), tenantId: tenant.id, issueId: issue.id,
+            ...eventActor(actor), type: 'relation-added', toValue: source.identifier,
+            metadata: { linkId: relation.id, type: 'relates-to', targetIssueId: source.id },
+            createdAt: timestamp,
+          })
+        }
+      }
       await context?.inCreateTransaction?.(tx, issue)
 
       return issue
@@ -954,6 +1007,12 @@ export async function create(
   } catch (error) {
     if (error instanceof IssueMutationError)
       return { data: null, error: error.projectsError }
+    if (attemptIssueId && source && !context?.transaction &&
+      typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002') {
+      const recovered = await repository.retrieve(tenant.id, attemptIssueId)
+      if (recovered && recovered.projectId === source.projectId && recovered.teamId === source.teamId)
+        return retrieve(organizationId, recovered.id)
+    }
     if (
       typeof error === 'object' &&
       error &&

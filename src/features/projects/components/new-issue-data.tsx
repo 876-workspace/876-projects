@@ -2,15 +2,18 @@ import { loadMemberLabels } from '@/features/projects/member-labels'
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import { resolveTeamActorMembershipId } from '@/lib/teams/actor'
+import { SelectionIssueComposer } from './selection-issue-composer.js'
 import { IssueCoreForm } from './issue-core-form.js'
 import { Callout } from '@/design-system/data/callout'
 
 export async function NewIssueData({
   projectId,
   parentRef,
+  selection,
 }: {
   projectId?: string
   parentRef?: string
+  selection?: { id: string; source: string }
 }) {
   if (parentRef) {
     const { NewIssueData: LegacyNewIssueData } =
@@ -18,6 +21,16 @@ export async function NewIssueData({
     return <LegacyNewIssueData parentRef={parentRef} />
   }
   const { orgId, userId } = await requireProjectsContext()
+  const source = selection
+    ? await projects.issues.retrieve(orgId, selection.source)
+    : null
+  if (selection && (!source?.data || source.data.archivedAt != null))
+    return (
+      <Callout tone="negative" role="alert" label="Source issue unavailable">
+        The source issue cannot be used to create linked work.
+      </Callout>
+    )
+  if (source?.data) projectId = source.data.projectId ?? undefined
   const actorMembershipId = userId
     ? await resolveTeamActorMembershipId(orgId, userId)
     : null
@@ -60,7 +73,11 @@ export async function NewIssueData({
 
   const states = await projects.workflowStates.list(
     orgId,
-    leadTeamId ? { teamId: leadTeamId } : {}
+    source?.data?.teamId
+      ? { teamId: source.data.teamId }
+      : leadTeamId
+        ? { teamId: leadTeamId }
+        : {}
   )
   if (states.error)
     return (
@@ -79,6 +96,25 @@ export async function NewIssueData({
     ),
     ...(selectedProject.data ? [selectedProject.data] : []),
   ]
+  if (selection && source?.data)
+    return (
+      <SelectionIssueComposer
+        draftId={selection.id}
+        source={{
+          identifier: source.data.identifier,
+          projectId: source.data.projectId,
+          teamId: source.data.teamId,
+        }}
+        organizationId={orgId}
+        viewerId={userId}
+        projects={items.filter((p) => p.id === source.data?.projectId)}
+        workflowStates={states.data?.data ?? []}
+        members={Object.entries(members.labels).map(([userId, label]) => ({
+          userId,
+          label,
+        }))}
+      />
+    )
   return (
     <IssueCoreForm
       workflowStates={states.data?.data ?? []}

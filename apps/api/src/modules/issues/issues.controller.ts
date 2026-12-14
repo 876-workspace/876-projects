@@ -152,6 +152,7 @@ export function mutationContext(
     createSource,
     membershipId,
     resolveMembershipId,
+    selectionAuthorization: res.locals.issueSelectionAuthorization,
     ...autoContext,
   }
 }

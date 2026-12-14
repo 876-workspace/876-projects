@@ -2133,7 +2133,14 @@ export interface ListIssuesQuery {
   endingBefore?: string
 }
 
+export type IssueSelectionSource = {
+  issueRef: string
+  relationship: 'related' | 'child'
+  draftId: string
+}
+
 export interface CreateIssueInput {
+  selectionSource?: IssueSelectionSource
   actor?: IssueActor
   /** Apply an Issue template; omitted uses the Team's opt-in default template. */
   templateId?: string
