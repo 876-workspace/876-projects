@@ -165,6 +165,7 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   },
   'goal.get': read('projects.read'),
   'goal.list': read('projects.read'),
+  'member.list': read('projects.read'),
   'authorization.create': orchestratorWrite('work.prepare'),
   'context.guidance': read('projects.read'),
   'guidance.get': read('projects.read'),

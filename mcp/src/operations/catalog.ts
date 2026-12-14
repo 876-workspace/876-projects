@@ -933,6 +933,10 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
     effect: 'write',
     refParam: 'entity',
   },
+  'member.list': {
+    route: 'read',
+    effect: 'read',
+  },
   'metric.get': {
     route: 'read',
     effect: 'read',

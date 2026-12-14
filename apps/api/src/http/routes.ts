@@ -62,6 +62,7 @@ import { createAutomationRouter } from '../modules/automation/automation.routes.
 import { createCustomModulesRouter } from '../modules/custom-modules/index.js'
 import { createLayoutsRouter } from '../modules/layouts/layouts.routes.js'
 import { createProjectReadsRouter } from '../modules/projects/project-reads.routes.js'
+import { createMemberDirectoryRouter } from '../modules/projects/member-directory.routes.js'
 import { createProjectsRouter } from '../modules/projects/projects.routes.js'
 import { createTenantsRouter } from '../modules/tenants/tenants.routes.js'
 import { createRuntimeRouter } from '../modules/runtime/index.js'
@@ -218,6 +219,7 @@ export function buildRoutes(
     '/v1/organizations/:organizationId/issues',
     createIssuesRouter(undefined, createIssueWithTemplate)
   )
+  router.use('/v1/organizations/:organizationId/members', createMemberDirectoryRouter())
   router.use('/v1/organizations/:organizationId/labels', createLabelsRouter())
   router.use(
     '/v1/organizations/:organizationId/captures',
