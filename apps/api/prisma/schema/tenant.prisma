@@ -64,6 +64,7 @@ model Tenant {
   automationEvents                AutomationEvent[]
   automationRuns                  AutomationRun[]
   notifications                   Notification[]
+  workspaceAnnouncements          WorkspaceAnnouncement[]
   baselines                       ProjectBaseline[]
   baselineItems                   ProjectBaselineItem[]
   projectEventLinks               ProjectEventLink[]

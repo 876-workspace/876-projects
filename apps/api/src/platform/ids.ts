@@ -82,6 +82,7 @@ export const ENTITY_PREFIXES = {
   automationEvent: 'aev_',
   automationRun: 'arn_',
   notification: 'ntf_',
+  workspaceAnnouncement: 'wsann_',
   notificationPreference: 'ntp_',
   follower: 'flw_',
   reaction: 'rxn_',

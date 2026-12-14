@@ -57,6 +57,13 @@ export const SETTINGS_GROUPS: SettingsNavGroup[] = [
         requires: { module: 'integrations', permission: 'projects.view' },
       },
       {
+        label: 'Announcements',
+        icon: 'preferences',
+        availability: 'available',
+        href: '/settings/announcements',
+        requires: { permission: 'settings.edit' },
+      },
+      {
         label: 'Work item types',
         icon: 'categories',
         availability: 'available',

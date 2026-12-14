@@ -116,6 +116,9 @@ export const projects = {
   get agentSessions() {
     return getServiceClient().agentSessions
   },
+  get workspaceAnnouncements() {
+    return getServiceClient().workspaceAnnouncements
+  },
   get modules() {
     return getServiceClient().modules
   },
