@@ -30,6 +30,8 @@ export interface McpToolPolicyEntry {
    * the boundary is enforced here per operation instead.
    */
   roles?: readonly AgentAuthorityRole[]
+  /** Reserved for an operator, with this permission when explicitly scoped. */
+  operatorPermission?: string
   /** How the handler resolves the authoritative target before authorizing. */
   resource?: string
   /** Why a worker-callable write legitimately has no target. */
@@ -548,6 +550,22 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   'issue.check_client_delegation': orchestratorRead('issue.read'),
   'document_register.list': orchestratorRead('documentation.read'),
   'document_register.get': orchestratorRead('documentation.read'),
+  'custom_field.list': {
+    ...orchestratorRead('policy.manage'),
+    operatorPermission: 'settings.view',
+  },
+  'custom_field.create': {
+    ...orchestratorWrite('policy.manage'),
+    operatorPermission: 'settings.edit',
+  },
+  'custom_field.update': {
+    ...orchestratorWrite('policy.manage', 'Custom field'),
+    operatorPermission: 'settings.edit',
+  },
+  'custom_field.delete': {
+    ...orchestratorWrite('policy.manage', 'Custom field'),
+    operatorPermission: 'settings.edit',
+  },
   'document_register.create': orchestratorWrite('documentation.manage'),
   'document_register.update': orchestratorWrite(
     'documentation.manage',

@@ -22,6 +22,7 @@ export const RESOURCE_SUMMARIES: Readonly<Record<string, string>> = {
   correction: 'A correction to a recorded fact',
   custom_module: 'A custom record module',
   custom_record: 'A record in a custom module',
+  custom_field: 'A workspace Issue custom field definition',
   cycle: 'A scheduled iteration of work',
   decision: 'A recorded choice with its reasons',
   decision_impact: 'What a Decision affects',

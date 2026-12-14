@@ -1,4 +1,5 @@
 import { registerDocsInitTool } from './docs-init-tool.js'
+import { registerCustomFieldTools } from './custom-field-tools.js'
 import { registerDocsUnitTools } from './docs-unit-tools.js'
 import { registerDelegationAccessTools } from './delegation-access-tools.js'
 import { registerDelegationTools } from './delegation-tools.js'
@@ -426,6 +427,7 @@ export function registerProjectTools(
   getFeatures: () => AgentFeatures = () => DEFAULT_FEATURES
 ): void {
   registerWorkAuthorizationTools(server, client, config)
+  registerCustomFieldTools(server, client, config)
   registerGitHubTools(server, client, config)
   registerCodeTools(server, client, config)
   registerReconciliationCandidateTools(server, client, config)

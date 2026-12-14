@@ -689,7 +689,9 @@ export const issueUpdateSchema = z
     customFields: z
       .array(customFieldValueArgsSchema)
       .optional()
-      .describe('Custom-field updates (validated against resulting type).'),
+      .describe(
+        'Set or clear Issue custom field values; find IDs with custom_field.list, and pass null to clear an existing value. The resulting work item type controls which fields apply.'
+      ),
     priority: issuePrioritySchema.optional().describe('Updated priority.'),
     assigneeUserId: trimmedString
       .nullable()
