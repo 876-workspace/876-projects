@@ -736,6 +736,16 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
     effect: 'write',
     legacy: 'goal_update',
   },
+  'goal_comment.create': {
+    route: 'write',
+    effect: 'write',
+    refParam: 'goal',
+  },
+  'goal_comment.list': {
+    route: 'read',
+    effect: 'read',
+    refParam: 'goal',
+  },
   'guidance.get': {
     route: 'read',
     effect: 'read',

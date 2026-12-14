@@ -20,6 +20,8 @@ export const TOOL_FEATURES: Readonly<Record<string, keyof AgentFeatures>> = {
   'goal.create': 'goals',
   'goal.update': 'goals',
   'goal.delete': 'goals',
+  'goal_comment.create': 'goals',
+  'goal_comment.list': 'goals',
   'cycle.get': 'cycles',
   'cycle.list': 'cycles',
   'time_entry.list': 'timeTracking',

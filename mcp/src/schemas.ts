@@ -456,6 +456,7 @@ export const issuesListSchema = z
     project: trimmedString
       .optional()
       .describe('Filter by project ID or key (e.g. CONSOLE).'),
+    goal: trimmedString.optional().describe('Filter by Goal database ID.'),
     status: enumOrArrayFilter(
       workflowStateKeySchema,
       'Filter by configured workflow-state key or array. Call projects_read resource workflow_state action list first.'

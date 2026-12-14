@@ -19,6 +19,7 @@ import { DEFAULT_FEATURES } from './feature-policy.js'
 import { registerPlanningTools } from './planning-tools.js'
 import { registerPlanImportTools } from './plan-import-tools.js'
 import { registerUsageTools } from './usage-tools.js'
+import { registerGoalCommentTools } from './goal-comment-tools.js'
 import { registerGoalWriteTools } from './goal-tools.js'
 import { registerWorkAuthorizationTools } from './work-authorization-tools.js'
 import { registerReconciliationCandidateTools } from './reconciliation-candidate-tools.js'
@@ -433,6 +434,7 @@ export function registerProjectTools(
   registerPlanImportTools(server, client, config)
   registerUsageTools(server, client, config)
   registerGoalWriteTools(server, client, config)
+  registerGoalCommentTools(server, client, config)
   registerDiscussionTools(server, client, config)
   registerCoordinationTools(server, client, config)
   registerClaimTools(server, client, config)
