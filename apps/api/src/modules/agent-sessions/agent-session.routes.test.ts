@@ -3,7 +3,7 @@ import request from 'supertest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { errorHandler } from '../../http/error-handler.js'
 import { getError } from '../../http/errors.js'
-import * as deliveryRepository from '../delivery/delivery.repository.js'
+import * as deliveryRepository from '../delivery/delivery.run-creator-service.js'
 
 const service = vi.hoisted(() => ({
   start: vi.fn(),

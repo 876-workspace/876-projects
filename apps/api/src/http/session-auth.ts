@@ -1,6 +1,6 @@
 import { agentSessionActivity } from '../modules/agent-sessions/agent-session.activity.js'
 import type { NextFunction, Request, RequestHandler, Response } from 'express'
-import { findExecutionRunCreator } from '../modules/delivery/delivery.repository.js'
+import { findExecutionRunCreator } from '../modules/delivery/delivery.run-creator-service.js'
 
 import { SessionIdentityUnavailable } from '../platform/identity-unavailable.js'
 import { providers } from '../providers/index.js'

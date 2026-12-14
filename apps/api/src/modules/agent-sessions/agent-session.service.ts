@@ -52,7 +52,7 @@ import { recordEndCheckpointSafely } from '../plans/index.js'
 import { missingChangesetNotices } from '../releases/index.js'
 import { createRunTaskInTransaction } from '../run-tasks/index.js'
 import { UNPLANNED_ACTOR_ID } from '../delivery/delivery.lifecycle.js'
-import { setOpenRunCreatorIfMissing } from '../delivery/delivery.repository.js'
+import { setOpenRunCreatorIfMissing } from '../delivery/delivery.run-creator-service.js'
 import * as repository from './agent-session.repository.js'
 import {
   sessionInclude,

@@ -84,6 +84,14 @@ vi.mock('../../modules/issues/issue-links.service.js', () => issueLinksMock)
 vi.mock('../../modules/work-structure/index.js', () => workStructureMock)
 vi.mock('../../modules/layouts/index.js', () => layoutsMock)
 vi.mock('../../modules/workflows/index.js', () => workflowsMock)
+vi.mock('../../modules/releases/index.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../modules/releases/index.js')>()),
+  shippedStateForIssues: vi.fn(async () => new Map()),
+}))
+vi.mock('../../modules/issue-claims/issue-claim.reads.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../modules/issue-claims/issue-claim.reads.js')>()),
+  liveClaimsForIssues: vi.fn(async () => new Map()),
+}))
 vi.mock('../../modules/collaboration/index.js', () => collaborationMock)
 vi.mock('../../modules/automation/index.js', () => ({
   appendOutboxEvent: automationRepoMock.appendOutboxEvent,
