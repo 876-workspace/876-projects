@@ -1054,6 +1054,10 @@ export const PROJECTS_ERRORS = {
     message: 'The label group rules do not allow that change.',
     httpStatus: 422 as HttpStatusCode,
   },
+  'projects/label-archived': {
+    message: 'Restore this label before applying it to new work or updating it.',
+    httpStatus: 409 as HttpStatusCode,
+  },
   'projects/label-group-conflict': {
     message:
       'Existing items would carry two labels of one group. Retry with resolve=keep-latest to remove the older ones.',
@@ -1072,7 +1076,7 @@ export const PROJECTS_ERRORS = {
     httpStatus: 409 as HttpStatusCode,
   },
   'projects/work-item-type-in-use': {
-    message: 'This work item type is still used by an issue.',
+    message: 'This work item type is still used by an issue or is the default for an active project.',
     httpStatus: 409 as HttpStatusCode,
   },
   'projects/default-work-item-type-required': {

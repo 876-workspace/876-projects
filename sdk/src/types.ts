@@ -282,6 +282,8 @@ export const labelSchema = z.object({
   parentId: z.string().nullable().optional(),
   /** Groups hold child labels, cannot be applied to items themselves. */
   isGroup: z.boolean().optional(),
+  position: z.number().int().optional(),
+  archivedAt: z.number().nullable().optional(),
   createdAt: z.number(),
   updatedAt: z.number(),
 })
@@ -2313,6 +2315,8 @@ export interface CreateLabelInput {
 }
 
 export interface UpdateLabelInput {
+  position?: number
+  archived?: boolean
   name?: string
   color?: string
   description?: string | null

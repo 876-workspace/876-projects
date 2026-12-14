@@ -1,10 +1,10 @@
 import { prisma } from '../../db/index.js'
 import type { LabelRow } from './labels.serializers.js'
 
-export async function list(tenantId: string): Promise<LabelRow[]> {
+export async function list(tenantId: string, includeArchived = false): Promise<LabelRow[]> {
   const rows = await prisma.label.findMany({
-    where: { tenantId },
-    orderBy: { name: 'asc' },
+    where: { tenantId, ...(includeArchived ? {} : { archivedAt: null }) },
+    orderBy: [{ position: 'asc' }, { name: 'asc' }, { id: 'asc' }],
   })
 
   return rows as LabelRow[]
@@ -61,11 +61,13 @@ export async function update(
     description?: string | null
     parentId?: string | null
     isGroup?: boolean
+    position?: number
+    archivedAt?: bigint | null
     updatedAt: bigint
   }
 ): Promise<LabelRow> {
   const row = await prisma.label.update({
-    where: { id },
+    where: { tenantId_id: { tenantId, id } },
     data: params,
   })
 
@@ -74,6 +76,6 @@ export async function update(
 
 export async function hardDelete(tenantId: string, id: string): Promise<void> {
   await prisma.label.delete({
-    where: { id },
+    where: { tenantId_id: { tenantId, id } },
   })
 }

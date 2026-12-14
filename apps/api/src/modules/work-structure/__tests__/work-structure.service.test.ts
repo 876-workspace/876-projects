@@ -41,6 +41,7 @@ const {
     updateDefaultWorkItemType: vi.fn(),
     archiveWorkItemType: vi.fn(),
     countIssuesForWorkItemType: vi.fn(),
+    countProjectsDefaultingToWorkItemType: vi.fn(),
     listWorkflowStates: vi.fn(),
     listAllWorkflowStates: vi.fn(),
     retrieveWorkflowState: vi.fn(),
@@ -215,6 +216,7 @@ function resetRepositoryDefaults() {
     async (_tenantId, _id, patch) => ({ ...typeRow, ...patch, isDefault: true })
   )
   repository.countIssuesForWorkItemType.mockResolvedValue(0)
+  repository.countProjectsDefaultingToWorkItemType.mockResolvedValue(0)
   repository.listWorkflowStates.mockResolvedValue([])
   repository.retrieveWorkflowState.mockResolvedValue(null)
   repository.retrieveWorkflowStateByKey.mockResolvedValue(null)
@@ -516,6 +518,14 @@ describe('removeWorkItemType', () => {
 
     const result = await service.removeWorkItemType('org_1', 'wit_task_1')
 
+    expect(result.error?.code).toBe('projects/work-item-type-in-use')
+    expect(repository.archiveWorkItemType).not.toHaveBeenCalled()
+  })
+
+  it('does not archive a type that is still the default for an active Project', async () => {
+    repository.retrieveWorkItemType.mockResolvedValue({ ...typeRow, isDefault: false })
+    repository.countProjectsDefaultingToWorkItemType.mockResolvedValue(1)
+    const result = await service.removeWorkItemType('org_1', typeRow.id)
     expect(result.error?.code).toBe('projects/work-item-type-in-use')
     expect(repository.archiveWorkItemType).not.toHaveBeenCalled()
   })

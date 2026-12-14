@@ -563,6 +563,7 @@ export async function syncIssueInbound(
           link.tenantId,
           remoteLabelName
         )
+        if (resolvedLabel.archivedAt != null) continue
         const attached = await issuesApi.attachIssueLabelForIntegration(
           link.tenantId,
           internalIssue.id,

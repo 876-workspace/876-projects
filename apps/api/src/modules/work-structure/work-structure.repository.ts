@@ -113,6 +113,10 @@ export async function archiveWorkItemType(
   })
 }
 
+export async function countProjectsDefaultingToWorkItemType(tenantId: string, id: string) {
+  return prisma.project.count({ where: { tenantId, defaultWorkItemTypeId: id, archivedAt: null } })
+}
+
 export async function countIssuesForWorkItemType(tenantId: string, id: string) {
   return prisma.issue.count({
     where: { tenantId, workItemTypeId: id, deletedAt: null },

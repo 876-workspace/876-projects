@@ -134,6 +134,14 @@ describe('collapseGroupSelection', () => {
     expect(r.data).toEqual(['solo', 'b'])
   })
 
+  it('retains archived labels already on the record but refuses adding them', async () => {
+    Object.assign(state.labels.find((entry) => entry.id === 'solo')!, { archivedAt: 1n })
+    expect((await collapseGroupSelection(T, ['solo'], fakeDb as never)).error?.code)
+      .toBe('projects/label-archived')
+    expect((await collapseGroupSelection(T, ['solo'], fakeDb as never, ['solo'])).data)
+      .toEqual(['solo'])
+  })
+
   it('rejects applying a group itself', async () => {
     const r = await collapseGroupSelection(T, ['grp'], fakeDb as never)
     expect(r.error?.code).toBe('projects/label-group-invalid')

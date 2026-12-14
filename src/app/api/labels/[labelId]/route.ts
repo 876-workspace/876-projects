@@ -21,6 +21,8 @@ const updateLabelSchema = z.strictObject({
   description: z.string().trim().max(500).nullable().optional(),
   parentId: z.string().min(1).nullable().optional(),
   isGroup: z.boolean().optional(),
+  position: z.number().int().min(0).max(99999).optional(),
+  archived: z.boolean().optional(),
 })
 
 type RouteContext = { params: Promise<{ labelId: string }> }

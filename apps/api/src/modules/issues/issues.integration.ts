@@ -57,7 +57,7 @@ export async function attachIssueLabelForIntegration(
   const collapsed = await labels.collapseGroupSelection(tenantId, [
     ...currentIds.filter((id) => id !== labelId),
     labelId,
-  ])
+  ], undefined, currentIds)
   if (collapsed.error) throw new Error(collapsed.error.message)
   const kept = new Set(collapsed.data)
   const removedLabelIds = currentIds.filter(

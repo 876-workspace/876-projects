@@ -201,8 +201,10 @@ export async function removeWorkItemType(
       data: null,
       error: getError('projects/default-work-item-type-required'),
     }
-  if (await repository.countIssuesForWorkItemType(resolved.tenant.id, id))
-    return { data: null, error: getError('projects/work-item-type-in-use') }
+  if (
+    (await repository.countIssuesForWorkItemType(resolved.tenant.id, id)) ||
+    (await repository.countProjectsDefaultingToWorkItemType(resolved.tenant.id, id))
+  ) return { data: null, error: getError('projects/work-item-type-in-use') }
   await repository.archiveWorkItemType(resolved.tenant.id, id, now())
   return {
     data: { object: 'projects.work-item-type', id, deleted: true },
