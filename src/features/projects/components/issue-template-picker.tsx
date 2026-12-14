@@ -9,11 +9,16 @@ import { NativeSelect } from '@/design-system/forms/native-select'
 
 type Props = {
   value: string
+  initialTemplate?: IssueTemplate | null
   onSelect: (template: IssueTemplate | null) => void
 }
 
 /** Lists the Issue templates the user can read; the choice is applied by the server on create. */
-export function IssueTemplatePicker({ value, onSelect }: Props) {
+export function IssueTemplatePicker({
+  value,
+  onSelect,
+  initialTemplate,
+}: Props) {
   const [templates, setTemplates] = useState<IssueTemplate[] | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -25,14 +30,22 @@ export function IssueTemplatePicker({ value, onSelect }: Props) {
       .then((result) => {
         if (controller.signal.aborted) return
         if (result.error) setError(result.error.message)
-        else setTemplates(result.data)
+        else {
+          const items = result.data ?? []
+          setTemplates(
+            initialTemplate &&
+              !items.some((item) => item.id === initialTemplate.id)
+              ? [...items, initialTemplate]
+              : items
+          )
+        }
       })
       .catch(() => {
         if (!controller.signal.aborted)
           setError('Templates could not be loaded.')
       })
     return () => controller.abort()
-  }, [])
+  }, [initialTemplate])
 
   if (error)
     return (

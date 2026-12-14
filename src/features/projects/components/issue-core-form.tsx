@@ -21,11 +21,15 @@ import { Callout } from '@/design-system/data/callout'
 import { FormRow } from '@/design-system/forms/form-row'
 import { Input } from '@/design-system/forms/input'
 import { NativeSelect } from '@/design-system/forms/native-select'
+import { issueCreationLink } from './issue-creation-link.js'
 import { Button } from '@/design-system/primitives/button'
 
 type Props = {
   issue?: Issue
   initialProjectId?: string
+  initialTitle?: string
+  initialTemplate?: IssueTemplate | null
+  workspaceId?: string
   projects: Project[]
   workflowStates: WorkflowState[]
   members: Array<{ userId: string; label: string }>
@@ -34,34 +38,68 @@ type Props = {
 export function IssueCoreForm({
   issue,
   initialProjectId = '',
+  initialTitle = '',
+  initialTemplate,
+  workspaceId,
   projects,
   workflowStates,
   members,
 }: Props) {
   const router = useRouter()
-  const [title, setTitle] = useState(issue?.title ?? '')
-  const [description, setDescription] = useState(issue?.description ?? '')
+  const defaults = initialTemplate?.definition.defaults
+  const [title, setTitle] = useState(issue?.title ?? initialTitle)
+  const [description, setDescription] = useState(
+    issue?.description ?? defaults?.description ?? ''
+  )
   const [projectId, setProjectId] = useState(
     issue?.projectId ?? initialProjectId
   )
   const [status, setStatus] = useState(
-    issue?.status ?? workflowStates.find((s) => s.isDefault)?.key ?? ''
+    issue?.status ??
+      workflowStates.find((s) => s.key === defaults?.stateKey)?.key ??
+      workflowStates.find((s) => s.isDefault)?.key ??
+      ''
   )
   const [priority, setPriority] = useState<Issue['priority']>(
-    issue?.priority ?? 'none'
+    issue?.priority ?? defaults?.priority ?? 'none'
   )
-  const [assigneeUserId, setAssignee] = useState(issue?.assigneeUserId ?? '')
+  const [assigneeUserId, setAssignee] = useState(
+    issue?.assigneeUserId ??
+      members.find((m) => m.userId === defaults?.assigneeUserId)?.userId ??
+      ''
+  )
   const [dueDate, setDueDate] = useState(
     issue?.dueDate
       ? new Date(issue.dueDate * 1000).toISOString().slice(0, 10)
       : ''
   )
-  const [templateId, setTemplateId] = useState('')
+  const [selectedTemplate, setSelectedTemplate] = useState(
+    initialTemplate ?? null
+  )
+  const templateId = selectedTemplate?.id ?? ''
+  const [copyStatus, setCopyStatus] = useState('')
+
+  async function copyCreationLink() {
+    if (!workspaceId) return
+    try {
+      await navigator.clipboard.writeText(
+        issueCreationLink(window.location.origin, {
+          workspace: workspaceId,
+          title,
+          project: projectId,
+          template: templateId,
+        })
+      )
+      setCopyStatus('Creation link copied.')
+    } catch {
+      setCopyStatus('The creation link could not be copied.')
+    }
+  }
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   function applyTemplate(template: IssueTemplate | null) {
-    setTemplateId(template?.id ?? '')
+    setSelectedTemplate(template)
     const defaults = template?.definition.defaults
     if (!defaults) return
     // Prefill so the explicit values the form sends match the template.
@@ -105,6 +143,9 @@ export function IssueCoreForm({
         : await issuesClient.create({
             ...input,
             ...(templateId ? { templateId } : {}),
+            ...(selectedTemplate?.teamId
+              ? { teamId: selectedTemplate.teamId }
+              : {}),
           })
       if (result.error || !result.data) {
         setError(result.error?.message ?? 'The issue could not be saved.')
@@ -158,7 +199,11 @@ export function IssueCoreForm({
         </Callout>
       ) : null}
       {issue ? null : (
-        <IssueTemplatePicker value={templateId} onSelect={applyTemplate} />
+        <IssueTemplatePicker
+          value={templateId}
+          onSelect={applyTemplate}
+          initialTemplate={initialTemplate}
+        />
       )}
       <FormRow label="Title" htmlFor="issue-title">
         <Input
@@ -243,6 +288,17 @@ export function IssueCoreForm({
       <Button type="submit" disabled={saving || !title.trim()}>
         {saving ? 'Saving…' : issue ? 'Save issue' : 'Create issue'}
       </Button>
+      {!issue && workspaceId ? (
+        <>
+          <Button type="button" variant="outline" onClick={copyCreationLink}>
+            Copy creation link
+          </Button>
+          <p className="text-fg-muted text-caption">
+            Shares the title, project and template, not your description.
+          </p>
+          {copyStatus ? <p role="status">{copyStatus}</p> : null}
+        </>
+      ) : null}
     </form>
   )
 }
