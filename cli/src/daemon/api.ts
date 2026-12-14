@@ -36,6 +36,7 @@ import type {
   ClaimExecutionRequest,
   ClaimResult,
   ExecutionBoard,
+  ExecutionBoardReleaseQueues,
   ExecutionRequest,
   FinishExecutionRequest,
   PathCheckInput,
@@ -226,6 +227,7 @@ export type RuntimeDeliveryClient = Pick<
 >
 
 export type CreateDaemonApiOptions = {
+  releaseQueueHttp?: DaemonHttpApi
   launch?: RuntimeDeliveryClient
   tokens?: ObserverTokens
   /** Unix epoch seconds clock; defaults to current wall time in seconds. */
@@ -413,7 +415,11 @@ export function createDaemonApi(
         '/delivery/execution-requests',
         read()
       )
-      return result.error ? null : result.data
+      if (result.error || !options.releaseQueueHttp) return result.data
+      const releaseQueues = await options.releaseQueueHttp.get<ExecutionBoardReleaseQueues>(
+        '/delivery/release-queues', read()
+      )
+      return releaseQueues.error ? result.data : { ...result.data, ...releaseQueues.data }
     },
     executionRequests: {
       async post(machineId, credential, body) {
@@ -847,6 +853,24 @@ export function createDaemonVerificationApi(
   }
 }
 
+/** This bearer is optional, read only for fleet board and sent only to the configured HTTPS Projects origin. */
+function releaseQueueReader(credentials: DaemonCredentials, env: NodeJS.ProcessEnv) {
+  const token = env.EIGHT76_PROJECTS_SESSION_TOKEN?.trim()
+  if (!token) return undefined
+  let url: URL
+  try { url = new URL(credentials.baseUrl) } catch { return undefined }
+  if (url.protocol !== 'https:' || url.username || url.password) return undefined
+  return createDaemonHttpApi({
+    baseUrl: credentials.baseUrl,
+    organizationId: credentials.organizationId,
+    client: cliClientIdentity(),
+    credential: { async headersFor() {
+      return { data: { authorization: `Bearer ${token}` }, error: null }
+    } },
+    fetch: (input, init) => globalThis.fetch(input, { ...init, redirect: 'error' }),
+  })
+}
+
 export async function resolveDaemonApi(
   homeDir: string
 ): Promise<DaemonApi | null> {
@@ -856,6 +880,7 @@ export async function resolveDaemonApi(
         createDaemonHttpApi({ ...credentials, client: cliClientIdentity() }),
         credentials.userId,
         {
+          releaseQueueHttp: releaseQueueReader(credentials, process.env),
           launch: createLaunchProjectsClient(
             {
               baseUrl: credentials.baseUrl,

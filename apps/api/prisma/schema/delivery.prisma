@@ -19,6 +19,7 @@ model Repository {
   externalPublications ExternalPublication[]
   githubConnection     GitHubRepositoryConnection?
   codePullRequests     CodePullRequest[]
+  pendingReleaseMerges RepositoryReleaseMerge[]
   harnessSessions      HarnessSession[]
   softwareBindings     SoftwareBinding[]
   changes              RepositoryChange[]

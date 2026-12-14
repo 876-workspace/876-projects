@@ -47,6 +47,7 @@ model CodePullRequest {
 
   tenant     Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   repository Repository @relation(fields: [tenantId, repositoryId], references: [tenantId, id], onDelete: Cascade)
+  releaseQueue RepositoryReleaseMerge?
   reviewers  CodePullRequestReviewer[]
   checks     CodePullRequestCheck[]
   previews   CodePullRequestPreview[]
@@ -57,6 +58,24 @@ model CodePullRequest {
   @@index([tenantId, repositoryId, headSha])
   @@unique([tenantId, id])
   @@map("code_pull_requests")
+}
+
+model RepositoryReleaseMerge {
+  tenantId            String  @map("tenant_id")
+  repositoryId        String  @map("repository_id")
+  number              Int
+  queuedAt            BigInt  @default(dbgenerated("floor(EXTRACT(epoch FROM statement_timestamp()))::bigint")) @map("queued_at")
+  queuedByExecutionId String  @map("queued_by_execution_id")
+  shippedTag          String? @map("shipped_tag")
+  shippedAt           BigInt? @map("shipped_at")
+  deploymentId        String? @map("deployment_id")
+
+  repository Repository @relation(fields: [tenantId, repositoryId], references: [tenantId, id], onDelete: Cascade, map: "release_merges_repo_fkey")
+  pullRequest CodePullRequest @relation(fields: [tenantId, repositoryId, number], references: [tenantId, repositoryId, number], onDelete: Cascade, map: "release_merges_pull_request_fkey")
+
+  @@id([tenantId, repositoryId, number])
+  @@index([tenantId, repositoryId, shippedAt, number], map: "projects_repository_release_merges_pending_idx")
+  @@map("projects_repository_release_merges")
 }
 
 model CodePullRequestReviewer {

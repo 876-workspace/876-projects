@@ -1,3 +1,4 @@
+import { acquireOperationLockSchema, operationLockLeaseSchema } from './types/operation-locks.js'
 import { z } from 'zod'
 
 /** Every state of an execution request, from posting to its end (plan Phase 3). */
@@ -274,12 +275,48 @@ export const executionBoardMachineSchema = z.object({
 })
 export type ExecutionBoardMachine = z.infer<typeof executionBoardMachineSchema>
 
+export const releaseQueueClaimSchema = acquireOperationLockSchema.pick({ holderExecutionId: true, ttlSeconds: true }).strict()
+export const releaseQueueLeaseSchema = operationLockLeaseSchema.pick({ holderExecutionId: true, ttlSeconds: true, fencingToken: true }).strict()
+export const releaseQueueEnqueueSchema = releaseQueueLeaseSchema.extend({
+  numbers: z.array(z.number().int().positive().max(2147483647)).min(1).max(100),
+})
+export const releaseQueueFinishSchema = releaseQueueLeaseSchema.extend({
+  deploymentId: z.string().trim().min(1).max(200),
+})
+export const releaseQueueResultSchema = z.object({
+  numbers: z.array(z.number().int().positive()),
+  tag: z.string().optional(),
+})
+export const executionBoardReleaseQueueSchema = z.object({
+  repositoryId: z.string(),
+  name: z.string(),
+  owner: z.object({
+    executionId: z.string().nullable(),
+    machineId: z.string().nullable(),
+    expiresAt: z.number().int(),
+  }).nullable(),
+  pendingNumbers: z.array(z.number().int()),
+  morePending: z.boolean(),
+})
+export const executionBoardReleaseQueuesSchema = z.object({
+  releaseQueues: z.array(executionBoardReleaseQueueSchema),
+  moreReleaseQueues: z.boolean(),
+})
+export type ExecutionBoardReleaseQueues = z.infer<typeof executionBoardReleaseQueuesSchema>
+export type ExecutionBoardReleaseQueue = z.infer<typeof executionBoardReleaseQueueSchema>
+export type ReleaseQueueClaim = z.input<typeof releaseQueueClaimSchema>
+export type ReleaseQueueLease = z.input<typeof releaseQueueLeaseSchema>
+export type ReleaseQueueEnqueue = z.input<typeof releaseQueueEnqueueSchema>
+export type ReleaseQueueFinish = z.input<typeof releaseQueueFinishSchema>
+
 /** The board: every member's agents, claims and requests; private machines redacted. */
 export const executionBoardSchema = z.object({
   /** ISO time the server built this board. */
   generatedAt: z.string().optional(),
   claims: z.array(executionBoardClaimSchema).optional(),
   machines: z.array(executionBoardMachineSchema),
+  releaseQueues: z.array(executionBoardReleaseQueueSchema).optional(),
+  moreReleaseQueues: z.boolean().optional(),
 })
 export type ExecutionBoard = z.infer<typeof executionBoardSchema>
 

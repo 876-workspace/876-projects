@@ -146,8 +146,7 @@ function formatAge(seconds: number): string {
 
 /** Every live orchestrator, open request, and observed external process by machine. */
 export function formatExecutionBoard(board: ExecutionBoard): string {
-  if (board.machines.length === 0) return 'No machines.'
-  const lines: string[] = []
+  const lines: string[] = board.machines.length === 0 ? ['No machines.'] : []
   const orchestrators = board.machines.flatMap((machine) =>
     machine.private
       ? []
@@ -269,6 +268,15 @@ export function formatExecutionBoard(board: ExecutionBoard): string {
       `claim ${(claim.issueIdentifier ?? 'no Issue yet').padEnd(10)} ${claim.executionId}  ${holder}`
     )
   }
+  const display = (value: string) => value.replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ')
+  for (const queue of board.releaseQueues ?? []) {
+    const owner = !queue.owner ? 'unclaimed' : queue.owner.executionId
+      ? display(queue.owner.executionId) + (queue.owner.machineId ? ` on ${display(queue.owner.machineId)}` : '')
+      : 'private owner'
+    const pending = queue.pendingNumbers.length ? queue.pendingNumbers.map((number) => `#${number}`).join(', ') : 'none'
+    lines.push(`release ${display(queue.name)} (${display(queue.repositoryId)}): ${owner}; pending ${pending}${queue.morePending ? ', …' : ''}`)
+  }
+  if (board.moreReleaseQueues) lines.push('More release queues are not shown.')
   return lines.join('\n')
 }
 
