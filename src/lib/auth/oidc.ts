@@ -105,7 +105,7 @@ export async function completeOidcSignInRequest(request: NextRequest) {
     parsed.data.data.returnTo,
     DEFAULT_DESTINATION
   )
-  const response = NextResponse.redirect(requestUrl(request, returnTo))
+  const response = NextResponse.redirect(requestUrl(request, returnTo === '/' ? '/auth/complete' : returnTo))
   response.cookies.set(LOCAL_SESSION_COOKIE, parsed.data.data.token, {
     ...cookieOptions(),
     maxAge,
