@@ -119,6 +119,9 @@ export const projects = {
   get issueIntake() {
     return getServiceClient().issueIntake
   },
+  get workspaceAnnouncements() {
+    return getServiceClient().workspaceAnnouncements
+  },
   get modules() {
     return getServiceClient().modules
   },

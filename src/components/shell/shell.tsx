@@ -10,7 +10,7 @@ import type { AppSwitcherApp } from '@/components/ui/components/app-switcher'
 import { NavProgress } from '@/components/ui/components/nav-progress'
 import type { OrgSwitcherOrg } from '@/components/ui/components/org-switcher'
 import type { SidebarUserMenuUser } from '@/components/ui/components/sidebar-user-menu'
-import { AnnouncementRegion } from '@/components/ui/announcements/index'
+import { WorkspaceAnnouncementRegion } from './workspace-announcement-region.js'
 
 import type { ProjectsUiFeatures } from '@/types/features'
 import type { NavGroupDefinition } from '@876/projects/shared/core/access/index'
@@ -160,6 +160,7 @@ export async function Shell({
         <AppShellContent>
           <InteractionPreferencesProvider settings={interaction}>
             <AnnouncementRegion />
+            <WorkspaceAnnouncementRegion key={`${orgId}:${userId}`} />
             {canTrackTime ? (
               <div className="flex justify-end px-3 py-1">
                 <GlobalTimer key={JSON.stringify([orgId, userId])} />

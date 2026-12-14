@@ -103,6 +103,13 @@ export const SETTINGS_GROUPS: SettingsNavGroup[] = [
         href: '/settings/labels',
         keywords: ['tags', 'labels', 'issue categories'],
         requires: { module: 'issues', permission: 'labels.view' },
+        },
+        {
+        label: 'Announcements',
+        icon: 'preferences',
+        availability: 'available',
+        href: '/settings/announcements',
+        requires: { permission: 'settings.edit' },
       },
       {
         label: 'Work item types',

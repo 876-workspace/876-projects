@@ -1,0 +1,17 @@
+model WorkspaceAnnouncement {
+  id           String  @id
+  tenantId     String  @map("tenant_id")
+  title        String?
+  message      String
+  tone         String
+  dismissible  Boolean @default(true)
+  startsAt     BigInt  @map("starts_at")
+  endsAt       BigInt? @map("ends_at")
+  withdrawnAt  BigInt? @map("withdrawn_at")
+  createdBy    String? @map("created_by")
+  createdAt    BigInt  @map("created_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  @@index([tenantId, withdrawnAt, startsAt], map: "projects_workspace_announcements_visible_idx")
+  @@map("projects_workspace_announcements")
+}

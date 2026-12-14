@@ -262,6 +262,10 @@ export const PROJECTS_ERRORS = {
     message: 'Task titles describe the action/result, not the plan position.',
     httpStatus: 422 as HttpStatusCode,
   },
+  'projects/workspace-announcement-not-found': {
+    message: 'Workspace announcement not found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
   'projects/unknown-module': {
     message: 'This application module is not supported.',
     httpStatus: 422 as HttpStatusCode,

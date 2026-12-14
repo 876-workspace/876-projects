@@ -4,6 +4,7 @@ import { createDeliveryLibraryResource } from './resources/delivery-library/deli
 import { createAgentConfigurationResource } from './resources/agent-configuration.js'
 import { createProjectsAuthResource } from './auth.js'
 import { createHostResources } from './resources/host.js'
+import { createWorkspaceAnnouncementsResource } from './resources/workspace-announcements.js'
 import { createModulesResource } from './resources/modules.js'
 import { createTeamsResource } from './resources/teams.js'
 import { createTeamCyclesResource } from './resources/team-cycles.js'
@@ -100,6 +101,7 @@ function createBaseProjectsClient(runtime: Runtime) {
     projectCollaborators: createProjectCollaboratorsResource(runtime),
     modules: createModulesResource(runtime),
     issueIntake: createIssueIntakeResource(runtime),
+    workspaceAnnouncements: createWorkspaceAnnouncementsResource(runtime),
     guidance: createGuidanceResource(runtime),
     preferences: createPreferencesResource(runtime),
     reviews: createReviewsResource(runtime),
