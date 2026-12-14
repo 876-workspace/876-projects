@@ -2,6 +2,10 @@ import express from 'express'
 import request from 'supertest'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+const issueDrafts = vi.hoisted(() => ({ findDraft: vi.fn(), consumeDraft: vi.fn() }))
+vi.mock('../issue-drafts.repository.js', () => issueDrafts)
+
+
 const {
   layoutsRepo,
   projectCustomFieldsRepo,
@@ -3035,5 +3039,54 @@ describe('issues module', () => {
       httpStatus: 422,
     })
     expect(repository.transaction).not.toHaveBeenCalled()
+  })
+})
+
+describe('publishing a private Issue draft', () => {
+  const id = '0d854357-174c-4e3f-9160-423e2546089a'
+  const body = { title: 'Finish private draft', projectId: mockProjectRow.id,
+    creatorUserId: 'usr_creator_1', savedDraft: { id, revision: 3 } }
+  const context = {
+    actor: { type: 'user' as const, id: 'usr_creator_1' },
+    draftPublisherUserId: 'usr_creator_1',
+    draftPublisherCanRead: true,
+  }
+  beforeEach(() => {
+    issueDrafts.findDraft.mockReset().mockResolvedValue({ revision: 3, publishedIssueId: null })
+    issueDrafts.consumeDraft.mockReset().mockResolvedValue({ count: 1 })
+  })
+  it('will not access an owner draft for a prompt or unverified actor', async () => {
+    const result = await service.create(tenant.organizationId, body)
+    expect(result.error?.code).toBe('projects/issue-draft-not-found')
+    expect(issueDrafts.findDraft).not.toHaveBeenCalled()
+    expect(txMock.createIssue).not.toHaveBeenCalled()
+  })
+  it('uses tenant and owner plus latest revision and commits draft consumption with Issue creation', async () => {
+    const result = await service.create(tenant.organizationId, body, context)
+    expect(result.error).toBeNull()
+    expect(issueDrafts.consumeDraft).toHaveBeenCalledWith(txMock.transactionClient,
+      { tenantId: tenant.id, ownerUserId: 'usr_creator_1' }, id, 3, result.data?.id)
+  })
+  it('returns the original Issue at a same-scope retry without creating a second one', async () => {
+    issueDrafts.findDraft.mockResolvedValue({ revision: 3, publishedIssueId: mockIssueRow.id })
+    repository.retrieve.mockResolvedValue(mockIssueRow)
+    const result = await service.create(tenant.organizationId, body, context)
+    expect(result.data?.id).toBe(mockIssueRow.id)
+    expect(txMock.createIssue).not.toHaveBeenCalled()
+    expect(issueDrafts.consumeDraft).not.toHaveBeenCalled()
+  })
+  it('returns a conflict before opening an Issue transaction for unsaved newer edits', async () => {
+    issueDrafts.findDraft.mockResolvedValue({ revision: 4, publishedIssueId: null })
+    const result = await service.create(tenant.organizationId, body, context)
+    expect(result.error?.code).toBe('projects/issue-draft-conflict')
+    expect(repository.transaction).not.toHaveBeenCalled()
+  })
+  it('throws inside the Issue transaction if another editor advanced the draft', async () => {
+    issueDrafts.consumeDraft.mockResolvedValue({ count: 0 })
+    const execute = vi.fn(async (callback: (tx: typeof txMock) => unknown) => callback(txMock))
+    repository.transaction.mockImplementation(execute)
+    const result = await service.create(tenant.organizationId, body, context)
+    expect(result.error?.code).toBe('projects/issue-draft-conflict')
+    await expect(execute.mock.results[0]!.value).rejects.toThrow()
   })
 })

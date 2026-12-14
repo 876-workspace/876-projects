@@ -1,6 +1,7 @@
 import type { NextFunction, Request, RequestHandler, Response } from 'express'
 
 import { prisma } from '../../db/index.js'
+import { getSessionPrincipal } from '../../http/session-auth.js'
 import { sendProjectsError } from '../../http/result.js'
 import {
   resolveTeamFlags,
@@ -203,6 +204,17 @@ export function issueTeamAuthorization(): RequestHandler {
 
         if (req.method === 'POST' && req.path === '/') {
           ;(res.locals as Record<string, unknown>).issueTeamIdentity = identity
+          if (req.body?.savedDraft) {
+            const draftPublisher = getSessionPrincipal(res)
+            if (
+              !draftPublisher ||
+              identity.actor.kind !== 'person' ||
+              draftPublisher.userId !== identity.userId ||
+              !draftPublisher.permissions.includes('issues.create')
+            )
+              return denied(res)
+            res.locals.issueDraftCanPublish = true
+          }
           if (req.body?.projectId) {
             const targetProject = await projects.resolveProject(
               identity.tenantId,
@@ -227,16 +239,22 @@ export function issueTeamAuthorization(): RequestHandler {
             return denied(res)
           }
 
-          if (identity.principal && !isEffectiveAdmin(identity.actor)) {
+          const checksTeam = !isEffectiveAdmin(identity.actor)
+            ? identity.principal
+            : null
+          if (checksTeam || res.locals.issueDraftCanPublish) {
             // Without an explicit Team, allocation uses the Project's lead Team.
             const teamId = req.body?.teamId
               ? String(req.body.teamId)
               : await leadTeamId(identity.tenantId, req.body?.projectId)
             if (
+              checksTeam &&
               teamId &&
-              !(await canCreateIssueForTeam(identity.principal, teamId))
+              !(await canCreateIssueForTeam(checksTeam, teamId))
             )
               return denied(res)
+            if (res.locals.issueDraftCanPublish)
+              res.locals.issueDraftAuthorizedTeamId = teamId
           }
         }
 

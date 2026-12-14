@@ -2134,6 +2134,8 @@ export interface ListIssuesQuery {
 }
 
 export interface CreateIssueInput {
+  /** Consume a private Issue draft using its currently reviewed revision. */
+  savedDraft?: { id: string; revision: number }
   actor?: IssueActor
   /** Apply an Issue template; omitted uses the Team's opt-in default template. */
   templateId?: string

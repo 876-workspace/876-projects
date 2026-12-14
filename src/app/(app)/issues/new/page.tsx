@@ -1,3 +1,5 @@
+import Link from 'next/link'
+import { z } from 'zod'
 import { Suspense } from 'react'
 import type { Metadata } from 'next'
 
@@ -20,10 +22,12 @@ export default async function NewIssuePage({
   searchParams: Promise<{
     parent?: string | string[]
     project?: string | string[]
+    draftId?: string
   }>
 }) {
   await requireAppAccess({ module: 'issues', permission: 'issues.create' })
   const query = await searchParams
+  const draftId = z.uuid().safeParse(query.draftId)
   const parentRef = Array.isArray(query.parent) ? query.parent[0] : query.parent
 
   return (
@@ -37,11 +41,15 @@ export default async function NewIssuePage({
         <PageDescription>
           Describe the work, then assign it to someone.
         </PageDescription>
+        <Link href="/issues/drafts" className="text-small underline">
+          My drafts
+        </Link>
       </PageHeader>
       <div className="max-w-3xl">
         <Suspense fallback={<Skeleton className="h-96 w-full" />}>
           <NewIssueData
-            parentRef={parentRef}
+            parentRef={draftId.success ? undefined : parentRef}
+            draftId={draftId.success ? draftId.data : undefined}
             projectId={
               Array.isArray(query.project) ? query.project[0] : query.project
             }

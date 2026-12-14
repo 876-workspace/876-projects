@@ -36,6 +36,7 @@ import * as workStructure from '../work-structure/index.js'
 import { summarizeLinks } from './issue-links.service.js'
 import { liveClaimsForIssues } from '../issue-claims/issue-claim.reads.js'
 import * as repository from './issues.repository.js'
+import { consumeDraft, findDraft } from './issue-drafts.repository.js'
 import type { Prisma } from '../../db/generated/prisma/client.js'
 
 export type TransactionRepo = repository.TransactionRepo
@@ -78,6 +79,9 @@ export type PaginatedIssues = {
 
 export type IssueMutationContext = {
   actor?: IssueActor
+  draftPublisherUserId?: string
+  draftPublisherTeamId?: string | null
+  draftPublisherCanRead?: boolean
   createSource?: 'api' | 'mcp' | 'integration' | 'import'
   membershipId?: string
   resolveMembershipId?: () => Promise<string>
@@ -628,6 +632,32 @@ export async function create(
     return { data: null, error: projectResolution.error }
   const targetProject = projectResolution?.project ?? null
 
+  const savedDraft = body.savedDraft
+  const draftOwner = savedDraft && actor.type === 'user' && actor.id &&
+    context?.draftPublisherUserId === actor.id
+    ? { tenantId: tenant.id, ownerUserId: actor.id }
+    : null
+  const replayDraft = async (publishedIssueId: string): Promise<ServiceResult<SerializedIssue>> => {
+    if (!context?.draftPublisherCanRead)
+      return { data: null, error: getError('projects/issue-draft-conflict') }
+    const original = await resolveIssue(tenant.id, publishedIssueId)
+    if (!original || original.deletedAt !== null ||
+      original.projectId !== (targetProject?.id ?? null) ||
+      (original.teamId ?? null) !== (context?.draftPublisherTeamId ?? body.teamId ?? null))
+      return { data: null, error: getError('projects/issue-draft-conflict') }
+    return retrieve(organizationId, publishedIssueId)
+  }
+  if (savedDraft) {
+    if (!draftOwner)
+      return { data: null, error: getError('projects/issue-draft-not-found') }
+    const draft = await findDraft(draftOwner, savedDraft.id)
+    if (!draft)
+      return { data: null, error: getError('projects/issue-draft-not-found') }
+    if (draft.publishedIssueId) return replayDraft(draft.publishedIssueId)
+    if (draft.revision !== savedDraft.revision)
+      return { data: null, error: getError('projects/issue-draft-conflict') }
+  }
+
   let resolvedLabelIds: string[] = []
   if (body.labelIds && body.labelIds.length > 0)
     resolvedLabelIds = await resolveLabels(tenant.id, body.labelIds)
@@ -947,13 +977,25 @@ export async function create(
         })),
       ])
 
+      if (savedDraft && draftOwner) {
+        const consumed = await consumeDraft(tx.transactionClient, draftOwner, savedDraft.id, savedDraft.revision, issue.id)
+        if (!consumed.count)
+          throw new IssueMutationError(getError('projects/issue-draft-conflict'))
+      }
+
       await context?.inCreateTransaction?.(tx, issue)
 
       return issue
     })
   } catch (error) {
-    if (error instanceof IssueMutationError)
+    if (error instanceof IssueMutationError) {
+      if (error.projectsError.code === 'projects/issue-draft-conflict' &&
+        savedDraft && draftOwner && !context?.transaction) {
+        const winner = await findDraft(draftOwner, savedDraft.id)
+        if (winner?.publishedIssueId) return replayDraft(winner.publishedIssueId)
+      }
       return { data: null, error: error.projectsError }
+    }
     if (
       typeof error === 'object' &&
       error &&

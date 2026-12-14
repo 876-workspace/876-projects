@@ -68,6 +68,15 @@ export const PROJECTS_ERRORS = {
       'Delegated worker credentials cannot re-parent sessions; re-parent with your own 876 credentials (eight76 reparent).',
     httpStatus: 403 as HttpStatusCode,
   },
+  'projects/issue-draft-not-found': {
+    message: 'This private draft is not available.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/issue-draft-conflict': {
+    message:
+      'The draft changed on another device or was already published. Reload it before saving again.',
+    httpStatus: 409 as HttpStatusCode,
+  },
   'projects/issue-update-conflict': {
     message: 'This issue changed while it was being edited. Please retry.',
     httpStatus: 409 as HttpStatusCode,
