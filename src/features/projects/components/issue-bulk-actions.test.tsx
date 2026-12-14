@@ -12,6 +12,7 @@ import type { Issue } from '@876/projects/contracts'
 
 const mocks = vi.hoisted(() => ({
   bulkUpdate: vi.fn(),
+  listGoals: vi.fn(),
   refresh: vi.fn(),
   toastError: vi.fn(),
   toastSuccess: vi.fn(),
@@ -21,6 +22,7 @@ vi.mock('next/navigation', () => ({
 }))
 vi.mock('@/lib/client', () => ({
   issuesClient: { bulkUpdate: mocks.bulkUpdate },
+  goalsClient: { listOpenForProject: mocks.listGoals },
 }))
 vi.mock('@/components/ui/components/sonner', () => ({
   toast: { error: mocks.toastError, success: mocks.toastSuccess },
@@ -35,8 +37,20 @@ import { inverseOperation } from './issue-bulk-mutation.js'
 import { clearIssueRevisions } from './issue-property-mutation.js'
 
 const issues = [
-  { id: 'iss_1', identifier: 'PROJ-1', revision: 2, priority: 'low' },
-  { id: 'iss_2', identifier: 'PROJ-2', revision: 4, priority: 'medium' },
+  {
+    id: 'iss_1',
+    identifier: 'PROJ-1',
+    revision: 2,
+    priority: 'low',
+    projectId: 'prj_1',
+  },
+  {
+    id: 'iss_2',
+    identifier: 'PROJ-2',
+    revision: 4,
+    priority: 'medium',
+    projectId: 'prj_1',
+  },
 ] as Issue[]
 
 function Harness() {
@@ -114,6 +128,28 @@ describe('IssueBulkActions', () => {
       expectedRevisions: { iss_1: 2, iss_2: 4 },
     })
     await waitFor(() => expect(mocks.refresh).toHaveBeenCalledTimes(1))
+  })
+
+  it('sets one Goal for the selection in a single revision-checked request', async () => {
+    mocks.listGoals.mockResolvedValue({
+      data: [{ id: 'goal_1', name: 'Launch' }],
+      error: null,
+    })
+    setup()
+    fireEvent.click(screen.getByRole('button', { name: 'More' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Set goal' }))
+    await screen.findByRole('option', { name: 'Launch' })
+    fireEvent.change(screen.getByLabelText('Goal'), {
+      target: { value: 'goal_1' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }))
+    await waitFor(() =>
+      expect(mocks.bulkUpdate).toHaveBeenCalledWith({
+        issueIds: ['iss_1', 'iss_2'],
+        operations: [{ type: 'set-goal', goalId: 'goal_1' }],
+        expectedRevisions: { iss_1: 2, iss_2: 4 },
+      })
+    )
   })
 
   it('refreshes after a revision conflict', async () => {

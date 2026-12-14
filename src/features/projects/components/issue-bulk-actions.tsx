@@ -17,6 +17,7 @@ import {
 import { toast } from '@/components/ui/components/sonner'
 import { buttonVariants } from '@/design-system/primitives/button'
 import { announceIssueFailure } from './issue-property-mutation'
+import { useProjectGoalOptions } from './use-project-goal-options'
 import { useIssueBulkUpdate } from './issue-bulk-mutation'
 import {
   DropdownMenu,
@@ -78,12 +79,35 @@ export function IssueBulkActions({
 }: Props) {
   const { mutate, pending, selected } = useIssueBulkUpdate(issues)
   const [dialog, setDialog] = useState<
-    'estimate' | 'due-date' | 'archive' | null
+    'estimate' | 'due-date' | 'goal' | 'archive' | null
   >(null)
   const [fieldValue, setFieldValue] = useState('')
+  const projectId = selected[0]?.projectId ?? null
+  const goalProjectId =
+    projectId && selected.every((issue) => issue.projectId === projectId)
+      ? projectId
+      : null
+  const goalOptions = useProjectGoalOptions(
+    dialog === 'goal' ? goalProjectId : null
+  )
+  const dialogTitle =
+    dialog === 'archive'
+      ? 'Archive issues'
+      : dialog === 'estimate'
+        ? 'Set estimate'
+        : dialog === 'goal'
+          ? 'Set goal'
+          : 'Set due date'
 
   function commitDialog() {
     if (dialog === 'archive') return void mutate({ type: 'archive' })
+    if (dialog === 'goal') {
+      if (fieldValue === 'none')
+        return void mutate({ type: 'set-goal', goalId: null })
+      if (goalOptions.goals.some((goal) => goal.id === fieldValue))
+        return void mutate({ type: 'set-goal', goalId: fieldValue })
+      return
+    }
     if (dialog === 'estimate') {
       const estimate = fieldValue === '' ? null : Number(fieldValue)
       if (
@@ -233,6 +257,15 @@ export function IssueBulkActions({
         disabled={pending}
         onClick={() => {
           setFieldValue('')
+          setDialog('goal')
+        }}
+      >
+        Set goal
+      </DropdownMenuItem>
+      <DropdownMenuItem
+        disabled={pending}
+        onClick={() => {
+          setFieldValue('')
           setDialog('estimate')
         }}
       >
@@ -298,27 +331,19 @@ export function IssueBulkActions({
           if (!open) setDialog(null)
         }}
       >
-        <AlertDialogContent
-          aria-label={
-            dialog === 'archive'
-              ? 'Archive issues'
-              : dialog === 'estimate'
-                ? 'Set estimate'
-                : 'Set due date'
-          }
-        >
+        <AlertDialogContent aria-label={dialogTitle}>
           <AlertDialogHeader>
             <AlertDialogTitle>
               {dialog === 'archive'
                 ? `Archive ${selected.length} issues?`
-                : dialog === 'estimate'
-                  ? 'Set estimate'
-                  : 'Set due date'}
+                : dialogTitle}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {dialog === 'archive'
                 ? 'The selected issues will be archived together.'
-                : 'Leave this empty to clear the value on all selected issues.'}
+                : dialog === 'goal'
+                  ? 'Choose a Goal in the shared Project, or clear the Goal on all selected issues.'
+                  : 'Leave this empty to clear the value on all selected issues.'}
             </AlertDialogDescription>
           </AlertDialogHeader>
           {dialog === 'estimate' ? (
@@ -341,9 +366,37 @@ export function IssueBulkActions({
               className="border-line rounded-control border px-3 py-2"
             />
           ) : null}
+          {dialog === 'goal' ? (
+            <>
+              {goalOptions.loading ? <p role="status">Loading goals…</p> : null}
+              {goalOptions.error ? (
+                <p role="status">{goalOptions.error}</p>
+              ) : null}
+              {!goalProjectId ? (
+                <p>To set a Goal, select issues from one Project.</p>
+              ) : null}
+              <select
+                aria-label="Goal"
+                value={fieldValue}
+                onChange={(event) => setFieldValue(event.target.value)}
+                className="border-line rounded-control border px-3 py-2"
+              >
+                <option value="">Choose an action</option>
+                <option value="none">Clear goal</option>
+                {goalOptions.goals.map((goal) => (
+                  <option key={goal.id} value={goal.id}>
+                    {goal.name}
+                  </option>
+                ))}
+              </select>
+            </>
+          ) : null}
           <AlertDialogFooter>
             <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
-            <AlertDialogAction disabled={pending} onClick={commitDialog}>
+            <AlertDialogAction
+              disabled={pending || (dialog === 'goal' && !fieldValue)}
+              onClick={commitDialog}
+            >
               {dialog === 'archive' ? 'Archive issues' : 'Apply'}
             </AlertDialogAction>
           </AlertDialogFooter>

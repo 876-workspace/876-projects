@@ -32,6 +32,12 @@ vi.mock('@/lib/client', async () => {
     },
   })
   return {
+    goalsClient: {
+      listOpenForProject: async (projectId: string, signal?: AbortSignal) => {
+        const result = await sdk.goals.list(config.organizationId, projectId, { status: 'open', signal })
+        return result.error ? result : { data: result.data.data, error: null }
+      },
+    },
     issuesClient: {
       create: (body: Parameters<typeof sdk.issues.create>[1]) =>
         sdk.issues.create(config.organizationId, body),
