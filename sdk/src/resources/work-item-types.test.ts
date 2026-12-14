@@ -4,7 +4,11 @@ vi.mock('../request.js', () => ({ request: vi.fn() }))
 
 import { request } from '../request.js'
 import { buildRuntime } from '../runtime.js'
-import { workItemTypeListSchema, workItemTypeSchema } from '../types.js'
+import {
+  deletedSchema,
+  workItemTypeListSchema,
+  workItemTypeSchema,
+} from '../types.js'
 import { createWorkItemTypesResource } from './work-item-types.js'
 
 import { testCredential } from '../test-credential.js'
@@ -78,7 +82,7 @@ describe('work item types resource', () => {
         path: '/v1/organizations/org%201/work-item-types/wit%2F1',
         signal: undefined,
       },
-      workItemTypeSchema
+      deletedSchema
     )
   })
 

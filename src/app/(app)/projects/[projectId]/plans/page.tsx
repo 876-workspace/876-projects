@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import { toSearchParams } from '@/components/patterns/filter-href'
 import { projectMetadata } from '@/lib/metadata/record-titles'
 import { notFound } from 'next/navigation'
@@ -11,6 +12,7 @@ import { projects } from '@/lib/clients/projects'
 import { Callout } from '@/design-system/data/callout'
 import { DataTablePagination } from '@/design-system/data/data-table-pagination'
 import { PlanFilterBar } from '@/features/collaboration/components/plan-filter-bar'
+import { planViewResource, planViewSections, readProjectPlanViews, resolvePlanViewQuery } from '@/features/collaboration/plan-saved-views'
 import { PLAN_STATUS_VIEWS } from '@/features/collaboration/plan-status-views'
 import { resolveListView } from '@/lib/personalization/list-view'
 import { Page } from '@/design-system/layout/page'
@@ -46,35 +48,14 @@ export default async function PlansPage({
     module: 'delivery',
     permission: 'projects.view',
   })
-  const { orgId } = await requireProjectsContext()
+  const { orgId, userId } = await requireProjectsContext()
   const { projectId } = await params
 
-  const query = toSearchParams(await searchParams)
+  const rawQuery = await searchParams
+  const query = toSearchParams(rawQuery)
+  for (const key of ['kind', 'goalId', 'q']) if (rawQuery[key] === '') query.set(key, '')
   const base = `/projects/${encodeURIComponent(projectId)}/plans`
-  const selected = await resolveListView(
-    'plans.status',
-    query.get('status') ?? undefined,
-    PLAN_STATUS_VIEWS,
-    'active'
-  )
-  const listQuery: Partial<PlansQuery> = {
-    status: planStatusSchema.safeParse(selected.value).data,
-    kind: plansQuerySchema.shape.kind.safeParse(query.get('kind')).data,
-    goalId: plansQuerySchema.shape.goalId.safeParse(query.get('goalId')).data,
-    q: plansQuerySchema.shape.q.safeParse(query.get('q')).data,
-    limit:
-      plansQuerySchema.shape.limit.safeParse(query.get('limit') ?? 100).data ??
-      100,
-    starting_after: plansQuerySchema.shape.starting_after.safeParse(
-      query.get('starting_after')
-    ).data,
-  }
-
-  const [projectResult, plansListResult] = await Promise.all([
-    projects.projects.retrieve(orgId, projectId),
-    projects.plans.list(orgId, projectId, listQuery),
-  ])
-
+  const projectResult = await projects.projects.retrieve(orgId, projectId)
   if (projectResult.error?.code === 'projects/project-not-found') notFound()
   if (projectResult.error || !projectResult.data) {
     return (
@@ -90,6 +71,38 @@ export default async function PlansPage({
     )
   }
 
+  const canonicalProjectId = projectResult.data.id
+  const resource = planViewResource(canonicalProjectId)
+  const [selected, savedResult, goalsResult] = await Promise.all([
+    resolveListView(resource, query.get('status') ?? undefined, PLAN_STATUS_VIEWS, 'active'),
+    projects.savedViews.list(orgId, {
+      subjectType: 'plan', scopeType: 'project', scopeId: canonicalProjectId, actorUserId: userId,
+    }),
+    projects.goals.list(orgId, canonicalProjectId, { limit: 100 }),
+  ])
+  const views = readProjectPlanViews(savedResult.data?.data ?? [], canonicalProjectId)
+  const resolved = resolvePlanViewQuery({ query, preferences: selected.preference, views })
+  if (resolved.kind === 'missing') {
+    return (
+      <Page>
+        <ProjectBreadcrumb projectId={projectId} />
+        <ProjectTabs projectId={projectId} />
+        <Callout tone="negative" role="alert" label="Plans view unavailable">
+          This view or filter could not be resolved. <Link href={base + '?status=active'}>Return to active plans</Link>.
+        </Callout>
+      </Page>
+    )
+  }
+  const { filters, view } = resolved
+  const listQuery: Partial<PlansQuery> = {
+    status: planStatusSchema.safeParse(filters.status).data,
+    kind: filters.kind,
+    goalId: filters.goalId,
+    q: filters.q,
+    limit: plansQuerySchema.shape.limit.safeParse(query.get('limit') ?? 100).data ?? 100,
+    starting_after: plansQuerySchema.shape.starting_after.safeParse(query.get('starting_after')).data,
+  }
+  const plansListResult = await projects.plans.list(orgId, canonicalProjectId, listQuery)
   const summaries = plansListResult.data?.data ?? []
   const pageLink = (cursor?: string) => {
     const params = new URLSearchParams(query)
@@ -151,11 +164,18 @@ export default async function PlansPage({
       <div className="mt-4">
         <PlanFilterBar
           base={base}
-          status={selected.value}
+          status={filters.status ?? 'active'}
+          resource={resource}
+          projectId={savedResult.error ? undefined : canonicalProjectId}
+          selectedView={view}
+          sections={planViewSections(base, query, views)}
+          snapshot={filters}
+          goals={(goalsResult.data?.data ?? []).map((goal) => ({ id: goal.id, name: goal.name }))}
           kind={listQuery.kind}
           query={listQuery.q}
           preference={selected.preference}
         />
+        {savedResult.error ? <Callout tone="negative" role="alert" label="Saved views could not be loaded">{savedResult.error.message}</Callout> : null}
         {plansListResult.error ? (
           <Callout
             tone="negative"
@@ -174,7 +194,7 @@ export default async function PlansPage({
             (summary) => summary.status === 'active'
           )}
           filtered={
-            selected.value !== 'active' ||
+            filters.status !== 'active' ||
             Boolean(
               listQuery.kind ||
               listQuery.q ||

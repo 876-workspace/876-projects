@@ -1,3 +1,4 @@
+import { createFleetResource } from './resources/machines.js'
 import { createCommentsResource } from './resources/comments.js'
 import { createIssuesResource } from './resources/issues.js'
 import { createMyWorkResource } from './resources/my-work.js'
@@ -36,7 +37,18 @@ export interface SessionClientOptions {
 export function createProjectsSessionClient(options: SessionClientOptions) {
   const runtime = buildRuntime(options)
   const docs = createDocsResource(runtime)
+  const fleet = createFleetResource(runtime, (organizationId) =>
+    `/v1/organizations/${encodeURIComponent(organizationId)}/delivery`,
+  )
   return {
+    releaseQueues: {
+      list: fleet.releaseQueues,
+      claim: fleet.claimRelease,
+      renew: fleet.renewRelease,
+      release: fleet.releaseClaim,
+      enqueue: fleet.enqueueReleaseMerges,
+      finish: fleet.finishRelease,
+    },
     docs: { approve: docs.approve, page: docs.page, pageByKey: docs.pageByKey },
     teams: createTeamsResource(runtime),
     projects: createProjectsResource(runtime),

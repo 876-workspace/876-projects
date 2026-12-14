@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const updateMany = vi.hoisted(() => vi.fn())
+const { updateMany, findUnique } = vi.hoisted(() => ({ updateMany: vi.fn(), findUnique: vi.fn() }))
 vi.mock('../../../db/index.js', () => ({
-  prisma: { execution: { updateMany } },
+  prisma: { execution: { updateMany }, runtimeEvent: { findUnique } },
 }))
 
-import { touchExecutionActivityIfStale } from '../runtime.repository.js'
+import { findEventBySourceId, touchExecutionActivityIfStale } from '../runtime.repository.js'
 
 describe('runtime repository', () => {
   beforeEach(() => {
@@ -60,6 +60,22 @@ describe('runtime repository', () => {
     // 61s later passes the 60s threshold and advances the timestamp.
     await touchExecutionActivityIfStale('tenant_1', 'agex_1', 1061n)
     expect(storedActivityAt).toBe(1061n)
+  })
+
+  it('returns the preserved payload on duplicate event lookup with its original tenant replay key', async () => {
+    findUnique.mockResolvedValueOnce({
+      id: 'event_original', safeAttributesJson: null, omittedAttributes: null,
+      archivedPayload: { safeAttributesJson: { category: 'editing' }, omittedAttributes: ['secret'] },
+    })
+    expect(await findEventBySourceId('tenant_1', 'observer_1', 'source_1')).toEqual({
+      id: 'event_original', safeAttributesJson: { category: 'editing' }, omittedAttributes: ['secret'],
+    })
+    expect(findUnique).toHaveBeenCalledWith({
+      include: { archivedPayload: { select: { safeAttributesJson: true, omittedAttributes: true } } },
+      where: { tenantId_observerInstanceId_sourceEventId: {
+        tenantId: 'tenant_1', observerInstanceId: 'observer_1', sourceEventId: 'source_1',
+      } },
+    })
   })
 
   it('never advances lastServerActivityAt on an ended execution', async () => {

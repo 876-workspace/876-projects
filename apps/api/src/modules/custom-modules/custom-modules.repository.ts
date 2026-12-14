@@ -1,3 +1,5 @@
+import type { CustomRecordSort } from '@876/projects/contracts'
+import type { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import {
   projectListWhere,
@@ -15,6 +17,7 @@ export type ListRecordsOptions = {
   projectId?: string
   q?: string
   limit: number
+  sort?: CustomRecordSort
   startingAfter?: string
   endingBefore?: string
   /** The caller's readable Projects, when the caller is restricted. */
@@ -177,12 +180,19 @@ export async function listRecords(
 ) {
   const where = buildRecordWhere(tenantId, options)
   const cursorId = options.startingAfter ?? options.endingBefore
+  if (cursorId && !(await prisma.customModuleRecord.findFirst({
+    where: { ...where, id: cursorId }, select: { id: true },
+  }))) return []
+  const primary: Prisma.CustomModuleRecordOrderByWithRelationInput =
+    options.sort === 'oldest' ? { createdAt: 'asc' }
+      : options.sort === 'updated' ? { updatedAt: 'desc' }
+      : options.sort === 'title' ? { title: 'asc' } : { createdAt: 'desc' }
   return prisma.customModuleRecord.findMany({
     where,
     cursor: cursorId ? { id: cursorId } : undefined,
     skip: cursorId ? 1 : 0,
     take: options.endingBefore ? -(options.limit + 1) : options.limit + 1,
-    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    orderBy: [primary, { id: 'desc' }],
   })
 }
 
@@ -211,9 +221,20 @@ export async function retrieveRecordById(tenantId: string, recordId: string) {
   })
 }
 
-export async function listRecordValues(recordIds: string[]) {
+export async function lockCustomRecord(
+  client: CustomModuleTransactionClient, tenantId: string, recordId: string
+) {
+  await client.$queryRaw`
+    SELECT id FROM projects_custom_module_records
+     WHERE tenant_id = ${tenantId} AND id = ${recordId} FOR UPDATE`
+  return client.customModuleRecord.findFirst({ where: { tenantId, id: recordId, deletedAt: null } })
+}
+
+export async function listRecordValues(
+  recordIds: string[], client: CustomModuleTransactionClient = prisma
+) {
   if (recordIds.length === 0) return []
-  return prisma.customModuleRecordValue.findMany({
+  return client.customModuleRecordValue.findMany({
     where: { recordId: { in: recordIds } },
     include: { field: true },
   })

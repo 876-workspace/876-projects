@@ -1,3 +1,4 @@
+import { recordDisplayName } from '@/lib/records/display-name'
 import type { ReactNode } from 'react'
 import { PageTitle } from '@/design-system/layout/page'
 import type {
@@ -79,7 +80,7 @@ function RenewalDraftCard({
             href={customerDetailHref(draft.billingCustomerId)}
             className="text-primary hover:underline"
           >
-            {draft.customerName ?? draft.billingCustomerId}
+            {recordDisplayName(draft.customerName, 'Customer unavailable', draft.billingCustomerId)}
           </a>
         </span>
         {draft.engagementId ? (
@@ -89,7 +90,7 @@ function RenewalDraftCard({
               href={engagementDetailHref(draft.engagementId)}
               className="text-primary hover:underline"
             >
-              {draft.engagementKey ?? draft.engagementId}
+              {recordDisplayName(draft.engagementKey, 'Linked engagement', draft.engagementId)}
               {draft.engagementName ? ` — ${draft.engagementName}` : ''}
             </a>
           </span>

@@ -1,5 +1,7 @@
 import { PostDraftScope } from '@/features/collaboration/components/post-draft-scope'
-import type { ReactNode } from 'react'
+import { Suspense, type ReactNode } from 'react'
+import { InterfaceFontSizeMarker } from '@/components/shell/interface-font-size-marker'
+import type { WorkspaceIdentity } from '@876/projects/contracts'
 import { redirect } from 'next/navigation'
 
 import { resolveNavigation } from '@876/projects/shared/core/access/index'
@@ -15,7 +17,7 @@ import {
   resolveCustomModuleNavEntries,
   visibleModules,
 } from '@/lib/custom-modules/module-access'
-import { canAccess, resolveAccessContext } from '@/lib/auth/access-context'
+import { canAccess, canAccessModule, resolveAccessContext } from '@/lib/auth/access-context'
 import { resolveCreateActions } from '@/lib/auth/create-actions'
 import { getProjectsContextResult } from '@/lib/auth/context'
 import { PROJECTS_NAVIGATION as navConfig } from '@876/projects/product'
@@ -95,13 +97,18 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   }
 
   let notificationCount = 0
+  let identity: WorkspaceIdentity | null = null
   try {
     const { projects } = await import('@/lib/clients/projects')
-    const notifications = await projects.notifications.list(orgId, userId)
-    if (notifications.data)
-      notificationCount = notifications.data.data.filter(
+    const [notifications, workspace] = await Promise.allSettled([
+      projects.notifications.list(orgId, userId),
+      projects.tenants.readWorkspaceIdentity(orgId),
+    ])
+    if (notifications.status === 'fulfilled' && notifications.value.data)
+      notificationCount = notifications.value.data.data.filter(
         (notification) => notification.readAt === null
       ).length
+    if (workspace.status === 'fulfilled') identity = workspace.value.data?.identity ?? null
   } catch {
     notificationCount = 0
   }
@@ -140,12 +147,12 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     <Shell
       user={{ name: displayName, email, avatar: user?.avatar ?? null }}
       userRole={role}
-      currentOrg={currentOrg}
+      currentOrg={identity ? { ...currentOrg, name: identity.name, workspaceIcon: identity.icon } : currentOrg}
       orgs={orgs}
       apps={
         isLocalIdentity() ? [] : buildAppsDirectory({ current: 'projects' })
       }
-      uiFeatures={uiFeatures}
+      uiFeatures={{ ...uiFeatures, orgSwitcher: !isLocalIdentity() && uiFeatures.orgSwitcher }}
       navigation={
         access.status === 'ok'
           ? [
@@ -165,8 +172,17 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       notificationCount={notificationCount}
       triageCount={triageCount}
       triageTeams={triageTeams}
+      canTrackTime={
+        access.status === 'ok' &&
+        canAccessModule(access.context, 'time-tracking') &&
+        canAccess(access.context, 'projects.view') &&
+        canAccess(access.context, 'projects.edit')
+      }
       orgId={orgId}
       userId={userId}
+      canReadIssues={
+        access.status === 'ok' && canAccess(access.context, 'issues.view')
+      }
       canCreateIssue={
         access.status === 'ok' && canAccess(access.context, 'issues.create')
       }
@@ -175,6 +191,11 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       }
     >
       <PostDraftScope orgId={orgId} userId={userId} />
+      {access.status === 'ok' && canAccess(access.context, 'projects.view') ? (
+        <Suspense fallback={null}>
+          <InterfaceFontSizeMarker orgId={orgId} userId={userId} />
+        </Suspense>
+      ) : null}
       {access.status === 'unavailable' ? (
         <Callout
           tone="negative"

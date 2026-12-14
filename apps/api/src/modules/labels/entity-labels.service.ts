@@ -51,7 +51,13 @@ export async function setEntityLabels(
     })
     if (found !== requested.length)
       return { data: null, error: getError('projects/label-not-found') }
-    const collapsed = await collapseGroupSelection(tenantId, requested, tx)
+    const attached = await tx.entityLabel.findMany({
+      where: { tenantId, subjectType, subjectId, labelId: { in: requested } },
+      select: { labelId: true },
+    })
+    const collapsed = await collapseGroupSelection(
+      tenantId, requested, tx, attached.map((entry) => entry.labelId)
+    )
     if (collapsed.error !== null) return { data: null, error: collapsed.error }
     const unique = collapsed.data
     const labels = await tx.label.findMany({

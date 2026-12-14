@@ -1,5 +1,6 @@
 'use client'
 
+import { useState } from 'react'
 import { usePathname } from 'next/navigation'
 
 import { AccountSheet, getInitials } from '@/components/shell/account-sheet'
@@ -19,6 +20,8 @@ import {
 import { ChevronRight } from '@/components/ui/icons'
 import { cn } from '@/lib/utils'
 
+import { filterSettingsDirectory } from '../_lib/filter-settings-directory'
+import { SettingsSearch } from './settings-search'
 import type { SettingsNavGroup } from '../_lib/settings-nav.js'
 
 function isActive(pathname: string, href: string): boolean {
@@ -39,9 +42,11 @@ function isActive(pathname: string, href: string): boolean {
  */
 export function SettingsNav({ groups }: { groups: SettingsNavGroup[] }) {
   const pathname = usePathname()
+  const [query, setQuery] = useState('')
   const chrome = useShellChrome()
   const isIndex = pathname === '/settings' || pathname === '/settings/'
 
+  const matching = filterSettingsDirectory(groups, query)
   return (
     <nav
       aria-label="Settings"
@@ -59,8 +64,14 @@ export function SettingsNav({ groups }: { groups: SettingsNavGroup[] }) {
         </PageHeader>
       ) : null}
 
+      <SettingsSearch query={query} onChange={setQuery}
+        resultCount={matching.reduce((count, group) => count + group.items.length, 0)}
+        className={isIndex ? 'md:hidden' : undefined} />
+      {matching.length === 0 && query.trim() ? (
+        <p className="text-fg-muted text-small">No settings match your search.</p>
+      ) : null}
       <GroupedList className="gap-5 md:gap-4">
-        {isIndex && chrome ? (
+        {isIndex && chrome && !query.trim() ? (
           <GroupedListSection className="md:hidden">
             <li>
               <AccountSheet
@@ -112,7 +123,7 @@ export function SettingsNav({ groups }: { groups: SettingsNavGroup[] }) {
           </GroupedListSection>
         ) : null}
 
-        {groups.map((group) => (
+        {matching.map((group) => (
           <GroupedListSection key={group.label} label={group.label}>
             {group.items.map((item) => {
               const tile = (

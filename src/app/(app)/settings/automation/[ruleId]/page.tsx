@@ -91,7 +91,7 @@ export default async function EditAutomationRulePage({ params }: Props) {
           ruleId={rule.data.id}
           initial={serviceRuleToUi(rule.data)}
         />
-        <AutomationTestPanel ruleId={rule.data.id} />
+        <AutomationTestPanel ruleId={rule.data.id} trigger={rule.data.trigger} />
         {runs.error ? (
           <Callout
             tone="negative"

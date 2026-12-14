@@ -1,3 +1,4 @@
+import { recordDisplayName } from '@/lib/records/display-name'
 import type { ReactNode } from 'react'
 import type { HostedPageProps } from '@/app-host/extension-types'
 import { resolveListView } from '@/lib/personalization/list-view'
@@ -429,6 +430,33 @@ async function customersListPage(props: HostedPageProps): Promise<ReactNode> {
     ...(apiStatus ? { status: apiStatus } : {}),
   })
 
+  if (
+    loaded.status === 'error' &&
+    (loaded.code === 'projects/customers-billing-not-configured' ||
+      loaded.code === 'projects/billing-unavailable')
+  ) {
+    const unavailable = loaded.code === 'projects/billing-unavailable'
+    const retry = new URLSearchParams()
+    if (q) retry.set('q', q)
+    if (rawStatus) retry.set('status', rawStatus)
+    return renderShell(props, (
+      <section aria-labelledby="customers-title">
+        <h1 className="text-title mb-4" id="customers-title">Customers</h1>
+        <div role="status" className="space-y-2 rounded border p-6">
+          <p className="font-medium">{unavailable
+            ? 'Billing is temporarily unavailable'
+            : 'The Billing customer directory is not configured'}</p>
+          <p className="text-fg-muted">{unavailable
+            ? 'Customer records could not be loaded. No customer records have been changed.'
+            : 'Ask your workspace administrator to connect a Billing provider before using this directory.'}</p>
+          {unavailable ? (
+            <a className="underline" href={`/x/customers${retry.size ? `?${retry}` : ''}`}>Retry loading customers</a>
+          ) : null}
+        </div>
+      </section>
+    ))
+  }
+
   if (loaded.status === 'error') {
     return renderFailure(props, loaded)
   }
@@ -555,7 +583,7 @@ async function customerDetailPage(
           ...customer.projectLinks.map((link) => ({
             scopeType: 'project' as const,
             scopeId: link.projectId,
-            label: `Project: ${link.project?.name ?? link.projectId}`,
+            label: `Project: ${recordDisplayName(link.project?.name, 'Unavailable', link.projectId)}`,
           })),
         ]}
         contacts={

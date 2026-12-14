@@ -43,10 +43,13 @@ import {
 import { createFeatureCache } from './feature-cache.js'
 import { registerGatewayTools } from './gateway/index.js'
 import { createFleetReader } from './fleet.js'
+import { mcpToolSignal } from './request-guard.js'
 import {
   DEFAULT_FEATURES,
   filterFeatureInstructions,
 } from './feature-policy.js'
+
+const PROJECTS_REQUEST_TIMEOUT_MS = 15_000
 
 /**
  * Builds and returns a configured McpServer instance for 876 Projects.
@@ -58,7 +61,7 @@ export function buildProjectsOperatorClient(
   return createProjectsOperatorClient({
     baseUrl: config.apiUrl,
     agentSessionId: getRequestSession,
-    fetch: (url, options) => {
+    fetch: async (url, options) => {
       const headers = new Headers(options?.headers)
       for (const [name, value] of Object.entries(mcpIdentityHeaders()))
         headers.set(name, value)
@@ -77,9 +80,19 @@ export function buildProjectsOperatorClient(
       ) {
         headers.set('x-actor-user-id', config.defaultUserId)
       }
+      const request = mcpToolSignal()
+      const deadline = AbortSignal.timeout(PROJECTS_REQUEST_TIMEOUT_MS)
+      const signal = AbortSignal.any([
+        deadline,
+        ...(request ? [request] : []),
+        ...(options?.signal ? [options.signal] : []),
+      ])
+      signal.throwIfAborted()
+      const response = await fetch(url, { ...options, headers, signal })
       const activeSession = headers.get('x-876-agent-session')?.trim()
-      if (activeSession) noteSessionActivity(activeSession)
-      return fetch(url, { ...options, headers })
+      if (activeSession && response.ok && !signal.aborted)
+        noteSessionActivity(activeSession)
+      return response
     },
     credential: serviceCredential(config),
   })
@@ -205,16 +218,20 @@ export function buildProjectsMcpServerWithRegistry(
   registerGuidanceResources(server, client, config, () => features)
   const touchActivity = async (sessionId: string) => {
     const controller = new AbortController()
-    const timer = setTimeout(() => controller.abort(), 1500)
-    timer.unref?.()
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const expired = new Promise<boolean>((resolve) => {
+      timer = setTimeout(() => {
+        resolve(false)
+        controller.abort()
+      }, 1500)
+      timer.unref?.()
+    })
     try {
-      await Promise.race([
-        client.agentSessions.retrieve(config.organizationId, sessionId),
-        new Promise<void>((resolve) => {
-          controller.signal.addEventListener('abort', () => resolve(), {
-            once: true,
-          })
-        }),
+      return await Promise.race([
+        expired,
+        client.agentSessions
+          .retrieve(config.organizationId, sessionId, { signal: controller.signal })
+          .then((result) => !controller.signal.aborted && result.error === null),
       ])
     } finally {
       clearTimeout(timer)

@@ -1,3 +1,4 @@
+import type { WorkerStartupNotice } from './startup-notice.js'
 import { join } from 'node:path'
 
 import type { AgentEndReason, StoredEndReason } from '../agent-end-reason.js'
@@ -119,7 +120,7 @@ export type LaunchAdmission = {
   queuePosition?: number | null
   numbers?: LaunchAdmissionNumbers
   suggestedMachines?: SuggestedMachine[]
-  /** Fair share and the worker limit warn on an admitted launch; they never hold it. */
+  /** Fair-share advice for launches that already passed capacity checks. */
   warnings?: { code: string; message: string }[]
 }
 
@@ -192,6 +193,8 @@ export type DaemonProcessSummary = {
   runtimeStatus: RuntimeStatus | null
   /** True when the live managed process is running without an 876 observer. */
   unobserved?: boolean
+  /** Non-terminal notice when admission or observer connection takes too long. */
+  startupNotice?: WorkerStartupNotice
   /** Why a queued managed process has not started yet. */
   queuedReason?: string | null
   /** Latest structured admission decision while queued or recently admitted. */
@@ -227,6 +230,9 @@ export type EventsNextParams = {
   parentExecutionId?: string
   executionId?: string
   after?: number
+  sinceMs?: number
+  /** A watch has its own cursor and must not consume events from wait callers. */
+  consume?: boolean
   timeoutMs: number
   any?: boolean
 }
@@ -422,6 +428,7 @@ export type DaemonMethods = {
       cwd?: string
       install?: boolean
       worktree?: boolean
+      worktreeSetup?: import('../daemon-commands.js').WorktreeSetup
       maxRuntimeMs?: number
       reportPath?: string
       grants?: string[]

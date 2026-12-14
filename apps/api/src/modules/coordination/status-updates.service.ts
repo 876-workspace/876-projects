@@ -17,7 +17,9 @@ import {
   type CoordinationViewer,
 } from './coordination.viewer.js'
 import * as repository from './coordination.repository.js'
+import { prisma } from '../../db/index.js'
 import { captureProgressSnapshot } from './coordination.progress.js'
+import { captureUpdateChanges } from './status-update-change-facts.js'
 import type { ServiceResult } from './coordination.service.js'
 import {
   serializeStatusUpdate,
@@ -170,6 +172,23 @@ export async function retrieveUpdate(
   }
 }
 
+/** The draft preview does not advance the published comparison window. */
+export async function previewUpdateChanges(
+  organizationId: string, projectRef: string, type: CoordinationSubjectType = 'project'
+) {
+  const ctx = await resolveProjectSubject(organizationId, projectRef, type)
+  if (ctx.error) return { data: null, error: ctx.error }
+  const { tenantId, subject } = ctx
+  const [latest, progress] = await Promise.all([
+    repository.latestStatusUpdate(prisma, tenantId, subject.type, subject.id),
+    captureProgressSnapshot(tenantId, subject),
+  ])
+  const timestamp = now()
+  const asOf = latest?.publishedAt && latest.publishedAt > timestamp ? latest.publishedAt : timestamp
+  const { changes } = await captureUpdateChanges(prisma, tenantId, subject, latest, asOf, progress)
+  return { data: changes, error: null }
+}
+
 export async function createUpdate(
   organizationId: string,
   projectRef: string,
@@ -199,11 +218,17 @@ export async function createUpdate(
   const progress = publishes
     ? await captureProgressSnapshot(tenantId, subject)
     : null
-  const timestamp = now()
-
   try {
     const created = await repository.transaction(async (tx) => {
       await repository.lockSubject(tx, tenantId, subject.type, subject.id)
+      const latest = publishes
+        ? await repository.latestStatusUpdate(tx, tenantId, subject.type, subject.id)
+        : null
+      const timestamp = now()
+      const asOf = latest?.publishedAt && latest.publishedAt > timestamp ? latest.publishedAt : timestamp
+      const comparison = publishes
+        ? await captureUpdateChanges(tx, tenantId, subject, latest, asOf, progress)
+        : null
       const row = await repository.createStatusUpdate(tx, {
         id: generateId('statusUpdate'),
         tenantId,
@@ -220,9 +245,11 @@ export async function createUpdate(
         actor: actor.data,
         authorUserId: body.authorUserId ?? null,
         authorExecutionId: body.authorExecutionId ?? null,
-        progress,
+        progress: comparison
+          ? { ...progress, _changeFacts: comparison.changes, _changeCursor: comparison.cursor }
+          : null,
         requestKey: key,
-        publishedAt: publishes ? timestamp : null,
+        publishedAt: publishes ? asOf : null,
         publishedByUserId: publishes ? (body.authorUserId ?? null) : null,
         createdAt: timestamp,
       })
@@ -348,15 +375,13 @@ export async function publishUpdate(
       subject.type,
       subject.id
     )
-    // Publishing makes this the latest even within the same second.
-    const publishedAt =
-      latest?.publishedAt && latest.publishedAt > now()
-        ? latest.publishedAt
-        : now()
+    const timestamp = now()
+    const publishedAt = latest?.publishedAt && latest.publishedAt > timestamp ? latest.publishedAt : timestamp
+    const comparison = await captureUpdateChanges(tx, tenantId, subject, latest, publishedAt, progress)
     const published = await repository.publishStatusUpdate(tx, existing.id, {
       publishedAt,
       publishedByUserId,
-      progress,
+      progress: { ...progress, _changeFacts: comparison.changes, _changeCursor: comparison.cursor },
     })
     await setSubjectHealth(tx, tenantId, subject, published.health)
     await recordSubjectUpdatePublished(

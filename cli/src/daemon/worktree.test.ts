@@ -1,6 +1,6 @@
 import { execFile as nodeExecFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
@@ -10,6 +10,7 @@ import { OwnedWorktrees } from './cleanup.js'
 import { nonInteractiveGitEnv } from './git-env.js'
 import {
   detectWorktreeInstallCommand,
+  findCheckoutRoot,
   prepareIsolatedWorktree,
 } from './worktree.js'
 
@@ -97,6 +98,8 @@ describe('prepareIsolatedWorktree', () => {
     expect(result.branch).toBe('eight76/agex_wt_1')
     expect(result.worktreePath).not.toBe(repo)
     expect(result.cwd).toBe(join(result.worktreePath, 'packages/app'))
+    expect(await findCheckoutRoot(join(repo, 'packages/app'))).toBe(repo)
+    expect(await findCheckoutRoot(result.cwd)).toBe(result.worktreePath)
     expect(result.installedDeps).toBe(true)
     expect(existsSync(join(result.worktreePath, 'node_modules'))).toBe(true)
     expect(runInstall).toHaveBeenCalledTimes(1)
@@ -109,6 +112,50 @@ describe('prepareIsolatedWorktree', () => {
         branch: 'eight76/agex_wt_1',
       },
     ])
+  })
+
+  it('checks out the selected base and copies only the committed plan folder from the caller branch', async () => {
+    const options = await createTempRepo({ 'app.txt': 'base only' })
+    await git(['switch', '-c', 'plan/project'], options.repo)
+    await mkdir(join(options.repo, 'plans', 'rollout'), { recursive: true })
+    const source = join(options.repo, 'plans', 'rollout', 'plan.md')
+    await writeFile(source, 'published plan')
+    await writeFile(join(options.repo, 'app.txt'), 'caller-only code')
+    await git(['add', '-A'], options.repo)
+    await git(['-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.test', 'commit', '-m', 'plan'], options.repo)
+    await writeFile(source, 'private working edit')
+
+    const result = await prepareIsolatedWorktree({
+      repoCwd: options.repo,
+      homeDir: options.homeDir,
+      daemonDir: options.daemonDir,
+      executionId: 'attempt1',
+      base: 'main',
+      branch: 'worker/phase-1',
+      planFolder: 'plans/rollout',
+    })
+    expect(result.branch).toBe('worker/phase-1')
+    expect(await git(['rev-parse', 'HEAD'], result.cwd)).toBe(
+      await git(['rev-parse', 'main'], options.repo)
+    )
+    expect(await readFile(join(result.cwd, 'app.txt'), 'utf8')).toBe('base only')
+    expect(await readFile(join(result.cwd, 'plans', 'rollout', 'plan.md'), 'utf8')).toBe('published plan')
+    expect(await readFile(source, 'utf8')).toBe('private working edit')
+    expect(await git(['branch', '--show-current'], options.repo)).toBe('plan/project')
+  })
+
+  it('refuses unresolved refs, preexisting branches, and non-Markdown plan inputs without creating another checkout', async () => {
+    const { repo, homeDir, daemonDir } = await createTempRepo({
+      'plans/rollout/plan.md': 'plan',
+      'plans/rollout/prepare.sh': 'not a plan document',
+    })
+    const options = { repoCwd: repo, homeDir, daemonDir, executionId: 'attempt2' }
+    await expect(prepareIsolatedWorktree({ ...options, base: 'missing' })).rejects.toThrow(/Cannot resolve.*missing/)
+    await expect(prepareIsolatedWorktree({ ...options, branch: 'main' })).rejects.toThrow(/already exists/)
+    await expect(prepareIsolatedWorktree({ ...options, planFolder: 'plans/../other' })).rejects.toThrow(/under plans/)
+    await expect(prepareIsolatedWorktree({ ...options, planFolder: 'plans/rollout' })).rejects.toThrow(/only regular/)
+    expect((await git(['worktree', 'list', '--porcelain'], repo)).match(/^worktree /gm)).toHaveLength(1)
+    expect(await new OwnedWorktrees(join(daemonDir, 'owned-worktrees.json')).load()).toEqual([])
   })
 
   it('rolls back worktree, branch, and ownership record when dependency install fails', async () => {

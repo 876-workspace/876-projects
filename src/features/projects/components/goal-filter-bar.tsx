@@ -21,11 +21,19 @@ export function GoalFilterBar({
   project,
   status,
   preference,
+  teamId,
+  ownerUserId,
+  teams = [],
+  owners = {},
 }: {
   projects: readonly Project[]
   project?: string
   status: GoalFilterStatus
   preference?: ViewPreference
+  teamId?: string
+  ownerUserId?: string
+  teams?: readonly { id: string; name: string }[]
+  owners?: Readonly<Record<string, string>>
 }) {
   const searchParams = useSearchParams()
   const fields: UrlFilterField[] = [
@@ -39,12 +47,22 @@ export function GoalFilterBar({
         ...projects.map((item) => ({ value: item.id, label: item.name })),
       ],
     },
+    {
+      kind: 'select', paramKey: 'teamId', label: 'Team', defaultValue: '',
+      options: [{ value: '', label: 'Any team' },
+        ...teams.map((team) => ({ value: team.id, label: team.name }))],
+    },
+    {
+      kind: 'select', paramKey: 'ownerUserId', label: 'Owner', defaultValue: '',
+      options: [{ value: '', label: 'Any owner' },
+        ...Object.entries(owners).map(([id, name]) => ({ value: id, label: name }))],
+    },
   ]
   const { chips, clearHref } = buildActiveFilterChips(
     '/goals',
     searchParams,
     fields,
-    { project }
+    { project, teamId, ownerUserId }
   )
   return (
     <ResourceToolbar
@@ -60,7 +78,7 @@ export function GoalFilterBar({
         />
       }
       controls={
-        <UrlFilterMenu basePath="/goals" values={{ project }} fields={fields} />
+        <UrlFilterMenu basePath="/goals" values={{ project, teamId, ownerUserId }} fields={fields} />
       }
       filters={
         chips.length ? (

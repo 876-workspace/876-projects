@@ -1,5 +1,5 @@
 import { appendFile, mkdir, rename, rm, stat } from 'node:fs/promises'
-import { hostname } from 'node:os'
+import { availableParallelism, hostname } from 'node:os'
 import { dirname, join } from 'node:path'
 
 import {
@@ -82,7 +82,7 @@ import { createDaemonNoticesCache } from './notices.js'
 import { clampWait, startServer, RequestError } from './server.js'
 import { Costs } from './costs.js'
 import { ProcScanner } from './proc-scan.js'
-import { HeavyQueue, type Capacity } from './queue.js'
+import { HeavyQueue, heavyConcurrencyLimit, type Capacity } from './queue.js'
 import {
   createLocalToolsRefresher,
   execCommandRunner,
@@ -632,11 +632,11 @@ export async function runDaemon(
     ...(workerMemoryMaxMb !== undefined ? { workerMemoryMaxMb } : {}),
     ...(guardBin ? { guardBinDir: guardBin } : {}),
     workerScopes: options.workerScopes ?? false,
-    ...(options.maxWorkers !== undefined
-      ? { maxWorkers: options.maxWorkers }
-      : {}),
+    maxWorkers: options.maxWorkers ?? heavyConcurrencyLimit(availableParallelism()),
     maxWorkersProvider: async () =>
-      (await machineConfig(options.homeDir)).maxWorkers ?? options.maxWorkers,
+      (await machineConfig(options.homeDir)).maxWorkers ??
+      options.maxWorkers ??
+      heavyConcurrencyLimit(availableParallelism()),
     resolveT3Thread: (cwd) =>
       matchT3ThreadByCwd(options.homeDir, cwd, {
         log: (message) => void log(message),
@@ -766,6 +766,7 @@ export async function runDaemon(
         cwd: command.payload.cwd,
         install: command.payload.install,
         worktree: command.payload.worktree,
+        worktreeSetup: command.payload.worktreeSetup,
         maxRuntimeMs: command.payload.maxRuntimeMs,
         reportPath: command.payload.reportPath,
         grants: command.payload.grants,
@@ -999,6 +1000,7 @@ export async function runDaemon(
         cwd: params.cwd,
         install: params.install,
         worktree: params.worktree,
+        worktreeSetup: params.worktreeSetup,
         maxRuntimeMs: params.maxRuntimeMs,
         reportPath: params.reportPath,
         grants: params.grants,

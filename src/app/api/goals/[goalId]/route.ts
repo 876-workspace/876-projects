@@ -20,6 +20,7 @@ const updateGoalSchema = z
     description: z.string().trim().nullable().optional(),
     status: z.enum(['open', 'completed', 'canceled']).optional(),
     ownerUserId: z.string().trim().min(1).nullable().optional(),
+    teamId: z.string().trim().min(1).nullable().optional(),
     startDate: z.number().int().nullable().optional(),
     targetDate: z.number().int().nullable().optional(),
     position: z.number().int().optional(),

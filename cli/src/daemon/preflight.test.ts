@@ -75,6 +75,7 @@ describe('runPreflight', () => {
       'invalid-model': 'projects/invalid-model',
       'harness-unavailable': 'projects/harness-unavailable',
       'auth-required': 'projects/auth-required',
+      'auth-check-failed': 'projects/auth-check-failed',
       'access-unsupported': 'projects/access-unsupported',
       'workspace-missing': 'projects/workspace-missing',
       'workspace-not-installed': 'projects/workspace-not-installed',
@@ -242,7 +243,7 @@ describe('runPreflight', () => {
     expect(result.message).toBe('not logged in: token expired')
   })
 
-  it('continues when an auth check fails without a harness auth message', async () => {
+  it('stops when a configured auth check fails without claiming the user is signed out', async () => {
     const result = await runPreflight({
       route: {
         harness: 'claude',
@@ -259,7 +260,41 @@ describe('runPreflight', () => {
         runAuthCheck: async () => ({ ok: false }),
       },
     })
-    expect(result.ok).toBe(true)
+    expect(result.ok).toBe(false)
+    expect(result.code).toBe('auth-check-failed')
+    expect(result.message).toContain('No worker was launched.')
+  })
+
+  it('treats a thrown configured check as failed and does not leak environment values', async () => {
+    const secret = 'configured-secret-value'
+    const result = await runPreflight({
+      route: { harness: 'claude', model: 'sonnet', authCheck: ['claude', 'auth', 'status'], env: { TEST_TOKEN: secret } },
+      cwd: tempDir,
+      env: host,
+      probes: {
+        probeVersion: async () => '1.0.0',
+        runAuthCheck: async () => { throw new Error(`probe timed out with ${secret}`) },
+      },
+    })
+    expect(result).toMatchObject({ ok: false, code: 'auth-check-failed' })
+    expect(result.message).toContain('probe timed out with [redacted]')
+    expect(JSON.stringify(result)).not.toContain(secret)
+  })
+
+  it('reports an authoritative model rejection from an explicitly configured check', async () => {
+    const result = await runPreflight({
+      route: { harness: 'claude', model: 'fake-unavailable-model', authCheck: ['check-account'] },
+      cwd: tempDir,
+      env: host,
+      probes: {
+        probeVersion: async () => '1.0',
+        runAuthCheck: async () => ({
+          ok: false,
+          detail: JSON.stringify({ type: 'error', error: { code: 'model_not_found', message: 'Model fake-unavailable-model not found.' } }),
+        }),
+      },
+    })
+    expect(result).toMatchObject({ ok: false, code: 'invalid-model' })
   })
 
   it('allows a cached auth suspension without a fresh harness auth failure', async () => {
@@ -1104,12 +1139,14 @@ describe('runPreflight', () => {
 
       const cfgDir = join(agyHome, '.gemini', 'config')
       await mkdir(cfgDir, { recursive: true })
+      const mcpFixture = join(tempDir, 'mcp-fixture')
+      await writeFile(mcpFixture, '#!/bin/sh\nexit 0\n', { mode: 0o755 })
       await writeFile(
         join(cfgDir, 'mcp_config.json'),
         JSON.stringify({
           mcpServers: {
             '876-projects': {
-              command: '876-projects-mcp',
+              command: mcpFixture,
               args: [],
             },
           },

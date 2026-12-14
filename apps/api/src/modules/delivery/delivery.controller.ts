@@ -1,3 +1,5 @@
+import { recordExternalExecutionSchema } from '@876/projects/contracts'
+import { canReadIssueForRequest } from '../issues/issue-team-authorization.js'
 import { providers } from '../../providers/index.js'
 import {
   decisionInboxQuerySchema,
@@ -333,8 +335,13 @@ export async function listRuns(req: Request, res: Response) {
 export async function createRun(req: Request, res: Response) {
   const params = issueRunsParamsSchema.parse(req.params)
   const parsed = createRunBodySchema.parse(req.body)
-  const createdByUserId =
-    parsed.createdByUserId ?? (await resolveRunCreatorUserId(req, res))
+  const actorUserId = await resolveRunCreatorUserId(req, res)
+  // A delegated caller inherits its recorded Run identity, never a body override.
+  const createdByUserId = actorUserId ?? (
+    res.locals.projectsAuth?.role === 'service' && !res.locals.projectsDelegation
+      ? parsed.createdByUserId ?? null
+      : null
+  )
   const result = await service.createRun(params.organizationId, params.issueRef, {
     ...parsed,
     createdByUserId,
@@ -1230,6 +1237,20 @@ export async function createExecution(req: Request, res: Response) {
     ),
     201
   )
+}
+
+export async function recordExternalExecution(req: Request, res: Response) {
+  const params = runIssueParamsSchema.parse(req.params)
+  const input = recordExternalExecutionSchema.parse(req.body)
+  const actor = await resolveProjectActor(req, res)
+  if (actor.denied || actor.delegatedProjectId)
+    return sendProjectsError(res, 'projects/forbidden')
+  return sendProjectsResult(res, await executionService.recordExternalExecution(
+    params.organizationId, params.runId, input, {
+      recordedByUserId: actor.userId ?? actor.attestedUserId ?? null,
+      canReadIssue: (id) => canReadIssueForRequest(req, res, id),
+    }
+  ), 201)
 }
 
 export async function retrieveExecution(req: Request, res: Response) {

@@ -40,6 +40,7 @@ export type GanttIssueRow = {
   plannedStartDate: Timestamp | null
   plannedFinishDate: Timestamp | null
   plannedDurationMinutes: number | null
+  percentComplete?: number | null
   position: number
   startedAt: Timestamp | null
   completedAt: Timestamp | null
@@ -80,11 +81,19 @@ export type SerializedGanttEdge = {
   lagMinutes: number
 }
 
+export type SerializedGanttSlack = {
+  issueId: string
+  earliestFinish: number
+  latestFinish: number
+}
+
 export type SerializedGantt = {
+  slack: SerializedGanttSlack[]
   object: 'gantt'
   rows: SerializedGanttRow[]
   edges: SerializedGanttEdge[]
   criticalIssueIds: string[]
+  holidayDates: string[]
   range: { start: number | null; end: number | null }
 }
 

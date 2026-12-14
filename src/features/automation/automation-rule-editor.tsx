@@ -1,6 +1,8 @@
 'use client'
 
-import { useState } from 'react'
+import { useId, useState } from 'react'
+import type { AutomationDateOffset } from '@876/projects/contracts'
+import { DateOffsetFields } from './date-offset-fields.js'
 
 import { Button } from '@/components/ui/components/button'
 import { Checkbox } from '@/components/ui/components/checkbox'
@@ -34,7 +36,7 @@ type ActionDraft = {
 type ParamFieldSpec = {
   key: string
   label: string
-  kind: 'text' | 'number' | 'checkbox'
+  kind: 'text' | 'number' | 'checkbox' | 'encoding'
   placeholder?: string
 }
 
@@ -59,6 +61,7 @@ const ACTION_PARAM_SPECS: Record<AutomationActionType, ParamFieldSpec[]> = {
   ],
   'set-field': [
     { key: 'fieldKey', label: 'Field key', kind: 'text' },
+    { key: 'valueEncoding', label: 'Value format', kind: 'encoding' },
     { key: 'value', label: 'Value', kind: 'text' },
   ],
   assign: [{ key: 'assigneeId', label: 'Assignee ID', kind: 'text' }],
@@ -129,9 +132,17 @@ function defaultParams(type: AutomationActionType): ActionDraft['params'] {
  * `webhookSecret` password input so a blank value keeps the stored secret.
  */
 export function AutomationRuleEditor({ initial }: AutomationRuleEditorProps) {
+  const scopeFieldsId = useId()
   const [name, setName] = useState(initial.name)
   const [enabled, setEnabled] = useState(initial.enabled)
   const [trigger, setTrigger] = useState<AutomationTrigger>(initial.trigger)
+  const [dateOffset, setDateOffset] = useState<AutomationDateOffset>(
+    initial.dateOffset ?? { field: 'issue.dueDate', days: -3 }
+  )
+  function selectTrigger(next: AutomationTrigger) {
+    if (next === 'date-offset' && trigger !== next) setEnabled(false)
+    setTrigger(next)
+  }
   const [conditions, setConditions] = useState<ConditionDraft[]>(() =>
     initial.conditions.map(conditionToDraft)
   )
@@ -146,6 +157,7 @@ export function AutomationRuleEditor({ initial }: AutomationRuleEditorProps) {
     name,
     enabled,
     trigger,
+    ...(trigger === 'date-offset' ? { dateOffset } : {}),
     conditions: conditions.map(draftToCondition),
     actions: actions.map((action) => ({
       type: action.type,
@@ -226,7 +238,7 @@ export function AutomationRuleEditor({ initial }: AutomationRuleEditorProps) {
             id="automation-rule-trigger"
             value={trigger}
             onChange={(event) =>
-              setTrigger(event.target.value as AutomationTrigger)
+              selectTrigger(event.target.value as AutomationTrigger)
             }
           >
             {(Object.keys(TRIGGER_LABELS) as AutomationTrigger[]).map(
@@ -250,6 +262,10 @@ export function AutomationRuleEditor({ initial }: AutomationRuleEditorProps) {
         </div>
       </div>
 
+      {trigger === 'date-offset' ? (
+        <DateOffsetFields value={dateOffset} onChange={setDateOffset} />
+      ) : null}
+
       <section className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-sm font-medium">Conditions</h3>
@@ -267,6 +283,24 @@ export function AutomationRuleEditor({ initial }: AutomationRuleEditorProps) {
             Add condition
           </Button>
         </div>
+
+        <p className="text-muted-foreground text-sm" id={`${scopeFieldsId}-help`}>
+          For record scope, use the “Record type” or “Layout” field with equals or is one of.
+          Enter the type or module key, or the layout ID (use built-in for the default built-in layout).
+        </p>
+        <datalist id={scopeFieldsId}>
+          <option value="recordType">Record type</option>
+          <option value="layoutId">Layout</option>
+        </datalist>
+        {trigger === 'work-item.property-changed' || trigger === 'custom-record.property-changed' ? (
+          <p className="text-muted-foreground text-sm">
+            Match the field named changedProperty using equals or is one of. Use title or state, or a custom field such as cf:severity.
+          </p>
+        ) : trigger === 'custom-record.button-pressed' ? (
+          <p className="text-muted-foreground text-sm">
+            Set a condition with field module, operator equals, and the custom module key. Use Set field actions; they run in order on the record.
+          </p>
+        ) : null}
 
         {conditions.length === 0 ? (
           <p className="text-muted-foreground text-sm">
@@ -287,6 +321,8 @@ export function AutomationRuleEditor({ initial }: AutomationRuleEditorProps) {
               <Input
                 id={domId('condition', String(index), 'field')}
                 aria-label={`Condition field ${index + 1}`}
+                aria-describedby={`${scopeFieldsId}-help`}
+                list={scopeFieldsId}
                 className="w-40"
                 value={condition.fieldKey}
                 onChange={(event) =>
@@ -423,7 +459,18 @@ export function AutomationRuleEditor({ initial }: AutomationRuleEditorProps) {
                     </span>
                   )
                 }
-                if (spec.kind === 'number') {
+                if (spec.kind === 'encoding') {
+                    const id = domId('action', String(index), spec.key)
+                    return <div key={spec.key}>
+                      <Label htmlFor={id}>{spec.label}</Label>
+                      <NativeSelect id={id} value={raw === 'json' ? 'json' : 'text'}
+                        onChange={(event) => updateActionParam(index, spec.key, event.target.value)}>
+                        <option value="text">Text</option>
+                        <option value="json">JSON literal</option>
+                      </NativeSelect>
+                    </div>
+                  }
+                  if (spec.kind === 'number') {
                   return (
                     <div key={spec.key}>
                       <Label htmlFor={domId('action', String(index), spec.key)}>

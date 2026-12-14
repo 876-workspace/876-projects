@@ -612,6 +612,36 @@ export function DailyReviewView({
         ) : null}
       </nav>
 
+      {review.mergedCloseout?.available === false ? (
+        <p className="text-fg-muted text-small">Merge closeout evidence could not be loaded.</p>
+      ) : null}
+      {review.mergedCloseout?.items.length ? (
+        <section aria-labelledby="daily-review-merge-closeout" className="space-y-3">
+          <h2 id="daily-review-merge-closeout" className="text-fg text-base font-semibold">
+            Merged work with open Issues
+          </h2>
+          <p className="text-fg-muted text-small">
+            A closing PR merged to the repository’s default branch in the 30 days ending on this review date.
+            These Issues are still open today. A merge alone does not complete them.
+          </p>
+          <ul className="space-y-2">
+            {review.mergedCloseout.items.map((issue) => (
+              <li key={issue.issueId} className="flex flex-wrap items-baseline gap-x-2">
+                <Link className={linkClass} href={`/issues/${encodeURIComponent(issue.identifier)}`}>
+                  {issue.identifier} {issue.title}
+                </Link>
+                <span className="text-fg-muted text-caption">
+                  PR #{issue.number}{issue.hasOpenRun ? ' · Run still open' : ''}
+                </span>
+              </li>
+            ))}
+          </ul>
+          {review.mergedCloseout.more ? (
+            <p className="text-fg-muted text-small">Showing the 15 latest matches. Filter by project to narrow the list.</p>
+          ) : null}
+        </section>
+      ) : null}
+
       {review.empty ? (
         <Card>
           <CardContent>

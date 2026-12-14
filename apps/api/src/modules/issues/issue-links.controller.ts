@@ -1,6 +1,9 @@
 import type { Request, Response } from 'express'
 
-import { sendProjectsList, sendProjectsResult } from '../../http/result.js'
+import { getSessionUserId } from '../../http/session-auth.js'
+import { canBulkEditIssue, canReadIssueForRequest, resolveIssueTeamIdentity } from './issue-team-authorization.js'
+import { resolveIssue } from './issues.service.js'
+import { sendProjectsError, sendProjectsList, sendProjectsResult } from '../../http/result.js'
 import {
   createIssueDependencyBodySchema,
   createIssueRelationBodySchema,
@@ -52,6 +55,13 @@ export async function removeRelation(req: Request, res: Response) {
 export async function markDuplicate(req: Request, res: Response) {
   const params = issueLinkParamsSchema.parse(req.params)
   const body = markDuplicateBodySchema.parse(req.body)
+  if (getSessionUserId(res)) {
+    const identity = await resolveIssueTeamIdentity(req, res)
+    const target = identity && await resolveIssue(identity.tenantId, body.canonicalIssueRef)
+    if (!identity || !target || !(await canReadIssueForRequest(req, res, target.id)) ||
+        !(await canBulkEditIssue(identity, target)))
+      return sendProjectsError(res, 'projects/issue-not-found')
+  }
   return sendProjectsResult(
     res,
     await service.markDuplicate(

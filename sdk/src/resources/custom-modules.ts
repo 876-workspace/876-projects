@@ -1,3 +1,12 @@
+import { z } from 'zod'
+import {
+  customModuleFormConfigResultSchema,
+  customModuleFormSchema,
+  customModuleFormReceiptSchema,
+  type CustomModuleFormConfigInput,
+  type CustomModuleFormSubmission,
+} from '../types/custom-module-form.js'
+import type { UpdateCustomRecordDetailLayout } from '../types/custom-record-detail-layout.js'
 import { credentialHeaders } from '../credential-headers.js'
 import { request } from '../request.js'
 import type { Runtime } from '../runtime.js'
@@ -99,6 +108,7 @@ async function requestText(
 
 function toRecordsQuery(query: ListCustomRecordsQuery): string {
   const search = new URLSearchParams()
+  if (query.sort) search.set('sort', query.sort)
   if (query.limit !== undefined) search.set('limit', String(query.limit))
   if (query.startingAfter) search.set('startingAfter', query.startingAfter)
   if (query.endingBefore) search.set('endingBefore', query.endingBefore)
@@ -214,7 +224,28 @@ export function createCustomModulesResource(runtime: Runtime) {
       customModuleCreatedReportSchema
     )
   }
+  const intake = (org: string, module: string) => `${modulesRoot(org)}/${encodeURIComponent(module)}/intake-form`
   return {
+    /** Reads the active signed-in intake form and the module's current property definitions. */
+    retrieveIntakeForm(org: string, module: string, options: RequestOptions = {}) {
+      return request(runtime, { method: 'GET', path: intake(org, module), signal: options.signal }, customModuleFormSchema)
+    },
+    /** Submits to the form's fixed collection scope. Reuse the nonce when retrying. */
+    submitIntakeForm(org: string, module: string, body: CustomModuleFormSubmission, options: RequestOptions = {}) {
+      return request(runtime, { method: 'POST', path: intake(org, module), body, signal: options.signal }, customModuleFormReceiptSchema)
+    },
+    retrieveIntakeFormSettings(org: string, module: string, options: RequestOptions = {}) {
+      return request(runtime, { method: 'GET', path: `${intake(org, module)}/settings`, signal: options.signal }, customModuleFormConfigResultSchema)
+    },
+    updateIntakeFormSettings(org: string, module: string, body: CustomModuleFormConfigInput, options: RequestOptions = {}) {
+      return request(runtime, { method: 'PUT', path: `${intake(org, module)}/settings`, body, signal: options.signal }, customModuleFormConfigResultSchema)
+    },
+    /** Updates the read-only detail layout without changing record edit forms. */
+    updateRecordDetailLayout(org: string, module: string, body: UpdateCustomRecordDetailLayout, options: RequestOptions = {}) {
+      return request(runtime, {
+        method: 'PUT', path: `${modulesRoot(org)}/${encodeURIComponent(module)}/detail-layout`, body, signal: options.signal,
+      }, customModuleSchema)
+    },
     listModules(organizationId: string, options: RequestOptions = {}) {
       return request(runtime, { method: 'GET', path: modulesRoot(organizationId), signal: options.signal }, customModuleListSchema)
     },
@@ -365,6 +396,23 @@ export function createCustomModulesResource(runtime: Runtime) {
         },
         customRecordSchema
       )
+    },
+    listRecordButtons(organizationId: string, moduleId: string, recordId: string, options: RequestOptions = {}) {
+      return request(runtime, {
+        method: 'GET',
+        path: `${modulesRoot(organizationId)}/${encodeURIComponent(moduleId)}/records/${encodeURIComponent(recordId)}/automation-buttons`,
+        signal: options.signal,
+      }, z.array(z.object({ id: z.string(), name: z.string() })))
+    },
+    runRecordButton(
+      organizationId: string, moduleId: string, recordId: string,
+      input: { ruleId: string; requestId: string }, options: RequestOptions = {}
+    ) {
+      return request(runtime, {
+        method: 'POST',
+        path: `${modulesRoot(organizationId)}/${encodeURIComponent(moduleId)}/records/${encodeURIComponent(recordId)}/automation-buttons`,
+        body: input, signal: options.signal,
+      }, z.object({ queued: z.literal(true) }))
     },
     updateRecord(
       organizationId: string,

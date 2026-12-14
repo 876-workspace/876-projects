@@ -4,9 +4,14 @@ import { projects } from '@/lib/clients/projects'
 import { ProjectsLabelsTable } from './labels-table.js'
 import { Callout } from '@/design-system/data/callout'
 
-export async function LabelsData({ canEdit = false }: { canEdit?: boolean }) {
+export async function LabelsData({
+  canEdit = false,
+  showArchived = false,
+  manageDefinitions = false,
+}: { canEdit?: boolean; showArchived?: boolean; manageDefinitions?: boolean }) {
   const { orgId } = await requireProjectsContext()
-  const result = await projects.labels.list(orgId)
+  const result = await projects.labels.list(orgId, { includeArchived: showArchived })
+  const labels = (result.data?.data ?? []).filter((label) => showArchived === (label.archivedAt != null))
 
   return (
     <div className="flex flex-col gap-3">
@@ -19,7 +24,7 @@ export async function LabelsData({ canEdit = false }: { canEdit?: boolean }) {
           {result.error.message}
         </Callout>
       ) : null}
-      <ProjectsLabelsTable labels={result.data?.data ?? []} canEdit={canEdit} />
+      <ProjectsLabelsTable labels={labels} canEdit={canEdit} manageDefinitions={manageDefinitions} showArchived={showArchived} />
     </div>
   )
 }

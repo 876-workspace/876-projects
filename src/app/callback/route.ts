@@ -135,7 +135,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     clear: request.cookies.has(PENDING_COOKIE),
   })
   // Raw header appends — do NOT use response.cookies here or the forwarded
-  // 876-session cookie will be dropped by Next's ResponseCookies.
+  // __Host-876-session cookie will be dropped by Next's ResponseCookies.
   appendSetCookies(apiResponse, response)
   return response
 }

@@ -1,11 +1,16 @@
-import type { ReactNode } from 'react'
+import { DEFAULT_INTERACTION_PREFERENCES } from '@876/projects/preferences'
+import { InteractionPreferencesProvider } from '@/features/projects/shortcuts/interaction-preferences'
+import { readInteractionPreferences } from '@/lib/personalization/interaction-preferences'
+import { readPersonalTheme } from '@/lib/personalization/personal-theme'
+import { PersonalThemeBridge } from './personal-theme-bridge.js'
+import { Suspense, type ReactNode } from 'react'
 import { cookies } from 'next/headers'
 
 import type { AppSwitcherApp } from '@/components/ui/components/app-switcher'
 import { NavProgress } from '@/components/ui/components/nav-progress'
 import type { OrgSwitcherOrg } from '@/components/ui/components/org-switcher'
 import type { SidebarUserMenuUser } from '@/components/ui/components/sidebar-user-menu'
-import { AnnouncementRegion } from '@/components/ui/announcements/index'
+import { WorkspaceAnnouncementRegion } from './workspace-announcement-region.js'
 
 import type { ProjectsUiFeatures } from '@/types/features'
 import type { NavGroupDefinition } from '@876/projects/shared/core/access/index'
@@ -18,8 +23,10 @@ import {
 } from '@/design-system/layout/app-shell'
 import { CONSOLE_SIDEBAR_COOKIE } from '@/design-system/layout/sidebar-cookie'
 import { ProjectsShortcutsHost } from '@/features/projects/shortcuts/shortcuts-host'
+import { IssueFavoritesSidebar } from '@/features/projects/components/issue-favorites-data'
 import { QuickCreateIssueHost } from '@/features/projects/components/quick-create-issue'
 import type { CreateAction } from '@/lib/auth/create-actions'
+import { GlobalTimer } from '@/features/time/components/global-timer'
 import { HostedExtensions } from '@/app-host/extensions'
 
 import { FloatingGlobalAdd } from './global-add.js'
@@ -51,6 +58,8 @@ export async function Shell({
   orgId,
   userId,
   canCreateIssue,
+  canTrackTime = false,
+  canReadIssues = false,
 }: {
   children: ReactNode
   user: SidebarUserMenuUser
@@ -70,8 +79,16 @@ export async function Shell({
   orgId: string
   userId: string
   canCreateIssue: boolean
+  canTrackTime?: boolean
+  canReadIssues?: boolean
 }) {
-  const cookieStore = await cookies()
+  const [cookieStore, personalInteraction, storedTheme] = await Promise.all([
+    cookies(),
+    readInteractionPreferences(orgId, userId).catch(() => null),
+    readPersonalTheme(orgId, userId).catch(() => null),
+  ])
+  const interaction =
+    personalInteraction?.data?.settings ?? DEFAULT_INTERACTION_PREFERENCES
   const sidebarCookie =
     cookieStore.get(CONSOLE_SIDEBAR_COOKIE) ?? cookieStore.get('sidebar_state')
   const defaultSidebarOpen = sidebarCookie
@@ -109,6 +126,13 @@ export async function Shell({
       }}
     >
       <AppShell defaultOpen={defaultSidebarOpen}>
+        {storedTheme?.data ? (
+          <PersonalThemeBridge
+            key={`${orgId}:${userId}`}
+            workspaceId={orgId}
+            initial={storedTheme.data}
+          />
+        ) : null}
         <NavProgress />
 
         <AppShellSidebarArea>
@@ -122,6 +146,11 @@ export async function Shell({
             searchNavigation={searchNavigation}
             createActions={createActions}
             quickCreateEnabled={canCreateIssue}
+            favorites={canReadIssues ? (
+              <Suspense fallback={null}>
+                <IssueFavoritesSidebar orgId={orgId} userId={userId} />
+              </Suspense>
+            ) : undefined}
             headerActions={
               <HostedExtensions location="workspace-header-actions" />
             }
@@ -129,17 +158,25 @@ export async function Shell({
         </AppShellSidebarArea>
 
         <AppShellContent>
-          <AnnouncementRegion />
-          <ProjectsShortcutsHost triageEnabled={triageCount !== null} />
-          <QuickCreateIssueHost
-            orgId={orgId}
-            userId={userId}
-            enabled={canCreateIssue}
-          />
+          <InteractionPreferencesProvider settings={interaction}>
+            <AnnouncementRegion />
+            <WorkspaceAnnouncementRegion key={`${orgId}:${userId}`} />
+            {canTrackTime ? (
+              <div className="flex justify-end px-3 py-1">
+                <GlobalTimer key={JSON.stringify([orgId, userId])} />
+              </div>
+            ) : null}
+            <ProjectsShortcutsHost triageEnabled={triageCount !== null} />
+            <QuickCreateIssueHost
+              orgId={orgId}
+              userId={userId}
+              enabled={canCreateIssue}
+            />
 
-          <AppShellBody>
-            <AppShellMain>{children}</AppShellMain>
-          </AppShellBody>
+            <AppShellBody>
+              <AppShellMain>{children}</AppShellMain>
+            </AppShellBody>
+          </InteractionPreferencesProvider>
         </AppShellContent>
 
         <div data-has-fab={uiFeatures.globalAdd ? 'true' : undefined}>

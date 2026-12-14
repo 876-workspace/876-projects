@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import { openCommandMenu } from '@/components/patterns/command-menu'
 import { openQuickCreateIssue } from '@/lib/quick-create'
+import { useInteractionPreferences } from './interaction-preferences.js'
 
 import {
   SHORTCUTS,
@@ -64,9 +65,11 @@ export function ProjectsShortcutsHost({
   triageEnabled?: boolean
 }) {
   const router = useRouter()
+  const { shortcuts } = useInteractionPreferences()
   const [helpOpen, setHelpOpen] = useState(false)
 
   useEffect(() => {
+    if (!shortcuts) return
     const matcher = createShortcutMatcher()
     function onKeyDown(event: KeyboardEvent) {
       if (isShortcutSuppressed(event)) {
@@ -100,7 +103,9 @@ export function ProjectsShortcutsHost({
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [router, triageEnabled])
+  }, [router, triageEnabled, shortcuts])
+
+  if (!shortcuts) return null
 
   const groups = ['Global', 'Navigation', 'Issues'] as const
   return (

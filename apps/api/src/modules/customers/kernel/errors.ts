@@ -53,6 +53,10 @@ export const PROJECTS_ERRORS = {
       'An engagement cannot become active without an approved scope baseline.',
     httpStatus: 422 as HttpStatusCode,
   },
+  'projects/customers-billing-not-configured': {
+    message: 'This deployment does not have a Billing customer directory configured.',
+    httpStatus: 503 as HttpStatusCode,
+  },
   'projects/customers-billing-customer-not-found': {
     message: 'The Billing customer could not be found.',
     httpStatus: 404 as HttpStatusCode,

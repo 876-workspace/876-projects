@@ -113,7 +113,7 @@ export type ProjectProgressDrilldown = z.infer<
 export const projectProgressHistoryPointSchema = z.strictObject({
   /** Start of the UTC day, Unix seconds. */
   date: z.number().int(),
-  /** Issues created by the end of this day, minus those canceled. */
+  /** Live Issues created by this day, minus those currently canceled by then. */
   scope: count,
   completed: count,
 })
@@ -121,7 +121,8 @@ export const projectProgressHistorySchema = z.strictObject({
   object: z.literal('projects.project-progress-history'),
   schemaVersion: z.literal(PROJECT_PROGRESS_SCHEMA_VERSION),
   projectId: z.string(),
-  /** Derived from createdAt, completedAt and canceledAt, not from snapshots. */
+  generatedAt: z.number().int().nonnegative(),
+  /** Derived from the current Issue cohort, not historical scope snapshots. */
   basis: z.literal('work-progress'),
   points: z.array(projectProgressHistoryPointSchema),
 })

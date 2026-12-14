@@ -55,6 +55,8 @@ export default async function GoalsPage({ searchParams }: Props) {
       >
         <GoalListData
           project={filters.project}
+          teamId={filters.teamId}
+          ownerUserId={filters.ownerUserId}
           filterStatus={filters.filterStatus}
           preference={selected.preference}
         />

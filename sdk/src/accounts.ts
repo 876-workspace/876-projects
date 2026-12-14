@@ -112,6 +112,7 @@ export const accountInstanceSchema = z.object({
   harnessKey: z.string(),
   configLocation: z.string(),
   t3InstanceId: z.string().nullable(),
+  harnessInstallationId: z.string().nullable().optional(),
   lastSeenAt: z.number().int().nullable(),
   createdAt: z.number().int(),
   updatedAt: z.number().int(),

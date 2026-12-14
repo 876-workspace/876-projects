@@ -1,8 +1,9 @@
+import type { CalendarPreferences } from '@876/projects/preferences'
+import { calendarClockText, calendarOccurrenceKey } from './calendar-presentation.js'
 import type { CalendarEntry } from '@876/projects/contracts'
 
 import { DAY_SECONDS } from '@/types/calendar'
 import {
-  calendarTimeUtc,
   startOfDayUtc,
 } from './calendar-range.js'
 import { sortCalendarEntries } from './calendar-entries.js'
@@ -64,21 +65,22 @@ export function isAllDayBandEntry(entry: CalendarEntry): boolean {
   )
 }
 
-export function formatEntryTimeRange(entry: CalendarEntry): string {
+export function formatEntryTimeRange(entry: CalendarEntry, settings?: CalendarPreferences): string {
   if (entry.allDay) return 'All day'
-  const start = calendarTimeUtc(entry.occurrenceStart)
+  const start = calendarClockText(entry.occurrenceStart, settings)
   if (
     entry.occurrenceEnd === null ||
     entry.occurrenceEnd <= entry.occurrenceStart
   ) {
     return start
   }
-  return `${start} – ${calendarTimeUtc(entry.occurrenceEnd)}`
+  return `${start} – ${calendarClockText(entry.occurrenceEnd, settings)}`
 }
 
 function layoutDayTimedEntries(
   day: number,
-  entries: readonly CalendarEntry[]
+  entries: readonly CalendarEntry[],
+  settings?: CalendarPreferences,
 ): PositionedTimedEntry[] {
   type Draft = {
     key: string
@@ -107,12 +109,12 @@ function layoutDayTimedEntries(
         Math.max(startMinutes + MIN_BLOCK_MINUTES, rawEndMinutes)
       )
       return {
-        key: `${entry.kind}:${entry.id}:${entry.occurrenceStart}`,
+        key: calendarOccurrenceKey(entry),
         entry,
         startMinutes,
         visualEndMinutes,
         hasRealEnd,
-        timeRangeLabel: formatEntryTimeRange(entry),
+        timeRangeLabel: formatEntryTimeRange(entry, settings),
       }
     })
     .sort(
@@ -189,6 +191,7 @@ export function buildCalendarTimeGridLayout(input: {
   entries: readonly CalendarEntry[]
   days: readonly number[]
   nowSeconds: number
+  settings?: CalendarPreferences
 }): CalendarTimeGridLayout {
   const days = [...input.days]
   const dayIndexByTs = new Map<number, number>(
@@ -221,7 +224,7 @@ export function buildCalendarTimeGridLayout(input: {
       const endCol = dayIndexByTs.get(clampedEnd)
       if (startCol === undefined || endCol === undefined) continue
       rawSegments.push({
-        key: `${entry.kind}:${entry.id}:${entry.occurrenceStart}`,
+        key: calendarOccurrenceKey(entry),
         entry,
         startCol,
         spanCols: Math.max(1, endCol - startCol + 1),
@@ -275,7 +278,7 @@ export function buildCalendarTimeGridLayout(input: {
   const timedByDay = new Map<number, PositionedTimedEntry[]>()
   let earliestMinute = MINUTES_PER_DAY
   for (const day of days) {
-    const positioned = layoutDayTimedEntries(day, timedBuckets.get(day) ?? [])
+    const positioned = layoutDayTimedEntries(day, timedBuckets.get(day) ?? [], input.settings)
     timedByDay.set(day, positioned)
     for (const item of positioned) {
       earliestMinute = Math.min(earliestMinute, item.startMinutes)
@@ -302,7 +305,7 @@ export function buildCalendarTimeGridLayout(input: {
               ((input.nowSeconds - todayStart) / DAY_SECONDS) * 100
             )
           ),
-          label: calendarTimeUtc(input.nowSeconds),
+          label: calendarClockText(input.nowSeconds, input.settings),
         }
       : null
 

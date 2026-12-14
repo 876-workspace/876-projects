@@ -158,6 +158,7 @@ const PERIOD = { key: 'custom', from: 1788400000, to: 1789000000 }
 
 const mockTemplate = {
   object: 'projects.project-template' as const,
+  teamId: null,
   id: 'tpl_1',
   key: 'WEBAPP',
   name: 'Web app',

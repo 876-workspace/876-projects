@@ -24,6 +24,14 @@ export const config = api
           schedule: '0 9 * * *',
         },
         {
+          path: '/internal/issues/archive-retention',
+          schedule: '20 6 * * *',
+        },
+        {
+          path: '/internal/issues/close-stale',
+          schedule: '40 6 * * *',
+        },
+        {
           path: '/internal/automation/drain',
           schedule: '0 6 * * *',
         },
@@ -46,6 +54,10 @@ export const config = api
         {
           path: '/internal/agent-artifact-retention',
           schedule: '0 8 * * *',
+        },
+        {
+          path: '/internal/updates/weekly-digest',
+          schedule: '15 8 * * *',
         },
         {
           path: '/internal/updates/reminders',

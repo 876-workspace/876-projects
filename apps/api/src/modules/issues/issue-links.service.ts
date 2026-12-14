@@ -4,6 +4,7 @@ import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import * as automation from '../automation/index.js'
 import * as tenants from '../tenants/index.js'
 import * as workStructure from '../work-structure/index.js'
+import { dependencyDateBound } from './issue-dependency-dates.js'
 import { issueLifecycle } from './issue-lifecycle.js'
 import * as issuesRepository from './issues.repository.js'
 import * as repository from './issue-links.repository.js'
@@ -761,49 +762,6 @@ type SuccessorPlan = {
   plannedDurationMinutes?: number | null
 }
 
-function suggestionBound(
-  link: DependencyWithPredecessor
-): { kind: 'start' | 'finish'; bound: number } | null {
-  const lagSeconds = link.lagMinutes * 60
-  const predecessor = link.predecessor
-  switch (link.type) {
-    case 'finish-to-start':
-      return predecessor.plannedFinishDate === null ||
-        predecessor.plannedFinishDate === undefined
-        ? null
-        : {
-            kind: 'start',
-            bound: Number(predecessor.plannedFinishDate) + lagSeconds,
-          }
-    case 'start-to-start':
-      return predecessor.plannedStartDate === null ||
-        predecessor.plannedStartDate === undefined
-        ? null
-        : {
-            kind: 'start',
-            bound: Number(predecessor.plannedStartDate) + lagSeconds,
-          }
-    case 'finish-to-finish':
-      return predecessor.plannedFinishDate === null ||
-        predecessor.plannedFinishDate === undefined
-        ? null
-        : {
-            kind: 'finish',
-            bound: Number(predecessor.plannedFinishDate) + lagSeconds,
-          }
-    case 'start-to-finish':
-      return predecessor.plannedStartDate === null ||
-        predecessor.plannedStartDate === undefined
-        ? null
-        : {
-            kind: 'finish',
-            bound: Number(predecessor.plannedStartDate) + lagSeconds,
-          }
-    default:
-      return null
-  }
-}
-
 function toConstraint(link: DependencyWithPredecessor): ScheduleConstraint {
   return {
     issueId: link.predecessor.id,
@@ -832,7 +790,7 @@ function computeScheduleSuggestion(
     link: DependencyWithPredecessor
   }> = []
   for (const link of links) {
-    const computed = suggestionBound(link)
+    const computed = dependencyDateBound(link, link.predecessor)
     if (!computed) continue
     if (computed.kind === 'start')
       startBounds.push({ bound: computed.bound, link })

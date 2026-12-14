@@ -66,6 +66,7 @@ describe('settings navigation registry', () => {
     ).map((item) => item.href)
 
     expect(available).toEqual([
+      '/settings/start-page',
       '/settings/notifications',
       '/settings/personal-agents',
       '/settings/github',

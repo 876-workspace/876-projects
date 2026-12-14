@@ -160,7 +160,7 @@ describe('Issue UI backed by PostgreSQL', () => {
     ).toHaveLength(3)
     const history = render(<IssueActivityTimeline events={events.data!.data} />)
     expect(
-      screen.getAllByText('Agent · browser-test-agent').length
+      screen.getAllByText('Agent · Unknown').length
     ).toBeGreaterThan(0)
     history.unmount()
     const archive = render(

@@ -24,6 +24,7 @@ const mocks = vi.hoisted(() => ({
   isNotificationEnabled: vi.fn(),
   createNotificationRecord: vi.fn(),
   prisma: {
+    $queryRaw: vi.fn(),
     project: { findFirst: vi.fn(), findMany: vi.fn() },
     projectMember: { findFirst: vi.fn(), findMany: vi.fn() },
     projectTeam: { findMany: vi.fn() },
@@ -66,6 +67,7 @@ vi.mock('../automation/index.js', () => ({
 }))
 vi.mock('../teams/index.js', () => ({
   canReadTeamIssue: vi.fn(async () => true),
+  listReadableTeamIds: vi.fn(async () => ['team_readable']),
   canEditTeamIssue: vi.fn(async () => true),
   TeamOperationError: class TeamOperationError extends Error {
     code = 'projects/forbidden'
@@ -224,6 +226,7 @@ beforeEach(() => {
       return null
     }
   )
+  mocks.prisma.$queryRaw.mockResolvedValue([])
   mocks.prisma.project.findMany.mockImplementation(
     async (args?: {
       where?: {
@@ -755,5 +758,44 @@ describe('daily review service, ranking, caps, empty day, inbox, and isolation',
         }),
       })
     )
+  })
+})
+
+describe('daily merge closeout evidence', () => {
+  const merged = {
+    issueId: 'issue_verified', identifier: 'INV-8', title: 'Check closeout',
+    number: 34, mergedAt: DAY_NOON, hasOpenRun: true,
+  }
+
+  it('adds closeout evidence to a previously empty day without changing issue state', async () => {
+    mocks.prisma.$queryRaw.mockResolvedValueOnce([merged])
+    const result = await getDailyReview(ownerActor, ORG_1, { date: REVIEW_DATE, project: 'INV' })
+    expect(result.data?.empty).toBe(false)
+    expect(result.data?.mergedCloseout).toEqual({
+      available: true, more: false, items: [{ ...merged, mergedAt: Number(DAY_NOON) }],
+    })
+    expect(mocks.prisma.$queryRaw.mock.calls[0]).toContainEqual([PRJ_1])
+    expect(mocks.prisma.$transaction).not.toHaveBeenCalled()
+  })
+
+  it('keeps the rest of the review available when the optional projection fails', async () => {
+    mocks.prisma.$queryRaw.mockRejectedValueOnce(new Error('fixture failure'))
+    const result = await getDailyReview(ownerActor, ORG_1, { date: REVIEW_DATE, project: 'INV' })
+    expect(result.error).toBeNull()
+    expect(result.data?.mergedCloseout).toEqual({ available: false, more: false, items: [] })
+  })
+
+  it('includes new evidence in the opted-in digest but does not repeat older closeout-only alerts', async () => {
+    mocks.prisma.$queryRaw.mockResolvedValueOnce([merged])
+    mocks.prisma.$queryRaw.mockResolvedValueOnce([{ ...merged, mergedAt: DAY_NOON - 86400n }])
+    const notify = () => sendDailyReviewInboxForUser({
+      organizationId: ORG_1, tenantId: TEN_1, userId: ownerActor.userId!, date: REVIEW_DATE,
+    })
+    expect((await notify()).created).toBe(true)
+    expect(mocks.createNotificationRecord).toHaveBeenCalledWith(TEN_1, expect.objectContaining({
+      title: expect.stringContaining('1 merged Issue still open'),
+    }))
+    expect((await notify()).created).toBe(false)
+    expect(mocks.createNotificationRecord).toHaveBeenCalledTimes(1)
   })
 })

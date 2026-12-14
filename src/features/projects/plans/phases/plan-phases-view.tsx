@@ -1,3 +1,4 @@
+import { recordDisplayName } from '@/lib/records/display-name'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import type { WorkContext } from '@876/projects/contracts'
@@ -259,7 +260,7 @@ export function PlanPhasesView({
           <ul className="flex flex-col gap-1">
             {context.reviewObligations.map((item) => (
               <li key={item.executionId} className="text-small text-fg-muted">
-                {item.briefTitle ?? item.executionId}
+                {recordDisplayName(item.briefTitle, 'Brief unavailable', item.executionId)}
                 {item.reportSummary ? `: ${item.reportSummary}` : ''}
               </li>
             ))}

@@ -74,6 +74,8 @@ export const listProjectsQuerySchema = z
     message: 'starting_after and ending_before are mutually exclusive',
   })
 
+export const dependencyConflictModeSchema = z.enum(['off', 'advisory', 'strict'])
+
 export const createProjectBodySchema = z.strictObject({
   identity: manualProjectIdentitySchema.nullable().optional(),
   leadTeamId: z.string().trim().min(1).optional(),
@@ -85,6 +87,7 @@ export const createProjectBodySchema = z.strictObject({
   status: projectStatusSchema.optional(),
   health: projectHealthSchema.optional(),
   priority: projectPrioritySchema.optional(),
+  dependencyConflictMode: dependencyConflictModeSchema.optional(),
   updateCadence: z.enum(['off', 'weekly', 'biweekly', 'monthly']).optional(),
   startDate: z.number().int().nullable().optional(),
   targetDate: z.number().int().nullable().optional(),
@@ -110,6 +113,7 @@ export const updateProjectBodySchema = z
     status: projectStatusSchema.optional(),
     health: projectHealthSchema.optional(),
     priority: projectPrioritySchema.optional(),
+    dependencyConflictMode: dependencyConflictModeSchema.optional(),
     updateCadence: z.enum(['off', 'weekly', 'biweekly', 'monthly']).optional(),
     startDate: z.number().int().nullable().optional(),
     targetDate: z.number().int().nullable().optional(),

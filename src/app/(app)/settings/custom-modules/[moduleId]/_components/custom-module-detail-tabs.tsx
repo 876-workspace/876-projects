@@ -8,6 +8,7 @@ import type {
 } from '@876/projects/contracts'
 import { useState } from 'react'
 
+import { CustomDetailLayoutEditor } from './custom-detail-layout-editor.js'
 import { CustomModuleAccessForm } from './custom-module-access-form.js'
 import { CustomModuleFieldsManager } from './custom-module-fields-manager.js'
 import { CustomModuleLayoutSection } from './custom-module-layout-section.js'
@@ -16,7 +17,8 @@ import { CustomModuleStatusesForm } from './custom-module-statuses-form.js'
 const TABS = [
   { key: 'fields', label: 'Fields' },
   { key: 'statuses', label: 'Statuses' },
-  { key: 'layout', label: 'Layout' },
+  { key: 'layout', label: 'Form layout' },
+  { key: 'detail', label: 'Detail layout' },
   { key: 'access', label: 'Access' },
 ] as const
 
@@ -79,6 +81,11 @@ export function CustomModuleDetailTabs({
             layout={layout}
             availableFields={availableFields}
           />
+        </section>
+      ) : null}
+      {tab === 'detail' ? (
+        <section aria-label="Detail layout">
+          <CustomDetailLayoutEditor module={module} fields={fields} />
         </section>
       ) : null}
       {tab === 'access' ? (

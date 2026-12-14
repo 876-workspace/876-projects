@@ -1,5 +1,14 @@
+import { z } from 'zod'
+
+export const preferenceProfileKeySchema = z.enum([
+  'standard',
+  'detailed-engineering',
+  'minimal-reporting',
+])
+export type PreferenceProfileKey = z.infer<typeof preferenceProfileKeySchema>
+
 export type PreferenceProfile = {
-  key: string
+  key: PreferenceProfileKey
   name: string
   description: string
   values: Record<string, unknown>

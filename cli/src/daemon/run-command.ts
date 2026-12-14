@@ -866,6 +866,16 @@ async function runAttached(
       ...(account ? { account } : {}),
       harness: catalogHarnessKey(target.harness),
       model: target.route.model,
+      launchSelection: {
+        source: 'run-attach',
+        harness: catalogHarnessKey(target.harness),
+        model: target.route.model,
+        ...(target.route.effort ? { effort: target.route.effort } : {}),
+        ...(target.route.account &&
+        /^[a-z0-9][a-z0-9._@+-]{0,119}$/i.test(target.route.account)
+          ? { account: target.route.account }
+          : {}),
+      },
       ...(resolvedMachineId ? { machineId: resolvedMachineId } : {}),
       metadata: {
         tmuxSession: args.name,

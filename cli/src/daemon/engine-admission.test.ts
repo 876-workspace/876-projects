@@ -201,23 +201,46 @@ describe('launch admission', () => {
     )
   })
 
-  it('launches at zero available memory and 90% pressure, logging one warning', async () => {
-    const log = vi.fn()
+  it('waits for both free memory and PSI to recover before starting', async () => {
+    let availableKb = 0
+    let psi = 90
     const engine = await createEngine({
-      readMeminfo: async () => 'MemAvailable: 0 kB',
-      readPressure: async () => 'some avg10=90.00',
-      log,
+      readMeminfo: async () => `MemAvailable: ${availableKb} kB`,
+      readPressure: async () => `some avg10=${psi}`,
     })
-    const result = await engine.launch(worker('exe_pressed'))
-    expect(result).toMatchObject({
-      state: 'running',
-      admission: { decision: 'admitted', numbers: { availableMb: 0, pressure: 90 } },
+    expect(await engine.launch(worker('exe_pressed'))).toMatchObject({
+      state: 'queued',
+      admission: { reasonCode: 'MACHINE_AT_CAPACITY', numbers: { availableMb: 0, pressure: 90 } },
     })
+    expect(engine.state.entries['exec:exe_pressed']?.pid).toBeNull()
+    availableKb = 8388608
     await engine.admitQueued()
-    expect(log.mock.calls.flat().filter((message) => message.startsWith('low memory:'))).toEqual([
-      'low memory: 0 MB free; the kernel may end a worker',
-    ])
+    expect(await engine.previewAdmission({})).toMatchObject({
+      decision: 'queued', reason: expect.stringContaining('memory pressure 90%'),
+    })
+    psi = 0
+    await engine.admitQueued()
+    expect(engine.state.entries['exec:exe_pressed']?.phase).toBe('running')
     await engine.cancel('exe_pressed')
+  })
+
+  it('reserves memory for concurrently started workers before the kernel samples their allocations', async () => {
+    let time = Date.now()
+    const engine = await createEngine({
+      now: () => time,
+      readMeminfo: async () => 'MemAvailable: 2560000 kB',
+    })
+    const first = await engine.launch(worker('exe_first'))
+    const second = await engine.launch(worker('exe_second'))
+    expect(first.state).toBe('running')
+    expect(second).toMatchObject({
+      state: 'queued', queuedReason: expect.stringContaining('memory headroom 1000 MB'),
+    })
+    time += 15_001
+    await engine.admitQueued()
+    expect(engine.state.entries['exec:exe_second']?.phase).toBe('running')
+    await engine.cancel('exe_first')
+    await engine.cancel('exe_second')
   })
 
   it('holds a launch that waits for an Execution this daemon never saw', async () => {
@@ -323,11 +346,8 @@ describe('launch admission', () => {
     await engine.register(await attach('exe_attached', 'exe_parent'))
     const result = await engine.launch(worker('exe_launched'))
     expect(result).toMatchObject({
-      state: 'running',
-      admission: {
-        decision: 'admitted',
-        warnings: [expect.objectContaining({ code: 'MACHINE_AT_CAPACITY' })],
-      },
+      state: 'queued',
+      admission: { decision: 'queued', reasonCode: 'MACHINE_AT_CAPACITY' },
     })
     await engine.cancel('exe_launched')
     expect(await engine.headroom()).toMatchObject({
@@ -336,7 +356,7 @@ describe('launch admission', () => {
     })
   })
 
-  it('launches past the slot limit while the occupying process dies', async () => {
+  it('admits the waiting worker after the occupying process exits', async () => {
     const engine = await createEngine({
       maxWorkers: 1,
       timing: { ...TIMING, pollMs: 60_000 },
@@ -351,10 +371,11 @@ describe('launch admission', () => {
         await attach('exe_occupying', 'exe_parent', { pid, startTime })
       )
       expect(await engine.launch(worker('exe_next'))).toMatchObject({
-        state: 'running',
+        state: 'queued',
       })
       child.kill('SIGKILL')
       await exited
+      await engine.admitQueued()
       expect(engine.state.entries['exec:exe_next']?.phase).toBe('running')
       await engine.cancel('exe_next')
     } finally {
@@ -609,57 +630,27 @@ describe('launch admission', () => {
     await engine.cancel('exe_fast')
   })
 
-  it('returns capacity warnings and numbers on launches and read-only previews', async () => {
-    const engine = await createEngine({
-      maxWorkers: 1,
-      readMeminfo: async () => 'MemAvailable: 512000 kB',
-    })
+  it('returns capacity numbers without mutating the queue and keeps fair share advisory', async () => {
+    const engine = await createEngine({ maxWorkers: 2 })
     await engine.launch(worker('exe_holder'))
-    const queued = await engine.launch(
-      worker('exe_waiting', { after: ['exe_holder'] })
-    )
-    expect(queued).toMatchObject({
+    expect(await engine.launch(worker('exe_waiting', { after: ['exe_holder'] }))).toMatchObject({
       state: 'queued',
       admission: { reasonCode: 'DEPENDENCY_PENDING', queuePosition: 1 },
     })
-    const capacityWarning = {
-      code: 'MACHINE_AT_CAPACITY',
-      message: '1 workers running, this machine allows 1; launching anyway.',
-    }
-    const warnings = [
-      expect.objectContaining({ code: 'FAIR_SHARE' }),
-      capacityWarning,
-    ]
-    const preview = await engine.previewAdmission({
-      parentExecutionId: 'exe_parent',
-    })
-    expect(preview).toMatchObject({
+    const context = { parentExecutionId: 'exe_parent' }
+    expect(await engine.previewAdmission(context)).toMatchObject({
       decision: 'admitted',
-      reasonCode: null,
-      numbers: {
-        availableMb: 500,
-        requiredMb: expect.any(Number),
-        workers: 1,
-        maxWorkers: 1,
-        orchestratorQueued: 1,
-      },
-      warnings,
+      warnings: [expect.objectContaining({ code: 'FAIR_SHARE' })],
     })
-    // Preview must never create an entry or spawn a worker.
+    expect((await engine.launch(worker('exe_next'))).state).toBe('running')
+    expect(await engine.previewAdmission(context)).toMatchObject({
+      decision: 'queued',
+      reasonCode: 'MACHINE_AT_CAPACITY',
+      numbers: { availableMb: 8192, workers: 2, maxWorkers: 2, orchestratorQueued: 1 },
+    })
     expect(Object.keys(engine.state.entries)).toEqual([
-      'exec:exe_holder',
-      'exec:exe_waiting',
+      'exec:exe_holder', 'exec:exe_waiting', 'exec:exe_next',
     ])
-
-    const launched = await engine.launch(worker('exe_next'))
-    expect(launched).toMatchObject({
-      state: 'running',
-      admission: {
-        decision: 'admitted',
-        numbers: { availableMb: 500, workers: 1, maxWorkers: 1 },
-        warnings,
-      },
-    })
     await engine.cancel('exe_next')
     await engine.cancel('exe_waiting')
     await engine.cancel('exe_holder')

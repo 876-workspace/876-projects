@@ -1,3 +1,4 @@
+import { issueDraftPublishingSchema } from '@876/projects/contracts'
 import { z } from 'zod'
 
 import { customFieldValueInputSchema } from '../work-structure/work-structure.schemas.js'
@@ -85,7 +86,13 @@ export const listIssuesQuerySchema = z
   })
 
 export const createIssueBodySchema = z.strictObject({
+  savedDraft: issueDraftPublishingSchema.optional(),
   templateId: z.string().trim().min(1).optional(),
+  selectionSource: z.strictObject({
+    issueRef: z.string().trim().min(1).max(100),
+    relationship: z.enum(['related', 'child']),
+    draftId: z.uuid(),
+  }).optional(),
   projectId: z.string().trim().min(1).nullable().optional(),
   teamId: z.string().trim().min(1).optional(),
   title: z.string().trim().min(1).max(300),
@@ -109,6 +116,7 @@ export const createIssueBodySchema = z.strictObject({
   plannedStartDate: z.number().int().nullable().optional(),
   plannedFinishDate: z.number().int().nullable().optional(),
   plannedDurationMinutes: z.number().int().min(0).nullable().optional(),
+  percentComplete: z.number().int().min(0).max(100).nullable().optional(),
   labelIds: z.array(z.string().trim().min(1)).optional(),
   customFields: z.array(customFieldValueInputSchema).optional(),
   position: z.number().int().optional(),
@@ -134,8 +142,8 @@ export const updateIssueBodySchema = z
     goalId: z.string().trim().nullable().optional(),
     taskListId: z.string().trim().nullable().optional(),
     cycleId: z.string().trim().nullable().optional(),
-  releaseId: z.string().trim().nullable().optional(),
-  introducedInReleaseId: z.string().trim().nullable().optional(),
+    releaseId: z.string().trim().nullable().optional(),
+    introducedInReleaseId: z.string().trim().nullable().optional(),
     priority: issuePrioritySchema.optional(),
     assigneeUserId: z.string().trim().min(1).nullable().optional(),
     creatorUserId: z.string().trim().min(1).nullable().optional(),
@@ -145,6 +153,7 @@ export const updateIssueBodySchema = z
     plannedStartDate: z.number().int().nullable().optional(),
     plannedFinishDate: z.number().int().nullable().optional(),
     plannedDurationMinutes: z.number().int().min(0).nullable().optional(),
+    percentComplete: z.number().int().min(0).max(100).nullable().optional(),
     labelIds: z.array(z.string().trim().min(1)).optional(),
     customFields: z.array(customFieldValueInputSchema).optional(),
     position: z.number().int().optional(),

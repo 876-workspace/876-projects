@@ -1,0 +1,15 @@
+// A consumed draft is a write receipt, never a visible draft. Wipe its text on publish.
+model IssueDraft {
+  id               String  @id @db.Uuid
+  tenantId         String  @map("tenant_id")
+  ownerUserId      String  @map("owner_user_id")
+  fields           Json?
+  revision         Int     @default(1)
+  updatedAt        BigInt  @map("updated_at")
+  publishedIssueId String? @map("published_issue_id")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, ownerUserId, updatedAt, id])
+  @@map("projects_issue_drafts")
+}

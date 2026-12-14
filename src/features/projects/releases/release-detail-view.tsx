@@ -222,6 +222,7 @@ export function ReleaseDetailView({
   canPromoteDeployments = false,
   canPublishReleases = false,
   canEditIssues = false,
+  canManageRelease = false,
 }: {
   projectId: string
   release: Release
@@ -239,6 +240,7 @@ export function ReleaseDetailView({
   canPromoteDeployments?: boolean
   canPublishReleases?: boolean
   canEditIssues?: boolean
+  canManageRelease?: boolean
 }) {
   const router = useRouter()
   const [readinessOpen, setReadinessOpen] = useState(false)
@@ -548,6 +550,21 @@ export function ReleaseDetailView({
               </button>
             ) : null}
           </>
+        }
+        actions={
+          canManageRelease && release.status !== 'released' ? (
+            <Button
+              nativeButton={false}
+              render={
+                <Link
+                  href={`/projects/${encodeURIComponent(projectId)}/releases/${encodeURIComponent(release.id)}/edit`}
+                />
+              }
+              variant="secondary"
+            >
+              Edit release
+            </Button>
+          ) : null
         }
         facts={[
           release.channel,

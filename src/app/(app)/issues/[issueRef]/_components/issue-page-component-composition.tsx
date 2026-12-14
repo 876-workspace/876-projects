@@ -22,6 +22,8 @@ export function IssuePageComponentComposition({
   orgId,
   userId,
   canEdit,
+  canTrackTime = false,
+  canCreateFromSelection = false,
   canToggleVisibility,
   canViewDelivery,
   canViewDocs = false,
@@ -32,6 +34,8 @@ export function IssuePageComponentComposition({
   orgId: string
   userId: string
   canEdit: boolean
+  canTrackTime?: boolean
+  canCreateFromSelection?: boolean
   canToggleVisibility: boolean
   canViewDelivery: boolean
   canViewDocs?: boolean
@@ -47,6 +51,8 @@ export function IssuePageComponentComposition({
             orgId={orgId}
             userId={userId}
             canEdit={canEdit}
+            canTrackTime={canTrackTime}
+            canCreateFromSelection={canCreateFromSelection}
             canToggleVisibility={canToggleVisibility}
             canViewDelivery={canViewDelivery}
             canViewDocs={canViewDocs}

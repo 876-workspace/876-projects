@@ -1,3 +1,4 @@
+import { recordDisplayName } from '@/lib/records/display-name'
 /**
  * Person display names. Records reference people by user ID or by
  * organization membership ID; neither is ever shown. A reference that no
@@ -31,5 +32,9 @@ export function personLabel(
   empty: string
 ): string {
   if (!id) return empty
-  return labels[id] ?? UNKNOWN_PERSON
+  return recordDisplayName(
+    Object.hasOwn(labels, id) ? labels[id] : null,
+    UNKNOWN_PERSON,
+    id
+  )
 }

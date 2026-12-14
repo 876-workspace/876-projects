@@ -10,6 +10,7 @@ import type {
   MachineFacts,
   MachineHeavyStats,
   MachineInventoryReport,
+  MachineSnapshot,
   StopCandidate,
   T3LinkedEnvironment,
 } from '@876/projects'
@@ -124,6 +125,7 @@ export class MachineMonitor {
   private pending: Promise<void> | null = null
   private draining = false
   private lastTick = 0
+  private workerHeadroom?: MachineSnapshot['workerHeadroom']
   private lastHeartbeatAcknowledgedAt: number | null = null
   private lastHeartbeatError: string | null = null
   private lastInventoryPublished = 0
@@ -161,7 +163,12 @@ export class MachineMonitor {
     this.log = options?.log ?? (() => undefined)
     this.probeT3Fn = options?.probeT3 ?? (() => probeT3())
     this.probeInstalledToolsFn =
-      options?.probeInstalledTools ?? (() => probeInstalledTools(process.env))
+      options?.probeInstalledTools ?? (async () => {
+        const tools = await probeInstalledTools(process.env)
+        if (tools.length === 0) return tools
+        const { withHarnessIntegrationInventory } = await import('./harness-integration-inventory.js')
+        return withHarnessIntegrationInventory(this.homeDir, tools)
+      })
     this.onAcceptedT3Executions = options?.onAcceptedT3Executions
     this.onEnrolled = options?.onEnrolled
     this.heavyState = options?.heavy
@@ -188,8 +195,10 @@ export class MachineMonitor {
   tick(
     processIds: string[] = [],
     queuedCount = 0,
-    force = false
+    force = false,
+    workerHeadroom?: MachineSnapshot['workerHeadroom']
   ): Promise<void> {
+    if (workerHeadroom) this.workerHeadroom = workerHeadroom
     if (!force && Date.now() - this.lastTick < 60_000)
       return this.pending ?? Promise.resolve()
     this.pending ??= this.publish(processIds, queuedCount).finally(() => {
@@ -248,7 +257,7 @@ export class MachineMonitor {
     }
     const toolsSignature = installedToolsSignature(installedTools)
     const hasTools = installedTools.length > 0
-    const includeTools = hasTools || this.publishedToolsSignature !== null
+    const includeTools = this.cachedInstalledTools !== null || hasTools || this.publishedToolsSignature !== null
     const toolsChanged =
       this.publishedToolsSignature === null
         ? hasTools
@@ -256,7 +265,12 @@ export class MachineMonitor {
     const facts: MachineFacts = {
       ...baseFacts,
       ...(includeT3 ? t3Fields : {}),
-      ...(includeTools ? { installedTools } : {}),
+      ...(includeTools ? {
+        installedTools,
+        ...(this.cachedInstalledTools ? {
+          installedToolsSampledAt: Math.floor(this.cachedInstalledTools.at / 1000),
+        } : {}),
+      } : {}),
     }
     // Free disk is a live snapshot fact; it must not trigger fixed-fact updates.
     const fixed = (value: MachineFacts) =>
@@ -308,7 +322,12 @@ export class MachineMonitor {
     const heavy = await Promise.resolve()
       .then(() => this.heavyState?.() ?? null)
       .catch(() => null)
-    const sample = await this.sampler.sample(processIds, queuedCount, heavy)
+    const sample = await this.sampler.sample(
+      processIds,
+      queuedCount,
+      heavy,
+      this.workerHeadroom
+    )
     const publishSnapshot = this.sampler.shouldPublish(sample)
     this.inventory ??= new MachineInventory(
       this.homeDir,

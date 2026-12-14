@@ -1,3 +1,4 @@
+import { recordDisplayName } from '@/lib/records/display-name'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 
@@ -74,7 +75,7 @@ export async function EventDetailData({
   const linkError =
     goalResult?.error ?? issueResult?.error ?? projectResult.error ?? null
   const loadError = membersResult.error ?? linkError
-  const projectName = projectResult.data?.name ?? event.projectId
+  const projectName = recordDisplayName(projectResult.data?.name, 'Project unavailable', event.projectId)
   const goalName = goalResult?.data?.name ?? null
   const issueIdentifier = issueResult?.data?.identifier ?? null
   const linkedRecords = buildEventLinkedRecords({

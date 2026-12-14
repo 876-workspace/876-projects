@@ -11,6 +11,7 @@ import {
   DEFAULT_CONFIRM_TIMEOUT_MS,
   type LaunchConfirmation,
 } from './daemon/launch-confirmation.js'
+import { busyAccountWarning } from './daemon/account-launch-feedback.js'
 import { parseWaitDurationMs } from './daemon/wait-health.js'
 import { inspectMcpBuildCurrency } from './api-version.js'
 import { findStaleMcpServers, formatStaleMcpServers } from './mcp-processes.js'
@@ -42,6 +43,7 @@ import {
   commandChildren,
   commandDaemon,
   commandWait,
+  commandWatch,
   resolveCallingExecutionId,
 } from './daemon/commands.js'
 import { readAccountsConfig } from './daemon/accounts.js'
@@ -118,6 +120,7 @@ import { commandKnowledge } from './knowledge-sync.js'
 import { commandSoftware } from './software-sync.js'
 import { recordCommitCommand } from './commits.js'
 import {
+  plansCollectionCommand,
   plansExportCommand,
   plansImportCommand,
   plansReconcileCommand,
@@ -491,6 +494,8 @@ function usage(out: CliOutput): number {
   out.log(
     '       eight76 wait <executionId> | --any | --issue <key> | --fleet [--on claim|execution|account|machine] [--timeout <ms>] [--inactivity-timeout <ms>] [--json]'
   )
+  out.log('       eight76 wait --any --parent <id> --since now [--timeout <ms>] [--json]')
+  out.log('       eight76 watch [--parent <id>] [--timeout <ms>] [--inactivity-timeout <ms>] [--json]')
   out.log(
     '       eight76 claim --fingerprint-from <command|test id|error text> --title <text> --finding <owned-defect|operational|unverified> [--scope <glob>…] [--evidence <text>] [--project <key>] [--join] [--json]'
   )
@@ -542,6 +547,8 @@ function usage(out: CliOutput): number {
   out.log(
     '       plans import <folder> --project <id|key> [--issue <key>] [--dry-run]   Import a planning folder into 876'
   )
+  out.log('       plans list --project <id|key>   List Plan IDs, slugs, titles and status')
+  out.log('       plans pull --project <id|key> [--status open|all] [--into plans/] [--force]')
   out.log(
     '       plans export <planId> <folder> --project <id|key> [--force]   Write a Plan to a planning folder'
   )
@@ -609,7 +616,7 @@ function flagValue(args: string[], flag: string): string | undefined {
 }
 
 const DELEGATE_USAGE =
-  'eight76 delegate [<harness>] --task <text>|--brief <id> [--issue <key>] [--parent <id>] [--machine <label|id>] [--dry-run] [--role <role>] [--grant <cap,cap>] [--harness <harness>] [--model <model>] [--effort <effort>] [--account <name>] [--profile <name>] [--cwd] [--worktree] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--join] [--max-runtime <ms>] [--max-wait <duration>] [--confirm-timeout <duration>] [--wait [--timeout <ms>]] [--install] [--json]'
+  'eight76 delegate [<harness>] --task <text>|--brief <id> [--issue <key>] [--parent <id>] [--machine <label|id> | --on <label|id>] [--dry-run] [--role <role>] [--grant <cap,cap>] [--harness <harness>] [--model <model>] [--effort <effort>] [--account <name>] [--profile <name>] [--cwd <dir>] [--worktree [<branch>] [--base <ref>] [--plan-folder plans/<name>]] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--join] [--max-runtime <ms>] [--max-wait <duration>] [--confirm-timeout <duration>] [--wait [--timeout <ms>]] [--install] [--json]'
 
 const REMOTE_DISPATCH_WAIT_MS = 15_000
 const REMOTE_POLL_DELAYS_MS = [25, 100, 250] as const
@@ -630,6 +637,7 @@ type ParsedDelegateArgs = {
   effort?: string
   cwd: string
   worktree: boolean
+  worktreeSetup?: { branch?: string; base?: string; planFolder?: string }
   scopePaths: string[]
   forbiddenPaths: string[]
   after: string[]
@@ -689,6 +697,7 @@ function parseDelegateArgs(
   let effort: string | undefined
   let cwd = process.cwd()
   let worktree = false
+  const worktreeSetup: NonNullable<ParsedDelegateArgs['worktreeSetup']> = {}
   const scopePaths: string[] = []
   const forbiddenPaths: string[] = []
   const after: string[] = []
@@ -746,9 +755,11 @@ function parseDelegateArgs(
         i++
         break
       }
-      case '--machine': {
+      case '--machine':
+      case '--on': {
         const value = takeValue(i)?.trim()
-        if (!value) return fail('--machine needs a machine label or ID.')
+        if (!value) return fail(`${arg} needs a machine label or ID.`)
+        if (machine && machine !== value) return fail('Choose only one target machine.')
         machine = value
         i++
         break
@@ -894,9 +905,32 @@ function parseDelegateArgs(
         i++
         break
       }
-      case '--worktree':
+      case '--worktree': {
         worktree = true
+        const branch = takeValue(i)
+        if (branch) {
+          if (!/^[A-Za-z0-9][A-Za-z0-9._/-]{0,179}$/.test(branch))
+            return fail('--worktree needs a Git branch name.')
+          worktreeSetup.branch = branch
+          i++
+        }
         break
+      }
+      case '--base':
+      case '--plan-folder': {
+        const value = takeValue(i)
+        if (arg === '--base') {
+          if (!value || !/^[A-Za-z0-9][A-Za-z0-9._/-]{0,179}$/.test(value))
+            return fail('--base needs a local Git ref or commit.')
+          worktreeSetup.base = value
+        } else {
+          if (!value || !/^plans\/[A-Za-z0-9][A-Za-z0-9_-]{0,173}$/.test(value))
+            return fail('--plan-folder needs a path like plans/my-plan.')
+          worktreeSetup.planFolder = value
+        }
+        i++
+        break
+      }
       case '--allow-open-decisions':
         allowOpenDecisions = true
         break
@@ -919,6 +953,9 @@ function parseDelegateArgs(
     }
   }
 
+  if (!worktree && (worktreeSetup.base || worktreeSetup.planFolder))
+    return fail('--base and --plan-folder require --worktree.')
+
   if (!task && !brief) {
     return fail(`Usage: ${DELEGATE_USAGE}`)
   }
@@ -940,6 +977,7 @@ function parseDelegateArgs(
       effort,
       cwd,
       worktree,
+      ...(Object.keys(worktreeSetup).length ? { worktreeSetup } : {}),
       scopePaths,
       forbiddenPaths,
       after,
@@ -1100,6 +1138,7 @@ async function commandDelegateInner(
     effort = preset?.effort,
     cwd,
     worktree,
+    worktreeSetup,
     scopePaths,
     forbiddenPaths,
     after,
@@ -1133,22 +1172,27 @@ async function commandDelegateInner(
   const launchNotes: string[] = []
   let parentSource: DelegateParentSource = 'environment'
   let parentExecutionId: string | null = null
-  let flagParentMissed = false
   if (parent) {
     const flagged = await api.projects.agentSessions.retrieve(
       api.organizationId,
       parent,
       projectsRequestDeadline()
     )
-    if (
-      flagged?.error?.code === 'agent-sessions/not-found' ||
-      (flagged?.data && flagged.data.state === 'ended')
-    ) {
-      flagParentMissed = true
-    } else {
-      parentExecutionId = parent
-      parentSource = 'flag'
+    if (flagged?.error?.code === 'agent-sessions/not-found' || flagged?.data?.state === 'ended') {
+      return failDelegate(
+        out, json,
+        `Parent ${parent} was not found in this organization or has ended. Nothing was launched.`,
+        1,
+      )
     }
+    if (flagged?.error) {
+      return failDelegate(out, json, `Could not verify parent ${parent}: ${describeApiError(flagged.error)}. Nothing was launched.`, 1)
+    }
+    if (!flagged?.data) {
+      return failDelegate(out, json, `Could not verify parent ${parent}. Nothing was launched.`, 1)
+    }
+    parentExecutionId = parent
+    parentSource = 'flag'
   }
   if (!parentExecutionId) {
     parentExecutionId = await withPhaseDeadline(
@@ -1210,6 +1254,7 @@ async function commandDelegateInner(
       json,
       install,
       worktree,
+      worktreeSetup,
       maxRuntimeMs,
       ...(wait ? { waitMs: timeoutMs } : {}),
     })
@@ -1255,10 +1300,6 @@ async function commandDelegateInner(
     parentExecutionId = started.executionId
     parentSource = 'started'
   }
-  if (flagParentMissed)
-    launchNotes.push(
-      `Parent ${parent} not found or ended; using ${parentExecutionId ?? 'none'}.`
-    )
   if (parentSource === 'started')
     launchNotes.push(
       `No calling session; started ${parentExecutionId} for this launch.`
@@ -1380,6 +1421,12 @@ async function commandDelegateInner(
   const targetMachine = resolvedMachine.target
   const target = targetMachine.local ? localTarget : rawTarget
   const request = buildRequest(target)
+  const agyTarget = target?.harness === 'agy' || target?.harness === 'antigravity'
+  if (agyTarget && target?.account) {
+    const busy = busyAccountWarning(await readFleet(), { account: target.account, machineId: targetMachine.id })
+    if (busy) launchNotes.push(busy)
+  }
+
 
   if (targetMachine.local && (target?.harness || target?.account)) {
     const installCheck = await withPhaseDeadline(
@@ -1690,6 +1737,7 @@ async function commandDelegateInner(
         cwd,
         ...(install ? { install: true } : {}),
         ...(worktree ? { worktree: true } : {}),
+        ...(worktreeSetup ? { worktreeSetup } : {}),
         ...(maxRuntimeMs ? { maxRuntimeMs } : {}),
         ...(grants ? { grants } : {}),
         ...(authority.capabilities
@@ -1832,6 +1880,9 @@ async function commandDelegateInner(
     localClient = dependencyClient ?? (await connectDaemon())
 
     if (!localClient) {
+      if (worktree) {
+        return failDelegate(out, json, 'A local 876 daemon is required for isolated worktree setup. No worker was started.', 1)
+      }
       if (grants || role === 'orchestrator' || authority.capabilities) {
         return failDelegate(
           out,
@@ -1914,6 +1965,7 @@ async function commandDelegateInner(
           cwd,
           install,
           ...(worktree ? { worktree: true } : {}),
+          ...(worktreeSetup ? { worktreeSetup } : {}),
           maxRuntimeMs,
           ...(grants ? { grants } : {}),
           ...(authority.capabilities
@@ -2386,6 +2438,8 @@ export async function runCli(
       out,
       [command, ...rest].filter((a): a is string => a !== undefined)
     )
+  if (group === 'watch')
+    return commandWatch(env, out, [command, ...rest].filter((a): a is string => a !== undefined))
   if (group === 'wait' || group === 'children' || group === 'cancel') {
     const args = [command, ...rest].filter((a): a is string => a !== undefined)
     if (group === 'wait' && args.includes('--issue'))
@@ -2497,6 +2551,13 @@ export async function runCli(
     )
   }
   if (group === 'plans') {
+    if (command === 'list' || command === 'pull') {
+      return plansCollectionCommand(command, rest.filter((a): a is string => a !== undefined), {
+        cwd: process.cwd(),
+        homeDir: env.homeDir,
+        print: (line: string) => out.log(line),
+      })
+    }
     if (command === 'import') {
       return plansImportCommand(
         rest.filter((a): a is string => a !== undefined),

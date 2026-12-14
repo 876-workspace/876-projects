@@ -14,23 +14,44 @@ fi
 repo="${PROJECTS_REPO_DIR:-$recorded}"
 entry="$repo/cli/dist/cli.js"
 
-# A harness started without a shell profile has no fnm on PATH: use the fnm
-# default, then the newest fnm install, then /usr/local/bin.
-if ! command -v node >/dev/null 2>&1; then
-  fnm_root="${HOME:-}/.local/share/fnm"
-  newest="$(printf '%s\n' "$fnm_root"/node-versions/*/installation/bin | sort -V | tail -n 1)"
-  for dir in "$fnm_root/aliases/default/bin" "$newest" /usr/local/bin; do
-    if [[ -x "$dir/node" ]]; then
-      export PATH="$dir:$PATH"
+# Prefer the active shell when it has Node. A non-interactive shell instead
+# uses the exact runtime recorded at installation, even with a bare PATH.
+recorded_node='@NODE_BIN@'
+node_bin="$(type -P node || true)"
+if [[ ! -x "$node_bin" && "$recorded_node" == /* && -x "$recorded_node" ]]; then
+  node_bin="$recorded_node"
+fi
+if [[ ! -x "$node_bin" ]]; then
+  for fnm_root in "${FNM_DIR:-}" "${XDG_DATA_HOME:-${HOME:-}/.local/share}/fnm" "${HOME:-}/.fnm"; do
+    [[ -n "$fnm_root" ]] || continue
+    if [[ -x "$fnm_root/aliases/default/bin/node" ]]; then
+      node_bin="$fnm_root/aliases/default/bin/node"
+      break
+    fi
+    newest="$(printf '%s\n' "$fnm_root"/node-versions/*/installation/bin/node | sort -V | tail -n 1)"
+    if [[ -x "$newest" ]]; then
+      node_bin="$newest"
       break
     fi
   done
+fi
+if [[ ! -x "$node_bin" && -x /usr/local/bin/node ]]; then
+  node_bin=/usr/local/bin/node
+fi
+if [[ ! -x "$node_bin" ]]; then
+  [[ "${1:-}" == hook ]] && exit 0
+  echo 'eight76: Node.js not found. Install Node and rerun scripts/agent-tools/install.sh from a shell where node works.' >&2
+  exit 127
+fi
+node_dir="${node_bin%/*}"
+if [[ "$node_dir" != "$node_bin" ]]; then
+  export PATH="$node_dir:$PATH"
 fi
 
 if [[ "${1:-}" == hook ]]; then
   # A missing build or a slow API must never block the harness: fail open.
   [[ -f "$entry" ]] || exit 0
-  timeout -k 1 8 node "$entry" "$@"
+  timeout -k 1 8 "$node_bin" "$entry" "$@"
   rc=$?
   [[ $rc -eq 124 || $rc -eq 137 ]] && exit 0
   exit $rc
@@ -40,4 +61,4 @@ if [[ ! -f "$entry" ]]; then
   echo "eight76: no build at $entry; run: pnpm --dir $repo agent-tools:build" >&2
   exit 1
 fi
-exec node "$entry" "$@"
+exec "$node_bin" "$entry" "$@"

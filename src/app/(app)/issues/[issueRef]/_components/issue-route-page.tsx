@@ -30,6 +30,14 @@ export async function IssueRoutePage({
       orgId={orgId}
       userId={userId}
       canEdit={canAccess(access, 'issues.edit')}
+      canTrackTime={
+        canAccessModule(access, 'time-tracking') &&
+        canAccess(access, 'projects.view') &&
+        canAccess(access, 'projects.edit')
+      }
+      canCreateFromSelection={
+        canAccess(access, 'issues.create') && canAccess(access, 'issues.edit')
+      }
       canToggleVisibility={canAccess(access, 'projects.edit')}
       canViewDelivery={canAccess(access, 'delivery.view')}
       canViewDocs={

@@ -9,7 +9,10 @@ import { Badge } from '@/design-system/primitives/badge'
 import { IconTile } from '@/design-system/primitives/icon-tile'
 import { request } from '@/lib/client/request'
 import { LabelGroupPicker } from '@/features/projects/components/label-group-picker'
-import { toggleLabelSelection } from '@/features/projects/label-groups'
+import {
+  toggleLabelSelection,
+  type GroupableLabel,
+} from '@/features/projects/label-groups'
 
 import {
   HEALTH_LABEL,
@@ -32,7 +35,6 @@ import { Callout } from '@/design-system/data/callout'
 import { Textarea } from '@/design-system/forms/textarea'
 
 type Option = { value: string; label: string }
-type Label = { id: string; name: string }
 
 const entries = (labels: Record<string, string>): Option[] =>
   Object.entries(labels).map(([value, label]) => ({ value, label }))
@@ -43,13 +45,15 @@ export function InitiativeHeader({
   teams,
   labels,
   selectedLabelIds,
+  labelsLoaded = true,
   canEdit,
 }: {
   initiative: Initiative
   owners: readonly Option[]
   teams: readonly Option[]
-  labels: readonly Label[]
+  labels: readonly GroupableLabel[]
   selectedLabelIds: readonly string[]
+  labelsLoaded?: boolean
   canEdit: boolean
 }) {
   const {
@@ -64,6 +68,7 @@ export function InitiativeHeader({
     discard,
   } = useInitiativeSave(initiative)
   const [labelIds, setLabelIds] = useState<readonly string[]>(selectedLabelIds)
+  const [labelPending, setLabelPending] = useState(false)
   const [labelError, setLabelError] = useState<string | null>(null)
 
   const value = <K extends keyof InitiativeFields>(key: K) =>
@@ -82,19 +87,28 @@ export function InitiativeHeader({
       : 'No lead Team'
 
   async function toggleLabel(id: string) {
+    if (!labelsLoaded || labelPending) return
     const next = toggleLabelSelection(labels, labelIds, id)
+    setLabelPending(true)
     setLabelIds(next)
     setLabelError(null)
-    const result = await request(
-      `/api/initiatives/${encodeURIComponent(base.id)}/labels`,
-      {
-        method: 'PUT',
-        body: JSON.stringify({ labelIds: next }),
+    try {
+      const result = await request(
+        `/api/initiatives/${encodeURIComponent(base.id)}/labels`,
+        {
+          method: 'PUT',
+          body: JSON.stringify({ labelIds: next }),
+        }
+      )
+      if (result.error) {
+        setLabelIds(labelIds)
+        setLabelError(result.error.message)
       }
-    )
-    if (result.error) {
+    } catch {
       setLabelIds(labelIds)
-      setLabelError(result.error.message)
+      setLabelError('Could not reach 876 Projects. Try again.')
+    } finally {
+      setLabelPending(false)
     }
   }
 
@@ -128,6 +142,9 @@ export function InitiativeHeader({
             void save(patch)
           }}
         >
+          {current && !options.some((option) => option.value === current) ? (
+            <option value={current}>{readOnly}</option>
+          ) : null}
           {options.map((o) => (
             <option key={o.value} value={o.value}>
               {o.label}
@@ -366,12 +383,17 @@ export function InitiativeHeader({
 
       <fieldset className="flex flex-col gap-2">
         <legend className="text-fg-muted text-caption">Labels</legend>
-        {labels.length === 0 ? (
+        {!labelsLoaded ? (
+          <p className="text-fg-muted text-small">
+            Labels could not be loaded. Reload before editing them.
+          </p>
+        ) : labels.length === 0 ? (
           <p className="text-fg-muted text-small">No labels exist yet.</p>
         ) : canEdit ? (
           <LabelGroupPicker
             labels={labels}
             selectedIds={labelIds}
+            disabled={labelPending}
             onToggle={(id) => void toggleLabel(id)}
           />
         ) : (

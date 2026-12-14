@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto'
 import { spawn as nodeSpawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'
-import { hostname } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { parse as parseToml } from 'smol-toml'
 import {
@@ -20,7 +19,6 @@ import { findBinary } from '../harnesses/shared.js'
 import { isValidModelToken } from '../model-token.js'
 import { registrationStatus } from '../registration.js'
 import { nonInteractiveGitEnv } from './git-env.js'
-import { accountInstance } from './observer.js'
 import { parseHarnessEnd } from './quota-parsers.js'
 import { spawnHarnessProcess } from './processes.js'
 import { checkSecretLookingEnv, readAccountsConfig } from './accounts.js'
@@ -77,7 +75,7 @@ export const probeHeadlessLaunch: ProbeHeadlessLaunchFn = async (
 ) => {
   const harness = route.harness as HarnessId
   const launch = HARNESS_LAUNCH_PROFILES[harness]
-  if (!launch?.fullAccessFlags.length) return null
+  if (route.access === 'standard' || !launch?.fullAccessFlags.length) return null
   const installEnv = headlessInstallEnv(route, isRoot)
   const path = [
     ...(installEnv.PATH?.split(host.pathSeparator) ?? []),
@@ -90,7 +88,7 @@ export const probeHeadlessLaunch: ProbeHeadlessLaunchFn = async (
   const binary = host.platform === 'win32'
     ? await findBinary(hostEnvironmentFromProcess(env, host.platform), launch.binaries)
     : launch.binaries[0]
-  if (!binary) return null
+  if (!binary) return 'The harness executable could not be found for the permission probe.'
   return await new Promise<string | null>((resolvePromise) => {
     let output = ''
     let settled = false
@@ -104,7 +102,7 @@ export const probeHeadlessLaunch: ProbeHeadlessLaunchFn = async (
       try {
         child?.kill('SIGKILL')
       } catch {}
-      done(null)
+      done('The harness permission probe timed out before returning a verdict.')
     }, 15_000)
     timer.unref?.()
     let child: ReturnType<typeof nodeSpawn> | undefined
@@ -114,19 +112,19 @@ export const probeHeadlessLaunch: ProbeHeadlessLaunchFn = async (
         stdio: ['ignore', 'pipe', 'pipe'],
       })
     } catch (error) {
-      return done(error instanceof Error ? error.message : String(error))
+      return done(redactSecrets(error instanceof Error ? error.message : String(error), Object.values(installEnv)))
     }
     const record = (chunk: Buffer) => {
       output = (output + chunk.toString()).slice(-2000)
     }
     child.stdout?.on('data', record)
     child.stderr?.on('data', record)
-    child.on('error', (error) => done(error.message))
+    child.on('error', (error) => done(redactSecrets(error.message, Object.values(installEnv))))
     child.on('close', (code) =>
       done(
         code === 0 && !ROOT_REFUSAL_PATTERN.test(output)
           ? null
-          : redactSecrets(output.trim()) || `exited with code ${code}`
+          : redactSecrets(output.trim(), Object.values(installEnv)) || `exited with code ${code}`
       )
     )
   })
@@ -317,6 +315,7 @@ export async function probeProjectsMcp(
 export type PreflightCode =
   | 'harness-unavailable'
   | 'auth-required'
+  | 'auth-check-failed'
   | 'invalid-model'
   | 'route-suspended'
   | 'workspace-missing'
@@ -330,6 +329,7 @@ export type PreflightCode =
 export const PREFLIGHT_ERROR_CODES: Record<PreflightCode, string> = {
   'harness-unavailable': 'projects/harness-unavailable',
   'auth-required': 'projects/auth-required',
+  'auth-check-failed': 'projects/auth-check-failed',
   'invalid-model': 'projects/invalid-model',
   'route-suspended': 'projects/route-suspended',
   'workspace-missing': 'projects/workspace-missing',
@@ -1074,6 +1074,76 @@ export async function recordLaunchedHarnessModel(options: {
   }
 }
 
+async function runConfiguredAuthCheck(
+  command: string[],
+  host: HostEnvironment,
+  env: Record<string, string>
+): Promise<{ ok: boolean; detail?: string }> {
+  return new Promise((resolve) => {
+    let output = ''
+    let done = false
+    const finish = (ok: boolean, detail?: string) => {
+      if (done) return
+      done = true
+      clearTimeout(timer)
+      resolve({ ok, ...(detail ? { detail } : {}) })
+    }
+    let child: ReturnType<typeof nodeSpawn> | undefined
+    const timer = setTimeout(() => {
+      finish(false, 'Authentication check timed out.')
+      try { child?.kill('SIGKILL') } catch {}
+    }, 10_000)
+    timer.unref?.()
+    const path = [
+      ...(env.PATH?.split(host.pathSeparator) ?? []),
+      ...host.pathDirs, ...(process.env.PATH?.split(host.pathSeparator) ?? []),
+    ].filter(Boolean).join(host.pathSeparator)
+    try {
+      child = spawnHarnessProcess(command[0]!, command.slice(1), {
+        env: { ...process.env, ...env, PATH: path },
+        stdio: ['ignore', 'pipe', 'pipe'],
+      })
+    } catch (error) {
+      finish(false, error instanceof Error ? error.message : String(error))
+      return
+    }
+    const capture = (chunk: Buffer) => { output = (output + chunk.toString()).slice(-4000) }
+    child.stdout?.on('data', capture)
+    child.stderr?.on('data', capture)
+    child.on('error', (error) => finish(false, error.message))
+    child.on('close', (code) => finish(code === 0, code === 0 ? undefined : output.trim() ||
+      (code === null ? 'Authentication check ended without an exit status.' : `Authentication check exited with code ${code}.`)
+    ))
+  })
+}
+
+function configuredAuthFailure(
+  route: InstallRoute,
+  routeName: string,
+  result: { ok: boolean; detail?: string }
+): PreflightResult | null {
+  if (result.ok) return null
+  const detail = redactSecrets(result.detail ?? 'No diagnostic output.', Object.values(route.env ?? {}))
+    .slice(-500).replace(/\s+/g, ' ').trim()
+  const parsed = parseHarnessEnd({
+    exitCode: 1, signal: null, tail: detail,
+    launch: { harness: route.harness, model: route.model },
+  })
+  if (parsed.class === 'auth') return {
+    ok: false, code: 'auth-required',
+    message: parsed.evidence, details: { route: routeName, harness: route.harness },
+  }
+  if (parsed.class === 'model') return {
+    ok: false, code: 'invalid-model',
+    message: parsed.evidence, details: { route: routeName, harness: route.harness, model: route.model },
+  }
+  return {
+    ok: false, code: 'auth-check-failed',
+    message: `Configured authentication check for ${routeName} did not pass: ${detail} No worker was launched.`,
+    details: { route: routeName, harness: route.harness },
+  }
+}
+
 export interface RunPreflightOptions {
   headless?: boolean
   route: InstallRoute
@@ -1432,7 +1502,7 @@ export async function runPreflight(
     }
   }
 
-  if (options.probeHeadlessLaunch && HARNESS_LAUNCH_PROFILES[route.harness]?.fullAccessFlags.length) {
+  if (route.access !== 'standard' && options.probeHeadlessLaunch && HARNESS_LAUNCH_PROFILES[route.harness]?.fullAccessFlags.length) {
     const refusal = await (probes.probeLaunch ?? probeHeadlessLaunch)(
       route,
       host,
@@ -1448,89 +1518,16 @@ export async function runPreflight(
     }
   }
 
-  // 6. Auth check
-  const reportedAuthRefusal = (detail: string | undefined): PreflightResult | undefined => {
-    if (!detail) return
-    const parsed = parseHarnessEnd({
-      exitCode: 1, signal: null, tail: detail,
-      launch: { harness: route.harness, model: route.model },
-    })
-    if (parsed.class !== 'auth') return
-    return {
-      ok: false, code: 'auth-required', message: parsed.evidence,
-      details: { route: routeName, harness: route.harness },
-    }
-  }
+  // 6. A configured auth check is a required route precondition. An
+  // unknown/failed command must not be mistaken for confirmed credentials.
   if (route.authCheck && route.authCheck.length > 0) {
-    if (probes.runAuthCheck) {
-      const authResult = await probes.runAuthCheck(
-        route.authCheck,
-        route.env ?? {}
-      )
-      if (!authResult.ok) {
-        const failure = reportedAuthRefusal(authResult.detail)
-        if (failure) return failure
-      }
-    } else {
-      const authCmd = route.authCheck
-      const authExit = await new Promise<{ ok: boolean; detail?: string }>(
-        (resolve) => {
-          let output = ''
-          let settled = false
-          const timer = setTimeout(() => {
-            if (!settled) {
-              settled = true
-              try {
-                child.kill('SIGKILL')
-              } catch {}
-              resolve({ ok: false, detail: 'authCheck timed out' })
-            }
-          }, 10_000)
-          timer.unref?.()
-
-          const path = [
-            ...host.pathDirs,
-            ...(process.env.PATH?.split(host.pathSeparator) ?? []),
-          ]
-            .filter(Boolean)
-            .join(host.pathSeparator)
-
-          const child = nodeSpawn(authCmd[0], authCmd.slice(1), {
-            env: { ...process.env, PATH: path, ...(route.env ?? {}) },
-            stdio: ['ignore', 'pipe', 'pipe'],
-          })
-          const record = (chunk: Buffer) => { output = (output + chunk.toString()).slice(-4000) }
-          child.stdout?.on('data', record)
-          child.stderr?.on('data', record)
-          child.on('error', (err) => {
-            if (!settled) {
-              settled = true
-              clearTimeout(timer)
-              resolve({ ok: false, detail: err.message })
-            }
-          })
-          child.on('close', (code) => {
-            if (!settled) {
-              settled = true
-              clearTimeout(timer)
-              resolve(
-                code === 0
-                  ? { ok: true }
-                  : {
-                      ok: false,
-                      detail:
-                        output.trim() || `command exited with code ${code}`,
-                    }
-              )
-            }
-          })
-        }
-      )
-      if (!authExit.ok) {
-        const failure = reportedAuthRefusal(authExit.detail)
-        if (failure) return failure
-      }
-    }
+    const installEnv = route.env ?? {}
+    const check = probes.runAuthCheck ?? ((command, env) => runConfiguredAuthCheck(command, host, env))
+    const authResult = await Promise.resolve().then(() => check(route.authCheck!, installEnv)).catch(
+      (error: unknown) => ({ ok: false, detail: error instanceof Error ? error.message : String(error) })
+    )
+    const failure = configuredAuthFailure(route, routeName, authResult)
+    if (failure) return failure
   }
 
   // 7. Model validation check
@@ -1875,74 +1872,9 @@ export async function checkLocalInstallBeforeLaunch(options: {
   }
 
   if (options.checkAuth && route.authCheck && route.authCheck.length > 0) {
-    const authCmd = route.authCheck
-    const authExit = await new Promise<{ ok: boolean; detail?: string }>(
-      (resolvePromise) => {
-        let stderr = ''
-        let settled = false
-        const timer = setTimeout(() => {
-          if (!settled) {
-            settled = true
-            try {
-              child.kill('SIGKILL')
-            } catch {}
-            resolvePromise({ ok: false, detail: 'authCheck timed out' })
-          }
-        }, 10_000)
-        timer.unref?.()
-        const path = [
-          ...(route.env?.PATH?.split(env.pathSeparator) ?? []),
-          ...env.pathDirs,
-          ...(process.env.PATH?.split(env.pathSeparator) ?? []),
-        ]
-          .filter(Boolean)
-          .join(env.pathSeparator)
-        const child = nodeSpawn(authCmd[0]!, authCmd.slice(1), {
-          env: { ...process.env, ...(route.env ?? {}), PATH: path },
-          stdio: ['ignore', 'pipe', 'pipe'],
-        })
-        child.stderr?.on('data', (d) => {
-          stderr = (stderr + String(d)).slice(-500)
-        })
-        child.on('error', (err) => {
-          if (!settled) {
-            settled = true
-            clearTimeout(timer)
-            resolvePromise({ ok: false, detail: err.message })
-          }
-        })
-        child.on('exit', (code) => {
-          if (!settled) {
-            settled = true
-            clearTimeout(timer)
-            resolvePromise(
-              code === 0
-                ? { ok: true }
-                : {
-                    ok: false,
-                    detail: stderr.trim() || `command exited with code ${code}`,
-                  }
-            )
-          }
-        })
-      }
-    )
-    if (!authExit.ok) {
-      const accountLabel =
-        route.account ??
-        accountInstance(route.harness, route.env ?? {}, env.homeDir) ??
-        routeName
-      return {
-        ok: false,
-        code: 'auth-required',
-        message: `auth: ${accountLabel} on ${hostname()} is signed out`,
-        details: {
-          route: routeName,
-          harness: route.harness,
-          detail: authExit.detail ?? 'authCheck exited non-zero',
-        },
-      }
-    }
+    const auth = await runConfiguredAuthCheck(route.authCheck, env, route.env ?? {})
+    const failure = configuredAuthFailure(route, routeName, auth)
+    if (failure) return failure
   }
 
   const mcpTools = await checkInstallMcpTools(

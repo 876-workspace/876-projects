@@ -1,3 +1,4 @@
+import { memberDisplayName, UNKNOWN_PERSON } from '@/lib/people/display'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { DetailHero } from '@/components/patterns/detail/detail-hero'
@@ -11,13 +12,17 @@ import { getWorkspace } from '@/lib/clients/workspace'
 import { projects } from '@/lib/clients/projects'
 import { resolveTeamActorMembershipId } from '@/lib/teams/actor'
 import { IconTile } from '@/design-system/primitives/icon-tile'
+import { TeamSettingsManager } from '../_components/team-settings-manager.js'
 import { TeamMembersManager } from '../_components/team-members-manager.js'
 import { TeamGroupBindingsManager } from '../_components/team-group-bindings-manager.js'
 import { TeamTriageSettings } from '../_components/team-triage-settings.js'
+import { TeamIssueRetention } from '../_components/team-issue-retention.js'
+import { TeamIssueAutoClose } from '../_components/team-issue-auto-close.js'
 import { TeamCycleSettings } from '../_components/team-cycle-settings.js'
 import { TeamWorkflowManager } from '../_components/team-workflow-manager.js'
 import { TeamIssueTemplatesManager } from '../_components/team-issue-templates-manager.js'
 import { TeamHierarchyManager } from '../_components/team-hierarchy-manager.js'
+import { ProjectsTemplateList } from '@/features/templates/components/template-list'
 import { Callout } from '@/design-system/data/callout'
 
 export const metadata = { title: 'Team members' }
@@ -51,6 +56,7 @@ export default async function TeamMembersPage({
     (member) => member.membershipId === actorId
   )
   const canManage = ownMembership?.effectiveRole === 'owner'
+  const canEditSettings = canManage && ownMembership?.status === 'active' && canAccess(appAccess, 'projects.edit')
   const teamsResult = actorId
     ? await projects.teams.list(orgId, {}, { actorMembershipId: actorId })
     : null
@@ -74,13 +80,16 @@ export default async function TeamMembersPage({
     teamId
   )
   const templateOptions = actorId ? { actorMembershipId: actorId } : {}
-  const [templatesResult, templateDefaultsResult, workspaceStates] =
+  const [templatesResult, templateDefaultsResult, workspaceStates, templateTypes, templateLabels, projectTemplates] =
     await Promise.all([
       projects.issueTemplates.list(orgId, { teamId }, templateOptions),
       projects.issueTemplates.getTeamDefaults(orgId, teamId, templateOptions),
       workflowResult.data?.data.length
         ? Promise.resolve(null)
         : projects.workflowStates.list(orgId),
+      canManage ? projects.workItemTypes.list(orgId) : null,
+      canManage ? projects.labels.list(orgId) : null,
+      ownMembership ? projects.projectTemplates.list(orgId, { teamId }) : null,
     ])
 
   return (
@@ -98,8 +107,8 @@ export default async function TeamMembersPage({
             Teams
           </Link>
         }
-        title={`${team.name} members`}
-        description={`Manage membership and ownership for ${team.name}.`}
+        title={team.name}
+        description={`Manage settings, membership and ownership for ${team.name}.`}
       />
       {membersResult.error ? (
         <Callout
@@ -119,22 +128,25 @@ export default async function TeamMembersPage({
           {teamMembersResult.error.message}
         </Callout>
       ) : null}
+      {canEditSettings ? <TeamSettingsManager key={team.id} team={team} /> : null}
       <TeamMembersManager
         teamId={teamId}
-        members={teamMembers.map((member) => ({
-          membershipId: member.membershipId,
-          role: member.effectiveRole,
-          status: member.status,
-          sourceTypes: [
-            ...new Set(member.sources.map((source) => source.sourceType)),
-          ],
-          label:
-            membersById.get(member.membershipId)?.email ?? member.membershipId,
-        }))}
+        members={teamMembers.map((member) => {
+          const directoryMember = membersById.get(member.membershipId)
+          return {
+            membershipId: member.membershipId,
+            role: member.effectiveRole,
+            status: member.status,
+            sourceTypes: [
+              ...new Set(member.sources.map((source) => source.sourceType)),
+            ],
+            label: directoryMember ? memberDisplayName(directoryMember) : UNKNOWN_PERSON,
+          }
+        })}
         candidates={activeMembers
           .map((member) => ({
             id: member.id,
-            label: member.email ?? member.user_id,
+            label: memberDisplayName(member),
           }))
           .filter(
             (candidate) =>
@@ -172,10 +184,12 @@ export default async function TeamMembersPage({
         }}
         people={activeMembers.map((member) => ({
           userId: member.user_id,
-          label: member.email ?? member.user_id,
+          label: memberDisplayName(member),
         }))}
         canManage={canManage}
       />
+      {canManage && canAccess(appAccess, 'projects.edit') ? <TeamIssueRetention key={teamId} teamId={teamId} /> : null}
+      {canManage && canAccess(appAccess, 'projects.edit') ? <TeamIssueAutoClose key={teamId} teamId={teamId} /> : null}
       <TeamCycleSettings
         teamId={teamId}
         initial={cycleSettingsResult?.data ?? null}
@@ -188,6 +202,21 @@ export default async function TeamMembersPage({
         canManage={canManage}
         loadError={workflowResult.error?.message ?? null}
       />
+      {projectTemplates ? (
+        <section aria-label="Project templates" className="flex flex-col gap-2">
+          <h2 className="text-heading font-semibold">Team project templates</h2>
+          {projectTemplates.error ? (
+            <Callout tone="negative" label="Project templates could not be loaded">
+              {projectTemplates.error.message}
+            </Callout>
+          ) : (
+            <ProjectsTemplateList
+              templates={projectTemplates.data?.data ?? []}
+              hrefBase="/settings/templates"
+            />
+          )}
+        </section>
+      ) : null}
       <TeamIssueTemplatesManager
         teamId={teamId}
         initialTemplates={templatesResult.data?.data ?? []}
@@ -198,6 +227,12 @@ export default async function TeamMembersPage({
         )
           .filter((state) => !state.archivedAt)
           .map(({ key, name }) => ({ key, name }))}
+        types={templateTypes?.data?.data ?? []}
+        labels={templateLabels?.data?.data ?? []}
+        people={activeMembers.map((member) => ({
+          userId: member.user_id,
+          label: member.email ?? member.user_id,
+        }))}
         canManage={canManage}
         loadError={
           templatesResult.error?.message ??

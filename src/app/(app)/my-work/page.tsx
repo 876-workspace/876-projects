@@ -8,6 +8,8 @@ import {
   MyWorkSection,
   MyWorkAgentWork,
   MyWorkAssigned,
+  MyWorkTeamIssues,
+  MyWorkGoals,
   MyWorkNextIssues,
   MyWorkReminders,
   MyWorkSectionSkeleton,
@@ -54,6 +56,16 @@ export default async function MyWorkPage() {
           <MyWorkSection title="Assigned to me">
             <Suspense fallback={<MyWorkSectionSkeleton />}>
               <MyWorkAssigned myWork={myWork} />
+            </Suspense>
+          </MyWorkSection>
+          <MyWorkSection title="My teams’ Issues">
+            <Suspense fallback={<MyWorkSectionSkeleton />}>
+              <MyWorkTeamIssues myWork={myWork} />
+            </Suspense>
+          </MyWorkSection>
+          <MyWorkSection title="Assigned Goals">
+            <Suspense fallback={<MyWorkSectionSkeleton />}>
+              <MyWorkGoals myWork={myWork} />
             </Suspense>
           </MyWorkSection>
           <MyWorkSection title="My agents' work">

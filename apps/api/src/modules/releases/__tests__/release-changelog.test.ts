@@ -10,6 +10,8 @@ const {
   webhooksMock,
 } = vi.hoisted(() => ({
   prismaMock: {
+    tenant: { findUnique: vi.fn() },
+    projectTeam: { findMany: vi.fn() },
     release: {
       findFirst: vi.fn(),
       findMany: vi.fn(),
@@ -84,6 +86,10 @@ import * as deployments from '../deployments.service.js'
 import { createPublicChangelogRouter } from '../releases.routes.js'
 import * as releases from '../releases.service.js'
 
+import * as releaseUnits from '../release-units.service.js'
+import { emitReleasePublishedEvents } from '../release-events.js'
+import { createReleaseUnitBodySchema } from '../releases.schemas.js'
+
 const TENANT = { id: 'ten_1', organizationId: 'org_1', organizationSlug: 'acme' }
 const PROJECT = { id: 'prj_1', name: 'Billing Engine', slug: 'billing' }
 const ACTOR = { type: 'user' as const, id: 'usr_1' }
@@ -150,6 +156,8 @@ function buildPublicApp() {
 describe('release changelog, feeds, and webhooks', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    prismaMock.tenant.findUnique.mockResolvedValue({ publicSharingMode: 'allow', publicSharingTeamIds: [] })
+    prismaMock.projectTeam.findMany.mockResolvedValue([])
     tenantsMock.resolveTenant.mockResolvedValue(TENANT)
     tenantsMock.resolveTenantBySlug.mockResolvedValue(TENANT)
     tenantsMock.resolveOrganizationSlug.mockResolvedValue('acme')
@@ -244,6 +252,54 @@ describe('release changelog, feeds, and webhooks', () => {
         }),
       })
     )
+  })
+
+  it('hides every anonymous representation and does not read releases when the workspace blocks public sharing', async () => {
+    prismaMock.releaseUnit.findFirst.mockResolvedValue(unitRow())
+    prismaMock.tenant.findUnique.mockResolvedValue({ publicSharingMode: 'off', publicSharingTeamIds: [] })
+    const app = buildPublicApp()
+    for (const suffix of ['', '.rss', '.atom', '.json']) {
+      const result = await request(app).get(`/public/changelog/acme/billing${suffix}`)
+      expect(result.status).toBe(404)
+      expect(result.headers['cache-control']).toBe('no-store')
+    }
+    expect(prismaMock.release.findMany).not.toHaveBeenCalled()
+  })
+
+  it('keeps signed-in What’s New available and grants anonymous access only to the allowed active lead', async () => {
+    prismaMock.releaseUnit.findFirst.mockResolvedValue(unitRow())
+    prismaMock.release.findMany.mockResolvedValue([])
+    prismaMock.tenant.findUnique.mockResolvedValue({
+      publicSharingMode: 'approved-lead-teams', publicSharingTeamIds: ['owner-team'],
+    })
+    const app = buildPublicApp()
+    expect((await request(app).get('/public/changelog/acme/billing')).status).toBe(404)
+    expect((await changelog.whatsNew('org_1', 'prj_1', 'billing')).error).toBeNull()
+    prismaMock.projectTeam.findMany.mockResolvedValueOnce([{
+      teamId: 'owner-team', team: { status: 'active', retiredAt: null },
+    }])
+    expect((await request(app).get('/public/changelog/acme/billing')).status).toBe(200)
+    expect(prismaMock.projectTeam.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { tenantId: 'ten_1', projectId: 'prj_1', role: 'lead' },
+    }))
+  })
+
+  it('blocks new opt-ins and does not advertise public URLs in release webhooks when disabled', async () => {
+    prismaMock.tenant.findUnique.mockResolvedValue({ publicSharingMode: 'off', publicSharingTeamIds: [] })
+    const create = await releaseUnits.create('org_1', 'prj_1',
+      createReleaseUnitBodySchema.parse({ tagPrefix: 'billing', publicChangelog: true }), ACTOR)
+    const update = await releaseUnits.update('org_1', 'prj_1', 'unit_1', { publicChangelog: true }, ACTOR)
+    expect(create.error?.code).toBe('projects/public-sharing-blocked')
+    expect(update.error?.code).toBe('projects/public-sharing-blocked')
+    await emitReleasePublishedEvents({
+      organizationId: 'org_1', tenantId: 'ten_1', projectId: 'prj_1',
+      release: { id: 'rel', version: '1.0.0' },
+      unit: { id: 'unit_1', tagPrefix: 'billing', publicChangelog: true },
+      hasBreakingChanges: false, time: 1700000000,
+    })
+    expect(webhooksMock.enqueueWebhookDeliveries).toHaveBeenCalledWith(expect.objectContaining({
+      payload: expect.objectContaining({ url: '/projects/prj_1/releases/rel' }),
+    }))
   })
 
   it('serves JSON, RSS 2.0, Atom 1.0, and JSON Feed 1.0 without leaking internal fields', async () => {

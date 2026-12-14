@@ -88,4 +88,24 @@ describe('ProjectModuleRecordsPage', () => {
       '/projects/prj_1/m/tickets?q=login&status=closed'
     )
   })
+  it('keeps the selected Project when changing server order and paginating a board', async () => {
+    const query = { view: 'board', sort: 'title', after: 'old', status: 'open' }
+    mocks.search = new URLSearchParams(query).toString()
+    mocks.listRecords.mockResolvedValueOnce({ error: null, data: {
+      data: [{ id: 'next', title: 'A visible ticket', statusKey: 'open', fields: {}, updatedAt: 1700000000 }],
+      has_more: true, total_count: 32,
+    } })
+    render(await ProjectModuleRecordsPage({
+      params: Promise.resolve({ projectId: 'prj_1', moduleKey: 'tickets' }),
+      searchParams: Promise.resolve(query),
+    }))
+    expect(mocks.listRecords).toHaveBeenCalledWith('org_1', 'mod_1', {
+      projectId: 'prj_1', status: 'open', sort: 'title', startingAfter: 'old',
+    })
+    expect(screen.getByRole('link', { name: 'A visible ticket' })).toHaveAttribute('href', '/m/tickets/next')
+    expect(screen.getByRole('link', { name: 'Next page' })).toHaveAttribute(
+      'href', '/projects/prj_1/m/tickets?view=board&sort=title&status=open&after=next'
+    )
+  })
+
 })

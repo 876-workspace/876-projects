@@ -41,6 +41,7 @@ const {
     updateDefaultWorkItemType: vi.fn(),
     archiveWorkItemType: vi.fn(),
     countIssuesForWorkItemType: vi.fn(),
+    countProjectsDefaultingToWorkItemType: vi.fn(),
     listWorkflowStates: vi.fn(),
     listAllWorkflowStates: vi.fn(),
     retrieveWorkflowState: vi.fn(),
@@ -54,6 +55,7 @@ const {
     countActiveWorkflowStates: vi.fn(),
     countIssuesForWorkflowState: vi.fn(),
     listGoals: vi.fn(),
+    isGoalTeamAvailable: vi.fn(),
     retrieveGoal: vi.fn(),
     retrieveGoalByKey: vi.fn(),
     createGoal: vi.fn(),
@@ -215,6 +217,7 @@ function resetRepositoryDefaults() {
     async (_tenantId, _id, patch) => ({ ...typeRow, ...patch, isDefault: true })
   )
   repository.countIssuesForWorkItemType.mockResolvedValue(0)
+  repository.countProjectsDefaultingToWorkItemType.mockResolvedValue(0)
   repository.listWorkflowStates.mockResolvedValue([])
   repository.retrieveWorkflowState.mockResolvedValue(null)
   repository.retrieveWorkflowStateByKey.mockResolvedValue(null)
@@ -519,6 +522,14 @@ describe('removeWorkItemType', () => {
     expect(result.error?.code).toBe('projects/work-item-type-in-use')
     expect(repository.archiveWorkItemType).not.toHaveBeenCalled()
   })
+
+  it('does not archive a type that is still the default for an active Project', async () => {
+    repository.retrieveWorkItemType.mockResolvedValue({ ...typeRow, isDefault: false })
+    repository.countProjectsDefaultingToWorkItemType.mockResolvedValue(1)
+    const result = await service.removeWorkItemType('org_1', typeRow.id)
+    expect(result.error?.code).toBe('projects/work-item-type-in-use')
+    expect(repository.archiveWorkItemType).not.toHaveBeenCalled()
+  })
 })
 
 describe('workflow states', () => {
@@ -735,6 +746,24 @@ describe('goals', () => {
     expect(repository.updateGoal).not.toHaveBeenCalled()
   })
 
+  it('filters by Team and person together before loading any Goals', async () => {
+    repository.listGoals.mockResolvedValue([])
+    await service.listGoals('org_1', 'prj_1', 'open', undefined, { teamId: 'team_a', ownerUserId: 'usr_1' })
+    expect(repository.listGoals).toHaveBeenCalledWith('prjten_1', 'prj_1', 'open', undefined, {
+      teamId: 'team_a', ownerUserId: 'usr_1',
+    })
+  })
+
+  it('does not write an owner or Team when the Team is outside the Goal Project', async () => {
+    repository.isGoalTeamAvailable.mockResolvedValue(false)
+    const result = await service.createGoal('org_1', {
+      projectId: 'prj_1', key: 'deliver', name: 'Deliver release',
+      teamId: 'team_elsewhere', ownerUserId: 'usr_1',
+    })
+    expect(result.error?.code).toBe('projects/team-not-in-project')
+    expect(repository.createGoal).not.toHaveBeenCalled()
+  })
+
   it('lists goals scoped to the project', async () => {
     repository.listGoals.mockResolvedValue([goalRow])
 
@@ -743,6 +772,7 @@ describe('goals', () => {
     expect(repository.listGoals).toHaveBeenCalledWith(
       tenant.id,
       project.id,
+      undefined,
       undefined,
       undefined
     )

@@ -1,3 +1,5 @@
+import { STANDING_SESSION_ACTOR_ID } from '@876/projects/contracts'
+import { recordExternalExecutionSchema } from '@876/projects/contracts'
 import {
   budgetVarianceReportQuery,
   healthReportQuery,
@@ -146,10 +148,17 @@ import {
 } from './format.js'
 import {
   activityListSchema,
+  customModuleCreateSchema,
+  customModuleFieldsListSchema,
+  customModuleFieldCreateSchema,
+  customRecordCreateSchema,
+  customRecordUpdateSchema,
   customModulesListSchema,
   customRecordGetSchema,
   customRecordsListSchema,
+  cycleCreateSchema,
   cycleGetSchema,
+  cycleUpdateSchema,
   cyclesListSchema,
   issueCommentSchema,
   issueCommentsSchema,
@@ -167,6 +176,8 @@ import {
   issuesListSchema,
   issueUpdateSchema,
   labelCreateSchema,
+  labelDeleteSchema,
+  labelUpdateSchema,
   captureCreateSchema,
   capturesListSchema,
   capturePromoteSchema,
@@ -189,7 +200,14 @@ import {
   timeEntriesListSchema,
   timeEntryCreateSchema,
   timeSummaryQuerySchema,
+  workflowStateArchiveSchema,
+  workflowStateCreateSchema,
+  workflowStateReorderSchema,
+  workflowStateUpdateSchema,
   workflowStatesListSchema,
+  workItemTypeArchiveSchema,
+  workItemTypeCreateSchema,
+  workItemTypeUpdateSchema,
   workItemTypesListSchema,
   workspaceGetSchema,
   repositoriesListSchema,
@@ -535,6 +553,9 @@ export async function handleProjectUpdate(
   if (resolved.error !== null) return toolError(resolved.error)
 
   const input: UpdateProjectInput = {}
+  if (parsed.data.archived !== undefined) input.archived = parsed.data.archived
+  if (parsed.data.expectedRevision !== undefined)
+    input.expectedRevision = parsed.data.expectedRevision
   if (parsed.data.identity !== undefined) input.identity = parsed.data.identity
   if (parsed.data.logo !== undefined) input.logo = parsed.data.logo
   if (parsed.data.identityObservation !== undefined)
@@ -569,7 +590,10 @@ export async function handleProjectUpdate(
   )
   if (result.error !== null) return toolError(result.error)
 
-  return toolSuccess(formatProject(result.data), {
+  const state = parsed.data.archived === undefined
+    ? ''
+    : result.data.archivedAt === null ? 'Restored. ' : 'Archived. '
+  return toolSuccess(`${state}${formatProject(result.data)}`, {
     project: result.data,
   })
 }
@@ -610,7 +634,10 @@ export async function handleIssuesList(
   // An empty filtered list looks the same for an unknown project and for a
   // project with no matching issues. Validate only the ambiguous case.
   if (query.project !== undefined && result.data.data.length === 0) {
-    const project = await client.projects.retrieve(config.organizationId, query.project)
+    const project = await client.projects.retrieve(
+      config.organizationId,
+      query.project
+    )
     if (project.error !== null) return toolError(project.error)
   }
 
@@ -1192,6 +1219,12 @@ export async function handleIssueCreate(
     ...(parsed.data.estimate !== undefined
       ? { estimate: parsed.data.estimate }
       : {}),
+    ...(parsed.data.plannedDurationMinutes !== undefined
+      ? { plannedDurationMinutes: parsed.data.plannedDurationMinutes }
+      : {}),
+    ...(parsed.data.percentComplete !== undefined
+      ? { percentComplete: parsed.data.percentComplete }
+      : {}),
     ...(parsed.data.dueDate !== undefined
       ? { dueDate: parsed.data.dueDate }
       : {}),
@@ -1314,6 +1347,10 @@ export async function handleIssueUpdate(
   if (parsed.data.parentIssue !== undefined)
     input.parentIssueId = parsed.data.parentIssue
   if (parsed.data.estimate !== undefined) input.estimate = parsed.data.estimate
+  if (parsed.data.plannedDurationMinutes !== undefined)
+    input.plannedDurationMinutes = parsed.data.plannedDurationMinutes
+  if (parsed.data.percentComplete !== undefined)
+    input.percentComplete = parsed.data.percentComplete
   if (parsed.data.dueDate !== undefined) input.dueDate = parsed.data.dueDate
   if (parsed.data.labels !== undefined) input.labelIds = parsed.data.labels
   if (parsed.data.introducedInReleaseId !== undefined)
@@ -1540,6 +1577,66 @@ export async function handleWorkItemTypesList(
   )
 }
 
+export async function handleWorkItemTypeCreate(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = workItemTypeCreateSchema.safeParse(args)
+  if (!parsed.success) return workItemTypeInputError(parsed.error)
+  const result = await client.workItemTypes.create(
+    config.organizationId,
+    parsed.data
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(`Created work item type ${result.data.name}.`, {
+    workItemType: result.data,
+  })
+}
+
+export async function handleWorkItemTypeUpdate(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = workItemTypeUpdateSchema.safeParse(args)
+  if (!parsed.success) return workItemTypeInputError(parsed.error)
+  const { typeId, ...input } = parsed.data
+  const result = await client.workItemTypes.update(
+    config.organizationId,
+    typeId,
+    input
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(`Updated work item type ${result.data.name}.`, {
+    workItemType: result.data,
+  })
+}
+
+export async function handleWorkItemTypeArchive(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = workItemTypeArchiveSchema.safeParse(args)
+  if (!parsed.success) return workItemTypeInputError(parsed.error)
+  const result = await client.workItemTypes.delete(
+    config.organizationId,
+    parsed.data.typeId
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(`Archived work item type ${result.data.id}.`, {
+    archived: result.data,
+  })
+}
+
+function workItemTypeInputError(error: { issues: Array<{ message: string }> }) {
+  return toolError({
+    code: 'validation/invalid-arguments',
+    message: error.issues.map((issue) => issue.message).join(', '),
+  })
+}
+
 export async function handleWorkflowStatesList(
   client: ProjectsOperatorClient,
   config: Config,
@@ -1574,6 +1671,83 @@ export async function handleWorkflowStatesList(
   )
 }
 
+export async function handleWorkflowStateCreate(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = workflowStateCreateSchema.safeParse(args)
+  if (!parsed.success) return workflowInputError(parsed.error)
+  const result = await client.workflowStates.create(
+    config.organizationId,
+    parsed.data
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(`Created workflow state ${result.data.name}.`, {
+    workflowState: result.data,
+  })
+}
+
+export async function handleWorkflowStateUpdate(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = workflowStateUpdateSchema.safeParse(args)
+  if (!parsed.success) return workflowInputError(parsed.error)
+  const { stateId, ...input } = parsed.data
+  const result = await client.workflowStates.update(
+    config.organizationId,
+    stateId,
+    input
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(`Updated workflow state ${result.data.name}.`, {
+    workflowState: result.data,
+  })
+}
+
+export async function handleWorkflowStateReorder(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = workflowStateReorderSchema.safeParse(args)
+  if (!parsed.success) return workflowInputError(parsed.error)
+  const result = await client.workflowStates.reorder(
+    config.organizationId,
+    parsed.data.stateIds
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(formatWorkflowStateList(result.data), {
+    workflowStates: result.data.data,
+  })
+}
+
+export async function handleWorkflowStateArchive(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = workflowStateArchiveSchema.safeParse(args)
+  if (!parsed.success) return workflowInputError(parsed.error)
+  const result = await client.workflowStates.delete(
+    config.organizationId,
+    parsed.data.stateId
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(`Archived workflow state ${result.data.id}.`, {
+    archived: result.data,
+  })
+}
+
+function workflowInputError(error: { issues: Array<{ message: string }> }) {
+  return toolError({
+    code: 'validation/invalid-arguments',
+    message: error.issues.map((issue) => issue.message).join(', '),
+  })
+}
+
 export async function handleLabelCreate(
   client: ProjectsOperatorClient,
   config: Config,
@@ -1606,6 +1780,52 @@ export async function handleLabelCreate(
 
   return toolSuccess(formatLabel(result.data), {
     label: result.data,
+  })
+}
+
+export async function handleLabelUpdate(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = labelUpdateSchema.safeParse(args)
+  if (!parsed.success)
+    return toolError({
+      code: 'validation/invalid-arguments',
+      message: parsed.error.issues.map((issue) => issue.message).join(', '),
+    })
+
+  const { labelId, ...input } = parsed.data
+  const result = await client.labels.update(
+    config.organizationId,
+    labelId,
+    input
+  )
+  if (result.error !== null) return toolError(result.error)
+
+  return toolSuccess(formatLabel(result.data), { label: result.data })
+}
+
+export async function handleLabelDelete(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = labelDeleteSchema.safeParse(args)
+  if (!parsed.success)
+    return toolError({
+      code: 'validation/invalid-arguments',
+      message: parsed.error.issues.map((issue) => issue.message).join(', '),
+    })
+
+  const result = await client.labels.delete(
+    config.organizationId,
+    parsed.data.labelId
+  )
+  if (result.error !== null) return toolError(result.error)
+
+  return toolSuccess(`Deleted label ${result.data.id}.`, {
+    deleted: result.data,
   })
 }
 
@@ -1904,6 +2124,69 @@ export async function handleCycleGet(
 
   return toolSuccess(formatCycle(result.data), {
     cycle: result.data,
+  })
+}
+
+export async function handleCycleCreate(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = cycleCreateSchema.safeParse(args)
+  if (!parsed.success)
+    return toolError({
+      code: 'validation/invalid-arguments',
+      message: parsed.error.issues.map((issue) => issue.message).join(', '),
+    })
+
+  const result = await client.cycles.create(config.organizationId, {
+    ...parsed.data,
+    ...(config.defaultUserId ? { actorUserId: config.defaultUserId } : {}),
+  })
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(formatCycle(result.data), { cycle: result.data })
+}
+
+export async function handleCycleUpdate(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = cycleUpdateSchema.safeParse(args)
+  if (!parsed.success)
+    return toolError({
+      code: 'validation/invalid-arguments',
+      message: parsed.error.issues.map((issue) => issue.message).join(', '),
+    })
+
+  const { cycle, ...input } = parsed.data
+  const result = await client.cycles.update(config.organizationId, cycle, {
+    ...input,
+    ...(config.defaultUserId ? { actorUserId: config.defaultUserId } : {}),
+  })
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(formatCycle(result.data), { cycle: result.data })
+}
+
+export async function handleCycleDelete(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = cycleGetSchema.safeParse(args)
+  if (!parsed.success)
+    return toolError({
+      code: 'validation/invalid-arguments',
+      message: parsed.error.issues.map((issue) => issue.message).join(', '),
+    })
+
+  const result = await client.cycles.delete(
+    config.organizationId,
+    parsed.data.cycle
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(`Deleted cycle ${result.data.id}.`, {
+    deleted: result.data,
   })
 }
 
@@ -2237,6 +2520,105 @@ export async function handleTemplateGet(
 
   return toolSuccess(formatProjectTemplate(result.data), {
     template: result.data,
+  })
+}
+
+function customModuleInputError(error: { issues: Array<{ message: string }> }) {
+  return toolError({
+    code: 'validation/invalid-arguments',
+    message: error.issues.map((issue) => issue.message).join(', '),
+  })
+}
+
+export async function handleCustomModuleCreate(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = customModuleCreateSchema.safeParse(args)
+  if (!parsed.success) return customModuleInputError(parsed.error)
+  const result = await client.customModules.createModule(
+    config.organizationId,
+    parsed.data
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(`Created module: ${result.data.key}.`, {
+    module: result.data,
+  })
+}
+
+export async function handleCustomModuleFieldsList(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = customModuleFieldsListSchema.safeParse(args)
+  if (!parsed.success) return customModuleInputError(parsed.error)
+  const result = await client.customModules.listFields(
+    config.organizationId,
+    parsed.data.module
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(`Fields in module: ${result.data.data.length}.`, {
+    fields: result.data.data,
+  })
+}
+
+export async function handleCustomModuleFieldCreate(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = customModuleFieldCreateSchema.safeParse(args)
+  if (!parsed.success) return customModuleInputError(parsed.error)
+  const { module, ...input } = parsed.data
+  const result = await client.customModules.createField(
+    config.organizationId,
+    module,
+    input
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(`Created field: ${result.data.key}.`, {
+    field: result.data,
+  })
+}
+
+export async function handleCustomRecordCreate(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = customRecordCreateSchema.safeParse(args)
+  if (!parsed.success) return customModuleInputError(parsed.error)
+  const { module, ...input } = parsed.data
+  const result = await client.customModules.createRecord(
+    config.organizationId,
+    module,
+    input
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(`Created record: ${result.data.title}.`, {
+    record: result.data,
+  })
+}
+
+export async function handleCustomRecordUpdate(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = customRecordUpdateSchema.safeParse(args)
+  if (!parsed.success) return customModuleInputError(parsed.error)
+  const { module, record, ...input } = parsed.data
+  const result = await client.customModules.updateRecord(
+    config.organizationId,
+    module,
+    record,
+    input
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(`Updated record: ${result.data.title}.`, {
+    record: result.data,
   })
 }
 
@@ -3677,6 +4059,25 @@ export async function handleExecutionCreate(
   })
 }
 
+export const executionRecordExternalSchema = recordExternalExecutionSchema.safeExtend({
+  run: z.string().trim().min(1).describe('Run ID to attach the reported work to.'),
+})
+
+export async function handleExecutionRecordExternal(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = executionRecordExternalSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const authz = requireWriteCapability(config, 'execution.create')
+  if (authz) return authz
+  const { run, ...input } = parsed.data
+  const result = await client.delivery.executions.recordExternal(config.organizationId, run, input)
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(formatExecution(result.data), { execution: result.data })
+}
+
 export async function handleExecutionContext(
   client: ProjectsOperatorClient,
   config: Config,
@@ -3715,9 +4116,11 @@ export async function handleExecutionContext(
   if (run.error !== null) return toolError(run.error)
   const issue = await client.issues.retrieve(
     config.organizationId,
-    run.data.issueId
+    execution.data.assignedIssueId ?? run.data.issueId
   )
   if (issue.error !== null) return toolError(issue.error)
+  const unplanned = issue.data.creatorActorId === STANDING_SESSION_ACTOR_ID
+  const assigned = unplanned ? null : issue.data
   const brief = execution.data.briefId
     ? await client.delivery.briefs.retrieve(
         config.organizationId,
@@ -3742,7 +4145,9 @@ export async function handleExecutionContext(
   const context = {
     execution: execution.data,
     run: run.data,
-    issue: issue.data,
+    issue: assigned,
+    projectId: run.data.projectId,
+    unplanned,
     brief: brief?.data ?? null,
     step: step?.data ?? null,
     parentExecution: parent?.data ?? null,
@@ -3759,8 +4164,8 @@ export async function handleExecutionContext(
     },
   }
   const lines = [
-    `${issue.data.identifier} · ${issue.data.title}`,
-    `Run ${run.data.number}: ${run.data.title}`,
+    assigned ? `${assigned.identifier} · ${assigned.title}` : 'No Issue assigned.',
+    ...(unplanned ? [] : [`Run ${run.data.number}: ${run.data.title}`]),
     `Execution ${execution.data.id} (${execution.data.role}, depth ${execution.data.delegationDepth})`,
     brief?.data ? `Brief: ${brief.data.title}` : 'Brief: none assigned',
     step?.data ? `Step: ${step.data.title}` : 'Step: none assigned',

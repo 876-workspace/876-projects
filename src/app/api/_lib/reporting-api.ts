@@ -25,6 +25,7 @@ export function csvDownload(body: string, filename: string): Response {
     status: 200,
     headers: {
       'content-type': 'text/csv; charset=utf-8',
+      'cache-control': 'private, no-store',
       'content-disposition': `attachment; filename="${filename}"`,
     },
   })

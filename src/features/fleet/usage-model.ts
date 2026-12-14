@@ -2,6 +2,7 @@ import {
   fleetAccountReadiness,
   fleetReadyNow,
   forecastExhaustAt,
+  limitProvenanceLabel,
   usageLimitStatus,
   type FleetAccount,
   type FleetAccountState,
@@ -54,6 +55,7 @@ export type LimitRow = {
   meterTone: 'neutral' | 'warning' | 'negative'
   /** One line under the meter, e.g. `Resets 8:32 PM · runs out in 25 min at this pace`. */
   detail: string
+  source: string
   bucketNote: PlanBucketNote | null
   history: number[]
 }
@@ -131,6 +133,7 @@ export function limitRow(
     meterTone:
       view.status === 'limit-reached' ? 'negative' : usedTone(usedPercent),
     detail: detail ? detail.charAt(0).toUpperCase() + detail.slice(1) : '',
+    source: `Source: ${limitProvenanceLabel(reading.provenance)} · read ${formatAgo(reading.observedAt, now)}`,
     bucketNote: planBucketNote(account.plan, reading),
     history: points
       .map(([, percent]) => percent)

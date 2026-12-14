@@ -161,11 +161,20 @@ export function validateConfig(
   }
 }
 
-/** Launchers pass environment overrides directly. Login and connect supply local defaults. */
-export async function resolveConfig(
+export type CredentialSource =
+  | 'delegation token'
+  | 'saved Connect session'
+  | 'launcher platform key'
+  | 'launcher standalone key'
+  | 'saved platform login'
+  | 'saved standalone login'
+  | 'legacy launcher key'
+
+/** Identifies the same effective credential the server will use without disclosing its value. */
+export async function resolveConfigWithSource(
   env: Record<string, string | undefined>,
   home: string = homedir()
-): Promise<Config> {
+): Promise<{ config: Config; source: CredentialSource }> {
   const file = await readCredentialsFile(home, env)
   const connect = file?.active === 'connect' ? file.connect : null
   const legacy = file?.active === 'login' ? file.legacy : null
@@ -189,6 +198,17 @@ export async function resolveConfig(
       'PROJECTS_API_URL',
       'PROJECTS_API_URL differs from the saved login. Run eight76 login for this API or supply a launcher credential.'
     )
+  const environmentOrganization = env.PROJECTS_ORGANIZATION_ID?.trim()
+  if (
+    savedKey &&
+    legacy?.organizationId &&
+    environmentOrganization &&
+    environmentOrganization !== legacy.organizationId
+  )
+    throw new ConfigError(
+      'PROJECTS_ORGANIZATION_ID',
+      'PROJECTS_ORGANIZATION_ID differs from the saved login. Remove the stale override, run eight76 login for this organization, or supply a launcher credential.'
+    )
   const savedPlatformKey =
     savedKey && isSecretKey(savedKey) ? savedKey : undefined
   const inheritedKey = env.PROJECTS_INTERNAL_KEY?.trim()
@@ -210,7 +230,7 @@ export async function resolveConfig(
     PROJECTS_INTERNAL_KEY: fallbackKey,
     PROJECTS_API_URL: apiUrl,
     PROJECTS_ORGANIZATION_ID:
-      env.PROJECTS_ORGANIZATION_ID?.trim() ||
+      environmentOrganization ||
       connect?.organizationId ||
       legacy?.organizationId,
     PROJECTS_DEFAULT_USER_ID:
@@ -222,8 +242,21 @@ export async function resolveConfig(
     delegationToken ||
     explicitKey ||
     localKey
-  )
-    return validateConfig(merged)
+  ) {
+    const config = validateConfig(merged)
+    const source: CredentialSource = delegationToken
+      ? 'delegation token'
+      : explicitKey
+        ? 'launcher platform key'
+        : localKey
+          ? 'launcher standalone key'
+          : savedPlatformKey
+            ? 'saved platform login'
+            : savedKey
+              ? 'saved standalone login'
+              : 'legacy launcher key'
+    return { config, source }
+  }
 
   const connectUrl = withoutTrailingSlash(savedConnectUrl)
   if (apiUrl && withoutTrailingSlash(apiUrl) !== connectUrl)
@@ -240,7 +273,7 @@ export async function resolveConfig(
       'PROJECTS_ORGANIZATION_ID differs from the saved connect session. Run eight76 connect for this organization or supply a launcher credential.'
     )
 
-  return validateConfig(
+  const config = validateConfig(
     merged,
     createConnectServiceCredential(async () => {
       const current = await readConnectAccessToken(home)
@@ -259,6 +292,15 @@ export async function resolveConfig(
       return current.accessToken
     })
   )
+  return { config, source: 'saved Connect session' }
+}
+
+/** Launchers pass environment overrides directly. Login and connect supply local defaults. */
+export async function resolveConfig(
+  env: Record<string, string | undefined>,
+  home: string = homedir()
+): Promise<Config> {
+  return (await resolveConfigWithSource(env, home)).config
 }
 
 export async function loadConfig(

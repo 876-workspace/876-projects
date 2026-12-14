@@ -26,15 +26,15 @@ describe('identity inventory against the real Projects schema', () => {
     for (const { field } of references)
       expect(isIdentityField(field.name), field.name).toBe(true)
   })
-  it('scopes legacy ProjectMember rows through their Project instead of scanning other organizations', () => {
+  it('scopes ProjectMember rows by their now-required tenant column', () => {
     expect(
       tenantScope(
         models.find((m) => m.name === 'ProjectMember')!,
         models
       )
     ).toEqual({
-      joins: 'JOIN "projects_projects" s1 ON s0."project_id" = s1."id"',
-      where: 's1."tenant_id" = $1',
+      joins: '',
+      where: 's0."tenant_id" = $1',
     })
   })
   it('includes historical actors and leaves global guidance references explicitly unscoped', () => {

@@ -22,3 +22,10 @@ export async function PATCH(request: Request, { params }: Context) {
     projects.initiatives.update(orgId, segment(initiativeId), body)
   )(request)
 }
+
+export async function DELETE(request: Request, { params }: Context) {
+  const { initiativeId } = await params
+  return initiativeRoute('projects.edit', null, ({ orgId }) =>
+    projects.initiatives.delete(orgId, segment(initiativeId))
+  )(request)
+}

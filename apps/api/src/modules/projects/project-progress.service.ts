@@ -549,30 +549,34 @@ export async function getProjectProgressHistory(
   if (!project)
     return { data: null, error: getError('projects/project-not-found') }
 
-  const today = Math.floor(nowUnixSeconds() / DAY) * DAY
+  const generatedAt = nowUnixSeconds()
+  const today = Math.floor(generatedAt / DAY) * DAY
   const start = today - (days - 1) * DAY
   // Events before the window collapse into bucket -1 so one query yields both
   // the opening balance and each in-window day.
   const rows = await prisma.$queryRaw<
     { kind: string; bucket: bigint; n: number }[]
   >`
+    WITH current_scope AS (
+      SELECT created_at, completed_at, canceled_at
+      FROM projects_issues
+      WHERE tenant_id = ${tenantId} AND project_id = ${projectId}
+        AND deleted_at IS NULL AND archived_at IS NULL
+    )
     SELECT kind, bucket, count(*)::int AS n FROM (
       SELECT 'created' AS kind,
         CASE WHEN created_at < ${start}::bigint THEN -1 ELSE (created_at / ${DAY}::bigint) * ${DAY}::bigint END AS bucket
-        FROM projects_issues
-        WHERE tenant_id = ${tenantId} AND project_id = ${projectId} AND deleted_at IS NULL
+        FROM current_scope
       UNION ALL
       SELECT 'completed',
         CASE WHEN completed_at < ${start}::bigint THEN -1 ELSE (completed_at / ${DAY}::bigint) * ${DAY}::bigint END
-        FROM projects_issues
-        WHERE tenant_id = ${tenantId} AND project_id = ${projectId} AND deleted_at IS NULL
-          AND completed_at IS NOT NULL
+        FROM current_scope
+        WHERE completed_at IS NOT NULL
       UNION ALL
       SELECT 'canceled',
         CASE WHEN canceled_at < ${start}::bigint THEN -1 ELSE (canceled_at / ${DAY}::bigint) * ${DAY}::bigint END
-        FROM projects_issues
-        WHERE tenant_id = ${tenantId} AND project_id = ${projectId} AND deleted_at IS NULL
-          AND canceled_at IS NOT NULL
+        FROM current_scope
+        WHERE canceled_at IS NOT NULL
     ) events
     GROUP BY kind, bucket`
 
@@ -603,6 +607,7 @@ export async function getProjectProgressHistory(
       schemaVersion: PROJECT_PROGRESS_SCHEMA_VERSION,
       projectId,
       basis: 'work-progress',
+      generatedAt,
       points,
     },
     error: null,

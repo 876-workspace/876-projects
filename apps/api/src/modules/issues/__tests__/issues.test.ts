@@ -2,6 +2,10 @@ import express from 'express'
 import request from 'supertest'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+const issueDrafts = vi.hoisted(() => ({ findDraft: vi.fn(), consumeDraft: vi.fn() }))
+vi.mock('../issue-drafts.repository.js', () => issueDrafts)
+
+
 const {
   layoutsRepo,
   projectCustomFieldsRepo,
@@ -171,6 +175,7 @@ const {
       listIssueOrderScope: vi.fn(),
       createIssueTransaction: vi.fn(() => tx),
       transaction: vi.fn(),
+      readDependencyDateChecks: vi.fn(),
       findExecutionRunContext: vi.fn(async () => null),
       isAutoAssignAgentWorkEnabled: vi.fn(async () => true),
     },
@@ -453,6 +458,7 @@ beforeEach(() => {
     []
   )
   vi.clearAllMocks()
+  repository.readDependencyDateChecks.mockResolvedValue(null)
   workflows.checkTransition.mockResolvedValue({ data: null, error: null })
   delete process.env.DELETION_MODE
   issueLinksRepo.listRelations.mockResolvedValue([])
@@ -710,6 +716,25 @@ describe('issues module', () => {
     expect(result.data?.projectKey).toBe('CONSOLE')
   })
 
+  it('rejects a new outside date before allocating an Issue number when enforcing project dates', async () => {
+    const project = { ...mockProjectRow, startDate: 86400n, startDatePrecision: 'day' }
+    projectsRepo.retrieve.mockResolvedValue(project)
+    const preferences = await import('../../preferences/preferences.service.js')
+    const retrieve = vi.spyOn(preferences, 'retrieve').mockResolvedValueOnce({
+      key: 'planning.enforceProjectDateBoundaries', value: true, source: 'project',
+      enforced: true, sourceScopeId: project.id, revision: 1, lockedBy: null,
+    })
+    try {
+      const result = await service.create('org_test_1', {
+        projectId: project.id, title: 'Create before project start', dueDate: 0,
+      })
+      expect(result.error).toMatchObject({ code: 'projects/invalid-request', param: 'dueDate' })
+      expect(txMock.createIssue).not.toHaveBeenCalled()
+    } finally {
+      retrieve.mockRestore()
+    }
+  })
+
   it('create allocates a prefix sequence number and creates the issue inside one transaction', async () => {
     const result = await service.create('org_test_1', {
       projectId: mockProjectRow.id,
@@ -766,6 +791,45 @@ describe('issues module', () => {
     }))
     expect(triageRepo.upsertEntry).toHaveBeenCalledWith(expect.objectContaining({
       teamId: 'team_lead', source: 'import', tenantId: tenant.id,
+    }))
+  })
+
+  it('credits the authenticated MCP user beside the agent without trusting creator input', async () => {
+    const response = await requestJson(
+      'POST', '/v1/organizations/org_test_1/issues',
+      { projectId: mockProjectRow.id, title: 'Created by the Codex session', creatorUserId: 'usr_spoof' },
+      {
+        'x-issue-actor-type': 'agent',
+        'x-issue-actor-id': 'mcp-client',
+        'x-876-agent-session': 'agex_codex',
+        'x-actor-user-id': 'usr_actual',
+      }
+    )
+    expect(response.status).toBe(201)
+    expect(txMock.createIssue).toHaveBeenCalledWith(expect.objectContaining({
+      creatorUserId: null, creatorActorId: 'agex_codex', creatorActorType: 'agent',
+    }))
+    expect(txMock.createEvent).toHaveBeenCalledWith(expect.objectContaining({
+      actorUserId: 'usr_actual', actorId: 'agex_codex', actorType: 'agent', type: 'created',
+    }))
+  })
+
+  it('looks up the delegated Run creator only inside the same organization', async () => {
+    repository.findExecutionRunContext.mockResolvedValueOnce({
+      runId: 'run_managed', createdByUserId: 'usr_run_owner',
+    } as never)
+    const result = await service.create('org_test_1', {
+      projectId: mockProjectRow.id, title: 'Created by delegated Codex',
+    }, {
+      actor: { type: 'agent', id: 'agex_codex' },
+      createSource: 'mcp',
+      sessionId: 'agex_codex',
+      tokenOwnerUserId: null,
+    })
+    expect(result.error).toBeNull()
+    expect(repository.findExecutionRunContext).toHaveBeenCalledWith('org_test_1', 'agex_codex')
+    expect(txMock.createEvent).toHaveBeenCalledWith(expect.objectContaining({
+      actorUserId: 'usr_run_owner', actorId: 'agex_codex', actorType: 'agent', type: 'created',
     }))
   })
 
@@ -1325,6 +1389,18 @@ describe('issues module', () => {
     )
   })
 
+  it('persists progress on the Issue write path, preserving explicit zero and null', async () => {
+    for (const percentComplete of [0, 62, null]) {
+      txMock.updateIssue.mockClear()
+      const result = await service.update('org_test_1', mockIssueRow.id, { percentComplete })
+      expect(result.error).toBeNull()
+      expect(txMock.updateIssue).toHaveBeenCalledWith(
+        mockIssueRow.id,
+        expect.objectContaining({ percentComplete })
+      )
+    }
+  })
+
   it('update to in-progress sets startedAt only when it was null', async () => {
     repository.retrieve.mockResolvedValue({
       ...mockIssueRow,
@@ -1464,6 +1540,50 @@ describe('issues module', () => {
     expect(resultNoChanges.error).toBeNull()
     expect(txMock.createEvent).not.toHaveBeenCalled()
   })
+
+  it.each(['strict', 'advisory'] as const)(
+    '%s mode handles a new planned dependency conflict',
+    async (mode) => {
+      repository.retrieve.mockResolvedValue({
+        ...mockIssueRow,
+        plannedStartDate: 1_800_000_000n,
+      })
+      repository.readDependencyDateChecks.mockResolvedValue({
+        mode,
+        edges: [{
+          type: 'finish-to-start',
+          lagMinutes: 0,
+          predecessorIssueId: 'iss_linked',
+          predecessor: { plannedFinishDate: 1_800_000_000n },
+          successor: { plannedStartDate: 1_800_000_000n },
+        }],
+      })
+
+      const result = await service.update('org_test_1', mockIssueRow.id, {
+        plannedStartDate: 1_799_913_600,
+      })
+
+      expect(repository.readDependencyDateChecks).toHaveBeenCalledWith(
+        txMock.transactionClient,
+        { tenantId: tenant.id, projectId: mockIssueRow.projectId, issueId: mockIssueRow.id, teamId: null }
+      )
+      if (mode === 'strict') {
+        expect(result.error).toMatchObject({
+          code: 'projects/issue-dependency-date-conflict',
+          httpStatus: 409,
+        })
+        expect(txMock.updateIssue).not.toHaveBeenCalled()
+        expect(txMock.createEvent).not.toHaveBeenCalled()
+      } else {
+        expect(result.error).toBeNull()
+        expect(result.data).toMatchObject({
+          scheduleWarning: 'dependency-date-conflict',
+        })
+        expect(txMock.updateIssue).toHaveBeenCalledTimes(1)
+      }
+      expect(JSON.stringify(result)).not.toContain('iss_linked')
+    }
+  )
 
   it('update rejects a stale expectedRevision with a 409 conflict and writes nothing', async () => {
     repository.retrieve.mockResolvedValue({ ...mockIssueRow, revision: 4 })
@@ -1721,6 +1841,33 @@ describe('issues module', () => {
     )
   })
 
+  it('does not move an Issue with an unchanged date outside an enforcing destination', async () => {
+    const destination = {
+      ...mockProjectRow,
+      id: 'prj_date_target',
+      key: 'DATES',
+      startDate: 86400n,
+      startDatePrecision: 'day',
+    }
+    projectsRepo.retrieve.mockResolvedValueOnce(destination)
+    repository.retrieve.mockResolvedValue({ ...mockIssueRow, plannedFinishDate: 0n })
+    const preferences = await import('../../preferences/preferences.service.js')
+    const retrieve = vi.spyOn(preferences, 'retrieve').mockResolvedValueOnce({
+      key: 'planning.enforceProjectDateBoundaries', value: true, source: 'project',
+      enforced: true, sourceScopeId: destination.id, revision: 1, lockedBy: null,
+    })
+    try {
+      const result = await service.update('org_test_1', mockIssueRow.id, {
+        projectId: destination.id,
+      })
+      expect(result.error).toMatchObject({ code: 'projects/invalid-request', param: 'plannedFinishDate' })
+      expect(txMock.allocateIssueNumber).not.toHaveBeenCalled()
+      expect(txMock.updateIssue).not.toHaveBeenCalled()
+    } finally {
+      retrieve.mockRestore()
+    }
+  })
+
   it('moving an issue to another project allocates the target project key and preserves the old key as an alias', async () => {
     const targetProject2 = {
       ...mockProjectRow,
@@ -1945,6 +2092,7 @@ describe('issues module', () => {
             plannedStartDate: null,
             plannedFinishDate: null,
             plannedDurationMinutes: null,
+            percentComplete: null,
             blocked: false,
             relationCount: 0,
             dependencyCount: 0,
@@ -3035,5 +3183,143 @@ describe('issues module', () => {
       httpStatus: 422,
     })
     expect(repository.transaction).not.toHaveBeenCalled()
+  })
+})
+
+describe('selection-sourced issue creation', () => {
+  const source = { ...mockIssueRow, teamId: null, archivedAt: null }
+  const input = {
+    title: 'Check storage allocation',
+    creatorUserId: 'usr_creator_1',
+    projectId: mockProjectRow.id,
+    selectionSource: {
+      issueRef: source.id,
+      relationship: 'related' as const,
+      draftId: '15e95840-14b0-41d7-91e6-3a23ec128723',
+    },
+  }
+  const context = {
+    actor: { type: 'user' as const, id: 'usr_creator_1' },
+    selectionAuthorization: { userId: 'usr_creator_1', sourceId: source.id },
+  }
+  beforeEach(() => {
+    repository.retrieve.mockImplementation(async (_tenant: string, id: string) => id === source.id ? source : null)
+    issueLinksRepo.createRelation.mockResolvedValue({ id: 'relation-1' })
+  })
+  it('does not write without owning API authorization or across project boundaries', async () => {
+    expect((await service.create(tenant.organizationId, input)).error?.code).toBe('projects/issue-not-found')
+    expect((await service.create(tenant.organizationId, { ...input, projectId: null }, context)).error?.code).toBe('projects/issue-not-found')
+    expect(txMock.createIssue).not.toHaveBeenCalled()
+  })
+  it('creates the relation in the same transaction and replays the original issue', async () => {
+    txMock.allocateIssueNumber.mockResolvedValue({ projectId: source.projectId, key: 'CONSOLE', number: 2 })
+    const first = await service.create(tenant.organizationId, input, context)
+    expect(first.error).toBeNull()
+    expect(first.data?.identifier).toBe('CONSOLE-2')
+    const write = { ...txMock.createIssue.mock.calls[0]![0], teamId: null }
+    expect(write).toMatchObject({ parentIssueId: null })
+    expect(issueLinksRepo.createRelation).toHaveBeenCalledWith(expect.objectContaining({ type: 'relates-to' }), txMock.transactionClient)
+    repository.retrieve.mockImplementation(async (_tenant: string, id: string) =>
+      id === source.id ? source : id === write.id ? { ...source, ...write } : null)
+    const replay = await service.create(tenant.organizationId, input, context)
+    expect(replay.data?.identifier).toBe('CONSOLE-2')
+    expect(txMock.createIssue).toHaveBeenCalledTimes(1)
+    expect(issueLinksRepo.createRelation).toHaveBeenCalledTimes(1)
+  })
+  it('uses the normal hierarchy for a sub-issue rather than duplicating the source link', async () => {
+    workStructureRepo.retrieveWorkItemTypeByKey.mockImplementation(
+      async (_tenant: string, key: string) => key === subtaskType.key ? subtaskType : taskType
+    )
+    const result = await service.create(tenant.organizationId, {
+      ...input,
+      selectionSource: { ...input.selectionSource, relationship: 'child' },
+    }, context)
+    expect(result.error).toBeNull()
+    expect(txMock.createIssue).toHaveBeenCalledWith(expect.objectContaining({
+      parentIssueId: source.id, typeKey: subtaskType.key,
+    }))
+    expect(issueLinksRepo.createRelation).not.toHaveBeenCalled()
+  })
+  it('rejects even an originally correct draft when its source is moved before commit', async () => {
+    txMock.retrieveIssueForUpdate.mockResolvedValue({ ...source, projectId: 'prj_other' })
+    const result = await service.create(tenant.organizationId, input, context)
+    expect(result.error?.code).toBe('projects/issue-update-conflict')
+    expect(issueLinksRepo.createRelation).not.toHaveBeenCalled()
+    })
+  })
+
+describe('publishing a private Issue draft', () => {
+  const id = '0d854357-174c-4e3f-9160-423e2546089a'
+  const body = { title: 'Finish private draft', projectId: mockProjectRow.id,
+    creatorUserId: 'usr_creator_1', savedDraft: { id, revision: 3 } }
+  const context = {
+    actor: { type: 'user' as const, id: 'usr_creator_1' },
+    draftPublisherUserId: 'usr_creator_1',
+    draftPublisherCanRead: true,
+  }
+  beforeEach(() => {
+    issueDrafts.findDraft.mockReset().mockResolvedValue({ revision: 3, publishedIssueId: null })
+    issueDrafts.consumeDraft.mockReset().mockResolvedValue({ count: 1 })
+  })
+  it('will not access an owner draft for a prompt or unverified actor', async () => {
+    const result = await service.create(tenant.organizationId, body)
+    expect(result.error?.code).toBe('projects/issue-draft-not-found')
+    expect(issueDrafts.findDraft).not.toHaveBeenCalled()
+    expect(txMock.createIssue).not.toHaveBeenCalled()
+  })
+  it('uses tenant and owner plus latest revision and commits draft consumption with Issue creation', async () => {
+    const result = await service.create(tenant.organizationId, body, context)
+    expect(result.error).toBeNull()
+    expect(issueDrafts.consumeDraft).toHaveBeenCalledWith(txMock.transactionClient,
+      { tenantId: tenant.id, ownerUserId: 'usr_creator_1' }, id, 3, result.data?.id)
+  })
+  it('returns the original Issue at a same-scope retry without creating a second one', async () => {
+    issueDrafts.findDraft.mockResolvedValue({ revision: 3, publishedIssueId: mockIssueRow.id })
+    repository.retrieve.mockResolvedValue(mockIssueRow)
+    const result = await service.create(tenant.organizationId, body, context)
+    expect(result.data?.id).toBe(mockIssueRow.id)
+    expect(txMock.createIssue).not.toHaveBeenCalled()
+    expect(issueDrafts.consumeDraft).not.toHaveBeenCalled()
+  })
+  it('returns a conflict before opening an Issue transaction for unsaved newer edits', async () => {
+    issueDrafts.findDraft.mockResolvedValue({ revision: 4, publishedIssueId: null })
+    const result = await service.create(tenant.organizationId, body, context)
+    expect(result.error?.code).toBe('projects/issue-draft-conflict')
+    expect(repository.transaction).not.toHaveBeenCalled()
+  })
+  it('throws inside the Issue transaction if another editor advanced the draft', async () => {
+    issueDrafts.consumeDraft.mockResolvedValue({ count: 0 })
+    const execute = vi.fn(async (callback: (tx: typeof txMock) => unknown) => callback(txMock))
+    repository.transaction.mockImplementation(execute)
+    const result = await service.create(tenant.organizationId, body, context)
+    expect(result.error?.code).toBe('projects/issue-draft-conflict')
+    await expect(execute.mock.results[0]!.value).rejects.toThrow()
+    })
+  })
+
+describe('inactivity closure rechecks the Issue under its write lock', () => {
+  const autoClose = { type: 'system' as const, id: 'team-issue-auto-close' }
+
+  it('rolls the status transition back when a policy or protection has changed', async () => {
+    repository.retrieve.mockResolvedValue(mockIssueRow)
+    const confirm = vi.fn().mockResolvedValue(false)
+    const result = await service.update(tenant.organizationId, mockIssueRow.id,
+      { status: 'done', expectedRevision: mockIssueRow.revision },
+      { actor: autoClose, confirmAutomaticClose: confirm })
+    expect(result.error?.code).toBe('projects/issue-auto-close-ineligible')
+    expect(confirm).toHaveBeenCalledWith(txMock.transactionClient)
+    expect(txMock.updateIssue).not.toHaveBeenCalled()
+  })
+
+  it('records the original workflow event with the inactivity reason and worker attribution', async () => {
+    repository.retrieve.mockResolvedValue(mockIssueRow)
+    const result = await service.update(tenant.organizationId, mockIssueRow.id,
+      { status: 'done', expectedRevision: mockIssueRow.revision },
+      { actor: autoClose, confirmAutomaticClose: async () => true })
+    expect(result.error).toBeNull()
+    expect(txMock.createEvent).toHaveBeenCalledWith(expect.objectContaining({
+      type: 'status-changed', actorType: 'system', actorId: 'team-issue-auto-close',
+      metadata: { reason: 'team-inactivity' },
+    }))
   })
 })

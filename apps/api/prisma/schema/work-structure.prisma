@@ -60,6 +60,7 @@ model Goal {
   description   String?
   status        String  @default("open")
   ownerUserId   String? @map("owner_user_id")
+  teamId        String? @map("team_id")
   startDate     BigInt? @map("start_date")
   targetDate    BigInt? @map("target_date")
   completedAt   BigInt? @map("completed_at")
@@ -70,6 +71,7 @@ model Goal {
   updatedAt     BigInt  @map("updated_at")
 
   tenant                  Tenant                         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  team                    Team?                          @relation(fields: [tenantId, teamId], references: [tenantId, id], onDelete: Restrict)
   project                 Project                        @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
   parent                  Goal?                          @relation("GoalHierarchy", fields: [tenantId, parentGoalId], references: [tenantId, id], onDelete: SetNull)
   children                Goal[]                         @relation("GoalHierarchy")
@@ -89,6 +91,7 @@ model Goal {
   @@unique([projectId, key])
   @@index([tenantId, status])
   @@index([tenantId, ownerUserId])
+  @@index([tenantId, teamId, status], map: "projects_goals_tenant_team_status_idx")
   @@index([tenantId, parentGoalId])
   @@unique([tenantId, id])
   @@index([tenantId, projectId])

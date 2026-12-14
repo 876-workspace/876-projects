@@ -596,6 +596,45 @@ describe('handlers', () => {
     )
   })
 
+  it('forwards explicit zero, duration and cleared progress through the Issue owner', async () => {
+    const create = vi
+      .spyOn(client.issues, 'create')
+      .mockResolvedValue({ data: mockIssue, error: null })
+    const update = vi
+      .spyOn(client.issues, 'update')
+      .mockResolvedValue({ data: mockIssue, error: null })
+
+    await handleIssueCreate(client, config, {
+      title: 'Schedule work',
+      percentComplete: 0,
+      plannedDurationMinutes: 40,
+    })
+    expect(create).toHaveBeenCalledWith(
+      'org_test_123',
+      expect.objectContaining({
+        percentComplete: 0,
+        plannedDurationMinutes: 40,
+      })
+    )
+
+    await handleIssueUpdate(client, config, {
+      issue: 'CONSOLE-12',
+      percentComplete: null,
+    })
+    expect(update).toHaveBeenCalledWith(
+      'org_test_123',
+      'CONSOLE-12',
+      expect.objectContaining({ percentComplete: null })
+    )
+
+    const bad = await handleIssueUpdate(client, config, {
+      issue: 'CONSOLE-12',
+      percentComplete: 101,
+    })
+    expect(bad.isError).toBe(true)
+    expect(update).toHaveBeenCalledTimes(1)
+  })
+
   it('issue handlers return structured content matching their output schemas', async () => {
     const issue = { ...mockIssue, title: 'Production release report' }
     vi.spyOn(client.issues, 'create').mockResolvedValue({
@@ -1578,6 +1617,24 @@ describe('handlers', () => {
     expect(updateSpy).toHaveBeenCalledWith('org_test_123', 'prj_console', {
       defaultWorkItemTypeId: null,
     })
+  })
+
+  it('archives and restores a Project with the expected revision, without deletion', async () => {
+    const update = vi.spyOn(client.projects, 'update')
+      .mockResolvedValueOnce({ data: { ...mockProject, archivedAt: 1234 }, error: null })
+      .mockResolvedValueOnce({ data: { ...mockProject, archivedAt: null }, error: null })
+    const remove = vi.spyOn(client.projects, 'delete')
+
+    const invalid = await handleProjectUpdate(client, config, { project: mockProject.id, archived: true })
+    expect(invalid.isError).toBe(true)
+    expect(update).not.toHaveBeenCalled()
+    const archived = await handleProjectUpdate(client, config, { project: mockProject.id, archived: true, expectedRevision: 3 })
+    expect(textOf(archived)).toContain('Archived.')
+    expect(update).toHaveBeenNthCalledWith(1, 'org_test_123', mockProject.id, { archived: true, expectedRevision: 3 })
+    const restored = await handleProjectUpdate(client, config, { project: mockProject.id, archived: false, expectedRevision: 4 })
+    expect(textOf(restored)).toContain('Restored.')
+    expect(update).toHaveBeenNthCalledWith(2, 'org_test_123', mockProject.id, { archived: false, expectedRevision: 4 })
+    expect(remove).not.toHaveBeenCalled()
   })
 
   it('project.get resolves a project key before retrieval', async () => {

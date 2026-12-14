@@ -9,6 +9,9 @@ export {
   teamIssueAudience,
   assertTeamOwner,
   listReadableTeamIds,
+  listMyWorkTeamScope,
+  isActiveTemplateTeamMember,
+  canShareProjectSourceWithTemplateScope,
   TeamOperationError,
 } from './teams.service.js'
 export { resolveTeamContext, teamContext, teamEndpoint } from './teams.controller.js'

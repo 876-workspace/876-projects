@@ -1,5 +1,6 @@
 'use client'
 
+import { recordDisplayName } from '@/lib/records/display-name'
 import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import type {
@@ -185,7 +186,7 @@ export function ReleaseUnitView({
                         return (
                           <TableRow key={consumer.unit.id}>
                             <TableCell className="text-fg-muted">
-                              {consumer.projectName ?? consumer.unit.projectId}
+                              {recordDisplayName(consumer.projectName, 'Project unavailable', consumer.unit.projectId)}
                             </TableCell>
                             <TableCell>
                               <Link

@@ -36,6 +36,18 @@ function renderEditor(rule: AutomationRule = makeRule()) {
 describe('AutomationRuleEditor', () => {
   afterEach(cleanup)
 
+  it('offers both scope fields and persists a record type condition', () => {
+    const { container, rule } = renderEditor(makeRule({ conditions: [] }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add condition' }))
+    const field = screen.getByLabelText('Condition field 1')
+    const suggestions = container.querySelector('datalist')
+    expect(field).toHaveAttribute('list', suggestions?.id)
+    expect(Array.from(suggestions?.options ?? [], (option) => option.value)).toEqual(['recordType', 'layoutId'])
+    fireEvent.change(field, { target: { value: 'recordType' } })
+    fireEvent.change(screen.getByLabelText('Condition value 1'), { target: { value: 'bug' } })
+    expect(rule().conditions).toEqual([{ fieldKey: 'recordType', op: 'equals', value: 'bug' }])
+  })
+
   it('posts the rule as a hidden field', () => {
     const { container } = renderEditor()
     const input = container.querySelector('input[name="rule"]')

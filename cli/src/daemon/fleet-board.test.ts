@@ -439,3 +439,14 @@ describe('ServerAdmission', () => {
     })
   })
 })
+
+
+it('shows pending release numbers and redacts a private claim even without machine rows', () => {
+  expect(formatExecutionBoard({
+    machines: [],
+    releaseQueues: [{
+      repositoryId: 'repo_1', name: 'Projects\u001b', pendingNumbers: [41, 42],
+      owner: { executionId: null, machineId: null, expiresAt: 10 }, morePending: true,
+    }],
+  })).toBe('No machines.\nrelease Projects  (repo_1): private owner; pending #41, #42, …')
+})

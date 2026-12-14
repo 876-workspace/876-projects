@@ -1,3 +1,4 @@
+import { requireWorkspaceExport } from '../tenants/export-policy.js'
 import {
   reportQueryFromSearchParams,
   reportRunQuerySchema,
@@ -97,6 +98,7 @@ export async function runReport(req: Request, res: Response) {
 
 export async function exportReport(req: Request, res: Response) {
   const params = organizationParamsSchema.parse(req.params)
+  if (!(await requireWorkspaceExport(req, res, params.organizationId))) return
   const query = reportQueryFromSearchParams(req.query)
   if (!query)
     return sendProjectsResult(res, {
@@ -120,6 +122,7 @@ export async function exportReport(req: Request, res: Response) {
   return res
     .status(200)
     .type('text/csv')
+    .set('Cache-Control', 'private, no-store')
     .attachment(result.data.filename)
     .send(result.data.csv)
 }

@@ -1,3 +1,6 @@
+import type { LayoutCondition } from '@876/projects/layout-rules'
+
+import type { AutomationDateOffset } from '@876/projects/contracts'
 /** Canonical automation and blueprint contracts for transitions, rules, and runs. */
 
 type Transition = {
@@ -7,6 +10,7 @@ type Transition = {
   name: string
   requiredPermission: string | null
   requiredFieldKeys: string[]
+  fieldCriteria?: LayoutCondition[]
   requiresComment: boolean
 }
 
@@ -20,9 +24,13 @@ type Blueprint = {
 type AutomationTrigger =
   | 'work-item.created'
   | 'work-item.updated'
+  | 'work-item.property-changed'
+  | 'custom-record.property-changed'
+  | 'custom-record.button-pressed'
   | 'work-item.state-changed'
   | 'goal.completed'
   | 'due-date.approaching'
+  | 'date-offset'
   | 'time-entry.submitted'
   | 'budget.threshold-reached'
 
@@ -59,6 +67,7 @@ type AutomationRule = {
   name: string
   enabled: boolean
   trigger: AutomationTrigger
+  dateOffset?: AutomationDateOffset | null
   conditions: AutomationCondition[]
   actions: AutomationAction[]
   hasWebhookSecret: boolean

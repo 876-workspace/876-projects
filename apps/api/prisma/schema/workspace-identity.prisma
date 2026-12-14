@@ -1,0 +1,24 @@
+model WorkspaceIdentity {
+  tenantId String @id @map("tenant_id")
+  name     String
+  icon     String
+  urlKey   String @map("url_key")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade, map: "projects_workspace_identity_tenant_fkey")
+  key    WorkspaceUrlKey @relation(fields: [tenantId, urlKey], references: [tenantId, key], onDelete: NoAction, map: "projects_workspace_identity_key_fkey")
+
+  @@unique([tenantId, urlKey], map: "projects_workspace_identity_tenant_key_uidx")
+  @@map("projects_workspace_identities")
+}
+
+// @schema-check-ignore tenant-unique: the globally unique key is the reference target; (tenantId, key) is also unique
+model WorkspaceUrlKey {
+  key      String @id
+  tenantId String @map("tenant_id")
+
+  tenant   Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade, map: "projects_workspace_url_key_tenant_fkey")
+  identity WorkspaceIdentity?
+
+  @@unique([tenantId, key], map: "projects_workspace_url_key_tenant_key_uidx")
+  @@map("projects_workspace_url_keys")
+}

@@ -3,6 +3,7 @@ import { getError } from '../../http/errors.js'
 import type { ServiceResult } from '../../http/result.js'
 import { fromDbUnixSeconds } from '../../platform/timestamps.js'
 import * as projects from '../projects/index.js'
+import { canSharePublicly } from '../tenants/public-sharing.service.js'
 import * as tenants from '../tenants/index.js'
 import * as units from './release-units.repository.js'
 import { compareReleaseVersions } from './release-versions.js'
@@ -119,7 +120,8 @@ export async function getPublicChangelog(
   if (!tenant) return { data: null, error: notFound(unitKey) }
 
   const unit = await units.retrievePublicUnitByKey(tenant.id, unitKey)
-  if (!unit) return { data: null, error: notFound(unitKey) }
+  if (!unit || !(await canSharePublicly(tenant.id, unit.projectId)))
+    return { data: null, error: notFound(unitKey) }
 
   const limit = Math.min(Math.max(options.limit ?? DEFAULT_PUBLIC_LIMIT, 1), 100)
   const { entries } = await buildApprovedEntries(tenant.id, unit.id, limit)

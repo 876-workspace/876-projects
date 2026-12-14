@@ -1,4 +1,10 @@
 import { Suspense } from 'react'
+import { PERSONAL_THEME_KEY } from '@876/projects/preferences'
+import {
+  CALENDAR_PREFERENCES_KEY,
+  INTERACTION_PREFERENCES_KEY,
+  ISSUE_FAVORITES_KEY,
+} from '@876/projects/preferences'
 import {
   requireAppAccess,
   requireProjectsContext,
@@ -88,7 +94,14 @@ async function PersonalAgentsSettingsData({
 
   return (
     <PreferenceForm
-      definitions={defsResult.data}
+      definitions={defsResult.data.filter(
+        (definition) =>
+          definition.key !== CALENDAR_PREFERENCES_KEY &&
+          definition.key !== INTERACTION_PREFERENCES_KEY &&
+          definition.key !== ISSUE_FAVORITES_KEY &&
+          definition.key !== PERSONAL_THEME_KEY &&
+          definition.group !== 'appearance',
+      )}
       values={valsResult.data}
       scope={{ type: 'user', id: userId }}
       canEdit={true}

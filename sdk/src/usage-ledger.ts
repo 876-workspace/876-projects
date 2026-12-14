@@ -18,6 +18,20 @@ export const LIMIT_PROVENANCES = [
 export const limitProvenanceSchema = z.enum(LIMIT_PROVENANCES)
 export type LimitProvenance = z.infer<typeof limitProvenanceSchema>
 
+const PROVENANCE_LABELS: Record<LimitProvenance, string> = {
+  t3: 'T3',
+  reader: 'local reader',
+  reported: 'reported telemetry',
+  probed: 'availability probe',
+  error: 'provider error',
+  inferred: 'inferred',
+  manual: 'manual entry',
+}
+
+export function limitProvenanceLabel(provenance: LimitProvenance): string {
+  return PROVENANCE_LABELS[provenance]
+}
+
 /** How confident the reporter is that a reading identifies the right account and limit numbers. */
 export const LIMIT_CONFIDENCES = ['high', 'medium', 'low'] as const
 export const limitConfidenceSchema = z.enum(LIMIT_CONFIDENCES)

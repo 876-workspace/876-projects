@@ -1,3 +1,4 @@
+import { customRecordSortSchema } from '@876/projects/contracts'
 import { z } from 'zod'
 
 import {
@@ -40,6 +41,8 @@ export const CUSTOM_RECORD_TRIGGERS = [
   'custom-record.created',
   'custom-record.updated',
   'custom-record.status-changed',
+  'custom-record.property-changed',
+  'custom-record.button-pressed',
 ] as const
 
 export const organizationParamsSchema = z.strictObject({
@@ -211,6 +214,7 @@ export const updateRecordBodySchema = z
 
 export const listRecordsQuerySchema = z.strictObject({
   limit: z.coerce.number().int().min(1).max(100).optional(),
+  sort: customRecordSortSchema.optional(),
   startingAfter: z.string().trim().min(1).optional(),
   endingBefore: z.string().trim().min(1).optional(),
   status: z.string().trim().min(1).optional(),
@@ -218,6 +222,8 @@ export const listRecordsQuerySchema = z.strictObject({
   q: z.string().trim().min(1).max(200).optional(),
   fieldKey: kebabKeySchema.optional(),
   fieldValue: z.string().trim().max(500).optional(),
+}).refine((query) => !(query.startingAfter && query.endingBefore), {
+  message: 'Provide only one pagination cursor.',
 })
 
 export const createLinkBodySchema = z.strictObject({

@@ -27,6 +27,11 @@ export { THEME_STORAGE_KEY } from '../lib/theme-storage.js'
 
 const DARK_QUERY = '(prefers-color-scheme: dark)'
 
+type PersonalThemeScope = {
+  theme: Theme | null
+  select: (theme: Theme) => void
+}
+
 type ThemeContextValue = {
   /** The user's explicit choice, including `system`. */
   theme: Theme
@@ -40,6 +45,7 @@ type ThemeContextValue = {
    * has never chosen one. It is never written to the member's storage.
    */
   setOrganizationDefault: (theme: Theme | null) => void
+  setPersonalThemeScope: (scope: PersonalThemeScope | null) => void
   themes: readonly Theme[]
 }
 
@@ -51,6 +57,7 @@ const FALLBACK: ThemeContextValue = {
   systemTheme: 'light',
   setTheme: () => {},
   setOrganizationDefault: () => {},
+  setPersonalThemeScope: () => {},
   themes: ['light', 'dark', 'system'],
 }
 
@@ -126,7 +133,11 @@ export function ThemeProvider({
   const [organizationDefault, setOrganizationDefault] = useState<Theme | null>(
     null
   )
-  const theme = storedTheme ?? organizationDefault ?? 'system'
+  const [personal, setPersonalThemeScope] = useState<PersonalThemeScope | null>(
+    null
+  )
+  const theme =
+    personal?.theme ?? storedTheme ?? organizationDefault ?? 'system'
   const [systemTheme, setSystemTheme] = useState<ResolvedTheme>(() =>
     typeof window === 'undefined' ? 'light' : readSystemTheme()
   )
@@ -159,14 +170,21 @@ export function ThemeProvider({
     applyTheme(resolvedTheme)
   }, [resolvedTheme])
 
-  const setTheme = useCallback((next: Theme) => {
-    setThemeState(next)
-    try {
-      localStorage.setItem(THEME_STORAGE_KEY, next)
-    } catch {
-      // Storage is unavailable; the choice still applies for this session.
-    }
-  }, [])
+  const setTheme = useCallback(
+    (next: Theme) => {
+      if (personal) {
+        personal.select(next)
+        return
+      }
+      setThemeState(next)
+      try {
+        localStorage.setItem(THEME_STORAGE_KEY, next)
+      } catch {
+        // Storage is unavailable; the choice still applies for this session.
+      }
+    },
+    [personal]
+  )
 
   const value = useMemo<ThemeContextValue>(
     () => ({
@@ -175,6 +193,7 @@ export function ThemeProvider({
       systemTheme,
       setTheme,
       setOrganizationDefault,
+      setPersonalThemeScope,
       themes: ['light', 'dark', 'system'],
     }),
     [

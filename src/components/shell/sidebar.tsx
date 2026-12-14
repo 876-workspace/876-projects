@@ -40,6 +40,7 @@ import {
 
 import { isActiveProjectsPath } from './nav-active.js'
 import { NavIcon } from './nav-icons.js'
+import { WorkspaceIcon } from './workspace-icon.js'
 import { arrangeSidebarNavigation } from './sidebar-navigation.js'
 
 /** Groups rendered without a heading, as in Linear's top and bottom rows. */
@@ -97,6 +98,7 @@ export function Sidebar({
   createActions,
   quickCreateEnabled = false,
   headerActions,
+  favorites,
 }: {
   navigation: NavGroupDefinition[]
   user: { name: string; email: string; avatar: string | null }
@@ -109,6 +111,7 @@ export function Sidebar({
   createActions: CreateAction[]
   quickCreateEnabled?: boolean
   headerActions?: ReactNode
+  favorites?: ReactNode
 }) {
   const pathname = usePathname()
   const router = useRouter()
@@ -302,6 +305,7 @@ export function Sidebar({
       >
         <div className={cn('flex flex-col', collapsed && 'items-center')}>
           {visibleGroups.map(renderGroup)}
+          {expanded ? favorites : null}
         </div>
       </nav>
 
@@ -380,9 +384,14 @@ export function Sidebar({
                     <span className="text-fg text-small block truncate leading-[18px] font-medium">
                       {user.name}
                     </span>
-                    <span className="text-fg-muted text-caption block truncate leading-4">
-                      {currentOrg.name ?? 'Organization'}
-                      {orgRole ? ` · ${orgRole}` : ''}
+                    <span className="text-fg-muted text-caption flex items-center gap-1 leading-4">
+                      {currentOrg.workspaceIcon && (
+                        <WorkspaceIcon icon={currentOrg.workspaceIcon} name={currentOrg.name ?? 'Projects'} className="size-3 shrink-0" />
+                      )}
+                      <span className="truncate">
+                        {currentOrg.name ?? 'Organization'}
+                        {orgRole ? ` · ${orgRole}` : ''}
+                      </span>
                     </span>
                   </span>
                   <MoreHorizontalIcon
@@ -434,6 +443,11 @@ export function Sidebar({
                     className="border-divider mx-2 my-1.5 border-t"
                   />
                 </>
+              ) : null}
+              {uiFeatures.orgSwitcher ? (
+                <DropdownMenuItem render={<Link href="/workspaces/new" />}>
+                  Create workspace
+                </DropdownMenuItem>
               ) : null}
               <DropdownMenuItem render={<Link href="/install" />}>
                 <ArrowDownFromLine

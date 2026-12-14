@@ -19,6 +19,7 @@ import {
   platform,
   release,
   totalmem,
+  version,
 } from 'node:os'
 import { isAbsolute, join } from 'node:path'
 import { promisify } from 'node:util'
@@ -185,6 +186,7 @@ export async function machineFacts(homeDir: string): Promise<MachineFacts> {
     .digest('hex')
   return {
     os: platform(),
+    osVersion: version().slice(0, 500),
     arch: arch(),
     kernel: release(),
     cpuModel: cpu[0]?.model ?? '',
@@ -262,6 +264,8 @@ export function meaningfulChange(
     (before.cpuPressure ?? 0) >= 10 !== (after.cpuPressure ?? 0) >= 10 ||
     (before.memoryPressure ?? 0) >= 10 !== (after.memoryPressure ?? 0) >= 10 ||
     before.queuedCount !== after.queuedCount ||
+    before.workerHeadroom?.workers !== after.workerHeadroom?.workers ||
+    before.workerHeadroom?.maxWorkers !== after.workerHeadroom?.maxWorkers ||
     before.processIds.join('\n') !== after.processIds.join('\n') ||
     heavySignature(before.heavy) !== heavySignature(after.heavy) ||
     (after.diskTotalBytes !== null &&
@@ -286,7 +290,8 @@ export class MachineSampler {
   async sample(
     processIds: string[] = [],
     queuedCount = 0,
-    heavyState: MachineHeavyState | null = null
+    heavyState: MachineHeavyState | null = null,
+    workerHeadroom?: MachineSnapshot['workerHeadroom']
   ) {
     const currentCpu = cpus().map((cpu) => cpu.times)
     const [memory, cpuPsi, memoryPsi, volume] = await Promise.all([
@@ -317,6 +322,7 @@ export class MachineSampler {
       ...volume,
       processIds: [...processIds].sort(),
       queuedCount,
+      ...(workerHeadroom ? { workerHeadroom } : {}),
       heavy: {
         entries: heavyState?.entries ?? [],
         waiters: heavyState?.waiters ?? [],

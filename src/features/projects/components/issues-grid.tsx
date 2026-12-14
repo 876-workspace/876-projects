@@ -1,5 +1,6 @@
 'use client'
 
+import { personLabel } from '@/lib/people/display'
 import * as React from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -354,6 +355,7 @@ export function IssuesGrid({
             <div className="flex min-w-0 items-center gap-2">
               <WorkItemIcon
                 typeKey={issue.typeKey}
+                typeName={issue.type?.name}
                 workKind={issue.workKind}
                 className="mr-0 shrink-0"
               />
@@ -421,7 +423,7 @@ export function IssuesGrid({
         id: 'assignee',
         accessorFn: (row) =>
           row.assigneeUserId
-            ? (userLabels[row.assigneeUserId] ?? row.assigneeUserId)
+            ? personLabel(userLabels, row.assigneeUserId, '')
             : '',
         enableSorting: false,
         meta: { mobile: 'meta' } satisfies DataTableColumnMeta,
@@ -435,7 +437,7 @@ export function IssuesGrid({
         cell: ({ row }) => {
           const assigneeId = row.original.assigneeUserId
           if (!assigneeId) return <span className="text-fg-muted">—</span>
-          const label = userLabels[assigneeId] ?? assigneeId
+          const label = personLabel(userLabels, assigneeId, 'Unknown member')
           return (
             <span
               data-slot="assignee-chip"

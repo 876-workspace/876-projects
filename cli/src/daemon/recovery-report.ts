@@ -39,21 +39,42 @@ export type RecoveryInput = {
   launchCommand?: readonly string[] | null
 }
 
-const COMMAND_ARG_CHARS = 160
-
-/** The launch command on one line, long arguments (the prompt) shortened and secrets redacted. */
+/** Carry the executable and flag names, never prompts or arbitrary argument values. */
 export function formatLaunchCommand(command: readonly string[]): string {
-  return redactSecrets(
-    command
-      .map((arg) =>
-        arg.length > COMMAND_ARG_CHARS
-          ? `${arg.slice(0, COMMAND_ARG_CHARS)}... (${arg.length} chars)`
-          : arg
-      )
-      .map((arg) => (/\s/.test(arg) ? JSON.stringify(arg) : arg))
-      .join(' ')
-  )
+  const [binary, ...args] = command
+  return [redactSecrets(binary ?? '').split(/[\\/]/).at(-1),
+    ...args.map((arg) => /^--[a-z][a-z0-9-]*(?:=.*)?$/i.test(arg)
+      ? arg.includes('=') ? `${arg.split('=')[0]}=[argument omitted]` : arg
+      : '[argument omitted]'),
+  ].filter(Boolean).join(' ')
 }
+
+/** Prefer a recognized terminal error envelope over unrelated trailing metadata. */
+export function finalHarnessFailure(output: string | null): string | null {
+  let result: string | null = null
+  for (const line of output?.split(/\r?\n/u) ?? []) {
+    if (!line.trimStart().startsWith('{')) continue
+    try {
+      const event = JSON.parse(line) as {
+        type?: string; is_error?: boolean; result?: unknown; message?: unknown;
+        error?: { message?: unknown }; errors?: unknown;
+      }
+      const message = event.type === 'result' && event.is_error === true
+        ? typeof event.result === 'string' && event.result.trim()
+          ? event.result
+          : Array.isArray(event.errors) ? event.errors.filter((error) => typeof error === 'string').join('; ') : null
+        : event.type === 'turn.failed' || event.type === 'error'
+          ? event.error?.message ?? event.message : null
+      if (typeof message === 'string' && message.trim())
+        result = redactSecrets(message).replace(/\s+/g, ' ').trim().slice(0, 500)
+    } catch {
+      // Plain stderr and partial JSON lines still appear in the bounded tail.
+    }
+  }
+  return result
+}
+
+const asDiagnosticBlock = (text: string) => text.split(/\r?\n/u).map((line) => `    ${line}`).join('\n')
 
 const refusedAsRoot = (input: RecoveryInput) =>
   Boolean(input.outputTail && ROOT_REFUSAL_PATTERN.test(input.outputTail))
@@ -63,9 +84,9 @@ export const WRITTEN_REPORT_CHARS = 12_000
 
 /** The cause named by the harness's last error lines, secrets redacted. */
 export function outputCause(input: RecoveryInput): FailureCause {
-  return describeFailureCause(
-    input.outputTail ? redactSecrets(input.outputTail) : null
-  )
+  const terminal = finalHarnessFailure(input.outputTail)
+  const tail = input.outputTail ? redactSecrets(input.outputTail) : null
+  return describeFailureCause(terminal ? `${tail ?? ''}\n${terminal}` : tail)
 }
 
 const withLastError = (base: string, cause: FailureCause) =>
@@ -75,7 +96,8 @@ const withLastError = (base: string, cause: FailureCause) =>
 
 /** The `{causeText}` of the guidance, from the classified end reason. */
 export function causeText(input: RecoveryInput): string {
-  const { endReason, modelError, endDetail } = input.classification
+  const { endReason, modelError } = input.classification
+  const endDetail = input.classification.endDetail ? redactSecrets(input.classification.endDetail) : null
   const { exit } = input
   const fromOutput = outputCause(input)
   if (fromOutput.kind === 'billing' || fromOutput.kind === 'root')
@@ -115,9 +137,9 @@ function nextAction(input: RecoveryInput, hasChanges: boolean): string {
   if (fromOutput.kind === 'billing')
     return `${fromOutput.text}. Fix the ${input.harness} account (settle billing or change plan); do not re-delegate this Brief to it until then, because it will fail the same way.`
   if (refusedAsRoot(input))
-    return `Claude Code refuses --dangerously-skip-permissions as root. Set "rootSandbox": true on the ${input.harness} install in ~/.876/accounts.json (IS_SANDBOX=1 reaches the worker), then re-delegate the same Brief.`
+    return `Claude Code refused to launch as root. Use an enrolled non-root worker or ask your administrator to verify a properly isolated ${input.harness} route before retrying.`
   if (classification.modelError)
-    return `Choose a model ${input.harness} supports (${classification.endDetail ?? 'model rejected by harness'}) and re-delegate the same Brief.`
+    return `Choose a model ${input.harness} supports (${classification.endDetail ? redactSecrets(classification.endDetail) : 'model rejected by harness'}) and re-delegate the same Brief.`
   if (classification.endReason === 'usage-limit')
     return 'Wait until the quota resets for this route, or delegate the same Brief without a target to use the next healthy route.'
   if (classification.endReason === 'auth')
@@ -125,7 +147,7 @@ function nextAction(input: RecoveryInput, hasChanges: boolean): string {
   if (classification.endReason === 'no-work')
     return `The worker exited without reaching 876, changing files or filing a report. Read the output above to see why ${input.harness} did nothing, then re-delegate the same Brief.`
   if (classification.runtimeStatus === 'startup_failed')
-    return `Fix the environment (${classification.endDetail ?? causeText(input)}) and re-delegate the same Brief.`
+    return `Fix the environment (${classification.endDetail ? redactSecrets(classification.endDetail) : causeText(input)}) and re-delegate the same Brief.`
   if (classification.endReason === 'max-runtime')
     return 'Re-delegate the same Brief with a continuationNote naming what is left; raise maxRuntimeMs if the work needs longer.'
   if (classification.endReason === 'canceled')
@@ -146,6 +168,7 @@ export function buildRecoveryReport(
   input: RecoveryInput
 ): CreateExecutionReportInput {
   const cause = causeText(input)
+  const finalFailure = finalHarnessFailure(input.outputTail)
   const changed = input.changes?.paths ?? []
   const flagged = new Set([
     ...input.scope.outsideScope,
@@ -173,7 +196,7 @@ export function buildRecoveryReport(
     `- Cause: ${cause}`,
     `- Exit: ${exitLine}`,
     `- Duration: ${formatDuration(input.durationMs)}`,
-    `- Last activity: ${input.lastActivity ? `${input.lastActivity.text} (${input.lastActivity.time})` : 'none recorded'}`,
+    `- Last activity: ${input.lastActivity ? `${redactSecrets(input.lastActivity.text)} (${input.lastActivity.time})` : 'none recorded'}`,
     ...(input.exit.leftoverProcessesStopped?.length
       ? [
           `- Leftover processes stopped: ${formatLeftoverProcessesNote(input.exit.leftoverProcessesStopped)}`,
@@ -196,20 +219,22 @@ export function buildRecoveryReport(
         ]
       : []),
     '',
+    ...(finalFailure ? ['', '## Final harness error (redacted)', asDiagnosticBlock(finalFailure)] : []),
+    '',
     '## Output (last lines, secrets redacted)',
-    tail,
+    asDiagnosticBlock(tail),
     ...(input.outputTail
       ? [
           '',
           '## Last error lines (at most 5 lines, 500 characters, secrets redacted)',
-          lastErrorLines(redactSecrets(input.outputTail)) || 'none',
+          asDiagnosticBlock(lastErrorLines(redactSecrets(input.outputTail)) || 'none'),
         ]
       : []),
     ...(input.startupFailure && input.launchCommand?.length
       ? [
           '',
           '## Launch command (secrets redacted)',
-          formatLaunchCommand(input.launchCommand),
+          asDiagnosticBlock(formatLaunchCommand(input.launchCommand)),
         ]
       : []),
     ...(input.writtenReport?.trim()

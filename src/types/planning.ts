@@ -10,4 +10,6 @@ export type GoalStatus = 'open' | 'completed' | 'canceled'
 export type GoalSearchParams = {
   project?: string | string[]
   status?: string | string[]
+  teamId?: string | string[]
+  ownerUserId?: string | string[]
 }

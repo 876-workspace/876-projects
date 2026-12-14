@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { createListSchema } from './list-schema.js'
+import { planKindSchema, planStatusSchema } from './plans.js'
 import { issueFilterSchema } from './issue-filters.js'
 import { reactionsFieldSchema } from './reactions.js'
 import {
@@ -42,6 +43,22 @@ export const statusUpdateProgressSchema = z.looseObject({
 })
 export type StatusUpdateProgress = z.infer<typeof statusUpdateProgressSchema>
 
+export const updateChangeFactsSchema = z.strictObject({
+  previousUpdateId: z.string().nullable(),
+  previousPublishedAt: z.number().int().nullable(),
+  asOf: z.number().int(),
+  baseline: z.boolean(),
+  incomplete: z.boolean(),
+  facts: z.array(z.strictObject({
+    kind: z.enum(['target-date', 'lead', 'owner', 'project-added', 'project-removed', 'milestone', 'issue-scope']),
+    at: z.number().int(),
+    href: z.string().regex(/^\/(?:projects|initiatives)\//),
+    before: z.string().nullable(),
+    after: z.string().nullable(),
+  })).max(15),
+})
+export type UpdateChangeFacts = z.infer<typeof updateChangeFactsSchema>
+
 const actorSchema = z.record(z.string(), z.unknown()).nullable()
 const contentFormatSchema = z.enum(['markdown', 'richdoc'])
 
@@ -60,6 +77,7 @@ export const statusUpdateSchema = z.object({
   authorUserId: z.string().nullable(),
   authorExecutionId: z.string().nullable(),
   progress: statusUpdateProgressSchema.nullable(),
+  changeFacts: updateChangeFactsSchema.optional(),
   publishedAt: z.number().nullable(),
   publishedByUserId: z.string().nullable(),
   revision: z.number().int(),
@@ -381,6 +399,7 @@ export const SAVED_VIEW_SUBJECT_TYPES = [
   'issue',
   'project',
   'initiative',
+  'plan',
   'report',
   'dashboard',
 ] as const
@@ -438,6 +457,18 @@ export const initiativeViewFilterSchema = z.strictObject({
 })
 export type InitiativeViewFilter = z.infer<typeof initiativeViewFilterSchema>
 
+export const savedPlanViewStatusSchema = z.union([planStatusSchema, z.literal('all')])
+
+/** Filters for the Plans list. The Project scope is not part of the filter. */
+export const savedPlanViewFilterSchema = z.strictObject({
+  v: z.literal(SAVED_VIEW_FILTER_VERSION),
+  status: savedPlanViewStatusSchema.optional(),
+  kind: planKindSchema.optional(),
+  goalId: z.string().trim().min(1).max(160).optional(),
+  q: z.string().trim().min(1).max(200).optional(),
+})
+export type SavedPlanViewFilter = z.infer<typeof savedPlanViewFilterSchema>
+
 export const savedViewDisplaySchema = z.strictObject({
   layout: z.enum(['list', 'board', 'timeline']).optional(),
   groupBy: z.string().trim().min(1).max(60).optional(),
@@ -463,6 +494,8 @@ export function savedViewFilterSchemaFor(
       return projectViewFilterSchema
     case 'initiative':
       return initiativeViewFilterSchema
+    case 'plan':
+      return savedPlanViewFilterSchema
     case 'report':
       return savedReportSpecSchema
     case 'dashboard':

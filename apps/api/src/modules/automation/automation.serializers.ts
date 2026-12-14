@@ -1,3 +1,4 @@
+import { automationDateOffsetSchema, type AutomationDateOffset } from '@876/projects/contracts'
 import type { SealedValue } from '../../platform/secure-field.js'
 import type {
   AutomationAction,
@@ -14,6 +15,7 @@ export type AutomationRuleRow = {
   name: string
   enabled: boolean
   trigger: string
+  dateOffset?: unknown
   conditions: unknown
   actions: unknown
   webhookSecret: unknown
@@ -78,6 +80,7 @@ export type SerializedAutomationRule = {
   name: string
   enabled: boolean
   trigger: AutomationTrigger
+  dateOffset?: AutomationDateOffset
   conditions: Array<{
     fieldKey: string
     op: string
@@ -138,6 +141,7 @@ function parseActions(value: unknown): AutomationAction[] {
 export function serializeAutomationRule(
   row: AutomationRuleRow
 ): SerializedAutomationRule {
+  const dateOffset = automationDateOffsetSchema.safeParse(row.dateOffset)
   return {
     object: 'projects.automation-rule',
     id: row.id,
@@ -145,6 +149,7 @@ export function serializeAutomationRule(
     name: row.name,
     enabled: row.enabled,
     trigger: row.trigger as AutomationTrigger,
+    ...(row.trigger === 'date-offset' && dateOffset.success ? { dateOffset: dateOffset.data } : {}),
     conditions: parseConditions(row.conditions),
     actions: parseActions(row.actions),
     hasWebhookSecret: row.webhookSecret !== null,

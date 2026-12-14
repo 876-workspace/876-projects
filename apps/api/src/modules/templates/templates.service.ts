@@ -1,10 +1,14 @@
+import { Prisma } from '../../db/generated/prisma/client.js'
 import { getError, type ProjectsError } from '../../http/errors.js'
+import { loadCoreTeamPeople, teamPrincipal } from '../../platform/team-identity.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import * as finance from '../finance/index.js'
 import * as issues from '../issues/index.js'
 import * as labels from '../labels/index.js'
 import * as projects from '../projects/index.js'
+import type { KnowledgeActor } from '../software/index.js'
+import * as teams from '../teams/index.js'
 import * as tenants from '../tenants/index.js'
 import * as workStructure from '../work-structure/index.js'
 import type { SerializedProject } from '../projects/index.js'
@@ -91,14 +95,17 @@ function parseDefinition(value: unknown): TemplateDefinition | null {
 }
 
 async function resolveCatalogs(
-  organizationId: string
+  organizationId: string,
+  scope?: { tenantId: string; teamId: string }
 ): Promise<
   | { catalogs: MaterializeCatalogs; error: null }
   | { catalogs: null; error: ProjectsError }
 > {
   const [types, states, labelList] = await Promise.all([
     workStructure.listWorkItemTypes(organizationId),
-    workStructure.listWorkflowStates(organizationId),
+    scope
+      ? workStructure.listEffectiveWorkflowStates(scope.tenantId, scope.teamId).then((data) => ({ data, error: null }))
+      : workStructure.listWorkflowStates(organizationId),
     labels.list(organizationId),
   ])
   if (types.error) return { catalogs: null, error: types.error }
@@ -137,8 +144,43 @@ function planTargetDate(plan: MaterializePlan): number | null {
   return Math.max(...candidates)
 }
 
+async function resolveTemplateMembers(
+  organizationId: string,
+  tenantId: string,
+  teamId: string | null,
+  definition: TemplateDefinition
+): Promise<ServiceResult<Array<{ userId: string; membershipId: string }>>> {
+  const roster = [...new Set(definition.project?.memberMembershipIds ?? [])]
+  const members: Array<{ userId: string; membershipId: string }> = []
+  if (!roster.length) return { data: members, error: null }
+  const people = await loadCoreTeamPeople(organizationId)
+  const byMembership = new Map(people.map((person) => [person.membershipId, person]))
+  const userIds = new Set<string>()
+  for (const membershipId of roster) {
+    const person = byMembership.get(membershipId)
+    if (
+      !person || person.status !== 'active' || !person.projectsAccess ||
+      person.memberType !== 'member' || userIds.has(person.userId) ||
+      (teamId && !(await teams.isActiveTemplateTeamMember(teamPrincipal(tenantId, person), teamId)))
+    ) {
+      return {
+        data: null,
+        error: getError('projects/invalid-template-definition', {
+          description: 'Template members must be active members with Projects access in this scope.',
+          param: 'definition.project.memberMembershipIds',
+        }),
+      }
+    }
+    members.push({ userId: person.userId, membershipId })
+    userIds.add(person.userId)
+  }
+  return { data: members, error: null }
+}
+
 async function materializeIntoProject(params: {
   organizationId: string
+  teamId?: string | null
+  actor?: KnowledgeActor
   tenantId: string
   definition: TemplateDefinition
   name: string
@@ -151,7 +193,8 @@ async function materializeIntoProject(params: {
   templateVersion: number | null
   idempotencyKey: string | null
 }): Promise<ServiceResult<InstantiateResult>> {
-  const catalogResolution = await resolveCatalogs(params.organizationId)
+  const catalogResolution = await resolveCatalogs(params.organizationId,
+    params.teamId ? { tenantId: params.tenantId, teamId: params.teamId } : undefined)
   if (!catalogResolution.catalogs)
     return { data: null, error: catalogResolution.error }
 
@@ -204,10 +247,16 @@ async function materializeIntoProject(params: {
   const slug = await projects.deriveUniqueSlug(params.tenantId, params.name)
 
   const settings = params.definition.project ?? {}
+  const roster = await resolveTemplateMembers(
+    params.organizationId, params.tenantId, params.teamId ?? null, params.definition
+  )
+  if (roster.error) return { data: null, error: roster.error }
   const now = toDbUnixSeconds(nowUnixSeconds())
   const instantiated = await repository.instantiateInTransaction({
     tenantId: params.tenantId,
     project: {
+      ...(params.teamId ? { teamId: params.teamId } : {}),
+      ...(roster.data.length ? { members: roster.data } : {}),
       name: params.name,
       key,
       slug,
@@ -236,7 +285,8 @@ async function materializeIntoProject(params: {
 
   const project = await projects.retrieve(
     params.organizationId,
-    instantiated.projectId
+    instantiated.projectId,
+    params.actor
   )
   if (project.error || !project.data) {
     return {
@@ -260,7 +310,8 @@ async function captureProjectDefinition(
     health: string
     startDate: bigint | number | null
     targetDate: bigint | number | null
-  }
+  },
+  scope?: { teamId: string | null }
 ): Promise<TemplateDefinition> {
   const [goals, taskLists, customFields, budgets, billing] =
     await Promise.all([
@@ -288,7 +339,8 @@ async function captureProjectDefinition(
       order: 'created',
       limit: 100,
       ...(cursor ? { starting_after: cursor } : {}),
-    })
+    }, scope ? (scope.teamId ? [scope.teamId] : []) : undefined,
+    scope ? { readableProjectIds: [source.id], allowUnassignedWorkspace: false } : {})
     if (page.error) throw new CaptureError(page.error)
     for (const item of page.data.items) {
       capturedIssues.push({
@@ -392,11 +444,12 @@ class CaptureError extends Error {
 }
 
 export async function listTemplates(
-  organizationId: string
+  organizationId: string,
+  audience?: repository.ProjectTemplateAudience
 ): Promise<ServiceResult<SerializedProjectTemplate[]>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
-  const rows = await repository.listTemplates(resolved.tenant.id)
+  const rows = await repository.listTemplates(resolved.tenant.id, audience)
   return { data: rows.map(serializeProjectTemplate), error: null }
 }
 
@@ -409,10 +462,11 @@ export async function createTemplate(
 
   const keyError = checkTemplateKey(body.key)
   if (keyError) return { data: null, error: keyError }
-  if (await repository.retrieveTemplateByKey(resolved.tenant.id, body.key)) {
+  if (await repository.retrieveTemplateByKey(resolved.tenant.id, body.key, body.teamId ?? null)) {
     return { data: null, error: getError('projects/template-key-taken') }
   }
 
+  let sourceProjectId: string | null = null
   if (body.sourceProjectId !== undefined && body.sourceProjectId !== null) {
     const source = await projects.resolveProject(
       resolved.tenant.id,
@@ -420,22 +474,33 @@ export async function createTemplate(
     )
     if (!source)
       return { data: null, error: getError('projects/project-not-found') }
+    sourceProjectId = source.id
   }
 
-  const now = toDbUnixSeconds(nowUnixSeconds())
-  const row = await repository.createTemplate({
-    id: generateId('projectTemplate'),
-    tenantId: resolved.tenant.id,
-    key: body.key,
-    name: body.name,
-    description: body.description ?? null,
-    definition: body.definition,
-    sourceProjectId: body.sourceProjectId ?? null,
-    versionId: generateId('projectTemplateVersion'),
-    createdAt: now,
-    updatedAt: now,
-  })
-  return { data: serializeProjectTemplate(row), error: null }
+  const roster = await resolveTemplateMembers(organizationId, resolved.tenant.id, body.teamId ?? null, body.definition)
+  if (roster.error) return { data: null, error: roster.error }
+
+  try {
+    const now = toDbUnixSeconds(nowUnixSeconds())
+    const row = await repository.createTemplate({
+      id: generateId('projectTemplate'),
+      tenantId: resolved.tenant.id,
+      key: body.key,
+      ...(body.teamId ? { teamId: body.teamId } : {}),
+      name: body.name,
+      description: body.description ?? null,
+      definition: body.definition,
+      sourceProjectId,
+      versionId: generateId('projectTemplateVersion'),
+      createdAt: now,
+      updatedAt: now,
+    })
+    return { data: serializeProjectTemplate(row), error: null }
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')
+      return { data: null, error: getError('projects/template-key-taken') }
+    throw error
+  }
 }
 
 export async function retrieveTemplate(
@@ -457,6 +522,14 @@ export async function updateTemplate(
 ): Promise<ServiceResult<SerializedProjectTemplate>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
+  if (body.definition?.project?.memberMembershipIds?.length) {
+    const existing = await repository.retrieveTemplate(resolved.tenant.id, templateId)
+    if (!existing) return { data: null, error: getError('projects/template-not-found') }
+    const roster = await resolveTemplateMembers(
+      organizationId, resolved.tenant.id, existing.teamId, body.definition
+    )
+    if (roster.error) return { data: null, error: roster.error }
+  }
   try {
     const row = await repository.updateTemplate(
       resolved.tenant.id,
@@ -535,7 +608,7 @@ export async function saveAsTemplate(
 
   const keyError = checkTemplateKey(body.key)
   if (keyError) return { data: null, error: keyError }
-  if (await repository.retrieveTemplateByKey(resolved.tenant.id, body.key)) {
+  if (await repository.retrieveTemplateByKey(resolved.tenant.id, body.key, body.teamId ?? null)) {
     return { data: null, error: getError('projects/template-key-taken') }
   }
 
@@ -547,13 +620,15 @@ export async function saveAsTemplate(
     const definition = await captureProjectDefinition(
       organizationId,
       resolved.tenant.id,
-      source
+      source,
+      { teamId: body.teamId ?? null }
     )
     const now = toDbUnixSeconds(nowUnixSeconds())
     const row = await repository.createTemplate({
       id: generateId('projectTemplate'),
       tenantId: resolved.tenant.id,
       key: body.key,
+      ...(body.teamId ? { teamId: body.teamId } : {}),
       name: body.name ?? `${source.name} template`,
       description: body.description ?? source.description,
       definition,
@@ -564,6 +639,8 @@ export async function saveAsTemplate(
     })
     return { data: serializeProjectTemplate(row), error: null }
   } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')
+      return { data: null, error: getError('projects/template-key-taken') }
     if (error instanceof CaptureError)
       return { data: null, error: error.projectsError }
     throw error
@@ -589,7 +666,11 @@ export async function previewTemplate(
     }
   }
 
-  const catalogResolution = await resolveCatalogs(organizationId)
+  const roster = await resolveTemplateMembers(organizationId, resolved.tenant.id, row.teamId, definition)
+  if (roster.error) return { data: null, error: roster.error }
+
+  const catalogResolution = await resolveCatalogs(organizationId,
+    row.teamId ? { tenantId: resolved.tenant.id, teamId: row.teamId } : undefined)
   if (!catalogResolution.catalogs)
     return { data: null, error: catalogResolution.error }
 
@@ -643,7 +724,8 @@ export async function previewTemplate(
 export async function instantiateTemplate(
   organizationId: string,
   templateId: string,
-  body: InstantiateTemplateBody
+  body: InstantiateTemplateBody,
+  actor?: KnowledgeActor
 ): Promise<ServiceResult<InstantiateResult>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
@@ -666,7 +748,7 @@ export async function instantiateTemplate(
       body.idempotencyKey
     )
     if (replay) {
-      const project = await projects.retrieve(organizationId, replay.projectId)
+      const project = await projects.retrieve(organizationId, replay.projectId, actor)
       if (project.error || !project.data) {
         return {
           data: null,
@@ -680,6 +762,8 @@ export async function instantiateTemplate(
   return materializeIntoProject({
     organizationId,
     tenantId: resolved.tenant.id,
+    teamId: row.teamId,
+    actor,
     definition,
     name: body.name,
     key: body.key,

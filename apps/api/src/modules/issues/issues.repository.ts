@@ -135,6 +135,7 @@ export type CreateIssueParams = {
   plannedStartDate?: bigint | null
   plannedFinishDate?: bigint | null
   plannedDurationMinutes?: number | null
+  percentComplete?: number | null
   position: number
   startedAt?: bigint | null
   completedAt?: bigint | null
@@ -188,6 +189,7 @@ export type UpdateIssueParams = {
   plannedStartDate?: bigint | null
   plannedFinishDate?: bigint | null
   plannedDurationMinutes?: number | null
+  percentComplete?: number | null
   position?: number
   startedAt?: bigint | null
   completedAt?: bigint | null
@@ -754,6 +756,51 @@ export async function listIssuesDueBetween(
     },
     orderBy: [{ dueDate: 'asc' }, { id: 'asc' }],
   })
+}
+
+export async function readDependencyDateChecks(
+  tx: IssueTransactionClient,
+  input: {
+    tenantId: string
+    projectId: string
+    issueId: string
+    teamId: string | null
+  }
+) {
+  const { tenantId, projectId, issueId, teamId } = input
+  const project = await tx.project.findFirst({
+    where: { tenantId, id: projectId, archivedAt: null },
+    select: { dependencyConflictMode: true },
+  })
+  if (!project || project.dependencyConflictMode === 'off') return null
+
+  // Serialize participating date writes for the same project.
+  const [locked] = await tx.$queryRaw<{ mode: string }[]>`
+    SELECT dependency_conflict_mode AS mode
+    FROM projects_projects
+    WHERE id = ${projectId} AND tenant_id = ${tenantId} AND archived_at IS NULL
+    FOR NO KEY UPDATE
+  `
+  if (locked?.mode !== 'strict' && locked?.mode !== 'advisory') return null
+  const scope = { tenantId, projectId, teamId, deletedAt: null }
+  const selectDates = { plannedStartDate: true, plannedFinishDate: true } as const
+  const edges = await tx.issueDependency.findMany({
+    where: {
+      tenantId,
+      OR: [
+        { predecessorIssueId: issueId, successor: scope },
+        { successorIssueId: issueId, predecessor: scope },
+      ],
+    },
+    select: {
+      predecessorIssueId: true,
+      type: true,
+      lagMinutes: true,
+      predecessor: { select: selectDates },
+      successor: { select: selectDates },
+    },
+  })
+  return { mode: locked.mode, edges }
 }
 
 export function createIssueTransaction(

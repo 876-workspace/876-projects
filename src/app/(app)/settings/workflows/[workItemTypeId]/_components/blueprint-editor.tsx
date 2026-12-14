@@ -1,5 +1,7 @@
 'use client'
 
+import { TransitionFieldCriteria } from '@/features/automation/transition-field-criteria'
+
 import { useState } from 'react'
 
 import type { Blueprint, Transition } from '@/features/automation/types'
@@ -325,6 +327,11 @@ export function ProjectsBlueprintEditor({
                   </div>
                 )}
               </fieldset>
+              <TransitionFieldCriteria
+                fields={availableFieldKeys}
+                criteria={transition.fieldCriteria ?? []}
+                onChange={(fieldCriteria) => updateTransition(index, { fieldCriteria })}
+              />
 
               <label
                 htmlFor={domId('transition', String(index), 'comment')}

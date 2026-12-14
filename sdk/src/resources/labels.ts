@@ -16,12 +16,12 @@ function root(organizationId: string) {
 
 export function createLabelsResource(runtime: Runtime) {
   return {
-    list(organizationId: string, options: RequestOptions = {}) {
+    list(organizationId: string, options: RequestOptions & { includeArchived?: boolean } = {}) {
       return request(
         runtime,
         {
           method: 'GET',
-          path: root(organizationId),
+          path: root(organizationId) + (options.includeArchived ? '?include_archived=true' : ''),
           signal: options.signal,
         },
         labelListSchema

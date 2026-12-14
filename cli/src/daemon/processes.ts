@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import { closeSync, openSync } from 'node:fs'
-import { mkdir, readdir, readFile, rm, stat } from 'node:fs/promises'
+import { mkdir, open, readdir, readFile, rm, stat } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 
@@ -199,8 +199,25 @@ export async function settleManagedGroup(pid: number, graceMs = KILL_GRACE_MS) {
 /** The last bytes of a run log; empty when it is missing. */
 export async function readLogTail(file: string): Promise<string> {
   try {
-    const text = await readFile(file, 'utf8')
-    return text.slice(-LOG_TAIL_BYTES)
+    const handle = await open(file, 'r')
+    try {
+      const { size } = await handle.stat()
+      const bytes = Math.min(LOG_TAIL_BYTES, size)
+      const start = size - bytes
+      const buffer = Buffer.alloc(bytes)
+      const { bytesRead } = await handle.read(buffer, 0, bytes, start)
+      let tail = buffer.subarray(0, bytesRead)
+      // A partial leading line may have lost its credential/error prefix.
+      // Keep only complete lines after that boundary rather than uploading it.
+      if (start > 0) {
+        const newline = tail.indexOf(10)
+        if (newline === -1) return ''
+        tail = tail.subarray(newline + 1)
+      }
+      return tail.toString('utf8')
+    } finally {
+      await handle.close()
+    }
   } catch {
     return ''
   }

@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+import { worsensDependencyDates } from './issue-dependency-dates.js'
 import { DEFAULT_BRANCH_FORMAT } from '@876/projects/branch-name'
 import { parseIssueFilterJson, type IssueFilter } from '@876/projects/contracts'
 import { UNPLANNED_ACTOR_ID } from '../delivery/delivery.lifecycle.js'
@@ -15,6 +17,11 @@ import {
 } from './issues.auto-assignee.js'
 import { issueFilterToPrismaWhere } from './issue-filter-query.js'
 import { issueLifecycle } from './issue-lifecycle.js'
+import {
+  enforceIssueProjectDates,
+  ISSUE_PROJECT_DATE_FIELDS,
+  type IssueProjectDates,
+} from './issue-project-dates.js'
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { getLogger } from '../../platform/logger.js'
 import { validateRecordWriting } from '../../platform/record-writing.js'
@@ -33,9 +40,11 @@ import * as releases from '../releases/index.js'
 import * as tenants from '../tenants/index.js'
 import * as workflows from '../workflows/index.js'
 import * as workStructure from '../work-structure/index.js'
+import { createRelation as insertIssueRelation } from './issue-links.repository.js'
 import { summarizeLinks } from './issue-links.service.js'
 import { liveClaimsForIssues } from '../issue-claims/issue-claim.reads.js'
 import * as repository from './issues.repository.js'
+import { consumeDraft, findDraft } from './issue-drafts.repository.js'
 import type { Prisma } from '../../db/generated/prisma/client.js'
 
 export type TransactionRepo = repository.TransactionRepo
@@ -78,12 +87,20 @@ export type PaginatedIssues = {
 
 export type IssueMutationContext = {
   actor?: IssueActor
+  selectionAuthorization?: { userId: string; sourceId: string }
+  draftPublisherUserId?: string
+  draftPublisherTeamId?: string | null
+  draftPublisherCanRead?: boolean
   createSource?: 'api' | 'mcp' | 'integration' | 'import'
   membershipId?: string
   resolveMembershipId?: () => Promise<string>
   organizationId?: string
   permissions?: string[]
   transaction?: repository.TransactionRepo
+  /** Worker-only precondition. Executed with the Issue row locked just before mutation. */
+  confirmAutomaticClose?: (tx: Prisma.TransactionClient) => Promise<boolean>
+  /** Optional internal cross-record precondition checked inside the Issue write transaction. */
+  beforeLockedMutation?: (tx: Prisma.TransactionClient, issue: IssueRow) => Promise<ProjectsError | null>
   templateProvenance?: { templateId: string; templateVersion: number }
   deferredNotifications?: Array<() => Promise<void>>
   automationRuleId?: string
@@ -99,6 +116,8 @@ export type IssueMutationContext = {
    */
   /** Set when the description text originates from an external system. */
   descriptionProvenance?: 'untrusted-external'
+  /** Intake answers are literal text and may not subscribe or notify people. */
+  suppressDescriptionMentions?: boolean
   inCreateTransaction?: (
     tx: repository.TransactionRepo,
     issue: { id: string }
@@ -158,6 +177,7 @@ function sameIssueRevision(before: IssueRow, locked: IssueRow): boolean {
     'plannedStartDate',
     'plannedFinishDate',
     'plannedDurationMinutes',
+    'percentComplete',
     'position',
     'revision',
     'startedAt',
@@ -280,11 +300,14 @@ async function resolveLabels(
 /** Applies the label-group single-select rule; the last child of a group wins. */
 async function collapseLabelGroups(
   tenantId: string,
-  labelIds: string[]
+  labelIds: string[],
+  retainedIds?: readonly string[]
 ): Promise<
   { data: string[]; error: null } | { data: null; error: ProjectsError }
 > {
-  return labels.collapseGroupSelection(tenantId, labelIds)
+  return retainedIds?.length
+    ? labels.collapseGroupSelection(tenantId, labelIds, undefined, retainedIds)
+    : labels.collapseGroupSelection(tenantId, labelIds)
 }
 
 async function validateParentHierarchy(
@@ -606,6 +629,27 @@ export async function create(
   const tenant = tenantResolution.tenant
 
   const actor = mutationActor(context, body.creatorUserId ?? null, body.actor)
+  const attempt = body.selectionSource
+  const source = attempt ? await resolveIssue(tenant.id, attempt.issueRef) : null
+  if (attempt && (
+    !context?.selectionAuthorization ||
+    context.selectionAuthorization.userId !== actor.id ||
+    context.selectionAuthorization.sourceId !== source?.id ||
+    actor.type !== 'user' ||
+    !source || source.deletedAt != null || source.archivedAt != null ||
+    body.projectId !== source.projectId ||
+    (body.teamId ?? null) !== source.teamId ||
+    (body.parentIssueId && body.parentIssueId !== source.id)
+  )) return { data: null, error: getError('projects/issue-not-found') }
+
+  if (attempt && source)
+    body = { ...body, parentIssueId: attempt.relationship === 'child' ? source.id : null }
+
+  const attemptIssueId = attempt && source
+    ? 'iss_' + createHash('sha256')
+        .update(JSON.stringify([tenant.id, actor.id, source.id, attempt.draftId.toLowerCase()]))
+        .digest('hex').slice(0, 32)
+    : null
   const authorization =
     context?.organizationId && context.organizationId !== organizationId
       ? getError('projects/forbidden')
@@ -617,16 +661,65 @@ export async function create(
           action: 'create',
         })
   if (authorization) return { data: null, error: authorization }
+  if (attemptIssueId && source) {
+    const replayed = await repository.retrieve(tenant.id, attemptIssueId)
+    if (replayed)
+      return replayed.projectId === source.projectId && replayed.teamId === source.teamId
+        ? retrieve(organizationId, replayed.id)
+        : { data: null, error: getError('projects/issue-not-found') }
+  }
   if (!body.title.trim())
     return { data: null, error: getError('projects/invalid-request') }
   const writing = validateRecordWriting('issue', body)
   if (writing.error) return { data: null, error: writing.error }
+  // Keep the Execution as the actor. Credit a human only from authenticated
+  // context or the same-organization Run, never the customer's request body.
+  const actingAgent = actor.type === 'agent' && context?.createSource === 'mcp'
+  const humanFromContext = context?.tokenOwnerUserId?.trim()
+  const agentPrincipal = actingAgent
+    ? humanFromContext && humanFromContext !== 'local-operator'
+      ? humanFromContext
+      : context?.sessionId?.startsWith('agex_')
+        ? (await repository.findExecutionRunContext(organizationId, context.sessionId)
+            .catch(() => null))?.createdByUserId ?? null
+        : null
+    : null
   const projectResolution = body.projectId
     ? await resolveProject(tenant, body.projectId)
     : null
   if (projectResolution?.error)
     return { data: null, error: projectResolution.error }
   const targetProject = projectResolution?.project ?? null
+  const dateError = await enforceIssueProjectDates(
+    organizationId, targetProject, body
+  )
+  if (dateError) return { data: null, error: dateError }
+
+  const savedDraft = body.savedDraft
+  const draftOwner = savedDraft && actor.type === 'user' && actor.id &&
+    context?.draftPublisherUserId === actor.id
+    ? { tenantId: tenant.id, ownerUserId: actor.id }
+    : null
+  const replayDraft = async (publishedIssueId: string): Promise<ServiceResult<SerializedIssue>> => {
+    if (!context?.draftPublisherCanRead)
+      return { data: null, error: getError('projects/issue-draft-conflict') }
+    const original = await resolveIssue(tenant.id, publishedIssueId)
+    if (!original || original.deletedAt !== null ||
+      original.projectId !== (targetProject?.id ?? null) ||
+      (original.teamId ?? null) !== (context?.draftPublisherTeamId ?? body.teamId ?? null))
+      return { data: null, error: getError('projects/issue-draft-conflict') }
+    return retrieve(organizationId, publishedIssueId)
+  }
+  if (savedDraft) {
+    if (!draftOwner)
+      return { data: null, error: getError('projects/issue-draft-not-found') }
+    const draft = await findDraft(draftOwner, savedDraft.id)
+    if (!draft)
+      return { data: null, error: getError('projects/issue-draft-not-found') }
+    if (draft.publishedIssueId) return replayDraft(draft.publishedIssueId)
+    if (draft.revision !== savedDraft.revision)
+      return { data: null, error: getError('projects/issue-draft-conflict') }
+  }
 
   let resolvedLabelIds: string[] = []
   if (body.labelIds && body.labelIds.length > 0)
@@ -638,12 +731,11 @@ export async function create(
   }
 
   const templateParent =
-    context?.transaction && body.parentIssueId && !body.typeKey
-      ? await context.transaction.retrieveIssueForUpdate(
-          tenant.id,
-          body.parentIssueId
-        )
-      : null
+    attempt?.relationship === 'child' && !body.typeKey
+      ? source
+      : context?.transaction && body.parentIssueId && !body.typeKey
+        ? await context.transaction.retrieveIssueForUpdate(tenant.id, body.parentIssueId)
+        : null
   const childType = templateParent
     ? await resolveChildWorkItemType(
         organizationId,
@@ -746,10 +838,10 @@ export async function create(
 
   const priority = body.priority ?? 'none'
   const timestamp = toDbUnixSeconds(nowUnixSeconds())
-  const issueId = generateId('issue')
+  const issueId = attemptIssueId ?? generateId('issue')
   let createdRow: IssueRow
   let triageEntry: { teamId: string; source: string } | null = null
-  const createdMentionedUserIds = body.description
+  const createdMentionedUserIds = body.description && !context?.suppressDescriptionMentions
     ? collaboration.mentionedUserIds(
         body.description,
         body.creatorUserId ?? null
@@ -861,6 +953,7 @@ export async function create(
         plannedStartDate: nullableToDbUnixSeconds(body.plannedStartDate),
         plannedFinishDate: nullableToDbUnixSeconds(body.plannedFinishDate),
         plannedDurationMinutes: body.plannedDurationMinutes ?? null,
+        percentComplete: body.percentComplete ?? null,
         position: body.position ?? 0,
         startedAt,
         completedAt,
@@ -874,6 +967,7 @@ export async function create(
         tenantId: tenant.id,
         issueId: issue.id,
         ...eventActor(actor),
+        ...(agentPrincipal && agentPrincipal !== 'local-operator' ? { actorUserId: agentPrincipal } : {}),
         type: 'created',
         fromValue: null,
         toValue: identifier,
@@ -947,13 +1041,54 @@ export async function create(
         })),
       ])
 
+      if (attempt && source) {
+        const currentSource = await tx.retrieveIssueForUpdate(tenant.id, source.id)
+        if (
+          !currentSource || currentSource.deletedAt != null ||
+          currentSource.archivedAt != null || currentSource.projectId !== issue.projectId ||
+          (currentSource.teamId ?? null) !== (issue.teamId ?? null) ||
+          (attempt.relationship === 'child' && currentSource.typeKey !== source.typeKey)
+        ) throw new IssueMutationError(getError('projects/issue-update-conflict'))
+        if (attempt.relationship === 'related') {
+          const [sourceIssueId, targetIssueId] = [source.id, issue.id].sort()
+          const relation = await insertIssueRelation({
+            id: generateId('issueRelation'), tenantId: tenant.id,
+            sourceIssueId, targetIssueId, type: 'relates-to', directed: false,
+            createdBy: actor.id ?? null, createdAt: timestamp,
+          }, tx.transactionClient)
+          await tx.createEvent({
+            id: generateId('issueEvent'), tenantId: tenant.id, issueId: issue.id,
+            ...eventActor(actor), type: 'relation-added', toValue: source.identifier,
+            metadata: { linkId: relation.id, type: 'relates-to', targetIssueId: source.id },
+            createdAt: timestamp,
+          })
+        }
+      }
+      if (savedDraft && draftOwner) {
+        const consumed = await consumeDraft(tx.transactionClient, draftOwner, savedDraft.id, savedDraft.revision, issue.id)
+        if (!consumed.count)
+          throw new IssueMutationError(getError('projects/issue-draft-conflict'))
+      }
+
       await context?.inCreateTransaction?.(tx, issue)
 
       return issue
     })
   } catch (error) {
-    if (error instanceof IssueMutationError)
+    if (error instanceof IssueMutationError) {
+      if (error.projectsError.code === 'projects/issue-draft-conflict' &&
+        savedDraft && draftOwner && !context?.transaction) {
+        const winner = await findDraft(draftOwner, savedDraft.id)
+        if (winner?.publishedIssueId) return replayDraft(winner.publishedIssueId)
+      }
       return { data: null, error: error.projectsError }
+    }
+    if (attemptIssueId && source && !context?.transaction &&
+      typeof error === 'object' && error !== null && 'code' in error && error.code === 'P2002') {
+      const recovered = await repository.retrieve(tenant.id, attemptIssueId)
+      if (recovered && recovered.projectId === source.projectId && recovered.teamId === source.teamId)
+        return retrieve(organizationId, recovered.id)
+    }
     if (
       typeof error === 'object' &&
       error &&
@@ -1195,6 +1330,7 @@ async function updateWithoutOutbound(
     return { data: null, error: getError('projects/invalid-request') }
   let newProjectId: string | null | undefined
   let targetProjectKey = existing.project?.key ?? ''
+  let resolvedTargetProject: Awaited<ReturnType<typeof projects.resolveProject>> = null
   if (body.projectId === null) {
     newProjectId = null
     targetProjectKey = ''
@@ -1204,19 +1340,38 @@ async function updateWithoutOutbound(
       return { data: null, error: projectResolution.error }
     newProjectId = projectResolution.project.id
     targetProjectKey = projectResolution.project.key
+    resolvedTargetProject = projectResolution.project
   }
 
   let resolvedLabelIds: string[] | undefined
   if (body.labelIds !== undefined)
     resolvedLabelIds = await resolveLabels(tenant.id, body.labelIds)
   if (resolvedLabelIds !== undefined) {
-    const collapsed = await collapseLabelGroups(tenant.id, resolvedLabelIds)
+    const collapsed = await collapseLabelGroups(
+      tenant.id, resolvedLabelIds, existing.labels?.map((entry) => entry.label.id)
+    )
     if (collapsed.error !== null) return { data: null, error: collapsed.error }
     resolvedLabelIds = collapsed.data
   }
 
   const targetProjectId =
     newProjectId === undefined ? existing.projectId : newProjectId
+  const movedToProject = targetProjectId !== existing.projectId
+  const datesToCheck: IssueProjectDates = {}
+  for (const field of ISSUE_PROJECT_DATE_FIELDS) {
+    if (body[field] !== undefined) datesToCheck[field] = body[field]
+    else if (movedToProject) datesToCheck[field] = existing[field]
+  }
+  if (targetProjectId && Object.values(datesToCheck).some((date) => date != null)) {
+    const projectForDates = resolvedTargetProject ??
+      await projects.resolveProject(tenant.id, targetProjectId)
+    if (!projectForDates)
+      return { data: null, error: getError('projects/project-not-found') }
+    const dateError = await enforceIssueProjectDates(
+      organizationId, projectForDates, datesToCheck
+    )
+    if (dateError) return { data: null, error: dateError }
+  }
   const targetTeamId = body.teamId ?? existing.teamId ?? undefined
   const teamChanged =
     body.teamId !== undefined && body.teamId !== (existing.teamId ?? undefined)
@@ -1536,6 +1691,7 @@ async function updateWithoutOutbound(
       type: 'status-changed',
       fromValue: existing.status,
       toValue: body.status,
+      ...(context?.confirmAutomaticClose ? { metadata: { reason: 'team-inactivity' } } : {}),
     })
     if (targetStatus?.category === 'completed') {
       eventsToWrite.push({
@@ -1795,6 +1951,7 @@ async function updateWithoutOutbound(
     'plannedStartDate',
     'plannedFinishDate',
     'plannedDurationMinutes',
+    'percentComplete',
     'position',
   ] as const
   const changedProperties: string[] = otherFields.filter(
@@ -1867,6 +2024,8 @@ async function updateWithoutOutbound(
     )
   if (body.plannedDurationMinutes !== undefined)
     updateParams.plannedDurationMinutes = body.plannedDurationMinutes
+  if (body.percentComplete !== undefined)
+    updateParams.percentComplete = body.percentComplete
   if (body.position !== undefined) updateParams.position = body.position
   if (startedAt !== undefined) updateParams.startedAt = startedAt
   if (completedAt !== undefined) updateParams.completedAt = completedAt
@@ -1919,6 +2078,7 @@ async function updateWithoutOutbound(
         )
       : []
 
+  let dependencyScheduleWarning = false
   try {
     const transact = transaction
       ? <T>(callback: (tx: repository.TransactionRepo) => Promise<T>) =>
@@ -1954,6 +2114,10 @@ async function updateWithoutOutbound(
             })
           )
         if (!sameIssueRevision(existing, locked)) throw new RetryIssueMutation()
+        if (context?.confirmAutomaticClose && !(await context.confirmAutomaticClose(tx.transactionClient)))
+          throw new IssueMutationError(getError('projects/issue-auto-close-ineligible'))
+        const precondition = await context?.beforeLockedMutation?.(tx.transactionClient, locked)
+        if (precondition) throw new IssueMutationError(precondition)
       }
       // Team-owned Issues must stay on a Project that the Team is attached to.
       if (
@@ -1963,6 +2127,49 @@ async function updateWithoutOutbound(
           !(await tx.teamIsActiveOnProject(targetProjectId, targetTeamId)))
       )
         throw new IssueMutationError(getError('projects/team-not-in-project'))
+      if (
+        targetProjectId &&
+        targetProjectId === existing.projectId &&
+        !teamChanged &&
+        (changedProperties.includes('plannedStartDate') ||
+          changedProperties.includes('plannedFinishDate'))
+      ) {
+        const checks = await repository.readDependencyDateChecks(
+          tx.transactionClient,
+          {
+            tenantId: tenant.id,
+            projectId: targetProjectId,
+            issueId: existing.id,
+            teamId: targetTeamId ?? null,
+          }
+        )
+        if (checks) {
+          const dates = {
+            plannedStartDate:
+              updateParams.plannedStartDate === undefined
+                ? existing.plannedStartDate
+                : updateParams.plannedStartDate,
+            plannedFinishDate:
+              updateParams.plannedFinishDate === undefined
+                ? existing.plannedFinishDate
+                : updateParams.plannedFinishDate,
+          }
+          const conflict = checks.edges.some((edge) =>
+            worsensDependencyDates(
+              edge,
+              edge,
+              edge.predecessorIssueId === existing.id
+                ? { ...edge, predecessor: dates }
+                : { ...edge, successor: dates }
+            )
+          )
+          if (conflict && checks.mode === 'strict')
+            throw new IssueMutationError(
+              getError('projects/issue-dependency-date-conflict')
+            )
+          dependencyScheduleWarning = conflict
+        }
+      }
       const txUpdateParams: repository.UpdateIssueParams = { ...updateParams }
       const txEvents = [...eventsToWrite]
       let movedToIdentifier: string | null = null
@@ -2054,6 +2261,32 @@ async function updateWithoutOutbound(
       ) {
         updatedFields.push('assigneeUserId')
       }
+
+      const eventProperty: Record<string, string> = {
+        'status-changed': 'state', 'priority-changed': 'priority',
+        'work-kind-changed': 'workKind', assigned: 'assignee', unassigned: 'assignee',
+        'project-changed': 'project', 'issue.team_changed': 'team',
+        'goal-changed': 'goal', 'task-list-changed': 'taskList', 'cycle-changed': 'cycle',
+        'release-changed': 'release', 'introduced-in-release-changed': 'introducedInRelease',
+        labeled: 'labels', unlabeled: 'labels', 'title-changed': 'title',
+        'description-changed': 'description', 'due-date-changed': 'dueDate',
+      }
+      const properties = new Set(changedProperties)
+      for (const entry of txEvents) {
+        const property = eventProperty[entry.type]
+        if (property) properties.add(property)
+      }
+      for (const field of body.customFields ?? []) {
+        const before = storedValues.find((value) => value.fieldId === field.fieldId)
+        if (JSON.stringify(before?.value ?? null) !== JSON.stringify(field.value))
+          properties.add(`cf:${field.fieldId}`)
+      }
+      if (properties.size)
+        await automation.appendOutboxEvent(tx.transactionClient, {
+          tenantId: tenant.id, type: 'work-item.property-changed', subjectType: 'work-item', subjectId: existing.id,
+          payload: { organizationId, projectId: targetProjectId, changedProperties: [...properties] },
+          causationDepth: context?.causationDepth ?? 0,
+        })
 
       await automation.appendOutboxEvent(tx.transactionClient, {
         tenantId: tenant.id,
@@ -2188,6 +2421,9 @@ async function updateWithoutOutbound(
         ...structure,
       }),
       ...writing.fields,
+      ...(dependencyScheduleWarning
+        ? { scheduleWarning: 'dependency-date-conflict' as const }
+        : {}),
     },
     error: null,
   }
@@ -3030,6 +3266,34 @@ export function setIssueDueDate(
   return update(organizationId, issueRef, { dueDate }, context)
 }
 
+/** Shared archive write for caller-authorized manual and opt-in retention flows.
+ * The caller holds the Issue row lock and has already validated its eligibility. */
+export async function applyIssueArchive(
+  tx: repository.TransactionRepo,
+  issue: Pick<IssueRow, 'id' | 'tenantId' | 'archivedAt' | 'deletedAt'>,
+  archived: boolean,
+  actor: IssueActor,
+  now: number,
+  reason?: 'team-retention'
+): Promise<boolean> {
+  if (issue.deletedAt !== null || (issue.archivedAt != null) === archived) return false
+  const timestamp = toDbUnixSeconds(now)
+  await tx.updateIssue(issue.id, {
+    archivedAt: archived ? timestamp : null,
+    updatedAt: timestamp,
+  })
+  await tx.createEvent({
+    id: generateId('issueEvent'),
+    tenantId: issue.tenantId,
+    issueId: issue.id,
+    ...eventActor(actor),
+    type: archived ? 'archived' : 'restored',
+    ...(reason ? { metadata: { reason } } : {}),
+    createdAt: timestamp,
+  })
+  return true
+}
+
 async function setArchived(
   organizationId: string,
   issueRef: string,
@@ -3058,20 +3322,7 @@ async function setArchived(
     const issue = await tx.retrieveIssueForUpdate(resolved.tenant.id, issueRef)
     if (!issue || issue.deletedAt !== null)
       return getError('projects/issue-not-found')
-    if ((issue.archivedAt != null) === archived) return null
-    const timestamp = toDbUnixSeconds(nowUnixSeconds())
-    await tx.updateIssue(issue.id, {
-      archivedAt: archived ? timestamp : null,
-      updatedAt: timestamp,
-    })
-    await tx.createEvent({
-      id: generateId('issueEvent'),
-      tenantId: resolved.tenant.id,
-      issueId: issue.id,
-      ...eventActor(actor),
-      type: archived ? 'archived' : 'restored',
-      createdAt: timestamp,
-    })
+    await applyIssueArchive(tx, issue, archived, actor, nowUnixSeconds())
     return null
   })
   if (error) return { data: null, error }
@@ -3621,6 +3872,20 @@ export async function assignIssueStructure(
               ...event,
               createdAt: params.updatedAt,
             })
+          await automation.appendOutboxEvent(tx.transactionClient, {
+            tenantId,
+            type: 'work-item.property-changed',
+            subjectType: 'work-item',
+            subjectId: id,
+            payload: {
+              organizationId,
+              projectId: issue.projectId,
+              changedProperties: events.map(({ type }) =>
+                type === 'cycle-changed' ? 'cycle' : type === 'task-list-changed' ? 'taskList' : 'goal'
+              ),
+            },
+            causationDepth: 0,
+          })
           await automation.appendOutboxEvent(tx.transactionClient, {
             tenantId,
             type: 'work-item.updated',

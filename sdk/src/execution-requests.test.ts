@@ -7,6 +7,9 @@ import {
   executionBoardSchema,
   finishExecutionRequestSchema,
   postExecutionRequestSchema,
+  releaseQueueClaimSchema,
+  releaseQueueEnqueueSchema,
+  executionBoardReleaseQueuesSchema,
 } from './execution-requests.js'
 
 describe('execution request contracts', () => {
@@ -230,4 +233,19 @@ describe('execution request contracts', () => {
       })
     ).toThrow()
   })
+})
+
+it('carries bounded queue inputs and redacted board outputs without exposing a fence', () => {
+  const claim = { holderExecutionId: 'exe_1' }
+  expect(releaseQueueClaimSchema.parse(claim)).toEqual({ ...claim, ttlSeconds: 90 })
+  expect(releaseQueueClaimSchema.safeParse({ ...claim, machineId: 'caller-supplied' }).success).toBe(false)
+  expect(releaseQueueEnqueueSchema.safeParse({ ...claim, fencingToken: '1', numbers: [-1, 2] }).success).toBe(false)
+  expect(releaseQueueEnqueueSchema.safeParse({ ...claim, fencingToken: '1', numbers: Array(101).fill(1) }).success).toBe(false)
+  const row = { repositoryId: 'repo', name: 'Projects', pendingNumbers: [2], morePending: false,
+    owner: { machineId: null, executionId: null, expiresAt: 10 } }
+  const board = executionBoardReleaseQueuesSchema.parse({
+    moreReleaseQueues: false,
+    releaseQueues: [{ ...row, owner: { ...row.owner, fencingToken: 'private-fence' } }],
+  })
+  expect(board).toEqual({ moreReleaseQueues: false, releaseQueues: [row] })
 })

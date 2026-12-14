@@ -5,7 +5,7 @@ import type { TimeEntry, Timesheet } from '@876/projects/shared/time/index'
 
 import { request } from './request.js'
 
-import type { CreateTimeEntryParams, UpdateTimeEntryParams } from '@/types/time'
+import type { CreateTimeEntryParams, TimeEntryProjectOption, UpdateTimeEntryParams } from '@/types/time'
 
 function jsonInit(method: 'POST' | 'PATCH', payload?: unknown): RequestInit {
   return {
@@ -26,6 +26,9 @@ function timesheetAction(timesheetId: string, action: string) {
 export type TimerStartResult = { stopped: TimeEntry | null; started: TimeEntry }
 
 export const timeClient = {
+  projects() {
+    return request<TimeEntryProjectOption[]>('/api/timer/projects', { method: 'GET' })
+  },
   currentTimer() {
     return request<TimeEntry | null>('/api/timer', { method: 'GET' })
   },

@@ -35,6 +35,8 @@ function setup(config: Record<string, unknown> = {}) {
         list: ok({ data: [{ id: 'prj_1', name: 'Web' }], has_more: false }),
       },
       create: ok(initiative),
+      update: ok({ ...initiative, archivedAt: 1700000000, revision: 4 }),
+      delete: vi.fn(),
       updates: {
         list: ok({ data: [update], has_more: false }),
         create: ok({ id: 'stu_1', health: 'at-risk' }),
@@ -102,6 +104,18 @@ describe('initiative tools', () => {
     const result = await handlers.get('initiative.create')!({ name: 'X' })
     expect(result.isError).toBe(true)
     expect(client.initiatives.create).not.toHaveBeenCalled()
+  })
+
+  it('archives an Initiative through its guarded update without deleting it', async () => {
+    const { handlers, client } = setup({ scopes: ['projects:write'] })
+    const result = await handlers.get('initiative.update')!({
+      initiative: 'ini_1', archived: true, expectedRevision: 3,
+    })
+    expect(result.isError).not.toBe(true)
+    expect(client.initiatives.update).toHaveBeenCalledWith(
+      expect.any(String), 'ini_1', { archived: true, expectedRevision: 3 },
+    )
+    expect(client.initiatives.delete).not.toHaveBeenCalled()
   })
 
   it('declares policy: reads need projects.read, writes need goal.manage', () => {

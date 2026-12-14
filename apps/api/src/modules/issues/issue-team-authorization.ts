@@ -1,6 +1,7 @@
 import type { NextFunction, Request, RequestHandler, Response } from 'express'
 
 import { prisma } from '../../db/index.js'
+import { getSessionPrincipal } from '../../http/session-auth.js'
 import { sendProjectsError } from '../../http/result.js'
 import {
   resolveTeamFlags,
@@ -203,6 +204,30 @@ export function issueTeamAuthorization(): RequestHandler {
 
         if (req.method === 'POST' && req.path === '/') {
           ;(res.locals as Record<string, unknown>).issueTeamIdentity = identity
+          const selectionRef = req.body?.selectionSource?.issueRef
+          if (typeof selectionRef === 'string') {
+            const source = await issues.resolveIssue(identity.tenantId, selectionRef.trim())
+            if (
+              identity.actor.kind !== 'person' ||
+              !identity.userId ||
+              !source ||
+              source.deletedAt != null ||
+              source.archivedAt != null ||
+              !(await canBulkEditIssue(identity, source))
+            ) return denied(res)
+            res.locals.issueSelectionAuthorization = { userId: identity.userId, sourceId: source.id }
+          }
+          if (req.body?.savedDraft) {
+            const draftPublisher = getSessionPrincipal(res)
+            if (
+              !draftPublisher ||
+              identity.actor.kind !== 'person' ||
+              draftPublisher.userId !== identity.userId ||
+              !draftPublisher.permissions.includes('issues.create')
+            )
+              return denied(res)
+            res.locals.issueDraftCanPublish = true
+          }
           if (req.body?.projectId) {
             const targetProject = await projects.resolveProject(
               identity.tenantId,
@@ -227,16 +252,22 @@ export function issueTeamAuthorization(): RequestHandler {
             return denied(res)
           }
 
-          if (identity.principal && !isEffectiveAdmin(identity.actor)) {
+          const checksTeam = !isEffectiveAdmin(identity.actor)
+            ? identity.principal
+            : null
+          if (checksTeam || res.locals.issueDraftCanPublish) {
             // Without an explicit Team, allocation uses the Project's lead Team.
             const teamId = req.body?.teamId
               ? String(req.body.teamId)
               : await leadTeamId(identity.tenantId, req.body?.projectId)
             if (
+              checksTeam &&
               teamId &&
-              !(await canCreateIssueForTeam(identity.principal, teamId))
+              !(await canCreateIssueForTeam(checksTeam, teamId))
             )
               return denied(res)
+            if (res.locals.issueDraftCanPublish)
+              res.locals.issueDraftAuthorizedTeamId = teamId
           }
         }
 
@@ -311,6 +342,34 @@ export function issueTeamAuthorization(): RequestHandler {
 
       if (!issue.projectId && !issue.teamId) {
         if (!canReadSharedScope(identity.actor)) return denied(res)
+      }
+
+      // A new dependency changes the graph of both Issues, not just the
+      // route anchor. Check both ends with the same tenant-scoped actor.
+      if (
+        req.method === 'POST' &&
+        req.route?.path === '/:issueRef/dependencies'
+      ) {
+        const refs = [req.body?.predecessorIssueId, req.body?.successorIssueId]
+        if (
+          refs.every(
+            (ref): ref is string => typeof ref === 'string' && ref.trim() !== ''
+          )
+        ) {
+          for (const ref of new Set(refs.map((value) => value.trim()))) {
+            if (ref === issueRef || ref === issue.id) continue
+            const endpoint = await issues.resolveIssue(identity.tenantId, ref)
+            if (!endpoint || !(await canBulkEditIssue(identity, endpoint)))
+              return denied(res)
+            if (
+              !endpoint.teamId &&
+              identity.flags.has('projects_issue_team_required') &&
+              !isEffectiveAdmin(identity.actor) &&
+              identity.actor.kind !== 'agent'
+            )
+              return denied(res)
+          }
+        }
       }
 
       // Moving an Issue to a different Project requires write access on the destination Project,

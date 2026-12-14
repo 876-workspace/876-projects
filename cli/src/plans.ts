@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { PLAN_DOCUMENT_MAX_BYTES } from '@876/projects'
-import type { PlanImportContent, PlanImportResult, PlanReconcileChange } from '@876/projects'
+import type { Plan, PlanImportContent, PlanImportResult, PlanReconcileChange } from '@876/projects'
 import { mergePlanImportResults, planImportBatches } from './plans-batches.js'
 import {
   checkPlanningFolderWriting,
@@ -437,9 +437,7 @@ export async function plansImportCommand(
     return 1
   }
 
-  const folderPath = path.isAbsolute(folderArg)
-    ? folderArg
-    : path.resolve(deps.cwd, folderArg)
+  const folderPath = path.resolve(deps.cwd, folderArg)
 
   if (!fs.existsSync(folderPath) || !fs.statSync(folderPath).isDirectory()) {
     deps.print(`Folder not found: ${folderArg}`)
@@ -460,6 +458,7 @@ export async function plansImportCommand(
 
   let lastImportedAt: number | undefined
   let manifestIssue: string | undefined
+  let exportedSource: { projectId: string; folder: string | null } | undefined
   let manifestGoal: string | undefined
   let manifestFiles: Record<string, ImportManifestFile> = {}
   const manifestPath = path.join(folderPath, 'manifest.json')
@@ -468,6 +467,10 @@ export async function plansImportCommand(
     try {
       const parsed = JSON.parse(manifestFile?.content ?? fs.readFileSync(manifestPath, 'utf8'))
       if (parsed.files && typeof parsed.files === 'object') manifestFiles = parsed.files
+      if (typeof parsed.planId === 'string' && typeof parsed.projectId === 'string' &&
+          (parsed.sourceFolder === null || (typeof parsed.sourceFolder === 'string' && safeFolderName(parsed.sourceFolder)))) {
+        exportedSource = { projectId: parsed.projectId, folder: parsed.sourceFolder }
+      }
       if (typeof parsed.importedAt === 'number') {
         lastImportedAt = parsed.importedAt
       }
@@ -532,6 +535,11 @@ export async function plansImportCommand(
     return 1
   }
   const projectId = resolved.id
+  if (exportedSource && (exportedSource.projectId !== projectId || !exportedSource.folder)) {
+    deps.print('This exported Plan has no matching import source in this project. Not importing a duplicate.')
+    return 1
+  }
+  const importFolder = exportedSource?.folder ?? folderName
 
   const { batches, notUploaded } = dryRun
     ? { batches: [apiFiles], notUploaded: [] }
@@ -547,7 +555,7 @@ export async function plansImportCommand(
       )
     }
     const request = {
-      folder: folderName,
+      folder: importFolder,
       files: batch.map((file) => repoChanges.has(file.path)
         ? { ...file, content: repoChanges.get(file.path)!, base: syncedBases.get(file.path) }
         : file),
@@ -611,7 +619,7 @@ export async function plansImportCommand(
     folderName,
     result.items,
     result.problems,
-    { documents: result.documents, skippedTools: result.skippedTools }
+    { documents: result.documents, skippedTools: result.skippedTools, dryRun }
   ).split('\n')
   for (const line of summaryLines) {
     deps.print(line)
@@ -638,9 +646,12 @@ export async function plansImportCommand(
       schemaVersion: 1,
       importedAt,
       project,
+      ...(exportedSource ? { projectId, sourceFolder: importFolder } : {}),
       planId: result.planId,
       runId: result.runId,
       issueId: result.issueId,
+      ...(effectiveIssue ? { issue: effectiveIssue } : {}),
+      ...(effectiveGoal ? { goal: effectiveGoal } : {}),
       ...(result.goalId ? { goalId: result.goalId } : {}),
       files: { ...manifestFiles },
     }
@@ -710,6 +721,146 @@ export async function plansImportCommand(
   return importFailed ? 1 : conflicts > 0 ? 3 : 0
 }
 
+function safeFolderName(value: string): boolean {
+  return value.length <= 180 && /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(value) &&
+    !value.includes('..') && !value.endsWith('.')
+}
+
+async function listProjectPlanSummaries(api: DelegationApi, projectId: string) {
+  const plans: PlanSummary[] = []
+  let cursor: string | undefined
+  for (;;) {
+    const result = await api.projects.plans.list(api.organizationId, projectId, {
+      limit: 100,
+      ...(cursor ? { starting_after: cursor } : {}),
+    })
+    if (result.error) return { plans: null, error: result.error.message } as const
+    plans.push(...result.data.data)
+    if (!result.data.has_more) return { plans, error: null } as const
+    const next = result.data.data.at(-1)?.id
+    if (!next || next === cursor)
+      return { plans: null, error: 'The server did not advance the Plan list cursor.' } as const
+    cursor = next
+  }
+}
+
+type PlanSummary = Pick<Plan, 'id' | 'slug' | 'sourceFolder' | 'title' | 'status'>
+
+function folderNameOf(plan: Pick<Plan, 'id' | 'slug' | 'sourceFolder' | 'title'>) {
+  return plan.sourceFolder ?? plan.slug ?? (toKebabTitle(plan.title) || plan.id)
+}
+
+function parsePlanCollectionFlags(command: 'list' | 'pull', args: string[]) {
+  const projects: string[] = []
+  let into = 'plans'
+  let openOnly = command === 'pull'
+  let force = false
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i]
+    if (arg === '--force' && command === 'pull') {
+      force = true
+      continue
+    }
+    const value = args[++i]
+    if (!value || value.startsWith('--')) return null
+    if (arg === '--project') projects.push(value)
+    else if (arg === '--into' && command === 'pull') into = value
+    else if (arg === '--status' && (value === 'open' || value === 'all'))
+      openOnly = value === 'open'
+    else return null
+  }
+  return projects.length ? { projects, into, openOnly, force } : null
+}
+
+export async function plansCollectionCommand(
+  command: 'list' | 'pull', args: string[], deps: PlansDeps
+): Promise<number> {
+  const opts = parsePlanCollectionFlags(command, args)
+  if (!opts) {
+    deps.print(`Usage: eight76 plans ${command} --project <id|key> [--project <id|key>] [--status open|all]${command === 'pull' ? ' [--into plans/] [--force]' : ''}`)
+    return 1
+  }
+  const api = deps.api ?? (await resolveDelegationApi(deps.homeDir ?? process.env.HOME ?? ''))
+  if (!api) {
+    deps.print('not logged in to 876 Projects')
+    return 1
+  }
+  const entries: { projectId: string; plan: PlanSummary; folder: string }[] = []
+  const seen = new Set<string>()
+  let failed = 0
+  for (const project of opts.projects) {
+    const resolved = await resolveProjectIdHelper(api.projects.projects, api.organizationId, project)
+    if (resolved.error) {
+      deps.print(`Could not resolve project ${project}: ${resolved.error.message}`)
+      failed++
+      continue
+    }
+    const projectId = resolved.id
+    if (seen.has(projectId)) continue
+    seen.add(projectId)
+    const listed = await listProjectPlanSummaries(api, projectId)
+    if (listed.error !== null) {
+      deps.print(`Could not list Plans for ${project}: ${listed.error}`)
+      failed++
+      continue
+    }
+    for (const plan of listed.plans) {
+      if (opts.openOnly && plan.status !== 'draft' && plan.status !== 'active') continue
+      entries.push({ projectId, plan, folder: folderNameOf(plan) })
+    }
+  }
+  if (command === 'list') {
+    for (const { plan, folder } of entries) deps.print(`${plan.id}	${folder}	${plan.title}	${plan.status}`)
+    return failed ? 1 : 0
+  }
+
+  const counts = new Map<string, number>()
+  for (const { folder } of entries) counts.set(folder.toLowerCase(), (counts.get(folder.toLowerCase()) ?? 0) + 1)
+  const root = path.resolve(deps.cwd, opts.into)
+  let written = 0, skipped = 0, conflicts = 0
+  for (const { plan, projectId, folder } of entries) {
+    if (!safeFolderName(folder) || counts.get(folder.toLowerCase()) !== 1) {
+      deps.print(`Conflict: ${plan.id} has an unsafe or duplicate destination (${folder}).`)
+      conflicts++
+      continue
+    }
+    const destination = path.join(root, folder)
+    let local: fs.Stats | undefined
+    try { local = fs.lstatSync(destination, { throwIfNoEntry: false }) }
+    catch (error) {
+      deps.print(`Conflict: cannot inspect ${destination}: ${String(error)}`)
+      conflicts++
+      continue
+    }
+    if (local && !local.isDirectory()) {
+      deps.print(`Conflict: ${destination} is not a directory.`)
+      conflicts++
+      continue
+    }
+    if (local && !opts.force) {
+      deps.print(`Skipped: ${destination} already exists (use --force to overwrite).`)
+      skipped++
+      continue
+    }
+    try {
+      const result = await plansExportCommand(
+        [plan.id, destination, '--project', projectId, ...(opts.force ? ['--force'] : [])],
+        { ...deps, api }
+      )
+      if (result === 0) {
+        written++
+        deps.print(`Written: ${destination}`)
+      } else if (result === 3) conflicts++
+      else failed++
+    } catch (error) {
+      deps.print(`Could not export ${plan.id}: ${String(error)}`)
+      failed++
+    }
+  }
+  deps.print(`Plans: ${written} written, ${skipped} skipped, ${conflicts} in conflict, ${failed} failed.`)
+  return failed ? 1 : conflicts ? 3 : 0
+}
+
 export async function plansExportCommand(
   args: string[],
   deps: PlansDeps
@@ -728,19 +879,17 @@ export async function plansExportCommand(
     }
   }
 
-  const planId = nonFlagArgs[0]
+  const planRef = nonFlagArgs[0]
   const folderArg = nonFlagArgs[1]
 
-  if (!planId || !folderArg || !project) {
+  if (!planRef || !folderArg || !project) {
     deps.print(
       'Usage: eight76 plans export <planId> <folder> --project <id|key> [--force]'
     )
     return 1
   }
 
-  const folderPath = path.isAbsolute(folderArg)
-    ? folderArg
-    : path.resolve(deps.cwd, folderArg)
+  const folderPath = path.resolve(deps.cwd, folderArg)
 
   const api =
     deps.api ??
@@ -763,16 +912,26 @@ export async function plansExportCommand(
   }
   const projectId = resolved.id
 
-  const planRes = await api.projects.plans.retrieve(
-    api.organizationId,
-    projectId,
-    planId
-  )
+  let planRes = await api.projects.plans.retrieve(api.organizationId, projectId, planRef)
+  if (planRes.error?.code === 'projects/plan-not-found') {
+    const listed = await listProjectPlanSummaries(api, projectId)
+    if (listed.error !== null) {
+      deps.print(`Could not resolve Plan slug ${planRef}: ${listed.error}`)
+      return 1
+    }
+    const matches = listed.plans.filter((item) => item.slug === planRef || folderNameOf(item) === planRef)
+    if (matches.length !== 1) {
+      deps.print(matches.length ? `Ambiguous Plan slug ${planRef}; use the Plan ID.` : `Could not retrieve plan ${planRef}: ${planRes.error.message}`)
+      return 1
+    }
+    planRes = await api.projects.plans.retrieve(api.organizationId, projectId, matches[0]!.id)
+  }
   if (planRes.error) {
-    deps.print(`Could not retrieve plan ${planId}: ${planRes.error.message}`)
+    deps.print(`Could not retrieve plan ${planRef}: ${planRes.error.message}`)
     return 1
   }
   const plan = planRes.data
+  const planId = plan.id
 
   const exportRes = await api.projects.plans.export(
     api.organizationId,
@@ -1033,8 +1192,11 @@ export async function plansExportCommand(
       deps.print(`skipped: decision ${d.id}: it has no number`)
       continue
     }
-    const nn = String(d.number).padStart(2, '0')
-    const kebab = toKebabTitle(d.title)
+    const sourcePrefix = plan.sourceFolder ? `decision:${projectId}:${plan.sourceFolder}/D` : null
+    const sourceNumber = sourcePrefix && d.sourceRef?.startsWith(sourcePrefix)
+      ? d.sourceRef.slice(sourcePrefix.length) : ''
+    const nn = /^\d{2,10}$/.test(sourceNumber) ? sourceNumber : String(d.number).padStart(2, '0')
+    const kebab = toKebabTitle(d.title) || 'decision'
     const relPath = `decisions/D${nn}-${kebab}.md`
     // A Decision supersedes the ones that name it as their replacement.
     const superseded = decisions
@@ -1052,6 +1214,52 @@ export async function plansExportCommand(
       kind: 'decision',
       id: d.id,
     })
+  }
+
+  // These are read-only delivery evidence, not source import files. Keeping the
+  // snapshots under a hidden reports subfolder prevents re-import from recreating Executions.
+  const reportClient = api.projects.delivery.reports
+  if (reportClient) {
+    const seenReports = new Set<string>()
+    for (const runId of runIdsToInspect) {
+      let cursor: string | undefined
+      for (;;) {
+        const page = await reportClient.listByRun(api.organizationId, runId, {
+          limit: 100,
+          ...(cursor ? { startingAfter: cursor } : {}),
+        })
+        if (page.error) {
+          deps.print(`Could not list reports for Run ${runId}: ${page.error.message}`)
+          return 1
+        }
+        for (const item of page.data.data) {
+          if (seenReports.has(item.id)) continue
+          seenReports.add(item.id)
+          const report = await reportClient.retrieve(api.organizationId, item.id)
+          if (report.error) {
+            deps.print(`Could not read report ${item.id}: ${report.error.message}`)
+            return 1
+          }
+          filesToWrite.push({
+            path: `reports/.snapshots/${encodeURIComponent(item.id)}-report.md`,
+            content: [
+              `# ${report.data.title.replace(/[\r\n]+/g, ' ')}`,
+              `Status: ${report.data.status}`,
+              report.data.bodyMarkdown,
+            ].join('\n\n') + '\n',
+            kind: 'report-snapshot',
+            id: item.id,
+          })
+        }
+        if (!page.data.has_more) break
+        const next = page.data.data.at(-1)?.id
+        if (!next || next === cursor) {
+          deps.print(`The server did not advance the Run ${runId} report cursor.`)
+          return 1
+        }
+        cursor = next
+      }
+    }
   }
 
   const documentsRes = await api.projects.plans.documents.list(
@@ -1099,9 +1307,12 @@ export async function plansExportCommand(
     schemaVersion: 1,
     importedAt: Math.floor(Date.now() / 1000),
     project,
+    projectId,
+    sourceFolder: plan.sourceFolder ?? null,
     planId: plan.id,
     runId: run?.id ?? null,
     issueId: run?.issueId ?? plan.page?.issueId ?? null,
+    issue: issueRef ?? null,
     files: {} as Record<
       string,
       { kind: string; id: string | null; action: string }
@@ -1120,6 +1331,25 @@ export async function plansExportCommand(
     kind: 'manifest',
     id: null,
   })
+
+  for (const file of filesToWrite) {
+    let candidate = path.join(folderPath, file.path)
+    for (;;) {
+      try {
+        const info = fs.lstatSync(candidate, { throwIfNoEntry: false })
+        if (info?.isSymbolicLink()) {
+          deps.print(`Conflict: refusing to write through a symbolic link: ${candidate}`)
+          return 3
+        }
+      } catch (error) {
+        deps.print(`Conflict: could not inspect ${candidate}: ${String(error)}`)
+        return 3
+      }
+      const parent = path.dirname(candidate)
+      if (candidate === folderPath || parent === candidate) break
+      candidate = parent
+    }
+  }
 
   if (!force) {
     const existingFiles = filesToWrite.filter((f) =>

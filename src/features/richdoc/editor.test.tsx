@@ -226,6 +226,27 @@ describe('RichDocEditor', () => {
     )
   })
 
+  it('gives mention selection priority over the host comment send key', async () => {
+    const user = userEvent.setup()
+    const send = vi.fn()
+    setup(emptyDoc(), {
+      profile: 'comment',
+      members: [{ userId: 'usr_1', label: 'Alice Tester' }],
+      onSendKey: (event: KeyboardEvent) => {
+        if (event.key !== 'Enter') return false
+        send()
+        return true
+      },
+    })
+    const editor = await focusEditor(user)
+    await user.type(editor, '@Alice')
+    expect(await screen.findByText('Alice Tester')).toBeVisible()
+    await user.keyboard('{Enter}')
+    expect(send).not.toHaveBeenCalled()
+    await user.keyboard('{Enter}')
+    expect(send).toHaveBeenCalledTimes(1)
+  })
+
   it('inserts mentions from the member popup', async () => {
     const user = userEvent.setup()
     const { onChange } = setup(emptyDoc(), {

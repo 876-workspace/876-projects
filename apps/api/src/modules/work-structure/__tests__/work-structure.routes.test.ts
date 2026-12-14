@@ -56,6 +56,7 @@ const {
     createWorkflowState: vi.fn(),
     createDefaultWorkflowState: vi.fn(),
     updateWorkflowState: vi.fn(),
+    reorderWorkflowStates: vi.fn(),
     updateDefaultWorkflowState: vi.fn(),
     archiveWorkflowState: vi.fn(),
     countActiveWorkflowStates: vi.fn(),
@@ -564,6 +565,48 @@ describe('work-item-type routes', () => {
 })
 
 describe('workflow-state routes', () => {
+  it('returns the ordered list from the existing workspace workflow owner', async () => {
+    repository.reorderWorkflowStates.mockResolvedValueOnce([])
+    const { status, body } = await requestJson(
+      'POST',
+      `${ORG}/workflow-states/reorder`,
+      {
+        stateIds: ['wfs_todo_1', 'wfs_done_1'],
+      }
+    )
+    expect(status).toBe(200)
+    expect(body.data.data).toEqual([])
+    expect(repository.reorderWorkflowStates).toHaveBeenCalledWith(
+      expect.any(String),
+      ['wfs_todo_1', 'wfs_done_1'],
+      expect.any(Array),
+      expect.any(BigInt)
+    )
+  })
+
+  it('rejects duplicates and filters a stale or foreign order through the owning service', async () => {
+    expect(
+      (
+        await requestJson('POST', `${ORG}/workflow-states/reorder`, {
+          stateIds: ['wfs_todo_1', 'wfs_todo_1'],
+        })
+      ).status
+    ).toBe(400)
+    expect(repository.reorderWorkflowStates).not.toHaveBeenCalled()
+    repository.reorderWorkflowStates.mockResolvedValueOnce(null)
+    const conflict = await requestJson(
+      'POST',
+      `${ORG}/workflow-states/reorder`,
+      {
+        stateIds: ['foreign'],
+      }
+    )
+    expect(conflict.status).toBe(409)
+    expect(conflict.body.error.code).toBe(
+      'projects/workflow-state-order-conflict'
+    )
+  })
+
   it('lists states with their categories', async () => {
     repository.listWorkflowStates.mockResolvedValue([stateRow])
 

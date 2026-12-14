@@ -117,6 +117,43 @@ describe.skipIf(!enabled)('coordination against isolated PostgreSQL', () => {
     expect(await health(A.project)).toBe('no-signal')
   })
 
+  it('keeps the fact window on publication, not draft creation, retry, or narrative edit', async () => {
+    await prisma.statusUpdate.deleteMany({ where: { tenantId: A.tenant } })
+    const draft = await updates.createUpdate(A.org, A.project, {
+      health: 'on-track', body: 'Draft', source: 'agent-draft',
+    })
+    const baseline = await updates.createUpdate(A.org, A.project, {
+      health: 'on-track', body: 'Baseline',
+    })
+    expect(draft.data?.changeFacts).toBeUndefined()
+    expect(baseline.data?.changeFacts).toMatchObject({ baseline: true, facts: [] })
+    await prisma.activityEvent.create({
+      data: {
+        tenantId: A.tenant, id: 'evt_proj_update_same_second', actorType: 'system',
+        entityType: 'project', entityId: A.project, eventType: 'project.dates_changed',
+        createdAt: BigInt(baseline.data!.publishedAt!),
+        metadata: { field: 'targetDate', from: '1700000000', to: '1700000100' },
+      },
+    })
+    const preview = await updates.previewUpdateChanges(A.org, A.project)
+    expect(preview.data?.previousUpdateId).toBe(baseline.data!.id)
+    expect(preview.data?.facts).toHaveLength(1)
+
+    const published = await updates.publishUpdate(A.org, A.project, draft.data!.id, 'usr_editor')
+    expect(published.data?.changeFacts).toMatchObject({
+      previousUpdateId: baseline.data!.id,
+      facts: [{ kind: 'target-date', before: '1700000000', after: '1700000100' }],
+    })
+    const retried = await updates.publishUpdate(A.org, A.project, draft.data!.id, 'usr_editor')
+    const edited = await updates.editUpdate(A.org, A.project, draft.data!.id, { body: 'Clarified narrative' })
+    expect(retried.data?.changeFacts).toEqual(published.data?.changeFacts)
+    expect(edited.data?.changeFacts).toEqual(published.data?.changeFacts)
+
+    const overview = await updates.previewUpdateChanges(A.org, A.project)
+    expect(overview.data?.previousUpdateId).toBe(draft.data!.id)
+    expect(overview.data?.facts).toEqual([])
+  })
+
   it('restores the previous Update health when the latest is deleted', async () => {
     await prisma.statusUpdate.deleteMany({ where: { tenantId: A.tenant } })
     const earlier = await updates.createUpdate(A.org, A.project, {

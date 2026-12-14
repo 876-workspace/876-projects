@@ -3,6 +3,7 @@ import type { Request, Response } from 'express'
 import { sendProjectsList, sendProjectsResult } from '../../http/result.js'
 import {
   createLabelBodySchema,
+  labelListQuerySchema,
   labelMoveQuerySchema,
   labelParamsSchema,
   organizationParamsSchema,
@@ -12,7 +13,8 @@ import * as service from './labels.service.js'
 
 export async function list(req: Request, res: Response) {
   const params = organizationParamsSchema.parse(req.params)
-  const result = await service.list(params.organizationId)
+  const { include_archived } = labelListQuerySchema.parse(req.query)
+  const result = await service.list(params.organizationId, include_archived === 'true')
   return sendProjectsList(
     res,
     result,

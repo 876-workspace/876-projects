@@ -70,6 +70,19 @@ function setup(capacity: Partial<Capacity> = {}) {
 afterEach(() => vi.restoreAllMocks())
 
 describe('heavy leases', () => {
+  it('serializes TypeScript and Vitest under one machine lease without blocking builds', async () => {
+    const { queue } = setup()
+    const check = await queue.enqueue(request({ key: 'workspace:tsc' }))
+    const test = await queue.enqueue(request({ jobClass: 'test', key: 'workspace:vitest', fingerprint: 'vitest' }))
+    const build = await queue.enqueue(request({ jobClass: 'build', key: 'workspace:build', fingerprint: 'build' }))
+    expect(check.state).toBe('admitted')
+    expect(test).toMatchObject({ state: 'queued', holder: { key: 'workspace:tsc' } })
+    expect(build.state).toBe('admitted')
+    await queue.finish(check.id)
+    expect(queue.status(test.id).state).toBe('admitted')
+    await queue.stop()
+  })
+
   it('runs one of ten concurrent checks on one commit and hands the rest its result', async () => {
     const { queue } = setup()
     const statuses = await Promise.all(
@@ -112,8 +125,10 @@ describe('heavy leases', () => {
     // A different working tree or command is a different verification.
     const otherTree = await queue.enqueue(request({ ownerPid: 201, fingerprint: 'fp-commit-2' }))
     expect(otherTree.state).toBe('admitted')
+    await queue.finish(otherTree.id)
     const otherCommand = await queue.enqueue(request({ ownerPid: 202, command: 'pnpm test' }))
     expect(otherCommand.state).toBe('admitted')
+    await queue.finish(otherCommand.id)
 
     setTime(5000 + VERIFICATION_REUSE_TTL_MS + 1)
     const stale = await queue.enqueue(request({ ownerPid: 203 }))

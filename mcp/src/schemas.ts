@@ -19,6 +19,7 @@ import {
   repositoryRootPathSchema,
   budgetVarianceReportSchema,
   commentSchema,
+  customModuleFieldSchema,
   customModuleSchema,
   customRecordSchema,
   cycleSchema,
@@ -358,6 +359,8 @@ export const projectCreateSchema = z
 
 export const projectUpdateSchema = z
   .object({
+    archived: z.boolean().optional().describe('Archive (true) or restore (false); this never deletes records.'),
+    expectedRevision: z.number().int().nonnegative().optional().describe('Expected Project revision; required for archive and restore.'),
     detectFromDirectory: z
       .strictObject({
         directory: z
@@ -450,6 +453,10 @@ export const projectUpdateSchema = z
       ),
   })
   .strict()
+  .refine((input) => input.archived === undefined || input.expectedRevision !== undefined, {
+    path: ['expectedRevision'],
+    message: 'Read the Project first and include its current revision when archiving or restoring.',
+  })
 
 export const issuesListSchema = z
   .object({
@@ -649,6 +656,23 @@ export const issueCreateSchema = z
       .max(100)
       .optional()
       .describe('Effort estimate points (0-100).'),
+    plannedDurationMinutes: z
+      .number()
+      .int()
+      .min(0)
+      .nullable()
+      .optional()
+      .describe('Planned duration in minutes; null clears it.'),
+    percentComplete: z
+      .number()
+      .int()
+      .min(0)
+      .max(100)
+      .nullable()
+      .optional()
+      .describe(
+        'Manually reported Issue progress from 0 to 100; null clears it.'
+      ),
     dueDate: timestampSchema.describe('Due date (Unix seconds or ISO-8601).'),
     labels: z.array(trimmedString).optional().describe('Label names or IDs.'),
   })
@@ -689,7 +713,9 @@ export const issueUpdateSchema = z
     customFields: z
       .array(customFieldValueArgsSchema)
       .optional()
-      .describe('Custom-field updates (validated against resulting type).'),
+      .describe(
+        'Set or clear Issue custom field values; find IDs with custom_field.list, and pass null to clear an existing value. The resulting work item type controls which fields apply.'
+      ),
     priority: issuePrioritySchema.optional().describe('Updated priority.'),
     assigneeUserId: trimmedString
       .nullable()
@@ -707,6 +733,23 @@ export const issueUpdateSchema = z
       .nullable()
       .optional()
       .describe('Updated estimate points (0-100, null to clear).'),
+    plannedDurationMinutes: z
+      .number()
+      .int()
+      .min(0)
+      .nullable()
+      .optional()
+      .describe('Planned duration in minutes; null clears it.'),
+    percentComplete: z
+      .number()
+      .int()
+      .min(0)
+      .max(100)
+      .nullable()
+      .optional()
+      .describe(
+        'Manually reported Issue progress from 0 to 100; null clears it.'
+      ),
     dueDate: nullableTimestampSchema.describe(
       'Updated due date (Unix seconds, ISO-8601, or null).'
     ),
@@ -801,6 +844,27 @@ export const issueEventsSchema = z
 
 export const labelsListSchema = z.object({}).strict()
 
+const labelIdSchema = z.string().trim().min(1).describe('The label ID.')
+
+export const labelUpdateSchema = z
+  .strictObject({
+    labelId: labelIdSchema,
+    name: z.string().trim().min(1).max(60).optional(),
+    color: z.string().trim().min(1).optional(),
+    description: z.string().trim().nullable().optional(),
+    parentId: z.string().trim().min(1).nullable().optional(),
+    isGroup: z.boolean().optional(),
+  })
+  .refine(
+    ({ name, color, description, parentId, isGroup }) =>
+      [name, color, description, parentId, isGroup].some(
+        (value) => value !== undefined
+      ),
+    { message: 'Provide at least one label field to update.' }
+  )
+
+export const labelDeleteSchema = z.strictObject({ labelId: labelIdSchema })
+
 export const labelCreateSchema = z
   .object({
     name: z.string().trim().min(1).describe('Display name of the new label.'),
@@ -879,6 +943,39 @@ export const capturePromoteSchema = z
 
 export const workItemTypesListSchema = z.object({}).strict()
 
+export const workItemTypeCreateSchema = z.strictObject({
+  key: z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/),
+  name: z.string().trim().min(1).max(100),
+  iconKey: z.string().trim().min(1).max(100),
+  color: z.string().trim().min(1).max(32),
+  hierarchyLevel: z.number().int().min(0).max(2).optional(),
+  description: z.string().trim().nullable().optional(),
+  isDefault: z.boolean().optional(),
+  position: z.number().int().optional(),
+})
+
+export const workItemTypeUpdateSchema = z
+  .strictObject({
+    ...workItemTypeCreateSchema.omit({ key: true }).partial().shape,
+    typeId: z.string().trim().min(1),
+  })
+  .refine(
+    ({ typeId: _id, ...fields }) =>
+      Object.values(fields).some((value) => value !== undefined),
+    'Provide at least one work item type field.'
+  )
+
+export const workItemTypeArchiveSchema = z.strictObject({
+  typeId: z.string().trim().min(1),
+})
+
+export const workItemTypeOutputSchema = z.object({
+  workItemType: workItemTypeSchema,
+})
+export const workItemTypeArchiveOutputSchema = z.object({
+  archived: deletedPayloadSchema,
+})
+
 export const metricListSchema = z.object({}).strict()
 
 export const metricGetSchema = z
@@ -914,6 +1011,56 @@ export const workflowStatesListSchema = z
       .describe('Team ID whose effective workflow states should be listed.'),
   })
   .strict()
+
+export const workflowStateCreateSchema = z.strictObject({
+  key: z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/),
+  name: z.string().trim().min(1).max(100),
+  category: z.enum([
+    'triage',
+    'backlog',
+    'unstarted',
+    'started',
+    'completed',
+    'canceled',
+  ]),
+  color: z.string().trim().min(1).max(32),
+  description: z.string().trim().nullable().optional(),
+  isDefault: z.boolean().optional(),
+  position: z.number().int().optional(),
+})
+
+export const workflowStateUpdateSchema = z
+  .strictObject({
+    ...workflowStateCreateSchema.omit({ key: true }).partial().shape,
+    stateId: z.string().trim().min(1),
+  })
+  .refine(
+    ({ stateId: _id, ...fields }) =>
+      Object.values(fields).some((value) => value !== undefined),
+    'Provide at least one workflow state field.'
+  )
+
+export const workflowStateReorderSchema = z.strictObject({
+  stateIds: z
+    .array(z.string().trim().min(1))
+    .min(1)
+    .max(100)
+    .refine(
+      (ids) => new Set(ids).size === ids.length,
+      'State IDs must be unique.'
+    ),
+})
+
+export const workflowStateArchiveSchema = z.strictObject({
+  stateId: z.string().trim().min(1),
+})
+
+export const workflowStateOutputSchema = z.object({
+  workflowState: workflowStateSchema,
+})
+export const workflowStateArchiveOutputSchema = z.object({
+  archived: deletedPayloadSchema,
+})
 
 export const goalsListSchema = z
   .object({
@@ -1121,6 +1268,45 @@ export const cycleGetSchema = z
   })
   .strict()
 
+const cycleEditableFields = {
+  projectId: z.string().trim().min(1).nullable().optional(),
+  name: z.string().trim().min(1).max(100),
+  description: z.string().trim().nullable().optional(),
+  focus: z.string().trim().nullable().optional(),
+  startsAt: z.number().int().describe('Cycle start as Unix seconds.'),
+  endsAt: z.number().int().describe('Cycle end as Unix seconds.'),
+}
+
+const cycleRangeError = {
+  message: 'The cycle end must be after its start.',
+  path: ['endsAt'],
+}
+
+export const cycleCreateSchema = z
+  .strictObject(cycleEditableFields)
+  .refine(({ startsAt, endsAt }) => endsAt > startsAt, cycleRangeError)
+
+export const cycleUpdateSchema = z
+  .strictObject({
+    ...z.strictObject(cycleEditableFields).partial().shape,
+    completedAt: z.number().int().nullable().optional(),
+    cycle: cycleGetSchema.shape.cycle,
+  })
+  .refine(
+    ({ cycle: _cycle, ...fields }) =>
+      Object.values(fields).some((value) => value !== undefined),
+    { message: 'Provide at least one cycle field to update.' }
+  )
+  .refine(
+    ({ startsAt, endsAt }) =>
+      startsAt === undefined || endsAt === undefined || endsAt > startsAt,
+    cycleRangeError
+  )
+
+export const cycleDeleteOutputSchema = z.object({
+  deleted: deletedPayloadSchema,
+})
+
 export const taskListsListSchema = z
   .object({
     projectId: z
@@ -1285,6 +1471,110 @@ export const templateGetSchema = z
   .strict()
 
 export const customModulesListSchema = z.object({}).strict()
+
+const customEntityId = z.string().trim().min(1)
+const customEntityKey = z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/)
+
+export const customModuleCreateSchema = z
+  .strictObject({
+    scope: z.enum(['org', 'project']),
+    projectId: customEntityId.nullable().optional(),
+    key: customEntityKey,
+    singularName: z.string().trim().min(1).max(80),
+    pluralName: z.string().trim().min(1).max(80),
+    icon: z.string().trim().min(1).max(60).nullable().optional(),
+    restrictedToRoleKeys: z
+      .array(z.string().trim().min(1).max(80))
+      .max(50)
+      .optional(),
+  })
+  .refine(
+    ({ scope, projectId }) => (scope === 'project') === Boolean(projectId),
+    {
+      path: ['projectId'],
+      message:
+        'Project scope requires a project ID; organization scope does not accept one.',
+    }
+  )
+
+export const customModuleFieldsListSchema = z.strictObject({
+  module: customEntityId,
+})
+
+export const customModuleFieldCreateSchema =
+  customModuleFieldsListSchema.extend({
+    key: customEntityKey,
+    label: z.string().trim().min(1).max(100),
+    fieldType: z.enum([
+      'text',
+      'textarea',
+      'number',
+      'decimal',
+      'boolean',
+      'date',
+      'select',
+      'multi-select',
+      'user',
+      'url',
+    ]),
+    options: z
+      .array(
+        z.strictObject({
+          key: customEntityKey,
+          label: z.string().trim().min(1).max(100),
+        })
+      )
+      .optional(),
+    required: z.boolean().optional(),
+    position: z.number().int().optional(),
+  })
+
+const customRecordChangeFields = z.strictObject({
+  title: z.string().trim().min(1).max(300),
+  statusKey: z.string().trim().min(1).max(80).optional(),
+  projectId: customEntityId.nullable().optional(),
+  fields: z
+    .array(
+      z.strictObject({
+        key: customEntityKey,
+        value: z.union([
+          z.string(),
+          z.number(),
+          z.boolean(),
+          z.array(z.string()),
+          z.null(),
+        ]),
+      })
+    )
+    .max(100)
+    .optional(),
+})
+
+export const customRecordCreateSchema = customRecordChangeFields.extend({
+  module: customEntityId,
+})
+
+export const customRecordUpdateSchema = customRecordChangeFields
+  .partial()
+  .extend({
+    module: customEntityId,
+    record: customEntityId,
+  })
+  .refine(
+    ({ module: _module, record: _record, ...data }) =>
+      Object.values(data).some((value) => value !== undefined),
+    'Provide at least one custom record field to update.'
+  )
+
+export const customModuleCreateOutputSchema = z.object({
+  module: customModuleSchema,
+})
+export const customModuleFieldCreateOutputSchema = z.object({
+  field: customModuleFieldSchema,
+})
+export const customModuleFieldsListOutputSchema = z.object({
+  fields: z.array(customModuleFieldSchema),
+})
 
 export const customRecordsListSchema = z
   .object({
@@ -1688,6 +1978,10 @@ export const issueEventsOutputSchema = z.object({
 
 export const labelsListOutputSchema = z.object({
   labels: z.array(labelSchema),
+})
+
+export const labelDeleteOutputSchema = z.object({
+  deleted: deletedPayloadSchema,
 })
 
 export const labelCreateOutputSchema = z.object({

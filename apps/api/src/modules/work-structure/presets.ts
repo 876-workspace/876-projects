@@ -22,6 +22,8 @@ export type WorkStructurePreset = {
     key: string
     label: string
     fieldType: string
+    options?: Array<{ key: string; label: string }>
+    workItemTypeKey?: string
     position: number
   }>
 }
@@ -117,7 +119,36 @@ const softwareDevelopment: WorkStructurePreset = {
       position: 5,
     },
   ],
-  customFields: [],
+  customFields: [
+    {
+      key: 'bug-severity',
+      label: 'Severity',
+      fieldType: 'select',
+      workItemTypeKey: 'bug',
+      position: 0,
+      options: [
+        { key: 'critical', label: 'Critical' },
+        { key: 'major', label: 'Major' },
+        { key: 'minor', label: 'Minor' },
+        { key: 'cosmetic', label: 'Cosmetic' },
+      ],
+    },
+    {
+      key: 'bug-classification',
+      label: 'Classification',
+      fieldType: 'select',
+      workItemTypeKey: 'bug',
+      position: 1,
+      options: [
+        { key: 'functional', label: 'Functional' },
+        { key: 'performance', label: 'Performance' },
+        { key: 'accessibility', label: 'Accessibility' },
+        { key: 'security', label: 'Security' },
+        { key: 'compatibility', label: 'Compatibility' },
+        { key: 'other', label: 'Other' },
+      ],
+    },
+  ],
 }
 
 const businessOperations: WorkStructurePreset = {

@@ -1,4 +1,5 @@
-import type { TransitionInput } from './workflows.schemas.js'
+import { workflowFieldCriteriaSchema, type TransitionInput } from './workflows.schemas.js'
+import type { LayoutCondition } from '@876/projects/layout-rules'
 
 type Timestamp = bigint | number
 
@@ -11,12 +12,14 @@ export type TransitionRow = {
   name: string
   requiredPermission: string | null
   requiredFieldKeys: string[]
+  fieldCriteria?: unknown
   requiresComment: boolean
   createdAt: Timestamp
   updatedAt: Timestamp
 }
 
 export type SerializedTransition = {
+  fieldCriteria: LayoutCondition[]
   object: 'projects.workflow-transition'
   id: string
   workItemTypeId: string | null
@@ -47,6 +50,7 @@ export function serializeTransition(row: TransitionRow): SerializedTransition {
     name: row.name,
     requiredPermission: row.requiredPermission,
     requiredFieldKeys: [...row.requiredFieldKeys],
+    fieldCriteria: workflowFieldCriteriaSchema.parse(row.fieldCriteria ?? []),
     requiresComment: row.requiresComment,
     createdAt: Number(row.createdAt),
     updatedAt: Number(row.updatedAt),

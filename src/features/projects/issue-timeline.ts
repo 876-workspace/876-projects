@@ -1,3 +1,5 @@
+import { recordDisplayName } from '@/lib/records/display-name'
+import { personLabel } from '@/lib/people/display'
 import type { Comment, IssueEvent } from '@876/projects/contracts'
 
 export type IssueTimelineEntry =
@@ -13,7 +15,8 @@ const PROPERTY_EVENTS = new Set([
 
 function sameActor(a: IssueEvent, b: IssueEvent): boolean {
   return (a.actorType ?? 'user') === (b.actorType ?? 'user') &&
-    (a.actorId ?? a.actorUserId) === (b.actorId ?? b.actorUserId)
+    (a.actorId ?? a.actorUserId) === (b.actorId ?? b.actorUserId) &&
+    a.actorUserId === b.actorUserId
 }
 
 export function buildIssueTimeline(
@@ -78,6 +81,8 @@ export function issueEventText(event: IssueEvent): string {
     case 'labeled': return `added label${to ? ` ${to}` : ''}`
     case 'unlabeled': return `removed label${from ? ` ${from}` : ''}`
     case 'properties-changed': return 'changed issue properties'
+    case 'duplicate-evidence-added':
+      return 'linked evidence from a duplicate Issue'
     case 'relation-added':
       return type === 'blocks' ? `Marked as blocking ${target}` :
         type === 'duplicates' ? `Marked as duplicating ${target}` :
@@ -104,11 +109,17 @@ export function issueEventGroupText(events: readonly IssueEvent[]): string {
 export function issueEventActor(event: IssueEvent, labels: Readonly<Record<string, string>> = {}, agentLabels: Readonly<Record<string, string>> = {}): string {
   if (event.actorType === 'system') return 'System'
   if (event.actorType === 'agent') {
+    const principal = event.actorUserId ? labels[event.actorUserId] : undefined
+    if (principal) return principal
     const executionId = typeof event.metadata?.executionId === 'string' ? event.metadata.executionId : event.actorId
-    if (executionId && agentLabels[executionId]) return `Agent · ${agentLabels[executionId]}`
+    const resolved = executionId && Object.hasOwn(agentLabels, executionId)
+      ? agentLabels[executionId]
+      : null
     const identity = event.metadata?.agentName ?? event.metadata?.modelName ?? event.metadata?.harnessName
-    return `Agent · ${typeof identity === 'string' ? identity : event.actorId ?? 'Unknown'}`
+    const metadataLabel = recordDisplayName(typeof identity === 'string' && identity.trim() !== executionId ? identity : null, '', event.actorId)
+    const label = recordDisplayName(resolved, metadataLabel, executionId)
+    return label ? `Agent · ${label}` : 'AI agent'
   }
   const id = event.actorUserId ?? event.actorId
-  return id ? labels[id] ?? id : 'Unknown member'
+  return personLabel(labels, id, 'Unknown member')
 }

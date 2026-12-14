@@ -54,6 +54,34 @@ it('dates each account quota reading, including low stale readings and exactly 1
   expect(checkIn.text).toContain('anthropic (Claude Personal) · 10% left')
   expect(checkIn.text).toContain('anthropic (Claude Empty) · no reading')
 
+  expect(checkIn.text).toContain('source: reported telemetry · resets 1970-01-01T02:46:40.000Z')
+  expect(quotaCheckIn([{ ...account, windows: [{ ...window!, resetsAt: null }] }], 1901).text)
+    .toContain('reset unknown')
+  const future = quotaCheckIn([{
+    ...account,
+    windows: [{ ...window!, provenance: 'reader', resetsAt: 2500 }],
+  }], 1901)
+  expect(future.text).toContain('source: local reader · resets 1970-01-01T00:41:40.000Z')
+  const passed = quotaCheckIn([{
+    ...account,
+    windows: [{ ...window!, resetsAt: 1800 }],
+  }], 1901)
+  expect(passed.text).not.toContain('7% left')
+  expect(passed.text).toContain('last reset 1970-01-01T00:30:00.000Z')
+
+  const cleared = quotaCheckIn([{ ...account, windows: [{ ...window!, cleared: true }] }], 1901)
+  expect(cleared.latestObservedAt).toBeNull()
+  expect(cleared.underTenPercent).toEqual([])
+  const overlapping = quotaCheckIn([{
+    ...account,
+    windows: [
+      { ...window!, rawId: 'first', usedPercent: 93, provenance: 'reader' },
+      { ...window!, rawId: 'second', usedPercent: 20, provenance: 'reported' },
+    ],
+  }], 1901)
+  expect(overlapping.accounts[0]?.windowLines[0]).toMatch(/7% left.*source: local reader/)
+  expect(overlapping.accounts[0]?.windowLines[1]).toMatch(/80% left.*source: reported telemetry/)
+
   const multiBucket = quotaCheckIn([
     {
       ...account,
@@ -257,6 +285,15 @@ describe('machine heavy summaries and formatting lines', () => {
     expect(machineSummary(machine)).toBe(
       'worker-1 2.6/3.7 GB free, memory pressure low, CPU pressure high'
     )
+  })
+
+  it('presents live worker slots alongside physical memory', () => {
+    const snapshot = machineSnapshotSchema.parse(buildSnapshot({
+      workerHeadroom: { workers: 2, maxWorkers: 4 },
+    }))
+    const machine = buildMachine({ snapshot })
+    expect(machineSummary(machine)).toContain('workers 2/4')
+    expect(machineSummary(machine)).toContain('3.0/8.0 GB free')
   })
 
   it('keeps missing PSI readings distinct from measured low pressure', () => {

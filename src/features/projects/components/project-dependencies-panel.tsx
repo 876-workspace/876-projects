@@ -1,5 +1,6 @@
 'use client'
 
+import { recordDisplayName } from '@/lib/records/display-name'
 import { useState } from 'react'
 import { request } from '@/lib/client/request'
 import { Card, CardContent } from '@/design-system/data/card'
@@ -282,7 +283,7 @@ export function ProjectDependenciesPanel({
                             variant="secondary"
                             className="min-h-11 min-w-11 px-3"
                             disabled={pending}
-                            aria-label={`Remove dependency on ${target?.name ?? edge.dependsOnProjectId}`}
+                            aria-label={`Remove dependency on ${recordDisplayName(target?.name, 'unavailable project', edge.dependsOnProjectId)}`}
                             onClick={() => void handleRemove(edge.id)}
                           >
                             Remove

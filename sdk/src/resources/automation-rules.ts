@@ -7,6 +7,7 @@ import {
   automationRunListSchema,
   automationTestSchema,
   type AutomationAction,
+  type AutomationDateOffset,
   type AutomationTrigger,
   type DevelopmentConditions,
   type LayoutCondition,
@@ -18,6 +19,7 @@ export interface CreateAutomationRuleInput {
   name: string
   enabled?: boolean
   trigger: AutomationTrigger
+  dateOffset?: AutomationDateOffset | null
   conditions?: LayoutCondition[]
   actions: AutomationAction[]
   webhookSecret?: string | null
@@ -37,6 +39,7 @@ export interface UpdateAutomationRuleInput {
   name?: string
   enabled?: boolean
   trigger?: AutomationTrigger
+  dateOffset?: AutomationDateOffset | null
   conditions?: LayoutCondition[]
   actions?: AutomationAction[]
   webhookSecret?: string | null
@@ -54,6 +57,7 @@ export interface PreviewAutomationRulesInput {
 
 export interface TestAutomationRuleInput {
   subjectId: string
+  changedProperties?: string[]
   projectId?: string
 }
 

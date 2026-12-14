@@ -46,7 +46,7 @@ it('persists a bare enrollment challenge while dropping the oversized QR from th
 })
 
 it('forwards pending state, keeps it on failure, and clears it when Core sets a session', async () => {
-  const sessionCookie = '876-session=sealed.session; Path=/; HttpOnly; Secure'
+  const sessionCookie = '__Host-876-session=sealed.session; Path=/; HttpOnly; Secure'
   fetchProjectsAuth
     .mockResolvedValueOnce(
       Response.json({ error: { code: 'auth/invalid-code' } }, { status: 401 })

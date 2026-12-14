@@ -1,6 +1,8 @@
 'use client'
 
 import { useState } from 'react'
+import type { AutomationDateOffset } from '@876/projects/contracts'
+import { DateOffsetFields } from '@/features/automation/date-offset-fields'
 
 import { ACTION_LABELS, TRIGGER_LABELS } from '@/features/automation/labels'
 import type {
@@ -35,7 +37,7 @@ type ActionDraft = {
 type ParamFieldSpec = {
   key: string
   label: string
-  kind: 'text' | 'number' | 'checkbox'
+  kind: 'text' | 'number' | 'checkbox' | 'encoding'
   placeholder?: string
 }
 
@@ -60,6 +62,7 @@ const ACTION_PARAM_SPECS: Record<AutomationActionType, ParamFieldSpec[]> = {
   ],
   'set-field': [
     { key: 'fieldKey', label: 'Field key', kind: 'text' },
+    { key: 'valueEncoding', label: 'Value format', kind: 'encoding' },
     { key: 'value', label: 'Value', kind: 'text' },
   ],
   assign: [{ key: 'assigneeId', label: 'Assignee ID', kind: 'text' }],
@@ -136,6 +139,13 @@ export function ProjectsAutomationRuleEditor({
   const [name, setName] = useState(initial.name)
   const [enabled, setEnabled] = useState(initial.enabled)
   const [trigger, setTrigger] = useState<AutomationTrigger>(initial.trigger)
+  const [dateOffset, setDateOffset] = useState<AutomationDateOffset>(
+    initial.dateOffset ?? { field: 'issue.dueDate', days: -3 }
+  )
+  function selectTrigger(next: AutomationTrigger) {
+    if (next === 'date-offset' && trigger !== next) setEnabled(false)
+    setTrigger(next)
+  }
   const [conditions, setConditions] = useState<ConditionDraft[]>(() =>
     initial.conditions.map(conditionToDraft)
   )
@@ -150,6 +160,7 @@ export function ProjectsAutomationRuleEditor({
     name,
     enabled,
     trigger,
+    ...(trigger === 'date-offset' ? { dateOffset } : {}),
     conditions: conditions.map(draftToCondition),
     actions: actions.map((action) => ({
       type: action.type,
@@ -229,7 +240,7 @@ export function ProjectsAutomationRuleEditor({
                 id="automation-rule-trigger"
                 value={trigger}
                 onChange={(event) =>
-                  setTrigger(event.target.value as AutomationTrigger)
+                  selectTrigger(event.target.value as AutomationTrigger)
                 }
               >
                 {(Object.keys(TRIGGER_LABELS) as AutomationTrigger[]).map(
@@ -258,6 +269,10 @@ export function ProjectsAutomationRuleEditor({
         </CardContent>
       </Card>
 
+      {trigger === 'date-offset' ? (
+        <DateOffsetFields value={dateOffset} onChange={setDateOffset} />
+      ) : null}
+
       <Card>
         <CardHeader>
           <CardTitle role="heading" aria-level={2}>
@@ -281,7 +296,17 @@ export function ProjectsAutomationRuleEditor({
             </Button>
           </div>
 
-          {conditions.length === 0 ? (
+          {trigger.endsWith('.property-changed') ? (
+          <p className="text-fg-muted text-small">
+            Match changedProperty using equals or is one of. Use a property key such as title, state or cf:severity.
+          </p>
+        ) : trigger === 'custom-record.button-pressed' ? (
+          <p className="text-fg-muted text-small">
+            Match module with an exact module key. List Set field actions in the order they should run.
+          </p>
+        ) : null}
+
+        {conditions.length === 0 ? (
             <p className="text-fg-muted text-small">
               No conditions. The rule runs on every trigger event.
             </p>
@@ -449,6 +474,17 @@ export function ProjectsAutomationRuleEditor({
                         {spec.label}
                       </label>
                     )
+                  }
+                  if (spec.kind === 'encoding') {
+                    const id = domId('action', String(index), spec.key)
+                    return <div key={spec.key}>
+                      <Label htmlFor={id}>{spec.label}</Label>
+                      <NativeSelect id={id} value={raw === 'json' ? 'json' : 'text'}
+                        onChange={(event) => updateActionParam(index, spec.key, event.target.value)}>
+                        <option value="text">Text</option>
+                        <option value="json">JSON literal</option>
+                      </NativeSelect>
+                    </div>
                   }
                   if (spec.kind === 'number') {
                     return (

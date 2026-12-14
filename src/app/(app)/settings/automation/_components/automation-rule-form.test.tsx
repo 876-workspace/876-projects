@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import '@testing-library/jest-dom/vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
@@ -38,6 +38,22 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('AutomationRuleForm', () => {
+  it('saves a signed date offset and lets the user explicitly enable its schedule', async () => {
+    render(<AutomationRuleForm mode="create" initial={blankUiRule()} />)
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Planned start review' } })
+    fireEvent.change(screen.getByLabelText('Trigger'), { target: { value: 'date-offset' } })
+    expect(screen.getByLabelText('Enabled')).not.toBeChecked()
+    fireEvent.change(screen.getByLabelText('Record date'), { target: { value: 'issue.plannedStartDate' } })
+    fireEvent.change(screen.getByLabelText('Days offset'), { target: { value: '2' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Create rule' }))
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({
+      trigger: 'date-offset',
+      enabled: false,
+      dateOffset: { field: 'issue.plannedStartDate', days: 2 },
+    })))
+  })
+
+
   it('creates a rule with service-shaped actions', async () => {
     render(<AutomationRuleForm mode="create" initial={blankUiRule()} />)
 

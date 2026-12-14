@@ -281,6 +281,8 @@ export const planSummarySchema = z.object({
   object: z.literal('projects.plan'),
   id: z.string(),
   projectId: z.string(),
+  slug: z.string().optional(),
+  sourceFolder: z.string().nullable().optional(),
   title: z.string(),
   kind: planKindSchema,
   status: planStatusSchema,

@@ -128,6 +128,7 @@ function renderSchedule(
       plannedStartDate={null}
       plannedFinishDate={null}
       plannedDurationMinutes={null}
+      percentComplete={null}
       {...overrides}
     />
   )
@@ -332,6 +333,31 @@ describe('IssuePlannedSchedulePanel', () => {
         plannedStartDate: timestamp('2026-09-20'),
         plannedFinishDate: null,
         plannedDurationMinutes: null,
+      })
+    )
+  })
+
+  it('saves explicit zero progress and can clear it', async () => {
+    renderSchedule({ percentComplete: 30 })
+    fireEvent.click(screen.getByRole('button', { name: /Schedule/ }))
+    expect(screen.getByText('30%')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Edit schedule' }))
+    fireEvent.change(screen.getByLabelText('Percent complete'), {
+      target: { value: '0' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Save schedule' }))
+    await waitFor(() =>
+      expect(mocks.updateIssue).toHaveBeenCalledWith('CONSOLE-2', {
+        percentComplete: 0,
+      })
+    )
+    fireEvent.change(screen.getByLabelText('Percent complete'), {
+      target: { value: '' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Save schedule' }))
+    await waitFor(() =>
+      expect(mocks.updateIssue).toHaveBeenLastCalledWith('CONSOLE-2', {
+        percentComplete: null,
       })
     )
   })

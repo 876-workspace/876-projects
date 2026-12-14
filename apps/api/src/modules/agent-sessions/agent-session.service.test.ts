@@ -1836,7 +1836,8 @@ describe('session activity', () => {
         occurredAt: timestamp + 50n,
         receivedAt: timestamp + 50n,
         source: 'native-log',
-        safeAttributesJson: { provenance: 'stream' },
+        safeAttributesJson: null,
+        archivedPayload: { safeAttributesJson: { provenance: 'stream' } },
       },
     ])
 
@@ -1893,6 +1894,7 @@ describe('session activity', () => {
         receivedAt: true,
         source: true,
         safeAttributesJson: true,
+        archivedPayload: { select: { safeAttributesJson: true } },
       },
       orderBy: [{ occurredAt: 'desc' }, { receivedAt: 'desc' }, { id: 'desc' }],
     })

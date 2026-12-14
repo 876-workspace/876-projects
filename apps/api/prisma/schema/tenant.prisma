@@ -1,4 +1,6 @@
 model Tenant {
+  workspaceIdentity WorkspaceIdentity?
+  workspaceUrlKeys WorkspaceUrlKey[]
   teamMembershipSources TeamMembershipSource[]
   docsTeamspaceMembershipSources DocsTeamspaceMembershipSource[]
   docsRevisionSections DocsRevisionSection[]
@@ -27,12 +29,20 @@ model Tenant {
   presetKey           String               @default("software-development") @map("preset_key")
   agentRoutingPolicy   Json                 @default("{}") @map("agent_routing_policy")
   accountRefSalt      String?              @map("account_ref_salt")
+  publicSharingMode    String               @default("allow") @map("public_sharing_mode")
+  publicSharingTeamIds String[]             @default([]) @map("public_sharing_team_ids")
+  exportPolicy         String               @default("existing-access") @map("export_policy")
   createdAt           BigInt               @map("created_at")
   updatedAt           BigInt               @map("updated_at")
 
   projects                        Project[]
   projectDependencies             ProjectDependency[]
   issues                          Issue[]
+  issueIntakeForms                IssueIntakeForm[]
+  issueIntakeSubmissions          IssueIntakeSubmission[]
+  issueDrafts                     IssueDraft[]
+  milestonePromotions             MilestonePromotion[]
+  duplicateEvidenceReferences     DuplicateEvidenceReference[]
   issueRelations                  IssueRelation[]
   issueDependencies               IssueDependency[]
   labels                          Label[]
@@ -64,6 +74,7 @@ model Tenant {
   automationEvents                AutomationEvent[]
   automationRuns                  AutomationRun[]
   notifications                   Notification[]
+  workspaceAnnouncements          WorkspaceAnnouncement[]
   baselines                       ProjectBaseline[]
   baselineItems                   ProjectBaselineItem[]
   projectEventLinks               ProjectEventLink[]

@@ -1,3 +1,4 @@
+import { buttonRuleFingerprint } from '../../modules/automation/automation.property-controls.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const {
@@ -47,6 +48,11 @@ const {
   },
 }))
 
+const customModules = vi.hoisted(() => ({ updateRecordFromAutomation: vi.fn() }))
+vi.mock('../../modules/custom-modules/index.js', () => customModules)
+
+const dates = vi.hoisted(() => ({ scheduledAnchorIsCurrent: vi.fn() }))
+vi.mock('../../modules/automation/date-offset.repository.js', () => dates)
 vi.mock('../../modules/automation/automation.repository.js', () => repository)
 vi.mock(
   '../../modules/automation/automation.service.js',
@@ -183,6 +189,7 @@ beforeEach(() => {
     tenants: 1,
     dueApproaching: 2,
     budgetThreshold: 0,
+    dateOffsets: 0,
   })
   repository.claimEvents.mockResolvedValue([])
   webhook.postWebhook.mockResolvedValue({ status: 200, durationMs: 5 })
@@ -191,6 +198,49 @@ beforeEach(() => {
 })
 
 describe('processAutomationEvent', () => {
+  it('only runs a changed-property rule for the exact recorded property', async () => {
+    repository.listRules.mockResolvedValue([ruleRow({
+      trigger: 'work-item.property-changed',
+      conditions: [{ fieldKey: 'changedProperty', op: 'equals', value: 'priority' }],
+    })])
+    for (const [index, properties] of [['state'], ['priority']].entries()) {
+      const counts = await worker.processAutomationEvent(eventRow({
+        id: `change_${index}`, type: 'work-item.property-changed',
+        payload: { organizationId: 'org_1', changedProperties: properties },
+      }))
+      expect(counts.succeeded).toBe(index)
+      expect(counts.skipped).toBe(1 - index)
+    }
+    expect(automationService.createNotificationRecord).toHaveBeenCalledTimes(1)
+  })
+
+  it('runs only the named manual rule in its unchanged scope and keeps action order', async () => {
+    const rule = ruleRow({
+      trigger: 'custom-record.button-pressed', projectId: 'prj_1',
+      conditions: [{ fieldKey: 'module', op: 'equals', value: 'risk-log' }],
+      actions: [
+        { type: 'set-field', fieldKey: 'cf:severity', value: 'high' },
+        { type: 'set-field', fieldKey: 'title', value: 'Reviewed risk' },
+      ],
+    })
+    repository.listRules.mockResolvedValue([rule, { ...rule, id: 'other_rule' }])
+    subjects.buildSubjectSnapshot.mockResolvedValue({
+      snapshot: { subjectType: 'custom-record', subjectId: 'cmodr_1', projectId: 'prj_1', values: { module: 'risk-log' } },
+      error: null,
+    })
+    customModules.updateRecordFromAutomation.mockResolvedValue({ data: { id: 'cmodr_1' }, error: null })
+    const make = (id: string, projectId: string) => eventRow({
+      id, type: 'custom-record.button-pressed', subjectType: 'custom-record', subjectId: 'cmodr_1',
+      payload: { organizationId: 'org_1', projectId, ruleId: rule.id, buttonFingerprint: buttonRuleFingerprint(rule), roleKeys: ['editor'] },
+    })
+    expect((await worker.processAutomationEvent(make('button_1', 'different'))).skipped).toBe(1)
+    expect(customModules.updateRecordFromAutomation).not.toHaveBeenCalled()
+    expect((await worker.processAutomationEvent(make('button_2', 'prj_1'))).succeeded).toBe(1)
+    expect(customModules.updateRecordFromAutomation.mock.calls.map(([, , patch]) => patch)).toEqual([
+      { fields: [{ key: 'severity', value: 'high' }] }, { title: 'Reviewed risk' },
+    ])
+  })
+
   it('marks events processed when no rule matches the trigger', async () => {
     repository.listRules.mockResolvedValue([
       ruleRow({ trigger: 'goal.completed' }),
@@ -253,6 +303,29 @@ describe('processAutomationEvent', () => {
     )
 
     expect(counts.succeeded).toBe(1)
+  })
+
+  it('runs on the selected layout and skips other or unresolved layouts', async () => {
+    repository.listRules.mockResolvedValue([ruleRow({
+      conditions: [
+        { fieldKey: 'layoutId', op: 'equals', value: 'lay_bug' },
+        { fieldKey: 'recordType', op: 'equals', value: 'bug' },
+      ],
+    })])
+    for (const [index, layoutId] of ['lay_bug', 'lay_other', null].entries()) {
+      subjects.buildSubjectSnapshot.mockResolvedValueOnce({
+        snapshot: {
+          subjectType: 'work-item', subjectId: 'iss_1', projectId: 'prj_1',
+          values: { layoutId, recordType: 'bug' },
+        },
+        error: null,
+      })
+      const counts = await worker.processAutomationEvent(eventRow({ id: `scope_${index}` }))
+      expect(counts.succeeded).toBe(index === 0 ? 1 : 0)
+      expect(counts.skipped).toBe(index === 0 ? 0 : 1)
+    }
+    expect(automationService.createNotificationRecord).toHaveBeenCalledTimes(1)
+    expect(subjects.buildSubjectSnapshot.mock.calls.every((call) => call[4] === true)).toBe(true)
   })
 
   it('records skipped runs when conditions do not match', async () => {
@@ -690,6 +763,44 @@ describe('automation actions', () => {
   })
 })
 
+describe('date-offset dispatch', () => {
+  const dateOffset = { field: 'issue.dueDate', days: -3 }
+  const payload = {
+    organizationId: 'org_1', projectId: 'prj_1', teamId: null,
+    ruleId: 'arl_1', ruleUpdatedAt: 1, dateOffset, anchor: 300000,
+    scheduledAt: 300000 - 3 * 86400,
+  }
+  const event = () => eventRow({ type: 'date-offset', payload })
+  const rule = (id: string) => ruleRow({
+    id, projectId: 'prj_1', updatedAt: 1n, trigger: 'date-offset', dateOffset,
+    actions: [{ type: 'notify', userId: 'usr_target', title: 'Due soon' }],
+  })
+
+  it('runs only the targeted live rule and keys a notification for retries', async () => {
+    dates.scheduledAnchorIsCurrent.mockResolvedValue(true)
+    repository.listRules.mockResolvedValue([rule('arl_other'), rule('arl_1')])
+    const result = await worker.processAutomationEvent(event())
+    expect(result.succeeded).toBe(1)
+    expect(automationService.createNotificationRecord).toHaveBeenCalledTimes(1)
+    expect(automationService.createNotificationRecord).toHaveBeenCalledWith(
+      expect.any(String), expect.objectContaining({ dedupeKey: 'aev_1:arl_1:0:usr_target' })
+    )
+  })
+
+  it('drops a stale anchor or configuration before any action or webhook fanout', async () => {
+    dates.scheduledAnchorIsCurrent.mockResolvedValue(false)
+    repository.listRules.mockResolvedValue([rule('arl_1')])
+    repository.claimEvents.mockResolvedValue([event()])
+    expect((await worker.drainAutomation()).succeeded).toBe(0)
+    expect(platformWebhooks.enqueueWebhookDeliveries).not.toHaveBeenCalled()
+    expect(automationService.createNotificationRecord).not.toHaveBeenCalled()
+    repository.listRules.mockResolvedValue([{ ...rule('arl_1'), updatedAt: 2n }])
+    dates.scheduledAnchorIsCurrent.mockClear()
+    expect((await worker.processAutomationEvent(event())).succeeded).toBe(0)
+    expect(dates.scheduledAnchorIsCurrent).not.toHaveBeenCalled()
+  })
+})
+
 describe('drainAutomation', () => {
   it('sweeps, claims a bounded batch, and returns counts', async () => {
     repository.claimEvents.mockResolvedValue([
@@ -707,6 +818,18 @@ describe('drainAutomation', () => {
       succeeded: 2,
       swept: { tenants: 1, dueApproaching: 2, budgetThreshold: 0 },
     })
+  })
+
+  it('keeps workflow-only button and property events out of wildcard webhooks', async () => {
+    repository.claimEvents.mockResolvedValue([
+      eventRow({ id: 'button', type: 'custom-record.button-pressed', subjectType: 'custom-record',
+        payload: { roleKeys: ['internal-role'], ruleId: 'arl_1' } }),
+      eventRow({ id: 'property', type: 'custom-record.property-changed', subjectType: 'custom-record',
+        payload: { changedProperties: ['cf:restricted-field'] } }),
+    ])
+    const result = await worker.drainAutomation(25, 1000)
+    expect(result).toMatchObject({ claimed: 2, processedEvents: 2 })
+    expect(platformWebhooks.enqueueWebhookDeliveries).not.toHaveBeenCalled()
   })
 
   it('fans claimed outbox events out to webhook endpoints in the same drain', async () => {

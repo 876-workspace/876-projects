@@ -201,8 +201,10 @@ export async function removeWorkItemType(
       data: null,
       error: getError('projects/default-work-item-type-required'),
     }
-  if (await repository.countIssuesForWorkItemType(resolved.tenant.id, id))
-    return { data: null, error: getError('projects/work-item-type-in-use') }
+  if (
+    (await repository.countIssuesForWorkItemType(resolved.tenant.id, id)) ||
+    (await repository.countProjectsDefaultingToWorkItemType(resolved.tenant.id, id))
+  ) return { data: null, error: getError('projects/work-item-type-in-use') }
   await repository.archiveWorkItemType(resolved.tenant.id, id, now())
   return {
     data: { object: 'projects.work-item-type', id, deleted: true },
@@ -373,6 +375,40 @@ export async function createWorkflowState(
   return { data: serializeWorkflowState(row), error: null }
 }
 
+export async function reorderWorkflowStates(
+  organizationId: string,
+  stateIds: readonly string[]
+): Promise<ServiceResult<SerializedWorkflowState[]>> {
+  const resolved = await resolveTenant(organizationId)
+  if (resolved.error) return { data: null, error: resolved.error }
+  try {
+    const rows = await repository.reorderWorkflowStates(
+      resolved.tenant.id,
+      stateIds,
+      workflowCategories,
+      now()
+    )
+    return rows
+      ? { data: rows.map(serializeWorkflowState), error: null }
+      : {
+          data: null,
+          error: getError('projects/workflow-state-order-conflict'),
+        }
+  } catch (error) {
+    if (
+      error &&
+      typeof error === 'object' &&
+      'code' in error &&
+      (error.code === 'P2034' || error.code === 'P2025')
+    )
+      return {
+        data: null,
+        error: getError('projects/workflow-state-order-conflict'),
+      }
+    throw error
+  }
+}
+
 export async function retrieveWorkflowState(
   organizationId: string,
   id: string
@@ -465,7 +501,8 @@ export async function listGoals(
   organizationId: string,
   projectId: string,
   status?: string,
-  q?: string
+  q?: string,
+  ownership?: { teamId?: string; ownerUserId?: string }
 ): Promise<ServiceResult<SerializedGoal[]>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
@@ -477,7 +514,8 @@ export async function listGoals(
         resolved.tenant.id,
         project.project.id,
         status,
-        q
+        q,
+        ownership
       )
     ).map(serializeGoal),
     error: null,
@@ -519,6 +557,12 @@ export async function createGoal(
     )
   )
     return { data: null, error: getError('projects/goal-key-taken') }
+  if (body.teamId && !(await repository.isGoalTeamAvailable(
+    resolved.tenant.id, project.project.id, body.teamId
+  ))) return { data: null, error: getError('projects/team-not-in-project', {
+    param: 'teamId',
+    description: 'Choose an active open Team associated with this Project.',
+  }) }
   const timestamp = now()
   const data = {
     id: generateId('goal'),
@@ -530,6 +574,8 @@ export async function createGoal(
     summary: body.summary?.trim() || null,
     description: body.description ?? null,
     status: body.status ?? 'open',
+    ...(body.teamId ? { teamId: body.teamId } : {}),
+    ...(body.ownerUserId ? { ownerUserId: body.ownerUserId } : {}),
     startDate: nullableToDbUnixSeconds(body.startDate),
     targetDate: nullableToDbUnixSeconds(body.targetDate),
     position: body.position ?? 0,
@@ -626,6 +672,12 @@ export async function updateGoal(
   const existing = await repository.retrieveGoal(tenantId, id, options?.client)
   if (!existing)
     return { data: null, error: getError('projects/goal-not-found') }
+  if (body.teamId && !(await repository.isGoalTeamAvailable(
+    tenantId, existing.projectId, body.teamId, options?.client
+  ))) return { data: null, error: getError('projects/team-not-in-project', {
+    param: 'teamId',
+    description: 'Choose an active open Team associated with this Project.',
+  }) }
   const writing = validateRecordWriting('goal', { ...body, title: body.name })
   if (writing.error) return { data: null, error: writing.error }
   const timestamp = now()

@@ -9,6 +9,8 @@ import type {
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
+import { DEFAULT_CALENDAR_PREFERENCES, type CalendarPreferences } from '@876/projects/preferences'
+import { calendarClockText, calendarDateText, calendarWallSeconds, occurrenceForDisplay } from '@/features/projects/calendar-presentation'
 
 import {
   Bell,
@@ -113,6 +115,18 @@ export function LinkedRecordChips({
   )
 }
 
+function formatPersonalSchedule(occurrence: ReturnType<typeof occurrenceForDisplay>, settings: CalendarPreferences) {
+  const describe = (instant: number) => {
+    const wall = occurrence.allDay ? instant : calendarWallSeconds(instant, settings.timeZone)
+    const date = calendarDateText(wall, settings, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })
+    return occurrence.allDay ? date : `${date} · ${calendarClockText(wall, settings)}`
+  }
+  const range = occurrence.endsAt != null && occurrence.endsAt > occurrence.startsAt
+    ? `${describe(occurrence.startsAt)} – ${describe(occurrence.endsAt)}`
+    : describe(occurrence.startsAt)
+  return occurrence.allDay ? range : `${range} (${settings.timeZone})`
+}
+
 /**
  * Rich event popover modelled after f03.png on Console tokens.
  * Shows only real fields stored on `ProjectEvent` (no invented AI summary).
@@ -127,6 +141,7 @@ export function CalendarEventPopoverContent({
   memberNames,
   currentUserId,
   nowSeconds,
+  settings,
 }: {
   entry: CalendarEntry
   event: ProjectEvent | null
@@ -137,6 +152,7 @@ export function CalendarEventPopoverContent({
   memberNames: Readonly<Record<string, string>>
   currentUserId: string
   nowSeconds: number
+  settings?: CalendarPreferences
 }) {
   const router = useRouter()
   const [activeTab, setActiveTab] = useState<PopoverTab>('details')
@@ -160,23 +176,15 @@ export function CalendarEventPopoverContent({
     (attendee) => attendee.userId === currentUserId
   )
   const attendeeSummary = summarizeAttendees(resolvedAttendees)
-  const schedule = event
-    ? formatEventSchedule(event)
-    : formatEventSchedule({
-        startsAt: entry.occurrenceStart,
-        endsAt: entry.occurrenceEnd,
-        allDay: entry.allDay,
-      })
-  const timingPill = event
-    ? relativeStartLabel(event, nowSeconds)
-    : relativeStartLabel(
-        {
-          startsAt: entry.occurrenceStart,
-          endsAt: entry.occurrenceEnd,
-          allDay: entry.allDay,
-        },
-        nowSeconds
-      )
+  // A recurring block describes this occurrence, not the event series' original start.
+  const occurrence = occurrenceForDisplay(entry)
+  const customized = settings && (
+    settings.locale !== DEFAULT_CALENDAR_PREFERENCES.locale ||
+    settings.dateStyle !== 'default' || settings.hourCycle !== '24' ||
+    settings.timeZone !== 'UTC'
+  )
+  const schedule = customized ? formatPersonalSchedule(occurrence, settings) : formatEventSchedule(occurrence)
+  const timingPill = relativeStartLabel(occurrence, nowSeconds)
   const recurrence = event ? describeRecurrence(event.recurrence) : null
   const linkedRecords = buildEventLinkedRecords({
     projectId: event?.projectId ?? entry.projectId,

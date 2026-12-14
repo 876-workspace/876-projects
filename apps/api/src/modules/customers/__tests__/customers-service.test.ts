@@ -786,6 +786,15 @@ describe('Customers API service & repository', () => {
     })
     expect(unavailable.error?.code).toBe('projects/billing-unavailable')
     expect(unavailable.error?.httpStatus).toBe(502)
+
+    const localOnly = createCustomersService({
+      prisma: db.prisma,
+      billing: { createClient: () => ({}) },
+    })
+    const unconfigured = await localOnly.listCustomers('org_a', { limit: 50 })
+    expect(unconfigured.error).toMatchObject({
+      code: 'projects/customers-billing-not-configured', httpStatus: 503,
+    })
   })
 
   it('enforces deliverable acceptance and required handover gates on delivered -> aftercare -> closed and direct close without Billing writes', async () => {

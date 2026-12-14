@@ -23,6 +23,8 @@ import {
   createHostServicesRouter,
   createServiceTokenRouter,
 } from '../modules/host-services/index.js'
+import { createIssueIntakeRouter } from '../modules/issue-intake/index.js'
+import { createWorkspaceAnnouncementsRouter } from '../modules/workspace-announcements/index.js'
 import { createModuleStateRouter } from '../modules/module-state/index.js'
 import { createGuidanceRouter } from '../modules/guidance/index.js'
 import { createPreferencesRouter } from '../modules/preferences/index.js'
@@ -38,6 +40,9 @@ import { createFinanceRouter } from '../modules/finance/finance.routes.js'
 import { createReportsRouter } from '../modules/reports/reports.routes.js'
 import { createTimeRouter } from '../modules/time/time.routes.js'
 import { createIssueTracesRouter } from '../modules/issues/issue-traces.routes.js'
+import { createIssueDraftsRouter } from '../modules/issues/issue-drafts.routes.js'
+import { createIssueRetentionInternalRouter } from '../modules/issues/issue-retention.internal-routes.js'
+import { createIssueAutoCloseInternalRouter } from '../modules/issues/issue-auto-close.internal-routes.js'
 import { createIssuesRouter } from '../modules/issues/issues.routes.js'
 import { createLabelsRouter } from '../modules/labels/labels.routes.js'
 import { createCapturesRouter } from '../modules/captures/captures.routes.js'
@@ -62,6 +67,7 @@ import { createAutomationRouter } from '../modules/automation/automation.routes.
 import { createCustomModulesRouter } from '../modules/custom-modules/index.js'
 import { createLayoutsRouter } from '../modules/layouts/layouts.routes.js'
 import { createProjectReadsRouter } from '../modules/projects/project-reads.routes.js'
+import { createMilestonePromotionRouter } from '../modules/projects/milestone-promotion.routes.js'
 import { createProjectsRouter } from '../modules/projects/projects.routes.js'
 import { createTenantsRouter } from '../modules/tenants/tenants.routes.js'
 import { createRuntimeRouter } from '../modules/runtime/index.js'
@@ -75,6 +81,7 @@ import { createTemplatesRouter } from '../modules/templates/templates.routes.js'
 import { createAutomationInternalRouter } from '../modules/automation/automation.internal-routes.js'
 import { createTeamCycleSchedulerRouter } from '../modules/work-structure/team-cycle-scheduler.internal-routes.js'
 import { createTeamTriageSchedulerRouter } from '../modules/work-structure/team-triage-scheduler.internal-routes.js'
+import { createStatusUpdateFeedRouter } from '../modules/coordination/status-update-feed.routes.js'
 import { createCoordinationInternalRouter } from '../modules/coordination/coordination.internal-routes.js'
 import { createTeamsInternalRouter } from '../modules/teams/teams.internal-routes.js'
 import { createDocsTeamspacesInternalRouter } from '../modules/docs/docs.teamspaces.internal-routes.js'
@@ -182,6 +189,8 @@ export function buildRoutes(
     createDocsTeamspacesRouter(options.teamEntitlements)
   )
   router.use('/v1/organizations/:organizationId', createModuleStateRouter())
+  router.use('/v1/organizations/:organizationId/issue-intake', createIssueIntakeRouter())
+  router.use('/v1/organizations/:organizationId/announcements', createWorkspaceAnnouncementsRouter())
   router.use(createReconciliationRouter())
   router.use('/v1/organizations/:organizationId', createGuidanceRouter())
   router.use('/v1/organizations/:organizationId', createPreferencesRouter())
@@ -210,6 +219,7 @@ export function buildRoutes(
     '/v1/organizations/:organizationId/projects',
     createProjectsRouter()
   )
+  router.use('/v1/organizations/:organizationId/milestone-promotions', createMilestonePromotionRouter())
   router.use(
     '/v1/organizations/:organizationId/issues',
     createIssueTracesRouter()
@@ -383,9 +393,12 @@ export function buildRoutes(
     )
   }
   router.use('/public/changelog', createPublicChangelogRouter())
+  router.use('/internal', createIssueRetentionInternalRouter())
+  router.use('/internal', createIssueAutoCloseInternalRouter())
   router.use('/internal', createAutomationInternalRouter())
   router.use('/internal', createTeamCycleSchedulerRouter())
   router.use('/internal', createTeamTriageSchedulerRouter())
+  router.use('/v1/organizations/:organizationId/status-update-feed', createStatusUpdateFeedRouter())
   router.use('/internal', createCoordinationInternalRouter())
   router.use('/internal', createTeamsInternalRouter())
   router.use('/internal', createDocsTeamspacesInternalRouter())

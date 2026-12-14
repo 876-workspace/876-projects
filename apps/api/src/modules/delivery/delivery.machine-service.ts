@@ -5,6 +5,7 @@ import {
   fleetAccountReadiness,
   fleetReadyNow,
   machineFactsSchema,
+  harnessInstallationSchema,
   machineHeavyStatsSchema,
   machineInventoriesSchema,
   machineSnapshotSchema,
@@ -86,8 +87,9 @@ const hash = (value: string) => createHash('sha256').update(value).digest('hex')
 type ListedMachineRow = Awaited<
   ReturnType<typeof repository.listMachines>
 >[number]
-type MachineRow = Omit<ListedMachineRow, 'enrollments'> & {
+type MachineRow = Omit<ListedMachineRow, 'enrollments' | 'harnessInstallations'> & {
   enrollments?: ListedMachineRow['enrollments']
+  harnessInstallations?: ListedMachineRow['harnessInstallations']
 }
 type BindingRow = Awaited<
   ReturnType<typeof repository.listActiveBindings>
@@ -304,6 +306,25 @@ export function serializeMachine(
   const t3LinkedEnvironments = z
     .array(t3LinkedEnvironmentSchema)
     .safeParse(row.t3LinkedEnvironments)
+  const inventories = row.harnessInstallations
+  const facts = machineFactsSchema.safeParse(row.facts).data ?? null
+  const observed = (inventories ?? []).flatMap((installation) => {
+    const parsed = harnessInstallationSchema.safeParse({
+      id: installation.id,
+      harnessKey: installation.harnessKey,
+      binary: installation.binary,
+      path: installation.binaryPath,
+      version: installation.version,
+      mcpState: installation.mcpState ?? 'unknown',
+      hooksState: installation.hooksState ?? 'unknown',
+      checkResult: installation.checkResult,
+      source: installation.source,
+      lastSeenAt: Number(installation.lastSeenAt),
+    })
+    return parsed.success ? [parsed.data] : []
+  })
+  const finite = (value: bigint | null | undefined) =>
+    value == null || value > BigInt(Number.MAX_SAFE_INTEGER) ? null : Number(value)
   return {
     object: 'machine',
     id: row.id,
@@ -343,7 +364,20 @@ export function serializeMachine(
       diskUsedPercent: report.disk?.usedPercent ?? null,
       diskAlert: report.disk?.alert ?? false,
     },
-    facts: machineFactsSchema.safeParse(row.facts).data ?? null,
+    facts: facts && row.harnessInventoryAt != null && inventories ? {
+      ...facts,
+      installedToolsSampledAt: Number(row.harnessInventoryAt),
+      installedTools: observed.map(({ harnessKey, binary, path, version, mcpState, hooksState, checkResult }) =>
+        ({ harnessKey, binary, path, version, mcpState, hooksState, checkResult })),
+    } : facts,
+    system: {
+      os: row.operatingSystem ?? null, osVersion: row.operatingSystemVersion ?? null,
+      arch: row.architecture ?? null, kernel: row.kernelRelease ?? null,
+      cpuModel: row.cpuModel ?? null, cpuCount: row.cpuCount ?? null,
+      totalMemoryBytes: finite(row.memoryBytes), diskTotalBytes: finite(row.diskTotalBytes),
+      diskFreeBytes: finite(row.diskAvailableBytes),
+    },
+    ...(inventories ? { harnessInstallations: observed } : {}),
     ...(detail
       ? {
           cleanupReport: report,

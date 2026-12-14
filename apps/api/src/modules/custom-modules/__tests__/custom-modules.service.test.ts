@@ -27,6 +27,7 @@ const { repository, tenants, projects, layouts, automation } = vi.hoisted(
       countRecords: vi.fn(),
       retrieveRecord: vi.fn(),
       retrieveRecordById: vi.fn(),
+      lockCustomRecord: vi.fn(),
       listRecordValues: vi.fn(),
       listRecordsForReport: vi.fn(),
       listLinksForSource: vi.fn(),
@@ -143,6 +144,8 @@ beforeEach(() => {
   tenants.resolveTenant.mockResolvedValue(tenant)
   projects.resolveProject.mockResolvedValue({ id: 'prj_1' })
   layouts.enforceLayoutRules.mockResolvedValue({ data: null, error: null })
+  repository.lockCustomRecord.mockImplementation((_client, tenantId, recordId) =>
+    repository.retrieveRecord(tenantId, 'cmod_1', recordId))
   automation.appendOutboxEvent.mockResolvedValue(undefined)
   repository.listModules.mockResolvedValue([])
   repository.retrieveModule.mockResolvedValue(null)
@@ -511,6 +514,18 @@ describe('records', () => {
     expect(result.data?.totalCount).toBe(1)
   })
 
+  it('trims the extra record from the correct end of a reverse cursor page', async () => {
+    repository.retrieveModule.mockResolvedValue(moduleRow())
+    repository.listRecords.mockResolvedValue([
+      recordRow({ id: 'extra' }), recordRow({ id: 'previous-1' }), recordRow({ id: 'previous-2' }),
+    ])
+    repository.countRecords.mockResolvedValue(4)
+    const result = await service.listRecords('org_1', 'cmod_1', { limit: 2, endingBefore: 'current', sort: 'title' })
+    expect(result.data?.items.map((item) => item.id)).toEqual(['previous-1', 'previous-2'])
+    expect(result.data?.hasMore).toBe(true)
+    expect(repository.listRecords).toHaveBeenCalledWith(tenant.id, expect.objectContaining({ endingBefore: 'current', sort: 'title' }))
+  })
+
   it('enforces restricted modules', async () => {
     repository.retrieveModule.mockResolvedValue(
       moduleRow({ restrictedToRoleKeys: ['admin'] })
@@ -573,7 +588,7 @@ describe('records', () => {
     expect(result.error?.code).toBe('projects/required-custom-field-missing')
   })
 
-  it('updates a record and emits updated plus status-changed', async () => {
+  it('reports an actual status change separately from generic updates', async () => {
     repository.retrieveModule.mockResolvedValue(moduleRow())
     repository.retrieveRecord.mockResolvedValue(recordRow())
     repository.listModuleStatuses.mockResolvedValue([
@@ -595,7 +610,42 @@ describe('records', () => {
       statusKey: 'mitigated',
     })
     expect(result.error).toBeNull()
-    expect(automation.appendOutboxEvent).toHaveBeenCalledTimes(2)
+    expect(automation.appendOutboxEvent).toHaveBeenCalledTimes(3)
+    expect(automation.appendOutboxEvent).toHaveBeenCalledWith(tx, expect.objectContaining({
+      type: 'custom-record.property-changed', payload: expect.objectContaining({ changedProperties: ['state'] }),
+    }))
+  })
+
+  it('publishes exact custom field keys without storing before or after values', async () => {
+    repository.retrieveModule.mockResolvedValue(moduleRow())
+    repository.retrieveRecord.mockResolvedValue(recordRow())
+    repository.listModuleStatuses.mockResolvedValue([statusRow()])
+    repository.listModuleFields.mockResolvedValue([fieldRow()])
+    const tx = txDouble()
+    tx.customModuleRecord.update.mockResolvedValue(recordRow())
+    repository.transaction.mockImplementation(async (fn) => fn(tx))
+    const result = await service.updateRecord('org_1', 'cmod_1', 'cmodr_1', {
+      fields: [{ key: fieldRow().key, value: 'changed' }],
+    })
+    expect(result.error).toBeNull()
+    const propertyEvent = automation.appendOutboxEvent.mock.calls.map(([, event]) => event)
+      .find((event) => event.type === 'custom-record.property-changed')
+    expect(propertyEvent?.payload.changedProperties).toEqual([`cf:${fieldRow().key}`])
+    expect(propertyEvent?.payload).not.toHaveProperty('after')
+  })
+
+  it('does not replay a no-op automation update or emit another property trigger', async () => {
+    repository.retrieveRecordById.mockResolvedValue(recordRow())
+    repository.retrieveModule.mockResolvedValue(moduleRow())
+    repository.retrieveRecord.mockResolvedValue(recordRow())
+    repository.listModuleStatuses.mockResolvedValue([statusRow()])
+    const tx = txDouble()
+    repository.transaction.mockImplementation(async (fn) => fn(tx))
+    const result = await service.updateRecordFromAutomation('org_1', 'cmodr_1',
+      { title: 'Risk one' }, { automationRuleId: 'arl_1', causationDepth: 1 })
+    expect(result.error).toBeNull()
+    expect(tx.customModuleRecord.update).not.toHaveBeenCalled()
+    expect(automation.appendOutboxEvent).not.toHaveBeenCalled()
   })
 
   it('retrieves a record with fields', async () => {

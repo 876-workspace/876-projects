@@ -3,6 +3,7 @@ import type { Runtime } from '../runtime.js'
 import {
   runFinalizeResultSchema,
   workflowBlueprintSchema,
+  type LayoutCondition,
   type RequestOptions,
   type RunFinalizeInput,
   type RunFinalizeResult,
@@ -15,6 +16,7 @@ export interface BlueprintTransitionInput {
   name: string
   requiredPermission?: string | null
   requiredFieldKeys?: string[]
+  fieldCriteria?: LayoutCondition[]
   requiresComment?: boolean
 }
 

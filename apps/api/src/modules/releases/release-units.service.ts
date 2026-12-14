@@ -4,6 +4,7 @@ import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import { visibleProjectIds } from '../initiatives/index.js'
 import * as projects from '../projects/index.js'
 import type { ProjectActor } from '../projects/project-activity.js'
+import { canSharePublicly } from '../tenants/public-sharing.service.js'
 import * as tenants from '../tenants/index.js'
 import * as changeEntries from './change-entries.repository.js'
 import * as deployments from './deployments.repository.js'
@@ -91,6 +92,8 @@ export async function create(
   const scope = await resolveScope(organizationId, projectId)
   if (scope.error) return scope
   const tenantId = scope.data.tenant.id
+  if (input.publicChangelog === true && !(await canSharePublicly(tenantId, scope.data.project.id)))
+    return { data: null, error: getError('projects/public-sharing-blocked') }
   if (
     await repository.unitIdentityTaken(tenantId, {
       tagPrefix: input.tagPrefix,
@@ -132,6 +135,8 @@ export async function update(
   const scope = await resolveScope(organizationId, projectId)
   if (scope.error) return scope
   const tenantId = scope.data.tenant.id
+  if (input.publicChangelog === true && !(await canSharePublicly(tenantId, scope.data.project.id)))
+    return { data: null, error: getError('projects/public-sharing-blocked') }
   const existing = await repository.retrieveUnit(
     tenantId,
     scope.data.project.id,

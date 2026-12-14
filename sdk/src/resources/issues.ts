@@ -1,3 +1,9 @@
+import {
+  issueDraftSchema,
+  issueDraftsListSchema,
+  type IssueDraftFields,
+} from '../types/issue-drafts.js'
+import { consolidatedEvidenceSchema, duplicateEvidencePreviewSchema, duplicateEvidenceResultSchema, type DuplicateEvidenceApply } from '../types/duplicate-evidence.js'
 import { request } from '../request.js'
 import type { TeamRequestOptions } from './teams.js'
 import { issueTracesSchema } from '../project-reads.js'
@@ -56,7 +62,8 @@ function toQueryString(params?: ListIssuesQuery): string {
   }
   if (params.assignee) search.set('assignee', params.assignee)
   if (params.creator) search.set('creator', params.creator)
-  if (params.claimed !== undefined) search.set('claimed', String(params.claimed))
+  if (params.claimed !== undefined)
+    search.set('claimed', String(params.claimed))
   if (params.includeArchived !== undefined)
     search.set('include_archived', String(params.includeArchived))
   if (params.label) {
@@ -84,8 +91,63 @@ function toQueryString(params?: ListIssuesQuery): string {
   return qs ? `?${qs}` : ''
 }
 
+function draftsRoot(organizationId: string) {
+  return `/v1/organizations/${encodeURIComponent(organizationId)}/issue-drafts`
+}
+
 export function createIssuesResource(runtime: Runtime) {
   return {
+    listDrafts(organizationId: string, after?: string) {
+      const query = after ? `?after=${encodeURIComponent(after)}` : ''
+      return request(
+        runtime,
+        { method: 'GET', path: draftsRoot(organizationId) + query },
+        issueDraftsListSchema
+      )
+    },
+    retrieveDraft(organizationId: string, id: string) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${draftsRoot(organizationId)}/${encodeURIComponent(id)}`,
+        },
+        issueDraftSchema
+      )
+    },
+    createDraft(organizationId: string, fields: IssueDraftFields) {
+      return request(
+        runtime,
+        { method: 'POST', path: draftsRoot(organizationId), body: fields },
+        issueDraftSchema
+      )
+    },
+    updateDraft(
+      organizationId: string,
+      id: string,
+      revision: number,
+      fields: IssueDraftFields
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'PATCH',
+          path: `${draftsRoot(organizationId)}/${encodeURIComponent(id)}`,
+          body: { revision, fields },
+        },
+        issueDraftSchema
+      )
+    },
+    discardDraft(organizationId: string, id: string, revision: number) {
+      return request(
+        runtime,
+        {
+          method: 'DELETE',
+          path: `${draftsRoot(organizationId)}/${encodeURIComponent(id)}?revision=${encodeURIComponent(revision)}`,
+        },
+        deletedSchema
+      )
+    },
     list(organizationId: string, query: ListIssuesQuery & RequestOptions = {}) {
       return request(
         runtime,
@@ -149,6 +211,23 @@ export function createIssuesResource(runtime: Runtime) {
         },
         reorderIssueResultSchema
       )
+    },
+    previewDuplicateEvidence(organizationId: string, issueRef: string, canonicalIssueRef: string) {
+      return request(runtime, {
+        method: 'POST', path: `${root(organizationId)}/${encodeURIComponent(issueRef)}/duplicate-evidence/preview`,
+        body: { canonicalIssueRef },
+      }, duplicateEvidencePreviewSchema)
+    },
+    consolidateDuplicateEvidence(organizationId: string, issueRef: string, input: DuplicateEvidenceApply) {
+      return request(runtime, {
+        method: 'POST', path: `${root(organizationId)}/${encodeURIComponent(issueRef)}/duplicate-evidence`,
+        body: input,
+      }, duplicateEvidenceResultSchema)
+    },
+    consolidatedEvidence(organizationId: string, issueRef: string) {
+      return request(runtime, {
+        method: 'GET', path: `${root(organizationId)}/${encodeURIComponent(issueRef)}/consolidated-evidence`,
+      }, consolidatedEvidenceSchema)
     },
     markDuplicate(
       organizationId: string,

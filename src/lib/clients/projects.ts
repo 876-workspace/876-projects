@@ -19,27 +19,24 @@ import {
 let serviceClient: ProjectsServiceClient | undefined
 let operatorClient: ProjectsOperatorClient | undefined
 
+export const fetchAsVerifiedProjectsActor = createActorAttestedFetch(
+  async () => {
+    const context = await getProjectsApiContext()
+    if (!context) return null
+    return resolveTeamActorMembershipId(context.orgId, context.userId)
+  },
+  undefined,
+  async () => {
+    const session = await getAuthSession()
+    return isSignedSession(session) ? (session.accessToken ?? null) : null
+  }
+)
+
 function getClientOptions() {
-  const baseUrl = projectsApiUrl()
   return {
-    baseUrl,
+    baseUrl: projectsApiUrl(),
     credential: getServiceCredential(),
-    fetch: createActorAttestedFetch(
-      async () => {
-        const context = await getProjectsApiContext()
-        if (!context) return null
-        const membershipId = await resolveTeamActorMembershipId(
-          context.orgId,
-          context.userId
-        )
-        return membershipId
-      },
-      undefined,
-      async () => {
-        const session = await getAuthSession()
-        return isSignedSession(session) ? (session.accessToken ?? null) : null
-      }
-    ),
+    fetch: fetchAsVerifiedProjectsActor,
   }
 }
 
@@ -115,6 +112,12 @@ export const projects = {
   },
   get agentSessions() {
     return getServiceClient().agentSessions
+  },
+  get issueIntake() {
+    return getServiceClient().issueIntake
+  },
+  get workspaceAnnouncements() {
+    return getServiceClient().workspaceAnnouncements
   },
   get modules() {
     return getServiceClient().modules

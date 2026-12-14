@@ -1,3 +1,4 @@
+import { recordDisplayName } from '@/lib/records/display-name'
 import Link from 'next/link'
 import type { CustomField, Issue } from '@876/projects/contracts'
 import { formatDate } from '@/features/projects/format-date'
@@ -31,7 +32,7 @@ function userLabel(
   userId: string | null,
   labels: Readonly<Record<string, string>>
 ): string {
-  return userId ? (labels[userId] ?? 'Unknown member') : 'Not assigned'
+  return personLabel(labels, userId, 'Not assigned')
 }
 
 function initials(name: string): string {
@@ -59,6 +60,7 @@ export function IssueMetaRail({
   parentIssue = null,
   customFields = [],
   userLabels = {},
+  creatorAgentLabel = null,
   assigneeOptions = [],
   projectHref,
   releaseOptions = [],
@@ -69,6 +71,7 @@ export function IssueMetaRail({
   parentIssue?: Issue | null
   customFields?: readonly CustomField[]
   userLabels?: Readonly<Record<string, string>>
+  creatorAgentLabel?: string | null
   assigneeOptions?: readonly { userId: string; label: string }[]
   projectHref?: string
   releaseOptions?: readonly IntroducedInReleaseOption[]
@@ -166,9 +169,9 @@ export function IssueMetaRail({
     [
       'Creator',
       issue.creatorActorType === 'agent'
-        ? `${issue.creatorActorId ?? 'Agent'} (AI)`
+        ? `${recordDisplayName(creatorAgentLabel, 'Agent', issue.creatorActorId)} (AI)`
         : issue.creatorActorType === 'system'
-          ? (issue.creatorActorId ?? 'System')
+          ? (issue.creatorActorId?.startsWith('automation:') ? 'Automation' : 'System')
           : personLabel(userLabels, issue.creatorUserId, 'System'),
     ],
     [

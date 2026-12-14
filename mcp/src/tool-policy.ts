@@ -30,6 +30,8 @@ export interface McpToolPolicyEntry {
    * the boundary is enforced here per operation instead.
    */
   roles?: readonly AgentAuthorityRole[]
+  /** Reserved for an operator, with this permission when explicitly scoped. */
+  operatorPermission?: string
   /** How the handler resolves the authoritative target before authorizing. */
   resource?: string
   /** Why a worker-callable write legitimately has no target. */
@@ -83,6 +85,34 @@ function orchestratorRead(capability: AgentCapability): McpToolPolicyEntry {
 }
 
 export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
+  'cycle.create': {
+    ...orchestratorWrite('policy.manage'),
+    operatorPermission: 'projects.edit',
+  },
+  'cycle.update': {
+    ...orchestratorWrite('policy.manage', 'Cycle'),
+    operatorPermission: 'projects.edit',
+  },
+  'cycle.delete': {
+    ...orchestratorWrite('policy.manage', 'Cycle'),
+    operatorPermission: 'projects.edit',
+  },
+  'workflow_state.create': {
+    ...orchestratorWrite('policy.manage'),
+    operatorPermission: 'settings.edit',
+  },
+  'workflow_state.update': {
+    ...orchestratorWrite('policy.manage', 'Workflow state'),
+    operatorPermission: 'settings.edit',
+  },
+  'workflow_state.reorder': {
+    ...orchestratorWrite('policy.manage'),
+    operatorPermission: 'settings.edit',
+  },
+  'workflow_state.archive': {
+    ...orchestratorWrite('policy.manage', 'Workflow state'),
+    operatorPermission: 'settings.edit',
+  },
   'code_attribution.get': read('issue.read'),
   'code_pull_request.get': read('issue.read'),
   'code_branch.get_name': read('issue.read'),
@@ -462,8 +492,17 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
     'args.decision identifies the mutated decision'
   ),
   'development_policy.update': orchestratorWrite('policy.manage'),
+  'label.update': {
+    ...orchestratorWrite('policy.manage', 'Label'),
+    operatorPermission: 'labels.create',
+  },
+  'label.delete': {
+    ...orchestratorWrite('policy.manage', 'Label'),
+    operatorPermission: 'labels.delete',
+  },
   // Execution creation is orchestrator-only.
   'execution.create': orchestratorWrite('execution.create'),
+  'execution.record_external': orchestratorWrite('execution.create'),
   'execution.review': orchestratorWrite(
     'delivery.review',
     'args.execution identifies the reviewed execution'
@@ -472,10 +511,39 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
     'delivery.review',
     'args.execution identifies the scanned execution'
   ),
+  'work_item_type.create': {
+    ...orchestratorWrite('policy.manage'),
+    operatorPermission: 'settings.edit',
+  },
+  'work_item_type.update': {
+    ...orchestratorWrite('policy.manage', 'Work item type'),
+    operatorPermission: 'settings.edit',
+  },
+  'work_item_type.archive': {
+    ...orchestratorWrite('policy.manage', 'Work item type'),
+    operatorPermission: 'settings.edit',
+  },
   'escaped_defect.create': orchestratorWrite(
     'delivery.review',
     'args.execution identifies the Execution that introduced the defect'
   ),
+  'custom_module.create': {
+    ...orchestratorWrite('policy.manage'),
+    operatorPermission: 'projects.edit',
+  },
+  'custom_module_field.list': orchestratorRead('projects.read'),
+  'custom_module_field.create': {
+    ...orchestratorWrite('policy.manage'),
+    operatorPermission: 'projects.edit',
+  },
+  'custom_record.create': {
+    ...orchestratorWrite('policy.manage'),
+    operatorPermission: 'projects.edit',
+  },
+  'custom_record.update': {
+    ...orchestratorWrite('policy.manage'),
+    operatorPermission: 'projects.edit',
+  },
   'correction.create': orchestratorWrite(
     'delivery.review',
     'args.findings identifies the open findings for the correction task'
@@ -548,6 +616,22 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   'issue.check_client_delegation': orchestratorRead('issue.read'),
   'document_register.list': orchestratorRead('documentation.read'),
   'document_register.get': orchestratorRead('documentation.read'),
+  'custom_field.list': {
+    ...orchestratorRead('policy.manage'),
+    operatorPermission: 'settings.view',
+  },
+  'custom_field.create': {
+    ...orchestratorWrite('policy.manage'),
+    operatorPermission: 'settings.edit',
+  },
+  'custom_field.update': {
+    ...orchestratorWrite('policy.manage', 'Custom field'),
+    operatorPermission: 'settings.edit',
+  },
+  'custom_field.delete': {
+    ...orchestratorWrite('policy.manage', 'Custom field'),
+    operatorPermission: 'settings.edit',
+  },
   'document_register.create': orchestratorWrite('documentation.manage'),
   'document_register.update': orchestratorWrite(
     'documentation.manage',

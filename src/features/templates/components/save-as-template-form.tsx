@@ -27,11 +27,14 @@ function keyFromName(value: string) {
 
 export function SaveAsTemplateForm({
   project,
+  teams = [],
 }: {
   project: { id: string; name: string }
+  teams?: readonly { id: string; name: string }[]
 }) {
   const router = useRouter()
   const [key, setKey] = useState('')
+  const [teamId, setTeamId] = useState('')
   const [name, setName] = useState(project.name)
   const [description, setDescription] = useState('')
   const [pending, setPending] = useState(false)
@@ -46,6 +49,7 @@ export function SaveAsTemplateForm({
     setPending(true)
     setError(null)
     const result = await templatesClient.saveAsTemplate(project.id, {
+      ...(teamId ? { teamId } : {}),
       key: resolvedKey,
       name: name.trim(),
       description: description.trim() || null,
@@ -98,11 +102,25 @@ export function SaveAsTemplateForm({
             </p>
           </div>
 
+          {teams.length ? (
+            <FormRow label="Available to" htmlFor="template-team">
+              <select
+                id="template-team"
+                className="border-border bg-surface text-fg h-9 w-full rounded-md border px-3"
+                value={teamId}
+                onChange={(event) => setTeamId(event.target.value)}
+              >
+                <option value="">Workspace</option>
+                {teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
+              </select>
+            </FormRow>
+          ) : null}
+
           <FormRow
             label="Key"
             htmlFor="template-key"
             required
-            hint="Lowercase letters, numbers, and dashes — unique across templates."
+            hint="Use lowercase letters, numbers and dashes. The key must be unique in this scope."
           >
             <Input
               id="template-key"

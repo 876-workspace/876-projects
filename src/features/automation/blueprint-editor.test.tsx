@@ -201,6 +201,25 @@ describe('BlueprintEditor', () => {
     expect(transitions()[0].requiredFieldKeys).toEqual([])
   })
 
+  it('adds, updates and removes a persisted field criterion', () => {
+    const { transitions } = renderEditor()
+    fireEvent.click(screen.getByRole('button', { name: 'Add criterion' }))
+    fireEvent.change(screen.getByLabelText('Criterion 1 field'), {
+      target: { value: 'assignee' },
+    })
+    fireEvent.change(screen.getByLabelText('Criterion 1 operator'), {
+      target: { value: 'equals' },
+    })
+    fireEvent.change(screen.getByLabelText('Criterion 1 value'), {
+      target: { value: 'mem_owner' },
+    })
+    expect(transitions()[0].fieldCriteria).toEqual([
+      { fieldKey: 'assignee', op: 'equals', value: 'mem_owner' },
+    ])
+    fireEvent.click(screen.getByRole('button', { name: 'Remove criterion 1' }))
+    expect(transitions()[0].fieldCriteria).toEqual([])
+  })
+
   it('toggles requires comment', () => {
     const { transitions } = renderEditor()
 

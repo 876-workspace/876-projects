@@ -1,5 +1,6 @@
 'use client'
 
+import { recordDisplayName } from '@/lib/records/display-name'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { request } from '@/lib/client/request'
@@ -89,6 +90,8 @@ export function ProjectCollaboratorsManager({
             <ul className="divide-line divide-y">
               {collaborators.map((c) => {
                 const person = byId.get(c.membershipId)
+                const name = recordDisplayName(person?.name ?? person?.email, 'Former member', c.membershipId)
+                const email = recordDisplayName(person?.email, '', c.membershipId)
                 const onlyLead = c.role === 'lead' && leadCount <= 1
                 return (
                   <li
@@ -97,16 +100,14 @@ export function ProjectCollaboratorsManager({
                   >
                     <div>
                       <p className="text-fg text-small">
-                        {person?.name ?? c.membershipId}
+                        {name}
                       </p>
-                      <p className="text-fg-muted text-caption">
-                        {person?.email ?? c.membershipId}
-                      </p>
+                      {email && email !== name ? <p className="text-fg-muted text-caption">{email}</p> : null}
                     </div>
                     {canEdit ? (
                       <div className="flex gap-2">
                         <select
-                          aria-label={`Role for ${person?.name ?? c.membershipId}`}
+                          aria-label={`Role for ${name}`}
                           className="rounded-control border-line bg-raised text-caption border px-2 py-1"
                           value={c.role}
                           disabled={pending}

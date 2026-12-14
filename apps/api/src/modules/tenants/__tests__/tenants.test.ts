@@ -353,6 +353,25 @@ describe('tenants module', () => {
     expect(resultErr.isNew).toBe(true)
   })
 
+  it('uses the explicit profile on creation without reapplying it to an existing tenant', async () => {
+    repository.retrieveByOrganization.mockResolvedValueOnce(null)
+    repository.createWithTriageProject.mockResolvedValueOnce(createdTenantRow)
+    const profileFor = vi.fn().mockResolvedValue('detailed-engineering')
+    setProvidersForTest({ preferencePolicy: { profileFor, locks: vi.fn().mockResolvedValue([]) } })
+
+    const created = await service.ensure('org_new', {
+      onboarding: true, preferenceProfile: 'minimal-reporting',
+    })
+    expect(created.isNew).toBe(true)
+    expect(profileFor).not.toHaveBeenCalled()
+    expect(applyProfileMock).toHaveBeenCalledWith('org_new', 'minimal-reporting')
+
+    applyProfileMock.mockClear()
+    repository.retrieveByOrganization.mockResolvedValueOnce(existingTenantRow)
+    await service.ensure('org_1', { onboarding: true, preferenceProfile: 'detailed-engineering' })
+    expect(applyProfileMock).not.toHaveBeenCalled()
+  })
+
   it('ensure is idempotent — an existing tenant is returned unchanged and nothing is created', async () => {
     repository.retrieveByOrganization.mockResolvedValue(existingTenantRow)
 

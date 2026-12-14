@@ -52,7 +52,7 @@ export default async function IssuesPage({ searchParams }: Props) {
     permission: 'issues.view',
   })
   const { orgId, userId } = await requireProjectsContext()
-  const params = await searchParams
+  const input = await searchParams
   const [
     stateOptions,
     projectList,
@@ -71,12 +71,25 @@ export default async function IssuesPage({ searchParams }: Props) {
     }),
     resolveListView(
       'issues.status',
-      params.status,
+      input.status,
       ISSUE_STATUS_VIEWS,
       'active'
     ),
   ])
   const savedViews = savedViewsResult.data?.data ?? []
+  const defaultRef = statusView.preference.defaultViewRef
+  const preferredView = defaultRef === 'system:workspace'
+    ? 'all'
+    : defaultRef === 'system:mine' || defaultRef === 'system:created'
+      ? defaultRef.slice('system:'.length)
+      : defaultRef?.startsWith('saved:') &&
+          savedViews.some((view) => view.id === defaultRef.slice('saved:'.length))
+        ? defaultRef.slice('saved:'.length)
+        : undefined
+  // An explicit route wins over a personal default, including an explicit All.
+  const params = input.status || input.view || !preferredView
+    ? input
+    : { ...input, view: preferredView }
   const activeSavedView =
     params.view &&
     params.view !== 'all' &&
@@ -114,9 +127,9 @@ export default async function IssuesPage({ searchParams }: Props) {
   }
   const viewSections: ViewHeadingSection[] = [
     {
-      label: 'DEFAULT VIEWS',
+      label: 'Standard views',
       views: [
-        { value: 'all', label: 'Workspace', href: '/issues' },
+        { value: 'all', label: 'Workspace', href: '/issues?view=all' },
         { value: 'mine', label: 'My Issues', href: '/issues?view=mine' },
         {
           value: 'created',
@@ -128,10 +141,11 @@ export default async function IssuesPage({ searchParams }: Props) {
     ...(savedViews.length > 0
       ? [
           {
-            label: 'SAVED VIEWS',
+            label: 'Saved views',
             views: savedViews.map((view) => ({
               value: view.id,
               label: view.name,
+              viewRef: `saved:${view.id}` as const,
               href: `/issues?view=${encodeURIComponent(view.id)}`,
             })),
           },
@@ -162,7 +176,7 @@ export default async function IssuesPage({ searchParams }: Props) {
     activeSavedView?.id ??
     (params.view === 'mine' || params.view === 'created'
       ? params.view
-      : undefined)
+      : params.view === 'all' ? 'workspace' : undefined)
   const canCreate = canAccess(access, 'issues.create')
 
   return (
@@ -189,7 +203,9 @@ export default async function IssuesPage({ searchParams }: Props) {
                 { label: 'Status', views: ISSUE_STATUS_VIEWS },
                 ...viewSections.map((section) => ({
                   ...section,
-                  views: section.views.filter((view) => view.value !== 'all'),
+                  views: section.views.map((view) => view.value === 'all'
+                    ? { ...view, value: 'workspace' }
+                    : view),
                 })),
               ]}
             />

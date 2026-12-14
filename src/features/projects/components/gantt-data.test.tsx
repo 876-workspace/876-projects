@@ -47,10 +47,12 @@ import { GanttData } from './gantt-data.js'
 function gantt(): Gantt {
   return {
     object: 'gantt',
+    holidayDates: [],
     rows: [],
     edges: [],
     criticalIssueIds: [],
     range: { start: null, end: null },
+    slack: [],
   }
 }
 
@@ -126,15 +128,26 @@ describe('GanttData', () => {
     expect(screen.queryByText(/Gantt canvas/)).toBeNull()
   })
 
-  it('grants editing when the viewer holds projects.edit', async () => {
+  it('grants chart editing when both Project and Issue write permissions are present', async () => {
     mocks.resolveAccess.mockResolvedValue({
       status: 'ok',
-      context: { permissions: ['projects.view', 'projects.edit'] },
+      context: {
+        permissions: ['projects.view', 'projects.edit', 'issues.edit'],
+      },
     })
 
     render(await GanttData({ orgId: 'org_1', projectId: 'prj_1' }))
 
     expect(screen.getByText('Gantt canvas editable=true')).toBeInTheDocument()
+  })
+
+  it('withholds Issue canvas writes from a Project-only editor', async () => {
+    mocks.resolveAccess.mockResolvedValue({
+      status: 'ok',
+      context: { permissions: ['projects.edit'] },
+    })
+    render(await GanttData({ orgId: 'org_1', projectId: 'prj_1' }))
+    expect(screen.getByText('Gantt canvas editable=false')).toBeInTheDocument()
   })
 
   it('withholds editing when the viewer only holds projects.view', async () => {

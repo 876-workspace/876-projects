@@ -397,6 +397,9 @@ export {
   layoutListSchema,
   workflowTransitionSchema,
   workflowBlueprintSchema,
+  automationDateOffsetSchema,
+  automationDateFieldSchema,
+  type AutomationDateOffset,
   automationTriggerSchema,
   automationActionSchema,
   automationRuleSchema,
@@ -1028,3 +1031,4 @@ export {
 } from './types/guidance.js'
 export * from './daemon-commands.js'
 export * from './types/operation-locks.js'
+export * from './external-execution.js'

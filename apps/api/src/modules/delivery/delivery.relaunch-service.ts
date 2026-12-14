@@ -166,6 +166,7 @@ export async function relaunchExecution(
       cwd: old.cwd,
       ...(old.install !== undefined ? { install: old.install } : {}),
       ...(old.worktree !== undefined ? { worktree: old.worktree } : {}),
+      ...(old.worktreeSetup ? { worktreeSetup: old.worktreeSetup } : {}),
       ...(old.maxRuntimeMs !== undefined
         ? { maxRuntimeMs: old.maxRuntimeMs }
         : {}),

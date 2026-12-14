@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
   entitlements: vi.fn(),
   effective: vi.fn(),
 }))
-vi.mock('./delivery.locks-repository.js', () => mocks.repository)
+vi.mock('./delivery.locks-repository.js', () => ({ ...mocks.repository, RELEASE_LOCK_PREFIX: 'release:repo:' }))
 vi.mock('./delivery.repository.js', () => ({ retrieveExecution: mocks.retrieveExecution }))
 vi.mock('./delivery.service.js', () => mocks.shared)
 vi.mock('../../platform/module-entitlements.js', () => ({ resolveModuleEntitlements: mocks.entitlements }))
@@ -107,6 +107,11 @@ describe('operation lock HTTP and service', () => {
     mocks.retrieveExecution.mockResolvedValueOnce({ status: 'killed' })
     expect((await post('acquire', input)).status).toBe(409)
     expect(mocks.repository.acquire).not.toHaveBeenCalled()
+  })
+  it.each(['acquire', 'renew', 'release'])('blocks the reserved repository release scope on generic %s', async (action) => {
+    expect((await post(action, { ...input, scope: 'release:repo:repo_1',
+      ...(action === 'acquire' ? {} : { fencingToken: '1' }) })).status).toBe(403)
+    expect(mocks.shared.resolveEnabledTenant).not.toHaveBeenCalled()
   })
   it('rejects a delegated actor asserting a different holder before database access', async () => {
     const result = await changeLock('org_one', 'acquire', input, 'exec_someone_else')

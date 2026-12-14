@@ -2,7 +2,10 @@ import { projectsErrorStatus } from '@/app/api/_lib/error-status'
 import 'server-only'
 
 import { apiJson } from '@876/projects/shared/core/api'
-import { workKindSchema } from '@876/projects/contracts'
+import {
+  issueDraftPublishingSchema,
+  workKindSchema,
+} from '@876/projects/contracts'
 import type { NextRequest } from 'next/server'
 import { z } from 'zod'
 
@@ -14,7 +17,15 @@ import type { ApiContext } from '@/types/access'
 export const runtime = 'nodejs'
 
 const createIssueSchema = z.strictObject({
+  savedDraft: issueDraftPublishingSchema.optional(),
   templateId: z.string().trim().min(1).optional(),
+  selectionSource: z
+    .strictObject({
+      issueRef: z.string().trim().min(1).max(100),
+      relationship: z.enum(['related', 'child']),
+      draftId: z.uuid(),
+    })
+    .optional(),
   title: z.string().trim().min(1).max(300),
   summary: z.string().trim().min(1).max(280).nullable().optional(),
   projectId: z.string().trim().min(1).nullable().optional(),
@@ -39,6 +50,7 @@ const createIssueSchema = z.strictObject({
   plannedStartDate: z.number().int().nullable().optional(),
   plannedFinishDate: z.number().int().nullable().optional(),
   plannedDurationMinutes: z.number().int().min(0).nullable().optional(),
+  percentComplete: z.number().int().min(0).max(100).nullable().optional(),
   labelIds: z.array(z.string().trim().min(1)).optional(),
   customFields: z
     .array(

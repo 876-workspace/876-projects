@@ -534,6 +534,25 @@ describe('git commit SHA pinning & historical checkout', () => {
 })
 
 describe('createDeliveryLibraryGuidanceSource', () => {
+  it('treats an absent optional checkout as no entries, but does not swallow a pinned checkout error', async () => {
+    const absent = join(makeTempDir('dl-guidance-absent-'), 'delivery-library')
+    const context = { organizationId: 'org_test', channel: 'stable' as const }
+    await expect(createDeliveryLibraryGuidanceSource({ libraryRoot: absent }).entries(context)).resolves.toEqual([])
+    await expect(createDeliveryLibraryGuidanceSource({
+      libraryRoot: absent,
+      commitShaPin: 'a'.repeat(40),
+    }).entries(context)).rejects.toThrow()
+  })
+
+  it('keeps malformed contents visible when the optional checkout exists', async () => {
+    const dir = makeTempDir('dl-guidance-malformed-')
+    mkdirSync(join(dir, 'skills', 'missing-metadata'), { recursive: true })
+    writeFileSync(join(dir, 'skills', 'missing-metadata', 'SKILL.md'), '# Not a valid skill')
+    const source = createDeliveryLibraryGuidanceSource({ libraryRoot: dir })
+    await expect(source.entries({ organizationId: 'org_test', channel: 'stable' }))
+      .rejects.toThrow(/frontmatter/)
+  })
+
   it('emits valid GuidanceEntry records for skills, stacks, and quality with <= 120 card words', async () => {
     const { dir } = initGitRepo(makeTempDir('dl-guidance-src-'), createSampleLibraryFiles())
     const source = createDeliveryLibraryGuidanceSource({ libraryRoot: dir })

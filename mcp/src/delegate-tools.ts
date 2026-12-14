@@ -281,7 +281,16 @@ export async function waitForDelegationTerminal(options: {
     items.find(
       (item) => TERMINAL_STATUSES.has(item.status) && !baseline.has(item.taskId)
     )
-  const first = finished(initial)
+  // A parent cannot answer an access request while a synchronous wait is
+  // blocked. Pause the wait only for a real, actionable request the API returned.
+  const actionable = (items: DelegationStatus[]) =>
+    finished(items) ??
+    items.find((item) =>
+      !TERMINAL_STATUSES.has(item.status) &&
+      item.hasPendingQuestion &&
+      Boolean(item.pendingQuestions?.length)
+    )
+  const first = actionable(initial)
   if (first) return { ...first, waitTimedOut: false }
   if (!specific && initial.every((item) => baseline.has(item.taskId)))
     return null
@@ -310,10 +319,8 @@ export async function waitForDelegationTerminal(options: {
           event?.runtimeStatus &&
           DAEMON_TERMINAL_RUNTIME.has(event.runtimeStatus)
         ) {
-          const done = finished(
-            await list({ taskId: event.executionId ?? taskId })
-          )
-          if (done) return { ...done, waitTimedOut: false }
+          const result = actionable(await list({ taskId: event.executionId ?? taskId }))
+          if (result) return { ...result, waitTimedOut: false }
         }
       } catch {
         // The API poll below still decides; do not spin on a broken daemon.
@@ -323,8 +330,8 @@ export async function waitForDelegationTerminal(options: {
       await pause(slice)
     }
 
-    const done = finished(await list({ taskId }))
-    if (done) return { ...done, waitTimedOut: false }
+    const result = actionable(await list({ taskId }))
+    if (result) return { ...result, waitTimedOut: false }
   }
 
   const items = await list({ taskId })
@@ -351,7 +358,7 @@ export function registerDelegateTools(
     'delegate.start',
     {
       description:
-        'Hand work to another agent. 876 creates or reuses the Brief, checks the environment without calling a model, picks a healthy model route, launches the worker, watches its process and files a recovery report if the worker leaves none. Returns at once (mode async) or when the child finishes (mode wait).',
+        'Hand work to another agent. 876 creates or reuses the Brief, checks the environment without calling a model, picks a healthy model route, launches the worker, watches its process and files a recovery report if the worker leaves none. Returns at once (mode async), or when the child finishes or needs an answer (mode wait).',
       inputSchema: z.object({
         task: z
           .string()
@@ -773,7 +780,7 @@ export function registerDelegateTools(
     'delegate.wait',
     {
       description:
-        'Block until a child finishes, or until timeoutMs passes. A timeout never cancels the child.',
+        'Wait for a child to finish, surface a pending question that needs an answer, or return when timeoutMs passes. A timeout never cancels the child.',
       inputSchema: z.object({
         taskId: z
           .string()
@@ -784,7 +791,7 @@ export function registerDelegateTools(
         any: z
           .boolean()
           .default(false)
-          .describe('Return when any of your children finishes.'),
+          .describe('Return when any of your children finishes or needs an answer.'),
         timeoutMs: z
           .number()
           .int()

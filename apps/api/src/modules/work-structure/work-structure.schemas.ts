@@ -92,10 +92,22 @@ export const updateWorkflowStateBodySchema = createWorkflowStateBodySchema
   .omit({ key: true })
   .partial()
   .refine(nonEmptyUpdate)
+export const reorderWorkflowStatesBodySchema = z.strictObject({
+  stateIds: z
+    .array(z.string().trim().min(1))
+    .min(1)
+    .max(100)
+    .refine(
+      (ids) => new Set(ids).size === ids.length,
+      'State IDs must be unique.'
+    ),
+})
 export const goalListQuerySchema = z.strictObject({
   projectId: z.string().trim().min(1),
   status: goalStatusSchema.optional(),
   q: z.string().trim().min(1).max(200).optional(),
+  teamId: z.string().trim().min(1).optional(),
+  ownerUserId: z.string().trim().min(1).optional(),
 })
 export const createGoalBodySchema = z.strictObject({
   projectId: z.string().trim().min(1),
@@ -106,6 +118,7 @@ export const createGoalBodySchema = z.strictObject({
   description: z.string().trim().nullable().optional(),
   status: goalStatusSchema.optional(),
   ownerUserId: z.string().trim().min(1).nullable().optional(),
+  teamId: z.string().trim().min(1).nullable().optional(),
   startDate: z.number().int().nullable().optional(),
   targetDate: z.number().int().nullable().optional(),
   position: z.number().int().optional(),

@@ -259,6 +259,37 @@ describe('ExecutionNotice producers and endpoints', () => {
       )
     })
 
+    it('shows safe diagnostic detail for a silent startup exit without a rendered notice', async () => {
+      await produceChildExitedNotice({
+        tenantId: 'tnt_1',
+        execution: childExecution,
+        status: 'startup_failed',
+        causeText: 'no-work',
+        reasonText:
+          'Exited 0 without binding a session.\nhttps://name:private-password@example.test',
+      })
+
+      const [notice] = vi.mocked(repository.createExecutionNotice).mock.calls[0]!
+      expect(notice.summary).toContain('Exited 0 without binding a session.')
+      expect(notice.summary).not.toContain('private-password')
+      expect(notice.summary).not.toContain('\n')
+      expect(notice.payload).toMatchObject({ causeText: 'no-work' })
+    })
+
+    it('preserves the rendered startup notice when the launcher supplies one', async () => {
+      await produceChildExitedNotice({
+        tenantId: 'tnt_1',
+        execution: childExecution,
+        status: 'startup_failed',
+        causeText: 'crashed',
+        reasonText: 'Raw fallback detail',
+        endNotice: 'crash on worker 1\nNo work was started.',
+      })
+
+      const [notice] = vi.mocked(repository.createExecutionNotice).mock.calls[0]!
+      expect(notice.summary).toBe('crash on worker 1\nNo work was started.')
+    })
+
     it('produces child.lost notice with dedupeKey terminal:<child>', async () => {
       await produceChildLostNotice({
         tenantId: 'tnt_1',

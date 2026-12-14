@@ -1,3 +1,6 @@
+import { PROJECT_UPDATE_DIGEST_KEY } from '../types/status-update-feed.js'
+import { PROJECTS_MODULES } from '../product/modules.js'
+import { moduleSetupPreferenceKey } from '../module-setup.js'
 import { z } from 'zod'
 import { DOCS_UNIT_KINDS, type DocsUnitKind } from '../docs-templates.js'
 import {
@@ -5,6 +8,17 @@ import {
   featurePersonalKey,
   featurePolicyKey,
 } from '../agent-features.js'
+import { CALENDAR_PREFERENCES_KEY, calendarPreferencesSchema, DEFAULT_CALENDAR_PREFERENCES } from './calendar.js'
+import {
+  INTERACTION_PREFERENCES_KEY,
+  interactionPreferencesSchema,
+  DEFAULT_INTERACTION_PREFERENCES,
+} from './interaction.js'
+import {
+  PERSONAL_THEME_KEY,
+  personalThemeSchema,
+  DEFAULT_PERSONAL_THEME,
+} from './personal-theme.js'
 import { definePreference, type PreferenceDefinition } from './definitions.js'
 
 const words = (value: string) => value.replaceAll('-', ' ')
@@ -52,6 +66,11 @@ export type DeployFreeze = z.infer<typeof deployFreezeSchema>
 export const briefSizeSchema = z.enum(['small', 'medium', 'large'])
 export type BriefSize = z.infer<typeof briefSizeSchema>
 
+export const delegatedHarnessAccessSchema = z.enum(['standard', 'trusted'])
+export type DelegatedHarnessAccess = z.infer<typeof delegatedHarnessAccessSchema>
+export const DELEGATION_ACCESS_ORG_KEY = 'delegation.access.organization'
+export const DELEGATION_ACCESS_PERSONAL_KEY = 'delegation.access.personal'
+
 const detailLevel = z.enum(['adaptive', 'detailed', 'exhaustive'])
 const workIntents = z.enum([
   'research',
@@ -70,7 +89,102 @@ const repoFolder = z
     message: 'Use a path inside the repository.',
   })
 
+export const HOME_DESTINATION_KEY = 'navigation.homeDestination'
+export const homeDestinationSchema = z.union([
+  z.enum(['home', 'my-work', 'issues']),
+  z.string().max(160).regex(/^saved:[a-zA-Z0-9][a-zA-Z0-9_-]*$/),
+])
+
+export const ISSUE_FAVORITES_KEY = 'issues.favoriteIds'
+export const issueFavoriteIdsSchema = z.array(z.string().trim().min(1).max(120)).max(20)
+export const INTERFACE_FONT_SIZE_KEY = 'appearance.interfaceFontSize'
+export const interfaceFontSizeSchema = z.enum(['standard', 'large', 'extra-large'])
+export type InterfaceFontSize = z.infer<typeof interfaceFontSizeSchema>
+export const GANTT_HOLIDAYS_KEY = 'planning.ganttHolidays'
+
+const isoHoliday = z.iso.date()
+const splitHolidayDates = (text: string) =>
+  text ? text.split(',').map((date) => date.trim()) : []
+
+const ganttHolidayPreferenceSchema = z
+  .string()
+  .trim()
+  .max(4200)
+  .refine((text) => {
+    const dates = splitHolidayDates(text)
+    return (
+      dates.length <= 366 &&
+      dates.every((date) => isoHoliday.safeParse(date).success)
+    )
+  }, 'Enter up to 366 dates in YYYY-MM-DD format, separated by commas.')
+
+export function ganttHolidayDates(value: unknown): string[] {
+  const parsed = ganttHolidayPreferenceSchema.safeParse(value)
+  return parsed.success
+    ? [...new Set(splitHolidayDates(parsed.data))].sort()
+    : []
+}
+export const PROJECT_DATE_BOUNDARIES_KEY = 'planning.enforceProjectDateBoundaries'
+
 export const PREFERENCE_CATALOG: readonly PreferenceDefinition[] = [
+  ...Object.values(PROJECTS_MODULES).map((module) =>
+    definePreference({
+      key: moduleSetupPreferenceKey(module.key),
+      group: 'module-setup',
+      label: module.label + ' setup reviewed',
+      description: 'An organization admin confirmed reviewing this module’s setup steps.',
+      scopes: ['organization'],
+      schema: z.boolean(),
+      default: false,
+      enforced: false,
+      agentVisible: false,
+    })
+  ),
+  definePreference({
+    key: HOME_DESTINATION_KEY,
+    group: 'navigation',
+    label: 'After sign-in',
+    description: 'The first page to open after sign-in when there is no requested destination.',
+    scopes: ['user'],
+    schema: homeDestinationSchema,
+    default: 'home',
+    enforced: false,
+    agentVisible: false,
+  }),
+  definePreference({
+    key: ISSUE_FAVORITES_KEY,
+    group: 'planning',
+    label: 'Favorite Issues',
+    description: 'Private Issue shortcuts for this workspace.',
+    scopes: ['user'],
+    schema: issueFavoriteIdsSchema,
+    default: [],
+    enforced: false,
+    agentVisible: false,
+  }),
+  definePreference({
+    key: PROJECT_UPDATE_DIGEST_KEY,
+    group: 'planning',
+    label: 'Weekly followed project updates',
+    description: 'Send one in-app digest for weeks with readable published updates from followed work.',
+    scopes: ['user'],
+    schema: z.boolean(),
+    default: false,
+    enforced: false,
+    agentVisible: false,
+  }),
+  definePreference({
+    key: GANTT_HOLIDAYS_KEY,
+    group: 'planning',
+    label: 'Gantt holidays',
+    description:
+      'Dates shaded as holidays on the Gantt timeline. Enter YYYY-MM-DD dates separated by commas. This does not change planned dates or critical path.',
+    scopes: ['organization', 'project'],
+    schema: ganttHolidayPreferenceSchema,
+    default: '',
+    enforced: false,
+    agentVisible: false,
+  }),
   definePreference({
     key: 'docs.depth',
     group: 'docs',
@@ -86,6 +200,40 @@ export const PREFERENCE_CATALOG: readonly PreferenceDefinition[] = [
     display: words,
   }),
   definePreference({
+    key: CALENDAR_PREFERENCES_KEY,
+    group: 'planning',
+    label: 'Calendar display',
+    description: 'Personal calendar language, time zone, week start and date/time formats.',
+    scopes: ['user'],
+    schema: calendarPreferencesSchema,
+    default: DEFAULT_CALENDAR_PREFERENCES,
+    enforced: false,
+    agentVisible: false,
+  }),
+  definePreference({
+    key: INTERFACE_FONT_SIZE_KEY,
+    group: 'appearance',
+    label: 'Interface font size',
+    description: 'Adjust readability without changing what other people see.',
+    scopes: ['user'],
+    schema: interfaceFontSizeSchema,
+    default: 'standard',
+    enforced: false,
+    agentVisible: false,
+  }),
+  definePreference({
+    key: INTERACTION_PREFERENCES_KEY,
+    group: 'writing',
+    label: 'Keyboard and comments',
+    description:
+      'Personal shortcut, comment send, link, and editor caret settings.',
+    scopes: ['user'],
+    schema: interactionPreferencesSchema,
+    default: DEFAULT_INTERACTION_PREFERENCES,
+    enforced: false,
+    agentVisible: false,
+  }),
+  definePreference({
     key: 'docs.gate',
     group: 'docs',
     label: 'Finish work without documentation',
@@ -98,6 +246,17 @@ export const PREFERENCE_CATALOG: readonly PreferenceDefinition[] = [
     agentVisible: true,
     agentLabel: 'docs gate',
     display: words,
+  }),
+  definePreference({
+    key: PERSONAL_THEME_KEY,
+    group: 'planning',
+    label: 'Color theme',
+    description: 'A private color theme for this Projects workspace.',
+    scopes: ['user'],
+    schema: personalThemeSchema,
+    default: DEFAULT_PERSONAL_THEME,
+    enforced: false,
+    agentVisible: false,
   }),
   definePreference({
     key: 'docs.approval',
@@ -126,6 +285,17 @@ export const PREFERENCE_CATALOG: readonly PreferenceDefinition[] = [
     agentVisible: true,
     agentLabel: 'stopped doc kinds',
     display: (kinds) => (kinds.length ? kinds.join(', ') : 'none'),
+  }),
+  definePreference({
+    key: PROJECT_DATE_BOUNDARIES_KEY,
+    group: 'planning',
+    label: 'Enforce project dates for Issues',
+    description: 'When on, new Issue dates, edited dates and dates on Issues moved into this project must be within the project dates. Missing boundaries and blank dates are allowed; existing dates are not rewritten.',
+    scopes: ['project'],
+    schema: z.boolean(),
+    default: false,
+    enforced: true,
+    agentVisible: false,
   }),
   definePreference({
     key: 'planning.completenessCheck',
@@ -301,6 +471,28 @@ export const PREFERENCE_CATALOG: readonly PreferenceDefinition[] = [
     agentVisible: true,
     agentLabel: 'reports',
     display: words,
+  }),
+  definePreference({
+    key: DELEGATION_ACCESS_ORG_KEY,
+    group: 'delegation',
+    label: 'Organization worker access',
+    description: 'Standard uses the harness’s normal permission checks for managed workers. A personal setting cannot widen this ceiling.',
+    scopes: ['organization'],
+    schema: delegatedHarnessAccessSchema,
+    default: 'trusted',
+    enforced: true,
+    agentVisible: false,
+  }),
+  definePreference({
+    key: DELEGATION_ACCESS_PERSONAL_KEY,
+    group: 'delegation',
+    label: 'My worker access',
+    description: 'Use standard checks when your run delegates a worker. The organization can enforce standard access even when you prefer trusted.',
+    scopes: ['user'],
+    schema: delegatedHarnessAccessSchema,
+    default: 'trusted',
+    enforced: true,
+    agentVisible: false,
   }),
   definePreference({
     key: 'delegation.models.allowed',
@@ -610,7 +802,8 @@ export const PREFERENCE_CATALOG: readonly PreferenceDefinition[] = [
   definePreference({
     key: 'guidance.ruleSizeWarning',
     group: 'guidance',
-    label: 'TODO(guidance): Rule size warning label for guidance.ruleSizeWarning',
+    label:
+      'TODO(guidance): Rule size warning label for guidance.ruleSizeWarning',
     description:
       'TODO(guidance): Description for guidance.ruleSizeWarning preference (advisory line count threshold, default 400).',
     scopes: ['organization', 'team', 'project'],

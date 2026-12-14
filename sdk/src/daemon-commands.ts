@@ -179,6 +179,13 @@ export const submitHeavyJobSchema = z
 export type SubmitHeavyJobInput = z.input<typeof submitHeavyJobSchema>
 export type ParsedSubmitHeavyJob = z.output<typeof submitHeavyJobSchema>
 
+export const worktreeSetupSchema = z.object({
+  branch: z.string().min(1).max(180).regex(/^[A-Za-z0-9][A-Za-z0-9._/-]*$/).optional(),
+  base: z.string().min(1).max(180).regex(/^[A-Za-z0-9][A-Za-z0-9._/-]*$/).optional(),
+  planFolder: z.string().max(180).regex(/^plans\/[A-Za-z0-9][A-Za-z0-9_-]*$/).optional(),
+}).strict()
+export type WorktreeSetup = z.infer<typeof worktreeSetupSchema>
+
 export const submitDelegateStartSchema = z
   .object({
     kind: z.literal('delegate_start'),
@@ -188,6 +195,7 @@ export const submitDelegateStartSchema = z
     cwd: z.string().trim().min(1).max(2000),
     install: z.boolean().optional(),
     worktree: z.boolean().optional(),
+    worktreeSetup: worktreeSetupSchema.optional(),
     maxRuntimeMs: z.number().int().positive().max(86_400_000).optional(),
     reportPath: z.string().trim().min(1).max(1000).optional(),
     grants: z.array(z.string().trim().min(1).max(120)).max(50).optional(),
@@ -207,6 +215,7 @@ export const delegateStartPayloadSchema = z
     cwd: z.string().min(1).max(2000),
     install: z.boolean().optional(),
     worktree: z.boolean().optional(),
+    worktreeSetup: worktreeSetupSchema.optional(),
     maxRuntimeMs: z.number().int().positive().max(86_400_000).optional(),
     reportPath: z.string().min(1).max(1000).optional(),
     grants: z.array(z.string().min(1).max(120)).max(50).optional(),

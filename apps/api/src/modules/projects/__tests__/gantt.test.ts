@@ -3,6 +3,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { errorHandler } from '../../../http/error-handler.js'
 
+const projectPreferences = vi.hoisted(() => vi.fn())
+vi.mock('../../preferences/index.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../preferences/index.js')>()),
+  resolveForProject: projectPreferences,
+}))
+
 const {
   layoutsRepo,
   projectCustomFieldsRepo,
@@ -333,9 +339,34 @@ beforeEach(() => {
   ganttRepo.listGanttTaskLists.mockResolvedValue([])
   ganttRepo.listGanttIssues.mockResolvedValue([])
   ganttRepo.listGanttDependencies.mockResolvedValue([])
+  projectPreferences.mockResolvedValue([])
 })
 
 describe('gantt read model', () => {
+  it('returns effective holidays for the resolved project without changing the schedule', async () => {
+    projectPreferences.mockResolvedValueOnce([
+      {
+        key: 'planning.ganttHolidays',
+        value: '2026-12-26, 2026-12-25, 2026-12-26',
+      },
+    ])
+    const result = await ganttService.getGantt('org_gantt_1', project.id, {
+      zoom: 'week',
+      includeSubItems: true,
+    })
+    expect(projectPreferences).toHaveBeenCalledExactlyOnceWith(
+      'org_gantt_1',
+      project.id,
+      ['planning.ganttHolidays']
+    )
+    expect(result.data).toMatchObject({
+      holidayDates: ['2026-12-25', '2026-12-26'],
+      rows: [],
+      criticalIssueIds: [],
+      range: { start: null, end: null },
+    })
+  })
+
   it('returns empty rows and null range for an empty project', async () => {
     const result = await ganttService.getGantt('org_gantt_1', project.id, {
       zoom: 'week',
@@ -376,6 +407,53 @@ describe('gantt read model', () => {
     )
     expect(sub?.parentRowId).toBe(work?.id)
     expect(work?.parentRowId).toBe('task-list:tl_list_1')
+  })
+
+  it('rolls missing Goal and task-list dates up across visible descendants and keeps explicit dates', async () => {
+    ganttRepo.listGanttGoals.mockResolvedValue([
+      goalRow({ startDate: null, targetDate: 5000n }),
+    ])
+    ganttRepo.listGanttTaskLists.mockResolvedValue([
+      taskListRow({ startDate: null, targetDate: null }),
+    ])
+    const parent = issueRow({
+      plannedStartDate: 2000n,
+      plannedFinishDate: 3000n,
+    })
+    ganttRepo.listGanttIssues.mockResolvedValue([
+      parent,
+      issueRow({
+        id: 'iss_gantt_nested',
+        parentIssueId: parent.id,
+        taskListId: null,
+        goalId: null,
+        plannedStartDate: 1000n,
+        plannedFinishDate: 4000n,
+      }),
+    ])
+    const result = await ganttService.getGantt('org_gantt_1', project.id, {
+      zoom: 'week',
+      includeSubItems: true,
+    })
+    expect(result.data?.rows).toMatchObject([
+      { kind: 'goal', plannedStart: 1000, plannedFinish: 5000 },
+      { kind: 'task-list', plannedStart: 1000, plannedFinish: 4000 },
+      { kind: 'work-item', plannedStart: 2000, plannedFinish: 3000 },
+      { kind: 'sub-item', plannedStart: 1000, plannedFinish: 4000 },
+    ])
+  })
+
+  it('treats a Goal with only a target date and no descendants as a milestone', async () => {
+    ganttRepo.listGanttGoals.mockResolvedValue([
+      goalRow({ startDate: null, targetDate: 4000n }),
+    ])
+    const result = await ganttService.getGantt('org_gantt_1', project.id, {
+      zoom: 'week',
+      includeSubItems: true,
+    })
+    expect(result.data?.rows).toMatchObject([
+      { kind: 'goal', plannedStart: 4000, plannedFinish: 4000 },
+    ])
   })
 
   it('marks a linear chain as critical and returns its edges', async () => {
@@ -476,6 +554,9 @@ describe('gantt read model', () => {
     expect(result.data?.criticalIssueIds).toContain('iss_p_a')
     expect(result.data?.criticalIssueIds).toContain('iss_p_b')
     expect(result.data?.criticalIssueIds).not.toContain('iss_p_c')
+    expect(result.data?.slack).toEqual([
+      { issueId: 'iss_p_c', earliestFinish: 4200, latestFinish: 7200 },
+    ])
   })
 
   it('excludes undated work items from the critical path but keeps their rows', async () => {
@@ -596,6 +677,18 @@ describe('gantt read model', () => {
     expect(done?.actualStart).toBe(100)
     expect(done?.actualFinish).toBe(200)
     expect(active?.percentComplete).toBe(0)
+  })
+
+  it('uses explicitly recorded progress for the work item without changing dates', async () => {
+    ganttRepo.listGanttIssues.mockResolvedValue([
+      issueRow({ taskListId: null, goalId: null, status: 'in-progress', percentComplete: 40 }),
+    ])
+    const result = await ganttService.getGantt('org_gantt_1', project.id, {
+      zoom: 'week',
+      includeSubItems: true,
+    })
+    expect(result.data?.rows[0]).toMatchObject({ percentComplete: 40 })
+    expect(result.data?.range).toEqual({ start: 1788000000, end: 1788086400 })
   })
 
   it('returns tenant-not-found when the organization has no workspace', async () => {

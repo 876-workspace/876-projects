@@ -1,0 +1,28 @@
+import 'server-only'
+
+import { cache } from 'react'
+import {
+  DEFAULT_INTERACTION_PREFERENCES,
+  INTERACTION_PREFERENCES_KEY,
+  interactionPreferencesSchema,
+} from '@876/projects/preferences'
+import { projects } from '@/lib/clients/projects'
+
+export const readInteractionPreferences = cache(
+  async (orgId: string, userId: string) => {
+    const result = await projects.preferences.retrieve(
+      orgId,
+      INTERACTION_PREFERENCES_KEY,
+      { userId }
+    )
+    if (!result.data) return { data: null, error: result.error }
+    const value = interactionPreferencesSchema.safeParse(result.data.value)
+    return {
+      data: {
+        settings: value.success ? value.data : DEFAULT_INTERACTION_PREFERENCES,
+        revision: result.data.revision ?? 0,
+      },
+      error: null,
+    }
+  }
+)

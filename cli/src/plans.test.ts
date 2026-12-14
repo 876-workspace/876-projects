@@ -7,6 +7,7 @@ import { parsePlanningFolder } from '@876/projects/planning-folder'
 import {
   formatBriefFile,
   formatBriefNotesFile,
+  plansCollectionCommand,
   plansExportCommand,
   plansImportCommand,
   plansReconcileCommand,
@@ -383,6 +384,10 @@ describe('Planning folder CLI (eight76 plans)', () => {
         deps
       )
       expect(dryRunCode).toBe(0)
+      expect(mockCreate.mock.lastCall?.[2]).toMatchObject({ dryRun: true })
+      expect(printed[0]).toBe(
+        `Dry run for ${path.basename(tempDir)}: would create 1, update 0, leave 0 unchanged, and stage 0; 0 conflicts. No changes were applied.`
+      )
       expect(fs.existsSync(manifestPath)).toBe(false)
 
       // Test error code 1 on API failure
@@ -1306,6 +1311,79 @@ describe('Planning folder CLI (eight76 plans)', () => {
         'manifest.json',
         'plan.md',
       ])
+    })
+  })
+
+  describe('plans bulk pull', () => {
+    it('lists paginated plans, exports open source folders without overwriting, and resolves a unique slug', async () => {
+      const open = { id: 'pln_open', sourceFolder: 'original-work', slug: 'changed-title', title: 'Changed title', status: 'active' }
+      const draft = { id: 'pln_draft', sourceFolder: null, slug: 'draft-work', title: 'Draft work', status: 'draft' }
+      const completed = { id: 'pln_closed', slug: 'done', title: 'Done', status: 'completed' }
+      const list = vi.fn()
+        .mockResolvedValueOnce({ data: { data: [open], has_more: true }, error: null })
+        .mockResolvedValue({ data: { data: [draft, completed], has_more: false }, error: null })
+      const retrieve = vi.fn(async (_org, _project, ref) => ref === open.id
+        ? { data: { ...open, page: {}, associations: [], pinnedRuns: [{ id: 'run_1' }] }, error: null }
+        : { data: null, error: { code: 'projects/plan-not-found', message: 'not found' } })
+      const api = { organizationId: 'org_1', projects: {
+        plans: { list, retrieve, documents: mockDocumentReads([]),
+          export: vi.fn().mockResolvedValue({ data: { body: '# Changed title\n' }, error: null }) },
+        delivery: {
+          briefs: { list: vi.fn().mockResolvedValue({ data: { data: [] }, error: null }) },
+          reports: {
+            listByRun: vi.fn().mockResolvedValue({ data: { data: [{ id: 'report_1' }], has_more: false }, error: null }),
+            retrieve: vi.fn().mockResolvedValue({ data: { title: 'Checked plan', status: 'final', bodyMarkdown: 'Delivery evidence.' }, error: null }),
+          },
+          planDecisions: { list: vi.fn().mockResolvedValue({ data: { data: [
+          { id: 'dec_1', title: 'Keep the first rule', status: 'accepted', number: 12, sourceRef: 'decision:prj_1:original-work/D01' },
+        ] }, error: null }) } },
+      } } as unknown as DelegationApi
+      const print = vi.fn()
+      const root = path.join(tempDir, 'plans')
+      const local = path.join(root, 'draft-work')
+      fs.mkdirSync(local, { recursive: true })
+      fs.writeFileSync(path.join(local, 'plan.md'), '# My edits\n')
+      const deps = { cwd: tempDir, api, print }
+      expect(await plansCollectionCommand('pull', ['--project', 'prj_1'], deps)).toBe(0)
+      expect(list).toHaveBeenNthCalledWith(2, 'org_1', 'prj_1', { limit: 100, starting_after: open.id })
+      expect(fs.readFileSync(path.join(local, 'plan.md'), 'utf8')).toBe('# My edits\n')
+      expect(fs.existsSync(path.join(root, 'done'))).toBe(false)
+      const exported = readFolder(path.join(root, 'original-work'))
+      expect(exported.map((file) => file.path)).toContain('decisions/D01-keep-the-first-rule.md')
+      expect(exported.some((file) => file.path.startsWith('reports/'))).toBe(false)
+      expect(fs.readFileSync(path.join(root, 'original-work/reports/.snapshots/report_1-report.md'), 'utf8')).toContain('Delivery evidence.')
+      expect(parsePlanningFolder(exported).decisions[0]).toMatchObject({ recordId: 'dec_1', sourceNumber: 12 })
+      expect(print).toHaveBeenCalledWith('Plans: 1 written, 1 skipped, 0 in conflict, 0 failed.')
+      list.mockResolvedValue({ data: { data: [open, draft, completed], has_more: false }, error: null })
+      expect(await plansCollectionCommand('list', ['--project', 'prj_1'], deps)).toBe(0)
+      expect(print).toHaveBeenCalledWith('pln_closed	done	Done	completed')
+      expect(await plansExportCommand(['original-work', 'elsewhere', '--project', 'prj_1'], deps)).toBe(0)
+      expect(retrieve).toHaveBeenLastCalledWith('org_1', 'prj_1', 'pln_open')
+      const escape = path.join(tempDir, 'escape')
+      fs.symlinkSync(local, escape, 'dir')
+      expect(await plansExportCommand([open.id, escape + path.sep, '--project', 'prj_1', '--force'], deps)).toBe(3)
+      expect(fs.readFileSync(path.join(local, 'plan.md'), 'utf8')).toBe('# My edits\n')
+    })
+
+    it('re-imports a renamed export under its original folder identity', async () => {
+      fs.writeFileSync(path.join(tempDir, 'plan.md'), '# Existing plan\n')
+      fs.writeFileSync(path.join(tempDir, 'manifest.json'), JSON.stringify({
+        planId: 'pln_open', projectId: 'prj_1', sourceFolder: 'original-work', issue: 'PROJ-1',
+      }))
+      const create = vi.fn().mockResolvedValue({ data: {
+        planId: 'pln_open', runId: null, issueId: 'iss_1',
+        items: [{ path: 'plan.md', kind: 'plan', action: 'unchanged', id: 'pln_open' }],
+        problems: [], documents: emptyDocuments, overview: null,
+      }, error: null })
+      const api = { organizationId: 'org_1', projects: { delivery: { planImports: { create } } } } as unknown as DelegationApi
+      const deps = { cwd: tempDir, api, print: vi.fn() }
+      for (const _attempt of [1, 2]) {
+        expect(await plansImportCommand(['.', '--project', 'prj_1'], deps)).toBe(0)
+        expect(create).toHaveBeenLastCalledWith('org_1', 'prj_1', expect.objectContaining({
+          folder: 'original-work', issue: 'PROJ-1',
+        }))
+      }
+      expect(create).toHaveBeenCalledTimes(2)
     })
   })
 

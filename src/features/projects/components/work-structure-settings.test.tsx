@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   refresh: vi.fn(),
   createWorkItemType: vi.fn(),
   deleteWorkItemType: vi.fn(),
+  updateWorkItemType: vi.fn(),
   createWorkflowState: vi.fn(),
   deleteWorkflowState: vi.fn(),
   createGoal: vi.fn(),
@@ -21,6 +22,7 @@ vi.mock('@/lib/client', () => ({
   workItemTypesClient: {
     create: mocks.createWorkItemType,
     delete: mocks.deleteWorkItemType,
+    update: mocks.updateWorkItemType,
   },
   workflowStatesClient: {
     create: mocks.createWorkflowState,
@@ -80,7 +82,20 @@ describe('WorkStructureSettings', () => {
 
     expect(screen.getByText('Bug')).toBeVisible()
     expect(screen.getByText('bug')).toBeVisible()
-    expect(screen.getByRole('button', { name: 'Remove' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Archive work item type' })).toBeEnabled()
+  })
+
+  it('edits a work item type name and position with a scoped partial update', async () => {
+    mocks.updateWorkItemType.mockResolvedValue({ data: { ...bugType, name: 'Defect', position: 15 }, error: null })
+    render(<WorkStructureSettings kind="work-item-types" items={[bugType]} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Bug' }))
+    const editor = screen.getByRole('form', { name: 'Edit Bug' })
+    const { within } = await import('@testing-library/react')
+    fireEvent.change(within(editor).getByLabelText('Name'), { target: { value: 'Defect' } })
+    fireEvent.change(within(editor).getByLabelText('Sort position'), { target: { value: '15' } })
+    fireEvent.click(within(editor).getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(mocks.updateWorkItemType).toHaveBeenCalledWith('type_bug', { name: 'Defect', position: 15 }))
+    expect(mocks.deleteWorkItemType).not.toHaveBeenCalled()
   })
 
   it('creates a text custom field without touching the field type selector', async () => {

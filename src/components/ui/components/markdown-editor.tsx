@@ -19,6 +19,7 @@ import { Textarea } from './textarea.js'
 type MarkdownEditorProps = {
   value: string
   onValueChange: (value: string) => void
+  onSendKey?: (event: KeyboardEvent) => boolean
   placeholder?: string
   minRows?: number
   disabled?: boolean
@@ -79,6 +80,7 @@ const tools: readonly MarkdownTool[] = [
 export function MarkdownEditor({
   value,
   onValueChange,
+  onSendKey,
   placeholder,
   minRows = 5,
   disabled,
@@ -104,6 +106,10 @@ export function MarkdownEditor({
   }
 
   function onKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>) {
+    if (!disabled && onSendKey?.(event.nativeEvent)) {
+      event.preventDefault()
+      return
+    }
     if (!(event.metaKey || event.ctrlKey)) return
     const shortcut = event.key.toLowerCase()
     if (shortcut === 'b') apply('**', '**')

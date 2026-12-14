@@ -22,7 +22,7 @@ describe('admission', () => {
     expect(capacityWarnings(base)).toEqual([
       {
         code: 'MACHINE_AT_CAPACITY',
-        message: '2 workers running, this machine allows 2; launching anyway.',
+        message: '2 workers running, this machine allows 2; new launches wait for a slot.',
       },
     ])
     expect(capacityWarnings({ ...base, workers: 1 })).toEqual([])

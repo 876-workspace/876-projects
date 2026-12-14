@@ -7,13 +7,14 @@ import {
   readFile,
   rm,
   writeFile,
+  utimes,
 } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { AgentSession } from '@876/projects'
+import type { AgentSession, ExecutionReport } from '@876/projects'
 import { daemonPaths, type DaemonHttpApi } from '@876/projects/agent-daemon'
 import { processStartTime } from '@876/projects/agent-lineage'
 
@@ -264,7 +265,7 @@ describe('supervised launches', () => {
     expect(reports).not.toHaveBeenCalled()
   })
 
-  it('admits a launch past the worker limit with a capacity warning', async () => {
+  it('keeps launches beyond the worker limit in the queue', async () => {
     const { engine } = await createEngine({
       maxWorkers: 1,
     })
@@ -284,13 +285,8 @@ describe('supervised launches', () => {
       cwd,
     })
     expect(second).toMatchObject({
-      state: 'running',
-      admission: {
-        decision: 'admitted',
-        warnings: expect.arrayContaining([
-          expect.objectContaining({ code: 'MACHINE_AT_CAPACITY' }),
-        ]),
-      },
+      state: 'queued',
+      admission: { decision: 'queued', reasonCode: 'MACHINE_AT_CAPACITY' },
     })
     await engine.cancel('exe_1')
     await engine.cancel('exe_2')
@@ -318,22 +314,19 @@ describe('supervised launches', () => {
       cwd,
     })
     expect(second).toMatchObject({
-      state: 'running',
-      admission: {
-        decision: 'admitted',
-        warnings: expect.arrayContaining([
-          expect.objectContaining({ code: 'MACHINE_AT_CAPACITY' }),
-        ]),
-      },
+      state: 'queued',
+      admission: { decision: 'queued', reasonCode: 'MACHINE_AT_CAPACITY' },
     })
     cap = 2
     expect(await engine.headroom()).toMatchObject({ maxWorkers: 2 })
+    await engine.admitQueued()
+    expect(engine.state.entries['exec:exe_2']?.phase).toBe('running')
     await engine.cancel('exe_1')
     await engine.cancel('exe_2')
     await stop(engine)
   })
 
-  it('starts another worker without waiting for a slot', async () => {
+  it('starts the next worker as soon as a slot is released', async () => {
     const { engine } = await createEngine({
       maxWorkers: 1,
       timing: {
@@ -359,15 +352,14 @@ describe('supervised launches', () => {
       cwd,
     })
     expect(second).toMatchObject({
-      state: 'running',
-      admission: {
-        decision: 'admitted',
-        warnings: expect.arrayContaining([
-          expect.objectContaining({ code: 'MACHINE_AT_CAPACITY' }),
-        ]),
-      },
+      state: 'queued',
+      admission: { decision: 'queued', reasonCode: 'MACHINE_AT_CAPACITY' },
     })
     await engine.cancel('exe_1')
+    await vi.waitFor(async () => {
+      await engine.admitQueued()
+      expect(engine.state.entries['exec:exe_2']?.phase).toBe('running')
+    }, { timeout: 3000 })
     await engine.cancel('exe_2')
   })
 
@@ -516,7 +508,9 @@ describe('supervised launches', () => {
     await until(ended)
     const path = await readFile(out, 'utf8')
     expect(path.split(':')[0]).toBe(guardBin)
-    expect(path.split(':').filter((entry) => entry === guardBin)).toHaveLength(1)
+    expect(path.split(':').filter((entry) => entry === guardBin)).toHaveLength(
+      1
+    )
   })
 
   it('classifies a usage limit as quota with its limit text and reset time', async () => {
@@ -786,6 +780,102 @@ describe('report ready', () => {
     void outbox
   })
 
+  it('files the configured report as an ended-early handoff before updating the terminal state', async () => {
+    const { engine, outbox } = await createEngine()
+    const report = join(cwd, 'partial.md')
+    await launch(
+      engine,
+      outbox,
+      sh(`printf '%s' 'Changed implementation; checks not run.' > '${report}'`),
+      {
+        reportPath: report,
+      }
+    )
+    const end = await until(ended)
+    expect(end).toMatchObject({
+      runtimeStatus: 'exited',
+      endReason: null,
+      endClass: 'ok',
+      endDetail: expect.stringContaining('partial handoff'),
+    })
+    const reports = delivered.filter((op) => op.kind === 'report')
+    expect(reports).toHaveLength(1)
+    expect(reports[0]).toMatchObject({
+      key: 'report:daemon:worker-file:exe_1',
+      body: {
+        kind: 'handoff',
+        status: 'final',
+        result: 'partial',
+        bodyMarkdown: 'Changed implementation; checks not run.',
+      },
+    })
+    const terminal = delivered.find(
+      (op) => op.kind === 'runtime-update' && op.body === end
+    )
+    expect(delivered.indexOf(reports[0]!)).toBeLessThan(
+      delivered.indexOf(terminal!)
+    )
+    expect(
+      await until(() => delivered.find((op) => op.kind === 'end-session'))
+    ).toMatchObject({
+      body: { outcome: 'handed_off' },
+    })
+    await engine.onDelivered(reports[0]!, { ok: true, reportId: 'report_1' })
+    expect(engine.state.entries['exec:exe_1']?.reportId).toBe('report_1')
+  })
+
+  it('does not publish a stale file when the worker exits before writing a report', async () => {
+    const { engine, outbox } = await createEngine()
+    const report = join(cwd, 'old.md')
+    await writeFile(report, 'private draft from a previous run')
+    await utimes(report, 1, 1)
+    await launch(engine, outbox, sh('exit 0'), { reportPath: report })
+    expect(await until(ended)).toMatchObject({
+      endReason: 'exited-without-report',
+    })
+    const reports = delivered.filter((op) => op.kind === 'report')
+    expect(reports).toHaveLength(1)
+    expect(reports[0]?.key).toMatch(/^report:daemon:recovery:/)
+    expect(JSON.stringify(reports)).not.toContain(
+      'private draft from a previous run'
+    )
+  })
+
+  it('preserves a real crash while still filing the worker report', async () => {
+    const { engine, outbox } = await createEngine()
+    const report = join(cwd, 'partial.md')
+    await launch(engine, outbox, sh(`echo progress > '${report}'; exit 1`), {
+      reportPath: report,
+    })
+    expect(await until(ended)).toMatchObject({
+      exitCode: 1,
+      endReason: 'crashed',
+    })
+    expect(delivered.filter((op) => op.kind === 'report')).toMatchObject([
+      {
+        body: { kind: 'handoff', result: 'partial', bodyMarkdown: 'progress' },
+      },
+    ])
+  })
+
+  it('does not file a disk copy when the worker submitted its own report', async () => {
+    const filed = {
+      id: 'direct_report',
+      kind: 'implementation',
+      status: 'final',
+      result: 'completed',
+    } as ExecutionReport
+    const { engine, outbox } = await createEngine({
+      api: () => ({ ...api(), reports: async () => [filed] }),
+    })
+    const report = join(cwd, 'submitted.md')
+    await launch(engine, outbox, sh(`echo progress > '${report}'`), {
+      reportPath: report,
+    })
+    expect(await until(ended)).toMatchObject({ endReason: 'completed' })
+    expect(delivered.filter((op) => op.kind === 'report')).toEqual([])
+  })
+
   it('is not sent at exit when no report was written', async () => {
     const { engine, outbox } = await createEngine()
     await launch(engine, outbox, sh('exit 0'), {
@@ -835,6 +925,23 @@ describe('reboot recovery', () => {
     reportId: null,
     seq: null,
     finalizedAt: null,
+  })
+
+  it('shows startup advisories without treating queued or launching workers as lost', async () => {
+    const now = 180000
+    const { engine } = await createEngine({ now: () => now })
+    const active = orphan(1000)
+    const unstarted = { ...active, phase: 'queued' as const, runtimeStatus: 'pending' as const, spawnedAt: null, pid: null }
+    expect(engine.summary(unstarted)).toMatchObject({
+      phase: 'queued', startupNotice: { phase: 'queued', reasonCode: 'admission-not-confirmed', since: 1000 },
+    })
+    const launching = { ...active, runtimeStatus: 'starting' as const, spawnedAt: 1000 }
+    expect(engine.summary(launching)).toMatchObject({
+      phase: 'running', startupNotice: { phase: 'starting', since: 1000, reasonCode: 'observer-not-seen' },
+    })
+    expect(engine.summary({ ...launching, spawnedAt: now - 1000 }).startupNotice).toBeUndefined()
+    expect(engine.summary(active).startupNotice).toBeUndefined()
+    expect(engine.summary({ ...launching, managed: false }).startupNotice).toBeUndefined()
   })
 
   it('marks a binding whose process no longer matches as lost: machine restarted', async () => {
@@ -2442,7 +2549,10 @@ describe('PROJ-244: stalled worker and mid-run quota detection', () => {
       `setInterval(() => {}, 1000);`,
     ].join(' ')
 
-    const waiter = engine.nextEvent({ executionId: 'exe_mid_quota', timeoutMs: 5000 })
+    const waiter = engine.nextEvent({
+      executionId: 'exe_mid_quota',
+      timeoutMs: 5000,
+    })
     await launch(engine, outbox, [process.execPath, '-e', script], {
       executionId: 'exe_mid_quota',
       harness: 'codex',
@@ -2451,8 +2561,8 @@ describe('PROJ-244: stalled worker and mid-run quota detection', () => {
     })
 
     // Advance daemon clock past the 90s startup window once the worker is connected.
-    await until(() =>
-      engine.state.entries['exec:exe_mid_quota']?.phase === 'running'
+    await until(
+      () => engine.state.entries['exec:exe_mid_quota']?.phase === 'running'
     )
     clockOffset = 120_000
 
@@ -2497,7 +2607,10 @@ describe('PROJ-244: stalled worker and mid-run quota detection', () => {
       },
     })
 
-    const waiter = engine.nextEvent({ executionId: 'exe_acct_quota', timeoutMs: 5000 })
+    const waiter = engine.nextEvent({
+      executionId: 'exe_acct_quota',
+      timeoutMs: 5000,
+    })
     await launch(
       engine,
       outbox,
@@ -2510,8 +2623,8 @@ describe('PROJ-244: stalled worker and mid-run quota detection', () => {
       }
     )
 
-    await until(() =>
-      engine.state.entries['exec:exe_acct_quota']?.phase === 'running'
+    await until(
+      () => engine.state.entries['exec:exe_acct_quota']?.phase === 'running'
     )
     clockOffset = 120_000
     exhausted = true

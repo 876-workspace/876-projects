@@ -1022,6 +1022,12 @@ describe('commandRun --attach', () => {
       pidStartTime: '987654',
       account: '/home/dev/.claude-2',
       model: 'sonnet',
+      launchSelection: {
+        source: 'run-attach',
+        harness: 'claude-code',
+        model: 'sonnet',
+        account: 'claude2',
+      },
       machineId: 'machine_test',
       metadata: {
         tmuxSession: 'pair-claude',

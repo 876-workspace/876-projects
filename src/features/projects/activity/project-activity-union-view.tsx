@@ -1,3 +1,5 @@
+import { recordDisplayName } from '@/lib/records/display-name'
+import { personLabel } from '@/lib/people/display'
 import Link from 'next/link'
 import type {
   ProjectActivityActorKind,
@@ -59,23 +61,23 @@ function actorBadgeLabel(
   agentActors: Readonly<Record<string, ActivityAgentIdentity>>
 ): string {
   if (item.actorKind === 'human') {
-    const name = item.actorId
-      ? (userLabels[item.actorId] ?? item.actorId)
-      : 'Member'
+    const name = personLabel(userLabels, item.actorId, 'Member')
     return `Human · ${name}`
   }
   if (item.actorKind === 'agent') {
     const execId = itemAgentExecutionId(item)
     const resolved = execId ? agentActors[execId] : undefined
-    if (resolved) return `Agent · ${resolved.label}`
+    if (resolved) return `Agent · ${recordDisplayName(resolved.label, 'Unknown', execId)}`
     const identity =
       item.metadata?.agentName ??
       item.metadata?.modelName ??
       item.metadata?.harnessName
-    if (typeof identity === 'string' && identity.trim().length > 0) {
-      return `Agent · ${identity.trim()}`
-    }
-    return item.actorId ? `Agent · ${item.actorId}` : 'Agent'
+    const name = recordDisplayName(
+      typeof identity === 'string' && identity.trim() !== execId ? identity : null,
+      '',
+      item.actorId
+    )
+    return name ? `Agent · ${name}` : 'Agent'
   }
   return 'System'
 }

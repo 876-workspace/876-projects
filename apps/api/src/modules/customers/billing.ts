@@ -303,11 +303,11 @@ export async function listBillingCustomers(
   organizationId: string,
   params: CustomersBillingCustomerListParams
 ): Promise<ServiceResult<CustomersBillingCustomerList>> {
-  const client = billing.createClient()
-  if (!client.customers?.list) {
-    return { data: null, error: billingUnavailable() }
-  }
   try {
+    const client = billing.createClient()
+    if (!client.customers?.list) {
+      return { data: null, error: getError('projects/customers-billing-not-configured') }
+    }
     const response = await client.customers.list(organizationId, params)
     if (response.error !== null) {
       return { data: null, error: billingUnavailable(response.error) }

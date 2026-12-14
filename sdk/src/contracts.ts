@@ -1,3 +1,4 @@
+export { issueTemplateDefinitionSchema, issueTemplateDefaultsSchema, ISSUE_TEMPLATE_FIELD_LABELS, missingIssueTemplateFields } from './types.js'
 export * from './types/agent-sessions.js'
 export * from './types/issue-claims.js'
 export * from './delegations.js'
@@ -763,6 +764,7 @@ export type {
   IssueTemplate,
   IssueTemplateList,
   IssueTemplateDefinition,
+  IssueTemplateField,
   IssueTemplateDefaults,
   TeamIssueTemplateDefaults,
   CreateIssueTemplateInput,
@@ -930,6 +932,8 @@ export type {
 export * from './branch-name.js'
 export * from './layout-rules.js'
 export * from './goal-details.js'
+export * from './types/issue-intake.js'
+export * from './types/workspace-announcements.js'
 export * from './coordination.js'
 export * from './dashboards.js'
 export * from './initiatives.js'
@@ -982,3 +986,29 @@ export * from './types/docs-units.js'
 export * from './types/docs-init.js'
 export * from './agent-work-name.js'
 export * from './agent-activity.js'
+
+export * from './types/issue-drafts.js'
+export * from './types/issue-retention.js'
+export * from './types/issue-auto-close.js'
+export * from './types/status-update-feed.js'
+export * from './types/milestone-promotion.js'
+export * from './types/duplicate-evidence.js'
+export {
+  automationDateFieldSchema,
+  automationDateOffsetSchema,
+  type AutomationDateOffset,
+} from './types.js'
+export * from './external-execution.js'
+export {
+  issueTemplateScheduleInputSchema,
+  issueTemplateScheduleSchema,
+  issueTemplateScheduleListSchema,
+  type IssueTemplateScheduleInput,
+  type IssueTemplateSchedule,
+} from './types.js'
+export * from './types/workspace-identity.js'
+export * from './types/public-sharing.js'
+export * from './types/export-policy.js'
+export * from './types/custom-record-sort.js'
+export * from './types/custom-module-form.js'
+export * from './types/custom-record-detail-layout.js'

@@ -4,6 +4,7 @@ import { createDeliveryLibraryResource } from './resources/delivery-library/deli
 import { createAgentConfigurationResource } from './resources/agent-configuration.js'
 import { createProjectsAuthResource } from './auth.js'
 import { createHostResources } from './resources/host.js'
+import { createWorkspaceAnnouncementsResource } from './resources/workspace-announcements.js'
 import { createModulesResource } from './resources/modules.js'
 import { createTeamsResource } from './resources/teams.js'
 import { createTeamCyclesResource } from './resources/team-cycles.js'
@@ -56,6 +57,7 @@ import { createGoalsResource } from './resources/goals.js'
 import { createTaskListsResource } from './resources/task-lists.js'
 import { createPresetsResource } from './resources/presets.js'
 import { createProjectsResource } from './resources/projects.js'
+import { createIssueIntakeResource } from './resources/issue-intake.js'
 import { createIssueTemplatesResource } from './resources/issue-templates.js'
 import { createProjectTemplatesResource } from './resources/project-templates.js'
 import { createTenantsResource } from './resources/tenants.js'
@@ -98,6 +100,8 @@ function createBaseProjectsClient(runtime: Runtime) {
     projectTeams: createProjectTeamsResource(runtime),
     projectCollaborators: createProjectCollaboratorsResource(runtime),
     modules: createModulesResource(runtime),
+    issueIntake: createIssueIntakeResource(runtime),
+    workspaceAnnouncements: createWorkspaceAnnouncementsResource(runtime),
     guidance: createGuidanceResource(runtime),
     preferences: createPreferencesResource(runtime),
     reviews: createReviewsResource(runtime),
@@ -112,6 +116,12 @@ function createBaseProjectsClient(runtime: Runtime) {
     issues: createIssuesResource(runtime),
     issueRelations: createIssueRelationsResource(runtime),
     issueDependencies: createIssueDependenciesResource(runtime),
+  }
+}
+
+/** Middle part of the base client, split so each inferred type stays serializable in declarations. */
+function createBaseProjectsClientMiddle(runtime: Runtime) {
+  return {
     labels: createLabelsResource(runtime),
     captures: createCapturesResource(runtime),
     developmentLinks: createDevelopmentLinksResource(runtime),
@@ -180,6 +190,7 @@ function createBaseProjectsClientRest(runtime: Runtime) {
 }
 
 export type ProjectsClient = ReturnType<typeof createBaseProjectsClient> &
+  ReturnType<typeof createBaseProjectsClientMiddle> &
   ReturnType<typeof createBaseProjectsClientRest> &
   ReturnType<typeof createCustomerResources> & {
     deliveryLibrary: ReturnType<typeof createDeliveryLibraryResource>
@@ -189,6 +200,7 @@ export function createProjectsClient(options: ClientOptions): ProjectsClient {
   const runtime = buildRuntime(options)
   return {
     ...createBaseProjectsClient(runtime),
+    ...createBaseProjectsClientMiddle(runtime),
     ...createBaseProjectsClientRest(runtime),
     ...createCustomerResources(runtime),
     deliveryLibrary: createDeliveryLibraryResource(runtime),

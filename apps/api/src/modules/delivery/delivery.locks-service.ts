@@ -17,6 +17,8 @@ export async function changeLock(
   organizationId: string, action: 'acquire' | 'renew' | 'release',
   input: AcquireOperationLock | OperationLockLease, callerExecutionId?: string,
 ): Promise<ServiceResult<OperationLock | { released: true }>> {
+  if (input.scope.startsWith(repository.RELEASE_LOCK_PREFIX))
+    return { data: null, error: getError('projects/forbidden') }
   if (callerExecutionId && callerExecutionId !== input.holderExecutionId)
     return { data: null, error: getError('projects/forbidden') }
   const tenant = await resolveEnabledTenant(organizationId)

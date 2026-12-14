@@ -1,3 +1,5 @@
+import { recordDisplayName } from '@/lib/records/display-name'
+import { personLabel } from '@/lib/people/display'
 import { formatDate } from '@/features/projects/format-date'
 
 import { loadMemberLabels } from '@/features/projects/member-labels'
@@ -26,22 +28,28 @@ function goalLabel(status: string): string {
 export async function GoalListData({
   project,
   filterStatus,
+  teamId,
+  ownerUserId,
   preference,
 }: {
   project?: string
   filterStatus: GoalFilterStatus
+  teamId?: string
+  ownerUserId?: string
   preference?: ViewPreference
 }) {
   const { orgId } = await requireProjectsContext()
-  const [projectList, members] = await Promise.all([
+  const [projectList, members, teamList] = await Promise.all([
     projects.projects.list(orgId, { limit: 100 }),
     loadMemberLabels(orgId),
+    Promise.resolve().then(() => projects.teams.list(orgId)).catch(() => null),
   ])
 
   const status = goalQueryStatus(filterStatus)
+  const ownership = { ...(teamId ? { teamId } : {}), ...(ownerUserId ? { ownerUserId } : {}) }
   const goals = project
-    ? await projects.goals.list(orgId, project, { status })
-    : await projects.goals.listAll(orgId, { status })
+    ? await projects.goals.list(orgId, project, { status, ...ownership })
+    : await projects.goals.listAll(orgId, { status, ...ownership })
 
   const loadError = goals.error ?? projectList.error ?? members.error
   const rows = goals.data?.data ?? []
@@ -57,23 +65,26 @@ export async function GoalListData({
   const foldStatus = rows.length >= 2 && uniqueStatuses.size === 1
   const foldedSummary = [
     foldProject && rows[0]
-      ? (projectNames.get(rows[0].projectId) ?? rows[0].projectId)
+      ? recordDisplayName(projectNames.get(rows[0].projectId), 'Project unavailable', rows[0].projectId)
       : null,
     foldStatus && rows[0] ? `All ${goalLabel(rows[0].status)}` : null,
   ]
     .filter(Boolean)
     .join(' · ')
 
+  const teams = teamList?.data?.data ?? []
+  const teamNames = new Map(teams.map((team) => [team.id, team.name]))
   const tableRows: GoalListRow[] = rows.map((goal) => ({
     id: goal.id,
     key: goal.key,
     name: goal.name,
     summary: goal.summary ?? null,
     href: `/goals/${encodeURIComponent(goal.id)}`,
-    projectName: projectNames.get(goal.projectId) ?? goal.projectId,
+    projectName: recordDisplayName(projectNames.get(goal.projectId), 'Project unavailable', goal.projectId),
     status: goal.status,
+    team: goal.teamId ? teamNames.get(goal.teamId) ?? 'Team assigned' : null,
     owner: goal.ownerUserId
-      ? (members.labels[goal.ownerUserId] ?? goal.ownerUserId)
+      ? personLabel(members.labels, goal.ownerUserId, 'Unassigned')
       : null,
     targetDateLabel: goal.targetDate ? formatDate(goal.targetDate) : null,
   }))
@@ -84,6 +95,10 @@ export async function GoalListData({
         projects={projectList.data?.data ?? []}
         project={project}
         status={filterStatus}
+        teamId={teamId}
+        ownerUserId={ownerUserId}
+        teams={teams}
+        owners={members.labels}
         preference={preference}
       />
       {loadError ? (

@@ -43,7 +43,9 @@ it('builds a worker command from the requested account and model', async () => {
     expect(command).toContain('CODEX_HOME=/codex-work')
     expect(command).toContain('--model gpt-test')
     expect(command).toContain('model_reasoning_effort="high"')
-    expect(warnings).toEqual([])
+    expect(command).not.toContain('--dangerously-bypass-approvals-and-sandbox')
+    expect(command).toContain('-u IS_SANDBOX')
+    expect(warnings).toEqual([expect.stringContaining('using standard access')])
   } finally {
     await rm(homeDir, { recursive: true, force: true })
   }

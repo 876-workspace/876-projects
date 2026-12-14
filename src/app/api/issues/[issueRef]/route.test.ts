@@ -169,6 +169,29 @@ describe('PATCH /api/issues/:issueRef', () => {
     expect(response.status).toBe(404)
   })
 
+  it('forwards progress to the owning API and rejects out-of-range values', async () => {
+    await PATCH(
+      request({ percentComplete: 0, plannedDurationMinutes: 45 }),
+      context
+    )
+    expect(mocks.update).toHaveBeenCalledExactlyOnceWith(
+      'org_1',
+      'CONSOLE-12',
+      {
+        percentComplete: 0,
+        plannedDurationMinutes: 45,
+        actorUserId: 'user_1',
+      }
+    )
+    expect(
+      (await PATCH(request({ percentComplete: 101 }), context)).status
+    ).toBe(422)
+    expect(
+      (await PATCH(request({ percentComplete: 0.5 }), context)).status
+    ).toBe(422)
+    expect(mocks.update).toHaveBeenCalledTimes(1)
+  })
+
   it('passes a task list move straight to the owning update', async () => {
     await PATCH(request({ taskListId: 'tl_1' }), context)
 

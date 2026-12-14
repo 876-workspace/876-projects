@@ -1,4 +1,5 @@
 import {
+  issueTemplateDefinitionSchema,
   savedViewDisplaySchema,
   savedViewFilterSchemaFor,
 } from '@876/projects/contracts'
@@ -23,29 +24,7 @@ export const templateIssuePrioritySchema = z.enum([
   'urgent',
 ])
 
-// Issue templates are separate from project template definitions: they describe
-// defaults for a single Issue and a bounded set of direct children.
-const issueTemplateDefaultsSchema = z.strictObject({
-  titlePrefix: z.string().trim().max(300).optional(),
-  description: z.string().max(10000).nullable().optional(),
-  typeKey: kebabKeySchema.optional(),
-  stateKey: kebabKeySchema.optional(),
-  priority: templateIssuePrioritySchema.optional(),
-  estimate: z.number().int().min(0).max(100).nullable().optional(),
-  labelIds: z.array(z.string().trim().min(1)).max(50).optional(),
-  assigneeUserId: z.string().trim().min(1).nullable().optional(),
-  projectId: z.string().trim().min(1).nullable().optional(),
-})
-
-export const issueTemplateDefinitionSchema = z.strictObject({
-  schemaVersion: z.literal(TEMPLATE_SCHEMA_VERSION),
-  defaults: issueTemplateDefaultsSchema,
-  subIssues: z.array(z.strictObject({
-    title: z.string().trim().min(1).max(300),
-    defaults: issueTemplateDefaultsSchema.omit({ titlePrefix: true }).optional(),
-  })).max(20).optional(),
-})
-
+export { issueTemplateDefinitionSchema }
 export type IssueTemplateDefinition = z.infer<typeof issueTemplateDefinitionSchema>
 
 export const createIssueTemplateBodySchema = z.strictObject({
@@ -268,6 +247,7 @@ export const templateSavedViewSchema = z
 export const templateProjectSettingsSchema = z
   .strictObject({
     description: z.string().trim().max(2000).nullable().optional(),
+    memberMembershipIds: z.array(z.string().trim().min(1)).max(50).optional(),
     status: z
       .enum(['planned', 'active', 'paused', 'completed', 'canceled'])
       .optional(),
@@ -339,7 +319,14 @@ export const templateProjectParamsSchema = z.strictObject({
   projectId: z.string().trim().min(1),
 })
 
+export const projectTemplateListQuerySchema = z.strictObject({
+  teamId: z.string().trim().min(1).optional(),
+})
+
+const projectTemplateTeamId = z.string().trim().min(1).nullable().optional()
+
 export const createTemplateBodySchema = z.strictObject({
+  teamId: projectTemplateTeamId,
   key: templateKeySchema,
   name: z.string().trim().min(1).max(120),
   description: z.string().trim().max(2000).nullable().optional(),
@@ -358,6 +345,7 @@ export const updateTemplateBodySchema = z
   })
 
 export const saveAsTemplateBodySchema = z.strictObject({
+  teamId: projectTemplateTeamId,
   key: templateKeySchema,
   name: z.string().trim().min(1).max(120).optional(),
   description: z.string().trim().max(2000).nullable().optional(),

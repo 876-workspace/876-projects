@@ -7,6 +7,7 @@ model WorkflowTransition {
   name               String
   requiredPermission String?  @map("required_permission")
   requiredFieldKeys  String[] @default([]) @map("required_field_keys")
+  fieldCriteria      Json     @default("[]") @map("field_criteria")
   requiresComment    Boolean  @default(false) @map("requires_comment")
   createdAt          BigInt   @map("created_at")
   updatedAt          BigInt   @map("updated_at")
@@ -24,6 +25,7 @@ model AutomationRule {
   name          String
   enabled       Boolean @default(true)
   trigger       String
+  dateOffset    Json?   @map("date_offset")
   conditions    Json    @default("[]")
   actions       Json    @default("[]")
   webhookSecret Json?   @map("webhook_secret")

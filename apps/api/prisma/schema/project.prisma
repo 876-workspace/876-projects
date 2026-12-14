@@ -19,6 +19,7 @@ model Project {
   health                 String                 @default("no-signal") // no-signal|on-track|at-risk|off-track
   priority               String                 @default("none") // none|low|medium|high|urgent
   updateCadence          String                 @default("off") @map("update_cadence") // off|weekly|biweekly|monthly
+  dependencyConflictMode String                 @default("off") @map("dependency_conflict_mode")
   startDate              BigInt?                @map("start_date")
   targetDate             BigInt?                @map("target_date")
   startDatePrecision     String                 @default("day") @map("start_date_precision") // year|half|quarter|month|day
@@ -38,6 +39,7 @@ model Project {
   members                   ProjectMember[]
   initiativeLinks           InitiativeProject[]
   issues                    Issue[]
+  issueTemplateSchedules IssueTemplateSchedule[] @relation("IssueTemplateScheduleProject")
   customFieldValues         ProjectCustomFieldValue[]
   goals                Goal[]
   taskLists                 TaskList[]

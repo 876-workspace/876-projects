@@ -20,9 +20,13 @@ import type {
 const TRIGGER_VALUES: readonly string[] = [
   'work-item.created',
   'work-item.updated',
+  'work-item.property-changed',
+  'custom-record.property-changed',
+  'custom-record.button-pressed',
   'work-item.state-changed',
   'goal.completed',
   'due-date.approaching',
+  'date-offset',
   'time-entry.submitted',
   'budget.threshold-reached',
 ]
@@ -69,6 +73,18 @@ function numberParam(
   return 0
 }
 
+function setFieldValue(params: UiAutomationAction['params']): Extract<AutomationActionInput, { type: 'set-field' }>['value'] {
+  if (params.valueEncoding !== 'json') return params.value ?? null
+  let value: unknown
+  try { value = JSON.parse(String(params.value ?? 'null')) } catch {
+    throw new Error('Set field JSON must be a number, boolean, null, string, or list of strings.')
+  }
+  if (value === null || typeof value === 'string' || typeof value === 'boolean' ||
+      (typeof value === 'number' && Number.isFinite(value)) ||
+      (Array.isArray(value) && value.every((entry) => typeof entry === 'string'))) return value
+  throw new Error('Set field JSON must be a number, boolean, null, string, or list of strings.')
+}
+
 export function uiActionToService(
   action: UiAutomationAction
 ): AutomationActionInput {
@@ -85,7 +101,7 @@ export function uiActionToService(
       return {
         type: 'set-field',
         fieldKey: textParam(params, 'fieldKey'),
-        value: params['value'] ?? null,
+        value: setFieldValue(params),
       }
     case 'assign':
       return {
@@ -144,7 +160,8 @@ export function serviceActionToUi(
         type: 'set-field',
         params: {
           fieldKey: action.fieldKey,
-          value: Array.isArray(value) ? value.join(', ') : (value ?? ''),
+          value: typeof value === 'string' ? value : JSON.stringify(value),
+          ...(typeof value === 'string' ? {} : { valueEncoding: 'json' }),
         },
       }
     }
@@ -219,6 +236,7 @@ export function serviceRuleToUi(rule: ServiceAutomationRule): UiAutomationRule {
     name: rule.name,
     enabled: rule.enabled,
     trigger: toAutomationTrigger(rule.trigger) as UiAutomationTrigger,
+    ...(rule.dateOffset ? { dateOffset: rule.dateOffset } : {}),
     conditions: rule.conditions.map(serviceConditionToUi),
     actions: rule.actions.map(serviceActionToUi),
     hasWebhookSecret: rule.hasWebhookSecret,
@@ -238,6 +256,7 @@ export function uiRuleToServiceInput(
     name: rule.name,
     enabled: rule.enabled,
     trigger: toAutomationTrigger(rule.trigger),
+    ...(rule.dateOffset && rule.trigger === 'date-offset' ? { dateOffset: rule.dateOffset } : {}),
     conditions: rule.conditions.map((condition) => ({
       fieldKey: condition.fieldKey,
       op: toConditionOp(condition.op),
@@ -273,6 +292,7 @@ export function serviceBlueprintToUi(blueprint: ServiceBlueprint): UiBlueprint {
       name: transition.name,
       requiredPermission: transition.requiredPermission,
       requiredFieldKeys: transition.requiredFieldKeys,
+      ...(transition.fieldCriteria ? { fieldCriteria: transition.fieldCriteria } : {}),
       requiresComment: transition.requiresComment,
     })),
     updatedAt: blueprint.updatedAt ?? 0,
@@ -289,6 +309,7 @@ export function uiTransitionsToServiceInput(
       name: transition.name,
       requiredPermission: transition.requiredPermission,
       requiredFieldKeys: transition.requiredFieldKeys,
+      ...(transition.fieldCriteria ? { fieldCriteria: transition.fieldCriteria } : {}),
       requiresComment: transition.requiresComment,
     })),
   }

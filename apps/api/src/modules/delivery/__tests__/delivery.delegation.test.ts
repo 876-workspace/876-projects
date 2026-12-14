@@ -17,6 +17,7 @@ const { prisma, repository, service, eventWrite, aiCatalog } = vi.hoisted(
     repository: {
       retrieveExecution: vi.fn(),
       retrieveExecutionBySourceRef: vi.fn(),
+      findExternalExecutionReport: vi.fn(),
       findOpenExecutionByNativeRef: vi.fn(),
       retrieveBrief: vi.fn(),
       updateBrief: vi.fn(),
@@ -82,7 +83,7 @@ vi.mock('../delivery.brief-snapshot.js', () => ({
   parseBriefSnapshot: vi.fn(() => null),
   snapshotJson: vi.fn((s: unknown) => s),
 }))
-import { retrieve as retrieveIssue } from '../../issues/index.js'
+import { retrieve as retrieveIssue, resolveIssue } from '../../issues/index.js'
 
 const delegationService = await import('../delivery.delegation-service.js')
 const executionService = await import('../delivery.execution-service.js')
@@ -1075,6 +1076,52 @@ describe('launching onto a Brief blocked by open Decisions (joinBriefAttempt & c
     )
     expect(rejoin.error).toBeNull()
     expect(rejoin.data?.created).toBe(false)
+  })
+
+  it('records an outside PR as review evidence and rejects a conflicting replay without another write', async () => {
+    vi.mocked(resolveIssue).mockResolvedValue({ id: 'iss_1', projectId: 'prj_1' } as Awaited<ReturnType<typeof resolveIssue>>)
+    prisma.decision.findMany.mockResolvedValue([])
+    repository.retrieveExecutionBySourceRef.mockResolvedValue(null)
+    const reportCreate = vi.fn()
+    let saved: Record<string, unknown> | null = null
+    repository.createExecution.mockImplementationOnce(async (params) => {
+      await params.afterCreate({ brief: { findFirst: async () => ({ id: 'impbrf_blocked' }) }, executionReport: { create: reportCreate } })
+      saved = { ...createdExecutionRow, ...params, accepted: false }
+      return saved
+    })
+    const input = {
+      harness: 'codex-cloud' as const, model: 'Exact reported model',
+      briefId: 'impbrf_blocked', issueId: 'iss_1',
+      pullRequestUrl: 'https://github.com/Org/Repo/pull/123?query=ignored',
+      reportMarkdown: 'Details provided by the worker.',
+    }
+    const auth = { recordedByUserId: 'user_a', canReadIssue: vi.fn(async () => true) }
+    const result = await executionService.recordExternalExecution('org_1', 'imprun_1', input, auth)
+    expect(result.error).toBeNull()
+    expect(result.data).toMatchObject({
+      status: 'completed', accepted: false, harnessSessionId: null, reportResult: 'partial',
+      externalWork: { pullRequestUrl: 'https://github.com/org/repo/pull/123', model: input.model },
+    })
+    expect(reportCreate).toHaveBeenCalledWith({ data: expect.objectContaining({
+      status: 'final', result: 'partial', bodyMarkdown: input.reportMarkdown,
+    }) })
+    repository.retrieveExecutionBySourceRef.mockResolvedValue(saved)
+    repository.findExternalExecutionReport.mockResolvedValue({ bodyMarkdown: input.reportMarkdown })
+    expect((await executionService.recordExternalExecution('org_1', 'imprun_1', input, auth)).error).toBeNull()
+    expect((await executionService.recordExternalExecution('org_1', 'imprun_1', {
+      ...input, reportMarkdown: 'Changed report',
+    }, auth)).error?.code).toBe('projects/execution-source-conflict')
+    expect(repository.createExecution).toHaveBeenCalledTimes(1)
+    expect(reportCreate).toHaveBeenCalledTimes(1)
+  })
+
+  it('refuses to record evidence about an unreadable Issue', async () => {
+    const result = await executionService.recordExternalExecution('org_1', 'imprun_1', {
+      harness: 'claude-duet', model: 'Model', issueId: 'hidden',
+      pullRequestUrl: 'https://github.com/org/repo/pull/123', reportMarkdown: 'Report',
+    }, { recordedByUserId: 'user_a', canReadIssue: vi.fn(async () => false) })
+    expect(result.error?.code).toBe('projects/issue-not-found')
+    expect(repository.createExecution).not.toHaveBeenCalled()
   })
 
   it('enforces open Decision blockers on createExecution with briefId (refused without flag, allowed with flag or after accept)', async () => {

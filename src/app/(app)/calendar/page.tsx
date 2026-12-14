@@ -1,3 +1,4 @@
+import { DEFAULT_CALENDAR_PREFERENCES } from '@876/projects/preferences'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Suspense } from 'react'
@@ -14,12 +15,14 @@ import {
   calendarIsoWeek,
   calendarNavHref,
   calendarNowUtcSeconds,
-  calendarTodayUtc,
+  startOfDayUtc,
   calendarWindowLabel,
   parseCalendarTimestamp,
   parseCalendarView,
   resolveCalendarWindow,
 } from '@/features/projects/calendar-range'
+import { calendarWallSeconds } from '@/features/projects/calendar-presentation'
+import { readCalendarPreferences } from '@/lib/personalization/calendar-preferences'
 import type { CalendarSearchParams, CalendarView } from '@/types/calendar'
 import {
   CalendarData,
@@ -54,18 +57,23 @@ export default async function CalendarPage({ searchParams }: Props) {
   await requireAppAccess({ module: 'calendar', permission: 'projects.view' })
   const { orgId, userId } = await requireProjectsContext()
 
-  const [params, projectsResult] = await Promise.all([
+  const [params, projectsResult, personal] = await Promise.all([
     searchParams,
     projects.projects.list(orgId, { limit: 100 }),
+    readCalendarPreferences(orgId, userId).catch(() => null),
   ])
   const projectList = projectsResult.data?.data ?? []
   const view = parseCalendarView(params.view)
   const anchor = parseCalendarTimestamp(params.from)
   const project = params.project?.trim() || null
+  const settings = personal?.data?.settings ?? DEFAULT_CALENDAR_PREFERENCES
+  const nowSeconds = calendarNowUtcSeconds()
+  const today = startOfDayUtc(calendarWallSeconds(nowSeconds, settings.timeZone))
   const window = resolveCalendarWindow({
     view,
     from: anchor,
     to: parseCalendarTimestamp(params.to),
+    now: today, weekStart: settings.weekStart,
   })
 
   const filterFields: UrlFilterField[] = [
@@ -86,9 +94,6 @@ export default async function CalendarPage({ searchParams }: Props) {
     filterFields,
     { project: project ?? '' }
   )
-
-  const today = calendarTodayUtc()
-  const nowSeconds = calendarNowUtcSeconds()
 
   return (
     <Page>
@@ -124,6 +129,7 @@ export default async function CalendarPage({ searchParams }: Props) {
                   anchor: window.anchor,
                   project,
                   direction: 'today',
+                  weekStart: settings.weekStart,
                 })}
                 className={buttonVariants({ variant: 'outline', size: 'sm' })}
               >
@@ -135,6 +141,7 @@ export default async function CalendarPage({ searchParams }: Props) {
                   anchor: window.anchor,
                   project,
                   direction: 'previous',
+                  weekStart: settings.weekStart,
                 })}
                 aria-label="Previous period"
                 className={buttonVariants({
@@ -150,6 +157,7 @@ export default async function CalendarPage({ searchParams }: Props) {
                   anchor: window.anchor,
                   project,
                   direction: 'next',
+                  weekStart: settings.weekStart,
                 })}
                 aria-label="Next period"
                 className={buttonVariants({
@@ -201,13 +209,16 @@ export default async function CalendarPage({ searchParams }: Props) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
           <h2 className="text-fg text-heading font-medium tracking-tight">
-            {calendarWindowLabel(view, window)}
+            {calendarWindowLabel(view, window, settings)}
           </h2>
           {view === 'week' ? (
             <span className="text-caption text-fg-muted tabular-nums">
-              Week {calendarIsoWeek(window.anchor)} · UTC
+              {settings.weekStart === 1 ? `Week ${calendarIsoWeek(window.anchor)} · ` : null}{settings.timeZone}
             </span>
-          ) : null}
+          ) : (
+            <span className="text-caption text-fg-muted">{settings.timeZone}</span>
+          )}
+          <Link href="/settings/calendar" className="text-caption text-fg-muted underline">Calendar preferences</Link>
         </div>
 
         <CalendarLegend />
@@ -222,6 +233,7 @@ export default async function CalendarPage({ searchParams }: Props) {
           project={project}
           today={today}
           nowSeconds={nowSeconds}
+          settings={settings}
           projectList={projectList}
           projectsError={projectsResult.error?.message}
         />

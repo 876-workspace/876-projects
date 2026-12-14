@@ -47,7 +47,9 @@ import {
 import {
   handleAcceptanceCriteriaCreate,
   handleAcceptanceCriteriaList,
+  handleExecutionContext,
   handleExecutionCreate,
+  handleExecutionRecordExternal,
   handleExecutionReport,
   handleExecutionReportGet,
   handleExecutionReportSubmit,
@@ -843,6 +845,31 @@ describe('delivery handlers', () => {
     )
   })
 
+  it('never advertises the standing bucket as the caller’s assigned Issue', async () => {
+    vi.spyOn(client.delivery.executions, 'retrieve').mockResolvedValue({
+      data: { ...mockExecution, briefId: null, stepId: null, parentExecutionId: null }, error: null,
+    })
+    vi.spyOn(client.delivery.runs, 'retrieve').mockResolvedValue({ data: mockRun, error: null })
+    const loadIssue = vi.spyOn(client.issues, 'retrieve').mockResolvedValue({
+      data: { ...mockIssue, identifier: 'INV-235', creatorActorId: 'agent-sessions:standing' }, error: null,
+    })
+    const result = await handleExecutionContext(client, config, { execution: mockExecution.id })
+    expect(textOf(result)).toContain('No Issue assigned.')
+    expect(textOf(result)).not.toContain('INV-235')
+    expect(result.structuredContent).toMatchObject({
+      context: { issue: null, projectId: mockRun.projectId, unplanned: true },
+    })
+    vi.spyOn(client.delivery.executions, 'retrieve').mockResolvedValue({
+      data: { ...mockExecution, assignedIssueId: mockIssue.id, briefId: null, stepId: null, parentExecutionId: null }, error: null,
+    })
+    loadIssue.mockResolvedValue({ data: mockIssue, error: null })
+    const assigned = await handleExecutionContext(client, config, { execution: mockExecution.id })
+    expect(loadIssue).toHaveBeenLastCalledWith(config.organizationId, mockIssue.id)
+    expect(assigned.structuredContent).toMatchObject({
+      context: { issue: { id: mockIssue.id }, unplanned: false },
+    })
+  })
+
   it('context.assignment output stays within 12000 chars for a large fixture', async () => {
     const filler = 'x'.repeat(5000)
     const markdown = formatBrief({
@@ -1503,6 +1530,19 @@ describe('delivery handlers', () => {
     expect(textOf(result)).toContain(
       'This project requires a person to approve decisions.'
     )
+  })
+
+  it('records outside work without starting a runtime or performing verification', async () => {
+    const record = vi.spyOn(client.delivery.executions, 'recordExternal')
+      .mockResolvedValueOnce({ data: mockExecution, error: null })
+    const result = await handleExecutionRecordExternal(client, config, {
+      run: 'imprun_1', issueId: 'iss_1', harness: 'codex-cloud', model: 'Reported model',
+      pullRequestUrl: 'https://github.com/Org/Repo/pull/7?x=1', reportMarkdown: 'PR review handoff',
+    })
+    expect(result.isError).toBeFalsy()
+    expect(record).toHaveBeenCalledWith('org_test_123', 'imprun_1', expect.objectContaining({
+      pullRequestUrl: 'https://github.com/org/repo/pull/7', reportMarkdown: 'PR review handoff',
+    }))
   })
 
   it('execution.create records the execution', async () => {

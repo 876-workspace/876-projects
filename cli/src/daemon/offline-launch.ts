@@ -10,9 +10,9 @@ import type { HostEnvironment } from '../env.js'
 import {
   buildDelegatedHarnessCommand,
   forwardCodexMcpEnv,
-  headlessAccessFor,
-  headlessAccessWarning,
 } from '../harnesses/command.js'
+import { clampDelegatedRoute } from './delegation-access.js'
+import { ROOT_SANDBOX_ENV } from './root-sandbox.js'
 import { findBinary } from '../harnesses/shared.js'
 import { launchHarnessId } from '../harness.js'
 import { ACCOUNT_CONFIG_VARIABLES, readAccountsConfig } from './accounts.js'
@@ -64,6 +64,7 @@ type Options = {
   json: boolean
   install?: boolean
   worktree?: boolean
+  worktreeSetup?: import('@876/projects/agent-daemon').WorktreeSetup
   reportPath?: string
   maxRuntimeMs?: number
   waitMs?: number
@@ -154,11 +155,10 @@ export async function launchOffline(
     const routeName = quota?.chosen.name ?? resolved.routeName
     const selected = quota?.chosen.route ?? resolved.route
     if (quota?.warning) warn(quota.warning)
-    const route = withRequestedEffort(
-      routeName,
-      selected,
-      request.target?.effort
+    const route = clampDelegatedRoute(
+      withRequestedEffort(routeName, selected, request.target?.effort), 'standard'
     )
+    if (!route) throw new Error('Offline launch requires a local harness with standard access.')
     const launchProfile = HARNESS_LAUNCH_PROFILES[route.harness]
     if (!launchProfile || route.runtime === 't3')
       throw new Error(
@@ -176,9 +176,10 @@ export async function launchOffline(
       throw new Error(installCheck.message ?? 'Install preflight failed.')
     }
     const paths = daemonPaths(env.homeDir, process.env)
-    if (options.worktree || route.workspaceStrategy === 'worktree') {
+    if (options.worktree || options.worktreeSetup || route.workspaceStrategy === 'worktree') {
       const prepared = await prepareIsolatedWorktree({
         repoCwd: cwd,
+        ...options.worktreeSetup,
         executionId: id,
         homeDir: env.homeDir,
         daemonDir: paths.dir,
@@ -210,6 +211,7 @@ export async function launchOffline(
       route.env
     )
     if (child.error) throw new Error(child.error)
+    delete child.env[ROOT_SANDBOX_ENV]
     // A launched harness is a new session even if the caller is Claude Code.
     for (const key of [
       'CLAUDECODE',
@@ -248,8 +250,7 @@ export async function launchOffline(
       if (!result.ok)
         throw new Error(result.error ?? 'Workspace install failed.')
     }
-    const accessWarning = headlessAccessWarning(route.harness)
-    if (!options.attach && accessWarning) warn(accessWarning)
+    warn('Worker preferences cannot be verified offline; using standard access.')
     let command = options.attach
       ? [binary]
       : buildDelegatedHarnessCommand(
@@ -257,7 +258,7 @@ export async function launchOffline(
             harness: route.harness,
             model: route.model,
             effort: route.effort,
-            access: headlessAccessFor(route.harness),
+            access: 'standard',
             taskId: id,
             briefId: request.briefId ?? '',
           },
@@ -322,6 +323,7 @@ export async function launchOffline(
         harness: route.harness,
         model: route.model,
         effort: route.effort ?? null,
+        ...(route.account ? { account: route.account } : {}),
         cwd,
         startedAt,
         pid: launched.pid,

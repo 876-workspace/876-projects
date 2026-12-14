@@ -6,7 +6,7 @@ import { DEFECT_CLAIM_FINDINGS } from '@876/projects'
 import { prisma } from '../../db/index.js'
 import type { Prisma } from '../../db/generated/prisma/client.js'
 import { resolveEnabledTenant } from '../delivery/index.js'
-import * as sessionRepository from '../agent-sessions/agent-session.repository.js'
+import { resolveIssueClaimDefaults } from '../agent-sessions/agent-session.issue-scope.js'
 import { claimOrCreateDefect } from './issue-claim.defect.js'
 import {
   checkAndExtendPath,
@@ -83,7 +83,7 @@ export async function claimOrCreate(
   if (tenant.error)
     return { data: null, error: withErrorField(tenant.error, 'organizationId') }
   const tenantId = tenant.data.id
-  const lookups = await sessionRepository.startLookups(tenantId, {
+  const lookups = await resolveIssueClaimDefaults(tenantId, {
     ...(input.projectId ? { projectId: input.projectId } : {}),
     ...(input.projectKey ? { projectKey: input.projectKey } : {}),
   })

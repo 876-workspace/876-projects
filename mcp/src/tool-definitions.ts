@@ -1,4 +1,5 @@
 import { registerDocsInitTool } from './docs-init-tool.js'
+import { registerCustomFieldTools } from './custom-field-tools.js'
 import { registerDocsUnitTools } from './docs-unit-tools.js'
 import { registerDelegationAccessTools } from './delegation-access-tools.js'
 import { registerDelegationTools } from './delegation-tools.js'
@@ -60,6 +61,8 @@ import {
   handleDevelopmentPolicyUpdate,
   handleExecutionContext,
   handleExecutionCreate,
+  handleExecutionRecordExternal,
+  executionRecordExternalSchema,
   handleExecutionReport,
   handleExecutionReportGet,
   handleExecutionReportSubmit,
@@ -76,10 +79,18 @@ import {
   handleAiCatalogModelsList,
   handleAiCatalogRuntimeOptionsGet,
   handleAiCatalogSearch,
+  handleCustomModuleCreate,
+  handleCustomModuleFieldsList,
+  handleCustomModuleFieldCreate,
+  handleCustomRecordCreate,
+  handleCustomRecordUpdate,
   handleCustomModulesList,
   handleCustomRecordGet,
   handleCustomRecordsList,
+  handleCycleCreate,
+  handleCycleDelete,
   handleCycleGet,
+  handleCycleUpdate,
   handleCyclesList,
   handleIssueComment,
   handleIssueComments,
@@ -130,6 +141,8 @@ import {
   handleRunStepsList,
   handleRunStepsUpdate,
   handleLabelCreate,
+  handleLabelDelete,
+  handleLabelUpdate,
   handleCaptureCreate,
   handleCapturesList,
   handleCapturePromote,
@@ -158,7 +171,14 @@ import {
   handleTimeSummary,
   handleVerificationCreate,
   handleVerificationUpdate,
+  handleWorkflowStateArchive,
+  handleWorkflowStateCreate,
+  handleWorkflowStateReorder,
+  handleWorkflowStateUpdate,
   handleWorkflowStatesList,
+  handleWorkItemTypeArchive,
+  handleWorkItemTypeCreate,
+  handleWorkItemTypeUpdate,
   handleWorkItemTypesList,
   handleWorkspaceGet,
 } from './handlers.js'
@@ -204,6 +224,14 @@ import {
   aiCatalogRuntimeOptionsOutputSchema,
   aiCatalogSearchOutputSchema,
   aiCatalogSearchSchema,
+  customModuleCreateSchema,
+  customModuleCreateOutputSchema,
+  customModuleFieldsListSchema,
+  customModuleFieldsListOutputSchema,
+  customModuleFieldCreateSchema,
+  customModuleFieldCreateOutputSchema,
+  customRecordCreateSchema,
+  customRecordUpdateSchema,
   customModulesListOutputSchema,
   customModulesListSchema,
   customRecordGetOutputSchema,
@@ -211,7 +239,10 @@ import {
   customRecordsListOutputSchema,
   customRecordsListSchema,
   cycleGetOutputSchema,
+  cycleCreateSchema,
+  cycleDeleteOutputSchema,
   cycleGetSchema,
+  cycleUpdateSchema,
   cyclesListOutputSchema,
   cyclesListSchema,
   issueCommentOutputSchema,
@@ -303,6 +334,9 @@ import {
   runStepOutputSchema,
   labelCreateOutputSchema,
   labelCreateSchema,
+  labelDeleteOutputSchema,
+  labelDeleteSchema,
+  labelUpdateSchema,
   captureCreateOutputSchema,
   captureCreateSchema,
   capturesListOutputSchema,
@@ -356,8 +390,19 @@ import {
   verificationCreateSchema,
   verificationOutputSchema,
   verificationUpdateSchema,
+  workflowStateArchiveOutputSchema,
+  workflowStateArchiveSchema,
+  workflowStateCreateSchema,
+  workflowStateOutputSchema,
+  workflowStateReorderSchema,
+  workflowStateUpdateSchema,
   workflowStatesListOutputSchema,
   workflowStatesListSchema,
+  workItemTypeArchiveOutputSchema,
+  workItemTypeArchiveSchema,
+  workItemTypeCreateSchema,
+  workItemTypeOutputSchema,
+  workItemTypeUpdateSchema,
   workItemTypesListOutputSchema,
   workItemTypesListSchema,
   workspaceGetOutputSchema,
@@ -426,6 +471,7 @@ export function registerProjectTools(
   getFeatures: () => AgentFeatures = () => DEFAULT_FEATURES
 ): void {
   registerWorkAuthorizationTools(server, client, config)
+  registerCustomFieldTools(server, client, config)
   registerGitHubTools(server, client, config)
   registerCodeTools(server, client, config)
   registerReconciliationCandidateTools(server, client, config)
@@ -523,7 +569,7 @@ export function registerProjectTools(
     'project.update',
     {
       description:
-        'Update an existing project in the 876 Projects workspace by ID or key, including its optional project-level default work item type.',
+        'Update a Project by ID or key, including its optional default work item type. Set archived to true to archive or false to restore; include the current expectedRevision. This does not delete records.',
       inputSchema: projectUpdateSchema,
       outputSchema: projectUpdateOutputSchema,
       annotations: UPDATE_ANNOTATIONS,
@@ -772,6 +818,30 @@ export function registerProjectTools(
   )
 
   server.registerTool(
+    'label.update',
+    {
+      description:
+        'Update an organization label by ID. Set parentId to null to remove it from a group and description to null to clear its description. Conflicting group assignments are not removed automatically.',
+      inputSchema: labelUpdateSchema,
+      outputSchema: labelCreateOutputSchema,
+      annotations: UPDATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) => handleLabelUpdate(client, config, args))
+  )
+
+  server.registerTool(
+    'label.delete',
+    {
+      description:
+        'Permanently delete an organization label by ID. Requires confirmation.',
+      inputSchema: labelDeleteSchema,
+      outputSchema: labelDeleteOutputSchema,
+      annotations: UPDATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) => handleLabelDelete(client, config, args))
+  )
+
+  server.registerTool(
     'capture.create',
     {
       description:
@@ -819,6 +889,47 @@ export function registerProjectTools(
     )
   )
 
+  server.registerTool(
+    'work_item_type.create',
+    {
+      description: 'Create a workspace work item type with a unique key.',
+      inputSchema: workItemTypeCreateSchema,
+      outputSchema: workItemTypeOutputSchema,
+      annotations: CREATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleWorkItemTypeCreate(client, config, args)
+    )
+  )
+
+  server.registerTool(
+    'work_item_type.update',
+    {
+      description:
+        'Edit the metadata and hierarchy of an active workspace work item type.',
+      inputSchema: workItemTypeUpdateSchema,
+      outputSchema: workItemTypeOutputSchema,
+      annotations: UPDATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleWorkItemTypeUpdate(client, config, args)
+    )
+  )
+
+  server.registerTool(
+    'work_item_type.archive',
+    {
+      description:
+        'Archive an unused workspace work item type. Requires confirmation; the default type is protected.',
+      inputSchema: workItemTypeArchiveSchema,
+      outputSchema: workItemTypeArchiveOutputSchema,
+      annotations: UPDATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleWorkItemTypeArchive(client, config, args)
+    )
+  )
+
   // 16. workflow_state.list
   server.registerTool(
     'workflow_state.list',
@@ -831,6 +942,61 @@ export function registerProjectTools(
     },
     withToolErrorBoundary((args) =>
       handleWorkflowStatesList(client, config, args)
+    )
+  )
+
+  server.registerTool(
+    'workflow_state.create',
+    {
+      description: 'Create a workspace workflow state with a unique key.',
+      inputSchema: workflowStateCreateSchema,
+      outputSchema: workflowStateOutputSchema,
+      annotations: CREATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleWorkflowStateCreate(client, config, args)
+    )
+  )
+
+  server.registerTool(
+    'workflow_state.update',
+    {
+      description:
+        'Edit an active workspace workflow state. Team workflows are managed separately.',
+      inputSchema: workflowStateUpdateSchema,
+      outputSchema: workflowStateOutputSchema,
+      annotations: UPDATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleWorkflowStateUpdate(client, config, args)
+    )
+  )
+
+  server.registerTool(
+    'workflow_state.reorder',
+    {
+      description:
+        'Reorder all active workspace workflow states. Send each ID once, in workflow category order.',
+      inputSchema: workflowStateReorderSchema,
+      outputSchema: workflowStatesListOutputSchema,
+      annotations: UPDATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleWorkflowStateReorder(client, config, args)
+    )
+  )
+
+  server.registerTool(
+    'workflow_state.archive',
+    {
+      description:
+        'Archive an unused workspace workflow state. Requires confirmation; the default state is protected.',
+      inputSchema: workflowStateArchiveSchema,
+      outputSchema: workflowStateArchiveOutputSchema,
+      annotations: UPDATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleWorkflowStateArchive(client, config, args)
     )
   )
 
@@ -883,6 +1049,41 @@ export function registerProjectTools(
       annotations: READ_ONLY_ANNOTATIONS,
     },
     withToolErrorBoundary((args) => handleCycleGet(client, config, args))
+  )
+
+  server.registerTool(
+    'cycle.create',
+    {
+      description:
+        'Create a cycle for this organization or a specific project, with a start and end in Unix seconds.',
+      inputSchema: cycleCreateSchema,
+      outputSchema: cycleGetOutputSchema,
+      annotations: CREATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) => handleCycleCreate(client, config, args))
+  )
+
+  server.registerTool(
+    'cycle.update',
+    {
+      description:
+        'Edit an existing cycle by ID. Omit unchanged fields. Set projectId to null to clear the project.',
+      inputSchema: cycleUpdateSchema,
+      outputSchema: cycleGetOutputSchema,
+      annotations: UPDATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) => handleCycleUpdate(client, config, args))
+  )
+
+  server.registerTool(
+    'cycle.delete',
+    {
+      description: 'Permanently delete a cycle by ID. Requires confirmation.',
+      inputSchema: cycleGetSchema,
+      outputSchema: cycleDeleteOutputSchema,
+      annotations: UPDATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) => handleCycleDelete(client, config, args))
   )
 
   // 22. task_list.list
@@ -1055,6 +1256,73 @@ export function registerProjectTools(
       annotations: READ_ONLY_ANNOTATIONS,
     },
     withToolErrorBoundary((args) => handleCustomRecordGet(client, config, args))
+  )
+
+  server.registerTool(
+    'custom_module.create',
+    {
+      description:
+        'Create a custom module in the workspace or one specified project.',
+      inputSchema: customModuleCreateSchema,
+      outputSchema: customModuleCreateOutputSchema,
+      annotations: CREATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleCustomModuleCreate(client, config, args)
+    )
+  )
+
+  server.registerTool(
+    'custom_module_field.list',
+    {
+      description: 'List field definitions by custom module ID.',
+      inputSchema: customModuleFieldsListSchema,
+      outputSchema: customModuleFieldsListOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleCustomModuleFieldsList(client, config, args)
+    )
+  )
+
+  server.registerTool(
+    'custom_module_field.create',
+    {
+      description: 'Create a field definition in an existing custom module.',
+      inputSchema: customModuleFieldCreateSchema,
+      outputSchema: customModuleFieldCreateOutputSchema,
+      annotations: CREATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleCustomModuleFieldCreate(client, config, args)
+    )
+  )
+
+  server.registerTool(
+    'custom_record.create',
+    {
+      description: 'Create a record with values in an existing custom module.',
+      inputSchema: customRecordCreateSchema,
+      outputSchema: customRecordGetOutputSchema,
+      annotations: CREATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleCustomRecordCreate(client, config, args)
+    )
+  )
+
+  server.registerTool(
+    'custom_record.update',
+    {
+      description:
+        'Update an existing custom record including field values; null clears a value. Use custom_record.get with detail to inspect values.',
+      inputSchema: customRecordUpdateSchema,
+      outputSchema: customRecordGetOutputSchema,
+      annotations: UPDATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleCustomRecordUpdate(client, config, args)
+    )
   )
 
   // 35. activity.list
@@ -1597,6 +1865,17 @@ export function registerProjectTools(
       annotations: CREATE_ANNOTATIONS,
     },
     withToolErrorBoundary((args) => handleExecutionCreate(client, config, args))
+  )
+
+  server.registerTool(
+    'execution.record_external',
+    {
+      description: 'Record a completed handoff from Codex cloud or Claude Duet on a Run and its Brief or Issue. Attach its GitHub PR URL and report for review. This does not launch an agent, verify the report or accept the Execution.',
+      inputSchema: executionRecordExternalSchema,
+      outputSchema: executionOutputSchema,
+      annotations: { ...CREATE_ANNOTATIONS, idempotentHint: true },
+    },
+    withToolErrorBoundary((args) => handleExecutionRecordExternal(client, config, args))
   )
 
   server.registerTool(

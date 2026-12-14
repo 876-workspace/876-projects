@@ -1,6 +1,7 @@
 'use client'
 
 import { useMemo } from 'react'
+import Link from 'next/link'
 import type { Label } from '@876/projects/contracts'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 
@@ -18,6 +19,7 @@ import {
 import { Empty, EmptyHeader, EmptyTitle } from '@/design-system/data/empty'
 
 import { groupLabels } from '../label-groups.js'
+import { LabelDefinitionActions } from './label-definition-actions'
 import { LabelGroupSelect } from './label-group-select.js'
 
 type LabelRow = {
@@ -30,9 +32,13 @@ type LabelRow = {
 export function ProjectsLabelsTable({
   labels,
   canEdit = false,
+  manageDefinitions = false,
+  showArchived = false,
 }: {
   labels: readonly Label[]
   canEdit?: boolean
+  manageDefinitions?: boolean
+  showArchived?: boolean
 }) {
   const { rows, groupLabelRows } = useMemo(() => {
     const { ungrouped, groups } = groupLabels(labels)
@@ -107,7 +113,7 @@ export function ProjectsLabelsTable({
       },
     ]
 
-    if (canEdit) {
+    if (canEdit && !showArchived) {
       cols.push({
         id: 'group',
         enableSorting: false,
@@ -125,8 +131,31 @@ export function ProjectsLabelsTable({
       })
     }
 
+    cols.push({
+      id: 'details',
+      enableSorting: false,
+      meta: { mobile: 'hidden' } satisfies DataTableColumnMeta,
+      header: 'Details',
+      cell: ({ row }) => (
+        <Link
+          className="text-accent-fg hover:underline"
+          href={`/labels/${encodeURIComponent(row.original.label.id)}`}
+          aria-label={`View ${row.original.label.name}`}
+        >
+          View
+        </Link>
+      ),
+    })
+    if (canEdit && manageDefinitions) {
+      cols.push({
+        id: 'actions',
+        enableSorting: false,
+        header: 'Manage',
+        cell: ({ row }) => <LabelDefinitionActions key={row.original.label.updatedAt} label={row.original.label} />,
+      })
+    }
     return cols
-  }, [canEdit, groupLabelRows])
+  }, [canEdit, manageDefinitions, showArchived, groupLabelRows])
 
   return (
     <Card aria-label="Labels">
@@ -145,7 +174,7 @@ export function ProjectsLabelsTable({
           emptyState={
             <Empty>
               <EmptyHeader>
-                <EmptyTitle>No labels yet</EmptyTitle>
+                <EmptyTitle>{showArchived ? 'No archived labels' : 'No labels yet'}</EmptyTitle>
               </EmptyHeader>
             </Empty>
           }

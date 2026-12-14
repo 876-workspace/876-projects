@@ -213,6 +213,16 @@ describe('custom modules resource', () => {
     )
   })
 
+  it('updates just the custom record detail layout using its module version', async () => {
+    const body = { expectedVersion: 7, detailLayout: { pinned: ['owner'], hidden: [], groups: [] } }
+    await resource.updateRecordDetailLayout('org 1', 'cmod/1', body)
+    expect(requestMock).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ method: 'PUT', path: '/v1/organizations/org%201/custom-modules/cmod%2F1/detail-layout', body }),
+      customModuleSchema
+    )
+  })
+
   it('lists records with filters encoded', async () => {
     await resource.listRecords('org 1', 'cmod_1', {
       limit: 10,
@@ -228,6 +238,17 @@ describe('custom modules resource', () => {
         path: '/v1/organizations/org%201/custom-modules/cmod_1/records?limit=10&status=triage&q=risk&fieldKey=severity&fieldValue=high',
         signal: undefined,
       },
+      customRecordListSchema
+    )
+  })
+
+  it('encodes the order and one cursor before reading a sorted page', async () => {
+    await resource.listRecords('org 1', 'cmod_1', { sort: 'title', endingBefore: 'record 2', projectId: 'prj_1' })
+    expect(requestMock).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        path: '/v1/organizations/org%201/custom-modules/cmod_1/records?sort=title&endingBefore=record+2&projectId=prj_1',
+      }),
       customRecordListSchema
     )
   })

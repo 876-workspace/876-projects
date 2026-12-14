@@ -19,7 +19,7 @@ describe('attachIssueLabelForIntegration', () => {
     repo.listLabelsForTenant.mockResolvedValue([{ labelId: 'old' }, { labelId: 'plain' }])
     collapse.mockResolvedValue({ data: ['plain', 'new'], error: null })
     const result = await attachIssueLabelForIntegration('t', 'i', 'new')
-    expect(collapse).toHaveBeenCalledWith('t', ['old', 'plain', 'new'])
+    expect(collapse).toHaveBeenCalledWith('t', ['old', 'plain', 'new'], undefined, ['old', 'plain'])
     expect(repo.replaceLabelsForTenant).toHaveBeenCalledWith('t', 'i', ['old'], 'new')
     expect(result).toEqual({ removedLabelIds: ['old'] })
   })

@@ -1,3 +1,4 @@
+import { IssueTimerTrigger } from '@/features/time/components/issue-timer-trigger'
 import Link from 'next/link'
 import { IssueArchiveAction } from '@/features/projects/components/issue-archive-action'
 import { ExternalTrackingData } from '@/features/projects/components/external-tracking-data'
@@ -9,6 +10,7 @@ import { MoreHorizontalIcon } from '@/components/ui/icons'
 import { notFound, redirect } from 'next/navigation'
 import { Suspense } from 'react'
 
+import { ConsolidatedIssueEvidence } from '@/features/projects/components/consolidated-issue-evidence'
 import { AttachmentsData } from '@/features/projects/components/attachments-data'
 import { ClientVisibleToggle } from '@/features/collaboration/components/client-visible-toggle'
 import { SubscribeButton } from '@/features/collaboration/components/subscribe-button'
@@ -32,6 +34,7 @@ import { projects } from '@/lib/clients/projects'
 import { getIssueVisibility } from '@/lib/visibility'
 
 import { IssueActivityTimeline } from './issue-activity.js'
+import { IssueFavoriteAction } from '@/features/projects/components/issue-favorites-data'
 import { IssueHeader } from './issue-header.js'
 import { IssueDeliveryProjectionData } from './issue-delivery-projection-data.js'
 import { IssueImplementationData } from './issue-implementation-data.js'
@@ -56,6 +59,8 @@ export async function IssueDetailData({
   orgId,
   userId,
   canEdit,
+  canTrackTime = false,
+  canCreateFromSelection = false,
   canToggleVisibility,
   canViewDelivery,
   canViewDocs = false,
@@ -66,6 +71,8 @@ export async function IssueDetailData({
   orgId: string
   userId: string
   canEdit: boolean
+  canTrackTime?: boolean
+  canCreateFromSelection?: boolean
   canToggleVisibility: boolean
   canViewDelivery: boolean
   canViewDocs?: boolean
@@ -141,10 +148,14 @@ export async function IssueDetailData({
     timelineEventsPromise,
     releasesPromise,
   ])
-  const agentActors = await loadActivityAgentMap(
-    orgId,
-    (timelineEventsResult?.data?.data ?? []).map(issueEventExecutionId)
-  )
+  const creatorExecutionId = canUseDelivery && issue.creatorActorType === 'agent'
+    ? issue.creatorActorId
+    : null
+  const agentActors = await loadActivityAgentMap(orgId, [
+    ...(timelineEventsResult?.data?.data ?? []).map(issueEventExecutionId),
+    creatorExecutionId,
+  ])
+  const creatorAgentLabel = creatorExecutionId ? agentActors[creatorExecutionId]?.label : null
   const agentLabels = activityAgentLabels(agentActors)
   const enrichmentError =
     fieldsResult.error ??
@@ -219,6 +230,16 @@ export async function IssueDetailData({
           }
           actions={
             <>
+              {canTrackTime && issue.projectId && issue.archivedAt == null ? (
+                <IssueTimerTrigger target={{
+                  projectId: issue.projectId,
+                  issueId: issue.id,
+                  issueIdentifier: issue.identifier,
+                }} />
+              ) : null}
+              <Suspense fallback={null}>
+                <IssueFavoriteAction orgId={orgId} userId={userId} issueId={issue.id} archived={issue.archivedAt != null} />
+              </Suspense>
               <IssueVisibilityData
                 issueRef={issue.identifier}
                 className="hidden sm:inline-flex"
@@ -262,6 +283,9 @@ export async function IssueDetailData({
           }
           mobileActions={
             <>
+              <Suspense fallback={null}>
+                <IssueFavoriteAction orgId={orgId} userId={userId} issueId={issue.id} archived={issue.archivedAt != null} />
+              </Suspense>
               <Suspense fallback={null}>
                 <IssueRemindMeData
                   orgId={orgId}
@@ -343,6 +367,7 @@ export async function IssueDetailData({
                 {...detailProps}
 
                 editHref={editHref}
+                selectionActor={canCreateFromSelection && issue.archivedAt == null ? { organizationId: orgId, viewerId: userId } : undefined}
                 canEdit={canEdit}
                 acceptanceCriteria={
                   <Suspense
@@ -481,6 +506,7 @@ export async function IssueDetailData({
                 </div>
               }
             >
+              <ConsolidatedIssueEvidence orgId={orgId} userId={userId} issueId={issue.id} />
               <AttachmentsData
                 orgId={orgId}
                 userId={userId}
@@ -497,6 +523,7 @@ export async function IssueDetailData({
           details={
             <IssueMetaRail
               {...detailProps}
+              creatorAgentLabel={creatorAgentLabel}
               assigneeOptions={membersResult.memberOptions}
               editable={{
                 canEdit,
@@ -551,6 +578,7 @@ export async function IssueDetailData({
             plannedStartDate={issue.plannedStartDate}
             plannedFinishDate={issue.plannedFinishDate}
             plannedDurationMinutes={issue.plannedDurationMinutes}
+            percentComplete={issue.percentComplete}
           />
           <Suspense
             fallback={

@@ -20,6 +20,8 @@ vi.mock('@/lib/clients/projects', () => ({
     projects: { list: mocks.list, retrieve: mocks.retrieve },
     workflowStates: { list: mocks.states },
     projectTeams: { list: mocks.teams },
+    workItemTypes: { list: async () => ({ data: { data: [] }, error: null }) },
+    labels: { list: async () => ({ data: { data: [] }, error: null }) },
   },
 }))
 vi.mock('./issue-core-form.js', () => ({

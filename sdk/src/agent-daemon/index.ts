@@ -28,6 +28,7 @@ export {
   submitDelegateStartSchema,
   heavyJobPayloadSchema,
   delegateStartPayloadSchema,
+  type WorktreeSetup,
   cancelCommandPayloadSchema,
   daemonCommandResultSchema,
   resumeDaemonCommandSchema,
@@ -65,3 +66,5 @@ export {
   type CancelExecutionInput,
   type CancelExecutionResult,
 } from '../daemon-commands.js'
+
+export * from './startup-notice.js'

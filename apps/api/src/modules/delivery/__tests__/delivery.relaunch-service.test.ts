@@ -47,6 +47,7 @@ function source(overrides: Record<string, unknown> = {}) {
         executionId: 'agex_old',
         cwd: '/work/repo',
         worktree: true,
+        worktreeSetup: { base: 'origin/main', planFolder: 'plans/rollout' },
         reportPath: '/tmp/old-report.md',
         grants: ['git.push'],
       },
@@ -124,6 +125,7 @@ describe('relaunchExecution', () => {
       runId: 'run_1',
       cwd: '/work/repo',
       worktree: true,
+      worktreeSetup: { base: 'origin/main', planFolder: 'plans/rollout' },
       grants: ['git.push'],
       requestedByExecutionId: 'agex_lead',
     })

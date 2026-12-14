@@ -30,6 +30,7 @@ import { Input } from '@/design-system/forms/input'
 import { NativeSelect } from '@/design-system/forms/native-select'
 import { Textarea } from '@/design-system/forms/textarea'
 import { Button } from '@/design-system/primitives/button'
+import { OrganizationDefinitionEditor } from './organization-definition-editor'
 
 type Props =
   | {
@@ -371,7 +372,7 @@ export function WorkStructureSettings(props: Props) {
               props.items.map((item) => (
                 <div
                   key={item.id}
-                  className="flex items-center justify-between gap-4 py-3"
+                  className="flex flex-wrap items-start justify-between gap-4 py-3"
                 >
                   <div>
                     <p className="text-fg text-small font-medium">
@@ -388,6 +389,29 @@ export function WorkStructureSettings(props: Props) {
                       <p className="text-fg-muted text-xs">{item.status}</p>
                     ) : null}
                   </div>
+                  {props.kind === 'work-item-types' && 'hierarchyLevel' in item ? (
+                    <OrganizationDefinitionEditor
+                      record="work item type"
+                      initial={{ name: item.name, description: item.description, position: item.position, color: item.color }}
+                      maxName={120}
+                      archiveDisabled={item.isDefault}
+                      onSave={(patch) => workItemTypesClient.update(item.id, patch)}
+                      onArchive={() => workItemTypesClient.delete(item.id)}
+                    />
+                  ) : props.kind === 'custom-fields' && 'fieldType' in item ? (
+                    <OrganizationDefinitionEditor
+                      record="custom field"
+                      initial={{ name: item.label, description: item.description, position: item.position, required: item.required }}
+                      maxName={120}
+                      onSave={({ name, description, position, required }) => customFieldsClient.update(item.id, {
+                        ...(name !== undefined ? { label: name } : {}),
+                        ...(description !== undefined ? { description } : {}),
+                        ...(position !== undefined ? { position } : {}),
+                        ...(required !== undefined ? { required } : {}),
+                      })}
+                      onArchive={() => customFieldsClient.delete(item.id)}
+                    />
+                  ) : (
                   <Button
                     type="button"
                     variant="secondary"
@@ -399,6 +423,7 @@ export function WorkStructureSettings(props: Props) {
                   >
                     Remove
                   </Button>
+                  )}
                 </div>
               ))
             )}

@@ -1,3 +1,4 @@
+import { promotionLinkSchema, promotionPreviewSchema, promotionReceiptSchema, type PromotionPlanInput } from '../types/milestone-promotion.js'
 import { request } from '../request.js'
 import { credentialHeaders } from '../credential-headers.js'
 import {
@@ -86,7 +87,23 @@ function toQueryString(params?: ListProjectsQuery): string {
 }
 
 export function createProjectsResource(runtime: Runtime) {
+  const promotions = (organizationId: string) => `/v1/organizations/${encodeURIComponent(organizationId)}/milestone-promotions`
   return {
+    previewMilestonePromotion(organizationId: string, goalId: string) {
+      return request(runtime, { method: 'GET', path: `${promotions(organizationId)}/${encodeURIComponent(goalId)}` }, promotionPreviewSchema)
+    },
+    getMilestonePromotion(organizationId: string, goalId: string) {
+      return request(runtime, { method: 'GET', path: `${promotions(organizationId)}/${encodeURIComponent(goalId)}/receipt` }, promotionLinkSchema)
+    },
+    getMilestoneOrigin(organizationId: string, projectId: string) {
+      return request(runtime, { method: 'GET', path: `${promotions(organizationId)}/origin/${encodeURIComponent(projectId)}` }, promotionLinkSchema)
+    },
+    promoteMilestone(organizationId: string, goalId: string, input: PromotionPlanInput) {
+      return request(runtime, { method: 'POST', path: `${promotions(organizationId)}/${encodeURIComponent(goalId)}`, body: input }, promotionReceiptSchema)
+    },
+    retryMilestonePromotion(organizationId: string, goalId: string) {
+      return request(runtime, { method: 'PATCH', path: `${promotions(organizationId)}/${encodeURIComponent(goalId)}` }, promotionReceiptSchema)
+    },
     backfillIdentities(
       organizationId: string,
       input: ProjectIdentityBackfillInput = {},

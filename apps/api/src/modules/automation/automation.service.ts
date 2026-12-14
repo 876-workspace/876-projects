@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+import { automationDateOffsetSchema } from '@876/projects/contracts'
 import { getPostDisplayTitle } from '@876/projects/post-display-title'
 import type { Prisma } from '../../db/generated/prisma/client.js'
 import { getError, type ProjectsError } from '../../http/errors.js'
@@ -8,7 +10,6 @@ import {
 } from '../../platform/secure-field.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import {
-  matchesConditions,
   type LayoutCondition,
   type LayoutValues,
 } from '@876/projects/layout-rules'
@@ -16,7 +17,11 @@ import * as finance from '../finance/index.js'
 import * as issues from '../issues/index.js'
 import * as projects from '../projects/index.js'
 import * as tenants from '../tenants/index.js'
+import { computeDateOffsetTime, DATE_OFFSET_TRIGGER, dateOffsetSubject, isDateOffsetActionSupported } from './date-offset.js'
+import { sweepDateOffsets } from './date-offset.repository.js'
 import * as repository from './automation.repository.js'
+import { matchesAutomationConditions, needsLayoutScope, validateRecordScope } from './automation-record-scope.js'
+import { buttonRuleFingerprint, cleanChangedProperties, exactButtonModule, matchChangedProperties, PROPERTY_EVENT, RECORD_BUTTON_EVENT, validatePropertyRule } from './automation.property-controls.js'
 import { isNotificationEnabled } from './notification-preferences.service.js'
 import type { OutboxWriter } from './automation.repository.js'
 import {
@@ -176,6 +181,65 @@ function ruleConditions(row: { conditions: unknown }): LayoutCondition[] {
     : []
 }
 
+type RecordAutomationTarget = {
+  id: string
+  moduleKey: string
+  projectId: string | null
+}
+
+function validButtonRule(
+  rule: Awaited<ReturnType<typeof repository.retrieveRule>>,
+  record: RecordAutomationTarget,
+) {
+  const actions = rule?.actions
+  return !!rule && rule.enabled && rule.trigger === RECORD_BUTTON_EVENT &&
+    (rule.projectId === null || rule.projectId === record.projectId) &&
+    exactButtonModule(ruleConditions(rule)) === record.moduleKey &&
+    Array.isArray(actions) && actions.length > 0 &&
+    actions.every((action) => action !== null && typeof action === 'object' &&
+      !Array.isArray(action) && action.type === 'set-field')
+}
+
+/** Caller first resolves the record through its own role and project write guard. */
+export async function listRecordAutomationButtons(tenantId: string, record: RecordAutomationTarget) {
+  const rules = await repository.listRecordButtonRules(tenantId, record.projectId)
+  return rules.filter((rule) => validButtonRule(rule, record)).slice(0, 50)
+    .map(({ id, name }) => ({ id, name }))
+}
+
+export async function queueRecordAutomationButton(input: {
+  organizationId: string
+  tenantId: string
+  record: RecordAutomationTarget
+  roleKeys: string[]
+  actorUserId: string | null
+  ruleId: string
+  requestId: string
+}): Promise<ServiceResult<{ queued: true }>> {
+  const rule = await repository.retrieveRule(input.tenantId, input.ruleId)
+  if (!rule || !validButtonRule(rule, input.record)) return {
+    data: null, error: getError('projects/automation-rule-not-found'),
+  }
+  const eventDigest = createHash('sha256').update(JSON.stringify([
+    input.tenantId, input.record.id, input.ruleId, input.actorUserId, input.requestId,
+  ])).digest('hex')
+  await repository.queueRecordButtonEvent({
+    id: `aevt_${eventDigest}`,
+    tenantId: input.tenantId,
+    subjectId: input.record.id,
+    subjectType: 'custom-record',
+    type: RECORD_BUTTON_EVENT,
+    payload: toJson({
+      organizationId: input.organizationId, projectId: input.record.projectId,
+      ruleId: input.ruleId, buttonFingerprint: buttonRuleFingerprint(rule),
+      actorUserId: input.actorUserId, roleKeys: input.roleKeys,
+    }),
+    causationDepth: 0,
+    createdAt: now(),
+  })
+  return { data: { queued: true }, error: null }
+}
+
 export async function listRules(
   organizationId: string
 ): Promise<ServiceResult<SerializedAutomationRule[]>> {
@@ -185,13 +249,35 @@ export async function listRules(
   return { data: rows.map(serializeAutomationRule), error: null }
 }
 
+function validateDateOffsetRule(input: {
+  trigger: string
+  dateOffset?: unknown
+  teamId?: string | null
+  actions: readonly { type: string }[]
+}) {
+  if (input.trigger !== DATE_OFFSET_TRIGGER)
+    return input.dateOffset == null ? null : getError('projects/invalid-request', { param: 'dateOffset' })
+  const config = automationDateOffsetSchema.safeParse(input.dateOffset)
+  if (!config.success)
+    return getError('projects/invalid-request', { param: 'dateOffset', description: 'Choose a record date and a whole-day offset between -365 and 365.' })
+  if (input.teamId && dateOffsetSubject(config.data.field) !== 'work-item')
+    return getError('projects/invalid-request', { param: 'teamId', description: 'Goal and Project dates use a project or workspace scope, not an Issue Team scope.' })
+  if (input.actions.some((action) => !isDateOffsetActionSupported(action.type, config.data.field)))
+    return getError('projects/invalid-request', { param: 'actions', description: 'Project and Goal dates can send in-app notifications. Issue dates also support field, assignee and label changes.' })
+  return null
+}
+
 export async function createRule(
   organizationId: string,
   body: CreateRuleBody
 ): Promise<ServiceResult<SerializedAutomationRule>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
-  const invalid = validateDevelopmentRule(body)
+  const invalid =
+    validateDevelopmentRule(body) ??
+    validateRecordScope(body.trigger, body.conditions ?? []) ??
+    validatePropertyRule(body.trigger, body.conditions ?? [], body.actions) ??
+    validateDateOffsetRule(body)
   if (invalid) return { data: null, error: invalid }
   const development = isDevelopmentTrigger(body.trigger)
   const ruleId = generateId('automationRule')
@@ -216,7 +302,7 @@ export async function createRule(
     tenantId: resolved.tenant.id,
     projectId: body.projectId ?? null,
     name: body.name,
-    enabled: body.enabled ?? !development,
+    enabled: body.enabled ?? (!development && body.trigger !== DATE_OFFSET_TRIGGER),
     // New development rules observe first: they record SHADOW_ONLY runs and
     // change nothing until someone switches them to active.
     mode: body.mode ?? (development ? 'shadow' : 'active'),
@@ -224,6 +310,7 @@ export async function createRule(
     teamId: body.teamId ?? null,
     developmentConditions: toJson(body.developmentConditions ?? {}),
     trigger: body.trigger,
+    ...(body.dateOffset ? { dateOffset: toJson(body.dateOffset) } : {}),
     conditions: toJson(body.conditions ?? []),
     actions: toJson(body.actions),
     webhookSecret: sealed ? toJson({ ...sealed }) : null,
@@ -261,8 +348,13 @@ export async function updateRule(
       data: null,
       error: getError('projects/automation-rule-not-found'),
     }
+  const trigger = body.trigger ?? existing.trigger
+  const dateOffset = body.dateOffset !== undefined
+    ? body.dateOffset
+    : trigger === DATE_OFFSET_TRIGGER ? existing.dateOffset : null
   const merged = {
-    trigger: body.trigger ?? existing.trigger,
+    trigger,
+    dateOffset,
     mode: body.mode ?? existing.mode,
     teamId: body.teamId !== undefined ? body.teamId : existing.teamId,
     developmentConditions:
@@ -270,7 +362,11 @@ export async function updateRule(
       ((existing.developmentConditions ?? {}) as DevelopmentConditions),
     actions: body.actions ?? (Array.isArray(existing.actions) ? (existing.actions as Array<{ type: string }>) : []),
   }
-  const invalid = validateDevelopmentRule(merged)
+  const invalid =
+    validateDevelopmentRule(merged) ??
+    validateRecordScope(merged.trigger, body.conditions ?? ruleConditions(existing)) ??
+    validatePropertyRule(merged.trigger, body.conditions ?? ruleConditions(existing), merged.actions) ??
+    validateDateOffsetRule(merged)
   if (invalid) return { data: null, error: invalid }
   let sealed: SealedValue | null | undefined
   if (body.webhookSecret !== undefined) {
@@ -298,6 +394,8 @@ export async function updateRule(
       : {}),
     ...(body.enabled !== undefined ? { enabled: body.enabled } : {}),
     ...(body.trigger !== undefined ? { trigger: body.trigger } : {}),
+    ...(body.dateOffset !== undefined || trigger !== existing.trigger
+      ? { dateOffset: dateOffset == null ? null : toJson(dateOffset) } : {}),
     ...(body.conditions !== undefined
       ? { conditions: toJson(body.conditions) }
       : {}),
@@ -415,6 +513,7 @@ export type DryRunResult = {
   subjectType: string
   subjectId: string
   matched: boolean
+  scheduledAt?: number | null
   conditions: Array<{ fieldKey: string; op: string; matched: boolean }>
   plannedActions: Array<{ type: string }>
 }
@@ -422,7 +521,8 @@ export type DryRunResult = {
 export async function testRule(
   organizationId: string,
   ruleId: string,
-  body: TestRuleBody & { projectId?: string }
+  body: TestRuleBody & { projectId?: string },
+  canReadScheduledSubject?: (projectId: string | null, teamId: string | null) => Promise<boolean>
 ): Promise<ServiceResult<DryRunResult>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
@@ -432,23 +532,52 @@ export async function testRule(
       data: null,
       error: getError('projects/automation-rule-not-found'),
     }
-  const subjectType = triggerSubjectType(rule.trigger as AutomationTrigger)
+  const dateOffset = automationDateOffsetSchema.safeParse(rule.dateOffset)
+  const scheduled = rule.trigger === DATE_OFFSET_TRIGGER && dateOffset.success
+  const subjectType = scheduled
+    ? dateOffsetSubject(dateOffset.data.field)
+    : triggerSubjectType(rule.trigger as AutomationTrigger)
+  const conditions = ruleConditions(rule)
   const snapshot = await buildSubjectSnapshot(
     organizationId,
     subjectType,
     body.subjectId,
-    body.projectId
+    body.projectId,
+    needsLayoutScope(conditions)
   )
   if (snapshot.error || !snapshot.snapshot)
     return { data: null, error: snapshot.error }
-  const conditions = ruleConditions(rule)
   const values: LayoutValues = snapshot.snapshot.values
+  const changed = cleanChangedProperties(body.changedProperties)
+  const propertyEvent = (PROPERTY_EVENT as readonly string[]).includes(rule.trigger)
+  if (scheduled && canReadScheduledSubject && !(await canReadScheduledSubject(
+    snapshot.snapshot.projectId, typeof values.team === 'string' ? values.team : null
+  ))) return { data: null, error: getError('projects/automation-subject-not-found') }
   const perCondition = conditions.map((condition) => ({
     fieldKey: condition.fieldKey,
     op: condition.op,
-    matched: matchesConditions([condition], values),
+    matched: condition.fieldKey === 'changedProperty'
+      ? propertyEvent && matchChangedProperties([condition], changed)
+      : matchesAutomationConditions([condition], values),
   }))
-  const matched = matchesConditions(conditions, values)
+  const dateKey = scheduled ? {
+    'issue.dueDate': 'dueDate',
+    'issue.plannedStartDate': 'startDate',
+    'issue.plannedFinishDate': 'plannedFinishDate',
+    'goal.startDate': 'startDate',
+    'goal.targetDate': 'dueDate',
+    'project.startDate': 'startDate',
+    'project.targetDate': 'dueDate',
+  }[dateOffset.data.field] : null
+  const rawDate = dateKey ? values[dateKey] : null
+  const date = typeof rawDate === 'string' && /^\d+$/.test(rawDate) ? Number(rawDate) : null
+  const schedule = scheduled ? date === null ? null : computeDateOffsetTime(date, dateOffset.data) : undefined
+  const scopeMatches = (!rule.projectId || rule.projectId === snapshot.snapshot.projectId) &&
+    (!rule.teamId || values.team === rule.teamId)
+  const matched =
+    (!propertyEvent || changed.length > 0) &&
+    (!scheduled || (schedule !== null && scopeMatches)) &&
+    perCondition.every((condition) => condition.matched)
   const actions = Array.isArray(rule.actions)
     ? (rule.actions as Array<{ type?: unknown }>)
     : []
@@ -459,6 +588,7 @@ export async function testRule(
       subjectType,
       subjectId: snapshot.snapshot.subjectId,
       matched,
+      ...(scheduled ? { scheduledAt: schedule } : {}),
       conditions: perCondition,
       plannedActions: actions.map((action) => ({
         type: typeof action.type === 'string' ? action.type : 'unknown',
@@ -519,6 +649,9 @@ export async function listNotifications(
   return {
     data: rows.map((row) => {
       const notification = serializeNotification(row)
+      if (row.subjectType === 'project-updates-feed') {
+        return { ...notification, href: '/project-updates?mode=following' }
+      }
       if (row.subjectType === 'daily-review') {
         return {
           ...notification,
@@ -665,6 +798,7 @@ export type SweepCounts = {
   tenants: number
   dueApproaching: number
   budgetThreshold: number
+  dateOffsets: number
 }
 
 export async function sweepAutomationEvents(
@@ -675,6 +809,7 @@ export async function sweepAutomationEvents(
     tenants: identities.length,
     dueApproaching: 0,
     budgetThreshold: 0,
+    dateOffsets: 0,
   }
   for (const identity of identities) {
     counts.dueApproaching += await sweepDueApproaching(
@@ -682,6 +817,7 @@ export async function sweepAutomationEvents(
       identity.organizationId,
       nowSeconds
     )
+    counts.dateOffsets += await sweepDateOffsets(identity.id, identity.organizationId, nowSeconds)
     counts.budgetThreshold += await sweepBudgetThreshold(
       identity.id,
       identity.organizationId,

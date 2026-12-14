@@ -52,6 +52,7 @@ function makeIssue(overrides: Partial<Issue> = {}): Issue {
     plannedStartDate: null,
     plannedFinishDate: null,
     plannedDurationMinutes: null,
+    percentComplete: null,
     blocked: false,
     relationCount: 0,
     dependencyCount: 0,

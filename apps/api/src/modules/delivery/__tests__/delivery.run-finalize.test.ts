@@ -1019,6 +1019,7 @@ describe('delivery.run-finalize', () => {
           updateMany: vi.fn().mockResolvedValue({ count: 0 }),
         },
         runTaskAttempt: { findMany: vi.fn().mockResolvedValue([]) },
+        brief: { findMany: vi.fn().mockResolvedValue([]) },
         projectDevelopmentPolicy: {
           findFirst: vi.fn().mockResolvedValue(null),
         },

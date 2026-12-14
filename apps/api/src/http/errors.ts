@@ -43,7 +43,8 @@ export const PROJECTS_ERRORS = {
     httpStatus: 409 as HttpStatusCode,
   },
   'agent-sessions/runtime-owned': {
-    message: 'A runtime still owns this execution. Cancel it through its daemon.',
+    message:
+      'A runtime still owns this execution. Cancel it through its daemon.',
     httpStatus: 409 as HttpStatusCode,
   },
   'agent-sessions/project-required': {
@@ -67,6 +68,51 @@ export const PROJECTS_ERRORS = {
     message:
       'Delegated worker credentials cannot re-parent sessions; re-parent with your own 876 credentials (eight76 reparent).',
     httpStatus: 403 as HttpStatusCode,
+  },
+  'projects/issue-draft-not-found': {
+    message: 'This private draft is not available.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/issue-draft-conflict': {
+    message:
+      'The draft changed on another device or was already published. Reload it before saving again.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/issue-retention-conflict': {
+    message: 'This Team’s retention policy changed. Reload it before saving.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/issue-retention-preview-changed': {
+    message: 'The eligible Issue count changed. Preview the policy again.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/issue-auto-close-ineligible': {
+    message: 'The Issue no longer qualifies for automatic closure.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/issue-auto-close-policy-conflict': {
+    message: 'This Team’s policy changed. Reload it before saving.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/issue-auto-close-preview-changed': {
+    message: 'The eligible Issue count changed. Review the preview again.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/milestone-promotion-conflict': {
+    message: 'The milestone, selected issues or destination changed. Review before continuing.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/milestone-promotion-team-unavailable': {
+    message: 'The source lead Team cannot keep its existing access settings on a new Project.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/duplicate-evidence-scope': {
+    message: 'This duplicate and canonical Issue do not share a safe evidence scope.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/duplicate-evidence-relation-required': {
+    message: 'Mark this Issue as a duplicate of the selected canonical Issue first.',
+    httpStatus: 409 as HttpStatusCode,
   },
   'projects/issue-update-conflict': {
     message: 'This issue changed while it was being edited. Please retry.',
@@ -216,6 +262,10 @@ export const PROJECTS_ERRORS = {
     message: 'Task titles describe the action/result, not the plan position.',
     httpStatus: 422 as HttpStatusCode,
   },
+  'projects/workspace-announcement-not-found': {
+    message: 'Workspace announcement not found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
   'projects/unknown-module': {
     message: 'This application module is not supported.',
     httpStatus: 422 as HttpStatusCode,
@@ -254,6 +304,34 @@ export const PROJECTS_ERRORS = {
   'projects/preference-revision-conflict': {
     message:
       'This setting changed since you read it (now revision {revision}). Read it again and reapply your change.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/workspace-url-key-unavailable': {
+    message: 'This workspace URL key is not available. Choose a different key.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/export-policy-blocked': {
+    message: 'This workspace restricts exports.',
+    httpStatus: 403 as HttpStatusCode,
+  },
+  'projects/custom-module-form-too-many-fields': {
+    message: 'Record intake forms support up to 100 custom properties.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/custom-module-form-changed': {
+    message: 'This form changed. Reload it before submitting.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/custom-module-form-retry-conflict': {
+    message: 'This submission was already used with different answers.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/record-detail-layout-invalid-property': {
+    message: 'A property no longer belongs to this module. Reload the settings and try again.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/record-detail-layout-conflict': {
+    message: 'The module changed while you were editing. Reload the settings and try again.',
     httpStatus: 409 as HttpStatusCode,
   },
   'projects/preference-forbidden': {
@@ -380,6 +458,14 @@ export const PROJECTS_ERRORS = {
     message: 'The deployment could not be found.',
     httpStatus: 404 as HttpStatusCode,
   },
+  'projects/public-sharing-blocked': {
+    message: 'Workspace policy does not allow public sharing for this Project.',
+    httpStatus: 403 as HttpStatusCode,
+  },
+  'projects/public-sharing-teams-invalid': {
+    message: 'Choose active Teams in the current workspace.',
+    httpStatus: 422 as HttpStatusCode,
+  },
   'projects/release-revision-conflict': {
     // TODO(guidance): wording for a stale release revision
     message:
@@ -419,6 +505,14 @@ export const PROJECTS_ERRORS = {
   'projects/invalid-project-key': {
     message: 'A project key must be 2 to 10 uppercase letters or digits.',
     httpStatus: 400 as HttpStatusCode,
+  },
+  'projects/issue-intake-form-not-found': {
+    message: 'Issue intake form not found or closed.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/issue-intake-request-conflict': {
+    message: 'This submission ID has already been used for different answers.',
+    httpStatus: 409 as HttpStatusCode,
   },
   'projects/issue-not-found': {
     message: 'The issue could not be found.',
@@ -1054,6 +1148,10 @@ export const PROJECTS_ERRORS = {
     message: 'The label group rules do not allow that change.',
     httpStatus: 422 as HttpStatusCode,
   },
+  'projects/label-archived': {
+    message: 'Restore this label before applying it to new work or updating it.',
+    httpStatus: 409 as HttpStatusCode,
+  },
   'projects/label-group-conflict': {
     message:
       'Existing items would carry two labels of one group. Retry with resolve=keep-latest to remove the older ones.',
@@ -1072,7 +1170,7 @@ export const PROJECTS_ERRORS = {
     httpStatus: 409 as HttpStatusCode,
   },
   'projects/work-item-type-in-use': {
-    message: 'This work item type is still used by an issue.',
+    message: 'This work item type is still used by an issue or is the default for an active project.',
     httpStatus: 409 as HttpStatusCode,
   },
   'projects/default-work-item-type-required': {
@@ -1101,6 +1199,11 @@ export const PROJECTS_ERRORS = {
   },
   'projects/workflow-state-key-taken': {
     message: 'Another workflow state already uses that key.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/workflow-state-order-conflict': {
+    message:
+      'List all active workspace workflow states and send their IDs once each, in category order.',
     httpStatus: 409 as HttpStatusCode,
   },
   'projects/workflow-state-in-use': {
@@ -1160,6 +1263,10 @@ export const PROJECTS_ERRORS = {
   'projects/cycle-not-found': {
     message: 'The cycle could not be found.',
     httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/cycle-has-assigned-issues': {
+    message: 'Move or unassign all Issues before deleting this cycle.',
+    httpStatus: 409 as HttpStatusCode,
   },
   'projects/cycle-number-taken': {
     message: 'Another cycle already uses that number.',
@@ -1257,6 +1364,10 @@ export const PROJECTS_ERRORS = {
     message: 'The active layout does not allow changing this field.',
     httpStatus: 400 as HttpStatusCode,
   },
+  'projects/issue-template-fields-required': {
+    message: 'This issue template requires: {fields}.',
+    httpStatus: 422 as HttpStatusCode,
+  },
   'projects/template-not-found': {
     message: 'The project template could not be found.',
     httpStatus: 404 as HttpStatusCode,
@@ -1314,6 +1425,10 @@ export const PROJECTS_ERRORS = {
   'projects/baseline-not-found': {
     message: 'The baseline could not be found.',
     httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/issue-dependency-date-conflict': {
+    message: 'These planned dates would create or worsen a dependency conflict.',
+    httpStatus: 409 as HttpStatusCode,
   },
   'projects/issue-dependency-cycle': {
     message: 'This dependency would create a scheduling cycle.',
@@ -1706,7 +1821,8 @@ export const PROJECTS_ERRORS = {
     httpStatus: 422 as HttpStatusCode,
   },
   'projects/invoice-currency-missing': {
-    message: 'Configure a currency for the linked Billing project before drafting an invoice.',
+    message:
+      'Configure a currency for the linked Billing project before drafting an invoice.',
     httpStatus: 422 as HttpStatusCode,
   },
   'projects/nothing-to-invoice': {

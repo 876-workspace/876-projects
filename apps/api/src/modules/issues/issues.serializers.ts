@@ -52,6 +52,7 @@ export type IssueRow = {
   plannedStartDate?: bigint | number | null
   plannedFinishDate?: bigint | number | null
   plannedDurationMinutes?: number | null
+  percentComplete?: number | null
   position: number
   revision?: number
   clientVisible: boolean
@@ -92,6 +93,7 @@ export type IssueEventRow = {
 }
 
 export type SerializedIssue = {
+  scheduleWarning?: 'dependency-date-conflict'
   writingWarnings?: string[]
   /** Present on single-Issue reads: the branch name in the project's configured format. */
   branchName?: string
@@ -131,6 +133,7 @@ export type SerializedIssue = {
   plannedStartDate: number | null
   plannedFinishDate: number | null
   plannedDurationMinutes: number | null
+  percentComplete: number | null
   blocked: boolean
   relationCount: number
   dependencyCount: number
@@ -254,6 +257,7 @@ export function serializeIssue(
     plannedStartDate: nullableFromDbUnixSeconds(row.plannedStartDate),
     plannedFinishDate: nullableFromDbUnixSeconds(row.plannedFinishDate),
     plannedDurationMinutes: row.plannedDurationMinutes ?? null,
+    percentComplete: row.percentComplete ?? null,
     blocked: options?.blocked ?? false,
     relationCount: options?.relationCount ?? 0,
     dependencyCount: options?.dependencyCount ?? 0,

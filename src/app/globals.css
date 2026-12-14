@@ -63,3 +63,12 @@ html {
     display: none;
   }
 }
+
+/* Personal comment preferences, scoped to the Issue and Goal discussion surfaces. */
+[data-comment-links='underlined'] [data-comment-content] a {
+  text-decoration-line: underline;
+  text-underline-offset: 0.15em;
+}
+[data-comment-caret='emphasized'] :is(textarea, [contenteditable='true']) {
+  caret-color: var(--console-focus);
+}

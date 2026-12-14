@@ -1,0 +1,33 @@
+// The original Goal and Issues retain their own lifecycle. This receipt is
+// traceability plus the reviewed, idempotent plan for the new Project.
+// @schema-check-ignore tenant-unique: the composite primary key (tenantId, goalId) is the reference target for moves
+model MilestonePromotion {
+  tenantId        String @map("tenant_id")
+  goalId          String @map("goal_id")
+  sourceProjectId String @map("source_project_id")
+  projectId       String @unique @map("project_id")
+  createdByUserId String @map("created_by_user_id")
+  createdAt       BigInt @map("created_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  moves  MilestonePromotionMove[]
+
+  @@id([tenantId, goalId])
+  @@map("projects_milestone_promotions")
+}
+
+model MilestonePromotionMove {
+  tenantId            String @map("tenant_id")
+  goalId              String @map("goal_id")
+  issueId             String @map("issue_id")
+  reviewedRevision    Int    @map("reviewed_revision")
+  originalIdentifier  String @map("original_identifier")
+  currentIdentifier   String? @map("current_identifier")
+  status              String @default("pending")
+  note                String?
+
+  promotion MilestonePromotion @relation(fields: [tenantId, goalId], references: [tenantId, goalId], onDelete: Cascade)
+
+  @@id([tenantId, goalId, issueId])
+  @@map("projects_milestone_promotion_moves")
+}

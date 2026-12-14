@@ -1,0 +1,17 @@
+// Reference only: the source Storage link, customer request or URL attachment
+// remains on its original record. Canonical displays reauthorize both records.
+model DuplicateEvidenceReference {
+  tenantId         String @map("tenant_id")
+  canonicalIssueId String @map("canonical_issue_id")
+  sourceIssueId    String @map("source_issue_id")
+  kind             String
+  referenceId      String @map("reference_id")
+  createdByUserId  String @map("created_by_user_id")
+  createdAt        BigInt @map("created_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@id([tenantId, canonicalIssueId, kind, referenceId])
+  @@index([tenantId, sourceIssueId])
+  @@map("projects_duplicate_evidence_references")
+}

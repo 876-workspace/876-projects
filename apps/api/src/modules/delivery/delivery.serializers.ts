@@ -1,3 +1,4 @@
+import { readExternalExecutionEvidence } from '@876/projects/contracts'
 import {
   runStatusSchema,
   briefKindSchema,
@@ -270,6 +271,7 @@ export type ExecutionRow = {
   continuationOfExecutionId?: string | null
   continuationNote?: string | null
   sourceRef: string | null
+  identitySources?: unknown
   modelProviderKey: string | null
   gatewayProviderKey: string | null
   role: string
@@ -295,6 +297,7 @@ export type ExecutionRow = {
     resolvedModel?: string | null
     requestedEffort?: string | null
     resolvedEffort?: string | null
+    resolvedAccount?: string | null
   } | null
   status: string
   startedAt: NullableDbTime
@@ -940,6 +943,7 @@ export function serializeExecution(row: ExecutionRow): SerializedExecution {
       : row.briefRevision && typeof row.briefRevision === 'object'
         ? row.briefRevision.revision
         : null
+  const externalWork = readExternalExecutionEvidence(row.sourceRef, row.identitySources)
   try {
     return executionSchema.parse({
       ...row,
@@ -953,6 +957,7 @@ export function serializeExecution(row: ExecutionRow): SerializedExecution {
       briefRevisionId: row.briefRevisionId ?? null,
       briefRevision,
       object: 'projects.execution',
+      ...(externalWork ? { externalWork } : {}),
       startedAt: nullableFromDbUnixSeconds(row.startedAt),
       finishedAt: nullableFromDbUnixSeconds(row.finishedAt),
       acceptedAt: nullableFromDbUnixSeconds(row.acceptedAt),

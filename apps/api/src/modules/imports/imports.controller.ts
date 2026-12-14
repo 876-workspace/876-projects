@@ -1,3 +1,4 @@
+import { requireWorkspaceExport } from '../tenants/export-policy.js'
 import type { Request, Response } from 'express'
 
 import { prisma } from '../../db/index.js'
@@ -285,6 +286,7 @@ export async function retrieveLinearJobReport(req: Request, res: Response) {
   const params = linearJobParamsSchema.parse(req.params)
   const query = linearReportQuerySchema.parse(req.query)
   if (!(await guardImportJob(req, res, orgId, params.id, 'read'))) return
+  if (query.format === 'csv' && !(await requireWorkspaceExport(req, res, orgId))) return
   const result = await retrieveLinearReport(orgId, params.id)
   if (result.error !== null || query.format === 'json')
     return sendProjectsResult(res, result)

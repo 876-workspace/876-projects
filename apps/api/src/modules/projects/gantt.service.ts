@@ -1,4 +1,9 @@
 import { getError, type ProjectsError } from '../../http/errors.js'
+import {
+  GANTT_HOLIDAYS_KEY,
+  ganttHolidayDates,
+} from '@876/projects/preferences'
+import { resolveForProject } from '../preferences/index.js'
 import * as tenants from '../tenants/index.js'
 import * as repository from './gantt.repository.js'
 import { computeCriticalPath } from './gantt.scheduling.js'
@@ -17,6 +22,7 @@ import {
   type GanttIssueRow,
   type SerializedGantt,
   type SerializedGanttRow,
+  type SerializedGanttSlack,
 } from './gantt.serializers.js'
 import { resolveProject } from './projects.service.js'
 
@@ -39,6 +45,50 @@ function percentForIssues(issues: GanttIssueRow[]): number {
   return Math.round((done / issues.length) * 100)
 }
 
+// Rows are produced parent first. Roll missing summary dates up from visible
+// descendants in reverse order without changing any work item dates.
+function fillSummaryDates(rows: SerializedGanttRow[]) {
+  const reportedByParent = new Map<string, { start: number; end: number }>()
+  for (let index = rows.length - 1; index >= 0; index -= 1) {
+    const row = rows[index]!
+    const descendants = reportedByParent.get(row.id)
+    const isSummary = row.kind === 'goal' || row.kind === 'task-list'
+    if (isSummary) {
+      const start = row.plannedStart ?? descendants?.start ?? row.plannedFinish
+      const end = row.plannedFinish ?? descendants?.end ?? row.plannedStart
+      // An explicit target or start wins if the inferred opposite end would
+      // invert the summary. Two explicit dates remain as recorded.
+      row.plannedStart =
+        row.plannedStart === null &&
+        start !== null &&
+        end !== null &&
+        start > end
+          ? end
+          : start
+      row.plannedFinish =
+        row.plannedFinish === null &&
+        start !== null &&
+        end !== null &&
+        end < start
+          ? start
+          : end
+    }
+    if (!row.parentRowId) continue
+    const dates = [
+      row.plannedStart,
+      row.plannedFinish,
+      descendants?.start ?? null,
+      descendants?.end ?? null,
+    ].filter((date): date is number => date !== null)
+    if (dates.length === 0) continue
+    const sibling = reportedByParent.get(row.parentRowId)
+    reportedByParent.set(row.parentRowId, {
+      start: Math.min(...dates, sibling?.start ?? Infinity),
+      end: Math.max(...dates, sibling?.end ?? -Infinity),
+    })
+  }
+}
+
 export async function getGantt(
   organizationId: string,
   projectIdOrKey: string,
@@ -53,10 +103,11 @@ export async function getGantt(
   if (!project)
     return { data: null, error: getError('projects/project-not-found') }
 
-  const [goals, taskLists, issues] = await Promise.all([
+  const [goals, taskLists, issues, preferences] = await Promise.all([
     repository.listGanttGoals(tenantId, project.id),
     repository.listGanttTaskLists(tenantId, project.id),
     repository.listGanttIssues(tenantId, project.id),
+    resolveForProject(organizationId, project.id, [GANTT_HOLIDAYS_KEY]),
   ])
 
   const issueIds = issues.map((issue) => issue.id)
@@ -143,7 +194,7 @@ export async function getGantt(
       plannedFinish: issuePlannedFinish(issue),
       actualStart: issueActualStart(issue),
       actualFinish: actualFinishFor(issue),
-      percentComplete: percentCompleteForStatus(issue.status),
+      percentComplete: issue.percentComplete ?? percentCompleteForStatus(issue.status),
       isCritical: criticalSet.has(issue.id),
     })
     if (query.includeSubItems) {
@@ -261,6 +312,8 @@ export async function getGantt(
     pushIssueWithSubItems(issue, null, false)
   }
 
+  fillSummaryDates(rows)
+
   let rangeStart: number | null = null
   let rangeEnd: number | null = null
   for (const row of rows) {
@@ -278,12 +331,29 @@ export async function getGantt(
     }
   }
 
+  const slack = rows.flatMap((row): SerializedGanttSlack[] => {
+    if (!row.issueId) return []
+    const timing = scheduling.timings.get(row.issueId)
+    if (!timing || timing.totalFloatSeconds <= 0) return []
+    return [
+      {
+        issueId: row.issueId,
+        earliestFinish: timing.earliestFinish,
+        latestFinish: timing.latestFinish,
+      },
+    ]
+  })
+
   return {
     data: {
+      slack,
       object: 'gantt',
       rows,
       edges: projectEdges.map(serializeGanttEdge),
       criticalIssueIds: scheduling.criticalIssueIds,
+      holidayDates: ganttHolidayDates(
+        preferences.find(({ key }) => key === GANTT_HOLIDAYS_KEY)?.value
+      ),
       range: { start: rangeStart, end: rangeEnd },
     },
     error: null,

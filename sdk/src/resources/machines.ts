@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { operationLockSchema } from '../types/operation-locks.js'
 import { request } from '../request.js'
 import type { RequestOptions } from '../types.js'
 import type { Runtime } from '../runtime.js'
@@ -18,6 +19,12 @@ import {
 import {
   claimResultSchema,
   executionBoardSchema,
+  executionBoardReleaseQueuesSchema,
+  releaseQueueResultSchema,
+  type ReleaseQueueClaim,
+  type ReleaseQueueLease,
+  type ReleaseQueueEnqueue,
+  type ReleaseQueueFinish,
   executionRequestSchema,
   type AcknowledgeExecutionRequest,
   type ClaimExecutionRequest,
@@ -42,7 +49,39 @@ export function createFleetResource(
   runtime: Runtime,
   base: (organizationId: string) => string
 ) {
+  const release = (organizationId: string, repositoryId: string, action: string) =>
+    `${base(organizationId)}/release-queues/${encodeURIComponent(repositoryId)}/${action}`
   return {
+    releaseQueues(organizationId: string, options: RequestOptions = {}) {
+      return request(runtime, {
+        method: 'GET', path: `${base(organizationId)}/release-queues`, signal: options.signal,
+      }, executionBoardReleaseQueuesSchema)
+    },
+    claimRelease(organizationId: string, repositoryId: string, body: ReleaseQueueClaim, options: RequestOptions = {}) {
+      return request(runtime, {
+        method: 'POST', path: release(organizationId, repositoryId, 'claim'), body, signal: options.signal,
+      }, operationLockSchema)
+    },
+    renewRelease(organizationId: string, repositoryId: string, body: ReleaseQueueLease, options: RequestOptions = {}) {
+      return request(runtime, {
+        method: 'POST', path: release(organizationId, repositoryId, 'renew'), body, signal: options.signal,
+      }, operationLockSchema)
+    },
+    releaseClaim(organizationId: string, repositoryId: string, body: ReleaseQueueLease, options: RequestOptions = {}) {
+      return request(runtime, {
+        method: 'POST', path: release(organizationId, repositoryId, 'release'), body, signal: options.signal,
+      }, z.object({ released: z.literal(true) }))
+    },
+    enqueueReleaseMerges(organizationId: string, repositoryId: string, body: ReleaseQueueEnqueue, options: RequestOptions = {}) {
+      return request(runtime, {
+        method: 'POST', path: release(organizationId, repositoryId, 'enqueue'), body, signal: options.signal,
+      }, releaseQueueResultSchema)
+    },
+    finishRelease(organizationId: string, repositoryId: string, body: ReleaseQueueFinish, options: RequestOptions = {}) {
+      return request(runtime, {
+        method: 'POST', path: release(organizationId, repositoryId, 'finish'), body, signal: options.signal,
+      }, releaseQueueResultSchema)
+    },
     retrieve(
       organizationId: string,
       query: RequestOptions & {

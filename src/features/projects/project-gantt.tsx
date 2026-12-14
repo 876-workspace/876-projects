@@ -5,7 +5,9 @@ import type { Gantt, GanttRow, GanttZoom } from '@876/projects/contracts'
 import { ChevronDown, ChevronRight } from '@/components/ui/icons'
 import Link from 'next/link'
 import {
+  useEffect,
   useId,
+  useRef,
   useMemo,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -18,12 +20,19 @@ export type GanttReschedule = {
   plannedFinish: number
 }
 
+export type GanttDependencyDraft = {
+  predecessorIssueId: string
+  successorIssueId: string
+}
+
 export type ProjectGanttProps = {
   gantt: Gantt
   issuesBaseHref: string
   zoom: GanttZoom
   onZoomChange: (zoom: GanttZoom) => void
   onReschedule: (change: GanttReschedule) => void
+  onLinkDependency: (change: GanttDependencyDraft) => void
+  linking?: boolean
   canEdit: boolean
 }
 
@@ -87,6 +96,8 @@ type PlannedRange = { start: number; finish: number }
 type BarOrigin = PlannedRange & { issueId: string }
 
 type DragState = BarOrigin & { rowId: string }
+type LinkAnchor = { issueId: string; title: string; x: number; y: number }
+type LinkPreview = { source: LinkAnchor; x: number; y: number }
 
 type TreeRow = { row: GanttRow; depth: number }
 
@@ -149,6 +160,10 @@ function dateBounds(gantt: Gantt): { earliest: number; latest: number } | null {
   }
   consider(gantt.range.start)
   consider(gantt.range.end)
+  for (const entry of gantt.slack) {
+    consider(entry.earliestFinish)
+    consider(entry.latestFinish)
+  }
 
   if (earliest > latest) return null
   return { earliest: dayStart(earliest), latest: dayStart(latest) }
@@ -228,6 +243,45 @@ function xFor(seconds: number, timeline: Timeline): number {
   return ((seconds - timeline.start) / DAY_SECONDS) * timeline.pxPerDay
 }
 
+function NonWorkingDays({
+  timeline,
+  holidayDates,
+}: {
+  timeline: Timeline
+  holidayDates: readonly string[]
+}) {
+  const px = timeline.pxPerDay
+  const offset = xFor(weekStart(timeline.start), timeline)
+  const holidays = holidayDates.flatMap((date) => {
+    const seconds = Date.parse(`${date}T00:00:00Z`) / 1000
+    const left = xFor(seconds, timeline)
+    return Number.isFinite(left) && left >= 0 && left < timeline.width
+      ? [{ date, left }]
+      : []
+  })
+  return (
+    <div
+      aria-hidden="true"
+      data-gantt-nonworking
+      className="pointer-events-none absolute inset-0"
+      style={{
+        backgroundImage: `linear-gradient(to right, transparent ${px * 5}px, var(--muted) ${px * 5}px)`,
+        backgroundSize: `${px * 7}px 100%`,
+        backgroundPositionX: `${offset}px`,
+      }}
+    >
+      {holidays.map(({ date, left }) => (
+        <div
+          key={date}
+          data-gantt-holiday={date}
+          className="bg-warning/15 border-warning/40 absolute inset-y-0 border-x border-dashed"
+          style={{ left, width: px }}
+        />
+      ))}
+    </div>
+  )
+}
+
 function secondsForDeltaX(deltaX: number, zoom: GanttZoom): number {
   const scale = ZOOM_SCALES[zoom]
   const units = Math.round(deltaX / (scale.pxPerDay * scale.unitDays))
@@ -265,6 +319,43 @@ function buildTree(
   return { rows: ordered, parents }
 }
 
+/** Keep non-critical ancestors only so critical descendants retain their hierarchy. */
+function keepCriticalRows(
+  rows: readonly GanttRow[],
+  criticalIds: ReadonlySet<string>
+) {
+  const byId = new Map(rows.map((row) => [row.id, row]))
+  const visible = new Set<string>()
+  for (const row of rows) {
+    if (
+      !row.isCritical &&
+      (row.issueId === null || !criticalIds.has(row.issueId))
+    )
+      continue
+    let current: GanttRow | undefined = row
+    while (current && !visible.has(current.id)) {
+      visible.add(current.id)
+      current = current.parentRowId ? byId.get(current.parentRowId) : undefined
+    }
+  }
+  return rows.filter((row) => visible.has(row.id))
+}
+
+function formatSlack(seconds: number): string {
+  const minutes = Math.floor(seconds / 60)
+  if (minutes === 0) return 'less than a minute'
+  const days = Math.floor(minutes / 1440)
+  const hours = Math.floor((minutes % 1440) / 60)
+  const rest = minutes % 60
+  return [
+    days ? `${days}d` : '',
+    hours ? `${hours}h` : '',
+    rest ? `${rest}m` : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
+
 /** Planned dates drive the summary bar even when the row has no work item. */
 function plannedRange(row: GanttRow): PlannedRange | null {
   if (row.plannedStart === null || row.plannedFinish === null) return null
@@ -299,26 +390,144 @@ export function ProjectGantt({
   zoom,
   onZoomChange,
   onReschedule,
+  onLinkDependency,
+  linking = false,
   canEdit,
 }: ProjectGanttProps) {
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(
     () => new Set<string>()
   )
+  const [criticalOnly, setCriticalOnly] = useState(false)
+  const [criticalCollapsed, setCriticalCollapsed] = useState<
+    ReadonlySet<string>
+  >(() => new Set<string>())
   const [drag, setDrag] = useState<DragState | null>(null)
+  const [selectedLink, setSelectedLink] = useState<LinkAnchor | null>(null)
+  const [linkPreview, setLinkPreview] = useState<LinkPreview | null>(null)
+  const linkCanvas = useRef<HTMLDivElement | null>(null)
+  const stopPointer = useRef<(() => void) | null>(null)
+  const suppressSourceClick = useRef(false)
+  useEffect(() => () => stopPointer.current?.(), [])
   const markerId = useId().replace(/[^A-Za-z0-9_-]/g, '')
 
   const timeline = useMemo(() => buildTimeline(gantt, zoom), [gantt, zoom])
-  const tree = useMemo(
-    () => buildTree(gantt.rows, collapsed),
-    [gantt.rows, collapsed]
-  )
   const criticalIds = useMemo(
     () => new Set(gantt.criticalIssueIds),
     [gantt.criticalIssueIds]
   )
+  const slackByIssue = useMemo(
+    () => new Map(gantt.slack.map((entry) => [entry.issueId, entry])),
+    [gantt.slack]
+  )
+  const visibleCollapsed = criticalOnly ? criticalCollapsed : collapsed
+  const tree = useMemo(
+    () =>
+      buildTree(
+        criticalOnly ? keepCriticalRows(gantt.rows, criticalIds) : gantt.rows,
+        visibleCollapsed
+      ),
+    [gantt.rows, visibleCollapsed, criticalOnly, criticalIds]
+  )
+
+  const plannedIssueCount = tree.rows.filter(
+    ({ row }) => barOrigin(row) !== null
+  ).length
+  const mayLink = canEdit && !linking && plannedIssueCount > 1
+
+  function finishLink(
+    predecessorIssueId: string,
+    successorIssueId: string | undefined
+  ) {
+    setSelectedLink(null)
+    setLinkPreview(null)
+    if (
+      !mayLink ||
+      !successorIssueId ||
+      predecessorIssueId === successorIssueId
+    )
+      return
+    if (
+      gantt.edges.some(
+        (item) =>
+          item.predecessorIssueId === predecessorIssueId &&
+          item.successorIssueId === successorIssueId
+      )
+    )
+      return
+    onLinkDependency({ predecessorIssueId, successorIssueId })
+  }
+
+  function beginLink(
+    event: ReactPointerEvent<HTMLButtonElement>,
+    source: LinkAnchor
+  ) {
+    if (!mayLink || event.button !== 0) return
+    event.stopPropagation()
+    stopPointer.current?.()
+    suppressSourceClick.current = false
+    const startX = event.clientX
+    const startY = event.clientY
+    let moved = false
+    const pointerId = event.pointerId
+    function isThisPointer(pointer: PointerEvent) {
+      return pointer.pointerId === pointerId
+    }
+    function move(pointer: PointerEvent) {
+      if (!isThisPointer(pointer)) return
+      if (
+        !moved &&
+        Math.hypot(pointer.clientX - startX, pointer.clientY - startY) < 4
+      )
+        return
+      const rect = linkCanvas.current?.getBoundingClientRect()
+      if (!rect) return
+      moved = true
+      setSelectedLink(null)
+      setLinkPreview({
+        source,
+        x: pointer.clientX - rect.left,
+        y: pointer.clientY - rect.top,
+      })
+    }
+    function up(pointer: PointerEvent) {
+      if (!isThisPointer(pointer)) return
+      stop()
+      if (!moved) return // The click provides the equivalent keyboard interaction.
+      suppressSourceClick.current = true
+      const coordinates =
+        typeof document.elementFromPoint === 'function'
+          ? document.elementFromPoint(pointer.clientX, pointer.clientY)
+          : null
+      const hovered =
+        coordinates ??
+        (pointer.target instanceof Element ? pointer.target : null)
+      const target = hovered?.closest<HTMLElement>('[data-gantt-link-target]')
+      if (target && linkCanvas.current?.contains(target))
+        finishLink(source.issueId, target.dataset.ganttLinkTarget)
+      else finishLink(source.issueId, undefined)
+    }
+    function cancel(pointer?: PointerEvent) {
+      if (pointer && !isThisPointer(pointer)) return
+      stop()
+      setLinkPreview(null)
+    }
+    function stop() {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', cancel)
+      if (stopPointer.current === stop) stopPointer.current = null
+    }
+    stopPointer.current = stop
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', cancel)
+  }
 
   function toggleRow(rowId: string) {
-    setCollapsed((current) => {
+    const setVisibleCollapsed = criticalOnly
+      ? setCriticalCollapsed
+      : setCollapsed
+    setVisibleCollapsed((current) => {
       const next = new Set(current)
       if (next.has(rowId)) next.delete(rowId)
       else next.add(rowId)
@@ -420,7 +629,12 @@ export function ProjectGantt({
     interactive: boolean
   ): string {
     const planned = `planned ${formatFullDate(range.start)} to ${formatFullDate(range.finish)}`
-    const suffix = critical ? ', on the critical path' : ''
+    const slack = row.issueId ? slackByIssue.get(row.issueId) : undefined
+    const suffix = critical
+      ? ', on the critical path'
+      : slack
+        ? `, schedule slack ${formatSlack(slack.latestFinish - slack.earliestFinish)}`
+        : ''
     if (!interactive) return `${row.name}, ${planned}${suffix}`
     return `${row.name}, ${planned}${suffix}. Arrow keys move one ${ZOOM_SCALES[zoom].unitLabel}, shift plus arrow keys resize.`
   }
@@ -431,10 +645,11 @@ export function ProjectGantt({
     tree.rows.forEach(({ row }, index) => {
       const origin = barOrigin(row)
       if (!row.issueId || !origin) return
+      const range = drag?.rowId === row.id ? drag : origin
       seat.set(row.issueId, {
         index,
-        x: xFor(origin.start, timeline),
-        endX: xFor(origin.finish, timeline),
+        x: xFor(range.start, timeline),
+        endX: xFor(range.finish, timeline),
       })
     })
 
@@ -448,7 +663,7 @@ export function ProjectGantt({
       const d = `M ${from.endX} ${y1} H ${bend} V ${y2} H ${to.x - CONNECTOR_GAP}`
       return [{ id: edge.id, d }]
     })
-  }, [gantt.edges, timeline, tree.rows])
+  }, [drag, gantt.edges, timeline, tree.rows])
 
   if (gantt.rows.length === 0)
     return (
@@ -462,9 +677,29 @@ export function ProjectGantt({
     )
 
   return (
-    <section className="ds-card overflow-hidden">
+    <section
+      className="ds-card overflow-hidden"
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape' || (!selectedLink && !linkPreview)) return
+        event.preventDefault()
+        stopPointer.current?.()
+        setSelectedLink(null)
+        setLinkPreview(null)
+      }}
+    >
       <div className="border-border/60 flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
-        <h2 className="text-title text-fg">Timeline</h2>
+        <div>
+          <h2 className="text-title text-fg">Timeline</h2>
+          <p className="text-muted-foreground text-xs">
+            Shaded: Saturdays, Sundays
+            {gantt.holidayDates.length ? ' and configured holidays' : ''}.
+          </p>
+          {gantt.holidayDates.length ? (
+            <p className="sr-only">
+              Configured holiday dates: {gantt.holidayDates.join(', ')}.
+            </p>
+          ) : null}
+        </div>
         <div
           role="group"
           aria-label="Timeline zoom"
@@ -487,8 +722,31 @@ export function ProjectGantt({
             </button>
           ))}
         </div>
+        <button
+          type="button"
+          aria-pressed={criticalOnly}
+          className="border-border text-foreground hover:bg-muted rounded-md border px-3 py-1 text-sm focus-visible:ring-2 focus-visible:outline-none"
+          onClick={() => setCriticalOnly((current) => !current)}
+        >
+          Critical path only
+        </button>
       </div>
 
+      {mayLink ? (
+        <p
+          role="status"
+          className="text-muted-foreground border-border/60 border-b px-4 py-2 text-xs"
+        >
+          {selectedLink
+            ? `Link from ${selectedLink.title}. Choose a target on another bar, or press Esc to cancel.`
+            : 'Drag the end of a planned bar to the start of another, or choose the two link handles.'}
+          </p>
+        ) : null}
+      {criticalOnly && tree.rows.length === 0 ? (
+        <p className="text-muted-foreground px-4 py-3 text-sm">
+          No critical work items in this schedule.
+        </p>
+      ) : null}
       <div className="flex">
         <div className="border-border/60 w-40 shrink-0 border-r sm:w-64">
           <div
@@ -502,7 +760,7 @@ export function ProjectGantt({
               row.isCritical ||
               (row.issueId !== null && criticalIds.has(row.issueId))
             const hasChildren = tree.parents.has(row.id)
-            const isCollapsed = collapsed.has(row.id)
+            const isCollapsed = visibleCollapsed.has(row.id)
 
             return (
               <div
@@ -564,10 +822,14 @@ export function ProjectGantt({
 
         <div data-gantt-grid className="min-w-0 flex-1 overflow-x-auto">
           {timeline ? (
-            <div style={{ width: timeline.width }}>
+            <div className="relative" style={{ width: timeline.width }}>
+              <NonWorkingDays
+                timeline={timeline}
+                holidayDates={gantt.holidayDates}
+              />
               <div
                 aria-hidden="true"
-                className="border-border/60 flex border-b"
+                className="border-border/60 relative flex border-b"
                 style={{ height: HEADER_HEIGHT }}
               >
                 {timeline.columns.map((column) => (
@@ -588,10 +850,11 @@ export function ProjectGantt({
               </div>
 
               <div
+                ref={linkCanvas}
                 className="relative"
                 style={{ height: tree.rows.length * ROW_HEIGHT }}
               >
-                {tree.rows.map(({ row }) => {
+                {tree.rows.map(({ row }, rowIndex) => {
                   const origin = barOrigin(row)
                   const planned = plannedRange(row)
                   const actual = actualRange(row)
@@ -604,6 +867,27 @@ export function ProjectGantt({
                       : null
                   const range = preview ?? planned
                   const interactive = canEdit && origin !== null
+                  const link =
+                    mayLink && origin && !preview
+                      ? {
+                          issueId: origin.issueId,
+                          title: row.name,
+                          x: Math.min(
+                            timeline.width - 7,
+                            xFor(origin.start, timeline) +
+                              Math.max(
+                                MIN_BAR_WIDTH,
+                                xFor(origin.finish, timeline) -
+                                  xFor(origin.start, timeline)
+                              ) +
+                              6
+                          ),
+                          y: rowIndex * ROW_HEIGHT + ROW_HEIGHT / 2,
+                        }
+                      : null
+                  const slack = row.issueId
+                    ? slackByIssue.get(row.issueId)
+                    : undefined
 
                   return (
                     <div
@@ -627,7 +911,38 @@ export function ProjectGantt({
                         />
                       ) : null}
 
-                      {range ? (
+                      {slack && !critical ? (
+                        <span
+                          data-gantt-slack={row.issueId}
+                          className="border-warning absolute bottom-2 border-t-2 border-dashed"
+                          role={range ? undefined : 'img'}
+                          aria-hidden={range ? true : undefined}
+                          aria-label={
+                            range
+                              ? undefined
+                              : `${row.name}, schedule slack ${formatSlack(slack.latestFinish - slack.earliestFinish)}`
+                          }
+                          title={`Schedule slack: ${formatSlack(slack.latestFinish - slack.earliestFinish)}`}
+                          style={{
+                            left: xFor(slack.earliestFinish, timeline),
+                            width:
+                              xFor(slack.latestFinish, timeline) -
+                              xFor(slack.earliestFinish, timeline),
+                          }}
+                        />
+                      ) : null}
+
+                      {range &&
+                      row.kind === 'goal' &&
+                      range.start === range.finish ? (
+                        <span
+                          data-gantt-milestone={row.id}
+                          role="img"
+                          aria-label={`${row.name}, milestone on ${formatFullDate(range.finish)}`}
+                          className="bg-primary absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rotate-45"
+                          style={{ left: xFor(range.finish, timeline) }}
+                        />
+                      ) : range ? (
                         <div
                           data-gantt-bar={row.id}
                           data-critical={critical ? 'true' : undefined}
@@ -690,6 +1005,67 @@ export function ProjectGantt({
                           ) : null}
                         </div>
                       ) : null}
+                      {link && origin ? (
+                        <>
+                          <button
+                            type="button"
+                            data-gantt-link-target={link.issueId}
+                            aria-label={`End dependency at ${link.title}`}
+                            title={`End dependency at ${link.title}`}
+                            tabIndex={
+                              selectedLink &&
+                              selectedLink.issueId !== link.issueId
+                                ? 0
+                                : -1
+                            }
+                            aria-disabled={
+                              (!selectedLink && !linkPreview) ||
+                              (selectedLink ?? linkPreview?.source)?.issueId ===
+                                link.issueId
+                            }
+                            onClick={() => {
+                              if (selectedLink)
+                                finishLink(selectedLink.issueId, link.issueId)
+                            }}
+                            className={cn(
+                              'text-fg-muted hover:bg-primary hover:text-primary-foreground absolute top-1/2 z-30 flex size-4 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border text-[10px] leading-none focus-visible:ring-2',
+                              selectedLink || linkPreview
+                                ? 'bg-background border-primary'
+                                : 'bg-background border-line'
+                            )}
+                            style={{
+                              left: Math.max(
+                                7,
+                                xFor(origin.start, timeline) - 7
+                              ),
+                            }}
+                          >
+                            <span aria-hidden="true">○</span>
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Start dependency from ${link.title}`}
+                            aria-pressed={
+                              selectedLink?.issueId === link.issueId
+                            }
+                            title={`Start dependency from ${link.title}`}
+                            onPointerDown={(event) => beginLink(event, link)}
+                            onClick={(event) => {
+                              if (event.detail && suppressSourceClick.current) {
+                                suppressSourceClick.current = false
+                                return
+                              }
+                              setSelectedLink((current) =>
+                                current?.issueId === link.issueId ? null : link
+                              )
+                            }}
+                            className="text-fg-muted bg-background border-line hover:bg-primary hover:text-primary-foreground absolute top-1/2 z-30 flex size-4 -translate-x-1/2 -translate-y-1/2 cursor-crosshair touch-none items-center justify-center rounded-full border text-[10px] leading-none focus-visible:ring-2"
+                            style={{ left: link.x }}
+                          >
+                            <span aria-hidden="true">●</span>
+                          </button>
+                        </>
+                      ) : null}
                     </div>
                   )
                 })}
@@ -715,6 +1091,16 @@ export function ProjectGantt({
                       />
                     </marker>
                   </defs>
+                  {linkPreview ? (
+                    <path
+                      data-gantt-link-preview
+                      d={`M ${linkPreview.source.x} ${linkPreview.source.y} L ${linkPreview.x} ${linkPreview.y}`}
+                      fill="none"
+                      strokeWidth={2}
+                      strokeDasharray="4 4"
+                      className="stroke-primary"
+                    />
+                  ) : null}
                   {connectors.map((connector) => (
                     <path
                       key={connector.id}

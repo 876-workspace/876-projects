@@ -27,6 +27,7 @@ import {
   updateStatusUpdateBodySchema,
   viewParamsSchema,
 } from './coordination.schemas.js'
+import { resolveProjectActor, resolveProjectScope } from '../software/project-access.js'
 import type { CoordinationViewer } from './coordination.viewer.js'
 import * as draftContext from './draft-context.service.js'
 import * as pins from './resource-pins.service.js'
@@ -71,10 +72,28 @@ export function viewerFrom(req: Request, res: Response): CoordinationViewer {
 }
 
 function savedViewerFrom(req: Request, res: Response): CoordinationViewer {
+  const viewer = viewerFrom(req, res)
+  const modules = async () =>
+    getSessionPrincipal(res)?.modules ?? (await requestModules(req))
+  const projects = new Map<string, Promise<string | null>>()
   return {
-    ...viewerFrom(req, res),
-    modules: async () =>
-      getSessionPrincipal(res)?.modules ?? (await requestModules(req)),
+    ...viewer,
+    modules,
+    readablePlanProject(projectRef) {
+      const cached = projects.get(projectRef)
+      if (cached) return cached
+      const lookup = (async () => {
+        if (!viewer.userId || !(await modules())?.includes('delivery')) return null
+        const actor = await resolveProjectActor(req, res)
+        if (actor.denied || actor.kind === 'agent' ||
+            (actor.userId ?? actor.attestedUserId) !== viewer.userId) return null
+        const { organizationId } = organizationParamsSchema.parse(req.params)
+        const { scope } = await resolveProjectScope(organizationId, projectRef, actor)
+        return scope?.projectId ?? null
+      })()
+      projects.set(projectRef, lookup)
+      return lookup
+    },
   }
 }
 
@@ -92,6 +111,13 @@ export async function listUpdates(req: Request, res: Response) {
     ),
     projectUrl(req, 'updates')
   )
+}
+
+export async function previewUpdateChanges(req: Request, res: Response) {
+  const params = projectParamsSchema.parse(req.params)
+  return sendProjectsResult(res, await updates.previewUpdateChanges(
+    params.organizationId, params.projectId, typeOf(res)
+  ))
 }
 
 export async function getDraftContext(req: Request, res: Response) {

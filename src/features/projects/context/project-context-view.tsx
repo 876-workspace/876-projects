@@ -1,5 +1,6 @@
 'use client'
 
+import { recordDisplayName } from '@/lib/records/display-name'
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -629,7 +630,7 @@ function EntityCard({
             {detail.links.map((link) => {
               const isLinkConfirmed = link.verificationState === 'confirmed'
               const href = linkHref(projectId, link.subjectType, link.subjectId)
-              const label = link.title ?? link.subjectId
+              const label = recordDisplayName(link.title, 'Record unavailable', link.subjectId)
               return (
                 <span
                   key={link.id}
