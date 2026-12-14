@@ -409,6 +409,8 @@ export interface HookDeps {
   timeoutMs?: number
   /** Overridable for tests; defaults to inspecting the parent chain of `harnessPid`. */
   hasT3Ancestor?: (pid: number) => Promise<boolean>
+  /** Overridable for tests; defaults to the harness PID command line on Linux. */
+  readInvocationArgs?: (pid: number) => Promise<readonly string[]>
 }
 
 async function resolveApi(deps: HookDeps): Promise<HookSessionApi | null> {
@@ -1873,6 +1875,24 @@ export async function handleHookEvent(
  * Entry point. Never throws, never exceeds the timeout, and returns only the
  * stdout the harness expects (empty for pure bookkeeping).
  */
+async function agyPrintInvocation(
+  deps: HookDeps,
+  harness: HookHarness
+): Promise<boolean> {
+  const pid = await findHarnessPid(harness)
+  if (!pid) return false
+  const args = await (
+    deps.readInvocationArgs
+      ? deps.readInvocationArgs(pid)
+      : readFile(`/proc/${pid}/cmdline`, 'utf8').then((raw) => raw.split('\0'))
+  ).catch(() => [])
+  for (const arg of args.slice(1)) {
+    if (arg === '--') break
+    if (arg === '--print' || arg === '-p' || arg.startsWith('--print=')) return true
+  }
+  return false
+}
+
 export async function runHook(
   harness: HookHarness,
   eventName: string,
@@ -1913,6 +1933,15 @@ export async function runHook(
       // SubagentStart/SubagentStop lifecycle hooks.
       if (event.kind !== 'notices') {
         const existing = await readState(deps.homeDir, event.nativeId)
+        // A directly invoked noninteractive Antigravity probe can inherit the
+        // orchestrator's shell environment. Skip its hooks before PID or API
+        // registration unless this session is explicitly managed or already bound.
+        if (
+          harness === 'agy' && !existing?.sessionId &&
+          !existing?.parentNativeId && !isWorkerLaunchEnv(deps.env) &&
+          !(event.kind === 'session-start' && event.parentNativeId) &&
+          await agyPrintInvocation(deps, harness)
+        ) return ''
         if (existing?.tapped) {
           const isResumeStart =
             event.kind === 'session-start' &&

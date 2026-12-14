@@ -466,6 +466,28 @@ it('does not adopt an inherited execution or parent as its own (PROJ-220)', asyn
     )
   }
 })
+it('does not register a direct Antigravity print command that inherits a parent', async () => {
+  const deps = await setup()
+  const env = { ...deps.env, PROJECTS_DAEMON: 'off', PROJECTS_PARENT_SESSION: 'agex_parent' }
+  const direct = {
+    ...deps, env,
+    readInvocationArgs: async () => ['agy', '--model', 'test-model', '--print', 'reply ok'],
+  }
+  for (const event of ['SessionStart', 'PreInvocation', 'Stop']) {
+    await runHook('agy', event, JSON.stringify({ conversationId: 'direct-probe', prompt: 'reply ok' }), direct)
+  }
+  expect(deps.api.start).not.toHaveBeenCalled()
+  expect(deps.api.update).not.toHaveBeenCalled()
+  expect(deps.api.end).not.toHaveBeenCalled()
+  expect(await readPidEntry(deps.homeDir, process.pid)).toBeNull()
+
+  await runHook('agy', 'SessionStart', '{"conversationId":"managed-print"}', {
+    ...direct, env: { ...env, PROJECTS_EXECUTION_ID: 'agex_managed', PROJECTS_LAUNCHED_BY: 'eight76' },
+  })
+  expect((await readState(deps.homeDir, 'managed-print'))?.sessionId).toBe('agex_managed')
+  expect(deps.api.update).toHaveBeenCalledWith('agex_managed', expect.anything())
+})
+
 it('still adopts the execution of a launched worker', async () => {
   const deps = await setup()
   deps.env.PROJECTS_EXECUTION_ID = 'agex_worker'
