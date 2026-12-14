@@ -85,6 +85,7 @@ export type SerializedGantt = {
   rows: SerializedGanttRow[]
   edges: SerializedGanttEdge[]
   criticalIssueIds: string[]
+  holidayDates: string[]
   range: { start: number | null; end: number | null }
 }
 

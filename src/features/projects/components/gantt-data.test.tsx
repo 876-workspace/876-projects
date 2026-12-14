@@ -47,6 +47,7 @@ import { GanttData } from './gantt-data.js'
 function gantt(): Gantt {
   return {
     object: 'gantt',
+    holidayDates: [],
     rows: [],
     edges: [],
     criticalIssueIds: [],

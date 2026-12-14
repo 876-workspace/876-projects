@@ -70,7 +70,44 @@ const repoFolder = z
     message: 'Use a path inside the repository.',
   })
 
+export const GANTT_HOLIDAYS_KEY = 'planning.ganttHolidays'
+
+const isoHoliday = z.iso.date()
+const splitHolidayDates = (text: string) =>
+  text ? text.split(',').map((date) => date.trim()) : []
+
+const ganttHolidayPreferenceSchema = z
+  .string()
+  .trim()
+  .max(4200)
+  .refine((text) => {
+    const dates = splitHolidayDates(text)
+    return (
+      dates.length <= 366 &&
+      dates.every((date) => isoHoliday.safeParse(date).success)
+    )
+  }, 'Enter up to 366 dates in YYYY-MM-DD format, separated by commas.')
+
+export function ganttHolidayDates(value: unknown): string[] {
+  const parsed = ganttHolidayPreferenceSchema.safeParse(value)
+  return parsed.success
+    ? [...new Set(splitHolidayDates(parsed.data))].sort()
+    : []
+}
+
 export const PREFERENCE_CATALOG: readonly PreferenceDefinition[] = [
+  definePreference({
+    key: GANTT_HOLIDAYS_KEY,
+    group: 'planning',
+    label: 'Gantt holidays',
+    description:
+      'Dates shaded as holidays on the Gantt timeline. Enter YYYY-MM-DD dates separated by commas. This does not change planned dates or critical path.',
+    scopes: ['organization', 'project'],
+    schema: ganttHolidayPreferenceSchema,
+    default: '',
+    enforced: false,
+    agentVisible: false,
+  }),
   definePreference({
     key: 'docs.depth',
     group: 'docs',
