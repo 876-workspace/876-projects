@@ -222,7 +222,7 @@ export function IssueComments({
                             label:
                               (executionId
                                 ? mergedAgentLabels[executionId]
-                                : null) ?? actorText,
+                                : null) ?? issueEventActor(first, {}, mergedAgentLabels),
                             metadata: first.metadata,
                           })
                         : null
@@ -238,6 +238,7 @@ export function IssueComments({
                                 <ActivityAgentMark
                                   iconKey={agentMark.iconKey}
                                   name={agentMark.iconName}
+                                  announce={Boolean(first.actorUserId && userLabels[first.actorUserId])}
                                 />
                               ) : null}
                               {actorText}

@@ -621,6 +621,18 @@ export async function create(
     return { data: null, error: getError('projects/invalid-request') }
   const writing = validateRecordWriting('issue', body)
   if (writing.error) return { data: null, error: writing.error }
+  // Keep the Execution as the actor. Credit a human only from authenticated
+  // context or the same-organization Run, never the customer's request body.
+  const actingAgent = actor.type === 'agent' && context?.createSource === 'mcp'
+  const humanFromContext = context?.tokenOwnerUserId?.trim()
+  const agentPrincipal = actingAgent
+    ? humanFromContext && humanFromContext !== 'local-operator'
+      ? humanFromContext
+      : context?.sessionId?.startsWith('agex_')
+        ? (await repository.findExecutionRunContext(organizationId, context.sessionId)
+            .catch(() => null))?.createdByUserId ?? null
+        : null
+    : null
   const projectResolution = body.projectId
     ? await resolveProject(tenant, body.projectId)
     : null
@@ -874,6 +886,7 @@ export async function create(
         tenantId: tenant.id,
         issueId: issue.id,
         ...eventActor(actor),
+        ...(agentPrincipal && agentPrincipal !== 'local-operator' ? { actorUserId: agentPrincipal } : {}),
         type: 'created',
         fromValue: null,
         toValue: identifier,

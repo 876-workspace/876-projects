@@ -769,6 +769,45 @@ describe('issues module', () => {
     }))
   })
 
+  it('credits the authenticated MCP user beside the agent without trusting creator input', async () => {
+    const response = await requestJson(
+      'POST', '/v1/organizations/org_test_1/issues',
+      { projectId: mockProjectRow.id, title: 'Created by the Codex session', creatorUserId: 'usr_spoof' },
+      {
+        'x-issue-actor-type': 'agent',
+        'x-issue-actor-id': 'mcp-client',
+        'x-876-agent-session': 'agex_codex',
+        'x-actor-user-id': 'usr_actual',
+      }
+    )
+    expect(response.status).toBe(201)
+    expect(txMock.createIssue).toHaveBeenCalledWith(expect.objectContaining({
+      creatorUserId: null, creatorActorId: 'agex_codex', creatorActorType: 'agent',
+    }))
+    expect(txMock.createEvent).toHaveBeenCalledWith(expect.objectContaining({
+      actorUserId: 'usr_actual', actorId: 'agex_codex', actorType: 'agent', type: 'created',
+    }))
+  })
+
+  it('looks up the delegated Run creator only inside the same organization', async () => {
+    repository.findExecutionRunContext.mockResolvedValueOnce({
+      runId: 'run_managed', createdByUserId: 'usr_run_owner',
+    } as never)
+    const result = await service.create('org_test_1', {
+      projectId: mockProjectRow.id, title: 'Created by delegated Codex',
+    }, {
+      actor: { type: 'agent', id: 'agex_codex' },
+      createSource: 'mcp',
+      sessionId: 'agex_codex',
+      tokenOwnerUserId: null,
+    })
+    expect(result.error).toBeNull()
+    expect(repository.findExecutionRunContext).toHaveBeenCalledWith('org_test_1', 'agex_codex')
+    expect(txMock.createEvent).toHaveBeenCalledWith(expect.objectContaining({
+      actorUserId: 'usr_run_owner', actorId: 'agex_codex', actorType: 'agent', type: 'created',
+    }))
+  })
+
   it('passes the MCP source from the create route into triage selection', async () => {
     repository.getTriageSettings.mockResolvedValueOnce({ triageEnabled: true, triageApiEnabled: false } as never)
     repository.findTriageState.mockResolvedValueOnce({ ...todoState, id: 'wfs_triage', key: 'review', category: 'triage' })
