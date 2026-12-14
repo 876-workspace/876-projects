@@ -4,7 +4,6 @@ import { Client } from '@modelcontextprotocol/client'
 import { InMemoryTransport } from '@modelcontextprotocol/server'
 
 import { createProjectsOperatorClient } from '@876/projects/operator'
-import { createProjectsServiceCredential } from '@876/projects/service'
 
 import {
   MCP_UPDATE_INSTRUCTION,
@@ -29,9 +28,12 @@ import {
 import {
   ConfigError,
   hasWriteScope,
-  validateConfig,
+  missingUserNote,
+  resolveConfigWithSource,
   type Config,
 } from './config.js'
+
+import { serviceCredential } from './service-credential.js'
 
 /** Most characters the six tool definitions may use (name, title, description, input schema). */
 export const TOOL_SURFACE_BUDGET_CHARS = 8_000
@@ -123,6 +125,8 @@ export type DoctorResult = {
 
 export type DoctorDeps = {
   env: Record<string, string | undefined>
+  homeDir?: string
+  probeDelegation?: (config: Config) => Promise<{ ok: boolean; code?: string }>
   probeAuthorizationRoute?: () => Promise<string | null>
   /** Minimum client version the API serves (from `/health`), or null if unknown. */
   fetchMinClientVersion?: (apiUrl: string) => Promise<string | null>
@@ -201,31 +205,45 @@ type TenantProbe =
       authFailed: boolean
     }
 
-async function defaultRetrieveTenant(
-  apiUrl: string,
-  organizationId: string,
-  secretKey: string
-): Promise<TenantProbe> {
-  const client = createProjectsOperatorClient({
-    baseUrl: apiUrl,
+function doctorClient(config: Config) {
+  return createProjectsOperatorClient({
+    baseUrl: config.apiUrl,
     client: mcpClientIdentity(),
-    credential: createProjectsServiceCredential({
-      secretKey,
-      baseUrl: apiUrl,
-    }),
+    credential: serviceCredential(config),
   })
-  const result = await client.tenants.retrieve(organizationId, {
+}
+
+function safeErrorCode(code: unknown): string {
+  return typeof code === 'string' &&
+    /^(projects|service-auth|network|auth|connect)\/[a-z][a-z-]{1,63}$/.test(
+      code
+    )
+    ? code
+    : 'projects/doctor-request-failed'
+}
+
+async function defaultRetrieveTenant(config: Config): Promise<TenantProbe> {
+  const client = doctorClient(config)
+  const result = await client.tenants.retrieve(config.organizationId, {
     signal: AbortSignal.timeout(15000),
   })
   if (result.error === null && result.data) return { ok: true }
-  const code = result.error?.code ?? 'projects/doctor-request-failed'
+  const details = result.error?.details
+  const credentialCode =
+    typeof details === 'object' &&
+    details !== null &&
+    'credentialError' in details
+      ? details.credentialError
+      : undefined
+  const code = safeErrorCode(credentialCode ?? result.error?.code)
   const normalized = code.toLowerCase()
   return {
     ok: false,
     code,
-    tenantMissing: normalized.includes('tenant'),
+    tenantMissing: normalized === 'projects/tenant-not-found',
     authFailed:
-      normalized.includes('service-auth') ||
+      normalized.startsWith('service-auth/') ||
+      normalized.startsWith('connect/') ||
       normalized.includes('unauthorized') ||
       normalized.includes('unauthenticated') ||
       normalized.includes('forbidden') ||
@@ -256,12 +274,6 @@ async function defaultFetchMinClientVersion(
   } catch {
     return null
   }
-}
-
-function isSecretConfigured(env: Record<string, string | undefined>): boolean {
-  return Boolean(
-    env.API_876_SECRET_KEY?.trim() || env.PROJECTS_INTERNAL_KEY?.trim()
-  )
 }
 
 /**
@@ -306,33 +318,28 @@ export async function runDoctor(deps: DoctorDeps): Promise<DoctorResult> {
     checks.push({ name: 'server module', status: 'failed' })
   }
 
-  checks.push({
-    name:
-      deps.env.LOCAL_SERVICE_KEY?.trim() && !deps.env.API_876_SECRET_KEY?.trim()
-        ? 'LOCAL_SERVICE_KEY'
-        : 'API_876_SECRET_KEY',
-    status:
-      isSecretConfigured(deps.env) || deps.env.LOCAL_SERVICE_KEY?.trim()
-        ? 'configured'
-        : 'missing',
-  })
-  checks.push({
-    name: 'PROJECTS_ORGANIZATION_ID',
-    status: deps.env.PROJECTS_ORGANIZATION_ID?.trim()
-      ? 'configured'
-      : 'missing',
-  })
-
-  let config
+  let config: Config
   try {
-    config = validateConfig(deps.env)
+    const selected = await resolveConfigWithSource(deps.env, deps.homeDir)
+    config = selected.config
+    checks.push({
+      name: 'credentials',
+      status: 'configured',
+      detail: selected.source,
+    })
+    checks.push({ name: 'PROJECTS_ORGANIZATION_ID', status: 'configured' })
   } catch (error) {
     const variable = error instanceof ConfigError ? error.variable : 'config'
     checks.push({
-      name: 'config',
-      status: 'failed',
-      detail: variable,
+      name: 'credentials',
+      status:
+        variable === 'API_876_SECRET_KEY' &&
+        error instanceof ConfigError &&
+        error.message.startsWith('Missing')
+          ? 'missing'
+          : 'failed',
     })
+    checks.push({ name: 'config', status: 'failed', detail: variable })
     return {
       checks,
       ready: false,
@@ -340,18 +347,25 @@ export async function runDoctor(deps: DoctorDeps): Promise<DoctorResult> {
     }
   }
   checks.push({ name: 'config', status: 'ok' })
+  const userNote = missingUserNote(config)
+  if (userNote)
+    checks.push({
+      name: 'user attribution',
+      status: 'missing',
+      detail: userNote,
+    })
   const surface = await (deps.toolSurface ?? measureToolSurface)(config).catch(
     () => null
   )
+  const surfaceReady =
+    !!surface &&
+    surface.toolCount === 6 &&
+    surface.definitionChars <= TOOL_SURFACE_BUDGET_CHARS
   checks.push(
     surface
       ? {
           name: 'tools',
-          status:
-            surface.toolCount === 6 &&
-            surface.definitionChars <= TOOL_SURFACE_BUDGET_CHARS
-              ? 'ok'
-              : 'failed',
+          status: surfaceReady ? 'ok' : 'failed',
           detail: `${surface.toolCount} (budget ${TOOL_SURFACE_BUDGET_CHARS.toLocaleString('en-US')} chars; current ${surface.definitionChars.toLocaleString('en-US')})`,
         }
       : { name: 'tools', status: 'failed', detail: 'could not be measured' }
@@ -415,29 +429,60 @@ export async function runDoctor(deps: DoctorDeps): Promise<DoctorResult> {
     checks.push({ name: 'client compatibility', status: 'ok' })
   }
 
+  if (config.delegationToken) {
+    const probe =
+      deps.probeDelegation ??
+      (async (selected: Config) => {
+        const result = await doctorClient(selected).delivery.delegation.verify(
+          selected.organizationId,
+          selected.delegationToken!,
+          { signal: AbortSignal.timeout(15_000) }
+        )
+        return result.error
+          ? { ok: false, code: safeErrorCode(result.error.code) }
+          : { ok: true }
+      })
+    const result = await probe(config).catch(
+      (): { ok: boolean; code?: string } => ({ ok: false })
+    )
+    checks.push({
+      name: 'delegation credential',
+      status: result.ok ? 'ok' : 'failed',
+      ...(!result.ok ? { detail: safeErrorCode(result.code) } : {}),
+    })
+    checks.push({
+      name: 'tenant',
+      status: 'skipped',
+      detail: 'delegated credentials do not imply tenant-wide access',
+    })
+    return {
+      checks,
+      ready: result.ok && surfaceReady,
+      summary: !result.ok
+        ? 'not ready: delegation token could not be verified'
+        : surfaceReady
+          ? 'ready (delegated): token verified; operator tracking was not evaluated'
+          : 'not ready: advertised MCP tools did not pass the surface check',
+    }
+  }
+
   const retrieveTenant =
-    deps.retrieveTenant ??
-    ((apiUrl: string, organizationId: string) =>
-      defaultRetrieveTenant(apiUrl, organizationId, config.secretKey))
+    deps.retrieveTenant ?? (() => defaultRetrieveTenant(config))
+  const authCheck = config.connectCredential
+    ? 'Connect session'
+    : 'token exchange'
 
   try {
     const remote = await retrieveTenant(config.apiUrl, config.organizationId)
     if (remote.ok) {
-      checks.push({ name: 'token exchange', status: 'ok' })
+      checks.push({ name: authCheck, status: 'ok' })
       checks.push({ name: 'Projects API', status: 'ok' })
       checks.push({ name: 'tenant', status: 'ok' })
 
       const probeAuthorizationRoute =
         deps.probeAuthorizationRoute ??
         (async () => {
-          const client = createProjectsOperatorClient({
-            baseUrl: config.apiUrl,
-            client: mcpClientIdentity(),
-            credential: createProjectsServiceCredential({
-              secretKey: config.secretKey,
-              baseUrl: config.apiUrl,
-            }),
-          })
+          const client = doctorClient(config)
           // A read-only missing-session response proves the route exists;
           // unlike tenant connectivity it detects a stale deployed API.
           const result = await client.delivery.sessions.currentAuthorization(
@@ -455,7 +500,9 @@ export async function runDoctor(deps: DoctorDeps): Promise<DoctorResult> {
       checks.push({
         name: 'session authorization route',
         status: authorizationAvailable ? 'ok' : 'failed',
-        ...(!authorizationAvailable ? { detail: authorizationCode } : {}),
+        ...(!authorizationAvailable
+          ? { detail: safeErrorCode(authorizationCode) }
+          : {}),
       })
       if (!authorizationAvailable)
         return {
@@ -477,51 +524,72 @@ export async function runDoctor(deps: DoctorDeps): Promise<DoctorResult> {
         ? 'tracking-ready'
         : 'connected-read-only'
       checks.push({ name: 'capability', status: capability })
-      if (capability === 'tracking-ready')
-        return { checks, ready: true, summary: 'ready (tracking-ready)' }
+      if (capability === 'tracking-ready') {
+        return surfaceReady
+          ? { checks, ready: true, summary: 'ready (tracking-ready)' }
+          : {
+              checks,
+              ready: false,
+              summary:
+                'not ready: advertised MCP tools did not pass the surface check',
+            }
+      }
       return {
         checks,
         ready: false,
         summary: `connected (${capability}): projects:write scope is missing`,
       }
     }
+    const code = safeErrorCode(remote.code)
     if (remote.authFailed) {
-      checks.push({
-        name: 'token exchange',
-        status: 'failed',
-        detail: remote.code,
-      })
+      const exchangeFailed =
+        !config.connectCredential &&
+        (code.startsWith('service-auth/') || code === 'projects/not-configured')
+      const checkName =
+        config.connectCredential || exchangeFailed
+          ? authCheck
+          : 'tenant authorization'
+      checks.push({ name: checkName, status: 'failed', detail: code })
       checks.push({ name: 'Projects API', status: 'skipped' })
       checks.push({ name: 'tenant', status: 'skipped' })
       return {
         checks,
         ready: false,
-        summary: `not ready: service-token exchange failed (${remote.code})`,
+        summary: `not ready: ${checkName} failed (${code})`,
       }
     }
-    checks.push({ name: 'token exchange', status: 'ok' })
     if (remote.tenantMissing) {
+      checks.push({ name: authCheck, status: 'ok' })
       checks.push({ name: 'Projects API', status: 'ok' })
-      checks.push({ name: 'tenant', status: 'failed', detail: remote.code })
+      checks.push({
+        name: 'tenant',
+        status: 'failed',
+        detail: safeErrorCode(remote.code),
+      })
       return {
         checks,
         ready: false,
-        summary: `not ready: organization has no Projects tenant (${remote.code})`,
+        summary: `not ready: organization has no Projects tenant (${safeErrorCode(remote.code)})`,
       }
     }
     checks.push({
+      name: authCheck,
+      status: 'skipped',
+      detail: 'could not verify credential',
+    })
+    checks.push({
       name: 'Projects API',
       status: 'failed',
-      detail: remote.code,
+      detail: safeErrorCode(remote.code),
     })
     checks.push({ name: 'tenant', status: 'skipped' })
     return {
       checks,
       ready: false,
-      summary: `not ready: Projects API unreachable (${remote.code})`,
+      summary: `not ready: Projects API unreachable (${safeErrorCode(remote.code)})`,
     }
   } catch {
-    checks.push({ name: 'token exchange', status: 'failed' })
+    checks.push({ name: authCheck, status: 'failed' })
     checks.push({ name: 'Projects API', status: 'skipped' })
     checks.push({ name: 'tenant', status: 'skipped' })
     return { checks, ready: false, summary: 'not ready: remote check failed' }
