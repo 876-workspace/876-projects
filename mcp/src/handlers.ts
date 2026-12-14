@@ -1,3 +1,4 @@
+import { STANDING_SESSION_ACTOR_ID } from '@876/projects/contracts'
 import {
   budgetVarianceReportQuery,
   healthReportQuery,
@@ -3715,9 +3716,11 @@ export async function handleExecutionContext(
   if (run.error !== null) return toolError(run.error)
   const issue = await client.issues.retrieve(
     config.organizationId,
-    run.data.issueId
+    execution.data.assignedIssueId ?? run.data.issueId
   )
   if (issue.error !== null) return toolError(issue.error)
+  const unplanned = issue.data.creatorActorId === STANDING_SESSION_ACTOR_ID
+  const assigned = unplanned ? null : issue.data
   const brief = execution.data.briefId
     ? await client.delivery.briefs.retrieve(
         config.organizationId,
@@ -3742,7 +3745,9 @@ export async function handleExecutionContext(
   const context = {
     execution: execution.data,
     run: run.data,
-    issue: issue.data,
+    issue: assigned,
+    projectId: run.data.projectId,
+    unplanned,
     brief: brief?.data ?? null,
     step: step?.data ?? null,
     parentExecution: parent?.data ?? null,
@@ -3759,8 +3764,8 @@ export async function handleExecutionContext(
     },
   }
   const lines = [
-    `${issue.data.identifier} · ${issue.data.title}`,
-    `Run ${run.data.number}: ${run.data.title}`,
+    assigned ? `${assigned.identifier} · ${assigned.title}` : 'No Issue assigned.',
+    ...(unplanned ? [] : [`Run ${run.data.number}: ${run.data.title}`]),
     `Execution ${execution.data.id} (${execution.data.role}, depth ${execution.data.delegationDepth})`,
     brief?.data ? `Brief: ${brief.data.title}` : 'Brief: none assigned',
     step?.data ? `Step: ${step.data.title}` : 'Step: none assigned',

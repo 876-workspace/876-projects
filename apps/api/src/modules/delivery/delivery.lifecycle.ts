@@ -1,7 +1,7 @@
 import type { ExecutionStatus, RunStatus } from '@876/projects/contracts'
 
 /** Marks the one standing Issue per project that holds unplanned hook sessions. */
-export const UNPLANNED_ACTOR_ID = 'agent-sessions:standing'
+export { STANDING_SESSION_ACTOR_ID as UNPLANNED_ACTOR_ID } from '@876/projects/contracts'
 
 export const EXECUTION_STATUS_EVENTS = {
   running: 'execution.started',
