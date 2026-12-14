@@ -307,6 +307,44 @@ describe('EditIssueForm', () => {
     expect(screen.getByLabelText('Bug')).toBeChecked()
   })
 
+  it('only renders and submits built-in triage values for the Bug type', async () => {
+    const bugType = { ...workItemType, id: 'type_bug', key: 'bug', name: 'Bug', isDefault: false }
+    const fields: CustomField[] = [
+      { ...environmentField, id: 'field_bug_severity', key: 'bug-severity',
+        label: 'Severity', typeIds: [bugType.id], options: [{ key: 'critical', label: 'Critical' }] },
+      { ...environmentField, id: 'field_bug_classification', key: 'bug-classification',
+        label: 'Classification', typeIds: [bugType.id], options: [{ key: 'functional', label: 'Functional' }] },
+    ]
+    render(
+      <EditIssueForm
+        issue={makeIssue({ customFields: [], labels: [] })}
+        workItemTypes={[workItemType, bugType]}
+        workflowStates={[workflowState]}
+        projects={[project]}
+        goals={[goal]}
+        customFields={fields}
+        labels={[]}
+        issues={[parentIssue]}
+        members={[{ userId: 'user_ana', label: 'Ana Brown' }]}
+      />
+    )
+    expect(screen.queryByLabelText('Severity')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Classification')).not.toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'bug' } })
+    fireEvent.change(screen.getByLabelText('Severity'), { target: { value: 'critical' } })
+    fireEvent.change(screen.getByLabelText('Classification'), { target: { value: 'functional' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(mocks.updateIssue).toHaveBeenCalledWith(
+      'CONSOLE-2', expect.objectContaining({
+        typeKey: 'bug',
+        customFields: [
+          { fieldId: 'field_bug_severity', value: 'critical' },
+          { fieldId: 'field_bug_classification', value: 'functional' },
+        ],
+      })
+    ))
+  })
+
   it('submits canonical update fields and returns to the issue detail', async () => {
     render(
       <EditIssueForm
