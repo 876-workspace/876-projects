@@ -1,3 +1,4 @@
+import { statusUpdateFeedArticleSchema, statusUpdateFeedChangeSchema, statusUpdateFeedPageSchema, type StatusUpdateFeedChange, type StatusUpdateFeedQuery } from '../types/status-update-feed.js'
 import { request } from '../request.js'
 import type { Runtime } from '../runtime.js'
 import {
@@ -6,6 +7,7 @@ import {
   statusUpdateListSchema,
   statusUpdateSchema,
   updateDraftContextSchema,
+  updateChangeFactsSchema,
   type CreateStatusUpdateCommentInput,
   type CreateStatusUpdateInput,
   type GetUpdateDraftContextQuery,
@@ -33,7 +35,20 @@ function toQueryString(params: ListStatusUpdatesQuery): string {
 }
 
 export function createStatusUpdatesResource(runtime: Runtime) {
+  const feedPath = (organizationId: string) => `/v1/organizations/${encodeURIComponent(organizationId)}/status-update-feed`
   return {
+    feed(organizationId: string, query: Partial<StatusUpdateFeedQuery> = {}) {
+      const search = new URLSearchParams()
+      for (const [key, value] of Object.entries(query)) if (value !== undefined) search.set(key, String(value))
+      const suffix = search.size ? `?${search}` : ''
+      return request(runtime, { method: 'GET', path: feedPath(organizationId) + suffix }, statusUpdateFeedPageSchema)
+    },
+    feedArticle(organizationId: string, id: string) {
+      return request(runtime, { method: 'GET', path: `${feedPath(organizationId)}/${encodeURIComponent(id)}` }, statusUpdateFeedArticleSchema)
+    },
+    setFeedFollowing(organizationId: string, input: StatusUpdateFeedChange) {
+      return request(runtime, { method: 'PUT', path: `${feedPath(organizationId)}/following`, body: input }, statusUpdateFeedChangeSchema)
+    },
     list(
       organizationId: string,
       projectId: string,
@@ -49,6 +64,17 @@ export function createStatusUpdatesResource(runtime: Runtime) {
         },
         statusUpdateListSchema
       )
+    },
+    changePreview(
+      organizationId: string,
+      projectId: string,
+      options: RequestOptions = {}
+    ) {
+      return request(runtime, {
+        method: 'GET',
+        path: `${root(organizationId, projectId)}/change-preview`,
+        signal: options.signal,
+      }, updateChangeFactsSchema)
     },
     draftContext(
       organizationId: string,

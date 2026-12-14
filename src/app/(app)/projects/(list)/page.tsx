@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import {
   isProjectStatus,
   PROJECT_STATUS_VIEWS,
@@ -48,6 +49,7 @@ export default async function ProjectsPage({ searchParams }: Props) {
 
   return (
     <Page>
+      <Link href="/project-updates" className="mb-3 inline-flex text-small underline">Project updates</Link>
       <Suspense
         fallback={
           <>
