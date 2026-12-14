@@ -1,4 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
   formatDoctor,
@@ -6,8 +9,29 @@ import {
   type DoctorDeps,
 } from './doctor.js'
 
+const dirs: string[] = []
+function fixtureHome(credentials?: unknown) {
+  const dir = mkdtempSync(join(tmpdir(), 'mcp-doctor-credentials-'))
+  dirs.push(dir)
+  if (credentials) {
+    const configDir = join(dir, '.config', '876')
+    mkdirSync(configDir, { recursive: true })
+    writeFileSync(
+      join(configDir, 'credentials.json'),
+      JSON.stringify(credentials)
+    )
+  }
+  return dir
+}
+afterEach(() => {
+  vi.unstubAllGlobals()
+  for (const dir of dirs.splice(0))
+    rmSync(dir, { recursive: true, force: true })
+})
+
 function runDoctor(deps: DoctorDeps) {
   return runDoctorImplementation({
+    homeDir: deps.homeDir ?? fixtureHome(),
     probeAuthorizationRoute: async () => 'projects/harness-session-not-found',
     fetchMinClientVersion: async () => null,
     ...deps,
@@ -150,6 +174,7 @@ describe('runDoctor', () => {
       }),
     })
 
+    expect(result.ready).toBe(false)
     expect(result.checks.find((c) => c.name === 'tools')).toEqual({
       name: 'tools',
       status: 'failed',
@@ -179,6 +204,7 @@ describe('runDoctor', () => {
 
     const output = formatDoctor(result)
     expect(output).toContain('configured')
+    expect(output).toContain('user attribution')
     expect(output).not.toContain('876_sk_live_test_value_that_must_never_print')
     expect(output).not.toContain('org_test')
   })
@@ -202,6 +228,39 @@ describe('runDoctor', () => {
     )
   })
 
+  it('distinguishes tenant authorization and unknown connectivity from a token exchange failure', async () => {
+    const denied = await runDoctor({
+      env: configuredEnv,
+      pnpmVersion: async () => '10.0.0',
+      retrieveTenant: async () => ({
+        ok: false,
+        code: 'projects/forbidden',
+        tenantMissing: false,
+        authFailed: true,
+      }),
+    })
+    expect(denied.checks).toContainEqual({
+      name: 'tenant authorization',
+      status: 'failed',
+      detail: 'projects/forbidden',
+    })
+    const offline = await runDoctor({
+      env: configuredEnv,
+      pnpmVersion: async () => '10.0.0',
+      retrieveTenant: async () => ({
+        ok: false,
+        code: 'network/offline',
+        tenantMissing: false,
+        authFailed: false,
+      }),
+    })
+    expect(offline.checks).toContainEqual({
+      name: 'token exchange',
+      status: 'skipped',
+      detail: 'could not verify credential',
+    })
+  })
+
   it('distinguishes a missing tenant from an unreachable API', async () => {
     const result = await runDoctor({
       env: configuredEnv,
@@ -221,5 +280,152 @@ describe('runDoctor', () => {
     expect(result.checks.find((check) => check.name === 'tenant')?.status).toBe(
       'failed'
     )
+  })
+})
+
+const fixedChecks = {
+  pnpmVersion: async () => '10.0.0',
+  fetchOriginMainRevision: async () => null,
+  toolSurface: async () => ({
+    toolCount: 6,
+    definitionChars: 6000,
+    outputSchemaChars: 1000,
+  }),
+}
+
+describe('shared launcher credential diagnostics', () => {
+  it('uses the saved standalone login while ignoring an inherited legacy key', async () => {
+    const homeDir = fixtureHome({
+      apiKey: 'a'.repeat(64),
+      organizationId: 'local_tenant',
+      projectsApiUrl: 'https://local.example',
+    })
+    const tenant = vi.fn(async () => ({ ok: true as const }))
+    const result = await runDoctor({
+      ...fixedChecks,
+      homeDir,
+      env: { PROJECTS_INTERNAL_KEY: '876_sk_old_shell' },
+      retrieveTenant: tenant,
+    })
+    expect(tenant).toHaveBeenCalledExactlyOnceWith(
+      'https://local.example',
+      'local_tenant'
+    )
+    expect(result.checks).toContainEqual({
+      name: 'credentials',
+      status: 'configured',
+      detail: 'saved standalone login',
+    })
+    expect(formatDoctor(result)).not.toContain('876_sk_old_shell')
+    expect(result.ready).toBe(true)
+  })
+
+  it('uses the active Connect credential on the tenant probe without exchanging the preserved login key', async () => {
+    const token = 'fixture-connect-auth-secret'
+    const homeDir = fixtureHome({
+      version: 2,
+      active: 'connect',
+      apiKey: '876_sk_old',
+      organizationId: 'old_tenant',
+      apiUrl: 'https://old.example',
+      connect: {
+        origin: 'https://web.example',
+        projectsApiUrl: 'https://projects.example',
+        organizationId: 'org_signed',
+        userId: 'signed-user',
+        tokens: {
+          accessToken: token,
+          expiresAt: Math.floor(Date.now() / 1000) + 900,
+        },
+      },
+    })
+    const fetchMock = vi.fn(async () =>
+      Response.json({
+        data: {
+          object: 'projects.tenant',
+          id: 'tenant',
+          organizationId: 'org_signed',
+          triageProjectId: 'triage',
+          createdAt: 1,
+          updatedAt: 1,
+        },
+        error: null,
+      })
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    const result = await runDoctor({
+      ...fixedChecks,
+      homeDir,
+      env: { PROJECTS_INTERNAL_KEY: '876_sk_old_shell' },
+    })
+    expect(fetchMock).toHaveBeenCalledOnce()
+    const [url, init] = (
+      fetchMock.mock.calls as unknown as [string, RequestInit][]
+    )[0]!
+    expect(url).toContain('https://projects.example/')
+    expect(url).not.toContain('/service-tokens')
+    expect(new Headers(init.headers).get('x-876-service-token')).toBe(token)
+    expect(result.checks).toContainEqual({
+      name: 'Connect session',
+      status: 'ok',
+    })
+    expect(formatDoctor(result)).not.toContain(token)
+    expect(result.ready).toBe(true)
+  })
+
+  it('does not send saved credentials to an overridden API URL', async () => {
+    const homeDir = fixtureHome({
+      apiKey: '876_sk_saved',
+      organizationId: 'org_saved',
+      projectsApiUrl: 'https://saved.example',
+    })
+    const tenant = vi.fn(async () => ({ ok: true as const }))
+    const result = await runDoctor({
+      ...fixedChecks,
+      homeDir,
+      env: { PROJECTS_API_URL: 'https://different.example' },
+      retrieveTenant: tenant,
+    })
+    expect(tenant).not.toHaveBeenCalled()
+    expect(result.ready).toBe(false)
+    expect(result.summary).toContain('PROJECTS_API_URL')
+  })
+
+  it('validates delegated access without pretending to verify organization-wide tracking', async () => {
+    const token = 'pjdt_fixture-secret'
+    const fetchMock = vi.fn(async () =>
+      Response.json({
+        data: {
+          object: 'projects.delegation-claims',
+          executionId: 'child',
+          parentExecutionId: 'parent',
+          projectId: 'project',
+          runId: 'run',
+          issueIds: [],
+          capabilities: [],
+          expiresAt: Math.floor(Date.now() / 1000) + 100,
+        },
+        error: null,
+      })
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    const retrieveTenant = vi.fn(async () => ({ ok: true as const }))
+    const result = await runDoctor({
+      ...fixedChecks,
+      env: { ...configuredEnv, PROJECTS_DELEGATION_TOKEN: token },
+      retrieveTenant,
+    })
+    expect(fetchMock).toHaveBeenCalledOnce()
+    const [url, options] = (
+      fetchMock.mock.calls as unknown as [string, RequestInit][]
+    )[0]!
+    expect(url).toContain('/delegation-tokens/verify')
+    expect(new Headers(options.headers).get('authorization')).toBe(
+      `Bearer ${token}`
+    )
+    expect(retrieveTenant).not.toHaveBeenCalled()
+    expect(result.ready).toBe(true)
+    expect(result.summary).toContain('operator tracking was not evaluated')
+    expect(formatDoctor(result)).not.toContain(token)
   })
 })

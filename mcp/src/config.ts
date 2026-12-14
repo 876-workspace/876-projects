@@ -161,11 +161,20 @@ export function validateConfig(
   }
 }
 
-/** Launchers pass environment overrides directly. Login and connect supply local defaults. */
-export async function resolveConfig(
+export type CredentialSource =
+  | 'delegation token'
+  | 'saved Connect session'
+  | 'launcher platform key'
+  | 'launcher standalone key'
+  | 'saved platform login'
+  | 'saved standalone login'
+  | 'legacy launcher key'
+
+/** Identifies the same effective credential the server will use without disclosing its value. */
+export async function resolveConfigWithSource(
   env: Record<string, string | undefined>,
   home: string = homedir()
-): Promise<Config> {
+): Promise<{ config: Config; source: CredentialSource }> {
   const file = await readCredentialsFile(home, env)
   const connect = file?.active === 'connect' ? file.connect : null
   const legacy = file?.active === 'login' ? file.legacy : null
@@ -233,8 +242,21 @@ export async function resolveConfig(
     delegationToken ||
     explicitKey ||
     localKey
-  )
-    return validateConfig(merged)
+  ) {
+    const config = validateConfig(merged)
+    const source: CredentialSource = delegationToken
+      ? 'delegation token'
+      : explicitKey
+        ? 'launcher platform key'
+        : localKey
+          ? 'launcher standalone key'
+          : savedPlatformKey
+            ? 'saved platform login'
+            : savedKey
+              ? 'saved standalone login'
+              : 'legacy launcher key'
+    return { config, source }
+  }
 
   const connectUrl = withoutTrailingSlash(savedConnectUrl)
   if (apiUrl && withoutTrailingSlash(apiUrl) !== connectUrl)
@@ -251,7 +273,7 @@ export async function resolveConfig(
       'PROJECTS_ORGANIZATION_ID differs from the saved connect session. Run eight76 connect for this organization or supply a launcher credential.'
     )
 
-  return validateConfig(
+  const config = validateConfig(
     merged,
     createConnectServiceCredential(async () => {
       const current = await readConnectAccessToken(home)
@@ -270,6 +292,15 @@ export async function resolveConfig(
       return current.accessToken
     })
   )
+  return { config, source: 'saved Connect session' }
+}
+
+/** Launchers pass environment overrides directly. Login and connect supply local defaults. */
+export async function resolveConfig(
+  env: Record<string, string | undefined>,
+  home: string = homedir()
+): Promise<Config> {
+  return (await resolveConfigWithSource(env, home)).config
 }
 
 export async function loadConfig(
