@@ -293,4 +293,22 @@ describe('IssueActivityTimeline', () => {
     expect(markup).toContain('<img ')
     expect(markup).toContain('Agent · Claude Sonnet · Claude Code')
   })
+  it('shows the human principal beside an accessible Codex mark on Issue creation', () => {
+    const markup = renderToStaticMarkup(
+      <IssueActivityTimeline
+        events={[{
+          object: 'projects.issue-event', id: 'event', issueId: 'iss_2',
+          type: 'created', actorType: 'agent', actorId: 'agex_codex',
+          actorUserId: 'usr_raheem', fromValue: null, toValue: 'PROJ-1', createdAt: 1760000100,
+        }]}
+        userLabels={{ usr_raheem: 'Raheem McDonald' }}
+        agentActors={{ agex_codex: { label: 'GPT · Codex', iconKey: 'harnesses/codex-cli', iconName: 'Codex' } }}
+      />
+    )
+    expect(markup).toContain('aria-label="AI agent: Codex"')
+    expect(markup).toContain('Raheem McDonald')
+    expect(markup).toContain('created this issue')
+    expect(markup).not.toContain('agex_codex')
+  })
+
 })

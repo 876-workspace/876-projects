@@ -54,7 +54,7 @@ export function IssueActivityTimeline({
                         label:
                           (executionId
                             ? mergedAgentLabels[executionId]
-                            : null) ?? actorText,
+                            : null) ?? issueEventActor(event, {}, mergedAgentLabels),
                         metadata: event.metadata,
                       })
                     : null
@@ -70,6 +70,7 @@ export function IssueActivityTimeline({
                           <ActivityAgentMark
                             iconKey={agentMark.iconKey}
                             name={agentMark.iconName}
+                            announce={Boolean(event.actorUserId && userLabels[event.actorUserId])}
                           />
                         ) : null}
                         {actorText}

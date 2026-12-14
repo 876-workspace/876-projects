@@ -99,9 +99,11 @@ export function mutationContext(
     : (authOperatorUserId ?? attestedActorUserId)
   const actor: IssueMutationContext['actor'] = userId
     ? { type: 'user' as const, id: userId }
-    : attestedType === 'agent' || attestedType === 'system'
-      ? { type: attestedType, id: attestedId }
-      : undefined
+    : (delegated?.executionId || attestedType === 'agent')
+      ? { type: 'agent' as const, id: sessionId ?? attestedId }
+      : attestedType === 'system'
+        ? { type: 'system' as const, id: attestedId }
+        : undefined
   const organizationId =
     typeof req.params.organizationId === 'string'
       ? req.params.organizationId

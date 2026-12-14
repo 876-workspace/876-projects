@@ -13,7 +13,8 @@ const PROPERTY_EVENTS = new Set([
 
 function sameActor(a: IssueEvent, b: IssueEvent): boolean {
   return (a.actorType ?? 'user') === (b.actorType ?? 'user') &&
-    (a.actorId ?? a.actorUserId) === (b.actorId ?? b.actorUserId)
+    (a.actorId ?? a.actorUserId) === (b.actorId ?? b.actorUserId) &&
+    a.actorUserId === b.actorUserId
 }
 
 export function buildIssueTimeline(
@@ -104,10 +105,12 @@ export function issueEventGroupText(events: readonly IssueEvent[]): string {
 export function issueEventActor(event: IssueEvent, labels: Readonly<Record<string, string>> = {}, agentLabels: Readonly<Record<string, string>> = {}): string {
   if (event.actorType === 'system') return 'System'
   if (event.actorType === 'agent') {
+    const principal = event.actorUserId ? labels[event.actorUserId] : undefined
+    if (principal) return principal
     const executionId = typeof event.metadata?.executionId === 'string' ? event.metadata.executionId : event.actorId
     if (executionId && agentLabels[executionId]) return `Agent · ${agentLabels[executionId]}`
     const identity = event.metadata?.agentName ?? event.metadata?.modelName ?? event.metadata?.harnessName
-    return `Agent · ${typeof identity === 'string' ? identity : event.actorId ?? 'Unknown'}`
+    return typeof identity === 'string' ? `Agent · ${identity}` : 'AI agent'
   }
   const id = event.actorUserId ?? event.actorId
   return id ? labels[id] ?? id : 'Unknown member'

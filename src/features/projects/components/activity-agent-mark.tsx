@@ -11,17 +11,21 @@ export function ActivityAgentMark({
   iconKey,
   name,
   size = 14,
+  announce = false,
   className,
 }: {
   iconKey: string | null | undefined
   name: string
   size?: 14 | 16
+  announce?: boolean
   className?: string
 }) {
   return (
     <span
       data-slot="activity-agent-logo"
-      aria-hidden="true"
+      aria-hidden={announce ? undefined : true}
+      role={announce ? 'img' : undefined}
+      aria-label={announce ? `AI agent: ${name}` : undefined}
       className={cn(
         'inline-flex shrink-0 items-center justify-center align-text-bottom',
         className
