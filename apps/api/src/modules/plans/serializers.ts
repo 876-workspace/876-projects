@@ -174,6 +174,9 @@ export function serializePlanSummary(params: {
     object: 'projects.plan',
     id: plan.id,
     projectId: plan.projectId,
+    slug: plan.key,
+    sourceFolder: plan.sourceRef?.startsWith('plan:')
+      ? plan.sourceRef.slice('plan:'.length) : null,
     title: plan.title,
     kind: isIssuePlan ? 'implementation' : plan.kind,
     status,
