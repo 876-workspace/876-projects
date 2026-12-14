@@ -43,6 +43,7 @@ export default defineConfig((options) => {
   return {
     entry: [
       'src/index.ts',
+      'src/http-main.ts',
       'src/capture-cli.ts',
       'src/doctor-cli.ts',
       'src/identity-backfill-cli.ts',
