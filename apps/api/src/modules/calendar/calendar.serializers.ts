@@ -225,11 +225,13 @@ export type SerializedMyWork = {
   object: 'my-work'
   userId: string
   assigned: SerializedMyWorkSection<SerializedMyWorkIssue>
+  teamIssues: SerializedMyWorkSection<SerializedMyWorkIssue>
+  assignedGoals: NonNullable<MyWork['assignedGoals']>
   created: SerializedMyWorkSection<SerializedMyWorkIssue>
   agentWork: SerializedMyWorkSection<SerializedMyWorkAgentIssue>
   upcomingEvents: SerializedEvent[]
   dueReminders: SerializedDueReminder[]
-  modules: { issues: boolean; calendar: boolean }
+  modules: { issues: boolean; calendar: boolean; goals: boolean }
   sectionErrors: MyWork['sectionErrors']
 }
 

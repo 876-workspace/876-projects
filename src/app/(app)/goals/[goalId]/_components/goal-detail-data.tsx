@@ -9,6 +9,7 @@ import { PlansData } from '@/features/collaboration/components/plans-data'
 import { AiUsageSummary } from '@/features/delivery/components/ai-usage-summary'
 import { AttachmentsData } from '@/features/projects/components/attachments-data'
 import { GoalComments } from '@/features/projects/components/goal-comments'
+import { GoalOwnershipForm } from '@/features/projects/components/goal-ownership-form'
 import { GoalCustomFieldsForm } from '@/features/projects/components/goal-custom-fields-form'
 import { loadHeadlineMetrics } from '@/features/projects/load-headline-metrics'
 import { loadMemberLabels } from '@/features/projects/member-labels'
@@ -73,6 +74,7 @@ export async function GoalDetailData({
     metrics,
     projectGoals,
     nextIssues,
+    linkedTeams,
   ] = await Promise.all([
     projects.projects.retrieve(orgId, goal.projectId),
     projects.goals.comments.list(orgId, goal.id),
@@ -90,6 +92,7 @@ export async function GoalDetailData({
       ? projects.goals.list(orgId, goal.projectId)
       : Promise.resolve(null),
     loadNextIssues(orgId, { scope: 'goal', id: goal.id }),
+    Promise.resolve().then(() => projects.projectTeams.list(orgId, goal.projectId)).catch(() => null),
   ])
   const childIds = new Set(summary?.childGoals.map((child) => child.id))
   const foundChildren = (projectGoals?.data?.data ?? []).filter((item) =>
@@ -166,6 +169,22 @@ export async function GoalDetailData({
           </Suspense>
         }
       />
+
+      {canEdit ? (
+        <GoalOwnershipForm
+          goalId={goal.id}
+          teamId={goal.teamId ?? null}
+          ownerId={goal.ownerUserId}
+          teams={(linkedTeams?.data?.data ?? []).filter(({ team }) =>
+            team.status === 'active' && team.accessMode === 'open'
+          ).map(({ team }) => ({ id: team.id, name: team.name }))}
+          people={Object.entries(members.labels).map(([id, name]) => ({ id, name }))}
+        />
+      ) : goal.teamId ? (
+        <p className="text-fg-muted text-small">
+          Team owner: {linkedTeams?.data?.data.find(({ team }) => team.id === goal.teamId)?.team.name ?? 'Team assigned'}
+        </p>
+      ) : null}
 
       <GoalCustomFieldsForm
         goalId={goal.id}

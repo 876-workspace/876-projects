@@ -54,6 +54,7 @@ const {
     countActiveWorkflowStates: vi.fn(),
     countIssuesForWorkflowState: vi.fn(),
     listGoals: vi.fn(),
+    isGoalTeamAvailable: vi.fn(),
     retrieveGoal: vi.fn(),
     retrieveGoalByKey: vi.fn(),
     createGoal: vi.fn(),
@@ -735,6 +736,24 @@ describe('goals', () => {
     expect(repository.updateGoal).not.toHaveBeenCalled()
   })
 
+  it('filters by Team and person together before loading any Goals', async () => {
+    repository.listGoals.mockResolvedValue([])
+    await service.listGoals('org_1', 'prj_1', 'open', undefined, { teamId: 'team_a', ownerUserId: 'usr_1' })
+    expect(repository.listGoals).toHaveBeenCalledWith('prjten_1', 'prj_1', 'open', undefined, {
+      teamId: 'team_a', ownerUserId: 'usr_1',
+    })
+  })
+
+  it('does not write an owner or Team when the Team is outside the Goal Project', async () => {
+    repository.isGoalTeamAvailable.mockResolvedValue(false)
+    const result = await service.createGoal('org_1', {
+      projectId: 'prj_1', key: 'deliver', name: 'Deliver release',
+      teamId: 'team_elsewhere', ownerUserId: 'usr_1',
+    })
+    expect(result.error?.code).toBe('projects/team-not-in-project')
+    expect(repository.createGoal).not.toHaveBeenCalled()
+  })
+
   it('lists goals scoped to the project', async () => {
     repository.listGoals.mockResolvedValue([goalRow])
 
@@ -743,6 +762,7 @@ describe('goals', () => {
     expect(repository.listGoals).toHaveBeenCalledWith(
       tenant.id,
       project.id,
+      undefined,
       undefined,
       undefined
     )

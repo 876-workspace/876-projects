@@ -140,7 +140,8 @@ export async function listGoals(req: Request, res: Response) {
     organizationId,
     query.projectId,
     query.status,
-    query.q
+    query.q,
+    { teamId: query.teamId, ownerUserId: query.ownerUserId }
   )
   if (result.error === null && scope && !scope.unrestricted) {
     result.data = result.data.filter((goal) =>

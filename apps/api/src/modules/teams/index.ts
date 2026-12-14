@@ -9,6 +9,7 @@ export {
   teamIssueAudience,
   assertTeamOwner,
   listReadableTeamIds,
+  listMyWorkTeamScope,
   TeamOperationError,
 } from './teams.service.js'
 export { resolveTeamContext, teamContext, teamEndpoint } from './teams.controller.js'

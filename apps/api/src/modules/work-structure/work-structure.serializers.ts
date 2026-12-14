@@ -48,6 +48,7 @@ export type GoalRow = {
   description: string | null
   status: string
   ownerUserId: string | null
+  teamId?: string | null
   startDate: Timestamp | null
   targetDate: Timestamp | null
   completedAt: Timestamp | null
@@ -134,6 +135,7 @@ export type SerializedGoal = {
   description: string | null
   status: string
   ownerUserId: string | null
+  teamId: string | null
   startDate: number | null
   targetDate: number | null
   completedAt: number | null
@@ -225,6 +227,7 @@ export function serializeGoal(row: GoalRow): SerializedGoal {
     description: row.description,
     status: row.status,
     ownerUserId: row.ownerUserId,
+    teamId: row.teamId ?? null,
     startDate: nullableFromDbUnixSeconds(row.startDate),
     targetDate: nullableFromDbUnixSeconds(row.targetDate),
     completedAt:

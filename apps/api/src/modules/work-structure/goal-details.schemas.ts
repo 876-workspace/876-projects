@@ -39,6 +39,7 @@ export const updateGoalWithActorBodySchema = z
     description: z.string().trim().nullable().optional(),
     status: goalStatusSchema.optional(),
     ownerUserId: z.string().trim().min(1).nullable().optional(),
+    teamId: createGoalBodySchema.shape.teamId,
     startDate: z.number().int().nullable().optional(),
     targetDate: z.number().int().nullable().optional(),
     position: z.number().int().optional(),

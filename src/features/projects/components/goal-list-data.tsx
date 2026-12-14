@@ -26,22 +26,28 @@ function goalLabel(status: string): string {
 export async function GoalListData({
   project,
   filterStatus,
+  teamId,
+  ownerUserId,
   preference,
 }: {
   project?: string
   filterStatus: GoalFilterStatus
+  teamId?: string
+  ownerUserId?: string
   preference?: ViewPreference
 }) {
   const { orgId } = await requireProjectsContext()
-  const [projectList, members] = await Promise.all([
+  const [projectList, members, teamList] = await Promise.all([
     projects.projects.list(orgId, { limit: 100 }),
     loadMemberLabels(orgId),
+    Promise.resolve().then(() => projects.teams.list(orgId)).catch(() => null),
   ])
 
   const status = goalQueryStatus(filterStatus)
+  const ownership = { ...(teamId ? { teamId } : {}), ...(ownerUserId ? { ownerUserId } : {}) }
   const goals = project
-    ? await projects.goals.list(orgId, project, { status })
-    : await projects.goals.listAll(orgId, { status })
+    ? await projects.goals.list(orgId, project, { status, ...ownership })
+    : await projects.goals.listAll(orgId, { status, ...ownership })
 
   const loadError = goals.error ?? projectList.error ?? members.error
   const rows = goals.data?.data ?? []
@@ -64,6 +70,8 @@ export async function GoalListData({
     .filter(Boolean)
     .join(' · ')
 
+  const teams = teamList?.data?.data ?? []
+  const teamNames = new Map(teams.map((team) => [team.id, team.name]))
   const tableRows: GoalListRow[] = rows.map((goal) => ({
     id: goal.id,
     key: goal.key,
@@ -72,6 +80,7 @@ export async function GoalListData({
     href: `/goals/${encodeURIComponent(goal.id)}`,
     projectName: projectNames.get(goal.projectId) ?? goal.projectId,
     status: goal.status,
+    team: goal.teamId ? teamNames.get(goal.teamId) ?? 'Team assigned' : null,
     owner: goal.ownerUserId
       ? (members.labels[goal.ownerUserId] ?? goal.ownerUserId)
       : null,
@@ -84,6 +93,10 @@ export async function GoalListData({
         projects={projectList.data?.data ?? []}
         project={project}
         status={filterStatus}
+        teamId={teamId}
+        ownerUserId={ownerUserId}
+        teams={teams}
+        owners={members.labels}
         preference={preference}
       />
       {loadError ? (
