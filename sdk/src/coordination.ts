@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { createListSchema } from './list-schema.js'
+import { planKindSchema, planStatusSchema } from './plans.js'
 import { issueFilterSchema } from './issue-filters.js'
 import { reactionsFieldSchema } from './reactions.js'
 import {
@@ -381,6 +382,7 @@ export const SAVED_VIEW_SUBJECT_TYPES = [
   'issue',
   'project',
   'initiative',
+  'plan',
   'report',
   'dashboard',
 ] as const
@@ -438,6 +440,18 @@ export const initiativeViewFilterSchema = z.strictObject({
 })
 export type InitiativeViewFilter = z.infer<typeof initiativeViewFilterSchema>
 
+export const savedPlanViewStatusSchema = z.union([planStatusSchema, z.literal('all')])
+
+/** Filters for the Plans list. The Project scope is not part of the filter. */
+export const savedPlanViewFilterSchema = z.strictObject({
+  v: z.literal(SAVED_VIEW_FILTER_VERSION),
+  status: savedPlanViewStatusSchema.optional(),
+  kind: planKindSchema.optional(),
+  goalId: z.string().trim().min(1).max(160).optional(),
+  q: z.string().trim().min(1).max(200).optional(),
+})
+export type SavedPlanViewFilter = z.infer<typeof savedPlanViewFilterSchema>
+
 export const savedViewDisplaySchema = z.strictObject({
   layout: z.enum(['list', 'board', 'timeline']).optional(),
   groupBy: z.string().trim().min(1).max(60).optional(),
@@ -463,6 +477,8 @@ export function savedViewFilterSchemaFor(
       return projectViewFilterSchema
     case 'initiative':
       return initiativeViewFilterSchema
+    case 'plan':
+      return savedPlanViewFilterSchema
     case 'report':
       return savedReportSpecSchema
     case 'dashboard':

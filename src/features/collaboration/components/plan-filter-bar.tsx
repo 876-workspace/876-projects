@@ -7,9 +7,12 @@ import {
   UrlSearchControl,
 } from '@/components/patterns/list-filter-menu'
 import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
-import { ViewHeading } from '@/design-system/data/view-heading'
+import { ViewHeading, type ViewHeadingSection } from '@/design-system/data/view-heading'
 import type { ViewPreference } from '@/lib/personalization/views'
 
+import { PlanSavedViewActions } from './plan-saved-view-actions'
+import type { ProjectPlanView } from '../plan-saved-views'
+import type { SavedPlanViewFilter } from '@876/projects/contracts'
 import { PLAN_STATUS_VIEWS } from '../plan-status-views'
 
 export function PlanFilterBar({
@@ -18,12 +21,24 @@ export function PlanFilterBar({
   kind,
   query,
   preference,
+  resource = 'plans.status',
+  projectId,
+  selectedView,
+  sections,
+  snapshot,
+  goals = [],
 }: {
   base: string
   status: string
   kind?: string
   query?: string
   preference?: ViewPreference
+  resource?: string
+  projectId?: string
+  selectedView?: ProjectPlanView
+  sections?: readonly ViewHeadingSection[]
+  snapshot?: SavedPlanViewFilter
+  goals?: readonly { id: string; name: string }[]
 }) {
   return (
     <ResourceToolbar
@@ -32,16 +47,20 @@ export function PlanFilterBar({
           titleDropdown
           label="Plans"
           basePath={base}
-          resource="plans.status"
-          value={status}
+          resource={resource}
+          value={selectedView?.id ?? status}
+          sections={sections}
           views={PLAN_STATUS_VIEWS}
           initialPreference={preference}
         />
       }
       controls={
+        <div className="flex flex-wrap items-center gap-2">
+        {projectId && snapshot ? <PlanSavedViewActions projectId={projectId} base={base} snapshot={snapshot} view={selectedView} /> : null}
         <UrlFilterMenu
           basePath={base}
-          values={{ kind }}
+          values={{ kind, goalId: snapshot?.goalId }}
+          retainEmptyOverrides={Boolean(selectedView)}
           fields={[
             {
               kind: 'select',
@@ -56,15 +75,29 @@ export function PlanFilterBar({
                 })),
               ],
             },
+            ...(goals.length || snapshot?.goalId ? [{
+              kind: 'select' as const,
+              paramKey: 'goalId',
+              defaultValue: '',
+              label: 'Goal',
+              options: [
+                { value: '', label: 'Any goal' },
+                ...goals.map((goal) => ({ value: goal.id, label: goal.name })),
+                ...(snapshot?.goalId && !goals.some((goal) => goal.id === snapshot.goalId)
+                  ? [{ value: snapshot.goalId, label: 'Selected goal unavailable' }] : []),
+              ],
+            }] : []),
           ]}
         >
           <UrlSearchControl
             basePath={base}
             key={query}
             initialValue={query}
+            retainEmptyOverride={Boolean(selectedView)}
             placeholder="Search plans"
           />
         </UrlFilterMenu>
+        </div>
       }
     />
   )

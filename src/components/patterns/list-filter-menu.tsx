@@ -262,11 +262,13 @@ export function UrlFilterMenu({
   fields,
   values,
   label = 'Filter',
+  retainEmptyOverrides = false,
   children,
 }: {
   basePath: string
   fields: readonly UrlFilterField[]
   values?: Readonly<Record<string, string | undefined>>
+  retainEmptyOverrides?: boolean
   label?: string
   children?: ReactNode
 }) {
@@ -289,7 +291,8 @@ export function UrlFilterMenu({
   ) {
     const params = new URLSearchParams(searchParams.toString())
     if (!nextValue || nextValue === defaultValue) {
-      params.delete(paramKey)
+      if (retainEmptyOverrides) params.set(paramKey, '')
+      else params.delete(paramKey)
     } else {
       params.set(paramKey, nextValue)
     }
@@ -298,7 +301,10 @@ export function UrlFilterMenu({
 
   function clearAll() {
     const params = new URLSearchParams(searchParams.toString())
-    for (const field of fields) params.delete(field.paramKey)
+    for (const field of fields) {
+      if (retainEmptyOverrides) params.set(field.paramKey, '')
+      else params.delete(field.paramKey)
+    }
     router.push(buildParamsUrl(basePath, params))
   }
 
@@ -411,12 +417,14 @@ export function UrlSearchControl({
   paramKey = 'q',
   initialValue = '',
   placeholder = 'Search…',
+  retainEmptyOverride = false,
   className,
 }: {
   basePath: string
   paramKey?: string
   initialValue?: string
   placeholder?: string
+  retainEmptyOverride?: boolean
   className?: string
 }) {
   const router = useRouter()
@@ -429,7 +437,7 @@ export function UrlSearchControl({
     if (next === committed.current) return
     committed.current = next
     const params = new URLSearchParams(searchParams.toString())
-    if (next) params.set(paramKey, next)
+    if (next || retainEmptyOverride) params.set(paramKey, next)
     else params.delete(paramKey)
     const href = buildParamsUrl(basePath, params)
     if (replace) router.replace(href)

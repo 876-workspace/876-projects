@@ -299,11 +299,21 @@ type ViewAccessRow = {
   subjectType: string
   visibility: string
   ownerUserId: string
+  scopeType: string
+  scopeId: string | null
   filters: unknown
 }
 
 /** A shared report view is for identified people who can run its report. */
 async function canSee(row: ViewAccessRow, viewer: CoordinationViewer) {
+  if (row.subjectType === 'plan') {
+    return viewer.userId !== null &&
+      viewer.userId === row.ownerUserId &&
+      row.visibility === 'personal' &&
+      row.scopeType === 'project' &&
+      row.scopeId !== null &&
+      (await viewer.readablePlanProject?.(row.scopeId)) === row.scopeId
+  }
   if (viewer.userId !== null && row.ownerUserId === viewer.userId) return true
   if (row.visibility !== 'shared' || row.subjectType === 'dashboard')
     return false
@@ -368,6 +378,17 @@ export async function createView(
   if (!viewer.userId)
     return { data: null, error: forbidden('A view needs an owner.') }
   const visibility = body.visibility ?? 'personal'
+  let planProject: string | undefined
+  if (body.subjectType === 'plan') {
+    if (body.scopeType !== 'project' || !body.scopeId)
+      return { data: null, error: getError('projects/invalid-request', {
+        param: 'scopeType', description: 'A Plans view must belong to one Project.',
+      }) }
+    if (visibility !== 'personal')
+      return { data: null, error: forbidden('A Plans view is personal.') }
+    planProject = (await viewer.readablePlanProject?.(body.scopeId)) ?? undefined
+    if (!planProject) return { data: null, error: getError('projects/saved-view-not-found') }
+  }
   if (visibility === 'shared' && !canEditProjects(viewer))
     return {
       data: null,
@@ -411,10 +432,8 @@ export async function createView(
       }
     display = listDisplay.data
   }
-  const scope = await resolveScope(
-    tenant.tenantId,
-    body.scopeType,
-    body.scopeId
+  const scope = planProject ? { scopeId: planProject, error: null } : await resolveScope(
+    tenant.tenantId, body.scopeType, body.scopeId
   )
   if (scope.error) return { data: null, error: scope.error }
 
@@ -467,6 +486,8 @@ export async function updateView(
             : 'Only the owner or projects.edit can change this view.'
       ),
     }
+  if (existing.subjectType === 'plan' && body.visibility === 'shared')
+    return { data: null, error: forbidden('A Plans view is personal.') }
   if (body.visibility === 'shared' && !canEditProjects(viewer))
     return {
       data: null,
