@@ -110,7 +110,7 @@ describe('status lines', () => {
       'next: fix environment: boom: disk exploded'
     )
     expect(line('cannot be used with root/sudo privileges')).toContain(
-      'fix environment: Root launch refused (set rootSandbox)'
+      'fix environment: Root launch refused'
     )
   })
 

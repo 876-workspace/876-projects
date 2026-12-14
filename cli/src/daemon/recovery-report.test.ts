@@ -248,7 +248,7 @@ describe('buildRecoveryReport', () => {
     ['Error: your payment is past due', 'Account subscription refused (billing)'],
     [
       '--dangerously-skip-permissions cannot be used with root/sudo privileges',
-      'Root launch refused (set rootSandbox)',
+      'Root launch refused',
     ],
   ])('names the cause from "%s"', (tail, cause) => {
     const report = buildRecoveryReport(failing(`warming up\n${tail}\n`))
@@ -269,5 +269,26 @@ describe('buildRecoveryReport', () => {
     expect(report.bodyMarkdown).toContain('- Cause: exited with code 1: segfault in foo')
     expect(report.bodyMarkdown).toContain('## Last error lines')
     expect(report.bodyMarkdown).not.toContain('abcdefghijklmnop1234')
+  })
+})
+
+describe('terminal harness diagnostics stay evidence, not instructions', () => {
+  it('reports a final structured failure even when trailing events have no error message', () => {
+    const log = [
+      JSON.stringify({ type: 'result', is_error: true, errors: ['Model unavailable. sk-ant-fakePreviewSecret0123456789'] }),
+      JSON.stringify({ type: 'session.end', note: 'Trailing metadata, not the error' }),
+    ].join('\n')
+    const base = input()
+    const result = buildRecoveryReport(input({
+      outputTail: log, startupFailure: true,
+      launchCommand: ['/private/path/claude', '--model=custom-value', 'Private worker prompt'],
+      classification: { ...base.classification, runtimeStatus: 'startup_failed', endReason: 'crashed' },
+    }))
+    expect(result.bodyMarkdown).toContain('## Final harness error (redacted)')
+    expect(result.bodyMarkdown).toContain('Model unavailable. [redacted]')
+    expect(result.bodyMarkdown).not.toContain('sk-ant-fakePreviewSecret0123456789')
+    expect(result.bodyMarkdown).not.toContain('Private worker prompt')
+    expect(result.bodyMarkdown).not.toContain('/private/path')
+    expect(result.bodyMarkdown).not.toContain('custom-value')
   })
 })

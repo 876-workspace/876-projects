@@ -9,7 +9,7 @@ import {
 describe('describeFailureCause', () => {
   it.each([
     ['Error: Your payment is past due. Update billing.', 'billing', 'Account subscription refused (billing)'],
-    ['--dangerously-skip-permissions cannot be used with root/sudo privileges', 'root', 'Root launch refused (set rootSandbox)'],
+    ['--dangerously-skip-permissions cannot be used with root/sudo privileges', 'root', 'Root launch refused'],
     ['You have hit your usage limit', 'quota', 'Out of quota'],
     ['429 Too Many Requests', 'quota', 'Out of quota'],
   ])('names %s', (output, kind, text) => {
