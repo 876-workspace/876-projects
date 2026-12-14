@@ -1,3 +1,4 @@
+import { recordDisplayName } from '@/lib/records/display-name'
 import type { ReactNode } from 'react'
 import type { DeliverableDto } from '@876/projects/customers'
 import { approvalsCentreHref } from '../data/hrefs.js'
@@ -69,16 +70,16 @@ export function DeliverablesBoard({
                     <p className="font-medium">{item.name}</p>
                     <p>{item.description}</p>
                     <p className="text-muted-foreground text-xs">
-                      Project: {item.project?.name ?? item.projectId}
+                      Project: {recordDisplayName(item.project?.name, 'Unavailable', item.projectId)}
                     </p>
                     {item.goalId ? (
                       <p className="text-xs">
-                        Goal: {item.goal?.name ?? item.goalId}
+                        Goal: {recordDisplayName(item.goal?.name, 'Unavailable', item.goalId)}
                       </p>
                     ) : null}
                     {item.releaseId ? (
                       <p className="text-xs">
-                        Release: {item.release?.name ?? item.releaseId}
+                        Release: {recordDisplayName(item.release?.name, 'Unavailable', item.releaseId)}
                       </p>
                     ) : null}
                     {item.releaseIssues.map((issue) => (
@@ -139,7 +140,7 @@ export function DeliverablesBoard({
             <option value="">Select project</option>
             {projects.map((project) => (
               <option key={project.projectId} value={project.projectId}>
-                {project.project?.name ?? project.projectId}
+                {recordDisplayName(project.project?.name, 'Project unavailable', project.projectId)}
               </option>
             ))}
           </select>

@@ -1,5 +1,6 @@
 'use client'
 
+import { recordDisplayName } from '@/lib/records/display-name'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import type {
@@ -523,7 +524,7 @@ export function GitHubIntegrationsManager({
                               Scope:{' '}
                               <strong className="text-fg font-medium">
                                 {rule.scope === 'project'
-                                  ? `Project (${rule.projectName ?? rule.projectId})`
+                                  ? `Project (${recordDisplayName(rule.projectName, 'Unavailable', rule.projectId)})`
                                   : rule.scope === 'team'
                                     ? `Team (${rule.teamId})`
                                     : 'Workspace'}

@@ -1,3 +1,5 @@
+import { recordDisplayName } from '@/lib/records/display-name'
+import { personLabel } from '@/lib/people/display'
 import { formatDate } from '@/features/projects/format-date'
 
 import { loadMemberLabels } from '@/features/projects/member-labels'
@@ -57,7 +59,7 @@ export async function GoalListData({
   const foldStatus = rows.length >= 2 && uniqueStatuses.size === 1
   const foldedSummary = [
     foldProject && rows[0]
-      ? (projectNames.get(rows[0].projectId) ?? rows[0].projectId)
+      ? recordDisplayName(projectNames.get(rows[0].projectId), 'Project unavailable', rows[0].projectId)
       : null,
     foldStatus && rows[0] ? `All ${goalLabel(rows[0].status)}` : null,
   ]
@@ -70,10 +72,10 @@ export async function GoalListData({
     name: goal.name,
     summary: goal.summary ?? null,
     href: `/goals/${encodeURIComponent(goal.id)}`,
-    projectName: projectNames.get(goal.projectId) ?? goal.projectId,
+    projectName: recordDisplayName(projectNames.get(goal.projectId), 'Project unavailable', goal.projectId),
     status: goal.status,
     owner: goal.ownerUserId
-      ? (members.labels[goal.ownerUserId] ?? goal.ownerUserId)
+      ? personLabel(members.labels, goal.ownerUserId, 'Unassigned')
       : null,
     targetDateLabel: goal.targetDate ? formatDate(goal.targetDate) : null,
   }))

@@ -1,3 +1,4 @@
+import { recordDisplayName } from '@/lib/records/display-name'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 
@@ -124,7 +125,7 @@ export async function GoalDetailData({
       <GoalDetailView
         goal={goal}
         previewIssue={previewResult?.data ?? null}
-        projectName={project?.name ?? goal.projectId}
+        projectName={recordDisplayName(project?.name, 'Project unavailable', goal.projectId)}
         projectKey={project?.key ?? 'PROJECT'}
         summary={summary}
         issues={workspaceResult.data.issues.items}

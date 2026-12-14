@@ -1,3 +1,4 @@
+import { recordDisplayName } from '@/lib/records/display-name'
 import type { ReactNode } from 'react'
 import { PageTitle } from '@/design-system/layout/page'
 import type {
@@ -109,7 +110,7 @@ export function RequestDetailView({
               href={customerDetailHref(request.billingCustomerId)}
               className="text-primary hover:underline"
             >
-              {request.billingCustomer?.name ?? request.billingCustomerId}
+              {recordDisplayName(request.billingCustomer?.name, 'Customer unavailable', request.billingCustomerId)}
             </a>{' '}
             / {formatClientRequestNumber(request.number)}
           </div>
@@ -137,7 +138,7 @@ export function RequestDetailView({
               href={customerDetailHref(request.billingCustomerId)}
               className="text-primary hover:underline"
             >
-              {request.billingCustomer?.name ?? request.billingCustomerId}
+              {recordDisplayName(request.billingCustomer?.name, 'Customer unavailable', request.billingCustomerId)}
             </a>
           </dd>
         </div>

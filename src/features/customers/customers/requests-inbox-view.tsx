@@ -1,3 +1,4 @@
+import { recordDisplayName } from '@/lib/records/display-name'
 import type { ReactNode } from 'react'
 import { PageTitle } from '@/design-system/layout/page'
 import type {
@@ -210,7 +211,7 @@ export function RequestsInboxView({
                         href={customerDetailHref(req.billingCustomerId)}
                         className="text-primary hover:underline"
                       >
-                        {req.billingCustomer?.name ?? req.billingCustomerId}
+                        {recordDisplayName(req.billingCustomer?.name, 'Customer unavailable', req.billingCustomerId)}
                       </a>
                     </td>
                     <td className="text-muted-foreground px-3 py-2 text-xs">

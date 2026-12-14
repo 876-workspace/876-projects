@@ -1,3 +1,4 @@
+import { memberDisplayName, UNKNOWN_PERSON } from '@/lib/people/display'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { DetailHero } from '@/components/patterns/detail/detail-hero'
@@ -121,20 +122,22 @@ export default async function TeamMembersPage({
       ) : null}
       <TeamMembersManager
         teamId={teamId}
-        members={teamMembers.map((member) => ({
-          membershipId: member.membershipId,
-          role: member.effectiveRole,
-          status: member.status,
-          sourceTypes: [
-            ...new Set(member.sources.map((source) => source.sourceType)),
-          ],
-          label:
-            membersById.get(member.membershipId)?.email ?? member.membershipId,
-        }))}
+        members={teamMembers.map((member) => {
+          const directoryMember = membersById.get(member.membershipId)
+          return {
+            membershipId: member.membershipId,
+            role: member.effectiveRole,
+            status: member.status,
+            sourceTypes: [
+              ...new Set(member.sources.map((source) => source.sourceType)),
+            ],
+            label: directoryMember ? memberDisplayName(directoryMember) : UNKNOWN_PERSON,
+          }
+        })}
         candidates={activeMembers
           .map((member) => ({
             id: member.id,
-            label: member.email ?? member.user_id,
+            label: memberDisplayName(member),
           }))
           .filter(
             (candidate) =>
@@ -172,7 +175,7 @@ export default async function TeamMembersPage({
         }}
         people={activeMembers.map((member) => ({
           userId: member.user_id,
-          label: member.email ?? member.user_id,
+          label: memberDisplayName(member),
         }))}
         canManage={canManage}
       />

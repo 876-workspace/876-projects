@@ -1,3 +1,4 @@
+import { recordDisplayName } from '@/lib/records/display-name'
 import type { SystemMap } from '@876/projects/contracts'
 import { docsEntityDepthVocabulary } from '@876/projects/docs-vocabulary'
 import {
@@ -86,7 +87,7 @@ export function SystemMapView({ map }: { map: SystemMap }) {
               {map.relations.map((relation, index) => (
                 <tr key={index} className="border-line border-t">
                   <td className="py-1.5 pr-4">
-                    {names.get(relation.fromEntityId) ?? relation.fromEntityId}
+                    {recordDisplayName(names.get(relation.fromEntityId), 'Unavailable entity', relation.fromEntityId)}
                   </td>
                   <td
                     className="py-1.5 pr-4"
@@ -97,7 +98,7 @@ export function SystemMapView({ map }: { map: SystemMap }) {
                   <td className="py-1.5">
                     {relation.toEntityId === null
                       ? 'In another project'
-                      : (names.get(relation.toEntityId) ?? relation.toEntityId)}
+                      : recordDisplayName(names.get(relation.toEntityId), 'Unavailable entity', relation.toEntityId)}
                   </td>
                 </tr>
               ))}

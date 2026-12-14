@@ -62,8 +62,12 @@ describe('issue event wording and attribution', () => {
 
   it('never calls an agent System and resolves execution identity', () => {
     expect(issueEventActor(event('created', 100, { actorType: 'agent', actorId: 'agex_1' }), {}, { agex_1: 'Codex · CLI' })).toBe('Agent · Codex · CLI')
-    expect(issueEventActor(event('created', 100, { actorType: 'agent', actorId: 'agex_1' }))).toBe('Agent · agex_1')
+    expect(issueEventActor(event('created', 100, { actorType: 'agent', actorId: 'agex_1' }))).toBe('Agent · Unknown')
     expect(issueEventActor(event('created', 100, { actorType: 'system', actorId: 'svc_1' }))).toBe('System')
     expect(issueEventActor(event('created'), { usr_1: 'Rae' })).toBe('Rae')
+    expect(issueEventActor(event('created'))).toBe('Former member')
+    expect(issueEventActor(event('created', 100, {
+      actorType: 'agent', actorId: 'agex_1', metadata: { agentName: 'agex_1' },
+    }))).toBe('Agent · Unknown')
   })
 })

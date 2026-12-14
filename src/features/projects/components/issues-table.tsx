@@ -1,5 +1,6 @@
 'use client'
 
+import { personLabel } from '@/lib/people/display'
 import Link from 'next/link'
 import {
   useState,
@@ -452,8 +453,7 @@ export function IssuesTable({
                       <TableCell className="text-fg-muted text-xs">
                         {issue.assigneeUserId ? (
                           <span className="font-mono">
-                            {userLabels[issue.assigneeUserId] ??
-                              issue.assigneeUserId}
+                            {personLabel(userLabels, issue.assigneeUserId, 'Unassigned')}
                           </span>
                         ) : (
                           <span className="text-fg-muted">—</span>
@@ -499,7 +499,7 @@ export function IssuesTable({
                     ) : null}
                     {visible.has('parent') ? (
                       <TableCell className="text-fg-muted text-caption font-mono">
-                        {issue.parentIssueId ?? '—'}
+                        {issue.parentIssueId ? 'Parent issue' : '—'}
                       </TableCell>
                     ) : null}
                     {visible.has('subIssueProgress') ? (

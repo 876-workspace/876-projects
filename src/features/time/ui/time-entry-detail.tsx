@@ -1,3 +1,4 @@
+import { personLabel } from '@/lib/people/display'
 import type { TimesheetEvent } from '@876/projects/shared/time/index'
 
 import { Badge } from '@/components/ui/components/badge'
@@ -113,7 +114,7 @@ export function TimeEntryDetail({
             {history.map((event) => (
               <li key={event.id} className="text-sm">
                 <span className="font-medium">
-                  {actorLabels[event.actorUserId] ?? event.actorUserId}
+                  {personLabel(actorLabels, event.actorUserId, 'Unknown member')}
                 </span>{' '}
                 moved {event.fromStatus} to {event.toStatus}
                 <span className="text-muted-foreground">

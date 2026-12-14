@@ -1,5 +1,6 @@
 'use client'
 
+import { personLabel } from '@/lib/people/display'
 import type { Label, Project } from '@876/projects/contracts'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -644,7 +645,7 @@ export function ProjectProperties({
           <ul>
             {projectMembers.map((member) => (
               <li key={member.userId}>
-                {memberLabels[member.userId] ?? member.userId}{' '}
+                {personLabel(memberLabels, member.userId, 'Unknown member')}{' '}
                 <span className="text-fg-muted">({member.role})</span>
               </li>
             ))}

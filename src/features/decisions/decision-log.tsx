@@ -1,5 +1,6 @@
 'use client'
 
+import { recordDisplayName } from '@/lib/records/display-name'
 import Link from 'next/link'
 import { useMemo, useState, type ReactNode } from 'react'
 import type { DecisionInboxItem } from '@876/projects/contracts'
@@ -60,7 +61,7 @@ export function DecisionLog({
 
   const activeChips: ActiveFilterChip[] = []
   if (planId) {
-    const planLabel = plans.find(([id]) => id === planId)?.[1] ?? planId
+    const planLabel = recordDisplayName(plans.find(([id]) => id === planId)?.[1], 'Plan unavailable', planId)
     activeChips.push({
       id: 'plan',
       field: 'Plan',

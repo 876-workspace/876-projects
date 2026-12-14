@@ -1,5 +1,6 @@
 'use client'
 
+import { recordDisplayName } from '@/lib/records/display-name'
 import type { Layout } from '@876/projects/contracts'
 import type { ClientAppError } from '@876/projects/shared/core/client/index'
 import { useRouter } from 'next/navigation'
@@ -105,7 +106,7 @@ export function LayoutsSettings({
         return (
           <Card key={groupKey}>
             <CardHeader>
-              <CardTitle>{`${entityTitle(entity ?? '')}${typeId ? ` · ${typeNames[typeId] ?? typeId}` : ''}`}</CardTitle>
+              <CardTitle>{`${entityTitle(entity ?? '')}${typeId ? ` · ${recordDisplayName(typeNames[typeId], 'Type unavailable', typeId)}` : ''}`}</CardTitle>
             </CardHeader>
             <CardContent>
               <div className="divide-line divide-y">
