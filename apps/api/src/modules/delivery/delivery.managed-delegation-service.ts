@@ -195,6 +195,22 @@ function taskBriefFileTitle(task: string): string | null {
   return `Brief: ${label[0]!.toUpperCase()}${label.slice(1, 73)}`
 }
 
+function importedBriefPath(ref: string) {
+  const normalized = ref.trim().replaceAll('\\', '/').replace(/^\.\//, '')
+  const match = /^(.*)\/briefs\/([a-z0-9][a-z0-9_-]{0,119})\.md$/i.exec(normalized)
+  if (!match) return null
+  const folder = match[1]!
+  const parts = folder.replace(/^\//, '').split('/')
+  if (parts.some((part) => !part || part === '.' || part === '..') || parts.length > 24)
+    return null
+  // Host paths contain a checkout prefix. Match only exact stored folder
+  // refs against candidate suffixes, and reject an ambiguous match.
+  return {
+    key: match[2]!,
+    planSourceRefs: parts.map((_, index) => `plan:${parts.slice(index).join('/')}`),
+  }
+}
+
 export function firstSentenceOfTask(task: string): string {
   const normalized = task.trim().replace(/\s+/g, ' ')
   const match = normalized.match(/^(.+?[.!?])(?:\s|$)/)
@@ -345,7 +361,16 @@ export async function createDelegation(
     | undefined
 
   if (body.briefId) {
-    const brief = await repository.retrieveBrief(tenantId, body.briefId)
+    let brief = await repository.retrieveBrief(tenantId, body.briefId)
+    const file = !brief ? importedBriefPath(body.briefId) : null
+    if (file) {
+      const contextRun = await resolveRun(tenantId, body.runId ?? parent.runId)
+      if (contextRun.error !== null) return contextRun
+      const projectId = effectiveIssue?.projectId ?? contextRun.data.projectId
+      brief = await repository.findImportedBriefByPath(
+        tenantId, projectId, file.key, file.planSourceRefs
+      )
+    }
     if (!brief) {
       return { data: null, error: getError('projects/brief-not-found') }
     }
