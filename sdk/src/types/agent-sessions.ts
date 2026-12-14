@@ -357,6 +357,9 @@ export interface UpdateAgentSessionInput {
     workerExecutionIds?: string[]
   }[] // full replacement; match existing by normalized title to keep ids; omitted links are preserved, [] detaches
   identity?: StartAgentSessionInput['identity'] // an 'observed' value always overwrites 'reported'; never the reverse
+  /** The native hook's originating conversation, verified against the Execution. */
+  identityNativeRef?: string
+  identityNativePid?: number
   /**
    * Re-parents this live session under another live session of the same
    * project (lineage only; Run membership is unchanged). Refused for
