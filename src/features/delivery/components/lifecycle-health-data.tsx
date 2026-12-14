@@ -1,18 +1,12 @@
 import { projects } from '@/lib/clients/projects'
-import { Callout } from '@/design-system/data/callout'
+import { SectionUnavailable } from '@/design-system/layout/recoverable-section'
 import { Card, CardContent } from '@/design-system/data/card'
 
 export async function LifecycleHealthData({ orgId }: { orgId: string }) {
   const result = await projects.delivery.lifecycleHealth(orgId)
   if (result.error)
     return (
-      <Callout
-        tone="negative"
-        role="alert"
-        label="Lifecycle health is unavailable"
-      >
-        {result.error.message}
-      </Callout>
+      <SectionUnavailable title="Lifecycle health is unavailable" />
     )
   const health = result.data
   const rows = [
