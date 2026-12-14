@@ -57,7 +57,14 @@ function toQueryString(
   return `?${search.toString()}`
 }
 
-function allQueryString(options: Pick<GoalListParams, 'status' | 'teamId' | 'ownerUserId' | 'projectId'> & { limit?: number; after?: string }) {
+function allQueryString(options: {
+  status?: 'open' | 'completed' | 'canceled' | undefined
+  teamId?: string | undefined
+  ownerUserId?: string | undefined
+  projectId?: string | undefined
+  limit?: number | undefined
+  after?: string | undefined
+}) {
   const search = new URLSearchParams()
   if (options.status) search.set('status', options.status)
   if (options.teamId) search.set('teamId', options.teamId)
