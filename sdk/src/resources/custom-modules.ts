@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import { credentialHeaders } from '../credential-headers.js'
 import { request } from '../request.js'
 import type { Runtime } from '../runtime.js'
@@ -365,6 +366,23 @@ export function createCustomModulesResource(runtime: Runtime) {
         },
         customRecordSchema
       )
+    },
+    listRecordButtons(organizationId: string, moduleId: string, recordId: string, options: RequestOptions = {}) {
+      return request(runtime, {
+        method: 'GET',
+        path: `${modulesRoot(organizationId)}/${encodeURIComponent(moduleId)}/records/${encodeURIComponent(recordId)}/automation-buttons`,
+        signal: options.signal,
+      }, z.array(z.object({ id: z.string(), name: z.string() })))
+    },
+    runRecordButton(
+      organizationId: string, moduleId: string, recordId: string,
+      input: { ruleId: string; requestId: string }, options: RequestOptions = {}
+    ) {
+      return request(runtime, {
+        method: 'POST',
+        path: `${modulesRoot(organizationId)}/${encodeURIComponent(moduleId)}/records/${encodeURIComponent(recordId)}/automation-buttons`,
+        body: input, signal: options.signal,
+      }, z.object({ queued: z.literal(true) }))
     },
     updateRecord(
       organizationId: string,

@@ -656,6 +656,13 @@ type ModuleValueWrite =
   | { fieldId: string; clear: true }
   | { fieldId: string; clear?: false; columns: ModuleValueColumns }
 
+function canonicalFieldComparison(value: CustomFieldValue, fieldType: string) {
+  // Multi-select values are a set; changing their request order is not a change.
+  const normalized = fieldType === 'decimal' && typeof value === 'string' && value.includes('.')
+    ? value.replace(/0+$/, '').replace(/\.$/, '') : value
+  return JSON.stringify(Array.isArray(normalized) ? [...normalized].sort() : normalized)
+}
+
 async function buildValueWrites(
   fields: Array<{
     id: string
@@ -996,7 +1003,7 @@ export async function updateRecord(
   recordId: string,
   body: UpdateRecordBody,
   roleKeys: string[] = [],
-  context?: { causationDepth?: number }
+  context?: { causationDepth?: number; expectedProjectId?: string | null }
 ): Promise<ServiceResult<SerializedCustomRecord>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
@@ -1136,9 +1143,33 @@ export async function updateRecord(
     }),
   })
   if (layoutCheck.error) return { data: null, error: layoutCheck.error }
-  const statusChanged =
-    body.statusKey !== undefined && body.statusKey !== existing.statusKey
   const updated = await repository.transaction(async (client) => {
+    const current = await repository.lockCustomRecord(client, resolved.tenant.id, existing.id)
+    if (!current || (context?.expectedProjectId !== undefined &&
+      context.expectedProjectId !== current.projectId)) return null
+    const before = built.writes.length
+      ? await repository.listRecordValues([existing.id], client)
+      : []
+    const valuesById = new Map(before.map((value) => [value.fieldId, value]))
+    const changedProperties = new Set<string>()
+    if (body.title !== undefined && body.title !== current.title) changedProperties.add('title')
+    if (body.projectId !== undefined && body.projectId !== current.projectId) changedProperties.add('project')
+    const statusChanged = body.statusKey !== undefined && body.statusKey !== current.statusKey
+    if (statusChanged) changedProperties.add('state')
+    const definitions = new Map(fields.map((field) => [field.id, field]))
+    // Collapse repeat writes to their final value for event matching.
+    const finalWrites = new Map(built.writes.map((write) => [write.fieldId, write]))
+    for (const [fieldId, write] of finalWrites) {
+      const field = definitions.get(fieldId)
+      if (!field) continue
+      const prior = valuesById.get(fieldId)
+      const from = prior ? readCustomFieldValue({ ...prior, field }) : null
+      const to = write.clear ? null : readCustomFieldValue({ ...write.columns, field })
+      if (canonicalFieldComparison(from, field.fieldType) !== canonicalFieldComparison(to, field.fieldType))
+        changedProperties.add(`cf:${field.key}`)
+    }
+    // Replayed record-local automation actions must not create another event.
+    if (context?.causationDepth && !changedProperties.size) return current
     const record = await client.customModuleRecord.update({
       where: { id: existing.id },
       data: {
@@ -1179,6 +1210,15 @@ export async function updateRecord(
         update: { ...rest, updatedAt: timestamp } as never,
       })
     }
+    if (changedProperties.size)
+      await automation.appendOutboxEvent(client as never, {
+        tenantId: resolved.tenant.id,
+        type: 'custom-record.property-changed',
+        subjectType: 'custom-record',
+        subjectId: existing.id,
+        payload: { organizationId, moduleKey: found.module.key, projectId: record.projectId, changedProperties: [...changedProperties] },
+        causationDepth: context?.causationDepth ?? 0,
+      })
     await automation.appendOutboxEvent(client as never, {
       tenantId: resolved.tenant.id,
       type: 'custom-record.updated',
@@ -1200,7 +1240,7 @@ export async function updateRecord(
         payload: {
           organizationId,
           moduleKey: found.module.key,
-          fromStatus: existing.statusKey,
+          fromStatus: current.statusKey,
           toStatus: body.statusKey,
         },
         causationDepth: context?.causationDepth ?? 0,
@@ -1208,6 +1248,10 @@ export async function updateRecord(
     }
     return record
   })
+  if (!updated) return {
+    data: null,
+    error: getError('projects/custom-module-record-not-found'),
+  }
   const values = await repository.listRecordValues([existing.id])
   return {
     data: serializeCustomRecord(
@@ -1305,7 +1349,7 @@ export async function updateRecordFromAutomation(
       value: string | number | boolean | string[] | null
     }>
   },
-  context: { automationRuleId: string; causationDepth: number }
+  context: { automationRuleId: string; causationDepth: number; roleKeys?: string[]; expectedProjectId?: string | null }
 ) {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
@@ -1332,8 +1376,9 @@ export async function updateRecordFromAutomation(
     ...(patch.fields !== undefined ? { fields: patch.fields } : {}),
     updatedBy: `automation:${context.automationRuleId}`,
   }
-  return updateRecord(organizationId, definition.id, row.id, body, [], {
+  return updateRecord(organizationId, definition.id, row.id, body, context.roleKeys ?? [], {
     causationDepth: context.causationDepth + 1,
+    expectedProjectId: context.expectedProjectId,
   })
 }
 

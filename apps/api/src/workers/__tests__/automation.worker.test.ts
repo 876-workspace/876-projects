@@ -1,3 +1,4 @@
+import { buttonRuleFingerprint } from '../../modules/automation/automation.property-controls.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const {
@@ -46,6 +47,9 @@ const {
     })),
   },
 }))
+
+const customModules = vi.hoisted(() => ({ updateRecordFromAutomation: vi.fn() }))
+vi.mock('../../modules/custom-modules/index.js', () => customModules)
 
 vi.mock('../../modules/automation/automation.repository.js', () => repository)
 vi.mock(
@@ -191,6 +195,49 @@ beforeEach(() => {
 })
 
 describe('processAutomationEvent', () => {
+  it('only runs a changed-property rule for the exact recorded property', async () => {
+    repository.listRules.mockResolvedValue([ruleRow({
+      trigger: 'work-item.property-changed',
+      conditions: [{ fieldKey: 'changedProperty', op: 'equals', value: 'priority' }],
+    })])
+    for (const [index, properties] of [['state'], ['priority']].entries()) {
+      const counts = await worker.processAutomationEvent(eventRow({
+        id: `change_${index}`, type: 'work-item.property-changed',
+        payload: { organizationId: 'org_1', changedProperties: properties },
+      }))
+      expect(counts.succeeded).toBe(index)
+      expect(counts.skipped).toBe(1 - index)
+    }
+    expect(automationService.createNotificationRecord).toHaveBeenCalledTimes(1)
+  })
+
+  it('runs only the named manual rule in its unchanged scope and keeps action order', async () => {
+    const rule = ruleRow({
+      trigger: 'custom-record.button-pressed', projectId: 'prj_1',
+      conditions: [{ fieldKey: 'module', op: 'equals', value: 'risk-log' }],
+      actions: [
+        { type: 'set-field', fieldKey: 'cf:severity', value: 'high' },
+        { type: 'set-field', fieldKey: 'title', value: 'Reviewed risk' },
+      ],
+    })
+    repository.listRules.mockResolvedValue([rule, { ...rule, id: 'other_rule' }])
+    subjects.buildSubjectSnapshot.mockResolvedValue({
+      snapshot: { subjectType: 'custom-record', subjectId: 'cmodr_1', projectId: 'prj_1', values: { module: 'risk-log' } },
+      error: null,
+    })
+    customModules.updateRecordFromAutomation.mockResolvedValue({ data: { id: 'cmodr_1' }, error: null })
+    const make = (id: string, projectId: string) => eventRow({
+      id, type: 'custom-record.button-pressed', subjectType: 'custom-record', subjectId: 'cmodr_1',
+      payload: { organizationId: 'org_1', projectId, ruleId: rule.id, buttonFingerprint: buttonRuleFingerprint(rule), roleKeys: ['editor'] },
+    })
+    expect((await worker.processAutomationEvent(make('button_1', 'different'))).skipped).toBe(1)
+    expect(customModules.updateRecordFromAutomation).not.toHaveBeenCalled()
+    expect((await worker.processAutomationEvent(make('button_2', 'prj_1'))).succeeded).toBe(1)
+    expect(customModules.updateRecordFromAutomation.mock.calls.map(([, , patch]) => patch)).toEqual([
+      { fields: [{ key: 'severity', value: 'high' }] }, { title: 'Reviewed risk' },
+    ])
+  })
+
   it('marks events processed when no rule matches the trigger', async () => {
     repository.listRules.mockResolvedValue([
       ruleRow({ trigger: 'goal.completed' }),
@@ -730,6 +777,18 @@ describe('drainAutomation', () => {
       succeeded: 2,
       swept: { tenants: 1, dueApproaching: 2, budgetThreshold: 0 },
     })
+  })
+
+  it('keeps workflow-only button and property events out of wildcard webhooks', async () => {
+    repository.claimEvents.mockResolvedValue([
+      eventRow({ id: 'button', type: 'custom-record.button-pressed', subjectType: 'custom-record',
+        payload: { roleKeys: ['internal-role'], ruleId: 'arl_1' } }),
+      eventRow({ id: 'property', type: 'custom-record.property-changed', subjectType: 'custom-record',
+        payload: { changedProperties: ['cf:restricted-field'] } }),
+    ])
+    const result = await worker.drainAutomation(25, 1000)
+    expect(result).toMatchObject({ claimed: 2, processedEvents: 2 })
+    expect(platformWebhooks.enqueueWebhookDeliveries).not.toHaveBeenCalled()
   })
 
   it('fans claimed outbox events out to webhook endpoints in the same drain', async () => {

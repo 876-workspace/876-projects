@@ -23,6 +23,9 @@ type Blueprint = {
 type AutomationTrigger =
   | 'work-item.created'
   | 'work-item.updated'
+  | 'work-item.property-changed'
+  | 'custom-record.property-changed'
+  | 'custom-record.button-pressed'
   | 'work-item.state-changed'
   | 'goal.completed'
   | 'due-date.approaching'

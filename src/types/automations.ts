@@ -4,6 +4,9 @@ import type { LayoutCondition } from '@876/projects/layout-rules'
 export const automationTriggerInputSchema = z.enum([
   'work-item.created',
   'work-item.updated',
+  'work-item.property-changed',
+  'custom-record.property-changed',
+  'custom-record.button-pressed',
   'work-item.state-changed',
   'goal.completed',
   'due-date.approaching',
@@ -105,6 +108,7 @@ export const updateAutomationRuleInputSchema = z
 
 export const testAutomationRuleInputSchema = z.strictObject({
   subjectId: z.string().trim().min(1),
+  changedProperties: z.array(z.string().trim().min(1).max(123)).max(100).optional(),
   projectId: z.string().trim().min(1).optional(),
 })
 
@@ -126,14 +130,7 @@ export const putBlueprintInputSchema = z.strictObject({
   transitions: z.array(blueprintTransitionInputSchema).max(200),
 })
 
-export type AutomationTriggerInput =
-  | 'work-item.created'
-  | 'work-item.updated'
-  | 'work-item.state-changed'
-  | 'goal.completed'
-  | 'due-date.approaching'
-  | 'time-entry.submitted'
-  | 'budget.threshold-reached'
+export type AutomationTriggerInput = z.infer<typeof automationTriggerInputSchema>
 
 export type AutomationConditionOp =
   'equals' | 'not-equals' | 'in' | 'is-empty' | 'is-not-empty'

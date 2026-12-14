@@ -59,12 +59,21 @@ export function AutomationRuleForm({ mode, ruleId, initial }: Props) {
       return
     }
 
-    setPending(true)
     setError(null)
     setSaved(false)
-    const input = uiRuleToServiceInput(rule, {
-      projectId: projectId.trim() === '' ? null : projectId.trim(),
-    })
+    let input: ReturnType<typeof uiRuleToServiceInput>
+    try {
+      input = uiRuleToServiceInput(rule, {
+        projectId: projectId.trim() === '' ? null : projectId.trim(),
+      })
+    } catch (error) {
+      setError({
+        code: 'projects/invalid-automation-action',
+        message: error instanceof Error ? error.message : 'Check the rule action values.',
+      })
+      return
+    }
+    setPending(true)
     const payload = webhookSecret === '' ? input : { ...input, webhookSecret }
     const result =
       mode === 'create'

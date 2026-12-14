@@ -54,6 +54,7 @@ export interface PreviewAutomationRulesInput {
 
 export interface TestAutomationRuleInput {
   subjectId: string
+  changedProperties?: string[]
   projectId?: string
 }
 

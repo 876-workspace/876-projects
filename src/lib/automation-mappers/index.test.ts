@@ -55,6 +55,18 @@ describe('automation-mappers', () => {
     })
   })
 
+  it('keeps typed Set field values intact across the rule editor', () => {
+    for (const value of [true, 3, null, ['low', 'high'], 'false']) {
+      const original = { type: 'set-field' as const, fieldKey: 'cf:severity', value }
+      expect(uiActionToService(serviceActionToUi(original))).toEqual(original)
+    }
+    expect(() => uiActionToService({
+      type: 'set-field', params: { fieldKey: 'cf:severity', valueEncoding: 'json', value: '{}' },
+    })).toThrow('Set field JSON')
+    expect(toAutomationTrigger('custom-record.button-pressed')).toBe('custom-record.button-pressed')
+    expect(toAutomationTrigger('work-item.property-changed')).toBe('work-item.property-changed')
+  })
+
   it('maps a service assign action back to the editor shape', () => {
     expect(serviceActionToUi({ type: 'assign', userId: 'usr_9' })).toEqual({
       type: 'assign',
