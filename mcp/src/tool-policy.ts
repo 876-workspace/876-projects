@@ -510,6 +510,23 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
     'delivery.review',
     'args.execution identifies the Execution that introduced the defect'
   ),
+  'custom_module.create': {
+    ...orchestratorWrite('policy.manage'),
+    operatorPermission: 'projects.edit',
+  },
+  'custom_module_field.list': orchestratorRead('projects.read'),
+  'custom_module_field.create': {
+    ...orchestratorWrite('policy.manage'),
+    operatorPermission: 'projects.edit',
+  },
+  'custom_record.create': {
+    ...orchestratorWrite('policy.manage'),
+    operatorPermission: 'projects.edit',
+  },
+  'custom_record.update': {
+    ...orchestratorWrite('policy.manage'),
+    operatorPermission: 'projects.edit',
+  },
   'correction.create': orchestratorWrite(
     'delivery.review',
     'args.findings identifies the open findings for the correction task'

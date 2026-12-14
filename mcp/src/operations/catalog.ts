@@ -315,6 +315,27 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
     effect: 'write',
     legacy: 'correction_create',
   },
+  'custom_module.create': {
+    route: 'write',
+    effect: 'write',
+  },
+  'custom_module_field.list': {
+    route: 'read',
+    effect: 'read',
+  },
+  'custom_module_field.create': {
+    route: 'write',
+    effect: 'write',
+  },
+  'custom_record.create': {
+    route: 'write',
+    effect: 'write',
+  },
+  'custom_record.update': {
+    route: 'write',
+    effect: 'write',
+    refParam: 'record',
+  },
   'custom_module.list': {
     route: 'read',
     effect: 'read',

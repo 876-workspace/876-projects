@@ -76,6 +76,11 @@ import {
   handleAiCatalogModelsList,
   handleAiCatalogRuntimeOptionsGet,
   handleAiCatalogSearch,
+  handleCustomModuleCreate,
+  handleCustomModuleFieldsList,
+  handleCustomModuleFieldCreate,
+  handleCustomRecordCreate,
+  handleCustomRecordUpdate,
   handleCustomModulesList,
   handleCustomRecordGet,
   handleCustomRecordsList,
@@ -212,6 +217,14 @@ import {
   aiCatalogRuntimeOptionsOutputSchema,
   aiCatalogSearchOutputSchema,
   aiCatalogSearchSchema,
+  customModuleCreateSchema,
+  customModuleCreateOutputSchema,
+  customModuleFieldsListSchema,
+  customModuleFieldsListOutputSchema,
+  customModuleFieldCreateSchema,
+  customModuleFieldCreateOutputSchema,
+  customRecordCreateSchema,
+  customRecordUpdateSchema,
   customModulesListOutputSchema,
   customModulesListSchema,
   customRecordGetOutputSchema,
@@ -1174,6 +1187,73 @@ export function registerProjectTools(
       annotations: READ_ONLY_ANNOTATIONS,
     },
     withToolErrorBoundary((args) => handleCustomRecordGet(client, config, args))
+  )
+
+  server.registerTool(
+    'custom_module.create',
+    {
+      description:
+        'Create a custom module in the workspace or one specified project.',
+      inputSchema: customModuleCreateSchema,
+      outputSchema: customModuleCreateOutputSchema,
+      annotations: CREATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleCustomModuleCreate(client, config, args)
+    )
+  )
+
+  server.registerTool(
+    'custom_module_field.list',
+    {
+      description: 'List field definitions by custom module ID.',
+      inputSchema: customModuleFieldsListSchema,
+      outputSchema: customModuleFieldsListOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleCustomModuleFieldsList(client, config, args)
+    )
+  )
+
+  server.registerTool(
+    'custom_module_field.create',
+    {
+      description: 'Create a field definition in an existing custom module.',
+      inputSchema: customModuleFieldCreateSchema,
+      outputSchema: customModuleFieldCreateOutputSchema,
+      annotations: CREATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleCustomModuleFieldCreate(client, config, args)
+    )
+  )
+
+  server.registerTool(
+    'custom_record.create',
+    {
+      description: 'Create a record with values in an existing custom module.',
+      inputSchema: customRecordCreateSchema,
+      outputSchema: customRecordGetOutputSchema,
+      annotations: CREATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleCustomRecordCreate(client, config, args)
+    )
+  )
+
+  server.registerTool(
+    'custom_record.update',
+    {
+      description:
+        'Update an existing custom record including field values; null clears a value. Use custom_record.get with detail to inspect values.',
+      inputSchema: customRecordUpdateSchema,
+      outputSchema: customRecordGetOutputSchema,
+      annotations: UPDATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleCustomRecordUpdate(client, config, args)
+    )
   )
 
   // 35. activity.list
