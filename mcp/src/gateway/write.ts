@@ -41,6 +41,7 @@ const MAX_ITEMS = 25
 /** Actions that cannot be undone and so need `confirm: true`. */
 const CONFIRM_ACTIONS = new Set([
   'delete',
+  'archive',
   'unlink',
   'supersede',
   'mark_duplicate',

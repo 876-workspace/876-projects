@@ -189,6 +189,10 @@ import {
   timeEntriesListSchema,
   timeEntryCreateSchema,
   timeSummaryQuerySchema,
+  workflowStateArchiveSchema,
+  workflowStateCreateSchema,
+  workflowStateReorderSchema,
+  workflowStateUpdateSchema,
   workflowStatesListSchema,
   workItemTypesListSchema,
   workspaceGetSchema,
@@ -610,7 +614,10 @@ export async function handleIssuesList(
   // An empty filtered list looks the same for an unknown project and for a
   // project with no matching issues. Validate only the ambiguous case.
   if (query.project !== undefined && result.data.data.length === 0) {
-    const project = await client.projects.retrieve(config.organizationId, query.project)
+    const project = await client.projects.retrieve(
+      config.organizationId,
+      query.project
+    )
     if (project.error !== null) return toolError(project.error)
   }
 
@@ -1572,6 +1579,83 @@ export async function handleWorkflowStatesList(
       workflowStates: activeStates,
     }
   )
+}
+
+export async function handleWorkflowStateCreate(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = workflowStateCreateSchema.safeParse(args)
+  if (!parsed.success) return workflowInputError(parsed.error)
+  const result = await client.workflowStates.create(
+    config.organizationId,
+    parsed.data
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(`Created workflow state ${result.data.name}.`, {
+    workflowState: result.data,
+  })
+}
+
+export async function handleWorkflowStateUpdate(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = workflowStateUpdateSchema.safeParse(args)
+  if (!parsed.success) return workflowInputError(parsed.error)
+  const { stateId, ...input } = parsed.data
+  const result = await client.workflowStates.update(
+    config.organizationId,
+    stateId,
+    input
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(`Updated workflow state ${result.data.name}.`, {
+    workflowState: result.data,
+  })
+}
+
+export async function handleWorkflowStateReorder(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = workflowStateReorderSchema.safeParse(args)
+  if (!parsed.success) return workflowInputError(parsed.error)
+  const result = await client.workflowStates.reorder(
+    config.organizationId,
+    parsed.data.stateIds
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(formatWorkflowStateList(result.data), {
+    workflowStates: result.data.data,
+  })
+}
+
+export async function handleWorkflowStateArchive(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = workflowStateArchiveSchema.safeParse(args)
+  if (!parsed.success) return workflowInputError(parsed.error)
+  const result = await client.workflowStates.delete(
+    config.organizationId,
+    parsed.data.stateId
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(`Archived workflow state ${result.data.id}.`, {
+    archived: result.data,
+  })
+}
+
+function workflowInputError(error: { issues: Array<{ message: string }> }) {
+  return toolError({
+    code: 'validation/invalid-arguments',
+    message: error.issues.map((issue) => issue.message).join(', '),
+  })
 }
 
 export async function handleLabelCreate(

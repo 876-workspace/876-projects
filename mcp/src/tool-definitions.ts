@@ -158,6 +158,10 @@ import {
   handleTimeSummary,
   handleVerificationCreate,
   handleVerificationUpdate,
+  handleWorkflowStateArchive,
+  handleWorkflowStateCreate,
+  handleWorkflowStateReorder,
+  handleWorkflowStateUpdate,
   handleWorkflowStatesList,
   handleWorkItemTypesList,
   handleWorkspaceGet,
@@ -356,6 +360,12 @@ import {
   verificationCreateSchema,
   verificationOutputSchema,
   verificationUpdateSchema,
+  workflowStateArchiveOutputSchema,
+  workflowStateArchiveSchema,
+  workflowStateCreateSchema,
+  workflowStateOutputSchema,
+  workflowStateReorderSchema,
+  workflowStateUpdateSchema,
   workflowStatesListOutputSchema,
   workflowStatesListSchema,
   workItemTypesListOutputSchema,
@@ -831,6 +841,61 @@ export function registerProjectTools(
     },
     withToolErrorBoundary((args) =>
       handleWorkflowStatesList(client, config, args)
+    )
+  )
+
+  server.registerTool(
+    'workflow_state.create',
+    {
+      description: 'Create a workspace workflow state with a unique key.',
+      inputSchema: workflowStateCreateSchema,
+      outputSchema: workflowStateOutputSchema,
+      annotations: CREATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleWorkflowStateCreate(client, config, args)
+    )
+  )
+
+  server.registerTool(
+    'workflow_state.update',
+    {
+      description:
+        'Edit an active workspace workflow state. Team workflows are managed separately.',
+      inputSchema: workflowStateUpdateSchema,
+      outputSchema: workflowStateOutputSchema,
+      annotations: UPDATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleWorkflowStateUpdate(client, config, args)
+    )
+  )
+
+  server.registerTool(
+    'workflow_state.reorder',
+    {
+      description:
+        'Reorder all active workspace workflow states. Send each ID once, in workflow category order.',
+      inputSchema: workflowStateReorderSchema,
+      outputSchema: workflowStatesListOutputSchema,
+      annotations: UPDATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleWorkflowStateReorder(client, config, args)
+    )
+  )
+
+  server.registerTool(
+    'workflow_state.archive',
+    {
+      description:
+        'Archive an unused workspace workflow state. Requires confirmation; the default state is protected.',
+      inputSchema: workflowStateArchiveSchema,
+      outputSchema: workflowStateArchiveOutputSchema,
+      annotations: UPDATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleWorkflowStateArchive(client, config, args)
     )
   )
 

@@ -2389,7 +2389,7 @@ export interface UpdateWorkItemTypeInput {
 export interface CreateWorkflowStateInput {
   key: string
   name: string
-  category: 'backlog' | 'unstarted' | 'started' | 'completed' | 'canceled'
+  category: 'triage' | 'backlog' | 'unstarted' | 'started' | 'completed' | 'canceled'
   color: string
   description?: string | null
   isDefault?: boolean
@@ -2398,7 +2398,7 @@ export interface CreateWorkflowStateInput {
 
 export interface UpdateWorkflowStateInput {
   name?: string
-  category?: 'backlog' | 'unstarted' | 'started' | 'completed' | 'canceled'
+  category?: 'triage' | 'backlog' | 'unstarted' | 'started' | 'completed' | 'canceled'
   color?: string
   description?: string | null
   isDefault?: boolean

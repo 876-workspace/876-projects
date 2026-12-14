@@ -43,7 +43,8 @@ export const PROJECTS_ERRORS = {
     httpStatus: 409 as HttpStatusCode,
   },
   'agent-sessions/runtime-owned': {
-    message: 'A runtime still owns this execution. Cancel it through its daemon.',
+    message:
+      'A runtime still owns this execution. Cancel it through its daemon.',
     httpStatus: 409 as HttpStatusCode,
   },
   'agent-sessions/project-required': {
@@ -1103,6 +1104,11 @@ export const PROJECTS_ERRORS = {
     message: 'Another workflow state already uses that key.',
     httpStatus: 409 as HttpStatusCode,
   },
+  'projects/workflow-state-order-conflict': {
+    message:
+      'List all active workspace workflow states and send their IDs once each, in category order.',
+    httpStatus: 409 as HttpStatusCode,
+  },
   'projects/workflow-state-in-use': {
     message: 'This workflow state is still used by an issue.',
     httpStatus: 409 as HttpStatusCode,
@@ -1706,7 +1712,8 @@ export const PROJECTS_ERRORS = {
     httpStatus: 422 as HttpStatusCode,
   },
   'projects/invoice-currency-missing': {
-    message: 'Configure a currency for the linked Billing project before drafting an invoice.',
+    message:
+      'Configure a currency for the linked Billing project before drafting an invoice.',
     httpStatus: 422 as HttpStatusCode,
   },
   'projects/nothing-to-invoice': {

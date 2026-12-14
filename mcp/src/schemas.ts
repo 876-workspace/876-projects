@@ -915,6 +915,56 @@ export const workflowStatesListSchema = z
   })
   .strict()
 
+export const workflowStateCreateSchema = z.strictObject({
+  key: z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/),
+  name: z.string().trim().min(1).max(100),
+  category: z.enum([
+    'triage',
+    'backlog',
+    'unstarted',
+    'started',
+    'completed',
+    'canceled',
+  ]),
+  color: z.string().trim().min(1).max(32),
+  description: z.string().trim().nullable().optional(),
+  isDefault: z.boolean().optional(),
+  position: z.number().int().optional(),
+})
+
+export const workflowStateUpdateSchema = z
+  .strictObject({
+    ...workflowStateCreateSchema.omit({ key: true }).partial().shape,
+    stateId: z.string().trim().min(1),
+  })
+  .refine(
+    ({ stateId: _id, ...fields }) =>
+      Object.values(fields).some((value) => value !== undefined),
+    'Provide at least one workflow state field.'
+  )
+
+export const workflowStateReorderSchema = z.strictObject({
+  stateIds: z
+    .array(z.string().trim().min(1))
+    .min(1)
+    .max(100)
+    .refine(
+      (ids) => new Set(ids).size === ids.length,
+      'State IDs must be unique.'
+    ),
+})
+
+export const workflowStateArchiveSchema = z.strictObject({
+  stateId: z.string().trim().min(1),
+})
+
+export const workflowStateOutputSchema = z.object({
+  workflowState: workflowStateSchema,
+})
+export const workflowStateArchiveOutputSchema = z.object({
+  archived: deletedPayloadSchema,
+})
+
 export const goalsListSchema = z
   .object({
     q: trimmedString.max(200).optional(),

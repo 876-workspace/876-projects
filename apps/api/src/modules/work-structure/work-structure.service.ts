@@ -373,6 +373,40 @@ export async function createWorkflowState(
   return { data: serializeWorkflowState(row), error: null }
 }
 
+export async function reorderWorkflowStates(
+  organizationId: string,
+  stateIds: readonly string[]
+): Promise<ServiceResult<SerializedWorkflowState[]>> {
+  const resolved = await resolveTenant(organizationId)
+  if (resolved.error) return { data: null, error: resolved.error }
+  try {
+    const rows = await repository.reorderWorkflowStates(
+      resolved.tenant.id,
+      stateIds,
+      workflowCategories,
+      now()
+    )
+    return rows
+      ? { data: rows.map(serializeWorkflowState), error: null }
+      : {
+          data: null,
+          error: getError('projects/workflow-state-order-conflict'),
+        }
+  } catch (error) {
+    if (
+      error &&
+      typeof error === 'object' &&
+      'code' in error &&
+      (error.code === 'P2034' || error.code === 'P2025')
+    )
+      return {
+        data: null,
+        error: getError('projects/workflow-state-order-conflict'),
+      }
+    throw error
+  }
+}
+
 export async function retrieveWorkflowState(
   organizationId: string,
   id: string

@@ -144,6 +144,52 @@ export async function listAllWorkflowStates(tenantId: string) {
   return { states, teams }
 }
 
+export async function reorderWorkflowStates(
+  tenantId: string,
+  ids: readonly string[],
+  categories: readonly string[],
+  updatedAt: bigint
+) {
+  return prisma.$transaction(
+    async (tx) => {
+      const scope = { tenantId, teamId: null, archivedAt: null }
+      const states = await tx.workflowState.findMany({ where: scope })
+      const byId = new Map(states.map((state) => [state.id, state]))
+      if (
+        ids.length !== states.length ||
+        new Set(ids).size !== states.length ||
+        ids.some((id) => !byId.has(id))
+      )
+        return null
+
+      let previousCategory = -1
+      for (const id of ids) {
+        const category = categories.indexOf(byId.get(id)!.category)
+        if (category < 0 || category < previousCategory) return null
+        previousCategory = category
+      }
+      const rows = []
+      for (const [position, id] of ids.entries()) {
+        const current = byId.get(id)!
+        rows.push(
+          current.position === position
+            ? current
+            : await tx.workflowState.update({
+                where: {
+                  tenantId_id: { tenantId, id },
+                  teamId: null,
+                  archivedAt: null,
+                },
+                data: { position, updatedAt },
+              })
+        )
+      }
+      return rows
+    },
+    { isolationLevel: 'Serializable' }
+  )
+}
+
 export async function retrieveWorkflowState(tenantId: string, id: string) {
   return prisma.workflowState.findFirst({
     where: { tenantId, id, archivedAt: null },
