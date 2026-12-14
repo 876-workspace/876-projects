@@ -313,6 +313,34 @@ export function issueTeamAuthorization(): RequestHandler {
         if (!canReadSharedScope(identity.actor)) return denied(res)
       }
 
+      // A new dependency changes the graph of both Issues, not just the
+      // route anchor. Check both ends with the same tenant-scoped actor.
+      if (
+        req.method === 'POST' &&
+        req.route?.path === '/:issueRef/dependencies'
+      ) {
+        const refs = [req.body?.predecessorIssueId, req.body?.successorIssueId]
+        if (
+          refs.every(
+            (ref): ref is string => typeof ref === 'string' && ref.trim() !== ''
+          )
+        ) {
+          for (const ref of new Set(refs.map((value) => value.trim()))) {
+            if (ref === issueRef || ref === issue.id) continue
+            const endpoint = await issues.resolveIssue(identity.tenantId, ref)
+            if (!endpoint || !(await canBulkEditIssue(identity, endpoint)))
+              return denied(res)
+            if (
+              !endpoint.teamId &&
+              identity.flags.has('projects_issue_team_required') &&
+              !isEffectiveAdmin(identity.actor) &&
+              identity.actor.kind !== 'agent'
+            )
+              return denied(res)
+          }
+        }
+      }
+
       // Moving an Issue to a different Project requires write access on the destination Project,
       // and moving an Issue out of a Project (`projectId: null`) requires shared workspace scope.
       if (

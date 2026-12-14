@@ -5,7 +5,9 @@ import type { Gantt, GanttRow, GanttZoom } from '@876/projects/contracts'
 import { ChevronDown, ChevronRight } from '@/components/ui/icons'
 import Link from 'next/link'
 import {
+  useEffect,
   useId,
+  useRef,
   useMemo,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -18,12 +20,19 @@ export type GanttReschedule = {
   plannedFinish: number
 }
 
+export type GanttDependencyDraft = {
+  predecessorIssueId: string
+  successorIssueId: string
+}
+
 export type ProjectGanttProps = {
   gantt: Gantt
   issuesBaseHref: string
   zoom: GanttZoom
   onZoomChange: (zoom: GanttZoom) => void
   onReschedule: (change: GanttReschedule) => void
+  onLinkDependency: (change: GanttDependencyDraft) => void
+  linking?: boolean
   canEdit: boolean
 }
 
@@ -87,6 +96,8 @@ type PlannedRange = { start: number; finish: number }
 type BarOrigin = PlannedRange & { issueId: string }
 
 type DragState = BarOrigin & { rowId: string }
+type LinkAnchor = { issueId: string; title: string; x: number; y: number }
+type LinkPreview = { source: LinkAnchor; x: number; y: number }
 
 type TreeRow = { row: GanttRow; depth: number }
 
@@ -299,12 +310,20 @@ export function ProjectGantt({
   zoom,
   onZoomChange,
   onReschedule,
+  onLinkDependency,
+  linking = false,
   canEdit,
 }: ProjectGanttProps) {
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(
     () => new Set<string>()
   )
   const [drag, setDrag] = useState<DragState | null>(null)
+  const [selectedLink, setSelectedLink] = useState<LinkAnchor | null>(null)
+  const [linkPreview, setLinkPreview] = useState<LinkPreview | null>(null)
+  const linkCanvas = useRef<HTMLDivElement | null>(null)
+  const stopPointer = useRef<(() => void) | null>(null)
+  const suppressSourceClick = useRef(false)
+  useEffect(() => () => stopPointer.current?.(), [])
   const markerId = useId().replace(/[^A-Za-z0-9_-]/g, '')
 
   const timeline = useMemo(() => buildTimeline(gantt, zoom), [gantt, zoom])
@@ -316,6 +335,100 @@ export function ProjectGantt({
     () => new Set(gantt.criticalIssueIds),
     [gantt.criticalIssueIds]
   )
+
+  const plannedIssueCount = tree.rows.filter(
+    ({ row }) => barOrigin(row) !== null
+  ).length
+  const mayLink = canEdit && !linking && plannedIssueCount > 1
+
+  function finishLink(
+    predecessorIssueId: string,
+    successorIssueId: string | undefined
+  ) {
+    setSelectedLink(null)
+    setLinkPreview(null)
+    if (
+      !mayLink ||
+      !successorIssueId ||
+      predecessorIssueId === successorIssueId
+    )
+      return
+    if (
+      gantt.edges.some(
+        (item) =>
+          item.predecessorIssueId === predecessorIssueId &&
+          item.successorIssueId === successorIssueId
+      )
+    )
+      return
+    onLinkDependency({ predecessorIssueId, successorIssueId })
+  }
+
+  function beginLink(
+    event: ReactPointerEvent<HTMLButtonElement>,
+    source: LinkAnchor
+  ) {
+    if (!mayLink || event.button !== 0) return
+    event.stopPropagation()
+    stopPointer.current?.()
+    suppressSourceClick.current = false
+    const startX = event.clientX
+    const startY = event.clientY
+    let moved = false
+    const pointerId = event.pointerId
+    function isThisPointer(pointer: PointerEvent) {
+      return pointer.pointerId === pointerId
+    }
+    function move(pointer: PointerEvent) {
+      if (!isThisPointer(pointer)) return
+      if (
+        !moved &&
+        Math.hypot(pointer.clientX - startX, pointer.clientY - startY) < 4
+      )
+        return
+      const rect = linkCanvas.current?.getBoundingClientRect()
+      if (!rect) return
+      moved = true
+      setSelectedLink(null)
+      setLinkPreview({
+        source,
+        x: pointer.clientX - rect.left,
+        y: pointer.clientY - rect.top,
+      })
+    }
+    function up(pointer: PointerEvent) {
+      if (!isThisPointer(pointer)) return
+      stop()
+      if (!moved) return // The click provides the equivalent keyboard interaction.
+      suppressSourceClick.current = true
+      const coordinates =
+        typeof document.elementFromPoint === 'function'
+          ? document.elementFromPoint(pointer.clientX, pointer.clientY)
+          : null
+      const hovered =
+        coordinates ??
+        (pointer.target instanceof Element ? pointer.target : null)
+      const target = hovered?.closest<HTMLElement>('[data-gantt-link-target]')
+      if (target && linkCanvas.current?.contains(target))
+        finishLink(source.issueId, target.dataset.ganttLinkTarget)
+      else finishLink(source.issueId, undefined)
+    }
+    function cancel(pointer?: PointerEvent) {
+      if (pointer && !isThisPointer(pointer)) return
+      stop()
+      setLinkPreview(null)
+    }
+    function stop() {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', cancel)
+      if (stopPointer.current === stop) stopPointer.current = null
+    }
+    stopPointer.current = stop
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', cancel)
+  }
 
   function toggleRow(rowId: string) {
     setCollapsed((current) => {
@@ -431,10 +544,11 @@ export function ProjectGantt({
     tree.rows.forEach(({ row }, index) => {
       const origin = barOrigin(row)
       if (!row.issueId || !origin) return
+      const range = drag?.rowId === row.id ? drag : origin
       seat.set(row.issueId, {
         index,
-        x: xFor(origin.start, timeline),
-        endX: xFor(origin.finish, timeline),
+        x: xFor(range.start, timeline),
+        endX: xFor(range.finish, timeline),
       })
     })
 
@@ -448,7 +562,7 @@ export function ProjectGantt({
       const d = `M ${from.endX} ${y1} H ${bend} V ${y2} H ${to.x - CONNECTOR_GAP}`
       return [{ id: edge.id, d }]
     })
-  }, [gantt.edges, timeline, tree.rows])
+  }, [drag, gantt.edges, timeline, tree.rows])
 
   if (gantt.rows.length === 0)
     return (
@@ -462,7 +576,16 @@ export function ProjectGantt({
     )
 
   return (
-    <section className="ds-card overflow-hidden">
+    <section
+      className="ds-card overflow-hidden"
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape' || (!selectedLink && !linkPreview)) return
+        event.preventDefault()
+        stopPointer.current?.()
+        setSelectedLink(null)
+        setLinkPreview(null)
+      }}
+    >
       <div className="border-border/60 flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
         <h2 className="text-title text-fg">Timeline</h2>
         <div
@@ -489,6 +612,16 @@ export function ProjectGantt({
         </div>
       </div>
 
+      {mayLink ? (
+        <p
+          role="status"
+          className="text-muted-foreground border-border/60 border-b px-4 py-2 text-xs"
+        >
+          {selectedLink
+            ? `Link from ${selectedLink.title}. Choose a target on another bar, or press Esc to cancel.`
+            : 'Drag the end of a planned bar to the start of another, or choose the two link handles.'}
+        </p>
+      ) : null}
       <div className="flex">
         <div className="border-border/60 w-40 shrink-0 border-r sm:w-64">
           <div
@@ -588,10 +721,11 @@ export function ProjectGantt({
               </div>
 
               <div
+                ref={linkCanvas}
                 className="relative"
                 style={{ height: tree.rows.length * ROW_HEIGHT }}
               >
-                {tree.rows.map(({ row }) => {
+                {tree.rows.map(({ row }, rowIndex) => {
                   const origin = barOrigin(row)
                   const planned = plannedRange(row)
                   const actual = actualRange(row)
@@ -604,6 +738,24 @@ export function ProjectGantt({
                       : null
                   const range = preview ?? planned
                   const interactive = canEdit && origin !== null
+                  const link =
+                    mayLink && origin && !preview
+                      ? {
+                          issueId: origin.issueId,
+                          title: row.name,
+                          x: Math.min(
+                            timeline.width - 7,
+                            xFor(origin.start, timeline) +
+                              Math.max(
+                                MIN_BAR_WIDTH,
+                                xFor(origin.finish, timeline) -
+                                  xFor(origin.start, timeline)
+                              ) +
+                              6
+                          ),
+                          y: rowIndex * ROW_HEIGHT + ROW_HEIGHT / 2,
+                        }
+                      : null
 
                   return (
                     <div
@@ -690,6 +842,67 @@ export function ProjectGantt({
                           ) : null}
                         </div>
                       ) : null}
+                      {link && origin ? (
+                        <>
+                          <button
+                            type="button"
+                            data-gantt-link-target={link.issueId}
+                            aria-label={`End dependency at ${link.title}`}
+                            title={`End dependency at ${link.title}`}
+                            tabIndex={
+                              selectedLink &&
+                              selectedLink.issueId !== link.issueId
+                                ? 0
+                                : -1
+                            }
+                            aria-disabled={
+                              (!selectedLink && !linkPreview) ||
+                              (selectedLink ?? linkPreview?.source)?.issueId ===
+                                link.issueId
+                            }
+                            onClick={() => {
+                              if (selectedLink)
+                                finishLink(selectedLink.issueId, link.issueId)
+                            }}
+                            className={cn(
+                              'text-fg-muted hover:bg-primary hover:text-primary-foreground absolute top-1/2 z-30 flex size-4 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border text-[10px] leading-none focus-visible:ring-2',
+                              selectedLink || linkPreview
+                                ? 'bg-background border-primary'
+                                : 'bg-background border-line'
+                            )}
+                            style={{
+                              left: Math.max(
+                                7,
+                                xFor(origin.start, timeline) - 7
+                              ),
+                            }}
+                          >
+                            <span aria-hidden="true">○</span>
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Start dependency from ${link.title}`}
+                            aria-pressed={
+                              selectedLink?.issueId === link.issueId
+                            }
+                            title={`Start dependency from ${link.title}`}
+                            onPointerDown={(event) => beginLink(event, link)}
+                            onClick={(event) => {
+                              if (event.detail && suppressSourceClick.current) {
+                                suppressSourceClick.current = false
+                                return
+                              }
+                              setSelectedLink((current) =>
+                                current?.issueId === link.issueId ? null : link
+                              )
+                            }}
+                            className="text-fg-muted bg-background border-line hover:bg-primary hover:text-primary-foreground absolute top-1/2 z-30 flex size-4 -translate-x-1/2 -translate-y-1/2 cursor-crosshair touch-none items-center justify-center rounded-full border text-[10px] leading-none focus-visible:ring-2"
+                            style={{ left: link.x }}
+                          >
+                            <span aria-hidden="true">●</span>
+                          </button>
+                        </>
+                      ) : null}
                     </div>
                   )
                 })}
@@ -715,6 +928,16 @@ export function ProjectGantt({
                       />
                     </marker>
                   </defs>
+                  {linkPreview ? (
+                    <path
+                      data-gantt-link-preview
+                      d={`M ${linkPreview.source.x} ${linkPreview.source.y} L ${linkPreview.x} ${linkPreview.y}`}
+                      fill="none"
+                      strokeWidth={2}
+                      strokeDasharray="4 4"
+                      className="stroke-primary"
+                    />
+                  ) : null}
                   {connectors.map((connector) => (
                     <path
                       key={connector.id}

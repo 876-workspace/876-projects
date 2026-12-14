@@ -55,7 +55,11 @@ export async function GanttData({
       <GanttView
         gantt={ganttResult.data}
         issuesBaseHref="/issues"
-        canEdit={canEdit}
+        canEdit={
+          canEdit &&
+          access.status === 'ok' &&
+          canAccess(access.context, 'issues.edit')
+        }
       />
       <GanttBaselines
         projectId={projectId}
