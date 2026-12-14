@@ -48,6 +48,7 @@ export type Entry = {
   cwd: string
   registeredAt: number
   spawnedAt: number | null
+  reportStartedAt?: number
   baseline: Baseline | null
   /** Launch request without its environment, which can hold credentials. */
   launch: {
@@ -106,6 +107,7 @@ export const JOURNAL_EVENT_TYPES = [
   'observer.registered',
   'process.exited',
   'report.recovery_submitted',
+  'report.worker_file_submitted',
   'process.finalized',
   'sync.failed',
 ] as const

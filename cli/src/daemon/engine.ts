@@ -112,6 +112,11 @@ import {
   type RawProcess,
 } from './observer.js'
 import { buildRecoveryReport, recoverySourceRef } from './recovery-report.js'
+import {
+  readWorkerFileReport,
+  workerFileReport,
+  workerFileSourceRef,
+} from './worker-file-report.js'
 import { recordLaunchedHarnessModel } from './preflight.js'
 import {
   dropPartialFirstLine,
@@ -2834,6 +2839,7 @@ export class Engine {
           childEnv.PATH ?? process.env.PATH ?? '',
           this.options.guardBinDir
         )
+      const reportStartedAt = this.now()
       const child = await spawnManaged({
         command: launch.command,
         cwd: entry.cwd,
@@ -2885,6 +2891,7 @@ export class Engine {
           pid: child.pid,
           startTime: child.startTime,
           spawnedAt,
+          reportStartedAt,
           baseline,
           deadlineAt: launch.maxRuntimeMs
             ? spawnedAt + launch.maxRuntimeMs
@@ -4052,6 +4059,23 @@ export class Engine {
     const session = executionId
       ? ((await api?.session(executionId)) ?? null)
       : null
+    const ownedElsewhere = await this.ownedByOtherProcess(entry, session)
+    const writtenReport =
+      executionId &&
+      owesReport &&
+      !workerReport &&
+      entry.managed &&
+      !ownedElsewhere
+        ? await readWorkerFileReport({
+            cwd: entry.cwd,
+            reportPath: entry.launch?.reportPath,
+            startedAt: entry.reportStartedAt ?? entry.spawnedAt,
+          })
+        : null
+    const fileReport =
+      executionId && writtenReport
+        ? workerFileReport(executionId, writtenReport)
+        : null
     const brief: BriefScope | null = entry.briefId
       ? ((await api?.briefScope(entry.briefId)) ?? null)
       : null
@@ -4093,6 +4117,7 @@ export class Engine {
         this.worked.has(entry.id) ||
         (changes?.paths.length ?? 0) > 0 ||
         reportReady !== null ||
+        fileReport !== null ||
         entry.reportReadyAt !== null ||
         (exit.known &&
           exit.code === 0 &&
@@ -4108,7 +4133,7 @@ export class Engine {
         !session?.lastActivityAt &&
         !session?.currentTask,
       outputTail: outputTail ?? '',
-      reportResult: workerReport?.result ?? null,
+      reportResult: workerReport?.result ?? fileReport?.result ?? null,
       maxRuntimeMs: entry.launch?.maxRuntimeMs ?? null,
       cause: exit.cause,
       detail: exit.detail,
@@ -4125,6 +4150,9 @@ export class Engine {
         : {}),
       buckets: createBucketMap(readBucketOverrides(this.options.homeDir)),
     })
+    if (fileReport && classification.outcome === 'handed_off')
+      classification.endDetail =
+        'The worker ended early and left a report file for a partial handoff.'
     const liveEvidence = this.liveEvidence.get(entry.id)?.parsed
     if (
       liveEvidence &&
@@ -4181,7 +4209,6 @@ export class Engine {
       )
     }
     let reportId = workerReport?.id ?? null
-    const ownedElsewhere = await this.ownedByOtherProcess(entry, session)
     if (executionId && !ownedElsewhere) {
       const quotaExit = classification.endReason === 'usage-limit'
       const startupFailure = classification.runtimeStatus === 'startup_failed'
@@ -4200,9 +4227,6 @@ export class Engine {
           changes,
           scope,
           sharedTree: entry.sharedTree,
-          writtenReport: entry.launch?.reportPath
-            ? await readFile(entry.launch.reportPath, 'utf8').catch(() => null)
-            : null,
           // A worker that never started or did no work has nothing private in
           // its output, and its tail is the only clue to why.
           outputTail:
@@ -4226,11 +4250,20 @@ export class Engine {
           body: report,
         })
       }
+      // File the worker's own text before the terminal update. Never replace
+      // it with a synthetic report or retry the same attempt after a handoff.
+      if (fileReport?.sourceRef)
+        await outbox.enqueue(`report:${fileReport.sourceRef}`, executionId, {
+          kind: 'report',
+          body: fileReport,
+        })
       // A startup retry can replace the current attempt and clear its log.
-      if (owesReport && !workerReport && quotaExit) await queueRecoveryReport()
+      if (owesReport && !workerReport && !fileReport && quotaExit)
+        await queueRecoveryReport()
       if (
         entry.managed &&
         !workerReport &&
+        !fileReport &&
         exit.cause === 'exit' &&
         exit.at - (entry.spawnedAt ?? entry.registeredAt) <= 90_000 &&
         !classification.modelError &&
@@ -4261,7 +4294,8 @@ export class Engine {
           },
         })
       }
-      if (owesReport && !workerReport && !quotaExit) await queueRecoveryReport()
+      if (owesReport && !workerReport && !fileReport && !quotaExit)
+        await queueRecoveryReport()
       const artifacts = await this.options
         .sessionArtifacts?.(entry, session)
         .catch(() => null)
@@ -4325,7 +4359,11 @@ export class Engine {
                 executionId,
                 changedFiles: changes?.paths.length ?? null,
                 sharedTree: entry.sharedTree,
-                reportWritten: !!workerReport || !!reportReady,
+                reportWritten:
+                  !!workerReport ||
+                  !!fileReport ||
+                  !!reportReady ||
+                  !!entry.reportReadyAt,
                 outputTail: entry.launch?.tap ? '' : (outputTail ?? ''),
                 attempts: entry.startupAttempts,
                 leftoverProcesses,
@@ -4358,7 +4396,7 @@ export class Engine {
                 ? endFaceSummary(endFace)
                 : classification.endReason
                   ? formatEndReason(classification.endReason, finalEndDetail)
-                  : (leftoverNote ?? 'Process ended'),
+                  : (finalEndDetail ?? leftoverNote ?? 'Process ended'),
             ...(classification.endReason
               ? { endReason: classification.endReason }
               : {}),
@@ -4368,7 +4406,10 @@ export class Engine {
         })
       await outbox.flush()
       reportId =
-        reportId ?? this.state.entries[entry.id]?.recoveryReportId ?? null
+        reportId ??
+        this.state.entries[entry.id]?.reportId ??
+        this.state.entries[entry.id]?.recoveryReportId ??
+        null
       // After the report and end of session, so a slow transcript never delays them.
       await this.usageCaptureState(entry.id).running
       await this.captureUsage(entry, session)
@@ -4422,10 +4463,19 @@ export class Engine {
     }
   }
 
-  /** Records the id of a delivered recovery report. */
+  /** Records report IDs returned by the durable report outbox. */
   async onDelivered(op: QueuedOp, result: Extract<Delivery, { ok: true }>) {
     if (op.kind !== 'report' || !result.reportId) return
     const entry = this.byExecution(op.executionId)
+    if (entry && op.key === `report:${workerFileSourceRef(op.executionId)}`) {
+      if (entry.reportId === null)
+        await this.record({
+          type: 'report.worker_file_submitted',
+          id: entry.id,
+          patch: { reportId: result.reportId },
+        })
+      return
+    }
     if (entry && isRecoveryReportKey(op.key, op.executionId))
       await this.record({
         type: 'report.recovery_submitted',
