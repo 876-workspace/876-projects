@@ -12,6 +12,7 @@ model Team {
   accessMode                   String  @default("open") @map("access_mode")
   nonMemberAccess              String  @default("contribute") @map("non_member_access")
   allowGuests                  Boolean @default(false) @map("allow_guests")
+  issueArchiveRetentionDays    Int?    @map("issue_archive_retention_days")
   triageEnabled                Boolean @default(false) @map("triage_enabled")
   triageApiEnabled             Boolean @default(false) @map("triage_api_enabled")
   triageOwnerUserId            String? @map("triage_owner_user_id")

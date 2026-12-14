@@ -3030,6 +3030,34 @@ export function setIssueDueDate(
   return update(organizationId, issueRef, { dueDate }, context)
 }
 
+/** Shared archive write for caller-authorized manual and opt-in retention flows.
+ * The caller holds the Issue row lock and has already validated its eligibility. */
+export async function applyIssueArchive(
+  tx: repository.TransactionRepo,
+  issue: Pick<IssueRow, 'id' | 'tenantId' | 'archivedAt' | 'deletedAt'>,
+  archived: boolean,
+  actor: IssueActor,
+  now: number,
+  reason?: 'team-retention'
+): Promise<boolean> {
+  if (issue.deletedAt !== null || (issue.archivedAt != null) === archived) return false
+  const timestamp = toDbUnixSeconds(now)
+  await tx.updateIssue(issue.id, {
+    archivedAt: archived ? timestamp : null,
+    updatedAt: timestamp,
+  })
+  await tx.createEvent({
+    id: generateId('issueEvent'),
+    tenantId: issue.tenantId,
+    issueId: issue.id,
+    ...eventActor(actor),
+    type: archived ? 'archived' : 'restored',
+    ...(reason ? { metadata: { reason } } : {}),
+    createdAt: timestamp,
+  })
+  return true
+}
+
 async function setArchived(
   organizationId: string,
   issueRef: string,
@@ -3058,20 +3086,7 @@ async function setArchived(
     const issue = await tx.retrieveIssueForUpdate(resolved.tenant.id, issueRef)
     if (!issue || issue.deletedAt !== null)
       return getError('projects/issue-not-found')
-    if ((issue.archivedAt != null) === archived) return null
-    const timestamp = toDbUnixSeconds(nowUnixSeconds())
-    await tx.updateIssue(issue.id, {
-      archivedAt: archived ? timestamp : null,
-      updatedAt: timestamp,
-    })
-    await tx.createEvent({
-      id: generateId('issueEvent'),
-      tenantId: resolved.tenant.id,
-      issueId: issue.id,
-      ...eventActor(actor),
-      type: archived ? 'archived' : 'restored',
-      createdAt: timestamp,
-    })
+    await applyIssueArchive(tx, issue, archived, actor, nowUnixSeconds())
     return null
   })
   if (error) return { data: null, error }

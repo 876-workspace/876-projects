@@ -12,6 +12,8 @@ const STATUS_BY_CODE: Readonly<Record<string, number>> = {
   'projects/label-group-invalid': 422,
   'projects/label-name-taken': 409,
   'projects/issue-revision-conflict': 409,
+  'projects/issue-retention-conflict': 409,
+  'projects/issue-retention-preview-changed': 409,
   'projects/bulk-issue-update-invalid': 422,
   'projects/invalid-issue-filter': 422,
   'projects/invalid-issue-assignee': 422,

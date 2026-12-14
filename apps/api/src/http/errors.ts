@@ -68,6 +68,14 @@ export const PROJECTS_ERRORS = {
       'Delegated worker credentials cannot re-parent sessions; re-parent with your own 876 credentials (eight76 reparent).',
     httpStatus: 403 as HttpStatusCode,
   },
+  'projects/issue-retention-conflict': {
+    message: 'This Team’s retention policy changed. Reload it before saving.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/issue-retention-preview-changed': {
+    message: 'The eligible Issue count changed. Preview the policy again.',
+    httpStatus: 409 as HttpStatusCode,
+  },
   'projects/issue-update-conflict': {
     message: 'This issue changed while it was being edited. Please retry.',
     httpStatus: 409 as HttpStatusCode,

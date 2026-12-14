@@ -24,6 +24,10 @@ export const config = api
           schedule: '0 9 * * *',
         },
         {
+          path: '/internal/issues/archive-retention',
+          schedule: '20 6 * * *',
+        },
+        {
           path: '/internal/automation/drain',
           schedule: '0 6 * * *',
         },
