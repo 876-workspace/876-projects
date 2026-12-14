@@ -1,3 +1,13 @@
+/* The signed-in shell supplies an enumerated, server-rendered preference.
+   Keep geometry and media breakpoints unchanged while scaling text. */
+:root:has([data-projects-font-size='large']) {
+  --projects-font-scale: 1.125;
+}
+
+:root:has([data-projects-font-size='extra-large']) {
+  --projects-font-scale: 1.25;
+}
+
 /* ─────────────────────────────────────────────────────────────────────────
    Console design system: runtime tokens (the 876 apps theme). Console-owned;
    no other app imports this directory yet. Every custom property is
@@ -163,17 +173,17 @@
   --console-font-sans:
     -apple-system, BlinkMacSystemFont, 'SF Pro Text', var(--font-inter),
     'Inter', system-ui, 'Segoe UI', sans-serif;
-  --console-text-display: 56px;
-  --console-text-title: 30px;
+  --console-text-display: calc(56px * var(--projects-font-scale, 1));
+  --console-text-title: calc(30px * var(--projects-font-scale, 1));
   --console-title-weight: 700;
   --console-tracking-title: -0.025em;
-  --console-text-stat: 28px;
-  --console-text-heading: 19px;
+  --console-text-stat: calc(28px * var(--projects-font-scale, 1));
+  --console-text-heading: calc(19px * var(--projects-font-scale, 1));
   --console-heading-weight: 700;
-  --console-text-body: 15px;
-  --console-text-small: 13px;
-  --console-text-caption: 12px;
-  --console-text-micro: 11px;
+  --console-text-body: calc(15px * var(--projects-font-scale, 1));
+  --console-text-small: calc(13px * var(--projects-font-scale, 1));
+  --console-text-caption: calc(12px * var(--projects-font-scale, 1));
+  --console-text-micro: calc(11px * var(--projects-font-scale, 1));
   --console-tracking-display: -0.04em;
   --console-tracking-heading: -0.015em;
 
@@ -257,16 +267,16 @@
     --console-font-sans:
       var(--font-inter), 'Inter', system-ui, -apple-system, 'Segoe UI',
       sans-serif;
-    --console-text-display: 52px;
-    --console-text-title: 32px;
+    --console-text-display: calc(52px * var(--projects-font-scale, 1));
+    --console-text-title: calc(32px * var(--projects-font-scale, 1));
     --console-title-weight: 400;
     --console-tracking-title: -0.035em;
-    --console-text-stat: 26px;
-    --console-text-heading: 16px;
+    --console-text-stat: calc(26px * var(--projects-font-scale, 1));
+    --console-text-heading: calc(16px * var(--projects-font-scale, 1));
     --console-heading-weight: 500;
-    --console-text-body: 14px;
-    --console-text-small: 13px;
-    --console-text-caption: 12px;
+    --console-text-body: calc(14px * var(--projects-font-scale, 1));
+    --console-text-small: calc(13px * var(--projects-font-scale, 1));
+    --console-text-caption: calc(12px * var(--projects-font-scale, 1));
     --console-control-lg: 40px;
     --console-control: 34px;
     --console-control-sm: 28px;

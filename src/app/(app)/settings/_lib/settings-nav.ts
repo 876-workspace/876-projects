@@ -37,6 +37,14 @@ export const SETTINGS_GROUPS: SettingsNavGroup[] = [
         requires: { module: 'projects', permission: 'projects.view' },
       },
       {
+        label: 'Appearance',
+        icon: 'preferences',
+        availability: 'available',
+        href: '/settings/appearance',
+        keywords: ['font size', 'text size', 'accessibility'],
+        requires: { module: 'projects', permission: 'projects.view' },
+      },
+      {
         label: 'Agents',
         icon: 'preferences',
         availability: 'available',

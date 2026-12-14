@@ -124,6 +124,13 @@
   --font-sans: var(--console-font-sans);
   --font-heading: var(--console-font-sans);
 
+  --text-xs: calc(0.75rem * var(--projects-font-scale, 1));
+  --text-sm: calc(0.875rem * var(--projects-font-scale, 1));
+  --text-base: calc(1rem * var(--projects-font-scale, 1));
+  --text-lg: calc(1.125rem * var(--projects-font-scale, 1));
+  --text-xl: calc(1.25rem * var(--projects-font-scale, 1));
+  --text-2xl: calc(1.5rem * var(--projects-font-scale, 1));
+
   --text-display: var(--console-text-display);
   --text-display--line-height: 1.02;
   --text-display--letter-spacing: var(--console-tracking-display);

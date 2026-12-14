@@ -11,6 +11,7 @@ export type PreferenceGroup =
   | 'docs'
   | 'releases'
   | 'guidance'
+  | 'appearance'
 
 export const PREFERENCE_GROUP_LABELS: Record<PreferenceGroup, string> = {
   planning: 'Planning',
@@ -21,6 +22,7 @@ export const PREFERENCE_GROUP_LABELS: Record<PreferenceGroup, string> = {
   docs: 'Documentation',
   releases: 'Releases',
   guidance: 'Shared rules',
+  appearance: 'Appearance',
 }
 
 export interface PreferenceDefinition<S extends z.ZodType = z.ZodType> {

@@ -70,6 +70,10 @@ const repoFolder = z
     message: 'Use a path inside the repository.',
   })
 
+export const INTERFACE_FONT_SIZE_KEY = 'appearance.interfaceFontSize'
+export const interfaceFontSizeSchema = z.enum(['standard', 'large', 'extra-large'])
+export type InterfaceFontSize = z.infer<typeof interfaceFontSizeSchema>
+
 export const PREFERENCE_CATALOG: readonly PreferenceDefinition[] = [
   definePreference({
     key: 'docs.depth',
@@ -84,6 +88,17 @@ export const PREFERENCE_CATALOG: readonly PreferenceDefinition[] = [
     agentVisible: true,
     agentLabel: 'docs depth',
     display: words,
+  }),
+  definePreference({
+    key: INTERFACE_FONT_SIZE_KEY,
+    group: 'appearance',
+    label: 'Interface font size',
+    description: 'Adjust readability without changing what other people see.',
+    scopes: ['user'],
+    schema: interfaceFontSizeSchema,
+    default: 'standard',
+    enforced: false,
+    agentVisible: false,
   }),
   definePreference({
     key: 'docs.gate',

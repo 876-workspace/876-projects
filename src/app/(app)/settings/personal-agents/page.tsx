@@ -88,7 +88,7 @@ async function PersonalAgentsSettingsData({
 
   return (
     <PreferenceForm
-      definitions={defsResult.data}
+      definitions={defsResult.data.filter((definition) => definition.group !== 'appearance')}
       values={valsResult.data}
       scope={{ type: 'user', id: userId }}
       canEdit={true}
