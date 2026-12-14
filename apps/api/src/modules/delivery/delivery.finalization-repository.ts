@@ -1,3 +1,4 @@
+import { prisma } from '../../db/index.js'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { endClosedRunExecutions } from './delivery.execution-sweep.js'
 import {
@@ -40,6 +41,95 @@ async function lockedIssue(
   const issue = await tx.issue.findFirst({ where: { tenantId, id: issueId } })
   if (!issue) throw new Error('Delivery invariant: locked Issue is missing')
   return issue
+}
+
+type CompletionRunRow = Pick<RunRow,
+  'id' | 'projectId' | 'issueId' | 'status' | 'strategy' | 'trackingPolicySnapshot'
+  | 'planId' | 'planRevisionId' | 'docsStatus' | 'documentationEvidence' | 'workingBranch'
+  | 'reconciledAt'
+>
+
+async function loadRunCompletionState(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  run: CompletionRunRow
+): Promise<RunCompletionState> {
+  const runId = run.id
+  const [checks, criteria, executions, steps, taskAttempts, policy, briefs] =
+    await Promise.all([
+      tx.verification.findMany({
+        where: {
+          tenantId,
+          runId,
+          OR: [
+            { evidenceProvenance: null },
+            {
+              evidenceProvenance: { not: EXTERNAL_EVIDENCE_PROVENANCE },
+            },
+          ],
+        },
+        select: { id: true, status: true },
+      }),
+      tx.issueAcceptanceCriterion.findMany({
+        where: { tenantId, issueId: run.issueId },
+        select: { id: true, status: true },
+      }),
+      tx.execution.findMany({
+        where: { tenantId, runId },
+        orderBy: { id: 'asc' },
+        select: {
+          id: true,
+          status: true,
+          role: true,
+          parentExecutionId: true,
+        },
+      }),
+      tx.runStep.findMany({
+        where: { tenantId, runId },
+        select: { id: true, status: true },
+      }),
+      tx.runTaskAttempt.findMany({
+        where: { tenantId, runId },
+        orderBy: [{ taskId: 'asc' }, { attemptNumber: 'desc' }],
+        distinct: ['taskId'],
+        select: {
+          taskId: true,
+          status: true,
+          updatedAt: true,
+          task: { select: { taskClass: true } },
+        },
+      }),
+      tx.projectDevelopmentPolicy.findFirst({
+        where: { tenantId, projectId: run.projectId },
+      }),
+      tx.brief.findMany({ where: { tenantId, runId }, select: { id: true, status: true } }),
+    ])
+  // Open Docs requirements for the Run's changes; feeds the Tier 1 gate.
+  const docsDebt = await docsDebtForRun(tenantId, run.projectId, runId)
+  return {
+    run: {
+      ...run,
+      docsDebt,
+    },
+    checks,
+    criteria,
+    executions,
+    steps,
+    policy,
+    briefs,
+    reports: [],
+    taskAttempts: canonicalTaskAttempts(
+      taskAttempts.filter((task) =>
+        isSemanticTaskClass(task.task.taskClass)
+      )
+    ),
+  }
+}
+
+/** Read the same decisions as finalization, without locking or updating the Run. */
+export async function readRunCompletionState(tenantId: string, projectId: string, runId: string) {
+  const run = await prisma.run.findFirst({ where: { tenantId, projectId, id: runId } })
+  return run ? loadRunCompletionState(prisma, tenantId, run) : null
 }
 
 export function withRunCompletionWrite<T>(
@@ -204,77 +294,7 @@ export function withRunCompletionWrite<T>(
               Number(run.waitExpectedUntil) <= timestamp)
           )
         },
-        state: async () => {
-          const [checks, criteria, executions, steps, taskAttempts, policy, briefs] =
-            await Promise.all([
-              tx.verification.findMany({
-                where: {
-                  tenantId,
-                  runId,
-                  OR: [
-                    { evidenceProvenance: null },
-                    {
-                      evidenceProvenance: { not: EXTERNAL_EVIDENCE_PROVENANCE },
-                    },
-                  ],
-                },
-                select: { id: true, status: true },
-              }),
-              tx.issueAcceptanceCriterion.findMany({
-                where: { tenantId, issueId: run.issueId },
-                select: { id: true, status: true },
-              }),
-              tx.execution.findMany({
-                where: { tenantId, runId },
-                orderBy: { id: 'asc' },
-                select: {
-                  id: true,
-                  status: true,
-                  role: true,
-                  parentExecutionId: true,
-                },
-              }),
-              tx.runStep.findMany({
-                where: { tenantId, runId },
-                select: { id: true, status: true },
-              }),
-              tx.runTaskAttempt.findMany({
-                where: { tenantId, runId },
-                orderBy: [{ taskId: 'asc' }, { attemptNumber: 'desc' }],
-                distinct: ['taskId'],
-                select: {
-                  taskId: true,
-                  status: true,
-                  updatedAt: true,
-                  task: { select: { taskClass: true } },
-                },
-              }),
-              tx.projectDevelopmentPolicy.findFirst({
-                where: { tenantId, projectId: run.projectId },
-              }),
-              tx.brief.findMany({ where: { tenantId, runId }, select: { id: true, status: true } }),
-            ])
-          // Open Docs requirements for the Run's changes; feeds the Tier 1 gate.
-          const docsDebt = await docsDebtForRun(tenantId, run.projectId, runId)
-          return {
-            run: {
-              ...run,
-              docsDebt,
-            },
-            checks,
-            criteria,
-            executions,
-            steps,
-            policy,
-            briefs,
-            reports: [],
-            taskAttempts: canonicalTaskAttempts(
-              taskAttempts.filter((task) =>
-                isSemanticTaskClass(task.task.taskClass)
-              )
-            ),
-          }
-        },
+        state: () => loadRunCompletionState(tx, tenantId, run),
         complete: async (
           timestamp,
           patch?: Partial<CompleteRunInput> & {

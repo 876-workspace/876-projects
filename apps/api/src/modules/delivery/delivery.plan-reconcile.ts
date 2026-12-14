@@ -3,7 +3,7 @@ import type {
   PlanReconcileInput,
   PlanReconcileResult,
 } from '@876/projects'
-import { isSuccessfulRun, type DocumentLink } from '@876/projects/contracts'
+import { isSemanticTaskClass, isSuccessfulRun, type DocumentLink } from '@876/projects/contracts'
 import { prisma } from '../../db/index.js'
 import * as issuesService from '../issues/index.js'
 import { getError, type ProjectsError } from '../../http/errors.js'
@@ -15,7 +15,8 @@ import {
   SYSTEM_ACTOR,
 } from '../projects/project-activity.js'
 import * as tenants from '../tenants/index.js'
-import { isOpenCompletionBriefStatus } from './delivery.completion.js'
+import { isOpenCompletionBriefStatus, resolveResultCompletionBlockers } from './delivery.completion.js'
+import { readRunCompletionState } from './delivery.finalization-repository.js'
 import { assertDecisionApprovalAllowed } from './delivery.decision-approval.js'
 import {
   isTerminalRunStatus,
@@ -1197,6 +1198,7 @@ export async function reconcileProjectPlans(
 
       // 1c. Phase 1 Rule 1 & Rule 2 (Execution reports -> Brief -> Step & PlanPhase).
       const preStepStatus = new Map(runSteps.map((s) => [s.id, s.status]))
+      const simCompletedStepIds = new Set<string>()
       const prePhaseStatus = new Map(
         effectiveRunPlanPhases.map((p) => [p.id, p.status])
       )
@@ -1289,6 +1291,7 @@ export async function reconcileProjectPlans(
               .filter((b) => effectiveBriefStepId.get(b.id) === step.id)
               .map((b) => ({ status: simBriefStatus.get(b.id) ?? b.status }))
             if (shouldCompleteFromBriefs(stepBriefs)) {
+              simCompletedStepIds.add(step.id)
               changes.push({
                 record: `step:${step.id}`,
                 from: step.status,
@@ -1403,6 +1406,44 @@ export async function reconcileProjectPlans(
           const blockingBriefs = runBriefs.filter((brief) =>
             isOpenCompletionBriefStatus(simBriefStatus.get(brief.id) ?? brief.status)
           )
+          let completionPreview: { ready: boolean; message: string | null; unfinished: number } | null = null
+          if (dryRun && blockingBriefs.length === 0 && blockingExecutions.length === 0) {
+            try {
+              const state = await readRunCompletionState(tenantId, projectId, run.id)
+              const hops = TRANSITIONS_TO_VERIFYING[currentRunStatus] ?? []
+              const status = hops.at(-1) ?? currentRunStatus
+              if (!state || status !== 'verifying') {
+                completionPreview = { ready: false, unfinished: 0, message: !state
+                  ? 'The completion requirements could not be read.'
+                  : `Cannot advance Run from ${currentRunStatus} to verifying.` }
+              } else {
+                // Apply only the transitions that this dry run already projected.
+                // Real reconciliation records unresolved semantic tasks as unfinished.
+                const unfinished = (state.taskAttempts ?? []).filter((task) =>
+                  isSemanticTaskClass(task.taskClass) && !['completed', 'canceled'].includes(task.status))
+                const unfinishedIds = new Set(unfinished.map((task) => task.id))
+                const blockers = resolveResultCompletionBlockers({
+                  ...state,
+                  run: { ...state.run, status },
+                  briefs: state.briefs?.map((brief) => ({
+                    ...brief, status: simBriefStatus.get(brief.id) ?? brief.status,
+                  })),
+                  steps: state.steps?.map((step) => ({
+                    ...step, status: simCompletedStepIds.has(step.id) ? 'completed' : step.status,
+                  })),
+                  taskAttempts: state.taskAttempts?.map((task) =>
+                    unfinishedIds.has(task.id) ? { ...task, status: 'canceled' } : task),
+                }, 'completed', runningRoot?.id)
+                const execById = new Map(runExecutions.map((execution) => [execution.id, execution]))
+                completionPreview = { ready: blockers.length === 0, unfinished: unfinished.length,
+                  message: blockers.length ? `Completion requirements remain open${formatCompletionBlockers(blockers, execById)}.` : null }
+              }
+            } catch (error) {
+              completionPreview = { ready: false, unfinished: 0,
+                message: `Could not read completion requirements: ${formatUnexpectedError(error)}` }
+            }
+          }
+
           if (blockingBriefs.length > 0) {
             warnOnce(
               `Run ${run.id} could not be completed: Briefs are still open. (briefs: ${blockingBriefs.map((brief) => brief.id).join(', ')})`
@@ -1411,12 +1452,16 @@ export async function reconcileProjectPlans(
             warnOnce(
               `Run ${run.id} could not be completed: This run cannot be completed yet. (executions: ${blockingExecutions.map(formatBlockingExecution).join(', ')})`
             )
+          } else if (dryRun && completionPreview?.ready !== true) {
+            warnOnce(`Run ${run.id} could not be completed: ${completionPreview?.message ?? 'The completion requirements could not be read.'}`)
           } else if (dryRun) {
             changes.push({
               record: `run:${run.id}`,
               from: currentRunStatus,
               to: 'completed',
-              reason: completionReason,
+              reason: completionPreview?.unfinished
+                ? `${completionReason} Will record ${completionPreview.unfinished} open task${completionPreview.unfinished === 1 ? '' : 's'} as unfinished.`
+                : completionReason,
             })
             currentRunStatus = 'completed'
             simRunState.set(run.id, {

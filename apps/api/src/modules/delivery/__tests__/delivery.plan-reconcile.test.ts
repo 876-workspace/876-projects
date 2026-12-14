@@ -889,6 +889,7 @@ const mocks = vi.hoisted(() => {
     updateDecision: vi.fn(),
     updateRun: vi.fn(),
     completeRun: vi.fn(),
+    readRunCompletionState: vi.fn(),
     transitionForDelivery: vi.fn(),
     createIssueTransaction: vi.fn((tx: unknown) => ({ transactionClient: tx })),
     appendOutboxEvent: vi.fn(),
@@ -917,6 +918,7 @@ vi.mock('../delivery.plan-service.js', () => ({
   updateBrief: mocks.updateBrief,
   updateDecision: mocks.updateDecision,
 }))
+vi.mock('../delivery.finalization-repository.js', () => ({ readRunCompletionState: mocks.readRunCompletionState }))
 vi.mock('../delivery.service.js', () => ({
   updateRun: mocks.updateRun,
   completeRun: mocks.completeRun,
@@ -1286,6 +1288,11 @@ function seedProj243Fixture() {
 beforeEach(() => {
   vi.clearAllMocks()
   resetStore()
+  mocks.readRunCompletionState.mockImplementation(async (_tenantId: string, _projectId: string, id: string) => ({
+    run: { ...mocks.store.runs.get(id), id, strategy: 'single' },
+    checks: [], criteria: [], executions: [...mocks.store.executions.values()].filter((entry) => entry.runId === id),
+    steps: [], briefs: [], reports: [], taskAttempts: [], policy: { verificationPolicy: 'recommended' },
+  }))
 
   mocks.resolveTenant.mockImplementation(async (orgId: string) =>
     orgId === ORG_ID ? { id: TENANT_ID, organizationId: ORG_ID } : null
@@ -2265,6 +2272,38 @@ describe('plan.reconcile', () => {
         }),
       ])
     )
+  })
+
+  it('does not predict a successful completion when a live acceptance criterion still blocks it', async () => {
+    seedProj243Fixture()
+    mocks.readRunCompletionState.mockImplementationOnce(async (_tenantId, _projectId, id) => ({
+      run: { ...mocks.store.runs.get(id), id, strategy: 'single' },
+      checks: [], criteria: [{ id: 'criterion_open', status: 'pending' }],
+      executions: [],
+      steps: [], briefs: [], reports: [], taskAttempts: [], policy: { verificationPolicy: 'recommended' },
+    }))
+    const result = await reconcileProjectPlans(ORG_ID, PROJECT_ID, { dryRun: true })
+    expect(result.error).toBeNull()
+    expect(result.data?.changes).not.toContainEqual(expect.objectContaining({ record: 'run:imprun_243', to: 'completed' }))
+    expect(result.data?.warnings).toContainEqual(expect.stringContaining('criteria: criterion_open'))
+    expect(mocks.completeRun).not.toHaveBeenCalled()
+  })
+
+  it('previews unfinished semantic work without rewriting any task or Finalization', async () => {
+    seedProj243Fixture()
+    const attempt = { id: 'task_left_open', status: 'pending' }
+    mocks.readRunCompletionState.mockImplementationOnce(async (_tenantId, _projectId, id) => ({
+      run: { ...mocks.store.runs.get(id), id, strategy: 'single' },
+      checks: [], criteria: [], executions: [], steps: [], briefs: [], reports: [],
+      taskAttempts: [attempt], policy: { verificationPolicy: 'recommended' },
+    }))
+    const result = await reconcileProjectPlans(ORG_ID, PROJECT_ID, { dryRun: true })
+    expect(result.error).toBeNull()
+    expect(result.data?.changes).toContainEqual(expect.objectContaining({
+      record: 'run:imprun_243', to: 'completed', reason: expect.stringContaining('1 open task as unfinished'),
+    }))
+    expect(mocks.completeRun).not.toHaveBeenCalled()
+    expect(attempt.status).toBe('pending')
   })
 
   it('produces the exact same set of record/to change pairs in dryRun and apply on a PROJ-243-shaped fixture', async () => {
