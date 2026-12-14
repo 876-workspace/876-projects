@@ -88,6 +88,7 @@ type Props = {
   /** When set, wraps the controls in Console's `ResourceToolbar` page header. */
   title?: string
   titleView?: ReactNode
+  filterFooter?: ReactNode
   description?: string
   primaryLabel?: string
   primaryHref?: string
@@ -162,6 +163,7 @@ export function IssueFilterBar({
   canCreate = false,
   title,
   titleView,
+  filterFooter,
   description,
   primaryLabel,
   primaryHref,
@@ -641,6 +643,7 @@ export function IssueFilterBar({
             onApply={applyFilter}
           />
         </div>
+        {filterFooter}
       </ListFilterMenu>
       {isGridView ? (
         <>
