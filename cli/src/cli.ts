@@ -616,7 +616,7 @@ function flagValue(args: string[], flag: string): string | undefined {
 }
 
 const DELEGATE_USAGE =
-  'eight76 delegate [<harness>] --task <text>|--brief <id> [--issue <key>] [--parent <id>] [--machine <label|id>] [--dry-run] [--role <role>] [--grant <cap,cap>] [--harness <harness>] [--model <model>] [--effort <effort>] [--account <name>] [--profile <name>] [--cwd] [--worktree] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--join] [--max-runtime <ms>] [--max-wait <duration>] [--confirm-timeout <duration>] [--wait [--timeout <ms>]] [--install] [--json]'
+  'eight76 delegate [<harness>] --task <text>|--brief <id> [--issue <key>] [--parent <id>] [--machine <label|id> | --on <label|id>] [--dry-run] [--role <role>] [--grant <cap,cap>] [--harness <harness>] [--model <model>] [--effort <effort>] [--account <name>] [--profile <name>] [--cwd] [--worktree] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--join] [--max-runtime <ms>] [--max-wait <duration>] [--confirm-timeout <duration>] [--wait [--timeout <ms>]] [--install] [--json]'
 
 const REMOTE_DISPATCH_WAIT_MS = 15_000
 const REMOTE_POLL_DELAYS_MS = [25, 100, 250] as const
@@ -753,9 +753,11 @@ function parseDelegateArgs(
         i++
         break
       }
-      case '--machine': {
+      case '--machine':
+      case '--on': {
         const value = takeValue(i)?.trim()
-        if (!value) return fail('--machine needs a machine label or ID.')
+        if (!value) return fail(`${arg} needs a machine label or ID.`)
+        if (machine && machine !== value) return fail('Choose only one target machine.')
         machine = value
         i++
         break
@@ -1140,22 +1142,27 @@ async function commandDelegateInner(
   const launchNotes: string[] = []
   let parentSource: DelegateParentSource = 'environment'
   let parentExecutionId: string | null = null
-  let flagParentMissed = false
   if (parent) {
     const flagged = await api.projects.agentSessions.retrieve(
       api.organizationId,
       parent,
       projectsRequestDeadline()
     )
-    if (
-      flagged?.error?.code === 'agent-sessions/not-found' ||
-      (flagged?.data && flagged.data.state === 'ended')
-    ) {
-      flagParentMissed = true
-    } else {
-      parentExecutionId = parent
-      parentSource = 'flag'
+    if (flagged?.error?.code === 'agent-sessions/not-found' || flagged?.data?.state === 'ended') {
+      return failDelegate(
+        out, json,
+        `Parent ${parent} was not found in this organization or has ended. Nothing was launched.`,
+        1,
+      )
     }
+    if (flagged?.error) {
+      return failDelegate(out, json, `Could not verify parent ${parent}: ${describeApiError(flagged.error)}. Nothing was launched.`, 1)
+    }
+    if (!flagged?.data) {
+      return failDelegate(out, json, `Could not verify parent ${parent}. Nothing was launched.`, 1)
+    }
+    parentExecutionId = parent
+    parentSource = 'flag'
   }
   if (!parentExecutionId) {
     parentExecutionId = await withPhaseDeadline(
@@ -1262,10 +1269,6 @@ async function commandDelegateInner(
     parentExecutionId = started.executionId
     parentSource = 'started'
   }
-  if (flagParentMissed)
-    launchNotes.push(
-      `Parent ${parent} not found or ended; using ${parentExecutionId ?? 'none'}.`
-    )
   if (parentSource === 'started')
     launchNotes.push(
       `No calling session; started ${parentExecutionId} for this launch.`

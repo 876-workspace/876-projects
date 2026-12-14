@@ -419,59 +419,22 @@ describe('eight76 delegate CLI', () => {
     }
   )
 
-  it('warns and falls back when --parent is not found or ended, and reports the parent source', async () => {
+  it.each([
+    { data: null, error: { code: 'agent-sessions/not-found', message: 'missing' } },
+    { data: { id: 'agex_gone', state: 'ended' }, error: null },
+    { data: null, error: { code: 'projects/forbidden', message: 'not allowed' } },
+  ])('never launches under a different session when the requested parent cannot be used', async (response) => {
     process.env.PROJECTS_EXECUTION_ID = 'agex_env_parent'
-    fakeApi.projects.agentSessions.retrieve.mockResolvedValueOnce({
-      data: null,
-      error: { code: 'agent-sessions/not-found', message: 'missing' },
-    })
-    fakeApi.projects.delivery.delegations.create.mockResolvedValueOnce({
-      data: {
-        taskId: 'agex_child_w',
-        executionId: 'agex_child_w',
-        briefId: 'brief_w',
-        runId: 'run_cli',
-        status: 'queued',
-        workState: 'none',
-        hasPendingQuestion: false,
-      },
-      error: null,
-    })
-    fakeApi.projects.delivery.briefs.retrieve.mockResolvedValueOnce({
-      data: { id: 'brief_w', key: 'PRJ-B2', title: 'Warn brief' },
-      error: null,
-    })
-    fakeClient.call.mockResolvedValueOnce({
-      ok: true,
-      executionId: 'agex_child_w',
-      route: 'claude',
-      state: 'running',
-      warnings: [],
-    })
+    fakeApi.projects.agentSessions.retrieve.mockResolvedValueOnce(response)
     const out = collector()
-    const code = await runCli(
-      [
-        'delegate',
-        '--confirm-timeout',
-        '0',
-        '--task',
-        'Missing flag parent',
-        '--parent',
-        'agex_gone',
-        '--json',
-      ],
+    expect(await runCli(
+      ['delegate', '--task', 'Use my explicit parent', '--parent', 'agex_gone', '--json'],
       env,
       out
-    )
-    expect(code).toBe(0)
-    const result = JSON.parse(out.lines.join('\n'))
-    expect(result.parent).toEqual({
-      id: 'agex_env_parent',
-      source: 'environment',
-    })
-    expect(result.warnings).toContain(
-      'Parent agex_gone not found or ended; using agex_env_parent.'
-    )
+    )).toBe(1)
+    expect(out.lines.join('\n')).toContain('Nothing was launched')
+    expect(fakeApi.projects.delivery.delegations.create).not.toHaveBeenCalled()
+    expect(daemonMock.ensureDaemon).not.toHaveBeenCalled()
   })
 
   it('uses PROJECTS_PARENT_EXECUTION_ID over PROJECTS_EXECUTION_ID and honors --parent first', async () => {
@@ -525,6 +488,9 @@ describe('eight76 delegate CLI', () => {
       expect.objectContaining({ signal: expect.any(AbortSignal) })
     )
 
+    fakeApi.projects.agentSessions.retrieve.mockResolvedValueOnce({
+      data: { id: 'agex_parent_flag', state: 'active' }, error: null,
+    })
     mockSuccess()
     expect(
       await runCli(
@@ -1482,7 +1448,7 @@ describe('eight76 delegate CLI', () => {
     }
   })
 
-  it('targets another enrolled machine with --machine and skips local workspace-missing check (PROJ-247)', async () => {
+  it('targets another enrolled machine under the verified remote parent with --on and skips local workspace-missing check (PROJ-247)', async () => {
     process.env.PROJECTS_EXECUTION_ID = 'agex_parent_root'
     await mkdir(join(tempHome, '.876'), { recursive: true })
     await writeFile(
@@ -1636,6 +1602,9 @@ describe('eight76 delegate CLI', () => {
       error: null,
     })
 
+    fakeApi.projects.agentSessions.retrieve.mockResolvedValueOnce({
+      data: { id: 'agex_parent_root', state: 'active', processAuthority: 'projects' }, error: null,
+    })
     const out = collector()
     const code = await runCli(
       [
@@ -1644,8 +1613,10 @@ describe('eight76 delegate CLI', () => {
         '0',
         '--task',
         'Remote work',
-        '--machine',
+        '--on',
         'foxy-boxy',
+        '--parent',
+        'agex_parent_root',
         '--account',
         'codex',
         '--cwd',
@@ -1660,6 +1631,7 @@ describe('eight76 delegate CLI', () => {
       'org_test',
       expect.objectContaining({
         machineId: '22222222-2222-4222-8222-222222222222',
+        parentExecutionId: 'agex_parent_root',
       }),
       expect.anything()
     )
@@ -1669,6 +1641,7 @@ describe('eight76 delegate CLI', () => {
         machine: '22222222-2222-4222-8222-222222222222',
         executionId: 'agex_remote_child',
         cwd: '/foxy/only/workspace',
+        requestedByExecutionId: 'agex_parent_root',
       }),
       expect.anything()
     )
@@ -2085,7 +2058,7 @@ describe('eight76 delegate never fails silently (PROJ-220)', () => {
     apiMock.resolveDelegationApi.mockResolvedValue({
       organizationId: 'org',
       projects: {
-        agentSessions: { retrieve: vi.fn() },
+        agentSessions: { retrieve: vi.fn().mockResolvedValue({ data: { id: 'agex_p', state: 'active' }, error: null }) },
         delivery: {
           delegations: {
             create: vi.fn(async () => ({
