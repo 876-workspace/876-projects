@@ -23,7 +23,7 @@ const createSchema = z.object({
 
 export async function GET(_request: Request, context: TeamWorkflowContext) {
   const ctx = await teamWorkflowRequest(null, context, null, '')
-  if ('response' in ctx) return ctx.response
+  if (ctx.response) return ctx.response
   const result = await projects.workflowStates.listTeamStates(
     ctx.orgId,
     ctx.teamId,
@@ -44,7 +44,7 @@ export async function POST(request: NextRequest, context: TeamWorkflowContext) {
     createSchema,
     'Enter a name, category and color for the state.'
   )
-  if ('response' in ctx) return ctx.response
+  if (ctx.response) return ctx.response
   const result = await projects.workflowStates.createTeamState(
     ctx.orgId,
     ctx.teamId,

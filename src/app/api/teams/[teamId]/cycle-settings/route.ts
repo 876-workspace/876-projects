@@ -25,7 +25,7 @@ const putSchema = z.strictObject({
 
 export async function GET(_request: Request, context: TeamTriageContext) {
   const ctx = await teamTriageRequest(null, context, 'projects.view', null, '')
-  if ('response' in ctx) return ctx.response
+  if (ctx.response) return ctx.response
   const result = await projects.teamCycles.getSettings(ctx.orgId, ctx.teamId, {
     actorMembershipId: ctx.actorMembershipId,
   })
@@ -45,7 +45,7 @@ export async function PUT(request: Request, context: TeamTriageContext) {
     putSchema,
     'Enter valid cycle settings.'
   )
-  if ('response' in ctx) return ctx.response
+  if (ctx.response) return ctx.response
   const result = await projects.teamCycles.putSettings(
     ctx.orgId,
     ctx.teamId,

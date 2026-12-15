@@ -20,7 +20,7 @@ export async function POST(request: NextRequest, context: TeamWorkflowContext) {
     schema,
     'Provide the workflow states in their new order.'
   )
-  if ('response' in ctx) return ctx.response
+  if (ctx.response) return ctx.response
   const result = await projects.workflowStates.reorderTeamStates(
     ctx.orgId,
     ctx.teamId,

@@ -13,7 +13,7 @@ export const runtime = 'nodejs'
 
 export async function GET(_request: Request, context: TeamTriageContext) {
   const ctx = await teamTriageRequest(null, context, 'projects.view', null, '')
-  if ('response' in ctx) return ctx.response
+  if (ctx.response) return ctx.response
   const result = await projects.teamTriage.count(ctx.orgId, ctx.teamId, {
     actorMembershipId: ctx.actorMembershipId,
   })

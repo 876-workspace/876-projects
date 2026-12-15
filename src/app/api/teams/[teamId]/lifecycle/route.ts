@@ -24,7 +24,7 @@ export async function POST(request: Request, context: TeamTriageContext) {
     lifecycleSchema,
     'Choose a valid Team status.'
   )
-  if ('response' in ctx) return ctx.response
+  if (ctx.response) return ctx.response
   const options = { actorMembershipId: ctx.actorMembershipId }
   const result =
     ctx.input.status === 'retired'

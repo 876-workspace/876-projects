@@ -20,7 +20,7 @@ export async function POST(request: NextRequest, context: TeamWorkflowContext) {
     schema,
     'Choose a valid replacement state.'
   )
-  if ('response' in ctx) return ctx.response
+  if (ctx.response) return ctx.response
   const result = await projects.workflowStates.archiveTeamState(
     ctx.orgId,
     ctx.teamId,

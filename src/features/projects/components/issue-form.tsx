@@ -873,7 +873,6 @@ function IssueForm({
             <option value="">None</option>
             {WORK_KINDS.map((kind) => (
               <option key={kind} value={kind}>
-                {WORK_ITEM_ICON_REGISTRY[kind].emoji}{' '}
                 {WORK_ITEM_ICON_REGISTRY[kind].label} —{' '}
                 {WORK_ITEM_ICON_REGISTRY[kind].description}
               </option>
@@ -1063,7 +1062,6 @@ function IssueForm({
           <option value="">None</option>
           {WORK_KINDS.map((kind) => (
             <option key={kind} value={kind}>
-              {WORK_ITEM_ICON_REGISTRY[kind].emoji}{' '}
               {WORK_ITEM_ICON_REGISTRY[kind].label} —{' '}
               {WORK_ITEM_ICON_REGISTRY[kind].description}
             </option>
@@ -1089,11 +1087,10 @@ function IssueForm({
       <FormRow label="Goal" htmlFor="goal">
         <NativeSelect
           id="goal"
-          disabled={unavailableFields.has('goalId')}
+          disabled={!projectId || unavailableFields.has('goalId')}
           value={goalId}
           onChange={(event) => setGoalId(event.target.value)}
           className="w-full"
-          disabled={!projectId}
         >
           <option value="">No goal</option>
           {availableGoals.map((goal) => (
@@ -1106,11 +1103,10 @@ function IssueForm({
       <FormRow label="Task list" htmlFor="task-list">
         <NativeSelect
           id="task-list"
-          disabled={unavailableFields.has('taskListId')}
+          disabled={!projectId || unavailableFields.has('taskListId')}
           value={taskListId}
           onChange={(event) => setTaskListId(event.target.value)}
           className="w-full"
-          disabled={!projectId}
         >
           <option value="">No task list</option>
           {availableTaskLists.map((taskList) => (
