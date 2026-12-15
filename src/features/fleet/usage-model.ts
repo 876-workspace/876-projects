@@ -1,9 +1,13 @@
 import {
+  formatAgo,
+  formatSpan,
+  formatWhen,
   fleetAccountReadiness,
   fleetReadyNow,
   forecastExhaustAt,
   limitProvenanceLabel,
   usageLimitStatus,
+  usedTone,
   type FleetAccount,
   type FleetAccountState,
   type FleetReadyNow,
@@ -14,7 +18,6 @@ import {
 } from '@876/projects/contracts'
 
 import type { FleetTone } from './fleet-badge'
-import { formatAgo, formatSpan, formatWhen } from './fleet-time'
 import { planBucketNote, type PlanBucketNote } from './fleet-view-model'
 
 // ---- One limit ----------------------------------------------------------------
@@ -64,15 +67,6 @@ function limitTitle(reading: UsageLimitReading): string {
   const kind = reading.windowKind.replace(/_/g, ' ')
   const named = kind === 'five hour' ? '5-hour' : kind
   return named.charAt(0).toUpperCase() + named.slice(1)
-}
-
-/** Neutral below 70% used, amber from 70 to 90, red above 90. */
-export function usedTone(
-  usedPercent: number | null
-): 'neutral' | 'warning' | 'negative' {
-  if (usedPercent === null || usedPercent < 70) return 'neutral'
-  if (usedPercent <= 90) return 'warning'
-  return 'negative'
 }
 
 function historyOf(account: FleetAccount, reading: UsageLimitReading) {

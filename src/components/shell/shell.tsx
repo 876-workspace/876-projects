@@ -4,6 +4,7 @@ import { readInteractionPreferences } from '@/lib/personalization/interaction-pr
 import { readPersonalTheme } from '@/lib/personalization/personal-theme'
 import { PersonalThemeBridge } from './personal-theme-bridge.js'
 import { Suspense, type ReactNode } from 'react'
+import { cn } from '@/lib/utils'
 import { cookies } from 'next/headers'
 
 import type { AppSwitcherApp } from '@/components/ui/components/app-switcher'
@@ -26,6 +27,8 @@ import { ProjectsShortcutsHost } from '@/features/projects/shortcuts/shortcuts-h
 import { IssueFavoritesSidebar } from '@/features/projects/components/issue-favorites-data'
 import { QuickCreateIssueHost } from '@/features/projects/components/quick-create-issue'
 import type { CreateAction } from '@/lib/auth/create-actions'
+import { UsageControl } from '@/features/usage/usage-control'
+import { usageRingVisible } from '@/features/usage/usage-visibility'
 import { GlobalTimer } from '@/features/time/components/global-timer'
 import { HostedExtensions } from '@/app-host/extensions'
 
@@ -95,6 +98,8 @@ export async function Shell({
     ? sidebarCookie.value === 'true'
     : true
 
+  const showUsageRing = usageRingVisible(navigation, interaction.usageRing)
+
   const baseNavigation = navigation.flatMap((group) =>
     group.entries.map(({ title, href }) => ({ title, href }))
   )
@@ -146,11 +151,13 @@ export async function Shell({
             searchNavigation={searchNavigation}
             createActions={createActions}
             quickCreateEnabled={canCreateIssue}
-            favorites={canReadIssues ? (
-              <Suspense fallback={null}>
-                <IssueFavoritesSidebar orgId={orgId} userId={userId} />
-              </Suspense>
-            ) : undefined}
+            favorites={
+              canReadIssues ? (
+                <Suspense fallback={null}>
+                  <IssueFavoritesSidebar orgId={orgId} userId={userId} />
+                </Suspense>
+              ) : undefined
+            }
             headerActions={
               <HostedExtensions location="workspace-header-actions" />
             }
@@ -160,9 +167,19 @@ export async function Shell({
         <AppShellContent>
           <InteractionPreferencesProvider settings={interaction}>
             <WorkspaceAnnouncementRegion key={`${orgId}:${userId}`} />
-            {canTrackTime ? (
-              <div className="flex justify-end px-3 py-1">
-                <GlobalTimer key={JSON.stringify([orgId, userId])} />
+            {canTrackTime || showUsageRing ? (
+              <div
+                className={cn(
+                  'flex items-center justify-end gap-2 px-3 py-1',
+                  !canTrackTime && 'max-md:h-0 max-md:p-0'
+                )}
+              >
+                {showUsageRing ? (
+                  <UsageControl className="max-md:border-line max-md:bg-raised/80 max-md:shadow-pop max-md:fixed max-md:top-(--console-phone-bar-top) max-md:right-[calc(var(--console-page-pad-right)+98px)] max-md:z-45 max-md:size-11 max-md:rounded-full max-md:border max-md:backdrop-blur-xl" />
+                ) : null}
+                {canTrackTime ? (
+                  <GlobalTimer key={JSON.stringify([orgId, userId])} />
+                ) : null}
               </div>
             ) : null}
             <ProjectsShortcutsHost triageEnabled={triageCount !== null} />

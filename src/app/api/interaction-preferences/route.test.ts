@@ -18,6 +18,7 @@ function request(overrides = {}) {
     method: 'POST',
     body: new URLSearchParams({
       shortcuts: 'off',
+      usageRing: 'off',
       commentSend: 'modifier',
       commentLinks: 'underlined',
       commentCaret: 'emphasized',
@@ -39,6 +40,7 @@ describe('Keyboard and comment personal preferences', () => {
         expectedRevision: 3,
         value: {
           shortcuts: false,
+          usageRing: false,
           commentSend: 'modifier',
           commentLinks: 'underlined',
           commentCaret: 'emphasized',

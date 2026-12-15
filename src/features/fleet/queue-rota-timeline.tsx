@@ -22,7 +22,7 @@ import { Badge } from '@/design-system/primitives/badge'
 import { Button } from '@/design-system/primitives/button'
 import { cn } from '@/lib/utils'
 import { formatMb } from './fleet-model'
-import { formatClock } from './fleet-time'
+import { formatClock } from '@876/projects/contracts'
 import type {
   QueueMachineLane,
   QueueRotaModel,

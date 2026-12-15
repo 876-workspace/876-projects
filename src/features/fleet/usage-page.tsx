@@ -1,7 +1,11 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import type { FleetAccount, FleetStatus } from '@876/projects/contracts'
+import {
+  usedTone,
+  type FleetAccount,
+  type FleetStatus,
+} from '@876/projects/contracts'
 import { AiBrandIcon } from '@/ai/branding/react/ai-brand-icon'
 import { useLiveSnapshot } from '@/features/agents/polling/use-live-snapshot'
 import { Card, CardContent } from '@/design-system/data/card'
@@ -13,7 +17,8 @@ import {
   EmptyTitle,
 } from '@/design-system/data/empty'
 import { SegmentedControl } from '@/design-system/data/segmented-control'
-import { AccountCard, UsedMeter } from './account-card'
+import { UsedMeter } from '@/features/usage/used-meter'
+import { AccountCard } from './account-card'
 import { FleetBadge } from './fleet-badge'
 import { FLEET_REFRESH_MS } from './fleet-data'
 import { fetchFleet } from './fleet-page'
@@ -27,7 +32,6 @@ import {
   harnessName,
   readyNowLine,
   readyNowOf,
-  usedTone,
   type AccountSummary,
 } from './usage-model'
 import { useViewerTimeZone } from './use-viewer-time-zone'

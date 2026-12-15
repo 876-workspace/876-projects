@@ -23,7 +23,7 @@ import {
   startOfZonedWeek,
   zoneName,
   zoneOffsetSeconds,
-} from './fleet-time'
+} from '@876/projects/contracts'
 import {
   formatAge,
   MACHINE_STATE_LABEL,

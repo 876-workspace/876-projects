@@ -17,10 +17,13 @@ export async function POST(request: Request) {
   const location = new URL('/settings/interaction', request.url)
   const form = await request.formData().catch(() => null)
   const shortcuts = form?.get('shortcuts')
+  const usageRing = form?.get('usageRing')
   const revision = form?.get('revision')
   const result = interactionPreferencesSchema.safeParse({
     shortcuts:
       shortcuts === 'on' ? true : shortcuts === 'off' ? false : undefined,
+    usageRing:
+      usageRing === 'on' ? true : usageRing === 'off' ? false : undefined,
     commentSend: form?.get('commentSend'),
     commentLinks: form?.get('commentLinks'),
     commentCaret: form?.get('commentCaret'),

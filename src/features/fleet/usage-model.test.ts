@@ -5,8 +5,8 @@ import {
   accountSummary,
   limitRow,
   readyNowLine,
-  usedTone,
 } from './usage-model'
+import { usedTone } from '@876/projects/contracts'
 
 const TZ = 'UTC'
 

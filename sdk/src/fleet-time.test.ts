@@ -6,7 +6,7 @@ import {
   startOfZonedDay,
   startOfZonedWeek,
   zoneOffsetSeconds,
-} from './fleet-time'
+} from './fleet-time.js'
 
 // Thursday 2026-12-10 15:00:00 UTC, which is 10:00 in New York.
 const NOW = Date.UTC(2026, 11, 10, 15, 0, 0) / 1000

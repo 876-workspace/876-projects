@@ -12,6 +12,7 @@ import {
   type InsightState,
 } from '@/design-system/insights'
 import { NextIssuesTile } from '@/features/projects/components/next-issues-tile'
+import { UsageWidget } from '@/features/usage/usage-widget'
 import { metricCount } from '@/features/projects/headline-metrics'
 import type { TileData } from './data'
 
@@ -271,3 +272,13 @@ export const nextIssuesTile: InsightRenderer = (props) =>
   ) : (
     <Tile props={props} state={fallbackState(props.data)} />
   )
+
+/** The AI usage sheet drawn inline; it reads its own summary so it stays current. */
+export const aiUsageTile: InsightRenderer = (props) => (
+  <UsageWidget
+    title={props.title}
+    size={props.size}
+    caption={props.caption}
+    action={props.action}
+  />
+)

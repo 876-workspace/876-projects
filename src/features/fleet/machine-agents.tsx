@@ -7,7 +7,7 @@ import { HarnessMark } from '@/features/agents/presence/harness-mark'
 import { resolvePresenceIdentity } from '@/features/agents/presence/identity'
 import { Button } from '@/design-system/primitives/button'
 import { FleetBadge } from './fleet-badge'
-import { formatAgo } from './fleet-time'
+import { formatAgo } from '@876/projects/contracts'
 import { splitAgents } from './machine-model'
 import {
   PROVENANCE_HINTS,

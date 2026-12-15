@@ -164,6 +164,11 @@ const BEHAVIOUR: Record<InsightKey, Behaviour> = {
     render: tiles.quotaRemainingTile,
     sample: sampleMetrics(example(6500, 'percent')),
   },
+  'ai-usage': {
+    requests: () => [],
+    render: tiles.aiUsageTile,
+    sample: { kind: 'state', state: { kind: 'ready' } },
+  },
   'assigned-work': {
     requests: () => [],
     source: 'assigned-work',

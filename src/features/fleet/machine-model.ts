@@ -1,11 +1,12 @@
-import type {
-  ExecutionBoardRequest as ExecutionRequest,
-  FleetAgent,
-  Machine,
+import {
+  formatAgo,
+  formatSpan,
+  type ExecutionBoardRequest as ExecutionRequest,
+  type FleetAgent,
+  type Machine,
 } from '@876/projects/contracts'
 
 import { capacityView, diskView } from './fleet-model'
-import { formatAgo, formatSpan } from './fleet-time'
 import type { MachineLoad, MachineState } from './fleet-view-model'
 
 /**
