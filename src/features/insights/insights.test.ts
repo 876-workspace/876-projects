@@ -33,6 +33,7 @@ const REQUIRED = [
   'agent-success-rate',
   'free-worker-slots',
   'quota-remaining',
+  'ai-usage',
   'assigned-work',
   'next-issues',
   'upcoming-events',

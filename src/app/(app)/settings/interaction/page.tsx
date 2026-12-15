@@ -65,6 +65,17 @@ export default async function InteractionSettings({
           </NativeSelect>
         </label>
         <label className="flex flex-col gap-1">
+          AI usage ring in the header
+          <NativeSelect
+            name="usageRing"
+            defaultValue={settings.usageRing ? 'on' : 'off'}
+            disabled={!stored?.data}
+          >
+            <option value="on">Show</option>
+            <option value="off">Hide</option>
+          </NativeSelect>
+        </label>
+        <label className="flex flex-col gap-1">
           Send a comment
           <NativeSelect
             name="commentSend"

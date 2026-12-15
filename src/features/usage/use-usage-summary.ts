@@ -61,6 +61,9 @@ export function useUsageSummary(enabled = true) {
       refresh: live.retry,
       refreshing: live.inFlightSince !== null,
       error: live.failed && !live.authRequired,
+      denied: live.authRequired,
+      loading:
+        live.lastSuccessAt === null && !live.failed && !live.authRequired,
     }),
     [live, timeZone]
   )

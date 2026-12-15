@@ -49,13 +49,7 @@ export type InsightSpec = {
   periods?: readonly InsightPeriod[]
 }
 
-const WORK_SCOPES = [
-  'user',
-  'organization',
-  'project',
-  'goal',
-  'team',
-] as const
+const WORK_SCOPES = ['user', 'organization', 'project', 'goal', 'team'] as const
 const AGENT_SCOPES = ['organization', 'project', 'user'] as const
 const ALL_SIZES = INSIGHT_SIZES
 const LIST_SIZES = ['standard', 'wide'] as const
@@ -229,6 +223,16 @@ export const INSIGHT_SPECS = [
     sizes: ALL_SIZES,
   },
   {
+    key: 'ai-usage',
+    name: 'AI usage',
+    description:
+      "How much of each AI account's limits is used, and when they reset.",
+    category: 'agents',
+    scopes: ['organization'],
+    defaultSize: 'standard',
+    sizes: LIST_SIZES,
+  },
+  {
     ...list,
     key: 'assigned-work',
     name: 'My assigned work',
@@ -334,9 +338,10 @@ export function readDashboardDisplay(input: unknown): {
   display: SavedDashboardDisplay
   dropped: string[]
 } {
-  const stored = (
-    typeof input === 'object' && input !== null ? input : {}
-  ) as { tiles?: unknown; home?: unknown }
+  const stored = (typeof input === 'object' && input !== null ? input : {}) as {
+    tiles?: unknown
+    home?: unknown
+  }
   const dropped: string[] = []
   const seen = new Set<string>()
   const tiles: DashboardTile[] = []
