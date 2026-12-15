@@ -1,10 +1,10 @@
 # Drive every navigation surface from the resolved module state
 
-Issue: PROJ-823 (absorbs PROJ-392) · Plan: Product modules and simplified navigation, Phase 2 · Branch: `feat/product-modules/phase-2` → pull request into `feat/product-modules-and-navigation`
-
 ## Objective
 
 Sidebar, phone dock, phone search, command menu, keyboard shortcuts, project tabs, settings navigation, Home tiles and the usage ring all hide a module that is not effective, and a direct link to a hidden page shows why. Defaults still do not change; with every module on, the only visible change is that nothing breaks.
+
+Tracking: Issue PROJ-823 (absorbs PROJ-392); plan "Product modules and simplified navigation", Phase 2; Branch: `feat/product-modules/phase-2` → pull request into `feat/product-modules-and-navigation`.
 
 ## Read first
 

@@ -1,10 +1,10 @@
 # Add module registry fields and one module resolver
 
-Issue: PROJ-822 · Plan: Product modules and simplified navigation, Phase 1 · Branch: `feat/product-modules/phase-1` → pull request into `feat/product-modules-and-navigation`
-
 ## Objective
 
 Every Projects module declares its tier, default, dependencies, required capabilities and parent entitlement; one pure SDK function resolves module states with a reason; the API uses it for `GET /modules` and session guards. Defaults do not change in this phase: every module keeps `enabledByDefault: true` until Phase 3, so no organization sees a difference yet.
+
+Tracking: Issue PROJ-822; plan "Product modules and simplified navigation", Phase 1; Branch: `feat/product-modules/phase-1` → pull request into `feat/product-modules-and-navigation`.
 
 ## Read first
 

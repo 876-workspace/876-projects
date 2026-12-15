@@ -1,10 +1,10 @@
 # Declare the new Projects modules in the hosted package
 
-Issue: PROJ-822 · Plan: Product modules and simplified navigation, Phase 4 · Repository: 876 (`876-workspace/876`) · Branch: `feat/projects-hosted-new-modules` → pull request into `main`
-
 ## Objective
 
 The 876 repository's hosted Projects package accepts the four new module keys from Phase 1 (`fleet`, `ai-usage`, `ai-catalog`, `code`) so the Projects SDK pin can move without the hosted package failing closed.
+
+Tracking: Issue PROJ-822; plan "Product modules and simplified navigation", Phase 4; Repository: 876 (`876-workspace/876`); Branch: `feat/projects-hosted-new-modules` → pull request into `main`.
 
 ## When
 

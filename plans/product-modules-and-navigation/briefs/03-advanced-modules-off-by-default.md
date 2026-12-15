@@ -1,10 +1,10 @@
 # Switch advanced modules off by default for new organizations
 
-Issue: PROJ-824 · Plan: Product modules and simplified navigation, Phase 3 · Branch: `feat/product-modules/phase-3` → pull request into `feat/product-modules-and-navigation`
-
 ## Objective
 
 A new organization starts with the seven advanced modules off; every existing organization keeps them on unless it already turned one off. Settings → Modules groups modules by tier and explains unavailable ones.
+
+Tracking: Issue PROJ-824; plan "Product modules and simplified navigation", Phase 3; Branch: `feat/product-modules/phase-3` → pull request into `feat/product-modules-and-navigation`.
 
 ## Read first
 
