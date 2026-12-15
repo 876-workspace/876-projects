@@ -59,6 +59,51 @@ export function createAutomationRouter(): Router {
     attachOrganizationProjectScope(),
     controller.listNotifications
   )
+  router.get(
+    '/notifications/counts',
+    requireInternalKeyOrSession({
+      module: 'projects',
+      permission: 'projects.view',
+    }),
+    attachOrganizationProjectScope(),
+    controller.getNotificationCounts
+  )
+  router.post(
+    '/notifications/done',
+    requireInternalKeyOrSession({
+      module: 'projects',
+      permission: 'projects.view',
+    }),
+    attachOrganizationProjectScope(),
+    controller.markNotificationsDone
+  )
+  router.post(
+    '/notifications/:id/done',
+    requireInternalKeyOrSession({
+      module: 'projects',
+      permission: 'projects.view',
+    }),
+    attachOrganizationProjectScope(),
+    controller.doneNotification
+  )
+  router.post(
+    '/notifications/:id/undone',
+    requireInternalKeyOrSession({
+      module: 'projects',
+      permission: 'projects.view',
+    }),
+    attachOrganizationProjectScope(),
+    controller.undoneNotification
+  )
+  router.post(
+    '/notifications/:id/snooze',
+    requireInternalKeyOrSession({
+      module: 'projects',
+      permission: 'projects.view',
+    }),
+    attachOrganizationProjectScope(),
+    controller.snoozeNotification
+  )
   router.post(
     '/notifications/:id/read',
     requireInternalKeyOrSession({

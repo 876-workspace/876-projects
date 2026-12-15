@@ -15,6 +15,10 @@ const { workflowsService, automationService, worker } = vi.hoisted(() => ({
     testRule: vi.fn(),
     listNotifications: vi.fn(),
     readNotification: vi.fn(),
+    notificationCounts: vi.fn(),
+    setNotificationDone: vi.fn(),
+    snoozeNotification: vi.fn(),
+    markNotificationsDone: vi.fn(),
   },
   worker: { drainAutomation: vi.fn() },
 }))
@@ -220,8 +224,97 @@ describe('notification routes', () => {
     expect(status).toBe(200)
     expect(automationService.listNotifications).toHaveBeenCalledWith(
       'org_1',
-      'user_1'
+      'user_1',
+      {},
+      undefined
     )
+  })
+
+  it('passes the state, reason, cursor and limit through', async () => {
+    const { status } = await requestJson(
+      'GET',
+      `${ORG}/notifications?userId=user_1&state=snoozed&reason=agent-failed&cursor=ntf_4&limit=10`
+    )
+
+    expect(status).toBe(200)
+    expect(automationService.listNotifications).toHaveBeenCalledWith(
+      'org_1',
+      'user_1',
+      { state: 'snoozed', reason: 'agent-failed', cursor: 'ntf_4', limit: 10 },
+      undefined
+    )
+  })
+
+  it('rejects an unknown state or reason', async () => {
+    expect(
+      (await requestJson('GET', `${ORG}/notifications?userId=user_1&state=later`))
+        .status
+    ).toBe(400)
+    expect(
+      (await requestJson('GET', `${ORG}/notifications?userId=user_1&reason=because`))
+        .status
+    ).toBe(400)
+  })
+
+  it('reads the counts, marks done and undone, snoozes and marks all done', async () => {
+    automationService.notificationCounts.mockResolvedValue({
+      data: { object: 'projects.notification-counts', needsAction: 1, unread: 2 },
+      error: null,
+    })
+    automationService.setNotificationDone.mockResolvedValue({
+      data: { object: 'projects.notification', id: 'ntf_1' },
+      error: null,
+    })
+    automationService.snoozeNotification.mockResolvedValue({
+      data: { object: 'projects.notification', id: 'ntf_1' },
+      error: null,
+    })
+    automationService.markNotificationsDone.mockResolvedValue({
+      data: { object: 'projects.notification-bulk-result', updated: 3 },
+      error: null,
+    })
+
+    expect(
+      (await requestJson('GET', `${ORG}/notifications/counts?userId=user_1`)).body
+        .data
+    ).toMatchObject({ needsAction: 1, unread: 2 })
+    await requestJson('POST', `${ORG}/notifications/ntf_1/done?userId=user_1`)
+    await requestJson('POST', `${ORG}/notifications/ntf_1/undone?userId=user_1`)
+    await requestJson(
+      'POST',
+      `${ORG}/notifications/ntf_1/snooze?userId=user_1`,
+      { until: 1900000000 }
+    )
+    const all = await requestJson(
+      'POST',
+      `${ORG}/notifications/done?userId=user_1`,
+      { reason: 'mention' }
+    )
+
+    expect(automationService.setNotificationDone).toHaveBeenNthCalledWith(
+      1, 'org_1', 'user_1', 'ntf_1', true)
+    expect(automationService.setNotificationDone).toHaveBeenNthCalledWith(
+      2, 'org_1', 'user_1', 'ntf_1', false)
+    expect(automationService.snoozeNotification).toHaveBeenCalledWith(
+      'org_1', 'user_1', 'ntf_1', 1900000000)
+    expect(automationService.markNotificationsDone).toHaveBeenCalledWith(
+      'org_1', 'user_1', { reason: 'mention' })
+    expect(all.body.data.updated).toBe(3)
+  })
+
+  it('requires the user scope and a future-shaped snooze body', async () => {
+    expect(
+      (await requestJson('POST', `${ORG}/notifications/ntf_1/done`)).status
+    ).toBe(400)
+    expect(
+      (
+        await requestJson(
+          'POST',
+          `${ORG}/notifications/ntf_1/snooze?userId=user_1`,
+          { until: 'tomorrow' }
+        )
+      ).status
+    ).toBe(400)
   })
 
   it('requires the user scope', async () => {
@@ -239,7 +332,8 @@ describe('notification routes', () => {
     expect(status).toBe(200)
     expect(automationService.readNotification).toHaveBeenCalledWith(
       'org_1',
-      'ntf_1'
+      'ntf_1',
+      undefined
     )
   })
 })

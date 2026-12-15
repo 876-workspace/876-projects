@@ -28,6 +28,10 @@ const {
     listNotificationsForUser: vi.fn(),
     retrieveNotification: vi.fn(),
     markNotificationRead: vi.fn(),
+    updateNotification: vi.fn(),
+    markInboxNotificationsDone: vi.fn(),
+    markNotificationsDoneByDedupePrefix: vi.fn(),
+    notificationPostSubjects: vi.fn(),
     existsEventSince: vi.fn(),
     listTenantIdentities: vi.fn(),
   },
@@ -565,14 +569,237 @@ describe('notifications', () => {
     }
   }
 
-  it('lists serialized notifications', async () => {
+  it('lists serialized notifications as grouped rows', async () => {
     repository.listNotificationsForUser.mockResolvedValue([notificationRow()])
 
     const result = await service.listNotifications('org_1', 'user_1')
 
-    expect(result.data?.[0]).toMatchObject({
+    expect(result.data?.items[0]).toMatchObject({
       object: 'projects.notification',
       readAt: null,
+      reason: 'automation',
+      count: 1,
+      unreadCount: 1,
+    })
+    expect(repository.listNotificationsForUser).toHaveBeenCalledWith(
+      tenant.id,
+      'user_1',
+      { state: 'inbox' },
+      expect.any(Number)
+    )
+  })
+
+  it('groups items by key: the newest represents the group with its count', async () => {
+    repository.listNotificationsForUser.mockResolvedValue([
+      notificationRow({ id: 'ntf_a', groupKey: 'work-item:iss_1', createdAt: 100n, readAt: 150n }),
+      notificationRow({ id: 'ntf_b', groupKey: 'work-item:iss_1', createdAt: 300n }),
+      notificationRow({ id: 'ntf_c', groupKey: 'work-item:iss_2', createdAt: 200n }),
+      notificationRow({ id: 'ntf_d', groupKey: null, createdAt: 50n }),
+    ])
+
+    const result = await service.listNotifications('org_1', 'user_1')
+
+    expect(
+      result.data?.items.map((row) => [row.id, row.count, row.unreadCount])
+    ).toEqual([
+      ['ntf_b', 2, 1],
+      ['ntf_c', 1, 1],
+      ['ntf_d', 1, 1],
+    ])
+  })
+
+  it('pages by the id of the last row and passes state and reason to the query', async () => {
+    repository.listNotificationsForUser.mockResolvedValue(
+      ['a', 'b', 'c'].map((id, index) =>
+        notificationRow({ id: `ntf_${id}`, groupKey: `k${id}`, createdAt: BigInt(300 - index) })
+      )
+    )
+
+    const first = await service.listNotifications('org_1', 'user_1', {
+      state: 'done',
+      reason: 'mention',
+      limit: 2,
+    })
+    const second = await service.listNotifications('org_1', 'user_1', {
+      limit: 2,
+      cursor: 'ntf_b',
+    })
+
+    expect(first.data?.items.map((row) => row.id)).toEqual(['ntf_a', 'ntf_b'])
+    expect(first.data?.hasMore).toBe(true)
+    expect(second.data?.items.map((row) => row.id)).toEqual(['ntf_c'])
+    expect(second.data?.hasMore).toBe(false)
+    expect(repository.listNotificationsForUser.mock.calls[0]![2]).toEqual({
+      state: 'done',
+      reason: 'mention',
+    })
+  })
+
+  it('drops items the caller may not see before grouping', async () => {
+    repository.listNotificationsForUser.mockResolvedValue([
+      notificationRow({ id: 'ntf_a', groupKey: 'g' }),
+      notificationRow({ id: 'ntf_b', groupKey: 'g' }),
+    ])
+
+    const result = await service.listNotifications(
+      'org_1',
+      'user_1',
+      {},
+      async () => new Set([1])
+    )
+
+    expect(result.data?.items).toMatchObject([{ id: 'ntf_b', count: 1 }])
+  })
+
+  it('brings a snoozed item back on top and unread once its time has passed', async () => {
+    repository.listNotificationsForUser.mockResolvedValue([
+      notificationRow({ id: 'ntf_new', createdAt: 900n }),
+      notificationRow({
+        id: 'ntf_back',
+        createdAt: 100n,
+        readAt: 120n,
+        snoozedUntil: 1000n,
+      }),
+    ])
+
+    const result = await service.listNotifications(
+      'org_1',
+      'user_1',
+      {},
+      undefined,
+      1500
+    )
+
+    expect(result.data?.items.map((row) => row.id)).toEqual([
+      'ntf_back',
+      'ntf_new',
+    ])
+    expect(result.data?.items[0]).toMatchObject({ readAt: null, unreadCount: 1 })
+  })
+
+  it('counts unread items and the ones that need action', async () => {
+    repository.listNotificationsForUser.mockResolvedValue([
+      notificationRow({ id: 'a', kind: 'agent.needs-approval', reason: 'agent-needs-you' }),
+      notificationRow({ id: 'b', kind: 'code.review-requested', reason: null }),
+      notificationRow({ id: 'c', kind: 'mention', reason: 'mention', readAt: 5n }),
+    ])
+
+    const result = await service.notificationCounts('org_1', 'user_1')
+
+    expect(result.data).toEqual({
+      object: 'projects.notification-counts',
+      needsAction: 2,
+      unread: 2,
+    })
+  })
+
+  it('marks an item done and undone, only for its owner', async () => {
+    repository.retrieveNotification.mockResolvedValue(notificationRow())
+    repository.updateNotification.mockImplementation(async (_id, data) =>
+      notificationRow({ archivedAt: data.archivedAt })
+    )
+
+    const done = await service.setNotificationDone('org_1', 'user_1', 'ntf_1', true)
+    const undone = await service.setNotificationDone('org_1', 'user_1', 'ntf_1', false)
+    const stranger = await service.setNotificationDone('org_1', 'user_2', 'ntf_1', true)
+
+    expect(done.data?.archivedAt).toEqual(expect.any(Number))
+    expect(undone.data?.archivedAt).toBeNull()
+    expect(repository.updateNotification.mock.calls[1]![1]).toEqual({
+      archivedAt: null,
+      snoozedUntil: null,
+    })
+    expect(stranger.error?.code).toBe('projects/notification-not-found')
+    expect(repository.updateNotification).toHaveBeenCalledTimes(2)
+  })
+
+  it('snoozes until a future time and refuses a time in the past', async () => {
+    repository.retrieveNotification.mockResolvedValue(notificationRow())
+    repository.updateNotification.mockImplementation(async (_id, data) =>
+      notificationRow({ snoozedUntil: data.snoozedUntil })
+    )
+    const future = Math.floor(Date.now() / 1000) + 3600
+
+    const ok = await service.snoozeNotification('org_1', 'user_1', 'ntf_1', future)
+    const past = await service.snoozeNotification('org_1', 'user_1', 'ntf_1', 10)
+
+    expect(ok.data?.snoozedUntil).toBe(future)
+    expect(repository.updateNotification.mock.calls[0]![1]).toMatchObject({
+      archivedAt: null,
+      readAt: null,
+    })
+    expect(past.error?.code).toBe('projects/invalid-request')
+  })
+
+  it('marks every Inbox item that matches the filter done', async () => {
+    repository.markInboxNotificationsDone.mockResolvedValue(4)
+
+    const result = await service.markNotificationsDone('org_1', 'user_1', {
+      reason: 'mention',
+    })
+
+    expect(result.data).toEqual({
+      object: 'projects.notification-bulk-result',
+      updated: 4,
+    })
+    expect(repository.markInboxNotificationsDone).toHaveBeenCalledWith(
+      tenant.id,
+      'user_1',
+      { reason: 'mention' },
+      expect.any(BigInt)
+    )
+  })
+
+  it('completes items by the key their producer gave them', async () => {
+    repository.markNotificationsDoneByDedupePrefix.mockResolvedValue(2)
+
+    expect(
+      await service.completeNotifications(tenant.id, 'run:run_1:agent.stale:', [
+        'agent.stale',
+      ])
+    ).toBe(2)
+    expect(repository.markNotificationsDoneByDedupePrefix).toHaveBeenCalledWith(
+      tenant.id,
+      'run:run_1:agent.stale:',
+      expect.any(BigInt),
+      ['agent.stale']
+    )
+  })
+
+  it('stores a reason, actor and group when a producer creates an item', async () => {
+    repository.createNotification.mockImplementation(async (data) => ({
+      ...data,
+      readAt: null,
+    }))
+
+    await service.createNotificationRecord(tenant.id, {
+      userId: 'user_1',
+      kind: 'agent.failed',
+      title: 'Failed',
+      subjectType: 'run',
+      subjectId: 'run_1',
+      dedupeKey: 'run:run_1:agent.failed:agex_1',
+      actorType: 'agent',
+      actorId: 'agex_1',
+      preferenceChecked: true,
+    })
+    await service.createNotificationRecord(tenant.id, {
+      userId: 'user_1',
+      kind: 'mention',
+      title: 'Hi',
+      preferenceChecked: true,
+    })
+
+    expect(repository.createNotification.mock.calls[0]![0]).toMatchObject({
+      reason: 'agent-failed',
+      actorType: 'agent',
+      actorId: 'agex_1',
+      groupKey: 'run:run_1',
+    })
+    expect(repository.createNotification.mock.calls[1]![0]).toMatchObject({
+      reason: 'mention',
+      actorType: null,
+      groupKey: null,
     })
   })
 
@@ -604,6 +831,29 @@ describe('notifications', () => {
     const result = await service.readNotification('org_1', 'ntf_missing')
 
     expect(result.error?.code).toBe('projects/notification-not-found')
+  })
+
+  it("refuses to read someone else's item", async () => {
+    repository.retrieveNotification.mockResolvedValue(notificationRow())
+
+    const result = await service.readNotification('org_1', 'ntf_1', 'user_2')
+
+    expect(result.error?.code).toBe('projects/notification-not-found')
+    expect(repository.markNotificationRead).not.toHaveBeenCalled()
+  })
+
+  it('reads again an item that came back from a snooze', async () => {
+    repository.retrieveNotification.mockResolvedValue(
+      notificationRow({ readAt: 100n, snoozedUntil: 200n })
+    )
+    repository.markNotificationRead.mockResolvedValue(
+      notificationRow({ readAt: 2000n, snoozedUntil: null })
+    )
+
+    const result = await service.readNotification('org_1', 'ntf_1')
+
+    expect(repository.markNotificationRead).toHaveBeenCalled()
+    expect(result.data?.readAt).toBe(2000)
   })
 })
 

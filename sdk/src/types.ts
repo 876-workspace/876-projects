@@ -2058,6 +2058,30 @@ export const automationPreviewSchema = z.object({
 })
 export type AutomationPreview = z.infer<typeof automationPreviewSchema>
 
+/** Why a person got an Inbox item. One reason per item. */
+export const NOTIFICATION_REASONS = [
+  'mention',
+  'assigned',
+  'review-requested',
+  'comment-on-followed',
+  'status-on-followed',
+  'due-soon',
+  'decision-waiting',
+  'agent-needs-you',
+  'agent-failed',
+  'agent-review',
+  'triage',
+  'request',
+  'automation',
+  'system',
+] as const
+export const notificationReasonSchema = z.enum(NOTIFICATION_REASONS)
+export type NotificationReason = z.infer<typeof notificationReasonSchema>
+
+export const NOTIFICATION_STATES = ['inbox', 'done', 'snoozed'] as const
+export const notificationStateSchema = z.enum(NOTIFICATION_STATES)
+export type NotificationState = z.infer<typeof notificationStateSchema>
+
 export const notificationSchema = z.object({
   href: z.string().optional(),
   object: z.literal('projects.notification'),
@@ -2065,16 +2089,63 @@ export const notificationSchema = z.object({
   userId: z.string(),
   kind: z.string(),
   category: z.enum(['code', 'activity']).optional(),
+  reason: notificationReasonSchema,
+  /** Who caused it: a person, an agent Execution or an automation rule. */
+  actorType: z.enum(['user', 'agent', 'automation']).nullable(),
+  actorId: z.string().nullable(),
+  groupKey: z.string().nullable(),
   title: z.string(),
   subjectType: z.string().nullable(),
   subjectId: z.string().nullable(),
+  /** Null again once a snooze has run out. */
   readAt: z.number().nullable(),
+  /** Set when the item is done; it then leaves the Inbox. */
+  archivedAt: z.number().nullable(),
+  snoozedUntil: z.number().nullable(),
   createdAt: z.number(),
 })
 export type Notification = z.infer<typeof notificationSchema>
 
-export const notificationListSchema = createListSchema(notificationSchema)
+/** One Inbox row: the latest item of a group, with how many items the group holds. */
+export const notificationGroupSchema = notificationSchema.extend({
+  count: z.number().int().positive(),
+  unreadCount: z.number().int().nonnegative(),
+})
+export type NotificationGroup = z.infer<typeof notificationGroupSchema>
+
+export const notificationListSchema = createListSchema(notificationGroupSchema)
 export type NotificationList = z.infer<typeof notificationListSchema>
+
+export const notificationCountsSchema = z.object({
+  object: z.literal('projects.notification-counts'),
+  /** Inbox items that ask the person to act. */
+  needsAction: z.number().int().nonnegative(),
+  unread: z.number().int().nonnegative(),
+})
+export type NotificationCounts = z.infer<typeof notificationCountsSchema>
+
+export const notificationBulkResultSchema = z.object({
+  object: z.literal('projects.notification-bulk-result'),
+  updated: z.number().int().nonnegative(),
+})
+export type NotificationBulkResult = z.infer<
+  typeof notificationBulkResultSchema
+>
+
+export interface ListNotificationsQuery {
+  /** Defaults to the Inbox. */
+  state?: NotificationState
+  reason?: NotificationReason
+  /** The id of the last row of the previous page. */
+  cursor?: string
+  limit?: number
+}
+
+export interface MarkNotificationsDoneInput {
+  reason?: NotificationReason
+  kind?: string
+  groupKey?: string
+}
 
 export const presetListSchema = z.array(presetSchema)
 export type PresetList = z.infer<typeof presetListSchema>
@@ -4490,6 +4561,11 @@ export const NOTIFICATION_KINDS = [
   'automation',
   'triage',
   'daily_review',
+  'agent.needs-input',
+  'agent.needs-approval',
+  'agent.failed',
+  'agent.stale',
+  'agent.ready-for-review',
 ] as const
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number]
 

@@ -58,6 +58,13 @@ vi.mock(
   '../../modules/automation/automation.service.js',
   () => automationService
 )
+const agentNotifications = vi.hoisted(() => ({
+  sweepAllAgentNotifications: vi.fn(async () => undefined),
+}))
+vi.mock(
+  '../../modules/delivery/delivery.agent-notifications.js',
+  () => agentNotifications
+)
 vi.mock('../development-provider.js', () => provider)
 vi.mock('../../modules/automation/automation.subjects.js', () => subjects)
 vi.mock('../../modules/issues/index.js', () => issues)

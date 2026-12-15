@@ -44,6 +44,7 @@ import {
   nullableToDbUnixSeconds,
   toDbUnixSeconds,
 } from '../../platform/timestamps.js'
+import { reconcileAgentNotifications } from './delivery.agent-notifications.js'
 import * as repository from './delivery.repository.js'
 import { recordClientUsage } from './delivery.usage.js'
 import {
@@ -1121,6 +1122,8 @@ export async function updateExecution(
   await applyUsage(tenantId, row.id, body.usage)
   if (existing.status !== row.status && isTerminalExecutionStatus(row.status))
     await plans.recordEndCheckpointSafely(tenantId, [row.id])
+  if (existing.status !== row.status)
+    await reconcileAgentNotifications(tenantId, row.runId)
   return { data: serializeExecution(row), error: null }
 }
 

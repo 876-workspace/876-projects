@@ -6,6 +6,7 @@ import { getError } from '../../http/errors.js'
 import { tenantFieldError } from '../../http/result.js'
 import { attributeExecutionRuntime } from '../ai-catalog/index.js'
 import { generateId } from '../../platform/ids.js'
+import { reconcileAgentNotifications } from './delivery.agent-notifications.js'
 import { EXECUTION_STATUS_EVENTS } from './delivery.lifecycle.js'
 import * as repository from './delivery.repository.js'
 import { resolveEnabledTenant, type ServiceResult } from './delivery.service.js'
@@ -529,6 +530,7 @@ export async function updateDelegationRuntime(
         occurredAt: timestamp,
       }
     )
+    await reconcileAgentNotifications(tenant.data.id, execution.runId)
   }
   if (execution.parentExecutionId) {
     const execContext =
