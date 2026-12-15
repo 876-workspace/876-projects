@@ -71,12 +71,13 @@ We take the ideas, not the code.
 - D13 Events and reminders come through a provider and hide when not configured.
 - D14 Every extra idea from the merged draft becomes a later Issue.
 - D15 Design direction for My Work and Inbox.
+- D16 My Work UI waits for the adaptive layer.
 
 ## Phases
 
 | Phase | Name | Issue | Brief | Starts after |
 | --- | --- | --- | --- | --- |
-| 1 | Condensed My Work layout | PROJ-874 | 01 | none |
+| 1 | Condensed My Work layout | PROJ-874 | 01 | PROJ-902 (adaptive layer in Projects, D16) |
 | 2 | My Work aggregate with Today sections | PROJ-875 | 02 | none (parallel with 1) |
 | 3 | Inbox item states, reasons and agent kinds | PROJ-876 | 03 | none (parallel with 1, 2) |
 | 4 | My Work views and the Today view | PROJ-877 | 04 | 1, 2 |
