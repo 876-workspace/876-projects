@@ -1,19 +1,20 @@
 {
   "schemaVersion": 1,
-  "importedAt": 1797283569,
+  "importedAt": 1797316192,
   "project": "PROJ",
   "planId": "wpg_01a27672dd5b70a3b2a39fdbf2913b14",
   "runId": "imprun_01a27672de20769ba0c2dba1c2acf30f",
   "issueId": "iss_01a27672175b731f821246b2e9ff57d8",
+  "issue": "PROJ-854",
   "goalId": "ms_01a2765e02f8725a810f3405734d0169",
   "files": {
     "plan.md": {
       "kind": "plan",
       "id": "wpg_01a27672dd5b70a3b2a39fdbf2913b14",
-      "action": "created",
+      "action": "updated",
       "base": {
         "title": "876 Projects platform architecture standard",
-        "body": "Owner, 2026-12-14: an external architecture review of the roadmap accepted its direction and asked for roadmap-wide rules, so each child Goal's orchestrator follows one standard instead of reinventing it. This plan holds that standard, the minimum standalone product and the execution order. It has no phases of its own; every child Goal's plan cites these Decisions. Accepted as proposed; later orchestrators may revise through new Decisions.\n\n## Summary\n\nProjects is one public codebase. It owns project management (projects, issues, goals, cycles, plans, decisions, runs). Supporting business domains (customers, requests, Work, Time, Billing, storage, identity) sit behind small provider contracts with a local implementation and, when hosted, an adapter to the 876 service that owns the record. Provider contracts remove duplicated application code and coupling; they do not by themselves remove duplicated business rules. Shared rules move into domain packages later, where justified (D10), and never block delivery.\n\n## The business domain standard\n\nEvery supporting domain (Customers first, then Requests, Work, Time, Storage and sign-in) delivers all of these before its Goal closes (D03):\n\n| Requirement | Expected outcome |\n| --- | --- |\n| Domain contract | Provider-neutral operations in the public SDK; no hosted service named |\n| Local implementation | Works with no private infrastructure |\n| Hosted implementation | Delegates to the authoritative 876 service, inside the private package |\n| Capabilities | Advertised by the provider; optional UI follows them |\n| Permissions | The domain's own permissions, enforced at the Projects API |\n| Entitlements | Independent of other domains (Customers never needs Invoice or Billing) |\n| Module registration | Capability-aware, in the built-in module registry |\n| Resource ownership | One authoritative source per domain and tenant, written down in the plan |\n| Error handling | Same error codes and states across providers; unsupported, disabled, unavailable and unauthorized kept distinct |\n| Provider migration | Explicit command or documented procedure; never silent |\n| Contract tests | One conformance suite run against local and hosted |\n| Documentation | Public setup page and provider-authoring page |\n| Activity | Changes appear in the resource's activity timeline the same way for both providers |\n\n## Minimum standalone product\n\nA standalone install is complete when all of these work with no 876 account:\n\n| Capability | Minimum |\n| --- | --- |\n| Authentication | Password and configurable social or OIDC sign-in |\n| Identity and administration | Users, organizations, memberships, roles, permissions, settings |\n| Projects, Issues, Goals | Full native functionality |\n| Customers | CRUD, contacts, project links |\n| Requests | Basic customer request management |\n| Work | Tasks, reminders, calendar |\n| Time | Time entries, timesheets |\n| Billing | Project invoice drafts |\n| Storage | Local disk and S3-compatible |\n| Notifications | In-app, email and web push |\n| Agent work | Agent coordination, Live view, runs and reports |\n| Reporting | Project and execution reports |\n| Provisioning | Automatic product defaults |\n| Data portability | Export, backup and restore |\n\nNot required standalone: accounting, payment processing, commercial subscriptions, full sales CRM.\n\n## Execution order\n\n| Order | Work | How |\n| --- | --- | --- |\n| 1 | PROJ-817 Customers page fix (Customers plan, Phase 1) | Start now |\n| 2 | PROJ-814, PROJ-815 baseline audits | In parallel |\n| 3 | AI usage ring and sheet (PROJ-837) | In parallel; independent code |\n| 4 | Provider registry target contracts (Decision in the registry Goal's plan) | Plan before Customers Phase 2 |\n| 5 | Module, capability and entitlement target contracts (Decision in the modules Goal's plan) | Plan before Customers Phase 2 |\n| 6 | Customers Phases 2, 3 (standalone) | Build against the agreed target contracts |\n| 7 | Customers Phase 4 (hosted adapter) | Then |\n| 8 | Customers Phase 5 (conformance) | Required before the Customers Goal closes |\n| 9 | Generalized provider registry | Implement |\n| 10 | Product modules and navigation | Implement |\n| 11 | Remaining child Goals | In the roadmap Goal's order, by dependency |\n\nSteps 4 and 5 agree the target shapes only; the full refactors follow Customers. This avoids building Customers against contracts that change immediately afterwards.\n\n## Decisions\n\n- D01 One public product and codebase with no mandatory private dependency\n- D02 Projects owns project management; supporting domains use provider contracts\n- D03 The business domain standard\n- D04 One authoritative source per domain and tenant, no cross-service database access\n- D05 No silent fallback to local writes during remote outages\n- D06 Modules, permissions, entitlements and providers are separate concepts\n- D07 Provider capabilities decide optional functionality, and failures stay isolated\n- D08 Authentication is separate from identity and provisioning; commercial provisioning stays outside\n- D09 Provider changes need explicit data migration\n- D10 Shared business rules are extracted incrementally\n- D11 Public SDKs and contracts stay provider-neutral; hosted code stays in the private package\n- D12 Standalone is first-class and verified continuously in CI\n\n## Risks\n\n| Risk | Mitigation |\n| --- | --- |\n| Local and hosted drift | Shared conformance suites (D03) |\n| Customers tied to Invoice or Billing subscriptions | Independent customer entitlements (D06) |\n| Provider contracts grow too large | Small domain-specific contracts |\n| Standalone becomes second-class | Standalone CI and end-to-end tests (D12) |\n| Shared-package extraction delays delivery | Incremental extraction (D10) |\n| Service outages break Projects | Section-level isolation (D07) |\n| Duplicated customer records | One authority per domain (D04, D05) |\n| Private assumptions in public code | Source boundary check in CI (D11, D12) |\n| Every supporting domain becomes a full SaaS product | The minimum standalone table above caps scope |\n\n## Out of scope\n\nImplementation. Each child Goal plans and delivers its own work under these rules.\n"
+        "body": "Owner, 2026-12-14: an external architecture review of the roadmap accepted its direction and asked for roadmap-wide rules, so each child Goal's orchestrator follows one standard instead of reinventing it. This plan holds that standard, the minimum standalone product and the execution order. It has no phases of its own; every child Goal's plan cites these Decisions. Accepted as proposed; later orchestrators may revise through new Decisions.\n\n## Summary\n\nProjects is one public codebase. It owns project management (projects, issues, goals, cycles, plans, decisions, runs). Supporting business domains (customers, requests, Work, Time, Billing, storage, identity) sit behind small provider contracts with a local implementation and, when hosted, an adapter to the 876 service that owns the record. Provider contracts remove duplicated application code and coupling; they do not by themselves remove duplicated business rules. Shared rules move into domain packages later, where justified (D10), and never block delivery.\n\n## The business domain standard\n\nEvery supporting domain (Customers first, then Requests, Work, Time, Storage and sign-in) delivers all of these before its Goal closes (D03):\n\n| Requirement | Expected outcome |\n| --- | --- |\n| Domain contract | Provider-neutral operations in the public SDK; no hosted service named |\n| Local implementation | Works with no private infrastructure |\n| Hosted implementation | Delegates to the authoritative 876 service, inside the private package |\n| Capabilities | Advertised by the provider; optional UI follows them |\n| Permissions | The domain's own permissions, enforced at the Projects API |\n| Entitlements | Independent of other domains (Customers never needs Invoice or Billing) |\n| Module registration | Capability-aware, in the built-in module registry |\n| Resource ownership | One authoritative source per domain and tenant, written down in the plan |\n| Error handling | Same error codes and states across providers; unsupported, disabled, unavailable and unauthorized kept distinct |\n| Provider migration | Explicit command or documented procedure; never silent |\n| Contract tests | One conformance suite run against local and hosted |\n| Documentation | Public setup page and provider-authoring page |\n| Activity | Changes appear in the resource's activity timeline the same way for both providers |\n\n## Minimum standalone product\n\nA standalone install is complete when all of these work with no 876 account:\n\n| Capability | Minimum |\n| --- | --- |\n| Authentication | Password and configurable social or OIDC sign-in |\n| Identity and administration | Users, organizations, memberships, roles, permissions, settings |\n| Projects, Issues, Goals | Full native functionality |\n| Customers | CRUD, contacts, project links |\n| Requests | Basic customer request management |\n| Work | Tasks, reminders, calendar |\n| Time | Time entries, timesheets |\n| Billing | Project invoice drafts |\n| Storage | Local disk and S3-compatible |\n| Notifications | In-app, email and web push |\n| Agent work | Agent coordination, Live view, runs and reports |\n| Reporting | Project and execution reports |\n| Provisioning | Automatic product defaults |\n| Data portability | Export, backup and restore |\n\nNot required standalone: accounting, payment processing, commercial subscriptions, full sales CRM.\n\n## Execution order\n\nOwner, 2026-12-15: the first delivery is a lean project management app. Only the three plans below follow; roadmap items 3 to 13 (sign-in, storage, inbox, scheduling and the rest) wait for a later plan.\n\n| Order | Work | Status |\n| --- | --- | --- |\n| 1 | Customers page fix (PROJ-817, Customers Phase 1) | Done |\n| 2 | Baseline audits (PROJ-814, PROJ-815) | Done |\n| 3 | AI usage ring and sheet (PROJ-837) | Done |\n| 4 | Provider registry, plan `provider-registry`, branch `feat/provider-registry` (PROJ-825 to PROJ-827) | Planned |\n| 5 | Product modules and navigation, plan `product-modules-and-navigation`, branch `feat/product-modules-and-navigation` (PROJ-822 to PROJ-824) | Planned |\n| 6 | Customer directory, plan `customer-directory-provider`, branch `feat/customers-provider` (PROJ-818 to PROJ-821) | Planned |\n\nBuild order across the three: registry Phase 1, then Customers Phase 2, then modules Phase 2, then Customers Phases 3 and 5, then registry Phase 2 with Customers Phase 4 in one release, then the remaining phases and documentation. Each phase is one pull request into its plan's integration branch.\n\n## Decisions\n\n- D01 One public product and codebase with no mandatory private dependency\n- D02 Projects owns project management; supporting domains use provider contracts\n- D03 The business domain standard\n- D04 One authoritative source per domain and tenant, no cross-service database access\n- D05 No silent fallback to local writes during remote outages\n- D06 Modules, permissions, entitlements and providers are separate concepts\n- D07 Provider capabilities decide optional functionality, and failures stay isolated\n- D08 Authentication is separate from identity and provisioning; commercial provisioning stays outside\n- D09 Provider changes need explicit data migration\n- D10 Shared business rules are extracted incrementally\n- D11 Public SDKs and contracts stay provider-neutral; hosted code stays in the private package\n- D12 Standalone is first-class and verified continuously in CI\n\n## Risks\n\n| Risk | Mitigation |\n| --- | --- |\n| Local and hosted drift | Shared conformance suites (D03) |\n| Customers tied to Invoice or Billing subscriptions | Independent customer entitlements (D06) |\n| Provider contracts grow too large | Small domain-specific contracts |\n| Standalone becomes second-class | Standalone CI and end-to-end tests (D12) |\n| Shared-package extraction delays delivery | Incremental extraction (D10) |\n| Service outages break Projects | Section-level isolation (D07) |\n| Duplicated customer records | One authority per domain (D04, D05) |\n| Private assumptions in public code | Source boundary check in CI (D11, D12) |\n| Every supporting domain becomes a full SaaS product | The minimum standalone table above caps scope |\n\n## Out of scope\n\nImplementation. Each child Goal plans and delivers its own work under these rules.\n"
       }
     },
     "plan.md#goal": {
@@ -29,7 +30,7 @@
     "decisions/D01-one-public-codebase.md": {
       "kind": "decision",
       "id": "impdec_01a27672de9c744281e8eb64e5cf3406",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "One public product and codebase with no mandatory private dependency",
         "body": "There is one 876 Projects codebase and one release for self-hosted and 876-hosted deployments. No Community and Cloud editions. A standalone build installs, starts and passes its tests without any private package, account or service.",
@@ -39,7 +40,7 @@
     "decisions/D02-projects-owns-project-management.md": {
       "kind": "decision",
       "id": "impdec_01a27672deb6769f99f12a0e72c67625",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Projects owns project management; supporting domains use provider contracts",
         "body": "Projects, issues, goals, cycles, plans, decisions, runs and agent records live in Projects. Customers, requests, Work, Time, Billing, storage and identity are reached through small provider contracts with a local implementation and, where hosted, an 876 adapter.",
@@ -49,7 +50,7 @@
     "decisions/D03-business-domain-standard.md": {
       "kind": "decision",
       "id": "impdec_01a27672ded07780b096bcbfb9ae9918",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "The business domain standard",
         "body": "Every supporting domain delivers the full standard table in this plan: neutral contract, local and hosted implementations, advertised capabilities, own permissions and entitlements, capability-aware module registration, documented ownership, consistent errors, explicit migration, shared conformance tests, public docs and consistent activity history. Customers is the first implementation and the reference for Requests, Work, Time, Storage and sign-in.",
@@ -59,7 +60,7 @@
     "decisions/D04-one-authority-per-domain.md": {
       "kind": "decision",
       "id": "impdec_01a27672deea77a5b4c3f4cfa4917f83",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "One authoritative source per domain and tenant, no cross-service database access",
         "body": "For each domain and tenant exactly one implementation holds the records: the local tables standalone, the owning 876 service when hosted (today 876 Billing for customers). Projects stores only its own relations to them. Projects never reads or writes another service's database.",
@@ -69,7 +70,7 @@
     "decisions/D05-no-silent-local-fallback.md": {
       "kind": "decision",
       "id": "impdec_01a27672df0274a299f090cd1ba74f9d",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "No silent fallback to local writes during remote outages",
         "body": "When a hosted provider is unavailable, Projects reports the failure in the affected section and refuses writes to that domain. It never writes to local tables as a substitute.",
@@ -79,7 +80,7 @@
     "decisions/D06-modules-permissions-entitlements-providers.md": {
       "kind": "decision",
       "id": "impdec_01a27672df20727faa1062014eacf43b",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Modules, permissions, entitlements and providers are separate concepts",
         "body": "A module is a user-facing capability; a permission says whether a person may do something; an entitlement says whether an organization may use a module; a provider is the implementation. A module is available only when enabled, entitled, its required provider capabilities exist and the viewer has permission. Entitlements are per domain: managing customers never requires an Invoice or Billing entitlement.",
@@ -89,7 +90,7 @@
     "decisions/D07-capabilities-and-failure-isolation.md": {
       "kind": "decision",
       "id": "impdec_01a27672df3b7068993b04f7759aeccf",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Provider capabilities decide optional functionality, and failures stay isolated",
         "body": "Optional features render only when the configured provider advertises them. Unsupported hides the feature, disabled shows settings guidance, unavailable shows a recoverable error in that section only, unauthorized enforces permissions. One optional service failing never disables unrelated functionality.",
@@ -99,7 +100,7 @@
     "decisions/D08-authentication-identity-provisioning.md": {
       "kind": "decision",
       "id": "impdec_01a27672df9c75cb9db6879582613df2",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Authentication is separate from identity and provisioning; commercial provisioning stays outside",
         "body": "Sign-in proves who someone is; the identity directory holds users, organizations and memberships; provisioning creates product defaults. Projects owns product provisioning (roles, workflows, views, modules). Accounts, subscriptions, entitlements and platform customer records are created by the 876 commercial platform, which then calls Projects provisioning. A sign-in never creates a customer or subscription.",
@@ -109,7 +110,7 @@
     "decisions/D09-explicit-provider-migration.md": {
       "kind": "decision",
       "id": "impdec_01a27672dfc4719394670443df57b177",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Provider changes need explicit data migration",
         "body": "Changing a deployment's provider for a domain that already has data requires an explicit migration command or a documented procedure. Projects detects references the new provider cannot resolve and shows them as missing rather than failing silently.",
@@ -119,7 +120,7 @@
     "decisions/D10-shared-rules-extracted-incrementally.md": {
       "kind": "decision",
       "id": "impdec_01a27672dff2728bad26d0f92d47358e",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Shared business rules are extracted incrementally",
         "body": "Provider contracts remove duplicated application code and coupling, not duplicated business rules. Shared types and schemas come first; validation and business rules move into shared domain packages only once a contract is stable and the duplication is real. Extraction never blocks a domain's first delivery.",
@@ -129,7 +130,7 @@
     "decisions/D11-neutral-public-contracts.md": {
       "kind": "decision",
       "id": "impdec_01a27672e03975a7863a0b7c35b0b34a",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Public SDKs and contracts stay provider-neutral; hosted code stays in the private package",
         "body": "Public code calls domain providers (providers.customers), never another domain's provider for it (not providers.billing.createClient().customers). The public SDK, routes and types name no 876 service, URL, package or secret. Hosted adapters, their configuration and validation live in @876/projects-provider-876.",
@@ -139,7 +140,7 @@
     "decisions/D12-standalone-verified-in-ci.md": {
       "kind": "decision",
       "id": "impdec_01a27672e0627240b7868d6e0515e3d5",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Standalone is first-class and verified continuously in CI",
         "body": "CI builds and tests the public repository with no private package and runs standalone end-to-end checks covering the minimum standalone product table. Provider conformance suites run for every local provider in public CI and for hosted adapters in the private repository.",
