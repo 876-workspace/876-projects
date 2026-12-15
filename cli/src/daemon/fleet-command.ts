@@ -20,6 +20,7 @@ import {
 
 import { resolveDaemonApi, type DaemonApi } from './api.js'
 import { resolveDelegationApi } from './delegations.js'
+import { readFleetStatus } from './fleet-read.js'
 import { machineConfig, machineId } from './machine.js'
 
 const USAGE = [
@@ -44,10 +45,8 @@ export type FleetDependencies = {
 async function readServerFleet(homeDir: string): Promise<FleetStatus | null> {
   const api = await resolveDelegationApi(homeDir)
   if (!api) return null
-  const result = await api.projects.delivery.fleet
-    .retrieve(api.organizationId, { signal: AbortSignal.timeout(5000) })
-    .catch(() => null)
-  return result?.data ?? null
+  const result = await readFleetStatus(api)
+  return result.ok ? result.fleet : null
 }
 
 /** One line of installed coding tools for a machine, or null when none are reported. */
