@@ -36,9 +36,19 @@ import {
 } from '../../platform/timestamps.js'
 import * as projects from '../projects/index.js'
 import { listActiveAgentSessions } from '../agent-sessions/agent-session.service.js'
+import { resolveAgentWorkState } from '../agent-sessions/agent-session.work-state.js'
 import * as tenants from '../tenants/index.js'
 import { listVisibleWorkflowStates } from '../work-structure/index.js'
 import * as repository from './calendar.repository.js'
+import {
+  buildAgenda,
+  compareAgentStates,
+  emptySectionStates,
+  safeTimeZone,
+  sectionStateFor,
+  startOfLocalDay,
+  toTodayIssue,
+} from './calendar.my-work-today.js'
 import type {
   CalendarIssueRow,
   UpdateEventLinkParams,
@@ -1261,7 +1271,8 @@ export async function getMyWork(
   access: MyWorkAccess = {
     readableProjectIds: null,
     allowUnassignedWorkspace: true,
-  }
+  },
+  options: { timeZone?: string } = {}
 ): Promise<ServiceResult<SerializedMyWork>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error || !resolved.tenant)
@@ -1272,7 +1283,16 @@ export async function getMyWork(
   const calendarEnabled = modules.includes('calendar')
   const goalsEnabled = modules.includes('goals')
   const sectionErrors: SerializedMyWork['sectionErrors'] = {}
+  const timeZone = safeTimeZone(options.timeZone)
+  const startOfToday = startOfLocalDay(moment, timeZone)
+  const endOfTomorrow = startOfLocalDay(moment, timeZone, 2)
 
+  let inProgress = emptyMyWorkSection<SerializedMyWorkIssue>()
+  let delegated = emptyMyWorkSection<SerializedMyWork['delegated']['items'][number]>()
+  let due = emptyMyWorkSection<SerializedMyWork['due']['items'][number]>()
+  let completedToday = emptyMyWorkSection<
+    SerializedMyWork['completedToday']['items'][number]
+  >()
   let assigned = emptyMyWorkSection<SerializedMyWorkIssue>()
   let teamIssues = emptyMyWorkSection<SerializedMyWorkIssue>()
   let assignedGoals: SerializedMyWork['assignedGoals'] = emptyMyWorkSection<
@@ -1293,6 +1313,11 @@ export async function getMyWork(
       sectionErrors.created = error
       sectionErrors.agentWork = error
       sectionErrors.teamIssues = error
+      sectionErrors.inProgress = error
+      sectionErrors.delegated = error
+      sectionErrors.due = error
+      sectionErrors.completedToday = error
+      sectionErrors.needsYou = error
     } else {
       const openStates = new Map<string, OpenWorkflowState>()
       for (const state of workflow.data)
@@ -1302,8 +1327,25 @@ export async function getMyWork(
             category: state.category,
           })
       const openStateIds = [...openStates.keys()]
-      const [assignedResult, createdResult, agentResult, teamIssuesResult] =
-        await Promise.allSettled([
+      const startedStateIds = [...openStates]
+        .filter(([, state]) => state.category === 'started')
+        .map(([id]) => id)
+      // Live View, the fleet board and My Work all read presence from this one call.
+      const activeExecutions = listActiveAgentSessions({
+        tenantId,
+        createdByUserId: userId,
+        now: moment,
+      })
+      const [
+        assignedResult,
+        createdResult,
+        agentResult,
+        teamIssuesResult,
+        inProgressResult,
+        dueResult,
+        delegatedResult,
+        completedResult,
+      ] = await Promise.allSettled([
           repository.listAssignedMyWorkIssues(
             tenantId,
             userId,
@@ -1316,11 +1358,7 @@ export async function getMyWork(
             openStateIds,
             access
           ),
-          listActiveAgentSessions({
-            tenantId,
-            createdByUserId: userId,
-            now: moment,
-          }).then((executions) =>
+          activeExecutions.then((executions) =>
             repository.listAgentWorkMyWorkIssues(
               tenantId,
               openStateIds,
@@ -1331,6 +1369,39 @@ export async function getMyWork(
           access.memberTeamIds?.length
             ? repository.listTeamMyWorkIssues(tenantId, userId, openStateIds, access)
             : Promise.resolve({ rows: [], totalCount: 0 }),
+          repository.listInProgressMyWorkIssues(
+            tenantId,
+            userId,
+            startedStateIds,
+            access
+          ),
+          repository.listDueMyWorkIssues(
+            tenantId,
+            userId,
+            openStateIds,
+            access,
+            moment + 7 * 24 * 60 * 60
+          ),
+          Promise.all([
+            repository.listDelegatedMyWorkRuns(tenantId, userId, access, moment),
+            activeExecutions,
+          ]).then(async ([runs, executions]) => ({
+            runs,
+            activeExecutionIds: new Set(executions.map((execution) => execution.id)),
+            agentClosed: await repository.listAgentClosedIssueIds(
+              tenantId,
+              runs
+                .filter((run) => run.runStatus === 'completed')
+                .map((run) => run.issue.id)
+            ),
+          })),
+          repository.listCompletedMyWorkIssues(
+            tenantId,
+            userId,
+            access,
+            startOfToday,
+            moment
+          ),
         ])
       const failure = {
         code: 'projects/internal-error',
@@ -1367,6 +1438,88 @@ export async function getMyWork(
       if (teamIssuesResult.status === 'fulfilled')
         teamIssues = toMyWorkSection(teamIssuesResult.value, openStates, (_row, issue) => issue)
       else sectionErrors.teamIssues = failure
+
+      if (inProgressResult.status === 'fulfilled')
+        inProgress = toMyWorkSection(
+          inProgressResult.value,
+          openStates,
+          (_row, issue) => issue
+        )
+      else sectionErrors.inProgress = failure
+
+      if (dueResult.status === 'fulfilled') {
+        const items = toMyWorkSection(
+          dueResult.value,
+          openStates,
+          (_row, issue) => ({
+            ...issue,
+            dueBucket: (issue.dueDate ?? 0) < moment ? ('overdue' as const) : ('soon' as const),
+          })
+        )
+        items.items.sort(
+          (a, b) =>
+            Number(a.dueBucket === 'soon') - Number(b.dueBucket === 'soon') ||
+            (a.dueDate ?? 0) - (b.dueDate ?? 0) ||
+            (a.id < b.id ? -1 : 1)
+        )
+        due = items
+      } else sectionErrors.due = failure
+
+      if (delegatedResult.status === 'fulfilled') {
+        const { runs, activeExecutionIds, agentClosed } = delegatedResult.value
+        const seen = new Set<string>()
+        const items: SerializedMyWork['delegated']['items'] = []
+        // Runs arrive newest first, so the first Run seen for an Issue is its latest.
+        for (const run of runs) {
+          if (seen.has(run.issue.id)) continue
+          const agentState = resolveAgentWorkState({
+            runStatus: run.runStatus,
+            runCompletedAt: nullableFromDbUnixSeconds(run.runCompletedAt),
+            latestExecution: run.latestExecution,
+            activeExecutionIds,
+            hasOpenDecision: run.hasOpenDecision,
+            issueClosedByAgent: agentClosed.has(run.issue.id),
+            now: moment,
+          })
+          if (!agentState) continue
+          seen.add(run.issue.id)
+          items.push({
+            ...toTodayIssue(run.issue),
+            runId: run.runId,
+            agentState,
+            execution: run.latestExecution
+              ? {
+                  id: run.latestExecution.id,
+                  status: run.latestExecution.status,
+                  startedAt: nullableFromDbUnixSeconds(run.latestExecution.startedAt),
+                }
+              : null,
+          })
+        }
+        items.sort(
+          (a, b) =>
+            compareAgentStates(a.agentState, b.agentState) ||
+            b.updatedAt - a.updatedAt ||
+            (a.id < b.id ? -1 : 1)
+        )
+        delegated = {
+          items: items.slice(0, repository.MY_WORK_SECTION_LIMIT),
+          totalCount: items.length,
+          hasMore: items.length > repository.MY_WORK_SECTION_LIMIT,
+        }
+      } else sectionErrors.delegated = failure
+
+      if (completedResult.status === 'fulfilled')
+        completedToday = {
+          items: completedResult.value.rows.map((row) => ({
+            ...toTodayIssue(row.issue),
+            completedAt: fromDbUnixSeconds(row.completedAt),
+            completedBy: row.completedBy,
+          })),
+          totalCount: completedResult.value.totalCount,
+          hasMore: completedResult.value.totalCount > completedResult.value.rows.length,
+        }
+      else sectionErrors.completedToday = failure
     }
   }
 
@@ -1425,16 +1578,64 @@ export async function getMyWork(
   }
 
   let dueReminders: SerializedDueReminder[] = []
+  let agendaReminders: SerializedDueReminder[] = []
   if (calendarEnabled) {
-    const due = await listDueReminders(organizationId, moment, userId)
+    const [due, agendaDue] = await Promise.all([
+      listDueReminders(organizationId, moment, userId),
+      listDueReminders(organizationId, endOfTomorrow, userId),
+    ])
     if (due.error) sectionErrors.dueReminders = toClientError(due.error)
     else dueReminders = due.data
+    if (agendaDue.error) sectionErrors.agenda = toClientError(agendaDue.error)
+    else agendaReminders = agendaDue.data
   }
+  if (calendarEnabled && sectionErrors.upcomingEvents && !sectionErrors.agenda)
+    sectionErrors.agenda = sectionErrors.upcomingEvents
+  const agendaItems = sectionErrors.agenda
+    ? []
+    : buildAgenda(upcomingEvents, agendaReminders, startOfToday, endOfTomorrow)
+  const agenda = {
+    items: agendaItems.slice(0, repository.MY_WORK_SECTION_LIMIT),
+    totalCount: agendaItems.length,
+    hasMore: agendaItems.length > repository.MY_WORK_SECTION_LIMIT,
+  }
+
+  // Count only: the Inbox view lists the Decisions and approvals that wait on me.
+  const needsYouCount = delegated.items.filter(
+    (item) =>
+      item.agentState === 'needs-approval' || item.agentState === 'needs-input'
+  ).length
+
+  const sectionStates = emptySectionStates()
+  const stateOf = (
+    key: keyof SerializedMyWork['sectionErrors'],
+    configured: boolean,
+    count: number
+  ) =>
+    sectionStateFor({
+      configured,
+      failed: sectionErrors[key] !== undefined,
+      count,
+    })
+  sectionStates.assigned = stateOf('assigned', issuesEnabled, assigned.items.length)
+  sectionStates.teamIssues = stateOf('teamIssues', issuesEnabled, teamIssues.items.length)
+  sectionStates.created = stateOf('created', issuesEnabled, created.items.length)
+  sectionStates.agentWork = stateOf('agentWork', issuesEnabled, agentWork.items.length)
+  sectionStates.inProgress = stateOf('inProgress', issuesEnabled, inProgress.items.length)
+  sectionStates.delegated = stateOf('delegated', issuesEnabled, delegated.items.length)
+  sectionStates.due = stateOf('due', issuesEnabled, due.items.length)
+  sectionStates.completedToday = stateOf('completedToday', issuesEnabled, completedToday.items.length)
+  sectionStates.needsYou = stateOf('needsYou', issuesEnabled, needsYouCount)
+  sectionStates.assignedGoals = stateOf('assignedGoals', goalsEnabled, assignedGoals?.items.length ?? 0)
+  sectionStates.upcomingEvents = stateOf('upcomingEvents', calendarEnabled, upcomingEvents.length)
+  sectionStates.dueReminders = stateOf('dueReminders', calendarEnabled, dueReminders.length)
+  sectionStates.agenda = stateOf('agenda', calendarEnabled, agenda.items.length)
 
   return {
     data: {
       object: 'my-work',
       userId,
+      scope: 'user',
       assigned,
       teamIssues,
       assignedGoals,
@@ -1442,6 +1643,13 @@ export async function getMyWork(
       agentWork,
       upcomingEvents,
       dueReminders,
+      needsYou: { count: needsYouCount },
+      inProgress,
+      delegated,
+      due,
+      agenda,
+      completedToday,
+      sectionStates,
       modules: { issues: issuesEnabled, calendar: calendarEnabled, goals: goalsEnabled },
       sectionErrors,
     },

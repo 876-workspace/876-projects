@@ -45,6 +45,21 @@ const metrics: HomeHeadlineMetrics = {
   organizationToday: set(ok('executions-failed', '1')),
 }
 const none = { items: [], totalCount: 0, hasMore: false }
+const allEmpty: MyWork['sectionStates'] = {
+  assigned: 'empty',
+  teamIssues: 'empty',
+  assignedGoals: 'empty',
+  created: 'empty',
+  agentWork: 'empty',
+  upcomingEvents: 'empty',
+  dueReminders: 'empty',
+  needsYou: 'empty',
+  inProgress: 'empty',
+  delegated: 'empty',
+  due: 'empty',
+  agenda: 'empty',
+  completedToday: 'empty',
+}
 function work(overrides: Partial<MyWork> = {}): MyWorkResult {
   return {
     data: {
@@ -55,6 +70,14 @@ function work(overrides: Partial<MyWork> = {}): MyWorkResult {
       agentWork: none,
       upcomingEvents: [],
       dueReminders: [],
+      scope: 'user',
+      needsYou: { count: 0 },
+      inProgress: none,
+      delegated: none,
+      due: none,
+      agenda: none,
+      completedToday: none,
+      sectionStates: allEmpty,
       modules: { issues: true, calendar: true },
       sectionErrors: {},
       ...overrides,

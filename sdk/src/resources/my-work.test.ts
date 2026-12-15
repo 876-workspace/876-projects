@@ -49,11 +49,33 @@ describe('my-work resource', () => {
   const base = {
     object: 'my-work',
     userId: 'usr_1',
+    scope: 'user',
     assigned: emptySection,
     created: emptySection,
     agentWork: emptySection,
     upcomingEvents: [],
     dueReminders: [],
+    needsYou: { count: 0 },
+    inProgress: emptySection,
+    delegated: emptySection,
+    due: emptySection,
+    agenda: emptySection,
+    completedToday: emptySection,
+    sectionStates: {
+      assigned: 'empty',
+      teamIssues: 'empty',
+      assignedGoals: 'not_configured',
+      created: 'empty',
+      agentWork: 'empty',
+      upcomingEvents: 'empty',
+      dueReminders: 'empty',
+      needsYou: 'empty',
+      inProgress: 'empty',
+      delegated: 'empty',
+      due: 'empty',
+      agenda: 'empty',
+      completedToday: 'empty',
+    },
     modules: { issues: true, calendar: true },
     sectionErrors: {},
   }
@@ -91,6 +113,102 @@ describe('my-work resource', () => {
       modules: { issues: true, calendar: false },
     }
     expect(myWorkSchema.parse(data)).toEqual(data)
+  })
+
+  it('parses the Today sections, agent states and section states', () => {
+    const data = {
+      ...base,
+      needsYou: { count: 2 },
+      delegated: {
+        items: [
+          {
+            ...issue,
+            statusCategory: 'completed',
+            runId: 'run_1',
+            agentState: 'ready-for-review',
+            execution: null,
+          },
+        ],
+        totalCount: 1,
+        hasMore: false,
+      },
+      due: {
+        items: [{ ...issue, dueBucket: 'overdue' }],
+        totalCount: 1,
+        hasMore: false,
+      },
+      agenda: {
+        items: [
+          {
+            object: 'projects.my-work-agenda-item',
+            kind: 'reminder',
+            id: 'prjrem_1',
+            title: null,
+            startsAt: 1788000000,
+            endsAt: null,
+            allDay: false,
+            projectId: null,
+            issueId: 'iss_1',
+          },
+        ],
+        totalCount: 1,
+        hasMore: false,
+      },
+      completedToday: {
+        items: [
+          {
+            ...issue,
+            statusCategory: 'completed',
+            completedAt: 1788000500,
+            completedBy: 'agent',
+          },
+        ],
+        totalCount: 1,
+        hasMore: false,
+      },
+    }
+    expect(myWorkSchema.parse(data)).toEqual(data)
+  })
+
+  it('accepts only the seven agent states and the four section states', () => {
+    const delegated = (agentState: string) => ({
+      ...base,
+      delegated: {
+        items: [
+          { ...issue, runId: 'run_1', agentState, execution: null },
+        ],
+        totalCount: 1,
+        hasMore: false,
+      },
+    })
+    for (const state of [
+      'running',
+      'needs-input',
+      'needs-approval',
+      'failed',
+      'stale',
+      'ready-for-review',
+      'canceled',
+    ])
+      expect(myWorkSchema.safeParse(delegated(state)).success).toBe(true)
+    expect(myWorkSchema.safeParse(delegated('accepted')).success).toBe(false)
+    expect(
+      myWorkSchema.safeParse({
+        ...base,
+        sectionStates: { ...base.sectionStates, assigned: 'loading' },
+      }).success
+    ).toBe(false)
+  })
+
+  it('passes the subject through when asked', async () => {
+    await resource.retrieve('org_1', 'usr_1', { subject: 'usr_1' })
+    expect(requestMock).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        path: '/v1/organizations/org_1/my-work?userId=usr_1&subject=usr_1',
+      }),
+      myWorkSchema
+    )
   })
 
   it('rejects an agent work item without its execution', () => {
