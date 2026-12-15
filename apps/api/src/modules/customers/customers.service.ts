@@ -550,6 +550,13 @@ export function createCustomersService(deps: CustomersServiceDeps) {
           ...(query.endingBefore ? { ending_before: query.endingBefore } : {}),
         }
       )
+      if (billingRes.error?.code === 'projects/customers-billing-not-configured') {
+        // Standalone installs have no customer directory: show an empty list.
+        return {
+          data: { items: [], hasMore: false, totalCount: 0 },
+          error: null,
+        }
+      }
       if (billingRes.error !== null) return billingRes
 
       const ids = billingRes.data.data.map((customer) => customer.id)
