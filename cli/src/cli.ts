@@ -77,6 +77,7 @@ import {
   resolveDelegateTargetMachine,
   suggestMachinesWithRoom,
 } from './daemon/delegate-admission.js'
+import { readFleetStatus } from './daemon/fleet-read.js'
 import { machineConfig, readMachineId } from './daemon/machine.js'
 import {
   DEFAULT_MIN_MEMORY_MB,
@@ -1331,18 +1332,13 @@ async function commandDelegateInner(
   }
 
   let fleetCache: FleetStatus | null | undefined
+  let fleetFailureReason: string | null = null
   let boardCache: ExecutionBoard | null | undefined
   const readFleet = async (): Promise<FleetStatus | null> => {
     if (fleetCache !== undefined) return fleetCache
-    try {
-      const res = await api.projects.delivery.fleet?.retrieve?.(
-        api.organizationId,
-        { signal: AbortSignal.timeout(3000) }
-      )
-      fleetCache = res?.data ?? null
-    } catch {
-      fleetCache = null
-    }
+    const result = await readFleetStatus(api)
+    fleetCache = result.ok ? result.fleet : null
+    fleetFailureReason = result.ok ? null : result.reason
     return fleetCache
   }
   const readBoard = async (refresh = false): Promise<ExecutionBoard | null> => {
@@ -1410,6 +1406,7 @@ async function commandDelegateInner(
     localMachineId,
     localMachineLabel,
     fleet: initialFleet,
+    fleetUnavailableReason: fleetFailureReason,
     board: initialBoard,
     parentExecutionId,
     fetchMachineDetail,

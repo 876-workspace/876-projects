@@ -230,6 +230,8 @@ export async function resolveDelegateTargetMachine(input: {
   localMachineId: string | null
   localMachineLabel: string
   fleet: FleetStatus | null
+  /** Why the fleet read failed, shown when a target machine cannot be resolved. */
+  fleetUnavailableReason?: string | null
   board: ExecutionBoard | null
   requiredMb?: number
   parentExecutionId?: string | null
@@ -247,7 +249,7 @@ export async function resolveDelegateTargetMachine(input: {
       return {
         ok: false,
         code: 'projects/fleet-unavailable',
-        error: `Cannot resolve target machine "${input.requestedMachine}": fleet status is unavailable.`,
+        error: `Cannot resolve target machine "${input.requestedMachine}": fleet status is unavailable${input.fleetUnavailableReason ? ` (${input.fleetUnavailableReason})` : ''}.`,
       }
     }
     const exactId = input.fleet.machines.find(
