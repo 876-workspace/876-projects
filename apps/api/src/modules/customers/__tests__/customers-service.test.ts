@@ -792,8 +792,11 @@ describe('Customers API service & repository', () => {
       billing: { createClient: () => ({}) },
     })
     const unconfigured = await localOnly.listCustomers('org_a', { limit: 50 })
-    expect(unconfigured.error).toMatchObject({
-      code: 'projects/customers-billing-not-configured', httpStatus: 503,
+    expect(unconfigured.error).toBeNull()
+    expect(unconfigured.data).toEqual({
+      items: [],
+      hasMore: false,
+      totalCount: 0,
     })
   })
 
