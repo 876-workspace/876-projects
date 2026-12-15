@@ -55,21 +55,18 @@ Not required standalone: accounting, payment processing, commercial subscription
 
 ## Execution order
 
-| Order | Work | How |
-| --- | --- | --- |
-| 1 | PROJ-817 Customers page fix (Customers plan, Phase 1) | Start now |
-| 2 | PROJ-814, PROJ-815 baseline audits | In parallel |
-| 3 | AI usage ring and sheet (PROJ-837) | In parallel; independent code |
-| 4 | Provider registry target contracts (Decision in the registry Goal's plan) | Plan before Customers Phase 2 |
-| 5 | Module, capability and entitlement target contracts (Decision in the modules Goal's plan) | Plan before Customers Phase 2 |
-| 6 | Customers Phases 2, 3 (standalone) | Build against the agreed target contracts |
-| 7 | Customers Phase 4 (hosted adapter) | Then |
-| 8 | Customers Phase 5 (conformance) | Required before the Customers Goal closes |
-| 9 | Generalized provider registry | Implement |
-| 10 | Product modules and navigation | Implement |
-| 11 | Remaining child Goals | In the roadmap Goal's order, by dependency |
+Owner, 2026-12-15: the first delivery is a lean project management app. Only the three plans below follow; roadmap items 3 to 13 (sign-in, storage, inbox, scheduling and the rest) wait for a later plan.
 
-Steps 4 and 5 agree the target shapes only; the full refactors follow Customers. This avoids building Customers against contracts that change immediately afterwards.
+| Order | Work | Status |
+| --- | --- | --- |
+| 1 | Customers page fix (PROJ-817, Customers Phase 1) | Done |
+| 2 | Baseline audits (PROJ-814, PROJ-815) | Done |
+| 3 | AI usage ring and sheet (PROJ-837) | Done |
+| 4 | Provider registry, plan `provider-registry`, branch `feat/provider-registry` (PROJ-825 to PROJ-827) | Planned |
+| 5 | Product modules and navigation, plan `product-modules-and-navigation`, branch `feat/product-modules-and-navigation` (PROJ-822 to PROJ-824) | Planned |
+| 6 | Customer directory, plan `customer-directory-provider`, branch `feat/customers-provider` (PROJ-818 to PROJ-821) | Planned |
+
+Build order across the three: registry Phase 1, then Customers Phase 2, then modules Phase 2, then Customers Phases 3 and 5, then registry Phase 2 with Customers Phase 4 in one release, then the remaining phases and documentation. Each phase is one pull request into its plan's integration branch.
 
 ## Decisions
 
