@@ -170,6 +170,7 @@ const {
       listRelationsForIssues: vi.fn(),
       listDependenciesForIssues: vi.fn(),
       listIssueStatuses: vi.fn(),
+      listSatisfactionEvidence: vi.fn(),
     },
     automation: {
       appendOutboxEvent: vi.fn(),
@@ -385,6 +386,7 @@ function dependencyRow(overrides: Record<string, unknown> = {}) {
     successorIssueId: issueA.id,
     type: 'finish-to-start',
     lagMinutes: 0,
+    satisfiedWhen: 'completed',
     createdBy: null,
     createdAt: SECOND,
     ...overrides,
@@ -1288,13 +1290,58 @@ describe('issue dependencies', () => {
       successorIssueId: issueA.id,
       type: 'finish-to-start',
       lagMinutes: 0,
+      satisfiedWhen: 'completed',
       createdBy: null,
       createdAt: expect.any(Number),
     })
     expect(issueLinksRepo.createDependency).toHaveBeenCalledWith(
-      expect.objectContaining({ type: 'finish-to-start', lagMinutes: 0 }),
+      expect.objectContaining({
+        type: 'finish-to-start',
+        lagMinutes: 0,
+        satisfiedWhen: 'completed',
+      }),
       txMock.transactionClient
     )
+  })
+
+  it('creates a dependency that waits for a merged pull request', async () => {
+    const result = await service.createDependency(
+      tenant.organizationId,
+      issueA.id,
+      {
+        predecessorIssueId: issueB.id,
+        successorIssueId: issueA.id,
+        satisfiedWhen: 'merged',
+      }
+    )
+
+    expect(result.error).toBeNull()
+    expect(result.data?.satisfiedWhen).toBe('merged')
+    expect(txMock.createEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'dependency-added',
+        metadata: expect.objectContaining({ satisfiedWhen: 'merged' }),
+      })
+    )
+  })
+
+  it('changes when a dependency is satisfied', async () => {
+    issueLinksRepo.findDependency.mockResolvedValue(dependencyRow())
+
+    const result = await service.updateDependency(
+      tenant.organizationId,
+      issueA.id,
+      'isd_1',
+      { satisfiedWhen: 'deployed' }
+    )
+
+    expect(result.error).toBeNull()
+    expect(issueLinksRepo.updateDependency).toHaveBeenCalledWith(
+      'isd_1',
+      { satisfiedWhen: 'deployed' },
+      txMock.transactionClient
+    )
+    expect(result.data?.satisfiedWhen).toBe('deployed')
   })
 
   it('writes a dependency-added event on the predecessor in the same transaction', async () => {
@@ -2224,6 +2271,72 @@ describe('dependency schedule suggestions', () => {
 })
 
 describe('blocked derivation and link counts on issues', () => {
+  describe.each([
+    ['merged', 'merged'],
+    ['deployed', 'deployed'],
+    ['accepted', 'accepted'],
+  ] as const)('a dependency satisfied when %s', (rule, evidenceKey) => {
+    const blockedFor = async (
+      status: string,
+      evidence: Partial<Record<'merged' | 'deployed' | 'accepted', boolean>>
+    ) => {
+      issueLinksRepo.listDependenciesForIssues.mockResolvedValue([
+        dependencyRow({
+          predecessorIssueId: issueB.id,
+          successorIssueId: issueA.id,
+          satisfiedWhen: rule,
+        }),
+      ])
+      issueLinksRepo.listIssueStatuses.mockResolvedValue(
+        new Map([[issueB.id, status]])
+      )
+      issueLinksRepo.listSatisfactionEvidence.mockResolvedValue(
+        new Map([
+          [
+            issueB.id,
+            { merged: false, deployed: false, accepted: false, ...evidence },
+          ],
+        ])
+      )
+      const result = await issuesService.retrieve(
+        tenant.organizationId,
+        issueA.id
+      )
+      expect(result.error).toBeNull()
+      return result.data?.blocked
+    }
+
+    it('stays blocked when the predecessor is done but has no evidence', async () => {
+      expect(await blockedFor('done', {})).toBe(true)
+    })
+
+    it('releases once the evidence exists, even before the predecessor is done', async () => {
+      expect(await blockedFor('in-progress', { [evidenceKey]: true })).toBe(
+        false
+      )
+    })
+
+    it('releases when the predecessor is canceled', async () => {
+      expect(await blockedFor('canceled', {})).toBe(false)
+      expect(issueLinksRepo.listSatisfactionEvidence).not.toHaveBeenCalled()
+    })
+  })
+
+  it('does not read evidence for a dependency that waits on completion', async () => {
+    issueLinksRepo.listDependenciesForIssues.mockResolvedValue([
+      dependencyRow({ predecessorIssueId: issueB.id, successorIssueId: issueA.id }),
+    ])
+    issueLinksRepo.listIssueStatuses.mockResolvedValue(
+      new Map([[issueB.id, 'in-progress']])
+    )
+    const result = await issuesService.retrieve(
+      tenant.organizationId,
+      issueA.id
+    )
+    expect(result.data?.blocked).toBe(true)
+    expect(issueLinksRepo.listSatisfactionEvidence).not.toHaveBeenCalled()
+  })
+
   it('clears blocked once the blocking source is canceled', async () => {
     // ARRANGE
     issueLinksRepo.listDependenciesForIssues.mockResolvedValue([
