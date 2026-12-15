@@ -1206,6 +1206,9 @@ export const projectSchema = z.object({
   health: projectHealthSchema,
   priority: projectPrioritySchema,
   dependencyConflictMode: z.enum(['off', 'advisory', 'strict']).optional(),
+  defaultDependencySatisfiedWhen: z
+    .enum(['completed', 'merged', 'deployed', 'accepted'])
+    .optional(),
   updateCadence: z
     .enum(['off', 'weekly', 'biweekly', 'monthly'])
     .default('off'),
@@ -2107,6 +2110,7 @@ export interface ListProjectsQuery {
 
 export interface CreateProjectInput {
   dependencyConflictMode?: DependencyConflictMode
+  defaultDependencySatisfiedWhen?: IssueDependencySatisfiedWhen
   identity?: ManualProjectIdentity | null
   leadTeamId?: string
   name: string
@@ -2130,6 +2134,7 @@ export interface UpdateProjectInput {
   /** Archive (true) or restore (false) without deleting any records. */
   archived?: boolean
   dependencyConflictMode?: DependencyConflictMode
+  defaultDependencySatisfiedWhen?: IssueDependencySatisfiedWhen
   /** Rejected with 409 `projects/project-revision-conflict` when stale. */
   expectedRevision?: number
   identity?: ManualProjectIdentity | null

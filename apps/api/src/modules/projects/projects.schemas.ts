@@ -76,6 +76,13 @@ export const listProjectsQuerySchema = z
 
 export const dependencyConflictModeSchema = z.enum(['off', 'advisory', 'strict'])
 
+export const defaultDependencySatisfiedWhenSchema = z.enum([
+  'completed',
+  'merged',
+  'deployed',
+  'accepted',
+])
+
 export const createProjectBodySchema = z.strictObject({
   identity: manualProjectIdentitySchema.nullable().optional(),
   leadTeamId: z.string().trim().min(1).optional(),
@@ -88,6 +95,7 @@ export const createProjectBodySchema = z.strictObject({
   health: projectHealthSchema.optional(),
   priority: projectPrioritySchema.optional(),
   dependencyConflictMode: dependencyConflictModeSchema.optional(),
+  defaultDependencySatisfiedWhen: defaultDependencySatisfiedWhenSchema.optional(),
   updateCadence: z.enum(['off', 'weekly', 'biweekly', 'monthly']).optional(),
   startDate: z.number().int().nullable().optional(),
   targetDate: z.number().int().nullable().optional(),
@@ -114,6 +122,7 @@ export const updateProjectBodySchema = z
     health: projectHealthSchema.optional(),
     priority: projectPrioritySchema.optional(),
     dependencyConflictMode: dependencyConflictModeSchema.optional(),
+    defaultDependencySatisfiedWhen: defaultDependencySatisfiedWhenSchema.optional(),
     updateCadence: z.enum(['off', 'weekly', 'biweekly', 'monthly']).optional(),
     startDate: z.number().int().nullable().optional(),
     targetDate: z.number().int().nullable().optional(),

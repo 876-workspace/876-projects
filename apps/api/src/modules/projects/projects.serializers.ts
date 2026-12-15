@@ -27,6 +27,7 @@ export type ProjectRow = {
   health: string
   priority: string
   dependencyConflictMode?: string
+  defaultDependencySatisfiedWhen?: string
   updateCadence?: string | null
   startDate: bigint | number | null
   targetDate: bigint | number | null
@@ -69,6 +70,7 @@ export type SerializedProject = {
   health: string
   priority: string
   dependencyConflictMode: 'off' | 'advisory' | 'strict'
+  defaultDependencySatisfiedWhen: 'completed' | 'merged' | 'deployed' | 'accepted'
   updateCadence: string
   updateStale: boolean
   nextUpdateDue: number | null
@@ -145,6 +147,12 @@ export function serializeProject(
       row.dependencyConflictMode === 'strict' || row.dependencyConflictMode === 'advisory'
         ? row.dependencyConflictMode
         : 'off',
+    defaultDependencySatisfiedWhen:
+      row.defaultDependencySatisfiedWhen === 'merged' ||
+      row.defaultDependencySatisfiedWhen === 'deployed' ||
+      row.defaultDependencySatisfiedWhen === 'accepted'
+        ? row.defaultDependencySatisfiedWhen
+        : 'completed',
     updateCadence: row.updateCadence ?? 'off',
     updateStale: cadenceState?.updateStale ?? false,
     nextUpdateDue: cadenceState?.nextUpdateDue ?? null,
