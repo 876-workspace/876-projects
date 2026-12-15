@@ -225,7 +225,13 @@ export function buildSteps({ root, target = 'all', manifest }) {
     cmd: 'pnpm build:api',
     expect: 'apps/api/dist/server.js',
   }
-  const web = { name: 'web', cmd: 'pnpm build:next', expect: '.next/BUILD_ID' }
+  // Releases build on hosts without headroom for the type-check pass; types
+  // are checked before merge. Local `pnpm build` and CI still type check.
+  const web = {
+    name: 'web',
+    cmd: 'NEXT_SKIP_BUILD_TYPECHECK=1 pnpm build:next',
+    expect: '.next/BUILD_ID',
+  }
   if (target === 'api') return [install, ...provider, ...sdk, api]
   if (target === 'web') return [install, ...sdk, web]
   if (target === 'all') return [install, ...provider, ...sdk, api, web]
