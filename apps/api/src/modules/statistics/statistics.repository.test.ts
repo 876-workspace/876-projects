@@ -102,13 +102,23 @@ describe('issue metric SQL', () => {
     expect(sql).not.toContain('projects_issue_relations')
   })
 
-  it('also reads a blocked Issue as the successor of an open dependency predecessor', () => {
+  it('reads a blocked Issue as the successor of an open dependency predecessor', () => {
     const sql = text(issueMetricSql(base, 'blocked').total)
     expect(sql).toContain('projects_issue_dependencies d')
     expect(sql).toContain('d.successor_issue_id = i.id')
     expect(sql).toContain('predecessor.id = d.predecessor_issue_id')
     expect(sql).toContain('predecessor.deleted_at IS NULL')
     expect(sql).toContain('predecessor_state.category = ANY(')
+  })
+
+  it('holds a successor by its satisfiedWhen rule and lets a canceled predecessor go', () => {
+    const sql = text(issueMetricSql(base, 'blocked').total)
+    expect(sql).toContain('CASE d.satisfied_when')
+    expect(sql).toContain("predecessor_state.category <> 'canceled'")
+    expect(sql).toContain("l.kind = 'pull-request'")
+    expect(sql).toContain("l.state = 'merged' OR cp.state = 'merged'")
+    expect(sql).toContain("l.kind IN ('deploy', 'deployment')")
+    expect(sql).toContain('e.accepted')
   })
 
   it.each([

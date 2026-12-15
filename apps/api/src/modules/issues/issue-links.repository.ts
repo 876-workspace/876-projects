@@ -1,4 +1,8 @@
 import { prisma } from '../../db/index.js'
+import {
+  EVIDENCE_WHERE,
+  type SatisfactionEvidence,
+} from './issue-dependency-satisfaction.js'
 import type {
   IssueDependencyRow,
   IssueRelationRow,
@@ -62,6 +66,7 @@ export type CreateDependencyParams = {
   successorIssueId: string
   type: string
   lagMinutes: number
+  satisfiedWhen: string
   createdBy: string | null
   createdAt: bigint
 }
@@ -69,6 +74,7 @@ export type CreateDependencyParams = {
 export type UpdateDependencyParams = {
   type?: string
   lagMinutes?: number
+  satisfiedWhen?: string
 }
 
 export type PredecessorIssuePlan = {
@@ -311,6 +317,7 @@ export async function listDependenciesForIssues(
       successorIssueId: true,
       type: true,
       lagMinutes: true,
+      satisfiedWhen: true,
       createdBy: true,
       createdAt: true,
     },
@@ -328,4 +335,37 @@ export async function listIssueStatuses(
     select: { id: true, status: true },
   })
   return new Map(rows.map((row) => [row.id, row.status]))
+}
+
+/**
+ * Which of the given Issues carry each kind of satisfaction evidence. Reads
+ * the same filters as the blocked filter, so the two cannot disagree.
+ */
+export async function listSatisfactionEvidence(
+  tenantId: string,
+  issueIds: string[]
+): Promise<Map<string, SatisfactionEvidence>> {
+  const evidence = new Map<string, SatisfactionEvidence>(
+    issueIds.map((id) => [
+      id,
+      { merged: false, deployed: false, accepted: false },
+    ])
+  )
+  if (issueIds.length === 0) return evidence
+  const kinds = ['merged', 'deployed', 'accepted'] as const
+  const found = await Promise.all(
+    kinds.map((kind) =>
+      prisma.issue.findMany({
+        where: { tenantId, id: { in: issueIds }, ...EVIDENCE_WHERE[kind] },
+        select: { id: true },
+      })
+    )
+  )
+  kinds.forEach((kind, index) => {
+    for (const row of found[index]!) {
+      const entry = evidence.get(row.id)
+      if (entry) entry[kind] = true
+    }
+  })
+  return evidence
 }

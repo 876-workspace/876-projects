@@ -196,6 +196,8 @@ model IssueDependency {
   successorIssueId   String  @map("successor_issue_id")
   type               String  @default("finish-to-start") // finish-to-start|start-to-start|finish-to-finish|start-to-finish
   lagMinutes         Int     @default(0) @map("lag_minutes")
+  /// What releases the successor: completed (the predecessor is done) | merged (a linked pull request is merged) | deployed (a deployment is recorded) | accepted (an Execution on the predecessor is accepted)
+  satisfiedWhen      String  @default("completed") @map("satisfied_when")
   createdBy          String? @map("created_by")
   createdAt          BigInt  @map("created_at")
 

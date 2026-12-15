@@ -71,6 +71,32 @@ describe('issue-dependencies resource', () => {
     )
   })
 
+  it('creates and updates a dependency with a satisfaction rule', async () => {
+    const input = {
+      predecessorIssueId: 'iss_1',
+      successorIssueId: 'iss_2',
+      satisfiedWhen: 'merged' as const,
+    }
+    await resource.create('org 1', 'iss_2', input)
+    expect(requestMock).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ method: 'POST', body: input }),
+      issueDependencySchema
+    )
+
+    await resource.update('org 1', 'iss_2', 'isd_1', {
+      satisfiedWhen: 'deployed',
+    })
+    expect(requestMock).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        method: 'PATCH',
+        body: { satisfiedWhen: 'deployed' },
+      }),
+      issueDependencySchema
+    )
+  })
+
   it('updates a dependency type and lag', async () => {
     const input = { type: 'start-to-start' as const, lagMinutes: -30 }
     await resource.update('org 1', 'iss_2', 'isd_1', input)

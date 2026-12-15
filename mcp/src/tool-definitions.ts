@@ -625,7 +625,7 @@ export function registerProjectTools(
     'issue_dependency.create',
     {
       description:
-        'Create a normalized dependency between two existing issues. Resolve actual issue IDs or identifiers first; never encode dependency order only in Markdown. Requires projects:write scope.',
+        'Create a normalized dependency between two existing issues. Resolve actual issue IDs or identifiers first; never encode dependency order only in Markdown. Set satisfiedWhen to merged, deployed or accepted when done is not the release point. Requires projects:write scope.',
       inputSchema: issueDependencyCreateSchema,
       outputSchema: issueDependencyCreateOutputSchema,
       annotations: CREATE_ANNOTATIONS,

@@ -28,6 +28,42 @@ export type IssuePredicate =
   | 'created'
   | 'completed'
 
+/**
+ * True for a dependency (alias `d`) whose predecessor (alias `predecessor`,
+ * with its workflow state `predecessor_state`) still holds its successor. A
+ * canceled predecessor never does. Mirrors the blocked filter in the issues
+ * module: completed waits for done, the others wait for their evidence.
+ */
+function dependencyHolds(predecessorAlias: string, stateAlias: string) {
+  const predecessor = Prisma.raw(predecessorAlias)
+  const state = Prisma.raw(stateAlias)
+  return Prisma.sql`(
+  ${predecessor}.deleted_at IS NULL
+  AND ${state}.category <> 'canceled'
+  AND CASE d.satisfied_when
+    WHEN 'merged' THEN NOT EXISTS (
+      SELECT 1 FROM work_item_development_links l
+      LEFT JOIN code_pull_requests cp
+        ON cp.id = l.code_pull_request_id AND cp.tenant_id = l.tenant_id
+      WHERE l.tenant_id = d.tenant_id AND l.work_item_id = ${predecessor}.id
+        AND l.kind = 'pull-request' AND (l.state = 'merged' OR cp.state = 'merged')
+    )
+    WHEN 'deployed' THEN NOT EXISTS (
+      SELECT 1 FROM work_item_development_links l
+      WHERE l.tenant_id = d.tenant_id AND l.work_item_id = ${predecessor}.id
+        AND l.kind IN ('deploy', 'deployment')
+        AND (l.state IS NULL OR l.state = 'succeeded')
+    )
+    WHEN 'accepted' THEN NOT EXISTS (
+      SELECT 1 FROM projects_runs r
+      JOIN projects_executions e ON e.run_id = r.id AND e.tenant_id = r.tenant_id
+      WHERE r.tenant_id = d.tenant_id AND r.issue_id = ${predecessor}.id AND e.accepted
+    )
+    ELSE ${state}.category = ANY(${[...OPEN_CATEGORIES]}::text[])
+  END
+)`
+}
+
 export const and = (conditions: readonly Prisma.Sql[]) =>
   Prisma.join(conditions as Prisma.Sql[], ' AND ')
 
@@ -97,8 +133,7 @@ function issuePredicate(
                 AND predecessor_state.tenant_id = predecessor.tenant_id
               WHERE d.tenant_id = i.tenant_id
                 AND d.successor_issue_id = i.id
-                AND predecessor.deleted_at IS NULL
-                AND predecessor_state.category = ANY(${[...OPEN_CATEGORIES]}::text[])
+                AND ${dependencyHolds('predecessor', 'predecessor_state')}
             )
           )`,
         ],
@@ -264,7 +299,6 @@ export async function listIssueBlockers(
   const readable = input.access
     ? and(issueAccess(input.access))
     : Prisma.sql`TRUE`
-  const open = [...OPEN_CATEGORIES]
   const ids = [...issueIds]
 
   return prisma.$queryRaw<IssueBlocker[]>(Prisma.sql`
@@ -276,6 +310,6 @@ export async function listIssueBlockers(
       ON s.id = i.workflow_state_id AND s.tenant_id = i.tenant_id
     WHERE d.tenant_id = ${input.tenantId}
       AND d.successor_issue_id = ANY(${ids}::text[])
-      AND i.deleted_at IS NULL AND s.category = ANY(${open}::text[])
+      AND ${dependencyHolds('i', 's')}
     ORDER BY "issueId", identifier`)
 }
