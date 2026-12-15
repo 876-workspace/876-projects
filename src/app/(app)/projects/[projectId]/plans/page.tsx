@@ -78,7 +78,7 @@ export default async function PlansPage({
     projects.savedViews.list(orgId, {
       subjectType: 'plan', scopeType: 'project', scopeId: canonicalProjectId, actorUserId: userId,
     }),
-    projects.goals.list(orgId, canonicalProjectId, { limit: 100 }),
+    projects.goals.list(orgId, canonicalProjectId),
   ])
   const views = readProjectPlanViews(savedResult.data?.data ?? [], canonicalProjectId)
   const resolved = resolvePlanViewQuery({ query, preferences: selected.preference, views })

@@ -47,7 +47,7 @@ export async function POST(request: NextRequest, context: TeamTriageContext) {
     bodies[action] as z.ZodType<Record<string, unknown>>,
     messages[action]
   )
-  if ('response' in ctx) return ctx.response
+  if (ctx.response) return ctx.response
   const args = [ctx.orgId, ctx.teamId, ctx.issueRef] as const
   const options = { actorMembershipId: ctx.actorMembershipId }
   const input = ctx.input

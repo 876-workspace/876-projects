@@ -28,7 +28,7 @@ export async function PATCH(
     updateSchema,
     'Enter a valid workflow state update.'
   )
-  if ('response' in ctx) return ctx.response
+  if (ctx.response) return ctx.response
   const result = await projects.workflowStates.updateTeamState(
     ctx.orgId,
     ctx.teamId,

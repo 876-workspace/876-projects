@@ -129,7 +129,7 @@ export async function NewIssueData({
         source={{
           identifier: source.data.identifier,
           projectId: source.data.projectId,
-          teamId: source.data.teamId,
+          teamId: source.data.teamId ?? null,
         }}
         organizationId={orgId}
         viewerId={userId}

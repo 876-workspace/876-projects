@@ -159,7 +159,6 @@ export async function Shell({
 
         <AppShellContent>
           <InteractionPreferencesProvider settings={interaction}>
-            <AnnouncementRegion />
             <WorkspaceAnnouncementRegion key={`${orgId}:${userId}`} />
             {canTrackTime ? (
               <div className="flex justify-end px-3 py-1">

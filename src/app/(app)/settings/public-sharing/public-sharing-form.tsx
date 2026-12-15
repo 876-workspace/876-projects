@@ -19,7 +19,10 @@ export function PublicSharingForm({
 }) {
   const [mode, setMode] = useState<PublicSharingPolicy['mode']>(initial.mode)
   const [teamIds, setTeamIds] = useState<string[]>(initial.teamIds)
-  const [saved, setSaved] = useState(initial)
+  const [saved, setSaved] = useState<{
+    mode: PublicSharingPolicy['mode']
+    teamIds: string[]
+  }>(initial)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')

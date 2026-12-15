@@ -12,7 +12,7 @@ export const runtime = 'nodejs'
 
 export async function POST(_request: Request, context: TeamWorkflowContext) {
   const ctx = await teamWorkflowRequest(null, context, null, '')
-  if ('response' in ctx) return ctx.response
+  if (ctx.response) return ctx.response
   const result = await projects.workflowStates.customizeTeam(
     ctx.orgId,
     ctx.teamId,

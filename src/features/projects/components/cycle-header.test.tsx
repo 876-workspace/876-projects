@@ -67,7 +67,7 @@ describe('cycle deletion action', () => {
     })
     render(<CycleHeader cycle={cycle} projectName={null} canEdit />)
     fireEvent.click(
-      screen.getAllByRole('button', { name: 'Delete', exact: true })[0]!
+      screen.getAllByRole('button', { name: 'Delete' })[0]!
     )
     const dialog = await screen.findByRole('alertdialog')
     expect(dialog).toHaveTextContent('Move or unassign all Issues')
@@ -88,7 +88,7 @@ describe('cycle deletion action', () => {
     })
     render(<CycleHeader cycle={cycle} projectName={null} canEdit />)
     fireEvent.click(
-      screen.getAllByRole('button', { name: 'Delete', exact: true })[0]!
+      screen.getAllByRole('button', { name: 'Delete' })[0]!
     )
     const dialog = await screen.findByRole('alertdialog')
     fireEvent.click(

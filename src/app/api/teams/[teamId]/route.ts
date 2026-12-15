@@ -22,7 +22,7 @@ export async function PATCH(request: NextRequest, context: TeamTriageContext) {
     updateTeamSchema,
     'Enter valid Team settings.'
   )
-  if ('response' in ctx) return ctx.response
+  if (ctx.response) return ctx.response
   const result = await projects.teams.update(ctx.orgId, ctx.teamId, ctx.input, {
     actorMembershipId: ctx.actorMembershipId,
   })
