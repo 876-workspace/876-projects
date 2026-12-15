@@ -173,7 +173,7 @@ model IssueRelation {
   tenantId      String  @map("tenant_id")
   sourceIssueId String  @map("source_issue_id")
   targetIssueId String  @map("target_issue_id")
-  type          String // relates-to|duplicates|blocks
+  type          String // relates-to|duplicates
   directed      Boolean @default(false)
   createdBy     String? @map("created_by")
   createdAt     BigInt  @map("created_at")

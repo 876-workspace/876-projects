@@ -82,27 +82,12 @@ function issuePredicate(
         dateColumn: null,
       }
     case 'blocked':
-      // A "blocks" relation points from the blocker (source) to the blocked Issue (target).
       // A dependency points from the predecessor to the successor; the successor is blocked.
       return {
         conditions: [
           openCategory,
           Prisma.sql`(
             EXISTS (
-              SELECT 1
-              FROM projects_issue_relations r
-              JOIN projects_issues blocker
-                ON blocker.id = r.source_issue_id AND blocker.tenant_id = r.tenant_id
-              JOIN projects_workflow_states blocker_state
-                ON blocker_state.id = blocker.workflow_state_id
-                AND blocker_state.tenant_id = blocker.tenant_id
-              WHERE r.tenant_id = i.tenant_id
-                AND r.target_issue_id = i.id
-                AND r.type = 'blocks'
-                AND blocker.deleted_at IS NULL
-                AND blocker_state.category = ANY(${[...OPEN_CATEGORIES]}::text[])
-            )
-            OR EXISTS (
               SELECT 1
               FROM projects_issue_dependencies d
               JOIN projects_issues predecessor
@@ -283,16 +268,6 @@ export async function listIssueBlockers(
   const ids = [...issueIds]
 
   return prisma.$queryRaw<IssueBlocker[]>(Prisma.sql`
-    SELECT r.target_issue_id AS "issueId", i.identifier, (${readable}) AS readable
-    FROM projects_issue_relations r
-    JOIN projects_issues i
-      ON i.id = r.source_issue_id AND i.tenant_id = r.tenant_id
-    JOIN projects_workflow_states s
-      ON s.id = i.workflow_state_id AND s.tenant_id = i.tenant_id
-    WHERE r.tenant_id = ${input.tenantId} AND r.type = 'blocks'
-      AND r.target_issue_id = ANY(${ids}::text[])
-      AND i.deleted_at IS NULL AND s.category = ANY(${open}::text[])
-    UNION
     SELECT d.successor_issue_id AS "issueId", i.identifier, (${readable}) AS readable
     FROM projects_issue_dependencies d
     JOIN projects_issues i

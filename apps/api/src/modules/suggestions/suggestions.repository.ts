@@ -7,7 +7,7 @@ import {
   type DatasetInput,
 } from '../statistics/datasets/issues.js'
 
-/** How many `blocks` relations a walk follows from one Issue. */
+/** How many dependencies a walk follows from one Issue. */
 export const MAX_BLOCK_DEPTH = 10
 
 export type NextIssueGraphInput = {
@@ -101,11 +101,11 @@ export function blockReachSql(input: NextIssueGraphInput): Prisma.Sql {
     WITH RECURSIVE
     nodes AS (SELECT i.id, i.identifier ${graph.from}),
     edges AS (
-      SELECT r.source_issue_id AS src, r.target_issue_id AS dst
-      FROM projects_issue_relations r
-      JOIN nodes s ON s.id = r.source_issue_id
-      JOIN nodes t ON t.id = r.target_issue_id
-      WHERE r.tenant_id = ${tenantId} AND r.type = 'blocks'
+      SELECT d.predecessor_issue_id AS src, d.successor_issue_id AS dst
+      FROM projects_issue_dependencies d
+      JOIN nodes s ON s.id = d.predecessor_issue_id
+      JOIN nodes t ON t.id = d.successor_issue_id
+      WHERE d.tenant_id = ${tenantId}
     ),
     walk (root, node, depth) AS (
       SELECT src, dst, 1 FROM edges

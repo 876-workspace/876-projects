@@ -377,8 +377,8 @@ function parentWhere(
 
 /**
  * Read-derived `blocked`, expressed as a bounded EXISTS subquery. It matches
- * summarizeLinks: a `blocks` source or a formal predecessor that is not done
- * or canceled blocks this issue.
+ * summarizeLinks: a formal predecessor that is not done or canceled blocks
+ * this issue.
  */
 export function blockedIssueWhere(tenantId: string): Where {
   const activeSource = {
@@ -389,16 +389,7 @@ export function blockedIssueWhere(tenantId: string): Where {
   return {
     OR: [
       {
-        targetRelations: {
-          some: {
-            tenantId,
-            type: 'blocks',
-            sourceIssue: activeSource,
-          },
-        },
-      },
-      {
-        predecessorLinks: {
+        successorLinks: {
           some: {
             tenantId,
             predecessor: activeSource,

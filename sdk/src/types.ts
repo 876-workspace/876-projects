@@ -1441,11 +1441,7 @@ export const issueEventSchema = z.object({
 })
 export type IssueEvent = z.infer<typeof issueEventSchema>
 
-export const ISSUE_RELATION_TYPES = [
-  'relates-to',
-  'duplicates',
-  'blocks',
-] as const
+export const ISSUE_RELATION_TYPES = ['relates-to', 'duplicates'] as const
 export const issueRelationTypeSchema = z.enum(ISSUE_RELATION_TYPES)
 export type IssueRelationType = z.infer<typeof issueRelationTypeSchema>
 

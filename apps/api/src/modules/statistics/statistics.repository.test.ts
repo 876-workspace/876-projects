@@ -97,13 +97,9 @@ describe('issue metric SQL', () => {
     expect(query.total.values).toContain('x_1')
   })
 
-  it('reads a blocked Issue as the target of a blocks relation from an open source', () => {
+  it('no longer reads blocks relations for a blocked Issue', () => {
     const sql = text(issueMetricSql(base, 'blocked').total)
-    expect(sql).toContain('r.target_issue_id = i.id')
-    expect(sql).toContain("r.type = 'blocks'")
-    expect(sql).toContain('blocker.id = r.source_issue_id')
-    expect(sql).toContain('blocker.deleted_at IS NULL')
-    expect(sql).toContain('blocker_state.category = ANY(')
+    expect(sql).not.toContain('projects_issue_relations')
   })
 
   it('also reads a blocked Issue as the successor of an open dependency predecessor', () => {

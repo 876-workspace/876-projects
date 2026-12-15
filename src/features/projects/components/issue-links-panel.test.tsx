@@ -196,16 +196,9 @@ describe('IssueLinksPanel', () => {
     expect(screen.getByText('SS −1h')).toBeInTheDocument()
   })
 
-  it('labels incoming blocks and duplicates links with their inverse relation', () => {
+  it('labels an incoming duplicate link as a related duplicate', () => {
     renderLinks({
       relations: [
-        {
-          id: 'isr_1',
-          type: 'blocks',
-          directed: false,
-          direction: 'incoming',
-          item: migration,
-        },
         {
           id: 'isr_2',
           type: 'duplicates',
@@ -215,9 +208,6 @@ describe('IssueLinksPanel', () => {
         },
       ],
     })
-    expect(
-      screen.getByRole('heading', { name: 'Blocked by' })
-    ).toBeInTheDocument()
     expect(screen.getByText('Related duplicate')).toBeInTheDocument()
   })
 
@@ -254,32 +244,6 @@ describe('IssueLinksPanel', () => {
       expect(mocks.createRelation).toHaveBeenCalledWith('CONSOLE-2', {
         targetIssueId: 'iss_9',
         type: 'relates-to',
-      })
-    )
-  })
-
-  it('swaps endpoints when adding an incoming blocker', async () => {
-    renderLinks({ relations: [] })
-    const relationships = screen.getByRole('button', {
-      name: /Relationships.*None/,
-    })
-    fireEvent.click(relationships)
-    fireEvent.click(screen.getByRole('button', { name: '＋ Add relationship' }))
-    fireEvent.change(screen.getByLabelText('Relationship type'), {
-      target: { value: 'blocked-by' },
-    })
-    mocks.searchIssues.mockResolvedValue(searchPage([unrelated]))
-    fireEvent.change(
-      screen.getByRole('combobox', { name: 'Search work items' }),
-      { target: { value: 'unrelated' } }
-    )
-    fireEvent.click(
-      await screen.findByRole('option', { name: /OTHER-9.*Unrelated work/ })
-    )
-    await waitFor(() =>
-      expect(mocks.createRelation).toHaveBeenCalledWith('OTHER-9', {
-        targetIssueId: 'iss_2',
-        type: 'blocks',
       })
     )
   })

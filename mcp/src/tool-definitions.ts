@@ -653,7 +653,7 @@ export function registerProjectTools(
     'issue_relation.create',
     {
       description:
-        'Add a related, duplicate or blocking issue relation. Requires issue.update permission.',
+        'Add a related or duplicate issue relation. Use issue_dependency.create for blocking. Requires issue.update permission.',
       inputSchema: issueRelationCreateSchema,
       outputSchema: issueRelationCreateOutputSchema,
       annotations: CREATE_ANNOTATIONS,

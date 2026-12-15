@@ -154,7 +154,6 @@ const {
     issueLinksRepo: {
       listRelations: vi.fn(),
       findRelation: vi.fn(),
-      findRelationBetween: vi.fn(),
       findUnorderedRelation: vi.fn(),
       findDirectedRelationFrom: vi.fn(),
       createRelation: vi.fn(),
@@ -370,7 +369,7 @@ function relationRow(overrides: Record<string, unknown> = {}) {
     tenantId: tenant.id,
     sourceIssueId: issueA.id,
     targetIssueId: issueB.id,
-    type: 'blocks',
+    type: 'relates-to',
     directed: false,
     createdBy: null,
     createdAt: SECOND,
@@ -566,7 +565,6 @@ beforeEach(() => {
 
   issueLinksRepo.listRelations.mockResolvedValue([])
   issueLinksRepo.findRelation.mockResolvedValue(null)
-  issueLinksRepo.findRelationBetween.mockResolvedValue(null)
   issueLinksRepo.findUnorderedRelation.mockResolvedValue(null)
   issueLinksRepo.findDirectedRelationFrom.mockResolvedValue(null)
   issueLinksRepo.createRelation.mockImplementation(
@@ -595,57 +593,6 @@ beforeEach(() => {
 })
 
 describe('issue relations', () => {
-  it('creates a blocks link that keeps the requested direction', async () => {
-    // ARRANGE — anchor blocks the target
-    // ACT
-    const result = await service.createRelation(
-      tenant.organizationId,
-      issueA.id,
-      {
-        targetIssueId: issueB.id,
-        type: 'blocks',
-      }
-    )
-
-    // ASSERT
-    expect(result.error).toBeNull()
-    expect(result.data).toEqual({
-      object: 'issue-relation',
-      id: expect.any(String),
-      tenantId: tenant.id,
-      sourceIssueId: issueA.id,
-      targetIssueId: issueB.id,
-      type: 'blocks',
-      directed: false,
-      createdBy: null,
-      createdAt: expect.any(Number),
-    })
-    expect(issueLinksRepo.createRelation).toHaveBeenCalledWith(
-      expect.objectContaining({
-        tenantId: tenant.id,
-        sourceIssueId: issueA.id,
-        targetIssueId: issueB.id,
-        type: 'blocks',
-        directed: false,
-      }),
-      txMock.transactionClient
-    )
-    expect(repository.transaction).toHaveBeenCalledTimes(1)
-    expect(txMock.createEvent).toHaveBeenCalledWith(
-      expect.objectContaining({
-        issueId: issueA.id,
-        type: 'relation-added',
-        fromValue: null,
-        toValue: issueB.identifier,
-        metadata: {
-          linkId: expect.any(String),
-          type: 'blocks',
-          targetIssueId: issueB.id,
-        },
-      })
-    )
-  })
-
   it('stores relates-to links in canonical id order', async () => {
     // ARRANGE — anchor id sorts after the target id
     const first = issueRow({ id: 'iss_aaa_1' })
@@ -675,7 +622,7 @@ describe('issue relations', () => {
       issueA.id,
       {
         targetIssueId: issueA.id,
-        type: 'blocks',
+        type: 'relates-to',
       }
     )
 
@@ -728,9 +675,9 @@ describe('issue relations', () => {
     expect(issueLinksRepo.createRelation).not.toHaveBeenCalled()
   })
 
-  it('rejects a duplicate blocks link in the same direction', async () => {
+  it('rejects a relation that already exists', async () => {
     // ARRANGE — the exact link already exists
-    issueLinksRepo.findRelationBetween.mockResolvedValue(relationRow())
+    issueLinksRepo.findUnorderedRelation.mockResolvedValue(relationRow())
 
     // ACT
     const result = await service.createRelation(
@@ -738,7 +685,7 @@ describe('issue relations', () => {
       issueA.id,
       {
         targetIssueId: issueB.id,
-        type: 'blocks',
+        type: 'relates-to',
       }
     )
 
@@ -774,34 +721,9 @@ describe('issue relations', () => {
     expect(issueLinksRepo.createRelation).not.toHaveBeenCalled()
   })
 
-  it('allows a blocks link in the opposite direction of an existing one', async () => {
-    // ARRANGE — A blocks B exists; B blocking A is a different fact
-    issueLinksRepo.findRelationBetween.mockResolvedValue(null)
-
-    // ACT
-    const result = await service.createRelation(
-      tenant.organizationId,
-      issueB.id,
-      {
-        targetIssueId: issueA.id,
-        type: 'blocks',
-      }
-    )
-
-    // ASSERT
-    expect(result.error).toBeNull()
-    expect(issueLinksRepo.createRelation).toHaveBeenCalledWith(
-      expect.objectContaining({
-        sourceIssueId: issueB.id,
-        targetIssueId: issueA.id,
-      }),
-      txMock.transactionClient
-    )
-  })
-
   it('allows the same pair to carry two different relation types', async () => {
-    // ARRANGE — relates-to exists, blocks does not
-    issueLinksRepo.findRelationBetween.mockResolvedValue(null)
+    // ARRANGE — relates-to exists, duplicates does not
+    issueLinksRepo.findUnorderedRelation.mockResolvedValue(null)
 
     // ACT
     const result = await service.createRelation(
@@ -809,13 +731,13 @@ describe('issue relations', () => {
       issueA.id,
       {
         targetIssueId: issueB.id,
-        type: 'blocks',
+        type: 'duplicates',
       }
     )
 
     // ASSERT
     expect(result.error).toBeNull()
-    expect(result.data?.type).toBe('blocks')
+    expect(result.data?.type).toBe('duplicates')
   })
 
   it('allows cross-project links', async () => {
@@ -1025,7 +947,7 @@ describe('issue relations', () => {
     const response = await requestJson(
       'POST',
       `/v1/organizations/${tenant.organizationId}/issues/${issueA.id}/relations`,
-      { targetIssueId: issueB.id, type: 'blocks' }
+      { targetIssueId: issueB.id, type: 'relates-to' }
     )
 
     // ASSERT
@@ -1036,7 +958,7 @@ describe('issue relations', () => {
         object: 'issue-relation',
         sourceIssueId: issueA.id,
         targetIssueId: issueB.id,
-        type: 'blocks',
+        type: 'relates-to',
       })
     )
   })
@@ -2302,51 +2224,10 @@ describe('dependency schedule suggestions', () => {
 })
 
 describe('blocked derivation and link counts on issues', () => {
-  it('marks an issue blocked while a blocks source is still open', async () => {
-    // ARRANGE — B (in-progress) blocks A
-    issueLinksRepo.listRelationsForIssues.mockResolvedValue([
-      relationRow({ sourceIssueId: issueB.id, targetIssueId: issueA.id }),
-    ])
-    issueLinksRepo.listIssueStatuses.mockResolvedValue(
-      new Map([[issueB.id, 'in-progress']])
-    )
-
-    // ACT
-    const result = await issuesService.retrieve(
-      tenant.organizationId,
-      issueA.id
-    )
-
-    // ASSERT
-    expect(result.error).toBeNull()
-    expect(result.data?.blocked).toBe(true)
-    expect(result.data?.relationCount).toBe(1)
-  })
-
-  it('clears blocked once the blocking source is done', async () => {
-    // ARRANGE — B blocks A but B is done
-    issueLinksRepo.listRelationsForIssues.mockResolvedValue([
-      relationRow({ sourceIssueId: doneIssue.id, targetIssueId: issueA.id }),
-    ])
-    issueLinksRepo.listIssueStatuses.mockResolvedValue(
-      new Map([[doneIssue.id, 'done']])
-    )
-
-    // ACT
-    const result = await issuesService.retrieve(
-      tenant.organizationId,
-      issueA.id
-    )
-
-    // ASSERT
-    expect(result.error).toBeNull()
-    expect(result.data?.blocked).toBe(false)
-  })
-
   it('clears blocked once the blocking source is canceled', async () => {
     // ARRANGE
-    issueLinksRepo.listRelationsForIssues.mockResolvedValue([
-      relationRow({ sourceIssueId: issueB.id, targetIssueId: issueA.id }),
+    issueLinksRepo.listDependenciesForIssues.mockResolvedValue([
+      dependencyRow({ predecessorIssueId: issueB.id, successorIssueId: issueA.id }),
     ])
     issueLinksRepo.listIssueStatuses.mockResolvedValue(
       new Map([[issueB.id, 'canceled']])
@@ -2370,8 +2251,8 @@ describe('blocked derivation and link counts on issues', () => {
       key: 'shipped',
       category: 'completed',
     })
-    issueLinksRepo.listRelationsForIssues.mockResolvedValue([
-      relationRow({ sourceIssueId: issueB.id, targetIssueId: issueA.id }),
+    issueLinksRepo.listDependenciesForIssues.mockResolvedValue([
+      dependencyRow({ predecessorIssueId: issueB.id, successorIssueId: issueA.id }),
     ])
     issueLinksRepo.listIssueStatuses.mockResolvedValue(
       new Map([[issueB.id, 'shipped']])
@@ -2492,8 +2373,8 @@ describe('blocked derivation and link counts on issues', () => {
     // ARRANGE — B blocks A; B itself has no incoming links
     repository.list.mockResolvedValue([issueA, issueB])
     repository.count.mockResolvedValue(2)
-    issueLinksRepo.listRelationsForIssues.mockResolvedValue([
-      relationRow({ sourceIssueId: issueB.id, targetIssueId: issueA.id }),
+    issueLinksRepo.listDependenciesForIssues.mockResolvedValue([
+      dependencyRow({ predecessorIssueId: issueB.id, successorIssueId: issueA.id }),
     ])
     issueLinksRepo.listIssueStatuses.mockResolvedValue(
       new Map([[issueB.id, 'in-progress']])
@@ -2509,8 +2390,8 @@ describe('blocked derivation and link counts on issues', () => {
     )
     expect(byId.get(issueA.id)?.blocked).toBe(true)
     expect(byId.get(issueB.id)?.blocked).toBe(false)
-    expect(byId.get(issueA.id)?.relationCount).toBe(1)
-    expect(byId.get(issueB.id)?.relationCount).toBe(1)
+    expect(byId.get(issueA.id)?.dependencyCount).toBe(1)
+    expect(byId.get(issueB.id)?.dependencyCount).toBe(1)
   })
 })
 
@@ -2591,8 +2472,11 @@ describe('planned schedule fields on issues', () => {
   it('exposes planned fields, blocked, and counts over HTTP', async () => {
     // ARRANGE
     repository.retrieve.mockResolvedValue(issueA)
-    issueLinksRepo.listRelationsForIssues.mockResolvedValue([
-      relationRow({ sourceIssueId: issueB.id, targetIssueId: issueA.id }),
+    issueLinksRepo.listDependenciesForIssues.mockResolvedValue([
+      dependencyRow({
+        predecessorIssueId: issueB.id,
+        successorIssueId: issueA.id,
+      }),
     ])
     issueLinksRepo.listIssueStatuses.mockResolvedValue(
       new Map([[issueB.id, 'in-progress']])
@@ -2612,8 +2496,8 @@ describe('planned schedule fields on issues', () => {
         plannedFinishDate: 1788086400,
         plannedDurationMinutes: 1440,
         blocked: true,
-        relationCount: 1,
-        dependencyCount: 0,
+        relationCount: 0,
+        dependencyCount: 1,
       })
     )
   })

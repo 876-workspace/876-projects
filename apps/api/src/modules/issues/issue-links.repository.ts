@@ -22,6 +22,28 @@ export async function upsertImportedRelation(params: CreateRelationParams) {
   })
 }
 
+/** Idempotent import of a finish-to-start dependency. */
+export async function upsertImportedDependency(params: {
+  id: string
+  tenantId: string
+  predecessorIssueId: string
+  successorIssueId: string
+  createdBy: string | null
+  createdAt: bigint
+}) {
+  return prisma.issueDependency.upsert({
+    where: {
+      tenantId_predecessorIssueId_successorIssueId: {
+        tenantId: params.tenantId,
+        predecessorIssueId: params.predecessorIssueId,
+        successorIssueId: params.successorIssueId,
+      },
+    },
+    create: { ...params, type: 'finish-to-start', lagMinutes: 0 },
+    update: {},
+  })
+}
+
 export type CreateRelationParams = {
   id: string
   tenantId: string
@@ -85,18 +107,6 @@ export async function findRelation(
 ): Promise<IssueRelationRow | null> {
   const row = await prisma.issueRelation.findFirst({
     where: { tenantId, id },
-  })
-  return row as unknown as IssueRelationRow | null
-}
-
-export async function findRelationBetween(
-  tenantId: string,
-  sourceIssueId: string,
-  targetIssueId: string,
-  type: string
-): Promise<IssueRelationRow | null> {
-  const row = await prisma.issueRelation.findFirst({
-    where: { tenantId, sourceIssueId, targetIssueId, type },
   })
   return row as unknown as IssueRelationRow | null
 }

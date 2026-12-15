@@ -1,10 +1,6 @@
 import { z } from 'zod'
 
-export const issueRelationTypeSchema = z.enum([
-  'relates-to',
-  'duplicates',
-  'blocks',
-])
+export const issueRelationTypeSchema = z.enum(['relates-to', 'duplicates'])
 export type IssueRelationType = z.infer<typeof issueRelationTypeSchema>
 
 export const issueDependencyTypeSchema = z.enum([

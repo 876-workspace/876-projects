@@ -577,7 +577,7 @@ const cards = [
       'Several issues toward one result: goal.',
       'Worker assignments: Briefs. Retries reuse the Brief.',
       'Time-boxed scheduling: cycle, when enabled. Plan progress: projects_session update.',
-      'Blocked by other work: blocks relation. Same work: duplicate.',
+      'Blocked by other work: dependency. Same work: duplicate.',
     ],
   },
   {

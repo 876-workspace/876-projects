@@ -141,27 +141,17 @@ export async function createRelation(
   if (target.id === source.id)
     return { data: null, error: getError('projects/issue-self-link') }
 
-  const duplicate =
-    body.type === 'blocks'
-      ? await repository.findRelationBetween(
-          resolved.tenant.id,
-          source.id,
-          target.id,
-          body.type
-        )
-      : await repository.findUnorderedRelation(
-          resolved.tenant.id,
-          source.id,
-          target.id,
-          body.type
-        )
+  const duplicate = await repository.findUnorderedRelation(
+    resolved.tenant.id,
+    source.id,
+    target.id,
+    body.type
+  )
   if (duplicate)
     return { data: null, error: getError('projects/issue-relation-exists') }
 
   const [sourceIssueId, targetIssueId] =
-    body.type === 'blocks' || source.id < target.id
-      ? [source.id, target.id]
-      : [target.id, source.id]
+    source.id < target.id ? [source.id, target.id] : [target.id, source.id]
   const eventTarget = targetIssueId === source.id ? source : target
   const timestamp = toDbUnixSeconds(nowUnixSeconds())
   const row = await issuesRepository.transaction(async (tx) => {
@@ -907,18 +897,12 @@ export async function summarizeLinks(
     }
   }
 
-  const blockerIds = new Set<string>()
-  for (const relation of relations) {
-    if (relation.type === 'blocks' && summaries.has(relation.targetIssueId))
-      blockerIds.add(relation.sourceIssueId)
-  }
   const predecessorIds = new Set<string>()
   for (const dependency of dependencies) {
     if (summaries.has(dependency.successorIssueId))
       predecessorIds.add(dependency.predecessorIssueId)
   }
   const statuses = await repository.listIssueStatuses(tenantId, [
-    ...blockerIds,
     ...predecessorIds,
   ])
 
@@ -939,14 +923,6 @@ export async function summarizeLinks(
     return terminal
   }
 
-  for (const relation of relations) {
-    if (relation.type !== 'blocks') continue
-    const summary = summaries.get(relation.targetIssueId)
-    if (!summary) continue
-    const status = statuses.get(relation.sourceIssueId)
-    if (status === undefined) continue
-    if (!(await isTerminal(status))) summary.blocked = true
-  }
   for (const dependency of dependencies) {
     const summary = summaries.get(dependency.successorIssueId)
     if (!summary) continue

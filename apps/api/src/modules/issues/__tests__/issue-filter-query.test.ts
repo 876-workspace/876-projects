@@ -272,22 +272,7 @@ describe('issueFilterToPrismaWhere', () => {
     expect(blockedIssueWhere('tnt_1')).toEqual({
       OR: [
         {
-          targetRelations: {
-            some: {
-              tenantId: 'tnt_1',
-              type: 'blocks',
-              sourceIssue: {
-                tenantId: 'tnt_1',
-                status: { notIn: ['done', 'canceled'] },
-                workflowState: {
-                  category: { notIn: ['completed', 'canceled'] },
-                },
-              },
-            },
-          },
-        },
-        {
-          predecessorLinks: {
+          successorLinks: {
             some: {
               tenantId: 'tnt_1',
               predecessor: {

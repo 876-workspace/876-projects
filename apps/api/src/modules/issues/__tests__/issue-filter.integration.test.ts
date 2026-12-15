@@ -102,10 +102,14 @@ describe.runIf(process.env.PROJECTS_ISSUES_DB_TESTS === '1')(
       const blocker = await create('Open blocker', { priority: 'high' })
       const blocked = await create('Waiting on blocker', { priority: 'high' })
       const links = await import('../issue-links.service.js')
-      const created = await links.createRelation(
+      const created = await links.createDependency(
         org,
-        blocker.identifier,
-        { targetIssueId: blocked.id, type: 'blocks' },
+        blocked.identifier,
+        {
+          predecessorIssueId: blocker.id,
+          successorIssueId: blocked.id,
+          type: 'finish-to-start',
+        },
         actor
       )
       expect(created.error).toBeNull()

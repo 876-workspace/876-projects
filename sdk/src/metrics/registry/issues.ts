@@ -87,7 +87,7 @@ export const issuesBlocked = defineMetric({
   scopes: [...ALL_SCOPES],
   dimensions: [],
   direction: 'down-is-good',
-  inclusion: `${OPEN}, and it is the target of a "blocks" relation whose source Issue is open, or the successor of a dependency whose predecessor Issue is open; ${DELETED}, and a deleted or finished blocker does not block.`,
+  inclusion: `${OPEN}, and it is the successor of a dependency whose predecessor Issue is open; ${DELETED}, and a deleted or finished blocker does not block.`,
 })
 
 export const issuesOverdue = defineMetric({

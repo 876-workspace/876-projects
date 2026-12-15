@@ -51,21 +51,6 @@ describe('issue-relations resource', () => {
     )
   })
 
-  it('creates a blocks relation for an issue', async () => {
-    const input = { targetIssueId: 'iss_2', type: 'blocks' as const }
-    await resource.create('org 1', 'iss_1', input)
-
-    expect(requestMock).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({
-        method: 'POST',
-        path: '/v1/organizations/org%201/issues/iss_1/relations',
-        body: input,
-      }),
-      issueRelationSchema
-    )
-  })
-
   it('creates a relates-to relation with an actor', async () => {
     const input = {
       targetIssueId: 'iss_2',

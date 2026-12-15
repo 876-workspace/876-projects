@@ -540,17 +540,19 @@ export async function commitJob(
         report.record('relations', sourceId, 'failed', 'The related issue was not imported.')
         continue
       }
-      const type = relation.type === 'blocks' || relation.type === 'blocked-by'
-        ? 'blocks' : relation.type === 'related' ? 'relates-to'
-          : relation.type === 'duplicate' || relation.type === 'duplicated-by' ? 'duplicates' : null
-      if (!type) {
+      const blocking = relation.type === 'blocks' || relation.type === 'blocked-by'
+      const type = relation.type === 'related' ? 'relates-to'
+        : relation.type === 'duplicate' || relation.type === 'duplicated-by' ? 'duplicates' : null
+      if (!type && !blocking) {
         problems.push(`Unsupported Linear relation ${relation.type} to ${relation.targetRef}.`)
         report.record('relations', sourceId, 'unsupported', `Relation type '${relation.type}' has no 876 equivalent.`)
         continue
       }
       const reverse = relation.type === 'blocked-by' || relation.type === 'duplicated-by'
-      await issues.importIssueRelation(resolved.tenant.id,
-        reverse ? target.id : createdId, reverse ? createdId : target.id, type)
+      const from = reverse ? target.id : createdId
+      const to = reverse ? createdId : target.id
+      if (blocking) await issues.importIssueDependency(resolved.tenant.id, from, to)
+      else await issues.importIssueRelation(resolved.tenant.id, from, to, type!)
       report.record('relations', sourceId, 'created')
     }
     if (problems.length) {
