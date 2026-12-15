@@ -1,4 +1,4 @@
-import type { Machine } from '@876/projects/contracts'
+import { usedTone, type Machine } from '@876/projects/contracts'
 import { HarnessMark } from '@/features/agents/presence/harness-mark'
 import { resolvePresenceIdentity } from '@/features/agents/presence/identity'
 import { cn } from '@/lib/utils'
@@ -11,7 +11,6 @@ import {
   type MachineState,
 } from './fleet-view-model'
 import { machineMeters } from './machine-model'
-import { usedTone } from './usage-model'
 import { Card, CardContent } from '@/design-system/data/card'
 
 const STATE_TONE: Record<MachineState, FleetTone> = {

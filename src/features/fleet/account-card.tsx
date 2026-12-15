@@ -3,7 +3,7 @@ import type { FleetAccount, FleetStatus } from '@876/projects/contracts'
 import { AccountKeepAliveSettings } from './account-keepalive-settings'
 import { FleetBadge } from './fleet-badge'
 import { machineLabel } from './fleet-model'
-import { formatAgo } from './fleet-time'
+import { formatAgo } from '@876/projects/contracts'
 import {
   accountHarnessKey,
   formatPlanMonthlyPrice,

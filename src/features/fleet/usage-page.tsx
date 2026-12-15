@@ -1,7 +1,11 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import type { FleetAccount, FleetStatus } from '@876/projects/contracts'
+import {
+  usedTone,
+  type FleetAccount,
+  type FleetStatus,
+} from '@876/projects/contracts'
 import { AiBrandIcon } from '@/ai/branding/react/ai-brand-icon'
 import { useLiveSnapshot } from '@/features/agents/polling/use-live-snapshot'
 import { Card, CardContent } from '@/design-system/data/card'
@@ -27,7 +31,6 @@ import {
   harnessName,
   readyNowLine,
   readyNowOf,
-  usedTone,
   type AccountSummary,
 } from './usage-model'
 import { useViewerTimeZone } from './use-viewer-time-zone'

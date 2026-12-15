@@ -1,10 +1,9 @@
 'use client'
 
 import { useId, useState } from 'react'
-import { formatResetDuration } from '@876/projects/contracts'
+import { formatClock, formatResetDuration } from '@876/projects/contracts'
 import { FleetBadge } from '@/features/fleet/fleet-badge'
 import { machineStateLabel } from '@/features/fleet/fleet-model'
-import { formatClock } from '@/features/fleet/fleet-time'
 import { useViewerTimeZone } from '@/features/fleet/use-viewer-time-zone'
 import {
   PROVENANCE_HINTS,

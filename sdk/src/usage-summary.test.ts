@@ -1,0 +1,252 @@
+import { describe, expect, it } from 'vitest'
+import { summarizeUsage, usedTone } from './usage-summary.js'
+import type { FleetAccount } from './machines.js'
+import type { UsageLimitReading } from './usage-ledger.js'
+
+// Thursday 2026-12-10 15:00:00 UTC.
+const NOW = Date.UTC(2026, 11, 10, 15, 0, 0) / 1000
+
+function reading(
+  overrides: Partial<UsageLimitReading> = {}
+): UsageLimitReading {
+  return {
+    harnessKey: 'claude',
+    accountRef: 'acct_1',
+    bucket: 'subscription',
+    windowKind: 'five_hour',
+    windowMinutes: 300,
+    scope: 'account',
+    rawId: null,
+    scopeModel: null,
+    unit: 'percent',
+    used: null,
+    limit: null,
+    usedPercent: 40,
+    state: 'available',
+    provenance: 'reader',
+    confidence: 'high',
+    resetsAt: null,
+    resetsIn: null,
+    observedAt: NOW - 60,
+    observedOnMachineId: 'machine_1',
+    ...overrides,
+  }
+}
+
+function account(overrides: Partial<FleetAccount> = {}): FleetAccount {
+  return {
+    accountRef: 'acct_1',
+    label: 'claude2',
+    providerKey: 'anthropic',
+    kind: 'subscription',
+    status: 'active',
+    machines: ['machine_1'],
+    installs: [
+      {
+        machineId: 'machine_1',
+        harnessKey: 'claude',
+        configLocation: '~/.claude',
+      },
+    ],
+    tightestWindow: null,
+    suspendedModels: [],
+    stale: false,
+    nextAvailableAt: null,
+    windows: [reading()],
+    ...overrides,
+  } as FleetAccount
+}
+
+const codex = (overrides: Partial<FleetAccount> = {}) =>
+  account({
+    accountRef: 'acct_2',
+    label: 'codex',
+    providerKey: 'openai',
+    installs: [
+      {
+        machineId: 'machine_1',
+        harnessKey: 'codex',
+        configLocation: '~/.codex',
+      },
+    ],
+    windows: [
+      reading({ accountRef: 'acct_2', harnessKey: 'codex', usedPercent: 20 }),
+    ],
+    ...overrides,
+  })
+
+describe('summarizeUsage', () => {
+  it('says so when there are no accounts', () => {
+    const summary = summarizeUsage([], NOW, 'UTC')
+    expect(summary.ring).toMatchObject({ percent: null, tone: 'neutral' })
+    expect(summary.headline).toBe('No AI accounts connected.')
+  })
+
+  it('has no ring percent without a fresh reading', () => {
+    const old = account({
+      windows: [reading({ observedAt: NOW - 3600 })],
+    })
+    const summary = summarizeUsage([old], NOW, 'UTC')
+    expect(summary.ring.percent).toBeNull()
+    expect(summary.ring.label).toBe('Usage: no recent readings')
+    expect(summary.headline).toBe('No recent usage readings.')
+    expect(summary.accounts[0]?.limits[0]?.status).toBe('stale')
+  })
+
+  it('reads on track when the worst limit is under 70%', () => {
+    const summary = summarizeUsage([account()], NOW, 'UTC')
+    expect(summary.ring).toMatchObject({ percent: 40, tone: 'neutral' })
+    expect(summary.headline).toBe(
+      'On track. All accounts should reach their resets.'
+    )
+  })
+
+  it('names the worst account and its reset when it is high but on pace', () => {
+    const resetsAt = Date.UTC(2026, 11, 10, 18, 0, 0) / 1000
+    const summary = summarizeUsage(
+      [account({ windows: [reading({ usedPercent: 85, resetsAt })] })],
+      NOW,
+      'UTC'
+    )
+    expect(summary.ring).toMatchObject({
+      percent: 85,
+      tone: 'warning',
+      providerKey: 'anthropic',
+    })
+    expect(summary.ring.label).toBe(
+      'Usage: Claude current session limit 85% used'
+    )
+    expect(summary.headline).toBe(
+      'On track. Claude should reach its 6:00 PM reset with room to spare.'
+    )
+  })
+
+  it('forecasts a run-out and summarises the others', () => {
+    const resetsAt = NOW + 4 * 3600
+    const history = [
+      {
+        harnessKey: 'codex',
+        bucket: 'subscription',
+        windowKind: 'five_hour',
+        scopeModel: null,
+        points: [
+          [NOW - 3600, 50],
+          [NOW - 60, 92],
+        ] as [number, number | null][],
+      },
+    ]
+    const hot = codex({
+      windows: [
+        reading({
+          accountRef: 'acct_2',
+          harnessKey: 'codex',
+          usedPercent: 92,
+          resetsAt,
+        }),
+      ],
+      history,
+    })
+    const summary = summarizeUsage([account(), hot], NOW, 'UTC')
+    expect(summary.ring).toMatchObject({
+      percent: 92,
+      tone: 'negative',
+      providerKey: 'openai',
+    })
+    expect(summary.headline).toMatch(
+      /^Codex runs out in about \d+ min at this pace\. Claude is on track\.$/
+    )
+    expect(summary.accounts[0]?.accountRef).toBe('acct_2')
+    expect(summary.accounts[0]?.limits[0]?.runsOutAt).not.toBeNull()
+  })
+
+  it('counts an exhausted limit as 100', () => {
+    const summary = summarizeUsage(
+      [
+        codex({
+          windows: [
+            reading({
+              accountRef: 'acct_2',
+              harnessKey: 'codex',
+              state: 'exhausted',
+              usedPercent: null,
+              resetsAt: NOW + 3 * 3600,
+            }),
+          ],
+        }),
+      ],
+      NOW,
+      'UTC'
+    )
+    expect(summary.ring).toMatchObject({ percent: 100, tone: 'negative' })
+    expect(summary.headline).toBe('Codex limit reached. Resets in 3 h.')
+  })
+
+  it('keeps stale readings out of the ring', () => {
+    const stale = account({
+      windows: [
+        reading({ usedPercent: 99, observedAt: NOW - 3600 }),
+        reading({ windowKind: 'weekly', usedPercent: 10 }),
+      ],
+    })
+    const summary = summarizeUsage([stale], NOW, 'UTC')
+    expect(summary.ring.percent).toBe(10)
+  })
+
+  it('titles Anthropic five-hour as the current session and orders limits', () => {
+    const summary = summarizeUsage(
+      [
+        account({
+          windows: [
+            reading({
+              scopeModel: 'Opus',
+              windowKind: 'weekly_model',
+              usedPercent: 3,
+            }),
+            reading({ windowKind: 'weekly', usedPercent: 12 }),
+            reading({ usedPercent: 85 }),
+          ],
+        }),
+        codex(),
+      ],
+      NOW,
+      'UTC'
+    )
+    const claude = summary.accounts.find(
+      (entry) => entry.providerKey === 'anthropic'
+    )
+    expect(claude?.limits.map((limit) => limit.title)).toEqual([
+      'Current session',
+      'Weekly',
+      'Opus weekly',
+    ])
+    expect(
+      summary.accounts
+        .find((entry) => entry.providerKey === 'openai')
+        ?.limits.map((limit) => limit.title)
+    ).toEqual(['5-hour'])
+    expect(summary.ring.percent).toBe(85)
+  })
+
+  it('lists unavailable accounts last', () => {
+    const out = account({
+      accountRef: 'acct_3',
+      label: 'agy',
+      windows: [],
+      status: 'active',
+    })
+    const summary = summarizeUsage([out, account()], NOW, 'UTC')
+    expect(summary.accounts.map((entry) => entry.accountRef)).toEqual([
+      'acct_1',
+      'acct_3',
+    ])
+    expect(summary.accounts[1]?.unavailable).toEqual({
+      reason: 'No reading yet',
+    })
+  })
+
+  it('tones by use', () => {
+    expect(usedTone(null)).toBe('neutral')
+    expect(usedTone(70)).toBe('warning')
+    expect(usedTone(91)).toBe('negative')
+  })
+})
