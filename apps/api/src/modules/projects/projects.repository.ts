@@ -192,6 +192,7 @@ export async function create(params: {
   health: string
   priority?: string
   dependencyConflictMode?: string
+  defaultDependencySatisfiedWhen?: string
   updateCadence?: string
   startDate?: bigint | null
   targetDate?: bigint | null
@@ -282,6 +283,7 @@ export async function update(
     health?: string
     priority?: string
     dependencyConflictMode?: string
+    defaultDependencySatisfiedWhen?: string
     updateCadence?: string
     startDate?: bigint | null
     targetDate?: bigint | null

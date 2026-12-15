@@ -2,6 +2,7 @@ import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import * as automation from '../automation/index.js'
+import * as projectsRepository from '../projects/projects.repository.js'
 import * as tenants from '../tenants/index.js'
 import * as workStructure from '../work-structure/index.js'
 import { dependencyDateBound } from './issue-dependency-dates.js'
@@ -587,7 +588,19 @@ export async function createDependency(
   const timestamp = toDbUnixSeconds(nowUnixSeconds())
   const type = body.type ?? 'finish-to-start'
   const lagMinutes = body.lagMinutes ?? 0
-  const satisfiedWhen = body.satisfiedWhen ?? 'completed'
+  // A dependency without an explicit rule takes its successor's project default
+  // once, at creation; later changes to the default never rewrite it.
+  let satisfiedWhen = body.satisfiedWhen
+  if (satisfiedWhen === undefined) {
+    const project = successor.projectId
+      ? await projectsRepository.retrieve(resolved.tenant.id, successor.projectId)
+      : null
+    const fallback = project?.defaultDependencySatisfiedWhen
+    satisfiedWhen =
+      fallback === 'merged' || fallback === 'deployed' || fallback === 'accepted'
+        ? fallback
+        : 'completed'
+  }
   const row = await issuesRepository.transaction(async (tx) => {
     const created = await repository.createDependency(
       {

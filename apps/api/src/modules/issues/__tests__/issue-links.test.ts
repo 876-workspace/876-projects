@@ -149,6 +149,7 @@ const {
       softDelete: vi.fn(),
       hardDelete: vi.fn(),
       getBatchEnrichment: vi.fn(),
+      readDependencyDateChecks: vi.fn(),
       transaction: vi.fn(),
     },
     issueLinksRepo: {
@@ -485,6 +486,7 @@ beforeEach(() => {
       return null
     }
   )
+  repository.readDependencyDateChecks.mockResolvedValue(null)
   repository.retrieve.mockImplementation(
     async (_tenantId: string, id: string) => issuesById[id] ?? null
   )
@@ -1323,6 +1325,49 @@ describe('issue dependencies', () => {
         metadata: expect.objectContaining({ satisfiedWhen: 'merged' }),
       })
     )
+  })
+
+  it('takes the successor project default when no rule is given', async () => {
+    projectsRepo.retrieve.mockImplementation(
+      async (_tenantId: string, id: string) =>
+        id === mockProjectRow.id
+          ? { ...mockProjectRow, defaultDependencySatisfiedWhen: 'deployed' }
+          : null
+    )
+
+    const result = await service.createDependency(
+      tenant.organizationId,
+      issueA.id,
+      { predecessorIssueId: issueB.id, successorIssueId: issueA.id }
+    )
+
+    expect(result.error).toBeNull()
+    expect(result.data?.satisfiedWhen).toBe('deployed')
+    expect(issueLinksRepo.createDependency).toHaveBeenCalledWith(
+      expect.objectContaining({ satisfiedWhen: 'deployed' }),
+      txMock.transactionClient
+    )
+  })
+
+  it('lets an explicit rule win over the project default', async () => {
+    projectsRepo.retrieve.mockImplementation(
+      async (_tenantId: string, id: string) =>
+        id === mockProjectRow.id
+          ? { ...mockProjectRow, defaultDependencySatisfiedWhen: 'deployed' }
+          : null
+    )
+
+    const result = await service.createDependency(
+      tenant.organizationId,
+      issueA.id,
+      {
+        predecessorIssueId: issueB.id,
+        successorIssueId: issueA.id,
+        satisfiedWhen: 'accepted',
+      }
+    )
+
+    expect(result.data?.satisfiedWhen).toBe('accepted')
   })
 
   it('changes when a dependency is satisfied', async () => {

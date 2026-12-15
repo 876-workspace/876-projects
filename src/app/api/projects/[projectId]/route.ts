@@ -24,6 +24,9 @@ const bodySchema = z
     status: z.enum(PROJECT_STATUSES).optional(),
     priority: z.enum(['none', 'low', 'medium', 'high', 'urgent']).optional(),
     dependencyConflictMode: z.enum(['off', 'advisory', 'strict']).optional(),
+    defaultDependencySatisfiedWhen: z
+      .enum(['completed', 'merged', 'deployed', 'accepted'])
+      .optional(),
     startDate: seconds.optional(),
     targetDate: seconds.optional(),
     startDatePrecision: z

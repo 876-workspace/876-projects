@@ -18,7 +18,10 @@ export default defineConfig({
   ...base,
   test: {
     ...base.test,
-    include: ['src/modules/issues/__tests__/*.integration.test.ts'],
+    include: [
+      'src/modules/issues/__tests__/*.integration.test.ts',
+      'src/modules/issues/__tests__/blocks-relations-migration.test.ts',
+    ],
     maxWorkers: 1,
     testTimeout: 60_000,
     hookTimeout: 60_000,

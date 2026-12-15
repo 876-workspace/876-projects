@@ -513,6 +513,12 @@ export async function handleProjectCreate(
     ...(parsed.data.targetDate !== undefined
       ? { targetDate: parsed.data.targetDate }
       : {}),
+    ...(parsed.data.defaultDependencySatisfiedWhen !== undefined
+      ? {
+          defaultDependencySatisfiedWhen:
+            parsed.data.defaultDependencySatisfiedWhen,
+        }
+      : {}),
     ...(parsed.data.defaultWorkItemTypeId !== undefined
       ? { defaultWorkItemTypeId: parsed.data.defaultWorkItemTypeId }
       : {}),
@@ -580,6 +586,9 @@ export async function handleProjectUpdate(
   if (parsed.data.health !== undefined) input.health = parsed.data.health
   if (parsed.data.targetDate !== undefined)
     input.targetDate = parsed.data.targetDate
+  if (parsed.data.defaultDependencySatisfiedWhen !== undefined)
+    input.defaultDependencySatisfiedWhen =
+      parsed.data.defaultDependencySatisfiedWhen
   if (parsed.data.defaultWorkItemTypeId !== undefined)
     input.defaultWorkItemTypeId = parsed.data.defaultWorkItemTypeId
 

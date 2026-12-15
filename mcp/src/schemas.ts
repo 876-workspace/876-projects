@@ -346,6 +346,12 @@ export const projectCreateSchema = z
     targetDate: timestampSchema.describe(
       'Target completion date as Unix timestamp seconds or ISO-8601 string.'
     ),
+    defaultDependencySatisfiedWhen: z
+      .enum(['completed', 'merged', 'deployed', 'accepted'])
+      .optional()
+      .describe(
+        'What releases a new dependency in this project when none is given: completed (default), merged, deployed or accepted. Existing dependencies keep their own rule.'
+      ),
     defaultWorkItemTypeId: z
       .string()
       .trim()
@@ -434,6 +440,12 @@ export const projectUpdateSchema = z
       .optional()
       .describe(
         'New project status (planned, active, paused, completed, canceled).'
+      ),
+    defaultDependencySatisfiedWhen: z
+      .enum(['completed', 'merged', 'deployed', 'accepted'])
+      .optional()
+      .describe(
+        'What releases a new dependency in this project when none is given: completed (default), merged, deployed or accepted. Existing dependencies keep their own rule.'
       ),
     health: projectHealthSchema
       .optional()
