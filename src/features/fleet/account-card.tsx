@@ -1,9 +1,13 @@
 import Link from 'next/link'
-import type { FleetAccount, FleetStatus } from '@876/projects/contracts'
+import {
+  formatAgo,
+  type FleetAccount,
+  type FleetStatus,
+} from '@876/projects/contracts'
+import { UsedMeter } from '@/features/usage/used-meter'
 import { AccountKeepAliveSettings } from './account-keepalive-settings'
 import { FleetBadge } from './fleet-badge'
 import { machineLabel } from './fleet-model'
-import { formatAgo } from '@876/projects/contracts'
 import {
   accountHarnessKey,
   formatPlanMonthlyPrice,
@@ -96,34 +100,6 @@ function Sparkline({ values, label }: { values: number[]; label: string }) {
     >
       <path d={path} fill="none" stroke="currentColor" strokeWidth="1.5" />
     </svg>
-  )
-}
-
-/** A thin meter of the share used; colour only says how close it is to full. */
-export function UsedMeter({
-  usedPercent,
-  tone,
-  label,
-}: {
-  usedPercent: number
-  tone: 'neutral' | 'warning' | 'negative'
-  label: string
-}) {
-  return (
-    <div
-      role="meter"
-      aria-label={label}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={usedPercent}
-      data-tone={tone}
-      className="ds-meter h-1.5 min-w-0 flex-1"
-    >
-      <div
-        className="h-full rounded-(--console-radius-pill) bg-(--tone)"
-        style={{ width: `${Math.min(100, usedPercent)}%` }}
-      />
-    </div>
   )
 }
 

@@ -17,7 +17,8 @@ import {
   EmptyTitle,
 } from '@/design-system/data/empty'
 import { SegmentedControl } from '@/design-system/data/segmented-control'
-import { AccountCard, UsedMeter } from './account-card'
+import { UsedMeter } from '@/features/usage/used-meter'
+import { AccountCard } from './account-card'
 import { FleetBadge } from './fleet-badge'
 import { FLEET_REFRESH_MS } from './fleet-data'
 import { fetchFleet } from './fleet-page'
