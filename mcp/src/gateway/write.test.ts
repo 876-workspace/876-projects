@@ -351,6 +351,7 @@ describe('projects_write', () => {
           successorIssueId: 'PROJ-178',
           type: 'finish-to-start',
           lagMinutes: 0,
+          satisfiedWhen: 'completed',
           createdBy: null,
           createdAt: 1788400000,
         },
