@@ -625,7 +625,7 @@ export function registerProjectTools(
     'issue_dependency.create',
     {
       description:
-        'Create a normalized dependency between two existing issues. Resolve actual issue IDs or identifiers first; never encode dependency order only in Markdown. Requires projects:write scope.',
+        'Create a normalized dependency between two existing issues. Resolve actual issue IDs or identifiers first; never encode dependency order only in Markdown. Set satisfiedWhen to merged, deployed or accepted when done is not the release point. Requires projects:write scope.',
       inputSchema: issueDependencyCreateSchema,
       outputSchema: issueDependencyCreateOutputSchema,
       annotations: CREATE_ANNOTATIONS,
@@ -653,7 +653,7 @@ export function registerProjectTools(
     'issue_relation.create',
     {
       description:
-        'Add a related, duplicate or blocking issue relation. Requires issue.update permission.',
+        'Add a related or duplicate issue relation. Use issue_dependency.create for blocking. Requires issue.update permission.',
       inputSchema: issueRelationCreateSchema,
       outputSchema: issueRelationCreateOutputSchema,
       annotations: CREATE_ANNOTATIONS,

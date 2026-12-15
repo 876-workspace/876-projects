@@ -29,11 +29,12 @@ function cte(text: string, from: string, to: string) {
 }
 
 describe('block reach query', () => {
-  it('walks only blocks relations with a depth cap and a cycle guard', () => {
+  it('walks only dependencies with a depth cap and a cycle guard', () => {
     const { text, values } = build()
 
     expect(text).toContain('WITH RECURSIVE')
-    expect(text).toContain("r.type = 'blocks'")
+    expect(text).toContain('FROM projects_issue_dependencies d')
+    expect(text).not.toContain('projects_issue_relations')
     expect(text).toContain('UNION SELECT w.root, e.dst, w.depth + 1')
     expect(text).toContain('w.node <> w.root AND w.depth < ?::int')
     expect(values).toContain(MAX_BLOCK_DEPTH)
@@ -73,7 +74,6 @@ describe('block reach query', () => {
     })
     const blocked = cte(text, 'blocked AS', 'candidates AS')
 
-    expect(blocked).toContain('projects_issue_relations')
     expect(blocked).toContain('projects_issue_dependencies')
     expect(blocked).not.toContain('i.project_id = ANY')
     expect(text).toContain('i.id NOT IN (SELECT id FROM blocked)')

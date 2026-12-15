@@ -1441,11 +1441,7 @@ export const issueEventSchema = z.object({
 })
 export type IssueEvent = z.infer<typeof issueEventSchema>
 
-export const ISSUE_RELATION_TYPES = [
-  'relates-to',
-  'duplicates',
-  'blocks',
-] as const
+export const ISSUE_RELATION_TYPES = ['relates-to', 'duplicates'] as const
 export const issueRelationTypeSchema = z.enum(ISSUE_RELATION_TYPES)
 export type IssueRelationType = z.infer<typeof issueRelationTypeSchema>
 
@@ -1457,6 +1453,20 @@ export const ISSUE_DEPENDENCY_TYPES = [
 ] as const
 export const issueDependencyTypeSchema = z.enum(ISSUE_DEPENDENCY_TYPES)
 export type IssueDependencyType = z.infer<typeof issueDependencyTypeSchema>
+
+/** What releases a dependency: the predecessor is done, merged, deployed or accepted. */
+export const ISSUE_DEPENDENCY_SATISFIED_WHEN = [
+  'completed',
+  'merged',
+  'deployed',
+  'accepted',
+] as const
+export const issueDependencySatisfiedWhenSchema = z.enum(
+  ISSUE_DEPENDENCY_SATISFIED_WHEN
+)
+export type IssueDependencySatisfiedWhen = z.infer<
+  typeof issueDependencySatisfiedWhenSchema
+>
 
 export const issueRelationSchema = z.object({
   object: z.literal('issue-relation'),
@@ -1479,6 +1489,7 @@ export const issueDependencySchema = z.object({
   successorIssueId: z.string(),
   type: issueDependencyTypeSchema,
   lagMinutes: z.number(),
+  satisfiedWhen: issueDependencySatisfiedWhenSchema,
   createdBy: z.string().nullable(),
   createdAt: z.number(),
 })
@@ -2354,12 +2365,14 @@ export interface CreateIssueDependencyInput {
   successorIssueId: string
   type?: IssueDependencyType
   lagMinutes?: number
+  satisfiedWhen?: IssueDependencySatisfiedWhen
   actorUserId?: string | null
 }
 
 export interface UpdateIssueDependencyInput {
   type?: IssueDependencyType
   lagMinutes?: number
+  satisfiedWhen?: IssueDependencySatisfiedWhen
 }
 
 export interface CreateLabelInput {

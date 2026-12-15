@@ -5,6 +5,10 @@ import * as automation from '../automation/index.js'
 import * as tenants from '../tenants/index.js'
 import * as workStructure from '../work-structure/index.js'
 import { dependencyDateBound } from './issue-dependency-dates.js'
+import {
+  dependencyReleased,
+  type SatisfactionEvidence,
+} from './issue-dependency-satisfaction.js'
 import { issueLifecycle } from './issue-lifecycle.js'
 import * as issuesRepository from './issues.repository.js'
 import * as repository from './issue-links.repository.js'
@@ -141,27 +145,17 @@ export async function createRelation(
   if (target.id === source.id)
     return { data: null, error: getError('projects/issue-self-link') }
 
-  const duplicate =
-    body.type === 'blocks'
-      ? await repository.findRelationBetween(
-          resolved.tenant.id,
-          source.id,
-          target.id,
-          body.type
-        )
-      : await repository.findUnorderedRelation(
-          resolved.tenant.id,
-          source.id,
-          target.id,
-          body.type
-        )
+  const duplicate = await repository.findUnorderedRelation(
+    resolved.tenant.id,
+    source.id,
+    target.id,
+    body.type
+  )
   if (duplicate)
     return { data: null, error: getError('projects/issue-relation-exists') }
 
   const [sourceIssueId, targetIssueId] =
-    body.type === 'blocks' || source.id < target.id
-      ? [source.id, target.id]
-      : [target.id, source.id]
+    source.id < target.id ? [source.id, target.id] : [target.id, source.id]
   const eventTarget = targetIssueId === source.id ? source : target
   const timestamp = toDbUnixSeconds(nowUnixSeconds())
   const row = await issuesRepository.transaction(async (tx) => {
@@ -593,6 +587,7 @@ export async function createDependency(
   const timestamp = toDbUnixSeconds(nowUnixSeconds())
   const type = body.type ?? 'finish-to-start'
   const lagMinutes = body.lagMinutes ?? 0
+  const satisfiedWhen = body.satisfiedWhen ?? 'completed'
   const row = await issuesRepository.transaction(async (tx) => {
     const created = await repository.createDependency(
       {
@@ -602,6 +597,7 @@ export async function createDependency(
         successorIssueId: successor.id,
         type,
         lagMinutes,
+        satisfiedWhen,
         createdBy: body.actorUserId ?? null,
         createdAt: timestamp,
       },
@@ -619,6 +615,7 @@ export async function createDependency(
         linkId: created.id,
         type,
         lagMinutes,
+        satisfiedWhen,
         predecessorIssueId: predecessor.id,
         successorIssueId: successor.id,
       },
@@ -677,6 +674,9 @@ export async function updateDependency(
         ...(body.lagMinutes !== undefined
           ? { lagMinutes: body.lagMinutes }
           : {}),
+        ...(body.satisfiedWhen !== undefined
+          ? { satisfiedWhen: body.satisfiedWhen }
+          : {}),
       },
       tx.transactionClient
     )
@@ -692,6 +692,7 @@ export async function updateDependency(
         linkId: updated.id,
         type: updated.type,
         lagMinutes: updated.lagMinutes,
+        satisfiedWhen: updated.satisfiedWhen,
         predecessorIssueId: updated.predecessorIssueId,
         successorIssueId: updated.successorIssueId,
       },
@@ -907,52 +908,61 @@ export async function summarizeLinks(
     }
   }
 
-  const blockerIds = new Set<string>()
-  for (const relation of relations) {
-    if (relation.type === 'blocks' && summaries.has(relation.targetIssueId))
-      blockerIds.add(relation.sourceIssueId)
-  }
   const predecessorIds = new Set<string>()
   for (const dependency of dependencies) {
     if (summaries.has(dependency.successorIssueId))
       predecessorIds.add(dependency.predecessorIssueId)
   }
   const statuses = await repository.listIssueStatuses(tenantId, [
-    ...blockerIds,
     ...predecessorIds,
   ])
 
-  const terminalCache = new Map<string, boolean>()
-  const isTerminal = async (status: string): Promise<boolean> => {
-    const cached = terminalCache.get(status)
+  const stateCache = new Map<string, { completed: boolean; canceled: boolean }>()
+  const stateOf = async (status: string) => {
+    const cached = stateCache.get(status)
     if (cached !== undefined) return cached
-    let terminal = TERMINAL_STATUSES.has(status)
-    if (!terminal) {
+    let completed = TERMINAL_STATUSES.has(status)
+    let canceled = status === 'canceled'
+    if (!completed) {
       const state = await workStructure.resolveWorkflowStateByKey(
         tenantId,
         status
       )
-      terminal =
+      completed =
         state?.category === 'completed' || state?.category === 'canceled'
+      canceled = state?.category === 'canceled'
     }
-    terminalCache.set(status, terminal)
-    return terminal
+    const resolved = { completed, canceled }
+    stateCache.set(status, resolved)
+    return resolved
   }
 
-  for (const relation of relations) {
-    if (relation.type !== 'blocks') continue
-    const summary = summaries.get(relation.targetIssueId)
-    if (!summary) continue
-    const status = statuses.get(relation.sourceIssueId)
-    if (status === undefined) continue
-    if (!(await isTerminal(status))) summary.blocked = true
+  // Evidence is only read for dependencies that wait on something other than
+  // the predecessor being done, and only for predecessors that are not canceled.
+  const evidenceIds = new Set<string>()
+  for (const dependency of dependencies) {
+    if (dependency.satisfiedWhen === 'completed') continue
+    if (!summaries.has(dependency.successorIssueId)) continue
+    const status = statuses.get(dependency.predecessorIssueId)
+    if (status === undefined || (await stateOf(status)).canceled) continue
+    evidenceIds.add(dependency.predecessorIssueId)
   }
+  const evidence =
+    evidenceIds.size === 0
+      ? new Map<string, SatisfactionEvidence>()
+      : await repository.listSatisfactionEvidence(tenantId, [...evidenceIds])
+
   for (const dependency of dependencies) {
     const summary = summaries.get(dependency.successorIssueId)
     if (!summary) continue
     const status = statuses.get(dependency.predecessorIssueId)
     if (status === undefined) continue
-    if (!(await isTerminal(status))) summary.blocked = true
+    const released = dependencyReleased(
+      dependency.satisfiedWhen,
+      await stateOf(status),
+      evidence.get(dependency.predecessorIssueId)
+    )
+    if (!released) summary.blocked = true
   }
 
   return summaries

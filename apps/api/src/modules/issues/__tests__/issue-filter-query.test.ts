@@ -8,6 +8,11 @@ import {
   blockedIssueWhere,
   issueFilterToPrismaWhere,
 } from '../issue-filter-query.js'
+import {
+  ACCEPTED_EVIDENCE,
+  DEPLOYED_EVIDENCE,
+  MERGED_EVIDENCE,
+} from '../issue-dependency-satisfaction.js'
 import { buildWhereClause } from '../issues.repository.js'
 
 function condition(
@@ -269,34 +274,37 @@ describe('issueFilterToPrismaWhere', () => {
       condition({ field: 'blocked', operator: 'is', value: true })
     )
     expect(firstChild(blocked)).toEqual(blockedIssueWhere('tnt_1'))
+    const active = {
+      tenantId: 'tnt_1',
+      status: { notIn: ['done', 'canceled'] },
+      workflowState: { category: { notIn: ['completed', 'canceled'] } },
+    }
+    const notCanceled = {
+      tenantId: 'tnt_1',
+      status: { not: 'canceled' },
+      workflowState: { category: { not: 'canceled' } },
+    }
     expect(blockedIssueWhere('tnt_1')).toEqual({
       OR: [
         {
-          targetRelations: {
+          successorLinks: {
             some: {
               tenantId: 'tnt_1',
-              type: 'blocks',
-              sourceIssue: {
-                tenantId: 'tnt_1',
-                status: { notIn: ['done', 'canceled'] },
-                workflowState: {
-                  category: { notIn: ['completed', 'canceled'] },
+              OR: [
+                { satisfiedWhen: 'completed', predecessor: active },
+                {
+                  satisfiedWhen: 'merged',
+                  predecessor: { ...notCanceled, NOT: MERGED_EVIDENCE },
                 },
-              },
-            },
-          },
-        },
-        {
-          predecessorLinks: {
-            some: {
-              tenantId: 'tnt_1',
-              predecessor: {
-                tenantId: 'tnt_1',
-                status: { notIn: ['done', 'canceled'] },
-                workflowState: {
-                  category: { notIn: ['completed', 'canceled'] },
+                {
+                  satisfiedWhen: 'deployed',
+                  predecessor: { ...notCanceled, NOT: DEPLOYED_EVIDENCE },
                 },
-              },
+                {
+                  satisfiedWhen: 'accepted',
+                  predecessor: { ...notCanceled, NOT: ACCEPTED_EVIDENCE },
+                },
+              ],
             },
           },
         },

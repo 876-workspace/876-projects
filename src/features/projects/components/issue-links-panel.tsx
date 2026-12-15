@@ -42,7 +42,7 @@ type Props = {
   canEdit?: boolean
 }
 
-type RelationChoice = 'relates-to' | 'blocks' | 'blocked-by' | 'duplicates'
+type RelationChoice = 'relates-to' | 'duplicates'
 const DEPENDENCY_TYPES: readonly IssueDependencyType[] = [
   'finish-to-start',
   'start-to-start',
@@ -86,8 +86,6 @@ function dependencyTooltip(type: IssueDependencyType, lagMinutes: number) {
 }
 
 export function relationGroup(link: RelationLink): string {
-  if (link.type === 'blocks')
-    return link.direction === 'incoming' ? 'Blocked by' : 'Blocks'
   if (link.type === 'duplicates') {
     if (!link.directed) return 'Related duplicate'
     return link.direction === 'incoming' ? 'Duplicated by' : 'Duplicate of'
@@ -142,14 +140,12 @@ export function IssueLinksPanel({
 
   async function addRelation(item: WorkItemOption) {
     if (pending || !canEdit) return
-    const blockedBy = relationChoice === 'blocked-by'
-    const storedType: IssueRelationType =
-      relationChoice === 'blocked-by' ? 'blocks' : relationChoice
+    const storedType: IssueRelationType = relationChoice
     const optimistic: RelationLink = {
       id: `pending-${Date.now()}`,
       type: storedType,
       directed: false,
-      direction: blockedBy ? 'incoming' : 'outgoing',
+      direction: 'outgoing',
       item,
     }
     const before = relationRows
@@ -157,8 +153,8 @@ export function IssueLinksPanel({
     setPending(true)
     setError('')
     const result = await issueLinksClient.relations.create(
-      blockedBy ? item.identifier : issueRef,
-      { targetIssueId: blockedBy ? issueId : item.id, type: storedType }
+      issueRef,
+      { targetIssueId: item.id, type: storedType }
     )
     setPending(false)
     if (result.error) {
@@ -324,8 +320,6 @@ export function IssueLinksPanel({
                   className="w-28 shrink-0"
                 >
                   <option value="relates-to">Relates to</option>
-                  <option value="blocks">Blocks</option>
-                  <option value="blocked-by">Is blocked by</option>
                   <option value="duplicates">Related duplicate</option>
                 </NativeSelect>
                 <WorkItemCombobox

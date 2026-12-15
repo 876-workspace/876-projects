@@ -30,6 +30,7 @@ import {
   issueRelationTypeSchema,
   markDuplicateResultSchema,
   issueDependencyTypeSchema,
+  issueDependencySatisfiedWhenSchema,
   issueDependencyViewSchema,
   issueOrderSchema,
   issuePrioritySchema,
@@ -563,6 +564,11 @@ export const issueDependencyCreateSchema = z
       .int()
       .optional()
       .describe('Optional signed lag in minutes; defaults to zero.'),
+    satisfiedWhen: issueDependencySatisfiedWhenSchema
+      .optional()
+      .describe(
+        'What releases the successor: completed (the predecessor is done, the default), merged (a linked pull request is merged), deployed (a deployment is recorded) or accepted (an Execution on the predecessor is accepted).'
+      ),
   })
   .strict()
 

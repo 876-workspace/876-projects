@@ -1,4 +1,8 @@
 import { prisma } from '../../db/index.js'
+import {
+  EVIDENCE_WHERE,
+  type SatisfactionEvidence,
+} from './issue-dependency-satisfaction.js'
 import type {
   IssueDependencyRow,
   IssueRelationRow,
@@ -22,6 +26,28 @@ export async function upsertImportedRelation(params: CreateRelationParams) {
   })
 }
 
+/** Idempotent import of a finish-to-start dependency. */
+export async function upsertImportedDependency(params: {
+  id: string
+  tenantId: string
+  predecessorIssueId: string
+  successorIssueId: string
+  createdBy: string | null
+  createdAt: bigint
+}) {
+  return prisma.issueDependency.upsert({
+    where: {
+      tenantId_predecessorIssueId_successorIssueId: {
+        tenantId: params.tenantId,
+        predecessorIssueId: params.predecessorIssueId,
+        successorIssueId: params.successorIssueId,
+      },
+    },
+    create: { ...params, type: 'finish-to-start', lagMinutes: 0 },
+    update: {},
+  })
+}
+
 export type CreateRelationParams = {
   id: string
   tenantId: string
@@ -40,6 +66,7 @@ export type CreateDependencyParams = {
   successorIssueId: string
   type: string
   lagMinutes: number
+  satisfiedWhen: string
   createdBy: string | null
   createdAt: bigint
 }
@@ -47,6 +74,7 @@ export type CreateDependencyParams = {
 export type UpdateDependencyParams = {
   type?: string
   lagMinutes?: number
+  satisfiedWhen?: string
 }
 
 export type PredecessorIssuePlan = {
@@ -85,18 +113,6 @@ export async function findRelation(
 ): Promise<IssueRelationRow | null> {
   const row = await prisma.issueRelation.findFirst({
     where: { tenantId, id },
-  })
-  return row as unknown as IssueRelationRow | null
-}
-
-export async function findRelationBetween(
-  tenantId: string,
-  sourceIssueId: string,
-  targetIssueId: string,
-  type: string
-): Promise<IssueRelationRow | null> {
-  const row = await prisma.issueRelation.findFirst({
-    where: { tenantId, sourceIssueId, targetIssueId, type },
   })
   return row as unknown as IssueRelationRow | null
 }
@@ -301,6 +317,7 @@ export async function listDependenciesForIssues(
       successorIssueId: true,
       type: true,
       lagMinutes: true,
+      satisfiedWhen: true,
       createdBy: true,
       createdAt: true,
     },
@@ -318,4 +335,37 @@ export async function listIssueStatuses(
     select: { id: true, status: true },
   })
   return new Map(rows.map((row) => [row.id, row.status]))
+}
+
+/**
+ * Which of the given Issues carry each kind of satisfaction evidence. Reads
+ * the same filters as the blocked filter, so the two cannot disagree.
+ */
+export async function listSatisfactionEvidence(
+  tenantId: string,
+  issueIds: string[]
+): Promise<Map<string, SatisfactionEvidence>> {
+  const evidence = new Map<string, SatisfactionEvidence>(
+    issueIds.map((id) => [
+      id,
+      { merged: false, deployed: false, accepted: false },
+    ])
+  )
+  if (issueIds.length === 0) return evidence
+  const kinds = ['merged', 'deployed', 'accepted'] as const
+  const found = await Promise.all(
+    kinds.map((kind) =>
+      prisma.issue.findMany({
+        where: { tenantId, id: { in: issueIds }, ...EVIDENCE_WHERE[kind] },
+        select: { id: true },
+      })
+    )
+  )
+  kinds.forEach((kind, index) => {
+    for (const row of found[index]!) {
+      const entry = evidence.get(row.id)
+      if (entry) entry[kind] = true
+    }
+  })
+  return evidence
 }

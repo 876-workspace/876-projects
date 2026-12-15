@@ -48,6 +48,7 @@ export type IssueDependencyRow = {
   successorIssueId: string
   type: string
   lagMinutes: number
+  satisfiedWhen: string
   createdBy: string | null
   createdAt: Timestamp
 }
@@ -60,6 +61,7 @@ export type SerializedIssueDependency = {
   successorIssueId: string
   type: string
   lagMinutes: number
+  satisfiedWhen: string
   createdBy: string | null
   createdAt: number
 }
@@ -75,6 +77,7 @@ export function serializeIssueDependency(
     successorIssueId: row.successorIssueId,
     type: row.type,
     lagMinutes: row.lagMinutes,
+    satisfiedWhen: row.satisfiedWhen,
     createdBy: row.createdBy,
     createdAt: fromDbUnixSeconds(row.createdAt),
   }

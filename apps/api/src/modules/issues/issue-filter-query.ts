@@ -1,3 +1,4 @@
+import { EVIDENCE_WHERE } from './issue-dependency-satisfaction.js'
 import { issueLabelTermWhere } from './label-term-where.js'
 import type {
   IssueFilter,
@@ -377,8 +378,9 @@ function parentWhere(
 
 /**
  * Read-derived `blocked`, expressed as a bounded EXISTS subquery. It matches
- * summarizeLinks: a `blocks` source or a formal predecessor that is not done
- * or canceled blocks this issue.
+ * summarizeLinks: a predecessor blocks this issue until its dependency's
+ * satisfiedWhen rule holds (done, merged, deployed or accepted); a canceled
+ * predecessor never blocks.
  */
 export function blockedIssueWhere(tenantId: string): Where {
   const activeSource = {
@@ -389,19 +391,23 @@ export function blockedIssueWhere(tenantId: string): Where {
   return {
     OR: [
       {
-        targetRelations: {
+        successorLinks: {
           some: {
             tenantId,
-            type: 'blocks',
-            sourceIssue: activeSource,
-          },
-        },
-      },
-      {
-        predecessorLinks: {
-          some: {
-            tenantId,
-            predecessor: activeSource,
+            OR: [
+              { satisfiedWhen: 'completed', predecessor: activeSource },
+              ...(['merged', 'deployed', 'accepted'] as const).map(
+                (rule) => ({
+                  satisfiedWhen: rule,
+                  predecessor: {
+                    tenantId,
+                    status: { not: 'canceled' },
+                    workflowState: { category: { not: 'canceled' } },
+                    NOT: EVIDENCE_WHERE[rule],
+                  },
+                })
+              ),
+            ],
           },
         },
       },

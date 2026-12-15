@@ -3,13 +3,13 @@ import * as labels from '../labels/index.js'
 import * as repository from './issues.repository.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
-import { upsertImportedRelation } from './issue-links.repository.js'
+import { upsertImportedDependency, upsertImportedRelation } from './issue-links.repository.js'
 
 export async function importIssueRelation(
   tenantId: string,
   sourceIssueId: string,
   targetIssueId: string,
-  type: 'blocks' | 'relates-to' | 'duplicates'
+  type: 'relates-to' | 'duplicates'
 ) {
   const [source, target] = type === 'relates-to' && sourceIssueId > targetIssueId
     ? [targetIssueId, sourceIssueId] : [sourceIssueId, targetIssueId]
@@ -17,6 +17,19 @@ export async function importIssueRelation(
     id: generateId('issueRelation'), tenantId, sourceIssueId: source!,
     targetIssueId: target!, type, directed: type !== 'relates-to',
     createdBy: null, createdAt: toDbUnixSeconds(nowUnixSeconds()),
+  })
+}
+
+/** A blocking link from an import: the predecessor blocks the successor. */
+export async function importIssueDependency(
+  tenantId: string,
+  predecessorIssueId: string,
+  successorIssueId: string
+) {
+  return upsertImportedDependency({
+    id: generateId('issueDependency'), tenantId, predecessorIssueId,
+    successorIssueId, createdBy: null,
+    createdAt: toDbUnixSeconds(nowUnixSeconds()),
   })
 }
 

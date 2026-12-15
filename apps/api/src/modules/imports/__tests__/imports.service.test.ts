@@ -39,6 +39,7 @@ const { tenants, repository, issues, time, db, comments, code, linear, structure
         tx.issue.update({ where: { id }, data }),
       resolveIssue: vi.fn(),
       importIssueRelation: vi.fn(),
+      importIssueDependency: vi.fn(),
       retrieveIssueForIntegration: vi.fn(),
       updateIssueForIntegration: vi.fn(),
     },
@@ -511,9 +512,11 @@ describe('commitJob Linear source identity', () => {
     issues.resolveIssue.mockImplementation(async (_tenant: string, ref: string) =>
       ref === 'ENG-404' ? null : { id: `iss_${ref.split('-')[1]}` })
     const result = await service.commitJob('org_1', 'impj_1')
+    expect(issues.importIssueDependency.mock.calls).toEqual([
+      [tenant.id, 'iss_1', 'iss_2'],
+      [tenant.id, 'iss_3', 'iss_1'],
+    ])
     expect(issues.importIssueRelation.mock.calls).toEqual([
-      [tenant.id, 'iss_1', 'iss_2', 'blocks'],
-      [tenant.id, 'iss_3', 'iss_1', 'blocks'],
       [tenant.id, 'iss_1', 'iss_4', 'relates-to'],
       [tenant.id, 'iss_1', 'iss_5', 'duplicates'],
       [tenant.id, 'iss_6', 'iss_1', 'duplicates'],

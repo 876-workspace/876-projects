@@ -140,7 +140,6 @@ const {
   issueLinksRepo: {
     listRelations: vi.fn(),
     findRelation: vi.fn(),
-    findRelationBetween: vi.fn(),
     findUnorderedRelation: vi.fn(),
     createRelation: vi.fn(),
     deleteRelation: vi.fn(),

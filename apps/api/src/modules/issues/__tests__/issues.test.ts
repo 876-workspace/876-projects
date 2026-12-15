@@ -182,7 +182,6 @@ const {
     issueLinksRepo: {
       listRelations: vi.fn(),
       findRelation: vi.fn(),
-      findRelationBetween: vi.fn(),
       findUnorderedRelation: vi.fn(),
       createRelation: vi.fn(),
       deleteRelation: vi.fn(),
@@ -463,7 +462,6 @@ beforeEach(() => {
   delete process.env.DELETION_MODE
   issueLinksRepo.listRelations.mockResolvedValue([])
   issueLinksRepo.findRelation.mockResolvedValue(null)
-  issueLinksRepo.findRelationBetween.mockResolvedValue(null)
   issueLinksRepo.findUnorderedRelation.mockResolvedValue(null)
   issueLinksRepo.listPredecessorLinks.mockResolvedValue([])
   issueLinksRepo.listSuccessorLinks.mockResolvedValue([])
