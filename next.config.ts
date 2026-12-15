@@ -23,6 +23,9 @@ const previewDevOrigins = devResourceHosts()
 const nextConfig: NextConfig = {
   env: { NEXT_TELEMETRY_DISABLED: '1' },
   reactCompiler: true,
+  typescript: {
+    ignoreBuildErrors: process.env.NEXT_SKIP_BUILD_TYPECHECK === '1',
+  },
   productionBrowserSourceMaps: false,
   allowedDevOrigins: previewDevOrigins,
   outputFileTracingRoot: path.join(__dirname),
