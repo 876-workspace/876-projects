@@ -1,4 +1,12 @@
-import type { MyWorkAgentState } from '@876/projects/contracts'
+/** What an agent run looks like to the person who started it. */
+export type AgentWorkState =
+  | 'running'
+  | 'needs-input'
+  | 'needs-approval'
+  | 'failed'
+  | 'stale'
+  | 'ready-for-review'
+  | 'canceled'
 
 /** How long a finished Run stays "ready for review" before it drops off My Work. */
 export const READY_FOR_REVIEW_WINDOW_SECONDS = 7 * 24 * 60 * 60
@@ -44,7 +52,7 @@ export type AgentWorkStateInput = {
  */
 export function resolveAgentWorkState(
   input: AgentWorkStateInput
-): MyWorkAgentState | null {
+): AgentWorkState | null {
   if (input.runStatus === 'canceled') return 'canceled'
   const terminal = TERMINAL_RUN_STATUSES.has(input.runStatus)
   if (!terminal && input.hasOpenDecision) return 'needs-approval'
