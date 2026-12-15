@@ -5,9 +5,9 @@ import Link from 'next/link'
 import {
   formatAgo,
   formatWhen,
-  type UsageSummary,
-  type UsageSummaryAccount,
-  type UsageSummaryLimit,
+  type FleetUsageSummary,
+  type FleetUsageAccount,
+  type FleetUsageLimit,
 } from '@876/projects/contracts'
 import { AiBrandIcon, HarnessMark } from '@/ai/branding/react/ai-brand-icon'
 import { providerIdentity } from '@/features/fleet/fleet-view-model'
@@ -19,7 +19,7 @@ import { UsedMeter } from './used-meter'
 const ALL = 'all'
 
 function limitDetail(
-  limit: UsageSummaryLimit,
+  limit: FleetUsageLimit,
   now: number,
   timeZone: string | undefined
 ): string {
@@ -44,7 +44,7 @@ function LimitRow({
   timeZone,
   indent,
 }: {
-  limit: UsageSummaryLimit
+  limit: FleetUsageLimit
   now: number
   timeZone: string | undefined
   indent: boolean
@@ -88,7 +88,7 @@ function AccountBlock({
   now,
   timeZone,
 }: {
-  account: UsageSummaryAccount
+  account: FleetUsageAccount
   now: number
   timeZone: string | undefined
 }) {
@@ -158,7 +158,7 @@ export function UsageSheetBody({
   showHeader = true,
   inset = false,
 }: {
-  summary: UsageSummary
+  summary: FleetUsageSummary
   now: number
   timeZone?: string
   onRefresh?: () => void

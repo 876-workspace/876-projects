@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, type ReactElement } from 'react'
-import type { UsageSummary } from '@876/projects/contracts'
+import type { FleetUsageSummary } from '@876/projects/contracts'
 import {
   BottomSheet,
   BottomSheetContent,
@@ -33,7 +33,7 @@ export function UsageSheet({
   refreshing,
   trigger,
 }: {
-  summary: UsageSummary
+  summary: FleetUsageSummary
   now: number
   timeZone?: string
   open: boolean

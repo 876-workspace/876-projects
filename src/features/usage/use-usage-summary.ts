@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useMemo } from 'react'
-import type { UsageSummary } from '@876/projects/contracts'
+import type { FleetUsageSummary } from '@876/projects/contracts'
 import { useLiveSnapshot } from '@/features/agents/polling/use-live-snapshot'
 import { FLEET_REFRESH_MS } from '@/features/fleet/fleet-data'
 import { useViewerTimeZone } from '@/features/fleet/use-viewer-time-zone'
@@ -23,7 +23,7 @@ export function useUsageSummary(enabled = true) {
     async ({
       signal,
     }: LiveSnapshotRequest): Promise<
-      LiveSnapshotResult<UsageSummary | null>
+      LiveSnapshotResult<FleetUsageSummary | null>
     > => {
       const query = timeZone ? `?tz=${encodeURIComponent(timeZone)}` : ''
       const response = await fetch(`/api/usage/summary${query}`, {
@@ -33,7 +33,7 @@ export function useUsageSummary(enabled = true) {
       if (response.status === 401 || response.status === 403)
         return { kind: 'auth', status: response.status }
       if (!response.ok) return { kind: 'error', status: response.status }
-      const body = (await response.json()) as { data: UsageSummary | null }
+      const body = (await response.json()) as { data: FleetUsageSummary | null }
       if (!body.data || !Array.isArray(body.data.accounts))
         return { kind: 'error', status: 502 }
       return {
@@ -45,7 +45,7 @@ export function useUsageSummary(enabled = true) {
     },
     [timeZone]
   )
-  const live = useLiveSnapshot<UsageSummary | null>(
+  const live = useLiveSnapshot<FleetUsageSummary | null>(
     null,
     null,
     'error',

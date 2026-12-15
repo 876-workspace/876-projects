@@ -1,7 +1,7 @@
 'use client'
 
 import type { ComponentProps } from 'react'
-import type { UsageSummary } from '@876/projects/contracts'
+import type { FleetUsageSummary } from '@876/projects/contracts'
 import { AiBrandIcon } from '@/ai/branding/react/ai-brand-icon'
 import { providerIdentity } from '@/features/fleet/fleet-view-model'
 import { cn } from '@/lib/utils'
@@ -17,7 +17,7 @@ export function UsageRingGraphic({
   showNumber = true,
 }: {
   percent: number | null
-  tone: UsageSummary['ring']['tone']
+  tone: FleetUsageSummary['ring']['tone']
   size: number
   stroke?: number
   showNumber?: boolean
@@ -89,7 +89,7 @@ export function UsageRing({
   className,
   ...props
 }: {
-  summary: UsageSummary
+  summary: FleetUsageSummary
   size?: number
   onOpen?: () => void
 } & Omit<ComponentProps<'button'>, 'onClick' | 'children'>) {

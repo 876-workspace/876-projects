@@ -17,7 +17,7 @@ export function usedTone(usedPercent: number | null): UsageTone {
   return 'negative'
 }
 
-export type UsageSummaryLimit = {
+export type FleetUsageLimit = {
   key: string
   /** `Current session` for Anthropic five-hour, else `5-hour`, `Weekly`, `Daily`, or the model name and window. */
   title: string
@@ -31,7 +31,7 @@ export type UsageSummaryLimit = {
   status: 'fresh' | 'stale' | 'unreadable'
 }
 
-export type UsageSummaryAccount = {
+export type FleetUsageAccount = {
   accountRef: string
   /** `displayName ?? label`. */
   name: string
@@ -42,11 +42,11 @@ export type UsageSummaryAccount = {
   planName: string | null
   worstPercent: number | null
   /** Account-wide limits first (5-hour, then weekly, then others), then model-scoped by title. */
-  limits: UsageSummaryLimit[]
+  limits: FleetUsageLimit[]
   unavailable: { reason: string } | null
 }
 
-export type UsageSummary = {
+export type FleetUsageSummary = {
   ring: {
     percent: number | null
     tone: UsageTone
@@ -61,7 +61,7 @@ export type UsageSummary = {
     tone: UsageTone
   }[]
   /** Readable accounts by worst limit, then unavailable accounts. */
-  accounts: UsageSummaryAccount[]
+  accounts: FleetUsageAccount[]
   newestReadingAt: number | null
 }
 
@@ -123,8 +123,8 @@ function historyOf(account: FleetAccount, reading: UsageLimitReading) {
 }
 
 type Candidate = {
-  account: UsageSummaryAccount
-  limit: UsageSummaryLimit
+  account: FleetUsageAccount
+  limit: FleetUsageLimit
   exhausted: boolean
 }
 
@@ -132,7 +132,7 @@ function summarizeLimit(
   account: FleetAccount,
   reading: UsageLimitReading,
   now: number
-): { limit: UsageSummaryLimit; exhausted: boolean } {
+): { limit: FleetUsageLimit; exhausted: boolean } {
   const window = usageWindowStatus(reading, now)
   const view = usageLimitStatus(reading, now)
   const exhausted = view.status === 'limit-reached'
@@ -175,7 +175,7 @@ const UNAVAILABLE_REASON: Record<string, string> = {
 function summarizeAccount(
   account: FleetAccount,
   now: number
-): { summary: UsageSummaryAccount; exhausted: Set<string> } {
+): { summary: FleetUsageAccount; exhausted: Set<string> } {
   const readiness = account.readiness ?? fleetAccountReadiness(account, [], now)
   const unavailableReason = UNAVAILABLE_REASON[readiness.state] ?? null
   const harnessKey = account.installs?.[0]?.harnessKey ?? null
@@ -254,7 +254,7 @@ export function summarizeUsage(
   accounts: readonly FleetAccount[],
   now: number,
   timeZone?: string
-): UsageSummary {
+): FleetUsageSummary {
   const built = accounts.map((account) => summarizeAccount(account, now))
   const all = built.map((entry) => entry.summary)
   const readable = all

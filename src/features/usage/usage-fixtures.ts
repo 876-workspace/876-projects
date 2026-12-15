@@ -1,16 +1,16 @@
 import {
   usedTone,
-  type UsageSummary,
-  type UsageSummaryAccount,
-  type UsageSummaryLimit,
+  type FleetUsageSummary,
+  type FleetUsageAccount,
+  type FleetUsageLimit,
 } from '@876/projects/contracts'
 
 /** Thursday 2026-12-10 15:00 UTC. */
 export const USAGE_NOW = Date.UTC(2026, 11, 10, 15, 0, 0) / 1000
 
 export function usageLimit(
-  overrides: Partial<UsageSummaryLimit> = {}
-): UsageSummaryLimit {
+  overrides: Partial<FleetUsageLimit> = {}
+): FleetUsageLimit {
   const usedPercent =
     overrides.usedPercent === undefined ? 40 : overrides.usedPercent
   return {
@@ -27,8 +27,8 @@ export function usageLimit(
 }
 
 export function usageAccount(
-  overrides: Partial<UsageSummaryAccount> = {}
-): UsageSummaryAccount {
+  overrides: Partial<FleetUsageAccount> = {}
+): FleetUsageAccount {
   const limits = overrides.limits ?? [usageLimit()]
   const percents = limits
     .filter((limit) => limit.scopeModel === null && limit.usedPercent !== null)
@@ -48,9 +48,9 @@ export function usageAccount(
 }
 
 function summaryOf(
-  accounts: UsageSummaryAccount[],
-  overrides: Partial<UsageSummary> = {}
-): UsageSummary {
+  accounts: FleetUsageAccount[],
+  overrides: Partial<FleetUsageSummary> = {}
+): FleetUsageSummary {
   const worst = accounts
     .filter((entry) => entry.worstPercent !== null)
     .sort((a, b) => (b.worstPercent ?? 0) - (a.worstPercent ?? 0))[0]
@@ -157,4 +157,4 @@ export const USAGE_FIXTURES = {
     headline: 'Codex limit reached. Resets in 3 h.',
   }),
   signedOut: summaryOf([claude(40), signedOut]),
-} satisfies Record<string, UsageSummary>
+} satisfies Record<string, FleetUsageSummary>
