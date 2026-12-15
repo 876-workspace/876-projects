@@ -1,0 +1,345 @@
+{
+  "schemaVersion": 1,
+  "importedAt": 1797353893,
+  "project": "PROJ",
+  "planId": "wpg_01a27aa3dd837584a6ffd3fd4cdd3264",
+  "runId": "imprun_01a27aa3de8e708b9dcc189524552c9f",
+  "issueId": "iss_01a27aa2e7187599adf306e44847a0d2",
+  "issue": "PROJ-873",
+  "goal": "ms_01a27aa1cb747300a93c814989a67de5",
+  "goalId": "ms_01a27aa1cb747300a93c814989a67de5",
+  "files": {
+    "plan.md": {
+      "kind": "plan",
+      "id": "wpg_01a27aa3dd837584a6ffd3fd4cdd3264",
+      "action": "created",
+      "base": {
+        "title": "My Work and Inbox overhaul",
+        "body": "## Summary\n\nMy Work becomes the one personal workspace in 876 Projects. It shows what needs me, what I am doing, what my agents are doing for me, and what got done. The Inbox moves inside it. Home stays the organization-wide view. Live View stays the place to watch agents run. A Team Work surface for admins and supervisors is planned here and built later, after Teams and roles.\n\nOwner request, 2026-12-15, from phone screenshots of My Work and Inbox and a merged draft written with ChatGPT and Claude (`merged-draft-input.md` in this folder, kept unchanged as input). The owner's direction: the draft's recommended baseline is what we build now. Every extra idea is kept as a later Issue, so none is lost. Duet (cloud Claude) implements from this branch later. No implementation starts in this session.\n\n## What exists today (verified 2026-12-15 on `origin/main` `8b3cb440a`)\n\nThe merged draft could not read the source. These facts replace its `[UNVERIFIED]` items.\n\n- **Source of truth.** `raheemja/876-projects` is the working repository. `876-workspace/876-projects` is a mirror that Codex reads; it is pushed after merges. A normal web search on 2026-12-15 did not find either repository. An outside reviewer without the GitHub connector will probably not be able to read the code.\n- **My Work page**: `src/app/(app)/my-work/page.tsx`. It renders a headline (`MyWorkHeadline`: Assigned, In progress, Overdue, Agents working), `NextIssuesTile` (\"Unblocks the most work\"), and sections in `src/features/projects/components/my-work-sections.tsx` (401 lines): Assigned to me, My teams' Issues, Assigned Goals, My agents' work, Upcoming events, Reminders. Every section renders even when it is empty or turned off.\n- **My Work data**: one aggregate call, `projects.myWork.retrieve(orgId, userId)` (`sdk/src/resources/my-work.ts`, `myWorkSchema` in `sdk/src/types.ts`). The API route is `GET /my-work` in `apps/api/src/modules/calendar/calendar.routes.ts:105`, served by `calendar.service.ts` (`toMyWorkIssue` around line 1208). Agent work is found through Runs (`plans/projects-insights` Decision D04).\n- **Inbox page**: `src/app/(app)/inbox/page.tsx`. It lists **captures** only (`Capture` model, `apps/api/prisma/schema/capture.prisma`: status `inbox|promoted|discarded`). The title is a view dropdown (`ViewHeading`). It is reached from More on the phone.\n- **Notifications**: a separate page, `src/app/(app)/notifications/page.tsx`. The `Notification` model (`apps/api/prisma/schema/workflow-automation.prisma:105`) has `kind`, `title`, `subjectType`, `subjectId`, `readAt` and `dedupeKey`. It has no archive, snooze, actor, reason or grouping. Routes: `GET /notifications` and `POST /notifications/:id/read` (`apps/api/src/modules/automation/automation.routes.ts:54,63`). Kinds (`NOTIFICATION_KINDS`, `sdk/src/types.ts:4480`): mention, client-grant-invite, code.review-requested, code.changes-requested, code.checks-failed, code.merged, code.integration-disconnected, update_reminder, github_sync_conflict, automation, triage, daily_review. There are no agent or execution kinds. Per-kind preferences exist (`NotificationPreference.disabledKinds`).\n- **Other inbox-like lists already in the app.** Today a person has to visit five places to see what needs them:\n  - the decision inbox (`src/features/projects/decisions/decision-inbox-view.tsx`, `delivery.decision-inbox.ts`)\n  - team triage (`src/features/triage/components/triage-inbox.tsx`)\n  - the customer requests inbox (`src/features/customers/customers/requests-inbox-view.tsx`)\n  - captures\n  - notifications\n- **Custom dashboards exist.** The insights plan, Phase 14 (`plans/projects-insights/reports/14-custom-dashboards.md`), added personal dashboards built from an insight catalog of 17 insights. A dashboard is a `SavedView` with `subjectType = 'dashboard'` (`sdk/src/dashboards.ts`, `src/features/insights/**`, `/dashboards`). Home can show a chosen dashboard. There is no drag and drop.\n- **Statistics layer**: metric registry and batch query (`apps/api/src/modules/statistics/`, `@876/projects/metrics`). It includes `issues-overdue`, `issues-due-soon`, `issues-completed` and `executions-running`.\n\n## Landscape: what other tools put in My Work and Inbox\n\nThe owner asked for a full survey. This is the reference list behind the Decisions and the later Issues. Facts about other products come from public documentation as of mid-2026 and from the merged draft. Spot-check anything that carries weight before quoting it outside this plan.\n\n| Product | Inbox | My Work | What we take |\n| --- | --- | --- | --- |\n| Linear | One personal Inbox: assignments, mentions, comments on subscribed issues, status changes, reviews. Read, snooze and delete. Keyboard triage. Filters by type. \"Catch up\" summaries | \"My Issues\" with Assigned, Created and Subscribed tabs, plus \"Activity\". Saved views. Cycles show the current sprint | Inbox actions (done, snooze, unsubscribe), Assigned/Created/Subscribed as Issue filters, keyboard triage |\n| Jira | Notifications drawer (direct and watching), read and unread | \"Your work\": Worked on, Viewed, Assigned to me, Starred, Boards | \"Recently worked on\" in Activity. Starred items, as Following |\n| GitHub | Notifications inbox: reasons (review requested, mention, assign, CI), Done, saved, custom filters, group by repository | Dashboard of your PRs, your issues and review requests | Notification **reason** on every item. Done separate from read. Saved filters |\n| Asana | Inbox with Activity, Bookmarks, Archive and per-sender filters | \"My Tasks\" with Recently assigned, Today, Upcoming, Later. Rules | Today/Upcoming/Later buckets → our Today view, later a pinned focus list |\n| ClickUp | Inbox (Important, Other, Later, Cleared), assigned comments, reminders | Home with My Work (Today, Overdue, Next, Unscheduled), agenda, widget cards that can be rearranged | Widget layout a person can rearrange → Decision D09 |\n| Height / Plane / Huly | Plane has a personal Inbox with snooze and archive, and a Profile \"Your work\" page with assigned, created and subscribed lists plus activity charts. Huly has an Inbox and a Planner (time blocking) | Plane and Huly are open source (AGPL/EPL). Huly's Planner drags issues onto a day calendar | Profile activity and charts → Activity view. Planner kept as a later Issue |\n| OpenProject / Leantime | OpenProject: notification center with reasons and date alerts. Leantime: \"My Work\" dashboard with widgets, to-dos and a timer | Leantime puts personal widgets on My Work, aimed at neurodivergent focus | Date alerts as an Inbox reason. Focus widget idea |\n| Sunsama / Motion / Akiflow | Pull tasks from many sources into one daily plan | Daily planning ritual, time blocking, \"shutdown\" review | Later Issue: daily plan and review. Daily review already exists as a notification kind |\n| AI task and agent managers (Devin, Cursor background agents, OpenHands, Vibe Kanban, Claude Squad, Plandex, Taskmaster, Backlog.md, Sweep) | Agent runs that need a person (approval, input, failure) are pushed to the person. Completion is shown in a review list | Kanban of agent tasks: To do, Running, Review, Done. Each task links to its diff and report. Several agents run side by side | Agents tie to the delegating person. Only human-action states notify (D04). \"Review\" bucket for finished agent work (D08). Vibe Kanban's review-first board → the Delegated section |\n| Superhuman / HEY (email) | Split inbox, Done = archive, reminders, \"Screener\", digest | none | Done ≠ read (D05). Optional daily digest later |\n\nWhat the open-source code can give us (licences allow reading; never copy code without checking the licence. Projects is AGPL-3.0-only):\n\n- Plane (AGPL-3.0): inbox data model (read, archived, snoozed_till, entity, sender) and the profile \"your work\" queries.\n- Huly (EPL-2.0): planner drag-to-day interactions.\n- Vibe Kanban (Apache-2.0): agent task states and the review-before-merge flow.\n- OpenProject (GPL-3.0): notification reasons and date alerts as reasons.\n\nWe take the ideas, not the code.\n\n## Decisions\n\n- D01 My Work holds four views: Today, Inbox, Issues and Activity.\n- D02 The view switcher is the page title on the phone and tabs on desktop.\n- D03 Inbox sources stay separate records behind one list.\n- D04 The Inbox gets only agent changes that need a person.\n- D05 Reading an Inbox item does not resolve it.\n- D06 Today is computed from existing data in this delivery.\n- D07 Agent state comes from Runs and the Live View presence rules.\n- D08 Agent actions from My Work are requests and Projects approvals only.\n- D09 My Work layout is a personal saved view of sections and insights.\n- D10 Team and organization work visibility comes after Teams and roles.\n- D11 Home and My Work share section components with a scope.\n- D12 The separate Inbox and Notifications pages are removed.\n- D13 Events and reminders come through a provider and hide when not configured.\n- D14 Every extra idea from the merged draft becomes a later Issue.\n- D15 Design direction for My Work and Inbox.\n\n## Phases\n\n| Phase | Name | Issue | Brief | Starts after |\n| --- | --- | --- | --- | --- |\n| 1 | Condensed My Work layout | PROJ-874 | 01 | none |\n| 2 | My Work aggregate with Today sections | PROJ-875 | 02 | none (parallel with 1) |\n| 3 | Inbox item states, reasons and agent kinds | PROJ-876 | 03 | none (parallel with 1, 2) |\n| 4 | My Work views and the Today view | PROJ-877 | 04 | 1, 2 |\n| 5 | Inbox view inside My Work | PROJ-878 | 05 | 3, 4 |\n| 6 | Issues and Activity views | PROJ-879 | 06 | 4 |\n| 7 | Personal My Work layout | PROJ-880 | 07 | 4, 5, 6 |\n| 8 | Agent requests, approvals and review from My Work | PROJ-881 | 08 | 3, 5 |\n| 9 | Attention badge and push for needs-action items | PROJ-882 | 09 | 5 |\n| 10 | My Work and Inbox documentation | PROJ-883 | 10 | all code phases |\n\nLater work (D14) is filed one Issue per feature: PROJ-884 to PROJ-895 under the Goal \"My Work and Inbox as one personal workspace\", and PROJ-896 to PROJ-901 under \"Team and organization work visibility\".\n\n## Workers\n\nDuet (cloud Claude, Opus) implements whole phases from this branch later, one stacked PR per phase into `feat/my-work-and-inbox`. The planning orchestrator reviews each diff in full, then opens the single PR to `main` when all code phases are merged. Duet does the work itself and never delegates to Claude Code. If Duet is unavailable: Codex Sol medium, then claude2 or claude3 Sonnet. Phase 10 (documentation) goes to Gemini Hydrogen or a free model.\n\n## Risks\n\n- **Schema.** Phase 3 adds columns to `projects_notifications`. Dev and prod share one database (pre-launch), so the migration is additive only, with nullable columns and backfilled defaults.\n- **Moving routes.** Phase 5 deletes `/inbox` and `/notifications`. Shortcuts (`src/features/projects/shortcuts/registry.ts:148`), the home destination choice and the More menu must move in the same PR.\n- **Agent notifications that spam.** One Run can emit many events. Phase 3 uses `dedupeKey` per Run and state, and Phase 5 groups items by subject.\n- **Live View drift.** If My Work computes \"running\" its own way, the stale \"Active now\" incident repeats. Phase 2 must import the same resolver (D07).\n- **Phone width.** Four views must fit 390 px. Each phase takes a phone screenshot.\n\n## Verification\n\nEach phase:\n\n- scoped vitest files for the changed modules\n- `pnpm --filter @876/projects typecheck`\n- `pnpm --filter @876/projects-api typecheck`\n- web `tsc --noEmit` with a 4 GB heap\n- a 390 px phone screenshot and a desktop screenshot of every page it changes\n\nBefore the main PR: the full typecheck, lint on changed files, and a browser walk-through of Today, Inbox (read, done, snooze, open a capture, promote it), Issues, Activity and layout editing.\n"
+      }
+    },
+    "plan.md#goal": {
+      "kind": "goal",
+      "id": "ms_01a27aa1cb747300a93c814989a67de5",
+      "action": "unchanged"
+    },
+    "plan.md#issue": {
+      "kind": "issue",
+      "id": "iss_01a27aa2e7187599adf306e44847a0d2",
+      "action": "updated"
+    },
+    "briefs/01-condensed-my-work-layout.md": {
+      "kind": "brief",
+      "id": "impbrf_01a27aa3e18c77b09c9f29e2fa81d102",
+      "action": "created",
+      "base": {
+        "title": "Condense the My Work page layout",
+        "objective": "My Work fits on one phone screen and stops showing empty or turned-off sections. This phase changes only the layout and adds no schema. It follows D13 and D15.",
+        "body": "## Objective\n\nMy Work fits on one phone screen and stops showing empty or turned-off sections. This phase changes only the layout and adds no schema. It follows D13 and D15.\n\n## Current code (verified 2026-12-15, `8b3cb440a`)\n\n- `src/app/(app)/my-work/page.tsx` renders the parts in this order:\n  - `MyWorkHeadline`\n  - `MyWorkNextIssues`\n  - `MyWorkSection` titled Assigned to me, My teams’ Issues, Assigned Goals and My agents' work\n  - a right column with Upcoming events and Reminders\n- `src/features/projects/components/my-work-sections.tsx`:\n  - `EmptySection` (line 48) renders a muted sentence for every empty section.\n  - `MyWorkHeadline` (line 342) renders four `HeadlineTile`s.\n  - `MyWorkGoals` prints \"Goals are turned off for this organization.\" when the module is off.\n- `NextIssuesTile` (`src/features/projects/components/next-issues-tile.tsx`) prints \"No dependencies to resolve.\" in a full card.\n\n## Target\n\n1. **Headline**: replace the four tiles with a chip row component (`MyWorkSummaryChips`). Each chip is a link to the filtered Issues list. Chips with a zero count are hidden. Keep the metric source (`loadHeadlineMetrics`).\n2. **Hidden sections**: when a section has no items, or its module is off, render nothing. That covers the Next Issues tile when it has no suggestion, the Goals section when Goals are off, and Team Issues when there are none.\n3. **Empty page**: when every section is empty, render one `MyWorkClear` message.\n4. **Rows**: change the Issue row in `my-work-sections.tsx` (around line 150) to the two-line row in D15. Look for an existing two-line list row in `src/design-system/` first; the phone list pages plan may already provide one (`plans/list-pages-phone-layout`).\n5. **Section header**: count plus \"See all\" (link to the filtered Issues list), and at most 5 rows.\n\n| Section state | Render |\n| --- | --- |\n| items > 0 | header, rows, \"See all\" if more than 5 |\n| items = 0 | nothing |\n| module off | nothing |\n| load error | `Callout` tone negative, never \"0\" |\n\n## Tests\n\n- `my-work-sections.test.tsx`: hidden empty sections, the hidden Goals section when Goals are off, the error callout, the five-row cap, chips that hide at zero.\n- Page test for the all-empty message.\n\n## Constraints\n\n- Work on branch `feat/my-work-and-inbox` (stacked phase branch `feat/my-work-and-inbox-<phase-slug>`), one PR into `feat/my-work-and-inbox`. Do the work yourself; never delegate to Claude Code or another agent.\n- Read `plan.md` and every Decision in `decisions/` first. Decisions win over this Brief if they disagree; say so in the report.\n- pnpm only. Pre-launch: no compatibility aliases, re-exports, deprecated routes or version fields.\n- Search for an existing owner before adding a helper, component or contract.\n- Prisma changes are additive only (dev and prod share one database).\n- Conventional commits. No AI attribution trailers.\n\n## Verification\n\nRun and paste real output:\n\n- the vitest files you added or changed, by path\n- `pnpm --filter @876/projects typecheck`\n- `pnpm --filter @876/projects-api typecheck`\n- `NODE_OPTIONS=--max-old-space-size=4096 npx tsc --noEmit -p tsconfig.json`\n- `pnpm lint` on the changed files\n\nUI phases also attach 390 px and 1440 px screenshots, light and dark, of every changed page.\n\n## Deliverables\n\n`plans/my-work-and-inbox/reports/<this brief file name>`, with these sections:\n\n- Summary\n- Changes\n- Changed files\n- Verification table\n- Deviations\n- Known limitations\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/02-my-work-aggregate-today-sections.md": {
+      "kind": "brief",
+      "id": "impbrf_01a27aa3e25273ea828ed1a12f0a8fcc",
+      "action": "created",
+      "base": {
+        "title": "Extend the My Work aggregate with Today sections and section states",
+        "objective": "`GET /my-work` returns everything the Today view needs in one call, with a state on every section and agent states from the shared presence resolver. This follows D06, D07, D10 and D13.",
+        "body": "## Objective\n\n`GET /my-work` returns everything the Today view needs in one call, with a state on every section and agent states from the shared presence resolver. This follows D06, D07, D10 and D13.\n\n## Current code\n\n- API: `apps/api/src/modules/calendar/calendar.routes.ts:105` (`/my-work`), `calendar.service.ts` (`toMyWorkIssue` around line 1208) and `calendar.repository.ts`. Tests are in `apps/api/src/modules/calendar/__tests__/my-work.repository.test.ts`.\n- SDK: `sdk/src/resources/my-work.ts`, and `myWorkSchema` and `SerializedMyWork*` in `sdk/src/types.ts`.\n- Agent work through Runs: `plans/projects-insights/decisions/D04-agent-work-through-runs.md`.\n- Presence: find the code Live View and the fleet board use to decide \"running\" and \"stale\". Start with `grep -rn \"stale\\|presence\" apps/api/src/modules/{delivery,agent-sessions,harness-sessions}`. Report where it lives.\n\n## Target\n\n1. **Subject and access.** Add a `subject` user id parameter. Allow it only when it equals the session user, and reject anything else with `projects/forbidden` (D10 seam).\n2. **Sections and state.** Every section gets `state: 'ok' | 'empty' | 'not_configured' | 'unavailable'`. A turned-off module gives `not_configured`.\n3. **New sections**:\n   - `needsYou`: count only. Phase 5 fills the items.\n   - `inProgress`: started category.\n   - `delegated`: Issues on Runs I created. Each item carries `agentState`, one of `running | needs-input | needs-approval | failed | stale | ready-for-review | canceled`.\n   - `due`: overdue, and due within 7 days.\n   - `agenda`: today and tomorrow, from the existing events and reminders.\n   - `completedToday`: by me, or by an Execution on a Run I created, between my local midnight and now. The timezone comes from my preference, falling back to UTC.\n4. **Agent state mapping**:\n\n| Source | agentState |\n| --- | --- |\n| Execution `queued` or `running`, fresh presence | running |\n| Non-terminal Execution, presence expired | stale |\n| Open Decision on the Run needing me | needs-approval |\n| Execution waiting on input (if the model has it; otherwise omit and report) | needs-input |\n| Latest Execution `failed`, `killed`, `interrupted` or `quota-exhausted` | failed |\n| Run complete, Issue closed by agent, completed less than 7 days ago | ready-for-review |\n| Run canceled | canceled |\n\nUse the shared resolver for fresh and expired presence. If it exists only in web code, move it into the API module that owns presence and change both callers.\n\n5. Keep the existing sections that Phase 1 still renders. Delete any the new shape replaces, and update every caller.\n\n## Tests\n\n- Repository and service tests for each section and each agentState row.\n- The subject refusal.\n- `not_configured` for Goals off.\n- The SDK schema parse.\n\n## Constraints\n\n- Work on branch `feat/my-work-and-inbox` (stacked phase branch `feat/my-work-and-inbox-<phase-slug>`), one PR into `feat/my-work-and-inbox`. Do the work yourself; never delegate to Claude Code or another agent.\n- Read `plan.md` and every Decision in `decisions/` first. Decisions win over this Brief if they disagree; say so in the report.\n- pnpm only. Pre-launch: no compatibility aliases, re-exports, deprecated routes or version fields.\n- Search for an existing owner before adding a helper, component or contract.\n- Prisma changes are additive only (dev and prod share one database).\n- Conventional commits. No AI attribution trailers.\n\n## Verification\n\nRun and paste real output:\n\n- the vitest files you added or changed, by path\n- `pnpm --filter @876/projects typecheck`\n- `pnpm --filter @876/projects-api typecheck`\n- `NODE_OPTIONS=--max-old-space-size=4096 npx tsc --noEmit -p tsconfig.json`\n- `pnpm lint` on the changed files\n\nUI phases also attach 390 px and 1440 px screenshots, light and dark, of every changed page.\n\n## Deliverables\n\n`plans/my-work-and-inbox/reports/<this brief file name>`, with these sections:\n\n- Summary\n- Changes\n- Changed files\n- Verification table\n- Deviations\n- Known limitations\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/03-inbox-item-states-and-agent-kinds.md": {
+      "kind": "brief",
+      "id": "impbrf_01a27aa3e2c0769bb910d714ac972702",
+      "action": "created",
+      "base": {
+        "title": "Add Inbox item states, reasons and agent notification kinds",
+        "objective": "Notifications support done, snooze, reason, actor and grouping, and the delivery module notifies the right person about agent changes that need them. This follows D04 and D05.",
+        "body": "## Objective\n\nNotifications support done, snooze, reason, actor and grouping, and the delivery module notifies the right person about agent changes that need them. This follows D04 and D05.\n\n## Current code\n\n- Model: `Notification` (`apps/api/prisma/schema/workflow-automation.prisma:105`), with `readAt` and `dedupeKey`.\n- Routes: `GET /notifications` and `POST /notifications/:id/read` (`apps/api/src/modules/automation/automation.routes.ts:54,63`).\n- Kinds: `NOTIFICATION_KINDS` (`sdk/src/types.ts:4480`).\n- Preferences: `notification-preferences.service.ts`.\n- Writers to copy: `apps/api/src/modules/code/code.notifications.ts` and `issues/issue-auto-close.notifications.ts`.\n\n## Target\n\n1. **Migration** (additive). Add these nullable columns:\n   - `archived_at`\n   - `snoozed_until`\n   - `reason`\n   - `actor_type`\n   - `actor_id`\n   - `group_key`\n\n   Add the index `(tenant_id, user_id, archived_at, created_at)`, and backfill `reason` from `kind`. Use the repository's migration command and naming.\n2. **Reasons**:\n   - `mention`\n   - `assigned`\n   - `review-requested`\n   - `comment-on-followed`\n   - `status-on-followed`\n   - `due-soon`\n   - `decision-waiting`\n   - `agent-needs-you`\n   - `agent-failed`\n   - `agent-review`\n   - `triage`\n   - `request`\n   - `automation`\n   - `system`\n\n   Map every existing kind to one reason.\n3. **Kinds**: add `agent.needs-input`, `agent.needs-approval`, `agent.failed`, `agent.stale` and `agent.ready-for-review`. Write them from the delivery module at the transitions in D04. The recipient is the Run's `createdByUserId`, and `dedupeKey` is `run:<runId>:<kind>:<executionId>`. Find the transition points in `apps/api/src/modules/delivery/` (run completion, execution status changes) and the stale sweep, if one exists. If none exists, report that and emit `agent.stale` from the place that marks presence expired.\n4. **Routes**:\n   - `GET /notifications?state=inbox|done|snoozed&reason=...&cursor=` returns grouped rows: latest item, count, group_key.\n   - `POST /notifications/:id/done`\n   - `POST /notifications/:id/undone`\n   - `POST /notifications/:id/snooze` with `{ until }`\n   - `POST /notifications/done` with a filter, for mark-all-done\n   - `GET /notifications/counts` returns needs-action and unread counts\n\n   Snoozed items whose time has passed come back unread when read. That is computed at read time, so no job is needed.\n5. **Auto-done**: when the Decision is resolved, the Run moves on or the review request is cleared, mark the matching needs-action items done.\n6. **Contracts**: SDK resource methods and schemas, and web client getters.\n\n## Tests\n\n- Repository: grouping, state filters, snooze return, mark-all with a filter.\n- Delivery: one notification per transition, and no duplicates on retry.\n- Preference opt-out respected.\n\n## Constraints\n\n- Work on branch `feat/my-work-and-inbox` (stacked phase branch `feat/my-work-and-inbox-<phase-slug>`), one PR into `feat/my-work-and-inbox`. Do the work yourself; never delegate to Claude Code or another agent.\n- Read `plan.md` and every Decision in `decisions/` first. Decisions win over this Brief if they disagree; say so in the report.\n- pnpm only. Pre-launch: no compatibility aliases, re-exports, deprecated routes or version fields.\n- Search for an existing owner before adding a helper, component or contract.\n- Prisma changes are additive only (dev and prod share one database).\n- Conventional commits. No AI attribution trailers.\n\n## Verification\n\nRun and paste real output:\n\n- the vitest files you added or changed, by path\n- `pnpm --filter @876/projects typecheck`\n- `pnpm --filter @876/projects-api typecheck`\n- `NODE_OPTIONS=--max-old-space-size=4096 npx tsc --noEmit -p tsconfig.json`\n- `pnpm lint` on the changed files\n\nUI phases also attach 390 px and 1440 px screenshots, light and dark, of every changed page.\n\n## Deliverables\n\n`plans/my-work-and-inbox/reports/<this brief file name>`, with these sections:\n\n- Summary\n- Changes\n- Changed files\n- Verification table\n- Deviations\n- Known limitations\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/04-my-work-views-and-today.md": {
+      "kind": "brief",
+      "id": "impbrf_01a27aa3e33276449520c7b6b51131b6",
+      "action": "created",
+      "base": {
+        "title": "Build the My Work views and the Today view",
+        "objective": "My Work has the four-view switcher (D01, D02) and a Today view built from the Phase 2 sections in the D06 order, with the D15 design.",
+        "body": "## Objective\n\nMy Work has the four-view switcher (D01, D02) and a Today view built from the Phase 2 sections in the D06 order, with the D15 design.\n\n## Current code\n\n- `src/app/(app)/my-work/page.tsx` after Phase 1.\n- `ViewHeading` and `resolveListView` (see `src/app/(app)/inbox/page.tsx` for usage).\n- Adaptive components in `src/design-system/`.\n\n## Target\n\n1. **Routes**:\n   - `/my-work` (Today)\n   - `/my-work/inbox`, `/my-work/issues` and `/my-work/activity`, as placeholders until Phases 5 and 6 fill them; each renders a skeleton\n   - a shared `layout.tsx` with the toolbar and switcher\n2. **Switcher**: the title dropdown on the phone and tabs at `md` and up. Preference key `my-work.view`.\n3. **Today sections** in this order:\n   1. Needs you (count link to the Inbox until Phase 5)\n   2. In progress\n   3. Delegated, with agentState badges (D07, D15)\n   4. Due\n   5. Agenda\n   6. Completed today\n\n   The summary chips go on top.\n4. **Rendering rules**: section states are handled as in Phase 1, and every section has a content-shaped skeleton.\n\n## Tests\n\nSwitcher preference, section order, hidden states, and the badge for each agentState.\n\n## Constraints\n\n- Work on branch `feat/my-work-and-inbox` (stacked phase branch `feat/my-work-and-inbox-<phase-slug>`), one PR into `feat/my-work-and-inbox`. Do the work yourself; never delegate to Claude Code or another agent.\n- Read `plan.md` and every Decision in `decisions/` first. Decisions win over this Brief if they disagree; say so in the report.\n- pnpm only. Pre-launch: no compatibility aliases, re-exports, deprecated routes or version fields.\n- Search for an existing owner before adding a helper, component or contract.\n- Prisma changes are additive only (dev and prod share one database).\n- Conventional commits. No AI attribution trailers.\n\n## Verification\n\nRun and paste real output:\n\n- the vitest files you added or changed, by path\n- `pnpm --filter @876/projects typecheck`\n- `pnpm --filter @876/projects-api typecheck`\n- `NODE_OPTIONS=--max-old-space-size=4096 npx tsc --noEmit -p tsconfig.json`\n- `pnpm lint` on the changed files\n\nUI phases also attach 390 px and 1440 px screenshots, light and dark, of every changed page.\n\n## Deliverables\n\n`plans/my-work-and-inbox/reports/<this brief file name>`, with these sections:\n\n- Summary\n- Changes\n- Changed files\n- Verification table\n- Deviations\n- Known limitations\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/05-inbox-view-in-my-work.md": {
+      "kind": "brief",
+      "id": "impbrf_01a27aa3e57f74b38bba633d5af599ea",
+      "action": "created",
+      "base": {
+        "title": "Build the Inbox view inside My Work and remove the old pages",
+        "objective": "`/my-work/inbox` shows notifications, waiting decisions and captures (D03) with done and snooze (D05). The old `/inbox` and `/notifications` pages are deleted (D12).",
+        "body": "## Objective\n\n`/my-work/inbox` shows notifications, waiting decisions and captures (D03) with done and snooze (D05). The old `/inbox` and `/notifications` pages are deleted (D12).\n\n## Current code\n\n- Captures: `src/features/projects/components/captures-data.tsx` and `captures-table.tsx`, and `src/app/api/captures`.\n- Notifications UI: `src/app/(app)/notifications/_components/notifications-manager`, `src/features/automation/notification-list.tsx`, `src/lib/notification-mappers`, and `src/app/api/notifications`.\n- Decision inbox: `src/features/projects/decisions/decision-inbox-view.tsx`.\n- Shortcuts: `src/features/projects/shortcuts/registry.ts:148` and `shortcuts-host.tsx:56`. Home destination: `src/lib/personalization/home-destination.ts`.\n\n## Target\n\n1. **Layout**, top to bottom:\n   1. filter chips: Needs action, Mentions, Assigned and following, Agents, Captures\n   2. the \"Decisions waiting on you\" group, only when there are any\n   3. the \"N captures to triage\" row, which opens the capture list in place with its existing promote and discard actions\n   4. grouped notification rows (D15)\n   5. a state dropdown in the title: Inbox, Snoozed, Done\n2. **Actions**:\n   - opening a row marks it read\n   - swipe or the menu marks it done, snoozes it (Later today, Tomorrow, Next week, Pick a date) or undoes\n   - mark all done in the current filter, with a confirm\n3. **Fill Today's \"Needs you\"** section with the top 5 needs-action items.\n4. **Delete** the old pages and their tests, and move every link and shortcut (D12).\n\n## Tests\n\nFilters, grouping counts, done and undo, snooze, the captures row and its in-place list, the decisions group, and that no link to `/inbox` or `/notifications` remains (grep in the test or report).\n\n## Constraints\n\n- Work on branch `feat/my-work-and-inbox` (stacked phase branch `feat/my-work-and-inbox-<phase-slug>`), one PR into `feat/my-work-and-inbox`. Do the work yourself; never delegate to Claude Code or another agent.\n- Read `plan.md` and every Decision in `decisions/` first. Decisions win over this Brief if they disagree; say so in the report.\n- pnpm only. Pre-launch: no compatibility aliases, re-exports, deprecated routes or version fields.\n- Search for an existing owner before adding a helper, component or contract.\n- Prisma changes are additive only (dev and prod share one database).\n- Conventional commits. No AI attribution trailers.\n\n## Verification\n\nRun and paste real output:\n\n- the vitest files you added or changed, by path\n- `pnpm --filter @876/projects typecheck`\n- `pnpm --filter @876/projects-api typecheck`\n- `NODE_OPTIONS=--max-old-space-size=4096 npx tsc --noEmit -p tsconfig.json`\n- `pnpm lint` on the changed files\n\nUI phases also attach 390 px and 1440 px screenshots, light and dark, of every changed page.\n\n## Deliverables\n\n`plans/my-work-and-inbox/reports/<this brief file name>`, with these sections:\n\n- Summary\n- Changes\n- Changed files\n- Verification table\n- Deviations\n- Known limitations\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/06-issues-and-activity-views.md": {
+      "kind": "brief",
+      "id": "impbrf_01a27aa3e5fd71acbe526c10fab225be",
+      "action": "created",
+      "base": {
+        "title": "Build the Issues and Activity views and the shared section components",
+        "objective": "`/my-work/issues` lists my Issues by relation. `/my-work/activity` shows what I and my agents did, by day. Home and My Work share these components with a scope (D11).",
+        "body": "## Objective\n\n`/my-work/issues` lists my Issues by relation. `/my-work/activity` shows what I and my agents did, by day. Home and My Work share these components with a scope (D11).\n\n## Current code\n\n- Issue list components and saved views under `src/features/issues/`.\n- Home recently-completed work (`plans/home-recently-completed-feed`), and the activity read model (`ListActivityQuery` in `sdk/src/types.ts`).\n- Followers from the collaboration module.\n\n## Target\n\n1. **Issues view**: the title dropdown offers Assigned, Created by me or my agents, Following and Delegated. It reuses the existing Issue list and filters, with two-line rows on the phone.\n2. **Activity view**: days as sticky headers. Each item is an Issue completed, an Issue created, a comment, a status change, or an agent Run finished, failed or opened. Agent items name the agent and \"for you\". Time logged is included when the time module is on. It pages with a cursor.\n3. **Shared components**: move the Home recently-completed and activity components to `src/features/work-feed/` (or the existing shared folder, if there is one) with a `scope` prop. Home keeps `organization`. Delete the old copies.\n\n## Tests\n\nRelation filters, the activity grouping by day, agent attribution, and Home rendering through the shared component.\n\n## Constraints\n\n- Work on branch `feat/my-work-and-inbox` (stacked phase branch `feat/my-work-and-inbox-<phase-slug>`), one PR into `feat/my-work-and-inbox`. Do the work yourself; never delegate to Claude Code or another agent.\n- Read `plan.md` and every Decision in `decisions/` first. Decisions win over this Brief if they disagree; say so in the report.\n- pnpm only. Pre-launch: no compatibility aliases, re-exports, deprecated routes or version fields.\n- Search for an existing owner before adding a helper, component or contract.\n- Prisma changes are additive only (dev and prod share one database).\n- Conventional commits. No AI attribution trailers.\n\n## Verification\n\nRun and paste real output:\n\n- the vitest files you added or changed, by path\n- `pnpm --filter @876/projects typecheck`\n- `pnpm --filter @876/projects-api typecheck`\n- `NODE_OPTIONS=--max-old-space-size=4096 npx tsc --noEmit -p tsconfig.json`\n- `pnpm lint` on the changed files\n\nUI phases also attach 390 px and 1440 px screenshots, light and dark, of every changed page.\n\n## Deliverables\n\n`plans/my-work-and-inbox/reports/<this brief file name>`, with these sections:\n\n- Summary\n- Changes\n- Changed files\n- Verification table\n- Deviations\n- Known limitations\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/07-personal-my-work-layout.md": {
+      "kind": "brief",
+      "id": "impbrf_01a27aa3e6777384aeb575724ecd0503",
+      "action": "created",
+      "base": {
+        "title": "Let each person arrange the Today view with sections and insights",
+        "objective": "A person can add, remove, move and resize blocks on Today: My Work sections and insight tiles from the existing catalog. This follows D09.",
+        "body": "## Objective\n\nA person can add, remove, move and resize blocks on Today: My Work sections and insight tiles from the existing catalog. This follows D09.\n\n## Current code\n\n- `sdk/src/dashboards.ts` (tile schema, catalog checks, lenient reader).\n- `apps/api/src/modules/coordination/saved-views.service.ts` (`checkDashboardView`).\n- `src/features/insights/**` (catalog, renderers, edit operations, catalog sheet).\n- `/dashboards` pages. Invoice's equivalent for reference: INV-479, in `/root/projects/876/apps/invoice` dashboards (read only).\n\n## Target\n\n1. **SDK**: `sdk/src/my-work-layout.ts`. A block is `{ id, type: 'section', section }` or `{ id, type: 'insight', tile }`, reusing the dashboard tile schema. Add the default layout and the validator.\n2. **Saved view**: `subjectType = 'my-work'`, personal, one per user. Create it on first save. \"Reset to default\" deletes it.\n3. **Today view**: render from the saved layout, falling back to the default. Invalid blocks are dropped and listed in a small notice in edit mode.\n4. **Edit mode**: reuse the dashboard editor operations and catalog sheet. Add a \"Sections\" group to the sheet, and allow drag and drop on desktop if the editor supports it.\n5. **Example in the Brief's spirit**: a contractor removes \"Completed today\" and adds \"Project completion\" and \"Issues due soon\" insights.\n\n## Tests\n\nValidator, default fallback, reset, a dropped block, and the edit operations on section blocks.\n\n## Constraints\n\n- Work on branch `feat/my-work-and-inbox` (stacked phase branch `feat/my-work-and-inbox-<phase-slug>`), one PR into `feat/my-work-and-inbox`. Do the work yourself; never delegate to Claude Code or another agent.\n- Read `plan.md` and every Decision in `decisions/` first. Decisions win over this Brief if they disagree; say so in the report.\n- pnpm only. Pre-launch: no compatibility aliases, re-exports, deprecated routes or version fields.\n- Search for an existing owner before adding a helper, component or contract.\n- Prisma changes are additive only (dev and prod share one database).\n- Conventional commits. No AI attribution trailers.\n\n## Verification\n\nRun and paste real output:\n\n- the vitest files you added or changed, by path\n- `pnpm --filter @876/projects typecheck`\n- `pnpm --filter @876/projects-api typecheck`\n- `NODE_OPTIONS=--max-old-space-size=4096 npx tsc --noEmit -p tsconfig.json`\n- `pnpm lint` on the changed files\n\nUI phases also attach 390 px and 1440 px screenshots, light and dark, of every changed page.\n\n## Deliverables\n\n`plans/my-work-and-inbox/reports/<this brief file name>`, with these sections:\n\n- Summary\n- Changes\n- Changed files\n- Verification table\n- Deviations\n- Known limitations\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/08-agent-requests-approvals-review.md": {
+      "kind": "brief",
+      "id": "impbrf_01a27aa3e6e2778f83310499fd5cbef8",
+      "action": "created",
+      "base": {
+        "title": "Add agent requests, approvals and change requests to My Work",
+        "objective": "From a Delegated row or an agent Inbox item a person can:",
+        "body": "## Objective\n\nFrom a Delegated row or an agent Inbox item a person can:\n\n- send a request to the agent\n- approve or reject a Projects approval\n- review a finished Run and request changes\n\nThis follows D08. There is no process control.\n\n## Current code\n\n- Decisions and `decisionApproval` (`apps/api/prisma/schema/delivery.prisma:1399`).\n- `delivery.decision-inbox.ts`.\n- The delegate flow (`delegate.start` workflow, `apps/api/src/modules/delivery/`).\n- MCP tools in `mcp/`.\n\n## Target\n\n1. **Agent sheet**: a bottom sheet on the phone, a side panel on desktop. It shows the state badge, the last report summary, links to the Run, Issue and report, and actions that depend on the state.\n2. **Request**: an Issue comment with `kind: 'agent-request'`, addressed to the Run. The MCP `projects_context` handoff section lists unread requests for the agent's Run. The UI says \"Sent to the agent\".\n3. **Approve or reject**: resolve the Decision through the existing endpoint. The matching Inbox item is done automatically.\n4. **Request changes** on ready-for-review: the person types what to change, and Projects reopens the Issue and starts a new Run through the existing delegate flow with that text as the task. If starting a Run needs an orchestrator or machine the web app can't reach, create the Run queued and report that.\n\n## Tests\n\nActions shown by state, request comment creation and its MCP listing, the approval auto-done, and the change request creating a new Run.\n\n## Constraints\n\n- Work on branch `feat/my-work-and-inbox` (stacked phase branch `feat/my-work-and-inbox-<phase-slug>`), one PR into `feat/my-work-and-inbox`. Do the work yourself; never delegate to Claude Code or another agent.\n- Read `plan.md` and every Decision in `decisions/` first. Decisions win over this Brief if they disagree; say so in the report.\n- pnpm only. Pre-launch: no compatibility aliases, re-exports, deprecated routes or version fields.\n- Search for an existing owner before adding a helper, component or contract.\n- Prisma changes are additive only (dev and prod share one database).\n- Conventional commits. No AI attribution trailers.\n\n## Verification\n\nRun and paste real output:\n\n- the vitest files you added or changed, by path\n- `pnpm --filter @876/projects typecheck`\n- `pnpm --filter @876/projects-api typecheck`\n- `NODE_OPTIONS=--max-old-space-size=4096 npx tsc --noEmit -p tsconfig.json`\n- `pnpm lint` on the changed files\n\nUI phases also attach 390 px and 1440 px screenshots, light and dark, of every changed page.\n\n## Deliverables\n\n`plans/my-work-and-inbox/reports/<this brief file name>`, with these sections:\n\n- Summary\n- Changes\n- Changed files\n- Verification table\n- Deviations\n- Known limitations\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/09-attention-badge-and-push.md": {
+      "kind": "brief",
+      "id": "impbrf_01a27aa3e8b4743982fa2b839c3722ad",
+      "action": "created",
+      "base": {
+        "title": "Add the My Work attention badge and push for needs-action items",
+        "objective": "The bottom-bar My Work icon and the desktop nav show the needs-action count. Needs-action items can send a PWA push that does not duplicate harness notifications (D04).",
+        "body": "## Objective\n\nThe bottom-bar My Work icon and the desktop nav show the needs-action count. Needs-action items can send a PWA push that does not duplicate harness notifications (D04).\n\n## Current code\n\n- The bottom bar and nav components under `src/components` or `src/design-system/layout` (find them).\n- The PWA service worker, if any (`public/`).\n- `GET /notifications/counts` from Phase 3.\n\n## Target\n\n1. **Badge**: the count from `/notifications/counts`, refreshed on focus and resume (PWA resume must refetch; the Live View resume bug must not repeat), and on every Inbox action.\n2. **Push**: Web Push subscription stored per user and device, with a settings toggle in `/settings/notifications` per reason group. Only `agent-needs-you`, `agent-failed`, `decision-waiting`, `review-requested` and `mention` can push. The opt-in is off by default. If the app has no push sending capability, build the subscription storage and settings, and file the sender as a known limitation.\n\n## Tests\n\nCount refresh triggers, the push filter by reason, and the settings toggle.\n\n## Constraints\n\n- Work on branch `feat/my-work-and-inbox` (stacked phase branch `feat/my-work-and-inbox-<phase-slug>`), one PR into `feat/my-work-and-inbox`. Do the work yourself; never delegate to Claude Code or another agent.\n- Read `plan.md` and every Decision in `decisions/` first. Decisions win over this Brief if they disagree; say so in the report.\n- pnpm only. Pre-launch: no compatibility aliases, re-exports, deprecated routes or version fields.\n- Search for an existing owner before adding a helper, component or contract.\n- Prisma changes are additive only (dev and prod share one database).\n- Conventional commits. No AI attribution trailers.\n\n## Verification\n\nRun and paste real output:\n\n- the vitest files you added or changed, by path\n- `pnpm --filter @876/projects typecheck`\n- `pnpm --filter @876/projects-api typecheck`\n- `NODE_OPTIONS=--max-old-space-size=4096 npx tsc --noEmit -p tsconfig.json`\n- `pnpm lint` on the changed files\n\nUI phases also attach 390 px and 1440 px screenshots, light and dark, of every changed page.\n\n## Deliverables\n\n`plans/my-work-and-inbox/reports/<this brief file name>`, with these sections:\n\n- Summary\n- Changes\n- Changed files\n- Verification table\n- Deviations\n- Known limitations\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/10-my-work-and-inbox-docs.md": {
+      "kind": "brief",
+      "id": "impbrf_01a27aa3e921744383eb6464cef6cc3c",
+      "action": "created",
+      "base": {
+        "title": "Write the My Work and Inbox documentation",
+        "objective": "Write Stripe-style pages in 876 Projects (docs live only in 876 Projects; publish with the `docs.write` workflow to project PROJ) covering:",
+        "body": "## Objective\n\nWrite Stripe-style pages in 876 Projects (docs live only in 876 Projects; publish with the `docs.write` workflow to project PROJ) covering:\n\n- the Today view\n- the Inbox: states, reasons, done and snooze\n- agent states and actions\n- arranging My Work\n\nRead the merged code first. No `docs/` folder in the repository.\n\n## Deliverables\n\nPublished pages, and a report with the page links in `plans/my-work-and-inbox/reports/10-my-work-and-inbox-docs.md`.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "decisions/D01-my-work-views.md": {
+      "kind": "decision",
+      "id": "impdec_01a27aa3ea6a7208a917c83e7cb475b3",
+      "action": "created",
+      "base": {
+        "title": "My Work holds four views: Today, Inbox, Issues and Activity",
+        "body": "My Work and the Inbox are separate pages today, and the Inbox lists captures only. The merged draft (ChatGPT, then Claude's review) proposed six views: Today, Inbox, Issues, Agents, Planner and Activity. Claude's review cut that to four (override O1). The owner adopted Claude's review as the baseline and kept the extras as optional work.\n\n- `/my-work` is the one personal workspace. It has four views:\n  - **Today**: needs-you, in progress, delegated to my agents, due soon, completed today.\n  - **Inbox**: notifications, the decisions waiting on me, and captures.\n  - **Issues**: assigned to me, created by me or my agents, and following.\n  - **Activity**: what I and my agents did, by day.\n- Agent work is a Today section and an Issues filter, not a view of its own. The agenda (events and reminders) is a Today section.\n\nFour views fit a 390 px phone and cover what the other tools offer (Linear, Asana, ClickUp, Plane). Live View already shows running agents in full.",
+        "consequences": "An Agents view and a Planner view are filed as later Issues (D14). They are added only if people use the Delegated section and the agenda heavily."
+      }
+    },
+    "decisions/D02-view-switcher.md": {
+      "kind": "decision",
+      "id": "impdec_01a27aa3ea8b7330b92a774ffe363bde",
+      "action": "created",
+      "base": {
+        "title": "View switcher on phone and desktop",
+        "body": "The Inbox and Issues pages already use the page title as a view dropdown (`ViewHeading`, `src/design-system/data/view-heading.tsx`). Six segments do not fit on a phone.\n\n- Phone: the large title is the switcher (`Today ˅`, `Inbox ˅`, `Issues ˅`, `Activity ˅`). The choice is stored with `resolveListView` under the key `my-work.view`.\n- Desktop: tabs under the toolbar.\n- Each view has its own URL: `/my-work`, `/my-work/inbox`, `/my-work/issues`, `/my-work/activity`.\n- The bottom-bar My Work icon shows a count of Inbox items that need action (Phase 9).",
+        "consequences": "Views can be linked to and shared. The More menu loses its Inbox entry."
+      }
+    },
+    "decisions/D03-inbox-sources.md": {
+      "kind": "decision",
+      "id": "impdec_01a27aa3eaa074a2b4f2fa18def22989",
+      "action": "created",
+      "base": {
+        "title": "Inbox sources stay separate records behind one list",
+        "body": "Five lists already hold things that need a person: notifications, captures, the decision inbox, team triage and customer requests. The merged draft proposed one merged feed. Claude's review warned that one cursor over two sources gives duplicate and missing rows (O6).\n\n- The Inbox view reads three sources, each with its own record and paging:\n  - **Notifications**: the main list, paged.\n  - **Decisions waiting on me**: a pinned group at the top, shown only when there are any.\n  - **Captures to triage**: one row, \"N captures to triage\", that opens the capture list in place. Shown only when N > 0.\n- Team triage and customer requests stay where they are. When one becomes assigned to me, a notification with reason `triage` or `request` points to it.\n- Filters on the phone: Needs action, Mentions, Assigned and following, Agents, Captures. Inside, the `reason` field is a richer list (D05, Phase 3).",
+        "consequences": "No new feed table. Each source keeps its own lifecycle. The merged draft's twelve categories survive as `reason` values."
+      }
+    },
+    "decisions/D04-agent-notifications.md": {
+      "kind": "decision",
+      "id": "impdec_01a27aa3eab873c7a9e5f7588d7d751a",
+      "action": "created",
+      "base": {
+        "title": "The Inbox gets only agent changes that need a person",
+        "body": "One Run can emit dozens of events. The owner wants PWA notifications that don't duplicate harness notifications (Claude Code, Codex, T3 Code already notify).\n\n- New notification kinds:\n  - `agent.needs-input`\n  - `agent.needs-approval`\n  - `agent.failed` (Execution `failed`, `killed`, `interrupted` or `quota-exhausted`)\n  - `agent.stale` (non-terminal Run with no fresh presence)\n  - `agent.ready-for-review` (Run complete and the Issue closed by the agent)\n- The recipient is the Run's `createdByUserId`.\n- `dedupeKey` is `run:<runId>:<kind>:<executionId>`, so retries never add a second item.\n- Progress, start and success without review go to Activity only.\n- Each kind can be turned off in notification preferences. `agent.ready-for-review` is on by default, and so is `agent.failed`.",
+        "consequences": "Phase 3 adds the kinds and writes them from the delivery module at the transitions above."
+      }
+    },
+    "decisions/D05-read-is-not-resolved.md": {
+      "kind": "decision",
+      "id": "impdec_01a27aa3ebba73b39accf93fb8381c1e",
+      "action": "created",
+      "base": {
+        "title": "Reading an Inbox item does not resolve it",
+        "body": "`Notification` has only `readAt`. Linear, GitHub, Plane and email clients separate seen from dealt-with.\n\n- An item has four states:\n  - unread\n  - read (opened)\n  - done (`archivedAt`; leaves the Inbox, kept under \"Done\")\n  - snoozed (`snoozedUntil`; hidden until then, then comes back unread)\n- New columns:\n  - `archivedAt`\n  - `snoozedUntil`\n  - `reason`\n  - `actorType` and `actorId` (who caused it: user, agent execution, automation)\n  - `groupKey` (subject, so ten comments on one Issue show as one row with a count)\n- Opening an item marks it read. Done is an explicit action (swipe on the phone, `e` on desktop). \"Mark all done\" applies to the current filter.\n- Items that need action (`agent.needs-*`, review requested, decision waiting) are done automatically when the underlying thing is resolved. Others stay until the person clears them.",
+        "consequences": "An additive migration on `projects_notifications`. Old rows backfill `reason` from `kind`."
+      }
+    },
+    "decisions/D06-today-is-computed.md": {
+      "kind": "decision",
+      "id": "impdec_01a27aa3ebd772d7929cb966d81c1d93",
+      "action": "created",
+      "base": {
+        "title": "Today is computed from existing data in this delivery",
+        "body": "The merged draft proposed a personal focus list (`PersonalFocusItem` with planned date and position). Claude's review deferred it (O4).\n\n- Today is built only from existing records, in this order:\n  1. **Needs you**: Inbox items that need action, plus decisions waiting on me.\n  2. **In progress**: my Issues in a `started` category.\n  3. **Delegated**: Issues my agents are working on or have finished for review.\n  4. **Due**: overdue and due within 7 days.\n  5. **Agenda**: today's and tomorrow's events and reminders.\n  6. **Completed today**: by me and by my agents.\n- Ordering is fixed and explained (no hidden scoring). Empty sections are hidden.",
+        "consequences": "No new table now. Pinned focus, planned dates and a daily plan ritual are later Issues (D14)."
+      }
+    },
+    "decisions/D07-agent-state-source.md": {
+      "kind": "decision",
+      "id": "impdec_01a27aa3ebf2739d8d1932f54a99f21e",
+      "action": "created",
+      "base": {
+        "title": "Agent state comes from Runs and the Live View presence rules",
+        "body": "The stale \"Active now\" incident (TRI-1) happened because a second place computed \"active\" its own way. The Delivery finalization rules: presence expiry never completes work, and stale non-terminal work shows as needing attention.\n\n- My Work shows at most seven agent states, derived from Run, Execution and Issue:\n  - Running\n  - Needs input\n  - Needs approval\n  - Failed\n  - Stale\n  - Ready for review\n  - Canceled\n- \"Running\" and \"Stale\" come from the same presence resolver that Live View and the fleet board use. Phase 2 finds it and imports it. It does not write a new one.\n- No \"accepted\" state. If the person wants changes, \"Request changes\" starts a new Run on the Issue (D08).",
+        "consequences": "If the resolver turns out to live only in the web app, Phase 2 moves it to the API module that owns presence, and both callers use it."
+      }
+    },
+    "decisions/D08-agent-actions.md": {
+      "kind": "decision",
+      "id": "impdec_01a27aa3ec09714ab0155bf16f3aeef0",
+      "action": "created",
+      "base": {
+        "title": "Agent actions from My Work are requests and Projects approvals only",
+        "body": "The merged draft offered pause, resume, cancel, retry and reassign. The owner is concerned about AI provider terms when a product drives subscription harnesses, and Projects must not overstep T3 Code.\n\n- From My Work a person can:\n  - open the Run, its report and its Issue\n  - send a **request**: a comment the agent reads through MCP on its next turn, marked as a request\n  - **approve or reject** an approval that Projects itself issued (open Decisions, `decisionApproval`)\n  - **request changes** on a finished Run, which starts a new Run on the same Issue through the existing delegate flow\n- Direct process control (pause, cancel, kill) is not offered. It is a later Issue behind an organization setting, off by default.",
+        "consequences": "A request is not a guarantee. The UI says \"Sent to the agent\", not \"Done\"."
+      }
+    },
+    "decisions/D09-personal-layout.md": {
+      "kind": "decision",
+      "id": "impdec_01a27aa3ed0775818ae51ad34389e8c5",
+      "action": "created",
+      "base": {
+        "title": "My Work layout is a personal saved view of sections and insights",
+        "body": "Owner, 2026-12-15: people should be able to arrange My Work as they do in Invoice, where customizable dashboards (INV-479) let a contractor swap default insights for project insights. Projects already has personal dashboards: a `SavedView` with `subjectType = 'dashboard'`, an insight catalog and an edit mode (`sdk/src/dashboards.ts`, `src/features/insights/**`).\n\n- The Today view's layout is a `SavedView` with `subjectType = 'my-work'`, one per person, holding an ordered list of **blocks**. A block is either a My Work section (`needs-you`, `in-progress`, `delegated`, `due`, `agenda`, `completed-today`, `next-issues`) or an insight tile from the existing catalog (same tile schema as dashboards).\n- Edit mode reuses the dashboard editor: add, remove, move, size, plus \"Reset to default\". Drag and drop on desktop if the dashboard editor has it by then; otherwise move up and down.\n- No saved view means the default layout (D06 order). An invalid block is dropped and named, as dashboards already do.\n- Home uses the same block model later (a later Issue). That Issue reuses this work rather than starting fresh.",
+        "consequences": "The block schema lives next to the dashboard schema in the SDK. The insight catalog is shared, not copied."
+      }
+    },
+    "decisions/D10-team-visibility-later.md": {
+      "kind": "decision",
+      "id": "impdec_01a27aa3ed1d71ce941dbce13c1ba7f1",
+      "action": "created",
+      "base": {
+        "title": "Team and organization work visibility comes after Teams and roles",
+        "body": "Owner, 2026-12-15: in an enterprise, supervisors and admins need to see what everybody is working on, has planned or scheduled today, and what their agents are running. This is a requirement, not something to avoid. Visibility rules need real roles, and the Teams, people and roles plan (Oct 23) is not built yet.\n\n- This delivery builds nothing that only admins see. It keeps these seams so Team Work can be added without rework:\n  1. Every My Work query takes a `subject` user, not only the session user. Access checks allow only self for now.\n  2. Today sections take a scope (`user`, later `team`, `organization`).\n  3. Agent states come from one resolver that works for any user (D07).\n  4. Activity reads by actor and by responsible person.\n  5. Inbox items are always private to their recipient, including under Team Work.\n  6. Layout blocks carry a scope.\n- Later Issues (under the Goal \"Team and organization work visibility\"):\n  - Team Work surface\n  - organization-wide Live View of everyone's agents\n  - \"what admins can see\" panel and organization visibility policy\n  - supervisor view of a person's day: planned, scheduled, working, done\n  - workload and capacity by person",
+        "consequences": "The order is: condensed My Work, then personal My Work, then Teams and roles, then Team Work."
+      }
+    },
+    "decisions/D11-shared-sections.md": {
+      "kind": "decision",
+      "id": "impdec_01a27aa3ed3375f7ab28935ebcbb1d21",
+      "action": "created",
+      "base": {
+        "title": "Home and My Work share section components with a scope",
+        "body": "Home already has recently completed (`plans/home-recently-completed*`), and earlier plans also put the agenda and \"completed today\" on Home. My Work needs the same things for one person.\n\nCompleted today, the agenda, recently completed and the activity feed are single components with a `scope` prop. Home passes `organization`, My Work passes `user`. Data loaders take the same scope.",
+        "consequences": "Phase 6 moves the existing Home components to a shared folder instead of writing new ones."
+      }
+    },
+    "decisions/D12-remove-old-pages.md": {
+      "kind": "decision",
+      "id": "impdec_01a27aa3ed50747daf331333760a8a82",
+      "action": "created",
+      "base": {
+        "title": "The separate Inbox and Notifications pages are removed",
+        "body": "The project is pre-launch, so there is no backward compatibility: replace and delete.\n\nPhase 5 deletes `src/app/(app)/inbox/` and `src/app/(app)/notifications/` with their tests and moves the components it keeps under My Work. It updates in the same PR:\n\n- shortcuts (`go-inbox` points to `/my-work/inbox`)\n- the More menu\n- the home destination choices\n- every link to `/notifications`\n\nThe API routes stay, because the new view reads them. `/settings/notifications` stays.",
+        "consequences": "Old bookmarks get a 404. This is acceptable before launch."
+      }
+    },
+    "decisions/D13-events-provider.md": {
+      "kind": "decision",
+      "id": "impdec_01a27aa3ee5670f289b4c5816a2fc970",
+      "action": "created",
+      "base": {
+        "title": "Events and reminders come through a provider and hide when not configured",
+        "body": "My Work shows \"No upcoming events\" even when no calendar provider exists. Projects is open source and must run without 876 services. The calendar module serves events and reminders today.\n\n- Every My Work section returns one of `ok`, `empty`, `not_configured` or `unavailable`.\n- `not_configured` and turned-off modules (Goals off, for example) hide the section entirely.\n- `unavailable` shows an error and never a zero (as in insights Decision D05).\n- The agenda reads through the calendar module's existing provider path. A standalone install with no provider returns `not_configured`.",
+        "consequences": "\"Goals are turned off for this organization.\" and empty \"My teams' Issues\" no longer appear on My Work."
+      }
+    },
+    "decisions/D14-later-ideas.md": {
+      "kind": "decision",
+      "id": "impdec_01a27aa3ee6c7065915819503b1c95e8",
+      "action": "created",
+      "base": {
+        "title": "Every extra idea from the merged draft becomes a later Issue",
+        "body": "Owner, 2026-12-15: keep every suggestion. Build the baseline now and keep the extras as optional work. File one Issue per feature.\n\nThese are filed as separate Issues, not built in this delivery.\n\nUnder the Goal \"My Work and Inbox as one personal workspace\":\n\n- Agents view in My Work\n- Planner view with a week agenda and mini calendar\n- Pinned focus list and planned dates\n- Daily plan and end-of-day review\n- Inbox daily digest by email or push\n- Inbox rules that archive or route items\n- Inbox catch-up summary written by AI\n- Keyboard triage of the Inbox on desktop\n- Per-criterion review of finished agent work\n- Direct agent pause and cancel behind an organization setting\n- Captures from email and chat into the Inbox\n- Customizable Home built from the My Work block model\n\nUnder the Goal \"Team and organization work visibility\":\n\n- Team Work surface for team owners and admins\n- Organization Live View of everyone's agents\n- Supervisor view of a person's day\n- Organization policy for member work visibility\n- \"What admins can see\" panel for members\n- Workload and capacity by person",
+        "consequences": "No idea depends on memory or chat history. Each is an Issue with its context in the description."
+      }
+    },
+    "decisions/D15-design-direction.md": {
+      "kind": "decision",
+      "id": "impdec_01a27aa3ee80759a825293e31ec2eb91",
+      "action": "created",
+      "base": {
+        "title": "Design direction for My Work and Inbox",
+        "body": "Owner, 2026-12-15: the overhaul must look much better, not only work differently. The phone screenshots show these problems:\n\n- four tall stat cards\n- a full-size \"No dependencies to resolve.\" card\n- empty and turned-off sections still taking space\n- one-line rows that cut titles at about 20 characters and repeat the project key\n- a giant empty capture card\n\nEarlier owner direction:\n\n- native phone style: large titles, iMessage and Apple Games style section headers, separated list rows\n- adaptive components that keep the phone and desktop logic in one place\n- skeletons shaped like the content\n- low-end Android phones on the PWA are the main market\n\n- **Headline**: one wrapping row of small tappable chips (for example \"3 need you\", \"7 in progress\", \"2 overdue\", \"1 agent running\"). Each chip opens the filtered view. A chip with a zero count is hidden.\n- **Rows**: two lines.\n  - Line 1: the title, wrapped to at most two lines, never cut at 20 characters.\n  - Line 2, muted: key, then status icon and label, priority icon, due date if any, and an agent badge if an agent works on it.\n  - The project key is not repeated when the Issue key already shows it.\n- **Sections**: a small header with a count and a \"See all\" link. Show at most 5 rows, then \"See all\". Empty sections are hidden. When every section is empty, the page shows one calm message (\"You're clear for today\"), with no grid of empty boxes.\n- **Inbox rows**:\n  - avatar or agent icon, a bold title while unread, the reason as small text, and a relative time\n  - swipe right to mark done and swipe left to snooze on the phone\n  - hover actions on desktop\n  - grouped items show a count bubble\n- **Empty Inbox**: one line and an illustration-free icon, no card frame.\n- **Agent badges** use the seven states (D07), each with a distinct icon and colour from the existing theme tokens. No new tokens.\n- **Motion and loading**: content-shaped skeletons for every view. View switches keep the scroll position per view.\n- Use the existing design-system primitives (`Page`, `ResourceToolbar`, `ViewHeading`, `Badge`, insight tiles) and adaptive components. Check `src/design-system/` before adding anything.\n- Every UI phase attaches a 390 px phone and a 1440 px desktop screenshot, light and dark, to its report. The orchestrator compares them with this Decision before merging.",
+        "consequences": "This is design work. It goes to Duet or the owner, never to Codex cloud (repository rule)."
+      }
+    },
+    "runbook.md": {
+      "kind": "runbook",
+      "id": "pdoc_01a27aa3ef4a72bca416200cda4f22b8",
+      "action": "unchanged",
+      "base": {
+        "body": "# Runbook: My Work and Inbox overhaul\n\nPlanning branch `plan/my-work-and-inbox` from `origin/main` `8b3cb440a` (raheemja/876-projects). Implementation runs later from the integration branch `feat/my-work-and-inbox`, cut from this branch. Each phase is a stacked PR into it. One PR from `feat/my-work-and-inbox` to `main` when Phases 1–9 are merged. Phase 10 (docs) is a separate PR. No deploy until all code phases are merged (one deploy at the end, by the Projects release owner).\n\n## Status\n\n| Phase | Issue | Brief | Worker | Starts after | Status |\n| --- | --- | --- | --- | --- | --- |\n| 1 Condensed My Work layout | PROJ-874 | 01 | Duet | none | Not started |\n| 2 My Work aggregate with Today sections | PROJ-875 | 02 | Duet | none | Not started |\n| 3 Inbox item states, reasons and agent kinds | PROJ-876 | 03 | Duet | none | Not started |\n| 4 My Work views and the Today view | PROJ-877 | 04 | Duet | 1, 2 | Not started |\n| 5 Inbox view inside My Work | PROJ-878 | 05 | Duet | 3, 4 | Not started |\n| 6 Issues and Activity views | PROJ-879 | 06 | Duet | 4 | Not started |\n| 7 Personal My Work layout | PROJ-880 | 07 | Duet | 4, 5, 6 | Not started |\n| 8 Agent requests, approvals and review | PROJ-881 | 08 | Duet | 3, 5 | Not started |\n| 9 Attention badge and push | PROJ-882 | 09 | Duet | 5 | Not started |\n| 10 Documentation | PROJ-883 | 10 | Gemini Hydrogen | 1–9 merged | Not started |\n\n## Duet prompt for each phase\n\n> Implement Phase N of `plans/my-work-and-inbox` in raheemja/876-projects. Read `plan.md`, every file in `decisions/`, and `briefs/NN-*.md`. Do the work yourself; never delegate to Claude Code. Work straight through. Branch from `feat/my-work-and-inbox`, open one PR into it, write the report the Brief names, and attach the screenshots.\n\n## Review checklist (orchestrator)\n\n- full diff read\n- the Brief's checks re-run\n- screenshots compared with D15\n- the Issue moved to In review when the PR opens and to Done when it merges\n"
+      }
+    },
+    "merged-draft-input.md": {
+      "kind": "other",
+      "id": "pdoc_01a27aa3ef3970458bf6cad994453a55",
+      "action": "unchanged"
+    }
+  }
+}
