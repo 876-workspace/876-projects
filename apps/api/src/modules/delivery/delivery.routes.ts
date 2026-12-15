@@ -1,4 +1,5 @@
 import { requireModules } from '../../http/module-access.js'
+import { requireInternalKeyOrSession } from '../../http/session-auth.js'
 import { Router } from 'express'
 
 import {
