@@ -196,6 +196,7 @@ describe('IssueActionsMenu', () => {
       expect(mocks.update).toHaveBeenCalledWith('ALP-1', {
         status: 'done',
         expectedRevision: 7,
+        dependencyOrder: 'ask',
       })
     )
     expect(mocks.refresh).toHaveBeenCalled()

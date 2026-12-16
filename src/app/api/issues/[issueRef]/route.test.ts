@@ -102,6 +102,54 @@ describe('PATCH /api/issues/:issueRef', () => {
     })
   })
 
+  it('passes the confirmation mode on and returns open predecessors with an unconfirmed start', async () => {
+    const dependencyWarning = {
+      transition: 'start',
+      predecessorsByType: {
+        'start-to-start': [
+          {
+            id: 'issue_0',
+            identifier: 'CONSOLE-11',
+            title: 'Design the table',
+            status: 'todo',
+            satisfiedWhen: 'completed',
+            waitingFor: 'start',
+          },
+        ],
+      },
+    }
+    mocks.update.mockResolvedValue({
+      data: null,
+      error: {
+        code: 'projects/issue-dependency-order-unconfirmed',
+        message: 'Confirm starting ahead of open predecessors.',
+        details: { dependencyWarning, internal: 'kept back' },
+      },
+    })
+
+    const response = await PATCH(
+      request({ status: 'in_progress', dependencyOrder: 'ask' }),
+      context
+    )
+
+    expect(response.status).toBe(409)
+    expect(mocks.update).toHaveBeenCalledWith(
+      'org_1',
+      'CONSOLE-12',
+      expect.objectContaining({ dependencyOrder: 'ask' })
+    )
+    await expect(response.json()).resolves.toMatchObject({
+      error: {
+        code: 'projects/issue-dependency-order-unconfirmed',
+        details: { dependencyWarning },
+      },
+    })
+    expect(
+      (await PATCH(request({ status: 'done', dependencyOrder: 'later' }), context))
+        .status
+    ).toBe(422)
+  })
+
   it('rejects empty and unknown-field updates', async () => {
     const emptyResponse = await PATCH(request({}), context)
     const unknownResponse = await PATCH(

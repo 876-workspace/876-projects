@@ -2,6 +2,8 @@ import 'server-only'
 
 import { apiJson } from '@876/projects/shared/core/api'
 import {
+  dependencyOrderModeSchema,
+  dependencyOrderWarningSchema,
   issuePrioritySchema,
   workKindSchema,
   workflowStateKeySchema,
@@ -57,6 +59,7 @@ const updateIssueSchema = z
     position: z.number().int().optional(),
     expectedRevision: z.number().int().min(0).optional(),
     comment: z.string().trim().max(10000).nullable().optional(),
+    dependencyOrder: dependencyOrderModeSchema.optional(),
   })
   .refine((data) => Object.keys(data).length > 0, {
     message: 'At least one field is required.',
@@ -98,16 +101,30 @@ export async function PATCH(request: NextRequest, { params }: Context) {
     decodeURIComponent(issueRef),
     { ...parsed.data, actorUserId: auth.userId }
   )
-  if (result.error)
+  if (result.error) {
     // Keep the Projects code so the browser can tell a revision conflict
-    // or an unmet transition requirement from other failures.
+    // or an unmet transition requirement from other failures. A dependency
+    // order stop also carries the open predecessors so the browser can list them.
+    const dependencyWarning = dependencyOrderWarningSchema.safeParse(
+      (result.error.details as { dependencyWarning?: unknown } | undefined)
+        ?.dependencyWarning
+    )
     return apiJson(
-      { error: result.error.message },
+      {
+        error: dependencyWarning.success
+          ? {
+              code: result.error.code,
+              message: result.error.message,
+              details: { dependencyWarning: dependencyWarning.data },
+            }
+          : result.error.message,
+      },
       {
         status: projectsErrorStatus(result.error.code),
         code: result.error.code,
       }
     )
+  }
 
   return apiJson({ data: result.data })
 }

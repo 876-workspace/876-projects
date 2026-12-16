@@ -6,6 +6,7 @@ import { useRef, useState } from 'react'
 
 import { toast } from '@/components/ui/components/sonner'
 import { issuesClient } from '@/lib/client'
+import { showDependencyWarning } from './dependency-order-confirm.js'
 
 export type IssuePropertyPatch = Omit<
   UpdateIssueInput,
@@ -223,6 +224,7 @@ export function useIssuePropertyMutation(issueRef: string, revision: number) {
     }
 
     recordIssueRevision(issueRef, result.data.revision)
+    showDependencyWarning(result.data)
     if (options.inverse && expectedRevision === revision)
       offerPropertyUndo(issueRef, result.data.revision, options.inverse, () =>
         router.refresh()

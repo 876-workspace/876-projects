@@ -4,7 +4,12 @@ import { toast } from '@/components/ui/components/sonner'
 import { useRouter } from 'next/navigation'
 import { useId, useState } from 'react'
 
-import { issuesClient } from '@/lib/client'
+import {
+  dependencyOrderErrorMessage,
+  showDependencyWarning,
+  updateStatusInDependencyOrder,
+  useDependencyOrderConfirm,
+} from './dependency-order-confirm.js'
 import {
   announceIssueFailure,
   currentIssueRevision,
@@ -58,6 +63,7 @@ export function IssueStatusSelect({
   } | null>(null)
   const [needsComment, setNeedsComment] = useState(false)
   const [retryStatus, setRetryStatus] = useState<string | null>(null)
+  const dependencyOrder = useDependencyOrderConfirm()
 
   const [serverStatus, setServerStatus] = useState(currentStatus)
   if (serverStatus !== currentStatus) {
@@ -74,20 +80,31 @@ export function IssueStatusSelect({
         : currentIssueRevision(issueRef, revision)
     setError(null)
     setRetryStatus(nextStatus)
-    const result = await issuesClient.update(issueRef, {
-      status: nextStatus,
-      ...(withComment && withComment.trim() !== ''
-        ? { comment: withComment.trim() }
-        : {}),
-      ...(revision === undefined ? {} : { expectedRevision }),
-    })
+    const result = await updateStatusInDependencyOrder(
+      issueRef,
+      {
+        status: nextStatus,
+        ...(withComment && withComment.trim() !== ''
+          ? { comment: withComment.trim() }
+          : {}),
+        ...(revision === undefined ? {} : { expectedRevision }),
+      },
+      dependencyOrder.confirm
+    )
     setPending(false)
+    if (!result) {
+      setSelected(currentStatus)
+      setRetryStatus(null)
+      return
+    }
     if (result.error || !result.data) {
       setSelected(currentStatus)
       const code = result.error?.code ?? 'projects/status-change-failed'
       const message = transitionMessage(
         code,
-        result.error?.message ?? 'The status could not be changed.'
+        dependencyOrderErrorMessage(result.error) ??
+          result.error?.message ??
+          'The status could not be changed.'
       )
       setError({ code, message })
       setNeedsComment(code === 'projects/transition-requirements-unmet')
@@ -96,6 +113,7 @@ export function IssueStatusSelect({
       return
     }
     recordIssueRevision(issueRef, result.data.revision)
+    showDependencyWarning(result.data)
     if (revision !== undefined && expectedRevision === revision && !withComment)
       offerPropertyUndo(
         issueRef,
@@ -172,7 +190,8 @@ export function IssueStatusSelect({
               className="border-bad/30 bg-raised shadow-pop rounded-[14px] border p-3"
             >
               <p className="text-fg text-small font-medium">
-                {error.code === 'projects/transition-not-allowed'
+                {error.code === 'projects/transition-not-allowed' ||
+                error.code === 'projects/issue-dependency-order-blocked'
                   ? 'Status change not allowed'
                   : 'Status not changed'}
               </p>
@@ -225,6 +244,7 @@ export function IssueStatusSelect({
           </span>
         ) : null}
       </div>
+      {dependencyOrder.dialog}
     </div>
   )
 }

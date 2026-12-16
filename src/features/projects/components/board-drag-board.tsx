@@ -7,7 +7,6 @@ import { useRouter } from 'next/navigation'
 import { useId, useState } from 'react'
 
 import { Plus } from '@/components/ui/icons'
-import { issuesClient } from '@/lib/client'
 import { useOptimisticIssues } from '@/features/projects/issue-optimistic'
 import {
   IssueBoardCard,
@@ -18,6 +17,12 @@ import { formatDate } from '@/features/projects/format-date'
 import { openQuickCreateIssue } from '@/lib/quick-create'
 
 import { BoardClaim } from '@/features/fleet/board-claim'
+import {
+  dependencyOrderErrorMessage,
+  showDependencyWarning,
+  updateStatusInDependencyOrder,
+  useDependencyOrderConfirm,
+} from './dependency-order-confirm.js'
 import { IssueActionsMenu } from './issue-actions-menu.js'
 import { IssueBoardSelection } from './issue-board-selection.js'
 import {
@@ -82,6 +87,7 @@ export function BoardDragBoard({
       ? visible.has(property)
       : property === 'identifier' || property === 'assignee'
   const [pendingId, setPendingId] = useState<string | null>(null)
+  const dependencyOrder = useDependencyOrderConfirm()
   const [openMenu, setOpenMenu] = useState<{
     id: string
     scope: 'desktop' | 'mobile'
@@ -117,19 +123,26 @@ export function BoardDragBoard({
       issue.identifier,
       issue.revision
     )
-    const result = await issuesClient.update(issue.identifier, {
-      status: toStatus,
-      expectedRevision,
-      ...(withComment && withComment.trim() !== ''
-        ? { comment: withComment.trim() }
-        : {}),
-    })
+    const result = await updateStatusInDependencyOrder(
+      issue.identifier,
+      {
+        status: toStatus,
+        expectedRevision,
+        ...(withComment && withComment.trim() !== ''
+          ? { comment: withComment.trim() }
+          : {}),
+      },
+      dependencyOrder.confirm
+    )
     setPendingId(null)
+    if (!result) return
     if (result.error || !result.data) {
       const code = result.error?.code ?? 'projects/status-change-failed'
       const message = transitionMessage(
         code,
-        result.error?.message ?? 'The status could not be changed.'
+        dependencyOrderErrorMessage(result.error) ??
+          result.error?.message ??
+          'The status could not be changed.'
       )
       setError({ code, message })
       announceIssueFailure(message)
@@ -146,6 +159,7 @@ export function BoardDragBoard({
     setComment('')
     setNeedsComment(false)
     recordIssueRevision(issue.identifier, result.data.revision)
+    showDependencyWarning(result.data)
     if (expectedRevision === issue.revision) {
       offerPropertyUndo(
         issue.identifier,
@@ -455,6 +469,7 @@ export function BoardDragBoard({
           unknown state are not shown on the board.
         </p>
       ) : null}
+      {dependencyOrder.dialog}
     </div>
   )
 }

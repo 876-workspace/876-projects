@@ -122,6 +122,7 @@ describe('BoardDragBoard', () => {
     expect(mocks.update).toHaveBeenCalledWith('PROJ-1', {
       status: 'done',
       expectedRevision: 0,
+      dependencyOrder: 'ask',
     })
     expect(await screen.findAllByText('Ship the release')).toHaveLength(2)
   })
@@ -174,6 +175,7 @@ describe('BoardDragBoard', () => {
       status: 'done',
       expectedRevision: 0,
       comment: 'Approved offline',
+      dependencyOrder: 'ask',
     })
   })
 })
