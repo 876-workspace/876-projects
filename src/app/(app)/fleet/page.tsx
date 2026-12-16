@@ -15,7 +15,7 @@ function serverTime() {
 
 export default async function Page() {
   await requireAppAccess({
-    module: 'delivery',
+    module: 'fleet',
     permission: 'delivery.view',
     feature: AGENTS_FLAG,
   })

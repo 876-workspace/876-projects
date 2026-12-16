@@ -85,8 +85,11 @@ function Pill({ value }: { value: [string, Variant] }) {
 
 export function PullRequestCard({
   pullRequest: pr,
+  showDiffs = false,
 }: {
   pullRequest: PullRequestSummary
+  /** The git diffs module is on: offer the changed file list. */
+  showDiffs?: boolean
 }) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
@@ -305,7 +308,7 @@ export function PullRequestCard({
                   </p>
                 ) : null}
               </>
-            ) : (
+            ) : showDiffs ? (
               <button
                 type="button"
                 className={control}
@@ -314,7 +317,7 @@ export function PullRequestCard({
               >
                 Show changed files
               </button>
-            )}
+            ) : null}
           </div>
           <p className="text-fg-muted">
             {synced ? `Last synced ${synced}.` : 'Not synced yet.'}

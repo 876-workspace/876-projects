@@ -6,7 +6,9 @@ import { PROJECTS_MODULE_CATALOG, moduleSetupPreferenceKey, resolveProjectsModul
 describe('Projects module catalog', () => {
   it('projects exact canonical identities with enabled defaults and real preferences only', () => {
     expect(PROJECTS_MODULE_CATALOG.map(({ key, label, description }) => ({ key, label, description }))).toEqual(Object.values(PROJECTS_MODULES))
-    expect(PROJECTS_MODULE_CATALOG.every((module) => module.enabledByDefault)).toBe(true)
+    expect(PROJECTS_MODULE_CATALOG.filter((module) => !module.enabledByDefault).map((module) => module.key).sort()).toEqual([
+      'agent-routing', 'client-portal', 'delivery-library', 'fleet', 'git-diffs', 'project-finance', 'usage-dashboards',
+    ])
     for (const module of PROJECTS_MODULE_CATALOG) {
       expect(module.setup.steps.length).toBeGreaterThan(0)
       expect(module.setup.href.startsWith('/')).toBe(true)
@@ -29,5 +31,24 @@ describe('Projects module catalog', () => {
   it('preserves the legacy software veto without granting documentation entitlement', () => {
     expect(resolveProjectsModules(['documentation'], [{ module: 'software', isEnabled: false }])).toEqual([])
     expect(resolveProjectsModules([], [{ module: 'software', isEnabled: true }])).toEqual([])
+  })
+})
+
+describe('advanced modules', () => {
+  const entitled = ['delivery', 'integrations', 'client-portal', 'project-finance', 'delivery-library']
+
+  it('leaves them off when nothing is stored', () => {
+    expect(resolveProjectsModules(entitled, []).sort()).toEqual(['delivery', 'integrations'])
+  })
+
+  it('turns a part on under the parent plan entitlement', () => {
+    expect(resolveProjectsModules(entitled, [{ module: 'fleet', isEnabled: true }, { module: 'git-diffs', isEnabled: true }]).sort())
+      .toEqual(['delivery', 'fleet', 'git-diffs', 'integrations'])
+    expect(resolveProjectsModules([], [{ module: 'fleet', isEnabled: true }])).toEqual([])
+  })
+
+  it('keeps a part off while its parent is off', () => {
+    expect(resolveProjectsModules(entitled, [{ module: 'delivery', isEnabled: false }, { module: 'fleet', isEnabled: true }]))
+      .toEqual(['integrations'])
   })
 })

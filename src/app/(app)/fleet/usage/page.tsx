@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: 'Fleet usage' }
 
 export default async function Page() {
   await requireAppAccess({
-    module: 'delivery',
+    module: 'usage-dashboards',
     permission: 'delivery.view',
     feature: AGENTS_FLAG,
   })

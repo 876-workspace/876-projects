@@ -185,19 +185,19 @@ describe('D07 docs defaults and project config', () => {
       updatedBy: null,
       updatedAt: null,
     })
-    // D07 keeps these modules optional without yet requiring them to default off;
-    // PROJECTS_MODULE_CATALOG currently defaults them on (`isEnabled: true`).
-    for (const optionalKey of [
-      'client-portal',
-      'delivery',
-      'time-tracking',
-      'project-finance',
-    ]) {
+    // D07 keeps these modules optional; client portal and project finance are
+    // also off until the organization switches them on.
+    for (const [optionalKey, isEnabled] of [
+      ['client-portal', false],
+      ['delivery', true],
+      ['time-tracking', true],
+      ['project-finance', false],
+    ] as const) {
       const row = states.data?.find((item) => item.module === optionalKey)
       expect(row).toMatchObject({
         module: optionalKey,
         optional: true,
-        isEnabled: true,
+        isEnabled,
       })
     }
 

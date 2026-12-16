@@ -89,6 +89,42 @@ export const PROJECTS_MODULE_SETUP = {
     href: '/settings/agents',
     permission: 'settings.view',
   },
+  fleet: {
+    steps: [
+      'Connect a machine with the agent daemon.',
+      'Review the queue before launching work.',
+    ],
+    preferenceKeys: [],
+    href: '/fleet',
+    permission: 'projects.view',
+  },
+  'usage-dashboards': {
+    steps: [
+      'Connect an AI account.',
+      'Review its limits and the latest readings.',
+    ],
+    preferenceKeys: [],
+    href: '/fleet/usage',
+    permission: 'projects.view',
+  },
+  'agent-routing': {
+    steps: [
+      'Review the current routing policy with eight76 routing show.',
+      'Set the harness order and role routes.',
+    ],
+    preferenceKeys: [],
+    href: '/settings/agents',
+    permission: 'settings.view',
+  },
+  'git-diffs': {
+    steps: [
+      'Connect a GitHub repository.',
+      'Open a pull request and list its changed files.',
+    ],
+    preferenceKeys: [],
+    href: '/settings/github',
+    permission: 'projects.view',
+  },
   automation: {
     steps: ['Create an automation rule.', 'Dry-run it before enabling it.'],
     preferenceKeys: [],

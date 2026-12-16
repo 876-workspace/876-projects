@@ -30,6 +30,17 @@ it('returns the summary for the authenticated organization', async () => {
   expect(response.headers.get('cache-control')).toBe('no-store')
 })
 
+it('marks the full usage page off when its module is off', async () => {
+  mocks.access.mockImplementation(async (requirement: { module: string }) =>
+    requirement.module === 'usage-dashboards'
+      ? { response: Response.json({}, { status: 403 }) }
+      : { orgId: 'org_session', response: null }
+  )
+  const response = await GET(new Request('http://localhost/api/usage/summary'))
+  expect(response.status).toBe(200)
+  expect((await response.json()).data.allUsage).toBe(false)
+})
+
 it('returns the access response when the viewer may not see the fleet', async () => {
   mocks.access.mockResolvedValue({
     orgId: null,

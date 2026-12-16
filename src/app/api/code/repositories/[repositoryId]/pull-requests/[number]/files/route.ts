@@ -9,7 +9,7 @@ export async function GET(
   context: { params: Promise<{ repositoryId: string; number: string }> }
 ) {
   const auth = await requireApiAccess({
-    module: 'issues',
+    module: 'git-diffs',
     permission: 'issues.view',
   })
   if (auth.response) return auth.response

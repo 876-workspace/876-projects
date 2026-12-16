@@ -29,7 +29,7 @@ export function createAgentConfigurationRouter() {
     '/agent-routing',
     requireInternalKeyOrSession({
       permission: 'settings.edit',
-      module: 'delivery',
+      module: 'agent-routing',
     }),
     async (req, res) =>
       sendProjectsResult(

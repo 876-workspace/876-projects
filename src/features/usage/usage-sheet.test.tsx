@@ -80,6 +80,16 @@ it('links to the full usage page', () => {
   ).toBe('/fleet/usage')
 })
 
+it('drops the full usage link while usage dashboards are off', () => {
+  render(
+    <UsageSheetBody
+      summary={{ ...USAGE_FIXTURES.claudeOnTrack, allUsage: false }}
+      now={0}
+    />
+  )
+  expect(screen.queryByRole('link', { name: 'All usage' })).toBeNull()
+})
+
 it('opens the popover from the ring on desktop', async () => {
   const { UsageSheet } = await import('./usage-sheet')
   const { UsageRing } = await import('./usage-ring')

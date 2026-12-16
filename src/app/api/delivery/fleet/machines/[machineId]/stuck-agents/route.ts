@@ -12,7 +12,7 @@ type Context = { params: Promise<{ machineId: string }> }
 /** Marks the machine's stuck agents ended; the API re-checks each is silent. */
 export async function POST(request: Request, { params }: Context) {
   const auth = await requireApiAccess({
-    module: 'delivery',
+    module: 'fleet',
     permission: 'delivery.manage',
     feature: AGENTS_FLAG,
   })

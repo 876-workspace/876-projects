@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, vi } from 'vitest'
 import { PROJECTS_PRODUCT_MANIFEST } from '@876/projects/product'
+import { PROJECTS_MODULE_CATALOG } from '@876/projects/settings-catalog'
 
 import {
   createFakeServiceAuthenticator,
@@ -11,7 +12,8 @@ vi.mock('../platform/workspace-membership.js', () => ({
   isWorkspaceAdmin: vi.fn(async () => false),
 }))
 
-// Domain route tests start with the product's enabled default capability set.
+// Domain route tests start with every module on, including the ones that are off
+// by default for a new organization.
 // Module-access HTTP tests replace these external-read fixtures to prove denial.
 vi.mock('../platform/module-entitlements.js', () => ({
   resolveModuleEntitlements: vi.fn(async () =>
@@ -23,7 +25,14 @@ vi.mock('../modules/module-state/module-state.repository.js', async () => {
     typeof import('../modules/module-state/module-state.repository.js')
   >('../modules/module-state/module-state.repository.js')
   if (process.env.PROJECTS_DELIVERY_DB_TESTS === '1') return actual
-  return { ...actual, list: vi.fn(async () => []) }
+  return {
+    ...actual,
+    list: vi.fn(async () =>
+      PROJECTS_MODULE_CATALOG.filter((module) => !module.enabledByDefault).map(
+        (module) => ({ module: module.key, isEnabled: true })
+      )
+    ),
+  }
 })
 
 // Every Projects route shares the single operator tier

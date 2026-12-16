@@ -186,6 +186,14 @@ describe('PullRequestCard', () => {
     ).toBeInTheDocument()
   })
 
+  it('offers no changed file list while git diffs are off', () => {
+    render(<PullRequestCard pullRequest={pr()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Show details' }))
+    expect(
+      screen.queryByRole('button', { name: 'Show changed files' })
+    ).not.toBeInTheDocument()
+  })
+
   it('loads changed files on demand and flags truncation', async () => {
     mocks.files.mockResolvedValue({
       data: {
@@ -205,7 +213,7 @@ describe('PullRequestCard', () => {
       },
       error: null,
     })
-    render(<PullRequestCard pullRequest={pr()} />)
+    render(<PullRequestCard pullRequest={pr()} showDiffs />)
     fireEvent.click(screen.getByRole('button', { name: 'Show details' }))
     expect(mocks.files).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Show changed files' }))

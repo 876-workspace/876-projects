@@ -3,6 +3,8 @@ import {
   unitDisplayName,
   type ShippedState,
 } from '@/features/projects/releases/release-helpers'
+import { canAccessModule } from '@/lib/auth/access-context'
+import { requireAppAccess } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import { IssueDevelopmentLinksPanel } from './issue-development-links-panel.js'
 
@@ -15,6 +17,7 @@ export async function IssueDevelopmentLinksData({
   issueRef: string
   canEdit?: boolean
 }) {
+  const access = await requireAppAccess({})
   const [result, pullRequests, issue] = await Promise.all([
     projects.developmentLinks.list(orgId, issueRef),
     projects.code.pullRequestsByIssue(orgId, issueRef),
@@ -72,6 +75,7 @@ export async function IssueDevelopmentLinksData({
       links={links}
       pullRequests={prList}
       shippedState={shippedState}
+      showDiffs={canAccessModule(access, 'git-diffs')}
     />
   )
 }

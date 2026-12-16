@@ -48,6 +48,28 @@ export const PROJECTS_MODULES = {
     description:
       'Plan implementation runs, dispatch agent briefs, and verify delivery work.',
   },
+  fleet: {
+    key: 'fleet',
+    label: 'Fleet',
+    description:
+      'See the full machine board and manage the queue, reservations and cleanup.',
+  },
+  usageDashboards: {
+    key: 'usage-dashboards',
+    label: 'Usage dashboards',
+    description: 'Review AI account usage, limits and history in full.',
+  },
+  agentRouting: {
+    key: 'agent-routing',
+    label: 'Agent routing',
+    description:
+      'Choose which harness and model each agent role is routed to.',
+  },
+  gitDiffs: {
+    key: 'git-diffs',
+    label: 'Git diffs',
+    description: 'List the files changed by a pull request.',
+  },
   automation: {
     key: 'automation',
     label: 'Automation',

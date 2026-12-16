@@ -1,4 +1,6 @@
 import Link from 'next/link'
+import { canAccessModule } from '@/lib/auth/access-context'
+import { requireAppAccess } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import {
   ExternalLink,
@@ -18,6 +20,7 @@ export async function ProjectCodeData({
   orgId: string
   projectId: string
 }) {
+  const access = await requireAppAccess({})
   const result = await projects.code.getProjectCodeOverview(orgId, projectId)
 
   if (result.error) {
@@ -137,7 +140,11 @@ export async function ProjectCodeData({
         {data.activePullRequests.length ? (
           <div className="flex flex-col gap-3">
             {data.activePullRequests.map((pr) => (
-              <PullRequestCard key={pr.id} pullRequest={pr} />
+              <PullRequestCard
+                key={pr.id}
+                pullRequest={pr}
+                showDiffs={canAccessModule(access, 'git-diffs')}
+              />
             ))}
           </div>
         ) : (

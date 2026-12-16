@@ -34,10 +34,14 @@ export async function GET(request: Request) {
       status: projectsErrorStatus(result.error.code),
       headers: { 'Cache-Control': 'no-store' },
     })
+  const dashboards = await requireApiAccess({ module: 'usage-dashboards' })
   const now = Math.floor(Date.now() / 1000)
   return apiJson(
     {
-      data: summarizeUsage(result.data.accounts, now, parsed.data.tz),
+      data: {
+        ...summarizeUsage(result.data.accounts, now, parsed.data.tz),
+        allUsage: !dashboards.response,
+      },
       error: null,
     },
     { headers: { 'Cache-Control': 'no-store' } }
