@@ -1,4 +1,7 @@
-import { STANDING_SESSION_ACTOR_ID } from '@876/projects/contracts'
+import {
+  STANDING_SESSION_ACTOR_ID,
+  dependencyOrderWarningSchema,
+} from '@876/projects/contracts'
 import { recordExternalExecutionSchema } from '@876/projects/contracts'
 import {
   budgetVarianceReportQuery,
@@ -115,6 +118,7 @@ import {
   formatRunStep,
   formatRunStepList,
   formatIssueDeliveryProjection,
+  formatDependencyWarning,
   formatIssue,
   formatIssueEventList,
   formatIssueLine,
@@ -1388,6 +1392,15 @@ export async function handleIssueUpdate(
       return toolError({
         ...result.error,
         message: `status: ${result.error.description}`,
+      })
+    const warning = dependencyOrderWarningSchema.safeParse(
+      (result.error.details as { dependencyWarning?: unknown } | undefined)
+        ?.dependencyWarning
+    )
+    if (warning.success)
+      return toolError({
+        ...result.error,
+        message: `${result.error.message}\n${formatDependencyWarning(warning.data)}`,
       })
     return toolError(result.error)
   }
