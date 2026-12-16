@@ -21,11 +21,21 @@ beforeEach(() => {
 })
 
 describe('module-state service', () => {
-  it('lists every canonical module enabled by default for a fresh tenant', async () => {
+  it('lists every canonical module with its default for a fresh tenant', async () => {
     const result = await service.listModuleStates('org_1')
     expect(result.error).toBeNull()
     expect(result.data?.map((row) => row.module)).toEqual(PROJECTS_MODULE_CATALOG.map((module) => module.key))
-    expect(result.data?.every((row) => row.isEnabled)).toBe(true)
+    expect(
+      result.data?.filter((row) => !row.isEnabled).map((row) => row.module).sort()
+    ).toEqual([
+      'agent-routing',
+      'client-portal',
+      'delivery-library',
+      'fleet',
+      'git-diffs',
+      'project-finance',
+      'usage-dashboards',
+    ])
     expect(
       result.data?.every(
         (row) => row.updatedBy === null && row.updatedAt === null
@@ -54,21 +64,29 @@ describe('module-state service', () => {
       updatedBy: null,
       updatedAt: null,
     })
-    // D07 keeps these modules optional without yet requiring them to default off;
-    // PROJECTS_MODULE_CATALOG currently defaults them on (`isEnabled: true`).
-    for (const moduleKey of [
-      'client-portal',
-      'delivery',
-      'time-tracking',
-      'project-finance',
-    ]) {
+    for (const [moduleKey, isEnabled] of [
+      ['client-portal', false],
+      ['delivery', true],
+      ['time-tracking', true],
+      ['project-finance', false],
+    ] as const) {
       const row = states.data?.find((item) => item.module === moduleKey)
       expect(row).toMatchObject({
         module: moduleKey,
         optional: true,
-        isEnabled: true,
+        isEnabled,
       })
     }
+  })
+
+  it('entitles a part of a module through its parent', async () => {
+    repository.list.mockResolvedValue([{ module: 'fleet', isEnabled: true }])
+    const states = await service.listModuleStates('org_1', ['delivery'])
+    expect(states.data?.find((row) => row.module === 'fleet')).toMatchObject({
+      isEnabled: true,
+      entitled: true,
+      effective: true,
+    })
   })
 
   it('reports a missing tenant instead of inventing state', async () => {

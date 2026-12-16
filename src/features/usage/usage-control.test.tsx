@@ -57,10 +57,10 @@ it('draws the number otherwise', () => {
   expect(screen.getByRole('button').textContent).toContain('85')
 })
 
-it('shows the ring only with fleet access and the preference on', () => {
-  const withFleet = [{ entries: [{ href: '/issues' }, { href: '/fleet' }] }]
-  expect(usageRingVisible(withFleet, true)).toBe(true)
-  expect(usageRingVisible(withFleet, false)).toBe(false)
+it('shows the ring only with agent access and the preference on', () => {
+  const withAgents = [{ entries: [{ href: '/issues' }, { href: '/agents' }] }]
+  expect(usageRingVisible(withAgents, true)).toBe(true)
+  expect(usageRingVisible(withAgents, false)).toBe(false)
   expect(usageRingVisible([{ entries: [{ href: '/issues' }] }], true)).toBe(
     false
   )

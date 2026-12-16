@@ -85,6 +85,7 @@ export function IssueDevelopmentLinksPanel({
   branchName,
   canEdit = true,
   shippedState = null,
+  showDiffs = false,
 }: {
   links: readonly DevelopmentLink[]
   pullRequests?: readonly PullRequestSummary[]
@@ -92,6 +93,7 @@ export function IssueDevelopmentLinksPanel({
   branchName?: string
   canEdit?: boolean
   shippedState?: ShippedState | null
+  showDiffs?: boolean
 }) {
   const router = useRouter()
   const [showAll, setShowAll] = useState(false)
@@ -381,7 +383,7 @@ export function IssueDevelopmentLinksPanel({
             {shippedState ? (
               <ReleaseShippedPill state={shippedState} surface="issue" />
             ) : null}
-            <PullRequestCard pullRequest={pr} />
+            <PullRequestCard pullRequest={pr} showDiffs={showDiffs} />
           </div>
         ))}
 

@@ -1,5 +1,6 @@
 import {
   PROJECTS_MODULE_CATALOG,
+  projectsModuleEntitlementKey,
   resolveProjectsModules,
 } from '@876/projects/settings-catalog'
 import type { ProjectModuleState } from '@876/projects/contracts'
@@ -29,7 +30,9 @@ export async function listModuleStates(
       const isEnabled =
         (row?.isEnabled ?? entry.enabledByDefault) &&
         (entry.key !== 'documentation' || legacyDocumentationEnabled)
-      const isEntitled = entitled.includes(entry.key)
+      const isEntitled = entitled.includes(
+        projectsModuleEntitlementKey(entry.key)
+      )
       return {
         object: 'project-module-state',
         module: entry.key,
@@ -82,7 +85,7 @@ export async function updateModuleState(
   const entitled = await resolveModuleEntitlements(organizationId)
   if (entitled === null)
     return { data: null, error: getError('projects/identity-unavailable') }
-  const isEntitled = entitled.includes(module)
+  const isEntitled = entitled.includes(projectsModuleEntitlementKey(module))
   return {
     data: {
       object: 'project-module-state',

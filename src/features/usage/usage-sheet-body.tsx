@@ -158,7 +158,8 @@ export function UsageSheetBody({
   showHeader = true,
   inset = false,
 }: {
-  summary: FleetUsageSummary
+  /** `allUsage` is false when the usage dashboards module is off. */
+  summary: FleetUsageSummary & { allUsage?: boolean }
   now: number
   timeZone?: string
   onRefresh?: () => void
@@ -297,9 +298,11 @@ export function UsageSheetBody({
             ? `Read ${formatAgo(summary.newestReadingAt, now)}`
             : 'No readings yet'}
         </span>
-        <Link href="/fleet/usage" className="text-fg hover:underline">
-          All usage
-        </Link>
+        {summary.allUsage === false ? null : (
+          <Link href="/fleet/usage" className="text-fg hover:underline">
+            All usage
+          </Link>
+        )}
       </footer>
     </div>
   )

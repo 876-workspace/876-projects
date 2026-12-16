@@ -1,10 +1,11 @@
 type NavigationGroup = { entries: readonly { href: string }[] }
 
 /**
- * Whether the shell shows the usage ring. The Fleet entry is in the viewer's
- * navigation only with `delivery.view` and the agents feature on, so it stands
- * in for the fleet access check the summary route makes again; the person can
- * also turn the ring off.
+ * Whether the shell shows the usage ring. The Agents entry is in the viewer's
+ * navigation only with the delivery module, `delivery.view` and the agents
+ * feature on, so it stands in for the access check the summary route makes
+ * again; the ring does not depend on the Fleet module. The person can also turn
+ * it off.
  */
 export function usageRingVisible(
   navigation: readonly NavigationGroup[],
@@ -13,7 +14,7 @@ export function usageRingVisible(
   return (
     preferenceOn &&
     navigation.some((group) =>
-      group.entries.some((entry) => entry.href === '/fleet')
+      group.entries.some((entry) => entry.href === '/agents')
     )
   )
 }

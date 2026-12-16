@@ -28,7 +28,7 @@ it('ends stuck agents for the session organization with manage access', async ()
   expect(response.status).toBe(200)
   expect(await response.json()).toEqual({ data: { ended: 2 }, error: null })
   expect(mocks.access).toHaveBeenCalledWith({
-    module: 'delivery',
+    module: 'fleet',
     permission: 'delivery.manage',
     feature: 'projects-agents',
   })

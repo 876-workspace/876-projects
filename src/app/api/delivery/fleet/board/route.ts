@@ -8,7 +8,7 @@ import { AGENTS_FLAG } from '@/lib/features'
 /** Every open execution request by machine, as the caller may see them. */
 export async function GET(request: Request) {
   const auth = await requireApiAccess({
-    module: 'delivery',
+    module: 'fleet',
     permission: 'delivery.view',
     feature: AGENTS_FLAG,
   })

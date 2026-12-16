@@ -132,7 +132,7 @@ export const PROJECTS_NAVIGATION: readonly ProductNavigationGroup[] = [
         icon: 'delivery',
         colorClassName: 'text-indigo-500 dark:text-indigo-400',
         requires: {
-          module: 'delivery',
+          module: 'fleet',
           permission: 'delivery.view',
           feature: 'projects-agents',
         },

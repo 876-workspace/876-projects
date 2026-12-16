@@ -110,6 +110,10 @@ export function createCodeRouter() {
     module: 'issues',
     permission: 'issues.view',
   })
+  const readDiffs = requireInternalKeyOrSession({
+    module: 'git-diffs',
+    permission: 'issues.view',
+  })
   const write = requireInternalKeyOrSession({
     module: 'issues',
     permission: 'issues.edit',
@@ -217,7 +221,7 @@ export function createCodeRouter() {
   )
   router.get(
     '/code/repositories/:repositoryId/pull-requests/:number/files',
-    read,
+    readDiffs,
     async (req: Request, res: Response) => {
       const p = reconcileParams.parse(req.params)
       return sendProjectsResult(
