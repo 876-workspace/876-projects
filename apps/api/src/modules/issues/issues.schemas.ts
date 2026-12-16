@@ -1,4 +1,7 @@
-import { issueDraftPublishingSchema } from '@876/projects/contracts'
+import {
+  dependencyOrderModeSchema,
+  issueDraftPublishingSchema,
+} from '@876/projects/contracts'
 import { z } from 'zod'
 
 import { customFieldValueInputSchema } from '../work-structure/work-structure.schemas.js'
@@ -161,6 +164,7 @@ export const updateIssueBodySchema = z
     actorUserId: z.string().trim().min(1).nullable().optional(),
     actor: issueActorSchema.optional(),
     comment: z.string().trim().max(10000).nullable().optional(),
+    dependencyOrder: dependencyOrderModeSchema.optional(),
   })
   .refine((data) => Object.keys(data).length > 0, {
     message: 'At least one field must be provided for update',

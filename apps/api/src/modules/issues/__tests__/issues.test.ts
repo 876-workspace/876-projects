@@ -176,6 +176,7 @@ const {
       createIssueTransaction: vi.fn(() => tx),
       transaction: vi.fn(),
       readDependencyDateChecks: vi.fn(),
+      readDependencyOrderChecks: vi.fn(),
       findExecutionRunContext: vi.fn(async () => null),
       isAutoAssignAgentWorkEnabled: vi.fn(async () => true),
     },
@@ -458,6 +459,7 @@ beforeEach(() => {
   )
   vi.clearAllMocks()
   repository.readDependencyDateChecks.mockResolvedValue(null)
+  repository.readDependencyOrderChecks.mockResolvedValue(null)
   workflows.checkTransition.mockResolvedValue({ data: null, error: null })
   delete process.env.DELETION_MODE
   issueLinksRepo.listRelations.mockResolvedValue([])
@@ -3358,5 +3360,88 @@ describe('inactivity closure rechecks the Issue under its write lock', () => {
       type: 'status-changed', actorType: 'system', actorId: 'team-issue-auto-close',
       metadata: { reason: 'team-inactivity' },
     }))
+  })
+})
+
+describe('status changes respect dependency order', () => {
+  const predecessor = {
+    id: 'issue_before',
+    identifier: 'CONSOLE-1',
+    title: 'Ship the schema',
+    status: 'todo',
+    teamId: null,
+  }
+  const checks = (policy: 'warn' | 'block', type = 'finish-to-start') => ({
+    policy,
+    edges: [{ type, satisfiedWhen: 'completed', predecessor }],
+  })
+  const update = (dependencyOrder?: 'ask' | 'proceed', status = 'in-progress') =>
+    service.update(tenant.organizationId, mockIssueRow.id, {
+      status,
+      expectedRevision: mockIssueRow.revision,
+      ...(dependencyOrder ? { dependencyOrder } : {}),
+    })
+
+  beforeEach(() => {
+    repository.retrieve.mockResolvedValue(mockIssueRow)
+  })
+
+  it('saves the start and returns the open predecessors by type', async () => {
+    repository.readDependencyOrderChecks.mockResolvedValue(checks('warn'))
+    const result = await update()
+    expect(result.error).toBeNull()
+    expect(txMock.updateIssue).toHaveBeenCalled()
+    expect(result.data?.dependencyWarning).toEqual({
+      transition: 'start',
+      predecessorsByType: {
+        'finish-to-start': [
+          {
+            id: 'issue_before',
+            identifier: 'CONSOLE-1',
+            title: 'Ship the schema',
+            status: 'todo',
+            satisfiedWhen: 'completed',
+            waitingFor: 'finish',
+          },
+        ],
+      },
+    })
+  })
+
+  it('asks for confirmation without saving when the caller wants to confirm first', async () => {
+    repository.readDependencyOrderChecks.mockResolvedValue(checks('warn'))
+    const result = await update('ask')
+    expect(result.error?.code).toBe('projects/issue-dependency-order-unconfirmed')
+    expect(result.error?.details?.dependencyWarning).toMatchObject({
+      transition: 'start',
+    })
+    expect(txMock.updateIssue).not.toHaveBeenCalled()
+  })
+
+  it('refuses the change when the organization makes it a hard stop', async () => {
+    repository.readDependencyOrderChecks.mockResolvedValue(checks('block'))
+    const result = await update('proceed')
+    expect(result.error?.code).toBe('projects/issue-dependency-order-blocked')
+    expect(txMock.updateIssue).not.toHaveBeenCalled()
+  })
+
+  it('lets a start through when only finish-side dependencies are open', async () => {
+    repository.readDependencyOrderChecks.mockResolvedValue(
+      checks('block', 'finish-to-finish')
+    )
+    const result = await update('ask')
+    expect(result.error).toBeNull()
+    expect(result.data?.dependencyWarning).toBeUndefined()
+  })
+
+  it('checks finish-side dependencies when the Issue is completed', async () => {
+    repository.readDependencyOrderChecks.mockResolvedValue(
+      checks('warn', 'finish-to-finish')
+    )
+    const result = await update(undefined, 'done')
+    expect(result.data?.dependencyWarning?.transition).toBe('complete')
+    expect(
+      Object.keys(result.data?.dependencyWarning?.predecessorsByType ?? {})
+    ).toEqual(['finish-to-finish'])
   })
 })

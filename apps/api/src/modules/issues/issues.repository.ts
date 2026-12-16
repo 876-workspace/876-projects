@@ -14,6 +14,7 @@ import {
 } from './issues.auto-assignee.js'
 import { issueFilterToPrismaWhere } from './issue-filter-query.js'
 import type { IssueEventRow, IssueRow } from './issues.serializers.js'
+import type { DependencyOrderChecks } from './issue-dependency-order.js'
 import { lockLiveGoal } from '../work-structure/goal-lock.js'
 
 export function getTriageSettings(tenantId: string, teamId: string) {
@@ -801,6 +802,44 @@ export async function readDependencyDateChecks(
     },
   })
   return { mode: locked.mode, edges }
+}
+
+/** The organization's dependency-order policy and the Issue's live predecessors. */
+export async function readDependencyOrderChecks(
+  tx: IssueTransactionClient,
+  input: { tenantId: string; issueId: string }
+): Promise<DependencyOrderChecks | null> {
+  const { tenantId, issueId } = input
+  const edges = await tx.issueDependency.findMany({
+    where: {
+      tenantId,
+      successorIssueId: issueId,
+      predecessor: { deletedAt: null },
+    },
+    select: {
+      type: true,
+      satisfiedWhen: true,
+      predecessor: {
+        select: {
+          id: true,
+          identifier: true,
+          title: true,
+          status: true,
+          teamId: true,
+        },
+      },
+    },
+    orderBy: { createdAt: 'asc' },
+  })
+  if (edges.length === 0) return null
+  const tenant = await tx.tenant.findUnique({
+    where: { id: tenantId },
+    select: { dependencyOrderPolicy: true },
+  })
+  return {
+    policy: tenant?.dependencyOrderPolicy === 'block' ? 'block' : 'warn',
+    edges,
+  }
 }
 
 export function createIssueTransaction(

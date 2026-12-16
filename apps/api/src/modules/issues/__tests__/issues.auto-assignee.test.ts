@@ -90,6 +90,7 @@ const {
       transaction: vi.fn(),
       findExecutionRunContext: vi.fn(),
       isAutoAssignAgentWorkEnabled: vi.fn(),
+      readDependencyOrderChecks: vi.fn(async () => null),
     },
     issueLinks: { summarizeLinks: vi.fn() },
     txMock: tx,
