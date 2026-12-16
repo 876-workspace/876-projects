@@ -32,6 +32,8 @@ model Tenant {
   publicSharingMode    String               @default("allow") @map("public_sharing_mode")
   publicSharingTeamIds String[]             @default([]) @map("public_sharing_team_ids")
   exportPolicy         String               @default("existing-access") @map("export_policy")
+  /// What happens when an Issue is started or completed before its predecessors allow: warn | block
+  dependencyOrderPolicy String              @default("warn") @map("dependency_order_policy")
   createdAt           BigInt               @map("created_at")
   updatedAt           BigInt               @map("updated_at")
 
