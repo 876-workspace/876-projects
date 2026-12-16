@@ -59,6 +59,8 @@ export interface ClientAppError {
   code: string
   /** Human-readable error message. */
   message: string
+  /** Caller-safe machine-readable metadata, when the route sends any. */
+  details?: unknown
 }
 
 /** Canonical result returned by same-origin application transports. */
@@ -154,7 +156,11 @@ function toClientAppError(error: unknown): ClientAppError | null {
   )
     return null
 
-  return { code: record.code, message: record.message }
+  return {
+    code: record.code,
+    message: record.message,
+    ...(record.details !== undefined ? { details: record.details } : {}),
+  }
 }
 
 function invalidClientResponse<T>(): ClientApiResult<T> {

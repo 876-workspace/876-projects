@@ -61,6 +61,24 @@ describe('application API results', () => {
     })
   })
 
+  it('keeps caller-safe error details the route sends', async () => {
+    const details = { dependencyWarning: { transition: 'start' } }
+    const result = await readApiResult(
+      jsonResponse(
+        {
+          data: null,
+          error: { code: 'item/conflict', message: 'Confirm first.', details },
+        },
+        409
+      )
+    )
+
+    expect(result).toEqual({
+      data: null,
+      error: { code: 'item/conflict', message: 'Confirm first.', details },
+    })
+  })
+
   it('returns the shared offline value when fetch rejects', async () => {
     const fetchImplementation = vi
       .fn()
