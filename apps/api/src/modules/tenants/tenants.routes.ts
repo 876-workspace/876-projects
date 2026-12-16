@@ -7,6 +7,7 @@ import {
 import { requireInternalKeyOrSession } from '../../http/session-auth.js'
 import * as identity from './workspace-identity.controller.js'
 import * as sharing from './public-sharing.controller.js'
+import * as dependencyOrder from './dependency-order-policy.js'
 import * as policy from './export-policy.js'
 import * as controller from './tenants.controller.js'
 
@@ -23,6 +24,8 @@ export function createTenantsRouter(): Router {
   const admin = requireInternalKeyOrSession({ permission: 'settings.edit' })
   router.get('/:organizationId/export-policy', admin, policy.retrieve)
   router.put('/:organizationId/export-policy', admin, policy.update)
+  router.get('/:organizationId/dependency-order-policy', admin, dependencyOrder.retrieve)
+  router.put('/:organizationId/dependency-order-policy', admin, dependencyOrder.update)
   router.get('/:organizationId/export-policy/check', requireInternalKeyOrSession({}), policy.canExport)
   router.get(
     '/:organizationId',

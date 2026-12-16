@@ -26,6 +26,7 @@ import { MarkdownEditor } from '@/components/ui/components/markdown-editor'
 import { useRouter } from 'next/navigation'
 import { useMemo, useState, type FormEvent } from 'react'
 
+import { showDependencyWarning } from './dependency-order-confirm.js'
 import { showScheduleWarning } from './schedule-warning.js'
 import { issuesClient } from '@/lib/client'
 import {
@@ -623,6 +624,7 @@ function IssueForm({
       )
 
     showScheduleWarning(result.data)
+    showDependencyWarning(result.data)
     router.push(`/issues/${result.data.identifier}`)
     router.refresh()
   }
@@ -768,6 +770,7 @@ function IssueForm({
       )
 
     showScheduleWarning(result.data)
+    showDependencyWarning(result.data)
     router.push(`/issues/${result.data.identifier}`)
     router.refresh()
   }

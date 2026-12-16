@@ -136,6 +136,7 @@ describe('DELETE /api/goals/[goalId]', () => {
         code: 'projects/goal-has-issues',
         message:
           'This Goal still has 3 live Issues. Clear their Goal first, or pass clearIssues: true to clear them and delete the Goal.',
+        details: { issueCount: 3 },
       },
     })
   })

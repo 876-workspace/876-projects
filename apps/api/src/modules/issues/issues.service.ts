@@ -1,7 +1,15 @@
 import { createHash } from 'node:crypto'
 import { worsensDependencyDates } from './issue-dependency-dates.js'
+import {
+  dependencyOrderTransition,
+  evaluateDependencyOrder,
+} from './issue-dependency-order.js'
 import { DEFAULT_BRANCH_FORMAT } from '@876/projects/branch-name'
-import { parseIssueFilterJson, type IssueFilter } from '@876/projects/contracts'
+import {
+  parseIssueFilterJson,
+  type DependencyOrderWarning,
+  type IssueFilter,
+} from '@876/projects/contracts'
 import { UNPLANNED_ACTOR_ID } from '../delivery/delivery.lifecycle.js'
 import {
   authorizeIssueMutation,
@@ -105,6 +113,8 @@ export type IssueMutationContext = {
   deferredNotifications?: Array<() => Promise<void>>
   automationRuleId?: string
   causationDepth?: number
+  /** Delivery moves an Issue as its Run advances; the dependency-order check is for people and agents changing status. */
+  skipDependencyOrder?: boolean
   authorizeBulkIssue?: (issue: {
     projectId?: string | null
     teamId?: string | null
@@ -2090,6 +2100,7 @@ async function updateWithoutOutbound(
       : []
 
   let dependencyScheduleWarning = false
+  let dependencyOrderWarning: DependencyOrderWarning | null = null
   try {
     const transact = transaction
       ? <T>(callback: (tx: repository.TransactionRepo) => Promise<T>) =>
@@ -2138,6 +2149,42 @@ async function updateWithoutOutbound(
           !(await tx.teamIsActiveOnProject(targetProjectId, targetTeamId)))
       )
         throw new IssueMutationError(getError('projects/team-not-in-project'))
+      const orderTransition =
+        statusChanged &&
+        targetStatus &&
+        !context?.skipDependencyOrder &&
+        !context?.confirmAutomaticClose
+          ? dependencyOrderTransition(
+              existingState?.category,
+              targetStatus.category
+            )
+          : null
+      if (orderTransition) {
+        const checks = await repository.readDependencyOrderChecks(
+          tx.transactionClient,
+          { tenantId: tenant.id, issueId: existing.id }
+        )
+        const warning = checks
+          ? await evaluateDependencyOrder(
+              tenant.id,
+              orderTransition,
+              checks.edges
+            )
+          : null
+        if (warning && checks?.policy === 'block')
+          throw new IssueMutationError(
+            getError('projects/issue-dependency-order-blocked', {
+              details: { dependencyWarning: warning },
+            })
+          )
+        if (warning && body.dependencyOrder === 'ask')
+          throw new IssueMutationError(
+            getError('projects/issue-dependency-order-unconfirmed', {
+              details: { dependencyWarning: warning },
+            })
+          )
+        dependencyOrderWarning = warning
+      }
       if (
         targetProjectId &&
         targetProjectId === existing.projectId &&
@@ -2264,7 +2311,7 @@ async function updateWithoutOutbound(
       }
 
       const updatedFields = Object.keys(body).filter(
-        (field) => field !== 'expectedRevision'
+        (field) => field !== 'expectedRevision' && field !== 'dependencyOrder'
       )
       if (
         automaticAssigneeUserId !== null &&
@@ -2434,6 +2481,9 @@ async function updateWithoutOutbound(
       ...writing.fields,
       ...(dependencyScheduleWarning
         ? { scheduleWarning: 'dependency-date-conflict' as const }
+        : {}),
+      ...(dependencyOrderWarning
+        ? { dependencyWarning: dependencyOrderWarning }
         : {}),
     },
     error: null,
@@ -2666,9 +2716,10 @@ export async function transitionForDelivery(
   const sessionId =
     autoAssign?.sessionId ??
     (actor?.type === 'agent' ? (actor.id ?? undefined) : undefined)
-  const mutationCtx: IssueMutationContext | undefined =
+  const mutationCtx: IssueMutationContext =
     autoAssign || actor?.type === 'agent'
       ? {
+          skipDependencyOrder: true,
           ...(actor ? { actor } : {}),
           ...(sessionId ? { sessionId } : {}),
           ...(autoAssign?.runId ? { runId: autoAssign.runId } : {}),
@@ -2677,7 +2728,7 @@ export async function transitionForDelivery(
             : {}),
           ...(autoAssign ? { autoAssign } : {}),
         }
-      : undefined
+      : { skipDependencyOrder: true }
   const states = current.teamId
     ? await workStructure.listWorkflowStates(organizationId, current.teamId)
     : await workStructure.listWorkflowStates(organizationId)
@@ -2835,14 +2886,15 @@ export async function advanceForDelivery(
     )
     const review = candidates[0]
     if (!review) return { moved: false, reason: 'no-state' }
-    const reviewCtx: IssueMutationContext | undefined =
+    const reviewCtx: IssueMutationContext =
       autoAssign || actor.type === 'agent'
         ? {
+            skipDependencyOrder: true,
             actor,
             ...(actor.type === 'agent' && actor.id ? { sessionId: actor.id } : {}),
             ...(autoAssign ? { autoAssign } : {}),
           }
-        : undefined
+        : { skipDependencyOrder: true }
     result = await updateWithoutOutbound(
       organizationId,
       current.id,
@@ -3009,7 +3061,7 @@ export async function restoreAfterLapsedClaim(
     organizationId,
     issueRef,
     { status: expected.previousStatus, actor },
-    undefined,
+    { skipDependencyOrder: true },
     transaction
   )
   return result.error === null

@@ -8,6 +8,12 @@ import { MoreHorizontalIcon } from '@/components/ui/icons'
 import { buttonVariants } from '@/design-system/primitives/button'
 import { issuesClient } from '@/lib/client'
 
+import {
+  dependencyOrderErrorMessage,
+  showDependencyWarning,
+  updateStatusInDependencyOrder,
+  useDependencyOrderConfirm,
+} from './dependency-order-confirm.js'
 import { IssueDuplicateAction } from './issue-duplicate-action.js'
 import {
   announceIssueAction,
@@ -73,6 +79,7 @@ export function IssueActionsMenu({
   const [pending, setPending] = useState(false)
   const [duplicateOpen, setDuplicateOpen] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
+  const dependencyOrder = useDependencyOrderConfirm()
   const href = `${issuesHref}/${issue.identifier}`
 
   async function mutate(patch: {
@@ -88,11 +95,17 @@ export function IssueActionsMenu({
       issue.identifier,
       issue.revision
     )
-    const result = await issuesClient.update(issue.identifier, {
-      ...patch,
-      expectedRevision,
-    })
+    const params = { ...patch, expectedRevision }
+    const result =
+      patch.status === undefined
+        ? await issuesClient.update(issue.identifier, params)
+        : await updateStatusInDependencyOrder(
+            issue.identifier,
+            params,
+            dependencyOrder.confirm
+          )
     setPending(false)
+    if (!result) return
     if (result.error) {
       if (result.error.code === 'projects/issue-revision-conflict') {
         toast.error('This issue changed elsewhere. Showing the latest version.')
@@ -100,14 +113,17 @@ export function IssueActionsMenu({
           'This issue changed elsewhere. Showing the latest version.'
         )
       } else {
-        toast.error(result.error.message)
-        announceIssueFailure(result.error.message)
+        const message =
+          dependencyOrderErrorMessage(result.error) ?? result.error.message
+        toast.error(message)
+        announceIssueFailure(message)
       }
       router.refresh()
       return
     }
     if (result.data) {
       recordIssueRevision(issue.identifier, result.data.revision)
+      showDependencyWarning(result.data)
       const inverse = {
         ...('status' in patch ? { status: issue.status } : {}),
         ...('priority' in patch ? { priority: issue.priority } : {}),
@@ -314,6 +330,7 @@ export function IssueActionsMenu({
         showTrigger={false}
         returnFocusRef={triggerRef}
       />
+      {dependencyOrder.dialog}
     </>
   )
 }

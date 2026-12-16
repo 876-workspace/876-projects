@@ -188,7 +188,11 @@ describe('BoardData', () => {
     fireEvent.drop(target('Ana Brown'), payload)
     await waitFor(() => expect(mocks.update).toHaveBeenCalledWith(
       first.identifier,
-      { status: 'done', expectedRevision: first.revision }
+      {
+        status: 'done',
+        expectedRevision: first.revision,
+        dependencyOrder: 'ask',
+      }
     ))
   })
 

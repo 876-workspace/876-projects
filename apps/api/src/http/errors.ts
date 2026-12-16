@@ -1430,6 +1430,16 @@ export const PROJECTS_ERRORS = {
     message: 'These planned dates would create or worsen a dependency conflict.',
     httpStatus: 409 as HttpStatusCode,
   },
+  'projects/issue-dependency-order-unconfirmed': {
+    message:
+      'This status change goes against the order its dependencies set. Confirm to change it anyway.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/issue-dependency-order-blocked': {
+    message:
+      'This status change goes against the order its dependencies set, and this workspace does not allow that.',
+    httpStatus: 409 as HttpStatusCode,
+  },
   'projects/issue-dependency-cycle': {
     message: 'This dependency would create a scheduling cycle.',
     httpStatus: 422 as HttpStatusCode,

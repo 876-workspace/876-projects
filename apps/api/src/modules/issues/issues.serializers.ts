@@ -1,3 +1,4 @@
+import type { DependencyOrderWarning } from '@876/projects/contracts'
 import { formatBranchName } from '@876/projects/branch-name'
 import type { ExternalTrackingReference } from '@876/projects/external-work-items'
 import {
@@ -94,6 +95,8 @@ export type IssueEventRow = {
 
 export type SerializedIssue = {
   scheduleWarning?: 'dependency-date-conflict'
+  /** Status writes that went against dependency order: the open predecessors by type. */
+  dependencyWarning?: DependencyOrderWarning
   writingWarnings?: string[]
   /** Present on single-Issue reads: the branch name in the project's configured format. */
   branchName?: string

@@ -646,6 +646,59 @@ describe('handlers', () => {
     expect(update).toHaveBeenCalledTimes(1)
   })
 
+  it('issue.update returns the same dependency warning as the API', async () => {
+    const dependencyWarning = {
+      transition: 'start' as const,
+      predecessorsByType: {
+        'finish-to-start': [
+          {
+            id: 'iss_before',
+            identifier: 'CONSOLE-1',
+            title: 'Ship the schema',
+            status: 'todo',
+            satisfiedWhen: 'merged' as const,
+            waitingFor: 'finish' as const,
+          },
+        ],
+      },
+    }
+    vi.spyOn(client.issues, 'update').mockResolvedValueOnce({
+      data: { ...mockIssue, dependencyWarning },
+      error: null,
+    })
+    const saved = await handleIssueUpdate(client, config, {
+      issue: 'CONSOLE-12',
+      status: 'in_progress',
+    })
+    const schemas = await import('./schemas.js')
+    expect(
+      schemas.issueUpdateOutputSchema.parse(saved.structuredContent).issue
+        .dependencyWarning
+    ).toEqual(dependencyWarning)
+    expect(JSON.stringify(saved.content)).toContain(
+      'finish-to-start: CONSOLE-1 (todo, waiting for it to finish: merged)'
+    )
+
+    vi.spyOn(client.issues, 'update').mockResolvedValueOnce({
+      data: null,
+      error: {
+        code: 'projects/issue-dependency-order-blocked',
+        message: 'Blocked by dependency order.',
+        details: { dependencyWarning },
+      },
+    } as never)
+    const blocked = await handleIssueUpdate(client, config, {
+      issue: 'CONSOLE-12',
+      status: 'in_progress',
+    })
+    expect(blocked.isError).toBe(true)
+    expect(
+      (blocked.structuredContent as { error: { details: unknown } }).error
+        .details
+    ).toEqual({ dependencyWarning })
+    expect(JSON.stringify(blocked.content)).toContain('CONSOLE-1')
+  })
+
   it('issue handlers return structured content matching their output schemas', async () => {
     const issue = { ...mockIssue, title: 'Production release report' }
     vi.spyOn(client.issues, 'create').mockResolvedValue({

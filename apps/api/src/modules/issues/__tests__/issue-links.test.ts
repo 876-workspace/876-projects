@@ -150,6 +150,7 @@ const {
       hardDelete: vi.fn(),
       getBatchEnrichment: vi.fn(),
       readDependencyDateChecks: vi.fn(),
+      readDependencyOrderChecks: vi.fn(),
       transaction: vi.fn(),
     },
     issueLinksRepo: {
@@ -487,6 +488,7 @@ beforeEach(() => {
     }
   )
   repository.readDependencyDateChecks.mockResolvedValue(null)
+  repository.readDependencyOrderChecks.mockResolvedValue(null)
   repository.retrieve.mockImplementation(
     async (_tenantId: string, id: string) => issuesById[id] ?? null
   )

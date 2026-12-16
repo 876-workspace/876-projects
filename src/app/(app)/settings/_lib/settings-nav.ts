@@ -114,6 +114,14 @@ export const SETTINGS_GROUPS: SettingsNavGroup[] = [
         requires: { permission: 'settings.edit' },
       },
       {
+        label: 'Dependency order',
+        icon: 'preferences',
+        availability: 'available',
+        href: '/settings/dependency-order',
+        keywords: ['dependencies', 'predecessor', 'blocked', 'status'],
+        requires: { permission: 'settings.edit' },
+      },
+      {
         label: 'GitHub issue tracking',
         icon: 'integrations',
         availability: 'available',

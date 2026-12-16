@@ -10,7 +10,7 @@ import { sendProjectsError, sendProjectsResult } from '../../http/result.js'
 import { resolveProjectActor } from '../software/project-access.js'
 import { tenantParamsSchema } from './tenants.schemas.js'
 
-async function verifiedAdmin(
+export async function verifiedAdmin(
   req: Request,
   res: Response,
   organizationId: string,

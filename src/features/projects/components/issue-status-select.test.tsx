@@ -76,7 +76,10 @@ describe('IssueStatusSelect', () => {
     })
 
     await waitFor(() =>
-      expect(mocks.update).toHaveBeenCalledWith('PROJ-1', { status: 'done' })
+      expect(mocks.update).toHaveBeenCalledWith('PROJ-1', {
+        status: 'done',
+        dependencyOrder: 'ask',
+      })
     )
   })
 
@@ -99,6 +102,7 @@ describe('IssueStatusSelect', () => {
       expect(mocks.update).toHaveBeenCalledWith('PROJ-1', {
         status: 'done',
         expectedRevision: 5,
+        dependencyOrder: 'ask',
       })
     )
   })
@@ -145,6 +149,7 @@ describe('IssueStatusSelect', () => {
     expect(mocks.update).toHaveBeenLastCalledWith('PROJ-1', {
       status: 'done',
       comment: 'Verified on staging',
+      dependencyOrder: 'ask',
     })
   })
 
@@ -168,5 +173,107 @@ describe('IssueStatusSelect', () => {
     expect(
       screen.queryByLabelText('Comment (required by this transition)')
     ).not.toBeInTheDocument()
+  })
+
+  describe('dependency order', () => {
+    const dependencyWarning = {
+      transition: 'complete',
+      predecessorsByType: {
+        'finish-to-finish': [
+          {
+            id: 'iss_0',
+            identifier: 'PROJ-0',
+            title: 'Write the migration',
+            status: 'in_progress',
+            satisfiedWhen: 'completed',
+            waitingFor: 'finish',
+          },
+        ],
+      },
+    }
+
+    it('asks before completing ahead of open predecessors and resends once confirmed', async () => {
+      mocks.update
+        .mockResolvedValueOnce({
+          data: null,
+          error: {
+            code: 'projects/issue-dependency-order-unconfirmed',
+            message: 'Confirm to change it anyway.',
+            details: { dependencyWarning },
+          },
+        })
+        .mockResolvedValueOnce({
+          data: { object: 'projects.issue', id: 'iss_1', revision: 2 },
+          error: null,
+        })
+      renderSelect()
+      fireEvent.change(screen.getByLabelText('Status'), {
+        target: { value: 'done' },
+      })
+
+      expect(
+        await screen.findByText('Complete before its dependencies allow?')
+      ).toBeInTheDocument()
+      expect(screen.getByText('Finish to finish')).toBeInTheDocument()
+      expect(
+        screen.getByText('PROJ-0 Write the migration: not finished')
+      ).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Complete anyway' }))
+
+      await waitFor(() =>
+        expect(mocks.update).toHaveBeenLastCalledWith('PROJ-1', {
+          status: 'done',
+          dependencyOrder: 'proceed',
+        })
+      )
+      expect(mocks.refresh).toHaveBeenCalled()
+    })
+
+    it('leaves the status unchanged when the person cancels', async () => {
+      mocks.update.mockResolvedValueOnce({
+        data: null,
+        error: {
+          code: 'projects/issue-dependency-order-unconfirmed',
+          message: 'Confirm to change it anyway.',
+          details: { dependencyWarning },
+        },
+      })
+      renderSelect()
+      fireEvent.change(screen.getByLabelText('Status'), {
+        target: { value: 'done' },
+      })
+      fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }))
+
+      await waitFor(() =>
+        expect(screen.getByLabelText('Status')).toHaveValue('todo')
+      )
+      expect(mocks.update).toHaveBeenCalledTimes(1)
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+
+    it('names the open predecessors when the workspace makes it a hard stop', async () => {
+      mocks.update.mockResolvedValueOnce({
+        data: null,
+        error: {
+          code: 'projects/issue-dependency-order-blocked',
+          message: 'This workspace does not allow that.',
+          details: { dependencyWarning },
+        },
+      })
+      renderSelect()
+      fireEvent.change(screen.getByLabelText('Status'), {
+        target: { value: 'done' },
+      })
+
+      expect(
+        await screen.findByText('Status change not allowed')
+      ).toBeInTheDocument()
+      expect(
+        screen.getByText(
+          'This workspace does not allow that. Waiting on PROJ-0.'
+        )
+      ).toBeInTheDocument()
+      expect(mocks.update).toHaveBeenCalledTimes(1)
+    })
   })
 })

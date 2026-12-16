@@ -6,7 +6,10 @@ import {
   MCP_UPDATE_INSTRUCTION,
 } from '@876/projects/client-compat'
 import type { CallToolResult } from '@modelcontextprotocol/server'
-import type { CompletionBlocker } from '@876/projects/contracts'
+import type {
+  CompletionBlocker,
+  DependencyOrderWarning,
+} from '@876/projects/contracts'
 import { planImportResultSchema } from '@876/projects'
 import {
   releaseReadinessSchema,
@@ -216,6 +219,33 @@ export function formatIssue(issue: Issue): string {
     lines.push(`\nDescription:\n${desc}`)
   }
   lines.push(`Comments: ${issue.commentCount}`)
+  if (issue.dependencyWarning)
+    lines.push(`\n${formatDependencyWarning(issue.dependencyWarning)}`)
+  return lines.join('\n')
+}
+
+/**
+ * The open predecessors a status change skipped past. Predecessor titles are
+ * left out because they can hold text from outside the workspace.
+ */
+export function formatDependencyWarning(
+  warning: DependencyOrderWarning
+): string {
+  const lines = [
+    warning.transition === 'start'
+      ? 'Dependency warning: started before its predecessors allow.'
+      : 'Dependency warning: completed before its predecessors allow.',
+  ]
+  for (const [type, predecessors] of Object.entries(warning.predecessorsByType))
+    for (const predecessor of predecessors ?? [])
+      lines.push(
+        `  ${type}: ${predecessor.identifier} (${predecessor.status}, waiting for it to ${predecessor.waitingFor}${
+          predecessor.waitingFor === 'finish' &&
+          predecessor.satisfiedWhen !== 'completed'
+            ? `: ${predecessor.satisfiedWhen}`
+            : ''
+        })`
+      )
   return lines.join('\n')
 }
 
