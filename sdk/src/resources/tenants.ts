@@ -9,12 +9,14 @@ import {
 } from '../types/workspace-identity.js'
 import { publicSharingPolicySchema, type PublicSharingPolicy } from '../types/public-sharing.js'
 import { workspaceExportPolicyPayloadSchema, type WorkspaceExportPolicy } from '../types/export-policy.js'
+import { dependencyOrderPolicyPayloadSchema, type DependencyOrderPolicy } from '../types/dependency-order.js'
 import { tenantSchema, type RequestOptions } from '../types.js'
 
 export function createTenantsResource(runtime: Runtime) {
   const root = (organizationId: string) => `/v1/tenants/${encodeURIComponent(organizationId)}`
   const policy = (organizationId: string) => `${root(organizationId)}/public-sharing`
   const exportPolicy = (organizationId: string) => `${root(organizationId)}/export-policy`
+  const dependencyOrderPolicy = (organizationId: string) => `${root(organizationId)}/dependency-order-policy`
   return {
     /** Reads the current signed-in organization's Projects-specific display identity. */
     readWorkspaceIdentity(organizationId: string, options: RequestOptions = {}) {
@@ -53,6 +55,14 @@ export function createTenantsResource(runtime: Runtime) {
     /** Checks the signed-in person’s export ceiling; owning routes still enforce record access. */
     checkExportPolicy(organizationId: string, options: RequestOptions = {}) {
       return request(runtime, { method: 'GET', path: `${exportPolicy(organizationId)}/check`, signal: options.signal }, z.object({ allowed: z.literal(true) }))
+    },
+    /** Reads what happens when a status change goes against dependency order. Requires a verified admin. */
+    readDependencyOrderPolicy(organizationId: string, options: RequestOptions = {}) {
+      return request(runtime, { method: 'GET', path: dependencyOrderPolicy(organizationId), signal: options.signal }, dependencyOrderPolicyPayloadSchema)
+    },
+    /** Sets whether out-of-order status changes warn or are refused. Only verified admins can update it. */
+    updateDependencyOrderPolicy(organizationId: string, policy: DependencyOrderPolicy, options: RequestOptions = {}) {
+      return request(runtime, { method: 'PUT', path: dependencyOrderPolicy(organizationId), body: { policy }, signal: options.signal }, dependencyOrderPolicyPayloadSchema)
     },
     ensure(
       organizationId: string,

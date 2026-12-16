@@ -63,6 +63,16 @@ import { SOFTWARE_ENTITY_KINDS } from './types/software.js'
 import { DOCS_UNIT_KINDS } from './docs-templates.js'
 import type { ServiceCredential } from './shared/core/service-auth/client.js'
 import { z } from 'zod'
+import {
+  ISSUE_DEPENDENCY_SATISFIED_WHEN,
+  ISSUE_DEPENDENCY_TYPES,
+  dependencyOrderWarningSchema,
+  type DependencyOrderMode,
+} from './types/dependency-order.js'
+export {
+  ISSUE_DEPENDENCY_SATISFIED_WHEN,
+  ISSUE_DEPENDENCY_TYPES,
+} from './types/dependency-order.js'
 
 import type { ClientIdentity } from './client-compat.js'
 import {
@@ -1304,6 +1314,8 @@ import { shippedStateSchema } from './types/shipped.js'
 
 export const issueSchema = z.object({
   scheduleWarning: z.literal('dependency-date-conflict').optional(),
+  /** Status writes: the change went against dependency order; the open predecessors by type. */
+  dependencyWarning: dependencyOrderWarningSchema.optional(),
   writingWarnings: z.array(z.string()).optional(),
   /** Single-Issue reads: live agent claims on this Issue. */
   claims: z.array(issueClaimSchema).optional(),
@@ -1448,22 +1460,9 @@ export const ISSUE_RELATION_TYPES = ['relates-to', 'duplicates'] as const
 export const issueRelationTypeSchema = z.enum(ISSUE_RELATION_TYPES)
 export type IssueRelationType = z.infer<typeof issueRelationTypeSchema>
 
-export const ISSUE_DEPENDENCY_TYPES = [
-  'finish-to-start',
-  'start-to-start',
-  'finish-to-finish',
-  'start-to-finish',
-] as const
 export const issueDependencyTypeSchema = z.enum(ISSUE_DEPENDENCY_TYPES)
 export type IssueDependencyType = z.infer<typeof issueDependencyTypeSchema>
 
-/** What releases a dependency: the predecessor is done, merged, deployed or accepted. */
-export const ISSUE_DEPENDENCY_SATISFIED_WHEN = [
-  'completed',
-  'merged',
-  'deployed',
-  'accepted',
-] as const
 export const issueDependencySatisfiedWhenSchema = z.enum(
   ISSUE_DEPENDENCY_SATISFIED_WHEN
 )
@@ -2263,6 +2262,8 @@ export interface UpdateIssueInput {
   position?: number
   expectedRevision?: number
   actorUserId?: string | null
+  /** Status changes against dependency order: ask refuses them for confirmation; proceed (default) saves and warns. */
+  dependencyOrder?: DependencyOrderMode
 }
 
 export const bulkIssueOperationSchema = z.discriminatedUnion('type', [
