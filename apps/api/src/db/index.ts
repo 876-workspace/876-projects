@@ -2,6 +2,7 @@ import { PrismaPg } from '@prisma/adapter-pg'
 import { Pool } from 'pg'
 
 import { PrismaClient } from './generated/prisma/client.js'
+import { isolateQueryBatching } from './query-batching.js'
 
 const connectionString = process.env.PROJECTS_DATABASE_URL
 if (!connectionString)
@@ -19,12 +20,14 @@ export const pool = new Pool({
   // keeps the real database connections, so opening one here is cheap.
   ...(isWorkers ? { maxUses: 1, max: 1000 } : {}),
 })
-export const prisma = new PrismaClient({
-  adapter: new PrismaPg(pool, {
-    // The adapter does not read the URL's schema parameter; pass it explicitly.
-    schema: new URL(connectionString).searchParams.get('schema') ?? undefined,
-  }),
-})
+export const prisma = isolateQueryBatching(
+  new PrismaClient({
+    adapter: new PrismaPg(pool, {
+      // The adapter does not read the URL's schema parameter; pass it explicitly.
+      schema: new URL(connectionString).searchParams.get('schema') ?? undefined,
+    }),
+  })
+)
 
 export async function disconnectDb() {
   await prisma.$disconnect()
