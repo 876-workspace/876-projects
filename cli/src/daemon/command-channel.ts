@@ -12,8 +12,18 @@ import type { MachineCommand } from '@876/projects'
 import { resumeEnv } from './child-env.js'
 import type { DaemonApi, DaemonCommand } from './api.js'
 import type { RemoteHeavyJobOutcome } from './remote-job.js'
+import { REPORT_MIN_INTERVAL_MS, createPollBackoff } from './poll-backoff.js'
 
-export const COMMAND_POLL_MS = 30_000
+/**
+ * Idle polls back off from 5 s to 60 s; any command or local activity resets
+ * to 5 s. Delegate admission treats a daemon as polling for
+ * REMOTE_DAEMON_POLL_STALE_SECONDS, which stays above this cap.
+ */
+export { POLL_MAX_MS as COMMAND_POLL_MAX_MS } from './poll-backoff.js'
+
+type RuntimeCapabilitiesLike = Awaited<
+  ReturnType<NonNullable<DaemonApi['capabilities']>>
+>
 
 export type ResumeCommand = Extract<DaemonCommand, { kind: 'resume' }>
 export type ResumeLauncher = (command: ResumeCommand) => Promise<boolean>
@@ -108,8 +118,22 @@ export function startCommandChannel(options: {
   startDelegation?: DelegateStartRunner
   cancelExecution?: CancelExecutionRunner
   log: (message: string) => void
+  /** Fixed delay between polls; overrides the idle backoff (tests). */
   intervalMs?: number
+  /**
+   * Changes whenever local work starts, ends or changes. A different value
+   * from the last poll resets the backoff to 5 s.
+   */
+  activitySignature?: () => string
+  now?: () => number
 }) {
+  const backoff = createPollBackoff()
+  const nowMs = options.now ?? Date.now
+  let lastActivity: string | undefined
+  let capabilities: {
+    at: number
+    value: RuntimeCapabilitiesLike | null
+  } | null = null
   const controller = new AbortController()
   let running = false
   let inFlight: Promise<void> | null = null
@@ -153,7 +177,16 @@ export function startCommandChannel(options: {
         const api = options.api()
         if (options.isDraining?.()) return
         if (!api?.commands || !api.ackCommand) return
-        const caps = await api.capabilities?.().catch(() => null)
+        // Capabilities change rarely: ask at most once a minute.
+        if (
+          !capabilities ||
+          nowMs() - capabilities.at >= REPORT_MIN_INTERVAL_MS
+        )
+          capabilities = {
+            at: nowMs(),
+            value: (await api.capabilities?.().catch(() => null)) ?? null,
+          }
+        const caps = capabilities.value
         const remoteContinue = Boolean(caps?.remoteContinue)
         if (
           !remoteContinue &&
@@ -166,6 +199,7 @@ export function startCommandChannel(options: {
           options.machineId,
           controller.signal
         )
+        if (commands?.length) backoff.reset()
         for (const command of commands ?? []) {
           if (controller.signal.aborted) break
           if (command.kind === 'cancel') {
@@ -326,16 +360,32 @@ export function startCommandChannel(options: {
     inFlight = run
     await run
   }
-  const timer = setInterval(
-    () => void tick(),
-    options.intervalMs ?? COMMAND_POLL_MS
-  )
-  timer.unref?.()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const schedule = () => {
+    if (controller.signal.aborted) return
+    if (timer) clearTimeout(timer)
+    const signature = options.activitySignature?.()
+    if (signature !== undefined && signature !== lastActivity) {
+      if (lastActivity !== undefined) backoff.reset()
+      lastActivity = signature
+    }
+    timer = setTimeout(
+      () => void tick().finally(schedule),
+      options.intervalMs ?? backoff.next()
+    )
+    timer.unref?.()
+  }
+  schedule()
   return {
     tick,
     dropEndedCommands,
+    /** Local work changed outside the poll: poll at 5 s again. */
+    markActivity() {
+      backoff.reset()
+      if (!running && options.intervalMs === undefined) schedule()
+    },
     stop() {
-      clearInterval(timer)
+      if (timer) clearTimeout(timer)
       controller.abort()
     },
     async settle() {

@@ -6,9 +6,11 @@ import {
 } from '../../test/fake-service-auth.js'
 import { createApp } from '../../application.js'
 import { setServiceAuthenticatorForTests } from '../../http/scoped-auth.js'
+import { clearSharedCacheMemory } from '../../http/shared-cache.js'
 import { providers, setProvidersForTest } from '../../providers/index.js'
 
 beforeEach(() => {
+  clearSharedCacheMemory()
   setServiceAuthenticatorForTests(
     createFakeServiceAuthenticator({
       host: fakePrincipal({ scopes: ['projects.platform.manage'] }),
@@ -251,6 +253,30 @@ describe('host service routes on the assembled Projects API', () => {
     expect(response.status).toBe(status)
     expect(response.body.data).toBeNull()
     expect(response.body.error).toMatchObject({ code, message: 'Denied.' })
+  })
+
+  it('reuses a successful members list per session and never across sessions', async () => {
+    const list = vi.fn().mockResolvedValue({ data: [{ id: 'm' }], error: null })
+    setProvidersForTest({
+      identity: {
+        ...providers.identity,
+        createHostWorkspaceClient: vi
+          .fn()
+          .mockReturnValue({ members: { list } }),
+      },
+    })
+    const call = (token: string) =>
+      request(createApp())
+        .post('/v1/host/workspace/members/list')
+        .set('x-876-service-token', 'host')
+        .set('x-projects-user-token', token)
+        .set('x-projects-organization-id', 'org_1')
+        .send(['org_1'])
+    await call('session-a')
+    await call('session-a')
+    expect(list).toHaveBeenCalledTimes(1)
+    await call('session-b')
+    expect(list).toHaveBeenCalledTimes(2)
   })
 
   it('keeps successful operations at 200 with an unchanged body', async () => {

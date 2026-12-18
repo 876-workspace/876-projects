@@ -15,6 +15,10 @@
   "hyperdrive": [
     { "binding": "PROJECTS_DB", "id": "b6e3c521b205482d9e5529f4a399c8b2" }
   ],
+  // Answers shared across isolates (the Cache API does nothing on workers.dev).
+  "kv_namespaces": [
+    { "binding": "SHARED_CACHE", "id": "4ada6009e7e941ad85804ee6741cc007" }
+  ],
   "limits": { "cpu_ms": 30000 },
   // The database runs in AWS us-east-1; each query opens a connection, so run
   // next to it.

@@ -5,6 +5,14 @@ import { z } from 'zod'
 import { sendClientRequest } from '@876/projects/shared/core/client/index'
 import { projectsApiUrl } from '@/lib/configuration'
 import type { Signed876Session } from '@/types/auth'
+import {
+  cookieCacheKey,
+  readSharedSession,
+  writeSharedSession,
+} from './shared-session-cache'
+
+/** A session answer is shared across isolates for 30 s; sign-out waits at most that long. */
+export const SHARED_SESSION_TTL_MS = 30_000
 
 const browserSessionSchema = z.object({
   data: z.object({
@@ -26,11 +34,15 @@ const browserSessionSchema = z.object({
  * identity contract (`GET /identity/session`). The web app never decodes the
  * hosted cookie: it forwards the browser's cookies and the selected identity
  * provider decides. Only a rejection signs the user out; an outage stays an
- * outage.
+ * outage. `cache()` dedupes within one render; a successful answer is also
+ * kept 30 s in the shared cache, keyed by a hash of the cookie header.
  */
 export const resolveBrowserSession = cache(
   async (cookieHeader: string): Promise<Signed876Session | null> => {
     if (!cookieHeader) return null
+    const key = cookieCacheKey(cookieHeader)
+    const shared = await readSharedSession<Signed876Session>(key)
+    if (shared) return shared
     const result = await sendClientRequest(
       { baseUrl: projectsApiUrl(), fetch: globalThis.fetch },
       {
@@ -43,7 +55,9 @@ export const resolveBrowserSession = cache(
     )
     if (result.status === 401 || result.status === 403) return null
     if (!result.ok) throw new Error('Projects identity is unavailable.')
-    return browserSessionSchema.parse(result.payload).data
+    const session = browserSessionSchema.parse(result.payload).data
+    await writeSharedSession(key, session, SHARED_SESSION_TTL_MS)
+    return session
   }
 )
 

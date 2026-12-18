@@ -5,6 +5,9 @@
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
   "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "876-projects" }],
+  "kv_namespaces": [
+    { "binding": "SHARED_CACHE", "id": "4ada6009e7e941ad85804ee6741cc007" }
+  ],
   "upload_source_maps": false,
   "placement": { "region": "aws:us-east-1" },
   "minify": true,

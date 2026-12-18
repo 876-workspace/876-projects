@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { HeavyJobDaemonCommand } from '@876/projects/agent-daemon'
 import { startCommandChannel } from './command-channel.js'
 import type { DaemonApi } from './api.js'
@@ -461,5 +461,62 @@ describe('daemon command-channel', () => {
     } finally {
       channel.stop()
     }
+  })
+})
+
+describe('daemon command-channel idle backoff', () => {
+  afterEach(() => vi.useRealTimers())
+
+  function idleChannel(extra: { activitySignature?: () => string } = {}) {
+    const commands = vi.fn(async () => [])
+    const capabilities = vi.fn(async () => ({ remoteContinue: true }))
+    const channel = startCommandChannel({
+      machineId: 'machine-uuid',
+      api: () =>
+        ({
+          commands,
+          ackCommand: vi.fn(),
+          capabilities,
+        }) as unknown as DaemonApi,
+      launchResume: vi.fn(),
+      log: vi.fn(),
+      ...extra,
+    })
+    return { channel, commands, capabilities }
+  }
+
+  it('polls at 5, 10, 20, 40 then 60 s while idle, and asks for capabilities once a minute', async () => {
+    vi.useFakeTimers()
+    const { channel, commands, capabilities } = idleChannel()
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(commands).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(commands).toHaveBeenCalledTimes(2)
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect(commands).toHaveBeenCalledTimes(3)
+    await vi.advanceTimersByTimeAsync(40_000)
+    expect(commands).toHaveBeenCalledTimes(4)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(commands).toHaveBeenCalledTimes(5)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(commands).toHaveBeenCalledTimes(6)
+    // 6 polls over 195 s, capabilities read at 5 s, 75 s and 135 s at most.
+    expect(capabilities.mock.calls.length).toBeLessThanOrEqual(4)
+    channel.stop()
+  })
+
+  it('resets to 5 s on local activity', async () => {
+    vi.useFakeTimers()
+    let signature = 'a'
+    const { channel, commands } = idleChannel({
+      activitySignature: () => signature,
+    })
+    await vi.advanceTimersByTimeAsync(5_000 + 10_000 + 20_000)
+    expect(commands).toHaveBeenCalledTimes(3)
+    signature = 'b'
+    channel.markActivity()
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(commands).toHaveBeenCalledTimes(4)
+    channel.stop()
   })
 })
