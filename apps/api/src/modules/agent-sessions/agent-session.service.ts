@@ -64,6 +64,7 @@ import {
   type RuntimeItemInput,
   type SessionRow,
 } from './agent-session.mapper.js'
+import { trackExecutionsEnded } from '../product-telemetry/index.js'
 
 class SessionError extends Error {
   constructor(
@@ -2511,6 +2512,8 @@ export async function end(
   })
   if (result.error === null) {
     await checkpointEnded(ownerTenantId, [id, ...closedRunExecutions])
+    if (ownerTenantId)
+      await trackExecutionsEnded(ownerTenantId, [id, ...closedRunExecutions])
     const changedPaths = result.data.changedPaths ?? input.changedPaths ?? []
     if (changedPaths.length > 0 && ownerTenantId) {
       const { notices, required } = await missingChangesetNotices({
