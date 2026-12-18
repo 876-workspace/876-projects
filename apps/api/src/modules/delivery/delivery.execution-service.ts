@@ -110,6 +110,7 @@ import {
   findOpenDecisionBlockersForBrief,
   formatOpenDecisionBlockerList,
 } from './delivery.status-cascade.js'
+import { trackExecutionsEnded } from '../product-telemetry/index.js'
 
 function now() {
   return toDbUnixSeconds(nowUnixSeconds())
@@ -1119,8 +1120,10 @@ export async function updateExecution(
       ),
     }
   await applyUsage(tenantId, row.id, body.usage)
-  if (existing.status !== row.status && isTerminalExecutionStatus(row.status))
+  if (existing.status !== row.status && isTerminalExecutionStatus(row.status)) {
     await plans.recordEndCheckpointSafely(tenantId, [row.id])
+    await trackExecutionsEnded(tenantId, [row.id])
+  }
   return { data: serializeExecution(row), error: null }
 }
 

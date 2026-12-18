@@ -46,6 +46,7 @@ import type {
 } from './delivery.serializers.js'
 import { writePlanningFile } from './delivery.plan-import-write.js'
 import { resolveImportContent } from './delivery.plan-import-merge.js'
+import { trackPlanImported } from '../product-telemetry/index.js'
 
 type ServiceResult<T> =
   { data: T; error: null } | { data: null; error: ProjectsError }
@@ -499,20 +500,45 @@ export async function mirrorPlanPhasesToRunSteps(
   }
 }
 
+type ImportPlanningFolderInput = PlanImportInput & {
+  expectRunId?: string
+  expectPlanId?: string | null
+  createdByUserId?: string | null
+  /**
+   * The server-verified person behind the request. Missing or null means
+   * "not a person" (fail closed): under a `human` approval policy an
+   * imported Decision then stays proposed instead of accepted.
+   */
+  verifiedPersonId?: string | null
+}
+
 export async function importPlanningFolder(
   organizationId: string,
   projectId: string,
-  input: PlanImportInput & {
-    expectRunId?: string
-    expectPlanId?: string | null
-    createdByUserId?: string | null
-    /**
-     * The server-verified person behind the request. Missing or null means
-     * "not a person" (fail closed): under a `human` approval policy an
-     * imported Decision then stays proposed instead of accepted.
-     */
-    verifiedPersonId?: string | null
-  }
+  input: ImportPlanningFolderInput
+): Promise<ServiceResult<PlanImportResult>> {
+  const result = await importPlanningFolderRecords(
+    organizationId,
+    projectId,
+    input
+  )
+  if (result.error === null && !input.dryRun)
+    await trackPlanImported({
+      organizationId,
+      projectId,
+      planId: result.data.planId,
+      runId: result.data.runId,
+      issueId: result.data.issueId,
+      itemCount: result.data.items.length,
+      problemCount: result.data.problems.length,
+    })
+  return result
+}
+
+async function importPlanningFolderRecords(
+  organizationId: string,
+  projectId: string,
+  input: ImportPlanningFolderInput
 ): Promise<ServiceResult<PlanImportResult>> {
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant) {
