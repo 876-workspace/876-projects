@@ -45,6 +45,7 @@ import {
 } from './taps/observer-retry.js'
 import { ObserverTokens } from './taps/observer-tokens.js'
 import { readAccountsConfig, syncAccountsToApi } from './accounts.js'
+import { createChangeThrottle } from './poll-backoff.js'
 import type { DetectedPlan } from './plan-label.js'
 import { importProfiles, legacyProfilesPath } from './import-profiles.js'
 import { machineConfig, machineId } from './machine.js'
@@ -247,6 +248,8 @@ export async function runDaemon(
       organizationId: connection?.organizationId,
     })
   }
+  const accountReports = createChangeThrottle({})
+  const accountResults = new Map<string, unknown>()
   const syncEnrolledAccounts = async (
     machineId: string,
     salt: string | null,
@@ -255,6 +258,27 @@ export async function runDaemon(
     const client = api()
     if (!client?.upsertAccount || !client?.upsertAccountInstance) return
     const fleet = (await machineConfig(options.homeDir)).fleet
+    // Unchanged accounts are not resent more than once a minute.
+    const upsert = async <T>(
+      kind: string,
+      input: {
+        accountRef: string
+        configLocation?: string
+        lastSeenAt?: number | null
+      },
+      send: () => Promise<T | null>
+    ): Promise<T | null> => {
+      const key = `${kind}:${input.accountRef}:${input.configLocation ?? ''}`
+      const { lastSeenAt: _seen, ...payload } = input
+      const previous = accountResults.get(key) as T | undefined
+      if (previous && !accountReports.shouldSend(key, payload)) return previous
+      const result = await send()
+      if (result) {
+        accountReports.sent(key, payload)
+        accountResults.set(key, result)
+      }
+      return result
+    }
     await syncAccountsToApi({
       homeDir: options.homeDir,
       machineId,
@@ -265,8 +289,10 @@ export async function runDaemon(
       host: quotaHost,
       log: (message) => void log(message),
       now: Math.floor(Date.now() / 1000),
-      upsertAccount: (input) => client.upsertAccount!(input),
-      upsertInstance: (input) => client.upsertAccountInstance!(input),
+      upsertAccount: (input) =>
+        upsert('account', input, () => client.upsertAccount!(input)),
+      upsertInstance: (input) =>
+        upsert('instance', input, () => client.upsertAccountInstance!(input)),
     })
   }
   const quotaStop = new AbortController()
@@ -632,7 +658,8 @@ export async function runDaemon(
     ...(workerMemoryMaxMb !== undefined ? { workerMemoryMaxMb } : {}),
     ...(guardBin ? { guardBinDir: guardBin } : {}),
     workerScopes: options.workerScopes ?? false,
-    maxWorkers: options.maxWorkers ?? heavyConcurrencyLimit(availableParallelism()),
+    maxWorkers:
+      options.maxWorkers ?? heavyConcurrencyLimit(availableParallelism()),
     maxWorkersProvider: async () =>
       (await machineConfig(options.homeDir)).maxWorkers ??
       options.maxWorkers ??
@@ -720,6 +747,18 @@ export async function runDaemon(
     api,
     machineId: id,
     prepare: () => machine.tick(),
+    // Workers starting, ending or changing phase send the poll back to 5 s.
+    activitySignature: () =>
+      running
+        ? running
+            .processes()
+            .map(
+              (process) =>
+                `${process.executionId ?? process.pid}:${process.phase}`
+            )
+            .sort()
+            .join(',')
+        : '',
     isDraining: () => machine.isDraining,
     log: (message) => void log(message),
     launchResume: resumeLauncher(async (executionId) => {

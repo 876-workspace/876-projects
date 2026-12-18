@@ -379,7 +379,11 @@ export async function resolveDelegateTargetMachine(input: {
 const KNOWN_REASON_PREFIX =
   /^(MACHINE_AT_CAPACITY|FAIR_SHARE|DEPENDENCY_PENDING|ISSUE_CLAIMED|SCOPE_CONFLICT|OPERATION_LOCK_HELD|ACCOUNT_AUTH_REQUIRED|MACHINE_OFFLINE|MACHINE_DRAINING|DAEMON_NOT_POLLING|DAEMON_BUILD_STALE):\s*(.+)$/
 
-export const REMOTE_DAEMON_POLL_STALE_SECONDS = 60
+/**
+ * An idle daemon polls every 60 s at most (COMMAND_POLL_MAX_MS), so a daemon is
+ * not stale until it has missed two polls plus a margin.
+ */
+export const REMOTE_DAEMON_POLL_STALE_SECONDS = 150
 
 export type RemoteDaemonHold = {
   reasonCode: 'DAEMON_NOT_POLLING' | 'DAEMON_BUILD_STALE'
@@ -402,7 +406,7 @@ type MachineWithDaemonHealth = Machine & {
 
 /**
  * Explains why a remote launch is held when the target daemon has not polled
- * recently (> 60 s) or reports a stale build.
+ * recently (> 150 s) or reports a stale build.
  */
 export function detectRemoteDaemonHolds(
   machine: Machine | null | undefined,

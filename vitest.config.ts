@@ -21,6 +21,8 @@ export default defineConfig({
       // escapes an app-level mock, so rendering any shared client component
       // reaches the real useRouter and throws "expected app router to be
       // mounted". Pinning one id makes the mock cover the whole graph.
+      // Workers-only module: tests mock it, Vite only needs to resolve it.
+      'cloudflare:workers': resolve('./src/test/cloudflare-workers.ts'),
       'next/navigation': resolve('./node_modules/next/navigation.js'),
     },
   },

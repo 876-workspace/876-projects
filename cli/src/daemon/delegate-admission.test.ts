@@ -39,8 +39,9 @@ describe('machine admission', () => {
       reasonCode: null,
       numbers: { availableMb: 0, pressure: 90 },
     })
-    expect(evaluateMachineAdmission(lowMemory, null, { after: ['exe_first'] }))
-      .toMatchObject({ decision: 'queued', reasonCode: 'DEPENDENCY_PENDING' })
+    expect(
+      evaluateMachineAdmission(lowMemory, null, { after: ['exe_first'] })
+    ).toMatchObject({ decision: 'queued', reasonCode: 'DEPENDENCY_PENDING' })
   })
 
   it('admits a second launch of an orchestrator with a FAIR_SHARE warning', () => {
@@ -68,12 +69,16 @@ describe('machine admission', () => {
     })
   })
 
-  it('names held remote launches when the daemon is not polling (>60s) or has a stale build (PROJ-706)', () => {
+  it('names held remote launches when the daemon is not polling (>150s) or has a stale build (PROJ-706)', () => {
     const now = 1_765_100_000
-    const stalePollAt = now - 95
+    const stalePollAt = now - 155
     expect(
       detectRemoteDaemonHolds(
-        machine({ label: 'foxy-boxy', lastHeartbeatAt: stalePollAt, sampledAt: stalePollAt }),
+        machine({
+          label: 'foxy-boxy',
+          lastHeartbeatAt: stalePollAt,
+          sampledAt: stalePollAt,
+        }),
         { nowSeconds: now }
       )
     ).toEqual([
@@ -83,9 +88,14 @@ describe('machine admission', () => {
       },
     ])
 
+    // An idle daemon polls every 60 s at most, so 2 minutes is still polling.
     expect(
       detectRemoteDaemonHolds(
-        machine({ label: 'foxy-boxy', lastHeartbeatAt: now - 30, sampledAt: now - 30 }),
+        machine({
+          label: 'foxy-boxy',
+          lastHeartbeatAt: now - 120,
+          sampledAt: now - 120,
+        }),
         { nowSeconds: now }
       )
     ).toEqual([])

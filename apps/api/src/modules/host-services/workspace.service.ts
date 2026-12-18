@@ -2,14 +2,17 @@ import type { z } from 'zod'
 import type * as contracts from '@876/projects/host-contracts/workspace'
 import { providers } from '../../providers/index.js'
 import type { HostContext } from './host-context.js'
+import { cachedHostRead } from './platform.service.js'
 
 export function membersList(
   args: z.output<typeof contracts.membersListArgsSchema>,
   context: HostContext
 ) {
-  return providers.identity
-    .createHostWorkspaceClient(context.accessToken, context.requestId)
-    .members.list(...args)
+  return cachedHostRead('members.list', args, context, () =>
+    providers.identity
+      .createHostWorkspaceClient(context.accessToken, context.requestId)
+      .members.list(...args)
+  )
 }
 
 export function membersRetrieveMe(
