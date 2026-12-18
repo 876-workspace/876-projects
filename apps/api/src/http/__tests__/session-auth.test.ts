@@ -20,7 +20,7 @@ const { moduleState } = vi.hoisted(() => ({
   moduleState: { effectiveModules: vi.fn() },
 }))
 
-vi.mock('../../modules/module-state/index.js', () => moduleState)
+vi.mock('../../modules/module-state/module-state.service.js', () => moduleState)
 
 const { issuesService, commentsService, calendarService, automationService } =
   vi.hoisted(() => ({
@@ -43,7 +43,7 @@ vi.mock(
   () => automationService
 )
 // Organization scoping looks the tenant up before the handler; none exists here.
-vi.mock('../../modules/tenants/index.js', () => ({
+vi.mock('../../modules/tenants/tenants.service.js', () => ({
   resolveTenant: vi.fn(async () => null),
 }))
 

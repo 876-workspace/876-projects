@@ -272,23 +272,6 @@ export const auth876RegisterResponseSchema = auth876LoginResponseSchema
 
 export const auth876SocialLoginResponseSchema = auth876RedirectSchema
 
-/** A single enabled social provider as returned by `GET /auth/providers`. */
-export const auth876ProviderInfoSchema = z.strictObject({
-  object: z.literal('auth_provider'),
-  id: z.string().trim().min(1),
-  label: z.string().trim().min(1),
-  icon_slug: z.string().trim().min(1),
-})
-
-/** The `{ object: 'list', data: [...] }` envelope from `GET /auth/providers`. */
-export const auth876ListProvidersResponseSchema = z.strictObject({
-  object: z.literal('list'),
-  data: z.array(auth876ProviderInfoSchema),
-  has_more: z.boolean(),
-  url: z.string().trim().min(1),
-  total_count: z.number().int().nullable().optional(),
-})
-
 export const auth876VerifyEmailCodeResponseSchema = z.union([
   auth876ContinueChallengeResponseSchema,
   z.strictObject({ user: auth876UserSchema }),
@@ -312,9 +295,6 @@ export const auth876RegisterResultSchema = auth876ResultSchema(
 )
 export const auth876SocialLoginResultSchema = auth876ResultSchema(
   auth876SocialLoginResponseSchema
-)
-export const auth876ListProvidersResultSchema = auth876ResultSchema(
-  auth876ListProvidersResponseSchema
 )
 export const auth876VerifyEmailCodeResultSchema = auth876ResultSchema(
   auth876VerifyEmailCodeResponseSchema
@@ -505,14 +485,6 @@ export type SocialLoginResponse = z.infer<
   typeof auth876SocialLoginResponseSchema
 >
 
-/** A single enabled social provider returned by `getProviders`. */
-export type ProviderInfo = z.infer<typeof auth876ProviderInfoSchema>
-
-/** The list-envelope response returned by `getProviders`. */
-export type ListProvidersResponse = z.infer<
-  typeof auth876ListProvidersResponseSchema
->
-
 /** A verify-email-code response containing the authenticated user. */
 export type VerifyEmailCodeResponse = z.infer<
   typeof auth876VerifyEmailCodeResponseSchema
@@ -542,11 +514,6 @@ export type LoginResult = z.infer<typeof auth876LoginResultSchema>
 
 /** The result envelope returned by the register method. */
 export type RegisterResult = z.infer<typeof auth876RegisterResultSchema>
-
-/** The result envelope returned by the getProviders method. */
-export type ListProvidersResult = z.infer<
-  typeof auth876ListProvidersResultSchema
->
 
 /** The result envelope returned by the socialLogin method. */
 export type SocialLoginResult = z.infer<typeof auth876SocialLoginResultSchema>

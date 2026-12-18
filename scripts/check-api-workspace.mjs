@@ -11,7 +11,7 @@ assert.equal(JSON.parse(read('apps/api/package.json')).name, '@876/projects-api'
 for (const path of [
   'package.json', 'pnpm-workspace.yaml', 'tsconfig.json', 'vitest.config.ts',
   'vitest.issues-browser.config.ts', 'eslint.ignores.mjs', '.gitignore', '.prettierignore',
-  'deploy/netlify/api/functions/api.mts',
+  'apps/api/src/worker.ts', 'apps/api/wrangler.jsonc',
 ]) assert.doesNotMatch(read(path), /src\/server(?:\/|['"])/, `${path} references the retired API location.`)
 const manifest = JSON.parse(read('package.json'))
 for (const script of ['dev:api', 'build:api', 'start:api', 'test:api', 'generate', 'db:deploy'])

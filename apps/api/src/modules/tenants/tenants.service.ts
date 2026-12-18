@@ -5,9 +5,7 @@ import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import { providers } from '../../providers/index.js'
 import { getLogger } from '../../platform/logger.js'
-import { applyProfile } from '../preferences/preferences.service.js'
 import { getWorkStructurePreset } from '../work-structure/presets.js'
-import { seedPreset as seedWorkStructurePreset } from '../work-structure/work-structure.service.js'
 import * as repository from './tenants.repository.js'
 import type { TenantRow } from './tenants.serializers.js'
 import { serializeTenant } from './tenants.serializers.js'
@@ -103,6 +101,11 @@ export type EnsureResult =
 async function completeOnboarding(tenant: TenantRow): Promise<TenantRow> {
   // Seed missing defaults without replacing operator edits, including tenants
   // originally created by a bare ensure or by a concurrent request.
+  // Loaded on demand: the work structure and preference services pull in most
+  // of the API, and tenant lookups run on every authenticated request.
+  const { seedPreset: seedWorkStructurePreset } = await import(
+    '../work-structure/work-structure.service.js'
+  )
   await seedWorkStructurePreset(
     tenant.id,
     tenant.presetKey ?? 'software-development'
@@ -173,6 +176,9 @@ export async function ensure(
     try {
       const profile =
         options.preferenceProfile ?? await providers.preferencePolicy.profileFor(organizationId)
+      const { applyProfile } = await import(
+        '../preferences/preferences.service.js'
+      )
       await applyProfile(organizationId, profile)
     } catch (error) {
       getLogger('tenants').warn(

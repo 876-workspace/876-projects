@@ -9,7 +9,8 @@ import {
 } from '@876/projects/richdoc'
 import { Button } from '@/components/ui/components/button'
 import { Textarea } from '@/components/ui/components/textarea'
-import { lazy, Suspense, useState } from 'react'
+import dynamic from 'next/dynamic'
+import { useState } from 'react'
 
 import type { ArtifactSource } from '../artifact/artifact-dialog.js'
 import type {
@@ -19,8 +20,17 @@ import type {
 } from './editor.js'
 import { summarizeLosses } from './format.js'
 
-const RichDocEditorLazy = lazy(() =>
-  import('./editor.js').then((module) => ({ default: module.RichDocEditor }))
+// Tiptap and ProseMirror are client-only, so keep them out of the server bundle.
+const RichDocEditorLazy = dynamic(
+  () => import('./editor.js').then((module) => module.RichDocEditor),
+  {
+    ssr: false,
+    loading: () => (
+      <p role="status" className="text-muted-foreground text-sm">
+        Loading rich editor…
+      </p>
+    ),
+  }
 )
 
 export type RichDocFieldValue =
@@ -197,28 +207,20 @@ export function RichDocField({
           className="font-mono text-sm"
         />
       ) : null}
-      <Suspense
-        fallback={
-          <p role="status" className="text-muted-foreground text-sm">
-            Loading rich editor…
-          </p>
-        }
-      >
-        <RichDocEditorLazy
-          value={richValue}
-          label={label}
-          profile={profile}
-          readOnly={disabled}
-          onSendKey={onSendKey}
-          members={[...members]}
-          onPickReference={onPickReference}
-          artifactSource={artifactSource}
-          onChange={(doc) => {
-            setRichValue(doc)
-            onChange({ contentFormat: 'richdoc', content: doc })
-          }}
-        />
-      </Suspense>
+      <RichDocEditorLazy
+        value={richValue}
+        label={label}
+        profile={profile}
+        readOnly={disabled}
+        onSendKey={onSendKey}
+        members={[...members]}
+        onPickReference={onPickReference}
+        artifactSource={artifactSource}
+        onChange={(doc) => {
+          setRichValue(doc)
+          onChange({ contentFormat: 'richdoc', content: doc })
+        }}
+      />
     </div>
   )
 }

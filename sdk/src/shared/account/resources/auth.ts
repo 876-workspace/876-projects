@@ -8,7 +8,6 @@ import {
 import type {
   ContinueChallengeParams,
   GetSessionResult,
-  ListProvidersResult,
   LoginParams,
   LoginResult,
   LogoutParams,
@@ -41,7 +40,6 @@ import {
   mySessionDeletedSchema,
   mySessionListSchema,
   auth876GetSessionResponseSchema,
-  auth876ListProvidersResponseSchema,
   auth876LoginParamsSchema,
   auth876LoginResponseSchema,
   auth876LogoutParamsSchema,
@@ -77,7 +75,6 @@ const apiEndpoints = {
   register: '/auth/register',
   registerBusiness: '/auth/register-business',
   socialLogin: '/auth/social-login',
-  providers: '/auth/providers',
   verifyEmailCode: '/auth/verify-email',
   challenges: {
     email_verification: '/auth/challenges/email-verification',
@@ -235,36 +232,12 @@ export function createAuthResource(runtime: SdkRuntime) {
     },
 
     /**
-     * Lists the social/SSO providers currently enabled for sign-in.
-     *
-     * Apps and the shared auth UI render these dynamically instead of
-     * hardcoding a provider list. Pass a returned provider `id` to `social`.
-     *
-     * @param requestOptions - Optional per-request fetch options.
-     * @returns A `{ data, error }` result envelope with the provider list.
-     * @see GET /auth/providers
-     */
-    getProviders(
-      requestOptions?: RequestOptions
-    ): Promise<ListProvidersResult> {
-      return sendAuthRequest(
-        runtime,
-        'GET',
-        apiEndpoints.providers,
-        undefined,
-        auth876ListProvidersResponseSchema,
-        requestOptions
-      )
-    },
-
-    /**
      * Starts a social login flow for the given provider id.
      *
      * Ergonomic wrapper over {@link socialLogin} that takes the provider as a
-     * positional argument — pair it with `getProviders` for dynamic provider
-     * lists.
+     * positional argument.
      *
-     * @param provider - The provider id (e.g. from `getProviders`).
+     * @param provider - The provider id.
      * @param params - Optional screen/login hints.
      * @param requestOptions - Optional per-request fetch options.
      * @returns A `{ data, error }` result envelope.

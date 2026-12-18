@@ -120,9 +120,8 @@ export type AuthUIConfig = {
    */
   appLogo?: React.ReactNode
   /**
-   * Optional allow-list filter over the providers discovered from the API
-   * (`GET /auth/providers`). When omitted, every enabled provider is shown;
-   * when set, only the listed providers are surfaced on the email step.
+   * Social providers offered on the email step. Defaults to Google, Apple and
+   * Microsoft.
    */
   socialProviders?: SocialProvider[]
   /**

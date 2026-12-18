@@ -71,7 +71,9 @@ export async function sendClientRequest(
     if (init.signal) requestInit.signal = init.signal
     if (init.body !== undefined) requestInit.body = JSON.stringify(init.body)
 
-    const response = await transport.fetch(
+    // Called unbound: Workers throw "Illegal invocation" when `fetch` runs with
+    // the transport object as `this` (PROJ-952).
+    const response = await (0, transport.fetch)(
       resolveClientUrl(transport.baseUrl, init.path, init.query),
       requestInit
     )

@@ -1,15 +1,19 @@
+import dynamic from 'next/dynamic'
 import { lazy } from 'react'
 import type { RichDocBlock } from '@876/projects/richdoc'
 
-const views: Record<
-  string,
-  React.LazyExoticComponent<React.ComponentType<{ data: unknown }>>
-> = {
-  'chart.bar': lazy(() => import('./bar.js')),
-  'chart.pie': lazy(() => import('./pie.js')),
+// Recharts measures the browser, so charts render nothing on the server. Load
+// them client-side only to keep Recharts out of the server bundle.
+const chartView = (
+  load: () => Promise<{ default: React.ComponentType<{ data: unknown }> }>
+) => dynamic(load, { ssr: false, loading: () => null })
+
+const views: Record<string, React.ComponentType<{ data: unknown }>> = {
+  'chart.bar': chartView(() => import('./bar.js')),
+  'chart.pie': chartView(() => import('./pie.js')),
   'diagram.flow': lazy(() => import('./flow.js')),
   'code.file-tree': lazy(() => import('./file-tree.js')),
-  'chart.line': lazy(() => import('./line.js')),
+  'chart.line': chartView(() => import('./line.js')),
   'metric.row': lazy(() => import('./metric.js')),
   'diagram.states': lazy(() => import('./states.js')),
   'code.diff': lazy(() => import('./diff.js')),

@@ -1,0 +1,21 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "876-projects-api",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "alias": {
+    // `server-only` throws outside a React Server build.
+    "server-only": "./src/worker-empty.js",
+    // The private provider package exports only a `node` condition, which
+    // Wrangler does not resolve, so point at its entry directly.
+    "@876/projects-provider-876": "./node_modules/@876/projects-provider-876/dist/index.js"
+  },
+  "limits": { "cpu_ms": 30000 },
+  // The database runs in AWS us-east-1; each query opens a connection, so run
+  // next to it.
+  "placement": { "region": "aws:us-east-1" },
+  "minify": true,
+  "upload_source_maps": false,
+  "observability": { "enabled": true }
+}

@@ -24,7 +24,4 @@ export const generatedIgnores = [
   'cli/.builds/**',
   'apps/api/src/db/generated/**',
   'next-env.d.ts',
-  'public/sw.js',
-  'public/sw.js.map',
-  'public/pwa/offline-recovery.js',
 ]
