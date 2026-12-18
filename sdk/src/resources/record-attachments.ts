@@ -102,7 +102,7 @@ export function createRecordAttachmentsResource(runtime: Runtime) {
             message: 'The Projects client is not configured.',
           } satisfies ClientError,
         }
-      const response = await runtime.fetch(
+      const response = await (0, runtime.fetch)(
         `${runtime.baseUrl}${root(org)}/${encodeURIComponent(fileId)}/content${toContentQuery(query)}`,
         {
           method: 'GET',

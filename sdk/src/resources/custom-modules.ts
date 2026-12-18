@@ -70,7 +70,7 @@ async function requestText(
         message: 'The Projects client is not configured.',
       },
     }
-  const response = await runtime.fetch(`${runtime.baseUrl}${path}`, {
+  const response = await (0, runtime.fetch)(`${runtime.baseUrl}${path}`, {
     method: 'GET',
     headers: {
       ...credential.data,

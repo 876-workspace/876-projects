@@ -192,7 +192,7 @@ export function createPlanArtifactsResource(runtime: Runtime) {
             message: 'The Projects client is not configured.',
           } satisfies ClientError,
         }
-      const response = await runtime.fetch(
+      const response = await (0, runtime.fetch)(
         `${runtime.baseUrl}${item(org, project, ref)}/versions/${version}/content`,
         {
           method: 'GET',
