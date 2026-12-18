@@ -5,7 +5,7 @@ import { RecentlyCompletedCard } from './recently-completed-card.js'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ProjectMark } from '@/features/projects/project-mark'
-import { useCallback } from 'react'
+import { useCallback, type ReactNode } from 'react'
 import type {
   AgentSession,
   MyWork,
@@ -17,6 +17,7 @@ import type {
 import {
   ChartBarIcon,
   FolderIcon,
+  RefreshCw,
   SignalIcon,
 } from '@/components/ui/icons'
 import { Badge } from '@/design-system/primitives/badge'
@@ -52,7 +53,19 @@ import {
   EmptyTitle,
 } from '@/design-system/data/empty'
 import { buttonVariants } from '@/design-system/primitives/button'
-import { Callout } from '@/design-system/data/callout'
+
+/** A compact, quiet failure for one Home region; the page notice says why. */
+function RegionUnavailable({ children }: { children: ReactNode }) {
+  return (
+    <p
+      role="status"
+      className="text-small text-fg-muted flex items-center gap-1.5"
+    >
+      <RefreshCw aria-hidden="true" className="size-4 shrink-0" />
+      {children}
+    </p>
+  )
+}
 
 const ISSUE_LIMIT = 5
 const PROJECT_LIMIT = 5
@@ -165,12 +178,7 @@ const STATUS_CATEGORY_LABEL: Record<MyWorkIssue['statusCategory'], string> = {
 }
 
 function MyWorkBody({ myWork }: { myWork: MyWorkResult }) {
-  if (myWork.error)
-    return (
-      <Callout tone="negative" role="alert" label="My work could not be loaded">
-        {myWork.error.message}
-      </Callout>
-    )
+  if (myWork.error) return <RegionUnavailable>My work is unavailable.</RegionUnavailable>
   const data = myWork.data
   if (!data.modules.issues)
     return (
@@ -181,13 +189,7 @@ function MyWorkBody({ myWork }: { myWork: MyWorkResult }) {
   const failure = data.sectionErrors.assigned
   if (failure)
     return (
-      <Callout
-        tone="negative"
-        role="alert"
-        label="Assigned work could not be loaded"
-      >
-        {failure.message}
-      </Callout>
+      <RegionUnavailable>Assigned work is unavailable.</RegionUnavailable>
     )
   const rows = homeWorkRows(data)
   if (rows.length === 0)
@@ -397,13 +399,10 @@ export function HomeDashboard({
         {canViewDelivery && liveAgents.length ? (
           <div className="space-y-3">
             {agents.failed || agents.authRequired ? (
-              <Callout
-                tone="negative"
-                role="alert"
-                label="Agents could not be refreshed"
-              >
-                Showing the last available sessions.
-              </Callout>
+              <RegionUnavailable>
+                Agents could not be refreshed. Showing the last available
+                sessions.
+              </RegionUnavailable>
             ) : null}
             <ul className="space-y-1">
               {liveAgents.map((session) => (
@@ -426,13 +425,7 @@ export function HomeDashboard({
           <Card>
             <CardContent>
               {agents.failed || agents.authRequired ? (
-                <Callout
-                  tone="negative"
-                  role="alert"
-                  label="Agents could not be refreshed"
-                >
-                  Showing the last available sessions.
-                </Callout>
+                <RegionUnavailable>Agents are unavailable.</RegionUnavailable>
               ) : null}
               {!canViewDelivery ? (
                 <p>Agent activity is not available for this workspace.</p>

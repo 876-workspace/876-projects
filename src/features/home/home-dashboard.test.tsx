@@ -168,12 +168,56 @@ describe('Home dashboard', () => {
         }}
       />
     )
+    for (const name of ['My open work', 'Needs attention', 'Due this week']) {
+      const tile = screen.getByRole('region', { name })
+      expect(tile).toHaveTextContent('Unavailable')
+      expect(tile).not.toHaveTextContent('Metrics could not be loaded')
+      expect(tile).not.toHaveTextContent(/\b0\b/)
+    }
+  })
+
+  it('keeps outage detail off the page and shows one quiet state per region', () => {
+    const outage =
+      '876 Projects API at https://876-projects-api.eight76.workers.dev is unavailable (500). Check the hosting/database, or point eight76 at another server with `eight76 login --url <url>`.'
+    const failed = (key: string): MetricResult => ({
+      object: 'metric-result',
+      status: 'unavailable',
+      key,
+      error: { code: 'metrics/failed', message: outage },
+    })
+    const { container } = render(
+      <HomeDashboard
+        {...base}
+        initialStatus="error"
+        metrics={{
+          user: set(
+            ok('issues-open', '97'),
+            ok('issues-in-progress', '94'),
+            ok('issues-blocked', '0'),
+            failed('issues-overdue'),
+            failed('issues-due-soon')
+          ),
+          organization: { byKey: {}, error: outage },
+          organizationToday: { byKey: {}, error: outage },
+        }}
+        myWork={{
+          data: null,
+          error: { code: 'projects/api-unavailable', message: outage },
+        } as unknown as MyWorkResult}
+      />
+    )
+    const text = container.textContent ?? ''
+    expect(text).not.toMatch(/https?:\/\//)
+    expect(text).not.toMatch(/eight76/i)
+    expect(text).not.toContain('(500)')
+    expect(screen.queryByRole('alert')).toBeNull()
+    const due = screen.getByRole('region', { name: 'Due this week' })
+    expect(due).toHaveTextContent('Unavailable')
+    expect(due).not.toHaveTextContent(/\b0\b/)
     expect(
-      screen.getByRole('region', { name: 'My open work' })
-    ).toHaveTextContent('Metrics could not be loaded')
-    expect(
-      screen.getByRole('region', { name: 'Needs attention' })
-    ).toHaveTextContent('Metrics could not be loaded')
+      screen.getByRole('region', { name: 'Active agents' })
+    ).toHaveTextContent('Unavailable')
+    expect(screen.getByText('My work is unavailable.')).toBeTruthy()
   })
 
   it('lists assigned work then agent work and links the header to My Work', () => {
@@ -236,7 +280,8 @@ describe('Home dashboard', () => {
       />
     )
     expect(screen.queryByText(/Nothing assigned/)).toBeNull()
-    expect(screen.getByRole('alert')).toHaveTextContent('Boom')
+    expect(screen.getByText('Assigned work is unavailable.')).toBeTruthy()
+    expect(screen.queryByText('Boom')).toBeNull()
   })
 
   it('shows the existing empty state when the user belongs to no projects', () => {

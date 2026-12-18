@@ -19,6 +19,11 @@ export type MetricInsightOptions = {
     currency: string | null
   ) => string
 }
+const FAILURE_CODES = new Set([
+  'metrics/failed',
+  'metrics/upstream-unavailable',
+])
+
 export type MetricInsight = {
   state: InsightState
   value?: string
@@ -31,6 +36,10 @@ export function metricInsight(
   options: MetricInsightOptions
 ): MetricInsight {
   if (result.status === 'unavailable') {
+    // A failed calculation is a quiet "Unavailable", never the service's
+    // message: that can carry infrastructure detail. The lock is for access.
+    if (FAILURE_CODES.has(result.error.code))
+      return { state: { kind: 'error', message: 'Unavailable' } }
     const reason =
       result.error.code === 'metrics/module-disabled'
         ? 'Turned off for this organization'

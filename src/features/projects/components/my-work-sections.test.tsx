@@ -467,9 +467,9 @@ describe('MyWorkHeadline', () => {
     expect(screen.getByRole('region', { name: 'Assigned' })).toHaveTextContent(
       'Assigned failed'
     )
-    expect(screen.getByRole('region', { name: 'Overdue' })).toHaveTextContent(
-      'Metrics could not be loaded'
-    )
+    const overdue = screen.getByRole('region', { name: 'Overdue' })
+    expect(overdue).toHaveTextContent('Unavailable')
+    expect(overdue).not.toHaveTextContent('Metrics could not be loaded')
   })
 })
 
