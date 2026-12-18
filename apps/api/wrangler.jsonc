@@ -11,6 +11,10 @@
     // Wrangler does not resolve, so point at its entry directly.
     "@876/projects-provider-876": "./node_modules/@876/projects-provider-876/dist/index.js"
   },
+  // Pooled connections to Supabase, kept open between requests.
+  "hyperdrive": [
+    { "binding": "PROJECTS_DB", "id": "b6e3c521b205482d9e5529f4a399c8b2" }
+  ],
   "limits": { "cpu_ms": 30000 },
   // The database runs in AWS us-east-1; each query opens a connection, so run
   // next to it.
