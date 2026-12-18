@@ -108,3 +108,30 @@ it('does not pass the completed feed to Home without permission', async () => {
     expect.objectContaining({ recentlyCompleted: null })
   )
 })
+
+it('shows one quiet notice in web copy when the Projects API is down', async () => {
+  mocks.dashboard.mockResolvedValue({
+    data: null,
+    error: {
+      code: 'projects/api-unavailable',
+      message:
+        '876 Projects API at https://876-projects-api.eight76.workers.dev is unavailable (500). Check the hosting/database, or point eight76 at another server with `eight76 login --url <url>`.',
+    },
+  })
+  const { container, getAllByRole } = render(
+    await HomeData({
+      canViewDelivery: true,
+      agentsEnabled: true,
+      canViewCompleted: true,
+      searchParams: Promise.resolve({}),
+    })
+  )
+  const text = container.textContent ?? ''
+  expect(text).toContain(
+    'Projects is temporarily unavailable. Try again in a moment.'
+  )
+  expect(text).not.toMatch(/https?:\/\//)
+  expect(text).not.toMatch(/eight76/i)
+  expect(text).not.toContain('(500)')
+  expect(getAllByRole('status')).toHaveLength(1)
+})

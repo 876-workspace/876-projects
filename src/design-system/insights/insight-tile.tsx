@@ -1,7 +1,7 @@
 'use client'
 
 import * as React from 'react'
-import { AlertCircle, Info, Lock } from '@/components/ui/icons'
+import { Info, Lock, RefreshCw } from '@/components/ui/icons'
 import { Skeleton } from '@/design-system/data/skeleton'
 import {
   Tooltip,
@@ -99,7 +99,7 @@ export function InsightTile({
             <span className="text-stat text-fg-muted">—</span>
             <p className="text-small text-fg-muted flex items-center gap-1">
               {state.kind === 'error' ? (
-                <AlertCircle aria-hidden="true" className="size-4 shrink-0" />
+                <RefreshCw aria-hidden="true" className="size-4 shrink-0" />
               ) : (
                 <Lock aria-hidden="true" className="size-4 shrink-0" />
               )}

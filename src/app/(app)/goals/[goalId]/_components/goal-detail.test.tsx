@@ -355,9 +355,8 @@ describe('GoalDetailView', () => {
     })
 
     const open = screen.getByRole('region', { name: 'Open' })
-    expect(within(open).getByRole('status')).toHaveTextContent(
-      'Metrics could not be loaded'
-    )
+    expect(within(open).getByRole('status')).toHaveTextContent('Unavailable')
+    expect(open).not.toHaveTextContent('Metrics could not be loaded')
     expect(within(open).queryByText('0')).not.toBeInTheDocument()
     const attention = screen.getByRole('region', { name: 'Needs attention' })
     expect(attention).toHaveTextContent('Could not check')

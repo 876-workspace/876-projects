@@ -7,7 +7,7 @@ import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import { loadHeadlineMetrics } from '@/features/projects/load-headline-metrics'
 import { HomeDashboard } from '@/features/home/home-dashboard'
-import { Callout } from '@/design-system/data/callout'
+import { FailureNotice } from '@/design-system/data/failure-notice'
 import { Card, CardContent } from '@/design-system/data/card'
 
 export async function HomeData({
@@ -84,13 +84,10 @@ export async function HomeData({
   return (
     <div className="flex min-w-0 flex-col gap-4">
       {result.error ? (
-        <Callout
-          tone="negative"
-          role="alert"
+        <FailureNotice
           label="Home dashboard could not be loaded"
-        >
-          {result.error.message}
-        </Callout>
+          error={result.error}
+        />
       ) : null}
       <HomeDashboard
         canViewDelivery={canViewDelivery && agentsEnabled}

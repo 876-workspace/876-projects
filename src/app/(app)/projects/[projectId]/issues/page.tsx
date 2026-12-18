@@ -23,7 +23,7 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import { resolveListView } from '@/lib/personalization/list-view'
-import { Callout } from '@/design-system/data/callout'
+import { FailureNotice } from '@/design-system/data/failure-notice'
 import {
   DataTableSkeleton,
   type DataTableSkeletonColumn,
@@ -92,13 +92,10 @@ export default async function ProjectIssuesPage({
   if (projectResult.error || !projectResult.data) {
     return (
       <Page>
-        <Callout
-          tone="negative"
-          role="alert"
+        <FailureNotice
           label="Project could not be loaded"
-        >
-          {projectResult.error?.message ?? 'Please try again.'}
-        </Callout>
+          error={projectResult.error}
+        />
       </Page>
     )
   }
@@ -242,18 +239,6 @@ export default async function ProjectIssuesPage({
                   : undefined
               }
             />
-
-            {stateOptions.error ? (
-              <div className="mb-4">
-                <Callout
-                  tone="negative"
-                  role="alert"
-                  label="Some issue data could not be loaded"
-                >
-                  {stateOptions.error.message}
-                </Callout>
-              </div>
-            ) : null}
 
             <IssuesViewLayout
               savedViewsRail={

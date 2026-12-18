@@ -20,17 +20,23 @@ import { IssuesCollectionView } from './issues-grid-controls'
 import { DataTablePagination } from '@/design-system/data/data-table-pagination'
 import type { IssueGroupBy } from '@/types/issues'
 import { Callout } from '@/design-system/data/callout'
+import { FailureNotice } from '@/design-system/data/failure-notice'
+import { UnavailableRegion } from '@/design-system/data/unavailable-region'
+import { webErrorMessage } from '@/lib/service-outage'
 
 export async function IssuesData({
   query,
   groupBy,
   display = DEFAULT_ISSUE_DISPLAY,
   paginationHref = '/issues',
+  supportingNotice = true,
 }: {
   query: ListIssuesQuery
   groupBy: IssueGroupBy
   display?: IssueDisplayState
   paginationHref?: string
+  /** False when the page already shows the notice for its supporting data. */
+  supportingNotice?: boolean
 }) {
   const { orgId, userId } = await requireProjectsContext()
   const [result, members, stateOptions, labels, projectList] =
@@ -49,20 +55,19 @@ export async function IssuesData({
   )
   const loadError =
     result.error ?? members.error ?? stateOptions.error ?? labels.error
-  if (result.error)
+  if (result.error?.code === 'projects/forbidden')
     return (
       <Callout
         tone="negative"
         role="alert"
-        label={
-          result.error.code === 'projects/forbidden'
-            ? 'You do not have access to these issues'
-            : 'Issues could not be loaded'
-        }
+        label="You do not have access to these issues"
       >
-        {result.error.message}
+        {webErrorMessage(result.error)}
       </Callout>
     )
+  // The page owns the one notice; the list region stays compact.
+  if (result.error)
+    return <UnavailableRegion message="Issues could not be loaded." />
   const filtered = Boolean(
     query.q ||
     query.status ||
@@ -128,14 +133,11 @@ export async function IssuesData({
   return (
     <IssueSelectionProvider visibleIds={rows.map((issue) => issue.id)}>
       <div className="flex flex-col gap-3">
-        {loadError ? (
-          <Callout
-            tone="negative"
-            role="alert"
+        {loadError && supportingNotice ? (
+          <FailureNotice
             label="Some issue data could not be loaded"
-          >
-            {loadError.message}
-          </Callout>
+            error={loadError}
+          />
         ) : null}
         <IssuesCollectionView
           collection={groupBy === 'none' ? buildIssueCollection(

@@ -21,6 +21,7 @@ import {
 import { projects } from '@/lib/clients/projects'
 import { resolveListView } from '@/lib/personalization/list-view'
 import { Callout } from '@/design-system/data/callout'
+import { FailureNotice } from '@/design-system/data/failure-notice'
 import {
   DataTableSkeleton,
   type DataTableSkeletonColumn,
@@ -238,13 +239,10 @@ export default async function IssuesPage({ searchParams }: Props) {
 
         {chromeError ? (
           <div className="mb-4">
-            <Callout
-              tone="negative"
-              role="alert"
+            <FailureNotice
               label="Some issue data could not be loaded"
-            >
-              {chromeError.message}
-            </Callout>
+              error={chromeError}
+            />
           </div>
         ) : null}
 
@@ -281,6 +279,7 @@ export default async function IssuesPage({ searchParams }: Props) {
               groupBy={filters.groupBy}
               display={filters.display}
               paginationHref={paginationHref}
+              supportingNotice={false}
             />
           </Suspense>
           )}
