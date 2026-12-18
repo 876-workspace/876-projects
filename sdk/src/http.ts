@@ -195,7 +195,7 @@ export async function sendClientRequest(
       if (init.signal) requestInit.signal = init.signal
       if (init.body !== undefined) requestInit.body = JSON.stringify(init.body)
 
-      const response = await transport.fetch(
+      const response = await (0, transport.fetch)(
         resolveClientUrl(transport.baseUrl, init.path, init.query),
         requestInit
       )

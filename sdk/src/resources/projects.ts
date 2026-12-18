@@ -181,7 +181,7 @@ export function createProjectsResource(runtime: Runtime) {
             message: 'The Projects client is not configured.',
           },
         }
-      const response = await runtime.fetch(
+      const response = await (0, runtime.fetch)(
         `${runtime.baseUrl}/v1/organizations/${encodeURIComponent(organizationId)}${projectLogoPath(projectId, fileId)}`,
         {
           headers: {

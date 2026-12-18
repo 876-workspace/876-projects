@@ -171,7 +171,7 @@ export async function integrationRequestText(
   let response: Response
   try {
     const url = `${runtime.baseUrl.replace(/\/$/, '')}${init.path}`
-    response = await runtime.fetch(url, {
+    response = await (0, runtime.fetch)(url, {
       method: init.method,
       headers: {
         ...clientIdentityHeaders(runtime.client),
