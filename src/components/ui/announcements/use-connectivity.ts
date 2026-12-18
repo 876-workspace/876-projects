@@ -10,12 +10,9 @@ import { useEffect, useState } from 'react'
  * uplink reports `true` forever, and a phone whose radio reconnects behind a
  * captive portal does too. So `offline` is trusted (an interface that is down
  * cannot reach anything) while `online` is verified with a cheap same-origin
- * `HEAD` probe on a backoff — the same reasoning as
- * `../lib/offline-recovery-runtime.ts`, which does this for the static
- * fallback document.
+ * `HEAD` probe on a backoff.
  *
- * `HEAD` is deliberate: Serwist registers its routes for `GET`, so a `HEAD`
- * request bypasses every cache and always touches the network.
+ * `HEAD` is deliberate: it is cheap, and no cache answers it.
  */
 
 export interface ConnectivityOptions {
@@ -29,7 +26,7 @@ export interface ConnectivityOptions {
 }
 
 const DEFAULTS = {
-  probeUrl: '/pwa/offline-recovery.js',
+  probeUrl: '/pwa/icon-192.png',
   probeTimeoutMs: 5000,
   initialDelayMs: 2000,
   maxDelayMs: 30000,

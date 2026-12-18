@@ -14,7 +14,7 @@ overrides:
   '@hono/node-server': '1.19.13'
   postcss: '8.5.10'
 
-# Current transitive pins from Serwist. Keep these exact so pnpm reports any
+# Current transitive deprecated pins. Keep these exact so pnpm reports any
 # newly introduced deprecated version while upstream migrations land.
 allowedDeprecatedVersions:
   glob: '10.5.0'

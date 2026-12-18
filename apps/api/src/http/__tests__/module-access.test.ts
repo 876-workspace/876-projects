@@ -7,7 +7,7 @@ import { errorHandler } from '../error-handler.js'
 import { resolveModuleEntitlements } from '../../platform/module-entitlements.js'
 import * as states from '../../modules/module-state/module-state.repository.js'
 
-vi.mock('../../modules/tenants/index.js', () => ({
+vi.mock('../../modules/tenants/tenants.service.js', () => ({
   resolveTenant: async () => ({ id: 'tenant_1' }),
 }))
 const commercial = vi.mocked(resolveModuleEntitlements)

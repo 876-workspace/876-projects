@@ -16,7 +16,7 @@ Companion to `error-handling.md` (errors are values),
 | Console line                                                                          | Meaning                                                                                                                                               | Where the cause is                                                                                              |
 | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | `Minified React error #441`                                                           | **Any** exception thrown while rendering a Server Component. React strips the message in production and keeps only a `digest`.                        | The server logs. The browser never has it.                                                                      |
-| `sw.js … Uncaught (in promise) no-response` / `FetchEvent … the promise was rejected` | Serwist's `NetworkOnly` got **no response at all**: the navigation was aborted (a click or reload while a slow page streamed) or the network dropped. | Nowhere to fix. A 500 or an error page is still a response and never produces `no-response`. Treat it as noise. |
+| `sw.js … Uncaught (in promise) no-response` / `FetchEvent … the promise was rejected` | A browser still running a worker from an earlier release that handled fetches. `public/sw.js` now has no fetch handler and clears every cache on activation. | Nowhere to fix. It stops once the browser has updated the worker. Treat it as noise. |
 | `The resource … was preloaded using link preload but not used`                        | Next preloaded a font the page did not paint in time.                                                                                                 | Harmless.                                                                                                       |
 | Errors from `injectedMethod*.js`, `VM…` anonymous scripts (`reportAllChanges`, …)     | A browser extension.                                                                                                                                  | Not the app.                                                                                                    |
 
@@ -87,7 +87,7 @@ re-create an index or column an earlier migration owns.
 ## Do not
 
 - Do not diagnose #441 from the browser console.
-- Do not chase Serwist `no-response` as the cause of a failed page.
+- Do not chase `sw.js` `no-response` as the cause of a failed page.
 - Do not pass a function prop across the RSC boundary, inline or by reference.
 - Do not ship an authenticated segment without `error.tsx`.
 - Do not use `reset()` in a segment error boundary.

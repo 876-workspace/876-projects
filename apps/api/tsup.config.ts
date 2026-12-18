@@ -22,8 +22,7 @@ export default defineConfig({
   // The private provider package is installed beside a hosted release and
   // loaded at startup from this fixed name; it is never bundled.
   external: ['@prisma/client', '.prisma/client', '@876/projects-provider-876'],
-  // Dependencies declared only by the API are not resolvable from the
-  // Netlify function directory, so they ship inside dist.
+  // Dependencies declared only by the API ship inside dist.
   noExternal: ['@876/projects', 'server-only', 'express-rate-limit', 'graphql'],
   esbuildOptions(options) {
     options.conditions = [

@@ -37,7 +37,12 @@ import {
 import type { AuthFlowController } from './use-auth-flow.js'
 import type { SocialProvider } from './types.js'
 import { PROVIDER_ICONS } from './provider-icons.js'
-import { useSocialProviders } from './use-social-providers.js'
+
+const DEFAULT_SOCIAL_PROVIDERS: SocialProvider[] = [
+  'google',
+  'apple',
+  'microsoft',
+]
 
 const PROVIDER_LABELS: Record<string, string> = {
   google: 'Google',
@@ -92,7 +97,7 @@ export function EmailStep({ flow }: { flow: AuthFlowController }) {
   const { identifier } = flow.state
   const busy =
     flow.state.status === 'resolving' || flow.state.status === 'submitting'
-  const providers = useSocialProviders(config.client, config.socialProviders)
+  const providers = config.socialProviders ?? DEFAULT_SOCIAL_PROVIDERS
 
   return (
     <div className="max-sm:flex max-sm:flex-1 max-sm:flex-col max-sm:gap-6 sm:space-y-4">

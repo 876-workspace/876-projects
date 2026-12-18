@@ -1,6 +1,5 @@
 import { agentSessionActivity } from '../modules/agent-sessions/agent-session.activity.js'
 import type { NextFunction, Request, RequestHandler, Response } from 'express'
-import { findExecutionRunCreator } from '../modules/delivery/delivery.run-creator-service.js'
 
 import { SessionIdentityUnavailable } from '../platform/identity-unavailable.js'
 import { providers } from '../providers/index.js'
@@ -12,7 +11,7 @@ import {
 } from './internal-auth.js'
 import { SESSION_KEY } from './person-attestation.js'
 import { sendProjectsError } from './result.js'
-import { effectiveModules } from '../modules/module-state/index.js'
+import { effectiveModules } from '../modules/module-state/module-state.service.js'
 import { requireModules } from './module-access.js'
 
 export type SessionRequirement = {
@@ -71,6 +70,9 @@ export async function resolveRunCreatorUserId(
     | { executionId: string }
     | undefined
   if (!delegated || typeof organizationId !== 'string') return null
+  const { findExecutionRunCreator } = await import(
+    '../modules/delivery/delivery.run-creator-service.js'
+  )
   return findExecutionRunCreator(organizationId, delegated.executionId)
 }
 

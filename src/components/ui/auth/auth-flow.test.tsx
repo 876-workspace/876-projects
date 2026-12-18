@@ -22,7 +22,6 @@ it('continues a password sign-in challenge before reporting success', async () =
     error: null,
   })
   const client = {
-    getProviders: vi.fn(() => new Promise<never>(() => undefined)),
     login,
     continueChallenge,
   } as unknown as SDK876AuthClient
@@ -61,7 +60,6 @@ describe('AuthFlow social login', () => {
   it('re-enables provider buttons when a mobile browser restores the page', async () => {
     const socialLogin = vi.fn(() => new Promise<never>(() => undefined))
     const client = {
-      getProviders: vi.fn(() => new Promise<never>(() => undefined)),
       socialLogin,
     } as unknown as SDK876AuthClient
 
@@ -101,7 +99,6 @@ describe('AuthFlow initial notice', () => {
     message: string
   }) {
     const client = {
-      getProviders: vi.fn(() => new Promise<never>(() => undefined)),
       socialLogin: vi.fn(() => new Promise<never>(() => undefined)),
     } as unknown as SDK876AuthClient
 
