@@ -1,3 +1,9 @@
+import {
+  ProjectsApiTimeoutError,
+  PROJECTS_API_TOTAL_TIMEOUT_MS,
+  withProjectsDeadline,
+} from './request-timeout.js'
+
 /** Shared, explicitly configured Projects HTTP transport. */
 export type ResourceFactory<TRuntime, TResource> = (
   runtime: TRuntime
@@ -51,7 +57,13 @@ export type ClientRetryOptions = {
 /** The raw transport outcome before tier-specific error shaping. */
 export type ClientHttpResult =
   | { networkError: false; ok: boolean; status: number; payload: unknown }
-  | { networkError: true; ok: false; status: 0; payload: null }
+  | {
+      networkError: true
+      ok: false
+      status: 0
+      payload: null
+      timeout?: ProjectsApiTimeoutError
+    }
 
 /** Client-safe error returned by same-origin application transports. */
 export interface ClientAppError {
@@ -104,11 +116,32 @@ export async function requestApiResult<T>(
     headers.set('content-type', 'application/json')
 
   try {
-    const response = await fetchImplementation(input, { ...init, headers })
-
-    return readApiResult<T>(response)
-  } catch {
-    return { data: null, error: NETWORK_OFFLINE_ERROR }
+    const method =
+      init?.method ?? (input instanceof Request ? input.method : 'GET')
+    const url = input instanceof Request ? input.url : String(input)
+    const caller =
+      init?.signal ?? (input instanceof Request ? input.signal : undefined)
+    return await withProjectsDeadline(
+      method,
+      new URL(url, 'http://localhost').pathname,
+      caller,
+      async (signal) => {
+        const response = await fetchImplementation(input, {
+          ...init,
+          headers,
+          signal,
+        })
+        return readApiResult<T>(response)
+      }
+    )
+  } catch (error) {
+    return {
+      data: null,
+      error:
+        error instanceof ProjectsApiTimeoutError
+          ? { code: error.code, message: error.message }
+          : NETWORK_OFFLINE_ERROR,
+    }
   }
 }
 
@@ -183,48 +216,73 @@ export async function sendClientRequest(
   init: ClientRequestInit
 ): Promise<ClientHttpResult> {
   const retry = resolveRetryOptions(init.retry)
-
-  for (let attempt = 1; attempt <= retry.attempts; attempt += 1) {
-    try {
-      const requestInit: RequestInit = {
-        method: init.method,
-        headers: { ...jsonHeaders, ...init.headers },
-      }
-
-      if (init.credentials) requestInit.credentials = init.credentials
-      if (init.signal) requestInit.signal = init.signal
-      if (init.body !== undefined) requestInit.body = JSON.stringify(init.body)
-
-      const response = await (0, transport.fetch)(
-        resolveClientUrl(transport.baseUrl, init.path, init.query),
-        requestInit
-      )
-      const payload: unknown = await response.json().catch(() => null)
-      const result = {
-        networkError: false,
-        ok: response.ok,
-        status: response.status,
-        payload,
-      } as const
-
-      if (
-        !shouldRetryStatus(init.method, response.status) ||
-        attempt >= retry.attempts
-      )
-        return result
-    } catch (error) {
-      if (
-        init.signal?.aborted ||
-        isAbortError(error) ||
-        attempt >= retry.attempts
-      )
-        return { networkError: true, ok: false, status: 0, payload: null }
-    }
-
-    await waitForRetryDelay(attempt, retry, init.signal)
+  const offline = {
+    networkError: true,
+    ok: false,
+    status: 0,
+    payload: null,
+  } as const
+  try {
+    return await withProjectsDeadline(
+      init.method,
+      init.path,
+      init.signal,
+      async (totalSignal) => {
+        for (let attempt = 1; attempt <= retry.attempts; attempt += 1) {
+          totalSignal.throwIfAborted()
+          try {
+            const result = await withProjectsDeadline(
+              init.method,
+              init.path,
+              totalSignal,
+              async (signal) => {
+                const requestInit: RequestInit = {
+                  method: init.method,
+                  headers: { ...jsonHeaders, ...init.headers },
+                  signal,
+                }
+                if (init.credentials) requestInit.credentials = init.credentials
+                if (init.body !== undefined)
+                  requestInit.body = JSON.stringify(init.body)
+                const response = await (0, transport.fetch)(
+                  resolveClientUrl(transport.baseUrl, init.path, init.query),
+                  requestInit
+                )
+                const payload: unknown = await response.json().catch(() => null)
+                signal.throwIfAborted()
+                return {
+                  networkError: false,
+                  ok: response.ok,
+                  status: response.status,
+                  payload,
+                } as const
+              }
+            )
+            if (
+              !shouldRetryStatus(init.method, result.status) ||
+              attempt >= retry.attempts
+            )
+              return result
+          } catch (error) {
+            if (totalSignal.aborted) throw totalSignal.reason
+            if (
+              error instanceof ProjectsApiTimeoutError &&
+              (init.method !== 'GET' || attempt >= retry.attempts)
+            )
+              throw error
+            if (isAbortError(error) || attempt >= retry.attempts) return offline
+          }
+          await waitForRetryDelay(attempt, retry, totalSignal)
+        }
+        return offline
+      },
+      PROJECTS_API_TOTAL_TIMEOUT_MS
+    )
+  } catch (error) {
+    return error instanceof ProjectsApiTimeoutError
+      ? { ...offline, timeout: error }
+      : offline
   }
-
-  return { networkError: true, ok: false, status: 0, payload: null }
 }
 
 function resolveRetryOptions(
@@ -262,7 +320,15 @@ function waitForRetryDelay(
   if (signal?.aborted || retry.delayMs === 0) return Promise.resolve()
 
   const delay = Math.min(retry.delayMs * 2 ** (attempt - 1), retry.maxDelayMs)
-  return new Promise((resolve) => setTimeout(resolve, delay))
+  return new Promise((resolve) => {
+    const finish = () => {
+      clearTimeout(timer)
+      signal?.removeEventListener('abort', finish)
+      resolve()
+    }
+    const timer = setTimeout(finish, delay)
+    signal?.addEventListener('abort', finish, { once: true })
+  })
 }
 
 /**

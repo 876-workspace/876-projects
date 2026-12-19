@@ -91,6 +91,7 @@ export function retryRejectedServiceToken(
     const fresh = await credential.headersFor(audience)
     const next = fresh.data?.[SERVICE_TOKEN_HEADER]
     if (!next || next === token) return response
+    init?.signal?.throwIfAborted()
     headers.set(SERVICE_TOKEN_HEADER, next)
     return fetchImpl(input, { ...init, headers })
   }

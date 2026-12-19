@@ -49,8 +49,6 @@ import {
   filterFeatureInstructions,
 } from './feature-policy.js'
 
-const PROJECTS_REQUEST_TIMEOUT_MS = 15_000
-
 /**
  * Builds and returns a configured McpServer instance for 876 Projects.
  * Separated from transport connection to allow server creation in tests and stdio runners.
@@ -81,9 +79,7 @@ export function buildProjectsOperatorClient(
         headers.set('x-actor-user-id', config.defaultUserId)
       }
       const request = mcpToolSignal()
-      const deadline = AbortSignal.timeout(PROJECTS_REQUEST_TIMEOUT_MS)
       const signal = AbortSignal.any([
-        deadline,
         ...(request ? [request] : []),
         ...(options?.signal ? [options.signal] : []),
       ])

@@ -1,3 +1,4 @@
+import { projectsFetch } from '@876/projects/request-timeout'
 import { execFile } from 'node:child_process'
 import { readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -30,7 +31,7 @@ export async function apiHealthMetadata(
   fetchImpl: typeof fetch
 ): Promise<ApiHealthMetadata> {
   try {
-    const response = await fetchImpl(`${baseUrl.replace(/\/$/, '')}/health`, {
+    const response = await projectsFetch(fetchImpl)(`${baseUrl.replace(/\/$/, '')}/health`, {
       signal: AbortSignal.timeout(5000),
     })
     if (!response.ok) return { commit: null, minClientVersion: null }
@@ -74,7 +75,7 @@ export async function apiVersion(
   fetchImpl: typeof fetch
 ): Promise<string> {
   try {
-    const response = await fetchImpl(`${baseUrl.replace(/\/$/, '')}/health`, {
+    const response = await projectsFetch(fetchImpl)(`${baseUrl.replace(/\/$/, '')}/health`, {
       signal: AbortSignal.timeout(5000),
     })
     if (!response.ok) return 'unknown'

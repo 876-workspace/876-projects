@@ -39,7 +39,8 @@ describe('Home dashboard resource', () => {
       },
     }
     const { client, fetch } = setup(dashboard)
-    const signal = new AbortController().signal
+    const controller = new AbortController()
+    const signal = controller.signal
 
     const result = await client.homeDashboard.retrieve(
       'org/1',
@@ -55,7 +56,9 @@ describe('Home dashboard resource', () => {
       assigneeUserId: 'user 1',
       completedScope: 'mine',
     })
-    expect(fetch.mock.calls[0][1]?.signal).toBe(signal)
+    expect(fetch.mock.calls[0][1]?.signal).toBeInstanceOf(AbortSignal)
+    controller.abort()
+    expect(fetch.mock.calls[0][1]?.signal?.aborted).toBe(true)
   })
 
   it('rejects an invalid issue summary', async () => {

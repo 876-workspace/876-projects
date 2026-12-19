@@ -1,3 +1,4 @@
+import { projectsFetch } from '@876/projects/request-timeout'
 import {
   AI_CATALOG_SEARCH_CAPABILITIES,
   createProjectsServiceCredential,
@@ -261,7 +262,7 @@ async function runCatalogSync(
 
   let response: Response
   try {
-    response = await fetchImpl(`${baseUrl}/internal/ai-catalog/sync`, {
+    response = await projectsFetch(fetchImpl)(`${baseUrl}/internal/ai-catalog/sync`, {
       method: 'GET',
       headers: {
         ...auth.data,
